@@ -2,6 +2,7 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.26.0 - UltraToDo's button shows it as a board, between the bars (ToggleToDoBoard)
 // Version: 0.25.0 - the toolbar's clock is UltraDesktopToolbarClock in every place; a right click on it
 //                  opens its settings window (OpenClockSettings, SetClock)
 // Version: 0.24.0 - the first widget board laid out for the screen (ShowWidgetBoard); a place chosen on
@@ -280,6 +281,7 @@ constexpr size_t kPanelTitleBytes = 24; // a running row's, beside its larger ic
 constexpr float kWaveLength     = 36;
 constexpr float kWaveGap        = 4;    // from the icon next to a bar's wave to the wave
 constexpr unsigned kUiTimerMs   = 250;
+constexpr int      kToDoBoardTicks = 40;   // UltraToDo has ten seconds to show its board
 constexpr int   kNoticeTicks    = 20;   // notices re-read every 5 s
 constexpr int   kScreenshotTicks = 12;  // the "saved" marker stays 3 s
 constexpr int   kDevicePollSeconds = 2;
@@ -551,6 +553,8 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     }
     categoryBoard_.reset();
     boardWindow_.reset();
+    // UltraToDo's board has no bars to lie between any more; the program goes on.
+    if (todoShown_) AskToDo({"--hide-board"}, false);
     bluetoothPanel_.reset();
     devicePanels_.clear();
     if (recorder_) recorder_->Detach();
@@ -2477,10 +2481,10 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
                                    });
     screenshot->SetUseIconAsMask(false);
     screenshot->onContextMenu = [this](int windowX, int windowY) { ShowScreenshotMenu(windowX, windowY); };
-    AddBarButton(at_->organiser, "todo", Tr("UltraToDo: the task list, with reminders and alarms"),
-                 AppIconPath("UltraToDo.svg"), [this]() {
-                     NoteToolUsed("todo");
-                     OpenToDo();
+    AddBarToggle(at_->organiser, "todo", Tr("UltraToDo: the task list, with reminders and alarms"),
+                 AppIconPath("UltraToDo.svg"), "", [this](bool on) {
+                     if (on) NoteToolUsed("todo");
+                     ToggleToDoBoard(on);
                  })
             ->SetUseIconAsMask(false);
     toolHovered_ = false;
@@ -2657,6 +2661,7 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWindow::BuildWorkArea() {
         press("stickerboard", settings_.stickerboardVisible);
         press("categoryboard", boardWindow_ && settings_.categoryBoard.visible);
         press("widgets", widgetWindow_ && settings_.widgets.boardVisible && widgetWindow_->IsWindowVisible());
+        press("todo", todoWaitTicks_ > 0 ? todoWanted_ : todoShown_);
     }
     // The desktop icons and the notes are the main screen's; the others show
     // the wallpaper alone.
@@ -3313,11 +3318,82 @@ void UltraDesktopWindow::OpenSnip(const std::vector<std::string>& arguments) {
     UltraCanvasAlert::Error(TrF("UltraSnip could not be started: {0}", error), Tr("Screenshot"), nullptr, at_->window.get());
 }
 
-void UltraDesktopWindow::OpenToDo() {
+// ===== ULTRATODO'S BOARD =====
+
+bool UltraDesktopWindow::AskToDo(const std::vector<std::string>& arguments, bool tell) {
     std::string error;
-    if (UltraCanvasDesktopShell::LaunchProgram("UltraToDo", {}, &error)) return;
+    if (UltraCanvasDesktopShell::LaunchProgram("UltraToDo", arguments, &error)) return true;
     debugOutput << "UltraDesktop: UltraToDo could not be started: " << error << std::endl;
-    UltraCanvasAlert::Error(TrF("UltraToDo could not be started: {0}", error), Tr("Tasks"), nullptr, at_->window.get());
+    if (tell) {
+        UltraCanvasAlert::Error(TrF("UltraToDo could not be started: {0}", error), Tr("Tasks"), nullptr,
+                                at_->window.get());
+    }
+    return false;
+}
+
+std::string UltraDesktopWindow::ToDoBoardPlace() {
+    const ScreenScope here(*this, ScreenOf(todoScreen_));
+    if (!at_->workArea) return "";
+    const Rect2Df bounds = at_->workArea->GetBoundsInWindow();
+    if (bounds.width < 10 || bounds.height < 10) return "";
+    return std::to_string(ScreenX(bounds.x)) + "," + std::to_string(ScreenY(bounds.y)) + "," +
+           std::to_string(static_cast<int>(bounds.width)) + "," + std::to_string(static_cast<int>(bounds.height));
+}
+
+void UltraDesktopWindow::ToggleToDoBoard(bool visible) {
+    // Open on another virtual desktop: the click brings it here, as the
+    // Sticker board's does.
+    if (!visible && todoShown_ && todoDesktop_ >= 0 && currentDesktop_ >= 0 && todoDesktop_ != currentDesktop_) {
+        visible = true;
+    }
+    bool asked = false;
+    if (visible) {
+        todoScreen_ = at_;   // on the screen it was asked for on
+        todoPlace_ = todoNextPlace_ = ToDoBoardPlace();
+        asked = !todoPlace_.empty() && AskToDo({"--board", todoPlace_}, true);
+    } else {
+        asked = AskToDo({"--hide-board"}, false);
+    }
+    todoWanted_ = visible;
+    todoWaitTicks_ = asked ? kToDoBoardTicks : 0;
+    SetToolPressed("todo", asked ? visible : todoShown_);
+}
+
+void UltraDesktopWindow::FollowToDoBoard(const std::vector<DesktopWindowInfo>& windows) {
+    const DesktopWindowInfo* board = nullptr;
+    for (const DesktopWindowInfo& w : windows) {
+        if (w.minimized) continue;
+        // A system that tells no titles: the window that came when asked for.
+        const bool nameless = w.title.empty() && todoWanted_ && DesktopSettings::IsToDoBoard(w.appClass, "UltraToDo");
+        if (nameless || DesktopSettings::IsToDoBoard(w.appClass, w.title)) board = &w;
+    }
+    const bool shown = board != nullptr;
+    todoDesktop_ = board ? board->virtualDesktop : -1;
+    todoWindow_ = board ? board->id : 0;
+    if (todoWaitTicks_ > 0) {
+        if (shown != todoWanted_) return;   // still on its way
+        todoWaitTicks_ = 0;
+        // The desktop had the click, so on Windows only it may bring another
+        // program's window forward.
+        if (shown) UltraCanvasDesktopShell::ActivateWindow(board->id);
+    }
+    if (shown && !todoShown_) PutAwayOtherBoards("todo");
+    todoShown_ = shown;
+    SetToolPressed("todo", shown);
+}
+
+void UltraDesktopWindow::PlaceToDoBoard() {
+    if (todoWaitTicks_ > 0 && --todoWaitTicks_ == 0) windowsDirty_.store(true);   // it did not come: as it is
+    if (!todoShown_ || todoWaitTicks_ > 0) return;
+    const std::string place = ToDoBoardPlace();
+    if (place.empty() || place == todoPlace_) return;
+    // Each move is a program started: only once the bars have settled.
+    if (place != todoNextPlace_) {
+        todoNextPlace_ = place;
+        return;
+    }
+    todoPlace_ = place;
+    AskToDo({"--move-board", place}, false);
 }
 
 void UltraDesktopWindow::SetToolAppsOnTaskbar(bool shown) {
@@ -3436,6 +3512,12 @@ void UltraDesktopWindow::PutAwayOtherBoards(const std::string& shown) {
         SetToolPressed("widgets", false);
     }
     if (shown != "stickerboard" && settings_.stickerboardVisible) ToggleStickerboard(false);
+    if (shown != "todo" && (todoWaitTicks_ > 0 ? todoWanted_ : todoShown_)) {
+        // Not through ToggleToDoBoard, as the two above.
+        todoWanted_ = false;
+        todoWaitTicks_ = AskToDo({"--hide-board"}, false) ? kToDoBoardTicks : 0;
+        SetToolPressed("todo", todoWaitTicks_ == 0 && todoShown_);
+    }
 }
 
 void UltraDesktopWindow::ToggleCategoryBoard(bool visible) {
@@ -3469,8 +3551,9 @@ void UltraDesktopWindow::ShowCategoryBoard() {
     PlaceCategoryBoard();
     boardWindow_->Show();
     boardWindow_->RaiseAndFocus();
-    // The application in front before the click goes back above the board.
-    if (lastPasteWindow_ != 0) UltraCanvasDesktopShell::ActivateWindow(lastPasteWindow_);
+    // The application in front before the click goes back above the board -
+    // not UltraToDo's own board, which goes away (PutAwayOtherBoards).
+    if (lastPasteWindow_ != 0 && lastPasteWindow_ != todoWindow_) UltraCanvasDesktopShell::ActivateWindow(lastPasteWindow_);
 }
 
 // The board's window and its cards, not shown: on the first click, or
@@ -3565,6 +3648,7 @@ void UltraDesktopWindow::OnDesktopButton(int index) {
         for (const DesktopWindowInfo& w : UltraCanvasDesktopShell::ListWindows()) {
             if (w.skipTaskbar || w.minimized || w.appClass == "UltraDesktop") continue;
             if (w.virtualDesktop > 0) continue;
+            if (DesktopSettings::IsToDoBoard(w.appClass, w.title)) continue;   // a board, as the desktop's own
             UltraCanvasDesktopShell::MinimizeWindow(w.id);
         }
         currentDesktop_ = 0;
@@ -3893,6 +3977,7 @@ void UltraDesktopWindow::OnTimer() {
     });
     if (boardWindow_ && settings_.categoryBoard.visible) PlaceCategoryBoard();
     if (widgetWindow_ && settings_.widgets.boardVisible) PlaceWidgetBoard();
+    PlaceToDoBoard();
     if (widgetHub_) widgetHub_->Tick();
     TickLiveWallpaper();
     if (desktopIcons_ && settings_.dropFilesOn == "desktop" && ++desktopIconTicks_ >= kDesktopIconTicks) {
@@ -3975,6 +4060,7 @@ void UltraDesktopWindow::RefreshDesktopsHere() {
 
 void UltraDesktopWindow::RefreshWindows() {
     const std::vector<DesktopWindowInfo> windows = UltraCanvasDesktopShell::ListWindows();
+    FollowToDoBoard(windows);
 
     // The windows the bar shows, by application, in ListWindows' order.
     std::vector<std::string> order;
@@ -3996,6 +4082,7 @@ void UltraDesktopWindow::RefreshWindows() {
         }
         if (w.skipTaskbar) continue;
         if (w.appClass == "UltraDesktop") continue;   // ourselves, whatever the manager says
+        if (DesktopSettings::IsToDoBoard(w.appClass, w.title)) continue;   // its toggle on the tool group shows it
         // UltraClipboard, UltraSnip and UltraToDo have their buttons on the
         // tool group; the taskbar lists them only when asked to.
         if (!settings_.toolAppsOnTaskbar && DesktopSettings::IsToolApplication(w.appClass)) continue;
@@ -5482,6 +5569,7 @@ void UltraDesktopWindow::SwitchWindows(int step) {
     std::vector<const DesktopWindowInfo*> shown;
     for (const DesktopWindowInfo& w : windows) {
         if (w.skipTaskbar || w.appClass == "UltraDesktop") continue;
+        if (DesktopSettings::IsToDoBoard(w.appClass, w.title)) continue;   // a board, as the desktop's own
         if (currentDesktop_ >= 0 && w.virtualDesktop >= 0 && w.virtualDesktop != currentDesktop_) continue;
         shown.push_back(&w);
     }

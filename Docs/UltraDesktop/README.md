@@ -255,17 +255,26 @@ stands for all UltraFiler windows.
   it while on it minimises its windows. Then the tool group: the
   *Sticker board* (the pinboard), the *widget board* (four tiles) and the
   *notes* toggles, the *clipboard*,
-  *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)),
+  *screenshot* and *UltraToDo* ([UltraToDo](../UltraToDo/README.md) as a board),
   each with the application's own icon in its colours
   (`media/appicon/UltraStickerboard.svg`, `UltraWidgets.svg`,
   `UltraNotes.svg`, `UltraClipboard.svg`, `UltraSnip.svg`, `UltraToDo.svg`);
   the clipboard button turns to the bar's crossed-out glyph while recording
   is paused.
-  The three toggles show one at a time: opening one closes the one that was
+  Those three toggles and UltraToDo show one at a time: opening one closes the one that was
   open, also when it opens from a menu, the weather panel or a file dropped on
   the wallpaper (`PutAwayOtherBoards`), and a click on the open one closes it.
-  The other three are applications with windows of their own and leave the
-  boards as they are.
+  The clipboard and the screenshot are applications with windows of their own
+  and leave the boards as they are.
+  UltraToDo's board is a window of UltraToDo, which alone keeps the tasks and
+  their reminders: the button starts `UltraToDo --board <place>` with the work
+  area of its monitor, and the running copy takes it (`ToggleToDoBoard`). The
+  desktop knows the board among the windows by its title, *UltraToDo* without
+  a version (`DesktopSettings::IsToDoBoard`), so the button also follows when
+  the board is closed from its own cross; the board is not on the taskbar or
+  among the windows of Alt+Tab, nor minimised with a desktop's windows. When
+  the bars move, `--move-board` moves it once they have settled. It is not
+  opened again when the desktop starts.
   The tools are ordered by how often they are used (`toolOrder` `"use"`, the
   default): a click on one counts as a use (a toggle when it opens its
   board, not when it closes it), and a tool moves up past the one above it

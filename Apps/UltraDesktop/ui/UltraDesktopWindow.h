@@ -41,6 +41,7 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.25.0 - ToggleToDoBoard in place of OpenToDo
 // Version: 0.24.0 - BuildClock(place), OpenClockSettings, SetClock: the toolbar's clock and its window
 // Version: 0.23.1 - the network rates over the time between two readings (pendingAt_, lastActivityAt_)
 // Version: 0.23.0 - the live Earth as the background (liveWallpaper_), how a background fits the screen
@@ -214,8 +215,10 @@ public:
     // --video); the plain whole-screen capture (TakeScreenshot) when the
     // program is not installed
     void OpenSnip(const std::vector<std::string>& arguments);
-    // UltraToDo, from the tool group's button.
-    void OpenToDo();
+    // UltraToDo, from the tool group's button: a board over the work area as
+    // the Sticker board and the widgets are, but UltraToDo's own window
+    // (UltraToDo --board), which alone keeps the tasks and their reminders.
+    void ToggleToDoBoard(bool visible);
     // DesktopSettings::toolAppsOnTaskbar, from the desktop's menu: saved,
     // and the running list re-read.
     void SetToolAppsOnTaskbar(bool shown);
@@ -448,6 +451,17 @@ private:
     void SetToolPressed(const std::string& id, bool pressed);
     // The boards other than `shown` (its toggle's id) hidden, their toggles up.
     void PutAwayOtherBoards(const std::string& shown);
+    // The work area of the screen the board of UltraToDo is on, as its
+    // command line takes it; "" while the bars have no size.
+    std::string ToDoBoardPlace();
+    // Starts UltraToDo with `arguments`: a running copy takes them. An alert
+    // when it cannot be started and `tell`.
+    bool AskToDo(const std::vector<std::string>& arguments, bool tell);
+    // The toggle and the other boards, as UltraToDo's board is among the
+    // windows (RefreshWindows); and the board again where the bars leave
+    // room, from the timer.
+    void FollowToDoBoard(const std::vector<UltraCanvas::DesktopWindowInfo>& windows);
+    void PlaceToDoBoard();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildWorkArea();
     // The installed applications, read once and again every five minutes:
     // the pins, the running apps' entries and the clipboard panel's targets.
@@ -754,6 +768,17 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> widgetWindow_;
     UltraCanvas::Rect2Di widgetRect_;   // where PlaceWidgetBoard last put it
     std::weak_ptr<DeskScreen> widgetScreen_;   // the screen it was opened on; the main one until then
+    // UltraToDo's board: whether it is open, on which virtual desktop (-1:
+    // every one), and while it is being opened or hidden, what was asked and
+    // for how many rounds of the timer that is waited for.
+    bool todoShown_ = false;
+    uint64_t todoWindow_ = 0;     // its id among the windows
+    int todoDesktop_ = -1;
+    bool todoWanted_ = false;
+    int todoWaitTicks_ = 0;
+    std::string todoPlace_;       // where it was last told to lie ...
+    std::string todoNextPlace_;   // ... and where it goes once the bars stay so
+    std::weak_ptr<DeskScreen> todoScreen_;   // the screen it was opened on; the main one until then
     std::shared_ptr<UltraDesktopVolumePanel> volumePanel_;
     TrafficSample traffic_;   // the network's rates between the last two device polls
     std::shared_ptr<UltraDesktopWifiPanel> wifiPanel_;

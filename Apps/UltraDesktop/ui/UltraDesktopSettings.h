@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.43.0 - IsToDoBoard
 // Version: 0.42.0 - ClockSettings: the toolbar clock's design, seconds, 12 or 24 hours, the date and the
 //                  name of the day, in place of clockStyle (an older file's is taken over); a clock
 //                  card has the framework's designs (GaugeClockDesign), with or without the seconds
@@ -479,6 +480,10 @@ struct DesktopSettings {
     // so they show only on that group; true lists them on the taskbar as
     // well. Chosen in UOS-Settings and on the desktop's right-click menu.
     bool toolAppsOnTaskbar = false;
+    // The board UltraToDo shows for the desktop (Apps/UltraToDo/core/
+    // ToDoBoard.h), told from its window by the title: "UltraToDo" and no
+    // version, with the overdue tasks' count in front ("(2) UltraToDo").
+    static bool IsToDoBoard(const std::string& appClass, const std::string& title);
     // Whether a window of `appClass` (WM_CLASS, or the program's name on
     // Windows) belongs to one of those tool applications.
     static bool IsToolApplication(const std::string& appClass);

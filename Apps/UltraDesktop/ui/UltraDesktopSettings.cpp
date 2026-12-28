@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.46.0 - IsToDoBoard
 // Version: 0.45.0 - clock (ClockSettings) in place of clockStyle, taken over from an older file
 // Version: 0.44.0 - a widget kind "radio": the station, the stations listed and the volume
 // Version: 0.43.0 - a first board that fills the screen (DefaultBoard, LayOutFirstBoard, firstBoard); a
@@ -853,11 +854,27 @@ std::vector<std::string> DesktopSettings::OrderTools(const std::vector<std::stri
     return order;
 }
 
-bool DesktopSettings::IsToolApplication(const std::string& appClass) {
+namespace {
+// "UltraToDo", "UltraToDo.exe" -> "ultratodo"
+std::string BareClass(const std::string& appClass) {
     std::string name;
     for (const char c : appClass) name += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     if (name.size() > 4 && name.compare(name.size() - 4, 4, ".exe") == 0) name.resize(name.size() - 4);
+    return name;
+}
+} // namespace
+
+bool DesktopSettings::IsToolApplication(const std::string& appClass) {
+    const std::string name = BareClass(appClass);
     return name == "ultraclipboard" || name == "ultrasnip" || name == "ultratodo";
+}
+
+bool DesktopSettings::IsToDoBoard(const std::string& appClass, const std::string& title) {
+    static const std::string board = "UltraToDo";
+    if (BareClass(appClass) != "ultratodo" || title.size() < board.size()) return false;
+    if (title.compare(title.size() - board.size(), board.size(), board) != 0) return false;
+    // Nothing in front of it, or the count.
+    return title.size() == board.size() || (title.front() == '(' && title.find(") " + board) != std::string::npos);
 }
 
 void DesktopSettings::NoteAppStarted(const std::string& key) {
