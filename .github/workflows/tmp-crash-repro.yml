@@ -37,12 +37,8 @@ jobs:
           c++ $I -static -o new_loading.exe tmp-repro/loading.cpp $D $L
           c++ $I -static -o old.exe Tests/CrashReporterTest.cpp UltraCanvas/OS/MSWindows/old.cpp $L
           c++ $I -static -o old_loading.exe tmp-repro/loading.cpp UltraCanvas/OS/MSWindows/old.cpp $L
-      - name: The test itself, with the new code
-        shell: pwsh
-        run: |
-          .\new.exe | Select-String -Pattern '^[a-z]|FAIL|checks'
-          Write-Host "RESULT test exit $LASTEXITCODE"
       - name: Can a debugger read the dumps
+        continue-on-error: true
         shell: pwsh
         run: |
           $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
@@ -66,7 +62,7 @@ jobs:
           $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
           $dbg = ($cdb | Where-Object { $_.FullName -match "\\$arch\\" } | Select-Object -First 1).FullName
           $env:ULTRACANVAS_NO_ERROR_DIALOG = '1'
-          foreach ($case in 'old busy 40','new busy 100','old loading 40','new loading 100','new heap 30','new stack 200') {
+          foreach ($case in 'new busy 40','old busy 40','new loading 40','old loading 40','new heap 20','new stack 40') {
             $ver, $how, $secs = $case -split ' '
             $exe = "$PWD\$ver.exe"; if ($how -eq 'loading') { $exe = "$PWD\${ver}_loading.exe" }
             $hung = 0; $noDump = 0; $noReport = 0; $total = 0; $slow = 0
@@ -80,11 +76,11 @@ jobs:
               }
               foreach ($b in $batch) {
                 $total++
-                if (-not $b.p.WaitForExit(12000)) {
+                if (-not $b.p.WaitForExit(8000)) {
                   $hung++
                   $f = Get-ChildItem $b.d | ForEach-Object { "$($_.Name)=$($_.Length)" }
                   Write-Host "HUNG $ver $how pid $($b.p.Id): $f"
-                  if ($dbg -and $hung -le 1) { & $dbg -pv -p $b.p.Id -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '~*k 60;qd' 2>&1 | Select-Object -Last 150 | Out-Host }
+                  if ($dbg -and $hung -le 1) { & $dbg -pv -p $b.p.Id -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '~*k 60;qd' 2>&1 | Where-Object { $_ -match '!|Id:|new|old' -and $_ -notmatch 'NatVis' } | Select-Object -First 110 | Out-Host }
                   $b.p.Kill()
                 } else {
                   if (-not (Get-ChildItem $b.d -Filter *.dmp | Where-Object Length -gt 1000)) { $noDump++ }
@@ -96,3 +92,11 @@ jobs:
             }
             Write-Host "RESULT $ver $how total=$total hung=$hung noDump=$noDump noReport=$noReport"
           }
+      - name: The test itself, with the new code
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 6
+        shell: pwsh
+        run: |
+          .\new.exe | Select-String -Pattern '^[a-z]|FAIL|checks'
+          Write-Host "RESULT test exit $LASTEXITCODE"
