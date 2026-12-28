@@ -1616,6 +1616,7 @@ if(TARGET UltraCanvas)
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopWidgetFeedsTest.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCurrencies.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCountries.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthArchive.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
@@ -1639,6 +1640,35 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraDesktopWidgetFeedsTest")
 else()
     message(STATUS "  UltraDesktopWidgetFeedsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ULTRADESKTOP EARTH MOVIE TEST =====
+# The Earth card's kept pictures as a video file, made by VideoFX and read back
+# by it. By hand, `UltraDesktopEarthMovieTest --movie <collection> <view> <file>`
+# makes one of a real collection.
+if(TARGET UltraCanvas AND TARGET VideoFXUltraCanvasFormats)
+    message(STATUS "  Building UltraDesktopEarthMovieTest...")
+    add_executable(UltraDesktopEarthMovieTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopEarthMovieTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCurrencies.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthArchive.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthMovie.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopPanelTheme.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
+    )
+    target_include_directories(UltraDesktopEarthMovieTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopEarthMovieTest PRIVATE cxx_std_20)
+    target_compile_definitions(UltraDesktopEarthMovieTest PRIVATE ULTRADESKTOP_HAVE_VIDEOFX=1)
+    target_link_libraries(UltraDesktopEarthMovieTest PRIVATE VideoFXUltraCanvasFormats UltraCanvas VideoFX::VideoFX)
+    # Beside VideoFX's DLL, so Windows finds it.
+    set_target_properties(UltraDesktopEarthMovieTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${VIDEOFX_RUNTIME_DIR})
+    add_test(NAME UltraDesktopEarthMovieTest COMMAND UltraDesktopEarthMovieTest
+             WORKING_DIRECTORY ${VIDEOFX_RUNTIME_DIR})
+    message(STATUS "    Test registered: UltraDesktopEarthMovieTest")
 endif()
 
 # ===== ULTRADESKTOP RADIO TEST =====

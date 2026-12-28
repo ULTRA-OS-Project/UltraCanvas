@@ -1128,6 +1128,13 @@ if(TARGET VideoFX AND ULTRACANVAS_LIBRARY AND TARGET ${ULTRACANVAS_LIBRARY})
     target_link_libraries(VideoFXUltraCanvasFormats PUBLIC ${ULTRACANVAS_LIBRARY} VideoFX::VideoFX)
     target_compile_features(VideoFXUltraCanvasFormats PUBLIC cxx_std_20)
     message(STATUS "  [✓] VideoFX as FileLoader's video converter (a video's Save as)")
+    # UltraDesktop, added above, saves the pictures its Earth card has kept as
+    # a movie (UltraDesktopEarthMovie); without this its button is not there.
+    if(TARGET UltraDesktop)
+        target_link_libraries(UltraDesktop PRIVATE VideoFXUltraCanvasFormats)
+        target_compile_definitions(UltraDesktop PRIVATE ULTRADESKTOP_HAVE_VIDEOFX=1)
+        message(STATUS "  UltraDesktop: the Earth card saves movies (VideoFX)")
+    endif()
 endif()
 
 # ===== ULTRAVIDEO =====
