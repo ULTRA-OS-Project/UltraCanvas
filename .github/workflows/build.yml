@@ -1019,7 +1019,9 @@ jobs:
       # of the libraries the binary cache restores too, which the build never
       # fetches - without building anything. Best effort: an outage now must
       # not fail a build that may download nothing; only a complete fetch is
-      # saved, so a failed one is tried again by the next run.
+      # saved, so a failed one is tried again by the next run - the script
+      # reads vcpkg's log for that, since vcpkg calls a fetch with a source
+      # missing a success.
       - name: Download the bundled libraries' sources (macOS)
         if: runner.os == 'macOS' && steps.vcpkg-assets.outputs.cache-hit != 'true'
         id: vcpkg-fetch
@@ -3126,12 +3128,12 @@ jobs:
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
             PopupOwnWindowTest RichTextEditElementTest SessionLockTest
-            TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
+            TabDesignTest TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
             TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
             TextAreaMarkdownCaretLineTest TextAreaMarkdownCheckboxTest
             TextAreaMarkdownInlineFormatTest TextAreaMarkdownListToggleTest
-            TextAreaMarkdownSelectionTest TextAreaMarkerTest
+            TextAreaMarkdownSelectionTest TextAreaMarkerTest TextAreaResizeWrapTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
             TextInputSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest

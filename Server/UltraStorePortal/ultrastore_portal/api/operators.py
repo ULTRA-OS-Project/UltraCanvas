@@ -9,6 +9,10 @@ AdminClient::SignIn).
                                code is missing or wrong); 429 too_many
   POST /v1/operators/signout   Authorization: Bearer <token> -> {signed_out}
   GET  /v1/operators/me        Authorization: Bearer <token> -> the operator
+  GET  /v1/operators/waiting   Authorization: Bearer <token> -> what waits for a decision (waiting.py):
+                               {count, url, groups: [{kind, name, count, oldest, yours, url, items: [{id, title, by,
+                               since, url}]}], notices: [{kind, text, url}]} - ads, apps, products, publishers,
+                               affiliates, reports; `yours`: this operator's role may decide on it
 
 An operator is {id, email, name, role, permissions, two_factor}. The token
 is the bearer of the team's calls from then on (the feedback service's
@@ -17,6 +21,8 @@ a browser.
 
 Errors are {"error", "error_description"} with a 4xx status.
 
+Version: 0.3.0 - GET /v1/operators/waiting
+Version: 0.2.0 - waiting
 Version: 0.1.0
 """
 
@@ -24,11 +30,12 @@ from __future__ import annotations
 
 from django.conf import settings
 
+from .. import waiting as queue
 from ..accounts import operators
 from ..web.utils import too_many
 from .feedback import Refused, bearer, body_of, optional_text, route, text
 
-__all__ = ["route", "signin", "signout", "me"]
+__all__ = ["route", "signin", "signout", "me", "waiting"]
 
 
 def signin(request):
@@ -58,3 +65,7 @@ def signout(request):
 
 def me(request):
     return operators.describe(_operator(request))
+
+
+def waiting(request):
+    return queue.describe(_operator(request))

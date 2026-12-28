@@ -152,7 +152,7 @@
 // Version: 1.27.1 - the connection log button on every remote drive
 // Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
 // Version: 1.26.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -290,8 +290,8 @@ private:
             const std::string& id, const std::shared_ptr<UltraCanvasTabbedContainer>& tabs);
     // Settings > Display > Tab style: dress every tab strip the window shows
     // (its own, the History and Favorites views', the open Connection log
-    // window's) in the chosen style - ApplyFilerTabStripStyle in
-    // UltraFilerTabStripStyle.h. Called when the strip is built and from
+    // window's) in the chosen design - ApplyTabDesign in
+    // UltraCanvasTabDesign.h. Called when the strip is built and from
     // ApplySettings.
     void ApplyTabStripStyle();
     // The filer's own surfaces from the theme (UltraFilerLook.h): the

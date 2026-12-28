@@ -1,6 +1,7 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
-// Version: 0.1.28 - UltraIMDeviceSafety::isNotListedHere, UltraIMRecoveryChallenge::linkSent (plug-in interface 25)
+// Version: 0.1.29 - UltraIMDeviceSafety::isNotListedHere, UltraIMRecoveryChallenge::linkSent (plug-in interface 26)
+// Version: 0.1.28 - ABI 25: UltraIMAccountProfile::emailLinkFailed and phoneCodeFailed, the ProfileChange event
 // Version: 0.1.27 - ABI 23: a storage of the application's for large files (IUltraIMFileStore)
 // Version: 0.1.13 - the history from another device of the account: RequestHistory, GetHistoryState (plug-in
 //                   interface 23)
@@ -43,7 +44,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -754,13 +755,15 @@ protected:
 // the HistoryChange event).
 // Version 24 (2026-12): a storage of the application's for large files
 // (IUltraIMFileStore, UltraIM_GetFileStore).
-// Version 25 (2026-12): a device that has the account and is not on its list
+// Version 25 (2026-12): UltraIMAccountProfile::emailLinkFailed and
+// phoneCodeFailed, the ProfileChange event.
+// Version 26 (2026-12): a device that has the account and is not on its list
 // of devices (UltraIMDeviceSafety::isNotListedHere); recovery and the device
 // link are taken there too, the recovery also with recovery off
 // (UltraIMRecoveryChallenge::linkSent).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 25;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 26;
 
 struct UltraIMPluginHost {
     int abiVersion;

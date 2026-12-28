@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load portal_pictures %}
+{% load portal_pictures portal_take_part %}
 {% block title %}{% if genre_name %}{{ genre_name }} games{% else %}Games{% endif %} - UltraStore{% endblock %}
 {% block content %}
 {% if hero %}
@@ -47,16 +47,11 @@
   <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in featured %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
 </section>
 {% endif %}
-{% if ads %}
-<section class="ad-row">
-  <div class="d-flex align-items-baseline gap-3 mb-3"><h2>Sponsored</h2></div>
-  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for ad in ads %}<div class="col">{% include "_ad_card.html" %}</div>{% endfor %}</div>
-</section>
-{% endif %}
+{% if genre %}{% include "_ad_row.html" with row_shop="games" row_page="category" %}{% else %}{% include "_ad_row.html" with row_shop="games" row_page="home" %}{% endif %}
 {% if latest %}
 <section>
   <div class="d-flex align-items-baseline gap-3 mb-3"><h2>New releases</h2><a class="ms-auto fw-semibold" href="{% url 'store:category' 'games' %}?sort=updated{% if genre %}&amp;genre={{ genre }}{% endif %}">See all</a></div>
-  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in latest %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
+  <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in latest|slice:":7" %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}{% publish_card "games" %}</div>
 </section>
 {% endif %}
 {% if demos %}
@@ -83,4 +78,6 @@
   <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 row-cols-xxl-4 g-3">{% for app in free %}<div class="col">{% include "_app_card.html" %}</div>{% endfor %}</div>
 </section>
 {% endif %}
+{% if genre %}{% advertise_strip "games" genre %}{% endif %}
+{% take_part "games" %}
 {% endblock %}

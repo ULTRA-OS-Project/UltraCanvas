@@ -340,7 +340,20 @@ CREATE TABLE IF NOT EXISTS authenticators (
 )""")
 
 
-def _v14_recovery_with_the_key(db: sqlite3.Connection) -> None:
+def _v14_phone_code_failed(db: sqlite3.Connection) -> None:
+    # Whether the last code for the phone number could not be sent. Kept, so
+    # that the owner is told whenever they look, not only at the moment.
+    if "phone_code_failed" not in _columns(db, "recovery"):
+        db.execute("ALTER TABLE recovery ADD COLUMN phone_code_failed INTEGER NOT NULL DEFAULT 0")
+
+
+def _v15_email_link_failed(db: sqlite3.Connection) -> None:
+    # The same for the link that confirms the e-mail address.
+    if "email_link_failed" not in _columns(db, "recovery"):
+        db.execute("ALTER TABLE recovery ADD COLUMN email_link_failed INTEGER NOT NULL DEFAULT 0")
+
+
+def _v16_recovery_with_the_key(db: sqlite3.Connection) -> None:
     # A recovery asked for by a computer that has the ID's key and showed it:
     # it is given leave to be the main device, and no key.
     if "by_key" not in _columns(db, "recoveries"):
@@ -362,7 +375,9 @@ MIGRATIONS: list[Migration] = [
     Migration(11, "a device's name and when it was last online, for its owner (relay 1.12)", _v11_device_names),
     Migration(12, "a device logged out by its owner; what an e-mailed link is about (relay 1.13)", _v12_logouts),
     Migration(13, "the authenticator whose code confirms a logout (relay 1.14)", _v13_logout_authenticators),
-    Migration(14, "a recovery by a computer that has the ID's key (relay 1.17)", _v14_recovery_with_the_key),
+    Migration(14, "whether the phone number's code could not be sent (relay 1.16)", _v14_phone_code_failed),
+    Migration(15, "whether the e-mail address's link could not be sent (relay 1.16)", _v15_email_link_failed),
+    Migration(16, "a recovery by a computer that has the ID's key (relay 1.17)", _v16_recovery_with_the_key),
 ]
 LATEST = MIGRATIONS[-1].version
 

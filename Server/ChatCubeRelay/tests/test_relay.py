@@ -12,8 +12,10 @@ from fastapi.testclient import TestClient
 
 from chatcube_relay import devices, roster
 from chatcube_relay.app import create_app
+import chatcube_relay.app as relay_app
 from chatcube_relay.config import Settings
 from chatcube_relay.identity import login_message, prekey_message, register_message, user_id_for
+from chatcube_relay.notify import Notifier
 from chatcube_relay.store import Store
 
 
@@ -697,11 +699,14 @@ def test_telegram_credentials_come_from_the_environment(monkeypatch):
 
 # ---- confirming the e-mail and phone; account recovery ------------------------
 
+import io
 import json
 import os
 import re
+import threading
 import time as _time
 import urllib.parse
+import urllib.request
 
 from cryptography.hazmat.primitives.serialization import NoEncryption, PrivateFormat
 
@@ -719,7 +724,7 @@ def recovering(tmp_path):
 
 def sent(client, channel: str, to: str, count: int = 1, timeout: float = 5.0) -> list[dict]:
     """The messages to `to` on `channel`, once at least `count` are there
-    (they are sent on a worker thread after the answer)."""
+    (most are sent on a worker thread after the answer)."""
     deadline = _time.time() + timeout
     while True:
         found = []
@@ -832,6 +837,159 @@ def test_the_phone_is_confirmed_by_a_code(recovering):
     assert r.status_code == 200 and r.json()["phone_verified"]
     assert recovering.post("/v1/profile/verify", headers=erin.auth,
                            json={"channel": "phone", "code": code}).status_code == 400
+
+
+def test_a_code_that_could_not_be_sent_is_said(recovering):
+    erin = Person(recovering, "Erin").join()
+    # Nothing can be written where the SMS go: none goes out.
+    recovering.outbox.mkdir()
+    r = recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+49 151 2345 6789"})
+    assert r.status_code == 200 and r.json()["sent"] == [] and r.json()["phone_code_failed"]
+    assert r.json()["phone"] == "+49 151 2345 6789"             # saved all the same
+    # Said whenever the owner looks, not only then.
+    assert recovering.get("/v1/profile", headers=erin.auth).json()["phone_code_failed"]
+    r = recovering.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "phone"})
+    assert r.status_code == 503 and r.json()["error"] == "not_sent"
+    assert "could not be sent" in r.json()["error_description"]
+    # What else is saved leaves it as it is.
+    assert recovering.put("/v1/profile", headers=erin.auth, json={"display_name": "Erin K."}).json()["phone_code_failed"]
+    # Sent again once it can be: a code to type.
+    recovering.outbox.rmdir()
+    r = recovering.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "phone"})
+    assert r.status_code == 200 and r.json()["sent"] == ["phone"] and not r.json()["phone_code_failed"]
+    code = code_in(sent(recovering, "phone", "+4915123456789")[-1])
+    r = recovering.post("/v1/profile/verify", headers=erin.auth, json={"channel": "phone", "code": code})
+    assert r.json()["phone_verified"] and not r.json()["phone_code_failed"]
+
+
+def test_a_link_that_could_not_be_sent_is_said(recovering):
+    erin = Person(recovering, "Erin").join()
+    recovering.outbox.mkdir()                                   # nothing can be written there: no e-mail goes out
+    r = recovering.put("/v1/profile", headers=erin.auth, json={"email": "erin@example.org"})
+    assert r.status_code == 200 and r.json()["sent"] == [] and r.json()["email_link_failed"]
+    assert r.json()["email"] == "erin@example.org"              # saved all the same
+    assert not r.json()["phone_code_failed"]                    # there is no number
+    assert recovering.get("/v1/profile", headers=erin.auth).json()["email_link_failed"]
+    r = recovering.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "email"})
+    assert r.status_code == 503 and r.json()["error"] == "not_sent"
+    assert "e-mail" in r.json()["error_description"] and "could not be sent" in r.json()["error_description"]
+    # Sent again once it can be: a link to open.
+    recovering.outbox.rmdir()
+    r = recovering.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "email"})
+    assert r.status_code == 200 and r.json()["sent"] == ["email"] and not r.json()["email_link_failed"]
+    link = link_in(sent(recovering, "email", "erin@example.org")[-1])
+    assert recovering.get(link).status_code == 200
+    r = recovering.get("/v1/profile", headers=erin.auth)
+    assert r.json()["email_verified"] and not r.json()["email_link_failed"]
+
+
+def test_link_and_code_are_waited_for_together(recovering, monkeypatch):
+    both = threading.Barrier(2, timeout=5)                      # broken unless the two are under way at once
+
+    def slow(self, to, *text):
+        both.wait()
+        return "@" not in to
+
+    monkeypatch.setattr(Notifier, "send_email", slow)
+    monkeypatch.setattr(Notifier, "send_sms", slow)
+    erin = Person(recovering, "Erin").join()
+    r = recovering.put("/v1/profile", headers=erin.auth, json={"email": "erin@example.org", "phone": "+4915123456789"})
+    assert r.json()["sent"] == ["phone"] and r.json()["email_link_failed"] and not r.json()["phone_code_failed"]
+
+
+def test_a_slow_mail_server_is_no_failure_until_it_is_one(recovering, monkeypatch):
+    # Not answered for longer than the relay waits: on its way, as far as
+    # anyone knows. How it ends is kept - of the newest link alone.
+    monkeypatch.setattr(relay_app, "SEND_WAIT_SECONDS", 0.05)
+    ends = []
+
+    def slow(self, to, subject, text):
+        n = len(ends)
+        ends.append(threading.Event())
+        ends[n].wait(5)
+        return n == 1                                           # the second alone goes out
+
+    monkeypatch.setattr(Notifier, "send_email", slow)
+    erin = Person(recovering, "Erin").join()
+
+    def failed():
+        return recovering.get("/v1/profile", headers=erin.auth).json()["email_link_failed"]
+
+    def again():
+        return recovering.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "email"})
+
+    def settles(to):
+        for _ in range(100):
+            if failed() is to:
+                return True
+            _time.sleep(0.02)
+        return False
+
+    r = recovering.put("/v1/profile", headers=erin.auth, json={"email": "erin@example.org"})
+    assert r.json()["sent"] == ["email"] and not r.json()["email_link_failed"]
+    assert again().status_code == 200                           # a second, while the first is under way
+    ends[1].set()
+    _time.sleep(0.1)
+    ends[0].set()                                               # the first fails after it: nobody waits for that one
+    _time.sleep(0.2)
+    assert not failed()
+    assert again().status_code == 200
+    ends[2].set()
+    assert settles(True)
+
+
+def test_what_is_kept_of_a_code_is_about_the_number_there_now(recovering):
+    erin = Person(recovering, "Erin").join()
+    recovering.outbox.mkdir()
+    assert recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+4915123456789"}).json()["phone_code_failed"]
+    recovering.outbox.rmdir()
+    r = recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+4915100000000"})
+    assert r.json()["sent"] == ["phone"] and not r.json()["phone_code_failed"]
+    # The answer about the number before comes late: it says nothing about this one.
+    store = recovering.app.state.store
+    store.note_confirmation(erin.user_id, "phone", "+4915123456789", sent=False)
+    assert not store.get_contacts(erin.user_id).phone_code_failed
+    # The same for an address: a new one starts anew.
+    store.set_contacts(erin.user_id, "erin@example.org", None)
+    store.note_confirmation(erin.user_id, "email", "erin@example.org", sent=False)
+    assert store.get_contacts(erin.user_id).email_link_failed
+    store.set_contacts(erin.user_id, "erin@example.com", None)
+    store.note_confirmation(erin.user_id, "email", "erin@example.org", sent=False)
+    assert not store.get_contacts(erin.user_id).email_link_failed
+    # No number, nothing that failed.
+    recovering.outbox.unlink()
+    recovering.outbox.mkdir()
+    assert recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+4915111111111"}).json()["phone_code_failed"]
+    assert not recovering.put("/v1/profile", headers=erin.auth, json={"phone": ""}).json()["phone_code_failed"]
+
+
+def test_what_budgetsms_refuses_reaches_the_owner(tmp_path, monkeypatch):
+    waited = []
+
+    def refuses(url, timeout):
+        waited.append(timeout)
+        return io.BytesIO(b"ERR 1001")
+
+    monkeypatch.setattr(urllib.request, "urlopen", refuses)
+    settings = Settings(database=str(tmp_path / "relay.sqlite3"), sms="budgetsms", budgetsms_username="u",
+                        budgetsms_userid="1", budgetsms_handle="h")
+    with TestClient(create_app(settings)) as c:
+        erin = Person(c, "Erin").join()
+        r = c.put("/v1/profile", headers=erin.auth, json={"phone": "+4915123456789"})
+        assert r.json()["phone_codes_available"] and r.json()["phone_code_failed"] and r.json()["sent"] == []
+        # The reason is the operator's, in the log.
+        r = c.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "phone"})
+        assert r.json()["error"] == "not_sent" and "credit" not in r.text and "1001" not in r.text
+    assert waited and max(waited) < 30                          # ChatCube waits 30 seconds for an answer
+
+
+def test_a_relay_without_sms_says_that_and_not_that_one_failed(tmp_path):
+    with TestClient(create_app(Settings(database=str(tmp_path / "relay.sqlite3")))) as c:
+        erin = Person(c, "Erin").join()
+        r = c.put("/v1/profile", headers=erin.auth, json={"phone": "+4915123456789"})
+        assert not r.json()["phone_codes_available"] and not r.json()["phone_code_failed"]
+        r = c.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "phone"})
+        assert r.status_code == 503 and r.json()["error"] == "not_configured"
 
 
 def test_recovery_by_the_e_mailed_link_hands_the_key_back(recovering):

@@ -1,3 +1,10 @@
+#### 2026-12-28 *0.17.0*
+- **Settings > Tab style:** six looks for the tabs of the open files, each shown
+  by an example - a line below the open tab (as until now, on a strip that sets
+  it apart more), a line above it, a filled or an outlined capsule, boxes,
+  rounded tabs. A pick shows at once; *Restore defaults* brings the line back.
+- The Settings window is a little taller, so that all of them are in view.
+
 #### 2026-12-27 *0.16.0*
 - **A space in the wrong place is corrected as you type.** "mor eintelligent"
   becomes "more intelligent", "t he" "the" and "ofthe" "of the", in documents and

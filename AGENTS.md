@@ -7,23 +7,49 @@ Human-oriented docs start at [README.md](README.md).
 ## What this repository is
 
 UltraCanvas is a modular, cross-platform **C++20 UI and rendering framework**
-(Windows, Linux, macOS, WebAssembly, ULTRA OS) plus sibling modules:
+(Windows, Linux, macOS, WebAssembly, ULTRA OS) plus sibling modules. Each
+module gives every application one API for one service; the § is its entry
+in the registry, [`Masterfile_modules.md`](Masterfile_modules.md):
 
-| Module | Purpose | Where |
+| § | Module | Purpose | Where |
+|---|---|---|---|
+| 1 | UltraCanvas | UI widgets, layout, rendering, events, and the framework services and plug-ins below | `UltraCanvas/{include,core,libspecific,OS/<Platform>,Plugins}` |
+| 2 | UltraAI | Provider-agnostic AI capabilities (LLM, STT, TTS, vision, image/video/music gen, translation, agents, batches, local models, the Ultra AI Pool) | `UltraAI/`, `Docs/Modules/UltraAI` |
+| 3 | FileLoader | Universal file load/save/convert facade - every file a user loads or saves | `Docs/Modules/FileLoader` |
+| 4 | UltraNet | Networking (HTTP, WebSocket, FTP, TCP/UDP, TLS, DNS, OAuth2, proxies) and protocol plug-ins | `UltraCanvas/core/UltraNet`, `Docs/Modules/UltraNet` |
+| 5 | UltraDatabase | Named connections over SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, MongoDB | `UltraCanvas/{include,core}/UltraDatabase`, `Docs/Modules/UltraDatabase` |
+| 6 | UltraWin | Windows applications on Linux as native windows (Wine, QEMU/KVM) | `UltraCanvas/{include,core}/UltraWin`, `Docs/Modules/UltraWin` |
+| 7 | UltraCrypt | Hashing, AEAD, signatures, key derivation, random, X.509/CMS, one-time passwords | `UltraCanvas/{include,core}/UltraCrypt`, `Docs/Modules/UltraCrypt` |
+| 8 | UltraVault | Credential and secret storage | `UltraCanvas/{include,core}/UltraVault`, `Docs/Modules/UltraVault` |
+| 9 | VirtualFS | Virtual filesystem: archives as folders, compression, RAM discs | `VirtualFS/` |
+| 10 | UltraCloud | Cloud storage accounts and share links | `UltraCloud/`, `Docs/Modules/UltraCloud` |
+| 11 | UltraAndroid | Android applications on Linux as native windows (specified, not built) | `Docs/Research/UltraAndroidDesignProposal.md` |
+| 12 | UltraMessage | Messages between applications, the notification feed, the message centre | `UltraCanvas/{include,core}/UltraMessage`, `Docs/Modules/UltraMessage` |
+| 13 | UltraScript | Scripting language for automating applications (three syntaxes, recorder) | `UltraCanvas/{include,core}/UltraScript`, `Docs/Modules/UltraScript` |
+| 14 | VideoFX | Video probing, frames, trim / effects / joins / export (on FFmpeg) | `VideoFX/`, `Docs/Modules/VideoFX` |
+| 15 | WasmHost | Sandboxed WebAssembly with memory and time limits | `UltraCanvas/{include,core}/WasmHost` |
+| 16 | UltraIM | Instant messaging, every network a provider plug-in | `UltraCanvas/{include,core}/UltraIM`, `Docs/Modules/UltraIM` |
+| 17 | UltraRTC | WebRTC peers, data channels, audio and video calls | `UltraCanvas/{include,core}/UltraRTC`, `Docs/Modules/UltraRTC` |
+| 18 | UltraLocalisation | Every application's text in the person's language (`Tr`) | `UltraCanvas/{include,core}/UltraLocalisation`, `Docs/Modules/UltraLocalisation` |
+| 19 | UltraSite | Static websites and documentation sites (HTML + JavaScript) | `UltraSite/`, `Docs/Modules/UltraSite` |
+| 20 | AudioFX | Effects on decoded sound: dynamics, loudness, filters, equalisers, noise reduction, echo, reverb, modulation, speed, time stretch | `UltraCanvas/{include,core}/AudioFX`, `Docs/Modules/AudioFX` |
+| 21 | PixelFX | Bitmap processing and analysis (on libvips) | `UltraCanvas/{PixelFX,include/PixelFX}`, `Docs/Modules/PixelFX` |
+| 22 | IODeviceManager | Scanners, cameras and printers, local and on the network | `UltraCanvas/{include,core}/IODeviceManager`, `Docs/Modules/IODeviceManager` |
+| 23 | SmartHome | Smart-home devices (Matter, Thread, Zigbee, Z-Wave, KNX), rooms, scenes, automations, widgets | `SmartHome/`, `Docs/Modules/Smarthome` |
+
+**Inside UltraCanvas (§1), not modules of their own - and just as available
+to an application.** Look here before writing any of it yourself:
+
+| Part | What it gives an application | Where to look |
 |---|---|---|
-| UltraCanvas | UI widgets, layout, rendering, events | `UltraCanvas/{include,core,libspecific,OS/<Platform>,Plugins}` |
-| UltraAI | Provider-agnostic AI capabilities (LLM, STT, TTS, image/video/music gen, …) | `UltraAI/` |
-| UltraNet | Networking (HTTP, WebSocket, FTP, TCP/UDP, TLS, DNS) | `UltraCanvas/core/UltraNet`, `Docs/Modules/UltraNet` |
-| NetworkMonitor | System-wide socket table with the owning process (not UltraNet: observes other processes) | `UltraCanvas/{include,core}/NetworkMonitor`, `Docs/Modules/NetworkMonitor` |
-| FileLoader | Universal file load/save/convert facade | `Docs/Modules/FileLoader` |
-| VirtualFS | Virtual filesystem and compression | `VirtualFS/` |
-| AudioFX | Effects on decoded sound: dynamics, loudness, filters, equalisers, noise reduction, echo, reverb, modulation, speed, time stretch | `UltraCanvas/{include,core}/AudioFX`, `Docs/Modules/AudioFX` |
-| VideoFX | Video probing, frames, trim / effects / joins / export (on FFmpeg) | `VideoFX/`, `Docs/Modules/VideoFX` |
-| File-type plugins | Charts, diagrams, vector, documents, video, … | `UltraCanvas/Plugins/` |
+| Plug-ins | Elements: charts (line, bar, pie, financial, Gantt, ...), diagrams (flow, UML, ER, mind map, Sankey, ...), barcodes, QR codes, LaTeX and maths, Markdown, timeline, PDF view, ready-made widgets (album, slideshow, media viewer, ...). Formats: documents (PDF, DOCX/DOC/ODT, EPUB/FB2/MOBI, LaTeX), vector (SVG, AI, EPS, CDR, XAR, DXF, DWG, EMF/WMF, ODG), 3D models (OBJ, STL, FBX, STEP, ...), WebM; text recognition (OCR); raster-to-vector tracing. Also the providers of UltraNet, UltraIM and UltraMessage | registry §1 *Plug-ins section* (every folder of `UltraCanvas/Plugins/`); elements in `Docs/UltraCanvas/UltraCanvasUIElements.md` (*Charts, diagrams and codes*); formats only through FileLoader (§3) |
+| NetworkMonitor | The system's socket table with the process behind every connection (not UltraNet: observes other processes) | registry §1 *NetworkMonitor section*, `Docs/Modules/NetworkMonitor` |
+| Framework services | DataFormats (JSON, vector documents and geometry), HTMLReader, raster editing, hardware information, spell checking, printing, and the rest of §1 | registry §1, `Docs/UltraCanvas/` |
 
-The authoritative module registry — purpose and public function surface of
-every module — is [`Masterfile_modules.md`](Masterfile_modules.md). Read it
-before adding cross-module code.
+The registry - purpose and public function surface of every module, and in
+§1 of the framework's own services and plug-ins - is authoritative. Read it
+before adding cross-module code. A one-page summary of the modules is
+[`Docs/Modules/ModuleOverview.md`](Docs/Modules/ModuleOverview.md).
 
 ## Documentation map (read before using a component)
 
@@ -1061,7 +1087,11 @@ and never introduce a new literal copy of one:
   It also tags its commit `v<version>` for the release: hours later, when the
   build has ended, GitHub may refuse to (403, see *Tag the version* in the
   workflow). So a tag without a release is a version whose build failed or is
-  still going; "released" is what has a GitHub release.
+  still going, or an old one: `release-prune.yml`
+  (`scripts/prune_releases.py`) deletes every release but those of the newest
+  five versions and the newest two `x.y.0`, and leaves the tags. A release
+  whose files something downloads needs a tag that is not a bare
+  `v<x>.<y>.<z>` (`translation-models-r1`), or it is deleted with them.
   The next version keeps each file's own habit: the component that changed
   between its two latest releases is bumped (UltraFiler 1.88.0 → 1.89.0,
   UltraPaint 0.2.28 → 0.2.29, Texter 1.69 → 1.70, the framework a patch).

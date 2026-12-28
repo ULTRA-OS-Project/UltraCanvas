@@ -75,8 +75,11 @@ def publisher_of(user) -> Publisher | None:
 @transaction.atomic
 def apply_for_publisher(user, publisher: Publisher) -> Publisher:
     """A person's application: the publisher waits for the operator, the
-    person is its owner, and the terms in force are accepted with it."""
-    if publisher_of(user):
+    person is its owner, and the terms in force are accepted with it. An
+    advertiser without a shop applies with the account it has - its
+    advertisements and its balance stay where they are."""
+    before = publisher_of(user)
+    if before and not (before.advertiser_only and before.pk == publisher.pk):
         raise Refused("This account already has a publisher.")
     terms = TermsVersion.current()
     publisher.state = Publisher.APPLIED
@@ -85,7 +88,8 @@ def apply_for_publisher(user, publisher: Publisher) -> Publisher:
         publisher.terms_accepted_at = timezone.now()
         publisher.terms_accepted_by = user
     publisher.save()
-    PublisherMember.objects.create(publisher=publisher, user=user, role=PublisherMember.OWNER)
+    if before is None:
+        PublisherMember.objects.create(publisher=publisher, user=user, role=PublisherMember.OWNER)
     audit(user, "publisher.apply", "publisher", publisher.slug, name=publisher.name, terms=publisher.terms_version)
     return publisher
 
@@ -121,6 +125,13 @@ def decide_publisher(publisher: Publisher, actor, action: str, message: str = ""
     if needs_message and not message.strip():
         raise Refused("Say why: the publisher reads it.")
     before = publisher.state
+    if publisher.advertiser_only:
+        # An advertiser that applied to publish: accepted, it is a publisher
+        # like any other; refused, it is the advertiser it was.
+        if action == "approve":
+            publisher.advertiser_only = False
+        elif action == "reject":
+            after = Publisher.APPROVED
     publisher.state = after
     publisher.decision_message = message.strip()
     publisher.decided_by = actor
@@ -129,6 +140,8 @@ def decide_publisher(publisher: Publisher, actor, action: str, message: str = ""
     audit(actor, f"publisher.{action}", "publisher", publisher.slug, before=before, after=after, message=message.strip())
     subjects = {"approve": "your publisher account is approved", "reject": "your publisher application was not accepted",
                 "suspend": "your publisher account is suspended", "reinstate": "your publisher account is reinstated"}
+    if publisher.advertiser_only and action in ("suspend", "reinstate"):
+        subjects[action] = subjects[action].replace("publisher", "advertiser's")
     notify(publisher, subjects[action], message.strip() or f"{publisher.name}: {subjects[action]}.")
     republish(actor)
     return publisher

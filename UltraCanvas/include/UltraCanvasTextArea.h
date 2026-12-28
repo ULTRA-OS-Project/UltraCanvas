@@ -1,5 +1,7 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.31.1 - lineLayoutsWidth (was tablesLaidOutWidth): every line, not only a table, is laid out
+//                  again when the area has another width than it was laid out for
 // Version: 3.31.0 - Markdown task lists show real checkboxes that a click ticks (ToggleMarkdownCheckbox,
 //                  MarkdownHybridStyle::checkbox...); ToggleMarkdownInlineFormat /
 //                  HasMarkdownInlineFormat: bold, italic, strike-through, super- and subscript of the
@@ -70,7 +72,7 @@
 // Version: 3.9.2 - SetCursorPosition(pos, true) extends the selection from its anchor
 //                 (the flag was ignored); GetCursorPosition() is const
 // Version: 3.9.1 - TextAreaStyle: scrollbarWidth, scrollbarCornerRadius, scrollbarThumbInset
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -1291,6 +1293,9 @@ namespace UltraCanvas {
         // Helper methods - updated for UTF-8 support
         int GetPositionFromLineColumn(int line, int graphemeColumn) const;
         void CalculateVisibleArea();
+        // Works out the visible area and the lines laid out in it, until the
+        // width the lines have is the one the scrollbar leaves them.
+        void FitLinesToVisibleArea(IRenderContext* ctx);
         int CalculateLineNumbersWidth(IRenderContext* ctx);
         void RebuildText();
         const TokenStyle& GetStyleForTokenType(TokenType type) const;
@@ -1395,10 +1400,16 @@ namespace UltraCanvas {
         // collected; if the total fits the available width the leftover is distributed evenly,
         // otherwise columns shrink proportionally. Row heights are re-measured after rewrap.
         void NormalizeTableGroupWidths(int startLine, int endLine);
-        // The visible width the tables were last sized to; -1 when there are
-        // none. Render lays the lines out again when the visible area turns
-        // out wider or narrower than that (see Render).
-        float tablesLaidOutWidth = -1.0f;
+        // The visible width the lines in lineLayouts were laid out for; -1
+        // before the first time. UpdateLineLayouts builds them all again when
+        // the area has another width by now.
+        float lineLayoutsWidth = -1.0f;
+        // Whether a line's layout depends on the visible width: it wraps at it,
+        // or it is Markdown, whose tables, rules, code blocks and pictures are
+        // as wide as the area with or without word wrap.
+        bool LinesAreAsWideAsTheArea() const {
+            return wordWrap || editingMode == TextAreaEditingMode::MarkdownHybrid;
+        }
 
         // Inline markdown run (produced by ParseInlineMarkdownRuns) — byte offsets are within the
         // *visible* (markup-stripped) text, not the raw line.

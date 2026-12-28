@@ -1,0 +1,8 @@
+{% load portal_pictures %}<{% if href %}a href="{{ href }}" rel="nofollow sponsored noopener"{% else %}div{% endif %} class="card direct-card"{% if preview %} data-ad-preview{% endif %}>
+  <span class="direct-picture">{% if ad.image %}{% picture ad.picture "(min-width: 1400px) 320px, (min-width: 768px) 50vw, 100vw" %}{% elif preview %}<span>Your picture, 1200 x 440</span>{% endif %}</span>
+  <span class="direct-words">
+    <span class="name"{% if preview %} data-preview="headline"{% endif %}>{{ ad.headline|default:"Your headline" }}</span>
+    <span class="line"{% if preview %} data-preview="text"{% endif %}>{{ ad.text|default:"One line about it" }}</span>
+    <span class="direct-domain"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5H5v14h14v-4"/><path d="M13 5h6v6"/><path d="M19 5l-9 9"/></svg><span{% if preview %} data-preview="link"{% endif %}>{{ ad.domain|default:"example.com" }}</span></span>
+  </span>
+</{% if href %}a{% else %}div{% endif %}>
