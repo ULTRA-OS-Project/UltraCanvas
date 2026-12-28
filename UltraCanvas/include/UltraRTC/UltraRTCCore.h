@@ -108,11 +108,12 @@ bool           UltraRtc_IsTrackOpen(UltraRtcHandle track);
 // and camera that was started with "" is closed and opened on the new
 // choice, so a call in progress goes on with it - also one whose Start
 // failed, or that was lost at an earlier choice, for as long as it was not
-// stopped; the same choice set again tries just these. Where neither the choice nor the default opens, the device
-// before goes on. The answer says what became of each. Kept before
-// UltraRtc_Initialize and across UltraRtc_Shutdown; in a build without an
-// engine the choice is kept and nothing else happens. Any thread; it waits
-// for the devices it opens.
+// stopped. The same choice set again tries just these once more, and a
+// device that went silent when it was unplugged. Where neither the choice
+// nor the default opens, the device before goes on. The answer says what
+// became of each. Kept before UltraRtc_Initialize and across
+// UltraRtc_Shutdown; in a build without an engine the choice is kept and
+// nothing else happens. Any thread; it waits for the devices it opens.
 UltraRtcDevicesMoved UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices);
 UltraRtcDevices      UltraRtc_GetPreferredDevices();
 

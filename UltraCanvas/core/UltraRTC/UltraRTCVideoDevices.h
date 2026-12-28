@@ -2,7 +2,7 @@
 // UltraRTC - the camera of a video call (internal). The engine reaches the
 // camera only through this, so the device code - the framework's own video
 // capture - stays in one file.
-// Version: 0.2.0 - FindCamera: the id a camera has now, by its name
+// Version: 0.2.0 - FindCamera: the id a camera has now, by its name; Alive: whether it still delivers
 // Version: 0.1.0
 // Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
@@ -19,6 +19,8 @@ class CameraCapture {
 public:
     virtual ~CameraCapture() = default;
     virtual void Stop() = 0;
+    // Whether pictures still arrive: they stop when the camera is unplugged.
+    virtual bool Alive() const = 0;
 };
 
 // A captured picture, 8 bits per channel, on the capture backend's thread;

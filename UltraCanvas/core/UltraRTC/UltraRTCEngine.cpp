@@ -1268,8 +1268,9 @@ UltraRtcDevicesMoved UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices
         Preferred().devices = devices;
     }
     // The devices in use that follow a preference that changed move to the
-    // new one, and a track that wanted one and got none is given it - or
-    // tried again, with the same preference: it may be plugged in by now.
+    // new one, and a track that wanted one and got none is given it. With the
+    // same preference a track whose device is missing, or went silent when it
+    // was unplugged, is tried again: it may be plugged in by now.
     std::vector<std::shared_ptr<AudioMedia>> audios;
     std::vector<std::shared_ptr<VideoMedia>> videos;
     {
@@ -1282,7 +1283,7 @@ UltraRtcDevicesMoved UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices
     for (const auto& audio : audios) {
         std::lock_guard<std::mutex> lock(audio->deviceMutex);
         const bool had = audio->microphone != nullptr;
-        if (!audio->microphoneFollows || (had && before.microphone == devices.microphone)) continue;
+        if (!audio->microphoneFollows || (had && before.microphone == devices.microphone && audio->microphone->Alive())) continue;
         // The old one first: two captures at once would send every sound twice.
         if (had) audio->microphone->Stop();
         audio->microphone.reset();
@@ -1299,7 +1300,7 @@ UltraRtcDevicesMoved UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices
     for (const auto& audio : audios) {
         {
             std::lock_guard<std::mutex> lock(audio->receiveMutex);
-            if (!audio->speakerFollows || (audio->speaker && before.speaker == devices.speaker)) continue;
+            if (!audio->speakerFollows || (audio->speaker && before.speaker == devices.speaker && audio->speaker->Alive())) continue;
         }
         // Opened outside the lock - the receiving thread plays on meanwhile -
         // and put in place only if playback is still wanted by then.
@@ -1338,7 +1339,7 @@ UltraRtcDevicesMoved UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices
     for (const auto& video : videos) {
         std::lock_guard<std::mutex> lock(video->deviceMutex);
         const bool had = video->camera != nullptr;
-        if (!video->cameraFollows || (had && before.camera == devices.camera)) continue;
+        if (!video->cameraFollows || (had && before.camera == devices.camera && video->camera->Alive())) continue;
         if (had) video->camera->Stop();
         video->camera.reset();
         UltraRtcDeviceMove move;

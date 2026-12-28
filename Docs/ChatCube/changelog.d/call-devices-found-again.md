@@ -13,4 +13,5 @@
 - **A call that began without a microphone can be given one.** When no
   microphone, speaker or camera opened at the start of a call, choosing a
   working one in Settings did nothing until the next call. It is used at once
-  now, and *Look for devices again* tries once more what is missing.
+  now, and *Look for devices again* tries once more what is missing - also a
+  headset that was unplugged during the call and is back.

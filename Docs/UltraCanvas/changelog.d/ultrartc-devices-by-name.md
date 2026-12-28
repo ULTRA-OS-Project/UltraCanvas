@@ -7,5 +7,6 @@
   microphone, the speaker and the camera whether the one in use moved, fell
   back to the default, was kept because neither opened, or was lost. A track
   whose Start call failed, or that lost its device, is given one at the next
-  choice, or when the same one is set again and is there by now; it was
-  forgotten, and stayed without for the rest of the call.
+  choice, or when the same one is set again and is there by now - so is one
+  whose device went silent because it was unplugged; it was forgotten, and
+  stayed without for the rest of the call.
