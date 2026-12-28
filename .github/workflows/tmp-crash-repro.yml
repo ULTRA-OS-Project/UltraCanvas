@@ -4,7 +4,7 @@ name: tmp crash repro
 on:
   push:
     branches: ['claude/crash-fixes-*']
-    paths: ['.github/workflows/tmp-crash-repro.yml', 'tmp-repro/loading.cpp']
+    paths: ['.github/workflows/tmp-crash-repro.yml', 'tmp-repro/**']
 jobs:
   repro:
     runs-on: ${{ matrix.os }}
@@ -35,8 +35,26 @@ jobs:
           L="-lole32 -lshell32 -luuid"
           c++ $I -static -o new.exe Tests/CrashReporterTest.cpp $D $L
           c++ $I -static -o new_loading.exe tmp-repro/loading.cpp $D $L
+          c++ $I -static -o probe.exe tmp-repro/probe.cpp
           c++ $I -static -o old.exe Tests/CrashReporterTest.cpp UltraCanvas/OS/MSWindows/old.cpp $L
           c++ $I -static -o old_loading.exe tmp-repro/loading.cpp UltraCanvas/OS/MSWindows/old.cpp $L
+      - name: Probe
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          $dbg = "C:\Program Files (x86)\Windows Kits\10\Debuggers\$arch\cdb.exe"
+          foreach ($busy in 0,1) { foreach ($v in 0,1,2,3,4,5) {
+            Write-Host "PROBE variant $v busy $busy"
+            $p = Start-Process "$PWD\probe.exe" -ArgumentList $v,$busy -PassThru -NoNewWindow -RedirectStandardOutput "$PWD\p.txt"
+            $ended = $p.WaitForExit(8000)
+            Get-Content "$PWD\p.txt" | Out-Host
+            if ($ended) { Write-Host "  exit $($p.ExitCode)" } else {
+              Write-Host "  WAITS"
+              & $dbg -pv -p $p.Id -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '~*k 25;qd' 2>&1 | Where-Object { $_ -match '!|Id:' -and $_ -notmatch 'NatVis' } | Select-Object -First 60 | Out-Host
+              $p.Kill()
+            }
+          } }
       - name: Can a debugger read the dumps
         continue-on-error: true
         shell: pwsh
