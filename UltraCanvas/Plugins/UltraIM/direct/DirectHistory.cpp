@@ -1,13 +1,15 @@
 // Plugins/UltraIM/direct/DirectHistory.cpp
 // ChatCube Direct - the history from one of the owner's devices to another:
 // how a conversation and a message are written for the way (DirectHistory.h)
+// Version: 0.3.0 - where a large file is stored
 // Version: 0.2.0 - a sender is a person's ID, a file's id what a sender makes: or the message is not taken
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectHistory.h"
 
+#include "DirectCloudFiles.h"
 #include "DirectCrypto.h"
 #include "DirectShared.h"
 
@@ -75,6 +77,7 @@ JSONValue HistoryRecordToJson(const HistoryRecord& record, const std::string& pr
     if (!record.fileHash.empty()) file.Set("sha", JSONValue(record.fileHash));
     if (!preview.empty() && preview.size() <= kHistoryPreviewLimit)
         file.Set("preview", JSONValue(Base64(std::vector<uint8_t>(preview.begin(), preview.end()))));
+    if (!record.cloud.share.empty()) file.Set("cloud", CloudToJson(record.cloud));
     o.Set("file", file);
     return o;
 }
@@ -151,6 +154,8 @@ bool HistoryRecordFromJson(const JSONValue& json, const std::string& conversatio
             if (bytes.empty() || bytes.size() > kHistoryPreviewLimit) return false;
             preview.assign(bytes.begin(), bytes.end());
         }
+        StoredCloudFile cloud;
+        if (!a.remoteUrl.empty() && CloudFromJson(file["cloud"], a.fileSizeBytes, cloud)) record.cloud = cloud;
     } else if (m.type != UltraIMMessageType::Text) {
         return false;                           // a picture, a file ... of nothing
     }

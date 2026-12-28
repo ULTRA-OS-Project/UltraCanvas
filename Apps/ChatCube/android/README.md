@@ -24,6 +24,7 @@ back key).
 | Matrix end-to-end encryption | yes, with cargo | no: vodozemac has no Android cross-build yet (`ULTRAIM_MATRIX_E2EE` is off); encrypted rooms say they cannot be read |
 | Video calls | VP8 through FFmpeg | sound only: FFmpeg is not in the Android sysroot |
 | Finding people on the local network | the mDNS plug-in | not yet: it is an UltraNet module, and none is loaded on Android |
+| Files over 64 MB (the ULTRA OS Cloud) | sent and fetched | fetched; sending them is not yet: the sign-in in the browser is to come |
 | One copy at a time | `UltraCanvasSingleInstance` | the activity's `singleTask` launch mode |
 | Microphone, camera | the system asks by itself | asked for at the first recording or call (`HaveMediaPermission`) |
 | Layout | side by side, one column on a narrow window | one column (the compact layout, below 640 logical px wide), with the phone's pages and sheets |

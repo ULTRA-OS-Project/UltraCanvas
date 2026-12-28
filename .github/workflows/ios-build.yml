@@ -101,6 +101,7 @@ on:
       - '.github/workflows/ios-build.yml'
       - 'scripts/ios-bootstrap-sysroot.sh'
       - 'scripts/vcpkg-install.sh'
+      - 'scripts/vcpkg_seed_gnu_sources.py'
       - 'scripts/ios-check-sysroot.sh'
       - 'scripts/ios-check-screenshot.py'
       - 'scripts/ios-sign-app.sh'
