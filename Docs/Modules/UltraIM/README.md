@@ -476,7 +476,13 @@ the owner opened it and approved: `NeedsInput` while not yet (ask again in a
 few seconds), `AuthFailed` once it expired, `Ok` with the account on this
 computer; an ordinary `UltraIM_SignIn` follows. Only the computer that
 started the recovery can finish it. A computer that has an account refuses
-both.
+both - unless it is none of that account's devices (`isNotListedHere`,
+below). There the account's key, which it has, and the link are enough:
+recovery need not have been on, `UltraIMRecoveryChallenge::linkSent` says
+that the link is on its way, and an address that is not the account's
+confirmed one is refused with the reason (ChatCube Direct with relay 1.17.0;
+an older relay sends a link only to an account with recovery on, and leaves
+`linkSent` false).
 
 **One account on several devices.** A provider whose
 `UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the
@@ -515,6 +521,7 @@ spare key).
 | `UltraIM_LeaveDevice(provider, eraseHistory, cb)` | a linked device | it signs itself out. The account is then on it no more - an `AccountGone` event, `errorText` saying why |
 | `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent, `PluginError` that it could not be (nothing changes then). `UltraIMDevice::isLoggedOut` once confirmed. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
 | `UltraIM_LetDeviceBackIn(provider, device, cb)` | the main device | undoes a logout |
+| `UltraIM_StartDeviceLink`, or `UltraIM_StartRecovery` | a device that has the account and is none of its devices, because another one is its main device (`UltraIMDeviceSafety::isNotListedHere`) | is linked, or recovers the account and becomes the main device - keeping its chats, its password and what waits to be sent |
 | `UltraIM_AskBackIn(provider, code, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) - with `code`, at once |
 | `UltraIM_StartLogOutCodeSetup(provider, outOtpAuthUri)` | the main device | a logout is to be confirmed by an authenticator's code instead of the e-mailed link: answers the `otpauth://` link of a new key, to show as a QR code. Nothing changes yet |
 | `UltraIM_FinishLogOutCodeSetup(provider, code, cb)` | the main device | the first code the authenticator shows for it: the service keeps the key from then on and checks the codes |
@@ -595,7 +602,23 @@ public:
                    UltraIMMessagesCallback done) { FetchMessages(conversationId, beforeMessageId, limit, done); },
             search, std::move(onResult));
     }
-    // (the rest of the interface)
+
+    // What every provider has to have:
+    std::string GetProviderId() const override;         // stable: "direct", "matrix", ...
+    std::string GetDisplayName() const override;
+    std::string GetVersion() const override;
+    UltraIMCapabilityFlags GetCapabilities() const override;
+    UltraIMLoginType GetLoginType() const override;
+    UltraIMResult Initialize(const UltraIMConfig& config, UltraIMEventSink sink) override;
+    void Shutdown() override;
+    void SignIn(const UltraIMCredentials& credentials, UltraIMResultCallback onResult) override;
+    void SignOut() override;
+    UltraIMConnectionState GetConnectionState() const override;
+    void FetchConversations(UltraIMConversationsCallback onResult) override;
+    void FetchMessages(const std::string& conversationId, const std::string& beforeMessageId, int limit,
+                       UltraIMMessagesCallback onResult) override;
+    UltraIMResult SendText(const std::string& conversationId, const std::string& text,
+                           const UltraIMSendOptions& options) override;
 };
 ```
 
@@ -1239,6 +1262,11 @@ ends in one program and signalling that is lost where the test wants it - an
 offer that reached nobody, two offers at once, an offer that comes in while
 one is being made here, or while something here keeps asking for a link. It
 needs no relay.
+
+A fifth go of `DirectDeviceTests` is about a computer that has the ID and is
+none of its devices, because another one began the ID's list
+(`DirectDeviceTwinTests`, `go:twin`): it is linked, and the ID is recovered
+on it, and its chats and what was written on it meanwhile stay and go out.
 
 ## Provider: Matrix
 

@@ -82,6 +82,18 @@ int Last();
 """
 
 
+class MigrationsOnBoth(unittest.TestCase):
+    """Which Django applications get migrations from both branches."""
+
+    def test_two_after_the_same_one(self):
+        self.assertEqual(check.migrations_on_both({"P/shops/migrations": {"0003_a"}, "P/store/migrations": {"0010_a"}},
+                                                  {"P/shops/migrations": {"0003_b", "0004_b"}, "P/promote/migrations": {"0006_b"}}),
+                         ["P/shops/migrations"])
+
+    def test_a_branch_built_on_the_other_brings_no_second_one(self):
+        self.assertEqual(check.migrations_on_both({"P/shops/migrations": {"0003_a", "0004_c"}}, {"P/shops/migrations": {"0003_a"}}), [])
+
+
 class ResolvedByRule(unittest.TestCase):
     """Which conflicts scripts/merge_main.py resolves by itself."""
 

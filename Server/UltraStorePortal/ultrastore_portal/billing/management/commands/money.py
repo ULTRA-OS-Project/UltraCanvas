@@ -12,7 +12,9 @@
     money owed                  what no payout has taken yet, by publisher
     money maintain              asks the payment provider again to end every
                                 recurring payment it did not end when the
-                                licence was taken back (a daily timer)
+                                licence was taken back, and makes up the
+                                payouts that waited for new payout details
+                                (a daily timer)
     money provider              the payment provider the store sells through,
                                 and what is wrong with its set-up
 """
@@ -22,7 +24,7 @@ import datetime as dt
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
-from ultrastore_portal.billing import payouts, providers, services, tax
+from ultrastore_portal.billing import paid_to, payouts, providers, services, tax
 from ultrastore_portal.billing.models import VatRate
 from ultrastore_portal.store.models import Publisher
 
@@ -72,6 +74,8 @@ class Command(BaseCommand):
         for payout in made:
             self.stdout.write(f"{payout.pk}\t{payout.publisher.slug}\t{payout.amount} {payout.currency}\tuntil {payout.until}")
         self.stdout.write(f"{len(made)} payout(s) made")
+        for publisher in paid_to.waiting(Publisher):
+            self.stdout.write(f"{publisher.slug}\twaits for {publisher.payouts_from or 'the daily maintenance'}: where the money goes was changed")
 
     def owed(self, **_):
         for publisher in Publisher.objects.order_by("slug"):
@@ -81,6 +85,7 @@ class Command(BaseCommand):
     def maintain(self, **_):
         ended, left = services.end_due()
         self.stdout.write(f"{ended} recurring payment(s) ended, {left} still to be ended")
+        self.stdout.write(f"{len(payouts.make_up())} payout(s) made up")
 
     def provider(self, **_):
         provider = providers.current()

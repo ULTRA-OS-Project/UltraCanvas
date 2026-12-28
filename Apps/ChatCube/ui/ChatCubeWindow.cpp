@@ -1,11 +1,15 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
-// Version: 0.3.74 - sounds: someone calling rings and the caller hears the calling tone until the call is
+// Version: 0.3.75 - sounds: someone calling rings and the caller hears the calling tone until the call is
 //                   answered or over, a call that ended and a message sent are heard too (ChatCubeSounds,
 //                   each event's sound chosen in Settings); someone calling brings the window to the front
 //                   and shows a notification with Accept and Decline while ChatCube is not in front
 //                   (AnnounceCall), a missed call leaves one; the microphone, speaker and camera chosen in
 //                   Settings are the calls' (ApplyCallSettings)
+// Version: 0.3.74 - a device that holds the ID and is not among its devices says so over the chats, with "Link this
+//                   device" and "Recover my ChatCube ID" there: the sign-in page's two ways, which only a
+//                   computer without an ID reached (BringIdHere); such a device recovers its ID also with
+//                   recovery off (UltraIMRecoveryChallenge::linkSent)
 // Version: 0.3.73 - "What do you share?" shows each screen as the monitor or the laptop it is, with its name
 //                   and its size
 // Version: 0.3.72 - the status line says when the e-mail with the address's link, or the SMS with the phone
@@ -1124,6 +1128,16 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     bannerRetry_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
     bannerRetry_->SetOnClick([this]() { SignIn(); });
     banner_->AddChild(bannerRetry_);
+    // Another device is the ID's main one, and this is none of its devices:
+    // trying again changes nothing, one of these does.
+    bannerLink_ = MakeButton("cc-banner-link", Tr("Link this device"), kSidebarWidth - 16 - 24, true);
+    bannerLink_->SetOnClick([this]() { BringIdHere(true); });
+    bannerLink_->SetVisible(false);
+    banner_->AddChild(bannerLink_);
+    bannerRecover_ = MakeButton("cc-banner-recover", Tr("Recover my ChatCube ID"), kSidebarWidth - 16 - 24);
+    bannerRecover_->SetOnClick([this]() { BringIdHere(false); });
+    bannerRecover_->SetVisible(false);
+    banner_->AddChild(bannerRecover_);
     sidebar->AddChild(banner_);
     // Me, New chat, Messengers: the way back (to the chats, or to Me) and the page's name.
     pageHeader_ = MakeRow("cc-page-header", 6);
@@ -2753,14 +2767,19 @@ void ChatCubeWindow::UpdateBanner() {
     // - and what it does about it, on a phone (ApplySidebarPage): that has
     // no status line for it.
     std::string text;
-    if (!ownProblem_.empty()) {
+    const bool notListed = ownNotListed_ && !ownProblem_.empty();
+    if (notListed) {
+        text = NotListedText();
+    } else if (!ownProblem_.empty()) {
         text = TrF("ChatCube is not connected and tries again by itself: {0}", ownProblem_);
     } else {
         const auto own = providerStatus_.find(providerId_);
         if (own != providerStatus_.end() && !own->second.empty() && own->second != Tr("connected"))
             text = TrF("Not connected: {0}", own->second);
     }
-    bannerRetry_->SetVisible(!ownProblem_.empty());
+    bannerRetry_->SetVisible(!ownProblem_.empty() && !notListed);
+    bannerLink_->SetVisible(notListed);
+    bannerRecover_->SetVisible(notListed);
     bannerRetry_->SetDisabled(signingIn_);
     if (bannerText_->GetText() == text) return;
     bannerText_->SetText(text);
@@ -2960,7 +2979,9 @@ void ChatCubeWindow::SetSignInStatus(const std::string& text) {
 void ChatCubeWindow::UpdateSignInForm() {
     // Linking this device to an ID that is on another one, instead of making
     // or recovering one: its name, then the pairing as far as it is.
-    const bool linking = !hasIdentity_ && linkingDevice_;
+    // (Also where an ID is that does not let this device in: BringIdHere.)
+    const bool notListed = hasIdentity_ && ownNotListed_;
+    const bool linking = (!hasIdentity_ || notListed) && linkingDevice_;
     const UltraIMDeviceLinkStep linkStep = linking ? deviceLink_.step : UltraIMDeviceLinkStep::Idle;
     const bool pairing = linkStep == UltraIMDeviceLinkStep::Waiting || linkStep == UltraIMDeviceLinkStep::Compare ||
                          linkStep == UltraIMDeviceLinkStep::Linking;
@@ -2976,7 +2997,7 @@ void ChatCubeWindow::UpdateSignInForm() {
         : linkStep == UltraIMDeviceLinkStep::Linking ? Tr("Linking\xE2\x80\xA6")
         : Tr("On your main device, open Settings > Networks > Devices and choose \"Link a device\". Type this "
              "pairing code there, or scan the QR code."));
-    const bool recovering = !hasIdentity_ && recovering_ && !linking;
+    const bool recovering = (!hasIdentity_ || notListed) && recovering_ && !linking;
     const bool creating = !hasIdentity_ && !recovering_ && !linking;
     const int chosen = protection_->GetSelectedIndex();
     const auto protection = static_cast<UltraIMSignInProtection>(std::clamp(chosen, 0, 3));
@@ -2996,15 +3017,17 @@ void ChatCubeWindow::UpdateSignInForm() {
     unlockPassword_->SetVisible(!hasIdentity_ ? false : unlockStep_ == UltraIMAuthStep::Password);
     unlockCode_->SetVisible(!hasIdentity_ ? false : unlockStep_ == UltraIMAuthStep::Code);
     recoverAddress_->SetVisible(recovering && recoveryId_.empty());
-    recoverToggle_->SetVisible(!hasIdentity_ && !safetyStep && !linking);
+    // The way out of either: making an ID, or - with one here - its chats.
+    const std::string instead = notListed ? Tr("Back to the chats") : Tr("Make a new ChatCube ID instead");
+    recoverToggle_->SetVisible(notListed ? recovering : !hasIdentity_ && !safetyStep && !linking);
     recoverToggle_->SetText(!recovering ? Tr("Recover my ChatCube ID")
-                            : recoveryId_.empty() ? Tr("Make a new ChatCube ID instead")
+                            : recoveryId_.empty() ? instead
                                                   : Tr("Start over - send a new link"));
-    linkToggle_->SetVisible(!hasIdentity_ && !safetyStep && !recovering);
+    linkToggle_->SetVisible(notListed ? linking : !hasIdentity_ && !safetyStep && !recovering);
     linkToggle_->SetText(!linking ? Tr("Link this device to my ChatCube ID")
                          : comparing ? Tr("It shows another number")
                          : pairing ? Tr("Cancel")
-                                   : Tr("Make a new ChatCube ID instead"));
+                                   : instead);
     // While the pairing waits for the main device there is nothing to press.
     signIn_->SetVisible(!(pairing && !comparing));
     if (linking) signIn_->SetText(comparing ? Tr("It shows the same number") : Tr("Show the pairing code"));
@@ -3037,10 +3060,39 @@ void ChatCubeWindow::ToggleRecoveryForm() {
     recovering_ = !recovering_;
     recoveryId_.clear();
     signUpStep_ = 0;                   // making an ID again starts at the name
-    SetSignInStatus(recovering_ ? Tr("Your ID comes back from your relay, if recovery was turned on in Edit profile: "
-                                     "it e-mails a link to your ID's address.")
-                                : std::string());
+    // With the ID here, its key says whose device this is: that takes no
+    // recovery turned on before, and only the owner's yes.
+    SetSignInStatus(!recovering_   ? std::string()
+                    : hasIdentity_ ? Tr("Your relay e-mails a link to your ID's address. Confirm there, and this device "
+                                        "becomes the main device; the other one is signed out.")
+                                   : Tr("Your ID comes back from your relay, if recovery was turned on in Edit "
+                                        "profile: it e-mails a link to your ID's address."));
     UpdateSignInForm();
+    if (hasIdentity_ && !recovering_) ShowChatView();       // "Back to the chats"
+}
+
+std::string ChatCubeWindow::NotListedText() const {
+    return Tr("This device is not connected: another device is your ChatCube ID's main device. Link this one to use "
+              "both, or recover your ID here to make this one the main device instead. Your chats stay on it either "
+              "way.");
+}
+
+void ChatCubeWindow::BringIdHere(bool link) {
+    if (!hasIdentity_ || !ownNotListed_ || signingIn_) return;
+    StopRecoveryPolling();
+    recovering_ = false;
+    linkingDevice_ = false;
+    recoveryId_.clear();
+    deviceLink_ = UltraIMDeviceLink();
+    ShowSignInPage();
+    if (link) return ToggleLinkForm();
+    ToggleRecoveryForm();
+    recoverAddress_->SetFocus(true);
+    // The address the ID has, as this device knows it.
+    if (!Trim(recoverAddress_->GetText()).empty()) return;
+    UltraIM_FetchAccountProfile(providerId_, [this](const UltraIMResult& r, const UltraIMAccountProfile& p) {
+        if (r && recovering_ && Trim(recoverAddress_->GetText()).empty()) recoverAddress_->SetText(p.email);
+    });
 }
 
 void ChatCubeWindow::ToggleLinkForm() {
@@ -3070,6 +3122,7 @@ void ChatCubeWindow::ToggleLinkForm() {
                                    : std::string());
     UpdateSignInForm();
     if (linkingDevice_) linkName_->SetFocus(true);
+    else if (hasIdentity_) ShowChatView();                  // "Back to the chats"
 }
 
 void ChatCubeWindow::LinkThisDevice() {
@@ -3101,7 +3154,7 @@ void ChatCubeWindow::OnDeviceLink(const UltraIMDeviceLink& link) {
         if (settingsWindow_) settingsWindow_->DeviceLinkChanged(link);
         return;
     }
-    if (hasIdentity_ || !linkingDevice_) {
+    if (!linkingDevice_) {
         if (settingsWindow_) settingsWindow_->DeviceLinkChanged(link);
         return;
     }
@@ -3152,6 +3205,7 @@ void ChatCubeWindow::OnAccountGone(const std::string& why) {
     ownOpen_ = false;
     ownOnline_ = false;
     ownProblem_.clear();
+    ownNotListed_ = false;
     unlockStep_ = UltraIMAuthStep::Idle;
     UpdateBanner();
     hasIdentity_ = false;
@@ -3276,12 +3330,18 @@ void ChatCubeWindow::Recover() {
     signIn_->SetDisabled(true);
     SetSignInStatus(Tr("Asking the relay\xE2\x80\xA6"));
     UltraIM_StartRecovery(providerId_, server, address,
-                          [this](const UltraIMResult& r, const UltraIMRecoveryChallenge& challenge) {
+                          [this, address](const UltraIMResult& r, const UltraIMRecoveryChallenge& challenge) {
         signIn_->SetDisabled(false);
+        if (r.code == UltraIMResultCode::PluginError)
+            return SetSignInStatus(Tr("The e-mail could not be sent. Check the address, or try again later."));
         if (!r) return SetSignInStatus(r.message);
         recoveryId_ = challenge.recoveryId;
-        SetSignInStatus(Tr("If that address belongs to an ID with recovery on, a link is on its way to it. Open it "
-                           "and confirm - ChatCube signs in here by itself. (Not there? Look in the spam folder.)"));
+        SetSignInStatus(
+            challenge.linkSent
+                ? TrF("A link is on its way to {0}. Open it and confirm - this device then becomes the main device by "
+                      "itself. (Not there? Look in the spam folder.)", address)
+                : Tr("If that address belongs to an ID with recovery on, a link is on its way to it. Open it "
+                     "and confirm - ChatCube signs in here by itself. (Not there? Look in the spam folder.)"));
         UpdateSignInForm();
         // Asked every few seconds until the link is approved or expires.
         if (auto* app = UltraCanvasApplicationBase::GetCurrent())
@@ -3319,8 +3379,8 @@ void ChatCubeWindow::PollRecovery() {
 
 void ChatCubeWindow::SignIn() {
     if (signingIn_) return;
-    if (!hasIdentity_ && linkingDevice_) return LinkThisDevice();
-    if (!hasIdentity_ && recovering_) return Recover();
+    if (linkingDevice_) return LinkThisDevice();
+    if (recovering_) return Recover();
     UltraIMCredentials credentials;
     credentials.loginType = UltraIMLoginType::KeyPair;
     // The relay is a setting (Networks > Relay), ULTRA OS's own unless
@@ -3460,6 +3520,7 @@ void ChatCubeWindow::OnOwnConnected() {
     ownRetryMs_ = 0;
     ownOpen_ = true;
     ownProblem_.clear();
+    ownNotListed_ = false;
     ShowChatView();
     SetProviderStatus(providerId_, Tr("connected"));
     if (ownOnline_) return;             // its socket opened, again perhaps
@@ -3483,7 +3544,9 @@ void ChatCubeWindow::OnOwnFailed(const std::string& why) {
     ownOpen_ = true;
     ownOnline_ = false;
     ownProblem_ = why;
-    SetProviderStatus(providerId_, TrF("error: {0}", why));     // and the notice (UpdateBanner)
+    // (No error to wait out: the notice says what its owner can do.)
+    ownNotListed_ = UltraIM_GetDeviceSafety(providerId_).isNotListedHere;
+    SetProviderStatus(providerId_, ownNotListed_ ? Tr("signed out") : TrF("error: {0}", why));   // and the notice (UpdateBanner)
     if (!chatView_->IsVisible()) ShowChatsMeanwhile();
     StartOtherNetworks();
     ResumeTelegram();                   // with the keys of its last sign-in
@@ -3491,7 +3554,7 @@ void ChatCubeWindow::OnOwnFailed(const std::string& why) {
 
 void ChatCubeWindow::ScheduleOwnRetry() {
     auto* app = UltraCanvasApplicationBase::GetCurrent();
-    if (!app || ownRetryTimer_) return;
+    if (!app || ownRetryTimer_ || ownNotListed_) return;
     ownRetryMs_ = ownRetryMs_ == 0 ? kOwnRetryFirstMs : std::min(ownRetryMs_ * 2, kOwnRetryLastMs);
     ownRetryTimer_ = app->StartTimer(ownRetryMs_, false, [this](TimerId) {
         ownRetryTimer_ = 0;
@@ -9830,6 +9893,8 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
             UltraIMProviderInfo info;
             if (!UltraIM_GetProviderInfo(providerId_, info) || info.localUserId.empty())
                 return show(Tr("Sign in to ChatCube first."), {}, UltraIMSignInProtection::DeviceKey);
+            // (What it knows of the ID's devices is not the ID's list.)
+            if (ownNotListed_) return show(NotListedText(), {}, UltraIMSignInProtection::DeviceKey);
             UltraIM_FetchDevices(providerId_, [this, show](const UltraIMResult& r, const std::vector<UltraIMDevice>& all) {
                 std::vector<ChatCubeSettingsWindow::Device> devices;
                 for (const UltraIMDevice& d : all)

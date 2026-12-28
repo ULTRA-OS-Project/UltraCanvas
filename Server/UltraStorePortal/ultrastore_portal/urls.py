@@ -34,6 +34,7 @@ from .api import affiliates as referrals
 from .api import billing as buying
 from .api import feedback, operators
 from .api import news as news_api
+from .api import parcels as parcels_api
 from .api import promote as ads
 from .api import recovery as recovery_keys
 from .api import storage as storage_api
@@ -266,6 +267,21 @@ api_patterns = ([
     path("storage/unshare", storage_api.unshare, name="storage_unshare"),
     path("storage/shared", storage_api.shared, name="storage_shared"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
+    path("affiliates/programme", referrals.programme_route(GET=referrals.programme), name="affiliate_programme"),
+    path("affiliates/me", referrals.programme_route(GET=referrals.me, POST=referrals.apply, PUT=referrals.edit), name="affiliate_me"),
+    path("affiliates/me/phone", referrals.programme_route(POST=referrals.send_code), name="affiliate_phone"),
+    path("affiliates/me/phone/confirm", referrals.programme_route(POST=referrals.confirm_code), name="affiliate_phone_confirm"),
+    path("affiliates/me/pause", referrals.programme_route(POST=referrals.pause), name="affiliate_pause"),
+    path("affiliates/me/resume", referrals.programme_route(POST=referrals.resume), name="affiliate_resume"),
+    path("affiliates/me/sanctions/<int:pk>/statement", referrals.programme_route(POST=referrals.statement), name="affiliate_statement"),
+    path("affiliates/me/numbers", referrals.programme_route(GET=referrals.numbers), name="affiliate_numbers"),
+    path("affiliates/me/commissions", referrals.programme_route(GET=referrals.commissions), name="affiliate_commissions"),
+    path("affiliates/me/products", referrals.programme_route(GET=referrals.products), name="affiliate_products"),
+    path("affiliates/me/payouts", referrals.programme_route(GET=referrals.payouts), name="affiliate_payouts"),
+    path("affiliates/me/payouts/<int:pk>", referrals.programme_route(GET=referrals.payout), name="affiliate_payout"),
+    path("affiliates/me/payouts/<int:pk>/csv", referrals.programme_route(GET=referrals.payout_csv), name="affiliate_payout_csv"),
+    path("parcels", parcels_api.parcels, name="parcels"),
+    path("parcels/seen", parcels_api.parcels_seen, name="parcels_seen"),
     path("promote/decide", ads.decide, name="promote_decide"),
     path("promote/events", ads.events, name="promote_events"),
     path("promote/why/<str:token>", ads.why, name="promote_why"),

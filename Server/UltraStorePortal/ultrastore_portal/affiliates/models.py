@@ -2,6 +2,7 @@
 the affiliate, the merchant's boost, a click on an affiliate's link, the
 commission a sale earns, what was paid, and the record of a block or a ban.
 
+Version: 0.30.0 - Commission.awaits_delivery
 Version: 0.13.0 - the rest of phase 3: a ban's settlement (Commission.FORFEITED,
                   Sanction.settled_*); the self-billed credit note of a payout
                   (AffiliatePayout.document_*); paying through Skrill
@@ -27,9 +28,10 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 from django.utils import timezone
 
+from ..billing import parcels
 from ..billing.models import Order, Payment
 from ..store import constants
-from ..store.models import App, Publisher
+from ..store.models import App, PaidTo, Publisher
 
 HANDLE_VALIDATOR = RegexValidator(r"^[A-Za-z0-9._]{3,32}$", "3 to 32 letters, digits, dots or underscores.")
 
@@ -38,7 +40,7 @@ def _token() -> str:
     return secrets.token_urlsafe(18)
 
 
-class AffiliateProfile(models.Model):
+class AffiliateProfile(PaidTo):
     """A person as an affiliate: one profile per account, and per person."""
 
     APPLIED, ACTIVE, PAUSED, BLOCKED, BANNED, CLOSED = "applied", "active", "paused", "blocked", "banned", "closed"
@@ -317,6 +319,12 @@ class Commission(models.Model):
     @property
     def percent_text(self) -> str:
         return format((self.base_percent + self.boost_percent).normalize(), "f")
+
+    @property
+    def awaits_delivery(self) -> bool:
+        """Pending on hardware that is not there yet: the days until it is
+        approved have not begun."""
+        return self.state == self.PENDING and bool(parcels.waits_for(self.order))
 
     @property
     def held(self) -> Decimal:

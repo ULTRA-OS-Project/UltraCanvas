@@ -26,6 +26,7 @@
 // sessions go, and so do the chats when the entry said "erase". A relay
 // alone can lock a device out; it cannot make one forget anything.
 //
+// Version: 0.4.2 - GetDeviceSafety: isNotListedHere
 // Version: 0.4.1 - a link that could not be e-mailed is an error of its own (PluginError; relay 1.16.1)
 // Version: 0.4.0 - what left by an older list of devices goes to those that were linked by then as well
 //                  (NoteLeftBy, SendLate)
@@ -114,7 +115,11 @@ UltraIMDeviceSafety DirectProvider::GetDeviceSafety() const {
     UltraIMDeviceSafety safety;
     if (!identity_.IsKnown()) return safety;
     safety.isLinkedDevice = IsLinkedDevice();
-    safety.isMainDevice = !safety.isLinkedDevice && GetOwnDevices().mainDevice == GetDeviceId();
+    safety.isNotListedHere = mainElsewhere_;
+    // (By a list it began on its own, a device that is not on the ID's would
+    // be the main one.)
+    safety.isMainDevice = !safety.isLinkedDevice && !safety.isNotListedHere &&
+                          GetOwnDevices().mainDevice == GetDeviceId();
     safety.isLoggedOutHere = loggedOutHere_;
     std::string copy;
     {
@@ -910,6 +915,7 @@ void DirectProvider::ForgetIdentityNow(bool erase, bool keepSpare) {
     }
     logoutOffered_ = false;
     loggedOutHere_ = false;
+    mainElsewhere_ = false;
     for (const char* key : {"device_name", "device_name_sent", "spare_device", "spare_pending"})
         start_.Set(key, std::string());
     start_.Set("signin_code", "0");

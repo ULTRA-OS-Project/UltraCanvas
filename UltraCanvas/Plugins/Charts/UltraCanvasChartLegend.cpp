@@ -6,6 +6,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasChartLegend.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasRenderContext.h"
 #include <algorithm>
 #include <cstdio>
@@ -50,28 +51,19 @@ namespace UltraCanvas {
 // INTERVAL FORMATTING
 // =============================================================================
 
-    static std::string FormatNumber(double v, int decimals) {
-        char buf[64];
-        std::snprintf(buf, sizeof(buf), "%.*f", decimals, v);
-        return std::string(buf);
-    }
-
-    static std::string DefaultLegendNumber(double v) {
-        char buf[48];
-        std::snprintf(buf, sizeof(buf), "%g", v);
-        return std::string(buf);
-    }
+    static std::string DefaultLegendNumber(double v) { return ChartNumberShort(v); }
 
     std::string FormatLegendInterval(double low, double high, bool openHigh,
                                      LegendIntervalFormat format, int decimals) {
-        const std::string a = FormatNumber(low, decimals);
+        const std::string a = ChartNumber(low, decimals);
         if (openHigh) return "> " + a;
-        const std::string b = FormatNumber(high, decimals);
+        const std::string b = ChartNumber(high, decimals);
         switch (format) {
             case LegendIntervalFormat::Dash:   return a + " - " + b;
             case LegendIntervalFormat::ToWord: return a + " to " + b;
             case LegendIntervalFormat::Brackets:
-            default:                           return "[" + a + ", " + b + "]";
+            // "[0.5, 1.5]", and "[0,5; 1,5]" where the comma is the decimal mark.
+            default:                           return "[" + a + (UltraLocalisation::DecimalSeparator() == "," ? "; " : ", ") + b + "]";
         }
     }
 

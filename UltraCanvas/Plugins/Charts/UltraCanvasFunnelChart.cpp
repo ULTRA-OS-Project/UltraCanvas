@@ -5,6 +5,7 @@
 // V1.1.0: legend: migrated to the shared ChartLegend component
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasFunnelChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / ParseFloatClassic - dot-decimal, non-throwing
 
 #include <cstdio>
@@ -1199,27 +1200,20 @@ namespace {
             else if (magnitude >= 1e3) { scaled = value / 1e3; suffix = "K"; }
 
             if (*suffix != '\0') {
-                std::snprintf(buffer, sizeof(buffer), "%.2f%s", scaled, suffix);
-                return std::string(buffer);
+                return ChartNumber(scaled, 2) + suffix;
             }
         }
 
         // valueFormat is supplied by the caller; guard the buffer and fall back on a
         // plain rendering when the format produces nothing usable.
         int written = std::snprintf(buffer, sizeof(buffer), valueFormat.c_str(), value);
-        if (written <= 0) {
-            std::snprintf(buffer, sizeof(buffer), "%.0f", value);
-        }
-        return std::string(buffer);
+        return written > 0 ? ChartNumberText(buffer) : ChartNumber(value, 0);
     }
 
     std::string UltraCanvasFunnelChart::FormatPercent(double percent) const {
         char buffer[128];
         int written = std::snprintf(buffer, sizeof(buffer), percentFormat.c_str(), percent);
-        if (written <= 0) {
-            std::snprintf(buffer, sizeof(buffer), "%.1f%%", percent);
-        }
-        return std::string(buffer);
+        return written > 0 ? ChartNumberText(buffer) : ChartNumber(percent, 1) + "%";
     }
 
     std::string UltraCanvasFunnelChart::TruncateToWidth(IRenderContext* ctx,

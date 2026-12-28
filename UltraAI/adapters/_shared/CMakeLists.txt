@@ -2,7 +2,8 @@
 # Infrastructure shared by network-using adapters: credential resolution,
 # HTTP error mapping, retry policy, stream-handle base, base64, multipart
 # bodies, the asynchronous-job poll loop, conversation-history
-# normalisation (MergeSameRoleTurns), and the transport seam
+# normalisation (MergeSameRoleTurns), whether the user's own AI works
+# (OwnUse, which an Ultra AI Pool gives way to), and the transport seam
 # (ScriptedTransport for tests; UltraNetTransport when UltraNet is in the
 # build). Not an adapter itself — always built with the adapters tree.
 
@@ -13,6 +14,7 @@ add_library(UltraAI_AdapterShared STATIC
     src/JobPoll.cpp
     src/MessageHistory.cpp
     src/Multipart.cpp
+    src/OwnUse.cpp
     src/RetryPolicy.cpp
     src/ScriptedTransport.cpp
 )
@@ -21,6 +23,10 @@ add_library(UltraAI::AdapterShared ALIAS UltraAI_AdapterShared)
 target_include_directories(UltraAI_AdapterShared PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
     $<INSTALL_INTERFACE:include>
+)
+# UltraCanvasDataFolder.h (header-only): where OwnUse keeps its file.
+target_include_directories(UltraAI_AdapterShared PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/../../../UltraCanvas/include
 )
 
 # Depends only on the interface headers, like the mock adapter, so the

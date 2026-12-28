@@ -11,6 +11,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasTernaryModel.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "DataFormats/UltraCanvasJSON.h"
 #include "UltraCanvasCSVImport.h"
 #include "UltraCanvasTextUtils.h"
@@ -230,9 +231,7 @@ namespace UltraCanvas {
     }
 
     std::string FormatTernaryShare(double share) {
-        char text[24];
-        std::snprintf(text, sizeof(text), "%.1f%%", share * 100.0);   // locale-ok: a tooltip a person reads
-        return text;
+        return ChartNumber(share * 100.0, 1) + "%";
     }
 
 // =============================================================================

@@ -5,6 +5,11 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.16.1 - whether a spare copy says a word is asked of its values: "device", "salt" and "user" are words
+//                   of the list too, and one run in 430 that drew one failed
+// Version: 0.16.0 - a computer that holds the ID and is none of its devices is linked, or the ID recovered on it
+//                   (part "twin", a go of its own): its chats, its password and what was written on it stay,
+//                   and the ID comes back there with recovery off
 // Version: 0.15.3 - a logout, and the way back, whose link the relay cannot e-mail: an error, and nothing changes
 //                   (part "logout")
 // Version: 0.15.2 - a large file of an earlier message is fetched from its storage (part "largefiles")
@@ -914,6 +919,26 @@ void TestAPassphraseIsSixWordsOfTheList() {
     CHECK(!ReadSpareWords(Joined(five) + " abacuss", read, problem) && problem.find("\"abacuss\"") != std::string::npos);
 }
 
+// Whether one of the words is a value in it, however deep. (Not whether it is
+// a name: "device", "salt" and "user" are words of the list and names of a
+// copy's fields, whatever was drawn.)
+bool SaysAWord(const JSONValue& json, const std::vector<std::string>& words) {
+    if (json.IsString()) return std::find(words.begin(), words.end(), json.GetString()) != words.end();
+    if (json.IsObject()) {
+        for (const auto& member : json.GetMembers())
+            if (SaysAWord(member.second, words)) return true;
+    }
+    for (size_t i = 0; json.IsArray() && i < json.GetSize(); ++i)
+        if (SaysAWord(json.At(i), words)) return true;
+    return false;
+}
+
+bool CopySaysAWord(const std::string& copy, const std::vector<std::string>& words) {
+    UltraCanvas::JSONParseResult parsed;
+    const JSONValue json = UltraCanvas::JSON::Parse(copy, &parsed);
+    return !parsed.success || SaysAWord(json, words) || copy.find(SparePassphrase(words)) != std::string::npos;
+}
+
 // The ID's key under the passphrase: opened by it, on the device it was made
 // for, and by nothing else.
 void TestASpareKeyOpensWithItsWordsOnItsDevice() {
@@ -930,7 +955,17 @@ void TestASpareKeyOpensWithItsWordsOnItsDevice() {
     CHECK(ReadSpareKeyNote(copy, note) && note.userId == alice.id.userId && note.deviceId == phoneId &&
           note.madeMs == 1234);
     CHECK(copy.find(Base64(alice.id.signPublic)) == std::string::npos);
-    for (const std::string& word : words) CHECK(copy.find("\"" + word + "\"") == std::string::npos);
+    CHECK(!CopySaysAWord(copy, words));
+    const std::vector<std::string> alsoNames = {"device", "salt", "user", "zoom", "abacus", "device"};
+    std::string named;
+    CHECK(SealSpareKey(alice.id, phoneId, alsoNames, 1234, named, error) && !CopySaysAWord(named, alsoNames));
+    {   // (It is seen when it does, inside the "kdf" too.)
+        UltraCanvas::JSONParseResult parsed;
+        JSONValue telling = UltraCanvas::JSON::Parse(named, &parsed), kdf = telling["kdf"];
+        kdf.Set("hint", JSONValue(alsoNames[3]));
+        telling.Set("kdf", kdf);
+        CHECK(CopySaysAWord(UltraCanvas::JSON::Serialize(telling), alsoNames));
+    }
     // Two copies of one key under one passphrase are not the same bytes (a new salt each).
     std::string again;
     CHECK(SealSpareKey(alice.id, phoneId, words, 1234, again, error) && again != copy);
@@ -3173,6 +3208,241 @@ bool JoinWithEmail(Person& p, const std::string& name, const std::string& email,
     p.login.email.clear();
     const std::string link = OutboxLink(base / "outbox.jsonl", email, 1);
     return link.find("/confirm-email?token=") != std::string::npos && OpenLink(link) == 200;
+}
+
+// ============================================================================
+// THE ID ON A COMPUTER THAT IS NONE OF ITS DEVICES
+// ============================================================================
+
+// The folder of a ChatCube that is not running, copied to another computer as
+// it was before devices had keys: the ID, its chats, the password that
+// protects them - and neither a device's key nor a list of devices. Whichever
+// of the two computers started first with a ChatCube that knows devices is
+// the ID's main device; the other one is this copy.
+void CopyFromBeforeDevices(const fs::path& from, const fs::path& to, const std::string& name,
+                           const std::string& password = std::string()) {
+    std::error_code ec;
+    fs::create_directories(to.parent_path(), ec);
+    fs::copy(from, to, fs::copy_options::recursive, ec);
+    CHECK(!ec);
+    std::string storeKey, left;
+    CHECK(VaultOf(to, name).UseWithPassphrase(password, [&](UltraVault::DeviceKeyVault& v) {
+        v.Remove("device");
+        v.Retrieve("device", left);
+        v.Retrieve("store-key", storeKey);
+    }) == UltraVault::UnlockStatus::Ok);
+    CHECK(left.empty());
+    const std::vector<uint8_t> bytes = FromBase64(storeKey);
+    Store store;
+    std::string error;
+    CHECK(store.Open(UltraCanvas::PathToUtf8(to / "direct.sqlite3"), name, error,
+                     std::make_shared<const UltraCryptSecureBuffer>(bytes.data(), bytes.size())));
+    store.SetSetting("own_devices", std::string());
+    store.Close();
+}
+
+// The ChatCube in `base`/`name`, started: refused, and it knows why - it
+// asks for no password again and shows what it has.
+bool StartsNotListed(Person& p, const std::string& name, const fs::path& base, const std::string& relayUrl,
+                     const std::string& password = std::string()) {
+    if (!Fresh(p, name, base)) return false;
+    UltraIMCredentials login;
+    login.loginType = UltraIMLoginType::KeyPair;
+    login.server = relayUrl;
+    login.password = password;
+    UltraIMResult r;
+    if (!WaitResult([&](UltraIMResultCallback cb) { p.provider->SignIn(login, cb); }, r) || r) return false;
+    p.id = p.provider->GetLocalUserId();
+    p.login = login;
+    p.login.password.clear();
+    const UltraIMDeviceSafety safety = p.provider->GetDeviceSafety();
+    // (By a list it began on its own it would be the main device.)
+    return safety.isNotListedHere && !safety.isMainDevice && !safety.isLinkedDevice &&
+           r.message.find("main device is another computer") != std::string::npos;
+}
+
+// `linkSent`: whether the relay said that the link is on its way.
+UltraIMResult StartRecovering(Person& p, const std::string& relayUrl, const std::string& address,
+                              UltraIMRecoveryAnswer& answer, bool* linkSent = nullptr) {
+    std::mutex mutex;
+    std::condition_variable cv;
+    bool done = false;
+    UltraIMResult result;
+    p.provider->StartRecovery(relayUrl, address, [&](const UltraIMResult& r, const UltraIMRecoveryChallenge& c) {
+        std::lock_guard<std::mutex> lock(mutex);
+        result = r;
+        answer.server = relayUrl;
+        answer.recoveryId = c.recoveryId;
+        if (linkSent) *linkSent = c.linkSent;
+        done = true;
+        cv.notify_all();
+    });
+    std::unique_lock<std::mutex> lock(mutex);
+    CHECK(cv.wait_for(lock, std::chrono::seconds(15), [&]() { return done; }));
+    return result;
+}
+
+UltraIMResult Recovered(Person& p, const UltraIMRecoveryAnswer& answer) {
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { p.provider->FinishRecovery(answer, cb); }, r));
+    return r;
+}
+
+// The ID and its chats are on two computers. The one that is not on the ID's
+// list is linked to it as it is: it gives up the ID's key, and keeps its
+// chats, its password and what was written on it meanwhile.
+void TestAComputerThatHasTheIdIsLinked(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a computer that has the ID and is not on its list is linked, and keeps its chats\n");
+    const std::string name = "TwinAlice", password = "correct horse battery";
+    const fs::path other = base / "twin-link", home = HomeOf(other, name);
+    Person alice, bob, carol, twin;
+    CHECK(alice.Join(name, relayUrl, base, LinkTimings()) && bob.Join("TwinBob", relayUrl, base, Quick()));
+    CHECK(carol.Join("TwinCarol", relayUrl, base, LinkTimings()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1));
+    CHECK(Say(alice, bob.id, "on both computers"));
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "on both computers"); }));
+    UltraIMProtectionChange change;
+    change.protection = UltraIMSignInProtection::Password;
+    change.newPassword = password;
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->SetSignInProtection(change, cb); }, r) && r);
+    alice.provider->Shutdown();
+    CopyFromBeforeDevices(HomeOf(base, name), home, name, password);
+    CHECK(Fresh(alice, name, base));
+    alice.login.password = password;
+    CHECK(alice.Back());
+    // A device that is let in recovers nothing and is linked to nothing.
+    CHECK(!alice.provider->GetDeviceSafety().isNotListedHere);
+    UltraIMDeviceLink shown;
+    CHECK(!WaitLink([&](UltraIMDeviceLinkCallback cb) { alice.provider->StartDeviceLink(relayUrl, "X", cb); }, shown, &r));
+
+    CHECK(StartsNotListed(twin, name, other, relayUrl, password));
+    CHECK(twin.id == alice.id && Has(twin, bob.id, "on both computers"));
+    CHECK(Say(twin, bob.id, "written while it was not let in"));
+
+    // Somebody else's main device takes it for one of theirs: nothing changes here.
+    const auto pair = [&](Person& main) {
+        UltraIMDeviceLink fresh, joined;
+        if (!WaitLink([&](UltraIMDeviceLinkCallback cb) { twin.provider->StartDeviceLink(relayUrl, "Laptop", cb); }, fresh))
+            return false;
+        UltraIMDeviceLinkRequest request;
+        request.code = fresh.code;
+        request.password = &main == &alice ? password : std::string();
+        return WaitLink([&](UltraIMDeviceLinkCallback cb) { main.provider->JoinDeviceLink(request, cb); }, joined) &&
+               LinkReaches(main, UltraIMDeviceLinkStep::Compare) && LinkReaches(twin, UltraIMDeviceLinkStep::Compare) &&
+               Confirm(main) && Confirm(twin);
+    };
+    CHECK(pair(carol));
+    CHECK(LinkReaches(twin, UltraIMDeviceLinkStep::Failed));
+    CHECK(twin.provider->GetDeviceLink().errorText.find("another ChatCube ID") != std::string::npos);
+    CHECK(twin.provider->GetLocalUserId() == alice.id && !twin.provider->IsLinkedDevice());
+    CHECK(twin.provider->GetDeviceSafety().isNotListedHere && Has(twin, bob.id, "on both computers"));
+
+    // Called off: as it was, and it may be tried again.
+    CHECK(WaitLink([&](UltraIMDeviceLinkCallback cb) { twin.provider->StartDeviceLink(relayUrl, "Laptop", cb); }, shown));
+    twin.provider->CancelDeviceLink();
+    CHECK(!twin.provider->IsLinkedDevice() && twin.provider->GetDeviceSafety().isNotListedHere);
+
+    CHECK(pair(alice));
+    CHECK(LinkReaches(alice, UltraIMDeviceLinkStep::Done) && LinkReaches(twin, UltraIMDeviceLinkStep::Done));
+    // (No password asked for again: it is open.)
+    CHECK(twin.Back());
+    CHECK(twin.id == alice.id && twin.provider->IsLinkedDevice() && !twin.provider->GetDeviceSafety().isNotListedHere);
+    CHECK(ListSettled(twin, 2) && twin.provider->GetOwnDevices().mainDevice == alice.provider->GetDeviceId());
+    // Its owner is not told of the main device as of one that was just linked.
+    CHECK(!twin.events.Any([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::DevicesChange && e.contactId == alice.provider->GetDeviceId();
+    }));
+    CHECK(Has(twin, bob.id, "on both computers"));
+    CHECK(WaitUntil([&]() { return Has(bob, alice.id, "written while it was not let in"); }));
+    CHECK(Say(bob, alice.id, "to the two of you"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "to the two of you") && Has(twin, bob.id, "to the two of you"); }));
+
+    // Started again it is that device: behind its password, without the ID's key.
+    twin.provider->Shutdown();
+    std::string idKey, whose;
+    CHECK(VaultOf(home, name).UseWithPassphrase(password, [&](UltraVault::DeviceKeyVault& v) {
+        v.Retrieve("identity", idKey);
+        v.Retrieve("linked", whose);
+    }) == UltraVault::UnlockStatus::Ok);
+    CHECK(idKey.empty() && whose.find(alice.id) != std::string::npos);
+    CHECK(Fresh(twin, name, other));
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { twin.provider->SignIn(twin.login, cb); }, r) &&
+          r.code == UltraIMResultCode::NeedsInput);
+    twin.login.password = password;
+    CHECK(twin.Back() && twin.provider->IsLinkedDevice() && Has(twin, bob.id, "on both computers"));
+    for (Person* p : {&alice, &bob, &carol, &twin}) p->provider->Shutdown();
+}
+
+// The same two computers, and the owner wants the other one to be the main
+// device: the ID is recovered there, as on a computer without one - and what
+// the computer has stays. Recovery was never turned on: the ID's key, which
+// is there, and the link are enough.
+void TestAComputerThatHasTheIdIsRecovered(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a computer that has the ID and is not on its list recovers it, and is the main device\n");
+    const std::string name = "TwinDora";
+    const fs::path other = base / "twin-recover", outbox = base / "outbox.jsonl";
+    Person dora, bob, emil, twin;
+    CHECK(JoinWithEmail(dora, name, "dora@example.org", relayUrl, base) && bob.Join("TwinBert", relayUrl, base, Quick()));
+    CHECK(JoinWithEmail(emil, "TwinEmil", "emil@example.org", relayUrl, base));
+    CHECK(Befriend(dora, bob) && ListSettled(dora, 1));
+    CHECK(Say(dora, bob.id, "on both computers"));
+    CHECK(WaitUntil([&]() { return Has(bob, dora.id, "on both computers"); }));
+    dora.provider->Shutdown();
+    CopyFromBeforeDevices(HomeOf(base, name), HomeOf(other, name), name);
+    CHECK(Fresh(dora, name, base) && dora.Back());
+    const std::string firstDevice = dora.provider->GetDeviceId();
+    UltraIMRecoveryAnswer answer;
+    CHECK(!StartRecovering(dora, relayUrl, "dora@example.org", answer));        // it is let in
+
+    CHECK(StartsNotListed(twin, name, other, relayUrl));
+    CHECK(twin.id == dora.id && Has(twin, bob.id, "on both computers"));
+    CHECK(Say(twin, bob.id, "written while it was not let in"));
+
+    // Another ID's address is not this one's: it is said, and nothing is e-mailed there.
+    const UltraIMResult another = StartRecovering(twin, relayUrl, "emil@example.org", answer);
+    CHECK(!another && another.message.find("not the confirmed e-mail address") != std::string::npos);
+    CHECK(twin.provider->GetLocalUserId() == dora.id && twin.provider->GetDeviceSafety().isNotListedHere);
+    CHECK(Has(twin, bob.id, "on both computers"));
+
+    // While the relay can send no e-mail (a folder is where its outbox file
+    // should be), it says so: there is no link to wait for.
+    bool linkSent = false;
+    const fs::path aside = base / "outbox-aside.jsonl";
+    std::error_code ec;
+    fs::rename(outbox, aside, ec);
+    CHECK(!ec && fs::create_directory(outbox, ec));
+    const UltraIMResult unsent = StartRecovering(twin, relayUrl, "dora@example.org", answer, &linkSent);
+    CHECK(unsent.code == UltraIMResultCode::PluginError && !linkSent);
+    CHECK(unsent.message.find("could not be sent") != std::string::npos);
+    CHECK(fs::remove(outbox, ec));
+    fs::rename(aside, outbox, ec);
+    CHECK(!ec);
+
+    CHECK(StartRecovering(twin, relayUrl, "dora@example.org", answer, &linkSent) && linkSent);
+    CHECK(Recovered(twin, answer).code == UltraIMResultCode::NeedsInput);
+    const std::string link = OutboxLinkTo(outbox, "dora@example.org", "/recover", 0);
+    CHECK(SendLinkForm(relayUrl + "/recover", link) == 200);
+    CHECK(Recovered(twin, answer));
+    CHECK(twin.Back());
+    CHECK(ListSettled(twin, 2) && twin.provider->GetOwnDevices().mainDevice == twin.provider->GetDeviceId());
+    CHECK(!twin.provider->GetOwnDevices().Has(firstDevice));
+    // (A recovery copy was neither needed nor made.)
+    const UltraIMAccountProfile profile = FetchProfile(*twin.provider);
+    CHECK(!profile.recoveryEnabled && profile.emailVerified && profile.email == "dora@example.org");
+    const UltraIMDeviceSafety safety = twin.provider->GetDeviceSafety();
+    CHECK(safety.isMainDevice && !safety.isNotListedHere);
+    // The chats are as they were, and what was written meanwhile goes out.
+    CHECK(Has(twin, bob.id, "on both computers"));
+    CHECK(WaitUntil([&]() { return Has(bob, dora.id, "written while it was not let in"); }));
+    CHECK(Say(bob, dora.id, "to the new main device"));
+    CHECK(WaitUntil([&]() { return Has(twin, bob.id, "to the new main device"); }));
+    // The computer that was the main device is told that it is none any more.
+    std::string why;
+    CHECK(WaitGone(dora, &why) && why.find("new main device") != std::string::npos);
+    // Started again, it signs in by itself.
+    CHECK(Fresh(twin, name, other) && twin.Back() && twin.provider->GetDeviceSafety().isMainDevice);
+    for (Person* p : {&dora, &bob, &emil, &twin}) p->provider->Shutdown();
 }
 
 UltraIMDevice DeviceOf(Person& owner, const std::string& device) {
@@ -6140,7 +6410,7 @@ void TestCatchingUpAfterALongAbsence(const std::string& relayUrl, const fs::path
 } // namespace
 
 int main(int argc, char** argv) {
-    // The parts, each by its name for running it alone - and in four goes for
+    // The parts, each by its name for running it alone - and in five goes for
     // a build machine, where one test may take five minutes and no longer
     // (Tests/UltraIM/CMakeLists.txt registers a test a go). With no name,
     // all of them. A part belongs to one go: one that is in none would run
@@ -6150,6 +6420,7 @@ int main(int argc, char** argv) {
         {"go:links", {"links", "home", "calls", "groups", "code", "largefiles", "ownlink"}},
         {"go:history", {"history", "nohistory", "oddhistory", "back", "late"}},
         {"go:files", {"files", "nofiles", "catchup"}},
+        {"go:twin", {"twin"}},
     };
     const auto goOf = [&](const std::string& part) {
         for (const auto& go : goes) {
@@ -6219,7 +6490,7 @@ int main(int argc, char** argv) {
                                                 "files", "nofiles", "catchup"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
-    if (anyWithRelay) {
+    if (anyWithRelay || wanted("twin")) {
         const fs::path base = TempDir("devices");
         UltraNet_Initialize();
         Relay relay;
@@ -6234,6 +6505,10 @@ int main(int argc, char** argv) {
                 TestAStrangerIsShownNoFalseMainDevice(relay.url, base);
             }
             if (wanted("link")) TestASecondDeviceIsLinkedAndChats(relay.url, base);
+            if (wanted("twin")) {
+                TestAComputerThatHasTheIdIsLinked(relay.url, base);
+                TestAComputerThatHasTheIdIsRecovered(relay.url, base);
+            }
             if (wanted("own")) TestWhatTheOwnerWritesIsOnAllTheirDevices(relay.url, base);
             if (wanted("ask")) TestARequestReachesEveryDevice(relay.url, base);
             if (wanted("three")) TestThreeDevicesOfOneId(relay.url, base);
