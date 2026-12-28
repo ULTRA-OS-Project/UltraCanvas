@@ -45,6 +45,11 @@ while [ "$(date +%s)" -lt "$end" ]; do
     pgrep -f nwg-hello >/dev/null && [ ! -d /run/live/medium ] && break
     sleep 1
 done
+# The installer looks at the disks and the memory first, then shows its pages.
+while [ -e /run/ultraos-install ] && [ "$(date +%s)" -lt "$end" ]; do
+    grep -qs "requirements have been checked" /root/.cache/calamares/session.log && break
+    sleep 1
+done
 sleep 15
 say "id=$(. /etc/os-release; echo "$ID")"
 say "kernel=$(uname -r)"
@@ -54,6 +59,7 @@ for process in labwc UltraDesktop nwg-hello calamares plymouthd swayidle; do
     say "$process=$(pgrep -f "$process" >/dev/null && echo runs || echo no)"
 done
 say "failed=$(systemctl list-units --state=failed --plain --no-legend | awk '{print $1}' | tr '\n' ' ')"
+say "crashed=$(journalctl -b --no-pager | grep -oE '[^ ]+: .*(status=[0-9]+/(SEGV|ABRT|BUS|ILL|FPE)|segfault at)' | cut -c1-120 | sort -u | tr '\n' ' ')"
 for user in $(loginctl list-users --no-legend | awk '$1 >= 1000 {print $2}'); do
     say "user=$user"
     say "userfailed=$(systemctl --user -M "$user@" list-units --state=failed --plain --no-legend | awk '{print $1}' | tr '\n' ' ')"
@@ -97,7 +103,10 @@ class Machine:
                    "-device", "qemu-xhci", "-device", "usb-tablet", "-audiodev", "none,id=sound",
                    "-device", "intel-hda", "-device", "hda-duplex,audiodev=sound",
                    "-serial", f"file:{self.log}", "-qmp", f"unix:{folder}/qmp,server=on,wait=off"]
-        command += ["-enable-kvm", "-cpu", "host"] if self.accelerated else ["-accel", "tcg,thread=multi", "-cpu", "max"]
+        # Without AVX2 in the emulation: QEMU's masked loads (vpmaskmovd) read
+        # what a real processor skips, and Qt's drawing crashes on that.
+        command += (["-enable-kvm", "-cpu", "host"] if self.accelerated
+                    else ["-accel", "tcg,thread=multi", "-cpu", "max,avx2=off"])
         for number, (name, text) in enumerate(credentials.items()):
             file = folder / f"credential-{number}"
             file.write_text(f"io.systemd.credential.binary:{name}={base64.b64encode(text.encode()).decode()}")
@@ -235,6 +244,7 @@ def main():
             check("the sign-in screen or a desktop runs",
                   "runs" in (found.get("nwg-hello"), found.get("UltraDesktop")))
         check(f"no unit failed (failed: {found.get('failed', '?')})", found.get("failed") == "")
+        check(f"nothing crashed ({found.get('crashed', '?')})", found.get("crashed") == "")
         check("something is on the screen", colours(machine.picture("end")) > 100)
         if options.stay:
             print(f"the machine stays: process {machine.process.pid}, {folder}/qmp")

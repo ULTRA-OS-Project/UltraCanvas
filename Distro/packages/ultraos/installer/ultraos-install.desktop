@@ -13,4 +13,4 @@ Icon=distributor-logo
 Terminal=false
 Categories=System;
 Keywords=install;installer;calamares;
-StartupWMClass=calamares
+StartupWMClass=io.calamares.calamares

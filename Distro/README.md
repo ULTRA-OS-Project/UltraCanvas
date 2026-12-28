@@ -109,6 +109,9 @@ greetd -> /usr/libexec/ultraos/greeter (nwg-hello)
   `~/.config/ultraos/labwc`.
 - **Locking**: UltraDesktop asks logind to lock, and `lock-listener` does it;
   the desktop itself dims the screen and suspends an idle computer.
+- **In a virtual machine without 3D** the compositor draws in 2D
+  (`WLR_RENDERER=pixman`, chosen by `libexec/compositor-environment` after
+  asking `eglinfo`): Mesa's software 3D shows pictures before they are finished.
 - **Virtual desktops** in UltraDesktop's bar need labwc 0.8.3 (the protocol
   `ext-workspace-v1`), which is the version trixie has.
 
