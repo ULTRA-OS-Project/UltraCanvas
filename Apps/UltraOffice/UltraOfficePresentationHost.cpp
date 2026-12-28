@@ -10,6 +10,7 @@
 // toolbar's right end the view group: normal, the slide sorter, the notes,
 // the fitted slide and the zoom.
 //
+// Version: 0.16.0 - Chart data is the dialog documents open too (ShowChartDataDialog, UltraOfficeHost)
 // Version: 0.15.0 - Insert > Picture takes every picture type this build reads (LoadOfficePicture): a type a
 //                   deck does not keep (WebP, HEIC, TGA ...) is stored as PNG, a file that is no picture is
 //                   refused; pictures dropped on the slide and pasted are the slide editor's
@@ -1129,8 +1130,9 @@ private:
 
     // ===== THE CHART'S DATA =====
 
-    // The chart's categories and series in a small spreadsheet; OK puts them
-    // into the chart (one step), its kind and look kept.
+    // The chart's categories and series in a small spreadsheet
+    // (ShowChartDataDialog); OK puts them into the chart (one step), its kind
+    // and look kept.
     void EditChartData(int shape) {
         CloseText(true);
         CommitNotes();
@@ -1139,60 +1141,15 @@ private:
             slide->shapes[static_cast<size_t>(shape)].kind != PptxShapeKind::Chart)
             return;
         const int slideIndex = Editor().GetCurrentSlide();
-        const RichChart before = slide->shapes[static_cast<size_t>(shape)].chart;
-        const std::vector<std::vector<std::string>> rows = UCSlideDeckEditor::ChartDataRows(before);
-        DialogConfig config;
-        config.title = Tr("Chart data");
-        config.dialogType = DialogType::Information;
-        config.buttons = DialogButtons::OKCancel;
-        config.defaultButton = DialogButton::OK;
-        // Enter finishes a cell, as in a sheet, and a letter typed into a cell
-        // is no button's mnemonic (the dialog takes the grid for no text field).
-        config.activateDefaultOnEnter = false;
-        config.useButtonMnemonics = false;
-        config.showIcon = false;
-        config.width = 660;
-        config.height = 440;
-        auto dialog = UltraCanvasDialogManager::CreateDialog(config);
-        if (!dialog) return;
-        dialog->SetMessageVisible(false);
-        auto sheet = CreateSpreadsheetElement("office-chart-data", 620.0f, 300.0f);
-        sheet->size.width = CSSLayout::Dimension::Px(620);
-        sheet->size.height = CSSLayout::Dimension::Px(300);
-        sheet->SetShowSheetTabs(false);
-        size_t columns = 0;
-        for (size_t r = 0; r < rows.size(); ++r) {
-            columns = std::max(columns, rows[r].size());
-            for (size_t c = 0; c < rows[r].size(); ++c) {
-                const std::string& text = rows[r][c];
-                double number = 0;
-                if (r > 0 && c > 0 && TryParseFloat(text, number)) sheet->SetCellValue(static_cast<int>(r), static_cast<int>(c), number);
-                else if (!text.empty()) sheet->SetCellValue(static_cast<int>(r), static_cast<int>(c), text);
-            }
-        }
-        sheet->SetActiveCell(1, 1);
-        dialog->AddDialogElement(sheet);
-        // The dialog owns the sheet for as long as it is open: raw.
-        UltraCanvasSpreadsheet* raw = sheet.get();
-        const size_t lastRow = rows.size() + 40, lastColumn = columns + 16;
-        UltraCanvasDialogManager::ShowDialog(dialog, [this, raw, shape, slideIndex, before, lastRow, lastColumn](DialogResult result) {
-            if (result != DialogResult::OK) { edit_->SetFocus(true); return; }
-            raw->StopEditing(true);
-            std::vector<std::vector<std::string>> grid(lastRow, std::vector<std::string>(lastColumn));
-            for (size_t r = 0; r < lastRow; ++r)
-                for (size_t c = 0; c < lastColumn; ++c) {
-                    const SpreadsheetCell* cell = raw->GetCellIfExists(static_cast<int>(r), static_cast<int>(c));
-                    if (!cell) continue;
-                    grid[r][c] = cell->GetValueType() == CellValueType::Number
-                                     ? FormatFloatClassic(raw->GetCellNumber(static_cast<int>(r), static_cast<int>(c)), 12)
-                                     : raw->GetCellText(static_cast<int>(r), static_cast<int>(c));
-                }
-            if (slideIndex < 0 || slideIndex >= Editor().GetSlideCount()) return;
-            if (Editor().GetCurrentSlide() != slideIndex) Editor().SetCurrentSlide(slideIndex);
-            Editor().SetShapeChart(shape, UCSlideDeckEditor::ChartWithDataRows(before, grid));
-            Editor().Select({shape});
-            edit_->SetFocus(true);
-        }, window_);
+        ShowChartDataDialog(window_, slide->shapes[static_cast<size_t>(shape)].chart,
+            [this, shape, slideIndex](const RichChart& chart) {
+                if (slideIndex < 0 || slideIndex >= Editor().GetSlideCount()) return;
+                if (Editor().GetCurrentSlide() != slideIndex) Editor().SetCurrentSlide(slideIndex);
+                Editor().SetShapeChart(shape, chart);
+                Editor().Select({shape});
+                edit_->SetFocus(true);
+            },
+            [this]() { edit_->SetFocus(true); });
     }
 
     // ===== THE CONTEXT MENU =====

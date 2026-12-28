@@ -109,7 +109,11 @@ selected (a click on it, as on a picture): its *Chart type* - the kinds a
 sheet's *Insert chart* offers, by the same names (Columns, Columns stacked,
 Bars, Line, Area, Pie, Doughnut, Scatter, Radar ...) -, *Chart title* (asked
 for in a dialog; empty takes it away), *Legend* on or off and *Delete chart*
-(or Delete); each change is one undo step and the chart is drawn anew. The
+(or Delete); each change is one undo step and the chart is drawn anew. Its
+*Chart data* - also a double-click on the chart, or its right-click menu -
+shows the chart's categories and series in a small spreadsheet, the dialog a
+slide's chart has: OK gives the chart the figures typed, one undo step, its
+type, title and legend kept. The
 Insert panel's (and the Insert tab's) **Chart** puts a column chart of three
 categories of sample data at the caret, selected, for the Chart panel to
 make it the chart wanted; the Layout tab holds the Chart panel's tools in

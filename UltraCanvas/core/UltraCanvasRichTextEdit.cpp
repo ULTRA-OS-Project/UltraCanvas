@@ -7,6 +7,8 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.33.0 - a double-click on a chart selects it and calls onChartActivated; it no longer opens
+//                   the chart's frame for words
 // Version: 1.32.1 - a correction of two words, the space between them having been in the wrong place
 // Version: 1.32.0 - the Spelling menu and the suggestions for a host's own (BuildSpellingMenuItems,
 //                   BuildSpellSuggestionItems, RequestSpellCheck); the words of the replacement list
@@ -6249,6 +6251,12 @@ bool UltraCanvasRichTextEdit::HandleDoubleClick(const UCEvent& event) {
         if (!furnitureEdit) {
             RichDocPosition object;
             Rect2Df rect;
+            // A chart has no words: it is selected, and the host opens its data.
+            if (ImageAtPoint(ToDocument(event.pointer), object, rect) && editor.GetChart(editor.GetFrameIndexAt(object))) {
+                SelectImage(object);
+                if (onChartActivated) onChartActivated(editor.GetFrameIndexAt(object));
+                return true;
+            }
             if (ImageAtPoint(ToDocument(event.pointer), object, rect)) {
                 const PlacedFloat* placed = PlacedFloatAt(object);
                 if (placed && placed->frameIndex >= 0 && EditFrame(placed->frameIndex)) {
@@ -6260,7 +6268,7 @@ bool UltraCanvasRichTextEdit::HandleDoubleClick(const UCEvent& event) {
             // ...and so does a table nested in a cell, or a frame standing
             // in a line.
             const int inLine = InlineFrameAt(ToDocument(event.pointer));
-            if (inLine >= 0 && EditFrame(inLine)) {
+            if (inLine >= 0 && !editor.GetChart(inLine) && EditFrame(inLine)) {
                 editor.SetCaret(PositionFromPoint(ToDocument(event.pointer)), false);
                 AfterSelectionChange();
                 return true;

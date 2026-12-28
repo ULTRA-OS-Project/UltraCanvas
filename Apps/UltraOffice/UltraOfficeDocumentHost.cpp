@@ -13,6 +13,8 @@
 // chosen and the share. A new document starts with the Settings window's
 // font, size and page.
 //
+// Version: 0.15.0 - the Chart panel's Chart data: the selected chart's figures in a small sheet, as on a
+//                   slide (ShowChartDataDialog); a double-click on a chart and its menu open it too
 // Version: 0.14.0 - Review: Check spelling and its dictionary, both remembered; a menu at a right-click with the
 //                   corrections of a misspelled word, the clipboard and Spelling
 // Version: 0.13.0 - the Table panel's and the Layout tab's Borders: the framework's table box
@@ -167,6 +169,7 @@ public:
             UltraCanvasSpellChecker::Instance().SetLanguage(language);
         };
         edit->onContextMenu = [this](const UCEvent& event) { return ShowContextMenu(event); };
+        edit->onChartActivated = [this](int) { EditChartData(); };
         // The document fills a split whose right pane, when shown, is the
         // navigator over the same element.
         split_ = std::make_shared<UltraCanvasSplitPane>("office-document-split", SplitOrientation::Horizontal);
@@ -409,6 +412,10 @@ private:
         add(Tr("Paste"), "Ctrl+V", true, Act([](auto& e) { e.Paste(); }));
         items.push_back(MenuItemData::Separator());
         UltraCanvasRichTextEdit* edit = editor_.get();
+        if (edit->GetSelectedChart() && !edit->IsReadOnly()) {
+            add(Tr("Chart data"), "", true, [this]() { EditChartData(); });
+            items.push_back(MenuItemData::Separator());
+        }
         items.push_back(MenuItemData::Submenu(Tr("Spelling"), [edit]() { return edit->BuildSpellingMenuItems(); }));
 
         contextMenu_ = std::make_shared<UltraCanvasMenu>("office-document-menu", 0, 0, 240, 0);
@@ -666,6 +673,8 @@ private:
                 const RichChart* now = edit->GetSelectedChart();
                 return now ? SpreadsheetChartChoiceOf(*now) : -1;
             };
+            onChart(w.Button("doc-chart-data", "chart.svg", Tr("Chart data"), Tr("Edit the selected chart's data"), P::Chart,
+                             [this]() { EditChartData(); })).labelOnBar = true;
             onChart(w.Button("doc-chart-title", "add_text.svg", Tr("Chart title"), Tr("The title over the selected chart"), P::Chart,
                              [this]() { EditChartTitle(); })).labelOnBar = true;
             onChart(w.Toggle("doc-chart-legend", "", Tr("Legend"), Tr("Show the series' names beside the selected chart"), P::Chart,
@@ -1214,6 +1223,24 @@ private:
     }
 
     // The selected chart's title, asked for; empty takes it away.
+    // The selected chart's categories and series in a small spreadsheet
+    // (ShowChartDataDialog); OK gives the chart its figures, one undo step,
+    // its kind, title and legend kept.
+    void EditChartData() {
+        UltraCanvasRichTextEdit* edit = editor_.get();
+        const RichChart* now = edit->GetSelectedChart();
+        if (!now || edit->IsReadOnly()) return;
+        const int frame = edit->GetSelectedChartFrame();
+        ShowChartDataDialog(window_, *now,
+            [this, edit, frame](const RichChart& chart) {
+                if (edit->GetSelectedChartFrame() != frame && !edit->SelectChart(frame)) return;
+                edit->SetSelectedChart(chart);
+                Sync();
+                edit->SetFocus(true);
+            },
+            [edit]() { edit->SetFocus(true); });
+    }
+
     void EditChartTitle() {
         UltraCanvasRichTextEdit* edit = editor_.get();
         const RichChart* now = edit->GetSelectedChart();

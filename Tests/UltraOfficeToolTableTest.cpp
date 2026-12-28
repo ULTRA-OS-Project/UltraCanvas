@@ -155,7 +155,7 @@ ExpectedBars DocumentBars() {
     return {{{"Home", "doc-cut doc-copy doc-paste | doc-style doc-font doc-size | doc-bold doc-italic doc-underline doc-strike | "
                       "doc-lists doc-align | doc-paragraph doc-styles"},
              {"Insert", "doc-table doc-picture doc-chart doc-link | doc-pagebreak | doc-footnote doc-toc doc-caption doc-crossref"},
-             {"Layout", "doc-pagesetup | doc-tableprops doc-table-format doc-pictureprops | doc-chart-type doc-chart-title doc-chart-legend "
+             {"Layout", "doc-pagesetup | doc-tableprops doc-table-format doc-pictureprops | doc-chart-type doc-chart-data doc-chart-title doc-chart-legend "
                         "doc-chart-delete"},
              {"Review", "doc-spelling | doc-comment doc-prevcomment doc-nextcomment doc-comments doc-showcomments | doc-track doc-prevchange "
                         "doc-nextchange doc-accept doc-reject doc-acceptall doc-rejectall"}},
@@ -524,6 +524,31 @@ int main() {
         if (const ToolEntry* legend = Entry(*document, "doc-chart-legend")) legend->execute();
         Check(IsOn(*document, "doc-chart-legend") && edit->GetSelectedChart() && edit->GetSelectedChart()->legend,
               "doc-chart-legend turns the chart's legend on");
+        // Chart data: the chart's figures in a small sheet over the window;
+        // a figure changed and OK reach the chart, one undo step.
+        if (const ToolEntry* data = Entry(*document, "doc-chart-data")) data->execute();
+        Pump(app, *window, 50);
+        std::shared_ptr<UltraCanvasModalDialog> dataDialog;
+        for (const auto& open : UltraCanvasDialogManager::GetActiveDialogs())
+            if (open && open->FindChildById("office-chart-data")) dataDialog = open;
+        auto* dataGrid = dataDialog ? dynamic_cast<UltraCanvasSpreadsheet*>(dataDialog->FindChildById("office-chart-data")) : nullptr;
+        Check(dataGrid != nullptr, "doc-chart-data opens the chart data dialog");
+        if (dataDialog && dataGrid) {
+            const double first = edit->GetSelectedChart() && !edit->GetSelectedChart()->series.empty() &&
+                                         !edit->GetSelectedChart()->series[0].values.empty()
+                                     ? edit->GetSelectedChart()->series[0].values[0] : 0.0;
+            Check(dataGrid->GetCellNumber(1, 1) == first, "...the first figure in its first cell");
+            dataGrid->SetCellValue(1, 1, 99.0);
+            dataDialog->CloseDialog(DialogResult::OK);
+            Pump(app, *window, 50);
+            chart = edit->GetSelectedChart();
+            Check(chart && !chart->series.empty() && !chart->series[0].values.empty() && chart->series[0].values[0] == 99.0 &&
+                      chart->legend && edit->GetSelectedChartFrame() == chartFrame,
+                  "OK gives the chart the figure typed, its legend kept, and it stays selected");
+            const RichChart* undone = edit->Undo() ? edit->GetEditor().GetChart(chartFrame) : nullptr;
+            Check(undone && undone->series[0].values[0] == first, "...one undo step");
+            Check(edit->SelectChart(chartFrame), "the chart selected again");
+        }
         if (const ToolEntry* remove = Entry(*document, "doc-chart-delete")) remove->execute();
         Check(edit->GetSelectedChartFrame() < 0 && !edit->SelectChart(chartFrame) && !tools.Applies(ToolContext::ChartSelected),
               "doc-chart-delete removes the chart; the Chart panel goes");
