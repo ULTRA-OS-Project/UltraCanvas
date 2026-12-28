@@ -3140,11 +3140,12 @@ jobs:
             TextMetricsScreenshotTest UltraAlbumWindowTest UltraScriptApplicationsTest
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchHoldTest TouchScrollTest
-            VideoTimelineElementTest WheelTravelDispatchTest WindowCurrentDesktopTest WindowPositionX11Test
+            VideoTimelineElementTest WindowCurrentDesktopTest WindowPositionX11Test
             WindowPlacementTest
             UltraOfficeTemplateWindowTest UltraOfficeSettingsWindowTest
             UltraOfficeToolTableTest UltraOfficePanelsWindowTest
             SpreadsheetEntryWindowTest
+            WheelTravelDispatchTest
           )
           regex="^($(IFS='|'; echo "${tests[*]}"))\$"
           registered=$(ctest -N -R "$regex" | grep -cE '^ *Test +#' || true)
