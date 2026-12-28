@@ -1022,9 +1022,7 @@
   "Byte Columns + Values": "Kolumny bajtów + wartości",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Kolumny bajtów zamiast linijki bitów, margines z przesunięciem szesnastkowym i pola podrzędne rysowane wewnątrz rodzica (Type of Service dzieli się na DSCP i ECN, Flags na R/DF/MF). Wartości pól pochodzą z aplikacji hosta – widżet sam niczego nie dekoduje. Mysz: najedź, aby zobaczyć przesunięcie, długość i wartość.",
   "C": "Ś",
-  "C++ Header": "Nagłówek C++",
   "C++ header, included by other units": "Nagłówek C++, dołączany przez inne jednostki",
-  "C++ Source": "Źródło C++",
   "C++ Syntax (Dark Theme)": "Składnia C++ (motyw ciemny)",
   "C++ Syntax Highlighting": "Podświetlanie składni C++",
   "C++ translation unit, compiled by the build": "Jednostka translacji C++, kompilowana przez kompilację",
@@ -1950,7 +1948,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Zmieniono tryb stopni – łącza są tu nieskierowane, więc Incoming/Outgoing dzielą każdą parę według kolejności, w jakiej została zadeklarowana.",
   "Delay & reverb": "Opóźnienie i pogłos",
   "Delay ms": "Opóźnienie ms",
-  "Delete (Del)": "Usuń (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Usuń – nic nie zaznaczono. Najpierw kliknij węzeł lub łącze, potem Delete.",
   "Delete the selected item permanently?": "Trwale usunąć zaznaczony element?",
   "Delete {n} clip on {0}, gap": {

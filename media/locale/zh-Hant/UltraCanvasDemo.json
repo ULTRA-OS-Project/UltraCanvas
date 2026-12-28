@@ -1014,9 +1014,7 @@
   "Byte Columns + Values": "位元組欄 + 值",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "以位元組欄取代位元尺規、十六進位位移邊欄，以及繪製在父欄位內的子欄位（Type of Service 拆分為 DSCP 與 ECN，Flags 拆分為 R/DF/MF）。欄位值來自主應用程式 - 控制項本身不解碼任何內容。滑鼠：暫留可查看位移、長度與數值。",
   "C": "中",
-  "C++ Header": "C++ 標頭檔",
   "C++ header, included by other units": "C++ 標頭檔，由其他單元引入",
-  "C++ Source": "C++ 原始檔",
   "C++ Syntax (Dark Theme)": "C++ 語法（深色佈景主題）",
   "C++ Syntax Highlighting": "C++ 語法醒目提示",
   "C++ translation unit, compiled by the build": "C++ 轉譯單元，由組建編譯",
@@ -1938,7 +1936,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "度數模式已變更 - 此處的連結是無向的，因此 Incoming/Outgoing 依宣告順序拆分每一對。",
   "Delay & reverb": "延遲與殘響",
   "Delay ms": "延遲 ms",
-  "Delete (Del)": "刪除 (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "刪除 - 未選取任何項目。請先按一下節點或連結，再按 Delete。",
   "Delete the selected item permanently?": "要永久刪除選取的項目嗎？",
   "Delete {n} clip on {0}, gap": {

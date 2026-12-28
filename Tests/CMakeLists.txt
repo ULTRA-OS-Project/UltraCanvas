@@ -394,6 +394,8 @@ endif()
 
 add_executable(FileLockTest ${FILE_LOCK_SOURCES})
 target_include_directories(FileLockTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+# FileLockText goes through Tr; UltraLocalisation is UI-free.
+target_link_libraries(FileLockTest PRIVATE UltraLocalisation)
 target_compile_features(FileLockTest PRIVATE cxx_std_20)
 if(ULTRACANVAS_HAS_NATIVE_FILE_LOCK)
     target_compile_definitions(FileLockTest PRIVATE ULTRACANVAS_HAS_NATIVE_FILE_LOCK)
@@ -605,7 +607,9 @@ add_executable(PortableDevicesTest
 )
 target_include_directories(PortableDevicesTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
 target_compile_features(PortableDevicesTest PRIVATE cxx_std_20)
-target_link_libraries(PortableDevicesTest PRIVATE Threads::Threads)
+# What a build without a backend answers goes through Tr; UltraLocalisation is
+# UI-free.
+target_link_libraries(PortableDevicesTest PRIVATE Threads::Threads UltraLocalisation)
 set_target_properties(PortableDevicesTest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
@@ -6263,6 +6267,21 @@ if(TARGET UltraCanvasEPSPlugin)
     message(STATUS "    Test registered: EPSProbeTest")
 endif()
 
+# Small PostScript programs that ask for too much - memory, stack, work - or
+# change what is being read: each has to end, with its warning.
+if(TARGET UltraCanvasEPSPlugin)
+    message(STATUS "  Building EPSLimitsTest...")
+    add_executable(EPSLimitsTest ${CMAKE_CURRENT_SOURCE_DIR}/EPSLimitsTest.cpp)
+    target_include_directories(EPSLimitsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(EPSLimitsTest PRIVATE cxx_std_20)
+    target_link_libraries(EPSLimitsTest PRIVATE UltraCanvasEPSPlugin UltraCanvas)
+    set_target_properties(EPSLimitsTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME EPSLimitsTest COMMAND EPSLimitsTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    set_tests_properties(EPSLimitsTest PROPERTIES TIMEOUT 300)
+    message(STATUS "    Test registered: EPSLimitsTest")
+endif()
+
 # Round-trips a VectorDocument through the Vector plugin's EPS writer and the
 # EPS plugin's PostScript interpreter: DSC header, every operator understood,
 # no interpreter warnings, and (with cairo) pixel placement. Needs both
@@ -7487,6 +7506,11 @@ target_include_directories(FilerConnectionLogTest PRIVATE
     ${ULTRACANVAS_ROOT}/Apps/UltraFiler
 )
 target_compile_features(FilerConnectionLogTest PRIVATE cxx_std_20)
+# The log's own words go through Tr; UltraLocalisation is UI-free. The test
+# reads the shipped catalogues, for the log in every language.
+target_link_libraries(FilerConnectionLogTest PRIVATE UltraLocalisation)
+target_compile_definitions(FilerConnectionLogTest PRIVATE
+    ULTRACANVAS_LOCALE_DIR="${ULTRACANVAS_ROOT}/media/locale")
 set_target_properties(FilerConnectionLogTest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )

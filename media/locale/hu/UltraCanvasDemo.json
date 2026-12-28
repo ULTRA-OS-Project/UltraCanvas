@@ -1018,9 +1018,7 @@
   "Byte Columns + Values": "Bájtoszlopok + értékek",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Bitvonalzó helyett bájtoszlopok, hexadecimális eltolás-margó, és a szülőjükön belül rajzolt almezők (a Type of Service DSCP-re és ECN-re, a Flags R/DF/MF-re oszlik). A mezőértékek a gazdaalkalmazástól érkeznek – a widget maga semmit sem dekódol. Egér: rámutatással megjelenik az eltolás, a hossz és az érték.",
   "C": "K",
-  "C++ Header": "C++ fejléc",
   "C++ header, included by other units": "C++ fejléc, más egységek illesztik be",
-  "C++ Source": "C++ forrás",
   "C++ Syntax (Dark Theme)": "C++ szintaxis (sötét téma)",
   "C++ Syntax Highlighting": "C++ szintaxiskiemelés",
   "C++ translation unit, compiled by the build": "C++ fordítási egység, a build fordítja le",
@@ -1944,7 +1942,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "A fokszám módja megváltozott – az itteni kapcsolatok irányítatlanok, így a Bejövő/Kimenő minden párt a deklarálás sorrendje szerint oszt meg.",
   "Delay & reverb": "Késleltetés és visszhang",
   "Delay ms": "Késleltetés ms",
-  "Delete (Del)": "Törlés (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Törlés – nincs kijelölés. Előbb kattintson egy csomópontra vagy kapcsolatra, majd a Törlés gombra.",
   "Delete the selected item permanently?": "Véglegesen törli a kijelölt elemet?",
   "Delete {n} clip on {0}, gap": {

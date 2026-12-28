@@ -6,11 +6,12 @@ from __future__ import annotations
 
 import base64
 import os
+import threading
 
 import pytest
 from fastapi.testclient import TestClient
 
-from chatcube_relay import app as relay_app
+from chatcube_relay import app as relay_app, notify as relay_notify
 from chatcube_relay.app import create_app
 from chatcube_relay.config import Settings
 from chatcube_relay.identity import login_message
@@ -202,6 +203,49 @@ def test_logouts_are_limited_and_their_links_expire(mailing, monkeypatch):
     assert mailing.post("/logout-device", data={"token": token}, headers=OWN_PAGE).status_code == 410
     monkeypatch.undo()
     assert mailing.get("/v1/messages", headers=as_phone).status_code == 200
+
+
+def test_a_logout_whose_link_could_not_be_sent_is_said(mailing):
+    alice, phone, as_phone = owner_with_phone(mailing)
+    kept = mailing.outbox.read_bytes()
+    mailing.outbox.unlink()
+    mailing.outbox.mkdir()                                      # nothing can be written there: no e-mail goes out
+    r = mailing.post(f"/v1/devices/{phone.id}/logout", headers=alice.auth)
+    assert r.status_code == 503 and r.json()["error"] == "not_sent"
+    assert "could not be sent" in r.json()["error_description"]
+    assert mailing.get("/v1/messages", headers=as_phone).status_code == 200      # nothing is logged out
+    # Asked again once it can be: the link comes, and works.
+    mailing.outbox.rmdir()
+    mailing.outbox.write_bytes(kept)
+    token, _ = ask_logout(mailing, as_phone, alice.device_id, "alice@example.org")
+    assert mailing.post("/logout-device", data={"token": token}, headers=OWN_PAGE).status_code == 200
+    # The same for the way back.
+    sent(mailing, "email", "alice@example.org", 3)              # the notice of the logout: all of it is there
+    kept = mailing.outbox.read_bytes()
+    mailing.outbox.unlink()
+    mailing.outbox.mkdir()
+    r = ask_back_in(mailing, alice.user_id, alice.main)
+    assert r.status_code == 503 and r.json()["error"] == "not_sent"
+    assert "still logged out" in r.json()["error_description"]
+    assert try_login(mailing, alice.user_id, alice.main).json()["error"] == "logged_out"
+    mailing.outbox.rmdir()
+    mailing.outbox.write_bytes(kept)
+    assert ask_back_in(mailing, alice.user_id, alice.main).status_code == 202
+    back = token_of(link_in(sent(mailing, "email", "alice@example.org", 4)[-1]))
+    assert mailing.post("/let-device-in", data={"token": back}, headers=OWN_PAGE).status_code == 200
+    assert try_login(mailing, alice.user_id, alice.main).status_code == 200
+
+
+def test_a_slow_mail_server_is_not_waited_for_to_the_end(mailing, monkeypatch):
+    alice, phone, _ = owner_with_phone(mailing)
+    let_go = threading.Event()
+    monkeypatch.setattr(relay_app, "SEND_WAIT_SECONDS", 0.2)
+    monkeypatch.setattr(relay_notify.Notifier, "send_email", lambda *_: let_go.wait(10) and False)
+    try:
+        r = mailing.post(f"/v1/devices/{phone.id}/logout", headers=alice.auth)
+        assert r.status_code == 202 and r.json()["status"] == "pending" and not let_go.is_set()
+    finally:
+        let_go.set()
 
 
 def test_the_main_device_lets_a_device_back_in_and_removal_makes_it_final(mailing):

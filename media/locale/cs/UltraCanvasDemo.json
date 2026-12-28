@@ -1022,9 +1022,7 @@
   "Byte Columns + Values": "Bajtové sloupce + hodnoty",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Bajtové sloupce místo bitového pravítka, šestnáctkový sloupec posunů a dílčí pole kreslená uvnitř svého rodiče (Type of Service se dělí na DSCP a ECN, Flags na R/DF/MF). Hodnoty polí přicházejí z hostitelské aplikace - widget sám nic nedekóduje. Myš: najetím zobrazíte posun, délku a hodnotu.",
   "C": "S",
-  "C++ Header": "Hlavičkový soubor C++",
   "C++ header, included by other units": "Hlavičkový soubor C++, vkládaný do jiných jednotek",
-  "C++ Source": "Zdrojový soubor C++",
   "C++ Syntax (Dark Theme)": "Syntaxe C++ (tmavý motiv)",
   "C++ Syntax Highlighting": "Zvýraznění syntaxe C++",
   "C++ translation unit, compiled by the build": "Překladová jednotka C++, kompilovaná sestavením",
@@ -1950,7 +1948,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Režim stupně změněn - propojení zde jsou neorientovaná, takže Příchozí/Odchozí dělí každou dvojici podle pořadí, v jakém byla deklarována.",
   "Delay & reverb": "Zpoždění a dozvuk",
   "Delay ms": "Zpoždění ms",
-  "Delete (Del)": "Odstranit (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Odstranit - nic není vybráno. Nejprve klikněte na uzel nebo propojení, pak Odstranit.",
   "Delete the selected item permanently?": "Trvale odstranit vybranou položku?",
   "Delete {n} clip on {0}, gap": {

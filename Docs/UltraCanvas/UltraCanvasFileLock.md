@@ -47,7 +47,7 @@ it", because the two are the same thing on Windows and unrelated on Unix.
 | `ProbeFileLocks(paths, wantHolders = false)` | A batch, in **one pass**, one answer per path in the order asked. |
 | `FileLockProbeAvailable()` | Whether this build can answer at all. False means every probe returns `Unknown`, so a caller can skip both the call and the display. |
 | `FileLockAttributeLetter(state)` | `'X'` for `Locked`, `'O'` for `OpenElsewhere`, `0` otherwise — for a compact `"DRHX"`-style attribute string. |
-| `FileLockText(info)` | One sentence, or `""` for `Free` / `Unknown`: *"In use by Firefox (1234) (cannot be replaced)"*, *"Open in another program"*. |
+| `FileLockText(info)` | One sentence in the user's language, or `""` for `Free` / `Unknown`: *"In use by Firefox (1234) (cannot be replaced)"*, *"Open in another program"*. |
 
 **Ask for holders sparingly.** Naming the program costs a Restart Manager
 session per file on Windows and a per-process scan on Linux — right for the

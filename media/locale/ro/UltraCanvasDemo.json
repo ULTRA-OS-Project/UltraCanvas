@@ -1022,9 +1022,7 @@
   "Byte Columns + Values": "Coloane de octeți + valori",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Coloane de octeți în loc de o riglă de biți, o margine cu decalaje hex și subcâmpuri desenate în interiorul părintelui lor (Type of Service se împarte în DSCP și ECN, Flags în R/DF/MF). Valorile câmpurilor vin de la aplicația gazdă - widgetul nu decodează nimic singur. Mouse: treceți peste pentru a vedea decalajul, lungimea și valoarea.",
   "C": "C",
-  "C++ Header": "Antet C++",
   "C++ header, included by other units": "Antet C++, inclus de alte unități",
-  "C++ Source": "Sursă C++",
   "C++ Syntax (Dark Theme)": "Sintaxă C++ (temă întunecată)",
   "C++ Syntax Highlighting": "Evidențierea sintaxei C++",
   "C++ translation unit, compiled by the build": "Unitate de translație C++, compilată de build",
@@ -1950,7 +1948,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Modul de grad s-a schimbat - legăturile de aici sunt neorientate, așa că Incoming/Outgoing împart fiecare pereche după ordinea în care a fost declarată.",
   "Delay & reverb": "Ecou și reverberație",
   "Delay ms": "Întârziere ms",
-  "Delete (Del)": "Ștergere (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Ștergere - nimic selectat. Faceți mai întâi clic pe un nod sau pe o legătură, apoi Ștergere.",
   "Delete the selected item permanently?": "Ștergeți definitiv elementul selectat?",
   "Delete {n} clip on {0}, gap": {

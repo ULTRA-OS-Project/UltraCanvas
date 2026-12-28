@@ -1014,9 +1014,7 @@
   "Byte Columns + Values": "バイト列 + 値",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "ビットの目盛りの代わりにバイト単位の列、16 進のオフセット欄、親の内側に描かれるサブフィールド (Type of Service は DSCP と ECN に、Flags は R/DF/MF に分かれます)。フィールドの値はホスト アプリケーションが渡します - ウィジェット自体は何もデコードしません。マウス: カーソルを合わせるとオフセット、長さ、値が表示されます。",
   "C": "中",
-  "C++ Header": "C++ ヘッダー",
   "C++ header, included by other units": "C++ ヘッダー、他のユニットからインクルードされます",
-  "C++ Source": "C++ ソース",
   "C++ Syntax (Dark Theme)": "C++ 構文 (ダーク テーマ)",
   "C++ Syntax Highlighting": "C++ 構文の強調表示",
   "C++ translation unit, compiled by the build": "C++ 翻訳単位、ビルドでコンパイルされます",
@@ -1938,7 +1936,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "次数モードを変更しました - ここのリンクは無向なので、受信/送信は各ペアを宣言された順序で分けます。",
   "Delay & reverb": "ディレイとリバーブ",
   "Delay ms": "ディレイ ms",
-  "Delete (Del)": "削除 (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "削除 - 何も選択されていません。まずノードかリンクをクリックしてから削除してください。",
   "Delete the selected item permanently?": "選択した項目を完全に削除しますか?",
   "Delete {n} clip on {0}, gap": {

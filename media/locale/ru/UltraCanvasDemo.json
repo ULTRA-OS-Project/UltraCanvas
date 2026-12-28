@@ -1022,9 +1022,7 @@
   "Byte Columns + Values": "Столбцы байтов + значения",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Байтовые столбцы вместо битовой линейки, поле шестнадцатеричных смещений и подполя, нарисованные внутри родительского поля (Type of Service делится на DSCP и ECN, Flags - на R/DF/MF). Значения полей приходят от приложения - сам виджет ничего не декодирует. Мышь: наведите, чтобы увидеть смещение, длину и значение.",
   "C": "Ц",
-  "C++ Header": "Заголовочный файл C++",
   "C++ header, included by other units": "Заголовочный файл C++, включаемый другими единицами",
-  "C++ Source": "Исходный файл C++",
   "C++ Syntax (Dark Theme)": "Синтаксис C++ (тёмная тема)",
   "C++ Syntax Highlighting": "Подсветка синтаксиса C++",
   "C++ translation unit, compiled by the build": "Единица трансляции C++, компилируемая сборкой",
@@ -1950,7 +1948,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Режим степени изменён - связи здесь неориентированные, поэтому «Входящие/Исходящие» делят каждую пару по порядку объявления.",
   "Delay & reverb": "Задержка и реверберация",
   "Delay ms": "Задержка, ms",
-  "Delete (Del)": "Удалить (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Удаление - ничего не выбрано. Сначала щёлкните узел или связь, затем Delete.",
   "Delete the selected item permanently?": "Удалить выбранный элемент безвозвратно?",
   "Delete {n} clip on {0}, gap": {

@@ -1034,9 +1034,7 @@
   "Byte Columns + Values": "أعمدة البايتات + القيم",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "أعمدة بايتات بدلًا من مسطرة بتات، وهامش للإزاحة الست عشرية، وحقول فرعية مرسومة داخل أصلها (يتفرع Type of Service إلى DSCP وECN، وFlags إلى R/DF/MF). تأتي قيم الحقول من التطبيق المضيف - لا يفك عنصر الواجهة ترميز أي شيء بنفسه. الفأرة: مرّر لرؤية الإزاحة والطول والقيمة.",
   "C": "و",
-  "C++ Header": "ترويسة C++",
   "C++ header, included by other units": "ترويسة C++، تضمّنها وحدات أخرى",
-  "C++ Source": "مصدر C++",
   "C++ Syntax (Dark Theme)": "صياغة C++ (نسق داكن)",
   "C++ Syntax Highlighting": "تمييز بناء جملة C++",
   "C++ translation unit, compiled by the build": "وحدة ترجمة C++، يصرّفها البناء",
@@ -1968,7 +1966,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "تغيّر وضع الدرجة - الروابط هنا غير موجّهة، لذا يقسم Incoming/Outgoing كل زوج حسب ترتيب إعلانه.",
   "Delay & reverb": "التأخير والصدى",
   "Delay ms": "التأخير ms",
-  "Delete (Del)": "حذف (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "حذف - لا شيء محدد. انقر عقدة أو رابطًا أولًا، ثم Delete.",
   "Delete the selected item permanently?": "هل تريد حذف العنصر المحدد نهائيًا؟",
   "Delete {n} clip on {0}, gap": {

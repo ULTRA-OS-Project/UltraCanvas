@@ -1018,9 +1018,7 @@
   "Byte Columns + Values": "Bytekolonner + verdier",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Bytekolonner i stedet for en bitlinjal, en marg med heksadesimale forskyvninger og underfelt tegnet inne i det overordnede feltet (Type of Service deles i DSCP og ECN, Flags i R/DF/MF). Feltverdiene kommer fra vertsprogrammet - widgeten dekoder ingenting selv. Mus: hold pekeren over for å se forskyvning, lengde og verdi.",
   "C": "M",
-  "C++ Header": "C++-header",
   "C++ header, included by other units": "C++-header, inkludert av andre enheter",
-  "C++ Source": "C++-kilde",
   "C++ Syntax (Dark Theme)": "C++-syntaks (mørkt tema)",
   "C++ Syntax Highlighting": "C++-syntaksutheving",
   "C++ translation unit, compiled by the build": "C++-oversettelsesenhet, kompilert av byggingen",
@@ -1944,7 +1942,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Gradmodus endret - koblingene her er urettede, så Inngående/Utgående deler hvert par etter rekkefølgen det ble deklarert i.",
   "Delay & reverb": "Forsinkelse og romklang",
   "Delay ms": "Forsinkelse ms",
-  "Delete (Del)": "Slett (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Slett - ingenting er valgt. Klikk på en node eller kobling først, deretter Slett.",
   "Delete the selected item permanently?": "Vil du slette det valgte elementet permanent?",
   "Delete {n} clip on {0}, gap": {

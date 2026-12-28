@@ -198,7 +198,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -9789,9 +9789,8 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
         hooks.leaveDevice = [this, told](bool erase, std::function<void(const std::string&)> done) {
             UltraIM_LeaveDevice(providerId_, erase, told(done));
         };
-        hooks.logOutDevice = [this, told](const std::string& deviceId, const std::string& code,
-                                          std::function<void(const std::string&)> done) {
-            UltraIM_LogOutDevice(providerId_, deviceId, code, told(done));
+        hooks.logOutDevice = [this](const std::string& deviceId, const std::string& code, UltraIMResultCallback done) {
+            UltraIM_LogOutDevice(providerId_, deviceId, code, std::move(done));
         };
         hooks.startLogOutCode = [this](std::string& link) {
             const UltraIMResult r = UltraIM_StartLogOutCodeSetup(providerId_, link);
@@ -9807,8 +9806,8 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
                                              std::function<void(const std::string&)> done) {
             UltraIM_LetDeviceBackIn(providerId_, deviceId, told(done));
         };
-        hooks.askBackIn = [this, told](const std::string& code, std::function<void(const std::string&)> done) {
-            UltraIM_AskBackIn(providerId_, code, told(done));
+        hooks.askBackIn = [this](const std::string& code, UltraIMResultCallback done) {
+            UltraIM_AskBackIn(providerId_, code, std::move(done));
         };
         hooks.makeSpareKey = [this](const std::string& deviceId,
                                     std::function<void(const std::string&, std::vector<std::string>)> done) {
