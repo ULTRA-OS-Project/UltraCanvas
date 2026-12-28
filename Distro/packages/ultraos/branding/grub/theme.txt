@@ -36,5 +36,5 @@ terminal-height: "80%"
     align = "center"
     font = "DejaVu Sans Regular 14"
     color = "#9a9ca1"
-    text = "@TIMEOUT_NOTIFICATION_SHORT@"
+    text = "Starts in %d seconds"
 }

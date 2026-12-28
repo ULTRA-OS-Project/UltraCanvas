@@ -24,6 +24,7 @@ import base64
 import json
 import os
 import shutil
+import signal
 import socket
 import subprocess
 import sys
@@ -93,7 +94,8 @@ class Machine:
                    "-smp", str(min(4, os.cpu_count() or 1)),
                    "-display", "none", "-vga", "virtio", "-device", "virtio-net-pci,netdev=net",
                    "-netdev", "user,id=net", "-device", "virtio-rng-pci",
-                   "-device", "qemu-xhci", "-device", "usb-tablet", "-device", "intel-hda", "-device", "hda-duplex",
+                   "-device", "qemu-xhci", "-device", "usb-tablet", "-audiodev", "none,id=sound",
+                   "-device", "intel-hda", "-device", "hda-duplex,audiodev=sound",
                    "-serial", f"file:{self.log}", "-qmp", f"unix:{folder}/qmp,server=on,wait=off"]
         command += ["-enable-kvm", "-cpu", "host"] if self.accelerated else ["-accel", "tcg,thread=multi", "-cpu", "max"]
         for number, (name, text) in enumerate(credentials.items()):
@@ -160,10 +162,12 @@ class Machine:
 
 
 def is_menu(picture):
-    """The boot menu: its chosen line is a bar in the red of the logo."""
-    small = picture.resize((320, 200))
-    red = sum(1 for r, g, b in small.getdata() if 130 < r < 200 and g < 50 and b < 60)
-    return red > 320 * 200 * 0.01
+    """The boot menu: its chosen line is a wide bar of one red (branding/
+    make-artwork.py) - unlike the logo, which is on the boot picture too."""
+    small = picture.resize((320, 200)).load()
+    return any(sum(1 for x in range(320)
+                   if 138 <= small[x, y][0] <= 172 and small[x, y][1] <= 26 and small[x, y][2] <= 34) > 100
+               for y in range(200))
 
 
 def colours(picture):
@@ -187,6 +191,8 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     for old in ("serial.log", "qmp"):
         (folder / old).unlink(missing_ok=True)
+    # Ended from outside, the test takes its machine with it.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     machine = Machine(folder, options)
     failures = []
 
@@ -197,8 +203,8 @@ def main():
 
     try:
         end = time.time() + 180
-        while time.time() < end and not (shown := is_menu(machine.picture("menu"))):
-            time.sleep(1)
+        while not (shown := is_menu(machine.picture("menu"))) and time.time() < end:
+            time.sleep(0.5)
         check("the boot menu shows", shown)
         if options.image:
             machine.press("t" if options.entry == "try" else "i")

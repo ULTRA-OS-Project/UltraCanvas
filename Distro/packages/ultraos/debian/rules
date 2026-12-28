@@ -49,7 +49,9 @@ override_dh_auto_install:
 		session/libexec/session-start session/libexec/session-stop session/libexec/lock-screen \
 		session/libexec/lock-listener session/libexec/polkit-agent
 	install -Dm644 -t debian/ultraos-session/usr/libexec/ultraos session/libexec/compositor-environment
-	install -Dm644 -t debian/ultraos-session/usr/lib/systemd/user session/units/*
+	install -Dm644 -t debian/ultraos-session/usr/lib/systemd/user session/units/*.service session/units/*.target
+	install -Dm644 session/units/no-second-polkit-agent.conf \
+		'debian/ultraos-session/usr/lib/systemd/user/app-polkit\x2dmate\x2dauthentication\x2dagent\x2d1@autostart.service.d/ultraos.conf'
 	install -Dm644 -t debian/ultraos-session/usr/share/wayland-sessions session/wayland-sessions/ultraos.desktop
 	install -Dm644 -t debian/ultraos-session/etc/xdg/ultraos/labwc session/labwc/rc.xml session/labwc/menu.xml
 	install -Dm644 -t debian/ultraos-session/etc/xdg/ultraos session/swaylock.conf
