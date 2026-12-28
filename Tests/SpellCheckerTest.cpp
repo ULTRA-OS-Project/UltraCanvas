@@ -1258,7 +1258,7 @@ int main() {
         { "coruse", { "course", "crouse", "ceruse" } },
         { "Marnis", { "Marsin", "Martins" } },
         { "wedling", { "welding", "wedding" } },
-        { "thye", { "the", "thy", "they" } },
+        { "thye", { "they", "thy", "the", "thyme", "thee" } },
         { "thinh", { "thin", "think", "thing" } },
     };
     {
