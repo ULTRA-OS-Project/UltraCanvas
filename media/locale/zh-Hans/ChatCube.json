@@ -618,8 +618,6 @@
   "scan the code with Signal on your phone": "请用手机上的 Signal 扫描二维码",
   "scan the QR code with your phone's Telegram app": "请用手机上的 Telegram 应用扫描二维码",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "请用手机上的 Telegram 应用扫描：设置、设备、关联桌面设备。无需验证码；如果您的账户设置了两步验证密码，之后会在这里要求输入。",
-  "Screen {0} ({1})": "屏幕 {0}（{1}）",
-  "Screen {0} ({1}, the main one)": "屏幕 {0}（{1}，主屏幕）",
   "Screenshot": "截图",
   "Search a place or an address": "搜索地点或地址",
   "Search in this chat": "在此聊天中搜索",

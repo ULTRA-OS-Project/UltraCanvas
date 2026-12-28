@@ -621,8 +621,6 @@
   "scan the code with Signal on your phone": "σαρώστε τον κωδικό με το Signal στο τηλέφωνο",
   "scan the QR code with your phone's Telegram app": "σαρώστε τον κωδικό QR με την εφαρμογή Telegram του τηλεφώνου σας",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "Σαρώστε το με την εφαρμογή Telegram στο τηλέφωνό σας: Ρυθμίσεις, Συσκευές, Σύνδεση συσκευής υπολογιστή. Δεν χρειάζεται κωδικός· ο κωδικός πρόσβασης επαλήθευσης δύο βημάτων ζητείται εδώ μετά, αν ο λογαριασμός σας έχει.",
-  "Screen {0} ({1})": "Οθόνη {0} ({1})",
-  "Screen {0} ({1}, the main one)": "Οθόνη {0} ({1}, η κύρια)",
   "Screenshot": "Στιγμιότυπο οθόνης",
   "Search a place or an address": "Αναζήτηση μέρους ή διεύθυνσης",
   "Search in this chat": "Αναζήτηση σε αυτή τη συνομιλία",

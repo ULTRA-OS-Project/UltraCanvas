@@ -8,7 +8,7 @@
 
 ## What it is for
 
-A gauge: speedometer, ring, battery, thermometer, LED/segmented bar — and `GaugeMode::LinearBar`, the progress bar for a status line, a row or a panel footer; a small ring marker of 12-40 px in a row (`CircularRing` with `SetRingCompact`, `SetRingValueText(false)`)
+A gauge: speedometer, ring, battery, thermometer, LED/segmented bar — and `GaugeMode::LinearBar`, the progress bar for a status line, a row or a panel footer; a small ring marker of 12-40 px in a row (`CircularRing` with `SetRingCompact`, `SetRingValueText(false)`); **a clock that keeps time**, in eleven designs (`GaugeMode::AnalogClock` with `SetClockDesign`)
 
 ## Guides and examples
 
@@ -90,6 +90,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetTextColor` | `void SetTextColor(const Color& c)` |  |
 | `SetClockHandColor` | `void SetClockHandColor(const Color& c)` | AnalogClock: the hands (hour hand and hub; the minute hand too), and the ticks, the rim and the hour numbers. The defaults are for the light face; a dark face (SetBackgroundColor) takes light ones - a desktop's clock white on black. The second hand stays red. |
 | `SetClockTickColor` | `void SetClockTickColor(const Color& c)` |  |
+| `SetClockDesign` | `void SetClockDesign(GaugeClockDesign design)` | What the clock looks like - UltraCanvasGaugeClockDesigns.h lists the designs and names them for a menu. Classic, the default, is the dial this mode always had, with its card layout (room for a title and a value line). Every other design fills the element, under the title if there is one. Minimal, Rings, Digital and … |
+| `SetClockSeconds` | `void SetClockSeconds(bool show)` | Whether the seconds show, in the Digital mode's clock too (on by default; Roman never has them). |
+| `SetClockHours` | `void SetClockHours(GaugeClockHours hours)` | 12 or 24 hours, for the designs that write the time in figures: as the region writes a time by default. The Digital mode's clock counts 24 unless this says Twelve. |
+| `SetClockCompact` | `void SetClockCompact(bool compact)` | Classic as a small clock in a bar or a row: the dial fills the element, with no title and no padding. The other designs do so anyway. |
 | `AddRange` | `void AddRange(const GaugeRangeSegment& range)` |  |
 | `ClearRanges` | `void ClearRanges()` |  |
 | `AddThreshold` | `void AddThreshold(const GaugeThreshold& t)` |  |
@@ -154,6 +158,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetTextColor` | `const Color& GetTextColor() const` |  |
 | `GetClockHandColor` | `const Color& GetClockHandColor() const` |  |
 | `GetClockTickColor` | `const Color& GetClockTickColor() const` |  |
+| `GetClockDesign` | `GaugeClockDesign GetClockDesign() const` |  |
+| `GetClockSeconds` | `bool GetClockSeconds() const` |  |
+| `GetClockHours` | `GaugeClockHours GetClockHours() const` |  |
+| `GetClockCompact` | `bool GetClockCompact() const` |  |
 | `GetRanges` | `const std::vector<GaugeRangeSegment>& GetRanges() const` |  |
 | `GetThresholds` | `const std::vector<GaugeThreshold>& GetThresholds() const` |  |
 | `GetExternalPointers` | `const std::vector<GaugeExternalPointer>& GetExternalPointers() const` |  |
@@ -197,7 +205,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `Semicircular` | 180-degree arc gauge with needle (e.g., temperature, sales) |
 | `Quadrant` | 90-degree arc gauge |
 | `Compass` | 360-degree compass with cardinal directions |
-| `AnalogClock` | Analog clock with hour/minute/second hands |
+| `AnalogClock` | A clock that keeps time: hands or figures, in one of GaugeClockDesign |
 | `Stopwatch` | Stopwatch with main display and optional sub-dial |
 | `LinearBar` | Horizontal or vertical bar (e.g., download progress) |
 | `LinearLED` | Segmented LED-style bar (e.g., VU meter, signal strength) |

@@ -1,5 +1,8 @@
 // OS/Linux/UltraCanvasLinuxWindow.cpp
 // Complete Linux window implementation with all methods
+// Version: 1.15.2 - a window placed on a monitor of another scale before it is shown has its size in that
+//                   monitor's pixels, WindowType::Desktop (config.desktopArea) too; both were sized with
+//                   the scale of the monitor the window was made on
 // Version: 1.15.1 - Hide withdraws the window (XWithdrawWindow): one hidden on another virtual desktop,
 //                   where the window manager had unmapped it already, came back with that desktop
 // Version: 1.15.0 - SetBadgeCount: the number on the application's icon in the panel or dock
@@ -177,13 +180,20 @@ namespace UltraCanvas {
         // covers the whole of it, from the top-left corner - or the area
         // asked for (config.desktopArea), one monitor of it.
         if (config_.type == WindowType::Desktop) {
-            RefreshDeviceScale();
             const bool area = config_.desktopArea.width > 0 && config_.desktopArea.height > 0;
-            config_.x = area ? config_.desktopArea.x : 0;
-            config_.y = area ? config_.desktopArea.y : 0;
-            config_.width  = std::max(1, PhysicalToLogical(area ? config_.desktopArea.width : DisplayWidth(display, screen)));
-            config_.height = std::max(1, PhysicalToLogical(area ? config_.desktopArea.height
-                                                                : DisplayHeight(display, screen)));
+            const Rect2Di covered = area ? config_.desktopArea
+                                         : Rect2Di(0, 0, DisplayWidth(display, screen), DisplayHeight(display, screen));
+            const auto cover = [this, &covered]() {
+                config_.x = covered.x;
+                config_.y = covered.y;
+                config_.width  = std::max(1, PhysicalToLogical(covered.width));
+                config_.height = std::max(1, PhysicalToLogical(covered.height));
+            };
+            // There first: the scale is that of the monitor under the
+            // window's middle, and the size in its units follows from it.
+            cover();
+            RefreshDeviceScale();
+            cover();
             config_.resizable = false;
         }
 
@@ -564,11 +574,13 @@ namespace UltraCanvas {
     void UltraCanvasLinuxWindow::GetWindowCenterInRootCoords(Display* display, int& cx, int& cy) const {
         // Determine the window's current position/size in PHYSICAL root coords.
         // Prefer live geometry (robust when the window has moved between monitors);
-        // fall back to config when the window doesn't exist yet.
+        // fall back to config when the window doesn't exist yet, and while it
+        // is hidden after SetWindowPosition: the window manager is asked for a
+        // move, and answers when it likes.
         int wx = config_.x, wy = config_.y;
         int pw = LogicalToPhysical(config_.width);
         int ph = LogicalToPhysical(config_.height);
-        if (xWindow != 0) {
+        if (xWindow != 0 && (_windowVisible || !hasExplicitPosition)) {
             Window child;
             XTranslateCoordinates(display, xWindow, DefaultRootWindow(display),
                                   0, 0, &wx, &wy, &child);
@@ -1035,6 +1047,13 @@ namespace UltraCanvas {
             // WM honors this position at map time (dialogs are positioned
             // between creation and Show()).
             if (!_windowVisible) {
+                // On a monitor of another scale the size in logical pixels
+                // stays, so the physical one changes with the scale.
+                if (RefreshDeviceScale()) {
+                    XResizeWindow(application->GetDisplay(), xWindow,
+                                  LogicalToPhysical(config_.width), LogicalToPhysical(config_.height));
+                    HandleDeviceScaleChange();
+                }
                 SetWindowHints();
             }
         }

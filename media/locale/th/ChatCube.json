@@ -618,8 +618,6 @@
   "scan the code with Signal on your phone": "สแกนรหัสด้วย Signal บนโทรศัพท์ของคุณ",
   "scan the QR code with your phone's Telegram app": "สแกน QR โค้ดด้วยแอป Telegram ในโทรศัพท์ของคุณ",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "สแกนสิ่งนี้ด้วยแอป Telegram ในโทรศัพท์ของคุณ: การตั้งค่า, อุปกรณ์, เชื่อมต่ออุปกรณ์เดสก์ท็อป ไม่ต้องใช้โค้ด หากบัญชีของคุณมีรหัสผ่านการยืนยันแบบสองขั้นตอน ระบบจะถามที่นี่หลังจากนั้น",
-  "Screen {0} ({1})": "หน้าจอ {0} ({1})",
-  "Screen {0} ({1}, the main one)": "หน้าจอ {0} ({1}, หน้าจอหลัก)",
   "Screenshot": "ภาพหน้าจอ",
   "Search a place or an address": "ค้นหาสถานที่หรือที่อยู่",
   "Search in this chat": "ค้นหาในแชทนี้",

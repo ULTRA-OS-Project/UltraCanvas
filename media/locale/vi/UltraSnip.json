@@ -68,7 +68,6 @@
   "Save the recording as": "Lưu bản ghi thành",
   "saved": "đã lưu",
   "Saved as {0}": "Đã lưu thành {0}",
-  "Screen {0}: {1} × {2} px (key {0})": "Màn hình {0}: {1} × {2} px (phím {0})",
   "Scroll to zoom, drag to move, double-click to fit": "Cuộn để thu phóng, kéo để di chuyển, nhấp đúp để vừa khung",
   "Settings for .{0}": "Cài đặt cho .{0}",
   "settings page|Saving": "Lưu",
@@ -130,6 +129,7 @@
   "Window: the window you click": "Cửa sổ: cửa sổ bạn nhấp vào",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Khi cả hai đều tắt, bản chụp chỉ hiện trong cửa sổ, nơi Lưu thành và Sao chép làm phần còn lại. Lưu thành luôn cung cấp mọi loại và bất kỳ thư mục nào, bất kể cài đặt ở đây.",
   "Write every picture to the folder below": "Ghi mọi ảnh vào thư mục bên dưới",
+  "{0} (key {1})": "{0} (phím {1})",
   "{0} recorded": "Đã ghi {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

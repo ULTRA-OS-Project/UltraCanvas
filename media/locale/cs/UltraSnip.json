@@ -68,7 +68,6 @@
   "Save the recording as": "Uložit záznam jako",
   "saved": "uloženo",
   "Saved as {0}": "Uloženo jako {0}",
-  "Screen {0}: {1} × {2} px (key {0})": "Obrazovka {0}: {1} × {2} px (klávesa {0})",
   "Scroll to zoom, drag to move, double-click to fit": "Kolečkem přiblížíte, tažením posunete, dvojklikem přizpůsobíte",
   "Settings for .{0}": "Nastavení pro .{0}",
   "settings page|Saving": "Ukládání",
@@ -130,6 +129,7 @@
   "Window: the window you click": "Okno: okno, na které kliknete",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Když jsou obě vypnuté, výstřižek se zobrazí jen v okně, kde zbytek obstarají Uložit jako a Kopírovat. Uložit jako vždy nabízí všechny typy a libovolnou složku bez ohledu na to, co je nastaveno zde.",
   "Write every picture to the folder below": "Zapisovat každý obrázek do složky níže",
+  "{0} (key {1})": "{0} (klávesa {1})",
   "{0} recorded": "Nahráno: {0}",
   "{0} × {1} px": "{0} × {1} px"
 }

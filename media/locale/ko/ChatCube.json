@@ -618,8 +618,6 @@
   "scan the code with Signal on your phone": "휴대폰의 Signal로 코드를 스캔하세요",
   "scan the QR code with your phone's Telegram app": "휴대폰의 Telegram 앱으로 QR 코드를 스캔하십시오",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "휴대폰의 Telegram 앱으로 이 코드를 스캔하십시오: 설정, 기기, 데스크톱 기기 연결. 코드는 필요하지 않으며, 계정에 2단계 인증 암호가 있으면 이후 여기에서 묻습니다.",
-  "Screen {0} ({1})": "화면 {0} ({1})",
-  "Screen {0} ({1}, the main one)": "화면 {0} ({1}, 기본 화면)",
   "Screenshot": "스크린샷",
   "Search a place or an address": "장소 또는 주소 검색",
   "Search in this chat": "이 채팅에서 검색",

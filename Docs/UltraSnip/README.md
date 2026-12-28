@@ -88,8 +88,10 @@ With two or more monitors connected, *Full screen* asks which (from *Start*,
 `UltraSnip --screen` or the desktop's *Snip the whole screen*; the Print
 Screen key brings the bar up first, and its *Start* asks): the screen
 freezes, dimmed, and a small window at the centre of the monitor the
-pointer is on shows one panel a monitor - that monitor's part of the
-frozen screen, and its number under it - and *All*. Each monitor's number
+pointer is on shows one panel a monitor - drawn as what it is, a monitor on
+its stand or a laptop, with its part of the frozen screen in it, its number
+and its name under it (*2 - DELL U2720Q*), its size and resolution in the
+tooltip - and *All*, the monitors where they stand beside each other. Each monitor's number
 is also drawn large in its middle on the dimmed screen, as display
 settings show them, so the panels and the screens match:
 

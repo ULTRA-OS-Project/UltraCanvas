@@ -621,8 +621,6 @@
   "scan the code with Signal on your phone": "skannaa koodi puhelimesi Signalilla",
   "scan the QR code with your phone's Telegram app": "skannaa QR-koodi puhelimesi Telegram-sovelluksella",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "Skannaa tämä puhelimesi Telegram-sovelluksella: Asetukset, Laitteet, Yhdistä työpöytälaite. Koodia ei tarvita; kaksivaiheisen vahvistuksen salasanaa kysytään täällä jälkeenpäin, jos tililläsi on sellainen.",
-  "Screen {0} ({1})": "Näyttö {0} ({1})",
-  "Screen {0} ({1}, the main one)": "Näyttö {0} ({1}, päänäyttö)",
   "Screenshot": "Näyttökuva",
   "Search a place or an address": "Hae paikkaa tai osoitetta",
   "Search in this chat": "Hae tästä keskustelusta",

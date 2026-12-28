@@ -10,12 +10,19 @@
 //                            window at once. What the computer's startup list
 //                            starts (Settings), so it warns of the tasks to
 //                            start and the overdue ones as the user signs in
+//   UltraToDo --board <x>,<y>,<width>,<height>
+//                            as a board: no frame, filling that place (core/ToDoBoard.h).
+//                            What the ULTRA OS desktop's button starts;
+//                            --move-board <place> and --hide-board are its
+//                            too, for a board that is open
 //
 // One copy per user (UltraCanvasSingleInstance): a later start brings the
 // running one forward.
+// Version: 0.3.0 - --board, --move-board, --hide-board
 // Version: 0.2.0 - the start is the window's (UltraToDoWindow::Begin)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
+#include "core/ToDoBoard.h"
 #include "ui/UltraToDoWindow.h"
 
 #include "UltraCanvasApplication.h"
@@ -33,6 +40,7 @@
 #include <exception>
 #include <iostream>
 #include <memory>
+#include <optional>
 #include <string>
 
 #ifndef ULTRATODO_VERSION
@@ -53,6 +61,11 @@ void PrintUsage(const char* prog) {
     std::cout << "UltraToDo - tasks, the most urgent first, with reminders and alarms.\n"
               << "Usage: " << prog << " [options]\n"
               << "  --background   start without a window; the reminders, alarms and warnings run\n"
+              << "  --board <x>,<y>,<width>,<height>\n"
+              << "                 as a board without a frame, filling that part of the screen\n"
+              << "  --move-board <x>,<y>,<width>,<height>\n"
+              << "                 move the board, if it is open\n"
+              << "  --hide-board   hide the board, if it is open; the reminders go on\n"
               << "  -h, --help     show this message\n"
               << "  -v, --version  show version\n";
 }
@@ -61,6 +74,9 @@ void PrintUsage(const char* prog) {
 
 int main(int argc, char* argv[]) {
     bool background = false;
+    bool moveBoard = false, hideBoard = false;
+    std::optional<UltraToDo::BoardArea> board;   // of --board and --move-board
+    std::string boardText;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "-h" || a == "--help") {
@@ -74,6 +90,18 @@ int main(int argc, char* argv[]) {
         if (a == "--background") {
             background = true;
             continue;
+        }
+        if (a == "--hide-board") {
+            hideBoard = true;
+            continue;
+        }
+        if (a == "--board" || a == "--move-board") {
+            moveBoard = a == "--move-board";
+            boardText = i + 1 < argc ? argv[++i] : "";
+            board = UltraToDo::ParseBoardArea(boardText);
+            if (board) continue;
+            std::cerr << a << " needs a place, <x>,<y>,<width>,<height>: \"" << boardText << "\"\n";
+            return EXIT_FAILURE;
         }
         // Windows starts the program for a click on one of its notifications.
         if (IsNotificationActivationArgument(a)) continue;
@@ -94,6 +122,8 @@ int main(int argc, char* argv[]) {
     UltraCanvasSingleInstance instance("org.ultraos.ultratodo", "UltraToDo");
     JSONValue request = JSONValue::MakeObject();
     if (background) request.Set("background", true);
+    if (hideBoard) request.Set("hideBoard", true);
+    if (board) request.Set(moveBoard ? "moveBoard" : "board", boardText);
     const UltraCanvasSingleInstance::Start start = instance.Claim(request);
     if (start == UltraCanvasSingleInstance::Start::HandedOff) {
         using Note = UltraCanvasSingleInstance::HandOffNote;
@@ -102,6 +132,8 @@ int main(int argc, char* argv[]) {
                   << "\n";
         return EXIT_SUCCESS;
     }
+    // No copy that answers has a board to move or to hide.
+    if (hideBoard || moveBoard) return EXIT_SUCCESS;
     try {
         if (!app.Initialize("UltraToDo")) {
             std::cerr << "Failed to initialize UltraCanvas application\n";
@@ -111,7 +143,7 @@ int main(int argc, char* argv[]) {
         if (start == UltraCanvasSingleInstance::Start::AlreadyRunning)
             return UltraCanvasSingleInstance::RunAlreadyRunningAlert(app, "UltraToDo");
         window = std::make_unique<UltraToDo::UltraToDoWindow>(app);
-        if (!window->Create()) {
+        if (!window->Create(board)) {
             std::cerr << "Failed to create the main window\n";
             return EXIT_FAILURE;
         }
@@ -119,7 +151,12 @@ int main(int argc, char* argv[]) {
         UltraToDo::UltraToDoWindow* shown = window.get();
         instance.Listen([shown](const JSONValue& request) {
             if (request.Get("background").GetBoolean()) return;
-            shown->Present();
+            if (request.Get("hideBoard").GetBoolean()) return shown->HideBoard();
+            if (const auto area = UltraToDo::ParseBoardArea(request.Get("moveBoard").GetString()))
+                return shown->MoveBoard(*area);
+            if (const auto area = UltraToDo::ParseBoardArea(request.Get("board").GetString()))
+                return shown->ShowBoard(*area);
+            shown->PresentWindow();
         });
         app.Run();
     } catch (const std::exception& e) {

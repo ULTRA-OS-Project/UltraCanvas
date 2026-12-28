@@ -14,6 +14,7 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.11.0 - UltraToDo's board told from its window (IsToDoBoard)
 // Version: 1.10.0 - no upload and download items on the info bar; the traffic panel's checks went with it
 // Version: 1.9.0 - the applications of each screen (TaskbarOfWindow, MergeShownOrder, appsShown)
 // Version: 1.8.0 - the running applications by last use (UltraDesktopAppOrder); the bars of each
@@ -1162,6 +1163,19 @@ void TestProgramNumbers() {
           "another program's numbers are not this one's");
 }
 
+// UltraToDo's board is a window of another program: known by its title.
+void TestToDoBoard() {
+    std::cout << "UltraToDo's board\n";
+    Check(DesktopSettings::IsToDoBoard("UltraToDo", "UltraToDo"), "the board");
+    Check(DesktopSettings::IsToDoBoard("UltraToDo", "(12) UltraToDo"), "the board with overdue tasks");
+    Check(DesktopSettings::IsToDoBoard("ultratodo.exe", "UltraToDo"), "the board on Windows");
+    Check(!DesktopSettings::IsToDoBoard("UltraToDo", "UltraToDo 0.1.5"), "its normal window has the version");
+    Check(!DesktopSettings::IsToDoBoard("UltraToDo", "(2) UltraToDo 0.1.5"), "also with overdue tasks");
+    Check(!DesktopSettings::IsToDoBoard("UltraToDo", "About UltraToDo"), "nor is a dialog of its the board");
+    Check(!DesktopSettings::IsToDoBoard("UltraToDo", ""), "a window without a title is not taken for it");
+    Check(!DesktopSettings::IsToDoBoard("Firefox", "UltraToDo"), "a web page of that name is not the board");
+}
+
 int main() {
     std::cout << "UltraDesktopAppCategoriesTest\n";
     TestFreedesktopCategories();
@@ -1175,6 +1189,7 @@ int main() {
     TestMacOSFolders();
     TestSettings();
     TestToolOrder();
+    TestToDoBoard();
     TestPinnedAndSuite();
     TestStartupDefaults();
     TestLayout();

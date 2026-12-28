@@ -621,8 +621,6 @@
   "scan the code with Signal on your phone": "escanegeu el codi amb Signal al telèfon",
   "scan the QR code with your phone's Telegram app": "escanegeu el codi QR amb l'aplicació de Telegram del telèfon",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "Escanegeu això amb l'aplicació de Telegram del telèfon: Configuració, Dispositius, Vincula un dispositiu d'escriptori. No cal cap codi; la contrasenya de la verificació en dos passos es demana aquí després, si el vostre compte en té.",
-  "Screen {0} ({1})": "Pantalla {0} ({1})",
-  "Screen {0} ({1}, the main one)": "Pantalla {0} ({1}, la principal)",
   "Screenshot": "Captura de pantalla",
   "Search a place or an address": "Cerca un lloc o una adreça",
   "Search in this chat": "Cerca en aquest xat",

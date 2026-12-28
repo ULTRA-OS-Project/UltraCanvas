@@ -621,8 +621,6 @@
   "scan the code with Signal on your phone": "scan koden med Signal på din telefon",
   "scan the QR code with your phone's Telegram app": "scan QR-koden med Telegram-appen på din telefon",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "Scan denne med Telegram-appen på din telefon: Indstillinger, Enheder, Forbind computer. Der skal ikke bruges nogen kode; adgangskoden til totrinsbekræftelse spørges der om her bagefter, hvis din konto har en.",
-  "Screen {0} ({1})": "Skærm {0} ({1})",
-  "Screen {0} ({1}, the main one)": "Skærm {0} ({1}, hovedskærmen)",
   "Screenshot": "Skærmbillede",
   "Search a place or an address": "Søg efter et sted eller en adresse",
   "Search in this chat": "Søg i denne chat",

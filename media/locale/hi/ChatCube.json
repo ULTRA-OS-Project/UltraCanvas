@@ -621,8 +621,6 @@
   "scan the code with Signal on your phone": "अपने फ़ोन पर Signal से कोड स्कैन करें",
   "scan the QR code with your phone's Telegram app": "अपने फ़ोन के Telegram ऐप से QR कोड स्कैन करें",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "इसे अपने फ़ोन पर Telegram ऐप से स्कैन करें: सेटिंग्स, डिवाइस, डेस्कटॉप डिवाइस लिंक करें। किसी कोड की ज़रूरत नहीं; यदि आपके खाते में दो-चरणीय पासवर्ड है, तो वह बाद में यहाँ माँगा जाएगा।",
-  "Screen {0} ({1})": "स्क्रीन {0} ({1})",
-  "Screen {0} ({1}, the main one)": "स्क्रीन {0} ({1}, मुख्य)",
   "Screenshot": "स्क्रीनशॉट",
   "Search a place or an address": "कोई स्थान या पता खोजें",
   "Search in this chat": "इस चैट में खोजें",
