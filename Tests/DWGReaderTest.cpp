@@ -13,10 +13,12 @@
 // Extra DWG files are decoded and reported (entity histogram, page size);
 // with DWG_TEST_SVG_DIR set, each is also exported as SVG there for a look.
 // Exit code is the number of failed checks.
+// Version: 1.4.0 - a block measured once and placed (TestBlocksMeasuredOnce), an INSERT
+//                  array past 4096 cells is reported (TestArrayPastItsLimit)
 // Version: 1.3.0 - the block reference budget is the caller's (TestBlockReferenceBudget)
 // Version: 1.2.0 - the dwg2dxf fallback with a stand-in program (TestExternalConverter)
 // Version: 1.1.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h"
@@ -951,6 +953,48 @@ void TestBlockReferenceBudget() {
                                     std::to_string(nothing) + ")");
 }
 
+// The page comes from measuring the drawing before it is built, and a block
+// is measured once: its second and later inserts place the outline of the
+// first. A row of two lines, stood on end twice, 40 apart - the page must
+// take in both, turned.
+void TestBlocksMeasuredOnce() {
+    std::printf("== DXF blocks measured once\n");
+    const std::string drawing =
+        "  0\nSECTION\n  2\nBLOCKS\n"
+        "  0\nBLOCK\n  2\nUNIT\n 10\n0\n 20\n0\n"
+        "  0\nLINE\n  8\n0\n 10\n0\n 20\n0\n 11\n10\n 21\n0\n  0\nENDBLK\n"
+        "  0\nBLOCK\n  2\nROW\n 10\n0\n 20\n0\n"
+        "  0\nINSERT\n  8\n0\n  2\nUNIT\n 10\n0\n 20\n0\n"
+        "  0\nINSERT\n  8\n0\n  2\nUNIT\n 10\n20\n 20\n0\n  0\nENDBLK\n  0\nENDSEC\n"
+        "  0\nSECTION\n  2\nENTITIES\n"
+        "  0\nINSERT\n  8\n0\n  2\nROW\n 10\n0\n 20\n0\n 50\n90\n"
+        "  0\nINSERT\n  8\n0\n  2\nROW\n 10\n40\n 20\n0\n 50\n90\n"
+        "  0\nENDSEC\n  0\nEOF\n";
+    auto doc = VectorConverter::DXFConverter().ImportFromString(
+            drawing, VectorConverter::ConversionOptions());
+    Check(doc != nullptr, "the drawing imports");
+    if (!doc) return;
+    Check(Drawables(*doc).size() == 4, "four lines (got " +
+                                       std::to_string(Drawables(*doc).size()) + ")");
+    // 40 x 30 units and a margin of 1 % of the longer side all round.
+    const double want = 40.8 / 30.8;
+    const double got = doc->Size.height > 0 ? doc->Size.width / doc->Size.height : 0;
+    Check(std::fabs(got - want) < 1e-3, "the page is 40 x 30 units and its margin (aspect " +
+                                        std::to_string(got) + ")");
+}
+
+// An INSERT array of more than 4096 cells is drawn once, and says so.
+void TestArrayPastItsLimit() {
+    std::printf("== DXF array past its limit\n");
+    std::string warnings;
+    VectorConverter::ConversionOptions options;
+    options.WarningCallback = [&](const std::string& w) { warnings += w; };
+    auto doc = VectorConverter::DXFConverter().ImportFromString(ArrayOfBlocks(65), options);
+    Check(doc && Drawables(*doc).size() == 1, "a 65 x 65 array is drawn once");
+    Check(warnings.find("INSERT(array of more than 4096 cells, drawn once)") != std::string::npos,
+          "and reported (" + warnings + ")");
+}
+
 int main(int argc, char** argv) {
     if (argc == 3 && std::string(argv[1]) == "--write-dxf") {
         auto doc = BuildTestDocument();
@@ -965,6 +1009,8 @@ int main(int argc, char** argv) {
     TestBlockMachinery();
     TestPenWidthIgnoresBlockScale();
     TestBlockReferenceBudget();
+    TestBlocksMeasuredOnce();
+    TestArrayPastItsLimit();
     TestFixture();
     TestDrawingFamily();
 #if !defined(_WIN32) && !defined(_WIN64)
