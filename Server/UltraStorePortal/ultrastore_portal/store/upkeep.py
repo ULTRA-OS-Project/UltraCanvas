@@ -21,7 +21,7 @@ import json
 import logging
 
 from django.core.management import call_command
-from django.db import close_old_connections
+from django.db import close_old_connections, connection
 from django.utils import timezone
 
 from .models import Setting
@@ -52,7 +52,8 @@ def run(which: str = DAILY, say=lambda line: None) -> list[str]:
     failed = []
     for command, what in parts(which):
         name, said = f"{command} {what}", io.StringIO()
-        close_old_connections()   # one the part before lost is not the next one's
+        if not connection.in_atomic_block:   # there it is somebody else's to close
+            close_old_connections()   # one the part before lost is not the next one's
         try:
             call_command(command, what, stdout=said)
         except Exception as error:   # noqa: BLE001 - whatever it is, the other parts are still to be done
