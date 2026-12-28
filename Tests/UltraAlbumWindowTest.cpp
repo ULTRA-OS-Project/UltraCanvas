@@ -25,7 +25,7 @@
 // Version: 1.2.0 - the actions for the selected photos
 // Version: 1.1.0 - an open photo is followed by the grid's next one
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "DisplayTestSupport.h"
@@ -125,12 +125,22 @@ private:
 
 std::vector<PhotoLibraryItem> Photos(int count, int videoEvery = 9) {
     std::vector<PhotoLibraryItem> out;
-    // The same photos each time: their dates name their thumbnails.
-    static const int64_t now = static_cast<int64_t>(std::time(nullptr));
+    // The same photos each time: their dates name their thumbnails. The newest
+    // is of eleven this evening, whatever the hour is now: four hours apart,
+    // the first row is then one day's, where a test before eight in the
+    // morning had yesterday's photos on a row of their own.
+    static const int64_t newest = [] {
+        const std::time_t now = std::time(nullptr);
+        std::tm day = *std::localtime(&now);
+        day.tm_hour = 23;
+        day.tm_min = day.tm_sec = 0;
+        day.tm_isdst = -1;
+        return static_cast<int64_t>(std::mktime(&day));
+    }();
     for (int i = 0; i < count; ++i) {
         PhotoLibraryItem item;
         item.id = std::to_string(100000 - i);
-        item.takenAt = now - int64_t(i) * 4 * 3600;
+        item.takenAt = newest - int64_t(i) * 4 * 3600;
         item.modifiedAt = item.takenAt;
         item.width = 3000;
         item.height = 4000;
