@@ -81,7 +81,7 @@ override_dh_auto_install:
 	mkdir -p debian/ultraos-installer/etc/calamares/branding/ultraos
 	$(FILL) installer/branding/branding.desc.in > debian/ultraos-installer/etc/calamares/branding/ultraos/branding.desc
 	install -Dm644 -t debian/ultraos-installer/etc/calamares/branding/ultraos \
-		installer/branding/show.qml build/artwork/calamares/*
+		installer/branding/show.qml installer/branding/stylesheet.qss build/artwork/calamares/*
 	install -Dm755 -t debian/ultraos-installer/usr/libexec/ultraos installer/helpers/*
 	install -Dm755 -t debian/ultraos-installer/usr/lib/live/config installer/live/1190-ultraos
 	install -Dm755 installer/ultraos-install debian/ultraos-installer/usr/bin/ultraos-install

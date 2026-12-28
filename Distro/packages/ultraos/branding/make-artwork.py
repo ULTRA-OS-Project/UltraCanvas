@@ -30,6 +30,18 @@ def fitted(image, width, height):
     return canvas
 
 
+def on_light(logo):
+    """The logo for a light page: its white letters in the dark of the ground."""
+    copy = logo.copy()
+    pixels = copy.load()
+    for y in range(copy.height * 78 // 100, copy.height):
+        for x in range(copy.width):
+            red, green, blue, alpha = pixels[x, y]
+            if alpha and min(red, green, blue) > 90 and max(red, green, blue) - min(red, green, blue) < 40:
+                pixels[x, y] = GROUND + (alpha,)
+    return copy
+
+
 def covering(image, width, height):
     """The image filling width x height, its edges cut."""
     scale = max(width / image.width, height / image.height)
@@ -93,7 +105,7 @@ def main():
     calamares = target / "calamares"
     calamares.mkdir(parents=True, exist_ok=True)
     fitted(emblem, 256, 256).save(calamares / "logo.png")
-    fitted(logo, 512, 312).save(calamares / "welcome.png")
+    fitted(on_light(logo), 512, 312).save(calamares / "welcome.png")
     for number, path in enumerate(wallpapers, 1):
         slide = covering(Image.open(path).convert("RGB"), 960, 540)
         ImageEnhance.Brightness(slide).enhance(0.62).save(calamares / f"slide-{number}.jpg", quality=88)

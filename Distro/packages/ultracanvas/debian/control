@@ -149,7 +149,7 @@ Recommends:
  upower,
  wdisplays,
 Suggests: ultraos-apps-core,
-Description: UltraDesktop, the desktop of ULTRA OS
+Description: desktop of ULTRA OS
  The desktop with its icons, bar, application starter, notification area,
  virtual desktops and quick settings - and what it opens itself: the
  settings (UOS-Settings), screenshots (UltraSnip), the clipboard history
