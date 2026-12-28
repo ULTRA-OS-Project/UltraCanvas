@@ -1,7 +1,7 @@
 // OS/MSWindows/UltraCanvasWindowsDiagnostics.cpp
 // Startup and crash diagnostics for Windows builds. See the header for why.
-// Version: 1.3.1 - the crash dump is written from a snapshot of the process: suspending the
-//                  other threads for it could hang the program for good
+// Version: 1.3.1 - a second process writes the crash dump: written by the crashed one, it
+//                  hung for good when another thread was allocating or loading a library
 // Version: 1.3.0 - a program that ends itself (abort(), std::terminate(), a GLib fatal error)
 //                  and a corrupted heap are reported and dumped too: neither reaches the
 //                  unhandled-exception filter. A stack overflow of the interface's thread
@@ -490,32 +490,47 @@ namespace UltraCanvas {
             CloseHandle(file);
         }
 
-        // MiniDumpWriteDump on the running process suspends every thread but the
-        // calling one, and then allocates memory and loads a library itself. A
-        // thread suspended inside the heap or the loader keeps that lock for
-        // good, and the program hung with an empty dump instead of ending. So
-        // the dump is written from a snapshot of the process (Windows 8.1 and
-        // later): nothing is suspended, every lock is given back in time.
-        // Declared here, as MinGW-w64 does not everywhere have
-        // processsnapshot.h; the functions are resolved at run time.
-        using PssCaptureSnapshotFn = DWORD(WINAPI*)(HANDLE, DWORD, DWORD, HANDLE*);
-        using PssFreeSnapshotFn = DWORD(WINAPI*)(HANDLE, HANDLE);
-        PssCaptureSnapshotFn gPssCaptureSnapshot = nullptr;
-        PssFreeSnapshotFn gPssFreeSnapshot = nullptr;
-        constexpr DWORD kSnapshotFlags = 0x00000001 |   // PSS_CAPTURE_VA_CLONE: the memory
-                                         0x00000004 |   // PSS_CAPTURE_HANDLES
-                                         0x00000008 |   // PSS_CAPTURE_HANDLE_NAME_INFORMATION
-                                         0x00000010 |   // PSS_CAPTURE_HANDLE_BASIC_INFORMATION
-                                         0x00000020 |   // PSS_CAPTURE_HANDLE_TYPE_SPECIFIC_INFORMATION
-                                         0x00000080 |   // PSS_CAPTURE_THREADS
-                                         0x00000100 |   // PSS_CAPTURE_THREAD_CONTEXT
-                                         0x20000000;    // PSS_CREATE_USE_VM_ALLOCATIONS: not from the heap
-        constexpr ULONG kIsProcessSnapshotCallback = 16;   // MINIDUMP_CALLBACK_TYPE
+        // ===== THE DUMP'S WRITER =====
+        // MiniDumpWriteDump suspends every thread of the process it dumps
+        // but the calling one, and then allocates memory and loads a library.
+        // Called by the crashed program for itself, it hung for good whenever
+        // it had suspended a thread inside the heap or the loader, whose lock
+        // it then waited for. So another process writes the dump, with locks
+        // of its own: this program, started once more with the arguments
+        // below. DumpWriterProcess, at the end of this file, takes over while
+        // that process is still loading, before any code of the application
+        // (which may look for a running instance first), and ends it.
+        //
+        //   <program> --ultracanvas-write-crash-dump <pid> <thread> <EXCEPTION_POINTERS> "<file>"
+        constexpr wchar_t kWriteDumpArgument[] = L"--ultracanvas-write-crash-dump ";
+        constexpr DWORD kDumpWriterWaitMs = 60000;
+        wchar_t gProgramPath[MAX_PATH * 2] = L"";   // empty = the crashed process writes it itself
 
-        // Tells the writer that the handle it was given is a snapshot's.
-        BOOL CALLBACK SnapshotDumpCallback(PVOID, PMINIDUMP_CALLBACK_INPUT input, PMINIDUMP_CALLBACK_OUTPUT output) {
-            if (input && output && input->CallbackType == kIsProcessSnapshotCallback) output->Status = S_FALSE;
-            return TRUE;
+        bool WriteDumpInSecondProcess(EXCEPTION_POINTERS* info) {
+            if (!gProgramPath[0]) return false;
+            static wchar_t command[MAX_PATH * 5];
+            const int n = std::swprintf(command, MAX_PATH * 5, L"\"%ls\" %ls%lu %lu %llx \"%ls\"", gProgramPath,
+                                        kWriteDumpArgument, static_cast<unsigned long>(GetCurrentProcessId()),
+                                        static_cast<unsigned long>(GetCurrentThreadId()),
+                                        static_cast<unsigned long long>(reinterpret_cast<std::uintptr_t>(info)),
+                                        gCrashDumpPath);
+            if (n <= 0) return false;
+            static STARTUPINFOW startup;
+            static PROCESS_INFORMATION writer;
+            startup = {};
+            startup.cb = sizeof(startup);
+            if (!CreateProcessW(gProgramPath, command, nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr,
+                                &startup, &writer))
+                return false;
+            // It suspends this thread too, so the time runs only while it is
+            // not dumping.
+            const bool ended = WaitForSingleObject(writer.hProcess, kDumpWriterWaitMs) == WAIT_OBJECT_0;
+            if (!ended) TerminateProcess(writer.hProcess, 1);
+            DWORD exitCode = 1;
+            GetExitCodeProcess(writer.hProcess, &exitCode);
+            CloseHandle(writer.hThread);
+            CloseHandle(writer.hProcess);
+            return ended && exitCode == 0;
         }
 
         // Writes the minidump for `info` into gCrashDumpDir and leaves its
@@ -542,6 +557,11 @@ namespace UltraCanvas {
                                     static_cast<unsigned long>(GetCurrentProcessId()));
             if (n <= 0) { gCrashDumpPath[0] = L'\0'; return false; }
 
+            if (WriteDumpInSecondProcess(info)) return true;
+
+            // No second process (a job that allows none, a system out of
+            // memory): from this one, which works unless another thread is
+            // stopped at the wrong moment.
             HANDLE file = CreateFileW(gCrashDumpPath, GENERIC_WRITE, FILE_SHARE_READ, nullptr,
                                       CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
             if (file == INVALID_HANDLE_VALUE) { gCrashDumpPath[0] = L'\0'; return false; }
@@ -550,25 +570,9 @@ namespace UltraCanvas {
             exception.ThreadId = GetCurrentThreadId();
             exception.ExceptionPointers = info;
             exception.ClientPointers = FALSE;
-            BOOL ok = FALSE;
-            HANDLE snapshot = nullptr;
-            if (gPssCaptureSnapshot &&
-                gPssCaptureSnapshot(GetCurrentProcess(), kSnapshotFlags, CONTEXT_ALL, &snapshot) == ERROR_SUCCESS) {
-                MINIDUMP_CALLBACK_INFORMATION callback = {};
-                callback.CallbackRoutine = SnapshotDumpCallback;
-                ok = gMiniDumpWriteDump(snapshot, GetCurrentProcessId(), file, kCrashDumpType,
-                                        info ? &exception : nullptr, nullptr, &callback);
-                gPssFreeSnapshot(GetCurrentProcess(), snapshot);
-            }
-            if (!ok) {
-                // An older Windows, or no memory left for a snapshot: from the
-                // running process, which mostly works. What the first try may
-                // have written goes.
-                SetFilePointer(file, 0, nullptr, FILE_BEGIN);
-                SetEndOfFile(file);
-                ok = gMiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, kCrashDumpType,
-                                        info ? &exception : nullptr, nullptr, nullptr);
-            }
+            const BOOL ok = gMiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file,
+                                               kCrashDumpType, info ? &exception : nullptr,
+                                               nullptr, nullptr);
             CloseHandle(file);
             if (!ok) {
                 DeleteFileW(gCrashDumpPath);   // a partial dump misleads
@@ -1590,15 +1594,8 @@ namespace UltraCanvas {
             gMiniDumpWriteDump = reinterpret_cast<MiniDumpWriteDumpFn>(
                 reinterpret_cast<void (*)()>(GetProcAddress(dbghelp, "MiniDumpWriteDump")));
         }
-        gPssCaptureSnapshot = nullptr;
-        if (HMODULE kernel = GetModuleHandleW(L"kernel32.dll")) {
-            gPssFreeSnapshot = reinterpret_cast<PssFreeSnapshotFn>(
-                reinterpret_cast<void (*)()>(GetProcAddress(kernel, "PssFreeSnapshot")));
-            if (gPssFreeSnapshot) {
-                gPssCaptureSnapshot = reinterpret_cast<PssCaptureSnapshotFn>(
-                    reinterpret_cast<void (*)()>(GetProcAddress(kernel, "PssCaptureSnapshot")));
-            }
-        }
+        const DWORD programPath = GetModuleFileNameW(nullptr, gProgramPath, MAX_PATH * 2);
+        if (programPath == 0 || programPath >= MAX_PATH * 2) gProgramPath[0] = L'\0';
         {
             // The app name as a file-name stem: letters, digits, '-' and '_'.
             size_t n = 0;
@@ -1687,5 +1684,67 @@ namespace UltraCanvas {
                             "\n\nSet ULTRACANVAS_DEBUG_LOG to a file path and start the "
                             "application again for a full log.");
     }
+
+    namespace {
+
+        bool SameProgram(HANDLE process) {
+            wchar_t theirs[MAX_PATH * 2] = L"";
+            wchar_t ours[MAX_PATH * 2] = L"";
+            DWORD theirSize = MAX_PATH * 2;
+            DWORD ourSize = MAX_PATH * 2;
+            return QueryFullProcessImageNameW(process, 0, theirs, &theirSize) &&
+                   QueryFullProcessImageNameW(GetCurrentProcess(), 0, ours, &ourSize) &&
+                   CompareStringOrdinal(theirs, -1, ours, -1, TRUE) == CSTR_EQUAL;
+        }
+
+        // `arguments` is what follows kWriteDumpArgument.
+        bool WriteDumpOfOtherProcess(const wchar_t* arguments) {
+            wchar_t* at = nullptr;
+            const DWORD pid = std::wcstoul(arguments, &at, 10);
+            const DWORD thread = std::wcstoul(at, &at, 10);
+            const unsigned long long info = std::wcstoull(at, &at, 16);
+            while (*at == L' ' || *at == L'"') ++at;
+            wchar_t path[MAX_PATH * 2] = L"";
+            size_t length = 0;
+            while (at[length] && at[length] != L'"' && length + 1 < MAX_PATH * 2) ++length;
+            std::wmemcpy(path, at, length);
+
+            HANDLE process = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_DUP_HANDLE, FALSE, pid);
+            // Only this same program's: an application is no tool for reading
+            // another program's memory.
+            if (!process || !SameProgram(process)) return false;
+            HMODULE dbghelp = LoadLibraryW(L"dbghelp.dll");
+            const auto write = dbghelp ? reinterpret_cast<MiniDumpWriteDumpFn>(reinterpret_cast<void (*)()>(
+                                             GetProcAddress(dbghelp, "MiniDumpWriteDump")))
+                                       : nullptr;
+            if (!write) return false;
+            HANDLE file = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ, nullptr, CREATE_ALWAYS,
+                                      FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (file == INVALID_HANDLE_VALUE) return false;
+            MINIDUMP_EXCEPTION_INFORMATION exception = {};
+            exception.ThreadId = thread;
+            exception.ExceptionPointers = reinterpret_cast<EXCEPTION_POINTERS*>(static_cast<std::uintptr_t>(info));
+            exception.ClientPointers = TRUE;   // an address in the crashed process
+            const BOOL ok = write(process, pid, file, kCrashDumpType, info ? &exception : nullptr, nullptr, nullptr);
+            CloseHandle(file);
+            return ok != FALSE;
+        }
+
+        // Constructed while the process loads. In all but a dump's writer it
+        // reads the command line and does nothing.
+        const struct DumpWriterProcess {
+            DumpWriterProcess() {
+                const wchar_t* at = GetCommandLineW();
+                if (*at != L'"') return;   // the writer's is quoted
+                at = std::wcschr(at + 1, L'"');
+                if (!at || at[1] != L' ') return;
+                at += 2;
+                constexpr size_t length = sizeof(kWriteDumpArgument) / sizeof(wchar_t) - 1;
+                if (std::wcsncmp(at, kWriteDumpArgument, length) != 0) return;
+                TerminateProcess(GetCurrentProcess(), WriteDumpOfOtherProcess(at + length) ? 0 : 1);
+            }
+        } gDumpWriterProcess;
+
+    } // namespace
 
 } // namespace UltraCanvas

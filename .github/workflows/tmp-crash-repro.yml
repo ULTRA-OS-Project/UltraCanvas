@@ -35,26 +35,11 @@ jobs:
           L="-lole32 -lshell32 -luuid"
           c++ $I -static -o new.exe Tests/CrashReporterTest.cpp $D $L
           c++ $I -static -o new_loading.exe tmp-repro/loading.cpp $D $L
-          c++ $I -static -o probe.exe tmp-repro/probe.cpp
+          c++ $I -shared -static -o ucdiag.dll $D $L
+          c++ $I -static -o dll.exe Tests/CrashReporterTest.cpp ucdiag.dll
+          c++ $I -static -o dll_loading.exe tmp-repro/loading.cpp ucdiag.dll
           c++ $I -static -o old.exe Tests/CrashReporterTest.cpp UltraCanvas/OS/MSWindows/old.cpp $L
           c++ $I -static -o old_loading.exe tmp-repro/loading.cpp UltraCanvas/OS/MSWindows/old.cpp $L
-      - name: Probe
-        continue-on-error: true
-        shell: pwsh
-        run: |
-          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
-          $dbg = "C:\Program Files (x86)\Windows Kits\10\Debuggers\$arch\cdb.exe"
-          foreach ($busy in 0,1) { foreach ($v in 0,1,2,3,4,5) {
-            Write-Host "PROBE variant $v busy $busy"
-            $p = Start-Process "$PWD\probe.exe" -ArgumentList $v,$busy -PassThru -NoNewWindow -RedirectStandardOutput "$PWD\p.txt"
-            $ended = $p.WaitForExit(8000)
-            Get-Content "$PWD\p.txt" | Out-Host
-            if ($ended) { Write-Host "  exit $($p.ExitCode)" } else {
-              Write-Host "  WAITS"
-              & $dbg -pv -p $p.Id -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '~*k 25;qd' 2>&1 | Where-Object { $_ -match '!|Id:' -and $_ -notmatch 'NatVis' } | Select-Object -First 60 | Out-Host
-              $p.Kill()
-            }
-          } }
       - name: Can a debugger read the dumps
         continue-on-error: true
         shell: pwsh
@@ -62,7 +47,7 @@ jobs:
           $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
           $dbg = "C:\Program Files (x86)\Windows Kits\10\Debuggers\$arch\cdb.exe"
           $env:ULTRACANVAS_NO_ERROR_DIALOG = '1'
-          foreach ($ver in 'old','new') { foreach ($how in 'fault','stack','worker','heap') {
+          foreach ($ver in 'old','new','dll') { foreach ($how in 'fault','stack','worker','heap') {
             $d = "$PWD\out\read-$ver-$how"; New-Item -ItemType Directory -Force $d | Out-Null
             $env:ULTRACANVAS_CRASH_DUMP_DIR = $d
             $sw = [Diagnostics.Stopwatch]::StartNew()
@@ -70,7 +55,7 @@ jobs:
             if (-not $p.WaitForExit(20000)) { Write-Host "READ $ver $how HUNG"; $p.Kill(); continue }
             $f = Get-ChildItem $d -Filter *.dmp | Select-Object -First 1
             Write-Host "READ $ver $how $($sw.ElapsedMilliseconds) ms, $($f.Length) bytes"
-            & $dbg -z $f.FullName -y "$PWD" -c '.echo ==ecxr;.ecxr;kc 6;.echo ==threads;~;.echo ==modules;lm;.echo ==handles;!handle 0 0;q' 2>&1 | Select-String -Pattern '^==|crash|new!|old!|ntdll!|^[.# ]+\d+ +Id|Handles|exception|start  |^0' | Select-Object -First 40 | Out-Host
+            & $dbg -z $f.FullName -y "$PWD" -c '.echo ==ecxr;.ecxr;kc 6;.echo ==threads;~;.echo ==modules;lm;.echo ==handles;!handle 0 0;q' 2>&1 | Where-Object { $_ -match '^==ecxr' -or $_ -match 'Crash|Deeper|Throw|Id: ' -or $_ -match '^\d+ +Handles' } | Select-Object -First 16 | Out-Host
           } }
       - name: Loop
         shell: pwsh
@@ -80,7 +65,7 @@ jobs:
           $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
           $dbg = ($cdb | Where-Object { $_.FullName -match "\\$arch\\" } | Select-Object -First 1).FullName
           $env:ULTRACANVAS_NO_ERROR_DIALOG = '1'
-          foreach ($case in 'new busy 40','old busy 40','new loading 40','old loading 40','new heap 20','new stack 40') {
+          foreach ($case in 'new busy 60','dll busy 60','old busy 20','new loading 60','dll loading 60','old loading 20','dll fault 30','dll heap 30','new heap 30','new stack 60','dll stack 60') {
             $ver, $how, $secs = $case -split ' '
             $exe = "$PWD\$ver.exe"; if ($how -eq 'loading') { $exe = "$PWD\${ver}_loading.exe" }
             $hung = 0; $noDump = 0; $noReport = 0; $total = 0; $slow = 0
@@ -116,5 +101,5 @@ jobs:
         timeout-minutes: 6
         shell: pwsh
         run: |
-          .\new.exe | Select-String -Pattern '^[a-z]|FAIL|checks'
-          Write-Host "RESULT test exit $LASTEXITCODE"
+          .\new.exe | Tee-Object t.txt | Select-String -Pattern '^[a-z]|FAIL|checks'
+          Write-Host "RESULT test exit $LASTEXITCODE: $(Get-Content t.txt | Select-Object -Last 1)"
