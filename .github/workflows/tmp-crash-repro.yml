@@ -1,0 +1,68 @@
+# Temporary: reproduces the crash reporter's hang on Windows ARM. Removed
+# before the pull request.
+name: tmp crash repro
+on:
+  push:
+    branches: ['claude/crash-fixes-*']
+    paths: ['.github/workflows/tmp-crash-repro.yml']
+jobs:
+  repro:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-11-arm, msystem: CLANGARM64, pre: mingw-w64-clang-aarch64 }
+          - { os: windows-latest, msystem: UCRT64, pre: mingw-w64-ucrt-x86_64 }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ${{ matrix.msystem }}
+          update: false
+          install: ${{ matrix.pre }}-cc
+      - name: Build
+        shell: msys2 {0}
+        run: |
+          c++ --version | head -1
+          I="-std=c++20 -O2 -g -DUNICODE -D_UNICODE -IUltraCanvas/include -IUltraCanvas/OS/MSWindows"
+          c++ $I -static -o crash.exe Tests/CrashReporterTest.cpp UltraCanvas/OS/MSWindows/UltraCanvasWindowsDiagnostics.cpp -lole32 -lshell32 -luuid
+          ls -la crash.exe
+      - name: Loop
+        shell: pwsh
+        run: |
+          $cdb = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers' -Recurse -Filter cdb.exe -ErrorAction SilentlyContinue
+          $cdb | ForEach-Object { Write-Host $_.FullName }
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
+          $dbg = ($cdb | Where-Object { $_.FullName -match "\\$arch\\" } | Select-Object -First 1).FullName
+          $env:ULTRACANVAS_NO_ERROR_DIALOG = '1'
+          $exe = "$PWD\crash.exe"
+          foreach ($how in 'stack','fault','abort') {
+            $hung = 0; $noDump = 0; $noReport = 0; $total = 0; $slow = 0
+            $end = (Get-Date).AddSeconds($(if ($how -eq 'stack') { 420 } else { 60 }))
+            while ((Get-Date) -lt $end -and $hung -lt 6) {
+              $batch = 1..6 | ForEach-Object {
+                $d = "$PWD\out\$how\$total-$_"; New-Item -ItemType Directory -Force $d | Out-Null
+                $env:ULTRACANVAS_CRASH_DUMP_DIR = $d; $env:ULTRACANVAS_DEBUG_LOG = "$d\log.txt"
+                $sw = [Diagnostics.Stopwatch]::StartNew()
+                @{ p = Start-Process $exe -ArgumentList '--crash',$how -PassThru -WindowStyle Hidden; d = $d }
+              }
+              foreach ($b in $batch) {
+                $total++
+                if (-not $b.p.WaitForExit(20000)) {
+                  $hung++
+                  $f = Get-ChildItem $b.d | ForEach-Object { "$($_.Name)=$($_.Length)" }
+                  Write-Host "HUNG $how pid $($b.p.Id): $f"
+                  if ($dbg -and $hung -le 3) { & $dbg -pv -p $b.p.Id -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '~*k 60;qd' 2>&1 | Select-Object -Last 150 | Out-Host }
+                  $b.p.Kill()
+                } else {
+                  if (-not (Get-ChildItem $b.d -Filter *.dmp | Where-Object Length -gt 1000)) { $noDump++ }
+                  $log = Get-Content "$($b.d)\log.txt" -Raw -ErrorAction SilentlyContinue
+                  if ($log -notmatch 'CrashReporterTest crashed') { $noReport++; if ($noReport -le 3) { Write-Host "no report, exit $('0x{0:X}' -f $b.p.ExitCode): $log" } }
+                }
+                Remove-Item -Recurse -Force $b.d -ErrorAction SilentlyContinue
+              }
+            }
+            Write-Host "RESULT $how total=$total hung=$hung noDump=$noDump noReport=$noReport"
+          }
