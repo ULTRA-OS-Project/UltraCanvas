@@ -89,6 +89,11 @@ override_dh_auto_install:
 		debian/ultraos-installer/usr/share/applications/ultraos-install.desktop
 	install -Dm644 installer/ultraos-install-autostart.desktop \
 		debian/ultraos-installer/etc/xdg/autostart/ultraos-install.desktop
+	# UltraDesktop's bar looks for a window's icon under the window's class.
+	install -Dm644 build/artwork/icons/48/distributor-logo.png \
+		debian/ultraos-installer/usr/share/icons/hicolor/48x48/apps/io.calamares.calamares.png
+	install -Dm644 build/artwork/icons/256/distributor-logo.png \
+		debian/ultraos-installer/usr/share/icons/hicolor/256x256/apps/io.calamares.calamares.png
 
 # The units belong to the session's target; nothing is enabled or started by
 # installing them, and greetd's own package restarts greetd.
