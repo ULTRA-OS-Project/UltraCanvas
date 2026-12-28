@@ -2,6 +2,7 @@
 have more (/storage/), buying one, and the operator's page where the free
 amount and the offers are set (/operator/storage/).
 
+Version: 0.3.0 - how large a file ChatCube sends through the cloud; a shared file stopped (/operator/storage/shared/)
 Version: 0.2.0 - how much is used; the page is there as soon as there is a storage
 Version: 0.1.0
 """
@@ -19,7 +20,7 @@ from django.views.decorators.cache import never_cache
 
 from ..billing import services as billing
 from ..billing import tax
-from ..storage import files, objects, services
+from ..storage import files, objects, services, sharing
 from ..storage.models import RENEWED, StoragePlan, StoragePurchase, size_text
 from .utils import operator_required, too_many
 
@@ -54,6 +55,7 @@ def home(request):
     return render(request, "storage/home.html", {
         "usage": usage, "percent": min(100, round(100 * usage.used / usage.limit)) if usage and usage.limit else 0,
         "offers": rows, "mine": mine, "currency": services.setting("currency"), "free": size_text(services.free_gigabytes()),
+        "chat_paid": services.paid_chat_file_bytes(), "chat_free": services.chat_file_bytes([]),
         "limit": size_text(services.limit_gigabytes(mine)), "renewed": sum(p.renews for p in mine)})
 
 
@@ -92,9 +94,9 @@ def operator_storage(request):
         action, given = request.POST.get("action", ""), request.POST
         try:
             if action == "settings":
-                for name in services.DEFAULTS:
-                    if given.get(name, "").strip() != services.setting(name):
-                        services.set_setting(name, given.get(name, ""), request.user)
+                for name in services.DEFAULTS:   # each of the page's forms has its own of them
+                    if name in given and given[name].strip() != services.setting(name):
+                        services.set_setting(name, given[name], request.user)
                 messages.success(request, "Saved.")
             elif action == "plan":
                 plan = services.save_plan(given.get("gigabytes", ""), given.get("monthly", ""), given.get("yearly", ""), bool(given.get("active")), request.user)
@@ -110,4 +112,22 @@ def operator_storage(request):
     return render(request, "operator/storage.html", {
         "free_gb": services.setting("free_gb"), "currency": services.setting("currency"), "missing": billing.missing_settings(),
         "unconnected": objects.missing_settings(), "kept": files.totals(),
+        "chatcube_paid_mb": services.setting("chatcube_paid_mb"), "chatcube_free_mb": services.setting("chatcube_free_mb"),
         "plans": [{"plan": plan, "offered": plan.pk in offered, "paying": paying.get(plan.gigabytes, 0)} for plan in StoragePlan.objects.all()]})
+
+
+@operator_required(to="reports.handle")
+def operator_shared(request):
+    """A file that was reported: nobody fetches it any more, or again."""
+    if request.method == "POST":
+        word, because = request.POST.get("word", ""), request.POST.get("because", "")
+        try:
+            if request.POST.get("action") == "allow":
+                sharing.allow(word, request.user)
+                messages.success(request, "The file can be fetched again.")
+            else:
+                sharing.stop(word, because, request.user)
+                messages.success(request, "Stopped: nobody can fetch this file any more.")
+        except services.Refused as refused:
+            messages.error(request, str(refused))
+    return redirect("operator:storage")

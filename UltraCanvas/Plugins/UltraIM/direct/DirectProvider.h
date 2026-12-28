@@ -24,8 +24,15 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
-// Version: 0.18.0 - an ID that is on this device, and does not let it in, is recovered or linked here: mainElsewhere_,
+// Version: 0.19.0 - an ID that is on this device, and does not let it in, is recovered or linked here: mainElsewhere_,
 //                   TakesAnIdentity
+// Version: 0.18.2 - a message that left by an older list of its recipient's devices also goes to those that were
+//                  linked by then (NoteLeftBy, SendLate)
+// Version: 0.18.1 - a copy for a device that is logged out as far as is known is held back and the relay asked
+//                  (HoldBack, AskAboutWithheld): a device that is back before everybody knows misses nothing
+// Version: 0.18.0 - files larger than 64 MiB go through an online storage of the application's, encrypted before
+//                  they leave (DirectCloudFiles.h, DirectFileSeal.h, DirectLargeFiles.cpp); a file's size is
+//                  looked at before it is read
 // Version: 0.17.3 - MayLinkTo (tests)
 // Version: 0.17.2 - ReadOwnDevicesThen, ToldOwnDevices; ForgetNewestOwnDevice (tests)
 // Version: 0.17.1 - TryOwnLinksAfresh: a file or the history asked for by the owner tries its link at once;
@@ -113,11 +120,12 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "DirectCalls.h"
+#include "DirectCloudFiles.h"
 #include "DirectCrypto.h"
 #include "DirectDevices.h"
 #include "DirectLan.h"
@@ -157,6 +165,7 @@ struct ProviderTimings {
     int64_t lanAddTimeoutMs = 10000;    // adding someone nearby waits this long for the handshake
     int64_t linkPollMs = 1000;          // how often a pairing asks the relay for the other side's frames
     int64_t sessionCheckMs = 30000;     // how often a device without its connection asks whether it is let in
+    int64_t storageRetryMs = 5000;      // the first pause when an online storage does not answer
     int64_t historyAskMs = 20000;       // a page of the history asked of another device and not answered is asked again
     int     historyPage = 100;          // how many messages are asked for at once (DirectHistory.h: kHistoryPageLimit)
     int64_t historyPauseMs = 0;         // a breath between an answer and the next question (tests: to stop in between)
@@ -438,6 +447,19 @@ public:
         return IsSkipped(userId, deviceId);
     }
     void AssumeLogoutByCode(bool byCode) { SetLogoutByCode(byCode); }
+    // As if the last word this device had of somebody - the owner too - were
+    // that these devices of theirs are logged out: the relay's next one, that
+    // they are back, has not come yet.
+    void AssumeSkipped(const std::string& userId, const std::set<std::string>& devices);
+    bool BelievesLoggedOut(const std::string& userId, const std::string& deviceId) const { return IsSkipped(userId, deviceId); }
+    // As if `list` were all this device knows of somebody's devices - the
+    // owner too: what the relay has of it since has not reached it yet. With
+    // `adding`, the owner's next entry is on its way to the relay (GrantLink).
+    void AssumeDevices(const std::string& userId, const DeviceListState& list, bool adding = false);
+    // As if the relay's word that somebody's list changed did not come.
+    void AssumeNotTold(bool notTold) { notTold_ = notTold; }
+    // Reads somebody's list, as when that word comes.
+    void ReadDevicesOf(const std::string& userId) { RefreshDevices(userId, nullptr, true); }
 
 private:
     struct Attempt {
@@ -746,6 +768,34 @@ private:
     // their owner. The relay's word, and so only ever a reason to send less.
     void NoteSkipped(const std::string& userId, const UltraCanvas::JSONValue& list);
     bool IsSkipped(const std::string& userId, const std::string& deviceId) const;
+    std::vector<std::string> SkippedAddressesOf(const std::string& userId);     // not this device itself
+    // That word may be old: a device that was let back in a moment ago is
+    // skipped here until the relay has said so, and what is written meanwhile
+    // would never reach it. So a copy for a skipped device is held back
+    // (OutboxEntry::withheld) and the relay asked who is logged out now
+    // (AskAboutWithheld, from the worker's pass): a device that is back gets
+    // it, for one that is still out it is dropped.
+    void HoldBack(const std::string& conversation, const std::vector<std::string>& skipped,
+                  const std::string& clientId, const std::string& bodyJson, int64_t timestampMs,
+                  int64_t listSeq = -1);        // OutboxEntry::listSeq
+    void AskAboutWithheld(int64_t nowMs);
+    void SettleWithheld(const std::string& userId, const RelayResponse& answer);
+    void SendHeldBack(const OutboxEntry& copy);
+    // A message has left for one of `userId`'s devices when their list was at
+    // `listSeq` (-1: not said). When that is further than the list it was
+    // written by, there are devices that lack it: their list is read, and
+    // each device that came on it in between gets a copy (SendLate) - not
+    // those that were linked later. `exact`: Store::NoteLeft.
+    // True when there are such devices.
+    bool NoteLeftBy(const std::string& clientId, const std::string& userId, int64_t listSeq, bool exact);
+    void SendLate(const OutboxEntry& note);
+    // A device that is off a list: what was waiting for it goes to those that
+    // came on the list instead, a new main device above all. Before ForgetDevice.
+    void PassOnOutbox(const std::string& address, int64_t listSeq);
+    // A file's parts for `copy`'s recipient, cut from the file as it lies here.
+    void QueuePartsFor(const OutboxEntry& copy);
+    // The owner's list goes on with what the relay shows of it.
+    void TakeOwnEntries(const UltraCanvas::JSONValue& shown);
     // Whether this device is still let in: asked when its connection to the
     // relay ended or does not come back (TendSession), and signed in again
     // when its sign-in is what ended.
@@ -835,9 +885,26 @@ private:
     // All parts here and the message known: the file is put together, the
     // message updated, and whoever waits for it told.
     void TryAssemble(const std::string& sender, const std::string& fileId);
-    // The "file" and "chunk" bodies.
-    void HandleFileBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // Where a file that arrives is kept; it is there now, whole: the message
+    // updated, and whoever waits for it told.
+    std::string ArrivedPath(const UltraIMMessage& message) const;
+    void FileArrived(UltraIMMessage message, const std::string& path);
+    std::vector<UltraIMAttachmentCallback> TakeMediaWaiters(const UltraIMMessage& message);
+    // The "file" and "chunk" bodies. `stored`: the file is in a storage, and
+    // no parts of it come.
+    void HandleFileBody(const Envelope& envelope, const UltraCanvas::JSONValue& body, StoredCloudFile* stored = nullptr);
     void HandleChunkBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // ---- files too large for the relay (DirectLargeFiles.cpp, DirectCloudFiles.h) ----
+    void StartCloudFiles();
+    // Whether the owner's storage takes a file of this size for somebody else.
+    static UltraIMResult StorageTakes(int64_t fileBytes);
+    // `message` is in the record, "sending"; `body` is what its "file" body says.
+    void StoreForSending(const UltraIMMessage& message, const UltraCanvas::JSONValue& body);
+    // The file is stored: its message leaves.
+    UltraIMResult SendStoredFile(const StoredCloudFile& file);
+    void EmitTransfer(const StoredCloudFile& file, int64_t done, int64_t total, bool upload);
+    // A file somebody stored for the owner. False: not one this ChatCube can open.
+    bool HandleStoredFileBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
     // A "delete" from the sender of the messages it names.
     void HandleDeleteBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
     void HandleEditBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
@@ -877,8 +944,9 @@ private:
     void FillReply(UltraIMMessage& message);
     // A message out of this device's record, with the file it brought into
     // the cache (never a file of the user's own that was sent from where it
-    // lies); MessageDelete and ConversationUpdate follow.
-    bool RemoveLocally(const std::string& conversationId, const std::string& clientId);
+    // lies); MessageDelete and ConversationUpdate follow. `everywhere`: for
+    // everyone - a file of the owner's in a storage goes from there too.
+    bool RemoveLocally(const std::string& conversationId, const std::string& clientId, bool everywhere = false);
     // Whether its sender deleted an arriving message before it got here.
     bool IsDeletedBeforeArrival(const Envelope& envelope);
     // Whether a path is one of the files this provider keeps (MediaPath, or
@@ -887,13 +955,20 @@ private:
 
     // ---- outgoing ---------------------------------------------------------------
     void QueueBody(const std::string& conversation, const std::vector<std::string>& recipients,
-                   const std::string& clientId, const std::string& bodyJson, int64_t timestampMs, bool wake = true);
+                   const std::string& clientId, const std::string& bodyJson, int64_t timestampMs, bool wake = true,
+                   int64_t listSeq = -1);       // of recipients that are addresses: OutboxEntry::listSeq
     // ---- the owner's other devices ---------------------------------------------
     // What the owner writes here goes to their other devices too, wrapped -
     // {"type": "own", "peer": whom it was for, "body": {...}} - so that each
     // files it as its owner's own message in that chat. `peer` is the other
     // person of a 1:1 chat, and empty in a group (the conversation says which).
     std::vector<std::string> OwnOtherDevices();
+    // Whether there is any, logged out or not - or one being linked right now.
+    bool HasOwnOthers();
+    // `bodyJson` as it is, for each of them (one that is logged out: HoldBack).
+    void QueueForOwnDevices(const std::string& conversation, const std::string& clientId, const std::string& bodyJson,
+                            int64_t timestampMs);
+    static std::string OwnCopyOf(const std::string& peer, const std::string& bodyJson);     // the wrapping ("": no JSON)
     void QueueOwnCopies(const std::string& conversation, const std::string& peer, const std::string& clientId,
                         const std::string& bodyJson, int64_t timestampMs);
     // What another device of the owner sealed for this one.
@@ -1036,6 +1111,17 @@ private:
     // Whom the relay says nobody seals for just now (devicesMutex_): a
     // person's id - the owner's own too - and their devices.
     std::map<std::string, std::set<std::string>> skipped_;
+    // Of whom copies are held back, and how far the question about them is
+    // (devicesMutex_).
+    struct WithheldAsk {
+        bool    wanted = false;         // held back since the last question
+        int64_t askedMs = 0;            // the question on its way (0: none)
+        int64_t notBeforeMs = 0;
+    };
+    std::map<std::string, WithheldAsk> withheldAsks_;
+    std::mutex lateMutex_;                      // one hand at a time on the notes of SendLate; taken before any other
+    std::atomic<bool> notTold_{false};          // AssumeNotTold
+    std::atomic<bool> addingDevice_{false};     // the entry for a new device is on its way to the relay (GrantLink)
     // Whether the relay offers to log a device out, and where it sends the
     // link that confirms it (accountMutex_). With an authenticator
     // registered for it, its code confirms a logout instead - that is among
@@ -1144,6 +1230,7 @@ private:
         int         left = 0;
         int         lastPercent = -1;
     };
+    CloudFiles      cloudFiles_{store_};    // its threads stop before anything here goes (SignOut)
     std::map<std::string, Upload> uploads_;                // file id -> its upload
     std::map<std::string, int>    downloadPercent_;        // sender/file id -> the last percent reported
     // The profile picture, this session (mutex_): the copies the relay would

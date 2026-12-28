@@ -27,6 +27,7 @@
 // has launched; the providers linked in, one copy kept by the system.
 // Packaging: Apps/ChatCube/ios/README.md.
 //
+// Version: 0.2.7 - the storage large files go through (ChatCubeCloud.h), before the networks start
 // Version: 0.2.6 - macOS: the provider modules in the bundle's Contents/PlugIns/UltraIM (package-macos.sh)
 // Version: 0.2.5 - --relay <url>: the relay to use, kept as the Settings window keeps it
 // Version: 0.2.4 - iOS / iPadOS: ultracanvas_app_main, the providers linked in, no single-instance lock
@@ -47,6 +48,7 @@
 // Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
+#include "ui/ChatCubeCloud.h"
 #include "ui/ChatCubeSettings.h"
 #include "ui/ChatCubeTheme.h"
 #include "ui/ChatCubeWindow.h"
@@ -359,6 +361,14 @@ int main(int argc, char** argv) {
     const fs::path data = UltraCanvas::UltraCanvasDataFolder("ChatCube");
     config.dataDirectory = UltraCanvas::PathToUtf8(data);
     config.cacheDirectory = UltraCanvas::PathToUtf8(data / "cache");
+    // Files larger than the relay takes go through the owner's ULTRA OS Cloud:
+    // there before the networks, so that what the last run did not finish
+    // goes on.
+    const auto cloud = std::make_shared<ChatCube::CloudStorage>(
+        UltraCanvas::PathToUtf8(data / "cloud"),
+        [&app](std::function<void()> task) { app.PostToUIThread(std::move(task)); });
+    cloud->SetChoices({settings.cloudFiles, settings.cloudDeleteAfterDays});
+    UltraIM_SetFileStore(cloud);
     UltraIM_Initialize(config);
 #if defined(CHATCUBE_LINKED_PROVIDERS)
     // The providers linked into the app, before anything asks for one:
@@ -377,7 +387,7 @@ int main(int argc, char** argv) {
 
     int exitCode = EXIT_SUCCESS;
     {
-        ChatCube::ChatCubeWindow window(CHATCUBE_VERSION, "direct", settings);
+        ChatCube::ChatCubeWindow window(CHATCUBE_VERSION, "direct", settings, cloud);
         if (!window.Create()) {
             std::fprintf(stderr, "%s\n", UltraCanvas::Tr("ChatCube: the window could not be created.").c_str());
             exitCode = EXIT_FAILURE;
@@ -400,6 +410,8 @@ int main(int argc, char** argv) {
         // Providers stop (and their callbacks with them) before the window goes.
         UltraIM_Shutdown();
     }
+    UltraIM_SetFileStore(nullptr);
+    cloud->Close();
     UltraRtc_Shutdown();
     UltraNet_Shutdown();
     return exitCode;
