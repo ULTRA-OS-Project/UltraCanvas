@@ -8,7 +8,7 @@ sponsored listings in the app store** (0.5.0) and **the first half of phase
 what of each phase is built and what is left. *2026-12-27:* **direct ads**
 - a page outside the ecosystem, confirmed by the operator before it runs -
 and the invitations to publish and to advertise in every shop are built
-(0.25.0), by the owner's decision ahead of their phase (§4.3). 0.26.0: the
+(0.26.0), by the owner's decision ahead of their phase (§4.3). 0.27.0: the
 advertisement of a product waits for the operator like a direct ad, an
 advertising policy is prepared, and **the native store shows
 advertisements** (§7's client).
@@ -733,7 +733,7 @@ named above the threshold; an offer per placement; the roles Marketing,
 Billing and Analyst; the report as CSV; suggestions; the policy with
 versions and acceptances (none seeded: the operator writes it); the public
 library; *Not this one again* kept in the browser (*Hide this ad* since
-0.25.0). *Built since (0.25.0):* the display banner as a **direct ad**, in
+0.26.0). *Built since (0.26.0):* the display banner as a **direct ad**, in
 one shape, with its review queue. *Left of the phase:* ad
 groups (a campaign is still one listing), other shapes, fixed slots, invoices (they wait for the portal's tax
 invoices), the monthly summary by mail.

@@ -1,5 +1,5 @@
 - **Every shop invites to publish in it, and to advertise in it** (portal
-  0.25.0). Two offers, kept apart. *Publish or sell here* is a dashed card in
+  0.26.0). Two offers, kept apart. *Publish or sell here* is a dashed card in
   the shop's colour and in its own words - *Publish your app*, *Sell your
   products*, *Release your music* - at the end of a list and at the foot of the
   front page. *Advertise with UltraAds* is there while advertising is switched

@@ -16,7 +16,8 @@ from django.utils import timezone
 from ultrastore_portal.accounts import closure
 from ultrastore_portal.identity.models import Client
 from ultrastore_portal.storage import files, objects, services
-from ultrastore_portal.storage.models import StoredContent, StoredItem
+from ultrastore_portal.storage.models import SharedFile, StoredContent, StoredItem
+from ultrastore_portal.store.models import AuditEntry
 
 from . import s3_stand_in
 from .test_portal import PASSWORD, ROOT, User
@@ -336,6 +337,147 @@ class WhoTests(FilesCase):
         self.addCleanup(setattr, api, "UPLOADS_AN_HOUR", original)
         self.assertEqual([self.client.post("/v1/storage/upload", {"path": "/a", "size": 1}, content_type="application/json", headers=self.of_carl).status_code
                           for _ in range(3)], [200, 200, 429])
+
+
+class SharedTests(FilesCase):
+    """A file for somebody without an account: ChatCube's large files."""
+
+    def setUp(self):
+        super().setUp()
+        services.set_setting("chatcube_free_mb", "64", self.operator)
+        self.ask("folder", path="/ChatCube")
+        self.store("/ChatCube/a1b2", b"sealed bytes")
+
+    def share(self, path="/ChatCube/a1b2") -> str:
+        return self.ask("share", path=path)["share"]
+
+    def shared(self, word, status: int = 200) -> dict:
+        return self.ask("shared", status, headers={}, share=word)
+
+    def test_somebody_without_an_account_fetches_it(self):
+        word = self.share()
+        self.assertRegex(word, "^[A-Za-z0-9_-]{43}$")
+        link = self.shared(word)
+        self.assertEqual(link["size"], 12)
+        status, body, headers = follow(link)
+        self.assertEqual((status, body), (200, b"sealed bytes"))
+        # A download, never a page, and its owner's name for it is not said.
+        self.assertIn("attachment", headers["Content-Disposition"])
+        self.assertNotIn("a1b2", headers["Content-Disposition"])
+        self.assertNotIn("a1b2", str(link))
+        # A piece of it, for a download that goes on after a break.
+        self.assertEqual(follow(link, Range="bytes=7-")[:2], (206, b"bytes"))
+        there = SharedFile.objects.get()
+        self.assertEqual((there.fetched, str(there)), (1, f"shared file {there.pk}"))
+        self.assertIsNotNone(there.last_fetched)
+
+    def test_asked_again_it_has_the_same_word(self):
+        self.assertEqual(self.share(), self.share())
+        self.ask("move", **{"from": "/ChatCube/a1b2", "to": "/kept"})
+        self.assertEqual(follow(self.shared(self.share("/kept")))[1], b"sealed bytes")
+
+    def test_only_its_owner_shares_it(self):
+        other = User.objects.create_user("dora@example.org", PASSWORD, email_verified=True)
+        self.ask("share", 404, headers=self.token(other, "openid cloud_storage"), path="/ChatCube/a1b2")
+        self.ask("share", 403, headers=self.token(self.carl), path="/ChatCube/a1b2")
+        self.ask("share", 401, headers={}, path="/ChatCube/a1b2")
+        self.assertEqual(SharedFile.objects.count(), 0)
+
+    def test_no_word_no_file(self):
+        self.share()
+        for word in ("", "x" * 43, None, 7, ["a"], {"a": 1}, "/ChatCube/a1b2", "a1b2"):
+            self.assertEqual(self.shared(word, 404)["error"], "not_found")
+        self.assertEqual(self.client.get("/v1/storage/shared").status_code, 405)
+        self.assertEqual(self.client.post("/v1/storage/shared", "[]", content_type="application/json").status_code, 400)
+
+    def test_what_is_no_file_is_not_shared(self):
+        self.assertEqual(self.ask("share", 409, path="/ChatCube")["error"], "is_a_folder")
+        self.assertEqual(self.ask("share", 409, path="/")["error"], "is_a_folder")
+        self.ask("share", 404, path="/ChatCube/none")
+        self.ask("share", 400, path="ChatCube/a1b2")
+
+    def test_it_ends_with_the_file(self):
+        word = self.share()
+        self.ask("delete", path="/ChatCube/a1b2")
+        self.shared(word, 404)
+        self.store("/ChatCube/a1b2", b"another")
+        self.shared(word, 404)
+        word = self.share()
+        self.assertTrue(self.ask("unshare", path="/ChatCube/a1b2")["unshared"])
+        self.assertFalse(self.ask("unshare", path="/ChatCube/a1b2")["unshared"])
+        self.shared(word, 404)
+        self.assertEqual(self.fetch("/ChatCube/a1b2"), b"another")
+
+    def test_a_closed_account_shares_nothing(self):
+        word = self.share()
+        User.objects.filter(pk=self.carl.pk).update(is_active=False)
+        self.assertEqual(self.shared(word, 410)["error"], "account_closed")
+        User.objects.filter(pk=self.carl.pk).update(is_active=True)
+        self.shared(word)
+        with self.captureOnCommitCallbacks(execute=True):
+            closure.erase(self.carl)
+        self.shared(word, 404)
+        self.assertEqual(SharedFile.objects.count(), 0)
+
+    def test_the_operator_says_who_sends_how_much(self):
+        mine = lambda: self.client.get("/v1/storage", headers=self.of_carl).json()["chatcube"]["file_bytes"]   # noqa: E731
+        self.assertEqual(mine(), 64 * MB)
+        # As it is until the operator changes it: paid storage brings it.
+        services.set_setting("chatcube_free_mb", "0", self.operator)
+        self.assertEqual(mine(), 0)
+        refused = self.ask("share", 403, path="/ChatCube/a1b2")
+        self.assertEqual((refused["error"], refused["url"]), ("not_in_plan", ROOT + "/storage/"))
+        self.offer()
+        self.bought()
+        self.assertEqual(mine(), 2048 * MB)
+        word = self.share()
+        plans = self.client.get("/v1/storage/plans").json()["chatcube"]
+        self.assertEqual(plans, {"free_file_bytes": 0, "paid_file_bytes": 2048 * MB})
+        # What was sent stays fetchable when the plan has ended.
+        self.on_day(timezone.localdate() + dt.timedelta(days=90))
+        self.assertEqual(mine(), 0)
+        self.shared(word)
+
+    def test_a_file_that_is_too_large(self):
+        services.set_setting("chatcube_free_mb", "1", self.operator)
+        StoredContent.objects.update(size=MB + 16 * 17)   # what sealing a file of 1 MB adds
+        self.share()
+        self.ask("unshare", path="/ChatCube/a1b2")
+        StoredContent.objects.update(size=MB + 200 * 1024)
+        refused = self.ask("share", 413, path="/ChatCube/a1b2")
+        self.assertEqual((refused["error"], refused["most_bytes"]), ("too_large", MB))
+
+    def test_paying_never_gives_less(self):
+        services.set_setting("chatcube_free_mb", "3000", self.operator)
+        self.assertEqual(services.paid_chat_file_bytes(), 3000 * MB)
+        for wrong in ("", "-1", "2.5", "many", "4097"):
+            with self.assertRaises(services.Refused):
+                services.set_setting("chatcube_paid_mb", wrong, self.operator)
+
+    def test_too_many_from_one_address(self):
+        from ultrastore_portal.api import storage as api
+        original, api.FETCHES_AN_HOUR = api.FETCHES_AN_HOUR, 2
+        self.addCleanup(setattr, api, "FETCHES_AN_HOUR", original)
+        word = self.share()
+        self.assertEqual([self.client.post("/v1/storage/shared", {"share": word}, content_type="application/json").status_code for _ in range(3)], [200, 200, 429])
+
+    def test_stopped_by_the_staff(self):
+        word = self.share()
+        self.sign_in("operator@example.org")
+        page = lambda **given: self.client.post("/operator/storage/shared/", given, follow=True)   # noqa: E731
+        self.assertContains(page(action="stop", word="nothing", because="malware"), "There is no shared file")
+        self.assertContains(page(action="stop", word=word, because=" "), "Say why")
+        self.assertContains(page(action="stop", word=f" {word} ", because="malware"), "Stopped: nobody")
+        self.assertEqual(self.shared(word, 410)["error"], "stopped")
+        # Its account does not get around it.
+        self.assertEqual(self.ask("share", 403, path="/ChatCube/a1b2")["error"], "stopped")
+        self.assertFalse(self.ask("unshare", path="/ChatCube/a1b2")["unshared"])
+        self.shared(word, 410)
+        entry = AuditEntry.objects.get(action="storage.stop")
+        self.assertEqual((entry.detail["because"], entry.detail["account"]), ("malware", self.carl.pk))
+        self.assertNotIn(word, str(entry.detail) + entry.target)
+        self.assertContains(page(action="allow", word=word), "can be fetched again")
+        self.shared(word)
 
 
 class PagesTests(FilesCase):

@@ -20,6 +20,7 @@
 // (GetOwnDevices: its id is not among the devices); becoming the main device
 // there is a later step (the proposal's section 11.4).
 //
+// Version: 0.3.3 - what waited for a device that is out goes to those that came (KeepOwnDevices)
 // Version: 0.3.2 - ReadOwnDevicesThen: the list read again for a device that is new here, and whoever waits told
 // Version: 0.3.1 - a sign-in that is let in ends the device's being logged out
 // Version: 0.3.0 - a linked device writes nothing into the list, and is told when it is no longer on it; a
@@ -28,7 +29,7 @@
 //                  written there first where it may be (EnrollDevice): a list's first entry, or a new main
 //                  device after a recovery (AdoptRecoveredDevices)
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -270,6 +271,7 @@ void DirectProvider::KeepOwnDevices(const DeviceListState& state, const std::vec
         if (state.Has(device.id)) continue;
         // Off the list: no session with it, nothing waiting for it - and it
         // keeps no spare key any more as far as this device is concerned.
+        PassOnOutbox(DeviceAddress(identity_.userId, device.id), state.seq);
         ForgetDevice(DeviceAddress(identity_.userId, device.id));
         for (const char* mark : {"spare_device", "spare_pending"}) {
             if (start_.Get(mark) == device.id) start_.Set(mark, std::string());

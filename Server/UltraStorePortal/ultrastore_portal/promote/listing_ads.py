@@ -1,4 +1,4 @@
-"""A product's advertisement waits for the operator (since 0.26.0).
+"""A product's advertisement waits for the operator (since 0.27.0).
 
 An app's releases are reviewed, so an app's own card needs no second look
 when it is advertised. A product of the shops is its merchant's to change

@@ -1,4 +1,4 @@
-- **A new product is looked at once** (portal 0.26.0). A merchant sends a new
+- **A new product is looked at once** (portal 0.27.0). A merchant sends a new
   product to the store; the operator sees on the review queue what a buyer
   would see and releases it, or asks for a change with a reason. Released, it
   is its merchant's: edits, *Take down* and *Publish* need no second look. The
