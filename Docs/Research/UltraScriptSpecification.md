@@ -1727,7 +1727,7 @@ its own events, the executor resolves `window "Main"` in its own window
 list, the dictionary describes its own elements. §13.1 leaves two items
 open — remote scripting and cross-application scripting — and this chapter
 specifies both on top of **UltraMessage**, the ULTRA OS message channel
-(`Docs/Research/UltraMessageDesignProposal.md`, registry §13). UltraMessage
+(`Docs/Research/UltraMessageDesignProposal.md`, registry §12). UltraMessage
 provides a per-user broker with application identity, addressed request and
 reply, topic subscriptions, consent and a journal. UltraScript **links**
 UltraMessage and needs its Phases 1 and 3; UltraMessage never links

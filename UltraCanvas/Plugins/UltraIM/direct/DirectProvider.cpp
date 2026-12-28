@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.18.3 - an e-mail address's link and a phone number's code the relay could not send (relay 1.16): in
+//                   the profile, and told by a ProfileChange event when the profile was sent (SendProfileToRelay)
 // Version: 0.18.2 - each copy knows by which list of devices it was written, and what takes it says how far the
 //                  list is (NoteLeftBy): the relay's answer to a post, "devices" in a link's "ack"
 // Version: 0.18.1 - a copy for a device that is logged out as far as is known is held back, not left out (HoldBack:
@@ -911,11 +913,19 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
         body.Set("email", JSONValue(email_));
         body.Set("phone", JSONValue(phone_));
     }
-    relay->Request("PUT", "/v1/profile", &body, [onDone](const RelayResponse& r) {
-        if (!onDone) return;
+    relay->Request("PUT", "/v1/profile", &body, [this, onDone](const RelayResponse& r) {
         // Out of reach (no answer at all) is no refusal: the profile is
         // stored here, and the next sign-in sends it - as with no session.
-        onDone(r.Ok() || r.status == 0 ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
+        if (onDone)
+            onDone(r.Ok() || r.status == 0 ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
+        // Saved, but the address's link or the number's code did not go out:
+        // the owner would wait for it - after a sign-in, which nobody else
+        // tells them of.
+        if (!r.Ok() || !(r.body["email_link_failed"].GetBoolean() || r.body["phone_code_failed"].GetBoolean())) return;
+        UltraIMEvent event;
+        event.type = UltraIMEventType::ProfileChange;
+        event.providerId = providerId_;
+        Emit(event);
     });
 }
 
@@ -946,6 +956,9 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
             profile.phoneVerified = r.body["phone_verified"].GetBoolean();
             profile.recoveryAvailable = r.body["recovery_available"].GetBoolean();
             profile.phoneCodesAvailable = r.body["phone_codes_available"].GetBoolean();
+            // (Both false from a relay before 1.16, which does not say.)
+            profile.emailLinkFailed = r.body["email_link_failed"].GetBoolean();
+            profile.phoneCodeFailed = r.body["phone_code_failed"].GetBoolean();
             profile.recoveryEnabled = r.body["recovery_enabled"].GetBoolean();
             // A relay before 1.7 says nothing of it: it has no such switch.
             profile.lastSeenSupported = r.body.Contains("share_last_seen");

@@ -515,7 +515,7 @@ Apps/UltraWeb/
 Apps/UltraWeb/browser/        the runtime for Chrome and Firefox, its extension and a sample site
                               (UltraWebInTheBrowser.md)
 UltraWeb/guest/ultraweb.h     the ABI, shared by host and guests
-UltraCanvas/{include,core}/WasmHost/   the WebAssembly runner (Masterfile_modules.md §17)
+UltraCanvas/{include,core}/WasmHost/   the WebAssembly runner (Masterfile_modules.md §15)
 ```
 
 - **WasmHost** wraps wasmtime 49.0.2 (its prebuilt C API, downloaded and

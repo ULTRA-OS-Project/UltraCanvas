@@ -1,3 +1,62 @@
+#### 2026-12-28 *0.9.790*
+- **GitHub keeps the releases of the newest versions only.** Every version of
+  `main` is a release of about 1 GB, and none was ever removed: 365 of them,
+  342 GB. Every six hours `.github/workflows/release-prune.yml`
+  (`scripts/prune_releases.py`) now deletes all but the newest five versions
+  and the newest two that begin a series (`x.y.0`). The tags stay, and so do
+  the releases that are not versions, whose files applications download
+  (`translation-models-r1`, `whisper-server-v1.9.0-r1`). A link to an older
+  version's release page or archive on GitHub no longer works; the SDK
+  website is not touched.
+- **UltraIM: an account's profile says when the link for its e-mail address or
+  the code for its phone number could not be sent.**
+  `UltraIMAccountProfile::emailLinkFailed` and `phoneCodeFailed`, and a
+  `ProfileChange` event when the service says so after a sign-in or a changed
+  address or number; `UltraIM_ResendContactCode` fails then. Plug-in interface
+  25: provider modules are rebuilt with the application.
+
+#### 2026-12-28 *0.9.789*
+- **pixman's source no longer comes from one server only, and an incomplete set
+  of the macOS libraries' sources is no longer kept as a complete one.**
+  `gitlab.freedesktop.org`, pixman's single address, sent a page in the
+  archive's place on pull request #1691, and the macOS build failed for want
+  of 800 KB. `scripts/vcpkg_seed_gnu_sources.py` now takes it from copies on
+  GitHub first, as freetype and fontconfig already: byte for byte the same
+  file, since vcpkg's SHA512 decides. The macOS, iOS and Android libraries all
+  use it.
+  - vcpkg ends a download-only run with success whatever is missing, so CI
+    saved its source cache without pixman, and no later run would have filled
+    the gap. `scripts/macos-deps.sh` now reads vcpkg's log, names the libraries
+    whose source is missing and fails, so only a complete set is saved.
+  - What the mirrors deliver goes into that source cache too, where vcpkg
+    would not have added it.
+- **The module registry lists only modules, and every module.**
+  `Masterfile_modules.md` no longer counts the plug-ins and NetworkMonitor as
+  modules of their own: both are now sections of the UltraCanvas entry (§1),
+  and the modules after them are renumbered (UltraNet §4 to AudioFX §20);
+  every reference to a registry section number in the docs and sources
+  follows. PixelFX (§21), IODeviceManager (§22, until now a part of the
+  UltraCanvas entry) and SmartHome (§23) are registered as modules of their
+  own.
+- **Every plug-in is named in the registry.** The old plug-in entry named
+  eight folders, one of which does not exist; §1's *Plug-ins section* now
+  describes all sixteen folders of `UltraCanvas/Plugins/` - elements,
+  file formats, module providers - with how each is reached and its docs.
+- **AGENTS.md lists every module** (it named seven of the twenty-three), with
+  its registry section, and the parts inside UltraCanvas an agent must not
+  rebuild: the plug-ins, NetworkMonitor and the framework services.
+- **New: `Docs/Modules/ModuleOverview.md`**, every ULTRA OS module besides
+  UltraCanvas in one table - a line each and its registry section - followed
+  by a section per module: purpose, what it offers, what it is built on, its
+  status and where its code and docs are.
+- **UltraDatabase's drivers are where the docs say.** The registry and the
+  module's README put the drivers "under `Plugins/UltraDatabase/`" behind an
+  `IDatabaseDriverPlugin`; that directory does not exist and the interface is
+  `IUltraDbDriverPlugin`. Every driver is compiled into the module from
+  `UltraCanvas/core/UltraDatabase/`; loadable driver plug-ins are planned.
+  The registry also listed asynchronous queries as planned - they are built
+  (`UltraDb_QueryAsync`); connection pooling is what is still to come.
+
 #### 2026-12-28 *0.9.788*
 - **`UltraCanvasPaintSurface`'s loupe crosshair meets the pixel at its centre.**
   The diagonals run up to the corners of that image pixel, at whatever size it is
