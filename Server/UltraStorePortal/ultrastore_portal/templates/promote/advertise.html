@@ -1,0 +1,77 @@
+{% extends "console/base.html" %}
+{% load portal_take_part %}
+{% block title %}{% if ad %}Change the ad{% else %}Advertise with UltraAds{% endif %} - {{ brand }}{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% if ad %}Change the ad{% else %}Advertise with UltraAds{% endif %}</h1>{% if ad %}<a class="btn btn-outline-secondary ms-auto" href="{% url 'promote:campaign' campaign.pk %}">Back</a>{% else %}<a class="btn btn-outline-secondary ms-auto" href="{% url 'promote:places' %}">Places and prices</a>{% endif %}</div>
+<div class="panels">
+{% if not ad %}
+<p class="text-secondary mb-0">A direct ad: your own picture, text and link. You need no shop, and the store confirms it before it runs. {% if publisher.approved %}To promote something you list here, choose it under <a href="{% url 'promote:home' %}">Advertising</a>: its own card is the ad, and it runs at once.{% else %}Want to sell or publish here instead? <a href="{{ offer.url }}">{{ offer.button }}</a>{% endif %}</p>
+{% elif ad.state == "change" %}<div class="alert alert-warning"><b>The store asks for a change.</b> {{ ad.message|linebreaksbr }}</div>
+{% elif ad.state == "confirmed" %}<div class="alert alert-info">A new picture, text or address, and one more shop, wait for the store again, and the ad is not shown meanwhile. The budget, the days and fewer shops change at once.</div>{% endif %}
+<form method="post" enctype="multipart/form-data" class="row g-4" data-ad-form>
+  {% csrf_token %}
+  <div class="col-xl-7"><div class="panels">
+    {% if form.non_field_errors %}<div class="alert alert-danger mb-0" role="alert">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+    {% if choose_again %}<div class="alert alert-warning mb-0">Choose the picture again: a browser does not keep it when a form comes back.</div>{% endif %}
+    <div class="card"><div class="card-body">
+      <h2>The ad</h2>
+      {% include "_field.html" with field=form.headline %}
+      {% include "_field.html" with field=form.text %}
+      {% include "_field.html" with field=form.link %}
+      {% include "_field.html" with field=form.image %}
+    </div></div>
+    <div class="card"><div class="card-body">
+      <h2>Where</h2>
+      <p class="text-secondary">A direct ad appears in the <i>Sponsored</i> row of a front page and at the top of a list. Never among search results.</p>
+      {% for row in rows %}
+      <div class="shop-row{% if not row.open %} is-closed{% endif %}">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="shops" value="{{ row.area }}" id="shop-{{ row.area }}"{% if row.ticked %} checked{% endif %}{% if not row.open %} disabled{% endif %}>
+          <label class="form-check-label" for="shop-{{ row.area }}"><b>{{ row.name }}</b>
+            <span class="d-block small text-secondary">{% if not row.open %}Not open for advertisements yet.{% else %}{% if row.home %}Front page from {{ row.home.floor }} {{ currency }} a click{% endif %}{% if row.home and row.list %}, {% endif %}{% if row.list %}lists from {{ row.list.floor }} {{ currency }}{% endif %}{% endif %}</span></label>
+        </div>
+        {% if row.open and row.list and row.rows %}
+        <details{% if row.narrowed %} open{% endif %}><summary>Only some lists</summary>
+          <p class="small text-secondary mt-2 mb-0">Tick none and it may appear in all of them.</p>
+          <div class="lists">{% for list in row.rows %}<div class="form-check"><input class="form-check-input" type="checkbox" name="lists" value="{{ list.key }}" id="list-{{ row.area }}-{{ forloop.counter }}"{% if list.ticked %} checked{% endif %}><label class="form-check-label" for="list-{{ row.area }}-{{ forloop.counter }}">{{ list.name }}</label></div>{% endfor %}</div>
+        </details>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div></div>
+    <div class="card"><div class="card-body">
+      <h2>Budget</h2>
+      <div class="row"><div class="col-md-4">{% include "_field.html" with field=form.daily_budget %}</div><div class="col-md-4">{% include "_field.html" with field=form.starts %}</div><div class="col-md-4">{% include "_field.html" with field=form.ends %}</div></div>
+      <p class="small text-secondary mb-0">You pay when someone clicks, never for being shown.{% if is_new %} In your first {{ new_days }} days of advertising an ad spends at most {{ new_cap }} {{ currency }} a day.{% endif %}</p>
+    </div></div>
+    {% if not publisher %}
+    <div class="card"><div class="card-body">
+      <h2>Who advertises</h2>
+      {% include "_field.html" with field=form.advertiser %}
+      <div class="row"><div class="col-md-6">{% include "_field.html" with field=form.website %}</div><div class="col-md-6">{% include "_field.html" with field=form.email %}</div></div>
+    </div></div>
+    {% endif %}
+  </div></div>
+  <div class="col-xl-5"><div class="panels stays">
+    <div class="ad-row mb-0"><h2>How it looks</h2>
+      <div class="ad"><div class="ad-mark"><span class="mark">Sponsored</span><span class="ad-kind">Direct ad</span></div>{% direct_card preview preview=True %}</div>
+    </div>
+    <div class="card"><div class="card-body">
+      <h2>What happens next</h2>
+      <ol class="steps">
+        <li><b>You send it</b><span>It waits. Nothing is charged.</span></li>
+        <li><b>The store confirms it</b><span>Or tells you what to change.</span></li>
+        <li><b>It appears by itself</b><span>From your start date, while there is a balance.{% if empty_balance or not publisher %} Yours is empty: <a href="{% if publisher %}{% url 'promote:balance' %}{% else %}{% url 'promote:places' %}#balance{% endif %}">how to fill it</a>.{% endif %}</span></li>
+      </ol>
+      {% if policy_due %}
+      <div class="form-check mt-3">
+        <input class="form-check-input" type="checkbox" name="accept_policy" id="accept-policy" required>
+        <label class="form-check-label" for="accept-policy">I accept the <a href="{% url 'promote:policy' %}" target="_blank" rel="noopener">advertising policy</a> (version {{ policy_due.version }}).</label>
+      </div>
+      {% endif %}
+      <button class="btn btn-primary btn-lg w-100 mt-3" type="submit">{% if ad.state == "confirmed" %}Save{% else %}Send for confirmation{% endif %}</button>
+    </div></div>
+  </div></div>
+</form>
+</div>
+{% endblock %}

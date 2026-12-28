@@ -1,6 +1,7 @@
 // Apps/UltraStoreAdmin/ui/AdminWindow.cpp
 // The shell, the store's pages (Overview, Settings, Keys, Publish) and the
 // worker thread; the component form is in AdminComponentPage.cpp.
+// Version: 0.11.0 - Waiting: what waits for the operator at the portal (AdminWaitingPage.cpp)
 // Version: 0.10.0 - the design's unit (AdminTheme.h 0.5.0): every length through Theme::Px or a helper that takes the
 //                   design's pixels; RebuildShell builds the window again when the unit changes while it is open,
 //                   an open form kept through its draft; the first and least window sizes at the unit
@@ -53,6 +54,7 @@ namespace UltraStoreAdmin::Ui {
 namespace {
 
 constexpr const char* kOverview = "overview";
+constexpr const char* kWaiting = "waiting";
 constexpr const char* kApps = "apps";
 constexpr const char* kPublish = "publish";
 constexpr const char* kKeys = "keys";
@@ -127,6 +129,7 @@ AdminWindow::AdminWindow(UltraCanvasApplication& app, std::string storeDirUtf8) 
 }
 
 AdminWindow::~AdminWindow() {
+    StopPortal();
     alive_.reset();
     if (worker_.joinable()) worker_.join();
 }
@@ -179,6 +182,7 @@ bool AdminWindow::Create() {
     LoadSettingsPage();
     RefreshKeysPage();
     ShowPage(kOverview);
+    StartPortal();
     if (!storeError_.empty()) SetStatus(TrF("The admin store could not be opened: {0}", storeError_), true);
     return true;
 }
@@ -222,6 +226,7 @@ void AdminWindow::RebuildShell() {
     RefreshOverview();
     LoadSettingsPage();
     RefreshKeysPage();
+    RefreshWaiting();
     if (onForm) {
         FillForm();
         draftDirty_ = dirty;
@@ -247,6 +252,7 @@ void AdminWindow::BuildShell() {
     sidebar_->SetIconsAsMask(true);   // black line icons: in the item's ink, so they show on a dark look
     const int store = sidebar_->AddSection(Tr("Store"));
     sidebar_->AddItem(store, kOverview, Tr("Overview"), Theme::Icon("home.svg"));
+    sidebar_->AddItem(store, kWaiting, Tr("Waiting for you"), Theme::Icon("bell-icon.svg"));
     sidebar_->AddItem(store, kApps, Tr("Apps and components"), Theme::Icon("list-check.svg"));
     sidebar_->AddItem(store, kPublish, Tr("Publish"), Theme::Icon("folder-download.svg"));
     sidebar_->SetItemIconInOwnColors(kPublish, true);   // a coloured folder among line icons
@@ -269,7 +275,9 @@ void AdminWindow::BuildShell() {
 
     pageHost_ = Theme::Column("uaPages", 0);
     pageHost_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    BuildWaitingBanner();
     BuildOverviewPage();
+    BuildWaitingPage();
     BuildAppsPage();
     BuildPublishPage();
     BuildAffiliatesPage();
@@ -318,6 +326,8 @@ void AdminWindow::ShowPage(const std::string& id) {
     for (auto& [key, page] : pages_) page->SetVisible(key == id);
     if (id != kComponent && sidebar_->GetSelectedId() != id) sidebar_->Select(id, false);
     if (id == kOverview) RefreshOverview();
+    if (id == kWaiting) RefreshWaiting();
+    else if (waitingBanner_) RefreshWaitingBanner();
     if (id == kApps) RefreshAppsPage();
     if (id == kKeys) RefreshKeysPage();
     if (id == kPublish) RefreshKeysPage();
