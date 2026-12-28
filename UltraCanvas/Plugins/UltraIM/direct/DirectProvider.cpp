@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.19.1 - the worker leaves the identity alone while a sign-in is writing it (identitySettled_)
 // Version: 0.19.0 - StartRecovery, FinishRecovery on a device that holds the ID and is not on its list: it becomes
 //                   the main device and keeps what it has, also with recovery off (AskForRecovery: the ID's key
 //                   signs what it asks for)
@@ -76,7 +77,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -743,6 +744,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         finish(UltraIMResult::Error(UltraIMResultCode::PluginError, error));
         return;
     }
+    identitySettled_ = true;    // written, both keys: the worker may look at them
     StartCloudFiles();
     LoadOwnDevices();
     // The ID's list of devices: taken from a recovery that brought the ID
@@ -4203,7 +4205,7 @@ std::shared_ptr<RelayClient> DirectProvider::Relay() const {
 
 void DirectProvider::Pump() {
     std::shared_ptr<RelayClient> relay = Relay();
-    if (!identity_.IsKnown() || (!relay && !lan_.IsRunning())) return;
+    if (!identitySettled_ || (!relay && !lan_.IsRunning())) return;
     const int64_t now = NowMs();
     links_.ExpireStale(now, timings_.linkTimeoutMs);
     calls_.ExpireStale(now);

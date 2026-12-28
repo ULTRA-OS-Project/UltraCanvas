@@ -24,6 +24,7 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.19.1 - identitySettled_: the worker leaves the identity alone while a sign-in is writing it
 // Version: 0.19.0 - an ID that is on this device, and does not let it in, is recovered or linked here: mainElsewhere_,
 //                   TakesAnIdentity
 // Version: 0.18.2 - a message that left by an older list of its recipient's devices also goes to those that were
@@ -120,7 +121,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -1095,6 +1096,10 @@ private:
     UltraVault::DeviceKeyVault vault_;
     bool            vaultOpen_ = false;
     Identity        identity_;
+    // identity_ and device_ are there and written: sign-in writes them on its
+    // caller's thread, and the worker, which runs from Initialize on, asks
+    // this before it looks at either.
+    std::atomic<bool> identitySettled_{false};
     // This device's own key (DirectDevices.h), and the owner's device list
     // as this device follows it (devicesMutex_).
     Identity        device_;
