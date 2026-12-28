@@ -1,4 +1,4 @@
-# Temporary: reproduces the crash reporter's hang on Windows ARM. Removed
+# Temporary: reproduces and measures the crash reporter's hang on Windows ARM. Removed
 # before the pull request.
 name: tmp crash repro
 on:

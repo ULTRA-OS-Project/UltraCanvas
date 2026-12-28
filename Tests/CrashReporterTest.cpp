@@ -15,8 +15,8 @@
 // then in any program with threads, most times in this one.
 //
 // Windows only: the reporter exists nowhere else. Under Wine, which neither
-// ends a program for a corrupted heap nor hands it a stack overflow, those two
-// are named as left out.
+// ends a program for a corrupted heap nor hands it a stack overflow, and writes
+// dumps in a way of its own, "heap", "stack" and "busy" are named as left out.
 // Version: 1.1.0 - "busy": a crash while other threads allocate
 // Version: 1.0.0
 // Last Modified: 2026-12-28
@@ -200,7 +200,7 @@ void TestCrash(const std::wstring& root, const std::string& how, const std::stri
     Check(ending.ended, "the program ended");
     Check(ending.exitCode != 0 && ending.exitCode != static_cast<DWORD>(kStillRunning), "it ended by the crash");
     // Wine asks the filter twice about one fault.
-    const bool twiceIsFine = UnderWine() && (how == "fault" || how == "busy");
+    const bool twiceIsFine = UnderWine() && how == "fault";
     Check(ending.dumps == 1 || (twiceIsFine && ending.dumps == 2), "one dump (" + std::to_string(ending.dumps) + ")");
     Check(ending.dumpIsOne, "the dump is a minidump");
     const size_t reports = CountOf(ending.log, "CrashReporterTest crashed: ");
@@ -229,15 +229,15 @@ int main(int argc, char** argv) {
     CreateDirectoryW(root.c_str(), nullptr);
 
     TestCrash(root, "fault", "ACCESS_VIOLATION");
-    TestCrash(root, "busy", "ACCESS_VIOLATION");
     TestCrash(root, "abort", "the program ended itself (abort)");
     TestCrash(root, "noexcept", "nothing could catch: the picture could not be read");
     TestCrash(root, "worker", "nothing could catch: thrown on a worker");
     TestCrash(root, "running-thread", "a std::thread is destroyed");
     TestCrash(root, "installed-twice", "nothing could catch: the picture could not be read");
     if (UnderWine()) {
-        std::printf("heap, stack\n  left out: Wine has neither end\n");
+        std::printf("heap, stack, busy\n  left out: Wine has none of these ends\n");
     } else {
+        TestCrash(root, "busy", "ACCESS_VIOLATION");
         TestCrash(root, "heap", "HEAP_CORRUPTION");
         TestCrash(root, "stack", "STACK_OVERFLOW");
     }

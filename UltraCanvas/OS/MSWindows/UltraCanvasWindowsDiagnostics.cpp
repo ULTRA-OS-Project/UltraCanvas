@@ -518,22 +518,6 @@ namespace UltraCanvas {
             return TRUE;
         }
 
-        // For a dump without a snapshot, and for a thread this file suspends:
-        // keeps every other thread out of the process heap while it lives, so
-        // that none is suspended inside it. The lock is recursive, so the
-        // holder still allocates.
-        class ProcessHeapHold {
-        public:
-            ProcessHeapHold() : heap(GetProcessHeap()), held(HeapLock(heap) != 0) {}
-            ~ProcessHeapHold() { if (held) HeapUnlock(heap); }
-            ProcessHeapHold(const ProcessHeapHold&) = delete;
-            ProcessHeapHold& operator=(const ProcessHeapHold&) = delete;
-
-        private:
-            HANDLE heap;
-            bool held;
-        };
-
         // Writes the minidump for `info` into gCrashDumpDir and leaves its
         // path in gCrashDumpPath. False (and an empty path) when there is
         // no writer, no folder, or the write failed: the report then says
@@ -577,11 +561,11 @@ namespace UltraCanvas {
                 gPssFreeSnapshot(GetCurrentProcess(), snapshot);
             }
             if (!ok) {
-                // An older Windows, or no memory left for a snapshot. What the
-                // first try may have written goes.
+                // An older Windows, or no memory left for a snapshot: from the
+                // running process, which mostly works. What the first try may
+                // have written goes.
                 SetFilePointer(file, 0, nullptr, FILE_BEGIN);
                 SetEndOfFile(file);
-                const ProcessHeapHold heapHold;
                 ok = gMiniDumpWriteDump(GetCurrentProcess(), GetCurrentProcessId(), file, kCrashDumpType,
                                         info ? &exception : nullptr, nullptr, nullptr);
             }
@@ -1355,10 +1339,6 @@ namespace UltraCanvas {
                           "%s was still running %lu s after its main loop ended (its last window had "
                           "closed), so it has been ended. %s",
                           gCrashAppName, static_cast<unsigned long>(watch.seconds), gCrashOsVersion);
-
-            // From before the main thread is stopped: stopped inside the heap,
-            // it would keep it locked for all that follows here.
-            const ProcessHeapHold heapHold;
 
             // Where the main thread stood: the step of the shutdown that
             // never finished.
