@@ -17,10 +17,12 @@
 //
 // The pictures are drawn, never sent events: a tile is one target.
 //
+// Version: 1.2.0 - SetPictureBackground: the ground the pictures lie on, white until set; a title wider
+//                  than its tile is drawn smaller, not cut
 // Version: 1.1.0 - screen readers and scripts read the picked tile's title and pick a tile by it;
 //                  a gallery deeper in a scrolling page keeps the picked tile in view too
 // Version: 1.0.0 - sections of tiles with live pictures; mouse and keyboard picking
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -64,6 +66,12 @@ public:
     int GetTileHeight() const { return tileHeight; }
     int GetPictureHeight() const { return pictureHeight; }
 
+    // The ground under every picture, white until set: a picture made for
+    // another one (a clock on a dark bar) is shown on its own. A faded
+    // picture fades into it.
+    void SetPictureBackground(const Color& color);
+    const Color& GetPictureBackground() const { return pictureBackground; }
+
     // How tall the gallery is at `width`: every section with its tiles.
     int ContentHeightFor(int width) const;
     // The tile's box (and the section heading's top) in the element.
@@ -94,6 +102,7 @@ private:
     int hovered = -1;
     int tileWidth = 168, tileHeight = 132, pictureHeight = 100;
     int gap = 10, padding = 8, headingHeight = 26;
+    Color pictureBackground = Colors::White;
     mutable std::vector<Placed> placed;
     mutable std::vector<std::pair<std::string, int>> headings;   // section, top
     mutable int placedForWidth = -1;

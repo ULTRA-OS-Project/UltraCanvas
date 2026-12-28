@@ -1,10 +1,11 @@
 // core/UltraCanvasGalleryPicker.cpp
 // Pick one of many choices shown as pictures - see the header.
 // ui-reuse-exempt: UltraCanvasGalleryPicker is the element; its tiles draw live elements, not controls.
+// Version: 1.2.0 - SetPictureBackground; a title wider than its tile is drawn smaller, down to 8 pt
 // Version: 1.1.0 - the picked tile to screen readers and scripts; scrolls the nearest container that
 //                  scrolls, not only its parent
 // Version: 1.0.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGalleryPicker.h"
@@ -16,6 +17,10 @@
 #include <cmath>
 
 namespace UltraCanvas {
+
+namespace {
+constexpr double kSmallestTitle = 8.0;
+}
 
 UltraCanvasGalleryPicker::UltraCanvasGalleryPicker(const std::string& identifier, float x, float y, float w, float h)
     : UltraCanvasUIElement(identifier, x, y, w, h) {}
@@ -37,6 +42,11 @@ void UltraCanvasGalleryPicker::SetSelectedIndex(int index) {
     if (index < -1 || index >= static_cast<int>(items.size())) index = -1;
     if (index == selected) return;
     selected = index;
+    RequestRedraw();
+}
+
+void UltraCanvasGalleryPicker::SetPictureBackground(const Color& color) {
+    pictureBackground = color;
     RequestRedraw();
 }
 
@@ -217,9 +227,9 @@ void UltraCanvasGalleryPicker::Render(IRenderContext* ctx, const Rect2Df& dirtyR
         ctx->SetStrokePaint(isPicked ? roles.accent : roles.line);
         ctx->SetStrokeWidth(isPicked ? 2.0f : 1.0f);
         ctx->DrawRoundedRectangle(frame, 6.0);
-        // The picture, on white as a chart on a page.
+        // The picture on its ground: white, as a chart on a page, unless set.
         const Rect2Dd picture(box.x + 6, box.y + 6, box.width - 12, pictureHeight);
-        ctx->SetFillPaint(Colors::White);
+        ctx->SetFillPaint(pictureBackground);
         ctx->FillRectangle(picture);
         if (items[i].picture) {
             ctx->PushState();
@@ -235,10 +245,16 @@ void UltraCanvasGalleryPicker::Render(IRenderContext* ctx, const Rect2Df& dirtyR
             ctx->PopState();
         }
         if (items[i].faded) {
-            ctx->SetFillPaint(Color(255, 255, 255, 110));
+            ctx->SetFillPaint(pictureBackground.WithAlpha(110));
             ctx->FillRectangle(picture);
         }
-        ctx->SetFontStyle(caption);
+        // A title wider than its tile is drawn smaller rather than cut.
+        FontStyle title = caption;
+        ctx->SetFontStyle(title);
+        while (title.fontSize > kSmallestTitle && ctx->GetTextLineWidth(items[i].title) >= box.width - 8) {
+            title.fontSize -= 0.5;
+            ctx->SetFontStyle(title);
+        }
         ctx->SetTextPaint(roles.ink);
         ctx->SetTextAlignment(TextAlignment::Center);
         ctx->DrawTextInRect(items[i].title, Rect2Dd(box.x + 4, box.y + 8 + pictureHeight, box.width - 8,
