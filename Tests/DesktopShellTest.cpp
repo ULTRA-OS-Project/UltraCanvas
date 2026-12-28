@@ -72,6 +72,7 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.18.0 - Wayland: a window hidden and shown again keeps its application id and title
 // Version: 1.17.0 - how large a monitor is: from its EDID, turned with the picture, no made-up size taken
 // Version: 1.16.0 - what a monitor is called: from its EDID, from a compositor's make and model, on
 //                  a RandR output; a panel inside the computer by its connection
@@ -769,6 +770,26 @@ int WaylandTwoWindowsChild(const std::string& title) {
     a->Show();
     b->Show();
     app.StartTimer(1500, false, [a](TimerId) { a->RaiseAndFocus(); });
+    SetEnv("ULTRACANVAS_CLOSE_AFTER_MS", "60000");
+    app.Run();
+    return 0;
+}
+
+// --wayland-again <title>: a window that hides itself after a second and a
+// half and shows itself again a second and a half later. Open until it is
+// closed or a minute passes.
+int WaylandAgainChild(const std::string& title) {
+    UltraCanvasApplication app;
+    if (!app.Initialize("DesktopShellTest")) return 2;
+    WindowConfig config;
+    config.width = 320;
+    config.height = 200;
+    config.title = title;
+    auto window = CreateWindow(config);
+    if (!window) return 3;
+    window->Show();
+    app.StartTimer(1500, false, [window](TimerId) { window->Hide(); });
+    app.StartTimer(3000, false, [window](TimerId) { window->Show(); });
     SetEnv("ULTRACANVAS_CLOSE_AFTER_MS", "60000");
     app.Run();
     return 0;
@@ -1691,6 +1712,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::strcmp(argv[1], "--wayland-window") == 0) return WaylandWindowChild(argv[2], false);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-desktop") == 0) return WaylandWindowChild(argv[2], true);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-two-windows") == 0) return WaylandTwoWindowsChild(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "--wayland-again") == 0) return WaylandAgainChild(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-lock") == 0) return WaylandLockChild(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-popup") == 0) return WaylandPopupChild(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-panel") == 0) return WaylandPanelChild(argv[2]);
@@ -2975,6 +2997,30 @@ int main(int argc, char** argv) {
                 UltraCanvasDesktopShell::CloseWindow(idB);
                 Check(WaitChild(two, 5000) == 0, "and the program ends when both are closed");
                 EndChild(two);
+
+                // ----- a window hidden and shown again -----
+                // The compositor forgets a window's title and application id
+                // when it is hidden; the window says them again.
+                const std::string againTitle = "DesktopShellTest Again " + std::to_string(std::rand());
+                const pid_t again = SpawnSelf({"--wayland-again", againTitle}, scratch / "again.out");
+                DesktopWindowInfo shownAgain;
+                auto findAgain = [&]() {
+                    for (const DesktopWindowInfo& w : UltraCanvasDesktopShell::ListWindows()) {
+                        if (w.title != againTitle) continue;
+                        shownAgain = w;
+                        return true;
+                    }
+                    return false;
+                };
+                Check(again > 0 && WaitUntil(findAgain, 10000), "a window that will hide itself is listed");
+                const std::string firstClass = shownAgain.appClass;
+                Check(WaitUntil([&]() { return !findAgain(); }, 5000), "hidden, it is not");
+                Check(WaitUntil(findAgain, 5000), "shown again, it is, under its title");
+                Check(!firstClass.empty() && WaitUntil([&]() { return findAgain() && shownAgain.appClass == firstClass; }, 2000),
+                      "and under its application: \"" + firstClass + "\", then \"" + shownAgain.appClass + "\"");
+                UltraCanvasDesktopShell::CloseWindow(shownAgain.id);
+                WaitChild(again, 5000);
+                EndChild(again);
             }
 
             // ----- the virtual desktops -----

@@ -8627,7 +8627,8 @@ endif()
 # manager's frame and GetContentScreenOrigin the content's, a position read and
 # set again leaves the window where it is, a move reaches onWindowMove and
 # GetConfig(), a resize alone does not. With or without a window manager.
-# Skips without DISPLAY.
+# On two monitors of different scales (Xvfb's screen split in two) a window
+# has its size in the pixels of the one it is placed on. Skips without DISPLAY.
 if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN AND NOT ULTRACANVAS_WAYLAND)
     message(STATUS "  Building WindowPositionX11Test...")
     add_executable(WindowPositionX11Test
@@ -8635,7 +8636,7 @@ if(TARGET UltraCanvas AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN 
     )
     target_include_directories(WindowPositionX11Test PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(WindowPositionX11Test PRIVATE cxx_std_20)
-    target_link_libraries(WindowPositionX11Test PRIVATE UltraCanvas)
+    target_link_libraries(WindowPositionX11Test PRIVATE UltraCanvas X11 Xrandr)
     set_target_properties(WindowPositionX11Test PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
