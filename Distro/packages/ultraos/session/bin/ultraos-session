@@ -1,0 +1,92 @@
+#!/bin/sh
+# ultraos-session - the ULTRA OS session: labwc, the Wayland compositor, with
+# UltraDesktop as its shell. What the sign-in screen starts
+# (/usr/share/wayland-sessions/ultraos.desktop).
+#
+# This script prepares the environment and runs the compositor; the compositor
+# runs /usr/libexec/ultraos/session-start once it is up, and that starts
+# UltraDesktop, the polkit agent and the screen lock as systemd user units
+# (ultraos-session.target). When the compositor ends, so does the session.
+#
+# The compositor's configuration is read from the first of these that exists:
+#   $XDG_CONFIG_HOME/ultraos/labwc   the user's own (a copy of the next one)
+#   /etc/xdg/ultraos/labwc           the system's
+set -u
+
+log() { printf 'ultraos-session: %s\n' "$*" >&2; }
+
+if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+    log "XDG_RUNTIME_DIR is not set: this needs a login session (systemd-logind)"
+    exit 1
+fi
+
+# --- who we are ---------------------------------------------------------------
+# ULTRAOS chooses /usr/share/xdg-desktop-portal/ultraos-portals.conf and
+# ultraos-mimeapps.list; wlroots is what portals and programs know the
+# compositor by.
+export XDG_CURRENT_DESKTOP=ULTRAOS:wlroots
+export XDG_SESSION_DESKTOP=ultraos
+export DESKTOP_SESSION=ultraos
+export XDG_SESSION_TYPE=wayland
+
+# --- toolkits that still choose X11 unless told -------------------------------
+export MOZ_ENABLE_WAYLAND="${MOZ_ENABLE_WAYLAND:-1}"
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
+export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-wayland,x11}"
+export _JAVA_AWT_WM_NONREPARENTING=1
+
+# --- the keyboard and the graphics --------------------------------------------
+libexec="${ULTRAOS_SESSION_LIBEXEC:-/usr/libexec/ultraos}"
+# shellcheck source=Distro/packages/ultraos/session/libexec/compositor-environment
+. "$libexec/compositor-environment"
+
+# --- a session bus ------------------------------------------------------------
+# systemd's user manager provides it; without one (a container, a test) this
+# script runs itself again under a bus of its own.
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    if [ -S "$XDG_RUNTIME_DIR/bus" ]; then
+        export DBUS_SESSION_BUS_ADDRESS="unix:path=$XDG_RUNTIME_DIR/bus"
+    elif command -v dbus-run-session >/dev/null 2>&1; then
+        exec dbus-run-session -- "$0" "$@"
+    fi
+fi
+
+# --- the compositor -----------------------------------------------------------
+config=
+for candidate in "${XDG_CONFIG_HOME:-$HOME/.config}/ultraos/labwc" /etc/xdg/ultraos/labwc; do
+    if [ -f "$candidate/rc.xml" ]; then
+        config=$candidate
+        break
+    fi
+done
+if [ -z "$config" ]; then
+    log "no compositor configuration found (/etc/xdg/ultraos/labwc/rc.xml)"
+    exit 1
+fi
+
+compositor=
+end_session() { "$libexec/session-stop" || true; }
+# Signing out is logind ending the session: SIGTERM to every process in it.
+trap '[ -n "$compositor" ] && kill "$compositor" 2>/dev/null && wait "$compositor"; end_session; exit 0' TERM INT HUP
+
+run_compositor() {
+    labwc -C "$config" -s "$libexec/session-start" &
+    compositor=$!
+    wait "$compositor"
+}
+
+started=$(date +%s)
+run_compositor
+status=$?
+# Graphics that cannot do OpenGL at all end the compositor at once: try the
+# renderer that needs nothing but memory before sending the user back to the
+# sign-in screen.
+if [ "$status" -ne 0 ] && [ $(($(date +%s) - started)) -lt 10 ] && [ -z "${WLR_RENDERER:-}" ]; then
+    log "the compositor ended at once ($status); trying again without OpenGL"
+    end_session
+    export WLR_RENDERER=pixman
+    run_compositor
+    status=$?
+fi
+end_session
+exit "$status"

@@ -1,0 +1,6 @@
+# The packages of ULTRA OS (package ultraos-archive-keyring).
+Types: deb
+URIs: https://packages.ultraos.eu/debian
+Suites: trixie
+Components: main
+Signed-By: /usr/share/keyrings/ultraos-archive-keyring.gpg

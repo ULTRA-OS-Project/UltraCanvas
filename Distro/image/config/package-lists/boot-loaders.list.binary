@@ -1,0 +1,7 @@
+# In the package pool of the medium, not installed: the installer takes the one
+# this computer starts with (install-boot-packages). The two exclude each other.
+grub-pc
+grub-efi-amd64
+grub-efi-amd64-signed
+shim-signed
+efibootmgr

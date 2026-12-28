@@ -998,6 +998,7 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraVideo/CHANGELOG.md` | UltraVideo — the video editor |
 | `Docs/UltraWeb/CHANGELOG.md` | UltraWeb — the browser for WebAssembly apps |
 | `Docs/UltraPress/CHANGELOG.md` | UltraPress — the website and shop builder that publishes WebAssembly |
+| `Docs/UltraOSDistro/CHANGELOG.md` | ULTRA OS, the Linux distribution (`Distro/`): packages, session, installer image |
 
 A framework header carries its own history in its head - `// Version: x.y.z -
 what changed` lines, newest first - so a reader sees what moved without the

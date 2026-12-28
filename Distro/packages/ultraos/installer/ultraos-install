@@ -1,0 +1,22 @@
+#!/bin/sh
+# Starts the installer of the live medium: Calamares, as root, on the display
+# of the person who starts it.
+set -eu
+
+if [ "${1:-}" = --if-chosen ] && [ ! -e /run/ultraos-install ]; then
+    exit 0  # "Try ULTRA OS" in the boot menu
+fi
+if [ ! -d /run/live/medium ]; then
+    echo "ultraos-install: works only on the live medium of ULTRA OS" >&2
+    exit 1
+fi
+
+runtime=/run/ultraos-installer
+sudo -n install -d -m 700 "$runtime"
+# Wayland's socket is a path root can open; the runtime folder has to be
+# root's own.
+exec sudo -n env -u DBUS_SESSION_BUS_ADDRESS \
+    XDG_RUNTIME_DIR="$runtime" \
+    WAYLAND_DISPLAY="$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" \
+    QT_QPA_PLATFORM=wayland LANG="${LANG:-C.UTF-8}" \
+    calamares

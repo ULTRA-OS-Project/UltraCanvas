@@ -1,0 +1,39 @@
+#!/bin/sh
+# Run by the compositor once it is up (ultraos-session: labwc -s): hands the
+# session's environment to D-Bus and systemd and starts ultraos-session.target
+# - UltraDesktop, the polkit agent, the screen lock, the programs in
+# /etc/xdg/autostart.
+set -u
+
+set -- WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE \
+    DESKTOP_SESSION MOZ_ENABLE_WAYLAND QT_QPA_PLATFORM SDL_VIDEODRIVER \
+    _JAVA_AWT_WM_NONREPARENTING LABWC_PID
+[ -n "${DISPLAY:-}" ] && set -- "$@" DISPLAY
+[ -n "${XDG_SESSION_ID:-}" ] && set -- "$@" XDG_SESSION_ID
+[ -n "${XCURSOR_THEME:-}" ] && set -- "$@" XCURSOR_THEME
+[ -n "${XCURSOR_SIZE:-}" ] && set -- "$@" XCURSOR_SIZE
+
+if systemctl --user show-environment >/dev/null 2>&1; then
+    dbus-update-activation-environment --systemd "$@" || systemctl --user import-environment "$@"
+    # A session that ended badly can leave the target up or a unit failed.
+    systemctl --user stop ultraos-session.target
+    systemctl --user reset-failed 'ultra*' 2>/dev/null || true
+    exec systemctl --user start ultraos-session.target
+fi
+
+# No systemd user manager - a container, a test, another init: the same
+# programs, started here and brought back when they fail, five times at most.
+dbus-update-activation-environment "$@" 2>/dev/null || true
+libexec=$(dirname "$(readlink -f "$0")")
+keep_running() {
+    tries=0
+    while [ "$tries" -lt 5 ]; do
+        "$@" && return 0
+        tries=$((tries + 1))
+        sleep 1
+    done
+    echo "session-start: $1 failed $tries times and is not started again" >&2
+}
+keep_running "$libexec/polkit-agent" &
+keep_running "$libexec/lock-listener" &
+keep_running UltraDesktop --shell &

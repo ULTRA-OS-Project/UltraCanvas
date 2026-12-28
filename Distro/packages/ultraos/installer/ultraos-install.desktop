@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Install ULTRA OS
+Name[de]=ULTRA OS installieren
+Name[es]=Instalar ULTRA OS
+Name[fr]=Installer ULTRA OS
+Name[it]=Installa ULTRA OS
+Comment=Install ULTRA OS on this computer
+Comment[de]=ULTRA OS auf diesem Computer installieren
+Exec=ultraos-install
+TryExec=ultraos-install
+Icon=distributor-logo
+Terminal=false
+Categories=System;
+Keywords=install;installer;calamares;
+StartupWMClass=calamares

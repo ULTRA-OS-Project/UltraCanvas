@@ -1,0 +1,23 @@
+# shellcheck shell=sh
+# The environment labwc needs from this computer, read (not run) by
+# ultraos-session and by the sign-in screen's greeter.
+
+# --- the keyboard -------------------------------------------------------------
+# The installer writes the layout to /etc/default/keyboard; the compositor
+# reads XKB_DEFAULT_*. Values the user's own environment sets stay.
+if [ -r /etc/default/keyboard ]; then
+    keyboard_value() { sed -n "s/^[[:space:]]*$1=[\"']\{0,1\}\([^\"']*\)[\"']\{0,1\}[[:space:]]*\$/\1/p" /etc/default/keyboard | tail -n 1; }
+    : "${XKB_DEFAULT_MODEL:=$(keyboard_value XKBMODEL)}"
+    : "${XKB_DEFAULT_LAYOUT:=$(keyboard_value XKBLAYOUT)}"
+    : "${XKB_DEFAULT_VARIANT:=$(keyboard_value XKBVARIANT)}"
+    : "${XKB_DEFAULT_OPTIONS:=$(keyboard_value XKBOPTIONS)}"
+    export XKB_DEFAULT_MODEL XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT XKB_DEFAULT_OPTIONS
+fi
+
+# --- virtual machines ---------------------------------------------------------
+# Their graphics often have no 3D (Mesa then draws on the processor, which
+# wlroots refuses unless allowed) and lose the pointer in the hardware cursor.
+if command -v systemd-detect-virt >/dev/null 2>&1 && systemd-detect-virt --quiet --vm; then
+    export WLR_RENDERER_ALLOW_SOFTWARE="${WLR_RENDERER_ALLOW_SOFTWARE:-1}"
+    export WLR_NO_HARDWARE_CURSORS="${WLR_NO_HARDWARE_CURSORS:-1}"
+fi
