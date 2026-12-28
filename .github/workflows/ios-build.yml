@@ -104,7 +104,7 @@ on:
     # links - CMakeLists.txt, UltraNet, UltraIM, UltraRTC, audio, GL - and
     # DemoApp: 11 runs of two jobs each on 2026-12-28, on the scarcest
     # runners, and in 5 of them GitHub dropped a job it had no Mac for. Of 50
-    # pushes that ran it from 2026-12-18 on, this list starts 26.
+    # pushes that ran it from 2026-12-18 on, this list starts 25.
     # A fault in shared code that only iOS shows is therefore found by the
     # next run here, or by one started by hand. This file is not in the list:
     # try a change to it with ci:ios or by hand.
