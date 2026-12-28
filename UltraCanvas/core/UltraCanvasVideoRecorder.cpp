@@ -11,9 +11,9 @@
 
 #include "UltraCanvasVideoRecorder.h"
 #include "../libspecific/Video/IVideoBackend.h"
+#include <mutex>
 #include <algorithm>
 #include <cmath>
-#include <mutex>
 
 namespace UltraCanvas {
 
