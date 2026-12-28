@@ -2,6 +2,7 @@
 // Read-only hardware inventory and sensor readings: CPU (caches, temperature),
 // GPU, NPU, memory, storage (temperature, connector), network (Ethernet/Wi-Fi),
 // USB controllers and attached devices, Bluetooth adapters and connections.
+// Version: 0.6.0 - ComputerForm, GetComputerForm: a laptop, a tablet, an all-in-one or a desktop
 // Version: 0.5.0 - SystemInfo::productFamily; GetComputerModelName: the model as its owner knows it
 //                  ("ThinkPad X1 Carbon Gen 9", not "20XW004AGE")
 // Version: 0.4.0 - ListNetworkTraffic, TotalNetworkTraffic: what went over the network, each byte
@@ -409,6 +410,16 @@ struct SystemInfo {
     uint64_t    uptimeSeconds = 0;
 };
 
+// What a person would call the computer's build. A laptop is anything with a
+// keyboard of its own, one whose screen folds over or comes off among them.
+enum class ComputerForm {
+    Unknown,     // a virtual machine, a server, a firmware that does not say
+    Desktop,
+    AllInOne,    // a desktop computer in the case of its monitor
+    Laptop,
+    Tablet
+};
+
 // ===== SNAPSHOT =====
 // One consistent reading of the machine. Categories not named in the capture's
 // HardwareQuery are left default-constructed; `captured` records which were
@@ -518,6 +529,9 @@ public:
     // nothing a person would recognise: a board's placeholder ("To Be Filled
     // By O.E.M."), Apple's identifiers ("Mac14,2").
     static std::string                       GetComputerModelName(const SystemInfo& system);
+    // `chassisType` as one of a few kinds: every platform has its own words
+    // and its own spelling of the firmware's three dozen.
+    static ComputerForm                      GetComputerForm(const SystemInfo& system);
     static std::vector<GPUInfo>              ListGPUs();
     static std::vector<NPUInfo>              ListNPUs();
     static std::vector<StorageDeviceInfo>    ListStorageDevices();

@@ -221,6 +221,7 @@ private:
         std::string key;   // ScreenBars::screen, "" for the main one
         UltraCanvas::DesktopScreenInfo area;
         std::shared_ptr<UltraCanvas::UltraCanvasButton> button;
+        int screenHeight = 0;   // of its picture, without the stand or the keyboard under it
     };
     std::vector<ScreenTile> screenTiles_;
     std::string screen_;   // the chosen one's key: whose bars the tiles and rows below show

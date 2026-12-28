@@ -7,6 +7,7 @@
 // Headless — the module has no UI dependency; the panel that renders it is
 // tested through the demo app.
 //
+// Version: 1.5.0 - the computer's form by the chassis types of every platform
 // Version: 1.4.0 - the computer's model as its owner knows it
 // Version: 1.3.0 - what went over the network as a whole: a VPN's bytes counted once
 // Version: 1.2.1 - the bytes the network adapters received and sent, read again by a refresh
@@ -460,6 +461,28 @@ static void TestComputerModelName() {
     CHECK(nameOf("", "", "").empty(), "nor nothing");
 }
 
+static void TestComputerForm() {
+    std::printf("The computer's form\n");
+    const auto formOf = [](const std::string& chassis) {
+        SystemInfo system;
+        system.chassisType = chassis;
+        return UltraCanvasHardwareInfo::GetComputerForm(system);
+    };
+    bool laptops = true, desktops = true, unknown = true;
+    for (const char* type : {"Laptop", "Notebook", "Sub Notebook", "Sub notebook", "Portable", "Convertible", "Detachable"})
+        laptops = laptops && formOf(type) == ComputerForm::Laptop;
+    CHECK(laptops, "a notebook by any of its names is a laptop");
+    CHECK(formOf("Tablet") == ComputerForm::Tablet && formOf("Hand Held") == ComputerForm::Tablet, "a tablet is one");
+    CHECK(formOf("All In One") == ComputerForm::AllInOne && formOf("All in one") == ComputerForm::AllInOne,
+          "an all-in-one in either platform's spelling");
+    for (const char* type : {"Desktop", "Low profile desktop", "Mini Tower", "Tower", "Mini PC", "Space-saving"})
+        desktops = desktops && formOf(type) == ComputerForm::Desktop;
+    CHECK(desktops, "a tower and a mini PC are desktops");
+    for (const char* type : {"", "Other", "Unknown", "Virtual machine", "Main Server Chassis"})
+        unknown = unknown && formOf(type) == ComputerForm::Unknown;
+    CHECK(unknown, "a virtual machine, a server and a silent firmware are none of them");
+}
+
 int main() {
     std::printf("=== UltraCanvasHardwareInfo tests ===\n");
     TestFormatters();
@@ -469,6 +492,7 @@ int main() {
     TestMicroarchitectureLevel();
     TestReportShape();
     TestComputerModelName();
+    TestComputerForm();
     TestLiveCapture();
     TestMaskingAppliesToCapture();
     TestCPUUtilization();

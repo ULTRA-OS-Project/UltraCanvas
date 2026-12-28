@@ -4,6 +4,7 @@
 // table (GetSystemFirmwareTable), the processor topology API, storage IOCTLs,
 // IP Helper, WLAN, SetupAPI and the Bluetooth API. Anything a header may be too
 // old to declare is guarded with __has_include and degrades to a warning.
+// Version: 0.5.1 - the chassis types "All in one" and "Hand held", which were left empty
 // Version: 0.5.0 - the product family (SystemFamily)
 // Version: 0.4.0 - ReadNetworkTraffic: every adapter's totals, and which of them are hardware
 // Version: 0.3.1 - Network: the bytes each adapter received and sent (they were always 0), read
@@ -257,6 +258,8 @@ std::string SmbiosChassisType(uint8_t code) {
         case 0x08: return "Portable";
         case 0x09: return "Laptop";
         case 0x0A: return "Notebook";
+        case 0x0B: return "Hand held";
+        case 0x0D: return "All in one";
         case 0x0E: return "Sub notebook";
         case 0x11: return "Main server chassis";
         case 0x1E: return "Tablet";

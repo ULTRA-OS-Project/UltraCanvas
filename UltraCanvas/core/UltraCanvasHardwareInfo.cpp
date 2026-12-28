@@ -3,6 +3,7 @@
 // snapshot caching, identifier masking, the display report and its text/JSON
 // renderings. Every value shown here is read by a platform backend under
 // OS/<Platform>/ - this file never touches the machine directly.
+// Version: 0.6.0 - GetComputerForm
 // Version: 0.5.0 - GetComputerModelName; the product family in the JSON
 // Version: 0.4.0 - ListNetworkTraffic, TotalNetworkTraffic
 // Version: 0.3.0 - what the memory is used for (DivideMemory), in the report and the JSON
@@ -20,6 +21,7 @@
 #include <cmath>
 #include <cctype>
 #include <cstdio>
+#include <initializer_list>
 #include <mutex>
 #include <sstream>
 #include <thread>
@@ -451,6 +453,25 @@ std::string UltraCanvasHardwareInfo::GetComputerModelName(const SystemInfo& syst
     const std::string family = TrimCopy(system.productFamily);
     if (maker == "lenovo" && named(family)) return family;   // the product is a type number, "20XW004AGE"
     return named(product) ? product : std::string();
+}
+
+ComputerForm UltraCanvasHardwareInfo::GetComputerForm(const SystemInfo& system) {
+    // "All In One", "All in one", "All-in-One": the letters alone.
+    std::string type;
+    for (const char c : system.chassisType) {
+        if (std::isalnum(static_cast<unsigned char>(c))) type += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    const auto isOneOf = [&type](std::initializer_list<const char*> types) {
+        return std::any_of(types.begin(), types.end(), [&type](const char* one) { return type == one; });
+    };
+    if (isOneOf({"laptop", "notebook", "subnotebook", "portable", "convertible", "detachable"})) return ComputerForm::Laptop;
+    if (isOneOf({"tablet", "handheld"})) return ComputerForm::Tablet;
+    if (type == "allinone") return ComputerForm::AllInOne;
+    if (isOneOf({"desktop", "lowprofiledesktop", "pizzabox", "minitower", "tower", "spacesaving", "lunchbox",
+                 "sealedcasepc", "minipc", "stickpc"})) {
+        return ComputerForm::Desktop;
+    }
+    return ComputerForm::Unknown;
 }
 std::vector<GPUInfo> UltraCanvasHardwareInfo::ListGPUs() {
     return Capture(HardwareQuery::GPU | HardwareQuery::Sensors).gpus;
