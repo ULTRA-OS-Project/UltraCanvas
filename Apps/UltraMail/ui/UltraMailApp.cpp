@@ -1,5 +1,6 @@
 // Apps/UltraMail/ui/UltraMailApp.cpp
-// Version: 0.17.0 - every text goes through Tr
+// Version: 0.17.0 - every text goes through Tr; a failed check says why in the reader's language
+//                  (ReasonOf), with the network's own words under the connection details
 // Version: 0.16.0 - an account just added asks, once it is connected, whether all its folders
 //                  are to be downloaded in the background (AskFolderDownload), and does so
 //                  one after the other behind the inbox (ContinueFolders); its threads

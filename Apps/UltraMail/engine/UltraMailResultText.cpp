@@ -1,5 +1,6 @@
 // Apps/UltraMail/engine/UltraMailResultText.cpp
-// Version: 1.1.0 - whole sentences in the reader's language (Tr); UpperFirst, AsSentence
+// Version: 1.1.0 - whole sentences in the reader's language (Tr); UpperFirst, AsSentence,
+//                  WithoutFullStop, Quoted
 // Version: 1.0.0 - moved out of ui/UltraMailAlerts.cpp, with the server named
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailResultText.h"

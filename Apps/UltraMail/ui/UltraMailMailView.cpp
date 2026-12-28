@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailMailView.cpp
+// Version: 0.30.0 - the Date column in the region's formats and the language's months (UltraMailDateText)
 // Version: 0.29.0 - the five messages below the selected one and the two above are made ready
 //                   (PrefetchAround), so opening one of them shows it at once
 // Version: 0.28.2 - the filter panel's date fields show a whole date in a narrow list too:
@@ -243,7 +244,7 @@ private:
     // unread mail shows it, so marking a message read or unread never moves
     // the column - and at least what its header needs for the caption and the
     // sort triangle, measured as the caption reads in any language. The
-    // month names come from strftime, so they are measured too, not assumed.
+    // month names and the order are the region's, so they are measured too, not assumed.
     void FitDateColumn(IRenderContext* ctx) {
         dateWidthStale = false;
         if (!model || model->GetColumnCount() <= kDateColumn) return;

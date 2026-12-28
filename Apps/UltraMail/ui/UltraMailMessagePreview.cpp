@@ -1,5 +1,6 @@
 // Apps/UltraMail/ui/UltraMailMessagePreview.cpp
-// Version: 0.32.0 - every text goes through Tr
+// Version: 0.32.0 - every text goes through Tr; the date in the region's format (UltraMailDateText) and
+//                  never cut; the action buttons go on a second line in a narrow pane
 // Version: 0.31.0 - messages are shown from what Prefetch made ready off the UI thread (read,
 //                   decrypted, parsed: UltraMailPrefetch.h) when it has; the one just read is
 //                   kept as well, so going back to it reads nothing again; its threads

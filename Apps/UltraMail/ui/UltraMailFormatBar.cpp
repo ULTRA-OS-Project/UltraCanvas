@@ -1,5 +1,5 @@
 // Apps/UltraMail/ui/UltraMailFormatBar.cpp
-// Version: 0.8.0 - every text goes through Tr
+// Version: 0.8.0 - every text goes through Tr; the size box as wide as its words
 // Version: 0.7.0 - the bar's face follows a change of the look
 // Version: 0.6.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.5.0 - the Font list shows each font in itself (DropdownItem::fontFamily)

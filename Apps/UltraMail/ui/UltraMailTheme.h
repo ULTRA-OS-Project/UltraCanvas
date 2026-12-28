@@ -8,7 +8,9 @@
 // Nothing here paints anything. These are values handed to catalogue elements
 // through their own SetStyle / SetTextColor / SetBorders APIs, per the
 // framework rule that applications never hand-roll a widget.
-// Version: 0.12.0 - FitCaptions: the captions of a form as wide as the widest, in any language
+// Version: 0.12.0 - every language fits: FitCaptions (the captions of a form as wide as the widest),
+//                  FitWrapped and FitDialogHeader (a text as tall as its lines, and by how much
+//                  its dialog grows); a dialog's title wraps
 // Version: 0.11.0 - Done / OnDone and DoneButton: the green a copy button flashes once it has
 //                  copied (UltraFiler's icon menu green, the theme's "filer.icon-menu-done")
 // Version: 0.10.0 - ToolButtonOn and RestyleButton: a tool button switched on (the filter funnel)
@@ -835,6 +837,7 @@ MakeDialogHeader(const std::string& id, const std::string& icon, const std::stri
     words->SetContainerStyle(style);
     auto heading = MakeLine(id + ".title", title, kTitleHeight, SizeHeading(), TextPrimary,
                             UltraCanvas::FontWeight::Bold);
+    heading->SetWrap(UltraCanvas::TextWrap::WrapWord);
     words->AddChild(heading);
     if (!text.empty()) {
         auto line = MakeLine(id + ".text", text, textHeight, SizeBody(), TextSecondary);
@@ -852,21 +855,28 @@ MakeDialogHeader(const std::string& id, const std::string& icon, const std::stri
     return header;
 }
 
-// Makes room in a dialog's head for its explaining text, `width` being what the
-// head has: a translation often needs a line more than the English text the
+// Makes room in a dialog's head for its title and explaining text, `width` being
+// what the head has: a translation often needs a line more than the English the
 // head was made for. Returns the height gained, for the dialog to grow by. Call
 // it once the head is in its dialog.
 inline float FitDialogHeader(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& header, float width) {
     if (!header || header->GetChildren().size() < 2) return 0.0f;
     const auto words = std::dynamic_pointer_cast<UltraCanvas::UltraCanvasContainer>(header->GetChildren()[1]);
-    if (!words || words->GetChildren().size() < 2) return 0.0f;   // a title alone
-    const auto line = std::dynamic_pointer_cast<UltraCanvas::UltraCanvasLabel>(words->GetChildren()[1]);
-    if (!line) return 0.0f;
-    const float given = line->size.height.value;
-    const float more = FitWrapped(line, width - kDialogTile - kDialogTileGap, given);
-    header->SetElementSize(header->size.width, UltraCanvas::CSSLayout::Dimension::Px(
-        std::max(kDialogTile, kDialogTitleHeight + 2.0f + given + more)));
-    return std::max(0.0f, more - std::max(0.0f, kDialogTile - kDialogTitleHeight - 2.0f - given));
+    if (!words) return 0.0f;
+    const float room = width - kDialogTile - kDialogTileGap;
+    float before = 0.0f, after = 0.0f;
+    for (const auto& child : words->GetChildren()) {
+        const auto line = std::dynamic_pointer_cast<UltraCanvas::UltraCanvasLabel>(child);
+        if (!line) continue;
+        const float given = line->size.height.value;
+        const float gap = before > 0.0f ? 2.0f : 0.0f;
+        before += gap + given;
+        after  += gap + given + FitWrapped(line, room, given);
+    }
+    before = std::max(kDialogTile, before);
+    after  = std::max(kDialogTile, after);
+    header->SetElementSize(header->size.width, UltraCanvas::CSSLayout::Dimension::Px(after));
+    return after - before;
 }
 
 // A 1px horizontal rule for flex columns.

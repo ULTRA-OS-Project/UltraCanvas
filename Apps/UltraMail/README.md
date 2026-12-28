@@ -202,6 +202,9 @@ Apps/UltraMail/
                                   sentence per result code, naming what was talked
                                   to (the mail server unless the caller says), and
                                   the details line (FriendlyMessage, DetailLine)
+    UltraMailDateText.{h,cpp}     when a message was sent, as the message list and
+                                  the reading pane say it: in the region's date and
+                                  time formats, with the language's month names
     UltraMailOneTimeCode.{h,cpp}  the one-time codes in a message (a sign-in
                                   code), in any language: by their shape, and
                                   the word for "code" beside them or in the
