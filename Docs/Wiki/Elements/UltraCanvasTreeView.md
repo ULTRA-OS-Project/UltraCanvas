@@ -196,6 +196,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` | TreeView is externally sized (explicit size or parent stretch); it has no intrinsic size, so the base block measure is sufficient. We only hook Arrange to recompute scrollbar geometry against the resolved finalBounds. |
 | `ForgetDestroyedWindow` | `void ForgetDestroyedWindow() override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel scrolls the rows (UltraCanvasUIElement) |
 
 ## Overridable (protected)
 
