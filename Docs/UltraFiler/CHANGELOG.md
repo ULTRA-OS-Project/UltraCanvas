@@ -1,3 +1,41 @@
+#### 2026-12-28 *1.107.62*
+- **The Attributes and Access windows are translated**, in every language:
+  titles, labels, the file attributes, the permissions of owner, group and
+  others. Sizes and dates are written the way the user's formats do ("1,5 Mo",
+  "27/12/2026 14:05"). The labels and check boxes take the width their words
+  need, so a longer one is not cut off.
+- **So is the folder export**: the window, and the text it writes - the
+  listing's and the CSV table's column names, the entry types, the counts at
+  the end and the proposed file name. The listing's columns are counted in
+  the cells a fixed-width font gives each character, so a Chinese, Japanese,
+  Korean or Thai name no longer pushes them far aside.
+- **So is the connection log**: the labels of the message log, the report's
+  headings, the error class and the likely cause with what to do about it, and
+  the counts below. What a server or a cloud service answered stays as it came,
+  because that is what its support asks for.
+- **Error messages of remote drives, phones and cameras, RAM discs, sharing by
+  e-mail, "Open prompt", folder icons and "Run Windows program" are
+  translated**, among them the refusals ("this drive is no longer configured").
+  A failed sign-in now says what went wrong in the user's language in the
+  connection log, the service's own words beside it.
+- **Connection log:** the error report no longer says "all 0 connections worked"
+  while the first connection is still under way.
+- **The filter text stays visible.** The *Scan sub folder* button in the search
+  field turns into an icon when its words and the typed text do not both fit,
+  the way the toolbar's captions do in a narrow window. In languages with
+  longer words ("Analyser les sous-dossiers") it covered the whole field, and
+  what was typed could not be seen.
+- **The reason behind a failure is translated, not only the sentence around
+  it.** What stood in brackets or after a colon in English - "upload /a.txt:
+  the storage is full (HTTP 507)", "the server's certificate has expired",
+  "it exists already" for a RAM disc, the vault that did not open - is in the
+  user's language, for cloud and FTP drives, archives, RAM discs, phones and
+  cameras. What a server itself answered ("550 Permission denied") stays word
+  for word, and the connection log's error report keeps the English reason as
+  well, because that is what its support asks for.
+- **The names in the *Type* column are translated**: "C++ Source",
+  "Installer", "Shared Library" and others that are no format's own name.
+
 #### 2026-12-28 *1.107.61*
 - **Settings > Display > Tab style shows its looks.** Each one is drawn as an
   example strip instead of being described, and there are six in place of three:

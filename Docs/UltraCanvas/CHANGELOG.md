@@ -1,3 +1,50 @@
+#### 2026-12-28 *0.9.791*
+- **A Base64 text cut short could end the application.** `Base64Decode` threw
+  for two or three characters ending in `=` - `i==` as the picture of an
+  OpenDocument drawing (found by the fuzzer in CI), as an encoded word in an
+  e-mail's subject, or in a messenger's data. It now answers what is there.
+- **An EPS file could take all the memory there is.** An `.eps` is a program,
+  and one of 1.9 KB that saved a growing path in a loop used more than 12 GB
+  (found by the fuzzer in CI). What a program keeps - paths, saved states,
+  arrays, dictionaries, strings, names - is now limited to 256 MB; beyond that
+  it ends with a warning and what it has drawn so far is shown, as when it
+  runs out of operators.
+  - Copying large objects counts towards the operator budget, so a file of
+    such copies ends within seconds instead of running for hours.
+  - No longer a crash: procedures or arrays nested without end, two names
+    standing for each other, a procedure that holds itself, an array,
+    dictionary or procedure changed while it is being read, a color image
+    of no components, an image of no bits.
+  - A dictionary that holds itself, as many programs' prologs define, was
+    leaked every time the picture was drawn.
+  - `EPSLimitsTest` keeps each of these; 30 files from gnuplot, Graphviz,
+    Matplotlib, ImageMagick, Ghostscript and the repository draw exactly as
+    before.
+- **`UltraCanvasFilerWidget`: the hover strip's tips and what a *Compress* entry
+  stores with each file are translated** ("Copy to clipboard (Ctrl+C)",
+  "Each file: own modification time, own permissions; links as links").
+- **`FileLockText` answers in the user's language** ("In use by Firefox (1234)
+  (cannot be replaced)"): the padlock's hover text and the Attributes window of
+  UltraFiler.
+- **A cloud call's failure says why in the user's language.**
+  `UltraCloud::Result` carries the message twice: `message` in English, for a
+  log, a bug report and a test, and `localMessage`; `ShownMessage()` is the
+  one for a window. What a server said is in both, word for word.
+  - `TrBoth` / `LocalisedText` (UltraLocalisation) build such a pair;
+    `extract_ui_strings.py` collects its texts.
+  - `UltraNet_ResultText` (`UltraNetResultText.h`), `VirtualFSResultText`
+    (`UltraCanvasVirtualFSText.h`) and `UltraVault::UnlockStatusText`
+    (`UltraVaultText.h`) put a network, a file system and a vault result into
+    words; all three are header-only, so the modules still link no
+    translations.
+  - The messages of phones and cameras (`UltraCanvasPortableDevices`) are
+    translated.
+- **`UltraCanvasFilerWidget`: file types read as people write them, in every
+  language.** A type that is no format's own name has a whole description:
+  "Text File" instead of "Text Text", "Java Archive" instead of "Java Archive
+  Archive", "TrueType Font" instead of "TrueType Font Font", "Dynamic Link
+  Library", "Installer", "C++ Source".
+
 #### 2026-12-28 *0.9.790*
 - **GitHub keeps the releases of the newest versions only.** Every version of
   `main` is a release of about 1 GB, and none was ever removed: 365 of them,
