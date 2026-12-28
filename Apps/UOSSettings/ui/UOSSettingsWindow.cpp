@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.39.0 - Desktop: with a single screen its picture, name and size, too; the pictures and the names
+//                   are the framework's (UltraCanvasScreenPicture)
 // Version: 0.38.0 - Desktop: the picture of the screens shows what each is: a monitor on its stand, a
 //                  laptop with its keyboard, a tablet
 // Version: 0.37.0 - Desktop: a screen's size in inches and its DPI beside its resolution, which is the
@@ -101,7 +103,6 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasFileDialogSettings.h"
-#include "UltraCanvasHardwareInfo.h"   // the laptop's model
 #include "UltraCanvasSettingsFolder.h"
 #include "UltraCanvasUtils.h"   // NormalizePath
 #include "UltraCanvasConfig.h"  // GetResourcesDir
@@ -110,8 +111,8 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasPathUtf8.h"   // PathToUtf8
 #include "UltraCanvasProxySettingsDialog.h"   // the shared Proxy page
+#include "UltraCanvasScreenPicture.h"   // a screen as a monitor, a laptop, a tablet
 #include "UltraCanvasSegmentedControl.h"
-#include "UltraCanvasTextWrapping.h"   // Ellipsize
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasWindow.h"
 
@@ -244,6 +245,7 @@ namespace {
     constexpr int kScreensHeight = 150;
     constexpr int kScreenFrame = 5;
     constexpr int kChosenBorder = 2;   // of it, the line in the accent colour
+    constexpr int kOnlyScreenHeight = 46;   // a single screen's, beside its name
     // The taskbar and toolbar rows' value beside the edges' names.
     constexpr const char* kBarNotShown = "off";
 
@@ -256,147 +258,21 @@ namespace {
         button.SetBorder(kChosenBorder, button.IsPressed() ? roles.accent : roles.line);
     }
 
-    // Read once: neither its model nor its build changes.
-    const SystemInfo& ThisComputer() {
-        static const SystemInfo system = UltraCanvasHardwareInfo::GetSystem();
-        return system;
-    }
-
-    // What a person calls a screen: `shown` in its picture, `full` in words
-    // beside its number.
-    struct ScreenTitle {
-        std::string shown;
-        std::string full;
-    };
-
-    // The monitor's own name, the one on its case: "DELL U2720Q". A laptop's
-    // panel has none, so it goes by the laptop's: "XPS 13 9310", "Built-in
-    // screen of XPS 13 9310". Where the monitor does not say, the name of
-    // its connection ("HDMI-1", "DISPLAY2") is all there is.
-    ScreenTitle TitleOfScreen(const DesktopScreenInfo& screen) {
-        if (screen.builtIn) {
-            static const std::string computer = UltraCanvasHardwareInfo::GetComputerModelName(ThisComputer());
-            if (!computer.empty()) return {computer, TrF("Built-in screen of {0}", computer)};
-            // macOS has a name for the panel: "Built-in Retina Display".
-            const std::string panel = screen.model.empty() ? Tr("Built-in screen") : screen.model;
-            return {panel, panel};
-        }
-        const std::string& name = screen.model.empty() ? screen.name : screen.model;
-        return {name, name};
-    }
-
-    // "27″, 3840 × 2160, 163 DPI"; the resolution alone where the monitor
-    // does not say how large it is.
-    std::string MeasuresOfScreen(const DesktopScreenInfo& screen) {
-        std::string text;
-        const double inches = screen.DiagonalInches();
-        if (inches > 0) {
-            // As monitors are sold: with a decimal (15.6, 23.8), but a 27-inch
-            // one whose rounded measures come to 27.15 is no 27.2.
-            constexpr double kNearWhole = 0.18;
-            const double whole = std::round(inches);
-            const bool isWhole = std::abs(inches - whole) < kNearWhole;
-            text = UltraLocalisation::FormatNumber(isWhole ? whole : inches, isWhole ? 0 : 1) + "″, ";
-        }
-        text += std::to_string(screen.pixelWidth) + " × " + std::to_string(screen.pixelHeight);
-        if (inches > 0) text += ", " + TrF("{0} DPI", std::to_string(std::lround(screen.Dpi())));
-        return text;
-    }
-
-    std::string EscapedForSvg(const std::string& text) {
-        std::string escaped;
-        for (const char c : text) {
-            switch (c) {
-                case '&': escaped += "&amp;"; break;
-                case '<': escaped += "&lt;"; break;
-                case '>': escaped += "&gt;"; break;
-                default:  escaped += c; break;
-            }
-        }
-        return escaped;
-    }
-
-    // What a screen is drawn as.
-    enum class ScreenShape { Monitor, Laptop, Tablet };
-
-    ScreenShape ShapeOfScreen(const DesktopScreenInfo& screen) {
-        if (!screen.builtIn) return ScreenShape::Monitor;
-        switch (UltraCanvasHardwareInfo::GetComputerForm(ThisComputer())) {
-            case ComputerForm::AllInOne: return ScreenShape::Monitor;
-            case ComputerForm::Tablet:   return ScreenShape::Tablet;
-            // Also where the firmware does not say, or says "Desktop": a
-            // panel inside the computer is a laptop's nearly always.
-            default:                     return ScreenShape::Laptop;
-        }
-    }
-
-    // What stands under a screen drawn that high: a monitor's stand, a
-    // laptop's keyboard seen from its edge.
-    constexpr int kTallestStand = 18;
-    int StandHeight(ScreenShape shape, int screenHeight) {
-        switch (shape) {
-            case ScreenShape::Monitor: return std::clamp(screenHeight / 7, 8, kTallestStand);
-            case ScreenShape::Laptop:  return std::clamp(screenHeight / 12, 5, 9);
-            default:                   return 0;
-        }
-    }
-
-    // One screen in the picture of the screens, as what it is - a monitor, a
-    // laptop, a tablet - and on it a wallpaper, the bars the desktop has
-    // there, the screen's number and what it is called. `fullHeight` is the
-    // screen's; the picture is StandHeight higher. Schematic, as the layouts'
-    // pictures: the bars are a little thicker than to scale, dark in either
-    // look, as they are on those.
-    std::string ScreenPicture(ScreenShape shape, int fullWidth, int fullHeight, const UltraDesktop::ScreenBars& bars,
-                              int number, const std::string& name) {
+    // What a screen shows in its picture: the bars the desktop has there on a
+    // wallpaper, its number and what it is called. Schematic, as the
+    // layouts' pictures: the bars are a little thicker than to scale, dark in
+    // either look, as they are on those.
+    std::string ScreenWithBars(const Size2Di& screen, const UltraDesktop::ScreenBars& bars, int number,
+                               const std::string& name) {
         using Edge = UltraDesktop::TaskbarEdge;
-        const int stand = StandHeight(shape, fullHeight);
-        std::string svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + std::to_string(fullWidth) +
-                          "\" height=\"" + std::to_string(fullHeight + stand) + "\" viewBox=\"0 0 " +
-                          std::to_string(fullWidth) + " " + std::to_string(fullHeight + stand) + "\"><defs><linearGradient id=\"w\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\">"
-                          "<stop offset=\"0\" stop-color=\"#16324a\"/><stop offset=\"1\" stop-color=\"#2f8aa3\"/>"
-                          "</linearGradient></defs>";
+        const int width = screen.width;
+        const int height = screen.height;
+        const int thick = std::clamp(height / 13, 4, 10);
+        std::string svg = ScreenPicture::Wallpaper(screen);
         const auto box = [&svg](int x, int y, int w, int h, const char* fill, int round) {
             svg += "<rect x=\"" + std::to_string(x) + "\" y=\"" + std::to_string(y) + "\" width=\"" + std::to_string(w) +
                    "\" height=\"" + std::to_string(h) + "\" rx=\"" + std::to_string(round) + "\" fill=\"" + fill + "\"/>";
         };
-        // The case; the line around it sets it off from a dark page.
-        constexpr const char* kCase = "#26282c";
-        constexpr const char* kStand = "#8d939b";
-        constexpr const char* kStandShade = "#6c727a";
-        // A laptop's keyboard is seen a little from above, so it is wider
-        // than the lid; the lid keeps the screen's proportions.
-        const int inset = shape == ScreenShape::Laptop ? std::clamp(fullWidth / 24, 3, 8) : 0;
-        const int caseWidth = fullWidth - 2 * inset;
-        const int caseHeight = fullHeight * caseWidth / std::max(1, fullWidth);
-        const int caseTop = fullHeight - caseHeight;
-        const int rim = shape == ScreenShape::Tablet ? std::clamp(fullHeight / 20, 4, 6) : std::clamp(fullHeight / 40, 3, 4);
-        if (shape == ScreenShape::Monitor) {
-            const int neck = std::clamp(fullWidth / 9, 6, 26);
-            const int foot = std::min(fullWidth, std::max(3 * neck, 18));
-            constexpr int kFoot = 4;
-            box((fullWidth - neck) / 2, fullHeight - 1, neck, stand - 1, kStandShade, 0);
-            box((fullWidth - foot) / 2, fullHeight + stand - kFoot, foot, kFoot, kStand, 2);
-        } else if (shape == ScreenShape::Laptop) {
-            const int round = stand / 2;
-            svg += "<path d=\"M0 " + std::to_string(fullHeight) + "H" + std::to_string(fullWidth) + "V" +
-                   std::to_string(fullHeight + stand - round) + "q0 " + std::to_string(round) + " -" +
-                   std::to_string(2 * round) + " " + std::to_string(round) + "H" + std::to_string(2 * round) + "q-" +
-                   std::to_string(2 * round) + " 0 -" + std::to_string(2 * round) + " -" + std::to_string(round) +
-                   "z\" fill=\"" + kStand + "\"/>";
-            // The hollow a finger opens the lid in.
-            const int hollow = std::max(10, fullWidth / 7);
-            box((fullWidth - hollow) / 2, fullHeight, hollow, std::max(2, stand / 3), kStandShade, 1);
-        }
-        const int corner = shape == ScreenShape::Tablet ? 7 : 4;
-        box(inset, caseTop, caseWidth, caseHeight, kStandShade, corner);
-        box(inset + 1, caseTop + 1, caseWidth - 2, caseHeight - 2, kCase, corner - 1);
-        // From here on in the screen's own measures.
-        const int width = caseWidth - 2 * rim;
-        const int height = caseHeight - 2 * rim;
-        const int thick = std::clamp(height / 13, 4, 10);
-        svg += "<g transform=\"translate(" + std::to_string(inset + rim) + " " + std::to_string(caseTop + rim) + ")\">";
-        box(0, 0, width, height, "url(#w)", 2);
         // A bar with a few of its icons: big and close for the taskbar's
         // applications, small ones at the far end for the toolbar.
         const auto bar = [&](int x, int y, int w, int h, bool taskbar, int round) {
@@ -439,31 +315,7 @@ namespace {
                 if (bars.toolbar && UltraDesktop::IsVerticalEdge(bars.toolbarEdge) != lying) lay(bars.toolbarEdge, thick, false);
             }
         }
-        const auto write = [&svg, middle = (left + right) / 2](const std::string& text, int baseline, int size, bool bold) {
-            svg += "<text x=\"" + std::to_string(middle) + "\" y=\"" + std::to_string(baseline) +
-                   "\" font-family=\"sans-serif\" font-weight=\"" + (bold ? "bold" : "normal") + "\" font-size=\"" +
-                   std::to_string(size) + "\" fill=\"#ffffff\" text-anchor=\"middle\">" + EscapedForSvg(text) + "</text>";
-        };
-        const int size = std::max(10, height / 3);
-        // The name under the number, cut to the room between the bars; none
-        // on a screen drawn too small to read it on.
-        constexpr int kNameSize = 12;
-        std::string caption;
-        if (height >= 4 * kNameSize) {
-            if (auto ctx = CreateRenderContext(Size2Di(4, 4), nullptr)) {
-                FontStyle font;
-                font.fontFamily = "sans-serif";
-                font.fontSize = static_cast<double>(kNameSize);
-                ctx->SetFontStyle(font);
-                caption = TextWrapping::Ellipsize([&ctx](const std::string& text) {
-                    return static_cast<int>(std::ceil(ctx->GetTextDimensions(text, Size2Di(0, 0)).width));
-                }, name, right - left - 12);
-            }
-        }
-        const int middle = (top + bottom) / 2 - (caption.empty() ? 0 : kNameSize * 3 / 4);
-        write(std::to_string(number), middle + size * 36 / 100, size, true);
-        if (!caption.empty()) write(caption, middle + size / 2 + kNameSize + 2, kNameSize, false);
-        return svg + "</g></svg>";
+        return svg + ScreenPicture::Caption(Rect2Di(left, top, right - left, bottom - top), std::to_string(number), name);
     }
 
     // Segment order of every Global | Individual switch.
@@ -1568,6 +1420,20 @@ void UOSSettingsWindow::BuildDesktopPage() {
         screenName_->SetMargin(6, 0, 0, 0);
         screensBox_->AddChild(screenName_);
         body->AddChild(screensBox_);
+
+        // A single one: nothing to choose, so only what it is, on a line.
+        onlyScreen_ = std::make_shared<UltraCanvasContainer>("uos-dt-only-screen");
+        onlyScreen_->layout.SetFlexRow().SetFlexGap(12).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        onlyScreen_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        onlyScreenPicture_ = std::make_shared<UltraCanvasImageElement>("uos-dt-only-screen-picture", 0, 0,
+                                                                       kOnlyScreenHeight, kOnlyScreenHeight);
+        onlyScreenPicture_->SetFitMode(ImageFitMode::Contain);
+        onlyScreenPicture_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        onlyScreen_->AddChild(onlyScreenPicture_);
+        onlyScreenName_ = MakeText("uos-dt-only-screen-name", "", kTextWidth - 3 * kOnlyScreenHeight);
+        onlyScreenName_->SetFontWeight(FontWeight::Bold);
+        onlyScreen_->AddChild(onlyScreenName_);
+        body->AddChild(onlyScreen_);
     }
 
     // The desktop's layouts, each with its picture; the chosen one stays
@@ -1995,12 +1861,12 @@ void UOSSettingsWindow::RefreshScreens(const UltraDesktop::DesktopSettings& sett
             for (ScreenTile& tile : screenTiles_) {
                 const int x = static_cast<int>(std::lround(static_cast<float>(tile.area.x - left) * scale)) + 2;
                 const int y = static_cast<int>(std::lround(static_cast<float>(tile.area.y - top) * scale)) + 2 +
-                              standsAbove(tile) * kTallestStand;
+                              standsAbove(tile) * ScreenPicture::kTallestStand;
                 const int width = std::max(24, static_cast<int>(static_cast<float>(tile.area.width) * scale) - 4);
                 tile.screenHeight = std::max(24, static_cast<int>(static_cast<float>(tile.area.height) * scale) - 4) -
                                     2 * kScreenFrame;
-                const int height = tile.screenHeight + StandHeight(ShapeOfScreen(tile.area), tile.screenHeight) +
-                                   2 * kScreenFrame;
+                const int height = tile.screenHeight + 2 * kScreenFrame +
+                                   ScreenPicture::StandHeight(ScreenPicture::ShapeOf(tile.area), tile.screenHeight);
                 pictureBottom = std::max(pictureBottom, y + height + 2);
                 tile.button = std::make_shared<UltraCanvasButton>(
                         "uos-dt-screen-" + std::to_string(&tile - screenTiles_.data() + 1), x, y, width, height, "");
@@ -2027,35 +1893,40 @@ void UOSSettingsWindow::RefreshScreens(const UltraDesktop::DesktopSettings& sett
     }
     const bool several = screenTiles_.size() > 1;
     if (screensBox_) screensBox_->SetVisible(several);
+    if (onlyScreen_) onlyScreen_->SetVisible(screenTiles_.size() == 1);
     if (allScreens_) allScreens_->SetVisible(several);
 }
 
 void UOSSettingsWindow::ShowScreenBars(const UltraDesktop::DesktopSettings& settings) {
     const bool was = refreshing_;
     refreshing_ = true;   // showing what is chosen must not write the file
+    std::vector<DesktopScreenInfo> screens;
+    for (const ScreenTile& tile : screenTiles_) screens.push_back(tile.area);
+    if (screens.size() == 1 && onlyScreenPicture_ && onlyScreenName_) {
+        // "Built-in screen of XPS 13 9310, 13.4″, 1920 × 1200, 169 DPI"
+        const DesktopScreenInfo& only = screens[0];
+        const std::string name = ScreenPicture::TitleOf(only).full;
+        onlyScreenName_->SetText((name.empty() ? "" : name + ", ") + ScreenPicture::MeasuresOf(only));
+        const ScreenShape shape = ScreenPicture::ShapeOf(only);
+        // An ultrawide one is drawn lower, so the name keeps its room.
+        const int width = std::min(2 * kOnlyScreenHeight, kOnlyScreenHeight * only.width / std::max(1, only.height));
+        const int height = width * only.height / std::max(1, only.width);
+        onlyScreenPicture_->SetElementSize(Size2Df(static_cast<float>(width),
+                static_cast<float>(height + ScreenPicture::StandHeight(shape, height))));
+        onlyScreenPicture_->LoadFromImage(ScreenPicture::Make(shape, width, height));
+    }
     for (size_t i = 0; i < screenTiles_.size(); ++i) {
         const ScreenTile& tile = screenTiles_[i];
-        // Two monitors of one model: which connection each hangs on.
-        ScreenTitle title = TitleOfScreen(tile.area);
-        const auto alike = std::count_if(screenTiles_.begin(), screenTiles_.end(), [&title](const ScreenTile& other) {
-            return TitleOfScreen(other.area).full == title.full;
-        });
-        if (alike > 1 && !tile.area.name.empty() && tile.area.name != title.full) {
-            title.shown += " (" + tile.area.name + ")";
-            title.full += " (" + tile.area.name + ")";
-        }
-        // "Screen 2 - DELL U2720Q, 27″, 3840 × 2160, 163 DPI"
-        std::string name = tile.key.empty() ? TrF("Screen {0} (main screen)", std::to_string(i + 1))
-                                            : TrF("Screen {0}", std::to_string(i + 1));
-        name += " - ";
-        if (!title.full.empty()) name += title.full + ", ";
-        name += MeasuresOfScreen(tile.area);
+        const int number = static_cast<int>(i) + 1;
+        const std::string name = ScreenPicture::LineOf(screens, i, number);
         if (tile.key == screen_ && screenName_) screenName_->SetText(name);
         if (!tile.button) continue;
-        const std::string svg = ScreenPicture(ShapeOfScreen(tile.area), tile.button->GetWidth() - 2 * kScreenFrame,
-                                              tile.screenHeight, settings.BarsOn(tile.key), static_cast<int>(i) + 1,
-                                              title.shown);
-        tile.button->SetIcon(UCImage::LoadFromMemory(reinterpret_cast<const uint8_t*>(svg.data()), svg.size()));
+        tile.button->SetIcon(ScreenPicture::Make(
+                ScreenPicture::ShapeOf(tile.area), tile.button->GetWidth() - 2 * kScreenFrame, tile.screenHeight,
+                [&](const Size2Di& screen) {
+                    return ScreenWithBars(screen, settings.BarsOn(tile.key), number,
+                                          ScreenPicture::TitleOf(screens, i).shown);
+                }));
         tile.button->SetTooltip(name);
         tile.button->SetPressed(tile.key == screen_);
         ShowChosen(*tile.button);

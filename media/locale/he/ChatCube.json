@@ -621,8 +621,6 @@
   "scan the code with Signal on your phone": "סרקו את הקוד עם Signal בטלפון",
   "scan the QR code with your phone's Telegram app": "יש לסרוק את קוד ה-QR באפליקציית Telegram בטלפון",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "יש לסרוק את זה באפליקציית Telegram בטלפון: הגדרות, מכשירים, קישור מכשיר שולחני. לא נדרש קוד; סיסמת האימות הדו-שלבי תתבקש כאן אחר כך, אם יש כזו לחשבון.",
-  "Screen {0} ({1})": "מסך {0} ({1})",
-  "Screen {0} ({1}, the main one)": "מסך {0} ({1}, הראשי)",
   "Screenshot": "צילום מסך",
   "Search a place or an address": "חיפוש מקום או כתובת",
   "Search in this chat": "חיפוש בצ'אט הזה",

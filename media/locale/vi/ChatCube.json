@@ -612,8 +612,6 @@
   "scan the code with Signal on your phone": "quét mã bằng Signal trên điện thoại",
   "scan the QR code with your phone's Telegram app": "quét mã QR bằng ứng dụng Telegram trên điện thoại",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "Quét mã này bằng ứng dụng Telegram trên điện thoại: Cài đặt, Thiết bị, Liên kết thiết bị máy tính. Không cần mã; mật khẩu xác minh hai bước sẽ được hỏi ở đây sau đó, nếu tài khoản của bạn có.",
-  "Screen {0} ({1})": "Màn hình {0} ({1})",
-  "Screen {0} ({1}, the main one)": "Màn hình {0} ({1}, màn hình chính)",
   "Screenshot": "Ảnh chụp màn hình",
   "Search a place or an address": "Tìm địa điểm hoặc địa chỉ",
   "Search in this chat": "Tìm trong cuộc trò chuyện này",

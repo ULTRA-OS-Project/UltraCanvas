@@ -39,8 +39,6 @@
   "Black and white": "Noir et blanc",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "Noir et blanc : Noto Emoji, dessinés dans la couleur du texte qui les entoure ; plus discrets, et la plus petite des deux polices.",
   "Browse...": "Parcourir…",
-  "Built-in screen": "Écran intégré",
-  "Built-in screen of {0}": "Écran intégré de {0}",
   "Button": "Bouton",
   "Card headings": "Titres des cartes",
   "Card style": "Style des cartes",
@@ -175,8 +173,6 @@
   "Saved. Applications started from now on use this language.": "Enregistré. Les applications démarrées à partir de maintenant utilisent cette langue.",
   "Saved. Every application follows it now.": "Enregistré. Toutes les applications le suivent désormais.",
   "Saving the key...": "Enregistrement de la clé…",
-  "Screen {0}": "Écran {0}",
-  "Screen {0} (main screen)": "Écran {0} (écran principal)",
   "Screens": "Écrans",
   "Search first, then choose the place here": "Lancez d'abord une recherche, puis choisissez le lieu ici",
   "Searching...": "Recherche…",
@@ -264,7 +260,6 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (sans clé)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Les cours de Yahoo Finance passent par une adresse que Yahoo ne documente pas ; elle peut donc changer ou rejeter des requêtes. L'API de cotations de Finnhub est documentée et gratuite pour les actions américaines avec une clé obtenue sur finnhub.io (inscrivez-vous, puis copiez la clé d'API). Lorsqu'une clé est enregistrée, chaque source prend le relais quand l'autre échoue.",
   "Your name, for the catalogues you edit": "Votre nom, pour les catalogues que vous modifiez",
-  "{0} DPI": "{0} PPP",
   "{0} found: choose one": "Lieux trouvés ({0}) : choisissez-en un",
   "{0} px": "{0} px"
 }

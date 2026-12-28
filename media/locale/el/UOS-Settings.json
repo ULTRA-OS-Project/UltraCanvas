@@ -39,8 +39,6 @@
   "Black and white": "Ασπρόμαυρο",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "Ασπρόμαυρα: Noto Emoji, σχεδιασμένα στο χρώμα του κειμένου γύρω τους· πιο διακριτικά, και η μικρότερη από τις δύο γραμματοσειρές.",
   "Browse...": "Περιήγηση...",
-  "Built-in screen": "Ενσωματωμένη οθόνη",
-  "Built-in screen of {0}": "Ενσωματωμένη οθόνη του {0}",
   "Button": "Κουμπί",
   "Card headings": "Επικεφαλίδες καρτών",
   "Card style": "Στυλ καρτών",
@@ -175,8 +173,6 @@
   "Saved. Applications started from now on use this language.": "Αποθηκεύτηκε. Οι εφαρμογές που εκκινούνται από εδώ και πέρα χρησιμοποιούν αυτή τη γλώσσα.",
   "Saved. Every application follows it now.": "Αποθηκεύτηκε. Όλες οι εφαρμογές το ακολουθούν πλέον.",
   "Saving the key...": "Αποθήκευση του κλειδιού...",
-  "Screen {0}": "Οθόνη {0}",
-  "Screen {0} (main screen)": "Οθόνη {0} (κύρια οθόνη)",
   "Screens": "Οθόνες",
   "Search first, then choose the place here": "Αναζητήστε πρώτα και μετά επιλέξτε εδώ την τοποθεσία",
   "Searching...": "Αναζήτηση...",
@@ -264,7 +260,6 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (χωρίς κλειδί)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Οι τιμές του Yahoo Finance έρχονται μέσω μιας διεύθυνσης που το Yahoo δεν τεκμηριώνει, οπότε αυτή μπορεί να αλλάξει ή να απορρίπτει αιτήματα. Το API τιμών του Finnhub είναι τεκμηριωμένο και δωρεάν για μετοχές των ΗΠΑ, με ένα κλειδί από το finnhub.io (εγγραφείτε και μετά αντιγράψτε το κλειδί API). Όταν υπάρχει αποθηκευμένο κλειδί, κάθε πηγή αναπληρώνει την άλλη αν εκείνη αποτύχει.",
   "Your name, for the catalogues you edit": "Το όνομά σας, για τους καταλόγους που επεξεργάζεστε",
-  "{0} DPI": "{0} DPI",
   "{0} found: choose one": "Αποτελέσματα ({0}): επιλέξτε τοποθεσία",
   "{0} px": "{0} px"
 }

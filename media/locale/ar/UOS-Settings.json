@@ -43,8 +43,6 @@
   "Black and white": "أبيض وأسود",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "أبيض وأسود: Noto Emoji، تُرسم بلون النص المحيط بها - أهدأ، وهو الخط الأصغر بين الاثنين.",
   "Browse...": "استعراض...",
-  "Built-in screen": "الشاشة المدمجة",
-  "Built-in screen of {0}": "الشاشة المدمجة في {0}",
   "Button": "زر",
   "Card headings": "عناوين البطاقات",
   "Card style": "نمط البطاقات",
@@ -183,8 +181,6 @@
   "Saved. Applications started from now on use this language.": "تم الحفظ. التطبيقات التي تُشغَّل من الآن فصاعدًا تستخدم هذه اللغة.",
   "Saved. Every application follows it now.": "تم الحفظ. كل التطبيقات تتبعه الآن.",
   "Saving the key...": "جارٍ حفظ المفتاح...",
-  "Screen {0}": "الشاشة {0}",
-  "Screen {0} (main screen)": "الشاشة {0} (الشاشة الرئيسية)",
   "Screens": "الشاشات",
   "Search first, then choose the place here": "ابحث أولًا، ثم اختر المكان هنا",
   "Searching...": "جارٍ البحث...",
@@ -272,7 +268,6 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (لا يحتاج إلى مفتاح)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "تأتي أسعار Yahoo Finance عبر عنوان لا توثّقه Yahoo، فقد يتغير أو يرفض الطلبات. أما واجهة API للأسعار لدى Finnhub فموثّقة ومجانية للأسهم الأمريكية بمفتاح من finnhub.io (سجّل ثم انسخ مفتاح API). وعند وجود مفتاح محفوظ ينوب كل مصدر عن الآخر إذا تعطّل.",
   "Your name, for the catalogues you edit": "اسمك، للكتالوجات التي تحررها",
-  "{0} DPI": "{0} DPI",
   "{0} found: choose one": "النتائج ({0}): اختر واحدة",
   "{0} px": "{0} بكسل"
 }

@@ -2,6 +2,7 @@
   "@language": "en",
   "@inherited": [
     "3D",
+    "Add card",
     "Allow",
     "Apply",
     "Audio",
@@ -107,7 +108,6 @@
   "Add a card to \"{0}\"": "Add a card to \"{0}\"",
   "Add a category": "Add a category",
   "Add another place, on a card beside this one": "Add another place, on a card beside this one",
-  "Add card": "Add card",
   "Add category": "Add category",
   "Add device": "Add device",
   "Add feed": "Add feed",

@@ -111,6 +111,7 @@ namespace UltraCanvas {
     class UltraCanvasContainer;
     class UltraCanvasTreeView;
     class UltraCanvasSegmentedControl;
+    class UltraCanvasImageElement;
     class UltraCanvasLabel;
     class UltraCanvasDropdown;
     class UltraCanvasCheckbox;
@@ -229,6 +230,10 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> screensPicture_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> screenName_;           // the chosen one's
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> allScreens_;           // over the rows that are for every screen
+    // With a single screen, in place of the picture of them all: what it is.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> onlyScreen_;
+    std::shared_ptr<UltraCanvas::UltraCanvasImageElement> onlyScreenPicture_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> onlyScreenName_;
     // The layout tiles (id, button).
     std::vector<std::pair<std::string, std::shared_ptr<UltraCanvas::UltraCanvasButton>>> layoutTiles_;
     // Where the taskbar and the toolbar are, or "off": the places the

@@ -39,8 +39,6 @@
   "Black and white": "Mustavalkoinen",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "Mustavalkoinen: Noto Emoji, piirretään ympäröivän tekstin värillä – hillitympi ja fonteista pienempi.",
   "Browse...": "Selaa...",
-  "Built-in screen": "Sisäänrakennettu näyttö",
-  "Built-in screen of {0}": "Sisäänrakennettu näyttö: {0}",
   "Button": "Painike",
   "Card headings": "Korttien otsikot",
   "Card style": "Korttityyli",
@@ -175,8 +173,6 @@
   "Saved. Applications started from now on use this language.": "Tallennettu. Tästä lähtien käynnistettävät sovellukset käyttävät tätä kieltä.",
   "Saved. Every application follows it now.": "Tallennettu. Kaikki sovellukset noudattavat sitä nyt.",
   "Saving the key...": "Tallennetaan avainta...",
-  "Screen {0}": "Näyttö {0}",
-  "Screen {0} (main screen)": "Näyttö {0} (päänäyttö)",
   "Screens": "Näytöt",
   "Search first, then choose the place here": "Hae ensin ja valitse sitten paikka tästä",
   "Searching...": "Haetaan...",
@@ -264,7 +260,6 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (ei vaadi avainta)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Yahoo Financen kurssit haetaan osoitteesta, jota Yahoo ei dokumentoi, joten se voi muuttua tai hylätä pyyntöjä. Finnhubin kurssirajapinta on dokumentoitu ja maksuton yhdysvaltalaisille osakkeille, kun käytössä on finnhub.io-palvelun avain (rekisteröidy ja kopioi sitten API-avain). Kun avain on tallennettu, kumpikin lähde paikkaa toista, jos se ei toimi.",
   "Your name, for the catalogues you edit": "Nimesi muokkaamiisi luetteloihin",
-  "{0} DPI": "{0} DPI",
   "{0} found: choose one": "Löytyi {0}: valitse yksi",
   "{0} px": "{0} px"
 }

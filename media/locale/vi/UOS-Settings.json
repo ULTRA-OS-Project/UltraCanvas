@@ -38,8 +38,6 @@
   "Black and white": "Đen trắng",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "Đen trắng: Noto Emoji, được vẽ bằng màu của chữ xung quanh - nhẹ nhàng hơn, và là phông nhỏ hơn trong hai phông.",
   "Browse...": "Duyệt...",
-  "Built-in screen": "Màn hình tích hợp",
-  "Built-in screen of {0}": "Màn hình tích hợp của {0}",
   "Button": "Nút",
   "Card headings": "Tiêu đề thẻ",
   "Card style": "Kiểu thẻ",
@@ -173,8 +171,6 @@
   "Saved. Applications started from now on use this language.": "Đã lưu. Các ứng dụng khởi động từ bây giờ sẽ dùng ngôn ngữ này.",
   "Saved. Every application follows it now.": "Đã lưu. Giờ đây mọi ứng dụng đều theo cài đặt này.",
   "Saving the key...": "Đang lưu khóa...",
-  "Screen {0}": "Màn hình {0}",
-  "Screen {0} (main screen)": "Màn hình {0} (màn hình chính)",
   "Screens": "Màn hình",
   "Search first, then choose the place here": "Hãy tìm trước, rồi chọn địa điểm ở đây",
   "Searching...": "Đang tìm...",
@@ -262,7 +258,6 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (không cần khóa)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Giá của Yahoo Finance đến qua một địa chỉ mà Yahoo không công bố tài liệu, nên địa chỉ này có thể thay đổi hoặc từ chối yêu cầu. API báo giá của Finnhub có tài liệu và miễn phí cho cổ phiếu Mỹ với khóa từ finnhub.io (đăng ký, rồi sao chép khóa API). Khi đã lưu khóa, nguồn này sẽ thay thế khi nguồn kia gặp lỗi.",
   "Your name, for the catalogues you edit": "Tên của bạn, cho các danh mục bạn chỉnh sửa",
-  "{0} DPI": "{0} DPI",
   "{0} found: choose one": "Tìm thấy {0}: hãy chọn một",
   "{0} px": "{0} px"
 }

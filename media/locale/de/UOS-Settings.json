@@ -39,8 +39,6 @@
   "Black and white": "Schwarzweiß",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "Schwarzweiß: Noto Emoji, in der Farbe des umgebenden Textes gezeichnet – ruhiger und die kleinere der beiden Schriften.",
   "Browse...": "Durchsuchen …",
-  "Built-in screen": "Eingebauter Bildschirm",
-  "Built-in screen of {0}": "Eingebauter Bildschirm von {0}",
   "Button": "Schaltfläche",
   "Card headings": "Kartenüberschriften",
   "Card style": "Kartenstil",
@@ -175,8 +173,6 @@
   "Saved. Applications started from now on use this language.": "Gespeichert. Ab jetzt gestartete Anwendungen verwenden diese Sprache.",
   "Saved. Every application follows it now.": "Gespeichert. Alle Anwendungen folgen dem jetzt.",
   "Saving the key...": "Schlüssel wird gespeichert …",
-  "Screen {0}": "Bildschirm {0}",
-  "Screen {0} (main screen)": "Bildschirm {0} (Hauptbildschirm)",
   "Screens": "Bildschirme",
   "Search first, then choose the place here": "Erst suchen, dann hier den Ort auswählen",
   "Searching...": "Suche läuft …",
@@ -264,7 +260,6 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (ohne Schlüssel)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Die Kurse von Yahoo Finance kommen über eine Adresse, die Yahoo nicht dokumentiert; sie kann sich also ändern oder Anfragen abweisen. Die Kurs-API von Finnhub ist dokumentiert und für US-Aktien kostenlos, mit einem Schlüssel von finnhub.io (registrieren, dann den API-Schlüssel kopieren). Ist ein Schlüssel gespeichert, springt jede Quelle ein, wenn die andere ausfällt.",
   "Your name, for the catalogues you edit": "Ihr Name für die Kataloge, die Sie bearbeiten",
-  "{0} DPI": "{0} DPI",
   "{0} found: choose one": "{0} gefunden: einen auswählen",
   "{0} px": "{0} px"
 }

@@ -612,8 +612,6 @@
   "scan the code with Signal on your phone": "電話の Signal でコードをスキャンしてください",
   "scan the QR code with your phone's Telegram app": "スマートフォンの Telegram アプリで QR コードをスキャンしてください",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "スマートフォンの Telegram アプリでこれをスキャンしてください: 設定、デバイス、デスクトップデバイスをリンク。コードは不要です。アカウントに 2 段階認証のパスワードがある場合は、その後ここで入力を求められます。",
-  "Screen {0} ({1})": "画面 {0}（{1}）",
-  "Screen {0} ({1}, the main one)": "画面 {0}（{1}、メイン）",
   "Screenshot": "スクリーンショット",
   "Search a place or an address": "場所または住所を検索",
   "Search in this chat": "このチャットを検索",

@@ -615,8 +615,6 @@
   "scan the code with Signal on your phone": "olvassa be a kódot a telefonja Signal alkalmazásával",
   "scan the QR code with your phone's Telegram app": "olvassa be a QR-kódot a telefonja Telegram alkalmazásával",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "Olvassa be ezt a telefonja Telegram alkalmazásával: Beállítások, Eszközök, Asztali eszköz összekapcsolása. Kód nem kell; a kétlépcsős jelszót, ha a fiókjához van ilyen, utána itt kérjük.",
-  "Screen {0} ({1})": "{0}. képernyő ({1})",
-  "Screen {0} ({1}, the main one)": "{0}. képernyő ({1}, a fő képernyő)",
   "Screenshot": "Képernyőkép",
   "Search a place or an address": "Hely vagy cím keresése",
   "Search in this chat": "Keresés ebben a csevegésben",

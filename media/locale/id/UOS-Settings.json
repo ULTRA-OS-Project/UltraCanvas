@@ -38,8 +38,6 @@
   "Black and white": "Hitam putih",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "Hitam putih: Noto Emoji, digambar dengan warna teks di sekitarnya - lebih tenang, dan font yang lebih kecil di antara keduanya.",
   "Browse...": "Telusuri...",
-  "Built-in screen": "Layar bawaan",
-  "Built-in screen of {0}": "Layar bawaan {0}",
   "Button": "Tombol",
   "Card headings": "Judul kartu",
   "Card style": "Gaya kartu",
@@ -173,8 +171,6 @@
   "Saved. Applications started from now on use this language.": "Disimpan. Aplikasi yang dijalankan mulai sekarang menggunakan bahasa ini.",
   "Saved. Every application follows it now.": "Disimpan. Setiap aplikasi kini mengikutinya.",
   "Saving the key...": "Menyimpan kunci...",
-  "Screen {0}": "Layar {0}",
-  "Screen {0} (main screen)": "Layar {0} (layar utama)",
   "Screens": "Layar",
   "Search first, then choose the place here": "Cari dahulu, lalu pilih lokasinya di sini",
   "Searching...": "Mencari...",
@@ -262,7 +258,6 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (tanpa kunci)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Harga Yahoo Finance datang melalui alamat yang tidak didokumentasikan Yahoo, sehingga alamat itu bisa berubah atau menolak permintaan. API harga Finnhub terdokumentasi dan gratis untuk saham AS dengan kunci dari finnhub.io (daftar, lalu salin kunci API-nya). Jika ada kunci yang tersimpan, kedua sumber saling menggantikan saat salah satunya gagal.",
   "Your name, for the catalogues you edit": "Nama Anda, untuk katalog yang Anda edit",
-  "{0} DPI": "{0} DPI",
   "{0} found: choose one": "Ditemukan {0} lokasi: pilih salah satu",
   "{0} px": "{0} px"
 }

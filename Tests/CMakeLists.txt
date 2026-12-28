@@ -8871,6 +8871,28 @@ endif()
 
 message(STATUS "")
 
+# ===== SCREEN PICTURE TEST =====
+# A screen as every chooser shows it (core/UltraCanvasScreenPicture.cpp):
+# monitor, laptop or tablet, its name, its size in words, the picture. No
+# display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ScreenPictureTest...")
+    add_executable(ScreenPictureTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ScreenPictureTest.cpp
+    )
+    target_include_directories(ScreenPictureTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ScreenPictureTest PRIVATE cxx_std_20)
+    target_link_libraries(ScreenPictureTest PRIVATE UltraCanvas)
+    set_target_properties(ScreenPictureTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ScreenPictureTest COMMAND ScreenPictureTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ScreenPictureTest")
+endif()
+
+message(STATUS "")
+
 # ===== ULTRASNIP CAPTURE TEST =====
 # UltraSnip's pure helpers (Apps/UltraSnip/ui/UltraSnipCapture.cpp and the
 # framework's ScreenArea in core/UltraCanvasScreenAreaPicker.cpp): the

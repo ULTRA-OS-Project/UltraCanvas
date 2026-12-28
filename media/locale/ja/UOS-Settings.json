@@ -38,8 +38,6 @@
   "Black and white": "白黒",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "白黒: Noto Emoji。周囲の文字の色で描画されます。より控えめで、2 つのうち小さい方のフォントです。",
   "Browse...": "参照…",
-  "Built-in screen": "内蔵画面",
-  "Built-in screen of {0}": "{0} の内蔵画面",
   "Button": "ボタン",
   "Card headings": "カードの見出し",
   "Card style": "カードのスタイル",
@@ -173,8 +171,6 @@
   "Saved. Applications started from now on use this language.": "保存しました。今後起動するアプリケーションはこの言語を使用します。",
   "Saved. Every application follows it now.": "保存しました。すべてのアプリケーションに反映されます。",
   "Saving the key...": "キーを保存しています...",
-  "Screen {0}": "画面 {0}",
-  "Screen {0} (main screen)": "画面 {0} (メイン画面)",
   "Screens": "画面",
   "Search first, then choose the place here": "先に検索してから、ここで場所を選択してください",
   "Searching...": "検索しています...",
@@ -262,7 +258,6 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (キー不要)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Yahoo Finance の株価は Yahoo が公開していないアドレスから取得するため、アドレスが変わったり、リクエストが拒否されたりすることがあります。Finnhub の株価 API は公開されており、finnhub.io のキーがあれば米国株を無料で利用できます (登録してから API キーをコピーしてください)。キーを保存すると、一方の取得元が失敗したときにもう一方が代わりに使われます。",
   "Your name, for the catalogues you edit": "あなたの名前 (編集するカタログに記録されます)",
-  "{0} DPI": "{0} DPI",
   "{0} found: choose one": "{0} 件見つかりました: 1 つ選択してください",
   "{0} px": "{0} px"
 }

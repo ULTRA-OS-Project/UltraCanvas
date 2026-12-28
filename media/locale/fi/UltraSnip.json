@@ -68,7 +68,6 @@
   "Save the recording as": "Tallenna tallenne nimellä",
   "saved": "tallennettu",
   "Saved as {0}": "Tallennettu nimellä {0}",
-  "Screen {0}: {1} × {2} px (key {0})": "Näyttö {0}: {1} × {2} px (näppäin {0})",
   "Scroll to zoom, drag to move, double-click to fit": "Vieritä zoomataksesi, vedä siirtääksesi, kaksoisnapsauta sovittaaksesi",
   "Settings for .{0}": "Tyypin .{0} asetukset",
   "settings page|Saving": "Tallennus",
@@ -130,6 +129,7 @@
   "Window: the window you click": "Ikkuna: napsauttamasi ikkuna",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Kun molemmat ovat pois päältä, kaappaus näkyy vain ikkunassa, jossa Tallenna nimellä ja Kopioi hoitavat loput. Tallenna nimellä tarjoaa aina kaikki tyypit ja minkä tahansa kansion riippumatta siitä, mitä tässä on asetettu.",
   "Write every picture to the folder below": "Kirjoita jokainen kuva alla olevaan kansioon",
+  "{0} (key {1})": "{0} (näppäin {1})",
   "{0} recorded": "{0} tallennettu",
   "{0} × {1} px": "{0} × {1} px"
 }

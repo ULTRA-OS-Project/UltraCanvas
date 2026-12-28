@@ -1338,6 +1338,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`WindowType::Overlay`). Core in `core/UltraCanvasScreenAreaPicker.cpp`.
   See `Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md`.
 
+- **UltraCanvasScreenPicture** (`UltraCanvasScreenPicture.h`) — a screen as a
+  chooser shows it: drawn as what it is (`ScreenShape`: a monitor on its
+  stand, a laptop with its keyboard, a tablet; `ScreenPicture::Make`, `Svg`),
+  called what a person calls it (`TitleOf`: *DELL U2720Q*, *Built-in screen
+  of XPS 13 9310*), with its size, resolution and DPI (`MeasuresOf`,
+  `LineOf`). What the screen shows is the caller's: a wallpaper, a number and
+  a name, or the real capture. Used by UOS-Settings, UltraSnip and ChatCube.
+  Core in `core/UltraCanvasScreenPicture.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasScreenPicture.md`.
+
 - **UltraCanvasMapView** (`UltraCanvasMapView.h`) — a map of the world from
   OpenStreetMap's tiles (or another slippy-map server): the element (drag,
   wheel zoom, a pin by a click), `DrawMap` into any rectangle (a map card in

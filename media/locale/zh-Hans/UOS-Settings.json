@@ -38,8 +38,6 @@
   "Black and white": "黑白",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "黑白：Noto Emoji，以周围文字的颜色绘制 - 更素净，也是两种字体中较小的一种。",
   "Browse...": "浏览…",
-  "Built-in screen": "内置屏幕",
-  "Built-in screen of {0}": "{0} 的内置屏幕",
   "Button": "按钮",
   "Card headings": "卡片标题",
   "Card style": "卡片样式",
@@ -173,8 +171,6 @@
   "Saved. Applications started from now on use this language.": "已保存。今后启动的应用程序将使用此语言。",
   "Saved. Every application follows it now.": "已保存。现在所有应用程序都会采用此设置。",
   "Saving the key...": "正在保存密钥…",
-  "Screen {0}": "屏幕 {0}",
-  "Screen {0} (main screen)": "屏幕 {0}（主屏幕）",
   "Screens": "屏幕",
   "Search first, then choose the place here": "请先搜索，然后在此选择地点",
   "Searching...": "正在搜索…",
@@ -262,7 +258,6 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance（无需密钥）",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Yahoo Finance 的股价通过一个 Yahoo 未公开说明的地址获取，因此该地址可能会变化或拒绝请求。Finnhub 的报价 API 有公开文档，使用从 finnhub.io 获取的密钥即可免费查询美股（注册后复制 API 密钥）。存储密钥后，任一来源失败时都会由另一来源接替。",
   "Your name, for the catalogues you edit": "您的姓名，用于您编辑的翻译目录",
-  "{0} DPI": "{0} DPI",
   "{0} found: choose one": "找到 {0} 个：请选择一个",
   "{0} px": "{0} 像素"
 }

@@ -40,8 +40,6 @@
   "Black and white": "Alb-negru",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "Alb-negru: Noto Emoji, desenate în culoarea textului din jur - mai discrete, și fontul mai mic dintre cele două.",
   "Browse...": "Răsfoire...",
-  "Built-in screen": "Ecran integrat",
-  "Built-in screen of {0}": "Ecran integrat în {0}",
   "Button": "Buton",
   "Card headings": "Titlurile cardurilor",
   "Card style": "Stilul cardurilor",
@@ -177,8 +175,6 @@
   "Saved. Applications started from now on use this language.": "S-a salvat. Aplicațiile pornite de acum înainte folosesc această limbă.",
   "Saved. Every application follows it now.": "S-a salvat. Toate aplicațiile o urmează acum.",
   "Saving the key...": "Se salvează cheia...",
-  "Screen {0}": "Ecranul {0}",
-  "Screen {0} (main screen)": "Ecranul {0} (ecranul principal)",
   "Screens": "Ecrane",
   "Search first, then choose the place here": "Căutați mai întâi, apoi alegeți aici localitatea",
   "Searching...": "Se caută...",
@@ -266,7 +262,6 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (fără cheie)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Cotațiile Yahoo Finance vin printr-o adresă pe care Yahoo nu o documentează, așa că se poate schimba sau poate refuza cererile. API-ul de cotații Finnhub este documentat și gratuit pentru acțiunile din SUA, cu o cheie de pe finnhub.io (înregistrați-vă, apoi copiați cheia API). Cu o cheie stocată, fiecare sursă o înlocuiește pe cealaltă când aceasta eșuează.",
   "Your name, for the catalogues you edit": "Numele dvs., pentru cataloagele pe care le editați",
-  "{0} DPI": "{0} DPI",
   "{0} found: choose one": "Găsite: {0} - alegeți una",
   "{0} px": "{0} px"
 }

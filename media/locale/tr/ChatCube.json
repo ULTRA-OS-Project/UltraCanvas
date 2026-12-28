@@ -615,8 +615,6 @@
   "scan the code with Signal on your phone": "kodu telefonunuzdaki Signal ile tarayın",
   "scan the QR code with your phone's Telegram app": "QR kodunu telefonunuzdaki Telegram uygulamasıyla tarayın",
   "Scan this with the Telegram app on your phone: Settings, Devices, Link Desktop Device. No code is needed; the two-step password is asked for here afterwards, if your account has one.": "Bunu telefonunuzdaki Telegram uygulamasıyla tarayın: Ayarlar, Cihazlar, Masaüstü Cihaz Bağla. Kod gerekmez; hesabınızda iki adımlı parola varsa ardından burada istenir.",
-  "Screen {0} ({1})": "Ekran {0} ({1})",
-  "Screen {0} ({1}, the main one)": "Ekran {0} ({1}, ana ekran)",
   "Screenshot": "Ekran görüntüsü",
   "Search a place or an address": "Bir yer veya adres ara",
   "Search in this chat": "Bu sohbette ara",

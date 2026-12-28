@@ -39,8 +39,6 @@
   "Black and white": "Siyah beyaz",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "Siyah beyaz: Noto Emoji, çevresindeki metnin renginde çizilir - daha sakindir ve iki yazı tipinden küçük olanıdır.",
   "Browse...": "Gözat...",
-  "Built-in screen": "Yerleşik ekran",
-  "Built-in screen of {0}": "{0} yerleşik ekranı",
   "Button": "Düğme",
   "Card headings": "Kart başlıkları",
   "Card style": "Kart stili",
@@ -175,8 +173,6 @@
   "Saved. Applications started from now on use this language.": "Kaydedildi. Bundan sonra başlatılan uygulamalar bu dili kullanır.",
   "Saved. Every application follows it now.": "Kaydedildi. Artık her uygulama buna uyuyor.",
   "Saving the key...": "Anahtar kaydediliyor...",
-  "Screen {0}": "Ekran {0}",
-  "Screen {0} (main screen)": "Ekran {0} (ana ekran)",
   "Screens": "Ekranlar",
   "Search first, then choose the place here": "Önce arayın, sonra yeri buradan seçin",
   "Searching...": "Aranıyor...",
@@ -264,7 +260,6 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (anahtar gerekmez)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Yahoo Finance fiyatları, Yahoo'nun belgelemediği bir adresten gelir; bu nedenle adres değişebilir veya istekler geri çevrilebilir. Finnhub'ın fiyat API'si belgelenmiştir ve finnhub.io'dan alınan bir anahtarla ABD hisseleri için ücretsizdir (kaydolun, ardından API anahtarını kopyalayın). Bir anahtar kayıtlıyken kaynaklardan biri başarısız olursa diğeri onun yerine geçer.",
   "Your name, for the catalogues you edit": "Adınız, düzenlediğiniz kataloglar için",
-  "{0} DPI": "{0} DPI",
   "{0} found: choose one": "{0} sonuç bulundu: birini seçin",
   "{0} px": "{0} px"
 }

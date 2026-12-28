@@ -39,8 +39,6 @@
   "Black and white": "Blanco y negro",
   "Black and white: Noto Emoji, drawn in the colour of the text around them - quieter, and the smaller font of the two.": "Blanco y negro: Noto Emoji, dibujados en el color del texto que los rodea; más discretos, y la más pequeña de las dos fuentes.",
   "Browse...": "Examinar…",
-  "Built-in screen": "Pantalla integrada",
-  "Built-in screen of {0}": "Pantalla integrada de {0}",
   "Button": "Botón",
   "Card headings": "Títulos de las tarjetas",
   "Card style": "Estilo de las tarjetas",
@@ -175,8 +173,6 @@
   "Saved. Applications started from now on use this language.": "Guardado. Las aplicaciones que se inicien a partir de ahora usan este idioma.",
   "Saved. Every application follows it now.": "Guardado. Todas las aplicaciones lo siguen ya.",
   "Saving the key...": "Guardando la clave…",
-  "Screen {0}": "Pantalla {0}",
-  "Screen {0} (main screen)": "Pantalla {0} (pantalla principal)",
   "Screens": "Pantallas",
   "Search first, then choose the place here": "Busque primero y elija después aquí el lugar",
   "Searching...": "Buscando…",
@@ -264,7 +260,6 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (sin clave)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Las cotizaciones de Yahoo Finance llegan a través de una dirección que Yahoo no documenta, por lo que puede cambiar o rechazar solicitudes. La API de cotizaciones de Finnhub está documentada y es gratuita para acciones de EE. UU. con una clave de finnhub.io (regístrese y copie la clave de API). Con una clave guardada, cada origen sustituye al otro cuando este falla.",
   "Your name, for the catalogues you edit": "Su nombre, para los catálogos que edite",
-  "{0} DPI": "{0} PPP",
   "{0} found: choose one": "{0} encontrados: elija uno",
   "{0} px": "{0} px"
 }
