@@ -13,9 +13,10 @@ core library and DemoApp for the simulator, installs `UltraCanvasDemo.app` on
 a booted simulator, launches it, and fails when it is not running 45 s later
 or its screenshot is one colour. It then runs UltraNet's check program in the
 same simulator, and an app that plays a video and an MP3, checks spelling and
-renders through GL there. The workflow runs on a push to `main` and by hand (Actions,
-iOS build, Run workflow, on a branch), not on pull requests: a pull request
-that changes this directory or its sysroot runs it by hand. What it does not
+renders through GL there. The workflow runs on a push to `main` that changes
+a mobile app or iOS-only code (this directory, `scripts/ios-*`, `Tests/iOS/`),
+on a pull request labelled `ci:ios`, and by hand (Actions, iOS build, Run
+workflow, on a branch). Shared code alone does not start it. What it does not
 drive yet: the keyboards, composition and the document picker.
 
 Every run leaves the apps it built as artifacts - for the simulator, for a
@@ -79,8 +80,8 @@ a dialog was drawn and could not be pressed - the fault found on Android in
 UltraCanvas Demo's About window. `Tests/iOS/UltraCanvasIosUiCheck.mm` opens a
 modal window over the first and requires the taps to follow the screen.
 Written and compiled against stand-in UIKit headers on Linux; **not yet built
-with Xcode or run on a simulator** - the iOS workflow runs on `main` and by
-hand, not on pull requests.
+with Xcode or run on a simulator** - on a pull request the iOS workflow runs
+only with the label `ci:ios`.
 
 ## The packages a CI run leaves
 
