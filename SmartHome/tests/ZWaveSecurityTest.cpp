@@ -1037,10 +1037,15 @@ static void EndToEndTests() {
         Check(node.Security == ZWaveSecurityLevel::S2AccessControl, "its security level is S2 Access Control");
         Check(node.Dsk == s2Lock.Dsk(), "its whole DSK is kept");
 
-        Check(fs::exists(keysFile), "now the keys are saved");
-        const std::string saved = ReadFile(keysFile);
-        Check(saved.find("node 2 granted 84 secure 62 dsk " + s2Lock.Dsk()) != std::string::npos,
+        // The backend knows the lock's secure classes a moment before it has
+        // written them: the file is waited for, not read once.
+        std::string saved;
+        Check(WaitFor([&] {
+                  saved = ReadFile(keysFile);
+                  return saved.find("node 2 granted 84 secure 62 dsk " + s2Lock.Dsk()) != std::string::npos;
+              }),
               "the file has the lock's keys, its secure class and its DSK");
+        Check(fs::exists(keysFile), "now the keys are saved");
         Check(saved.find("key 2 ") != std::string::npos && saved.find("key 7 ") != std::string::npos,
               "and the network keys");
         struct stat info{};

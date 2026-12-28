@@ -29,6 +29,7 @@
 // fills it from a ToolbarLayout - groups of command ids - and a command
 // registry, and RefreshCommandStates re-reads each command's enabled, checked
 // and label state into its button.
+// Version: 1.18.1 - 2026-12-27 - removing an item that is in the overflow menu takes it off the menu's list
 // Version: 1.18.0 - 2026-12-15 - SetItemBadgeGrowInward: every item badge of the bar grows
 //                  towards its item's middle when it is wider than tall ("99+", "100"), so a
 //                  count on a bar at the screen's edge is not cut off
@@ -648,6 +649,8 @@ namespace UltraCanvas {
         // are hidden with them.
         void ArrangeWithOverflowMenu(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx);
         void RestoreOverflowItems();
+        // Takes an item or badge that leaves the bar out of the two lists below.
+        void ForgetOverflowItem(UltraCanvasUIElement* element);
         void KeepOverflowButtonLast();
         std::vector<UltraCanvasUIElement*> overflowItems;
         std::vector<UltraCanvasBadge*> overflowBadges;

@@ -52,7 +52,7 @@
 // Version: 0.1.2 - the e-mail address confirmed by the link e-mailed to it; recovery by an e-mailed link
 // Version: 0.1.1 - confirming the e-mail and phone with the relay's codes; account recovery on or off
 // Version: 0.1.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -89,8 +89,8 @@ public:
     void Show(UltraCanvas::UltraCanvasWindowBase* host, UltraIMSignInProtection preset,
               const std::string& currentPassword);
     void Close();
-    // The network's connection came or went (the main window tells): an open
-    // window asks again what the relay says - which addresses are confirmed,
+    // The network's connection came or went, or it said something new of the
+    // profile (the main window tells): an open window asks again what the relay says - which addresses are confirmed,
     // whether it offers recovery - without touching what is being typed.
     void ConnectionChanged();
 
@@ -115,7 +115,8 @@ private:
     void StartAuthenticator();
     void SaveProtection();
     // The profile again from the provider: what is confirmed, and recovery.
-    void Refresh();
+    // `then`, once it is here and shown.
+    void Refresh(std::function<void()> then = nullptr);
     // The provider's own copy of the picture in place of the one staged for
     // a save that went through.
     void ShowStoredPicture(const UltraIMAccountProfile& stored);

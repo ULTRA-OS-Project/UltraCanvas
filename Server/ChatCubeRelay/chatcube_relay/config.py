@@ -71,9 +71,16 @@ class Settings:
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from: str = ""                  # "ChatCube <no-reply@example.org>"
-    # SMS: "twilio", "webhook" (a POST of {"to", "text"} to a URL, with a
-    # Bearer token when one is set), or "" for none.
+    # SMS: "budgetsms", "twilio", "webhook" (a POST of {"to", "text"} to a
+    # URL, with a Bearer token when one is set), or "" for none.
     sms: str = ""
+    # The BudgetSMS account (its control panel shows all three), and the
+    # sender the SMS comes from: up to 11 letters and digits, or a number of
+    # up to 16 digits.
+    budgetsms_username: str = ""
+    budgetsms_userid: str = ""
+    budgetsms_handle: str = ""
+    budgetsms_from: str = "ChatCube"
     twilio_account_sid: str = ""
     twilio_auth_token: str = ""
     twilio_from: str = ""                # the sending number, "+1555..."
@@ -88,6 +95,11 @@ class Settings:
     public_url: str = ""
     confirm_link_ttl_seconds: int = 24 * 3600     # an address confirmation link
     recovery_ttl_seconds: int = 30 * 60           # a recovery, its link and its polling
+    # An ID whose main device was replaced before: a computer that has the
+    # ID's key becomes the main device (README: "With the ID's key") only
+    # when none of the ID's devices was connected for so long - the one that
+    # was replaced has the key too.
+    key_recovery_quiet_seconds: int = 7 * 24 * 3600
     code_ttl_seconds: int = 600          # a code (the phone's) is good for ten minutes
     code_attempts: int = 5               # then it is spent
     sends_per_hour: int = 5              # links or codes to one address or account in an hour
@@ -125,7 +137,11 @@ class Settings:
         s.smtp_user = os.environ.get("CHATCUBE_RELAY_SMTP_USER")
         s.smtp_password = os.environ.get("CHATCUBE_RELAY_SMTP_PASSWORD", "")
         s.smtp_from = os.environ.get("CHATCUBE_RELAY_SMTP_FROM")
-        s.sms = os.environ.get("CHATCUBE_RELAY_SMS", s.sms).lower()
+        s.sms = os.environ.get("CHATCUBE_RELAY_SMS", s.sms).strip().lower()
+        s.budgetsms_username = os.environ.get("CHATCUBE_RELAY_BUDGETSMS_USERNAME", "").strip()
+        s.budgetsms_userid = os.environ.get("CHATCUBE_RELAY_BUDGETSMS_USERID", "").strip()
+        s.budgetsms_handle = os.environ.get("CHATCUBE_RELAY_BUDGETSMS_HANDLE", "").strip()
+        s.budgetsms_from = os.environ.get("CHATCUBE_RELAY_BUDGETSMS_FROM", "").strip() or s.budgetsms_from
         s.twilio_account_sid = os.environ.get("CHATCUBE_RELAY_TWILIO_ACCOUNT_SID")
         s.twilio_auth_token = os.environ.get("CHATCUBE_RELAY_TWILIO_AUTH_TOKEN")
         s.twilio_from = os.environ.get("CHATCUBE_RELAY_TWILIO_FROM")
@@ -135,4 +151,6 @@ class Settings:
         s.public_url = os.environ.get("CHATCUBE_RELAY_PUBLIC_URL", s.public_url).rstrip("/")
         s.recovery_starts_per_client = int(os.environ.get("CHATCUBE_RELAY_RECOVERY_STARTS_PER_CLIENT", str(s.recovery_starts_per_client))
                                            or s.recovery_starts_per_client)
+        s.key_recovery_quiet_seconds = int(os.environ.get("CHATCUBE_RELAY_KEY_RECOVERY_QUIET")
+                                           or s.key_recovery_quiet_seconds)
         return s

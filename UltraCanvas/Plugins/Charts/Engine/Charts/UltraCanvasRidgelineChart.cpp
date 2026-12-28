@@ -7,6 +7,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasRidgelineChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasApplication.h"
 #include <algorithm>
 #include <cctype>
@@ -18,15 +19,11 @@ namespace UltraCanvas {
 namespace {
 
 std::string Fixed(double v, int decimals) {
-    char buffer[48];
-    std::snprintf(buffer, sizeof(buffer), "%.*f", std::clamp(decimals, 0, 6), v);   // locale-ok: display text
-    return buffer;
+    return ChartNumber(v, std::clamp(decimals, 0, 6));
 }
 
 std::string Short(double v) {
-    char buffer[48];
-    std::snprintf(buffer, sizeof(buffer), "%.3g", v);   // locale-ok: display text
-    return buffer;
+    return ChartNumberShort(v, 3);
 }
 
 // The curve's height at x, by straight interpolation; 0 outside it. Where a

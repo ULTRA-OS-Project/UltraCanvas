@@ -8,6 +8,7 @@ it names the new files."""
 
 from django.core.management.base import BaseCommand
 
+from ultrastore_portal.promote.models import DirectAd
 from ultrastore_portal.shops.models import ProductImage
 from ultrastore_portal.store import catalog, pictures
 from ultrastore_portal.store.models import App, Screenshot
@@ -24,6 +25,7 @@ class Command(BaseCommand):
             (App.objects.exclude(icon=""), "icon", "icon_variants", pictures.ICON),
             (Screenshot.objects.all(), "image", "variants", pictures.SHOT),
             (ProductImage.objects.all(), "image", "variants", pictures.PICTURE),
+            (DirectAd.objects.all(), "image", "variants", pictures.PICTURE),
         ]
         converted = failed = 0
         for queryset, field, record, kind in jobs:

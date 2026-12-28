@@ -8,6 +8,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasTernaryChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasApplication.h"
 #include <algorithm>
 #include <cmath>
@@ -39,24 +40,16 @@ Point2Dd Unit(double x, double y) {
 }
 
 std::string TickText(double share) {
-    char text[16];
     // Whole percentages as such; a zoomed axis can tick at 12.5 or 30.25.
     const double percent = share * 100.0;
     const double whole = std::round(percent);
-    if (std::abs(percent - whole) < 1e-6) {
-        std::snprintf(text, sizeof(text), "%.0f", whole);   // locale-ok: a tick label a person reads
-    } else if (std::abs(percent * 10.0 - std::round(percent * 10.0)) < 1e-6) {
-        std::snprintf(text, sizeof(text), "%.1f", percent);   // locale-ok: a tick label a person reads
-    } else {
-        std::snprintf(text, sizeof(text), "%.2f", percent);   // locale-ok: a tick label a person reads
-    }
-    return text;
+    if (std::abs(percent - whole) < 1e-6) return ChartNumber(whole, 0);
+    if (std::abs(percent * 10.0 - std::round(percent * 10.0)) < 1e-6) return ChartNumber(percent, 1);
+    return ChartNumber(percent, 2);
 }
 
 std::string AmountText(double amount) {
-    char text[32];
-    std::snprintf(text, sizeof(text), "%g", amount);   // locale-ok: a tooltip a person reads
-    return text;
+    return ChartNumberShort(amount);
 }
 
 bool Inside(const std::vector<Point2Dd>& poly, const Point2Dd& p) {

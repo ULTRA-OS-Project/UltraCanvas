@@ -1,9 +1,11 @@
 // Apps/UltraSnip/ui/UltraSnipScreenChooser.h
 // Which screen a whole-screen snip takes, when more than one monitor is
 // connected: a small window over the frozen, dimmed screen with one panel a
-// monitor - its part of the capture made small, its number under it - and
-// All, the whole capture. A click, or the key of the number (A or Enter for
-// All), chooses; Escape or closing the window gives up.
+// monitor - drawn as a monitor, a laptop or a tablet with its part of the
+// capture on it, its number and its name under it - and All, the whole
+// capture. A click, or the key of the number (A or Enter for All), chooses;
+// Escape or closing the window gives up.
+// Version: 0.2.0 - the screens as what they are, with their names (UltraCanvasScreenPicture.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once

@@ -13,9 +13,10 @@ core library and DemoApp for the simulator, installs `UltraCanvasDemo.app` on
 a booted simulator, launches it, and fails when it is not running 45 s later
 or its screenshot is one colour. It then runs UltraNet's check program in the
 same simulator, and an app that plays a video and an MP3, checks spelling and
-renders through GL there. The workflow runs on a push to `main` and by hand (Actions,
-iOS build, Run workflow, on a branch), not on pull requests: a pull request
-that changes this directory or its sysroot runs it by hand. What it does not
+renders through GL there. The workflow runs on a push to `main` that changes
+iOS-only code (this directory, `scripts/ios-*`, `Tests/iOS/`), on a pull
+request labelled `ci:ios`, and by hand (Actions, iOS build, Run workflow, on a
+branch). Shared code and ChatCube do not start it. What it does not
 drive yet: the keyboards, composition and the document picker.
 
 Every run leaves the apps it built as artifacts - for the simulator, for a
@@ -80,8 +81,8 @@ a dialog was drawn and could not be pressed - the fault found on Android in
 UltraCanvas Demo's About window. `Tests/iOS/UltraCanvasIosUiCheck.mm` opens a
 modal window over the first and requires the taps to follow the screen.
 Written and compiled against stand-in UIKit headers on Linux; **not yet built
-with Xcode or run on a simulator** - the iOS workflow runs on `main` and by
-hand, not on pull requests.
+with Xcode or run on a simulator** - on a pull request the iOS workflow runs
+only with the label `ci:ios`.
 
 ## The packages a CI run leaves
 
@@ -102,6 +103,7 @@ layout on an iPhone: `Apps/ChatCube/ios/README.md`.
 | `UltraCanvas-ios-simulator-arm64` | `UltraCanvasDemo-simulator-arm64.zip` | the iOS simulator of an Apple-silicon Mac |
 | `UltraCanvas-ios-simulator-x86_64` | `UltraCanvasDemo-simulator-x86_64.zip` | the iOS simulator of an Intel Mac, which is also what a macOS virtual machine on a PC has. Built only when asked for (the *intel_simulator* box of *Run workflow*, or the variable `IOS_INTEL_SIMULATOR` = `true`), and without GL surfaces |
 | `UltraCanvas-ios-device-unsigned` | `UltraCanvasDemo-device-unsigned.zip` | an iPhone or iPad, once signed (`scripts/ios-sign-app.sh`, below) |
+| `UltraCanvas-ios-device-symbols` | `UltraCanvasDemo`, `UltraFiler`, `ChatCube`: each device program before stripping | reading a crash report: `atos -o ChatCube -arch arm64 -l <load address> <address>...`. A release build's app ships without its symbol table, as an Xcode archive does (`ultracanvas_ios_strip` in `CMakeLists.txt`); a Debug build keeps it |
 | `UltraCanvas-ios-ipa` | `UltraCanvasDemo-development.ipa`, `-adhoc.ipa`, `-appstore.ipa` - one per kind of provisioning profile the secrets hold | the devices a development or ad hoc profile lists; App Store Connect and TestFlight for `-appstore` |
 | `UltraCanvasDemo-ios-simulator` | the screenshot and logs of the run's own simulator check | reading, not running |
 

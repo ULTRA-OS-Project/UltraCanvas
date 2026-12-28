@@ -47,6 +47,8 @@ name: iOS build
 #   UltraCanvas-ios-device-unsigned   the device's .app, zipped, unsigned:
 #                                     scripts/ios-sign-app.sh signs it on a
 #                                     Mac with a developer certificate
+#   UltraCanvas-ios-device-symbols    the device programs before stripping:
+#                                     what a crash report is read against
 #   UltraCanvas-ios-ipa               signed .ipa files, one per kind of
 #                                     provisioning profile the repository's
 #                                     secrets hold: -development / -adhoc
@@ -72,8 +74,7 @@ name: iOS build
 # the same simulator, plays a video through AVFoundation and an MP3 through
 # miniaudio, and prints its verdict last; the job fails unless it passed.
 #
-# Runs on a push to main that touches what the iOS sysroot is made of (the
-# paths below), on a pull request labelled ci:ios (see `on:`), and by hand
+# Runs on a push to main that changes iOS-only code (the paths below), on a pull request labelled ci:ios (see `on:`), and by hand
 # from the Actions tab against any branch. A cold build takes the better part of an hour per
 # triplet; vcpkg's binary cache keeps every library built, so a warm run
 # builds only what changed.
@@ -84,11 +85,13 @@ on:
   # request's iOS run waited 98 minutes for one while the build rows' macOS
   # legs queued behind it. A pull request labelled ci:ios builds it on each
   # push, and adding the label starts a run (as ci:wasm does for
-  # wasm-build.yml): label a pull request that changes the iOS backend, its
-  # sysroot or the paths below. Any other pull request event starts a run
-  # too - GitHub cannot filter by label here - in which the job is skipped
-  # (its `if`) and nothing in progress is cancelled (the concurrency group
-  # below). By hand: Actions tab -> iOS build -> Run workflow.
+  # wasm-build.yml): label a pull request that changes iOS-only code (the
+  # paths below), or when a person asks for an iOS build - not one that only
+  # changes ChatCube or shared code an iOS app links.
+  # Any other pull request event starts a run too - GitHub cannot filter by
+  # label here - in which the job is skipped (its `if`) and nothing in
+  # progress is cancelled (the concurrency group below). By hand: Actions
+  # tab -> iOS build -> Run workflow.
   pull_request:
     # The branches build.yml's pull requests target: main, and a branch a
     # stacked pull request is based on.
@@ -98,39 +101,24 @@ on:
     types: [opened, synchronize, reopened, labeled]
   push:
     branches: [main]
+    # Only the files nothing but an iOS app is made of (2026-12-28). Until then
+    # this list also had ChatCube and the shared code an iOS app links -
+    # CMakeLists.txt, UltraNet, UltraIM, UltraRTC, audio, GL - and DemoApp: 11
+    # runs of two jobs each on 2026-12-28, on the scarcest runners, and in 5 of
+    # them GitHub dropped a job it had no Mac for. Of 50 pushes that ran it
+    # from 2026-12-18 on, this list starts 4.
+    # An app that is a desktop program too (ChatCube, QRreader) stays out: most
+    # of its changes are not about the phone. A fault that only iOS shows is
+    # therefore found by the next run here, or by one asked for: ci:ios on the
+    # pull request, or by hand. This file is not in the list either: try a change
+    # to it the same way.
+    # An app made for iPhone or iPad alone would add its folder here.
     paths:
-      - '.github/workflows/ios-build.yml'
-      - 'scripts/ios-bootstrap-sysroot.sh'
-      - 'scripts/ios-check-sysroot.sh'
-      - 'scripts/ios-check-screenshot.py'
-      - 'scripts/ios-sign-app.sh'
-      - 'scripts/ios-app-icon.sh'
-      - 'scripts/ios-package-ipa.sh'
-      - 'scripts/ios-make-ipas.sh'
-      - 'scripts/ios-profile.py'
-      - 'scripts/ios-bundle-keys.sh'
       - 'UltraCanvas/OS/iOS/**'
-      - 'UltraCanvas/core/UltraNet/**'
-      - 'UltraCanvas/OS/Linux/UltraNetTlsImpl.cpp'
-      - 'UltraCanvas/OS/MacOS/UltraNetSupport.mm'
-      - 'UltraCanvas/OS/MacOS/UltraNetDnsImpl.mm'
-      - 'Tests/UltraNet/UltraNetIosCheck.cpp'
+      - '!UltraCanvas/OS/iOS/**/*.md'
+      - 'scripts/ios-*'
       - 'Tests/iOS/**'
-      - 'UltraCanvas/libspecific/Audio/**'
-      - 'UltraCanvas/libspecific/Video/VideoBackendAVFoundation.mm'
-      - 'MacOS/deps/ports/libvips/**'
-      - 'MacOS/deps/ports/zbar/**'
-      - 'UltraCanvas/libspecific/GL/**'
-      - 'UltraCanvas/OS/Android/GLContextManagerEGL_Android.cpp'
-      - 'Apps/DemoApp/**'
-      - 'Apps/ChatCube/**'
-      - 'Apps/QRreader/**'
-      - 'Tests/QRreader/**'
-      - 'UltraCanvas/core/UltraIM/**'
-      - 'UltraCanvas/core/UltraRTC/**'
-      - 'UltraCanvas/Plugins/UltraIM/**'
-      - 'CMakeLists.txt'
-      - 'UltraCanvas/CMakeLists.txt'
+      - 'Tests/UltraNet/UltraNetIosCheck.cpp'
   workflow_dispatch:
     inputs:
       intel_simulator:
@@ -407,6 +395,18 @@ jobs:
               exit 1
             fi
             plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
+            # Stripped as an Xcode archive is (ultracanvas_ios_strip in
+            # CMakeLists.txt): a tenth of the symbols at most of the
+            # unstripped copy kept in build-ios-device/ios-symbols.
+            kept="build-ios-device/ios-symbols/$name"
+            test -f "$kept" || { echo "::error::no unstripped copy of $name at $kept"; exit 1; }
+            nsyms() { otool -l "$1" | awk '/cmd LC_SYMTAB/ {s=1; next} s && $1=="nsyms" {print $2; exit}'; }
+            before="$(nsyms "$kept")"; after="$(nsyms "$exe")"
+            echo "$name: $before symbols before stripping, $after after; $(du -h "$kept" | cut -f1) -> $(du -h "$exe" | cut -f1)"
+            if [ "$((after * 10))" -gt "$before" ]; then
+              echo "::error::$exe still has $after of its $before symbols: it was not stripped"
+              exit 1
+            fi
             # The home screen icon (scripts/ios-app-icon.sh): the compiled
             # asset catalog, and the keys that name it.
             test -f "$app/Assets.car" || { echo "::error::no Assets.car (app icon) in $app"; exit 1; }
@@ -464,6 +464,17 @@ jobs:
         with:
           name: UltraCanvas-ios-device-unsigned
           path: ios-packages/unsigned/
+          retention-days: 30
+
+      # The device programs before stripping, which a crash report from one
+      # of these apps is read against (atos -o <program> -arch arm64 -l <load
+      # address> <addresses>); the apps themselves ship without symbols.
+      - name: Upload the device programs' symbols
+        if: matrix.kind == 'device'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraCanvas-ios-device-symbols
+          path: build-ios-device/ios-symbols/
           retention-days: 30
 
       # ===== Signed packages, when the repository has the secrets =====

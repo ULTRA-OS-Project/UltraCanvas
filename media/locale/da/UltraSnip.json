@@ -68,7 +68,6 @@
   "Save the recording as": "Gem optagelsen som",
   "saved": "gemt",
   "Saved as {0}": "Gemt som {0}",
-  "Screen {0}: {1} × {2} px (key {0})": "Skærm {0}: {1} × {2} px (tast {0})",
   "Scroll to zoom, drag to move, double-click to fit": "Rul for at zoome, træk for at flytte, dobbeltklik for at tilpasse",
   "Settings for .{0}": "Indstillinger for .{0}",
   "settings page|Saving": "Gemning",
@@ -130,6 +129,7 @@
   "Window: the window you click": "Vindue: det vindue, du klikker på",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Med begge slået fra vises et klip kun i vinduet, hvor Gem som og Kopiér klarer resten. Gem som tilbyder altid alle typer og enhver mappe, uanset hvad der er indstillet her.",
   "Write every picture to the folder below": "Skriv hvert billede til mappen nedenfor",
+  "{0} (key {1})": "{0} (tast {1})",
   "{0} recorded": "{0} optaget",
   "{0} × {1} px": "{0} × {1} px"
 }

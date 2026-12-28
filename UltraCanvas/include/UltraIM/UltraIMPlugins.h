@@ -1,5 +1,10 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.29 - UltraIMDeviceSafety::isNotListedHere, UltraIMRecoveryChallenge::linkSent (plug-in interface 26)
+// Version: 0.1.28 - ABI 25: UltraIMAccountProfile::emailLinkFailed and phoneCodeFailed, the ProfileChange event
+// Version: 0.1.27 - ABI 23: a storage of the application's for large files (IUltraIMFileStore)
+// Version: 0.1.13 - the history from another device of the account: RequestHistory, GetHistoryState (plug-in
+//                   interface 23)
 // Version: 0.1.12 - a logout confirmed by an authenticator's code: LogOutDevice and AskBackIn take the code;
 //                   StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode (plug-in interface 22)
 // Version: 0.1.26 - ABI 21: a device removed, signed out or logged out, and the spare key (RemoveDevice,
@@ -39,7 +44,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -502,6 +507,13 @@ public:
     virtual void RemoveLogOutCode(UltraIMResultCallback onResult) {
         if (onResult) onResult(Unsupported("an authenticator's code for logging a device out"));
     }
+    // The history from another device of the account (UltraIMCore.h says
+    // how it goes): asked for, and where it stands.
+    virtual void RequestHistory(UltraIMHistoryScope scope, UltraIMResultCallback onResult) {
+        (void)scope;
+        if (onResult) onResult(Unsupported("the history from another device"));
+    }
+    virtual UltraIMHistoryState GetHistoryState() const { return UltraIMHistoryState(); }
     // The spare key. MakeSpareKey, on the main device, draws the passphrase
     // for a copy that `deviceId` is to keep and answers its words, to show
     // once; GiveSpareKey takes them typed back - only then is the copy made
@@ -738,9 +750,20 @@ protected:
 // (LogOutDevice and AskBackIn take the code; StartLogOutCodeSetup,
 // FinishLogOutCodeSetup, RemoveLogOutCode; UltraIMDeviceSafety::
 // logOutByCode, canSetLogOutCode).
+// Version 23 (2026-12): the history from another device of the account
+// (RequestHistory, GetHistoryState; UltraIMHistoryScope, UltraIMHistoryState;
+// the HistoryChange event).
+// Version 24 (2026-12): a storage of the application's for large files
+// (IUltraIMFileStore, UltraIM_GetFileStore).
+// Version 25 (2026-12): UltraIMAccountProfile::emailLinkFailed and
+// phoneCodeFailed, the ProfileChange event.
+// Version 26 (2026-12): a device that has the account and is not on its list
+// of devices (UltraIMDeviceSafety::isNotListedHere); recovery and the device
+// link are taken there too, the recovery also with recovery off
+// (UltraIMRecoveryChallenge::linkSent).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 22;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 26;
 
 struct UltraIMPluginHost {
     int abiVersion;

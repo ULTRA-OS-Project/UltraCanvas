@@ -8,7 +8,9 @@
 // them all. Base32, whose only consumer is UltraCrypt, lives apart in
 // UltraCanvasBase32.cpp; see that file for why that split matters at link time.
 //
+// Version: 1.0.1 - Base64Decode: two or three characters ending in '=' no longer throw
 // Version: 1.0.0
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCanvasTextUtils.h"
 
@@ -183,15 +185,9 @@ std::vector<uint8_t> Base64Decode(const std::string& input) {
             static_cast<int>(i);
     }
 
-    // Calculate output size (approximate)
-    size_t inputLen = input.length();
-    size_t padding = 0;
-    if (inputLen >= 2) {
-        if (input[inputLen - 1] == '=') padding++;
-        if (input[inputLen - 2] == '=') padding++;
-    }
-    size_t outputLen = (inputLen / 4) * 3 - padding;
-    result.reserve(outputLen);
+    // The most it can hold. Nothing is taken off for the padding: "i==" is
+    // three characters, 0 * 3 - 2 bytes, and the reserve threw.
+    result.reserve((input.length() / 4) * 3 + 2);
 
     uint32_t buffer = 0;
     int bitsCollected = 0;

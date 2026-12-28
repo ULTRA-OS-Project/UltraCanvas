@@ -233,6 +233,27 @@ zip packages - found something in every one within two minutes:
 - **Xara: coordinate differences overflowed `int`.** Coordinates are kept
   within 2^30 millipoints (378 m) as they are read.
 
+Later, found by CI runs of pull requests:
+
+- **EPS: a program could keep any amount of memory.** `gsave` copies the
+  path, so 1.9 KB that saved a growing path in a loop took all there was
+  (found by CI after some weeks). Strings, arrays, dictionaries, names and the
+  stacks could each do the same, so the limit is not at `gsave`: everything a
+  program makes comes from one allocator (`PSAlloc`), which ends the program
+  with a warning at 256 MB (`kMaxHeld`), and large copies count towards the
+  operation budget. Reading the interpreter for it turned up more, each now a
+  case of `Tests/EPSLimitsTest.cpp`: procedures and arrays nested without end,
+  names standing for each other and `bind` on a procedure that holds itself
+  overflowed the stack; a procedure, or what `forall` goes through, changed
+  while it ran was read after it was freed; `colorimage` of no components and
+  images of no bits read outside their data; a dictionary that holds itself,
+  as many prologs' do, was leaked at every redraw.
+- **ODG: an inline picture of three characters, `i==`, ended the
+  application.** `Base64Decode` reserved `length / 4 * 3 - padding` bytes,
+  which is negative for a text that short (an uncaught `std::length_error`).
+  The function is the core's: encoded e-mail subjects and messengers' data go
+  through it too. `corpus/odg/picture-cut-short.fodg` is that case.
+
 The third round - archives, the stream decompressors, EMF+ on its own, and
 the Xara record reader made safe by construction:
 

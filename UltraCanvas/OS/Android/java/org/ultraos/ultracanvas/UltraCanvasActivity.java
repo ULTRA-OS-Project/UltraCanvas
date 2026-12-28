@@ -22,9 +22,10 @@
 // methods and every dialog falls back to its "cancelled" stub, so an app that
 // never opens a native dialog needs no Java at all.
 //
-// Version: 1.7.0 - files another app opens with this one or shares with it (ACTION_VIEW, ACTION_SEND):
+// Version: 1.8.0 - files another app opens with this one or shares with it (ACTION_VIEW, ACTION_SEND):
 //                  copied into the cache and reported (nativeOnOpenFiles); openAppSettings; a
 //                  picked document without an extension gets its type's
+// Version: 1.7.0 - the answer to the gallery's question (PhotoLibrary.perform)
 // Version: 1.6.0 - getPhotoLibrary: the phone's gallery (PhotoLibrary.java), for UltraCanvasPhotoLibrary
 // Version: 1.5.0 - openUrl: an address in the app the system has for it (ACTION_VIEW), for
 //                  UltraCanvas::OpenURL
@@ -353,6 +354,7 @@ public class UltraCanvasActivity extends NativeActivity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (photoLibrary != null && photoLibrary.onActivityResult(requestCode, resultCode)) return;
         if (requestCode != pendingPickRequestId || pendingPickRequestId == 0) {
             super.onActivityResult(requestCode, resultCode, data);
             return;

@@ -108,6 +108,10 @@ std::string LoginMessage(const std::string& nonceBase64, const std::string& devi
     return "chatcube-login-v2\n" + nonceBase64 + "\n" + deviceId;
 }
 
+std::string RecoverMessage(const std::string& nonceBase64, const std::string& address) {
+    return "chatcube-recover-v1\n" + nonceBase64 + "\n" + address;
+}
+
 std::string SignalMessage(const std::string& from, const std::string& fromDevice, const std::string& to,
                           const std::string& toDevice, const std::string& session, const std::string& kind,
                           const std::string& data) {

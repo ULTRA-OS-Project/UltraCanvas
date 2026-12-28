@@ -1,41 +1,41 @@
 {% extends "console/base.html" %}
 {% block title %}Advertising - Developer console{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Advertising</h1><a class="btn btn-outline-secondary ms-auto" href="{% url 'promote:balance' %}">Balance: {{ balance.amount }} {{ currency }}</a></div>
+<div class="page-head"><h1>Advertising</h1>{% if may_change %}<a class="btn btn-primary ms-auto" href="{% url 'promote:advertise' %}">New direct ad</a>{% endif %}<a class="btn btn-outline-secondary{% if not may_change %} ms-auto{% endif %}" href="{% url 'promote:balance' %}">Balance: {{ balance.amount }} {{ currency }}</a></div>
 <div class="panels">
 {% if balance.amount <= 0 %}<div class="alert alert-warning"><b>Your advertising balance is empty.</b> Campaigns wait until there is one. <a href="{% url 'promote:balance' %}">The balance</a></div>{% endif %}
 {% if policy_due %}<div class="alert alert-warning"><b>The advertising policy has a new version ({{ policy_due.version }}).</b> Campaigns wait until it is accepted: open a campaign, choose <i>Change</i>, and accept it there. <a href="{% url 'promote:policy' %}">Read it</a></div>{% endif %}
-<div><div class="row row-cols-2 row-cols-lg-4 g-3">
+<div><div class="row row-cols-2 {% if publisher.advertiser_only %}row-cols-lg-3{% else %}row-cols-lg-4{% endif %} g-3">
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Shown, {{ report.days }} days</span><b>{{ report.total.shown }}</b></div></div></div>
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Clicks</span><b>{{ report.total.clicks }}</b></div></div></div>
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Spent, {{ currency }}</span><b>{{ report.total.spent|floatformat:2 }}</b></div></div></div>
-  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Installs and orders</span><b>{{ report.total.installs }} / {{ report.total.orders }}</b></div></div></div>
+  {% if not publisher.advertiser_only %}<div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Installs and orders</span><b>{{ report.total.installs }} / {{ report.total.orders }}</b></div></div></div>{% endif %}
 </div></div>
 <div class="card"><div class="card-body">
   <h2>Campaigns</h2>
   {% if rows %}
   <div class="table-responsive">
   <table class="table align-middle">
-    <thead><tr><th>App</th><th>State</th><th class="text-end">A day</th><th class="text-end">Shown</th><th class="text-end">Clicks</th><th class="text-end">Spent</th><th class="text-end">Orders</th><th></th></tr></thead>
+    <thead><tr><th>Advertised</th><th>State</th><th class="text-end">A day</th><th class="text-end">Shown</th><th class="text-end">Clicks</th><th class="text-end">Spent</th>{% if not publisher.advertiser_only %}<th class="text-end">Orders</th>{% endif %}<th></th></tr></thead>
     <tbody>
     {% for row in rows %}
-    <tr><td><a href="{% url 'promote:campaign' row.campaign.pk %}"><b>{{ row.campaign.app.name }}</b></a></td>
+    <tr><td><a href="{% url 'promote:campaign' row.campaign.pk %}"><b>{{ row.campaign.title }}</b></a>{% if row.campaign.is_direct %}<div class="small text-secondary">Direct ad, {{ row.campaign.what }}</div>{% endif %}</td>
       <td><span class="badge" title="{{ row.sentence }}">{{ row.word }}</span>{% if row.word != "running" %} <span class="small text-secondary">{{ row.sentence }}</span>{% endif %}</td>
       <td class="text-end">{{ row.campaign.daily_budget }}</td><td class="text-end">{{ row.total.shown }}</td><td class="text-end">{{ row.total.clicks }}</td>
-      <td class="text-end">{{ row.total.spent|floatformat:2 }}</td><td class="text-end">{{ row.total.orders }}</td>
+      <td class="text-end">{{ row.total.spent|floatformat:2 }}</td>{% if not publisher.advertiser_only %}<td class="text-end">{{ row.total.orders }}</td>{% endif %}
       <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{% url 'promote:campaign' row.campaign.pk %}">Open</a></td></tr>
     {% endfor %}
     </tbody>
   </table>
   </div>
-  {% else %}<div class="empty">No campaign yet. Promote an app and its card is shown, marked <i>Sponsored</i>, in the store's search, its lists and beside similar apps. You pay when someone clicks.</div>{% endif %}
+  {% else %}<div class="empty">No campaign yet. A direct ad shows your own picture, text and link on the shops' front pages and in their lists. Something you list here shows its own card, in its shop's searches as well. Both are marked <i>Sponsored</i>, and you pay when someone clicks.</div>{% endif %}
 </div></div>
 <div class="card"><div class="card-body">
-  <h2>Promote an app</h2>
+  <h2>Promote something you list</h2>
   {% if not may_change %}<p class="text-secondary mb-0">Starting and changing campaigns is for the publisher's owner and its Marketing members.</p>
   {% elif apps %}<div class="d-flex flex-wrap gap-2">{% for app in apps %}<a class="btn btn-soft-primary" href="{% url 'console:promote' app.app_id %}">Promote {{ app.name }}</a>{% endfor %}</div>
-  {% else %}<p class="text-secondary mb-0">Create an app first.</p>{% endif %}
+  {% else %}<p class="text-secondary mb-0">You list nothing here yet. {% if publisher.approved %}<a href="{% url 'console:app_new' %}">Create an app</a> or <a href="{% url 'console:products' %}">list a product</a>, and promote it here.{% elif publisher.state == "approved" %}<a href="{% url 'console:apply' %}">Become a publisher</a> to publish an app or sell in a shop.{% else %}Your application is with the operator.{% endif %}</p>{% endif %}
 </div></div>
-{% if report.by_day %}<div class="card"><div class="card-body"><h2>By day</h2>{% include "promote/_report.html" with rows=report.by_day head="Day" %}</div></div>{% endif %}
+{% if report.by_day %}<div class="card"><div class="card-body"><h2>By day</h2>{% include "promote/_report.html" with rows=report.by_day head="Day" leaves=publisher.advertiser_only %}</div></div>{% endif %}
 </div>
 {% endblock %}

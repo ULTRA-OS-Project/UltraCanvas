@@ -6,8 +6,11 @@ featured, suspended) is the App row the Product belongs to."""
 
 from __future__ import annotations
 
+import hashlib
+import json
 import secrets
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -65,6 +68,11 @@ class Product(models.Model):
                                         help_text="The price before a deal; shown struck through while the deal lasts.")
     deal_until = models.DateField(null=True, blank=True)
     published_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    # The operator's look before it is in the shop the first time (services.publish).
+    submitted_at = models.DateTimeField(null=True, blank=True, db_index=True, editable=False, help_text="Sent to the operator and not decided yet.")
+    confirmed_at = models.DateTimeField(null=True, blank=True, editable=False, help_text="Released once: from then on its merchant publishes it and takes it down alone.")
+    review_message = models.TextField(blank=True, editable=False, help_text="What the operator asked to change.")
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+", editable=False)
     # Goods (the marketplace).
     stock = models.PositiveIntegerField(default=0, help_text="How many are left; 0 is sold out.")
     condition = models.CharField(max_length=16, choices=constants.CONDITIONS, default="new")
@@ -132,6 +140,20 @@ class Product(models.Model):
     @property
     def live(self) -> bool:
         return self.published_at is not None and not self.app.suspended and self.app.publisher.approved
+
+    @property
+    def waiting(self) -> bool:
+        """Sent to the operator, who has not decided yet."""
+        return self.submitted_at is not None
+
+    @property
+    def version(self) -> str:
+        """Names what the operator is looking at: a decision on a product
+        its merchant changed since is refused."""
+        app = self.app
+        seen = [app.name, app.summary, app.description, app.tags, app.price_label, app.icon.name, self.genre, self.creator, self.file.name, self.sample.name,
+                self.chapters, [image.image.name for image in self.images.all()], [[track.title, track.file.name] for track in self.tracks.all()]]
+        return hashlib.sha256(json.dumps([str(part) for part in seen]).encode()).hexdigest()[:16]
 
     @property
     def is_media(self) -> bool:
@@ -453,15 +475,36 @@ class Delivery(models.Model):
     state = models.CharField(max_length=12, choices=constants.DELIVERY_STATES, default="preparing", db_index=True)
     carrier = models.CharField(max_length=60, blank=True)
     tracking = models.CharField(max_length=80, blank=True)
+    tracking_url = models.URLField(max_length=500, blank=True)   # the carrier's page of this parcel, checked by progress.tracking_link
     shipped_at = models.DateTimeField(null=True, blank=True)
     delivered_at = models.DateTimeField(null=True, blank=True)
     return_requested_at = models.DateTimeField(null=True, blank=True)
     return_reason = models.CharField(max_length=300, blank=True)
     returned_at = models.DateTimeField(null=True, blank=True)
+    # What the buyer was told (progress.py): when something last happened,
+    # and up to when their app has shown it.
+    news_at = models.DateTimeField(null=True, blank=True, editable=False)
+    seen_at = models.DateTimeField(null=True, blank=True, editable=False)
+    reminded_at = models.DateTimeField(null=True, blank=True, editable=False)   # when the seller last was, to send it (selling.py)
 
     @property
     def address(self) -> str:
-        return f"{self.name}, {self.street}, {self.postcode} {self.city}, {self.country}"
+        """Empty for goods that were bought without the basket, which asks for it."""
+        return ", ".join(part for part in (self.name, self.street, f"{self.postcode} {self.city}".strip(), self.country) if part)
+
+    @property
+    def tracking_host(self) -> str:
+        """Where the tracking link leads, for whoever is about to follow it."""
+        return (urlsplit(self.tracking_url).hostname or "").removeprefix("www.")
+
+    @property
+    def cancelled(self) -> bool:
+        """The money went back before the parcel was sent."""
+        return self.state == "preparing" and self.order.revoked
+
+    @property
+    def has_news(self) -> bool:
+        return self.news_at is not None and (self.seen_at is None or self.news_at > self.seen_at)
 
     @property
     def may_return(self) -> bool:

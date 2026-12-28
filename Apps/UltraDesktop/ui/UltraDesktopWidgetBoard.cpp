@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.16.0 - the clock card draws the framework's clock designs (GaugeClockDesign), with or without
+//                  the seconds
 // Version: 0.15.0 - the radio card (AddRadio, FillRadio): the stations of a country or a language, or found
 //                  by name, played on the card; news feeds of every country, chosen by its part of
 //                  the world or by language
@@ -42,8 +44,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWidgetBoard.h"
-#include "UltraDesktopClockFace.h"
-#include "UltraDesktopClockPanel.h"   // TodayInWords
+#include "UltraDesktopToolbarClock.h"   // TodayInWords
 #include "UltraDesktopCountries.h"
 #include "UltraDesktopCurrencies.h"
 #include "UltraDesktopNewsSources.h"
@@ -1029,12 +1030,23 @@ void UltraDesktopWidgetBoard::ShowClockMenu(const std::string& id) {
     menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.ClockMenu", 0, 0, 220, 0);
     menu_->SetMenuType(MenuType::PopupMenu);
     menu_->AddItem(MenuItemData::Header(KindTitle(widget->kind)));
-    for (const auto& [design, name] : ClockDesigns()) {
+    for (const GaugeClockDesign design : GetGaugeClockDesigns()) {
         // The menu stays open, so the designs can be looked at one after the other.
-        menu_->AddItem(MenuItemData::Radio(name, 1, design == widget->display, [this, id, design = design]() {
-            Later([this, id, design]() { SetDisplay(id, design); });
+        const std::string name = GetGaugeClockDesignId(design);
+        menu_->AddItem(MenuItemData::Radio(GetGaugeClockDesignName(design), 1, name == widget->display, [this, id, name]() {
+            Later([this, id, name]() { SetDisplay(id, name); });
         }));
     }
+    menu_->AddItem(MenuItemData::Separator());
+    menu_->AddItem(MenuItemData::Checkbox(Tr("Show the seconds"), widget->seconds, [this, id](bool on) {
+        Later([this, id, on]() {
+            DesktopWidget* clock = settings_.widgets.FindWidget(id);
+            if (!clock || clock->seconds == on) return;
+            clock->seconds = on;
+            if (hooks_.save) hooks_.save();
+            Sync();
+        });
+    }));
     const Rect2Df at = found->second.change->GetBoundsInWindow();
     PopupElementSettings popup;
     menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
@@ -1772,7 +1784,7 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
         signature << settings_.widgets.units << '|' << (air != nullptr);
         if (air) signature << air->ok << air->time << air->error << air->europeanAqi << air->usAqi;
     } else {
-        signature << widget.display << '|' << TodayInWords();   // the clock's design and date line
+        signature << widget.display << '|' << widget.seconds << '|' << TodayInWords();   // the clock's design and date line
     }
     if (!force && signature.str() == view.signature) return false;
     view.signature = signature.str();
@@ -2472,19 +2484,19 @@ void UltraDesktopWidgetBoard::FillClock(const DesktopWidget& widget, CardView& v
     const PanelPalette& colors = PanelColors();
     const std::string id = view.data->GetIdentifier();
     view.card->SetSubtitle(TodayInWords());
-    std::shared_ptr<UltraCanvasUIElement> face;
-    if (widget.display == "classic") {
-        auto gauge = CreateGaugeDiagramElement(id + ".Face", 0, 0, view.inner, 200);
-        gauge->SetMode(GaugeMode::AnalogClock);
-        gauge->SetBackgroundColor(colors.panel);
-        gauge->SetTextColor(colors.text);
-        gauge->SetClockHandColor(colors.text);
-        gauge->SetClockTickColor(colors.muted);
-        gauge->SetShowLabels(true);
-        face = gauge;
-    } else {
-        face = std::make_shared<ClockFace>(id + ".Face", widget.display, view.inner, 200);
-    }
+    auto face = CreateGaugeDiagramElement(id + ".Face", 0, 0, view.inner, 200);
+    face->SetMode(GaugeMode::AnalogClock);
+    GaugeClockDesign design = GaugeClockDesign::Classic;
+    GetGaugeClockDesignById(widget.display, design);
+    face->SetClockDesign(design);
+    face->SetClockSeconds(widget.seconds);
+    face->SetBackgroundColor(colors.panel);
+    face->SetTextColor(colors.text);
+    face->SetClockHandColor(colors.text);
+    face->SetClockTickColor(colors.muted);
+    face->SetTrackColor(colors.row);
+    face->SetGaugeColor(colors.link);
+    face->SetShowLabels(true);
     if (widget.height > 0) {
         // The face fills the card's height, as large as it is made.
         face->SetElementSize(CSSLayout::Dimension::Px(view.inner), CSSLayout::Dimension::Px(120));

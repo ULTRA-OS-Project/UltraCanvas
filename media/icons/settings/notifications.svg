@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UOS-Settings, page tree: Notifications, a bell. A white glyph on a coloured tile, for either look. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f7655f"/><stop offset="1" stop-color="#cf2f38"/></linearGradient></defs>
+  <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#g)"/>
+  <path fill="#ffffff" d="M12 4.9c-2.7 0-4.7 2-4.7 4.7v2.7c0 .7-.3 1.4-.8 1.9l-.7.7c-.5.5-.1 1.4.6 1.4h11.2c.7 0 1.1-.9.6-1.4l-.7-.7c-.5-.5-.8-1.2-.8-1.9V9.6c0-2.7-2-4.7-4.7-4.7z"/><path fill="#ffffff" d="M10 17.3h4c0 1.1-.9 1.9-2 1.9s-2-.8-2-1.9z"/>
+</svg>

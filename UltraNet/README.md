@@ -166,6 +166,9 @@ App / Module (UltraCanvas, UltraAI, IODeviceManager, ...)
   WebSockets / async requests.
 * `UltraNetResult` for every blocking operation — explicit error
   code, message, HTTP status, processing time.
+  `UltraNet_ResultText(result)` (`UltraNet/UltraNetResultText.h`,
+  header-only) is the failure in the person's language beside the English
+  one, with the server's own refusal word for word.
 * Sync **and** async variants for HTTP requests; cancellation via
   `UltraNet_CancelRequest(handle)`.
 * Protocol additions are **plugin-only** — the core binary doesn't

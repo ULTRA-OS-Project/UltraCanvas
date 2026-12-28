@@ -243,6 +243,13 @@ int main() {
     Check(b.Text("MV_CaptionTitle") == "photo1.ppm" && b.Text("MV_CaptionDetail") == "2 / 4",
           "the caption: the file's name over its number");
 
+    const auto points = [&viewer](const char* id) {
+        return dynamic_cast<UltraCanvasLabel*>(viewer->FindChildById(id))->GetStyle().fontStyle.fontSize;
+    };
+    Check(std::abs(points("MV_CaptionTitle") - UltraCanvasTheme::Current().FontSize(ThemeTextRole::Caption)) < 0.01 &&
+          std::abs(points("MV_CaptionDetail") - UltraCanvasTheme::Current().FontSize(ThemeTextRole::Small)) < 0.01,
+          "in the theme's text sizes");
+
     std::cout << "\nThe caption\n";
     viewer->SetCaptionProvider([](size_t i) {
         return UltraCanvasMediaViewer::Caption{ "Day " + std::to_string(i), i == 2 ? "" : "16:42" };
@@ -303,6 +310,27 @@ int main() {
         bool saveAs = false;
         for (const MenuItemData& item : menu->GetItems()) saveAs = saveAs || item.label == "Save as\xE2\x80\xA6";
         Check(saveAs, "and Save as");
+        const auto fit = [&b] {
+            UltraCanvasMenu* open = b.Menu();
+            if (open)
+                for (const MenuItemData& item : open->GetItems())
+                    if (item.label == "Fit to screen") return true;
+            return false;
+        };
+        Check(!fit(), "a picture that fits already is not offered to be fitted");
+        menu->CloseMenu();
+        b.Frame();
+        viewer->ZoomIn();
+        b.Tap(b.Middle("MV_More"));
+        menu = b.Menu();
+        Check(menu && fit(), "an enlarged one is");
+        for (const MenuItemData& item : menu ? menu->GetItems() : std::vector<MenuItemData>())
+            if (item.label == "Fit to screen") {
+                const auto chosen = item.onClick;
+                chosen();
+                break;
+            }
+        Check(b.Surface().IsAutoFit(), "and choosing it fits the picture");
         if (slideshow >= 0) menu->GetItems()[slideshow].onClick();
         menu->CloseMenu();
         b.Frame();

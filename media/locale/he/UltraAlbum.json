@@ -25,6 +25,7 @@
   "Choose more": "בחירת עוד",
   "Choose photos": "בחירת תמונות",
   "Days": "ימים",
+  "Favourite": "מועדף",
   "No access to your photos": "אין גישה לתמונות שלך",
   "No photos here": "אין כאן תמונות",
   "No photos yet": "אין עדיין תמונות",
@@ -33,10 +34,18 @@
   "Reading your photos": "קריאת התמונות שלך",
   "See your photos here": "התמונות שלך במקום אחד",
   "Select": "בחירה",
+  "Select at most 1 photo at a time.": {
+    "one": "אפשר לבחור עד תמונה {n} בכל פעם.",
+    "two": "אפשר לבחור עד {n} תמונות בכל פעם.",
+    "many": "אפשר לבחור עד {n} תמונות בכל פעם.",
+    "other": "אפשר לבחור עד {n} תמונות בכל פעם."
+  },
+  "That did not work for the selected photos.": "הפעולה לא הצליחה עבור התמונות שנבחרו.",
   "The photos and videos you take appear here.": "התמונות והסרטונים שיצולמו יופיעו כאן.",
   "This photo cannot be opened. Its file may be gone.": "אי אפשר לפתוח את התמונה הזאת. ייתכן שהקובץ שלה כבר לא קיים.",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum עדיין לא יכול לקרוא את התמונות במכשיר הזה.",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "ל־UltraAlbum אין הרשאה לקרוא את התמונות והסרטונים במכשיר הזה, ולכן אין מה להציג.",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum מציג את התמונות והסרטונים שבמכשיר הזה. הם נשארים בו: שום דבר לא מועלה.",
+  "Unfavourite": "הסרה מהמועדפים",
   "You have not chosen any photos for UltraAlbum.": "לא בחרת תמונות עבור UltraAlbum."
 }

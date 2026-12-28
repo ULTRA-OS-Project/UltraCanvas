@@ -14,6 +14,7 @@
 //     - Reserve the full label room above and below the ring for radial labels.
 //       They run straight up and down there, so half the room clipped them.
 #include "Plugins/Charts/UltraCanvasChordChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 
 #include <algorithm>
 #include <cmath>
@@ -510,13 +511,8 @@ namespace UltraCanvas {
 
     std::string UltraCanvasChordChart::FormatValue(double v) const {
         if (valueFormatter) return valueFormatter(v);
-        char buf[48];
-        if (std::floor(v) == v && std::fabs(v) < 1e12) {
-            std::snprintf(buf, sizeof(buf), "%.0f", v);
-        } else {
-            std::snprintf(buf, sizeof(buf), "%g", v);
-        }
-        return std::string(buf);
+        if (std::floor(v) == v && std::fabs(v) < 1e12) return ChartNumber(v, 0);
+        return ChartNumberShort(v);
     }
 
     std::string UltraCanvasChordChart::BuildCategoryTooltip(size_t index) const {
@@ -535,10 +531,7 @@ namespace UltraCanvas {
         text += "\nOutgoing: " + FormatValue(outgoing);
         text += "\nIncoming: " + FormatValue(incoming);
         if (cachedGrandTotal > 0.0) {
-            char buf[32];
-            std::snprintf(buf, sizeof(buf), "%.1f%%",
-                          cat.totalValue / cachedGrandTotal * 100.0);
-            text += "\nShare: " + std::string(buf);
+            text += "\nShare: " + ChartNumber(cat.totalValue / cachedGrandTotal * 100.0, 1) + "%";
         }
         return text;
     }

@@ -412,10 +412,10 @@ int main() {
         TEST("...and again", twice.ok && twice.data == big);
     }
     {
-        const std::vector<uint8_t> small = Pattern(10 * 1024, 6);
-        clipboard->SetImage(small, "image/png");
+        const std::vector<uint8_t> smallOne = Pattern(10 * 1024, 6);
+        clipboard->SetImage(smallOne, "image/png");
         const Fetched pasted = FetchWhilePumping(app, "image/png");
-        TEST("a 10 KB picture is pasted in one piece", pasted.ok && !pasted.inPieces && pasted.data == small);
+        TEST("a 10 KB picture is pasted in one piece", pasted.ok && !pasted.inPieces && pasted.data == smallOne);
     }
     {
         // Another program takes the clipboard and goes; its notice that we

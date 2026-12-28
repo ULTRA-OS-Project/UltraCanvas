@@ -12,6 +12,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasSpecificChartElements.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <cmath>
 #include <algorithm>
 #include <cstdio>
@@ -547,11 +548,9 @@ namespace UltraCanvas {
                                                               double slope, double intercept) {
         double r = GetCorrelationCoefficient();
 
-        char equation[96];
-        std::snprintf(equation, sizeof(equation), "y = %.4gx %c %.4g",
-                      slope, intercept < 0.0 ? '-' : '+', std::fabs(intercept));
-        char correlation[64];
-        std::snprintf(correlation, sizeof(correlation), "r = %.3f   r² = %.3f", r, r * r);
+        const std::string equation = "y = " + ChartNumberShort(slope, 4) + (intercept < 0.0 ? "x - " : "x + ") +
+                                     ChartNumberShort(std::fabs(intercept), 4);
+        const std::string correlation = "r = " + ChartNumber(r, 3) + "   r² = " + ChartNumber(r * r, 3);
 
         ctx->SetFontSize(correlationInfoFontSize);
         ctx->SetTextPaint(correlationInfoColor);

@@ -209,7 +209,7 @@ Each command below goes to every phone window, not only the one on screen.
 
   ```xml
   <activity android:name="org.ultraos.ultracanvas.UltraCanvasActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density">
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode|fontScale">
   ```
 
   Without that attribute Android destroys and recreates the NativeActivity on
@@ -228,7 +228,7 @@ and an `InputConnection` for the IME). Declare it in the manifest
 
 ```xml
 <activity android:name="org.ultraos.ultracanvas.UltraCanvasActivity"
-          android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density">
+          android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode|fontScale">
     <meta-data android:name="android.app.lib_name" android:value="YourAppLib"/>
 </activity>
 ```

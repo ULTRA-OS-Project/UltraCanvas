@@ -20,6 +20,7 @@ from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 from django.core.exceptions import ValidationError
 
+from ..billing import payouts
 from ..news.models import Post as NewsPost
 from ..store import constants
 from ..store.models import App, Package, Publisher, Release, Screenshot, TermsVersion
@@ -230,6 +231,12 @@ class PublisherProfileForm(forms.ModelForm):
         if not owner:
             for name in self.PAYOUT_FIELDS:
                 del self.fields[name]
+
+    def save(self, commit: bool = True, by=None) -> Publisher:
+        """Through payouts.save_details, so that where the money goes cannot
+        change without its owner being told."""
+        publisher = super().save(commit=False)
+        return payouts.save_details(publisher, list(self.fields), by) if commit else publisher
 
 
 class VatRateForm(forms.Form):
