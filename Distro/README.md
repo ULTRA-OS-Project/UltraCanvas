@@ -158,6 +158,8 @@ starts the image in a virtual machine and waits for the desktop;
 `--entry install` waits for the installer, `--disk <file>` gives the machine a
 disk to install on, and without an image it starts from that disk. It keeps
 pictures of the screen and the journal's warnings.
+Without KVM it emulates an Ivy Bridge processor, and slowly: 5 minutes to the
+desktop, 25 for an installation.
 
 `.github/workflows/distro.yml` runs the first two on every change of `Distro/`.
 The suite's packages, the session and the image take hours; it makes and tests

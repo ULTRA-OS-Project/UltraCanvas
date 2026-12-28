@@ -179,9 +179,14 @@ derivatives and its logo terms apply.
 
 Where it stands (2026-12-28): 1 to 5 are done for x86_64, except the
 repository's address and its signing key, which their owner has to provide. Of
-6, everything a virtual machine shows is tested: @TESTED@.
+6, this ran in a virtual machine: the start of the image with BIOS and with
+UEFI and Secure Boot, up to the desktop and up to the installer; an
+installation onto an empty disk with each of the two (the one with UEFI from an
+earlier image, with a stand-in for the desktop); the first start from that
+disk; and, on the system installed with BIOS, sign-in, lock and unlock.
 **No real computer has run it yet**: graphics of Intel, AMD and NVIDIA, Wi-Fi,
-sound and suspend are open, and so is an update from the repository.
+sound and suspend are open. So are an update from the repository, an encrypted
+disk, and an installation next to another system.
 
 **Phase 2 - generic arm64 ISO.** The same recipe for arm64, booted in a
 virtual machine. Nearly free once phase 1 exists; it gives CI an ARM target
