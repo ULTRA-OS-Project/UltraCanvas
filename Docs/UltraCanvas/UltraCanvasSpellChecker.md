@@ -282,12 +282,14 @@ stays marked, for the user to choose. The correction must be
 - closer to what was typed than any other suggestion, by the way typing goes
   wrong: a missing apostrophe or accent (0.25), two neighbouring letters
   swapped or a doubled letter typed once (0.5), another letter wrong, missing
-  or extra (1; 1.5 for the first one). Of several as close the only common
-  word among them is taken, and from five letters on else the only one with the
-  letters that were typed;
-- not a rare word where a common one is nearly as close: `fiter` may be *fitter*
-  or *filter*. Only the typed letters in another order weigh more than a common
-  word with a wrong one (German `Schritf`: *Schrift*, not *Schritt*);
+  or extra (1; 1.5 for the first one). Of several as close the one that is far
+  more common is taken - five times as far up the list of common words, or the
+  only one in it - and where none is in it, from five letters on, the only one
+  with the letters that were typed;
+- not a word where a far more common one is nearly as close: `fiter` may be
+  *fitter* or *filter*. The typed letters in another order weigh more than that
+  if they make a common word (`thye`: *they*, not *the*) or the other word has a
+  wrong letter (German `Schritf`: *Schrift*, not *Schritt*);
 - the first suggestion of the dictionary, or closer by far than that one;
 - no further away than `maximumDistance` - unless it has the typed letters in
   another order over up to four places, in a word of six letters or more, and
@@ -301,7 +303,7 @@ stays marked, for the user to choose. The correction must be
 |---|---|---|
 | `teh`, `recieve`, `fitler`, `fliter` | `the`, `receive`, `filter` | letters swapped |
 | `dymanic`, `envorinment` | `dynamic`, `environment` | the same letters, mixed up |
-| `glas` | `glass` | the common word, not *gals* |
+| `glas`, `wierd` | `glass`, `weird` | the far more common word, not *gals* or *wired* |
 | `dont`; German `fuer` | `don't`; `für` | apostrophe, accent |
 | `adress`, `begining` | `address`, `beginning` | a doubled letter typed once |
 | `mor eintelligent`, `t he`, `ofthe` | `more intelligent`, `the`, `of the` | the space in the wrong place |
@@ -347,7 +349,7 @@ common the words are, and replaced only when the repair is a thousand times
 likelier, and clearly likelier than any other. Two words must become of one that
 is no word itself, both of them common ones.
 
-That takes a list of the 3000 most common words of the language, which 27
+That takes a list of the most common words of the language, which 27
 languages have: Bulgarian, Catalan, Croatian, Czech, Danish, Dutch, English,
 Estonian, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian,
 Norwegian, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish,
@@ -376,9 +378,10 @@ The menu of a misspelled word offers these as well, whether or not correcting is
 on: *more intelligent* is the first entry at `mor` and at `eintelligent`, and
 replaces both.
 
-The lists are `UltraCanvas/core/SpellCheckCommonWords.cpp` (700 KB), written by
-`scripts/generate_common_words.py` from any large text of the language; the rules
-are `UltraCanvas/core/SpellCheckSpacing.cpp`.
+The lists are `UltraCanvas/core/SpellCheckCommonWords.cpp` (1.2 MB), written by
+`scripts/generate_common_words.py` from any large text of the language. They have
+5000 words each; a misplaced space is weighed by the first 3000, by the rules in
+`UltraCanvas/core/SpellCheckSpacing.cpp`.
 
 ### The replacement list
 

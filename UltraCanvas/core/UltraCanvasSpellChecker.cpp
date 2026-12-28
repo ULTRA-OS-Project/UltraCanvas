@@ -1,7 +1,8 @@
 // core/UltraCanvasSpellChecker.cpp
 // Implementation of the cross-platform spell checking service
 // Version: 1.10.0 - the same letters in another order are one slip ("fliter": "filter", "dymanic":
-//                  "dynamic"); between two as close the common word is meant
+//                  "dynamic"); between two as close the far more common word is meant ("wierd":
+//                  "weird")
 // Version: 1.9.1 - a new text's words are not judged by the check of the text it replaced; the
 //                  neighbours of a misspelled word are found without counting through the text
 // Version: 1.9.0 - a space in the wrong place (SpellCheckSpacing.h): two words corrected together,
@@ -22,7 +23,7 @@
 //                  (UltraCanvasDataFolder.h): Application Support on macOS, with the
 //                  folder an earlier version left in ~/.local/share moved there once
 // Version: 1.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpellChecker.h"
@@ -743,9 +744,17 @@ double CorrectionDistance(const std::string& typed, const std::string& correctio
 
 static std::string WithFirstLetter(const std::string& word, uint32_t (*change)(uint32_t));
 
-// Among the most common words of its language, at the start of a sentence too.
-static bool IsCommonWord(const SpellCheckSpacing::CommonWords& commonWords, const std::string& word) {
-    return commonWords.GetRank(WithFirstLetter(word, LowerCodepoint)) != 0;
+// 1 for the most common word of its language, 0 for one that is not among
+// them; at the start of a sentence too.
+static int CommonRank(const SpellCheckSpacing::CommonWords& commonWords, const std::string& word) {
+    return commonWords.GetRank(WithFirstLetter(word, LowerCodepoint));
+}
+
+// Whether the word with `rank` is written several times as often as the one
+// with `otherRank`: a word twice as far down the list is about half as common.
+static bool IsFarMoreCommon(int rank, int otherRank) {
+    constexpr int kTimes = 5;
+    return rank != 0 && (otherRank == 0 || rank * kTimes <= otherRank);
 }
 
 // The most places a letter is moved by, for the fingers to have mixed up the
@@ -789,7 +798,9 @@ void SortByCloseness(const std::string& typed, std::vector<std::string>& suggest
     constexpr double kTakenApart = 1.0;
     constexpr double kMixedUp = 1.0;     // the same letters in another order, at most
     constexpr double kSameLetters = 0.1;
-    constexpr double kCommon = 0.3;
+    constexpr double kCommon = 0.3;      // one of the kCommonWords most common ones
+    constexpr double kLessCommon = 0.2;  // another one of the list
+    constexpr int kCommonWords = 3000;
     const SpellCheckSpacing::CommonWords& commonWords = SpellCheckSpacing::CommonWords::ForLanguage(languageCode);
 
     const auto joints = [](const std::string& text) {
@@ -806,7 +817,9 @@ void SortByCloseness(const std::string& typed, std::vector<std::string>& suggest
             if (places <= kMixedUpPlaces) distance = std::min(distance, kMixedUp);
             distance -= kSameLetters;
         }
-        if (IsCommonWord(commonWords, suggestion)) distance -= kCommon;
+        if (const int rank = CommonRank(commonWords, suggestion); rank != 0) {
+            distance -= rank <= kCommonWords ? kCommon : kLessCommon;
+        }
         const long rank = std::lround(distance * 1000.0);
         ranked.emplace_back(rank, std::move(suggestion));
     }
@@ -1660,7 +1673,7 @@ std::string UltraCanvasSpellChecker::LookUpCorrection(const std::string& word) c
         std::string text;
         double distance = 0.0;
         size_t mixedUp = 0;        // the same letters, in another order over this many places
-        bool isCommon = false;
+        int rank = 0;              // how common it is: 1 for the most common word, 0 for none of them
         bool isFirst = false;      // the dictionary's own first choice
         bool isOrdinary = false;   // for a capitalised word: the dictionary has it in lower case, no name
     };
@@ -1702,8 +1715,8 @@ std::string UltraCanvasSpellChecker::LookUpCorrection(const std::string& word) c
                 known->isFirst = known->isFirst || isFirst;
                 known->isOrdinary = known->isOrdinary || isOrdinary;
             } else {
-                const bool isCommon = IsCommonWord(commonWords, candidate);
-                candidates.push_back({ candidate, distance, MixedUpLetters(word, candidate), isCommon, isFirst, isOrdinary });
+                candidates.push_back({ candidate, distance, MixedUpLetters(word, candidate),
+                                       CommonRank(commonWords, candidate), isFirst, isOrdinary });
             }
             // One with another first letter ("dress" for "adress") does not
             // count as the dictionary's choice.
@@ -1734,27 +1747,37 @@ std::string UltraCanvasSpellChecker::LookUpCorrection(const std::string& word) c
 
     double bestDistance = candidates.front().distance;
     for (const Candidate& candidate : candidates) bestDistance = std::min(bestDistance, candidate.distance);
-    // Of several as close, the one that is a common word is meant; are none of
-    // them common, the one with the letters that were typed: "fliter" is
-    // "filter" before it is "flitter". Not in a short word, though: "alot" is
-    // neither "alto" nor "allot", and the dictionary has "a lot" before both.
-    const Candidate* chosen = nullptr;
-    size_t closest = 0;
-    size_t common = 0;
-    size_t sameLetters = 0;
-    bool isFirstAmongThem = false;
+    std::vector<const Candidate*> closest;
     for (const Candidate& candidate : candidates) {
-        if (candidate.distance > bestDistance) continue;
-        ++closest;
-        common += candidate.isCommon ? 1 : 0;
-        sameLetters += candidate.mixedUp > 0 && length >= kShortLength ? 1 : 0;
-        isFirstAmongThem = isFirstAmongThem || candidate.isFirst;
+        if (candidate.distance <= bestDistance) closest.push_back(&candidate);
     }
-    if (closest > 1 && common != 1 && (common > 1 || sameLetters != 1)) return std::string();
-    if (closest > 1 && length < kShortLength && !isFirstAmongThem) return std::string();
-    for (const Candidate& candidate : candidates) {
-        if (candidate.distance > bestDistance) continue;
-        if (closest == 1 || (common == 1 ? candidate.isCommon : candidate.mixedUp > 0)) chosen = &candidate;
+    // Of several as close, the one that is far more common than the others is
+    // meant: "wierd" is "weird" before it is "wired". Are none of them common,
+    // it is the one with the letters that were typed. Not in a short word,
+    // though: "alot" is neither "alto" nor "allot", and the dictionary has
+    // "a lot" before both.
+    const Candidate* chosen = closest.front();
+    if (closest.size() > 1) {
+        const auto isAlone = [&closest](const Candidate* one, auto&& isBefore) {
+            return std::all_of(closest.begin(), closest.end(),
+                               [&](const Candidate* other) { return other == one || isBefore(*one, *other); });
+        };
+        const bool anyCommon = std::any_of(closest.begin(), closest.end(),
+                                           [](const Candidate* candidate) { return candidate->rank != 0; });
+        const auto found = std::find_if(closest.begin(), closest.end(), [&](const Candidate* candidate) {
+            if (anyCommon) {
+                return isAlone(candidate, [](const Candidate& one, const Candidate& other) {
+                    return IsFarMoreCommon(one.rank, other.rank);
+                });
+            }
+            return length >= kShortLength && candidate->mixedUp > 0 &&
+                   isAlone(candidate, [](const Candidate&, const Candidate& other) { return other.mixedUp == 0; });
+        });
+        if (found == closest.end()) return std::string();
+        const bool isFirstAmongThem = std::any_of(closest.begin(), closest.end(),
+                                                  [](const Candidate* candidate) { return candidate->isFirst; });
+        if (length < kShortLength && !isFirstAmongThem) return std::string();
+        chosen = *found;
     }
 
     double nextDistance = 1000.0;   // the closest of the others
@@ -1763,22 +1786,24 @@ std::string UltraCanvasSpellChecker::LookUpCorrection(const std::string& word) c
         nextDistance = std::min(nextDistance, candidate.distance);
         // "fiter" is one slip from "fitter" and little more from "filter",
         // which is the word people write. But the very letters that were typed
-        // say more than how common a word with another one is: German "Schritf"
-        // is "Schrift", not "Schritt".
-        if (!candidate.isCommon || chosen->isCommon || candidate.distance > bestDistance + kMargin) continue;
-        const bool isOtherLetter = CountCodepoints(candidate.text) == length;
-        if (!(chosen->mixedUp > 0 && isOtherLetter && length >= kMixedUpLength)) return std::string();
+        // say more than that where they make a common word too - "thye" is
+        // "they", not "the" - or the other one has a wrong letter: German
+        // "Schritf" is "Schrift", not "Schritt".
+        if (!IsFarMoreCommon(candidate.rank, chosen->rank) || candidate.distance > bestDistance + kMargin) continue;
+        const bool isWrongLetter = length >= kMixedUpLength && CountCodepoints(candidate.text) == length;
+        if (chosen->mixedUp > 0 && (chosen->rank != 0 || isWrongLetter)) continue;
+        return std::string();
     }
     const std::string& best = chosen->text;
     const double ahead = nextDistance - bestDistance;
     // Capitals alone say little: "wiederrum" is "wiederum" with a slip, not
     // the noun the German dictionary makes up for it.
     const bool addsCapital = !capitalised && StartsWithCapital(best);
-    if (addsCapital && (closest > 1 || ahead < kMargin)) return std::string();
+    if (addsCapital && (closest.size() > 1 || ahead < kMargin)) return std::string();
     // The dictionary's first choice, or one so much closer that its order
     // does not matter: it has "final" before "finally" for "finaly".
     const bool clearlyCloser = length >= kShortLength && bestDistance <= kDoubtful && ahead >= kMargin;
-    if (closest == 1 && !chosen->isFirst && bestDistance > kSameLetters && !clearlyCloser) return std::string();
+    if (closest.size() == 1 && !chosen->isFirst && bestDistance > kSameLetters && !clearlyCloser) return std::string();
 
     const size_t bestLength = CountCodepoints(best);
     double limit = options.maximumDistance;

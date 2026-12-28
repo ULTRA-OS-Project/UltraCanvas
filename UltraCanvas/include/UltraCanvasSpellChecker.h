@@ -16,7 +16,7 @@
 // Version: 1.3.0 - SpellCheckStyle::FromTheme: the marks from the theme (danger, the accent)
 // Version: 1.2.0 - automatic language detection (DetectLanguage, SpellLanguageDetectionOptions)
 // Version: 1.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -162,10 +162,10 @@ struct SpellLanguageGuess {
 // "No doubt" is decided by SpellCheckText::CorrectionDistance: no other
 // suggestion is as close as the correction, the dictionary puts it first (or
 // it is closer by far), and it is within maximumDistance of what was typed.
-// Are several as close, the only common word among them is meant, else the only
-// one with the letters that were typed: "fliter" is "filter", not "flitter". A
-// rare word is left to the user where a common one is nearly as close
-// ("fiter"). The typed letters in another order over up to four places are one
+// Are several as close, the one that is far more common is meant ("wierd":
+// "weird", not "wired"), or where none of them is common the only one with the
+// letters that were typed. A rare word is left to the user where a common one is
+// nearly as close ("fiter"). The typed letters in another order over up to four places are one
 // slip: "dymanic" becomes "dynamic".
 // Words of up to four letters, capitalised ones (a name, more often than not)
 // and those that may be two words run together get half a point at most, so

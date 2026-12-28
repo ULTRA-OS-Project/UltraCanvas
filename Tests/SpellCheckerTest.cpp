@@ -11,7 +11,7 @@
 // Version: 1.2.0 - error rebasing across edits, language detection; the newest-job
 //                  check runs against a gated backend, so it no longer depends on timing
 // Version: 1.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 //
 // Framework-independent: builds straight from the spell sources, with the WASM
@@ -1232,6 +1232,7 @@ int main() {
         { "adress", { "dress", "address", "a dress", "cadres" } },
         { "finaly", { "final", "finally", "finale", "final y" } },
         { "wierd", { "weird", "wired", "wider" } },
+        { "Wierd", { "Weird", "Wired", "Wider" } },
         { "alot", { "a lot", "alto", "allot", "slot" } },
         { "wich", { "winch", "witch", "which", "wish" } },
         { "async", { "sync", "a sync" } },
@@ -1257,6 +1258,8 @@ int main() {
         { "coruse", { "course", "crouse", "ceruse" } },
         { "Marnis", { "Marsin", "Martins" } },
         { "wedling", { "welding", "wedding" } },
+        { "thye", { "the", "thy", "they" } },
+        { "thinh", { "thin", "think", "thing" } },
     };
     {
         // A dictionary that answers for one half of a hyphenated word.
@@ -1327,6 +1330,7 @@ int main() {
 
         TEST("The same letters in another order", correction("fitler") == "filter" && correction("coruse") == "course");
         TEST("Of two as close, the common word", correction("glas") == "glass");
+        TEST("Also one that is not among the most common", correction("wierd") == "weird" && correction("Wierd") == "Weird");
         TEST("Or the one with the letters that were typed",
              correction("fliter") == "filter" && correction("Fliter") == "Filter");
         TEST("Letters mixed up over a few places",
@@ -1334,9 +1338,10 @@ int main() {
              correction("procotol") == "protocol");
         TEST("But a name is not made into another", correction("Marnis").empty());
         TEST("A common word nearly as close leaves it to the user", correction("fiter").empty());
-        TEST("Not where the letters are the very same", correction("wedling") == "welding");
+        TEST("Not where the letters are the very same",
+             correction("wedling") == "welding" && correction("thye") == "they");
 
-        TEST("Two equally good ones: neither", correction("wierd").empty());
+        TEST("Two equally good ones, both common: neither", correction("thinh").empty());
         TEST("Two words are not joined into another", correction("alot").empty());
         TEST("Short words with many neighbours are left", correction("wich").empty());
         TEST("Technical words are left", correction("async").empty() && correction("frontend").empty());
