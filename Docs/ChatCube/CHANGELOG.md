@@ -1,3 +1,10 @@
+#### 2026-12-28 *0.1.87*
+- **ChatCube for Android can be downloaded from the GitHub releases**, without
+  signing in, and a newer version installs over the old one and keeps its
+  data. A test build installed before has to be uninstalled once, which removes its chats from the phone.
+- **Android: the System look follows the phone's dark mode**, and the texts that
+  take the theme's size follow the text size set in the phone's settings.
+
 #### 2026-12-28 *0.1.86*
 - **Logging a lost device out says when its e-mail could not be sent.** *Log out
   now* and *Ask to be let back in* (*Settings > Networks > Devices*) said that a

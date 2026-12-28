@@ -1,3 +1,46 @@
+#### 2026-12-28 *0.9.792*
+- **Album widget: a scroll that never waits for a picture**
+  (`AlbumConfig::decodeInBackground`, off by default). Tiles are decoded on
+  worker threads to the screen's own pixels, the ones a scroll reaches next
+  beforehand, and copied instead of resampled. A thumbnail made for a tile far
+  out of view no longer repaints the album.
+- **New `UltraCanvasPictureDecodeQueue`**: that background decoding for any
+  view that scrolls through pictures.
+- **The photo library shares, deletes and marks favourites**
+  (`UltraCanvasPhotoLibrary::Perform`, `CanPerform`), on Android.
+- **Media viewer, phone layout: "Fit to screen"** in the menu, only while the
+  picture is enlarged or reduced (`IsZoomedToFit()`).
+- **Android: a frame reaches the screen with less work**, the copy no longer
+  checking each pixel for the log.
+- **Android apps built from `main` are signed with one fixed key**, so a new
+  version installs over the old one instead of asking to uninstall it first.
+  The key is kept in two repository secrets and never reaches a pull request;
+  `scripts/android-make-signing-key.sh` makes it. Until the secrets are set
+  every build is signed with a key of its own, as before.
+- **Each GitHub release carries UltraAlbum, ChatCube and MobilePC for
+  Android** (`<App>-Android-arm64.apk`), once the signing key is set.
+- **An app can be registered with Google's developer verification**: an
+  `adi-registration.properties` beside its manifest goes into the APK, where
+  Google looks for it. The packaging README says what to do and what an
+  account needs.
+- **Donut chart: the number in the middle no longer vanishes** where the
+  system has a wider font in place of Arial (Linux without the Liberation
+  fonts). A number a little too wide for the hole is drawn smaller, down to
+  three quarters of its size.
+- **Android: an application follows the phone's dark mode and text size**
+  (Settings, Display, Font size), at its start and when they are switched, as
+  it did on the desktops and on iOS. An app with a manifest of its own adds
+  `uiMode|fontScale` to `configChanges`; without them Android restarts it.
+- **The media viewer's phone layout uses the theme's text sizes.** Its header,
+  menu and bar were a third too large: sizes meant as screen units were taken
+  as points.
+- **The album widget's grid fills its width.** The rest of dividing it by the
+  columns was left empty at the right edge, up to six pixels with seven.
+- **Album widget: one item per row can show each picture whole**
+  (`AlbumConfig::wholeAtOnePerRow`), and a thumbnail drawn larger than it was
+  made for asks for a sharper one (`AlbumItem::thumbnailSide`,
+  `onSharperThumbnailNeeded`).
+
 #### 2026-12-28 *0.9.791*
 - **A Base64 text cut short could end the application.** `Base64Decode` threw
   for two or three characters ending in `=` - `i==` as the picture of an
