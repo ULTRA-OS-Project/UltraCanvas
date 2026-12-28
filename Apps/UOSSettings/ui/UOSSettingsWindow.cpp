@@ -1,6 +1,8 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.37.0 - Desktop: a screen's size in inches and its DPI beside its resolution, which is the
+//                  monitor's own also where the system enlarges everything
 // Version: 0.36.0 - Desktop: a screen is called by the monitor's name ("DELL U2720Q"), a laptop's own
 //                  by the laptop's, in the picture of the screens and over the chosen one's settings
 // Version: 0.35.1 - Desktop: no wallpaper size to choose while a round Earth is shown, always whole
@@ -274,6 +276,24 @@ namespace {
         }
         const std::string& name = screen.model.empty() ? screen.name : screen.model;
         return {name, name};
+    }
+
+    // "27″, 3840 × 2160, 163 DPI"; the resolution alone where the monitor
+    // does not say how large it is.
+    std::string MeasuresOfScreen(const DesktopScreenInfo& screen) {
+        std::string text;
+        const double inches = screen.DiagonalInches();
+        if (inches > 0) {
+            // As monitors are sold: with a decimal (15.6, 23.8), but a 27-inch
+            // one whose rounded measures come to 27.15 is no 27.2.
+            constexpr double kNearWhole = 0.18;
+            const double whole = std::round(inches);
+            const bool isWhole = std::abs(inches - whole) < kNearWhole;
+            text = UltraLocalisation::FormatNumber(isWhole ? whole : inches, isWhole ? 0 : 1) + "″, ";
+        }
+        text += std::to_string(screen.pixelWidth) + " × " + std::to_string(screen.pixelHeight);
+        if (inches > 0) text += ", " + TrF("{0} DPI", std::to_string(std::lround(screen.Dpi())));
+        return text;
     }
 
     std::string EscapedForSvg(const std::string& text) {
@@ -1859,7 +1879,11 @@ void UOSSettingsWindow::RefreshScreens(const UltraDesktop::DesktopSettings& sett
     const bool same = std::equal(found.begin(), found.end(), screenTiles_.begin(), screenTiles_.end(),
                                  [](const ScreenTile& a, const ScreenTile& b) {
                                      // Another monitor on the same connection is another screen to name.
-                                     return a.key == b.key && a.area == b.area && a.area.model == b.area.model;
+                                     return a.key == b.key && a.area == b.area && a.area.model == b.area.model &&
+                                            a.area.pixelWidth == b.area.pixelWidth &&
+                                            a.area.pixelHeight == b.area.pixelHeight &&
+                                            a.area.widthMillimetres == b.area.widthMillimetres &&
+                                            a.area.heightMillimetres == b.area.heightMillimetres;
                                  });
     if (!same || screenTiles_.empty()) {
         for (const ScreenTile& tile : screenTiles_) {
@@ -1927,12 +1951,12 @@ void UOSSettingsWindow::ShowScreenBars(const UltraDesktop::DesktopSettings& sett
             title.shown += " (" + tile.area.name + ")";
             title.full += " (" + tile.area.name + ")";
         }
-        // "Screen 2 - DELL U2720Q, 3840 × 2160"
+        // "Screen 2 - DELL U2720Q, 27″, 3840 × 2160, 163 DPI"
         std::string name = tile.key.empty() ? TrF("Screen {0} (main screen)", std::to_string(i + 1))
                                             : TrF("Screen {0}", std::to_string(i + 1));
         name += " - ";
         if (!title.full.empty()) name += title.full + ", ";
-        name += std::to_string(tile.area.width) + " × " + std::to_string(tile.area.height);
+        name += MeasuresOfScreen(tile.area);
         if (tile.key == screen_ && screenName_) screenName_->SetText(name);
         if (!tile.button) continue;
         const std::string svg = ScreenPicture(tile.button->GetWidth() - 2 * kScreenFrame,

@@ -45,6 +45,8 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.28.0 - DesktopScreenInfo::widthMillimetres and heightMillimetres, DiagonalInches and Dpi:
+//                  how large the monitor is; pixelWidth and pixelHeight, its resolution
 // Version: 1.27.0 - DesktopScreenInfo::model and builtIn: what the monitor is called on its case
 //                  ("DELL U2720Q"), and whether it is the computer's own panel
 // Version: 1.26.0 - DesktopScreenInfo::name: the monitor's name where the system gives one, for what
@@ -192,6 +194,27 @@ namespace UltraCanvas {
         // width * scale and height * scale are the monitor in the pixels
         // CaptureScreenImage and CaptureScreenArea count.
         float scale = 1.0f;
+        // The resolution the monitor shows, in its own pixels: 3840 x 2160
+        // also where the rectangle above is smaller because the system
+        // enlarges everything (macOS' points, a Wayland output with a
+        // scale). Not compared by ==.
+        int pixelWidth = 0;
+        int pixelHeight = 0;
+        // How large the picture is on the desk, as the monitor reports it in
+        // its EDID, turned with the picture where the monitor stands
+        // upright. 0 where the size is not known: a projector has none, a
+        // remote session's or a virtual machine's screen seldom one, and a
+        // television that sends its aspect ratio in place of a size (160 x
+        // 90) is not believed. Not compared by ==.
+        int widthMillimetres = 0;
+        int heightMillimetres = 0;
+        // The size monitors are sold by - 27.0 for 597 x 336 mm - and the
+        // real pixels per inch: 163 for 3840 x 2160 on it. 0 where the size
+        // is not known. Not the DPI the system scales its windows by (96,
+        // 120, 144 on Windows), which is a person's choice and says nothing
+        // about the monitor.
+        double DiagonalInches() const;
+        double Dpi() const;
         bool operator==(const DesktopScreenInfo& other) const {
             return x == other.x && y == other.y && width == other.width && height == other.height &&
                    primary == other.primary && scale == other.scale;

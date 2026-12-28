@@ -264,6 +264,7 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (ei vaadi avainta)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Yahoo Financen kurssit haetaan osoitteesta, jota Yahoo ei dokumentoi, joten se voi muuttua tai hylätä pyyntöjä. Finnhubin kurssirajapinta on dokumentoitu ja maksuton yhdysvaltalaisille osakkeille, kun käytössä on finnhub.io-palvelun avain (rekisteröidy ja kopioi sitten API-avain). Kun avain on tallennettu, kumpikin lähde paikkaa toista, jos se ei toimi.",
   "Your name, for the catalogues you edit": "Nimesi muokkaamiisi luetteloihin",
+  "{0} DPI": "{0} DPI",
   "{0} found: choose one": "Löytyi {0}: valitse yksi",
   "{0} px": "{0} px"
 }

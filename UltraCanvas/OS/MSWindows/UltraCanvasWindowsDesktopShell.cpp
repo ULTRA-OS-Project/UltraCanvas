@@ -56,6 +56,7 @@
 //     (UltraCanvasWindowsTrayHost.cpp).
 //   - The end of the session: ExitWindowsEx; the lock: LockWorkStation.
 //   - The loudspeaker: the default render endpoint's IAudioEndpointVolume.
+// Version: 1.18.0 - ListScreens says how large a monitor is: its EDID, which Windows keeps in the registry
 // Version: 1.17.0 - ListScreens says what a monitor is called ("DELL U2720Q") and whether it is the
 //                  computer's own panel: the display configuration (QueryDisplayConfig)
 // Version: 1.16.0 - ReserveScreenEdges reserves on the monitor the window is on, not always on the
@@ -1648,7 +1649,34 @@ namespace {
     struct MonitorIdentity {
         std::string model;
         bool builtIn = false;
+        int widthMillimetres = 0;    // 0: the monitor gives none
+        int heightMillimetres = 0;
     };
+
+    // The EDID Windows read from the monitor when it was plugged in, from the
+    // device's own registry key. `devicePath` is its interface's
+    // ("\\?\DISPLAY#DEL41A8#5&1a2b&0&UID4352#{e6f07b5f-...}"): the device's
+    // instance id with # between its parts, then the interface's class.
+    std::vector<unsigned char> MonitorEdid(const std::wstring& devicePath) {
+        std::vector<unsigned char> edid;
+        const std::wstring prefix = L"\\\\?\\";
+        const size_t classAt = devicePath.rfind(L"#{");
+        if (devicePath.rfind(prefix, 0) != 0 || classAt == std::wstring::npos || classAt <= prefix.size()) return edid;
+        std::wstring instance = devicePath.substr(prefix.size(), classAt - prefix.size());
+        std::replace(instance.begin(), instance.end(), L'#', L'\\');
+        const std::wstring key = L"SYSTEM\\CurrentControlSet\\Enum\\" + instance + L"\\Device Parameters";
+        DWORD size = 0;
+        if (RegGetValueW(HKEY_LOCAL_MACHINE, key.c_str(), L"EDID", RRF_RT_REG_BINARY, nullptr, nullptr, &size) !=
+                    ERROR_SUCCESS || size == 0) {
+            return edid;
+        }
+        edid.resize(size);
+        if (RegGetValueW(HKEY_LOCAL_MACHINE, key.c_str(), L"EDID", RRF_RT_REG_BINARY, nullptr, edid.data(), &size) !=
+            ERROR_SUCCESS) {
+            edid.clear();
+        }
+        return edid;
+    }
 
     // What hangs on each display device ("\\.\DISPLAY2"): the name the
     // monitor gives in its EDID, as the display settings show it. Empty where
@@ -1686,6 +1714,8 @@ namespace {
             }
             MonitorIdentity identity;
             identity.model = Narrow(target.monitorFriendlyDeviceName);
+            const std::vector<unsigned char> edid = MonitorEdid(target.monitorDevicePath);
+            MonitorSizeFromEdid(edid.data(), edid.size(), identity.widthMillimetres, identity.heightMillimetres);
             switch (target.outputTechnology) {
                 case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_INTERNAL:
                 case DISPLAYCONFIG_OUTPUT_TECHNOLOGY_LVDS:
@@ -1749,6 +1779,7 @@ std::vector<DesktopScreenInfo> ListScreens() {
         if (identity == identities.end()) continue;
         screen.model = identity->second.model;
         screen.builtIn = identity->second.builtIn;
+        SetMonitorSize(screen, identity->second.widthMillimetres, identity->second.heightMillimetres);
     }
     return screens;
 }

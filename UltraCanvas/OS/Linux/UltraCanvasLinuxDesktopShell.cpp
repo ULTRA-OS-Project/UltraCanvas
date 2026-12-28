@@ -24,6 +24,7 @@
 // The monitor keeps a second connection with PropertyChangeMask on the root
 // window and sleeps in poll() on it and on a wake pipe, so Stop() returns
 // promptly and nothing spins.
+// Version: 1.9.0 - ListScreens says how large a monitor is: its EDID, else RandR's millimetres
 // Version: 1.8.0 - ListScreens says what a monitor is called (its EDID, a property of the RandR
 //                  output) and whether it is the computer's own panel
 // Version: 1.7.1 - ListScreens gives each monitor its RandR name
@@ -521,24 +522,26 @@ bool GetPointerPosition(int& x, int& y) {
 }
 
 namespace {
-    // The name in the EDID the monitor on `output` sent; "" where the driver
-    // hands none on (a virtual machine, Xwayland). Caller holds g_queryMutex.
-    std::string MonitorModelOf(Display* d, RROutput output) {
+    // The EDID the monitor on `output` sent, its base block; empty where the
+    // driver hands none on (a virtual machine, Xwayland). Caller holds
+    // g_queryMutex.
+    std::vector<unsigned char> MonitorEdidOf(Display* d, RROutput output) {
+        std::vector<unsigned char> edid;
         const Atom property = XInternAtom(d, RR_PROPERTY_RANDR_EDID, True);
-        if (property == 0) return "";   // nobody has made the name yet: no output has one
+        if (property == 0) return edid;   // nobody has made the name yet: no output has one
         Atom type = 0;
         int format = 0;
         unsigned long items = 0, after = 0;
         unsigned char* data = nullptr;
-        std::string model;
-        // The base block holds the name: 128 bytes, 32 of the request's units.
+        // The base block holds the name and the size: 128 bytes, 32 of the
+        // request's units.
         if (XRRGetOutputProperty(d, output, property, 0, 32, False, False, AnyPropertyType, &type, &format, &items,
                                  &after, &data) == Success &&
             data && format == 8) {
-            model = MonitorModelFromEdid(data, items);
+            edid.assign(data, data + items);
         }
         if (data) XFree(data);
-        return model;
+        return edid;
     }
 }
 
@@ -565,8 +568,18 @@ std::vector<DesktopScreenInfo> ListScreens() {
             }
         }
         screen.builtIn = IsBuiltInConnection(screen.name);
+        // The server's own millimetres where no EDID says it: Xwayland's are
+        // the compositor's, but a server without a monitor makes them up.
+        constexpr double kInventedDpi = 96.0;
+        SetMonitorSize(screen, monitors[i].mwidth, monitors[i].mheight, kInventedDpi);
         for (int output = 0; output < monitors[i].noutput && screen.model.empty(); ++output) {
-            screen.model = MonitorModelOf(d, monitors[i].outputs[output]);
+            const std::vector<unsigned char> edid = MonitorEdidOf(d, monitors[i].outputs[output]);
+            if (edid.empty()) continue;
+            screen.model = MonitorModelFromEdid(edid.data(), edid.size());
+            // An EDID that gives no size (a projector's) is an answer too.
+            int widthMillimetres = 0, heightMillimetres = 0;
+            MonitorSizeFromEdid(edid.data(), edid.size(), widthMillimetres, heightMillimetres);
+            SetMonitorSize(screen, widthMillimetres, heightMillimetres);
         }
         if (screen.width > 0 && screen.height > 0) screens.push_back(screen);
     }

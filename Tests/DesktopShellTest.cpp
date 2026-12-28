@@ -72,6 +72,7 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.17.0 - how large a monitor is: from its EDID, turned with the picture, no made-up size taken
 // Version: 1.16.0 - what a monitor is called: from its EDID, from a compositor's make and model, on
 //                  a RandR output; a panel inside the computer by its connection
 // Version: 1.15.1 - Windows: the bytes the network received and sent are read
@@ -224,6 +225,42 @@ std::vector<unsigned char> EdidNamed(const std::string& name) {
     describe(72, 0xFF, "SERIAL-0815");
     if (!name.empty()) describe(90, 0xFC, name);
     return edid;
+}
+
+// The same with a size: whole centimetres in the block's head, millimetres in
+// its first video mode.
+std::vector<unsigned char> EdidSized(int centimetresAcross, int centimetresDown, int millimetresAcross,
+                                     int millimetresDown) {
+    std::vector<unsigned char> edid = EdidNamed("DELL U2720Q");
+    edid[21] = static_cast<unsigned char>(centimetresAcross);
+    edid[22] = static_cast<unsigned char>(centimetresDown);
+    edid[54 + 12] = static_cast<unsigned char>(millimetresAcross & 0xFF);
+    edid[54 + 13] = static_cast<unsigned char>(millimetresDown & 0xFF);
+    edid[54 + 14] = static_cast<unsigned char>((millimetresAcross >> 8) << 4 | millimetresDown >> 8);
+    return edid;
+}
+
+// What MonitorSizeFromEdid reads there: "597x336", "none".
+std::string EdidSize(const std::vector<unsigned char>& edid) {
+    int width = -1, height = -1;
+    const bool found = DesktopShellBackend::MonitorSizeFromEdid(edid.data(), edid.size(), width, height);
+    if (!found) return width == 0 && height == 0 ? "none" : "none, but " + std::to_string(width);
+    return std::to_string(width) + "x" + std::to_string(height);
+}
+
+// A screen of that resolution, for a size.
+DesktopScreenInfo ScreenOf(int width, int height, float scale = 1.0f) {
+    DesktopScreenInfo screen;
+    screen.width = width;
+    screen.height = height;
+    screen.scale = scale;
+    screen.pixelWidth = static_cast<int>(static_cast<float>(width) * scale);
+    screen.pixelHeight = static_cast<int>(static_cast<float>(height) * scale);
+    return screen;
+}
+
+std::string SizeOf(const DesktopScreenInfo& screen) {
+    return std::to_string(screen.widthMillimetres) + "x" + std::to_string(screen.heightMillimetres);
 }
 
 void SetEnv(const char* name, const std::string& value) {
@@ -2093,6 +2130,51 @@ int main(int argc, char** argv) {
               "a monitor on a cable is not one");
     }
 
+    // ===== HOW LARGE A MONITOR IS =====
+    {
+        using namespace DesktopShellBackend;
+        Check(EdidSize(EdidSized(60, 34, 597, 336)) == "597x336", "a monitor's size is read from its EDID to the millimetre");
+        Check(EdidSize(EdidSized(121, 68, 1210, 680)) == "1210x680", "a large one's too, in more than one byte");
+        Check(EdidSize(EdidSized(60, 34, 60, 34)) == "600x340", "the centimetres where the video mode repeats them");
+        Check(EdidSize(EdidSized(60, 34, 0, 0)) == "600x340", "or says nothing");
+        Check(EdidSize(EdidSized(0, 0, 344, 194)) == "344x194", "the millimetres where there are no centimetres");
+        Check(EdidSize(EdidSized(79, 0, 0, 0)) == "none", "an aspect ratio in the centimetres' place is no size");
+        Check(EdidSize(EdidSized(0, 0, 0, 0)) == "none", "a projector has none");
+        Check(EdidSize({}) == "none" && EdidSize(std::vector<unsigned char>(128, 7)) == "none", "nor have bytes that are no EDID");
+
+        DesktopScreenInfo screen = ScreenOf(3840, 2160);
+        Check(screen.DiagonalInches() == 0 && screen.Dpi() == 0, "without a size a screen has no inches and no DPI");
+        SetMonitorSize(screen, 597, 336);
+        Check(SizeOf(screen) == "597x336" && std::lround(screen.DiagonalInches() * 10) == 270 &&
+                  std::lround(screen.Dpi()) == 163,
+              "597 x 336 mm with 3840 x 2160 pixels are 27.0 inches and 163 DPI");
+        DesktopScreenInfo enlarged = ScreenOf(1920, 1080, 2.0f);
+        SetMonitorSize(enlarged, 597, 336);
+        Check(std::lround(enlarged.Dpi()) == 163, "also where the system enlarges everything to twice the size");
+        DesktopScreenInfo upright = ScreenOf(1080, 1920);
+        SetMonitorSize(upright, 527, 296);
+        Check(SizeOf(upright) == "296x527", "a monitor turned upright has its size turned");
+
+        bool ratiosRefused = true;
+        for (const int unit : {1, 10, 100}) {
+            for (const int down : {9, 10}) {
+                SetMonitorSize(screen, 16 * unit, down * unit);
+                ratiosRefused = ratiosRefused && SizeOf(screen) == "0x0";
+            }
+        }
+        Check(ratiosRefused, "16:9 and 16:10 written as a size are none, and a size known before is gone");
+        SetMonitorSize(screen, 0, 336);
+        Check(SizeOf(screen) == "0x0", "nor is a size without a width");
+
+        DesktopScreenInfo invented = ScreenOf(1440, 900, 2.0f);
+        SetMonitorSize(invented, 508, 318, 72);
+        const std::string byUnits = SizeOf(invented);
+        SetMonitorSize(invented, 1016, 635, 72);
+        Check(byUnits == "0x0" && SizeOf(invented) == "0x0", "a size the platform made up from 72 DPI is left out");
+        SetMonitorSize(invented, 286, 179, 72);
+        Check(SizeOf(invented) == "286x179", "a real one on the same display is taken");
+    }
+
     // ===== NO DISPLAY: EVERY QUERY ANSWERS, NONE CRASHES =====
     {
         const auto windows = UltraCanvasDesktopShell::ListWindows();
@@ -2108,7 +2190,11 @@ int main(int argc, char** argv) {
         const auto screens = UltraCanvasDesktopShell::ListScreens();
         bool sized = true;
         for (const DesktopScreenInfo& screen : screens) {
-            sized = sized && screen.width > 0 && screen.height > 0 && screen.scale > 0.0f;
+            sized = sized && screen.width > 0 && screen.height > 0 && screen.scale > 0.0f && screen.pixelWidth > 0 &&
+                    screen.pixelHeight > 0 && (screen.Dpi() > 0) == (screen.widthMillimetres > 0);
+            std::printf("  (screen \"%s\" \"%s\": %d x %d mm, %.1f inches, %d x %d pixels, %.0f DPI)\n", screen.name.c_str(),
+                        screen.model.c_str(), screen.widthMillimetres, screen.heightMillimetres, screen.DiagonalInches(),
+                        screen.pixelWidth, screen.pixelHeight, screen.Dpi());
         }
         int screenWidth = 0, screenHeight = 0;
         const bool haveScreen = UltraCanvasDesktopShell::GetScreenSize(screenWidth, screenHeight);
@@ -2287,7 +2373,9 @@ int main(int argc, char** argv) {
                 XRRSetMonitor(display, root, &right);
                 // The monitor on the output says what it is, as a driver
                 // hands its EDID on.
-                const std::vector<unsigned char> edid = EdidNamed("UC TEST 27");
+                std::vector<unsigned char> edid = EdidSized(60, 34, 597, 336);
+                const std::vector<unsigned char> named = EdidNamed("UC TEST 27");
+                std::copy(named.begin() + 72, named.end(), edid.begin() + 72);
                 const Atom edidName = XInternAtom(display, RR_PROPERTY_RANDR_EDID, False);
                 if (output) {
                     XRRChangeOutputProperty(display, output, edidName, XA_INTEGER, 8, PropModeReplace, edid.data(),
@@ -2303,6 +2391,11 @@ int main(int argc, char** argv) {
                 Check(!output || (two.size() == 2 && two[0].model == "UC TEST 27" && two[0].name == "UltraCanvasTestRight" &&
                                   two[1].model.empty()),
                       "the right one by its own name, the left one, which says nothing, without");
+                Check(!output || (two.size() == 2 && two[0].DiagonalInches() > 26.9 && two[0].DiagonalInches() < 27.1),
+                      "the right one is as large as its EDID says, not as the server does");
+                Check(two.size() == 2 && two[1].widthMillimetres == leftWidth / 4 &&
+                          two[1].heightMillimetres == rootHeight / 4,
+                      "the left one, without an EDID, as large as the server says");
                 if (output) XRRDeleteOutputProperty(display, output, edidName);
 
                 const Window onRight = XCreateSimpleWindow(display, root, leftWidth, 0,

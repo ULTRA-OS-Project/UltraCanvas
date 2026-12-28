@@ -264,6 +264,7 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (kræver ingen nøgle)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Kurserne fra Yahoo Finance kommer via en adresse, som Yahoo ikke dokumenterer, så den kan blive ændret eller afvise anmodninger. Finnhubs kurs-API er dokumenteret og gratis for amerikanske aktier med en nøgle fra finnhub.io (opret en konto, og kopiér derefter API-nøglen). Når en nøgle er gemt, træder hver kilde til, når den anden svigter.",
   "Your name, for the catalogues you edit": "Dit navn til de kataloger, du redigerer",
+  "{0} DPI": "{0} DPI",
   "{0} found: choose one": "{0} fundet: vælg et",
   "{0} px": "{0} px"
 }

@@ -264,6 +264,7 @@
   "Yahoo Finance (no key needed)": "Yahoo Finance (sans clé)",
   "Yahoo Finance's prices come through an address Yahoo does not document, so it may change or turn requests away. Finnhub's quote API is documented and free for US shares with a key from finnhub.io (sign up, then copy the API key). With a key stored, each source stands in when the other fails.": "Les cours de Yahoo Finance passent par une adresse que Yahoo ne documente pas ; elle peut donc changer ou rejeter des requêtes. L'API de cotations de Finnhub est documentée et gratuite pour les actions américaines avec une clé obtenue sur finnhub.io (inscrivez-vous, puis copiez la clé d'API). Lorsqu'une clé est enregistrée, chaque source prend le relais quand l'autre échoue.",
   "Your name, for the catalogues you edit": "Votre nom, pour les catalogues que vous modifiez",
+  "{0} DPI": "{0} PPP",
   "{0} found: choose one": "Lieux trouvés ({0}) : choisissez-en un",
   "{0} px": "{0} px"
 }

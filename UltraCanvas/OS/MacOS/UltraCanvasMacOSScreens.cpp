@@ -21,10 +21,13 @@
 //   - `number` stays 0: macOS numbers no display for the person.
 //   - What a display is called is AppKit's to say (NSScreen, in
 //     OS/MacOS/UltraCanvasMacOSScreenNames.mm); whether it is the Mac's own
-//     panel, Quartz' (CGDisplayIsBuiltin).
+//     panel, Quartz' (CGDisplayIsBuiltin), and so is its size
+//     (CGDisplayScreenSize), which Quartz makes up from 72 points an inch
+//     where the display gives none - such a size is left out.
 //
 // An embedded host (a window manager inside the program) answers before
 // macOS does, as in the fallback backend this replaces.
+// Version: 1.3.0 - the display's size in millimetres
 // Version: 1.2.0 - DesktopScreenInfo::model and builtIn
 // Version: 1.1.0 - DesktopScreenInfo::scale: the display's backing scale
 // Version: 1.0.0
@@ -98,6 +101,9 @@ std::vector<DesktopScreenInfo> ListScreens() {
         screen.scale = BackingScale(displays[i]);
         screen.model = MacDisplayName(displays[i]);
         screen.builtIn = CGDisplayIsBuiltin(displays[i]) != 0;
+        const CGSize millimetres = CGDisplayScreenSize(displays[i]);
+        constexpr double kInventedDpi = 72.0;
+        SetMonitorSize(screen, Whole(millimetres.width), Whole(millimetres.height), kInventedDpi);
         if (screen.width > 0 && screen.height > 0) screens.push_back(screen);
     }
     return screens;
