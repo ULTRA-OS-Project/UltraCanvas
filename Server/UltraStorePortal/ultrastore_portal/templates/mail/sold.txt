@@ -1,0 +1,17 @@
+{% autoescape off %}Hello {{ seller.name }},
+
+somebody bought from you, and has paid:
+
+{% for order in orders %}{{ order.quantity }} x {{ order.app_name }} - {{ order.amount }} {{ order.currency }}
+  order {{ order.public_id }}
+{% endfor %}
+{% if no_address %}Nobody was asked for an address: the page of your deliveries has the buyer's
+mail address, ask them there.{% else %}Where to send it stands on the page of your deliveries.{% endif %}{% if days %} You promise {{ days }} working day{{ days|pluralize }}
+to the door.{% endif %}
+
+{{ page }}
+
+Mark it as sent there, on the day you send it - with a tracking link, if you
+have one. The buyer gets a mail. What is not marked as sent is not paid out.
+
+UltraStore{% endautoescape %}

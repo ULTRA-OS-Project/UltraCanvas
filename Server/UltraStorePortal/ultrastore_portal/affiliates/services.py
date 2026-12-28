@@ -14,13 +14,21 @@ owner's decisions in its section 9:
   boost is what the merchant set for the product (1 to 45 % of the net),
   taken from the merchant's proceeds: the payment's `boost_amount`, which
   the publisher's share and payout leave out.
+- **The project's own products pay more, on every sale** (0.30.0):
+  AFFILIATE_OWN_SOFTWARE_PERCENT (30) for the software and
+  AFFILIATE_OWN_HARDWARE_PERCENT (10) for the hardware of the publishers in
+  AFFILIATE_OWN_PUBLISHERS - in all, whether a link or a binding earned it,
+  renewals too. The base is part of it, the rest is a boost out of that
+  publisher's proceeds; a boost the publisher set that comes to more counts.
+- **Reckoned on the price without VAT and without delivery.**
 - **The superaffiliate's share**, AFFILIATE_SUPER_PERCENT (10) of the
   affiliate's whole commission unless the operator set another for that
   affiliate, on top and at the operator's cost. One level up, no further.
-- **Pending, then approved** after AFFILIATE_APPROVAL_DAYS (30). A refund
-  or a chargeback takes the commission back in the proportion of the money,
-  as a line below zero - the affiliate's, the superaffiliate's and the
-  merchant's boost alike.
+- **Pending, then approved** after AFFILIATE_APPROVAL_DAYS (30), of hardware
+  counted from its delivery (0.30.0, approval_day). A refund or a
+  chargeback takes the commission back in the proportion of the money, as a
+  line below zero - the affiliate's, the superaffiliate's and the merchant's
+  boost alike.
 - **Identified.** A profile is active once its phone number is proven and
   the operator has checked an identity document and written down what it
   says - one profile per person.
@@ -34,7 +42,7 @@ so it works for a buyer who is signed in:
   a product or to the shop - was followed in the days a link counts. New
   means no paid order before, under the account or under its address.
 - **A bound customer's purchase earns their affiliate the base**, whatever
-  the product and whoever sells it - unless a link to that product wins it
+  the product and whoever sells it (the project's own: their rate) - unless a link to that product wins it
   (above), which earns that link's affiliate base and boost. One commission
   per order; the binding does not move for a link.
 - **A customer is won back**: one who has paid for nothing for more than
@@ -55,7 +63,8 @@ so it works for a buyer who is signed in:
   sale; what is taken back in that time comes out of it first.
 - **Paid monthly**, per currency, from AFFILIATE_PAYOUT_MINIMUM (25.00); a
   balance under it is carried, and paid whatever it is when the account is
-  being left.
+  being left. For PAYOUT_DETAILS_HOLD_DAYS (7) after the affiliate changed
+  where the money goes, none is made (0.30.0, billing/paid_to.py).
 
 - **A ban is settled** (0.13.0): what was pending is forfeited, and what
   was approved and owed is paid out or forfeited as the operator decides,
@@ -67,6 +76,11 @@ so it works for a buyer who is signed in:
 
 Not built: fixed boosts for hardware; codes; sales made outside the portal.
 
+Version: 0.30.0 - own rates for the project's own products (own_percent); a
+                  commission leaves the delivery charge out; no payout to
+                  payout details that are new (billing/paid_to.py); the days
+                  until a commission on hardware is approved count from its
+                  delivery (approval_day, delivery_moved)
 Version: 0.14.0 - Skrill pays a payout whichever provider the store sells through
 Version: 0.13.0 - the rest of phase 3: settle_ban, the document with the
                   payout, pay_through_skrill, reports, the risk score in
@@ -88,11 +102,13 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q
+from django.urls import reverse
 from django.utils import timezone
 
-from ..billing import split
+from ..billing import paid_to, parcels, split
 from ..billing.providers import skrill
 from ..billing.models import Payment
+from ..store import constants
 from ..store.models import App, PublisherMember
 from ..store.services import audit
 from . import documents, stats, texts
@@ -146,6 +162,13 @@ def apply(user, *, handle: str, phone: str, website: str = "", channels: str = "
         payout_details=payout_details, skrill_email=(skrill_email or "").strip(), terms_accepted_at=timezone.now(), superaffiliate=superaffiliate)
     audit(user, "affiliate.apply", "affiliate", profile.handle, recruited_by=superaffiliate.handle if superaffiliate else "")
     return profile
+
+
+def save_details(profile: AffiliateProfile, names: list[str]) -> AffiliateProfile:
+    """What the affiliate changed about themselves; where the money goes, with
+    the mail and the wait that come with it (billing/paid_to.py)."""
+    return paid_to.save(profile, names, by=profile.user, kind="affiliate", target=profile.handle, people=[profile.user],
+                        whose=f"your commissions ({profile.handle})", page=settings.BASE_URL + reverse("affiliate:home", urlconf=settings.ROOT_URLCONF))
 
 
 def _hash(code: str) -> str:
@@ -276,6 +299,8 @@ def settle_ban(profile: AffiliateProfile, operator, *, keep_approved: bool = Tru
         for (_, currency), due in sorted(_due(today, profile).items()):
             if due["amount"] <= 0:
                 continue
+            if profile.payouts_from:
+                raise AffiliateError(paid_to.why(profile) + ". Settle the ban then, or have what was approved forfeited")
             payout = AffiliatePayout.objects.create(affiliate=profile, currency=currency, until=today, amount=due["amount"], regardless=True,
                                                     details=profile.payout_details, skrill_email=profile.skrill_email,
                                                     created_by=operator if getattr(operator, "pk", None) else None)
@@ -363,12 +388,12 @@ def account_erased(user) -> None:
     AffiliateProfile.objects.filter(superaffiliate=profile).update(superaffiliate=None)
     Click.objects.filter(affiliate=profile).delete()
     banned = profile.state == AffiliateProfile.BANNED
-    for name in ("website", "channels", "legal_name", "vat_id", "payout_details", "phone", "phone_code_hash"):
+    for name in ("website", "channels", "legal_name", "vat_id", "payout_details", "skrill_email", "phone", "phone_code_hash"):
         setattr(profile, name, "")
     if not banned:   # a banned person stays known by what the check said, so a second profile is refused
         profile.id_name, profile.id_birth_date, profile.id_country, profile.id_document, profile.id_expires = "", None, "", "", None
     profile.handle = f"erased.{profile.pk}"
-    profile.superaffiliate = None
+    profile.superaffiliate = profile.payout_waits = None
     profile.state = AffiliateProfile.BANNED if banned else AffiliateProfile.CLOSED
     profile.save()
 
@@ -391,10 +416,27 @@ def boost_for(app: App, day: dt.date, *, renewal: bool = False) -> Boost | None:
     return found[Boost.APP] or found[Boost.CATEGORY] or found[Boost.ALL]
 
 
+def own_percent(app: App) -> Decimal:
+    """What every sale of this product earns in all because it is the
+    project's own software or hardware; nothing for anything else."""
+    if app.publisher.slug not in settings.AFFILIATE_OWN_PUBLISHERS:
+        return ZERO
+    if app.kind == "goods":
+        return settings.AFFILIATE_OWN_HARDWARE_PERCENT
+    return settings.AFFILIATE_OWN_SOFTWARE_PERCENT if app.kind in constants.SOFTWARE else ZERO
+
+
+def boost_percent(app: App, day: dt.date, *, linked: bool = True, renewal: bool = False) -> Decimal:
+    """What is paid on top of the base, out of the publisher's proceeds: the
+    publisher's boost, for a sale a link to the product brought - and for the
+    project's own products at least what is missing to their rate."""
+    boost = boost_for(app, day, renewal=renewal) if linked else None
+    return max(boost.percent if boost else ZERO, own_percent(app) - settings.AFFILIATE_BASE_PERCENT)
+
+
 def percent_for(app: App, day: dt.date | None = None) -> tuple[Decimal, Decimal]:
     """What a link to this app earns today: the base, and the boost."""
-    boost = boost_for(app, day or timezone.localdate())
-    return settings.AFFILIATE_BASE_PERCENT, boost.percent if boost else ZERO
+    return settings.AFFILIATE_BASE_PERCENT, boost_percent(app, day or timezone.localdate())
 
 
 @transaction.atomic
@@ -551,6 +593,21 @@ def order_opened(order, ref: str, via: str = "") -> None:
     Attribution.objects.get_or_create(order=order, defaults={"affiliate": product.affiliate, "label": product.label, "clicked_at": product.at})
 
 
+def approval_day(order, paid_on: dt.date) -> dt.date | None:
+    """The day a commission on a payment of the order may be approved:
+    AFFILIATE_APPROVAL_DAYS after the payment, of hardware after its
+    delivery - None while it is not marked sent (billing/parcels.py)."""
+    return parcels.safe_on(order, paid_on, settings.AFFILIATE_APPROVAL_DAYS)
+
+
+def delivery_moved(order) -> None:
+    """The parcel was sent, is there, or is to go back (shops/services.py):
+    the order's pending commissions wait for the day that follows from it."""
+    for line in Commission.objects.select_related("payment").filter(order=order, state=Commission.PENDING):
+        day = approval_day(order, timezone.localdate(line.payment.at))
+        Commission.objects.filter(pk=line.pk, state=Commission.PENDING).update(approve_after=day)
+
+
 def _line(payment: Payment, affiliate: AffiliateProfile, basis: str, **fields) -> Commission:
     return Commission.objects.create(payment=payment, order=payment.order, affiliate=affiliate, basis=basis, currency=payment.currency, **fields)
 
@@ -562,18 +619,20 @@ def _earned(payment: Payment, row: Attribution) -> None:
         return
     today = timezone.localdate()
     net = payment.net_amount
+    if order.delivery_charge and order.amount:   # what the parcel costs is no part of the sale
+        net = part(net, 100 * (order.amount - order.delivery_charge) / order.amount)
     base_percent = settings.AFFILIATE_BASE_PERCENT
     # The merchant's boost is for the affiliate whose link to the product
-    # brought the sale; a bound customer's purchase earns the base alone.
+    # brought the sale; a bound customer's purchase earns the base alone -
+    # or the rate of the project's own products.
     linked = row.basis == Attribution.PRODUCT_LINK
-    boost = boost_for(order.app, today, renewal=payment.kind == Payment.RENEWAL) if linked else None
-    boost_percent = boost.percent if boost else ZERO
-    operator_part, merchant_part = part(net, base_percent), part(net, boost_percent)
+    on_top = boost_percent(order.app, today, linked=linked, renewal=payment.kind == Payment.RENEWAL)
+    operator_part, merchant_part = part(net, base_percent), part(net, on_top)
     # Never more than the publisher has left of this payment.
     merchant_part = max(min(merchant_part, payment.amount - payment.vat_amount - payment.store_fee), ZERO)
-    after = today + dt.timedelta(days=settings.AFFILIATE_APPROVAL_DAYS)
+    after = approval_day(order, today)
     line = _line(payment, affiliate, Commission.PRODUCT_LINK if linked else Commission.BOUND_CUSTOMER, binding=None if linked else row.binding,
-                 label=row.label, net=net, base_percent=base_percent, boost_percent=boost_percent,
+                 label=row.label, net=net, base_percent=base_percent, boost_percent=on_top,
                  operator_part=operator_part, merchant_part=merchant_part, amount=operator_part + merchant_part, approve_after=after)
     if merchant_part:
         Payment.objects.filter(pk=payment.pk).update(boost_amount=merchant_part)
@@ -623,6 +682,8 @@ def _given_back(payment: Payment) -> None:
                               base_percent=line.base_percent, boost_percent=line.boost_percent, operator_part=-operator_part,
                               merchant_part=-merchant_part, amount=-amount, state=Commission.REVERSAL)
         boost_back += merchant_part
+    if parcels.is_goods(order):   # given back before they were sent: the line waits for no parcel any more
+        delivery_moved(order)
     if boost_back:
         Payment.objects.filter(pk=payment.pk).update(boost_amount=boost_back)
         payment.boost_amount = boost_back
@@ -670,11 +731,17 @@ def approve_due(today: dt.date | None = None) -> int:
     is set aside: AFFILIATE_HOLDBACK_PERCENT of what is left of the line -
     what a refund took in the meantime is off it - until
     AFFILIATE_HOLDBACK_MONTHS after the sale was paid. A blocked
-    affiliate's wait: a block holds what it earned."""
+    affiliate's wait: a block holds what it earned. Of hardware the day is
+    reckoned once more: a line from before 0.30.0 has one that counts from
+    the payment."""
     today = today or timezone.localdate()
-    due = Commission.objects.select_related("payment").filter(state=Commission.PENDING, approve_after__lte=today).exclude(affiliate__state__in=HELD)
+    due = (Commission.objects.select_related("payment", "order__app", "order__delivery")
+           .filter(state=Commission.PENDING, approve_after__lte=today).exclude(affiliate__state__in=HELD))
     count = 0
     for line in due:
+        if parcels.is_goods(line.order) and ((day := approval_day(line.order, timezone.localdate(line.payment.at))) is None or day > today):
+            Commission.objects.filter(pk=line.pk, state=Commission.PENDING).update(approve_after=day)
+            continue
         with transaction.atomic():
             if not Commission.objects.filter(pk=line.pk, state=Commission.PENDING).update(state=Commission.APPROVED, approved_on=today):
                 continue
@@ -723,7 +790,7 @@ def tidy_clicks(today: dt.date | None = None) -> int:
 
 def maintain(today: dt.date | None = None) -> dict:
     return {"blocks_ended": end_blocks(today), "approved": approve_due(today), "released": release_due(today), "clicks_counted": tidy_clicks(today),
-            "scored": stats.score_all(today)}
+            "made_up": len(make_up()), "scored": stats.score_all(today)}
 
 
 # The balance is made of three things no payout has taken yet:
@@ -820,7 +887,8 @@ def build(until: dt.date | None = None, actor=None, profile: AffiliateProfile | 
     """The payouts for everything due on `until`, per affiliate and
     currency. A balance under AFFILIATE_PAYOUT_MINIMUM makes none and is
     carried - unless the affiliate's account is being left, when whatever is
-    owed is paid. A blocked or banned affiliate's money waits. Safe to run
+    owed is paid. A blocked or banned affiliate's money waits; so does that
+    of one who has just changed where it goes, for make_up(). Safe to run
     again: what a payout took is taken."""
     until = until or default_until()
     if until > timezone.localdate():
@@ -836,6 +904,9 @@ def build(until: dt.date | None = None, actor=None, profile: AffiliateProfile | 
             if amount <= 0 or not leaving(owner):
                 continue   # carried: it counts the next time
             regardless = True
+        if owner.payouts_from:
+            paid_to.leave_out(owner, until)
+            continue
         payout = AffiliatePayout.objects.create(affiliate=owner, currency=currency, until=until, amount=amount, regardless=regardless,
                                                 details=owner.payout_details, skrill_email=owner.skrill_email,
                                                 created_by=actor if getattr(actor, "pk", None) else None)
@@ -848,6 +919,12 @@ def build(until: dt.date | None = None, actor=None, profile: AffiliateProfile | 
     return made
 
 
+def make_up() -> list[AffiliatePayout]:
+    """The payouts build() left out because the details were new, and no
+    longer are."""
+    return paid_to.make_up(AffiliateProfile, lambda profile: build(profile.payout_waits, None, profile))
+
+
 @transaction.atomic
 def mark_paid(payout: AffiliatePayout, operator, reference: str, note: str = "") -> AffiliatePayout:
     """The operator has paid it: written down with the transfer's
@@ -857,6 +934,8 @@ def mark_paid(payout: AffiliatePayout, operator, reference: str, note: str = "")
         raise AffiliateError("This payout is marked paid already")
     if payout.affiliate.state in HELD and not payout.regardless:
         raise AffiliateError("A blocked or banned affiliate's money is held; the record says what is paid")
+    if not payout.details and not payout.skrill_email and payout.affiliate.payouts_from:   # it would go to what the profile says now
+        raise AffiliateError(paid_to.why(payout.affiliate))
     reference = (reference or "").strip()
     if not reference:
         raise AffiliateError("Give the transfer's reference: it is what proves the payout was paid")

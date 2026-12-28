@@ -13,6 +13,7 @@ Version: 0.1.0
 
 from __future__ import annotations
 
+import datetime as dt
 import secrets
 import uuid
 
@@ -53,7 +54,29 @@ class TermsVersion(models.Model):
         return cls.objects.filter(in_force_from__lte=timezone.localdate()).order_by("-version").first()
 
 
-class Publisher(models.Model):
+class PaidTo(models.Model):
+    """Somebody the store pays - a publisher, an affiliate: when they last
+    changed where the money goes, and what waits for that. Written by
+    billing/paid_to.py alone."""
+
+    paid_to_changed = models.DateTimeField(null=True, blank=True, editable=False)
+    # The day a payout run was made for that passed this payee over; the
+    # daily maintenance makes the payout up.
+    payout_waits = models.DateField(null=True, blank=True, editable=False)
+
+    class Meta:
+        abstract = True
+
+    @property
+    def payouts_from(self) -> dt.date | None:
+        """The day payouts are made again after the change; None: they are made."""
+        if self.paid_to_changed is None:
+            return None
+        day = timezone.localtime(self.paid_to_changed).date() + dt.timedelta(days=settings.PAYOUT_DETAILS_HOLD_DAYS)
+        return day if day > timezone.localdate() else None
+
+
+class Publisher(PaidTo):
     """A publisher (a developer account): applied for by a person, decided
     by the operator."""
 

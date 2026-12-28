@@ -4,11 +4,13 @@
 // $XDG_CONFIG_HOME/autostart, which every freedesktop session starts at
 // sign-in. An entry of the same name in a system folder ($XDG_CONFIG_DIRS,
 // /etc/xdg/autostart) is turned off by a Hidden=true entry in the user's.
+// Version: 1.1.0 - in a package whose programs a script starts, that script; Arguments
 // Version: 1.0.1 - a program updated while it runs is started from where the update is, not from
 //                  "<path> (deleted)"; an entry written with that name reads as off
 // Version: 1.0.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
+#include "UltraCanvasConfig.h"          // kRuntimeDirVariable
 #include "UltraCanvasLaunchAtLogin.h"
 #include "UltraCanvasLinuxProgramPath.h"
 #include "UltraCanvasPathUtf8.h"
@@ -113,6 +115,44 @@ std::string ThisProgram() {
     return LinuxProgramPath::Get();
 }
 
+// The packages (package-linux.sh, package-store-app.sh) hold a program in
+// <package>/bin and start it through a script of the same name in <package>,
+// which puts <package>/lib on the library path. bin/<name> on its own does not
+// find its libraries, so the script is what is started again. "" without one.
+std::string LauncherOf(const std::string& program) {
+    const fs::path file = PathFromUtf8(program);
+    if (file.parent_path().filename() != "bin") return {};
+    const fs::path launcher = file.parent_path().parent_path() / file.filename();
+    std::error_code ec;
+    if (!fs::is_regular_file(launcher, ec) || ::access(PathToUtf8(launcher).c_str(), X_OK) != 0) return {};
+    char begins[2] = {};
+    std::ifstream in(launcher, std::ios::binary);
+    in.read(begins, sizeof(begins));
+    return in.gcount() == 2 && begins[0] == '#' && begins[1] == '!' ? PathToUtf8(launcher) : std::string();
+}
+
+std::vector<std::string> ProgramArguments(const LaunchAtLoginEntry& entry) {
+    std::vector<std::string> argv;
+    if (!entry.executable.empty()) {
+        argv = {entry.executable};
+    } else {
+        const std::string program = ThisProgram();
+        if (program.empty()) return {};
+        const std::string launcher = LauncherOf(program);
+        // An application on a runtime of UltraStore's: the store named the
+        // runtime to it, which nobody does at sign-in.
+        const std::string runtime = Env(kRuntimeDirVariable);
+        if (!runtime.empty()) {
+            argv = {"/usr/bin/env", std::string(kRuntimeDirVariable) + "=" + runtime};
+            if (const std::string libraries = Env("LD_LIBRARY_PATH"); !libraries.empty())
+                argv.push_back("LD_LIBRARY_PATH=" + libraries);
+        }
+        argv.push_back(launcher.empty() ? program : launcher);
+    }
+    argv.insert(argv.end(), entry.arguments.begin(), entry.arguments.end());
+    return argv;
+}
+
 // One argument of Exec=, quoted where the specification asks: inside double
 // quotes ", `, $ and \ take a backslash. A literal % is written %%.
 std::string QuoteExecArgument(const std::string& arg) {
@@ -144,10 +184,8 @@ std::string EscapeValue(const std::string& value) {
 }
 
 std::string ExecLine(const LaunchAtLoginEntry& entry) {
-    const std::string program = entry.executable.empty() ? ThisProgram() : entry.executable;
-    if (program.empty()) return {};
-    std::string line = QuoteExecArgument(program);
-    for (const std::string& arg : entry.arguments) line += " " + QuoteExecArgument(arg);
+    std::string line;
+    for (const std::string& arg : ProgramArguments(entry)) line += (line.empty() ? "" : " ") + QuoteExecArgument(arg);
     return line;
 }
 
@@ -238,11 +276,13 @@ bool Set(const LaunchAtLoginEntry& entry, bool enabled, std::string& error) {
 }
 
 std::string Command(const LaunchAtLoginEntry& entry) {
-    const std::string program = entry.executable.empty() ? ThisProgram() : entry.executable;
-    if (program.empty()) return {};
-    std::string line = program;
-    for (const std::string& arg : entry.arguments) line += " " + arg;
+    std::string line;
+    for (const std::string& arg : ProgramArguments(entry)) line += (line.empty() ? "" : " ") + arg;
     return line;
+}
+
+std::vector<std::string> Arguments(const LaunchAtLoginEntry& entry) {
+    return ProgramArguments(entry);
 }
 
 } // namespace LaunchAtLoginBackend

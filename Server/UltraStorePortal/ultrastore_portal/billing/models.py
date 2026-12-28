@@ -1,6 +1,7 @@
 """A purchase: the order a store or a visitor opened, and every movement of
 money on it - the sale, a subscription's renewals, refunds, a chargeback.
 
+Version: 0.30.0 - Payment.waits_for
 Version: 0.13.0 - room for any provider's ids; recurring_end_due: a
                   recurring payment the provider still has to end
 Version: 0.12.0 - an order of the store's own cloud storage (is_storage)
@@ -25,6 +26,7 @@ from django.conf import settings
 
 from ..store import constants
 from ..store.models import App, Publisher
+from . import parcels
 
 
 def _order_id() -> str:
@@ -159,6 +161,12 @@ class Payment(models.Model):
     @property
     def is_reversal(self) -> bool:
         return self.kind not in (self.SALE, self.RENEWAL)
+
+    @property
+    def waits_for(self) -> str:
+        """What the share of goods waits for before the days until it can be
+        paid out begin: "sending", "delivery" or "" (parcels.py)."""
+        return "" if self.is_reversal or self.payout_id is not None else parcels.waits_for(self.order)
 
     @property
     def signed_amount(self):

@@ -1,3 +1,41 @@
+#### 2026-12-28 *0.9.795*
+- **CI: iOS is built only for a mobile app.** A push to `main` starts the iOS
+  build when it changes an app made for iPhone or iPad (today ChatCube) or
+  code only iOS apps are made of, no longer for every change to shared code,
+  `CMakeLists.txt` or DemoApp. It takes two of the few Macs GitHub gives the
+  project, and its waiting jobs held up the other builds. A pull request gets
+  it with the label `ci:ios`, for the same changes or when somebody asks for
+  an iOS build; it can still be started by hand on any branch.
+- **CI: a change to ChatCube starts no iOS build either.** The iOS build runs
+  on `main` only when code that nothing but an iOS app is made of changes, and
+  otherwise when it is asked for: with the label `ci:ios` on a pull request,
+  or by hand - as before ChatCube is published for iPhone or iPad.
+- **Programs of the Linux packages start with the computer.** Their entry in
+  the startup list named the program itself, which does not find the package's
+  libraries, so nothing started. It now names the package's launcher script,
+  and an UltraStore runtime with its library path (`UltraCanvasLaunchAtLogin`
+  1.1.0; ChatCube, UltraToDo).
+- `LaunchAtLoginEntry::background` for a program without a window (on macOS
+  started as itself, not through `open`), `LaunchAtLoginAvailable(entry)`, and
+  `LaunchAtLoginArguments(entry)` to start now what the entry starts at the
+  next sign-in.
+
+#### 2026-12-28 *0.9.794*
+- **Charts write their numbers in the person's regional format.** Axis
+  labels, value labels, legends and tooltips read `100,00` where the decimal
+  mark is a comma; they had a point in every language. All chart types, the
+  chart engine's and the older ones. Whole numbers stay ungrouped, but for the
+  histogram's pixel counts, which take the region's group mark as well.
+  - A legend interval in brackets is `[0,5; 1,5]` where the comma is the
+    decimal mark, so its two numbers stay apart.
+  - New: `Plugins/Charts/UltraCanvasChartNumber.h` - `ChartNumber`,
+    `ChartNumberShort`, `ChartNumberText` - for a chart's own formatter.
+- **UltraAffiliates is built and packaged with the other applications.** The
+  affiliate programme of the ULTRA OS store has a window of its own
+  (`Apps/UltraAffiliates`, `BUILD_ULTRAAFFILIATES`), with a changelog and a
+  version of its own (`Docs/UltraAffiliates/`). Its client's test,
+  `UltraAffiliatesClientTests`, runs with the others.
+
 #### 2026-12-28 *0.9.793*
 - **`UltraCanvasHardwareInfo::GetComputerForm`**: whether the computer is a
   laptop, a tablet, an all-in-one or a desktop (`ComputerForm`), from the
