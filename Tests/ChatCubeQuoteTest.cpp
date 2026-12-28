@@ -25,6 +25,7 @@
 // while the line of the day in sight is scrolled out, and pushed out by the
 // next day's.
 // Opens no window.
+// Version: 1.5.0 - the newest page fetched again, against the messages shown (FitOf)
 // Version: 1.4.0 - the page before the messages shown (OldestMessageId, OlderOf)
 // Version: 1.3.0 - the floating date
 // Version: 1.2.0 - CopiedText: what several messages chosen are copied as
@@ -162,6 +163,49 @@ static void EarlierPages() {
     TEST("asked again from there, it is", model.OlderOf({Message(0), Message(1)}, "m2", older) && Ids(older) == "m0 m1");
     model.Prepend(older);
     TEST("and put before, the chat is whole and in order", Rows(model) == "| m0 m1 m2 m3 m4 m5");
+}
+
+// The chat's newest page, fetched again while it is open - a history copy
+// brought earlier messages, or what the device missed.
+static void PageFetchedAgain() {
+    using Fit = MessageListModel::PageFit;
+    MessageListModel model;
+    TEST("no message shown: a page stands for the whole list", model.FitOf({Message(1), Message(2)}) == Fit::Apart);
+    TEST("... and an empty one for nothing", model.FitOf({}) == Fit::Same);
+
+    model.SetMessages({Message(4), Message(5), Message(6)});
+    TEST("the page that is shown brings nothing new", model.FitOf({Message(4), Message(5), Message(6)}) == Fit::Same);
+    TEST("nor one the list ends with", model.FitOf({Message(5), Message(6)}) == Fit::Same);
+    TEST("an empty page changes nothing", model.FitOf({}) == Fit::Same);
+    // A history copy: the earlier messages come before those the device had.
+    TEST("a page with earlier messages before those shown is another one",
+         model.FitOf({Message(2), Message(3), Message(4), Message(5), Message(6)}) == Fit::Apart);
+    // A message more at the end, or one that came in between: the page starts with a message that is shown.
+    TEST("a page that goes on after the list meets it", model.FitOf({Message(5), Message(6), Message(7)}) == Fit::Meets);
+    TEST("so does one with a message in between", model.FitOf({Message(4), Message(5), Message(55), Message(6)}) == Fit::Meets);
+    TEST("and one that lacks a message shown", model.FitOf({Message(4), Message(6)}) == Fit::Meets);
+    TEST("a page of other messages does not", model.FitOf({Message(8), Message(9)}) == Fit::Apart);
+    TEST("nor one that starts before the list and ends otherwise",
+         model.FitOf({Message(3), Message(4), Message(5), Message(7)}) == Fit::Apart);
+
+    // The reader scrolled up: earlier pages stand above the newest one.
+    model.Prepend({Message(1), Message(2), Message(3)});
+    TEST("with earlier pages above, the newest page is still what the list ends with",
+         model.FitOf({Message(4), Message(5), Message(6)}) == Fit::Same);
+    TEST("a longer one too, as far as it is shown", model.FitOf({Message(2), Message(3), Message(4), Message(5), Message(6)}) == Fit::Same);
+    TEST("one that reaches further back than the list is another one",
+         model.FitOf({Message(0), Message(1), Message(2), Message(3), Message(4), Message(5), Message(6)}) == Fit::Apart);
+
+    // Our own message, not yet named by its network, is known by its client id.
+    UltraIMMessage ours = Message(7);
+    ours.messageId.clear();
+    model.SetMessages({Message(6), ours});
+    UltraIMMessage named = Message(7);
+    TEST("a message shown under its client id is the same message", model.FitOf({Message(6), named}) == Fit::Same);
+    // Days apart: the date lines between the messages are no messages.
+    model.SetMessages({Message(1, 0), Message(2, 1), Message(3, 2)});
+    TEST("date lines do not count", Rows(model) == "| m1 | m2 | m3" &&
+                                     model.FitOf({Message(1, 0), Message(2, 1), Message(3, 2)}) == Fit::Same);
 }
 
 static void FloatingDates() {
@@ -402,6 +446,7 @@ int main() {
     Colours();
     OlderHistory();
     EarlierPages();
+    PageFetchedAgain();
     FloatingDates();
     Gists();
     ChatList();

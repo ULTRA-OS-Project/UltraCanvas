@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.37 - MessageListModel::FitOf: what the newest page, fetched again, is to the messages shown
 // Version: 0.2.36 - MessageBubbleDelegate::translationOf: a message's translation under its words
 // Version: 0.2.35 - MessageListModel::OldestMessageId, OlderOf: the page before the messages shown
 // Version: 0.2.34 - MessageListView::DateAtTop: the date of the messages at the top floats there while its own
@@ -221,6 +222,13 @@ public:
     // not page.
     bool OlderOf(const std::vector<UltraIMMessage>& page, const std::string& before,
                  std::vector<UltraIMMessage>& older) const;
+    // What the chat's newest page, fetched again, is to the messages shown:
+    // what the list ends with already (Same: nothing to show anew - an
+    // empty page too), a page whose first message is shown (Meets: it takes
+    // the list's place from there on), or one whose first message is not
+    // (Apart: messages came in between, or the list holds less than a page).
+    enum class PageFit { Same, Meets, Apart };
+    PageFit FitOf(const std::vector<UltraIMMessage>& page) const;
 
     // A file on its way, out (ours) or in: how far, by the message's client
     // id. Its bubble shows a bar until ClearTransfer.
