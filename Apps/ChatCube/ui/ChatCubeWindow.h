@@ -136,6 +136,9 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.70 - a file larger than the relay takes goes through the owner's ULTRA OS Cloud (ChatCubeCloud.h),
+//                   or a question says what it needs (LargeFilesMayGo, AskAboutCloud)
+// Version: 0.3.69 - the earlier chats on a device that was linked: AskForHistory, OnHistoryChanged, FetchFailure
 // Version: 0.3.68 - ChatCube's own network that cannot connect keeps nobody from the chats and the other
 //                   messengers (OnOwnOpened, OnOwnFailed), with a notice that says why and tries again
 // Version: 0.3.63 - earlier messages come when the reader scrolls up to the oldest ones shown (LoadEarlierMessages)
@@ -289,7 +292,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -298,6 +301,7 @@
 #include "ChatCubeForwardWindow.h"
 #include "ChatCubeGroupWindow.h"
 #include "ChatCubeProfileWindow.h"
+#include "ChatCubeCloud.h"
 #include "ChatCubeSettings.h"
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeSheet.h"
@@ -355,8 +359,10 @@ namespace ChatCube {
 class ChatCubeWindow {
 public:
     // `settings`: what the Settings window set last (read by main.cpp,
-    // which takes the look from it before the window is built).
-    ChatCubeWindow(std::string version, std::string providerId, Settings settings = Settings());
+    // which takes the look from it before the window is built). `cloud`: the
+    // storage large files go through, which outlives the window; null: none.
+    ChatCubeWindow(std::string version, std::string providerId, Settings settings = Settings(),
+                   std::shared_ptr<CloudStorage> cloud = nullptr);
     ~ChatCubeWindow();
 
     bool Create();
@@ -484,6 +490,12 @@ private:
     // on every device.
     // `note`: something to tell the owner with it ("" nothing).
     void OnDevicesChanged(const std::string& newDeviceId, const std::string& note);
+    // The chats from before this device was linked: the owner is asked once,
+    // after linking, whether one of the other devices is to send them here
+    // (AskForHistory) - and told where that stands (OnHistoryChanged; of a
+    // chat: it got earlier messages).
+    void AskForHistory();
+    void OnHistoryChanged(const std::string& conversationId);
     // The ChatCube ID is on this device no more: the first page again.
     void OnAccountGone(const std::string& why);
     void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
@@ -683,6 +695,13 @@ private:
     // one smaller the person is asked - with the size of the originals and
     // of the copies - which is to go; then what waits is sent.
     void AskPictureTransfer();
+    // Whether what waits in the strip may go: a file larger than the relay
+    // takes needs the owner's ULTRA OS Cloud. False: it is being asked how
+    // it stands (then this is sent again), or the person is asked.
+    bool LargeFilesMayGo(bool originalPictures);
+    void AskAboutCloud(const std::string& path, int64_t bytes);
+    // `why` in the owner's language when it is that the file is too large.
+    std::string WhyNotSent(const std::string& providerId, const std::string& path, const std::string& why) const;
 
     // ---- reply and edit --------------------------------------------------------
     // The composer answers a message (Reply), or changes one of ours (Edit:
@@ -928,6 +947,11 @@ private:
     // A message's picture on this computer ("" none: not a picture, or not
     // here yet); onto the clipboard as a PNG; a copy of it opened in UltraPaint.
     std::string PictureFile(const UltraIMMessage& m) const;
+    // Why a file could not be fetched, as the status line says it. A file
+    // of an earlier message is on another of the owner's devices: said so
+    // that the owner can do something about it.
+    std::string FetchFailure(const std::string& provider, const std::string& name, int64_t bytes,
+                             const UltraIMResult& r) const;
     void CopyPicture(const UltraIMMessage& m);
     void EditPicture(const UltraIMMessage& m);
     // The copy opened in UltraPaint, watched: saved there, it is offered in
@@ -1132,7 +1156,7 @@ private:
 
     // ---- settings ------------------------------------------------------------
     // The gear: the Settings window, opened or raised.
-    void OpenSettings();
+    void OpenSettings(const std::string& page = std::string());    // (ChatCubeSettingsWindow::Show)
     // The settings as they are now, onto the window: the send key's words,
     // the nearby list, the typing line, the times and dates in the lists.
     void ApplySettings();
@@ -1179,6 +1203,7 @@ private:
 
     std::shared_ptr<UltraCanvas::UltraCanvasWindow> window_;
     Settings settings_;
+    std::shared_ptr<CloudStorage> cloud_;
     std::string dataFolder_;
     std::unique_ptr<ChatCubeSettingsWindow> settingsWindow_;   // made when the gear is first pressed
 
@@ -1207,6 +1232,10 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasQRCode>    linkQr_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     linkHint_;
     bool               linkingDevice_ = false;
+    bool               askHistory_ = false;         // linked just now: the earlier chats are offered
+    std::string        historyStatus_;              // what the status line said of them last
+    bool               historyRunning_ = false;     // seen on their way: "copied" is said when they are here
+    bool               historyWaited_ = false;      // ... or waited for, with nothing asked: that line goes again
     UltraIMDeviceLink  deviceLink_;        // where the pairing stands
     // Making an ID: 0 - the name (Next); 1 - recovery, network and protection
     // (Create my ChatCube ID, Back).
@@ -1437,6 +1466,8 @@ private:
     // What goes with the next message, in the strip above the field.
     bool pictureAsking_ = false;        // the pictures are being measured, or the question is open
     bool pictureAnswered_ = false;      // answered, for the send that follows
+    bool cloudAsking_ = false;          // the storage is being asked how it stands
+    bool cloudAsked_ = false;           // it was, for the send that follows
     bool pictureOriginal_ = false;      // ... with "Send original"
     struct StagedAttachment {
         std::string path;

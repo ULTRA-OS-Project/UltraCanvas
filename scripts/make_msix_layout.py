@@ -125,6 +125,7 @@ NOTIFICATION_ACTIVATORS = {
     "UltraToDo": "org.ultraos.ultratodo",
     "UltraFeedback": "org.ultraos.ultrafeedback",
     "ChatCube": "org.ultraos.chatcube",
+    "ultrastoreadmin": "org.ultraos.ultrastoreadmin",   # never in the public package; the check pairs it with its folder
 }
 # The argument Windows starts the program with for a click; the program sees
 # it (UltraCanvas::IsNotificationActivationArgument) and opens no file for it.

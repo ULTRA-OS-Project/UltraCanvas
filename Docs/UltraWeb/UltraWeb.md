@@ -4,7 +4,7 @@
 apps on Linux, with timers, fetch, storage, the clipboard, WebSockets,
 peer-to-peer data channels and audio and video calls, and shows web pages
 through the HTML reader, with cookies, video and audio, without JavaScript.
-**Last Modified:** 2026-11-12
+**Last Modified:** 2026-12-27
 **Author:** UltraCanvas Framework / ULTRA OS
 
 UltraWeb is the ULTRA OS browser. It shows **web pages** - HTML and CSS
@@ -59,6 +59,14 @@ active tab. An app in a background tab keeps running. A link that asks for
 a new window - `target="_blank"`, a named target, or a page's
 `<base target="_blank">` - opens in a new tab, which becomes the active one.
 
+**Settings.** The **Settings** button at the end of the toolbar opens the
+settings window. *Display > Theme* is UltraWeb's own look - as the desktop,
+light or dark. *Display > Tab style* is how the tabs look: six designs, each
+shown by an example - rounded tabs (the default), a filled or an outlined
+capsule, boxes, a line below or above the open tab. A choice shows at once
+and is kept: the theme by the framework, the tabs' design as `tabDesign` in
+`<settings folder>/UltraWeb/settings.json`.
+
 `--check` loads local addresses only (about:, paths, `file://`), starts the
 app with an invisible root, and exits 0 when it started — useful for an app's
 own build checks. It runs `uc_main` as a first visit would, offline: storage
@@ -68,6 +76,12 @@ and the clipboard answer `UC_ERR_DENIED`.
 `--page` loads a page the way the window does, without a window, and prints
 its title, final address, status, charset, warnings and text. It exits 1 for
 a failed load or an HTTP error status.
+
+**Language.** The window speaks the user's language: toolbar, tabs, status
+bar, downloads, dialogs and error pages, sizes and numbers as the language
+writes them. An app's own texts and a web page's are its author's; the log
+an app writes and the reason the network library gives for a failed
+connection stay English.
 
 ## Web pages
 
@@ -139,11 +153,11 @@ both framework pieces (`Docs/UltraCanvas/UltraCanvasHTMLReader.md`):
   "Downloads (2)" while two run) shows or hides a panel above the status
   bar, which opens by itself when a streamed download starts. Each
   download of this run has a row: its name, then how far it got
-  ("5.3 MB of 20.0 MB (26%) - 1.8 MB/s, 9 s left", rewritten as it goes:
+  ("5.3 MB of 20 MB (26%) - 1.8 MB/s, 9 s left", rewritten as it goes:
   the speed is smoothed over the last seconds, the time left follows from
-  it, and with no size from the server it reads "3.0 MB so far -
+  it, and with no size from the server it reads "3 MB so far -
   1.8 MB/s") or how it ended
-  ("Saved - 20.0 MB", "Failed: the server answered 404", "Cancelled").
+  ("Saved - 20 MB", "Failed: the server answered 404", "Cancelled").
   A running one has **Cancel**; a saved one **Open** and **Show folder**,
   which go to the system's default application; a finished one
   **Remove**, which drops the row and keeps the file. **Clear finished**
@@ -478,7 +492,7 @@ full length returned.
 ```
 Apps/UltraWeb/
 ├── main.cpp                  window, --check, --page, --version
-├── ui/UltraWebWindow.*       tab strip, address bar, back / forward, downloads, status bar; shortcuts
+├── ui/UltraWebWindow.*       tab strip, address bar, back / forward, downloads, settings, status bar; shortcuts
 ├── ui/UltraWebTab.*          one tab: its area (UC_ROOT_HANDLE) or web view, history, title, status
 ├── ui/UltraWebDownloadsPanel.*  the downloads panel: a row per download, Cancel / Open / Show folder / Remove
 └── host/

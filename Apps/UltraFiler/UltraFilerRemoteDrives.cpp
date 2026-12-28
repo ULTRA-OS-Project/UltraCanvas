@@ -1,8 +1,9 @@
 // Apps/UltraFiler/UltraFilerRemoteDrives.cpp
-// Version: 1.17.3 - the reason in a refusal's brackets is in the user's language; the error report
+// Version: 1.17.4 - the reason in a refusal's brackets is in the user's language; the error report
 //                   keeps the English one
-// Version: 1.17.2 - every refusal, the log's operations and its error classes are in the user's
+// Version: 1.17.3 - every refusal, the log's operations and its error classes are in the user's
 //                  language; a failed sign-in's too, the service's own words beside it
+// Version: 1.17.2 - ResultCode::NotInPlan is named in the log
 // Version: 1.17.1 - a full cloud storage (ResultCode::StorageFull) is named in the log
 // Version: 1.17.0 - Submit puts a change ahead of the transfers waiting (ChangeQueuePositionLocked)
 // Version: 1.16.0 - onTransferFailed (a failed upload or download, to try again); DropQueuedTransfers;
@@ -286,6 +287,7 @@ RemoteFailure FailureOf(const UltraCloud::Result& r) {
         case UltraCloud::ResultCode::InvalidArgument:
         case UltraCloud::ResultCode::IoError:
         case UltraCloud::ResultCode::StorageFull:
+        case UltraCloud::ResultCode::NotInPlan:
         case UltraCloud::ResultCode::Unknown:     return RemoteFailure::Lasting;
     }
     return RemoteFailure::Lasting;
@@ -313,6 +315,8 @@ std::string DescribeResultCode(UltraCloud::ResultCode code) {
             words = Tr("Cancelled"); break;
         case UltraCloud::ResultCode::StorageFull:
             words = Tr("Storage full - the account has no room for the file"); break;
+        case UltraCloud::ResultCode::NotInPlan:
+            words = Tr("Not in the plan - the account's plan does not have this"); break;
     }
     return TrF("{0} (UltraCloud code {1})", words, static_cast<int>(code));
 }

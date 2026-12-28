@@ -24,6 +24,7 @@
 //   | Networks       |                                                    |
 //   |   Accounts     |                                                    |
 //   |   Local network|                                                    |
+//   |   Cloud storage|                                                    |
 //   | Extras         |                                                    |
 //   |   Data folder  |                                                    |
 //   |   About        |                                                    |
@@ -35,6 +36,9 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.10.1 - Networks > Cloud storage: the ULTRA OS Cloud, for files over 64 MB; Show at a page
+// Version: 0.10.0 - Networks > Devices: the earlier chats copied from another device - the hooks historyState
+//                   and requestHistory, RefreshHistory, HistoryText
 // Version: 0.9.1 - Handling > Translation: Translate offered or not, into which language, and the languages
 //                   on this device
 // Version: 0.9.0 - Networks > Devices: a logout confirmed by an authenticator's code - the hooks startLogOutCode,
@@ -54,6 +58,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "ChatCubeCloud.h"
 #include "ChatCubeSettings.h"
 
 #include "UltraIM/UltraIMTypes.h"
@@ -74,6 +79,9 @@ class Translation;
 
 class ChatCubeSettingsWindow {
 public:
+    // Networks > Cloud storage, for Show.
+    static constexpr const char* kCloudPage = "networks/cloud";
+
     // One network on the Accounts page.
     struct Account {
         std::string providerId;
@@ -105,6 +113,9 @@ public:
         std::function<std::string()> myId;                          // the ChatCube ID ("" signed out)
         std::function<void()> copyMyId;
         std::function<void(const std::string& providerId)> signOut;
+        // Networks > Cloud storage; null, or one with no account on this
+        // device: no such page.
+        std::shared_ptr<CloudStorage> cloud;
         // Whether others see when the owner was last online: kept by the relay,
         // not in the settings file. Asked (`reached`: the relay answered;
         // `supported`: it has the switch) and changed ("" done, else why not).
@@ -130,6 +141,12 @@ public:
         std::function<UltraIMDeviceLink()> deviceLink;      // where a pairing stands
         // What this device can do about the others, as it stands.
         std::function<UltraIMDeviceSafety()> deviceSafety;
+        // The chats from before this device was linked, copied from another
+        // of the owner's devices: where that stands, and asked for
+        // (everything, the last 30 days) or called off (Nothing).
+        std::function<UltraIMHistoryState()> historyState;
+        std::function<void(UltraIMHistoryScope scope, std::function<void(const std::string& error)> done)>
+            requestHistory;
         // A device taken out: removed on the main device, this (linked)
         // device signed out, another one logged out at the relay - asked for,
         // and done once the owner confirmed by e-mail - or let back in.
@@ -173,13 +190,19 @@ public:
     ChatCubeSettingsWindow(const ChatCubeSettingsWindow&) = delete;
     ChatCubeSettingsWindow& operator=(const ChatCubeSettingsWindow&) = delete;
 
-    // Opens the window, or raises it when it is open.
-    void Show(UltraCanvas::UltraCanvasWindowBase* parent);
+    // Opens the window, or raises it when it is open; at `page` ("": where
+    // it is, or the start page).
+    void Show(UltraCanvas::UltraCanvasWindowBase* parent, const std::string& page = std::string());
     // Closes it when open.
     void Close();
     // The Accounts page read again - a network signed in or out. Nothing
     // while the window is closed.
     void RefreshAccounts();
+    // Where the copying of the earlier chats stands, shown again.
+    void RefreshHistory();
+    // That, in a line - "" while nothing is asked for. (The main window's
+    // status line says the same.)
+    static std::string HistoryText(const UltraIMHistoryState& state);
     // The Devices page read again - a device linked, or named.
     void RefreshDevices();
     // A device being linked from here came a step further.

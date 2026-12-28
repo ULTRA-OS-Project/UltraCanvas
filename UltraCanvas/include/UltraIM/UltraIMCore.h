@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.22 - UltraIM_SetFileStore, UltraIM_GetFileStore: a storage for files too large for a network's own way
+// Version: 0.1.13 - the history from another device of the account: UltraIM_RequestHistory, _GetHistoryState
 // Version: 0.1.12 - a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn take the
 //                   code; UltraIM_StartLogOutCodeSetup, _FinishLogOutCodeSetup, _RemoveLogOutCode
 // Version: 0.1.10 - a device removed, signed out or logged out, and the spare key: UltraIM_GetDeviceSafety,
@@ -32,7 +34,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -469,6 +471,18 @@ void UltraIM_FinishLogOutCodeSetup(const std::string& providerId, const std::str
                                    UltraIMResultCallback onResult);
 void UltraIM_RemoveLogOutCode(const std::string& providerId, UltraIMResultCallback onResult);
 
+// The history from another device of the account (UltraIMTypes.h:
+// UltraIMHistoryScope, UltraIMHistoryState). UltraIM_RequestHistory, on a
+// device of an account that is on others too - a device that was just
+// linked, above all: the messages from before are brought from one of the
+// other devices, the newest first, chat by chat. It goes on by itself -
+// across restarts, and whenever such a device can be reached - until all
+// that was asked for is here; HistoryChange events tell of it. Asking for
+// Everything after Recent brings the rest; Nothing calls it off (what is here
+// stays). Ok says it was begun, not that anything has arrived.
+void UltraIM_RequestHistory(const std::string& providerId, UltraIMHistoryScope scope, UltraIMResultCallback onResult);
+UltraIMHistoryState UltraIM_GetHistoryState(const std::string& providerId);
+
 // The spare key: so that a lost main device does not cost the account, one
 // linked device keeps a copy of the account's key that only a passphrase
 // opens. The passphrase is six random words the provider draws - it takes
@@ -518,6 +532,14 @@ void          UltraIM_SetPreviewMaker(UltraIMPreviewMaker maker);
 // file cannot be read); its size in outWidth / outHeight.
 std::string   UltraIM_MakePreview(const std::string& path, const std::string& mimeType, int maxSide,
                                   int& outWidth, int& outHeight);
+
+// ---- A storage for large files -----------------------------------------------------
+// The application's (IUltraIMFileStore); null: none, and a provider sends
+// what goes its own way. Installed before UltraIM_Initialize, so that a
+// transfer the last run did not finish goes on; it stays until another one is
+// installed, and is asked from the providers' threads.
+void          UltraIM_SetFileStore(std::shared_ptr<IUltraIMFileStore> store);
+std::shared_ptr<IUltraIMFileStore> UltraIM_GetFileStore();
 
 // ---- Helpers -----------------------------------------------------------------
 // A fresh client message id (a UUID v4).

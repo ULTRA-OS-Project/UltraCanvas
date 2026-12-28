@@ -41,15 +41,32 @@ if(TARGET UltraIMDirectCore)
     # operator and whoever reads the disk. DirectSessionTests: every message's
     # own key - what stays closed once a device or a key is taken.
     # DirectDeviceTests: the devices of an ID, in a list only the ID signs.
-    foreach(_direct_test DirectProviderTests DirectSecurityTests DirectSessionTests DirectDeviceTests)
+    # DirectLargeFileTests: files too large for the relay, by way of a storage.
+    # DirectLinkTests: how a direct link between two devices comes about.
+    foreach(_direct_test DirectProviderTests DirectSecurityTests DirectSessionTests DirectDeviceTests
+                         DirectLargeFileTests DirectLinkTests)
         add_executable(${_direct_test} ${_direct_test}.cpp)
         target_compile_features(${_direct_test} PRIVATE cxx_std_20)
         target_link_libraries(${_direct_test} PRIVATE UltraIMDirectCore)
         target_compile_definitions(${_direct_test} PRIVATE
             ULTRAIM_RELAY_DIR="${CMAKE_SOURCE_DIR}/Server/ChatCubeRelay"
             ULTRAIM_NET_PLUGIN_DIR="${CMAKE_BINARY_DIR}/Plugins/UltraNet")
-        add_test(NAME ${_direct_test} COMMAND ${_direct_test})
-        set_tests_properties(${_direct_test} PROPERTIES TIMEOUT 300)
+        if(NOT _direct_test STREQUAL "DirectDeviceTests")
+            add_test(NAME ${_direct_test} COMMAND ${_direct_test})
+            set_tests_properties(${_direct_test} PROPERTIES TIMEOUT 300)
+        endif()
+    endforeach()
+    # DirectDeviceTests end to end takes longer than a test may (five minutes
+    # on a build machine): it runs in four goes, a test each. The program
+    # says which parts a go holds, and refuses a part that is in none.
+    # "DirectDeviceTests" itself is the first, with the units Windows runs.
+    foreach(_go devices:DirectDeviceTests links:DirectDeviceLinkTests history:DirectDeviceHistoryTests
+                files:DirectDeviceFileTests)
+        string(REPLACE ":" ";" _go "${_go}")
+        list(GET _go 0 _go_name)
+        list(GET _go 1 _go_test)
+        add_test(NAME ${_go_test} COMMAND DirectDeviceTests go:${_go_name})
+        set_tests_properties(${_go_test} PROPERTIES TIMEOUT 300)
     endforeach()
     if(TARGET UltraNetMdnsPlugin)
         add_dependencies(DirectProviderTests UltraNetMdnsPlugin)

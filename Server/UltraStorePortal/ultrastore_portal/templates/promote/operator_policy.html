@@ -1,0 +1,19 @@
+{% extends "operator/base.html" %}
+{% block title %}The advertising policy - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>The advertising policy</h1><a class="btn btn-outline-secondary ms-auto" href="{% url 'operator:promote' %}">Advertising</a></div>
+<div class="panels">
+{% if current %}<div class="alert alert-secondary"><b>Version {{ current.version }} is in force</b> since {{ current.in_force_from|date:"j M Y" }}; {{ accepted }} advertiser{{ accepted|pluralize }} accepted it. {% if promote_on %}<a href="{% url 'promote:policy' %}">Read it as they do</a>{% endif %}</div>
+{% else %}<div class="alert alert-warning"><b>None is in force.</b> The text below is prepared for this store. No lawyer has read it. Read it, change what you want otherwise, and put it in force: from then on nobody advertises without accepting it.</div>{% endif %}
+<form method="post" class="card"><div class="card-body">{% csrf_token %}
+  <h2>{% if current %}A new version{% else %}The first version{% endif %}</h2>
+  <div class="mb-3"><label class="form-label" for="text">The policy</label><textarea class="form-control" id="text" name="text" rows="32"{% if not may.programmes_manage %} readonly{% endif %}>{{ text }}</textarea>
+    <div class="form-text">Plain text. An empty line starts a paragraph.</div></div>
+  {% if current %}<div class="mb-3"><label class="form-label" for="changes">What changed</label><textarea class="form-control" id="changes" name="changes" rows="3"{% if not may.programmes_manage %} readonly{% endif %}>{{ changes }}</textarea>
+    <div class="form-text">Every advertiser reads it before they accept.</div></div>{% endif %}
+  {% if may.programmes_manage %}<button class="btn btn-primary">Put it in force</button>
+  <p class="small text-secondary mt-3 mb-0">{% if waiting %}The ads of {{ waiting }} advertiser{{ waiting|pluralize }} wait until {{ waiting|pluralize:"that one has,they have" }} accepted it.{% else %}Nobody advertises now, so nothing waits for it.{% endif %} A version in force is not changed; the next one replaces it.</p>
+  {% else %}{% include "operator/_read_only.html" %}{% endif %}
+</div></form>
+</div>
+{% endblock %}

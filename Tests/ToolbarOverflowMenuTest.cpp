@@ -17,8 +17,9 @@
 //
 // No UI stack and no window: the toolbar is laid out the way a window's flex
 // column lays it out, and the menu's entries are read and invoked directly.
+// Version: 1.1.0 - TestRemoveOverflowItem: an item removed while it is in the menu
 // Version: 1.0.0
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolbar.h"
@@ -190,6 +191,36 @@ void TestOverflowCut() {
     Check(toolbar->GetItemCount() == 9, "and leaves the items as they were");
 }
 
+// The lists of what the bar took off hold plain pointers: an item removed
+// while it was in the menu stayed there, and the next layout read it after it
+// was gone.
+void TestRemoveOverflowItem() {
+    std::printf("An item removed while it is in the menu leaves the menu\n");
+
+    auto toolbar = Bar(200);
+    toolbar->SetOverflowMode(ToolbarOverflowMode::Menu);
+    toolbar->GetOverflowButton()->SetElementSize(Size2Df(30, 30));
+    for (int i = 0; i < 8; ++i) Button(toolbar, "b" + std::to_string(i));
+    toolbar->SetItemBadgeCount("b6", 3);
+    LayOut(toolbar, 200, 100);
+    std::weak_ptr<UltraCanvasUIElement> gone = toolbar->GetWidget("b5");
+    auto kept = toolbar->GetWidget("b6");
+    toolbar->RemoveItem("b5");
+    toolbar->RemoveItem("b6");
+    toolbar->RemoveItemAt(toolbar->GetItemIndex("b7"));
+    Check(gone.expired(), "nothing of the bar holds a removed item");
+    Check(kept->IsVisible(), "one the program keeps is not left hidden");
+    Check(toolbar->GetOverflowItemIds() == std::vector<std::string>{ "b4" }, "only b4 is left in the menu");
+    LayOut(toolbar, 200, 100);
+    Check(toolbar->GetOverflowItemIds().empty() && toolbar->GetWidget("b4")->IsVisible(),
+          "which now fits, and the next layout touches none of the removed");
+
+    // Another set of items in the place of the first, as a tool change does.
+    for (int i = 0; i < 6; ++i) Button(toolbar, "c" + std::to_string(i));
+    LayOut(toolbar, 200, 100);
+    Check(toolbar->IsItemInOverflowMenu("c5") && !toolbar->IsItemInOverflowMenu("b0"), "new items overflow as the first did");
+}
+
 void TestNoDanglingSeparator() {
     std::printf("No separator is left at the end of the bar\n");
 
@@ -345,6 +376,7 @@ int main() {
     TestIconSizeKept();
     TestGroupSpacing();
     TestOverflowCut();
+    TestRemoveOverflowItem();
     TestNoDanglingSeparator();
     TestMenuEntries();
     if (g_failures == 0) {

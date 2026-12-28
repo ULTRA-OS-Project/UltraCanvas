@@ -20,6 +20,8 @@
 // (GetOwnDevices: its id is not among the devices); becoming the main device
 // there is a later step (the proposal's section 11.4).
 //
+// Version: 0.3.3 - what waited for a device that is out goes to those that came (KeepOwnDevices)
+// Version: 0.3.2 - ReadOwnDevicesThen: the list read again for a device that is new here, and whoever waits told
 // Version: 0.3.1 - a sign-in that is let in ends the device's being logged out
 // Version: 0.3.0 - a linked device writes nothing into the list, and is told when it is no longer on it; a
 //                  change to the list is told (NoteOwnDevicesChanged)
@@ -27,7 +29,7 @@
 //                  written there first where it may be (EnrollDevice): a list's first entry, or a new main
 //                  device after a recovery (AdoptRecoveredDevices)
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -269,6 +271,7 @@ void DirectProvider::KeepOwnDevices(const DeviceListState& state, const std::vec
         if (state.Has(device.id)) continue;
         // Off the list: no session with it, nothing waiting for it - and it
         // keeps no spare key any more as far as this device is concerned.
+        PassOnOutbox(DeviceAddress(identity_.userId, device.id), state.seq);
         ForgetDevice(DeviceAddress(identity_.userId, device.id));
         for (const char* mark : {"spare_device", "spare_pending"}) {
             if (start_.Get(mark) == device.id) start_.Set(mark, std::string());
@@ -305,6 +308,11 @@ void DirectProvider::TendOwnDevices(bool again) {
         return;
     }
     relay->Request("GET", "/v1/devices?since=0", nullptr, [this, again](const RelayResponse& r) {
+        // (Whoever waits for this read is told when it is done, whatever came of it.)
+        struct Told {
+            DirectProvider* provider;
+            ~Told() { provider->ToldOwnDevices(); }
+        } told{this};
         if (!r.Ok()) {
             if (RelayLacksIt(r)) {
                 relayKnowsDevices_ = false;
@@ -349,6 +357,50 @@ void DirectProvider::TendOwnDevices(bool again) {
             PostOwnEntries(theirs.seq, again);
         }
     });
+}
+
+namespace {
+// The own list is not read again for a device that is on none sooner than this.
+constexpr int64_t kOwnDevicesPatienceMs = 5000;
+} // namespace
+
+void DirectProvider::ReadOwnDevicesThen(std::function<void()> then) {
+    bool read = false, wait = false;
+    if (Relay() && relayKnowsDevices_ && HasRelaySession()) {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        const int64_t nowMs = NowMs();
+        wait = !ownDevicesWaiters_.empty();                 // one is on its way: told with its answer
+        read = !wait && nowMs - ownDevicesReadMs_ >= kOwnDevicesPatienceMs;
+        if (read) ownDevicesReadMs_ = nowMs;
+        if (read || wait) ownDevicesWaiters_.push_back(then);
+    }
+    if (read) TendOwnDevices();
+    else if (!wait && then) then();     // no relay to ask, or asked a moment ago: with the list as it is
+}
+
+void DirectProvider::ToldOwnDevices() {
+    std::vector<std::function<void()>> waiters;
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        waiters.swap(ownDevicesWaiters_);
+    }
+    for (const auto& waiter : waiters) {
+        if (waiter) waiter();
+    }
+}
+
+bool DirectProvider::ForgetNewestOwnDevice() {
+    std::lock_guard<std::mutex> lock(devicesMutex_);
+    if (ownEntries_.size() < 2) return false;
+    std::vector<DeviceEntry> entries(ownEntries_.begin(), ownEntries_.end() - 1);
+    DeviceListState state;
+    std::string error;
+    if (FollowDeviceList(identity_.userId, identity_.signPublic, entries, state, error) != DeviceListStep::Followed)
+        return false;
+    ownDevices_ = state;
+    ownEntries_ = entries;
+    ownDevicesReadMs_ = 0;
+    return true;
 }
 
 void DirectProvider::PostOwnEntries(int64_t afterSeq, bool again) {

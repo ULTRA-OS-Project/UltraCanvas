@@ -291,8 +291,8 @@ private:
             const std::string& id, const std::shared_ptr<UltraCanvasTabbedContainer>& tabs);
     // Settings > Display > Tab style: dress every tab strip the window shows
     // (its own, the History and Favorites views', the open Connection log
-    // window's) in the chosen style - ApplyFilerTabStripStyle in
-    // UltraFilerTabStripStyle.h. Called when the strip is built and from
+    // window's) in the chosen design - ApplyTabDesign in
+    // UltraCanvasTabDesign.h. Called when the strip is built and from
     // ApplySettings.
     void ApplyTabStripStyle();
     // The filer's own surfaces from the theme (UltraFilerLook.h): the

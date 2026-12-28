@@ -1,3 +1,79 @@
+#### 2026-12-28 *0.1.84*
+- **Fixed:** a message written in the moment a logged-out device was let back
+  in could miss that device for good - whoever wrote it had not heard yet
+  that the device was back, and made no copy for it. ChatCube now keeps such
+  a copy and asks the relay: a device that is back gets the message, or the
+  file, all the same. What is written while a device really is logged out
+  still does not reach it, then or later. Works with the relay as it is.
+- **Fixed:** a direct connection between two devices sometimes did not open
+  although both were there, and was then left alone for a minute - most often
+  with a device that had just been linked or had just come online. ChatCube
+  waited for an answer to an offer that had never arrived, and turned down
+  the other device's own. Messages went through the relay meanwhile, so none
+  was lost. The connection now opens as soon as both devices are there, also
+  when both begin one at the same moment. With a ChatCube from before this on
+  the other side it can still happen.
+- **Files over 64 MB come with your earlier chats.** A device you link later,
+  and copy your chats to, fetches such a file from the cloud storage it was sent
+  through when you open it - your other devices can be switched off. For that,
+  ChatCube keeps the file's key with the message, in its encrypted record, and
+  forgets it when the message or the chat is deleted. A file that is not in the
+  storage any more opens on the device that has it.
+- **Files up to 2 GB, through your ULTRA OS Cloud.** ChatCube Direct sent
+  files up to 64 MB. A larger one now goes through the cloud storage of your
+  ULTRA OS account, when its plan has that: ChatCube encrypts it on your
+  computer with a key of its own, stores it there, and sends the key in the
+  encrypted message. Neither the storage nor ULTRA OS can open it or see its
+  name, and whoever receives it needs no account.
+- **Settings > Networks > Cloud storage** signs in, shows how much is used and
+  how much of that by ChatCube, and lets you switch it off or have ChatCube
+  delete what it stored after 30 days, 90 days, half a year or a year. Deleting
+  a message for everyone deletes its file there at once.
+- **A file that is too large says so before it is sent**, with what it needs -
+  signing in, a larger plan, more room - and the way there. It stays beside the
+  message field meanwhile.
+- **A transfer that breaks off goes on by itself**, also after ChatCube was
+  closed: a download where it was, an upload from its beginning. On a phone
+  large files can be fetched, not sent yet.
+- **Fixed:** a message written in the moment somebody linked a new device
+  could miss that device for good - whoever wrote it had not heard of the
+  device yet, and nobody sent it there later. The new device now gets such a
+  message, file, change or deletion all the same, from others and from its
+  owner's other devices. What was sent before it was linked still does not
+  reach it. Works with the relay as it is.
+- **Fixed:** a message that was waiting for a main device which its owner
+  replaced meanwhile could stay undelivered; it now goes to the new one.
+- **Fixed:** deleting a chat now also removes the copies of your messages
+  that ChatCube keeps until the other side has confirmed them.
+
+#### 2026-12-27 *0.1.83*
+- **Several devices: your earlier chats come along.** A device you link
+  asks *Copy your chats to this device?* - everything, the last 30 days, or
+  not now. One of your other devices then sends them over a direct link
+  between the two; nothing of it passes the relay. The newest messages come
+  first, chat by chat, and stand where they belong, above what the device
+  received since. ChatCube has to be running on both devices while it
+  copies; after a break it goes on by itself, from another of your devices
+  when the first is not there, and says so when none is (*Open ChatCube on
+  another of your devices to bring your earlier messages here*). Start,
+  widen or stop it later under Settings > Networks > Devices, in this
+  device's *Manage* menu. Previews of pictures come with the messages; a
+  file, picture, video or voice message itself is fetched from the other
+  device when you open it, and ChatCube says when it is on a device that
+  is not running. A device that was switched off for longer than the relay
+  keeps messages (30 days) asks your other devices for what it missed, by
+  itself. A device you logged out is sent nothing. Between two devices that
+  are not on one network this needs ChatCube relay 1.15.
+- **Several devices: getting ready for the history to come along.** Every
+  message now has a place in its chat - the order it arrived in - kept in
+  ChatCube's record, so that older messages brought from another of your
+  devices will stand where they belong instead of at the end. Nothing looks
+  different yet: chats, their last line and the search show the same order
+  as before. The record is brought up to date when ChatCube first opens it
+  (a moment for a long history). ChatCube relay 1.15 lets two of your
+  devices set up a direct link through it when they are not on one network,
+  which is the way the history will go.
+
 #### 2026-12-27 *0.1.82*
 - **ChatCube no longer waits for its own network before it shows anything.**
   When the relay could not be reached, the window stayed on *Could not

@@ -13,7 +13,8 @@
 //   status->SetText(UltraCloud::DescribeResult(r) + " (" + r.ShownMessage() + ")");
 //   status->SetTooltip(UltraCloud::ResultDetail(r));
 //
-// Version: 0.3.0 - ResultDetail has the message in the person's language and in English
+// Version: 0.4.0 - ResultDetail has the message in the person's language and in English
+// Version: 0.3.0 - NotInPlan
 // Version: 0.2.0 - StorageFull
 // Version: 0.1.0
 // Last Modified: 2026-12-27
@@ -46,6 +47,7 @@ inline std::string DescribeResult(const Result& r) {
         case ResultCode::RateLimited:     return Tr("The cloud service is limiting requests - wait a moment and try again.");
         case ResultCode::Cancelled:       return Tr("Cancelled");
         case ResultCode::StorageFull:     return Tr("The cloud storage is full - delete files there or get more storage.");
+        case ResultCode::NotInPlan:       return Tr("Your cloud storage plan does not include this.");
         case ResultCode::Unknown:         break;
     }
     return Tr("Something went wrong with the cloud service.");

@@ -234,6 +234,44 @@ jobs:
           # The commit that carries the new number - built by the step below.
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # The version's tag, now and not when the release build publishes hours
+      # later. GitHub lets GITHUB_TOKEN put a tag on a commit only while its
+      # workflow files are also, unchanged, at the tip of a branch. Now they
+      # are: the commit is main's own. By the time a build had ended, a merge
+      # could have changed build.yml and the last branch with the old one be
+      # deleted; then `gh release create`, which made the tag until
+      # 2026-12-26, ended with "HTTP 403: Resource not accessible by
+      # integration", and 0.9.730, 0.9.734, 0.9.735 and 0.9.764 were built in
+      # full and never released. (In December, 104 of 104 releases whose files
+      # were on main or on an open branch were made. Of the eight for which no
+      # such branch was found, five were refused.)
+      #
+      # A version whose build then fails keeps a tag without a release. Such a
+      # tag moves to the next commit with the same number: a fold of
+      # applications alone leaves the framework's, and its build releases
+      # that. The tag of a release never moves. Nothing here stops the release
+      # build: without the tag it makes one, as before.
+      - name: Tag the version
+        if: steps.fold.outputs.versions != ''
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ steps.push.outputs.sha }}
+        run: |
+          version=$(git show "$SHA:Docs/UltraCanvas/CHANGELOG.md" \
+                      | sed -nE '1s/^#### [0-9-]+ \*([0-9]+\.[0-9]+\.[0-9]+)\*.*/\1/p')
+          [ -n "$version" ] || { echo "::warning::no version on the first line of the changelog: no tag"; exit 0; }
+          tag="v$version"
+          if answer=$(gh api "repos/$REPO/releases/tags/$tag" --jq .html_url 2>&1); then
+            echo "$tag is released already: $answer"
+            exit 0
+          elif ! grep -q "HTTP 404" <<< "$answer"; then
+            echo "::warning::could not tell whether $tag is released, so it is not tagged: $answer"
+            exit 0
+          fi
+          git push --force origin "$SHA:refs/tags/$tag"
+
       # The push above is made with GITHUB_TOKEN, and GitHub starts no workflow
       # for such a push - so build.yml never ran on a fold commit, the merge
       # commit before it is gated off, and main produced no release at all

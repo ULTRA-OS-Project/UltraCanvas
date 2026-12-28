@@ -1,5 +1,6 @@
 // UltraCloud/providers/UltraCloudUltraOs.cpp
-// Version: 0.1.1 - a failure's reason in the person's language too (Result::localMessage)
+// Version: 0.2.1 - a failure's reason in the person's language too (Result::localMessage)
+// Version: 0.2.0 - HandOver, TakeBack, FetchHandedOver
 // Version: 0.1.0
 // Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
@@ -8,9 +9,11 @@
 #include <UltraCloud/UltraCloudWebDav.h>   // NormalizePath
 
 #include "core/UltraCloudInternal.h"
+#include "../../UltraCanvas/include/UltraCanvasPathUtf8.h"
 
 #include <algorithm>
 #include <cstdlib>
+#include <filesystem>
 #include <string>
 
 using namespace UltraCloud::internal;
@@ -140,6 +143,7 @@ Result UltraOsProvider::GetUsage(const Account&, const Credentials& credentials,
     out.usedBytes = v["used_bytes"].GetInteger(StorageUsage::kUnknown);
     out.limitBytes = v["limit_bytes"].GetInteger(StorageUsage::kUnknown);
     out.moreUrl = v["url"].GetString();
+    out.handOverBytes = v["chatcube"]["file_bytes"].GetInteger(0);
     if (out.usedBytes < 0)
         return Result::Error(ResultCode::Unsupported, LocalisedText("the store does not say how much is used",
                                            Tr("the server does not say how much is used")));
@@ -236,8 +240,16 @@ Result UltraOsProvider::Upload(const Account&, const Credentials& credentials,
         Ask(credentials, "cancel", ToJson(which), ignored, "cancel " + remotePath);
         return r;
     }
+    // The file is there; saying so must not fail because it took longer than
+    // the sign-in's token lasts - all of it would be sent once more.
     UltraNetResponse finished;
-    return Ask(credentials, "finish", ToJson(which), finished, what);
+    r = Ask(credentials, "finish", ToJson(which), finished, what);
+    Credentials fresh = credentials;
+    if (r.code == ResultCode::AuthFailed && finished.statusCode == 401 && RenewThreadCredentials(fresh)) {
+        finished = {};
+        r = Ask(fresh, "finish", ToJson(which), finished, what);
+    }
+    return r;
 }
 
 Result UltraOsProvider::Download(const Account&, const Credentials& credentials,
@@ -253,6 +265,72 @@ Result UltraOsProvider::Download(const Account&, const Credentials& credentials,
     if (!r && r.code == ResultCode::AuthFailed) r.code = ResultCode::Server;
     if (r) GiveFileDates(localPath, ParseRfc3339(link["modified"].GetString()), 0);
     return r;
+}
+
+Result UltraOsProvider::HandOver(const Account&, const Credentials& credentials,
+                                 const std::string& remotePath, std::string& word) {
+    const std::string what = "hand over " + remotePath;
+    UltraNetResponse answered;
+    Result r = Ask(credentials, "share", PathBody(remotePath), answered, what);
+    if (!r) {
+        // Refused for what the account has or what the file is: the sign-in
+        // is a good one.
+        const std::string error = ParseJson(BodyText(answered))["error"].GetString();
+        if (error == "not_in_plan" || error == "too_large") r.code = ResultCode::NotInPlan;
+        else if (error == "stopped") r.code = ResultCode::InvalidArgument;
+        return r;
+    }
+    word = ParseJson(BodyText(answered))["share"].GetString();
+    return word.empty() ? Result::Error(ResultCode::Server, what + ": no word in the answer") : Result::Ok();
+}
+
+Result UltraOsProvider::TakeBack(const Account&, const Credentials& credentials,
+                                 const std::string& remotePath) {
+    UltraNetResponse answered;
+    return Ask(credentials, "unshare", PathBody(remotePath), answered, "take back " + remotePath);
+}
+
+Result UltraOsProvider::FetchHandedOver(const std::string& word, int64_t expectedBytes,
+                                        const std::string& localPath) {
+    const std::string what = "fetch a file";
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("share", word);
+    UltraNetResponse answered;
+    Result r = Ask(Credentials{}, "shared", ToJson(body), answered, what);
+    if (!r) {
+        if (answered.statusCode == 410) r.code = ResultCode::NotFound;   // it was there
+        return r;
+    }
+    const JSONValue link = ParseJson(BodyText(answered));
+    if (!LinkIsGood(link, storeUrl_))
+        return Result::Error(ResultCode::Server, what + ": no link in the answer");
+    if (link["size"].GetInteger(-1) != expectedBytes)
+        return Result::Error(ResultCode::NotFound, what + ": the file there is another one");
+
+    // What is there already is of this file, or longer than it and of none.
+    namespace fs = std::filesystem;
+    const fs::path place = UltraCanvas::PathFromUtf8(localPath);
+    const auto fileBytes = [&place]() -> int64_t {
+        std::error_code ec;
+        const auto size = fs::file_size(place, ec);
+        return ec ? -1 : static_cast<int64_t>(size);
+    };
+    if (fileBytes() == expectedBytes) return Result::Ok();
+    if (fileBytes() > expectedBytes) {
+        std::error_code ec;
+        fs::remove(place, ec);
+    }
+    const bool before = SetThreadDownloadContinues(true);
+    r = DownloadToFile(Credentials{}, RequestOf(link), localPath, what);
+    SetThreadDownloadContinues(before);
+    if (!r) {
+        if (r.code == ResultCode::AuthFailed) r.code = ResultCode::Server;
+        return r;
+    }
+    if (fileBytes() == expectedBytes) return Result::Ok();
+    std::error_code ec;
+    fs::remove(place, ec);
+    return Result::Error(ResultCode::Server, what + ": what came is not as long as the file");
 }
 
 Result UltraOsProvider::Delete(const Account&, const Credentials& credentials,

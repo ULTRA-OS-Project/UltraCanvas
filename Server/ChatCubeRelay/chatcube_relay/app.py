@@ -103,6 +103,12 @@ class Hub:
         """To every device of the user."""
         return await self._send([ws for sockets in self._sockets.get(user_id, {}).values() for ws in sockets], frame)
 
+    async def send_others(self, user_id: str, device: str, frame: dict[str, Any]) -> bool:
+        """To every device of the user but `device`: what one of somebody's
+        devices says to the others."""
+        return await self._send([ws for of, sockets in self._sockets.get(user_id, {}).items() if of != device
+                                 for ws in sockets], frame)
+
     async def send_device(self, user_id: str, device: str, frame: dict[str, Any]) -> bool:
         return await self._send(self._sockets.get(user_id, {}).get(device, ()), frame)
 
@@ -561,8 +567,13 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         # groups (1.8) - a client that finds it does things that way.
         # "devices": it keeps the list of an ID's devices (1.10).
         # "device_entries": a group's entry may be signed by a device (1.14).
+        # "own_signals": signalling between the ID's own devices is passed on (1.15).
+        # "keeps_seconds": how long a message waits here for a device that is
+        # away (1.15) - one that was away for longer asks the ID's other
+        # devices for what it missed.
         return {"token": token, "expires_at": expires, "user_id": user.user_id, "device": body.device,
-                "display_name": user.display_name, "requests": True, "devices": True, "device_entries": True}
+                "display_name": user.display_name, "requests": True, "devices": True, "device_entries": True,
+                "own_signals": True, "keeps_seconds": settings.queue_ttl_seconds}
 
     @app.post("/v1/logout")
     async def logout(authorization: str = Header(default=""), user_id: str = Depends(current_user)):
@@ -1887,8 +1898,9 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                     "id": queued_id, "from": user_id, "message_id": m.message_id,
                     "conversation": m.conversation, "envelope": m.envelope,
                     "created_at": int(time.time())}})
-        # How far each recipient's device list is: a sender whose copy of it
-        # is older reads it again, and seals for the devices it missed.
+        # How far each recipient's device list was when the copies were taken:
+        # a sender whose copy of it is older reads it again, and seals the
+        # same message for the devices that came on it meanwhile.
         return {"accepted": accepted, "devices": {to: state.seq for to, state in lists.items()}}
 
     @app.get("/v1/messages")
@@ -1967,10 +1979,16 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                         await hub.send(to, {"type": "typing", "from": user_id, "conversation": conversation,
                                             "typing": bool(frame.get("typing"))})
                 elif kind == "signal" and isinstance(to, str) and frame.get("kind") in SIGNAL_KINDS:
-                    # A call or a direct link: only from someone let in.
-                    delivered = lets_in(to, user_id) and await hub.send(
-                        to, {"type": "signal", "from": user_id, "kind": frame["kind"],
-                             "session": str(frame.get("session", "")), "payload": frame.get("payload", "")})
+                    # A call or a direct link: only from someone let in - or
+                    # between the devices of one ID (1.15.0), which link
+                    # directly to hand each other the history. It goes to the
+                    # sender's other devices, not back to the one it is from.
+                    passed = {"type": "signal", "from": user_id, "kind": frame["kind"],
+                              "session": str(frame.get("session", "")), "payload": frame.get("payload", "")}
+                    if to == user_id:
+                        delivered = await hub.send_others(user_id, device, passed)
+                    else:
+                        delivered = lets_in(to, user_id) and await hub.send(to, passed)
                     if not delivered:
                         await ws.send_json({"type": "signal.undeliverable", "to": to,
                                             "session": str(frame.get("session", ""))})

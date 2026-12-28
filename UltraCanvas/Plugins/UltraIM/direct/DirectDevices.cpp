@@ -1,8 +1,9 @@
 // Plugins/UltraIM/direct/DirectDevices.cpp
 // ChatCube Direct - the devices of a ChatCube ID, in a list the ID signs (see DirectDevices.h)
+// Version: 0.2.1 - ListedDevice::sinceSeq
 // Version: 0.2.0 - a device's address
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectDevices.h"
@@ -143,6 +144,7 @@ UltraCanvas::JSONValue DeviceListState::ToJson() const {
         JSONValue one = JSONValue::MakeObject();
         one.Set("device", JSONValue(d.id));
         one.Set("key", JSONValue(d.key));
+        if (d.sinceSeq != 0) one.Set("since", JSONValue(static_cast<int64_t>(d.sinceSeq)));
         listed.Append(one);
     }
     o.Set("devices", listed);
@@ -158,7 +160,7 @@ DeviceListState DeviceListState::FromJson(const UltraCanvas::JSONValue& json) {
     s.head = json["head"].GetString();
     s.mainDevice = json["main"].GetString();
     for (const auto& one : json["devices"].GetElements())
-        s.devices.push_back({one["device"].GetString(), one["key"].GetString()});
+        s.devices.push_back({one["device"].GetString(), one["key"].GetString(), one["since"].GetInteger(0)});
     for (const auto& id : json["removed"].GetElements()) s.removed.push_back(id.GetString());
     return s;
 }
@@ -227,12 +229,12 @@ bool ApplyDeviceEntry(const std::string& userId, const std::vector<uint8_t>& idS
             if (entry.device == state.mainDevice) return refuse("that is the main device already");
             // Replaced: the device that was main is out.
             if (!state.mainDevice.empty()) take(state.mainDevice);
-            if (!next.Has(entry.device)) next.devices.push_back({entry.device, entry.key});
+            if (!next.Has(entry.device)) next.devices.push_back({entry.device, entry.key, entry.seq});
             next.mainDevice = entry.device;
         } else {
             if (entry.seq == 1) return refuse("the list has no beginning");
             if (state.Has(entry.device)) return refuse("the device is on the list already");
-            next.devices.push_back({entry.device, entry.key});
+            next.devices.push_back({entry.device, entry.key, entry.seq});
             if (next.devices.size() > kMaxListedDevices) return refuse("the list is full");
         }
     } else if (entry.action == "remove" || entry.action == "leave") {

@@ -23,7 +23,7 @@ Docs: [`Docs/UltraCanvas/UltraCanvasVectorCanvas.md`](../../Docs/UltraCanvas/Ult
 
 ```
 ┌ menu bar ─────────────────────────────────────────────────────────────┐
-├ toolbar: new open save | undo redo | zoom- zoom+ page 100% | group … | mirror | quality ┤
+├ toolbar: new open save | undo redo | group … | mirror | quality        ┤
 ├ option bar: the options of the tool in use, two rows high               ┤
 ├──────┬────────────────────────────────────────────┬────────────────────┤
 │ tool │  rulers                                     │ Icon (icon mode)   │
@@ -34,7 +34,7 @@ Docs: [`Docs/UltraCanvas/UltraCanvasVectorCanvas.md`](../../Docs/UltraCanvas/Ult
 │      │ │                                       │    │ Pages              │
 │      │ └──────────────────────────────────────┘    │                    │
 ├──────┴────────────────────────────────────────────┴────────────────────┤
-│ status: pointer | zoom | page N of M | selection | hint                │
+│ status: pointer | page N of M | selection | hint   zoom- 100 % zoom+ | page width 1:1 │
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -199,9 +199,11 @@ it can be seen. The arrow keys and the wheel step the width by 0.25 pt below
 the line as wide as it shows at the current zoom, in the line colour.
 
 The wheel zooms about the pointer, shift + wheel pans, `+` / `-`, Ctrl+0
-fits the page, Ctrl+2 fits the page's width (the toolbar's Fit Page Width
-button), Ctrl+1 is 100 %. Zoomed in until the page no longer fits, a
-scrollbar along the bottom and one down the right show where the view is on
+fits the page, Ctrl+2 fits the page's width, Ctrl+1 is 100 %. The status bar
+has the same as buttons at its right end, with the zoom in percent; a click
+there leaves the keys with the canvas, so Space+drag pans at once. (The toolbar
+can show them too: its *Zoom* group, off by default.) Zoomed in until the page
+no longer fits, a scrollbar along the bottom and one down the right show where the view is on
 the page and move it; they go once the whole page is in view. Drag a guide
 out of a ruler; alt-drag a guide to move it; drop it back on a ruler to
 delete it.
@@ -228,8 +230,8 @@ is greyed with nothing to undo, a command that needs a selection is greyed
 without one, and the active tool's slot is pressed.
 
 - **Right-click the toolbar or the tool palette** for its groups: tick a
-  group to show it (the toolbar offers Edit, Align, Distribute, Combine,
-  Layer, Line, Guides and Snap besides the six it shows), *Fold* the group
+  group to show it (the toolbar offers Zoom, Edit, Align, Distribute,
+  Combine, Layer, Line, Guides and Snap besides the five it shows), *Fold* the group
   under the pointer into one button whose others fold out, *Hide* the
   command under it, or *Customise Toolbars*. View > Toolbars offers the same.
 - **View > Customise Menus and Toolbars** opens the editor for the menu bar,
@@ -252,6 +254,12 @@ history, icon mode and file. *New*, *New Icon*, the tab strip's **+**,
 open a tab rather than a window - *Open* puts the file in place of an
 untouched new drawing, and a drawing open already just comes forward. The
 tab's dot marks unsaved changes; its tooltip is the file's path.
+
+How the tabs look is set in **Edit > Settings > Display > Tab style**: six
+designs, each shown by an example - filled capsule (the default), outlined
+capsule, boxes, a line below or above the open tab, rounded tabs. One picked
+shows at once in every ArtCreator window and is kept as `display.tabs.design`
+in the settings file.
 
 - **Close Tab** (Ctrl+W, or the tab's x) asks first when the drawing has
   unsaved changes; closing the last tab leaves a new drawing in its place.
@@ -283,7 +291,7 @@ card at the foot of the right-hand panel, lists them:
   above.
 
 The *Page* menu has the same and Move Page Up / Down, Previous / Next Page
-(Page Up / Page Down). The status bar shows *Page 3 of 12* after the zoom.
+(Page Up / Page Down). The status bar shows *Page 3 of 12* after the pointer's place.
 A drawing has one undo list for all its pages, in the order things were
 done: an edit on a page (undone by that page's own history, the page shown
 first) or a page added, duplicated, deleted, moved or renamed - so *Undo
@@ -313,7 +321,8 @@ Save As with a `.xar` name, as it cannot be written back.
   the drawing open now, in the middle of the page), Save (Ctrl+S), Save As
   (Ctrl+Shift+S), Export (Ctrl+E), Document Setup, Quit (Ctrl+Q).
 - **Edit**: Undo / Redo (Ctrl+Z / Ctrl+Y), Cut / Copy / Paste (in-app
-  clipboard, pastes offset), Duplicate (Ctrl+D), Delete, Select All / None.
+  clipboard, pastes offset), Duplicate (Ctrl+D), Delete, Select All / None,
+  Settings (how the tabs look, see *Drawings in tabs*).
 - **Arrange**: Bring to Front (Ctrl+F), Forward, Backward, Send to Back
   (Ctrl+B), Group (Ctrl+G), Ungroup (Ctrl+U; dissolves clip views,
   blends and moulds too), Mirror Horizontally / Vertically (also the two
@@ -537,4 +546,4 @@ threaded one with libvips (`ON`, a cross-origin-isolated site,
 | `ArtCreatorDialogs.{h,cpp}` | New Drawing / Document Setup |
 | `ArtCreatorIcon.{h,cpp}` | Icon mode's sizes, the page drawn at the icon's size with its soft pixels, and the preview element |
 | `ArtCreator.desktop` | The freedesktop launcher |
-| `../../media/icons/artcreator/` | Tool and command icons in one shade, each set drawn on the pixel grid of the size it is shown at, so its lines land on whole pixels: the 24 px set (toolbar and panel buttons), `28/` (the tool palette, 28 px icons in 36 px buttons) and `16/` (every menu entry). The toolbar's file, edit and zoom buttons use `../../media/icons/menu/`; `../../media/appicon/ArtCreator.{png,svg}` is the app icon |
+| `../../media/icons/artcreator/` | Tool and command icons in one shade, each set drawn on the pixel grid of the size it is shown at, so its lines land on whole pixels: the 24 px set (toolbar and panel buttons), `28/` (the tool palette, 28 px icons in 36 px buttons) and `16/` (every menu entry). The toolbar's file and edit buttons use `../../media/icons/menu/`; `../../media/appicon/ArtCreator.{png,svg}` is the app icon |

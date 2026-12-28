@@ -69,6 +69,7 @@
 // Version: 1.72.0 - the search field's text stays in sight: its "Scan sub folder" button becomes an
 //                  icon as soon as its words and what was typed do not both fit (FitScanButton);
 //                  in a language with longer words it covered the whole field
+// Version: 1.71.3 - the tab strips' designs are the framework's (UltraCanvasTabDesign)
 // Version: 1.71.2 - the home folder's name, the status bar with what a drive is doing, the History
 //                  and Favorites tabs, the drive cards, the search's "no match" and the titles of
 //                  the message boxes are in the user's language
@@ -251,7 +252,6 @@
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
-#include "UltraFilerTabStripStyle.h"
 #include "UltraFilerLook.h"
 
 #include "UltraCanvasAlert.h"
@@ -8122,9 +8122,9 @@ void UltraFilerWindow::ApplyTabStripStyle() {
     // it is built.
     for (UltraCanvasTabbedContainer* tabs :
          {tabbedContainer.get(), historyTabs.get(), favoritesTabs.get()})
-        if (tabs) ApplyFilerTabStripStyle(*tabs, settings.tabStripStyle);
+        if (tabs) ApplyTabDesign(*tabs, settings.tabDesign);
     if (auto logWindow = connectionLogWindow.lock())
-        logWindow->SetTabStripStyle(settings.tabStripStyle);
+        logWindow->SetTabDesign(settings.tabDesign);
 }
 
 void UltraFilerWindow::AddNewTab(const std::string& path, bool activate) {
@@ -8758,7 +8758,7 @@ void UltraFilerWindow::BuildHistoryView() {
     historyTabs->SetCloseMode(TabCloseMode::NoClose);
     historyTabs->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                            .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    ApplyFilerTabStripStyle(*historyTabs, settings.tabStripStyle);   // Display > Tab style
+    ApplyTabDesign(*historyTabs, settings.tabDesign);   // Display > Tab style
     historyTabs->onTabChange = [this](int /*oldIndex*/, int /*newIndex*/) {
         UpdateStatusBar();
         SyncCommandBarToVisibleDisplay();   // each page has its own view
@@ -9181,7 +9181,7 @@ void UltraFilerWindow::BuildFavoritesView() {
     favoritesTabs->SetCloseMode(TabCloseMode::NoClose);
     favoritesTabs->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                              .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    ApplyFilerTabStripStyle(*favoritesTabs, settings.tabStripStyle);   // Display > Tab style
+    ApplyTabDesign(*favoritesTabs, settings.tabDesign);   // Display > Tab style
     favoritesTabs->onTabChange = [this](int /*oldIndex*/, int /*newIndex*/) {
         UpdateStatusBar();
         SyncCommandBarToVisibleDisplay();   // each page has its own view
@@ -11356,7 +11356,7 @@ void UltraFilerWindow::OpenConnectionLog() {
         logWindow->RaiseAndFocus();
     } else {
         logWindow = ShowConnectionLogWindow(sessions, window.get());
-        logWindow->SetTabStripStyle(settings.tabStripStyle);   // Display > Tab style
+        logWindow->SetTabDesign(settings.tabDesign);   // Display > Tab style
         // Raw `this`: the main window outlives the log window's callback -
         // its destructor clears it before going.
         logWindow->onClear = [this]() {

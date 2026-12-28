@@ -23,6 +23,10 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.18.0 - Networks > Cloud storage: signing in to the ULTRA OS Cloud, what ChatCube keeps there, and
+//                   whether files over 64 MB go through it
+// Version: 0.17.0 - Networks > Devices: this device's menu copies the earlier chats from another device, and a
+//                   line says where that stands
 // Version: 0.16.0 - Handling > Translation: Translate in a message's menu, off until turned on; the language
 //                   it translates into; the languages on this device, each downloaded or removed by a click
 // Version: 0.15.0 - Networks > Devices: what confirms a logout - the e-mailed link, or the code of an authenticator
@@ -168,6 +172,7 @@ constexpr const char* kPageLocal       = "networks/local";
 constexpr const char* kPageProxy       = "networks/proxy";
 constexpr const char* kPageRelay       = "networks/relay";
 constexpr const char* kPageDevices     = "networks/devices";
+constexpr const char* kPageCloud       = ChatCubeSettingsWindow::kCloudPage;
 constexpr const char* kPageExtras      = "extras";
 constexpr const char* kPageDataFolder  = "extras/data";
 constexpr const char* kPageAbout       = "extras/about";
@@ -269,6 +274,10 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     // room for one more button.)
     std::shared_ptr<UltraCanvasContainer> logoutSetup, devicesNotes;
     std::shared_ptr<UltraCanvasLabel>     logoutHow, logoutKey, logoutStatus;
+    // Where the copying of the earlier chats stands, while it is going
+    // (asked for in this device's own "Manage" menu).
+    std::shared_ptr<UltraCanvasLabel>     historyLine;
+    bool                                  historyShown = false;
     std::shared_ptr<UltraCanvasQRCode>    logoutQr;
     std::shared_ptr<UltraCanvasTextInput> logoutCodeInput;
     bool                                  logoutByCode = false;
@@ -281,6 +290,11 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     std::shared_ptr<UltraCanvasSwitch> showNearbySwitch;
     // Networks > Relay
     std::shared_ptr<UltraCanvasTextInput> relayInput;
+    // Networks > Cloud storage: the account filled again by FillCloud
+    std::shared_ptr<UltraCanvasContainer> cloudBox;
+    std::shared_ptr<UltraCanvasSwitch>    cloudSwitch;
+    std::shared_ptr<UltraCanvasDropdown>  cloudKeepDrop;
+    std::string                           cloudProblem;     // what the last question came to
     // Extras > Data folder
     std::shared_ptr<UltraCanvasLabel>  dataStatus;
 };
@@ -1439,6 +1453,7 @@ std::shared_ptr<UltraCanvasContainer> BuildAccountsPage(State* d) {
 
 void ShowLinkStep(State* d, const UltraIMDeviceLink& link);
 void FillDevices(State* d);
+void AskForHistory(State* d, UltraIMHistoryScope scope);
 void ChangeLogoutHow(State* d);
 
 using DeviceRow = ChatCubeSettingsWindow::Device;
@@ -1723,6 +1738,19 @@ void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety
             });
         }
         item(Tr("Rename\xE2\x80\xA6"), [d, device]() { RenameDevice(d, device); });
+        // The chats from before this device was linked: copied from another
+        // of the owner's devices - all of them, or the last 30 days first.
+        if (d->hooks->historyState && d->hooks->requestHistory && !safety.isLoggedOutHere) {
+            const UltraIMHistoryState history = d->hooks->historyState();
+            const bool asked = history.scope != UltraIMHistoryScope::Nothing;
+            if (asked && !history.finished)
+                item(Tr("Stop copying my chats"), [d]() { AskForHistory(d, UltraIMHistoryScope::Nothing); });
+            if (history.supported && history.scope != UltraIMHistoryScope::Everything)
+                item(Tr("Copy all my chats to this device"), [d]() { AskForHistory(d, UltraIMHistoryScope::Everything); });
+            if (history.supported && !asked)
+                item(Tr("Copy my chats of the last 30 days to this device"),
+                     [d]() { AskForHistory(d, UltraIMHistoryScope::Recent); });
+        }
         // What confirms logging a device out is the main device's to choose.
         if (safety.canSetLogOutCode && d->hooks->startLogOutCode) {
             item(safety.logOutByCode ? Tr("Confirm device logouts by e-mail again\xE2\x80\xA6")
@@ -1779,6 +1807,7 @@ std::string KeyOfAuthenticatorLink(const std::string& link) {
 // set up takes the place of "Link a device" and the notes.
 void PlaceDevicesPage(State* d) {
     const bool setup = d->logoutSetup && d->logoutSetup->IsVisible();
+    if (d->historyLine) d->historyLine->SetVisible(d->historyShown && !setup);
     if (d->linkBox) d->linkBox->SetVisible(d->linkShown && !setup);
     if (d->linkOnlyMain) d->linkOnlyMain->SetVisible(d->linkOnlyMainShown && !setup);
     if (d->devicesNotes) d->devicesNotes->SetVisible(!setup);
@@ -1793,6 +1822,26 @@ void CloseLogoutSetup(State* d) {
     d->logoutStatus->SetText(std::string());
     d->logoutSetup->SetVisible(false);
     PlaceDevicesPage(d);
+}
+
+// Where the copying of the earlier chats stands: said while it is going -
+// when it is done, the main window said so.
+void ShowHistory(State* d) {
+    if (!d->historyLine || !d->hooks->historyState) return;
+    const UltraIMHistoryState state = d->hooks->historyState();
+    const std::string text = state.finished && !state.waiting ? std::string() : ChatCubeSettingsWindow::HistoryText(state);
+    if (d->historyLine->GetText() != text) d->historyLine->SetText(text);
+    d->historyShown = !text.empty();
+    PlaceDevicesPage(d);
+}
+
+void AskForHistory(State* d, UltraIMHistoryScope scope) {
+    if (!d->hooks->requestHistory) return;
+    d->hooks->requestHistory(scope, [d](const std::string& why) {
+        if (d->closed) return;
+        if (!why.empty()) UltraCanvasAlert::Error(why, DeviceTitle(), nullptr, d->window.get());
+        ShowHistory(d);
+    });
 }
 
 void ShowLogoutHow(State* d, const UltraIMDeviceSafety& safety, bool listed) {
@@ -1920,6 +1969,7 @@ void FillDevices(State* d) {
         d->linkShown = error.empty() && onMain;
         d->linkOnlyMainShown = error.empty() && !onMain && !devices.empty();
         ShowLogoutHow(d, safety, error.empty() && !devices.empty());
+        ShowHistory(d);
         d->linkProtection = protection;
         if (d->linkPasswordInput) d->linkPasswordInput->SetVisible(UltraIM_ProtectionHasPassword(protection));
         if (d->linkOtpInput) d->linkOtpInput->SetVisible(UltraIM_ProtectionHasCode(protection));
@@ -2011,6 +2061,9 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
     d->logoutHow = MakeText("cc-set-logout-how", "", kTextWidth, kTextFontSize, &Look::inkMuted);
     d->logoutHow->SetVisible(false);
     parts.body->AddChild(d->logoutHow);
+    d->historyLine = MakeText("cc-set-history", "", kTextWidth, kTextFontSize, &Look::inkMuted);
+    d->historyLine->SetVisible(false);
+    parts.body->AddChild(d->historyLine);
     // The authenticator to add: its QR code, the key for one that types it,
     // and the first code it shows. (It takes the place of what is below it.)
     constexpr int kLogoutQrSide = 150;
@@ -2120,12 +2173,190 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
             Tr("Your ChatCube ID's key stays on the main device, which links and removes the others. Every device "
                "has a key of its own."));
     AddNote(parts, "cc-set-devices-note2",
-            Tr("A linked device receives your messages from when it is linked, not the earlier ones. Otherwise it "
-               "does what the main device does: it calls, and makes groups and changes them."));
+            Tr("A linked device receives your messages from when it is linked, and copies the earlier ones from "
+               "another of your devices when you ask it to (\"Manage\"). Otherwise it does what the main device "
+               "does: it calls, and makes groups and changes them."));
     AddNote(parts, "cc-set-devices-note3",
             Tr("If the main device is lost, a linked device that keeps a spare key takes its place. Any device has "
                "another logged out at once."));
     d->devicesNotes = parts.notes;
+    return parts.page;
+}
+
+// ===== NETWORKS > CLOUD STORAGE =====
+// The ULTRA OS Cloud, which files larger than the relay takes go through
+// (ChatCubeCloud.h). The page shows what ChatCube heard last and asks again
+// each time it is opened.
+
+void FillCloud(State* d);
+void ApplyNarrow(State* d);
+
+// The answer of a question asked from the page: the page may be gone.
+CloudStorage::Answer CloudAnswer(State* d) {
+    std::weak_ptr<State> weak = d->weak_from_this();
+    return [weak](const std::string& error) {
+        const auto state = weak.lock();
+        if (!state || state->closed) return;
+        state->cloudProblem = error;
+        FillCloud(state.get());
+    };
+}
+
+void FillCloud(State* d) {
+    const std::shared_ptr<CloudStorage>& cloud = d->hooks->cloud;
+    if (!d->cloudBox || !cloud) return;
+    d->cloudBox->ClearChildren();
+    const CloudStorage::Info info = cloud->GetInfo();
+    const bool waiting = cloud->IsSigningIn();
+    const auto line = [d](const char* id, const std::string& text) {
+        d->cloudBox->AddChild(MakeText(std::string("cc-set-cloud-") + id, text, kTextWidth - 26, kTextFontSize,
+                                       &Look::inkMuted));
+    };
+    // "5 GB" as the store writes it: units of 1024.
+    const auto size = [](int64_t bytes) { return UltraLocalisation::FormatFileSize(static_cast<uint64_t>(bytes)); };
+    auto name = MakeLabel("cc-set-cloud-name", "ULTRA OS Cloud", 11.0f);
+    name->SetFontWeight(FontWeight::Bold);
+    d->cloudBox->AddChild(name);
+    if (waiting) line("state", Tr("Waiting for the sign-in in your browser\xE2\x80\xA6"));
+    else if (!info.signedIn) line("state", Tr("Not signed in."));
+    else line("state", TrF("Signed in as {0}.", info.account));
+    if (info.signedIn && !waiting) {
+        if (info.usedBytes >= 0) {
+            std::string used = info.limitBytes >= 0
+                                   ? TrF("{0} of {1} used.", size(info.usedBytes), size(info.limitBytes))
+                                   : TrF("{0} used.", size(info.usedBytes));
+            if (info.ownFiles > 0)
+                used += " " + TrF("By ChatCube: {0} in {1}.", size(info.ownBytes),
+                                  TrN("{n} file", "{n} files", info.ownFiles));
+            line("used", used);
+            line("largest", info.largestFile > 0
+                                ? TrF("ChatCube can send files up to {0} through it.", size(info.largestFile))
+                                : Tr("It does not take files over 64 MB for ChatCube: that comes with a storage plan."));
+        }
+    }
+    if (!d->cloudProblem.empty() && !waiting) {
+        auto problem = MakeText("cc-set-cloud-problem", d->cloudProblem, kTextWidth - 26);
+        d->cloudBox->AddChild(problem);
+    }
+    auto row = MakeButtonRow("cc-set-cloud-row");
+    row->size.width = CSSLayout::Dimension::Px(kTextWidth - 26);
+    if (waiting) {
+        row->AddChild(MakeButton("cc-set-cloud-cancel", Tr("Cancel"), 110, [cloud]() { cloud->CancelSignIn(); }));
+    } else {
+        if (!info.signedIn || info.signInAgain) {
+            row->AddChild(MakeButton("cc-set-cloud-sign-in", Tr("Sign in"), 130, [d, cloud]() {
+                d->cloudProblem.clear();
+                cloud->SignIn([](const std::string& url) { OpenURL(url); }, CloudAnswer(d));
+                FillCloud(d);
+            }, "sign-in"));
+        }
+        if (info.signedIn && info.moreUrl.rfind("http", 0) == 0) {
+            row->AddChild(MakeButton("cc-set-cloud-more", Tr("Get more storage"), 160,
+                                     [url = info.moreUrl]() { OpenURL(url); }));
+        }
+        if (info.signedIn) {
+            row->AddChild(MakeButton("cc-set-cloud-sign-out", Tr("Sign out"), 110, [d, cloud]() {
+                UltraCanvasAlert::Confirm(
+                    Tr("Sign out of your ULTRA OS Cloud? What ChatCube stored there stays, and can still be fetched; "
+                       "files over 64 MB are not sent any more."),
+                    Tr("ChatCube - Sign out"),
+                    [weak = d->weak_from_this(), cloud](bool yes) {
+                        const auto state = weak.lock();
+                        if (yes && state && !state->closed) cloud->SignOut(CloudAnswer(state.get()));
+                    },
+                    d->window.get());
+            }));
+        }
+    }
+    d->cloudBox->AddChild(row);
+    if (d->window) {
+        ApplyNarrow(d);         // the new texts fit the room there is
+        d->window->RequestRedraw();
+    }
+}
+
+void RefreshCloud(State* d) {
+    d->cloudProblem.clear();
+    FillCloud(d);
+    if (d->hooks->cloud && d->hooks->cloud->GetInfo().signedIn) d->hooks->cloud->Refresh(CloudAnswer(d));
+}
+
+constexpr int kCloudKeepDays[] = {0, 30, 90, 180, 365};
+
+std::string CloudKeepName(int days) {
+    switch (days) {
+        case 30:  return Tr("After 30 days");
+        case 90:  return Tr("After 90 days");
+        case 180: return Tr("After half a year");
+        case 365: return Tr("After a year");
+        default:  return Tr("Never by itself");
+    }
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildCloudPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-cloud", Tr("Cloud storage"),
+                               Tr("ChatCube sends files up to 64 MB by itself. Larger ones go through your ULTRA OS "
+                                  "Cloud:"));
+    d->cloudBox = std::make_shared<UltraCanvasContainer>("cc-set-cloud");
+    d->cloudBox->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    d->cloudBox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    d->cloudBox->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    OnLook(d->cloudBox, [](UltraCanvasContainer& c) {
+        c.SetBackgroundColor(L().panel);
+        c.SetBorders(1.0f, L().line, 8.0f);
+    });
+    d->cloudBox->SetPadding(8, 12, 8, 12);
+    parts.body->AddChild(d->cloudBox);
+
+    d->cloudSwitch = MakeSwitch("cc-set-cloud-switch", Tr("Send files over 64 MB through it"), d->settings->cloudFiles,
+                                [d](bool on) {
+        d->settings->cloudFiles = on;
+        ApplyAndSave(d);
+    });
+    d->cloudSwitch->SetMargin(6, 0, 0, 0);
+    parts.body->AddChild(d->cloudSwitch);
+
+    auto row = std::make_shared<UltraCanvasContainer>("cc-set-cloud-keep");
+    row->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    row->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    auto words = MakeText("cc-set-cloud-keep-text", Tr("Delete the files ChatCube stored there:"), 250);
+    row->AddChild(words);
+    d->cloudKeepDrop = std::make_shared<UltraCanvasDropdown>("cc-set-cloud-keep-drop", 0, 0, 180, kControlHeight);
+    d->cloudKeepDrop->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    OnLook(d->cloudKeepDrop, [](UltraCanvasDropdown& dd) {
+        DropdownStyle st = DropdownStyle::FromTheme(UltraCanvasTheme::Current(), dd.GetStyle());
+        st.fontSize = kTextFontSize;
+        st.cornerRadius = 6.0f;
+        dd.SetStyle(st);
+    });
+    int selected = 0, n = 0;
+    for (int days : kCloudKeepDays) {
+        d->cloudKeepDrop->AddItem(CloudKeepName(days), std::to_string(days));
+        if (d->settings->cloudDeleteAfterDays >= days) selected = n;
+        ++n;
+    }
+    d->cloudKeepDrop->SetSelectedIndex(selected, false);
+    d->cloudKeepDrop->onSelectionChanged = [d](int index, const DropdownItem&) {
+        if (index < 0 || index >= static_cast<int>(std::size(kCloudKeepDays))) return;
+        d->settings->cloudDeleteAfterDays = kCloudKeepDays[index];
+        ApplyAndSave(d);
+    };
+    row->AddChild(d->cloudKeepDrop);
+    parts.body->AddChild(row);
+    d->resets[kPageCloud] = [d]() {
+        d->settings->cloudFiles = true;
+        d->settings->cloudDeleteAfterDays = 0;
+        d->cloudSwitch->SetChecked(true);
+        d->cloudKeepDrop->SetSelectedIndex(0, false);
+    };
+
+    AddNote(parts, "cc-set-cloud-note1",
+            Tr("A file is encrypted on this computer before it leaves, and its key goes to the chat alone: neither "
+               "the storage nor ULTRA OS can open it or see its name."));
+    AddNote(parts, "cc-set-cloud-note2",
+            Tr("Whoever receives a file needs no account. The file stays in your storage, and counts there, until "
+               "you delete its message for everyone or its time is over; then it can no longer be fetched."));
     return parts.page;
 }
 
@@ -2332,6 +2563,7 @@ void ShowPage(State* d, const std::string& nodeId) {
     d->shownPage = nodeId;
     for (auto& [id, page] : d->pages) page->SetVisible(id == nodeId);
     if (nodeId == kPageAccounts) FillAccounts(d);     // where each network stands now
+    if (nodeId == kPageCloud) RefreshCloud(d);        // how full it is now
     if (nodeId == kPageStartup) FillStartup(d);       // what the startup list says now
     if (nodeId == kPageLastSeen) FillLastSeen(d);     // what the relay says now
     if (nodeId == kPageBlocked) FillBlocked(d);       // who is blocked now
@@ -2463,6 +2695,8 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, kPageNetworks, kPageLocal, Tr("Local network"));
     AddTreeNode(d, kPageNetworks, kPageProxy, Tr("Proxy"));
     AddTreeNode(d, kPageNetworks, kPageRelay, Tr("Relay"));
+    const bool hasCloud = d->hooks->cloud && d->hooks->cloud->GetInfo().canSignIn;
+    if (hasCloud) AddTreeNode(d, kPageNetworks, kPageCloud, Tr("Cloud storage"));
     AddTreeNode(d, "settings", kPageExtras, Tr("Extras"));
     AddTreeNode(d, kPageExtras, kPageDataFolder, Tr("Data folder"));
     AddTreeNode(d, kPageExtras, kPageAbout, Tr("About"));
@@ -2496,6 +2730,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageLocal, BuildLocalNetworkPage(d));
     AddPage(d, kPageProxy, MakeProxySettingsPage("cc-set-proxy", d->window.get()));
     AddPage(d, kPageRelay, BuildRelayPage(d));
+    if (hasCloud) AddPage(d, kPageCloud, BuildCloudPage(d));
     AddPage(d, kPageDataFolder, BuildDataFolderPage(d));
     AddPage(d, kPageAbout, BuildAboutPage(d));
     AddPage(d, kPageStart, BuildStartPage());
@@ -2577,10 +2812,18 @@ ChatCubeSettingsWindow::~ChatCubeSettingsWindow() {
     Close();
 }
 
-void ChatCubeSettingsWindow::Show(UltraCanvasWindowBase* parent) {
+void ChatCubeSettingsWindow::Show(UltraCanvasWindowBase* parent, const std::string& page) {
+    // The page's place in the list, which opens the page.
+    const auto showPage = [&page](State* d) {
+        TreeNode* node = page.empty() ? nullptr : d->tree->FindNode(page);
+        if (!node) return;
+        if (TreeNode* section = node->parent) d->tree->ExpandNode(section);
+        d->tree->SelectNode(node);
+    };
     // Raise the open one instead of opening a second.
     if (state_ && state_->window && !state_->closed) {
         state_->window->Show();
+        showPage(state_.get());
         return;
     }
     auto state = std::make_shared<State>();
@@ -2591,10 +2834,32 @@ void ChatCubeSettingsWindow::Show(UltraCanvasWindowBase* parent) {
     BuildWindow(state.get(), parent);
     if (!state->window) return;
     state_ = std::move(state);      // keeps the widgets alive, the last closed one's going now
+    showPage(state_.get());
 }
 
 void ChatCubeSettingsWindow::Close() {
     if (state_ && state_->window && !state_->closed) state_->window->Close();
+}
+
+void ChatCubeSettingsWindow::RefreshHistory() {
+    if (!state_ || !state_->window || state_->closed) return;
+    if (state_->shownPage == kPageDevices) ShowHistory(state_.get());
+}
+
+std::string ChatCubeSettingsWindow::HistoryText(const UltraIMHistoryState& state) {
+    // Nobody is there to give them - the chats that were asked for, or what
+    // this device missed while it was away for long: said, so that the
+    // owner can do something about it.
+    if (state.waiting) return Tr("Open ChatCube on another of your devices to bring your earlier messages here.");
+    if (state.scope == UltraIMHistoryScope::Nothing) return std::string();
+    if (state.finished)
+        return state.scope == UltraIMHistoryScope::Everything
+                   ? Tr("Your chats were copied to this device.")
+                   : Tr("Your chats of the last 30 days were copied to this device.");
+    if (state.chatsTotal > 0)
+        return TrF("Copying your chats to this device: chat {0} of {1}\xE2\x80\xA6",
+                   std::to_string(std::min(state.chatsDone + 1, state.chatsTotal)), std::to_string(state.chatsTotal));
+    return Tr("Copying your chats to this device\xE2\x80\xA6");
 }
 
 void ChatCubeSettingsWindow::RefreshDevices() {

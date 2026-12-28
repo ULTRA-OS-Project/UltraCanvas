@@ -15,11 +15,11 @@ Tabs
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasTabExamples](../../UltraCanvas/UltraCanvasTabExamples.md)
+- [UltraCanvasTabDesign](../../UltraCanvas/UltraCanvasTabDesign.md)
 - [UltraCanvasAdjacencyDiagramExamples](../../UltraCanvas/UltraCanvasAdjacencyDiagramExamples.md)
 - [UltraCanvasArcDiagramExamples](../../UltraCanvas/UltraCanvasArcDiagramExamples.md)
 - [UltraCanvasFlowChartExamples](../../UltraCanvas/UltraCanvasFlowChartExamples.md)
 - [UltraCanvasNodeDiagramExamples](../../UltraCanvas/UltraCanvasNodeDiagramExamples.md)
-- [UltraCanvasSankeyExamples](../../UltraCanvas/UltraCanvasSankeyExamples.md)
 
 ## Creating it
 
@@ -100,6 +100,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetPillCornerRadius` | `void SetPillCornerRadius(float radius)` | 0 keeps the full capsule; a positive radius makes a rounded chip. |
 | `SetActiveTabIndicatorColor` | `void SetActiveTabIndicatorColor(const Color& c)` |  |
 | `SetActiveTabIndicatorThickness` | `void SetActiveTabIndicatorThickness(int px)` |  |
+| `SetActiveTabIndicatorEdge` | `void SetActiveTabIndicatorEdge(TabIndicatorEdge edge)` |  |
 | `SetKeyboardFocusOnRequest` | `void SetKeyboardFocusOnRequest(bool on)` | A strip that takes the keyboard only when asked - FocusTabStrip(), as an application's F6 does going from pane to pane - and never from a click, so a click on a tab leaves the keyboard in the page. While it has it, Left and Right go from tab to tab and a focus ring is drawn round the open tab. Off by default: the … |
 | `SetFocusRingColor` | `void SetFocusRingColor(const Color& c)` |  |
 | `SetActiveTabBorderColor` | `void SetActiveTabBorderColor(const Color& c)` |  |
@@ -128,6 +129,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetTabShowMarker` | `void SetTabShowMarker(int index, bool show)` |  |
 | `SetTabMarkerColor` | `void SetTabMarkerColor(int index, const Color& color)` |  |
 | `SetModifiedMarkerColor` | `void SetModifiedMarkerColor(const Color& color)` |  |
+| `SetActiveTabMarkerColor` | `void SetActiveTabMarkerColor(const Color& color)` |  |
+| `SetActiveTabIconPlateColor` | `void SetActiveTabIconPlateColor(const Color& color)` |  |
 | `SetModifiedMarkerRadius` | `void SetModifiedMarkerRadius(int radius)` |  |
 | `ShowSearchAutoComplete` | `void ShowSearchAutoComplete()` |  |
 | `HideSearchAutoComplete` | `void HideSearchAutoComplete()` |  |
@@ -176,6 +179,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetPillBorderWidth` | `float GetPillBorderWidth() const` |  |
 | `GetPillCornerRadius` | `float GetPillCornerRadius() const` |  |
 | `GetActiveTabIndicatorColor` | `Color GetActiveTabIndicatorColor() const` |  |
+| `GetActiveTabIndicatorEdge` | `TabIndicatorEdge GetActiveTabIndicatorEdge() const` |  |
 | `IsKeyboardFocusOnRequest` | `bool IsKeyboardFocusOnRequest() const` |  |
 | `GetFocusRingColor` | `Color GetFocusRingColor() const` |  |
 | `GetActiveTabIndicatorThickness` | `int GetActiveTabIndicatorThickness() const` |  |
@@ -202,6 +206,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsTabShowMarker` | `bool IsTabShowMarker(int index) const` |  |
 | `GetTabMarkerColor` | `Color GetTabMarkerColor(int index) const` |  |
 | `GetModifiedMarkerColor` | `Color GetModifiedMarkerColor() const` |  |
+| `GetActiveTabMarkerColor` | `Color GetActiveTabMarkerColor() const` |  |
+| `GetActiveTabIconPlateColor` | `Color GetActiveTabIconPlateColor() const` |  |
 | `GetModifiedMarkerRadius` | `int GetModifiedMarkerRadius() const` |  |
 | `GetTruncatedTabText` | `std::string GetTruncatedTabText(IRenderContext* ctx, const std::string& text, int maxWidth) const` |  |
 | `GetTabAreaBounds` | `Rect2Di GetTabAreaBounds()` |  |
@@ -335,6 +341,7 @@ Fields set directly (often the element's style or state struct).
 | `focusOnRequest` | `bool focusOnRequest = false` |  |
 | `focusRequested` | `bool focusRequested = false` |  |
 | `activeTabIndicatorThickness` | `int activeTabIndicatorThickness = 2` |  |
+| `activeTabIndicatorEdge` | `TabIndicatorEdge activeTabIndicatorEdge = TabIndicatorEdge::Page` |  |
 | `activeTabTextColor` | `Color activeTabTextColor = Colors::Black` |  |
 | `inactiveTabTextColor` | `Color inactiveTabTextColor = Color(80, 80, 80)` |  |
 | `disabledTabTextColor` | `Color disabledTabTextColor = Color(150, 150, 150)` |  |
@@ -348,6 +355,8 @@ Fields set directly (often the element's style or state struct).
 | `navButtonBackgroundColor` | `Color navButtonBackgroundColor = Color(220, 220, 220)` |  |
 | `navButtonIconColor` | `Color navButtonIconColor = Colors::Black` |  |
 | `modifiedMarkerColor` | `Color modifiedMarkerColor = Color(195, 30, 3)` | #C31E03 |
+| `activeTabMarkerColor` | `Color activeTabMarkerColor = Colors::Transparent` | The open tab's dot, when it needs a colour of its own (on a solid accent pill the red one is lost); transparent means modifiedMarkerColor. A colour set for the one tab wins over both. |
+| `activeTabIconPlateColor` | `Color activeTabIconPlateColor = Colors::Transparent` | The plate behind the open tab's icon, for a tab in a strong colour an icon would drown in (transparent = none). |
 | `modifiedMarkerRadius` | `int modifiedMarkerRadius = 4` |  |
 | `overflowDropdownPosition` | `OverflowDropdownPosition overflowDropdownPosition = OverflowDropdownPosition::Off` |  |
 | `showOverflowDropdown` | `bool showOverflowDropdown = false` |  |
@@ -418,6 +427,13 @@ Fields set directly (often the element's style or state struct).
 | `Rounded` | Browser-style rounded tops |
 | `Pill` | Capsules floating in the bar: the open tab outlined, the others plain |
 | `Custom` | User-defined rendering |
+
+### enum `TabIndicatorEdge`
+
+| Value | Meaning |
+|---|---|
+| `Page` | On the edge the page is on: under the tab of a strip at the top (the default) |
+| `Outer` | On the edge away from the page: over the tab of a strip at the top |
 
 ### enum `TabCloseMode`
 
