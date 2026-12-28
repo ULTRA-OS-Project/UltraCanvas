@@ -14,9 +14,9 @@ a booted simulator, launches it, and fails when it is not running 45 s later
 or its screenshot is one colour. It then runs UltraNet's check program in the
 same simulator, and an app that plays a video and an MP3, checks spelling and
 renders through GL there. The workflow runs on a push to `main` that changes
-a mobile app or iOS-only code (this directory, `scripts/ios-*`, `Tests/iOS/`),
-on a pull request labelled `ci:ios`, and by hand (Actions, iOS build, Run
-workflow, on a branch). Shared code alone does not start it. What it does not
+iOS-only code (this directory, `scripts/ios-*`, `Tests/iOS/`), on a pull
+request labelled `ci:ios`, and by hand (Actions, iOS build, Run workflow, on a
+branch). Shared code and ChatCube do not start it. What it does not
 drive yet: the keyboards, composition and the document picker.
 
 Every run leaves the apps it built as artifacts - for the simulator, for a
