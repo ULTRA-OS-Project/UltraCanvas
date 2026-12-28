@@ -570,6 +570,10 @@ void UltraDesktopAppStarter::Raise() {
     if (filterBox_) filterBox_->SetFocus(true);
 }
 
+void UltraDesktopAppStarter::Close() {
+    if (window_) window_->Close();
+}
+
 void UltraDesktopAppStarter::ShowApps(AppList apps) {
     if (!open_ || !window_ || !apps) return;
     sourceApps_ = std::move(apps);

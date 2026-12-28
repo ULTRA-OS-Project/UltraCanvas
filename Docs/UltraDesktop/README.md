@@ -979,6 +979,7 @@ UltraDesktop --windows          print the open windows and exit
 UltraDesktop --apps             print the installed applications and exit
 UltraDesktop --devices          print the device activity and exit
 UltraDesktop --screenshot [f]   capture the screen (default: the Pictures folder)
+UltraDesktop --command <name>   ask the running desktop for one thing and exit
 UltraDesktop --use-as-desktop   Windows: in place of the Windows desktop from now on
 UltraDesktop --restore-desktop  Windows: back to the Windows desktop, and exit
 UltraDesktop --session          started by the sign-in: close when switched back
@@ -987,6 +988,25 @@ UltraDesktop --version | --help
 
 The headless modes print what the module sees, which makes it checkable over
 ssh (`--windows` needs a display; `--apps` and `--devices` do not).
+
+`--command` is for a compositor's key bindings. A Wayland client may not take
+a key for itself, and the portal that would do it (`GlobalShortcuts`) is not in
+the wlroots backend, so under labwc or sway the binding runs this command,
+which hands the name to the running desktop (`UltraCanvasSingleInstance`) and
+quits; it never opens a desktop itself. The names, as
+`UltraDesktopWindow::RunCommand` knows them:
+
+| Name | What it does |
+|---|---|
+| `applications` | opens the Apps window; closes it when it has the keyboard |
+| `clipboard` | the clipboard panel, as Super+V |
+| `snip` | a screenshot of a rectangle (UltraSnip) |
+| `lock` | locks the screen |
+| `tasks` | the running programs |
+| `settings` | UOS-Settings |
+
+ULTRA OS's own session binds them in
+`Distro/packages/ultraos/session/labwc/rc.xml`.
 
 On Windows `UltraDesktop.exe` is a GUI program, so no console window flashes
 up when the sign-in, the Start menu or UOS-Settings starts it. Beside it,

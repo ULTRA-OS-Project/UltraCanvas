@@ -18,6 +18,9 @@
 // UltraCanvasShellGuard, which brings Explorer back should it fail);
 // --restore-desktop undoes either - the way back the installer's
 // uninstaller and a stuck user (Ctrl+Shift+Esc, Run new task) take.
+// Version: 0.4.0 - --command: a second start asks the running desktop for the
+//                  applications, the clipboard panel, a snip, the lock ... - what a
+//                  Wayland compositor's key bindings run, where no client may take a key
 // Version: 0.3.1 - --use-instead-of-explorer is Windows 11's: on Windows 10 it prints why not
 // Version: 0.3.0 - one desktop per user (UltraCanvasSingleInstance): a second start - the
 //                  sign-in's and one from a menu - quits, and a newer build takes over
@@ -59,6 +62,8 @@ using namespace UltraCanvas;
 
 namespace {
 
+const char* const kInstanceId = "org.ultraos.ultradesktop";
+
 void SignalHandler(int) {
     UltraCanvasApplicationBase::RequestExitFromSignal();
 }
@@ -86,6 +91,9 @@ void PrintUsage(const char* programName) {
         "                      itself should UltraDesktop fail), then exit\n"
         "  --restore-desktop   Windows: back to the Windows desktop - no start at\n"
         "                      sign-in, the taskbar as it was - and exit\n"
+        "  --command <name>    Ask the running desktop for one thing and exit:\n"
+        "                      applications, clipboard, snip, lock, tasks or settings\n"
+        "                      (for a compositor's key bindings)\n"
         "  --session           Started by the sign-in: close when switched back\n"
         "  --shell             Started as the session's shell: as --session, and host\n"
         "                      the notification area's icons\n"
@@ -171,6 +179,26 @@ int UseInsteadOfExplorer() {
     return EXIT_SUCCESS;
 }
 
+// `--command <name>`: hands the name to the running desktop and quits. Never
+// becomes the desktop itself - a key pressed while none runs must not open
+// one - and never takes over from an older copy: it only asks.
+int SendCommand(const std::string& name) {
+    UltraCanvasSingleInstance instance(kInstanceId, "UltraDesktop");
+    JSONValue request = JSONValue::MakeObject();
+    request.Set("command", JSONValue(name));
+    switch (instance.Claim(request)) {
+        case UltraCanvasSingleInstance::Start::HandedOff:
+            return EXIT_SUCCESS;
+        case UltraCanvasSingleInstance::Start::First:
+            std::printf("UltraDesktop is not running for this user.\n");
+            return EXIT_FAILURE;
+        case UltraCanvasSingleInstance::Start::AlreadyRunning:
+            std::printf("UltraDesktop is running but did not answer.\n");
+            return EXIT_FAILURE;
+    }
+    return EXIT_FAILURE;
+}
+
 int Screenshot(const std::string& file) {
     const std::string path = file.empty() ? UltraCanvasDesktopShell::DefaultScreenshotPath() : file;
     std::string error;
@@ -209,6 +237,13 @@ int main(int argc, char* argv[]) {
             std::string file;
             if (i + 1 < argc && argv[i + 1][0] != '-') file = argv[++i];
             return Screenshot(file);
+        } else if (arg == "--command") {
+            const std::string name = i + 1 < argc ? argv[i + 1] : "";
+            if (!UltraDesktop::UltraDesktopWindow::IsCommand(name)) {
+                std::printf("--command needs one of: applications, clipboard, snip, lock, tasks, settings\n");
+                return EXIT_FAILURE;
+            }
+            return SendCommand(name);
         } else if (arg == "--restore-desktop") {
             return RestoreDesktop();
         } else if (arg == "--use-as-desktop") {
@@ -254,7 +289,7 @@ int main(int argc, char* argv[]) {
     // older one (the desktop keeps nothing unsaved: every change is written
     // to its settings at once). Before the application exists: a start that
     // quits opens no window.
-    UltraCanvasSingleInstance instance("org.ultraos.ultradesktop", "UltraDesktop");
+    UltraCanvasSingleInstance instance(kInstanceId, "UltraDesktop");
     instance.TakeOverOlderCopies(ULTRADESKTOP_VERSION, true);
     const UltraCanvasSingleInstance::Start start = instance.Claim();
     if (start != UltraCanvasSingleInstance::Start::First) {
@@ -292,8 +327,11 @@ int main(int argc, char* argv[]) {
         } else {
             desktop.Show();
             // A later start asks the desktop to come forward: it stays where
-            // it is, under the applications - it is already there.
-            instance.Listen([](const JSONValue&) {});
+            // it is, under the applications - it is already there. One with
+            // --command asks for something the desktop does.
+            instance.Listen([&desktop](const JSONValue& request) {
+                desktop.RunCommand(request["command"].GetString());
+            });
             app.Run();
         }
         instance.Close();   // before the desktop's windows go
