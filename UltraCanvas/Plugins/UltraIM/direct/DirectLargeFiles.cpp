@@ -127,12 +127,12 @@ UltraIMResult DirectProvider::SendStoredFile(const StoredCloudFile& stored) {
     if (recipients.empty())
         return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "The group has no other members");
 
-    file.Set("sender_name", JSONValue(OwnDisplayName()));
+    file.Set("sender_name", JSONValue(displayName_));
     file.Set("cloud", CloudToJson(stored));
     JSONValue body = JSONValue::MakeObject();
     body.Set("type", JSONValue("text"));
     body.Set("text", JSONValue(TextForOlder(message.attachment.fileName, message.attachment.fileSizeBytes, message.text)));
-    body.Set("sender_name", JSONValue(OwnDisplayName()));
+    body.Set("sender_name", JSONValue(displayName_));
     const std::string pictureVersion = store_.GetSetting("picture_version");
     if (!pictureVersion.empty()) body.Set("pv", JSONValue(pictureVersion));
     if (!message.replyTo.messageId.empty()) body.Set("reply_to", JSONValue(message.replyTo.messageId));

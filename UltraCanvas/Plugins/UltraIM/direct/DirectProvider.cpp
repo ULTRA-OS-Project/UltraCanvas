@@ -1,7 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
 // Version: 0.19.1 - the worker leaves the identity alone while a sign-in is writing it (identitySettled_); the
-//                   owner's name is read and changed under a lock (OwnDisplayName)
+//                   owner's name is a SharedText
 // Version: 0.19.0 - StartRecovery, FinishRecovery on a device that holds the ID and is not on its list: it becomes
 //                   the main device and keeps what it has, also with recovery off (AskForRecovery: the ID's key
 //                   signs what it asks for)
@@ -606,16 +606,6 @@ std::string DirectProvider::GetLocalUserId() const {
     return identity_.userId;
 }
 
-std::string DirectProvider::OwnDisplayName() const {
-    std::lock_guard<std::mutex> lock(displayNameMutex_);
-    return displayName_;
-}
-
-void DirectProvider::SetOwnDisplayName(const std::string& name) {
-    std::lock_guard<std::mutex> lock(displayNameMutex_);
-    displayName_ = name;
-}
-
 void DirectProvider::SetState(UltraIMConnectionState state, const std::string& error, bool always) {
     if (state_.exchange(state) == state && error.empty() && !always) return;
     UltraIMEvent event;
@@ -774,10 +764,10 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         event.authStep = UltraIMAuthStep::Idle;
         Emit(event);
     }
-    const std::string nameBefore = OwnDisplayName();
+    const std::string nameBefore = displayName_;
     std::string name = !credentials.displayName.empty() ? credentials.displayName : start_.Get("display_name");
     if (name.empty()) name = "ChatCube user";
-    SetOwnDisplayName(name);
+    displayName_ = name;
     start_.Set("display_name", name);
     // A link is between two devices: this one's address.
     links_.SetLocalUserId(DeviceAddress(identity_.userId, GetDeviceId()));
@@ -856,8 +846,8 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     const std::string publicKey = Base64(identity_.signPublic);
     JSONValue reg = JSONValue::MakeObject();
     reg.Set("public_key", JSONValue(publicKey));
-    reg.Set("display_name", JSONValue(name));
-    reg.Set("signature", JSONValue(Sign(identity_, RegisterMessage(publicKey, name))));
+    reg.Set("display_name", JSONValue(displayName_));
+    reg.Set("signature", JSONValue(Sign(identity_, RegisterMessage(publicKey, displayName_))));
 
     auto fail = [this, finish](const RelayResponse& r) {
         UltraIMResult result = RelayError(r, UltraIMResultCode::AuthFailed);
@@ -924,7 +914,7 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
         return;
     }
     JSONValue body = JSONValue::MakeObject();
-    body.Set("display_name", JSONValue(OwnDisplayName()));
+    body.Set("display_name", JSONValue(displayName_));
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
         body.Set("email", JSONValue(email_));
@@ -953,7 +943,7 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
         return;
     }
     UltraIMAccountProfile profile;
-    profile.displayName = OwnDisplayName();
+    profile.displayName = displayName_;
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
         profile.email = email_;
@@ -1251,9 +1241,8 @@ void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIM
                 recoveredEntries_.push_back(DeviceEntry::FromJson(entry));
         }
         mainElsewhere_ = false;     // it may be the main device now: its sign-in says whether it is
-        const std::string name = r.body["display_name"].GetString();
-        SetOwnDisplayName(name);
-        start_.Set("display_name", name);
+        displayName_ = r.body["display_name"].GetString();
+        start_.Set("display_name", displayName_);
         start_.Set("relay_url", relay->GetBaseUrl());
         if (!here) {
             start_.Set("signin_code", "0");
@@ -1304,7 +1293,7 @@ void DirectProvider::UpdateAccountProfile(const UltraIMAccountProfile& profile, 
         }
         SharePicture();
     }
-    SetOwnDisplayName(name);
+    displayName_ = name;
     start_.Set("display_name", name);
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
@@ -1357,7 +1346,7 @@ UltraIMResult DirectProvider::StartAuthenticatorSetup(std::string& outOtpAuthUri
 // of the ID so two identities on one phone differ.
 std::string DirectProvider::AuthenticatorAccount() const {
     std::string account;
-    for (const char c : OwnDisplayName())
+    for (const char c : displayName_.Get())
         if (c != ':' && static_cast<unsigned char>(c) >= 0x20) account += c;
     account = Trimmed(account);
     return account + (account.empty() ? "" : " ") + ("(" + identity_.userId.substr(0, 8) + ")");
@@ -1629,7 +1618,7 @@ bool DirectProvider::StartLan(std::string& error) {
     self.device = &device_;
     self.cert = OwnCert();
     if (self.cert.empty() && identity_.IsValid()) self.cert = MakeDeviceCert(identity_, device_.signPublic);
-    self.displayName = OwnDisplayName();
+    self.displayName = displayName_;
     if (!lan_.Start(self, true, timings_.lanDiscoveryMs, error)) return false;
     // Whom to connect to when they are seen: the contacts - and the owner,
     // for their other devices.
@@ -2429,7 +2418,7 @@ void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body)
     message.clientMessageId = envelope.id;
     message.messageId = envelope.id;
     message.senderId = envelope.from;
-    message.senderName = own ? OwnDisplayName() : NameFor(envelope.from, body["sender_name"].GetString());
+    message.senderName = own ? displayName_ : NameFor(envelope.from, body["sender_name"].GetString());
     message.timestampMs = envelope.timestampMs;
     message.type = UltraIMMessageType::Text;
     message.text = body["text"].GetString();
@@ -3151,7 +3140,7 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     if (!previewBase64.empty()) body.Set("preview", JSONValue(previewBase64));
     if (message.attachment.durationSeconds > 0)
         body.Set("ms", JSONValue(static_cast<int64_t>(message.attachment.durationSeconds * 1000.0 + 0.5)));
-    body.Set("sender_name", JSONValue(OwnDisplayName()));
+    body.Set("sender_name", JSONValue(displayName_));
     if (!options.replyToMessageId.empty()) body.Set("reply_to", JSONValue(options.replyToMessageId));
     if (conversation.isGroup) {
         body.Set("group_title", JSONValue(conversation.title));
@@ -3163,7 +3152,7 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     message.clientMessageId = clientId;
     message.messageId = clientId;
     message.senderId = identity_.userId;
-    message.senderName = OwnDisplayName();
+    message.senderName = displayName_;
     message.timestampMs = now;
     message.type = type;
     message.text = caption;
@@ -3264,7 +3253,7 @@ void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& b
     message.clientMessageId = envelope.id;
     message.messageId = envelope.id;
     message.senderId = envelope.from;
-    message.senderName = own ? OwnDisplayName() : NameFor(envelope.from, body["sender_name"].GetString());
+    message.senderName = own ? displayName_ : NameFor(envelope.from, body["sender_name"].GetString());
     message.timestampMs = envelope.timestampMs;
     message.type = TypeOfKind(body["kind"].GetString());
     message.text = body["text"].GetString();
@@ -3518,7 +3507,7 @@ UltraIMResult DirectProvider::SendText(const std::string& conversationId, const 
     JSONValue body = JSONValue::MakeObject();
     body.Set("type", JSONValue("text"));
     body.Set("text", JSONValue(text));
-    body.Set("sender_name", JSONValue(OwnDisplayName()));
+    body.Set("sender_name", JSONValue(displayName_));
     const std::string pictureVersion = store_.GetSetting("picture_version");
     if (!pictureVersion.empty()) body.Set("pv", JSONValue(pictureVersion));
     if (!options.replyToMessageId.empty()) body.Set("reply_to", JSONValue(options.replyToMessageId));
@@ -3533,7 +3522,7 @@ UltraIMResult DirectProvider::SendText(const std::string& conversationId, const 
     message.clientMessageId = options.clientMessageId;
     message.messageId = options.clientMessageId;
     message.senderId = identity_.userId;
-    message.senderName = OwnDisplayName();
+    message.senderName = displayName_;
     message.timestampMs = now;
     message.text = text;
     message.replyTo.messageId = options.replyToMessageId;
@@ -3891,7 +3880,7 @@ void DirectProvider::FillReply(UltraIMMessage& message) {
     UltraIMMessage original;
     if (!store_.FindMessage(message.conversationId, message.replyTo.messageId, original)) return;
     message.replyTo.senderId = original.senderId;
-    message.replyTo.senderName = original.isOwn ? OwnDisplayName() : original.senderName;
+    message.replyTo.senderName = original.isOwn ? displayName_ : original.senderName;
     std::string snippet = original.text;
     if (snippet.empty()) snippet = original.attachment.fileName;
     if (snippet.size() > 80) {

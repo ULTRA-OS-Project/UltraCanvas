@@ -25,7 +25,7 @@
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
 // Version: 0.19.1 - identitySettled_: the worker leaves the identity alone while a sign-in is writing it;
-//                   OwnDisplayName, SetOwnDisplayName
+//                   SharedText, for the owner's name
 // Version: 0.19.0 - an ID that is on this device, and does not let it in, is recovered or linked here: mainElsewhere_,
 //                   TakesAnIdentity
 // Version: 0.18.2 - a message that left by an older list of its recipient's devices also goes to those that were
@@ -155,6 +155,31 @@
 #include <vector>
 
 namespace UltraIMDirect {
+
+// A text that one thread changes while others read it: what is read is a copy
+// of its own, made under the lock. Used like a std::string that is only
+// assigned and copied; anything else goes through Get().
+class SharedText {
+public:
+    SharedText() = default;
+    SharedText(const SharedText&) = delete;
+    SharedText& operator=(const SharedText&) = delete;
+
+    SharedText& operator=(const std::string& text) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        text_ = text;
+        return *this;
+    }
+    std::string Get() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return text_;
+    }
+    operator std::string() const { return Get(); }
+
+private:
+    mutable std::mutex mutex_;      // nothing else is locked under it
+    std::string text_;
+};
 
 // Timings, overridable for tests.
 struct ProviderTimings {
@@ -1173,12 +1198,7 @@ private:
     };
     std::map<std::string, DeviceListState> peerDevices_;
     std::map<std::string, DevicesAsk>      devicesAsks_;
-    // The owner's name: read by every thread that writes or shows a message,
-    // changed by the one that saves the profile. Only through these two.
-    mutable std::mutex displayNameMutex_;       // nothing else is locked under it
-    std::string     displayName_;
-    std::string OwnDisplayName() const;
-    void SetOwnDisplayName(const std::string& name);
+    SharedText      displayName_;       // read wherever a message is written or shown, changed with the profile
     // The account (accountMutex_): what was read from the vault, the
     // password it was opened with ("" : the device key), the authenticator's
     // secret (empty: no code asked) and one being set up.

@@ -700,7 +700,7 @@ void DirectProvider::GrantLink() {
         LinkGrant grant;
         grant.userId = identity_.userId;
         grant.idKey = identity_.signPublic;
-        grant.displayName = OwnDisplayName();
+        grant.displayName = displayName_;
         grant.relay = relay->GetBaseUrl();
         grant.entries = all;
         std::string frame, error;
@@ -768,7 +768,7 @@ void DirectProvider::FinishLinkHere(const LinkGrant& grant) {
     start_.Set("display_name", grant.displayName);
     start_.Set("device_name", name);
     start_.Set("device_name_sent", name);       // the main device named it at the relay
-    SetOwnDisplayName(grant.displayName);
+    displayName_ = grant.displayName;
     if (!here) {        // (else what protects signing in here stays as it is)
         start_.Set("signin_code", "0");
         start_.Set("totp_last_step", "0");

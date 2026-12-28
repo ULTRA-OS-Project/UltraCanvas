@@ -84,13 +84,13 @@ void DirectProvider::ForgetNames() {
 // the same: one that is the name of a contact (or the owner's) is shown with
 // the beginning of its ID.
 std::string DirectProvider::NameFor(const std::string& userId, const std::string& otherwise) {
-    if (userId == identity_.userId) return OwnDisplayName();
+    if (userId == identity_.userId) return displayName_;
     StoredContact contact;
     store_.GetContact(userId, contact);
     const std::string name = contact.displayName.empty() ? otherwise : contact.displayName;
     const std::string look = LooksLike(name);
     if (look.empty()) return userId.substr(0, 8);
-    bool taken = look == LooksLike(OwnDisplayName());
+    bool taken = look == LooksLike(displayName_);
     if (!taken) {
         std::lock_guard<std::mutex> lock(namesMutex_);
         if (!namesRead_) {
