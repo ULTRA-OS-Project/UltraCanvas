@@ -4,7 +4,7 @@ name: tmp crash repro
 on:
   push:
     branches: ['claude/crash-fixes-*']
-    paths: ['.github/workflows/tmp-crash-repro.yml']
+    paths: ['.github/workflows/tmp-crash-repro.yml', 'tmp-repro/loading.cpp']
 jobs:
   repro:
     runs-on: ${{ matrix.os }}
@@ -17,6 +17,7 @@ jobs:
           - { os: windows-latest, msystem: UCRT64, pre: mingw-w64-ucrt-x86_64 }
     steps:
       - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
       - uses: msys2/setup-msys2@v2
         with:
           msystem: ${{ matrix.msystem }}
@@ -27,8 +28,18 @@ jobs:
         run: |
           c++ --version | head -1
           I="-std=c++20 -O2 -g -DUNICODE -D_UNICODE -IUltraCanvas/include -IUltraCanvas/OS/MSWindows"
-          c++ $I -static -o crash.exe Tests/CrashReporterTest.cpp UltraCanvas/OS/MSWindows/UltraCanvasWindowsDiagnostics.cpp -lole32 -lshell32 -luuid
-          ls -la crash.exe
+          D=UltraCanvas/OS/MSWindows/UltraCanvasWindowsDiagnostics.cpp
+          L="-lole32 -lshell32 -luuid"
+          c++ $I -static -o new.exe Tests/CrashReporterTest.cpp $D $L
+          c++ $I -static -o new_loading.exe tmp-repro/loading.cpp $D $L
+          git show origin/main:$D > UltraCanvas/OS/MSWindows/old.cpp
+          c++ $I -static -o old.exe Tests/CrashReporterTest.cpp UltraCanvas/OS/MSWindows/old.cpp $L
+          c++ $I -static -o old_loading.exe tmp-repro/loading.cpp UltraCanvas/OS/MSWindows/old.cpp $L
+      - name: The test itself, with the new code
+        shell: pwsh
+        run: |
+          .\new.exe | Select-String -Pattern '^[a-z]|FAIL|checks'
+          Write-Host "RESULT test exit $LASTEXITCODE"
       - name: Loop
         shell: pwsh
         run: |
@@ -37,24 +48,25 @@ jobs:
           $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
           $dbg = ($cdb | Where-Object { $_.FullName -match "\\$arch\\" } | Select-Object -First 1).FullName
           $env:ULTRACANVAS_NO_ERROR_DIALOG = '1'
-          $exe = "$PWD\crash.exe"
-          foreach ($how in 'stack','fault','abort') {
+          foreach ($case in 'old busy 40','new busy 110','old loading 40','new loading 60','new heap 40','new stack 300') {
+            $ver, $how, $secs = $case -split ' '
+            $exe = "$PWD\$ver.exe"; if ($how -eq 'loading') { $exe = "$PWD\${ver}_loading.exe" }
             $hung = 0; $noDump = 0; $noReport = 0; $total = 0; $slow = 0
-            $end = (Get-Date).AddSeconds($(if ($how -eq 'stack') { 420 } else { 60 }))
-            while ((Get-Date) -lt $end -and $hung -lt 6) {
+            $end = (Get-Date).AddSeconds([int]$secs)
+            while ((Get-Date) -lt $end -and $hung -lt 12) {
               $batch = 1..6 | ForEach-Object {
-                $d = "$PWD\out\$how\$total-$_"; New-Item -ItemType Directory -Force $d | Out-Null
+                $d = "$PWD\out\$ver$how\$total-$_"; New-Item -ItemType Directory -Force $d | Out-Null
                 $env:ULTRACANVAS_CRASH_DUMP_DIR = $d; $env:ULTRACANVAS_DEBUG_LOG = "$d\log.txt"
                 $sw = [Diagnostics.Stopwatch]::StartNew()
                 @{ p = Start-Process $exe -ArgumentList '--crash',$how -PassThru -WindowStyle Hidden; d = $d }
               }
               foreach ($b in $batch) {
                 $total++
-                if (-not $b.p.WaitForExit(20000)) {
+                if (-not $b.p.WaitForExit(12000)) {
                   $hung++
                   $f = Get-ChildItem $b.d | ForEach-Object { "$($_.Name)=$($_.Length)" }
-                  Write-Host "HUNG $how pid $($b.p.Id): $f"
-                  if ($dbg -and $hung -le 3) { & $dbg -pv -p $b.p.Id -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '~*k 60;qd' 2>&1 | Select-Object -Last 150 | Out-Host }
+                  Write-Host "HUNG $ver $how pid $($b.p.Id): $f"
+                  if ($dbg -and $hung -le 1) { & $dbg -pv -p $b.p.Id -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '~*k 60;qd' 2>&1 | Select-Object -Last 150 | Out-Host }
                   $b.p.Kill()
                 } else {
                   if (-not (Get-ChildItem $b.d -Filter *.dmp | Where-Object Length -gt 1000)) { $noDump++ }
@@ -64,5 +76,5 @@ jobs:
                 Remove-Item -Recurse -Force $b.d -ErrorAction SilentlyContinue
               }
             }
-            Write-Host "RESULT $how total=$total hung=$hung noDump=$noDump noReport=$noReport"
+            Write-Host "RESULT $ver $how total=$total hung=$hung noDump=$noDump noReport=$noReport"
           }

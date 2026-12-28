@@ -273,10 +273,6 @@ report runs on what is left of the exhausted stack, which Windows keeps to a
 few kilobytes unless asked for more. The interface's thread now asks for
 128 KB; any other thread has Windows' own reserve, so its stack overflow may
 go unreported.
-The dump itself does not depend on that room: a thread of the reporter's,
-started with it and asleep until then, writes it, while the crashed thread
-waits. Up to version 1.3.0 the crashed thread wrote it on what was left of its
-stack, and now and then the program hung there instead of ending.
 `CrashReporterTest` crashes a program in each of these ways on the Windows CI
 rows.
 
