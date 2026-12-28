@@ -6,7 +6,7 @@
 // applications in it, and to the right of that its applications as tiles -
 // the icon, the name under it. The icon stands on a plate (a light rounded
 // square, white in the light look) where the person chose that
-// (DesktopSettings::appsIconPlate, UOS-Settings > Launcher > Display); it
+// (DesktopSettings::appsIconPlate, UOS-Settings > Apps > Apps window); it
 // stands alone to begin with.
 // A category with more applications than the desktop's threshold
 // (DesktopSettings::appsSplitAbove, 8 by default) is split into its
@@ -144,7 +144,7 @@ public:
         std::string cardStyle = "classic";
         int headingSize = 13;
         // The settings button at the head's right end: the launcher's page
-        // of the system settings (UOS-Settings > Launcher > Display). Unset,
+        // of the system settings (UOS-Settings > Apps > Apps window). Unset,
         // the window has no settings button.
         std::function<void()> openSettings;
         // Applications removed from the window (DesktopSettings::hiddenApps,
@@ -198,7 +198,7 @@ public:
     // (the system took it down) opens anew rather than being raised.
     bool IsOpen() const { return open_ && window_ && window_->IsCreated(); }
 
-    // What UOS-Settings changed while the desktop runs (Launcher > Display):
+    // What UOS-Settings changed while the desktop runs (Apps > Apps window):
     // the display, when a category is split, how many applications Recent
     // shows and whether the icons stand on a plate. Kept for the next
     // opening, and an open window is built again with them - nothing is

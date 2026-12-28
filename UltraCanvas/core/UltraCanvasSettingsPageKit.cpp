@@ -2,7 +2,7 @@
 // See the header. The look came from UltraFiler's settings window
 // (Apps/UltraFiler/UltraFilerSettingsDialog.cpp), where it was written
 // first; UltraSnip copied it, and the copy became this kit.
-// Version: 1.4.0 - AddSection with an icon; MakeCard
+// Version: 1.4.0 - AddSection with an icon; MakeCard; SelectPage scrolls the row into view
 // Version: 1.3.0 - FollowKitLook: every element built here takes its roles again on a theme change
 // Version: 1.2.1 - a scrolling page keeps the theme's scroll bar (MakePage built a fresh ContainerStyle)
 // Version: 1.2.0 - the colours and sizes are the theme's (UltraCanvasSettingsPageKit.h)

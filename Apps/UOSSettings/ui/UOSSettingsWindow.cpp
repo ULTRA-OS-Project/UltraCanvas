@@ -1517,7 +1517,13 @@ void UOSSettingsWindow::RefreshWallpaperPage() {
         pictures.push_back({pictures.empty() ? kDefaultWallpaper : picture.name, picture.name, nullptr,
                             GetResourcesDir() + picture.thumbnail});
     }
-    if (own) pictures.push_back({settings.wallpaper, Tr("Own picture"), nullptr, settings.wallpaper});
+    // An own picture may have been moved, or its path mistyped.
+    const bool readable = !own || wallpaperPreview_->LoadFromFile(settings.wallpaper);
+    if (own) {
+        pictures.push_back({settings.wallpaper, Tr("Own picture"),
+                            readable ? std::function<std::string()>() : [] { return Pictures::NoPicture(); },
+                            readable ? settings.wallpaper : std::string()});
+    }
     wallpapers_->SetOptions(std::move(pictures));
     wallpapers_->SetValue(earth ? "" : settings.wallpaper.empty() || settings.wallpaper == shipped.front().name
                                                ? kDefaultWallpaper : settings.wallpaper);
@@ -1553,10 +1559,12 @@ void UOSSettingsWindow::RefreshWallpaperPage() {
     wallpaperPreview_->SetFitMode(fit == "whole"     ? ImageFitMode::Contain
                                   : fit == "stretch" ? ImageFitMode::Fill
                                                      : ImageFitMode::Cover);
-    if (earth) {
-        const std::string svg = Pictures::Earth();
+    const std::string fileName = own ? PathToUtf8(PathFromUtf8(settings.wallpaper).filename()) : std::string();
+    if (earth || !readable) {
+        const std::string svg = earth ? Pictures::Earth() : Pictures::NoPicture();
         wallpaperPreview_->LoadFromImage(UCImage::LoadFromMemory(reinterpret_cast<const uint8_t*>(svg.data()), svg.size()));
-        wallpaperName_->SetText(UltraDesktop::EarthViewName(earth->id));
+        wallpaperName_->SetText(earth ? UltraDesktop::EarthViewName(earth->id)
+                                      : fileName + "\n" + Tr("The picture could not be read."));
         return;
     }
     // A shipped one from its JPEG, which every build can read.
@@ -1567,7 +1575,7 @@ void UOSSettingsWindow::RefreshWallpaperPage() {
         }
     }
     wallpaperPreview_->LoadFromFile(file);
-    wallpaperName_->SetText(own ? PathToUtf8(PathFromUtf8(settings.wallpaper).filename())
+    wallpaperName_->SetText(own ? fileName
                                 : settings.wallpaper.empty() ? std::string(shipped.front().name) : settings.wallpaper);
 }
 

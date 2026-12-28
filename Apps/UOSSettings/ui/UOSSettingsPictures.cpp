@@ -556,6 +556,14 @@ std::string Emoji(EmojiAs style) {
     return Drawing(art);
 }
 
+std::string NoPicture() {
+    Art art;
+    art.Box(0, 0, 320, 180, "#3a3d43");
+    art.Frame(112, 52, 96, 72, "#a9adb5", 5, 8).Disc(138, 77, 7, "#a9adb5");
+    art.Line("M118 116l26-24 16 14 20-22 22 24", "#a9adb5", 5).Line("M104 136L216 40", "#3a3d43", 13).Line("M104 136L216 40", "#a9adb5", 5);
+    return Drawing(art, 320, 180);
+}
+
 std::string Earth() {
     Art art;
     art.Box(0, 0, 320, 180, "#000000");

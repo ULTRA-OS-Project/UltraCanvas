@@ -651,7 +651,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   settings window set the style; it, UltraSnip's and UOS-Settings (a main
   window with the logo above its tree, through `SettingsWindowOptions`) are
   built on the kit; the demo's *Widgets > Settings Window* page shows it.
-  Core in `core/UltraCanvasSettingsPageKit.cpp`. See
+  A section takes an icon (`AddSection`), a group of settings a framed box
+  (`MakeCard`). Core in `core/UltraCanvasSettingsPageKit.cpp`. See
   `Docs/UltraCanvas/UltraCanvasSettingsPageKit.md`.
 
 - **UltraCanvasSingleInstance** (`UltraCanvasSingleInstance.h`) — one running

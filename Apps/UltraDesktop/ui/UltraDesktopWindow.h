@@ -576,7 +576,7 @@ private:
     // The battery's icon, badge (unless switched off) and tooltip.
     void ApplyBattery(const UltraCanvas::DesktopDeviceActivity& now);
     // The battery's right-click menu: the percentage badge on or off, the
-    // battery panel and "Battery warnings..." (UOS-Settings' Desktop page). SetBatteryPercentShown saves the choice and shows
+    // battery panel and "Battery warnings..." (UOS-Settings' Power page). SetBatteryPercentShown saves the choice and shows
     // it at once (DesktopSettings::batteryPercent).
     void ShowBatteryMenu(int windowX, int windowY);
     // A right click on the info panel: "Hide this icon" over a service's

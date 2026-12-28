@@ -185,7 +185,7 @@ does one thing on all of them.
 
 ### The order of the running applications
 
-`appOrder` - UOS-Settings, *Handling > Taskbar > App order*:
+`appOrder` - UOS-Settings, *Desktop > Taskbar > App order*:
 
 - `automatic` (the default): by last use. The application used last is on
   top of an upright bar (`appOrderVertical`: `top`, or `bottom`) and on the
@@ -201,7 +201,7 @@ does one thing on all of them.
 
 ### The applications of each screen
 
-`appsShown` - UOS-Settings, *Handling > Taskbar > Apps shown* - matters where
+`appsShown` - UOS-Settings, *Desktop > Taskbar > Apps shown* - matters where
 more than one screen has a taskbar:
 
 - `all` (the default): every taskbar shows all running applications.
@@ -284,12 +284,12 @@ stands for all UltraFiler windows.
   off the tools for 1.5 s, so a button never moves from under it, and when
   the bars are built. The counts, in the order shown, are `toolUses` in the
   settings; they all halve once they add up past 1,000, so the order follows
-  recent habits. `"fixed"` keeps the usual order (UOS-Settings → Desktop →
+  recent habits. `"fixed"` keeps the usual order (UOS-Settings → Desktop → Toolbar →
   *Tool order*, or *Tools ordered by use* on the wallpaper's right-click
   menu); the uses are counted either way.
   The windows of UltraClipboard, UltraSnip and UltraToDo stay off the
   taskbar's running applications, since their buttons are here, unless
-  `toolAppsOnTaskbar` is set (UOS-Settings → Desktop → *Tool applications*,
+  `toolAppsOnTaskbar` is set (UOS-Settings → Desktop → Taskbar → *Tool applications*,
   or the wallpaper's right-click menu). A click
   on the screenshot button opens [UltraSnip](../UltraSnip/README.md) to snip
   an area; its right-click menu offers a window, the whole screen, a video
@@ -330,7 +330,7 @@ stands for all UltraFiler windows.
   *Wi-Fi*, *Loudspeaker*) and has an on/off switch in that title - green on,
   red off; the menu stays open after a switch, so the icon can be switched
   back on at once - or
-  UOS-Settings > Desktop > Info bar, which *Info bar icons...* on the same
+  UOS-Settings > Desktop > Toolbar, which *Info bar icons...* on the same
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a
   chevron menu at the bar's foot, least used first - keyboard, VPN, USB,
@@ -351,7 +351,7 @@ stands for all UltraFiler windows.
   the white outline. Charging: green with a white bolt. At the first
   warning level or below (25 % unless changed) on battery: red.
   The percentage badge can be switched off - *Show the percentage* on the
-  battery's right-click menu, or UOS-Settings > Desktop > Battery
+  battery's right-click menu, or UOS-Settings > Desktop > Toolbar > *Battery*
   (`batteryPercent` in `desktop.json`); the tooltip still says it.
 
   **Battery warnings.** When the battery, not charging, has fallen to the
@@ -677,7 +677,7 @@ UOS-Settings is followed within a second.
     desktop's settings); *Back to …* - or dragging it back - returns it to
     the category its own name gives it.
   - **Sub-categories.** A category with more than eight applications (UOS-
-    Settings > Launcher > Display > *Sub-categories*) is split into its kinds - Web
+    Settings > Apps > Apps window > *Sub-categories*) is split into its kinds - Web
     browsers, Email, Painting, Photos, Text editors; for Games 3D, Retro,
     Board games, Adventure, Strategy and Simulation - with *Other* last.
   - **A card per category.** Each category is a card: a coloured bar at its
@@ -701,12 +701,12 @@ UOS-Settings is followed within a second.
     (104 px at least); the cards' are 104 px wide.
   - **Icons with or without a plate.** An icon stands alone, or on a plate -
     a light rounded square behind it, white in the light look: UOS-Settings
-    > Launcher > Display > *App icons* (`appsIconPlate` in the desktop's
+    > Apps > Apps window > *App icons* (`appsIconPlate` in the desktop's
     settings, off unless chosen). The icon is in the same place either way.
   - **Three displays.** The switch at the window's top left - *Group
     boxes*, *Cards*, *Tree* - chooses how the groups are shown (also
-    UOS-Settings > Launcher > Display > *Apps window*; kept as `appsDisplay` in the
-    desktop's settings, the group boxes unless chosen otherwise; a settings
+    UOS-Settings > Apps > Apps window > *Layout*; kept as `appsDisplay` in the
+    desktop's settings, the cards unless chosen otherwise; a settings
     file from before 0.18.0 whose `appsView` was the tree opens on the tree).
     *Cards* is the card per category above. *Tree* shows the groups as a
     tree, a split category's sub-categories under it, beside a list of the
@@ -751,9 +751,10 @@ UOS-Settings is followed within a second.
   after asking, for one that does not close. The desktop's own windows (the
   Task Manager itself, its dialogs, the Sticker board) are not listed - the machine — CPU load and temperature, memory, storage, the
   interfaces — on the framework's hardware panel on the second.
-- **Settings**: the desktop's settings - each screen's bars, the theme, the wallpaper,
-  the RAM disc path, the file manager program, the number of virtual
-  desktops - are the *Desktop* page of UOS-Settings. They live in the
+- **Settings**: the desktop's settings - each screen's bars, the taskbar's and
+  the toolbar's order, the wallpaper, the RAM disc path, the file manager
+  program, the battery warnings - are pages of UOS-Settings
+  ([where each is](../UOSSettings/README.md#pages)). They live in the
   desktop's settings file; the desktop checks it once a second and rebuilds
   the bars in place when UOS-Settings changed one of them.
 - **Widget board** (the four-tile button, or *Widget board* on the
@@ -899,7 +900,7 @@ UOS-Settings is followed within a second.
   default) or *Thumbnail and text in a row*, and sets the size of the *Mouse
   hover preview* (*Small*, *Medium*, *Large*): when the pointer stops on a
   file's card, a larger picture of it opens beside the card.
-  The *Desktop* page of UOS-Settings has the same two choices. The board,
+  UOS-Settings' *Desktop > Sticker board* has the same two choices. The board,
   its style and its display are kept.
 - **Notes** (the note button below it): free sticky notes over the
   wallpaper. *+* in the corner adds one; each note is edited in place,
@@ -944,7 +945,7 @@ keyboard focus.
 
 ### The other layouts
 
-Chosen in UOS-Settings (*Desktop > Layout*, three pictures) or under
+Chosen in UOS-Settings (*Desktop > Screens and layout*, three pictures) or under
 **Desktop layout** on the wallpaper's and the bars' right-click menus; the
 desktop rebuilds itself in place. The groups, their buttons, menus, badges
 and panels are the ones described above - only where they sit differs.
@@ -1132,8 +1133,8 @@ and `UltraMail` are the ones it offers; empty (the default), none.
 ## Programs that start with the desktop
 
 Some programs can start with the desktop, unseen, so they are at work or
-ready before they are asked for. Tick them in UOS-Settings > Desktop >
-*Start with the desktop*, or on the settings button's right-click menu
+ready before they are asked for. Tick them in UOS-Settings > Apps >
+Startup > *Start with the desktop*, or on the settings button's right-click menu
 (*Start with the desktop*). Three seconds after the desktop starts - so it
 shows first - each ticked one that is not running yet is started:
 
@@ -1208,7 +1209,8 @@ ends the trial.
 Any one of these switches over, for this account only, without administrator
 rights:
 
-- **UOS-Settings → Desktop → At sign-in**: *UltraDesktop beside Explorer*;
+- **UOS-Settings → Apps → Startup → At sign-in**: *UltraDesktop beside
+  Explorer*;
 - the settings button's right-click menu: *Use as the Windows desktop (beside
   Explorer)*;
 - `UltraDesktop --use-as-desktop` (what the installer's finish page runs).
@@ -1231,7 +1233,7 @@ of the three ways below says why instead of switching (the note under the
 list in UOS-Settings, *Use instead of Explorer...* on the menu, the command's
 output). Beside Explorer is the Windows 10 mode.
 
-- **UOS-Settings → Desktop → At sign-in**: *UltraDesktop instead of
+- **UOS-Settings → Apps → Startup → At sign-in**: *UltraDesktop instead of
   Explorer*;
 - the settings button's right-click menu: *Use instead of Explorer (from the
   next sign-in)*;
@@ -1307,7 +1309,7 @@ has the guard start the programs that start with Windows also beside it.
 
 ### Back to the Windows desktop
 
-- UOS-Settings → Desktop → At sign-in: *The Windows desktop*;
+- UOS-Settings → Apps → Startup → At sign-in: *The Windows desktop*;
 - the settings button's right-click menu: *Switch back to the Windows
   desktop*;
 - `UltraDesktop --restore-desktop` — also from Task Manager when nothing else

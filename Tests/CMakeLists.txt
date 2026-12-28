@@ -8894,6 +8894,33 @@ endif()
 
 message(STATUS "")
 
+# ===== UOS-SETTINGS PICTURES TEST =====
+# The drawings UOS-Settings' choices are made by (Apps/UOSSettings/ui/
+# UOSSettingsPictures.cpp): readable, of one size, no two of a setting alike;
+# and UltraDesktop's shipped wallpapers by their names. No display.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building UOSSettingsPicturesTest...")
+    add_executable(UOSSettingsPicturesTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UOSSettingsPicturesTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UOSSettings/ui/UOSSettingsPictures.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+    )
+    target_include_directories(UOSSettingsPicturesTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UOSSettings/ui
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UOSSettingsPicturesTest PRIVATE cxx_std_20)
+    target_link_libraries(UOSSettingsPicturesTest PRIVATE UltraCanvas)
+    set_target_properties(UOSSettingsPicturesTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME UOSSettingsPicturesTest COMMAND UOSSettingsPicturesTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UOSSettingsPicturesTest")
+endif()
+
+message(STATUS "")
+
 # ===== ULTRASNIP CAPTURE TEST =====
 # UltraSnip's pure helpers (Apps/UltraSnip/ui/UltraSnipCapture.cpp and the
 # framework's ScreenArea in core/UltraCanvasScreenAreaPicker.cpp): the

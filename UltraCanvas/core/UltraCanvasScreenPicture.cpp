@@ -160,14 +160,14 @@ std::string Svg(ScreenShape shape, int width, int screenHeight, const Content& c
     const int caseHeight = screenHeight * caseWidth / width;
     const int caseTop = screenHeight - caseHeight;
     // An icon's case is thinner than a picture's, or nothing is left of the screen.
-    const bool small = screenHeight < 40;
-    const int rim = small                         ? 2
+    const bool smallSize = screenHeight < 40;
+    const int rim = smallSize                     ? 2
                     : shape == ScreenShape::Tablet ? std::clamp(screenHeight / 20, 4, 6)
                                                    : std::clamp(screenHeight / 40, 3, 4);
     if (shape == ScreenShape::Monitor) {
         const int neck = std::clamp(width / 9, 4, 26);
         const int foot = std::min(width, std::max(3 * neck, 14));
-        const int footHeight = small ? 2 : 4;
+        const int footHeight = smallSize ? 2 : 4;
         svg += Box((width - neck) / 2, screenHeight - 1, neck, stand - 1, kStandShade, 0);
         svg += Box((width - foot) / 2, screenHeight + stand - footHeight, foot, footHeight, kStand, footHeight / 2);
     } else if (shape == ScreenShape::Laptop) {
@@ -178,10 +178,10 @@ std::string Svg(ScreenShape shape, int width, int screenHeight, const Content& c
                std::to_string(2 * round) + " 0 -" + std::to_string(2 * round) + " -" + std::to_string(round) +
                "z\" fill=\"" + kStand + "\"/>";
         // The hollow a finger opens the lid in.
-        const int hollow = std::max(small ? 6 : 10, width / 7);
-        svg += Box((width - hollow) / 2, screenHeight, hollow, std::max(small ? 1 : 2, stand / 3), kStandShade, 1);
+        const int hollow = std::max(smallSize ? 6 : 10, width / 7);
+        svg += Box((width - hollow) / 2, screenHeight, hollow, std::max(smallSize ? 1 : 2, stand / 3), kStandShade, 1);
     }
-    const int corner = small ? 3 : shape == ScreenShape::Tablet ? 7 : 4;
+    const int corner = smallSize ? 3 : shape == ScreenShape::Tablet ? 7 : 4;
     svg += Box(inset, caseTop, caseWidth, caseHeight, kStandShade, corner);
     svg += Box(inset + 1, caseTop + 1, caseWidth - 2, caseHeight - 2, kCase, corner - 1);
     const Size2Di screen(caseWidth - 2 * rim, caseHeight - 2 * rim);

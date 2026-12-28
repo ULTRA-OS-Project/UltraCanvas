@@ -68,6 +68,8 @@ enum class EmojiAs { Colour, Monochrome, System };
 std::string Emoji(EmojiAs style);
 // The Earth on black, 16:9: the preview while a live picture is the wallpaper.
 std::string Earth();
+// In place of a picture whose file is gone or cannot be read, 16:9.
+std::string NoPicture();
 
 // ----- Files > File dialogs -----
 std::string LastFolder(bool ownFolders);

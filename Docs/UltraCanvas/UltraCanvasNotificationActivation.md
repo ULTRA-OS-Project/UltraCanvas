@@ -103,7 +103,7 @@ the 64-bit view (`SetRegView 64`), where the applications wrote them.
 A folder unpacked from the ZIP package has no uninstaller, so the same removal
 is offered three more ways:
 
-- UOS-Settings, *Notifications > Registrations*: the list
+- UOS-Settings, *Notifications*: the list
   (`ListNotificationRegistrations()`) and a *Remove all* button;
 - `UOS-Settings --remove-notification-registrations`, with no window;
 - `uc-remove-registrations.cmd`, which `package-win.sh` puts in the ZIP beside

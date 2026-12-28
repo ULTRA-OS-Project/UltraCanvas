@@ -14,7 +14,7 @@ if(NOT ULTRACANVAS_LIBRARY)
     return()
 endif()
 
-# The Desktop page reads and writes UltraDesktop's settings file through the
+# The pages about the desktop read and write UltraDesktop's settings file through the
 # desktop's own settings code (no UI in it), so the two programs cannot
 # disagree about the file - whether or not UltraDesktop itself is built.
 set(UOSSETTINGS_DESKTOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../UltraDesktop/ui)

@@ -374,7 +374,7 @@ struct DesktopSettings {
     //   "panel" - everything in one panel on the left, with words: the
     //             running applications as rows with their titles, the main
     //             services with their values.
-    // Chosen in UOS-Settings > Desktop and on the desktop's right-click menu.
+    // Chosen in UOS-Settings (Desktop) and on the desktop's right-click menu.
     std::string layout = "bars";
     static bool IsLayout(const std::string& layout);
     // The layouts in the order the settings show them.
@@ -403,7 +403,7 @@ struct DesktopSettings {
     // puts the application used last at one end of the bar - the top of an
     // upright bar or its bottom (appOrderVertical), the right end of a lying
     // one or its left (appOrderHorizontal) - and the others after it, the
-    // one used longest ago last. Chosen in UOS-Settings > Handling > Taskbar.
+    // one used longest ago last. Chosen in UOS-Settings > Desktop > Taskbar.
     std::string appOrder = "automatic";
     std::string appOrderVertical = "top";
     std::string appOrderHorizontal = "right";
@@ -474,7 +474,7 @@ struct DesktopSettings {
     // again at batteryCriticalPercent (the second, which stays until
     // closed). 0 switches a warning off; else 1..99, the second below the
     // first (UltraDesktopBatteryWatch.h). The battery's icon is red from
-    // the first level down. Chosen in UOS-Settings (Desktop).
+    // the first level down. Chosen in UOS-Settings (Power).
     int batteryLowPercent = 25;
     int batteryCriticalPercent = 5;
     // While nobody is at the computer: the screen is dimmed after
@@ -484,7 +484,7 @@ struct DesktopSettings {
     // 1..1440 (UltraDesktopIdleWatch.h). Only where the desktop is the one
     // that has to - not beside another desktop's power manager, and not on
     // Windows or macOS, which do it themselves. Chosen in UOS-Settings
-    // (Desktop).
+    // (Power).
     int idleDimMinutes = 5;
     int idleSuspendBatteryMinutes = 15;
     int idleSuspendMainsMinutes = 0;
@@ -608,7 +608,7 @@ struct DesktopSettings {
     // "folder:<Start-menu folder>").
     std::map<std::string, std::string> appMoves;
     // Applications the person removed from the Apps window (PinKeys): not
-    // listed until they are shown again (UOS-Settings > Launcher > Display).
+    // listed until they are shown again (UOS-Settings > Apps > Apps window).
     // The application itself stays installed.
     std::vector<std::string> hiddenApps;
     // Programs, shortcuts and desktop entries the person dropped on the Apps

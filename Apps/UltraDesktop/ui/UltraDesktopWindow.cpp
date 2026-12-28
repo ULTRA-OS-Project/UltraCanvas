@@ -1642,7 +1642,7 @@ void UltraDesktopWindow::ShowBatteryMenu(int windowX, int windowY) {
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Action(Tr("Battery details..."),
                                              OnThisScreen([this]() { OpenDevicePanel("battery"); })));
-    // The two warning levels are UOS-Settings' (Desktop).
+    // The two warning levels are UOS-Settings' (Power).
     popupMenu_->AddItem(MenuItemData::Action(Tr("Battery warnings..."), [this]() { OpenSystemSettings("power"); }));
     popupMenu_->AddItem(MenuItemData::Separator());
     AddInfoBarItems(*popupMenu_);
@@ -2523,7 +2523,7 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildInfoGroup(bool vert
     at_->info->SetAppearance(tight);
     at_->info->SetPadding(4, 4);
     if (!rowsApart) at_->info->AddStretch(1.0f);   // anchored to the bar's end
-    // Only the icons not switched off (UOS-Settings > Desktop > Info bar).
+    // Only the icons not switched off (UOS-Settings > Desktop > Toolbar).
     const auto add = [this](const char* id, const std::string& tooltip, const char* icon,
                             std::function<void()> onClick) -> std::shared_ptr<UltraCanvasButton> {
         if (!settings_.ShowsInfoItem(id)) return nullptr;
@@ -3847,7 +3847,7 @@ void UltraDesktopWindow::CheckSettingsFile() {
     settings_.idleDimMinutes = written.idleDimMinutes;
     settings_.idleSuspendBatteryMinutes = written.idleSuspendBatteryMinutes;
     settings_.idleSuspendMainsMinutes = written.idleSuspendMainsMinutes;
-    // The Apps window (UOS-Settings > Launcher > Display): how it shows the
+    // The Apps window (UOS-Settings > Apps > Apps window): how it shows the
     // groups, when a category is split, how many applications Recent shows
     // and whether the icons stand on a plate. An open window is built again
     // with them; a closed one opens with them. (Until 0.9.0 of the window
