@@ -77,7 +77,9 @@ News, the posts the desktop's widget shows (*ULTRA OS News*); 0.22.0 sells
 cloud storage (*Cloud storage*); 0.23.0 sells through a payment provider
 that can be changed, Stripe first (*Payment providers*); 0.24.0 keeps the
 files of the cloud storage, in Cloudflare R2 or any storage like it
-(*Cloud storage*, *The files*); *What comes next* names the rest.
+(*Cloud storage*, *The files*); 0.25.0 lets a file of it go to somebody
+without an account, for ChatCube's large files (*A file for somebody
+else*); *What comes next* names the rest.
 
 ## Decisions
 
@@ -141,9 +143,11 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `GET /v1/products` | the shops' live products: `shop=` (`market`, `trade`, `video`, `music`, `books`; required), `kind=`, `genre=`, `q=`, `price_min=`, `price_max=`, `rating=`, `sort=` (the shop's sorts), `page=`, `per_page=` → `{count, page, pages, filters, results: [product]}`; a product is `{id, shop, kind, name, summary, creator, genre, publisher, cover, pricing, rating, sold, views, published, featured, url}` plus `deal`, `goods` (stock, condition, delivery, returns, sku), `offer` (unit, min_order, lead_time_days, samples, origin_country, tiers) or `media` (duration, pages, isbn, language, narrator, series, licence, explicit, sample, companion, chapters, tracks) by its kind |
 | `GET /v1/products/<id>` | one product |
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
-| `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, connected, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
-| `GET /v1/storage` | what one account may keep and keeps, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, used_bytes, free_bytes, url, connected, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
+| `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, connected, chatcube: {free_file_bytes, paid_file_bytes}, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
+| `GET /v1/storage` | what one account may keep and keeps, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, used_bytes, free_bytes, url, connected, chatcube: {file_bytes}, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
 | `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
+| `POST /v1/storage/share`, `unshare` | the word for one of these files, and taking it back (*Cloud storage*, *A file for somebody else*) |
+| `POST /v1/storage/shared` | the link to a file by its word, **without an account** |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
 | `POST /v1/reports` | `{target_kind: app\|release\|merchant, target, kind, text, reporter?}` → 201 `{id, secret, state}`: the native store's *Report a problem* (`Apps/UltraStore/core/Report.cpp`; the catalog's `market_url` is the root) |
@@ -1567,6 +1571,7 @@ change in the audit log):
 |---|---|
 | Free storage | what every account has without paying, in gigabytes, decimals allowed; **5** until it is set - a starting value, not a decided one |
 | Currency | of every offer; EUR until it is set |
+| Large files in ChatCube | the largest file ChatCube sends through its owner's storage, in megabytes (1024 are a gigabyte): one for the accounts that pay for an offer, **2048** until it is set, and one for those that do not, **0** - none; whoever pays never has less than whoever does not (*A file for somebody else*) |
 | The offers | each a size in gigabytes with a price a month, a price a year, or both, and offered or not. **None is seeded** |
 
 - **Nothing shows before there is a storage** (*Connecting Cloudflare R2*,
@@ -1650,6 +1655,43 @@ again), `too_many_requests` (429).
 - **An application in a browser** needs the bucket to allow its origin
   (CORS, set at the storage) beside this service; the desktop's do not.
 
+### A file for somebody else
+
+ChatCube sends a file up to 64 MB through its relay. A larger one goes
+through the sender's storage (`storage/sharing.py`): ChatCube encrypts it,
+stores it, and puts into the message the key - and the file's **word**, by
+which the receiver gets it, who needs no account and no storage.
+
+| | |
+|---|---|
+| `/v1/storage/share` | `{path}` → `{share}`: the word, 43 letters and digits of chance; asked again, the same. A file, not a folder |
+| `/v1/storage/unshare` | `{path}` → `{unshared}`: the word opens nothing any more, the file stays |
+| `/v1/storage/shared` | `{share}` → `{method, url, headers, expires_in, size}`, **without a token**: the link to fetch the file |
+
+What an application acts on beside the errors above: `not_in_plan` (403,
+with `url`: this account sends no file through the cloud), `too_large` (413,
+`most_bytes`: the account's largest), and of a word `not_found` (404: the
+file was deleted or taken back), `stopped` and `account_closed` (410).
+
+- **No address to pass around.** A word is worth something to an
+  application that asks with a `POST`; there is no page, and what it leads
+  to is a download under the name `file` that ends in fifteen minutes. The
+  portal is nobody's web space.
+- **The portal cannot read what ChatCube sends**, nor say to whom: the
+  bytes are encrypted before they arrive, their name is chance, and the key
+  is in the message, which is encrypted end to end. What it knows is how
+  large a file is, since when it is there, how often a link was asked for,
+  and - as any server - the address that asked.
+- **It counts in the sender's storage** and stays until it is deleted: with
+  the message for everybody, by the sender's ChatCube after the time they
+  chose, or with their account.
+- **A plan that ends takes nothing back**: what was sent can still be
+  fetched; a new large file is not sent.
+- **A file that was reported can be stopped**, on `/operator/storage/`, by
+  its word and with a reason for the audit log (administrators and
+  support): nobody fetches it any more, and its account cannot share it
+  again. A closed or suspended account's files are not handed out either.
+
 ### Connecting Cloudflare R2
 
 1. In Cloudflare's dashboard, *R2 Object Storage*, make a bucket for the
@@ -1692,8 +1734,8 @@ which reckons every signature by itself and was itself tried with Amazon's
 own library), and the signature against the examples Amazon publishes.
 **Not yet against Cloudflare**: that is what step 4 is for.
 
-**Not built:** files of 5 GB and more (in parts), links to share a file with
-others, older versions of a file, a page to see one's files in the browser.
+**Not built:** files of 5 GB and more (in parts), links that open in a
+browser to share a file with others, older versions of a file, a page to see one's files in the browser.
 
 ## The operator's staff
 
@@ -1910,9 +1952,9 @@ ultrastore_portal/
                    recurring API), dummy.py (the test provider)
   news/            ULTRA OS News: models.py (Post: draft, scheduled, live, ended), services.py (the JSON card,
                    the Atom feed, the ETag, publish and withdraw - audited)
-  storage/         cloud storage: models.py (StoragePlan, StoragePurchase; StoredItem, StoredContent), services.py (the
+  storage/         cloud storage: models.py (StoragePlan, StoragePurchase; StoredItem, StoredContent; SharedFile), services.py (the
                    variables, an account's limit, buying, what follows a payment), files.py (the tree, uploads, the limit
-                   held, what is deleted), objects.py (the bucket: signed links and requests of the S3 API)
+                   held, what is deleted), sharing.py (a file for somebody without an account), objects.py (the bucket: signed links and requests of the S3 API)
   feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
                    services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
                    products.json, reply_texts.json, mail_texts.json
@@ -1987,8 +2029,8 @@ In the order the store needs it:
    pages.
 12. **Cloud storage, what is left** (*Cloud storage*): the run against the
    real bucket (`ultrastore-portal storage check`); files of 5 GB and more,
-   links to share a file - with a way to report and stop one - and a page
-   for a person's files.
+   links to share a file in a browser - with a way for whoever opens one to
+   report it - and a page for a person's files.
 13. Discount and affiliate codes (a `code` sent with a checkout is kept on
    the order and takes nothing off), strikes and notices to publishers, a
    hash chain over the audit log, statistics for publishers.

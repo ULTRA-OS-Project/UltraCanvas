@@ -964,10 +964,7 @@ jobs:
           # The script keeps what the runner image has, installs what is
           # missing, and compiles nothing where Homebrew has no bottle (an
           # Intel Mac): see its header.
-          # gzip is GNU's: scripts/vcpkg_seed_gnu_sources.py makes pixman's,
-          # freetype's and fontconfig's source archives from git mirrors with
-          # it, and Apple's program writes a file with another checksum.
-          scripts/ci-macos-tools.sh cmake pkg-config ccache autoconf autoconf-archive automake libtool nasm gzip
+          scripts/ci-macos-tools.sh cmake pkg-config ccache autoconf autoconf-archive automake libtool nasm
           # libcurl: use Apple's system libcurl (SecureTransport-family
           # backend) — already present on every macOS install, so we add
           # no extra dependency for UltraNet on this platform.
@@ -2636,11 +2633,12 @@ jobs:
       #
       # The suites that sign in to a fake server need python3 and fork.
       # Windows prints "skipped" for them and is not asked either; of
-      # DirectProviderTests, DirectSecurityTests, DirectSessionTests and
-      # DirectDeviceTests it runs
+      # DirectProviderTests, DirectSecurityTests, DirectSessionTests,
+      # DirectDeviceTests and DirectLargeFileTests it runs
       # what needs neither - envelopes, the sessions, the message store and its
       # encryption, through Windows' file names, a group's signed member
-      # list and an ID's signed device list. On macOS they run on the
+      # list, an ID's signed device list and a large file encrypted piece by
+      # piece. On macOS they run on the
       # Apple silicon row alone: the Intel runner is five to ten times slower
       # (see "Restore ccache"), these suites wait on clocks, and what they add
       # over Linux - the system's sockets, its LibreSSL, its python - does not
@@ -2681,6 +2679,7 @@ jobs:
           esac
           if [ "${{ runner.os }}" = "Windows" ]; then
             suites="$suites DirectProviderTests DirectSecurityTests DirectSessionTests DirectDeviceTests"
+            suites="$suites DirectLargeFileTests"
           fi
           # Which WebSocket client this row's UltraNet runs on: libcurl's
           # where the libcurl it links lists ws, its own where not.
@@ -2837,8 +2836,8 @@ jobs:
         if: runner.os == 'Linux'
         working-directory: build
         env:
-          # DirectProviderTests, DirectSecurityTests, DirectSessionTests, DirectDeviceTests: no relay is a
-          # failure, not a skip.
+          # DirectProviderTests, DirectSecurityTests, DirectSessionTests, DirectDeviceTests,
+          # DirectLargeFileTests: no relay is a failure, not a skip.
           ULTRAIM_TEST_RELAY_REQUIRED: 1
           # Avahi is up (started for the IPP test): DirectProviderTests' two
           # ChatCubes must find each other over mDNS, not skip.
@@ -3129,12 +3128,12 @@ jobs:
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
             PopupOwnWindowTest RichTextEditElementTest SessionLockTest
-            TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
+            TabDesignTest TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
             TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
             TextAreaMarkdownCaretLineTest TextAreaMarkdownCheckboxTest
             TextAreaMarkdownInlineFormatTest TextAreaMarkdownListToggleTest
-            TextAreaMarkdownSelectionTest TextAreaMarkerTest
+            TextAreaMarkdownSelectionTest TextAreaMarkerTest TextAreaResizeWrapTest
             TextAreaSearchHighlightTest TextAreaSpellCheckTest
             TextInputSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest
@@ -4144,7 +4143,27 @@ jobs:
           if ! gh release view "$tag" --repo "$repo" > /dev/null 2>&1; then
             notes=release-notes.md
             [ "$PICKED" = true ] && notes=release-notes-picked.md
-            gh release create "$tag" --repo "$repo" --target "$TARGET" \
+            # Say which release is GitHub's "Latest" instead of leaving it to
+            # GitHub, which goes by the date as well: a build repeated because
+            # it had no macOS machine (scripts/rerun_dropped_builds.py) can
+            # end after a newer version's.
+            newest=$(gh api "repos/$repo/releases?per_page=100" --jq '.[].tag_name' \
+                       | grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+            latest=true
+            if [ -n "$newest" ] && [ "$(printf '%s\n' "$newest" "$tag" | sort -V | tail -n 1)" != "$tag" ]; then
+              latest=false
+              echo "$newest is out already and stays the latest release"
+            fi
+            # changelog-fold.yml made the tag with the version's commit, when
+            # GitHub allows it (see "Tag the version" there). Without one -
+            # a number written by hand - the release makes it, which GitHub
+            # refuses (403) once no branch has this commit's workflow files.
+            if gh api "repos/$repo/git/ref/tags/$tag" > /dev/null 2>&1; then
+              from=(--verify-tag)
+            else
+              from=(--target "$TARGET")
+            fi
+            gh release create "$tag" --repo "$repo" "${from[@]}" --latest="$latest" \
               --title "UltraCanvas $VERSION" --notes-file "$notes"
           elif [ "$PICKED" != true ] &&
                gh release view "$tag" --repo "$repo" --json body --jq .body | grep -qF "$PARTIAL_MARK"; then

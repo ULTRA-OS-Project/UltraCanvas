@@ -1422,6 +1422,17 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   application under `Apps/` that follows the desktop offers it.
   See `Docs/UltraCanvas/UltraCanvasAppLookChoice.md`.
 
+  How a tab strip looks is a design of `UltraCanvasTabDesign.h`: `TabDesign`
+  (filled capsule, outlined capsule, boxes, line below, line above, rounded),
+  `ApplyTabDesign` puts one on an `UltraCanvasTabbedContainer` in the theme's
+  colours, `TabDesignId` / `TabDesignFromId` are its words for a settings
+  file, and `CreateTabDesignPicker` is the settings control - an
+  `UltraCanvasGalleryPicker` with every design drawn as an example strip.
+  `MakeTabDesignPage` is that control on a whole settings page (SettingsPageKit).
+  UltraPaint, ArtCreator, UltraFiler, UltraWeb and UltraOffice offer it
+  (Settings, Tab style).
+  `TabDesignTest` covers it. See `Docs/UltraCanvas/UltraCanvasTabDesign.md`.
+
   Colours an application sets by hand follow a change of look through
   `UltraCanvasThemeFollow.h`: `Fill`, `Ink`, `Frame` (a role, or a function
   of the application's that returns a colour) and `Style(element, slot,
@@ -2214,7 +2225,8 @@ engine; these classes hold the pixels being edited and hand them to it.
   attribute setters, `ScaleImage/ResizeCanvas/CropTo/Flip*/Rotate*`,
   `BeginEdit/EndEdit/RecordEdit/NotifyChanged`, `ApplyFilter/
   ApplyFilterToLayer/PreviewFilter` (selection-aware PixelFX ops),
-  `CopySelection/CopySelectionMerged/DeleteSelection/FillSelection`,
+  `CopySelection/CopySelectionMerged/DeleteSelection/FillSelection/
+  FlipSelection`,
   `Undo/Redo/SetUndoMemoryLimit`, `GetCompositePixmap/Flatten`,
   `LoadFromFile/SaveToFile/SaveProject/LoadProject` (`.ucraster`),
   `SaveUCD/LoadUCD` (`.ucd`, the UCD 2.1 layered image: layers, blend modes,
@@ -13938,7 +13950,7 @@ Display > Theme) and UltraVideo's eye menu are built this way.
 - A menu bar: `AppLookMenuItem()` in View or the configuration menu
   (UltraTexter, UltraFIBU).
 - No settings screen: a button captioned `AppLookCaption()` that calls
-  `ShowAppLookDialog(window)` (UltraWeb, UltraNetMonitor, UltraPassword).
+  `ShowAppLookDialog(window)` (UltraNetMonitor, UltraPassword).
 
 An application whose look is a setting of its own design (UltraFiler's
 display mode, UltraOffice's theme, ChatCube's Look) keeps it; the desktop-wide
@@ -47257,7 +47269,7 @@ it the services and a URL, and it builds the page into a scrolling pane,
 follows links, keeps the history (back / forward with each page's scroll
 position), scrolls to `#fragments`, builds again when its width changes or
 pictures arrive (on a later turn of the UI loop, never inside layout), and
-shows an error page when a page cannot be loaded. `mailto:` and other
+shows an error page, in the user's language, when a page cannot be loaded. `mailto:` and other
 schemes go to `onExternalLink`, and a non-HTML answer to `onNonHtml`.
 A link that asks for another window - `target="_blank"`, a target naming a
 window, or no target under `<base target="_blank">` - goes to
@@ -47303,7 +47315,9 @@ grid item (a search bar). `disabled`, a disabled `<fieldset>`, `readonly`,
 `maxlength`, `placeholder` and `form="id"` are honoured. Colour and range
 inputs are drawn for display only and not sent.
 
-**File inputs** are a "Choose file…" button and the names chosen. The
+**File inputs** are a "Choose file" button and the names chosen. What a
+control says when the page does not - "Submit", "Reset", "Choose file", "No
+file chosen" - is in the user's language. The
 button asks the host through `BuildOptions::onChooseFiles` (several files
 with `multiple`, the input's `accept` list as written), and stays disabled
 without it. The files are read when the form is sent: in
@@ -65199,6 +65213,8 @@ auto doc = std::make_shared<UCRasterDocument>(1024, 768, RasterPixel(255, 255, 2
 doc->AddLayer("Sketch");                       // transparent, above the active layer
 doc->GetSelection().SetEllipse(Rect2Di(100, 100, 400, 300));
 doc->CommitSelectionChange("Ellipse Select");  // undoable, notifies views
+doc->FlipSelection(true);                      // mirrors the selected pixels where they are, the
+                                               // selection with them; FlipHorizontal() the whole image
 
 // A filter over the active layer, written back only inside the selection
 doc->ApplyFilter("Gaussian Blur", [](const PixelFX::PFXImage& img) {
@@ -65492,7 +65508,7 @@ draws them, and becomes a bitmap at the first change that does not:
 |---|---|
 | attributes (name, opacity, blend, visibility, lock), moving it in the stack, `DuplicateLayer` | a pixel edit on it - `BeginEdit` / `EndEdit`, `RecordEdit`, `ApplyFilter`, `FillSelection`, `DeleteSelection` - whose **undo makes it text again** |
 | `ResizeCanvas` and `CropTo` - the box moves with the pixels | `MergeLayerDown` (onto or into it), `FlattenImage` |
-| `ReplaceLayer` with a layer drawn again (`RenderTextLayerLike`) | `ScaleImage`, `FlipHorizontal` / `FlipVertical`, `Rotate90` / `Rotate180` |
+| `ReplaceLayer` with a layer drawn again (`RenderTextLayerLike`) | `ScaleImage`, `FlipHorizontal` / `FlipVertical`, `FlipSelection`, `Rotate90` / `Rotate180` |
 | | `RasterizeLayer(index)` - the explicit way, one undo step |
 
 `CopySelection` hands out pixels, never a text layer. A pixel edit takes the
@@ -65588,18 +65604,22 @@ loupe->SetLoupeMode(true);
 loupe->SetDocument(doc);
 loupe->onDrawOverlay = surface->onDrawOverlay;   // the tool's rubber band, magnified too
 surface->onToolHover = [&](const PaintPointerEvent& e) {
-    // three times the editing view's zoom, the pointer's pixel at the centre
-    loupe->SetLoupeView(surface->GetZoom() * 3.0, e.x, e.y);
+    // five times the editing view's zoom, the pointer's whole pixel at the centre
+    loupe->SetLoupeView(surface->GetZoom() * 5.0, std::floor(e.x) + 0.5, std::floor(e.y) + 0.5);
 };
-loupe->SetLoupeCrosshair(true, 8.0);   // the default: two diagonals, 8 px clear of the centre
+loupe->SetLoupeCrosshair(true);   // the default: two diagonals, up to that pixel's corners
 ```
 
 - `SetLoupeView(zoom, imageX, imageY)` puts that image point at the centre
   of the element at that zoom (clamped to the surface's own 1 %..12800 %);
-  it stays at the centre when the loupe is resized.
-- The **crosshair** is two translucent diagonals from the corners that stop
-  `gap` pixels short of the centre, so the pixel under the pointer stays
-  clear; a light line under a dark one reads on dark and light pixels alike.
+  it stays at the centre when the loupe is resized. The middle of a pixel
+  (`std::floor(x) + 0.5`) puts that whole pixel at the centre, so the
+  crosshair's four lines meet it alike.
+- The **crosshair** is two translucent diagonals that run from the element's
+  corners up to the corners of the image pixel at its centre, whatever size
+  that pixel is shown at, and cover none of it; a light line under a dark one
+  reads on dark and light pixels alike. `SetLoupeCrosshair(true, gap)` stops
+  them `gap` view pixels short of it.
   `SetLoupeCrosshair(false)` hides it; it is never drawn outside loupe mode.
 - A loupe listens to the document like the editing view does
   (`UCRasterDocument::AddListener`), so pixels, the selection and its
@@ -65610,7 +65630,7 @@ loupe->SetLoupeCrosshair(true, 8.0);   // the default: two diagonals, 8 px clear
 
 UltraPaint shows one in a corner of the canvas while the rectangle selection
 is active (Settings > Display > Mouse pointer magnification glass: size and
-2x / 3x / 4x) and moves it to another corner when the pointer comes near it.
+2x to 6x) and moves it to another corner when the pointer comes near it.
 
 ## `IRenderContext::SetImageSmoothing`
 
@@ -88743,6 +88763,138 @@ With `--watch` running, a film in a browser or a player must show as
   (`batteryPercent`, `batterySecondsToEmpty`, `batterySecondsToFull`).
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasTabDesign.md
+==============================================================================
+
+# UltraCanvas Tab Design Documentation
+
+## Overview
+
+**UltraCanvasTabDesign** holds the looks a tab strip
+([`UltraCanvasTabbedContainer`](UltraCanvasTabExamples.md)) can have, and the
+control a person picks one with. A design is a whole look: the shape of the
+tabs, the strip behind them, what sets the open tab apart, the X, the unsaved
+dot and the **+**. Its colours are the theme's roles, so it is right in a
+light, a dark and a high contrast look.
+
+An application keeps the design as a setting, puts it on every strip it shows,
+and offers the picker in its settings window. UltraPaint, ArtCreator,
+UltraFiler, UltraWeb and UltraOffice do, on a page called *Tab style*.
+
+**File Location**: `include/UltraCanvasTabDesign.h`
+**Version**: 1.0.0
+**Author**: UltraCanvas Framework
+
+## Features
+
+- ✅ **The open tab stands out**: every design with an accent has it at 3:1 or
+  more on the strip in all four looks, and every title at 4.5:1 on its tab
+- ✅ **Shown, not described**: the picker draws each design as a small strip of
+  three tabs, the middle one open
+- ✅ **A page ready made**: `MakeTabDesignPage` is the whole *Tab style* page for
+  a settings window built with the SettingsPageKit
+- ✅ **Nothing stays behind**: a design sets every field it depends on, so one
+  put over another looks as it does on a new strip
+- ✅ **The application's own choices stay**: tab height and widths, close
+  buttons, the **+** and its place, the overflow list, reordering
+- ✅ **Translated**: the designs' names are in the standard set of every
+  language
+
+## The designs
+
+| `TabDesign` | Word in a settings file | The open tab |
+|---|---|---|
+| `FilledCapsule` | `filled-capsule` | a capsule filled with the accent |
+| `OutlinedCapsule` | `outlined-capsule` | a light capsule outlined in the accent; the others are text only |
+| `Boxes` | `boxes` | a box tinted and outlined in the accent; every tab has an outline |
+| `LineBelow` | `line-below` | in the page's colour, with a line in the accent under it |
+| `LineAbove` | `line-above` | in the page's colour, with a line in the accent over it |
+| `Rounded` | `rounded` | rounded as in a browser, joined to the page |
+
+`AllTabDesigns()` lists them in the picker's order, `TabDesignLabel` gives the
+translated name. `TabDesignId` gives the word for a settings file and
+`TabDesignFromId(word, fallback)` reads it back: a word it does not know - from
+a later release - gives the fallback.
+
+## A design on a strip
+
+```cpp
+auto tabStrip = std::make_shared<UltraCanvas::UltraCanvasTabbedContainer>("documents");
+UltraCanvas::ApplyTabDesign(*tabStrip, UltraCanvas::TabDesign::FilledCapsule);
+```
+
+The colours are read from the theme in force when the design is put on. Put it
+on again when the theme changes: `UltraCanvasThemeFollow::Style` does it at
+once and after every change of look.
+
+```cpp
+static UltraCanvas::TabDesign design = UltraCanvas::TabDesign::LineBelow;   // the application's setting
+auto tabStrip = std::make_shared<UltraCanvas::UltraCanvasTabbedContainer>("documents");
+UltraCanvas::UltraCanvasThemeFollow::Style(tabStrip, "design",
+    [](UltraCanvas::UltraCanvasTabbedContainer& tabs, const UltraCanvas::UltraCanvasTheme&) {
+        UltraCanvas::ApplyTabDesign(tabs, design);
+    });
+```
+
+A strip whose height the application sets gets it before the design: the
+capsules are 24 px tall whatever the strip's height.
+
+A tab's icon stands on a small plate in the page's colour while its tab is a
+filled capsule, so a blue icon does not drown in a blue accent.
+
+## The picker
+
+`CreateTabDesignPicker(id, current, onPicked, options)` is an
+`UltraCanvasGalleryPicker` with one tile per design. A click on a tile, the
+arrow keys, Home and End pick one, and `onPicked` runs with it; an example is
+drawn, never clicked into.
+
+```cpp
+auto page = UltraCanvas::CreateContainer("page", 0, 0, 480, 540);
+UltraCanvas::TabDesignPickerOptions options;
+options.width = 440;                                         // two columns from about 670 on
+options.titles = { "cat.png", "logo.png", "map.png" };       // empty: Documents, Pictures, Music, translated
+options.showUnsavedDot = true;                               // the third tab with an unsaved document's dot
+auto picker = UltraCanvas::CreateTabDesignPicker("tab-designs", UltraCanvas::TabDesign::FilledCapsule,
+    [](UltraCanvas::TabDesign picked) {
+        std::string word = UltraCanvas::TabDesignId(picked);   // save it, put it on the strips
+    }, options);
+page->AddChild(picker);
+
+UltraCanvas::SetPickedTabDesign(*picker, UltraCanvas::TabDesign::Boxes);   // "Restore defaults": onPicked does not run
+UltraCanvas::TabDesign shown = UltraCanvas::GetPickedTabDesign(*picker);
+```
+
+Its height is what the designs need (about 500 px in one column). In a page
+that can be shorter, put it in a container that scrolls; a design picked with
+the keys is scrolled into view.
+
+## The settings page
+
+`MakeTabDesignPage(id, current, onPicked, options)` makes the page itself, in
+the look of [`UltraCanvasSettingsPageKit`](UltraCanvasSettingsPageKit.md): the
+title *Tab style*, a line on how to read the examples - with
+`showUnsavedDot` it says what the dot is - and the picker (its id is
+`<id>-designs`), both `options.width` wide. A window about 690 px high shows all six designs at once; in
+a shorter one the page scrolls.
+
+```cpp
+static UltraCanvas::SettingsPageKit::UltraCanvasSettingsWindow settings;    // created with Create(...)
+const UltraCanvas::TabDesignPage tabStyle = UltraCanvas::MakeTabDesignPage(
+    "tab-style", UltraCanvas::TabDesign::LineBelow,
+    [](UltraCanvas::TabDesign picked) { /* save it, put it on the strips */ });
+settings.AddTreeNode("display", "display/tabs", "Tab style");
+settings.AddPage("display/tabs", tabStyle.page);
+UltraCanvas::SetPickedTabDesign(*tabStyle.designs, UltraCanvas::TabDesign::LineBelow);   // "Restore defaults"
+```
+
+## See also
+
+- [`UltraCanvasTabExamples.md`](UltraCanvasTabExamples.md) - the tab strip itself, and styling one by hand
+- [`UltraCanvasTheme.md`](UltraCanvasTheme.md) - the roles the designs are made of
+- [`UltraCanvasSettingsPageKit.md`](UltraCanvasSettingsPageKit.md) - the settings window the picker goes in
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasTabExamples.md
 ==============================================================================
 
@@ -88880,6 +89032,11 @@ transparent for a text-only tab) and outlined with `inactiveTabBorderColor`, a
 hovered one with `hoveredTabColor` / `hoveredTabBorderColor`. The page below
 gets no frame, only a hairline in `tabContentBorderColor` on the bar's side.
 See [Pill Style](#pill-style-tabstylepill) for the colourways.
+
+A whole look - the shape, the strip, what sets the open tab apart, all in the
+theme's colours - is a design of
+[`UltraCanvasTabDesign.h`](UltraCanvasTabDesign.md): `ApplyTabDesign` puts one
+on a strip, and `CreateTabDesignPicker` lets a person choose it by example.
 
 ### TabCloseMode
 Controls close button behavior.
@@ -89236,6 +89393,7 @@ Color inactiveTabBorderColor = Colors::Transparent;    // TabStyle::Pill: the ot
 Color hoveredTabBorderColor = Colors::Transparent;     // TabStyle::Pill: the hovered pill's outline
 Color activeTabIndicatorColor = Color(33, 150, 243);   // TabStyle::Modern: the line under the open tab
 int activeTabIndicatorThickness = 2;                   // TabStyle::Modern: that line's thickness
+TabIndicatorEdge activeTabIndicatorEdge = TabIndicatorEdge::Page;   // TabStyle::Modern: at the page, or Outer - over the tab
 Color activeTabColor = Color(255, 255, 255);
 Color activeTabTextColor = Colors::Black;
 Color inactiveTabColor = Color(236, 236, 236);
@@ -89246,6 +89404,9 @@ Color disabledTabTextColor = Color(150, 150, 150);
 Color closeButtonColor = Color(120, 120, 120);
 Color activeTabCloseButtonColor = Colors::Transparent;  // the open tab's X; transparent = closeButtonColor
 Color closeButtonHoverColor = Color(200, 50, 50);
+Color modifiedMarkerColor = Color(195, 30, 3);          // the dot of SetTabShowMarker
+Color activeTabMarkerColor = Colors::Transparent;       // the open tab's dot; transparent = modifiedMarkerColor
+Color activeTabIconPlateColor = Colors::Transparent;    // a plate behind the open tab's icon; transparent = none
 Color contentAreaColor = Color(255, 255, 255);
 ```
 
@@ -100209,6 +100370,7 @@ Positioning inside a container is the CSS layout engine's job (`layout` /
 | The icon of a file about to be saved, dragged onto a folder of the window to choose where it goes (the RISC OS save box's icon; the Save dialog has a big one left of its name and type, "Drag to Folder" under it) | `UltraCanvasFileDragIcon` (`CreateFileDragIcon`; [doc](UltraCanvasFileDialog.md#the-file-icon)) | `UltraCanvasFileDragIcon.h` |
 | The proxy every application connects through - the system's (the default), none, or HTTP / SOCKS with exceptions and a sign-in, Check connection; one setting (`Proxy.conf`) for every application ([doc](UltraCanvasProxySettings.md)); `MakeProxySettingsPage` is its page for a settings window | `ShowProxySettingsDialog`, `MakeProxySettingsPage` (`ProxySettings`, the setting without UI) | `UltraCanvasProxySettingsDialog.h` |
 | The theme of one application - System (the desktop's), Light or Dark, whatever the desktop shows - applied at once and kept for the next start (`UltraCanvasApplication::SetAppLook`, `Appearance.<App>.conf`); as a dropdown, a segmented control, a "Theme" submenu, a settings page or a dialog ([doc](UltraCanvasAppLookChoice.md)) | `CreateAppLookDropdown`, `CreateAppLookSegments`, `AppLookMenuItem`, `MakeAppLookPage`, `MakeAppLookRow`, `ShowAppLookDialog` | `UltraCanvasAppLookChoice.h` |
+| How a tab strip looks - filled or outlined capsules, boxes, a line below or above the open tab, rounded tabs, each in the theme's colours - and the gallery a settings page lets a person pick one from, every design shown by an example ([doc](UltraCanvasTabDesign.md)) | `ApplyTabDesign`, `CreateTabDesignPicker`, `MakeTabDesignPage`, `TabDesignId`, `TabDesignFromId` | `UltraCanvasTabDesign.h` |
 | One file format's save settings (JPEG quality, PNG compression, TIFF codec ...), kept for every application - and, for a picture, the size to write it at this once | `UltraCanvasFileLoader::ShowSaveSettingsDialog` ([doc](UltraCanvasFileDialog.md#save-settings)) | `UltraCanvasFileLoader.h` |
 | Edit an image's tone curves (per channel, over a histogram) | `UltraCanvasCurvesDialog` | `dialogs/UltraCanvasCurvesDialog.h` |
 | Save a bitmap with per-format options - opened on the format's save settings (and the format the file name has), which Save stores back | `UltraCanvasImageExportDialog` ([save settings](UltraCanvasFileDialog.md#save-settings)) | `dialogs/UltraCanvasImageExportDialog.h` |
@@ -116661,7 +116823,7 @@ What already existed and stays where it is:
 | Dropbox | `files/upload` up to 150 MB, an upload session (`upload_session/start` → `append_v2` → `finish`) in 8 MiB chunks above | `sharing/create_shared_link_with_settings` (password + expiry on paid plans); an existing link is reused | OAuth2 + PKCE, offline access | `https://www.dropbox.com/scl/fi/…` |
 | OneDrive | Graph `PUT …:/content` up to 4 MB, an upload session in 10 MiB chunks above | Graph `createLink` (anonymous view; password + expiry on personal accounts) | OAuth2 + PKCE, `offline_access` | `https://1drv.ms/…` |
 | Google Drive | multipart `files.create` (or a media update when the name exists) up to 5 MB, a resumable upload in 8 MiB chunks above | `permissions.create` (anyone with the link) + the file's `webViewLink`; no password / expiry | OAuth2 + PKCE, `access_type=offline` | `https://drive.google.com/file/d/<id>/view` |
-| ULTRA OS Cloud | a link of the store portal's for this one file, then `PUT` to the object storage behind it, up to just under 5 GB | — (not built yet) | the account's own sign-in, OAuth2 + PKCE | not possible yet |
+| ULTRA OS Cloud | a link of the store portal's for this one file, then `PUT` to the object storage behind it, up to just under 5 GB | — (not built yet); a stored file can be handed over to another copy of an application (*A file for somebody without an account*) | the account's own sign-in, OAuth2 + PKCE | not possible yet |
 | FTP / FTPS / SFTP | `UltraNet_FtpUpload`, missing folders created on the way | — (no FTP request mints a link) | user + password (`CURLOPT_USERNAME` / `CURLOPT_PASSWORD`); on `sftp://` a private key too (`Credentials::privateKeyFile`, the password as its passphrase); implicit TLS on `ftps://`, explicit on `ftpes://` | not possible from an app |
 | iCloud Drive | — | Finder / share sheet only | — | not possible from an app |
 | Demo (in memory) | in process | in process | — | `https://demo.ultra-os.local/s/<n>` |
@@ -116681,7 +116843,7 @@ names none.
 | Dropbox | `users/get_space_usage`; in a team, the member's own limit or the space the team shares |
 | OneDrive | the drive's `quota` |
 | Google Drive | `about.storageQuota` (Drive, Gmail and Photos together) |
-| ULTRA OS Cloud | `GET /v1/storage` of the store portal; `moreUrl` is the page to get more |
+| ULTRA OS Cloud | `GET /v1/storage` of the store portal; `moreUrl` is the page to get more, `handOverBytes` the largest file the account may hand over |
 | Demo (in memory) | the sum of its files, against `MemoryProvider::SetLimit` |
 | FTP / FTPS / SFTP | `Unsupported`: there is no such request |
 
@@ -116816,6 +116978,9 @@ it (Cloudflare R2), and the service is described in
   does not begin with `https://` is not followed.
 - **Not encrypted by the provider.** An application that promises that only
   the person can read a file encrypts it before `Upload`.
+- **An upload longer than the sign-in lasts** is not sent again: when the
+  portal rejects the token after the file is through, the token is renewed and
+  the portal is told once more (`RenewThreadCredentials`).
 - `ULTRACLOUD_ULTRAOS_ACCOUNT_URL` and `ULTRACLOUD_ULTRAOS_STORE_URL` name
   another installation, both the same address when its account has no host of
   its own. Without a storage connected there, adding the account says so.
@@ -116824,6 +116989,40 @@ To try it without an account anywhere, run the portal with the storage
 stand-in behind it (`Server/UltraStorePortal/tests/s3_stand_in.py`); the last
 test of `Tests/UltraCloud/test_ultraos.cpp` runs against it when
 `ULTRACLOUD_TEST_ULTRAOS_URL` and `ULTRACLOUD_TEST_ULTRAOS_TOKEN` are set.
+
+### A file for somebody without an account
+
+Not a share link, which anyone opens in a browser: a **word**, 43 random
+characters, that an application passes to another copy of itself over a way of
+its own - ChatCube in an encrypted message.
+
+```cpp
+std::string word;
+Result r = service->HandOver(accountId, "/ChatCube/0f6b...", word);     // asked again: the same word
+// ... on the other side, without an account:
+r = CloudService::FetchHandedOver("ultraos", word, expectedBytes, localPath);
+```
+
+`HandOver` answers `ResultCode::NotInPlan` when the account's plan does not
+have it for a file of this size; `StorageUsage::handOverBytes` is the largest
+one, 0 for none. `FetchHandedOver` refuses another size than the one expected
+before anything is fetched, goes on with a partial copy at `localPath` and
+leaves one when it fails; `NotFound` when the file is gone. `TakeBack` ends the
+word, and so does deleting the file. The service keeps files as they are given:
+an application that promises more encrypts them first and sends the key along
+with the word. A provider offers all this by implementing `IHandOverProvider`
+beside `ICloudProvider`; the ULTRA OS Cloud does.
+
+### Watching a transfer, and calling it off
+
+`SetThreadTransferProgress` hears, on the calling thread and several times a
+second, how many bytes of a file are through and how large it is; the HTTP
+providers tell it, FTP and SFTP do not. `UltraNet_SetThreadAbortCheck` ends a
+transfer, as `ResultCode::Cancelled`.
+
+A token that runs out is renewed once for all the transfers of an account:
+they wait for one renewal instead of each spending the refresh token. No
+network while renewing is `ResultCode::Network`, not a sign-in that ended.
 
 ### Provider plug-ins
 
@@ -117156,8 +117355,8 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 
 | Header | Contents |
 |---|---|
-| `UltraCloudTypes.h` | `Result` / `ResultCode` (`RateLimited` for a throttled request, `StorageFull` for an upload the account has no room for, `Cancelled` for a sign-in called off; a failure carries `diagnostics` - the HTTP providers' status, reason, request ID and timing, and the transport's connection chain, which the FTP provider fills from `UltraNetResult::diagnostics`), `Account`, `Credentials` (password or token + refresh token + expiry, and the SFTP private key's path), `Entry`, `StorageUsage` (used, limit, unlimited, `FreeBytes`), `ShareLinkOptions`, `ShareLink`, `ProviderCapabilities` |
-| `UltraCloudProvider.h` | `ICloudProvider` (Verify, List, MakeDirectory, Upload, Download, CreateShareLink, SignIn, RefreshCredentials, AccountInfo, and the optional Delete / Rename); `IStorageUsageProvider` (`GetUsage`); `RegisterProvider`, `GetProvider`, `ListProviders`, `RegisterBuiltInProviders`; `UltraCloudPluginHost`, `LoadProviderPlugins`, `Get/SetPluginDirectory`; `SetThreadSignInCancel`, `SignInCancelled` |
+| `UltraCloudTypes.h` | `Result` / `ResultCode` (`RateLimited` for a throttled request, `StorageFull` for an upload the account has no room for, `NotInPlan` for what the account's plan does not include, `Cancelled` for a sign-in or a transfer called off; a failure carries `diagnostics` - the HTTP providers' status, reason, request ID and timing, and the transport's connection chain, which the FTP provider fills from `UltraNetResult::diagnostics`), `Account`, `Credentials` (password or token + refresh token + expiry, and the SFTP private key's path), `Entry`, `StorageUsage` (used, limit, unlimited, `FreeBytes`, `handOverBytes`), `ShareLinkOptions`, `ShareLink`, `ProviderCapabilities` |
+| `UltraCloudProvider.h` | `ICloudProvider` (Verify, List, MakeDirectory, Upload, Download, CreateShareLink, SignIn, RefreshCredentials, AccountInfo, and the optional Delete / Rename); `IStorageUsageProvider` (`GetUsage`); `IHandOverProvider` (`HandOver`, `TakeBack`, `FetchHandedOver`); `SetThreadTransferProgress`, `SetThreadCredentialRenewal`, `RenewThreadCredentials`; `RegisterProvider`, `GetProvider`, `ListProviders`, `RegisterBuiltInProviders`; `UltraCloudPluginHost`, `LoadProviderPlugins`, `Get/SetPluginDirectory`; `SetThreadSignInCancel`, `SignInCancelled` |
 | `UltraCloudHttp.h` | `HttpFn`, `HttpProviderBase` (auth from credentials, every request logged, a throttled request sent again, HTTP → Result with the service's reason; `DownloadToFile` writes a download to disk as it arrives, never holding the file in memory, with no whole-transfer time limit and a half-written file removed; uploads send their bytes from the file as they go - `UltraNetHttpRequest::bodyFilePath`, a range of it per upload-session chunk - except Google Drive's multipart body, at most 5 MB), `RateLimitPolicy`, `SetThreadRateLimitPolicy` |
 | `UltraCloudLog.h` | The session log: `LogKind`, `LogLine`, `LogCallback`, `SetThreadLog`, `ThreadLogActive`, `LogToThread`; `LoggableUrl`, `ServerErrorReason`, `RetryAfterSeconds` |
 | `UltraCloudOAuth.h` | `OAuthApp` (= `UltraNetOAuth2App`), `SetOAuthApp` / `GetOAuthApp` / `HasOAuthApp` / `UsesSignInService` / `CanSignIn` / `DefaultRedirectUri` / `EnsureOAuthAppsRegistered` (the profile of UltraNet's shared app registry and its sign-in service), `OAuthHooks`, `OAuthProviderBase` (`OAuthConfig`, `SignInServiceProviderId`, `OAuthServiceConfig`) |
@@ -117169,7 +117368,7 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | `UltraCloudAccounts.h` | `AccountStore` (Open, Upsert, Remove, Get, List, SetDefault, GetDefault; the uploads' records: `AddPendingUpload`, `RemovePendingUpload`, `ListPendingUploads`, `SetUploadsDirect`, `UploadsDirect`), `MakeAccountId` |
 | `UltraCloudUploads.h` | Uploads to a server that writes them as they arrive: `UploadPartName`, `UploadNameOfPart`, `UploadSetAsideName`, `IsAnonymousFtpLogin`, `InPlaceOps` / `InPlace` / `PutUploadInPlace`, `PendingUpload`, `IsLeftByPendingUpload`, `kPendingUploadMaxAgeSeconds`, `kPendingCleanupTriesPerRun`; a complete upload whose rename was cut off: `IsCompletePart`, `CompletePartReplaces`, `kCompleteUploadReplacesSeconds`, `UploadKeptName`, `AtName` / `CompletePart` / `PlaceCompletePart` |
 | `UltraCloudSecrets.h` | `ISecretStore`, `VaultSecretStore`, `MemorySecretStore`, `MigrateLegacyFileSecrets` (carries the obfuscated per-account files of earlier builds into a store once) |
-| `UltraCloudService.h` | `CloudService` (over stores the caller keeps, or owning shared ones; AddAccount, SignInAccount, RemoveAccount, List, Upload, Download, CreateShareLink, UploadAndShare, `GetUsage`, and the change verbs Delete / Rename / MakeDirectory); `TransfersInProgress` - the uploads and downloads under way, for a host that asks before it quits |
+| `UltraCloudService.h` | `CloudService` (over stores the caller keeps, or owning shared ones; AddAccount, SignInAccount, RemoveAccount, List, Upload, Download, CreateShareLink, UploadAndShare, `GetUsage`, `HandOver` / `TakeBack` / `FetchHandedOver`, and the change verbs Delete / Rename / MakeDirectory); `TransfersInProgress` - the uploads and downloads under way, for a host that asks before it quits |
 | `UltraCloudWebDav.h` | `WebDavProvider` (with `Delete` and `Rename`: DELETE and MOVE) and the helpers `EncodePath`, `JoinUrl`, `NormalizePath`, `ParseMultistatus`, `ParseQuota`, `PublicFolderLink`, `WebDavErrorMessage` |
 | `UltraCloudNextcloud.h` | `NextcloudProvider`, `NextcloudDavUrl`, `BuildOcsShareForm`, `ParseOcsShareResponse` |
 | `UltraCloudMemory.h` | `MemoryProvider` (+ `Seed` / `SetLimit` / `Clear`) |
@@ -117211,8 +117410,7 @@ sent; a large upload never holds more than one chunk in memory.
 3. **Sync-folder shortcut**: offer `GetCloudStorageFolders()` results as a
    place to pick a local file from, then upload + link through the matching
    account.
-4. The ULTRA OS own storage service as one more provider, shipped as the
-   default account.
+4. The ULTRA OS Cloud, which is a provider already, as the default account.
 
 ==============================================================================
 FILE: Docs/Modules/UltraCrypt/README.md
@@ -120434,7 +120632,15 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     to send and the person is online; a device a link did not open to, or
     whose link ended, is left alone for `linkRetryMs` (a minute), unless its
     owner comes online meanwhile - so the device of theirs that is switched
-    off is not offered a link for every message. The owner's own devices
+    off is not offered a link for every message. Signalling is not kept for
+    a device that is not connected, and nobody says so to whoever sent it:
+    a person is online with one device, and an offer for another, which
+    connects a moment later, is gone. So when both sides have offered, the
+    smaller address keeps its offer and makes it anew: the other's offer
+    shows that the other is there now to hear it
+    (`LinkManager::HandleSignal`). A link that takes another's place does so
+    in one step, and an attempt that failed ends itself alone, by its
+    session (`LinkManager::Drop`). The owner's own devices
     link to each other when they are on one local network, which carries
     their signalling (the relay carries none to oneself): what the owner
     writes and does on one is then on the other without the relay.
@@ -120495,6 +120701,37 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     (`IsSkipped`) - the relay's word, and so only ever a reason to send
     less. A device that was logged out keeps everything and goes on asking,
     so that it is connected again by itself once it is let back in.
+  - *A device that is back before everybody knows.* The relay tells the
+    people who write to an ID one after the other that a device was let back
+    in, and until it has told somebody they skip that device. So a message
+    for a skipped device is not left out but held back in the outbox
+    (`HoldBack`, `OutboxEntry::withheld`), and the relay is asked at once
+    who is logged out now (`AskAboutWithheld`: `GET
+    /v1/users/{id}/devices`, whose `skip` every relay since 1.13 sends). A
+    device that is back gets the copy, a file's parts cut from the file
+    again; for one that is still out the copy is dropped, and does not reach
+    it later either (`SettleWithheld`). This holds for the owner's own other
+    devices as for anybody's, for a message that went over a direct link,
+    and over a restart. Receipts and pictures are not held back. A message
+    written with no relay in reach is asked about once there is one, when it
+    leaves: it is for the devices that are let in then.
+  - *A device linked a moment ago.* The same delay, with a new device: until
+    somebody has been told of it, they write for the devices they know. So
+    each message keeps by which state of the list it was written
+    (`OutboxEntry::listSeq`), and what takes it says how far the list is by
+    then - the relay in its answer (`devices`, since 1.11), and over a direct
+    link, which no relay answers, the device at the other end in its
+    confirmation (`"devices"` in the `ack` frame). When that is further
+    (`NoteLeftBy`), a note stays in the outbox, the list is read, and each
+    device that came on it in between (`ListedDevice::sinceSeq`) gets the
+    message as well, a file's parts cut from the file again (`SendLate`).
+    What had left before a device was linked is not sent to it. This holds
+    for a change and a deletion as for a message, in a group, for the
+    owner's own other devices, and over a restart. A message that was still
+    waiting for a device when that left the list - a main device that was
+    replaced - goes to the one that came instead (`PassOnOutbox`). A
+    ChatCube from before says nothing in its `ack`, and then only the
+    relay's answer counts.
   - *A logout confirmed by an authenticator's code* (relay 1.14.0). The
     confirming link goes to the owner's mailbox, which whoever took a device
     may read on it. So the main device can register an authenticator with
@@ -120545,7 +120782,12 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     it. The parts are kept and put together as those from a file's sender
     are (`TryAssemble`: the size and the hash the message names). Over the
     direct link only; one file at a time; a device that has it not, gives
-    something else or answers nothing is passed by for the next.
+    something else or answers nothing is passed by for the next. A *large
+    file* (over 64 MiB) does not come this way: its message says where it is
+    stored (`cloud`, as in the message itself), and it is fetched from there
+    (*Large files*, below) - with the other device switched off, too. From a
+    ChatCube that does not say so, the provider answers `CapabilityMissing`
+    at once: the file is opened on the device that has it.
   - *Catching up*: the relay says how long a message waits for a device
     that is away (`keeps_seconds`, relay 1.15). A device that signs in
     after a longer absence (`last_online` in its record) asks the others
@@ -120719,8 +120961,59 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   length (`UltraIMSendOptions::durationSeconds`, for a video too) rides
   in the body as `ms`. Only the relay's text queue is involved, so a relay in service
   needs no change.
+- **Large files** (over 64 MiB) go through an online storage of the sender's,
+  which the application gives (*A storage for large files*, below); without
+  one, or without room in it, sending one is `Unsupported` or
+  `PermissionDenied` as before. The file is sealed on the disk first
+  (`DirectFileSeal.h`): segments of 64 KiB, each XChaCha20-Poly1305 under a
+  key drawn for this one file, with the segment's number and whether it is the
+  last as its nonce - none can be left out, exchanged or cut off. Then it is
+  stored, and only then the message leaves, as every message does, with the
+  key and the word the storage gives the file out for:
+
+  ```
+  {"type": "text", "text": "...", "cloud_file":
+     {what a "file" body has, "cloud": {"store", "share", "key", "alg", "size"}}}
+  ```
+
+  It is a text to a ChatCube that does not know large files, which shows it.
+  The receiver fetches the file with `DownloadAttachment`, from a storage the
+  application knows and from no address the message names; nothing of it is
+  handed out before its last segment has opened. Both directions run on
+  threads of their own, tell their progress as `TransferProgress`, go on after a
+  restart (`cloud_files` in the store) and are tried again, later each time,
+  after a failure of the network. Deleting the message for everyone deletes
+  the file in the storage. The key stays in the record, which is encrypted,
+  for as long as the message does: another of the owner's devices that gets
+  the message with the history fetches the file with it. It goes with the
+  message, whoever deletes that, and with the chat.
 - **Not yet:** group calls, several devices per identity, groups without a
   relay, a file asked for later rather than pushed.
+
+### A storage for large files
+
+A network whose own way of sending ends at some size can hand larger files to
+an online storage of the owner's. The application has the storage and the
+account in it; a provider has the interface, `IUltraIMFileStore`
+(`UltraIMTypes.h`), set once before `UltraIM_Initialize`:
+
+```cpp
+UltraIM_SetFileStore(storage);      // std::shared_ptr<IUltraIMFileStore>; null: none
+```
+
+| Call | Is |
+|---|---|
+| `State()` | whether it is ready, and the largest file it takes; answers at once |
+| `Put(localPath, name, watch, stored)` | stores a file and answers with the storage's name and the word somebody else fetches it by |
+| `Fetch(stored, localPath, expectedBytes, watch)` | a file somebody else stored, without an account; goes on with what is at `localPath` |
+| `Remove(name)` | deletes it; asked for whether the storage is ready or not |
+
+All but `State` wait for the network and are called from a thread that may.
+`NetworkError`, `Timeout` and `RateLimited` are worth another try, every other
+failure is not, and its message is for the owner to read. The storage encrypts
+nothing: the provider does, before `Put`. ChatCube's is the ULTRA OS Cloud
+(`Apps/ChatCube/ui/ChatCubeCloud.h`, over
+[UltraCloud](../UltraCloud/README.md)).
 
 Tests: `Tests/UltraIM/DirectProviderTests.cpp` - the envelope and the store,
 then two providers against a relay started from `Server/ChatCubeRelay` (P2P
@@ -120742,21 +121035,31 @@ a relay without prekeys.
 a device (not another ID, not a device, not the relay), a device taken out
 stays out, a list is only ever continued; and against the relay: begun at
 sign-in, read on another computer, a list begun with no relay, two
-beginnings, a relay that lacks entries, a relay that made a device up;
-then several devices of one ID end to end - linking, what the owner's
-devices tell each other, calls and groups from any of them, a device taken
-out, and the history, its files and what a device missed, brought from
-another device. It runs for longer than a test may on a build machine, so
-ctest runs it in four goes (`DirectDeviceTests`, `DirectDeviceLinkTests`,
-`DirectDeviceHistoryTests`, `DirectDeviceFileTests`: the program's
-`go:devices`, `go:links`, `go:history`, `go:files`); with no argument it
-runs everything, with a part's name that part alone.
+beginnings, a relay that lacks entries, a relay that made a device up; then
+several devices of one ID end to end - linking, what the owner's devices tell
+each other, calls and groups from any of them, a device taken out, and the
+history, its files and what a device missed, brought from another device. Part
+`back` has somebody write who still takes a device that is back for logged out
+- words, a change, a file, to a group, over a link, from the owner's own other
+device - and to one that really is out, which gets none of it. Part `late` has
+them write by a list of devices that has moved on, in the same ways, and to a
+device that is not on it any more: a device linked before the message left has
+it once, and nothing from before it was linked. It runs for longer than a test
+may on a build machine, so ctest runs it in four goes (`DirectDeviceTests`,
+`DirectDeviceLinkTests`, `DirectDeviceHistoryTests`, `DirectDeviceFileTests`:
+the program's `go:devices`, `go:links`, `go:history`, `go:files`); with no
+argument it runs everything, with a part's name that part alone.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local
 connection - and two that find each
 other over mDNS alone, which skips without a responder unless
 `ULTRAIM_TEST_MDNS_REQUIRED` is set (CI starts Avahi).
+`Tests/UltraIM/DirectLinkTests.cpp`: how a direct link comes about, with two
+ends in one program and signalling that is lost where the test wants it - an
+offer that reached nobody, two offers at once, an offer that comes in while
+one is being made here, or while something here keeps asking for a link. It
+needs no relay.
 
 ## Provider: Matrix
 
@@ -131137,6 +131440,73 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
+FILE: Docs/UltraPaint/changelog.d/magnification-glass.md
+==============================================================================
+
+- **The magnification glass enlarges five times by default,** two more than
+  before. Settings that still hold the old default of three move to five; any
+  other factor stays as it was chosen (*Edit > Settings > Display > Mouse pointer
+  magnification glass*).
+- **Its diagonals run up to the pixel under the pointer.** They stopped a fixed
+  distance from the centre, several pixels short of it. Now that whole pixel is at
+  the centre of the glass, the four lines end at its corners at every zoom, and
+  none of them covers it.
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/plus-shows-start-page.md
+==============================================================================
+
+- **The + beside the tabs shows the start page.** It asked for the size of a new
+  image at once. It now opens a *New Image* tab with the start page's buttons -
+  *Create new bitmap*, *Paste image*, *Clipboard history* - and the image made,
+  pasted or opened there takes that tab. Clicking another tab, or the tab's X,
+  leaves it with nothing made.
+- **Adjustments not applied yet stay out of an image whose tab is left.** Going
+  to another tab with the *Adjust* panel's preview on the picture kept the
+  previewed colours in it, with no undo. The image now gets its own colours
+  back, and the preview goes on with the image shown next.
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/tab-style.md
+==============================================================================
+
+- **You can see which image is open.** The tabs were all drawn on the same white,
+  the open one black where the others were grey. The open image's tab is now a
+  filled capsule in the accent colour.
+- **Settings > Display > Tab style:** six looks for the image tabs, each shown
+  by an example - filled capsule, outlined capsule, boxes, a line below or above
+  the open tab, rounded tabs. A pick shows at once in every UltraPaint window
+  and is kept. The settings window is a little taller, so that all six are in
+  view.
+- **The dot for unsaved changes is brighter in a dark look.**
+
+==============================================================================
+FILE: Docs/UltraPaint/changelog.d/toolbar-follows-tool.md
+==============================================================================
+
+- **The toolbar shows the commands that go with the tool in use.** With a
+  selection tool: *Crop to Selection*, mirror horizontally and vertically, cut,
+  copy, delete, fill, select all / none / inverse, feather, grow and shrink. The
+  Crop tool brings mirror, rotate, *Scale Image* and *Canvas Size*, Move the
+  layer commands, and the painting, fill, retouching, shading and text tools
+  theirs. What has nothing to work on is greyed, and in a narrow window the last
+  ones move into the menu of an arrow.
+- **The zoom buttons moved from the toolbar to the right end of the status bar,**
+  with the zoom in percent between them. A click there leaves the keys with the
+  canvas, so Space+drag pans at once instead of pressing the button again.
+- **A selection can be mirrored in place.** The toolbar's mirror buttons turn
+  the selected pixels, and the selection with them, when something is selected,
+  and the whole image otherwise. One undo step takes it back.
+- **Enter and Escape answer UltraPaint's windows.** *New Image*, *Scale Image*,
+  *Canvas Size*, *Layer Properties*, *Password Protection*, the window for a
+  dropped image and every filter's settings ignored both keys, or all but one of
+  their fields did. Enter now accepts, with the number still being typed, and
+  Escape cancels.
+- **The Adjust panel scrolls to the section asked for.** `Ctrl+M` unfolded
+  *Curves* below the visible part of the panel, which looked as if nothing had
+  happened.
+
+==============================================================================
 FILE: Docs/ArtCreator/Scripting.md
 ==============================================================================
 
@@ -131439,6 +131809,27 @@ or undo are refused, with the reason.
 
 `"red"`, `"#FF8800"`, `rgb(255, 136, 0)`, `rgb(255, 136, 0, 128)` with an
 alpha of 0 to 255, `hsl(32, 100, 50)`.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/tab-style.md
+==============================================================================
+
+- **You can see which drawing is open.** The tabs were all drawn flat on the same
+  ground; the open drawing's tab is now a capsule in the accent colour.
+- **Edit > Settings**, a settings window, with **Display > Tab style**: six looks
+  for the tabs, each shown by an example - filled capsule, outlined capsule,
+  boxes, a line below or above the open tab, rounded tabs. A pick shows at once
+  in every ArtCreator window and is kept.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/zoom-in-status-bar.md
+==============================================================================
+
+- **The zoom buttons moved from the toolbar to the right end of the status bar:**
+  zoom out, the zoom in percent, zoom in, *Fit Page*, *Fit Page Width* and *Actual
+  Size*. They stay there in a narrow window, and a click on them leaves the keys
+  with the canvas, so Space+drag pans at once. The toolbar's *Zoom* group is still
+  offered (right-click the toolbar), off by default.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md

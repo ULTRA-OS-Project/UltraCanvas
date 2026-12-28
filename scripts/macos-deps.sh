@@ -34,7 +34,6 @@
 #   X_VCPKG_ASSET_SOURCES  vcpkg's asset cache setting: where downloaded sources
 #                          are kept and looked for first (CI points it at a
 #                          directory it restores and saves between runs)
-#   VCPKG_DOWNLOADS        vcpkg's own setting: its downloads folder
 #   MACOSX_DEPLOYMENT_TARGET  when set, must match the triplet's target
 #   UC_MACOS_ARCH          the architecture to build for, arm64 or x86_64
 #                          (default: this machine's). x86_64 on Apple silicon
@@ -47,7 +46,6 @@
 #
 # Needs Xcode's command line tools, git, and the build tools vcpkg's ports
 # expect on macOS: brew install autoconf autoconf-archive automake libtool nasm pkg-config
-# and, for the sources' second address (vcpkg_seed_gnu_sources.py), gzip: GNU's.
 
 set -euo pipefail
 
@@ -155,25 +153,22 @@ if [ "${UC_VCPKG_ONLY_DOWNLOADS:-}" = "1" ]; then
     args+=(--only-downloads)
 fi
 
-if [ "$only_downloads" = 1 ]; then
-    echo "macos-deps: downloading the sources for $triplet (building nothing)" >&2
-else
-    echo "macos-deps: building for $triplet (macOS $triplet_target and newer)" >&2
-fi
-# The sources whose own servers fail a build now and then - GNU's, and
-# gitlab.freedesktop.org, the only address of pixman, freetype and fontconfig -
-# fetched from mirrors beforehand, each checked against the port's SHA512: into
-# the asset cache when that is a folder (vcpkg does not add to it what it finds
-# in its downloads folder), else into the downloads folder. What no mirror has,
-# vcpkg downloads itself as before, so this never fails the build.
+# Sources from mirrors before vcpkg asks its own hosts: GNU archives from
+# other GNU mirrors; FreeType, fontconfig and pixman from GitHub, since
+# gitlab.freedesktop.org refuses now and then (scripts/vcpkg_seed_gnu_sources.py).
+# They go into the asset cache when that is a folder - vcpkg does not add to it
+# what it finds in its downloads folder, and CI would save it without them -
+# else into the downloads folder. vcpkg takes a file from either whose SHA512
+# is the port's; the helper never fails the build, vcpkg then tries itself as
+# before.
 asset_cache=$(sed -nE 's|^(.*;)?x-azurl,file://([^,;]+).*$|\2|p' <<<"${X_VCPKG_ASSET_SOURCES:-}")
 if [ -n "$asset_cache" ]; then
     seed_into=(--asset-cache "$asset_cache")
 else
     seed_into=(--downloads "${VCPKG_DOWNLOADS:-$VCPKG_ROOT/downloads}")
 fi
-python3 "$ROOT/scripts/vcpkg_seed_gnu_sources.py" --vcpkg-root "$VCPKG_ROOT" \
-    --manifest "$DEPS_DIR" --overlay "$DEPS_DIR/ports" "${seed_into[@]}" >&2 || true
+python3 "$ROOT/scripts/vcpkg_seed_gnu_sources.py" --vcpkg-root "$VCPKG_ROOT" --manifest "$DEPS_DIR" \
+    "${seed_into[@]}" --overlay "$DEPS_DIR/ports" >&2 || true
 
 # The ports whose source did not download, from the log $1 of an
 # --only-downloads run. vcpkg ends such a run with success whatever is missing:
@@ -188,6 +183,11 @@ missing_sources() {
     ' "$1"
 }
 
+if [ "$only_downloads" = 1 ]; then
+    echo "macos-deps: downloading the sources for $triplet (building nothing)" >&2
+else
+    echo "macos-deps: building for $triplet (macOS $triplet_target and newer)" >&2
+fi
 # Build output to stderr, so the prefix is the only thing on stdout; a copy
 # is kept to find the ports that failed.
 vcpkg_log=$(mktemp "${TMPDIR:-/tmp}/macos-deps.XXXXXX")

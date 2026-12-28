@@ -1,19 +1,27 @@
 // Apps/UltraWeb/host/UltraWebDownloadList.cpp
 // The downloads of this run (UltraWebDownloadList.h).
+// Version: 0.3.0 - states and times in the user's language, sizes as its formats write them
 // Version: 0.2.0 - speed and time left; Ellipsize
 // Version: 0.1.0
-// Last Modified: 2026-10-12
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebDownloadList.h"
-#include "UltraWebDownloads.h"
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <chrono>
 
+using namespace UltraCanvas;
+
 namespace UltraWeb {
 
 namespace {
+
+std::string SizeText(int64_t bytes) {
+    return UltraLocalisation::FormatFileSize(static_cast<unsigned long long>(std::max<int64_t>(bytes, 0)));
+}
 
 // A new speed is measured over at least this long, and weighs a third.
 constexpr int64_t kSpeedSampleMs = 1000;
@@ -129,24 +137,24 @@ std::string DownloadList::Describe(const DownloadEntry& e) {
         case DownloadEntry::State::Running: {
             std::string text;
             if (e.total > 0)
-                text = ByteSize(e.received) + " of " + ByteSize(e.total) + " (" +
-                       std::to_string(e.received * 100 / e.total) + "%)";
+                text = TrF("{0} of {1}", SizeText(e.received), SizeText(e.total)) + " (" +
+                       UltraLocalisation::FormatPercent(static_cast<double>(e.received * 100 / e.total) / 100.0, 0) + ")";
             else if (e.received > 0)
-                text = ByteSize(e.received) + " so far";
+                text = TrF("{0} so far", SizeText(e.received));
             else
-                return "Starting ...";
+                return Tr("Starting\xE2\x80\xA6");
             if (e.bytesPerSecond > 0) {
-                text += " - " + ByteSize(e.bytesPerSecond) + "/s";
+                text += " - " + TrF("{0}/s", SizeText(e.bytesPerSecond));
                 if (e.total > e.received) text += ", " + TimeLeft(e.total - e.received, e.bytesPerSecond);
             }
             return text;
         }
         case DownloadEntry::State::Saved:
-            return "Saved - " + ByteSize(e.total >= 0 ? e.total : e.received);
+            return Tr("Saved") + " - " + SizeText(e.total >= 0 ? e.total : e.received);
         case DownloadEntry::State::Failed:
-            return "Failed: " + e.error;
+            return TrF("Failed: {0}", e.error);
         case DownloadEntry::State::Cancelled:
-            return "Cancelled";
+            return Tr("Cancelled");
     }
     return std::string();
 }
@@ -154,11 +162,10 @@ std::string DownloadList::Describe(const DownloadEntry& e) {
 std::string DownloadList::TimeLeft(int64_t remaining, int64_t bytesPerSecond) {
     if (bytesPerSecond <= 0 || remaining < 0) return std::string();
     const int64_t seconds = (remaining + bytesPerSecond - 1) / bytesPerSecond;   // rounded up
-    if (seconds < 60) return std::to_string(std::max<int64_t>(seconds, 1)) + " s left";
+    if (seconds < 60) return TrF("{0} s left", std::max<int64_t>(seconds, 1));
     const int64_t minutes = (seconds + 59) / 60;
-    if (minutes < 60) return std::to_string(minutes) + " min left";
-    const std::string hours = std::to_string(minutes / 60) + " h";
-    return minutes % 60 ? hours + " " + std::to_string(minutes % 60) + " min left" : hours + " left";
+    if (minutes < 60) return TrF("{0} min left", minutes);
+    return minutes % 60 ? TrF("{0} h {1} min left", minutes / 60, minutes % 60) : TrF("{0} h left", minutes / 60);
 }
 
 std::string DownloadList::Ellipsize(const std::string& name, size_t maxChars) {

@@ -99,12 +99,11 @@ building anything, which is how CI fills it; it fails and names the libraries
 when a source is missing, so an incomplete cache is never kept.
 Three libraries have one address only, `gitlab.freedesktop.org`, which refuses
 build machines from time to time: pixman, freetype and fontconfig.
-`scripts/vcpkg_seed_gnu_sources.py`, which `scripts/macos-deps.sh` runs before
-vcpkg, makes their archives from the same tags on git mirrors - the same file
-byte for byte, or it is not used, since the port's SHA512 decides - and fetches
-the GNU archives from other GNU mirrors when their own servers fail. vcpkg asks
-the original address for what is still missing. Making the archives needs GNU
-gzip (`brew install gzip`; Apple's writes another file).
+`scripts/macos-deps.sh` runs `scripts/vcpkg_seed_gnu_sources.py` before vcpkg,
+which fetches them from GitHub - the same file byte for byte, or it is not
+used, since the port's SHA512 decides - and the GNU archives from other GNU
+mirrors when their own servers fail. vcpkg asks the original address for what
+is still missing.
 Fetching vcpkg itself (the pinned commit, then the tool its bootstrap
 downloads) is tried up to four times, 15, 30 and 60 seconds apart
 (`UC_NET_ATTEMPTS`, `UC_NET_RETRY_DELAY`), so one moment of a runner's DNS

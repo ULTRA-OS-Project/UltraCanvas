@@ -44,6 +44,8 @@ name: iOS build
 #   UltraCanvas-ios-device-unsigned   the device's .app, zipped, unsigned:
 #                                     scripts/ios-sign-app.sh signs it on a
 #                                     Mac with a developer certificate
+#   UltraCanvas-ios-device-symbols    the device programs before stripping:
+#                                     what a crash report is read against
 #   UltraCanvas-ios-ipa               signed .ipa files, one per kind of
 #                                     provisioning profile the repository's
 #                                     secrets hold: -development / -adhoc
@@ -98,6 +100,7 @@ on:
     paths:
       - '.github/workflows/ios-build.yml'
       - 'scripts/ios-bootstrap-sysroot.sh'
+      - 'scripts/vcpkg_seed_gnu_sources.py'
       - 'scripts/ios-check-sysroot.sh'
       - 'scripts/ios-check-screenshot.py'
       - 'scripts/ios-sign-app.sh'
@@ -383,6 +386,18 @@ jobs:
               exit 1
             fi
             plutil -lint "$app/Info.plist" "$app/PrivacyInfo.xcprivacy"
+            # Stripped as an Xcode archive is (ultracanvas_ios_strip in
+            # CMakeLists.txt): a tenth of the symbols at most of the
+            # unstripped copy kept in build-ios-device/ios-symbols.
+            kept="build-ios-device/ios-symbols/$name"
+            test -f "$kept" || { echo "::error::no unstripped copy of $name at $kept"; exit 1; }
+            nsyms() { otool -l "$1" | awk '/cmd LC_SYMTAB/ {s=1; next} s && $1=="nsyms" {print $2; exit}'; }
+            before="$(nsyms "$kept")"; after="$(nsyms "$exe")"
+            echo "$name: $before symbols before stripping, $after after; $(du -h "$kept" | cut -f1) -> $(du -h "$exe" | cut -f1)"
+            if [ "$((after * 10))" -gt "$before" ]; then
+              echo "::error::$exe still has $after of its $before symbols: it was not stripped"
+              exit 1
+            fi
             # The home screen icon (scripts/ios-app-icon.sh): the compiled
             # asset catalog, and the keys that name it.
             test -f "$app/Assets.car" || { echo "::error::no Assets.car (app icon) in $app"; exit 1; }
@@ -440,6 +455,17 @@ jobs:
         with:
           name: UltraCanvas-ios-device-unsigned
           path: ios-packages/unsigned/
+          retention-days: 30
+
+      # The device programs before stripping, which a crash report from one
+      # of these apps is read against (atos -o <program> -arch arm64 -l <load
+      # address> <addresses>); the apps themselves ship without symbols.
+      - name: Upload the device programs' symbols
+        if: matrix.kind == 'device'
+        uses: actions/upload-artifact@v6
+        with:
+          name: UltraCanvas-ios-device-symbols
+          path: build-ios-device/ios-symbols/
           retention-days: 30
 
       # ===== Signed packages, when the repository has the secrets =====
