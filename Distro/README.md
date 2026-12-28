@@ -35,7 +35,8 @@ apt-get install -y git devscripts equivs ccache live-build reprepro python3-pil
 Distro/scripts/build-packages.sh --install-build-deps
 ```
 
-The programs are compiled, which takes hours the first time; `ccache` and the
+The programs are compiled, which takes an hour or more on four cores the first
+time; `ccache` and the
 build tree in `dist/distro/build` make a second run short.
 `build-packages.sh ultraos` builds only the configuration, in a minute.
 
