@@ -113,7 +113,7 @@ Recommends:
  hunspell-en-us,
  libheif-plugin-aomenc,
  libheif-plugin-x265,
-Description: UltraCanvas, the framework of the ULTRA OS programs (Wayland)
+Description: framework of the ULTRA OS programs (Wayland build)
  The shared libraries every ULTRA OS program uses, and the plug-ins that
  connect them to the network: mail, printers and scanners.
  .
@@ -124,7 +124,7 @@ Description: UltraCanvas, the framework of the ULTRA OS programs (Wayland)
 Package: ultracanvas-data
 Architecture: all
 Depends: ${misc:Depends},
-Description: UltraCanvas - pictures, fonts, languages and documentation
+Description: pictures, fonts, languages and documentation of the ULTRA OS programs
  The files the ULTRA OS programs read that are the same on every computer:
  icons, emoji, fonts, the translations, example documents and the
  documentation the programs show.
