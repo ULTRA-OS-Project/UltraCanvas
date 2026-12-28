@@ -24,8 +24,10 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
-// Version: 0.18.3 - an edit of a message that has not left yet waits for it, or goes along with its large file
+// Version: 0.19.1 - an edit of a message that has not left yet waits for it, or goes along with its large file
 //                   (LeavesLater); GetEditSupport
+// Version: 0.19.0 - an ID that is on this device, and does not let it in, is recovered or linked here: mainElsewhere_,
+//                   TakesAnIdentity
 // Version: 0.18.2 - a message that left by an older list of its recipient's devices also goes to those that were
 //                  linked by then (NoteLeftBy, SendLate)
 // Version: 0.18.1 - a copy for a device that is logged out as far as is known is held back and the relay asked
@@ -227,7 +229,12 @@ public:
     // /v1/recovery/start) has a link e-mailed; FinishRecovery asks (POST
     // /v1/recovery/poll, with the poll token kept from the start) whether it
     // was approved, and once it was, the key comes back and the ID is stored
-    // here as if it had been made here.
+    // here as if it had been made here. A device that holds the ID and is not
+    // on its list (mainElsewhere_) recovers it in the same way: it is that
+    // same ID or none, what the device keeps - the chats, the password - stays,
+    // and at its next sign-in it is the main device. It signs what it asks
+    // for with the ID's key (AskForRecovery), so the relay (1.17) sends the
+    // link with recovery off too, and gives back the leave without a key.
     void VerifyContact(UltraIMContactChannel channel, const std::string& code, UltraIMResultCallback onResult) override;
     void ResendContactCode(UltraIMContactChannel channel, UltraIMResultCallback onResult) override;
     void SetRecoveryEnabled(bool enabled, UltraIMResultCallback onResult) override;
@@ -538,12 +545,19 @@ private:
     bool HasRelaySession() const;
     // Whether this computer holds an ID already (in the vault, behind a password or not).
     bool HasIdentityHere();
+    // Whether an ID may come to this device - recovered, or by a link: it has
+    // none, or one that does not let it in (mainElsewhere_).
+    bool TakesAnIdentity() { return !HasIdentityHere() || (mainElsewhere_ && identity_.IsKnown()); }
     // The relay a recovery talks to, before there is a session (one at a time).
     std::shared_ptr<RelayClient> recoveryRelay_;
     // What proves this computer started the recovery; the relay answers the
     // key only with it.
     std::string recoveryId_;
     std::string recoveryPollToken_;
+    // Asks the relay for the link. `nonce`: the challenge the ID's key here
+    // signs; "" on a computer without the ID.
+    void AskForRecovery(RelayClient* relay, const std::string& address, const std::string& nonce,
+                        UltraIMRecoveryChallengeCallback finish);
     // Runs `job` on the worker thread, between two pumps.
     void Enqueue(std::function<void()> job);
     void AfterLogin();
@@ -1138,6 +1152,9 @@ private:
     // Logged out while it ran: it goes on asking, and is connected again by
     // itself once its main device let it back in.
     std::atomic<bool> loggedOutHere_{false};
+    // The ID's key is here, and this device is not on the ID's list: another
+    // installation is its main device (EnrollDevice). Until it is let in.
+    std::atomic<bool> mainElsewhere_{false};
     std::atomic<int64_t> sessionCheckedMs_{0};
     // The spare key (accountMutex_): what this device keeps of one, as its
     // vault has it; and on the main device the passphrase drawn for one that

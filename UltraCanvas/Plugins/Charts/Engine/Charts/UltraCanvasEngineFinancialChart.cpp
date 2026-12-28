@@ -5,6 +5,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineFinancialChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <algorithm>
 #include <cmath>
 #include <iomanip>
@@ -400,13 +401,12 @@ std::string UltraCanvasEngineFinancialChart::TooltipFor(size_t index) const {
     const ChartOHLCBar& bar = bars[index];
     const ChartCandle& c = displayed[index];
     std::ostringstream out;
-    out << std::fixed << std::setprecision(2);
     out << "Date: " << bar.date << "\n";
     if (candleStyle == ChartCandleStyle::HeikinAshi) out << "Heikin-Ashi\n";
-    out << "Open: " << pricePrefix << c.open << "\n"
-        << "High: " << pricePrefix << c.high << "\n"
-        << "Low: " << pricePrefix << c.low << "\n"
-        << "Close: " << pricePrefix << c.close;
+    out << "Open: " << pricePrefix << ChartNumber(c.open, 2) << "\n"
+        << "High: " << pricePrefix << ChartNumber(c.high, 2) << "\n"
+        << "Low: " << pricePrefix << ChartNumber(c.low, 2) << "\n"
+        << "Close: " << pricePrefix << ChartNumber(c.close, 2);
     if (bar.volume > 0.0) out << "\nVolume: " << FormatCompactNumber(bar.volume, 1);
     return out.str();
 }

@@ -6,6 +6,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineDivergingBarChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -501,11 +502,7 @@ void UltraCanvasEngineDivergingBarChart::RefreshLimiters() {
         // One side each: the value axis is symmetric, so zero is its middle.
         line.extentStart = negative ? 0.0 : 0.5;
         line.extentEnd = negative ? 0.5 : 1.0;
-        std::ostringstream caption;
-        caption.setf(std::ios::fixed);
-        caption.precision(1);
-        caption << "Avg " << average;      // locale-ok: a caption the user reads
-        line.caption = ages ? caption.str() : std::string("Avg");
+        line.caption = ages ? "Avg " + ChartNumber(average, 1) : std::string("Avg");
         AddLimiter(line);
     }
 }

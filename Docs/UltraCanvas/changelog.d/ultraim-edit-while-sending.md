@@ -7,7 +7,7 @@
   with the words that stand.
   - Providers: `GetEditSupport()` (`UltraIMEditSupport`: captions, an outbox of
     its own, words asked for when the file is up) and `UltraIM_WordsToSend`.
-    `ULTRAIM_PLUGIN_HOST_ABI_VERSION` is 26: modules built for 25 are skipped
+    `ULTRAIM_PLUGIN_HOST_ABI_VERSION` is 27: modules built for 26 are skipped
     until they are rebuilt.
   - Captions of sent pictures and videos can be changed in Matrix, Telegram
     (`editMessageCaption`), Signal (the file goes with the edit), Mastodon,

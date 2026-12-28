@@ -1,6 +1,8 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
-// Version: 0.1.29 - changing a message while it is still being sent: UltraIMEditSupport, the MessageEditFailed event
+// Version: 0.1.30 - changing a message while it is still being sent: UltraIMEditSupport, the MessageEditFailed event
+// Version: 0.1.29 - UltraIMDeviceSafety::isNotListedHere: the account is on this device, which is none of its devices;
+//                   UltraIMRecoveryChallenge::linkSent
 // Version: 0.1.28 - UltraIMAccountProfile::emailLinkFailed, phoneCodeFailed: the link for the e-mail address, the
 //                   code for the phone number, could not be sent; the ProfileChange event
 // Version: 0.1.27 - IUltraIMFileStore, UltraIMFileStoreState, UltraIMStoredFile, UltraIMTransferWatch: a storage
@@ -472,6 +474,11 @@ enum class UltraIMContactChannel { Email, Phone };
 struct UltraIMRecoveryChallenge {
     std::string recoveryId;         // what FinishRecovery names
     int         expiresInSeconds = 0;
+    // The service knows that this device has the account (the device showed
+    // it: UltraIMDeviceSafety::isNotListedHere), and the link is on its way -
+    // also with recovery off. False: a service that does not say whether the
+    // address is an account's, or one that knows no such proof.
+    bool        linkSent = false;
 };
 struct UltraIMRecoveryAnswer {
     std::string server;             // the same service StartRecovery asked
@@ -523,6 +530,12 @@ struct UltraIMDeviceSafety {
     // more, and keeps what it has. A linked device is let back in on the
     // main device; the main device asks for it itself (UltraIM_AskBackIn).
     bool        isLoggedOutHere = false;
+    // The account and its chats are on this device, but the account's main
+    // device is another one and this one is none of its devices: it is not
+    // let in. Then, and as on a device without the account, it is recovered
+    // here (UltraIM_StartRecovery: this becomes the main device) or this
+    // device is linked (UltraIM_StartDeviceLink). The chats stay either way.
+    bool        isNotListedHere = false;
     // The spare key: a copy of the account's key that only a passphrase
     // opens, kept by one linked device, which becomes the main device with
     // it (UltraIM_BecomeMainDevice) should the main device be lost.

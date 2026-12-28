@@ -6027,6 +6027,8 @@ target_include_directories(ChartEngineTest PRIVATE
     ${ULTRACANVAS_INCLUDE_DIR}
 )
 target_compile_features(ChartEngineTest PRIVATE cxx_std_20)
+# The numbers on the axes, in the person's regional format.
+target_link_libraries(ChartEngineTest PRIVATE UltraLocalisation)
 set_target_properties(ChartEngineTest PROPERTIES
     OUTPUT_NAME "ChartEngineTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -6077,7 +6079,7 @@ target_include_directories(TernaryModelTest PRIVATE
 )
 target_compile_features(TernaryModelTest PRIVATE cxx_std_20)
 # The CSV reads and writes numbers through the locale-independent helpers.
-target_link_libraries(TernaryModelTest PRIVATE UltraCanvasTextUtils)
+target_link_libraries(TernaryModelTest PRIVATE UltraCanvasTextUtils UltraLocalisation)
 set_target_properties(TernaryModelTest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
