@@ -9517,7 +9517,10 @@ void ChatCubeWindow::ApplyCallSettings() {
     const UltraRtcDevicesMoved moved = ApplyCallDevices(settings_.devices);
     sounds_->SetChoices(settings_.sounds);
     sounds_->SetOutputDevice(settings_.devices.ringer.id, settings_.devices.ringer.name);
+    const std::string said = callDeviceNote_;
     callDeviceNote_ = callId_.empty() ? std::string() : DeviceMoveNote(moved);
+    // What was said about a device last is over once this choice worked.
+    if (!said.empty() && actionStatus_ == said) SetStatus(callDeviceNote_);
     if (callId_.empty()) return;
     using Move = UltraRtcDeviceMove;
     if (moved.microphone != Move::NotInUse) callNoMicrophone_ = moved.microphone == Move::Lost;
