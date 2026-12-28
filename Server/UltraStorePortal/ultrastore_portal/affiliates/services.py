@@ -14,7 +14,7 @@ owner's decisions in its section 9:
   boost is what the merchant set for the product (1 to 45 % of the net),
   taken from the merchant's proceeds: the payment's `boost_amount`, which
   the publisher's share and payout leave out.
-- **The project's own products pay more, on every sale** (0.28.0):
+- **The project's own products pay more, on every sale** (0.30.0):
   AFFILIATE_OWN_SOFTWARE_PERCENT (30) for the software and
   AFFILIATE_OWN_HARDWARE_PERCENT (10) for the hardware of the publishers in
   AFFILIATE_OWN_PUBLISHERS - in all, whether a link or a binding earned it,
@@ -25,7 +25,7 @@ owner's decisions in its section 9:
   affiliate's whole commission unless the operator set another for that
   affiliate, on top and at the operator's cost. One level up, no further.
 - **Pending, then approved** after AFFILIATE_APPROVAL_DAYS (30), of hardware
-  counted from its delivery (0.28.0, approval_day). A refund or a
+  counted from its delivery (0.30.0, approval_day). A refund or a
   chargeback takes the commission back in the proportion of the money, as a
   line below zero - the affiliate's, the superaffiliate's and the merchant's
   boost alike.
@@ -64,7 +64,7 @@ so it works for a buyer who is signed in:
 - **Paid monthly**, per currency, from AFFILIATE_PAYOUT_MINIMUM (25.00); a
   balance under it is carried, and paid whatever it is when the account is
   being left. For PAYOUT_DETAILS_HOLD_DAYS (7) after the affiliate changed
-  where the money goes, none is made (0.28.0, billing/paid_to.py).
+  where the money goes, none is made (0.30.0, billing/paid_to.py).
 
 - **A ban is settled** (0.13.0): what was pending is forfeited, and what
   was approved and owed is paid out or forfeited as the operator decides,
@@ -76,7 +76,7 @@ so it works for a buyer who is signed in:
 
 Not built: fixed boosts for hardware; codes; sales made outside the portal.
 
-Version: 0.28.0 - own rates for the project's own products (own_percent); a
+Version: 0.30.0 - own rates for the project's own products (own_percent); a
                   commission leaves the delivery charge out; no payout to
                   payout details that are new (billing/paid_to.py); the days
                   until a commission on hardware is approved count from its
@@ -732,7 +732,7 @@ def approve_due(today: dt.date | None = None) -> int:
     what a refund took in the meantime is off it - until
     AFFILIATE_HOLDBACK_MONTHS after the sale was paid. A blocked
     affiliate's wait: a block holds what it earned. Of hardware the day is
-    reckoned once more: a line from before 0.28.0 has one that counts from
+    reckoned once more: a line from before 0.30.0 has one that counts from
     the payment."""
     today = today or timezone.localdate()
     due = (Commission.objects.select_related("payment", "order__app", "order__delivery")

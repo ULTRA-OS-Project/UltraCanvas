@@ -87,7 +87,7 @@ the operator, tells the team's applications what waits (*What waits for the
 operator*) and holds an advertising policy prepared; *What comes next*
 names the rest.
 
-For affiliates 0.28.0 has an application of their own, UltraAffiliates, and
+For affiliates 0.30.0 has an application of their own, UltraAffiliates, and
 pays more on the project's own software and hardware (*Affiliates*). Of goods
 the days until a seller or an affiliate is paid count from the delivery, and
 what was never sent is never paid out (*Buying*, *When goods are there*); the
@@ -538,7 +538,7 @@ owes a publisher in one currency:
 - a sale's or a renewal's share is due `ULTRASTORE_PORTAL_PAYOUT_HOLD_DAYS`
   (30) after it was paid - the time in which it is most likely given back;
   a refund's or a chargeback's comes off at once;
-- **of the marketplace's goods the days count from the delivery** (0.28.0,
+- **of the marketplace's goods the days count from the delivery** (0.30.0,
   *When goods are there*, below), so nobody is paid for a parcel that is still
   under way, or that was never marked sent; what is given back of them before the share is paid out waits
   with it, instead of coming off what other sales brought;
@@ -563,7 +563,7 @@ is its statement, payment by payment.
 document a payout is to the publisher (a self-billed credit note) - the
 statement says it is not one.
 
-**When goods are there** (0.28.0, `billing/parcels.py`). A buyer sends goods
+**When goods are there** (0.30.0, `billing/parcels.py`). A buyer sends goods
 back only once they have them, so the days in which a sale is most often given
 back begin with the delivery - for the seller's share and for an affiliate's
 commission alike. The seller marks a parcel sent and delivered on
@@ -581,7 +581,7 @@ delivery the store knows of and counts from the payment. A share or a
 commission that waited when the update came follows the rule; what is in a
 payout stays in it.
 
-**When the place the money goes to changes** (0.28.0, `billing/paid_to.py`,
+**When the place the money goes to changes** (0.30.0, `billing/paid_to.py`,
 for publishers and affiliates alike). Whoever gets into somebody's account
 wants the money sent elsewhere, so a change of the payout details - or of an
 affiliate's Skrill address - does three things, wherever it was made, the
@@ -985,7 +985,7 @@ anyone anything.
   comes out of the publisher's proceeds of that sale: the payment's
   `boost_amount`, which *Your share* and the payout leave out. A boost
   changed later does not change a sale already made.
-- **The project's own products pay more** (0.28.0): `AFFILIATE_OWN_SOFTWARE_PERCENT`
+- **The project's own products pay more** (0.30.0): `AFFILIATE_OWN_SOFTWARE_PERCENT`
   (**30**) on the software and `AFFILIATE_OWN_HARDWARE_PERCENT` (**10**) on
   the hardware - the marketplace's goods - that the publishers in
   `AFFILIATE_OWN_PUBLISHERS` (`ultra-os-project`) sell. It is the whole of
@@ -995,9 +995,9 @@ anyone anything.
   boost does, so nobody else pays for it. A boost the publisher set that
   comes to more counts instead. What else the project sells (books, music,
   a trade offer) earns the base.
-- **Without VAT and without delivery** (0.28.0): a commission is reckoned on
+- **Without VAT and without delivery** (0.30.0): a commission is reckoned on
   the price of the goods; what the parcel costs is not in it.
-- **A basket is a sale for each of its lines** (0.28.0). The marketplace's
+- **A basket is a sale for each of its lines** (0.30.0). The marketplace's
   checkout sends each line's link and the last one followed, as the buy
   page does, so two products reached through two affiliates' links earn
   each of them their own.
@@ -1073,7 +1073,7 @@ anyone anything.
   The operator may set another share, or none, for one affiliate.
 - **Pending, then approved** after `AFFILIATE_APPROVAL_DAYS` (**30**).
   **Of hardware - the marketplace's goods, whoever sells them - the days
-  count from the delivery** (0.28.0, *When goods are there*, under *Payouts*
+  count from the delivery** (0.30.0, *When goods are there*, under *Payouts*
   in *Buying*) and nothing is paid before the seller marked the parcel sent;
   the commission is *waiting for delivery* until then. A
   refund or a chargeback takes the commission back in the proportion of the
@@ -1216,10 +1216,25 @@ is leaving and for the last payout of a ban as well; what the affiliate gave
 when applying does not wait. The affiliate's page and the application say
 until when.
 
-**A text message** is one POST to `ULTRASTORE_PORTAL_TEXT_GATEWAY_URL`
-(`to`, `text`; the bearer token `TEXT_GATEWAY_TOKEN`). Without it the store
-cannot send one: the affiliate's page says so, and the operator confirms the
-number at the review.
+**A text message** goes through [BudgetSMS](https://www.budgetsms.net)
+(0.29.0; before, through a gateway of the operator's own, `TEXT_GATEWAY_URL`,
+which is not read any more): one GET with the account - `BUDGETSMS_USERNAME`,
+`BUDGETSMS_USERID` and `BUDGETSMS_HANDLE`, as its control panel shows them -
+and the sender, `BUDGETSMS_FROM`. Without the account the store cannot send
+one: the affiliate's page says so, and the operator confirms the number at
+the review. BudgetSMS answers `OK <id>` or `ERR <code>`; the log has either,
+the id because BudgetSMS asks for it when a text did not arrive. `ERR 1002`
+is a wrong username, userid or handle, `ERR 1004` a server whose IP address
+the account does not allow (add it to the account), `ERR 1001` an account
+without enough credit. Try the account from the server first: `testsms`
+answers as `sendsms` does, but sends nothing and costs nothing:
+
+```bash
+curl -G "https://api.budgetsms.net/testsms/" \
+  --data-urlencode "username=USERNAME" --data-urlencode "userid=USERID" \
+  --data-urlencode "handle=HANDLE" --data-urlencode "from=UltraStore" \
+  --data-urlencode "to=49612345678" --data-urlencode "msg=Hello from UltraStore"
+```
 
 **Daily**, `ultrastore-portal affiliates maintain` lifts blocks
 whose time is over, approves what is due and sets its holdback aside,
@@ -1236,7 +1251,7 @@ store's fee and the publishers' boosts.
 written: each is marked paid, up to its day. Commissions approved before
 have no holdback; those approved from now on do.
 
-**The application** (0.28.0). [UltraAffiliates](../../Docs/UltraAffiliates/README.md)
+**The application** (0.30.0). [UltraAffiliates](../../Docs/UltraAffiliates/README.md)
 (`Apps/UltraAffiliates`) does what `/affiliate/` does, in a window on the
 person's machine, signed in with the session every ULTRA OS application
 shares: the desktop's client may ask for the scope `affiliate`
@@ -1326,7 +1341,7 @@ pages and the basket), `web/shops_console.py` (the merchant's side) and
   asks for a return within the product's window from the order page, and
   *Goods back* refunds the order in full. Goods bought without the basket
   have a `Delivery` too, without an address: the merchant asks the buyer.
-- **The buyer is told** (0.28.0, `shops/progress.py`) of every step: sent,
+- **The buyer is told** (0.30.0, `shops/progress.py`) of every step: sent,
   delivered, back and refunded - and when a tracking link comes later or
   changes. A mail goes to the address of the order at each
   (`templates/mail/parcel.txt`), with the carrier's page to follow the
@@ -1339,7 +1354,7 @@ pages and the basket), `web/shops_console.py` (the merchant's side) and
   refused; the order's page and the application say where it leads before it
   is followed, because it is the merchant's word and not the store's. It can
   be added, changed and taken off while the parcel is on its way.
-- **The seller is told** (0.28.0, `shops/selling.py`) of what was bought, as
+- **The seller is told** (0.30.0, `shops/selling.py`) of what was bought, as
   soon as it is paid: one mail for a basket's goods of one seller, to the
   publisher's support address and the members who can mark a parcel, the
   owner and the developers (`templates/mail/sold.txt`). The buyer's address
@@ -2145,7 +2160,7 @@ versions*), and commits the catalog's public key to `Apps/UltraStore/keys/`.
 
 Much of what the store promises is done by nobody's click: a commission
 approved, a payout made up that waited for new bank details, an account
-erased when its days are over. Two systemd timers do it (0.28.0, `deploy/`):
+erased when its days are over. Two systemd timers do it (0.30.0, `deploy/`):
 
 | | |
 |---|---|
@@ -2202,7 +2217,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_VAT_ID`, `SELLER_COUNTRY` | the store as the seller on every invoice: its name, its address (lines separated by `\|`), its VAT id, its country (two letters). Until all four are set no tax is reckoned and no invoice written |
 | `INVOICE_PREFIX` | what stands before an invoice's year and number (`UO-` gives `UO-2026-000001`) |
 | `AFFILIATES`, `AFFILIATE_BASE_PERCENT` (5), `AFFILIATE_OWN_PUBLISHERS` (`ultra-os-project`), `AFFILIATE_OWN_SOFTWARE_PERCENT` (30), `AFFILIATE_OWN_HARDWARE_PERCENT` (10), `AFFILIATE_SUPER_PERCENT` (10), `AFFILIATE_LINK_DAYS` (90), `AFFILIATE_APPROVAL_DAYS` (30), `AFFILIATE_WINBACK_MONTHS` (6), `AFFILIATE_WINBACK_DAYS` (14), `AFFILIATE_HOLDBACK_PERCENT` (5), `AFFILIATE_HOLDBACK_MONTHS` (6), `AFFILIATE_PAYOUT_MINIMUM` (25.00) | the affiliate programme on (`1`); the base commission in percent of the net price, out of the store's fee (so not above it); the project's own publishers, comma-separated (empty: none), and what every sale of their software and of their hardware earns in all (0 to 50); the superaffiliate's share of a commission; the days a link counts, for its product and for binding a new customer; the days a commission waits; the months without a payment after which a customer can be won back, and the days after a link in which they must buy; the share of an approved commission held back (0 to 50; 0 holds nothing), for how many months from the sale; the balance from which a currency is paid out, a smaller one being carried |
-| `TEXT_GATEWAY_URL`, `TEXT_GATEWAY_TOKEN` | where a text message is sent (an https address taking `to` and `text`) and its bearer token; unset, the operator confirms an affiliate's phone number |
+| `BUDGETSMS_USERNAME`, `BUDGETSMS_USERID`, `BUDGETSMS_HANDLE`, `BUDGETSMS_FROM` (`UltraStore`) | the BudgetSMS account a text message goes through, all three or none, and its sender: up to 11 letters and digits, or up to 16 digits; without the account the operator confirms an affiliate's phone number |
 | `PAYOUT_HOLD_DAYS` (30), `PAYOUT_MINIMUM` (0.01) | the days a sale waits before its share can be paid out, and the least a payout is made for |
 | `DELIVERY_ASSUMED_DAYS` (30) | the days after which a parcel that was sent and never marked delivered counts as delivered: the days of a share and of a commission on goods count from the delivery. One that was never marked sent is not paid out at all |
 | `SHIP_REMINDER_DAYS` (3) | the days after which a seller is reminded by mail of a parcel that is not marked sent, and every week from then on; 0: never |

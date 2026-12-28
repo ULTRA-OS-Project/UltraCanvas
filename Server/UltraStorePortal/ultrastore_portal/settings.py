@@ -1,8 +1,9 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
-Version: 0.28.0 - what affiliates earn on the project's own products (AFFILIATE_OWN_...);
+Version: 0.30.0 - what affiliates earn on the project's own products (AFFILIATE_OWN_...);
                   the days payouts wait after new payout details (PAYOUT_DETAILS_HOLD_DAYS)
+Version: 0.29.0 - text messages through BudgetSMS (BUDGETSMS_...), in place of TEXT_GATEWAY_...
 Version: 0.24.0 - the object storage behind the cloud storage: STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_REGION,
                   STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY
 Version: 0.23.0 - PAYMENT_PROVIDER=stripe and its settings
@@ -29,6 +30,7 @@ Version: 0.1.0
 from __future__ import annotations
 
 import os
+import re
 import sys
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -474,8 +476,9 @@ LOGGING = {
 # The base commission in percent of the net price, out of the store's fee;
 # the superaffiliate's share of an affiliate's commission; the days a link
 # counts; the days a commission waits before it is approved. A text message
-# (the code that proves an affiliate's phone number) is one POST to the
-# gateway; without one the operator confirms the number at the review.
+# (the code that proves an affiliate's phone number) goes through BudgetSMS
+# (affiliates/texts.py); without its account the operator confirms the
+# number at the review.
 AFFILIATES = env("AFFILIATES", "0") == "1"
 try:
     AFFILIATE_BASE_PERCENT = Decimal(env("AFFILIATE_BASE_PERCENT", "5"))
@@ -519,10 +522,14 @@ if not 0 <= AFFILIATE_BASE_PERCENT <= STORE_FEE_PERCENT:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_BASE_PERCENT comes out of the store's fee: from 0 to ULTRASTORE_PORTAL_STORE_FEE_PERCENT")
 if not 0 <= AFFILIATE_SUPER_PERCENT <= 50 or AFFILIATE_LINK_DAYS < 1 or AFFILIATE_APPROVAL_DAYS < 0:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_SUPER_PERCENT is from 0 to 50, _LINK_DAYS at least 1, _APPROVAL_DAYS zero or more")
-TEXT_GATEWAY_URL = env("TEXT_GATEWAY_URL")
-TEXT_GATEWAY_TOKEN = env("TEXT_GATEWAY_TOKEN")
-if TEXT_GATEWAY_URL and not TEXT_GATEWAY_URL.startswith("https://"):
-    raise ImproperlyConfigured("ULTRASTORE_PORTAL_TEXT_GATEWAY_URL is an https address")
+BUDGETSMS_USERNAME = env("BUDGETSMS_USERNAME")
+BUDGETSMS_USERID = env("BUDGETSMS_USERID")
+BUDGETSMS_HANDLE = env("BUDGETSMS_HANDLE")
+BUDGETSMS_FROM = env("BUDGETSMS_FROM") or "UltraStore"
+if any((BUDGETSMS_USERNAME, BUDGETSMS_USERID, BUDGETSMS_HANDLE)) and not all((BUDGETSMS_USERNAME, BUDGETSMS_USERID, BUDGETSMS_HANDLE)):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_BUDGETSMS_USERNAME, _USERID and _HANDLE belong together: set all three, or none")
+if not re.fullmatch(r"[A-Za-z0-9]{1,11}|[0-9]{1,16}", BUDGETSMS_FROM):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_BUDGETSMS_FROM is up to 11 letters and digits, or up to 16 digits")
 
 # The team's applications (accounts/operators.py): how long an operator's
 # sign-in at one of them lasts.

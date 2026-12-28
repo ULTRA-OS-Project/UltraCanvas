@@ -10,7 +10,7 @@ same: a storage that does not answer must not keep an affiliate's payout from
 being made up. When a run was and what failed in it is kept, so that the
 operator's first page can say that nothing has run for days.
 
-Version: 0.28.0
+Version: 0.30.0
 """
 
 from __future__ import annotations

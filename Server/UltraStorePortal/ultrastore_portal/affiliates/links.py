@@ -2,7 +2,7 @@
 each product pays: for the pages in the browser (web/affiliates.py) and for
 the UltraAffiliates application (api/affiliates.py).
 
-Version: 0.28.0
+Version: 0.30.0
 """
 
 from __future__ import annotations

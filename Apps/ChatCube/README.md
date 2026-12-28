@@ -203,7 +203,10 @@ instead.
    **Getting your ID back.** Your relay confirms the e-mail address by the
    link it e-mails there (under the field in Edit profile: *Check* once you
    have opened it, *Send again* for a new one) and, if it can send SMS, the
-   phone number by a code it texts - type it under that field. With the
+   phone number by a code it texts - type it under that field. An e-mail
+   or an SMS the relay could not send is said there, and in the status line
+   after signing in: check the address or the number, or *Send again* later.
+   With the
    address confirmed, *Turn recovery on* (under *Getting this ID back*) lets
    the relay keep a copy of your key. On another computer, *Recover my
    ChatCube ID* under the sign-in card asks for your e-mail address (the
