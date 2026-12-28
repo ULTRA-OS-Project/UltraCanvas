@@ -1,5 +1,6 @@
 // Tests/TextOrderTest.cpp
-// The order of names: UltraLocalisation::CompareText and CompareNatural.
+// The order of names: UltraLocalisation::CompareText and CompareNatural, and
+// the search of a list's filter: ContainsText.
 // - A name with an accent is with its letter ("Übersetzer" before "Zoom"), in
 //   capitals or not, and however the accent is written.
 // - The letters a language has of its own are where it has them: ä after z in
@@ -7,8 +8,11 @@
 // - Names in plain ASCII keep the order the lists had before.
 // - It is an order: no three names go round in a circle, in any language, with
 //   numbers, marks and broken bytes among them (std::sort needs that).
+// - A search finds a text in capitals or not, in every script, however an
+//   accent is written; the letter without its accent is another one.
+// Version: 1.1.0 - ContainsText
 // Version: 1.0.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -149,6 +153,63 @@ int main() {
     }
     Check(changed == 0, "plain names are in the order they were in: " + std::to_string(changed));
 
+    // ===== A SEARCH =====
+    const auto found = [](const char* text, const char* part) {
+        Check(UltraLocalisation::ContainsText(text, part), std::string("\"") + part + "\" is in \"" + text + "\"");
+    };
+    const auto missing = [](const char* text, const char* part) {
+        Check(!UltraLocalisation::ContainsText(text, part), std::string("\"") + part + "\" is not in \"" + text + "\"");
+    };
+    found("Übersetzer", "über");
+    found("übersetzer", "ÜBER");
+    found("Der Übersetzer", "ÜBERSETZER");
+    found("U\xCC\x88" "bersetzer", "über");                  // the accent a character of its own
+    found("Übersetzer", "u\xCC\x88" "ber");
+    found("Łódź", "łÓDŹ");
+    found("Привет, мир", "ПРИВЕТ");
+    found("σοφος", "ΣΟΦΟΣ");                                 // ς and σ have one capital
+    found("Straße", "STRAẞE");
+    found("İstanbul", "istanbul");                           // the capital i of Turkish, in any language
+    found("IĞDIR", "ığdır");
+    found("საქართველო", "ᲡᲐᲥᲐᲠᲗᲕᲔᲚᲝ");                      // Georgian, Adlam, full-width: the table's runs
+    found("𞤆𞤵𞤤𞤢𞤪", "𞤨𞤓𞤂𞤀𞤈");
+    found("ＡＢＣ", "ａｂｃ");
+    found("한국어", "국어");
+    found("שָׁלוֹם", "שלום");                                   // most texts leave the points out
+    found("مُحَمَّد", "محمد");
+    found("soft\xC2\xADhyphen", "softhyphen");               // unseen
+    found("a\xC2\xA0" "b", "a b");
+    found("aaab", "aab");                                    // a start that fails holds the next one
+    found("Übersetzer", "");
+    found("", "");
+    missing("Übersetzer", "uber");
+    missing("Ubersetzer", "über");
+    missing("cafe\xCC\x81", "cafe");
+    missing("がく", "かく");
+    missing("Übersetzer", "übersetzers");
+    missing("", "a");
+    missing("Straße", "strasse");
+    int differently = 0;
+    for (int i = 0; i < 200000; ++i) {
+        std::string text, part;
+        for (unsigned n = random() % 12; n > 0; --n) text += "aAbBzZ09 _-%"[random() % 12];
+        for (unsigned n = random() % 4; n > 0; --n) part += "aAbBzZ09 _-%"[random() % 12];
+        const auto lower = [](std::string s) {
+            for (char& c : s) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c + 32);
+            return s;
+        };
+        if (UltraLocalisation::ContainsText(text, part) != (lower(text).find(lower(part)) != std::string::npos)) ++differently;
+    }
+    Check(differently == 0, "plain texts are found as before: " + std::to_string(differently));
+    for (int i = 0; i < 20000; ++i) {                        // broken bytes: an answer, and no reading past the end
+        std::string text, part;
+        for (unsigned n = random() % 8; n > 0; --n) text += static_cast<char>(random() % 256);
+        for (unsigned n = random() % 3; n > 0; --n) part += static_cast<char>(random() % 256);
+        if (!UltraLocalisation::ContainsText(text, text)) ++differently;
+        UltraLocalisation::ContainsText(text, part);
+    }
+    Check(differently == 0, "every text is in itself: " + std::to_string(differently));
+
     // ===== A LARGE FOLDER =====
     std::vector<std::string> many;
     for (int i = 0; i < 100000; ++i) many.push_back((i % 3 ? "Bericht " : "Übersicht ") + std::to_string(random() % 1000000) + ".pdf");
@@ -156,6 +217,11 @@ int main() {
     std::stable_sort(many.begin(), many.end(), [](const std::string& a, const std::string& b) { return UltraLocalisation::CompareText(a, b) < 0; });
     std::printf("100000 names sorted in %lld ms\n", static_cast<long long>(
                 std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count()));
+    const auto searched = std::chrono::steady_clock::now();
+    const auto hits = std::count_if(many.begin(), many.end(), [](const std::string& s) { return UltraLocalisation::ContainsText(s, "über"); });
+    std::printf("... and searched in %lld ms\n", static_cast<long long>(
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - searched).count()));
+    Check(hits == 33334, "every third name is found: " + std::to_string(hits));
     Check(many.front().rfind("Bericht ", 0) == 0 && many.back().rfind("Übersicht ", 0) == 0, "... in order");
 
     UltraLocalisation::Reset();

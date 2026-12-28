@@ -3775,7 +3775,9 @@ L1. Public surface:
   `CurrentLanguage`, `CurrentApplication`, `AvailableLanguages`, `NativeName`,
   `UseBaseSets` / `BaseSets`, `AddSet` / `LibrarySets` (a plugin's own set),
   `CompareText` / `CompareNatural` (the order of names in the language, for
-  every list a person reads; `UltraLocalisationOrder.cpp`),
+  every list a person reads; `UltraLocalisationOrder.cpp`), `ContainsText`
+  (a filter's or search field's text in another, capitals alike in every
+  script),
   `OriginOf` / `StandardKeys` / `EntryCount` (which layer answered),
   `PluralCategory` (pure), `ReadCatalogue`, `Reset` (for tests).
 

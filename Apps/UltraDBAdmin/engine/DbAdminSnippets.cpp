@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminSnippets.cpp
+// Version: 0.2.1 - snippets in the order of the interface's language, accents with their letter
 // Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -33,6 +34,10 @@ std::string Lower(std::string text) {
 
 bool SameName(const std::string& a, const std::string& b) { return Lower(a) == Lower(b); }
 
+bool ByName(const Snippet& a, const Snippet& b) {
+    return UltraCanvas::UltraLocalisation::CompareText(a.name, b.name) < 0;
+}
+
 } // namespace
 
 bool SnippetStore::Open(const std::string& directory, std::string& error) {
@@ -52,8 +57,7 @@ bool SnippetStore::Open(const std::string& directory, std::string& error) {
         Snippet snippet{item["name"].GetString(), item["sql"].GetString()};
         if (!snippet.name.empty() && !snippet.sql.empty()) snippets_.push_back(std::move(snippet));
     }
-    std::sort(snippets_.begin(), snippets_.end(),
-              [](const Snippet& a, const Snippet& b) { return Lower(a.name) < Lower(b.name); });
+    std::sort(snippets_.begin(), snippets_.end(), ByName);
     return true;
 }
 
@@ -77,8 +81,7 @@ bool SnippetStore::Put(const Snippet& snippet, std::string& error) {
                                    [&](const Snippet& s) { return SameName(s.name, snippet.name); }),
                     snippets_.end());
     snippets_.push_back(snippet);
-    std::sort(snippets_.begin(), snippets_.end(),
-              [](const Snippet& a, const Snippet& b) { return Lower(a.name) < Lower(b.name); });
+    std::sort(snippets_.begin(), snippets_.end(), ByName);
     if (!Save(error)) { snippets_ = before; return false; }
     return true;
 }

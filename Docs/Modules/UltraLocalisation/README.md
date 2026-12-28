@@ -242,6 +242,18 @@ int swedish = UltraLocalisation::CompareText("Ängel", "Zebra", "sv");         /
 - **An accent written as a character of its own** (`U` + `U+0308`, as macOS writes
   file names) is the same as the letter with it.
 
+A filter or a search field asks `ContainsText`, with the text as it was typed -
+never a lowered copy: `std::tolower` knows A to Z alone.
+
+```cpp
+bool hit = UltraLocalisation::ContainsText("Übersetzer", "über");      // true, and for "ÜBER"
+bool other = UltraLocalisation::ContainsText("Übersetzer", "uber");    // false: the accent counts
+```
+
+Capitals make no difference in any script in use, in every language alike (the
+Turkish `İ` and `ı` are an `i` to it); the points of Hebrew and Arabic, which most
+texts leave out, are not looked at. `ß` and `ss` are two different texts.
+
 Not covered: pairs of letters that are one letter in an alphabet (Czech `ch`,
 Hungarian `cs`, Danish `aa`), and a reading order for Chinese and Japanese
 characters, which are in the order of their codes. A Turkish capital `I` is with

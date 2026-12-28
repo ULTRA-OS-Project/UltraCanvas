@@ -121,6 +121,23 @@ static void TestModel() {
     Check(v.Search("S3cret").empty(), "search never matches a password");
     Check(v.Search("google").size() == 1, "search by SSO provider");
 
+    // A name with an accent is with its letter, and found typed either way.
+    PasswordVault names;
+    for (const char* name : {"Zoom", "Übersetzer", "Uhr", "Élan", "Editor"}) {
+        names.AddGroup(name, kRootGroupId);
+        PasswordEntry entry;
+        entry.title = name;
+        names.AddEntry(entry);
+    }
+    std::string groups, titles, found;
+    for (const auto* g : names.ChildGroups(kRootGroupId)) groups += g->name + " ";
+    for (const auto* e : names.EntriesIn(kRootGroupId)) titles += e->title + " ";
+    for (const auto* e : names.Search("U")) found += e->title + " ";
+    Check(groups == "Editor Élan Übersetzer Uhr Zoom ", "groups in the order of their names: " + groups);
+    Check(titles == groups, "entries too: " + titles);
+    Check(found == "Uhr ", "a letter without its accent is another one: " + found);
+    Check(names.Search("über").size() == 1 && names.Search("ÉLAN").size() == 1, "search ignores capitals with accents");
+
     Check(v.RemoveGroup(work->id), "remove Work");
     Check(v.GroupCount() == 1, "removing a group removes its sub-groups");
     Check(v.EntryCount() == 2, "and the entries inside them");

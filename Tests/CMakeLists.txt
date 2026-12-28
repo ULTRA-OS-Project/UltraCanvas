@@ -10247,7 +10247,7 @@ message(STATUS "    Test registered: IODeviceManagerTest")
 # DeviceExplorer's model (Apps/DeviceExplorer/ui/DeviceExplorerModel.cpp):
 # grouping, filter and property sections over fake devices registered with
 # the manager. Needs no UI library, so it builds with the same sources as
-# IODeviceManagerTest plus the model.
+# IODeviceManagerTest plus the model; the order of names is UltraLocalisation's.
 message(STATUS "  Building DeviceExplorerModelTest...")
 add_executable(DeviceExplorerModelTest
     ${CMAKE_CURRENT_SOURCE_DIR}/DeviceExplorerModelTest.cpp
@@ -10269,7 +10269,7 @@ target_include_directories(DeviceExplorerModelTest PRIVATE
     ${ULTRACANVAS_ROOT}/Apps/DeviceExplorer/ui
 )
 target_compile_features(DeviceExplorerModelTest PRIVATE cxx_std_20)
-target_link_libraries(DeviceExplorerModelTest PRIVATE Threads::Threads)
+target_link_libraries(DeviceExplorerModelTest PRIVATE Threads::Threads UltraLocalisation)
 set_target_properties(DeviceExplorerModelTest PROPERTIES
     OUTPUT_NAME "DeviceExplorerModelTest"
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin

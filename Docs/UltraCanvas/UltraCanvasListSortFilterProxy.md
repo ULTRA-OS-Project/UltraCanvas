@@ -111,7 +111,7 @@ A custom comparator (`SetColumnComparator`) wins over both, and receives
 ## Filtering
 
 ```cpp
-proxy->SetFilterText("bratislava");              // case-insensitive substring
+proxy->SetFilterText("bratislava");              // rows with this text, capitals or not
 proxy->SetFilterColumns({ 0, 1 });               // over these columns ({} = all)
 proxy->SetFilterPredicate([](const IListModel& m, int sourceRow) {
     return AmountOf(m, sourceRow) >= 200.0;      // and an arbitrary rule
@@ -120,6 +120,11 @@ proxy->ClearFilter();
 ```
 
 The text filter and the predicate are **both** applied: a row has to pass each.
+Capitals make no difference to the text filter in any script - `über` finds
+`Übersetzer`, `привет` finds `Привет` - while a letter without its accent is
+another one: `uber` finds neither. It is
+[`UltraLocalisation::ContainsText`](../Modules/UltraLocalisation/README.md#the-order-of-names),
+which a search field of your own can call as well.
 
 ## Change notification
 

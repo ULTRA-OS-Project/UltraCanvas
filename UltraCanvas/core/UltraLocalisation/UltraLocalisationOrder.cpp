@@ -1,13 +1,15 @@
 // core/UltraLocalisation/UltraLocalisationOrder.cpp
-// UltraLocalisation::CompareText and CompareNatural: the order of names as a
-// person reads them. A text is read as plain small letters, each with its
-// marks (UltraLocalisationLetters.h); the letters decide, the marks only
+// UltraLocalisation::CompareText and CompareNatural, the order of names as a
+// person reads them, and ContainsText, the search of a list's filter. A text
+// is read as plain small letters, each with its marks
+// (UltraLocalisationLetters.h); the letters decide the order, the marks only
 // between texts that are otherwise the same. The letters a language has
 // between or after the plain ones - Swedish å ä ö after z, Polish ł after l -
 // are kOwnLetters. Self-contained as the module is: no locale of the C
 // library, so a list has the same order on every system.
+// Version: 1.1.0 - ContainsText; the capitals of every script in use (Georgian, Cherokee, full-width Latin, ...)
 // Version: 1.0.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -161,6 +163,14 @@ private:
     bool read_ = false;
 };
 
+// Whether a search tells a letter with this mark from the one without: an
+// accent, a dot, a hamza, a voiced kana. Not the vowel points of Hebrew and
+// Arabic, which most texts leave out, nor what no one sees or types.
+bool IsSearched(char32_t mark) {
+    return (mark >= 0x300 && mark <= 0x36F) || (mark >= 0x653 && mark <= 0x655) || mark == 0x93C ||
+           (mark >= 0x1AB0 && mark <= 0x1AFF) || (mark >= 0x1DC0 && mark <= 0x1DFF) || mark == 0x3099 || mark == 0x309A;
+}
+
 class Reader {
 public:
     Reader(std::string_view text, Alphabet& alphabet) : text_(text), alphabet_(alphabet) {}
@@ -197,19 +207,68 @@ public:
             return true;
         }
         if (at_ >= text_.size()) return false;
-        const unsigned char byte = static_cast<unsigned char>(text_[at_]);
-        // ASCII before ASCII has nothing on it; before anything else it may
-        // have an accent, written as a character of its own.
-        if (byte < 0x80 && (at_ + 1 >= text_.size() || static_cast<unsigned char>(text_[at_ + 1]) < 0x80)) {
-            ++at_;
-            out = {PlaceOf(byte >= 'A' && byte <= 'Z' ? byte + 32 : byte), 0};
+        if (NextAscii(out)) return true;
+        NextComposed(out);
+        return true;
+    }
+
+    // The next letter as a search takes it, the same in every language; false
+    // at the end.
+    bool NextSearched(Letter& out) {
+        while (at_ < text_.size()) {
+            if (NextAscii(out)) return true;
+            Marks marks;
+            const char32_t plain = ReadLetter(marks);
+            Marks searched;
+            for (int i = 0; i < marks.count; ++i) {
+                // I, i, İ and ı: which is the capital of which is the language's.
+                if (plain == 'i' && (marks.at[i] == kDot || marks.at[i] == kVariant)) continue;
+                if (IsSearched(marks.at[i])) searched.Add(marks.at[i]);
+            }
+            if (plain == 0 && searched.count == 0) continue;     // nothing but what no one sees
+            out = {PlaceOf(plain), searched.Packed()};
             return true;
         }
-        return NextComposed(out);
+        return false;
     }
 
 private:
-    static constexpr int kMaxMarks = 4;
+    // The marks on a letter, in one order however the text has them ("ệ" has
+    // three spellings).
+    struct Marks {
+        static constexpr int kMost = 4;
+        char32_t at[kMost] = {};
+        int count = 0;
+
+        void Add(char32_t mark) {
+            if (count == kMost) return;
+            int i = count++;
+            for (; i > 0 && at[i - 1] > mark; --i) at[i] = at[i - 1];
+            at[i] = mark;
+        }
+        bool Take(char32_t mark, bool keep) {
+            char32_t* end = at + count;
+            char32_t* found = std::find(at, end, mark);
+            if (found == end) return false;
+            if (!keep) { std::copy(found + 1, end, found); --count; }
+            return true;
+        }
+        uint64_t Packed() const {
+            uint64_t packed = 0;
+            for (int i = 0; i < kMost; ++i) packed = (packed << 16) | (i < count ? at[i] & 0xFFFF : 0);
+            return packed;
+        }
+    };
+
+    // ASCII before ASCII has nothing on it; before anything else it may have
+    // an accent, written as a character of its own.
+    bool NextAscii(Letter& out) {
+        const unsigned char byte = static_cast<unsigned char>(text_[at_]);
+        if (byte >= 0x80 || (at_ + 1 < text_.size() && static_cast<unsigned char>(text_[at_ + 1]) >= 0x80)) return false;
+        ++at_;
+        out = {PlaceOf(byte >= 'A' && byte <= 'Z' ? byte + 32 : byte), 0};
+        return true;
+    }
 
     // The character at at_, which it moves on; a byte that is no UTF-8 is one
     // of its own, after every character.
@@ -231,73 +290,75 @@ private:
         return c;
     }
 
-    bool NextComposed(Letter& out) {
-        char32_t marks[kMaxMarks];
-        int count = 0;
-        // Kept in one order, however the text has them ("ệ" has three spellings).
-        const auto add = [&](char32_t mark) {
-            if (count == kMaxMarks) return;
-            int at = count++;
-            for (; at > 0 && marks[at - 1] > mark; --at) marks[at] = marks[at - 1];
-            marks[at] = mark;
-        };
+    // The letter at at_, which it moves on, as a plain small one and its marks;
+    // 0 where the text ends in marks alone.
+    char32_t ReadLetter(Marks& marks) {
         char32_t plain = 0;
         while (at_ < text_.size() && plain == 0) {
             const char32_t c = Decode();
-            if (IsMark(c)) add(c); else plain = c;
+            if (IsMark(c)) marks.Add(c); else plain = c;
         }
         if (plain >= 'A' && plain <= 'Z') plain += 32;
         else if (plain == 0xA0) plain = ' ';
-        else if (plain >= 0xC0 && plain <= 0xFFFF) {
-            const auto* found = std::lower_bound(std::begin(LocalisationDetail::kLetterParts),
-                                                 std::end(LocalisationDetail::kLetterParts), plain,
-                                                 [](const LocalisationDetail::LetterParts& p, char32_t c) { return p.letter < c; });
-            if (found != std::end(LocalisationDetail::kLetterParts) && found->letter == plain) {
-                plain = found->plain;
-                for (const uint16_t mark : found->marks) if (mark) add(mark);
-            }
-        }
+        else if (plain >= 0xC0) TakeApart(plain, marks);
         while (at_ < text_.size() && static_cast<unsigned char>(text_[at_]) >= 0x80) {
             const size_t before = at_;
             const char32_t c = Decode();
             if (!IsMark(c)) { at_ = before; break; }
-            add(c);
+            marks.Add(c);
         }
+        return plain;
+    }
 
+    // A letter that is not a plain small one: into that and its marks.
+    static void TakeApart(char32_t& letter, Marks& marks) {
+        using namespace LocalisationDetail;
+        const auto* parts = std::lower_bound(std::begin(kLetterParts), std::end(kLetterParts), letter,
+                                             [](const LetterParts& p, char32_t c) { return p.letter < c; });
+        if (parts != std::end(kLetterParts) && parts->letter == letter) {
+            letter = parts->plain;
+            for (const uint16_t mark : parts->marks) if (mark) marks.Add(mark);
+            return;
+        }
+        const auto* run = std::upper_bound(std::begin(kCapitalRuns), std::end(kCapitalRuns), letter,
+                                           [](char32_t c, const CapitalRun& r) { return c < r.first; });
+        if (run == std::begin(kCapitalRuns)) return;
+        --run;
+        const auto from = static_cast<int32_t>(letter - run->first);
+        if (letter <= run->last && from % run->step == 0) letter = static_cast<char32_t>(static_cast<int32_t>(letter) + run->distance);
+    }
+
+    void NextComposed(Letter& out) {
+        Marks marks;
+        const char32_t plain = ReadLetter(marks);
         out.place = PlaceOf(plain);
-        if (!TakeOwn(alphabet_.Own(), plain, marks, count, out.place) && !TakeOwn(kEveryLanguage, plain, marks, count, out.place)) {
+        if (!TakeOwn(alphabet_.Own(), plain, marks, out.place) && !TakeOwn(kEveryLanguage, plain, marks, out.place)) {
             // Two letters written as one.
             const char* two = plain == kAe ? "ae" : plain == kOe ? "oe" : plain == kIj ? "ij" : plain == kSharpS ? "ss" : nullptr;
             if (two) {
                 out.place = PlaceOf(static_cast<char32_t>(two[0]));
                 second_ = static_cast<char32_t>(two[1]);
-                add(kVariant);
+                marks.Add(kVariant);
             }
         }
-        out.marks = 0;
-        for (int i = 0; i < kMaxMarks; ++i) out.marks = (out.marks << 16) | (i < count ? marks[i] & 0xFFFF : 0);
-        return true;
+        out.marks = marks.Packed();
     }
 
     // The place of a letter `letters` has as its own, taking the mark that
-    // makes it one out of `marks`.
-    static bool TakeOwn(const Letters& letters, char32_t plain, char32_t (&marks)[kMaxMarks], int& count, uint32_t& place) {
+    // makes it one out of `marks` - or leaving it, to tell two that share a
+    // place apart.
+    static bool TakeOwn(const Letters& letters, char32_t plain, Marks& marks, uint32_t& place) {
         const OwnLetter* bare = nullptr;
         for (const OwnLetter* own = letters.begin; own != letters.end; ++own) {
             if (own->plain != plain) continue;
             if (own->mark == 0) { bare = own; continue; }
-            char32_t* end = marks + count;
-            char32_t* mark = std::find(marks, end, own->mark);
-            if (mark == end) continue;
+            if (!marks.Take(own->mark, own->also)) continue;
             place = PlaceOf(own->after, own->place);
-            if (own->also) return true;              // the mark stays, to tell the two apart
-            std::copy(mark + 1, end, mark);
-            --count;
             return true;
         }
         if (!bare) return false;
         place = PlaceOf(bare->after, bare->place);
-        if (bare->also && count < kMaxMarks) marks[count++] = kVariant;
+        if (bare->also) marks.Add(kVariant);
         return true;
     }
 
@@ -344,6 +405,22 @@ int UltraLocalisation::CompareText(std::string_view left, std::string_view right
 
 int UltraLocalisation::CompareNatural(std::string_view left, std::string_view right, std::string_view language) {
     return Compare(left, right, language, true);
+}
+
+bool UltraLocalisation::ContainsText(std::string_view text, std::string_view part) {
+    Alphabet unused({});
+    Reader start(text, unused);
+    const Reader wanted(part, unused);
+    for (;;) {
+        Reader a = start, b = wanted;
+        Letter la, lb;
+        for (;;) {
+            if (!b.NextSearched(lb)) return true;
+            if (!a.NextSearched(la)) return false;       // what is left is shorter than the part
+            if (la.place != lb.place || la.marks != lb.marks) break;
+        }
+        start.NextSearched(la);
+    }
 }
 
 }  // namespace UltraCanvas

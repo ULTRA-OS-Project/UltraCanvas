@@ -38,6 +38,7 @@
 //   std::string progress = UltraCanvas::TrF("Deleted {0} of {1}", done, count);      // "1 von 3 gelöscht"
 //   std::string language = UltraCanvas::UltraLocalisation::CurrentLanguage();        // "de"
 //
+// Version: 1.6.0 - ContainsText: a list's filter
 // Version: 1.5.0 - CompareText, CompareNatural: the order of names in the person's language
 // Version: 1.3.0 - TrNC: a plural text with a context
 // Version: 1.2.0 - LocaleFormats from the operating system (Windows, macOS, POSIX, the browser) or CLDR's
@@ -47,7 +48,7 @@
 //                  writes them (CLDR's symbols); TrF's floating point argument with the language's
 //                  decimal separator
 // Version: 1.0.0 - phase L1: the three layers, the fallback walk, plurals, Language.conf
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -347,6 +348,12 @@ namespace UltraCanvas {
         // The same with a run of digits as the number it is: "Part 2" before
         // "Part 10".
         static int CompareNatural(std::string_view left, std::string_view right, std::string_view language = {});
+        // Whether `part`, as typed into a filter or a search field, is in
+        // `text`: "über" in "Übersetzer", "ПРИВЕТ" in "Привет" - capitals make
+        // no difference in any script in use, nor how an accent is written.
+        // The accent itself does: "uber" is not in "Übersetzer". The same in
+        // every language; an empty part is in every text.
+        static bool ContainsText(std::string_view text, std::string_view part);
 
         // Reads one catalogue file as Load does; false when it is not there
         // or not a catalogue.

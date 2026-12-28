@@ -3,9 +3,10 @@
 // locale: numbers are read digit by digit so a comma-decimal desktop cannot
 // change how a table sorts (the rule in AGENTS.md, and the reason this file has
 // no std::stod). Text is in the order of the interface's language.
+// Version: 1.2.0 - the text filter ignores capitals in every script, not only A to Z (UltraLocalisation)
 // Version: 1.1.0 - Text and Natural sort as a person reads: accents with their letter (UltraLocalisation)
 // Version: 1.0.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #include "UltraCanvasListSortFilterProxy.h"
 
@@ -18,14 +19,6 @@
 namespace UltraCanvas {
 
 namespace {
-
-char LowerAscii(char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
-
-std::string ToLower(const std::string& text) {
-    std::string out = text;
-    for (char& c : out) c = LowerAscii(c);
-    return out;
-}
 
 bool IsDigit(char c) { return c >= '0' && c <= '9'; }
 
@@ -265,17 +258,17 @@ bool UltraCanvasListSortFilterProxy::PassesFilter(int sourceRow) const {
     const int columnCount = source_->GetColumnCount();
     if (filterColumns_.empty()) {
         for (int column = 0; column < columnCount; ++column) {
-            const std::string text = ToLower(ValueToText(
-                source_->GetData(ListIndex{sourceRow, column}, ListDataRole::DisplayRole)));
-            if (text.find(filterText_) != std::string::npos) return true;
+            const std::string text = ValueToText(
+                source_->GetData(ListIndex{sourceRow, column}, ListDataRole::DisplayRole));
+            if (UltraLocalisation::ContainsText(text, filterText_)) return true;
         }
         return false;
     }
     for (int column : filterColumns_) {
         if (column < 0 || column >= columnCount) continue;
-        const std::string text = ToLower(ValueToText(
-            source_->GetData(ListIndex{sourceRow, column}, ListDataRole::DisplayRole)));
-        if (text.find(filterText_) != std::string::npos) return true;
+        const std::string text = ValueToText(
+            source_->GetData(ListIndex{sourceRow, column}, ListDataRole::DisplayRole));
+        if (UltraLocalisation::ContainsText(text, filterText_)) return true;
     }
     return false;
 }
@@ -405,7 +398,7 @@ void UltraCanvasListSortFilterProxy::SetColumnComparator(int column, ListRowComp
 // ===== FILTERING =====
 
 void UltraCanvasListSortFilterProxy::SetFilterText(const std::string& text) {
-    filterText_ = ToLower(text);
+    filterText_ = text;
     Invalidate();
 }
 
