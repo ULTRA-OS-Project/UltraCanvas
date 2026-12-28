@@ -16,6 +16,7 @@
   "Choose more": "選擇更多",
   "Choose photos": "選擇相片",
   "Days": "日",
+  "Favourite": "喜好項目",
   "No access to your photos": "無法存取您的相片",
   "No photos here": "這裡沒有相片",
   "No photos yet": "還沒有相片",
@@ -24,10 +25,15 @@
   "Reading your photos": "正在讀取您的相片",
   "See your photos here": "在這裡檢視您的相片",
   "Select": "選取",
+  "Select at most 1 photo at a time.": {
+    "other": "一次最多選取 {n} 張相片。"
+  },
+  "That did not work for the selected photos.": "無法對所選相片執行此操作。",
   "The photos and videos you take appear here.": "您拍攝的相片和影片會顯示在這裡。",
   "This photo cannot be opened. Its file may be gone.": "無法開啟這張相片。它的檔案可能已不存在。",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum 尚無法讀取此裝置上的相片。",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum 未獲准讀取此裝置上的相片和影片，因此沒有可顯示的內容。",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum 會顯示此裝置上的相片和影片。它們會留在裝置上，不會上傳任何內容。",
+  "Unfavourite": "取消喜好",
   "You have not chosen any photos for UltraAlbum.": "您尚未為 UltraAlbum 選擇任何相片。"
 }

@@ -895,6 +895,8 @@ set(ULTRACANVAS_CORE_SOURCES
         # Pictures a view keeps drawing (album, slideshow) follow a file
         # saved over: checked on a worker, never on the paint path.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasImageFileWatch.cpp
+        # ... and are decoded there too, for a view that scrolls (album).
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPictureDecodeQueue.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasModalDialog.cpp
         # The page an application shows with nothing open: title, hint, the
         # entries opened last, the open action, the app's own new-thing fields.
@@ -1657,9 +1659,10 @@ set(UC_WIDGET_Album_PLUGIN
     ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Widgets/UltraCanvasAlbumPlugin.cpp)
 set(UC_WIDGET_Album_HEADER   "UltraCanvasAlbum.h")
 set(UC_WIDGET_Album_REGISTER "RegisterAlbumElement")
-set(UC_WIDGET_Album_ANCHOR_INCLUDES "UltraCanvasImageFileWatch.h" "UltraCanvasImageAnimation.h" "UltraCanvasVideoHoverPreview.h" "UltraCanvasVideoThumbnail.h" "UltraCanvasMenu.h")
+set(UC_WIDGET_Album_ANCHOR_INCLUDES "UltraCanvasImageFileWatch.h" "UltraCanvasPictureDecodeQueue.h" "UltraCanvasImageAnimation.h" "UltraCanvasVideoHoverPreview.h" "UltraCanvasVideoThumbnail.h" "UltraCanvasMenu.h")
 set(UC_WIDGET_Album_ANCHORS
     "&UltraCanvasImageFileWatch::SetDrawnImages"
+    "&UltraCanvasPictureDecodeQueue::Find"
     "&UCImageAnimationController::GetCurrentFramePixmap"
     "&UltraCanvasVideoHoverPreview::Begin"
     "&CaptureVideoThumbnailPixmap"

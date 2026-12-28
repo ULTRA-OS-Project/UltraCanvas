@@ -1728,11 +1728,20 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`UltraFilerDeviceProvider.h`). See
   `Docs/UltraCanvas/UltraCanvasPortableDevices.md`.
 
+- **UltraCanvasPictureDecodeQueue** (`UltraCanvasPictureDecodeQueue.h`) — the
+  pictures a scrolling view draws, decoded on worker threads to the exact
+  pixels they cover and kept within a budget: `Find` (a lookup, never a
+  decode), `Want` (the most urgent first, in place of what was asked before),
+  `Forget`, `SetBudget`. Used by UltraCanvasAlbum
+  (`AlbumConfig::decodeInBackground`). See
+  `Docs/UltraCanvas/UltraCanvasPictureDecodeQueue.md`.
+
 - **UltraCanvasPhotoLibrary** (`UltraCanvasPhotoLibrary.h`) — the photos and
-  videos of the device, read only, behind the platform's permission: `Open`,
+  videos of the device, behind the platform's permission: `Open`,
   `GetAccess` / `RequestAccess` / `OpenAccessSettings` (`PhotoLibraryAccess`:
   NotAsked, Denied, Blocked, Limited - Android 14's chosen photos - , Full),
-  `ListItems` (newest first), `RequestThumbnail`, `RequestFile`, `onChanged`;
+  `ListItems` (newest first), `RequestThumbnail`, `RequestFile`, `Perform`
+  (share, trash, favourite; `CanPerform`), `onChanged`;
   every call and answer on the UI thread. Backends: Android's MediaStore
   (`OS/Android/UltraCanvasAndroidPhotoLibrary.cpp` with `PhotoLibrary.java`);
   the Pictures and Videos folders on desktops

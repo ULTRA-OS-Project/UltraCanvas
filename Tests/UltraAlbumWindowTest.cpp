@@ -14,16 +14,18 @@
 //   - Android's back key (the window's close) ends selecting first;
 //   - the grouping and the columns come back at the next start;
 //   - a photo whose file is gone is said, not shown as an empty viewer;
-//   - an open photo is followed by the grid's next one.
+//   - an open photo is followed by the grid's next one;
+//   - what can be done with the selected ones, and each of the phone's answers.
 //
 // ULTRAALBUM_TEST_SHOTS=<folder> pauses at each page while an ImageMagick
 // `import` writes its picture there - for looking, not for checking.
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.2.0 - the actions for the selected photos
 // Version: 1.1.0 - an open photo is followed by the grid's next one
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "DisplayTestSupport.h"
@@ -74,10 +76,14 @@ public:
         std::vector<std::function<void(std::vector<PhotoLibraryItem>)>> listings;
         std::vector<std::pair<std::string, std::function<void(bool)>>> thumbnails;
         std::vector<std::string> thumbnailPaths;
+        std::vector<int> thumbnailSides;
         int asked = 0, settingsOpened = 0, files = 0;
         std::string file;                       // every item's file; "" = gone
         std::vector<std::string> filesAsked;    // the items' ids
         TestLibrary* library = nullptr;
+        bool canPerform = true;
+        std::vector<std::pair<PhotoLibraryAction, std::vector<PhotoLibraryItem>>> performed;
+        PhotoLibraryResult performs = PhotoLibraryResult::Done;
     };
     explicit TestLibrary(State& state) : state_(state) { state_.library = this; }
 
@@ -94,16 +100,23 @@ public:
     void ListItems(std::function<void(std::vector<PhotoLibraryItem>)> done) override {
         state_.listings.push_back(std::move(done));
     }
-    void RequestThumbnail(const PhotoLibraryItem& item, int, const std::string& path,
+    void RequestThumbnail(const PhotoLibraryItem& item, int side, const std::string& path,
                           std::function<void(bool)> done) override {
         state_.thumbnails.emplace_back(item.id, std::move(done));
         state_.thumbnailPaths.push_back(path);
+        state_.thumbnailSides.push_back(side);
     }
     void RequestFile(const PhotoLibraryItem& item, const std::string&,
                      std::function<void(std::string)> done) override {
         ++state_.files;
         state_.filesAsked.push_back(item.id);
         done(state_.file);
+    }
+    bool CanPerform(PhotoLibraryAction) const override { return state_.canPerform; }
+    void Perform(PhotoLibraryAction action, const std::vector<PhotoLibraryItem>& items,
+                 std::function<void(PhotoLibraryResult)> done) override {
+        state_.performed.emplace_back(action, items);
+        done(state_.performs);
     }
 
 private:
@@ -112,12 +125,22 @@ private:
 
 std::vector<PhotoLibraryItem> Photos(int count, int videoEvery = 9) {
     std::vector<PhotoLibraryItem> out;
-    // The same photos each time: their dates name their thumbnails.
-    static const int64_t now = static_cast<int64_t>(std::time(nullptr));
+    // The same photos each time: their dates name their thumbnails. The newest
+    // is of eleven this evening, whatever the hour is now: four hours apart,
+    // the first row is then one day's, where a test before eight in the
+    // morning had yesterday's photos on a row of their own.
+    static const int64_t newest = [] {
+        const std::time_t now = std::time(nullptr);
+        std::tm day = *std::localtime(&now);
+        day.tm_hour = 23;
+        day.tm_min = day.tm_sec = 0;
+        day.tm_isdst = -1;
+        return static_cast<int64_t>(std::mktime(&day));
+    }();
     for (int i = 0; i < count; ++i) {
         PhotoLibraryItem item;
         item.id = std::to_string(100000 - i);
-        item.takenAt = now - int64_t(i) * 4 * 3600;
+        item.takenAt = newest - int64_t(i) * 4 * 3600;
         item.modifiedAt = item.takenAt;
         item.width = 3000;
         item.height = 4000;
@@ -190,9 +213,26 @@ struct Bench {
         const auto element = Find<UltraCanvasContainer>(album.Window(), id);
         return element && element->IsVisible();
     }
+    // A finger on the photo in this column of the first row, under its day.
+    void TapPhoto(int column) {
+        const auto grid = album.Album();
+        const Point2Df at = grid->MapFromLocal(Point2Df((column + 0.5f) * grid->GetWidth() / 4, 80), album.Window());
+        for (const UCEventType type : {UCEventType::MouseDown, UCEventType::MouseUp}) {
+            UCEvent e;
+            e.type = type;
+            e.button = UCMouseButton::Left;
+            e.fromTouch = true;
+            e.targetWindow = album.Window()->GetWindowWeakPtr();
+            e.nativeWindowHandle = album.Window()->GetNativeHandle();
+            e.pointerWindow = e.pointer = e.pointerGlobal = Point2Di(static_cast<int>(at.x), static_cast<int>(at.y));
+            app.DispatchEvent(e);
+        }
+        Frame();
+    }
     void Shot(const std::string& name) {
         const char* folder = std::getenv("ULTRAALBUM_TEST_SHOTS");
         if (!folder) return;
+        Until([this] { Frame(); return album.Album()->GetPicturesWaiting() == 0; });
         // Twice: without an event loop a frame reaches the display with the
         // next one.
         for (int i = 0; i < 2; ++i) {
@@ -407,6 +447,144 @@ static void TestNextStart(TestApplication& app, const std::string& folder) {
     Test("a tablet has more columns, not larger tiles", b.album.Album()->GetConfig().itemsPerRow == 13);
 }
 
+// One photo in a row: whole, and from a thumbnail made for that size. The
+// texts in the theme's sizes, with the phone's own text size in them.
+static void TestOnePerRowAndText(TestApplication& app, const std::string& folder) {
+    TestLibrary::State gallery;
+    gallery.access = PhotoLibraryAccess::Full;
+    gallery.items = Photos(40);
+    Bench b(app, gallery, folder);
+    b.Open();
+    b.AnswerListing();
+    UltraCanvasAlbum& grid = *b.album.Album();
+    Test("a pinch may go down to one in a row", grid.GetConfig().pinchMinItemsPerRow == 1);
+
+    std::error_code ec;
+    const fs::path picture = PathFromUtf8(GetResourcesDir() + "media/appicon/UltraAlbum.png");
+    const auto answerAll = [&] {
+        while (!gallery.thumbnails.empty()) {
+            auto done = std::move(gallery.thumbnails.front().second);
+            gallery.thumbnails.erase(gallery.thumbnails.begin());
+            fs::copy_file(picture, PathFromUtf8(gallery.thumbnailPaths.front()), ec);
+            gallery.thumbnailPaths.erase(gallery.thumbnailPaths.begin());
+            done(!ec);
+        }
+    };
+    for (int i = 0; i < 20 && (i == 0 || !gallery.thumbnails.empty()); ++i) {
+        answerAll();
+        b.Frame();
+    }
+    Test("four in a row need the grid's own size only", !gallery.thumbnailSides.empty() &&
+         std::all_of(gallery.thumbnailSides.begin(), gallery.thumbnailSides.end(),
+                     [](int side) { return side == UltraAlbum::ThumbnailStore::kSide; }));
+    gallery.thumbnailSides.clear();
+    grid.SetItemsPerRow(1);
+    b.Frame();
+    Test("one in a row asks for a sharper one", !gallery.thumbnailSides.empty() && gallery.thumbnailSides[0] == 512);
+    const std::string before = grid.GetItems()[0].thumbnailPath;
+    Test("and shows the other until it comes", !before.empty());
+    answerAll();
+    b.Frame();
+    Test("then that one", grid.GetItems()[0].thumbnailPath != before && grid.GetItems()[0].thumbnailSide == 512);
+    gallery.thumbnailSides.clear();
+    answerAll();
+    b.Frame();
+    b.Frame();
+    Test("and asks no more for it", std::none_of(gallery.thumbnails.begin(), gallery.thumbnails.end(),
+         [&](const auto& asked) { return asked.first == gallery.items[0].id; }));
+    b.Shot("one-per-row");
+
+    const auto points = [](ThemeTextRole role) { return static_cast<float>(UltraCanvasTheme::Current().FontSize(role)); };
+    const auto shown = [&b](const std::string& id) { return b.Label(id)->GetStyle().fontStyle.fontSize; };
+    Test("the title and the count in the theme's sizes",
+         std::abs(shown("ua-title") - points(ThemeTextRole::Title)) < 0.01 &&
+             std::abs(shown("ua-count") - points(ThemeTextRole::Small)) < 0.01);
+    const float title = static_cast<float>(shown("ua-title")), section = grid.GetConfig().sectionFontSize;
+    const UltraCanvasTheme before2 = UltraCanvasTheme::Current();
+    UltraCanvasTheme larger = before2;
+    larger.fonts.scale *= 1.5;
+    UltraCanvasTheme::SetCurrent(larger);
+    b.Frame();
+    Test("a larger text size on the phone makes them larger",
+         std::abs(shown("ua-title") - title * 1.5f) < 0.01 &&
+             std::abs(grid.GetConfig().sectionFontSize - section * 1.5f) < 0.01);
+    b.Shot("large-text");
+    UltraCanvasTheme::SetCurrent(before2);
+    b.Frame();
+}
+
+static void TestActions(TestApplication& app, const std::string& folder) {
+    TestLibrary::State gallery;
+    gallery.access = PhotoLibraryAccess::Full;
+    gallery.items = Photos(60);
+    {
+        Bench b(app, gallery, folder);
+        b.Open();
+        b.AnswerListing();
+        UltraCanvasAlbum& grid = *b.album.Album();
+        const auto share = b.Button("ua-share"), favourite = b.Button("ua-favourite"), remove = b.Button("ua-delete");
+        Test("no buttons while nothing is being selected", !b.Shown("ua-actions"));
+        const auto gridHeight = grid.GetHeight();
+        b.Button("ua-select")->onClick();
+        b.Frame();
+        Test("Select brings them", b.Shown("ua-actions") && share->IsVisible() && favourite->IsVisible() && remove->IsVisible());
+        const Rect2Df bar = Find<UltraCanvasContainer>(b.album.Window(), "ua-actions")->GetBounds();
+        Test("under the grid, inside the window", bar.y + bar.height <= b.album.Window()->GetHeight() + 0.5f &&
+                                                       bar.height > 40 && grid.GetHeight() < gridHeight);
+        Test("large enough for a finger", share->GetHeight() >= 44 && share->GetWidth() >= 80 &&
+                                              std::abs(share->GetWidth() - remove->GetWidth()) < 2);
+        Test("with nothing to act on yet", share->IsDisabled() && favourite->IsDisabled() && remove->IsDisabled());
+        b.TapPhoto(0);
+        b.TapPhoto(2);
+        b.Frame();
+        Test("a selected photo wakes them", !share->IsDisabled() && !favourite->IsDisabled() && !remove->IsDisabled());
+        b.Shot("actions");
+
+        gallery.performs = PhotoLibraryResult::Cancelled;
+        remove->onClick();
+        b.Frame();
+        Test("Delete asks the phone to move them to its trash",
+             gallery.performed.size() == 1 && gallery.performed[0].first == PhotoLibraryAction::Trash &&
+                 gallery.performed[0].second.size() == 2 && gallery.performed[0].second[0].id == gallery.items[0].id &&
+                 gallery.performed[0].second[1].id == gallery.items[2].id);
+        Test("No there keeps them selected", grid.IsSelecting() && grid.GetSelectedIndices().size() == 2);
+        gallery.performs = PhotoLibraryResult::Failed;
+        favourite->onClick();
+        b.Frame();
+        Test("a failure is said", b.Shown("ua-notice") && !b.Button("ua-notice-button")->IsVisible() && grid.IsSelecting());
+        gallery.performs = PhotoLibraryResult::TooMany;
+        share->onClick();
+        b.Frame();
+        Test("too many are said, with how many can be", b.Label("ua-notice-text")->GetText().find("500") != std::string::npos);
+        gallery.performs = PhotoLibraryResult::Done;
+        share->onClick();
+        b.Frame();
+        Test("shared: selecting is over, and the gallery not read for it",
+             gallery.performed.back().first == PhotoLibraryAction::Share && !grid.IsSelecting() &&
+                 !b.Shown("ua-actions") && !b.Shown("ua-notice") && gallery.listings.empty());
+
+        // Item 2 is a favourite, item 0 is not.
+        b.Button("ua-select")->onClick();
+        b.TapPhoto(2);
+        b.Frame();
+        Test("favourites only: the button takes the mark away", favourite->GetText() == "Unfavourite");
+        b.TapPhoto(0);
+        b.Frame();
+        Test("with another among them it sets it", favourite->GetText() == "Favourite");
+        favourite->onClick();
+        b.Frame();
+        Test("done: the gallery is read again", gallery.performed.back().first == PhotoLibraryAction::Favourite &&
+                                                       gallery.listings.size() == 1 && !grid.IsSelecting());
+    }
+    gallery.listings.clear();
+    gallery.canPerform = false;
+    Bench b(app, gallery, folder);
+    b.Open();
+    b.AnswerListing();
+    Test("where nothing can be done nothing can be selected", !b.Button("ua-select")->IsVisible() &&
+                                                                  !b.album.Album()->GetConfig().holdToSelect);
+}
+
 // The spec's large library. The time is printed, not checked: a CI machine's
 // says nothing about a phone's.
 static void TestLarge(TestApplication& app, const std::string& folder) {
@@ -450,6 +628,8 @@ int main() {
     TestAccess(app, PathToUtf8(root / "access"));
     TestPhotos(app, PathToUtf8(root / "photos"));
     TestNextStart(app, PathToUtf8(root / "photos"));
+    TestOnePerRowAndText(app, PathToUtf8(root / "photos") + "/one");
+    TestActions(app, PathToUtf8(root / "actions"));
     TestLarge(app, PathToUtf8(root / "large"));
     std::error_code ec;
     fs::remove_all(root, ec);

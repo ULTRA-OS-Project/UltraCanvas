@@ -29,13 +29,14 @@
 //
 // Every call belongs to the UI thread, and so does every answer. Destroying
 // the library drops the answers still on their way.
-// Version: 1.0.0
-// Last Modified: 2026-12-22
+// Version: 1.1.0 - Perform: share, move to the trash, mark as a favourite
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASPHOTOLIBRARY_H
 #define ULTRACANVASPHOTOLIBRARY_H
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -73,6 +74,25 @@ namespace UltraCanvas {
         std::string name;            // the file's name
         std::string album;           // the gallery's album: the folder's name ("Camera", "Screenshots")
     };
+
+    // ===== WHAT CAN BE DONE WITH THEM =====
+    // The numbers are PhotoLibrary.java's.
+    enum class PhotoLibraryAction {
+        Share       = 0,   // the system's share sheet: the user picks the app they go to
+        Trash       = 1,   // into the gallery's trash, where the system keeps them for a while
+        Favourite   = 2,
+        Unfavourite = 3
+    };
+    enum class PhotoLibraryResult {
+        Failed    = 0,
+        Done      = 1,     // for Share: the sheet is on the screen; what is picked there is not told
+        Cancelled = 2,     // the user said no to the system's question
+        TooMany   = 3      // more than MostPhotoLibraryItems at a time
+    };
+    // What the system takes in one request.
+    constexpr size_t MostPhotoLibraryItems(PhotoLibraryAction action) {
+        return action == PhotoLibraryAction::Share ? 500 : 2000;
+    }
 
     struct PhotoLibraryOptions {
         // The folders the desktop version reads, with all below them; empty =
@@ -113,6 +133,21 @@ namespace UltraCanvas {
         // copy is made in `cacheFolder`.
         virtual void RequestFile(const PhotoLibraryItem& item, const std::string& cacheFolder,
                                  std::function<void(std::string path)> onReady) = 0;
+
+        // Whether Perform can do this here; an app shows no button for what it
+        // cannot. Android shares always, and does the rest from Android 11 on;
+        // the folders of a desktop do none of it yet.
+        virtual bool CanPerform(PhotoLibraryAction action) const { (void)action; return false; }
+
+        // Does it with all of `items`, photos and videos mixed. Where the
+        // system itself asks the user first (Android, for everything but
+        // Share), an app need not ask as well. A change is told by onChanged
+        // too.
+        virtual void Perform(PhotoLibraryAction action, const std::vector<PhotoLibraryItem>& items,
+                             std::function<void(PhotoLibraryResult)> onDone) {
+            (void)action; (void)items;
+            if (onDone) onDone(PhotoLibraryResult::Failed);
+        }
 
         // Something was added, changed or removed: list again. Several
         // changes close together are one call.
