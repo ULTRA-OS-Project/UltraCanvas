@@ -1,5 +1,11 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.7.1 - ImportHistory: where a message's large file is stored; UpdateCloudFile: none is kept without its
+//                  message
+// Version: 0.7.0 - schema 11: outbox.list_seq, outbox.list_upto (NoteLeft, LateCopies); a chat that is deleted
+//                  takes along what was kept of it for each of the person's devices (RemoveConversation)
+// Version: 0.6.1 - copies held back for a device that is logged out as far as is known (WithheldUsers ...)
+// Version: 0.6.0 - schema 10: cloud_files
 // Version: 0.5.1 - FirstMissingPart
 // Version: 0.5.0 - a message's place in its conversation (schema 9, FillPlaces); HistoryPage, ImportHistory
 // Version: 0.4.4 - MarkReadElsewhere, NewestIncomingMs; a message that was read elsewhere before it got here is
@@ -17,7 +23,7 @@
 // Version: 0.1.2 - RemoveMessage, IsReadReported, NoteDeleted / IsDeleted; schema 4: the deleted table
 // Version: 0.1.1 - Search; schema 3: the links table (message ids only) and messages by type
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectStore.h"
@@ -146,8 +152,42 @@ const std::vector<UltraDbMigration>& Migrations() {
          "ALTER TABLE messages ADD COLUMN ord INTEGER NOT NULL DEFAULT 0;"
          "CREATE INDEX messages_by_place ON messages(conv, ord, seq);"
          "CREATE INDEX messages_by_place_all ON messages(ord, seq);"},
+        // Files too large for the relay (DirectCloudFiles.h).
+        {10, "files that go through a storage",
+         "CREATE TABLE cloud_files("
+         "  sender TEXT NOT NULL, file_id TEXT NOT NULL, conv TEXT NOT NULL, client_id TEXT NOT NULL,"
+         "  state INTEGER NOT NULL, store TEXT NOT NULL DEFAULT '', share TEXT NOT NULL DEFAULT '',"
+         "  key TEXT NOT NULL DEFAULT '', sealed_bytes INTEGER NOT NULL DEFAULT 0,"
+         "  draft TEXT NOT NULL DEFAULT '', created INTEGER NOT NULL, PRIMARY KEY(sender, file_id));"},
+        // By which state of the recipient's list of devices a message was
+        // written, so that a device that was on it when the message left, but
+        // not known here yet, gets it too (NoteLeft).
+        {11, "messages for devices linked a moment ago",
+         "ALTER TABLE outbox ADD COLUMN list_seq INTEGER NOT NULL DEFAULT -1;"
+         "ALTER TABLE outbox ADD COLUMN list_upto INTEGER NOT NULL DEFAULT 0;"},
     };
     return steps;
+}
+
+// Where an outbox row stands (sent_ms): to be sent; held back for a device
+// that is logged out as far as is known here, and then also asked about; or,
+// above 0, when the relay took it.
+constexpr int64_t kToBeSent = 0;
+constexpr int64_t kWithheld = -1;
+constexpr int64_t kWithheldAsked = -2;
+
+template <typename Row>
+OutboxEntry OutboxRow(const Row& r) {
+    OutboxEntry e;
+    e.clientId = r["client_id"].AsString();
+    e.recipient = r["recipient"].AsString();
+    e.conversation = r["conv"].AsString();
+    e.body = r["body"].AsString();
+    e.timestampMs = r["ts"].AsInt64();
+    e.attempts = r["attempts"].AsInt();
+    e.listSeq = r["list_seq"].AsInt64();
+    e.listUpTo = r["list_upto"].AsInt64();
+    return e;
 }
 
 // The attachment as one JSON text in the message's row.
@@ -511,6 +551,9 @@ bool Store::Open(const std::string& path, const std::string& providerId, std::st
         UltraDb_Exec(connection_, "DROP TABLE parts_before");
     }
     FillPlaces(connection_);
+    // Arrived, and closed before anyone said how far the list of devices was
+    // (ConfirmOutbox): nobody will any more, and it is not to be sent again.
+    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE list_upto<0");
     return true;
 }
 
@@ -678,8 +721,13 @@ bool Store::RemoveConversation(const std::string& id) {
                               "WHERE conv=? AND own=0 AND file_id<>''", {id});
     UltraDb_Exec(connection_, "DELETE FROM links WHERE msg_seq IN (SELECT seq FROM messages WHERE conv=?)", {id});
     UltraDb_Exec(connection_, "DELETE FROM messages WHERE conv=?", {id});
-    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE conv=? OR (recipient=? AND conv=? AND sent_ms<>0)",
-                 {id, id, kDirectConversation});
+    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE conv=? OR "
+                              "((recipient=? OR substr(recipient, 1, ?)=?) AND conv=? AND sent_ms>0)",
+                 {id, id, static_cast<int64_t>(id.size() + 1), id + "/", kDirectConversation});
+    // What is on its way (to be stored, or fetched) finds its message gone,
+    // and tidies up after itself (CloudFiles).
+    UltraDb_Exec(connection_, "DELETE FROM cloud_files WHERE conv=? AND state IN (?, ?)",
+                 {id, static_cast<int>(CloudFileState::Sent), static_cast<int>(CloudFileState::ThereForUs)});
     return r && r.affectedRows > 0;
 }
 
@@ -944,6 +992,84 @@ std::string Store::FileHash(const std::string& conversationId, const std::string
     return rows.Row(0)["file_hash"].AsString();
 }
 
+// ---- files that go through a storage -------------------------------------------
+
+namespace {
+StoredCloudFile CloudFileFromRow(const UltraDbRow& r) {
+    StoredCloudFile f;
+    f.sender = r["sender"].AsString();
+    f.fileId = r["file_id"].AsString();
+    f.conversationId = r["conv"].AsString();
+    f.clientId = r["client_id"].AsString();
+    f.state = static_cast<CloudFileState>(r["state"].AsInt());
+    f.store = r["store"].AsString();
+    f.share = r["share"].AsString();
+    f.key = r["key"].AsString();
+    f.sealedBytes = r["sealed_bytes"].AsInt64();
+    f.draft = r["draft"].AsString();
+    f.createdMs = r["created"].AsInt64();
+    return f;
+}
+} // namespace
+
+bool Store::AddCloudFile(const StoredCloudFile& f) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResult r = UltraDb_Exec(
+        connection_,
+        "INSERT OR IGNORE INTO cloud_files(sender, file_id, conv, client_id, state, store, share, key, sealed_bytes, "
+        "draft, created) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+        {f.sender, f.fileId, f.conversationId, f.clientId, static_cast<int>(f.state), f.store, f.share, f.key,
+         f.sealedBytes, f.draft, f.createdMs});
+    return r && r.affectedRows > 0;
+}
+
+bool Store::GetCloudFile(const std::string& sender, const std::string& fileId, StoredCloudFile& out) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT * FROM cloud_files WHERE sender=? AND file_id=?", {sender, fileId}, rows) ||
+        rows.Empty())
+        return false;
+    out = CloudFileFromRow(rows.Row(0));
+    return true;
+}
+
+std::vector<StoredCloudFile> Store::CloudFiles(CloudFileState state) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<StoredCloudFile> out;
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT * FROM cloud_files WHERE state=? ORDER BY created, file_id",
+                       {static_cast<int>(state)}, rows))
+        return out;
+    for (const auto& row : rows) out.push_back(CloudFileFromRow(row));
+    return out;
+}
+
+bool Store::UpdateCloudFile(const StoredCloudFile& f, CloudFileState from) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    // At rest it is there for its message, key and all. When that went with
+    // its chat while the file was on its way, it goes now.
+    if (f.state == CloudFileState::Sent || f.state == CloudFileState::ThereForUs) {
+        const UltraDbResult gone = UltraDb_Exec(
+            connection_,
+            "DELETE FROM cloud_files WHERE sender=? AND file_id=? AND state=? AND NOT EXISTS(SELECT 1 FROM messages "
+            "WHERE messages.conv=cloud_files.conv AND messages.client_id=cloud_files.client_id)",
+            {f.sender, f.fileId, static_cast<int>(from)});
+        if (gone && gone.affectedRows > 0) return false;
+    }
+    UltraDbResult r = UltraDb_Exec(
+        connection_,
+        "UPDATE cloud_files SET state=?, store=?, share=?, key=?, sealed_bytes=?, draft=? "
+        "WHERE sender=? AND file_id=? AND state=?",
+        {static_cast<int>(f.state), f.store, f.share, f.key, f.sealedBytes, f.draft, f.sender, f.fileId,
+         static_cast<int>(from)});
+    return r && r.affectedRows > 0;
+}
+
+void Store::RemoveCloudFile(const std::string& sender, const std::string& fileId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "DELETE FROM cloud_files WHERE sender=? AND file_id=?", {sender, fileId});
+}
+
 void Store::AddPart(const std::string& sender, const std::string& fileId, int seq, const std::vector<uint8_t>& data,
                     int64_t nowMs) {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -1206,6 +1332,18 @@ int Store::ImportHistory(const std::string& conversationId, const std::vector<Hi
              m.text, m.replyTo.messageId, static_cast<int>(m.deliveryStatus), m.isOwn ? 1 : 0, read ? 1 : 0,
              notice ? NoticeToJson(m) : AttachmentToJson(m.attachment), m.attachment.remoteUrl, m.isEdited ? 1 : 0,
              record->editedMs, record->fileHash, record->place});
+        // Where its large file is stored comes with it - also for a message
+        // that was here without (from a ChatCube that did not say).
+        if (r && !record->cloud.share.empty()) {
+            const StoredCloudFile& f = record->cloud;
+            UltraDb_ExecInTx(
+                tx,
+                "INSERT OR IGNORE INTO cloud_files(sender, file_id, conv, client_id, state, store, share, key, "
+                "sealed_bytes, draft, created) SELECT sender, file_id, conv, client_id, ?, ?, ?, ?, ?, '', ? "
+                "FROM messages WHERE conv=? AND client_id=? AND sender=? AND file_id=?",
+                {static_cast<int>(CloudFileState::ThereForUs), f.store, f.share, f.key, f.sealedBytes, f.createdMs,
+                 conversationId, m.clientMessageId, m.senderId, m.attachment.remoteUrl});
+        }
         if (!r || r.affectedRows == 0) continue;
         ++added;
         if (notice) continue;
@@ -1290,8 +1428,10 @@ int Store::RewriteAttachmentPaths(const std::function<std::string(const std::str
 void Store::AddOutbox(const OutboxEntry& e) {
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDb_Exec(connection_,
-                 "INSERT OR REPLACE INTO outbox(client_id, recipient, conv, body, ts, attempts) VALUES(?,?,?,?,?,?)",
-                 {e.clientId, e.recipient, e.conversation, e.body, e.timestampMs, e.attempts});
+                 "INSERT OR REPLACE INTO outbox(client_id, recipient, conv, body, ts, attempts, sent_ms, list_seq, "
+                 "list_upto) VALUES(?,?,?,?,?,?,?,?,?)",
+                 {e.clientId, e.recipient, e.conversation, e.body, e.timestampMs, e.attempts,
+                  e.withheld ? kWithheld : kToBeSent, e.listSeq, e.listUpTo});
 }
 
 void Store::RemoveOutbox(const std::string& clientId, const std::string& recipient) {
@@ -1299,8 +1439,17 @@ void Store::RemoveOutbox(const std::string& clientId, const std::string& recipie
     UltraDb_Exec(connection_, "DELETE FROM outbox WHERE client_id=? AND recipient=?", {clientId, recipient});
 }
 
+void Store::ConfirmOutbox(const std::string& clientId, const std::string& recipient) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE client_id=? AND recipient=? AND (list_seq<0 OR sent_ms>0)",
+                 {clientId, recipient});
+    UltraDb_Exec(connection_, "UPDATE outbox SET list_upto=-1 WHERE client_id=? AND recipient=? AND sent_ms=0",
+                 {clientId, recipient});
+}
+
 void Store::SettleOutbox(const std::string& clientId, const std::string& recipient, int64_t nowMs) {
     std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE client_id=? AND recipient=? AND list_upto<0", {clientId, recipient});
     UltraDb_Exec(connection_, "UPDATE outbox SET sent_ms=? WHERE client_id=? AND recipient=?",
                  {nowMs, clientId, recipient});
 }
@@ -1309,7 +1458,7 @@ bool Store::SendAgain(const std::string& clientId, const std::string& recipient)
     constexpr int kMostTimes = 5;
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResultSet rows;
-    if (!UltraDb_Query(connection_, "SELECT 1 FROM outbox WHERE client_id=? AND recipient=? AND sent_ms<>0 AND attempts<?",
+    if (!UltraDb_Query(connection_, "SELECT 1 FROM outbox WHERE client_id=? AND recipient=? AND sent_ms>0 AND attempts<?",
                        {clientId, recipient, kMostTimes}, rows) ||
         rows.Empty())
         return false;
@@ -1339,13 +1488,101 @@ int Store::CountKeptOutbox(const std::string& userId, const std::string& idPrefi
     std::lock_guard<std::mutex> lock(mutex_);
     UltraDbResultSet rows;
     if (!UltraDb_Query(connection_,
-                       "SELECT COUNT(*) AS n FROM outbox WHERE sent_ms<>0 AND (recipient=? OR substr(recipient, 1, ?)=?) "
+                       "SELECT COUNT(*) AS n FROM outbox WHERE sent_ms>0 AND (recipient=? OR substr(recipient, 1, ?)=?) "
                        "AND substr(client_id, 1, ?)=?",
                        {userId, static_cast<int64_t>(userId.size() + 1), userId + "/",
                         static_cast<int64_t>(idPrefix.size()), idPrefix}, rows))
         return 0;
     for (const auto& row : rows) return static_cast<int>(row["n"].AsInt64());
     return 0;
+}
+
+// ---- for devices that were linked when the message left, but not known here ------
+
+bool Store::NoteLeft(const std::string& clientId, const std::string& userId, int64_t listSeq, bool exact) {
+    if (listSeq < 0) return false;          // a relay, or a ChatCube, that does not say
+    const int64_t prefix = static_cast<int64_t>(userId.size() + 1);
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_,
+                       "SELECT * FROM outbox WHERE client_id=? AND substr(recipient, 1, ?)=? AND list_seq>=0 "
+                       "ORDER BY list_seq DESC LIMIT 1",
+                       {clientId, prefix, userId + "/"}, rows) ||
+        rows.Empty())
+        return false;
+    const OutboxEntry copy = OutboxRow(*rows.begin());
+    UltraDb_Exec(connection_, "UPDATE outbox SET list_seq=? WHERE client_id=? AND substr(recipient, 1, ?)=? AND list_seq>=0",
+                 {exact ? static_cast<int64_t>(-1) : std::max(copy.listSeq, listSeq), clientId, prefix, userId + "/"});
+    // (A list's first entry names one device: the one there is a copy for.)
+    if (listSeq <= copy.listSeq || listSeq < 2) return false;
+    return static_cast<bool>(UltraDb_Exec(
+        connection_,
+        "INSERT INTO outbox(client_id, recipient, conv, body, ts, attempts, sent_ms, list_seq, list_upto) "
+        "VALUES(?,?,?,?,?,0,?,?,?) ON CONFLICT(client_id, recipient) DO UPDATE SET "
+        "sent_ms=excluded.sent_ms, list_upto=MAX(list_upto, excluded.list_upto)",
+        {clientId, userId, copy.conversation, copy.body, copy.timestampMs, kWithheld, copy.listSeq, listSeq}));
+}
+
+std::vector<OutboxEntry> Store::LateCopies(const std::string& userId, int64_t listSeq) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<OutboxEntry> out;
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT * FROM outbox WHERE sent_ms<0 AND recipient=? AND list_upto<=? ORDER BY ts",
+                       {userId, listSeq}, rows))
+        return out;
+    for (const auto& r : rows) {
+        out.push_back(OutboxRow(r));
+        out.back().withheld = true;
+    }
+    return out;
+}
+
+// ---- held back: for a device that is logged out as far as is known here ----------
+
+std::vector<std::string> Store::WithheldUsers() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<std::string> out;
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_,
+                       "SELECT DISTINCT substr(recipient, 1, instr(recipient || '/', '/') - 1) AS u FROM outbox "
+                       "WHERE sent_ms<0",
+                       rows))
+        return out;
+    for (const auto& row : rows) out.push_back(row["u"].AsString());
+    return out;
+}
+
+bool Store::AskedWithheld(const std::string& userId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResult r = UltraDb_Exec(connection_,
+                                   "UPDATE outbox SET sent_ms=? WHERE sent_ms<0 AND (recipient=? OR substr(recipient, 1, ?)=?)",
+                                   {kWithheldAsked, userId, static_cast<int64_t>(userId.size() + 1), userId + "/"});
+    return r && r.affectedRows > 0;
+}
+
+std::vector<OutboxEntry> Store::Withheld(const std::string& userId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    std::vector<OutboxEntry> out;
+    UltraDbResultSet rows;
+    if (!UltraDb_Query(connection_, "SELECT * FROM outbox WHERE sent_ms=? AND (recipient=? OR substr(recipient, 1, ?)=?) ORDER BY ts",
+                       {kWithheldAsked, userId, static_cast<int64_t>(userId.size() + 1), userId + "/"}, rows))
+        return out;
+    for (const auto& r : rows) {
+        out.push_back(OutboxRow(r));
+        out.back().withheld = true;
+    }
+    return out;
+}
+
+void Store::ReleaseWithheld(const std::string& clientId, const std::string& recipient) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "UPDATE outbox SET sent_ms=? WHERE sent_ms=? AND client_id=? AND recipient=?",
+                 {kToBeSent, kWithheldAsked, clientId, recipient});
+}
+
+void Store::DropWithheld(const std::string& address) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE sent_ms=? AND recipient=?", {kWithheldAsked, address});
 }
 
 std::vector<OutboxEntry> Store::Outbox(const std::string& recipient) {
@@ -1358,16 +1595,7 @@ std::vector<OutboxEntry> Store::Outbox(const std::string& recipient) {
                         connection_, "SELECT * FROM outbox WHERE sent_ms=0 AND recipient=? ORDER BY ts", {recipient},
                         rows));
     if (!ok) return out;
-    for (const auto& r : rows) {
-        OutboxEntry e;
-        e.clientId = r["client_id"].AsString();
-        e.recipient = r["recipient"].AsString();
-        e.conversation = r["conv"].AsString();
-        e.body = r["body"].AsString();
-        e.timestampMs = r["ts"].AsInt64();
-        e.attempts = r["attempts"].AsInt();
-        out.push_back(std::move(e));
-    }
+    for (const auto& r : rows) out.push_back(OutboxRow(r));
     return out;
 }
 
@@ -1528,9 +1756,11 @@ void Store::PurgeSessions(int64_t beforeMs, int64_t groupBeforeMs) {
                  {UltraDbValue(std::vector<uint8_t>()), groupBeforeMs, beforeMs});
     // Nobody says that an edit or a deletion arrived, nor a group's message.
     UltraDb_Exec(connection_,
-                 "DELETE FROM outbox WHERE sent_ms<>0 AND (sent_ms<? OR (sent_ms<? AND "
+                 "DELETE FROM outbox WHERE sent_ms>0 AND (sent_ms<? OR (sent_ms<? AND "
                  "(conv<>? OR NOT EXISTS(SELECT 1 FROM messages WHERE messages.client_id=outbox.client_id))))",
                  {beforeMs, groupBeforeMs, kDirectConversation});
+    // Held back, and no relay in all that time to say whether to send it.
+    UltraDb_Exec(connection_, "DELETE FROM outbox WHERE sent_ms<0 AND ts<?", {beforeMs});
     // The write-ahead log still holds what was erased until it is begun anew.
     UltraDb_Exec(connection_, "PRAGMA wal_checkpoint(TRUNCATE)");
 }

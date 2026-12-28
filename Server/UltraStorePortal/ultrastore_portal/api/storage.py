@@ -17,6 +17,13 @@ The files, with the token of a sign-in that was granted the scope
     POST /v1/storage/move     {from, to}      -> {item}
     POST /v1/storage/delete   {path}          -> {deleted}
 
+A file for somebody without an account (storage/sharing.py; ChatCube's large
+files). Whoever has the word gets the link, with no token at all:
+
+    POST /v1/storage/share    {path}          -> {share}
+    POST /v1/storage/unshare  {path}          -> {unshared}
+    POST /v1/storage/shared   {share}         -> {method, url, headers, expires_in, size}
+
 `upload` and `download` answer with a link to the storage itself: the
 application makes that request with the method and exactly the headers
 named, **without its account's token**, and then says `finish`. Everything
@@ -28,6 +35,7 @@ Errors are {"error", "error_description"}; `storage_full` (507) carries
 browser for who wants more. A change of the limit is there the moment the
 payment provider's report is in.
 
+Version: 0.3.0 - share, unshare, shared; the largest file ChatCube sends (chatcube.file_bytes)
 Version: 0.2.0 - the files
 Version: 0.1.0
 """
@@ -43,13 +51,14 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from ..identity import hosts, provider
-from ..storage import files, objects, services
+from ..storage import files, objects, services, sharing
 from ..storage.models import StoredItem
 from ..web.utils import too_many
 from .views import answer, error
 
 SCOPE = "cloud_storage"
 UPLOADS_AN_HOUR = 5000   # of one account from one address
+FETCHES_AN_HOUR = 2000   # shared files asked for from one address: a company, a school behind one
 
 
 def _url() -> str:
@@ -64,6 +73,8 @@ def _sold(gigabytes) -> dict:
 def plans(request):
     return answer({
         "free_bytes": services.to_bytes(services.free_gigabytes()), "currency": services.setting("currency"), "url": _url(), "connected": objects.connected(),
+        # The largest file ChatCube sends through the storage: without paying, and with any of the plans.
+        "chatcube": {"free_file_bytes": services.chat_file_bytes([]), "paid_file_bytes": services.paid_chat_file_bytes()},
         "plans": [{**_sold(plan.gigabytes), "name": plan.name, **{pricing: f"{plan.price(pricing):.2f}" for pricing in ("monthly", "yearly") if plan.price(pricing)}}
                   for plan in services.offers()]})
 
@@ -88,11 +99,24 @@ def mine(request):
     paid = [p for p in services.purchases(user) if p.lasts]
     return answer({
         "limit_bytes": services.to_bytes(services.limit_gigabytes(paid)), "free_bytes": services.to_bytes(services.free_gigabytes()), "url": _url(),
-        "used_bytes": files.usage(user).used, "connected": objects.connected(),
+        "used_bytes": files.usage(user).used, "connected": objects.connected(), "chatcube": {"file_bytes": services.chat_file_bytes(paid)},
         "paid": [{**_sold(p.gigabytes), "cycle": p.order.cycle, "paid_until": p.order.paid_until.isoformat(), "renews": p.renews} for p in paid]})
 
 
 # ------------------------------------------------------------------ the files
+
+def _body(request) -> dict | None:
+    try:
+        body = json.loads(request.body or b"{}")
+    except ValueError:
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def _refusal(refused: files.Refused):
+    detail = {**refused.detail, "url": _url()} if refused.code in ("storage_full", "not_in_plan") else refused.detail
+    return answer({"error": refused.code, "error_description": refused.description, **detail}, refused.status)
+
 
 def _of_files(view):
     """view(request, user, body) for an account's files: who asks and with
@@ -110,17 +134,13 @@ def _of_files(view):
             response = error(403, "insufficient_scope", "This sign-in was not granted the cloud storage (scope cloud_storage)")
             response["WWW-Authenticate"] = 'Bearer error="insufficient_scope", scope="cloud_storage"'
             return response
-        try:
-            body = json.loads(request.body or b"{}")
-        except ValueError:
-            body = None
-        if not isinstance(body, dict):
+        body = _body(request)
+        if body is None:
             return error(400, "bad_request", "The body is a JSON object")
         try:
             return answer(view(request, user, body))
         except files.Refused as refused:
-            detail = {**refused.detail, "url": _url()} if refused.code == "storage_full" else refused.detail
-            return answer({"error": refused.code, "error_description": refused.description, **detail}, refused.status)
+            return _refusal(refused)
     return wrapper
 
 
@@ -177,3 +197,32 @@ def move(request, user, body):
 @_of_files
 def delete(request, user, body):
     return {"deleted": files.delete(user, body.get("path"))}
+
+
+# ------------------------------------- a file for somebody without an account
+
+@_of_files
+def share(request, user, body):
+    return {"share": sharing.share(user, body.get("path")).word}
+
+
+@_of_files
+def unshare(request, user, body):
+    return {"unshared": sharing.unshare(user, body.get("path"))}
+
+
+@csrf_exempt
+@never_cache
+@require_POST
+def shared(request):
+    """Asked without a token; one that is sent all the same is not looked at."""
+    if too_many(request, "storage-shared", FETCHES_AN_HOUR, 3600):
+        return error(429, "too_many_requests", "Too many files from this address: try again in an hour")
+    body = _body(request)
+    if body is None:
+        return error(400, "bad_request", "The body is a JSON object")
+    try:
+        there, link = sharing.fetch(body.get("share"))
+    except files.Refused as refused:
+        return _refusal(refused)
+    return answer({**_link(link), "size": there.item.content.size})
