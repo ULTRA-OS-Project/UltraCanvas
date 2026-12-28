@@ -153,11 +153,11 @@ struct UltraRtcDevices {
 // What became of one kind of device when the choice changed
 // (UltraRtc_SetPreferredDevices). Of several tracks', the last of these.
 enum class UltraRtcDeviceMove {
-    NotInUse,       // no track wanted one, or the choice for it is the same
+    NotInUse,       // no track wanted one, or the one in use is the choice already
     Moved,          // the chosen device is in use
     FellBack,       // it would not open: the system's default is in use
     Kept,           // neither opened: the one before goes on
-    Lost            // nothing opened: the track is without one, until the next choice
+    Lost            // nothing opened: the track is without one, until the next call finds one
 };
 
 struct UltraRtcDevicesMoved {
