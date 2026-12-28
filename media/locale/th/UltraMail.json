@@ -204,6 +204,7 @@
   "Doesn't need an answer": "ไม่ต้องตอบ",
   "Download new mail for this account now": "ดาวน์โหลดเมลใหม่ของบัญชีนี้ตอนนี้",
   "Download the icons of known senders": "ดาวน์โหลดไอคอนของผู้ส่งที่รู้จัก",
+  "Downloading older messages ({0} to go)": "กำลังดาวน์โหลดข้อความเก่า (เหลืออีก {0})",
   "E-mail messages (.eml, .emlx, Outlook .msg)": "ข้อความอีเมล (.eml, .emlx, Outlook .msg)",
   "Edit contact": "แก้ไขผู้ติดต่อ",
   "Edit contact…": "แก้ไขผู้ติดต่อ…",

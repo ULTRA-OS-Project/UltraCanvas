@@ -204,6 +204,7 @@
   "Doesn't need an answer": "无需回复",
   "Download new mail for this account now": "立即下载此账户的新邮件",
   "Download the icons of known senders": "下载已知发件人的图标",
+  "Downloading older messages ({0} to go)": "正在下载较早的邮件（剩余 {0} 封）",
   "E-mail messages (.eml, .emlx, Outlook .msg)": "电子邮件 (.eml, .emlx, Outlook .msg)",
   "Edit contact": "编辑联系人",
   "Edit contact…": "编辑联系人…",

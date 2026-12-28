@@ -204,6 +204,7 @@
   "Doesn't need an answer": "답변 불필요",
   "Download new mail for this account now": "이 계정의 새 메일을 지금 다운로드",
   "Download the icons of known senders": "알려진 발신자의 아이콘 다운로드",
+  "Downloading older messages ({0} to go)": "이전 메시지 다운로드 중({0}개 남음)",
   "E-mail messages (.eml, .emlx, Outlook .msg)": "전자 메일 메시지(.eml, .emlx, Outlook .msg)",
   "Edit contact": "연락처 편집",
   "Edit contact…": "연락처 편집…",

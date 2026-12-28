@@ -84,6 +84,11 @@ struct MessageSecurity {
     std::string findings;
 
     bool Scanned() const { return level != ThreatLevel::Unscanned; }
+    // The same as far as the message list shows it: the badge and its tooltip.
+    bool SameVerdict(const MessageSecurity& o) const {
+        return level == o.level && score == o.score && bulk == o.bulk && reason == o.reason &&
+               verifiedDomain == o.verifiedDomain && verifiedBy == o.verifiedBy && findings == o.findings;
+    }
     bool HasFinding(const std::string& code) const { return HasFindingCode(findings, code); }
 };
 

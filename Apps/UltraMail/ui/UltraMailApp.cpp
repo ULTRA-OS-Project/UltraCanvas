@@ -1,4 +1,9 @@
 // Apps/UltraMail/ui/UltraMailApp.cpp
+// Version: 0.15.0 - an account just added can be used while its mail comes in: the folder tree
+//                  shows its folders at once, a check brings the newest messages' text only
+//                  and the older mail follows in the background (ContinueHistory), and
+//                  clicking its tile or inbox does not start the download a second time;
+//                  the messages around the one being read are fetched ahead (PrefetchBodies)
 // Version: 0.14.1 - the sender icons are fetched by UltraNet (UltraNetSiteIcon.h)
 // Version: 0.14.0 - an unsent message is kept in the Drafts folder on this computer when its
 //                   window is closed with Yes (KeepDraft), and opened from there again; the
@@ -942,6 +947,10 @@ std::shared_ptr<UltraCanvasContainer> UltraMailApp::BuildAccountView(float width
     };
     // A message shown before its body was downloaded: fetch it now.
     mailView_.onBodyMissing = [this](const MessageEnvelope& e) { FetchMissingBody(e); };
+    // The messages around the one being read: downloaded before they are opened.
+    mailView_.onPrefetchBodies = [this](std::vector<MessageEnvelope> mail) {
+        PrefetchBodies(std::move(mail));
+    };
     // The order chosen in the list's column headers is kept for the next run.
     mailView_.onSortChanged = [this](const MessageSort& sort) {
         prefs_.listSort = sort;
@@ -1216,8 +1225,10 @@ void UltraMailApp::ShowHoveredLink(const std::string& href) {
 
 void UltraMailApp::UpdateBusyIndicator() {
     if (!busyIndicator_) return;
+    const bool history = std::any_of(history_.begin(), history_.end(),
+                                     [](const auto& h) { return h.second->left > 0; });
     busyIndicator_->SetRunning(syncsInFlight_ > 0 || outboxFlushInFlight_ ||
-                               mailboxActionsInFlight_ > 0);
+                               mailboxActionsInFlight_ > 0 || history);
 }
 
 void UltraMailApp::RefreshAccountCounts() {
@@ -1242,7 +1253,10 @@ void UltraMailApp::ShowAccountStatus() {
     // While something is still running its own progress text stays.
     if (syncsInFlight_ > 0 || outboxFlushInFlight_) return;
     auto it = accountError_.find(selectedAccount_);
-    SetStatus(it != accountError_.end() ? it->second : std::string("Up to date"));
+    if (it != accountError_.end()) { SetStatus(it->second); return; }
+    const int left = HistoryLeft(selectedAccount_);
+    SetStatus(left > 0 ? TrF("Downloading older messages ({0} to go)", std::to_string(left))
+                       : std::string("Up to date"));
 }
 
 void UltraMailApp::ResizeViews(float width, float height) {
@@ -1271,7 +1285,8 @@ void UltraMailApp::HandleReload() {
         // Reload also refreshes the folder in view when it is not the inbox (the
         // account sync covers the inbox); other folders are lazily fetched.
         const std::string folder = mailView_.CurrentFolder();
-        if (!folder.empty() && folder != "INBOX" && !mailView_.CurrentFolderIsLocal())
+        if (!folder.empty() && folder != "INBOX" && !mailView_.CurrentFolderIsLocal() &&
+            !folderSyncInFlight_.count(target + "\n" + folder))
             SyncFolder(target, folder, /*userInitiated=*/true);
         Refresh();
     });
@@ -1835,21 +1850,21 @@ void UltraMailApp::RunMailboxAction(
     });
 }
 
-void UltraMailApp::RunMailboxActionQuiet(
+bool UltraMailApp::RunMailboxActionQuiet(
     const std::string& accountId,
     std::function<SyncOutcome(SyncEngine&, const std::string&, const UltraNetMailOptions&)> op,
     std::function<void(const SyncOutcome&)> onDone) {
     const Account* account = nullptr;
     for (const auto& a : accounts_) if (a.accountId == accountId) account = &a;
-    if (!account) return;
+    if (!account) return false;
 
     const DiscoveryResult settings = SettingsFor(*account);
     const std::string serverUrl =
         settings.found ? AutoDiscovery::IncomingServerUrl(settings.imap) : "";
-    if (serverUrl.empty() || !settings.found) return;
+    if (serverUrl.empty() || !settings.found) return false;
     IMailboxProtocolPlugin* mailbox = MailboxPluginFor(settings.imap.protocol);
-    if (!mailbox) return;                    // quiet: no plug-in, nothing to push
-    if (vault_.MethodFor(accountId) == SignInMethod::NoSignIn) return;
+    if (!mailbox) return false;              // quiet: no plug-in, nothing to push
+    if (vault_.MethodFor(accountId) == SignInMethod::NoSignIn) return false;
 
     UltraNetMailOptions opts;
     ApplyConnection(settings.imap, opts);
@@ -1876,6 +1891,7 @@ void UltraMailApp::RunMailboxActionQuiet(
         if (auto* app = UltraCanvas::UltraCanvasApplicationBase::GetCurrent())
             app->PostToUIThread([onDone, outcome]() { onDone(outcome); });
     }).detach();
+    return true;
 }
 
 void UltraMailApp::FetchMissingBody(const MessageEnvelope& env) {
@@ -1883,10 +1899,13 @@ void UltraMailApp::FetchMissingBody(const MessageEnvelope& env) {
     // FinishStartup fetches it.
     if (!startupFinished_) { pendingBodyFetch_ = env; return; }
     if (!AnyMailboxPlugin() || !vault_.IsUnlocked()) return;   // passive: never prompts
-    const std::string key = env.accountId + "\n" + env.folder + "\n" + std::to_string(env.uid);
-    if (!bodyFetchInFlight_.insert(key).second) return;   // already on its way
-    mailView_.ShowBodyNote(env, "(downloading the message\xE2\x80\xA6)");
-    RunMailboxActionQuiet(env.accountId,
+    const std::string key = MessageKey(env);
+    const std::string note = "(downloading the message\xE2\x80\xA6)";
+    if (!bodyFetchInFlight_.insert(key).second) {
+        mailView_.ShowBodyNote(env, note);   // on its way already (prefetched)
+        return;
+    }
+    const bool started = RunMailboxActionQuiet(env.accountId,
         [env](SyncEngine& engine, const std::string& url, const UltraNetMailOptions& opts) {
             if (engine.FetchBody(env.accountId, env.folder, env.uid, url, opts).empty())
                 return SyncOutcome::Fail(std::string("the server did not send it"));
@@ -1902,6 +1921,49 @@ void UltraMailApp::FetchMissingBody(const MessageEnvelope& env) {
             mailView_.ShowBodyNote(env, "(the message could not be downloaded: " +
                                         outcome.message + ". Update tries again.)");
         });
+    if (started) mailView_.ShowBodyNote(env, note);
+    else bodyFetchInFlight_.erase(key);
+}
+
+void UltraMailApp::PrefetchBodies(std::vector<MessageEnvelope> messages) {
+    if (!startupFinished_ || !AnyMailboxPlugin() || !vault_.IsUnlocked()) return;   // never prompts
+    prefetch_.Want(std::move(messages), NowMonotonicSec());
+    PrefetchNext();
+}
+
+void UltraMailApp::PrefetchNext() {
+    MessageEnvelope env;
+    while (prefetch_.Begin(env)) {
+        const std::string key = MessageKey(env);
+        if (!bodyFetchInFlight_.insert(key).second) {
+            prefetch_.End(true, NowMonotonicSec());   // opened meanwhile: it is on its way
+            continue;
+        }
+        const std::string path = CachedBodyPath(mailDir_, env.accountId, env.folder, env.uid);
+        const bool started = RunMailboxActionQuiet(env.accountId,
+            [env, path](SyncEngine& engine, const std::string& url, const UltraNetMailOptions& opts) {
+                // The sync got to it first.
+                if (BodyStamp stamp; StampOf(path, stamp)) return SyncOutcome{};
+                if (engine.FetchBody(env.accountId, env.folder, env.uid, url, opts).empty())
+                    return SyncOutcome::Fail(std::string("the server did not send it"));
+                return SyncOutcome{};
+            },
+            [this, env, key](const SyncOutcome& outcome) {
+                bodyFetchInFlight_.erase(key);
+                if (outcome) {
+                    CollectServiceOf(env);        // as for one opened by the reader
+                    mailView_.BodyArrived(env);   // shown, if it was opened meanwhile
+                } else {
+                    mailView_.ShowBodyNote(env, "(the message could not be downloaded: " +
+                                                     outcome.message + ". Update tries again.)");
+                }
+                prefetch_.End(static_cast<bool>(outcome), NowMonotonicSec());
+                PrefetchNext();
+            });
+        if (started) return;
+        bodyFetchInFlight_.erase(key);
+        prefetch_.End(false, NowMonotonicSec());
+    }
 }
 
 void UltraMailApp::RefreshFolderSoon(const std::string& accountId, const std::string& folder) {
@@ -1910,13 +1972,94 @@ void UltraMailApp::RefreshFolderSoon(const std::string& accountId, const std::st
     if (!AnyMailboxPlugin() || !vault_.IsUnlocked()) return;
     const std::string key = accountId + "\n" + folder;
     if (folderSyncInFlight_.count(key)) return;   // already fetching this folder
+    // The account's check fetches the inbox. A second fetch beside it - the
+    // tile of an account just added clicked, while its mail was coming in -
+    // read the same mailbox from the start again and downloaded it twice.
+    if (folder == "INBOX" && accountSyncsInFlight_.count(accountId)) return;
     const int64_t now = NowMonotonicSec();
     auto last = folderSyncedAt_.find(key);
     if (last != folderSyncedAt_.end() && now - last->second < kFolderResyncSec)
         return;                                   // opened again too soon; throttle
+    // Not started (no sign-in stored yet): nothing is in flight, and the next
+    // visit tries again.
+    if (!SyncFolder(accountId, folder, /*userInitiated=*/false)) return;
     folderSyncInFlight_.insert(key);
     folderSyncedAt_[key] = now;
-    SyncFolder(accountId, folder, /*userInitiated=*/false);
+}
+
+void UltraMailApp::ContinueHistory(const std::string& accountId, const std::string& folder,
+                                   int bodiesLeft) {
+    const std::string key = accountId + "\n" + folder;
+    if (bodiesLeft > 0) historyComplete_.erase(key);
+    if (historyComplete_.count(key)) return;
+    if (auto running = history_.find(key); running != history_.end()) {
+        // Its list of what is missing was made when it started.
+        if (bodiesLeft > 0) running->second->again = true;
+        return;
+    }
+    auto run = std::make_shared<HistoryDownload>();
+    run->left = bodiesLeft;
+    // On the worker: a portion is here.
+    auto onPortion = [this, run, accountId, folder](const std::vector<int64_t>& uids, int left) {
+        auto* app = UltraCanvas::UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        app->PostToUIThread([this, run, accountId, folder, uids, left]() {
+            if (run->stop) return;
+            run->left = left;
+            mailView_.BodiesArrived(accountId, folder, uids);
+            UpdateBusyIndicator();
+            if (accountId == selectedAccount_) ShowAccountStatus();
+        });
+    };
+    const bool started = RunMailboxActionQuiet(accountId,
+        [accountId, folder, run, onPortion](SyncEngine& engine, const std::string& url,
+                                            const UltraNetMailOptions& opts) {
+            Trace::Stage trace("Download of the older mail in " + folder + " of " + accountId, 50);
+            const SyncOutcome outcome = engine.DownloadHistory(
+                accountId, folder, url, opts, onPortion, [run]() { return run->stop.load(); });
+            Trace::Line((outcome ? std::string() : "FAILED: " + outcome.message + "; so far: ") +
+                        std::to_string(outcome.stats.bodies) + " message(s) downloaded");
+            return outcome;
+        },
+        [this, accountId, folder, key, run](const SyncOutcome& outcome) {
+            const auto it = history_.find(key);
+            if (it == history_.end() || it->second != run) return;   // stopped
+            const bool again = run->again;
+            history_.erase(it);
+            if (outcome && !again) historyComplete_.insert(key);
+            UpdateBusyIndicator();
+            if (outcome.stats.bodies > 0) {
+                // The senders whose domain these messages prove, and what the
+                // verdicts decide elsewhere - as at the end of a check.
+                if (folder == "INBOX") CollectContacts(accountId, folder);
+                Refresh();
+            }
+            if (accountId == selectedAccount_) ShowAccountStatus();
+            if (outcome && again) ContinueHistory(accountId, folder, 0);
+        });
+    if (!started) return;
+    history_[key] = run;
+    UpdateBusyIndicator();
+}
+
+void UltraMailApp::StopHistory(const std::string& accountId) {
+    const std::string prefix = accountId + "\n";
+    for (auto it = history_.begin(); it != history_.end();) {
+        if (it->first.rfind(prefix, 0) != 0) { ++it; continue; }
+        it->second->stop = true;
+        it = history_.erase(it);
+    }
+    for (auto it = historyComplete_.begin(); it != historyComplete_.end();)
+        it = it->rfind(prefix, 0) == 0 ? historyComplete_.erase(it) : std::next(it);
+    UpdateBusyIndicator();
+}
+
+int UltraMailApp::HistoryLeft(const std::string& accountId) const {
+    const std::string prefix = accountId + "\n";
+    int left = 0;
+    for (const auto& [key, run] : history_)
+        if (key.rfind(prefix, 0) == 0) left += run->left;
+    return left;
 }
 
 void UltraMailApp::SwitchToAccount(std::string accountId, std::optional<MessageFilter> filter) {
@@ -3505,21 +3648,21 @@ void UltraMailApp::SyncAccount(const std::string& accountId) {
     }
 }
 
-void UltraMailApp::SyncFolder(const std::string& accountId, const std::string& folder,
+bool UltraMailApp::SyncFolder(const std::string& accountId, const std::string& folder,
                               bool userInitiated) {
-    if (!vault_.IsUnlocked()) return;
+    if (!vault_.IsUnlocked()) return false;
 
     const Account* account = nullptr;
     for (const auto& a : accounts_) if (a.accountId == accountId) account = &a;
-    if (!account) return;
+    if (!account) return false;
 
     const DiscoveryResult settings = SettingsFor(*account);
     const std::string serverUrl =
         settings.found ? AutoDiscovery::IncomingServerUrl(settings.imap) : "";
-    if (serverUrl.empty() || !settings.found) return;
+    if (serverUrl.empty() || !settings.found) return false;
     IMailboxProtocolPlugin* mailbox = MailboxPluginFor(settings.imap.protocol);
-    if (!mailbox) return;
-    if (vault_.MethodFor(accountId) == SignInMethod::NoSignIn) return;
+    if (!mailbox) return false;
+    if (vault_.MethodFor(accountId) == SignInMethod::NoSignIn) return false;
 
     UltraNetMailOptions opts;
     ApplyConnection(settings.imap, opts);
@@ -3601,6 +3744,8 @@ void UltraMailApp::SyncFolder(const std::string& accountId, const std::string& f
                 if (folder == "INBOX" && outcome.stats.serverMessages >= 0)
                     connection_[accountId].serverInbox = outcome.stats.serverMessages;
                 NoteConnection(accountId, ConnectionState::Connected);
+                if (!outcome.stats.folderGone)
+                    ContinueHistory(accountId, folder, outcome.stats.bodiesLeft);
                 if (last) ShowAccountStatus();
                 Refresh();   // re-query the store; the open folder now shows its mail
                 // Deleted or renamed on the server: it has left the tree (the
@@ -3625,6 +3770,7 @@ void UltraMailApp::SyncFolder(const std::string& accountId, const std::string& f
                 if (accountId == selectedAccount_) mailView_.AppendMessages(accountId, *batch);
             });
         });
+    return true;
 }
 
 void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
@@ -3660,6 +3806,9 @@ void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
     for (const auto& acc : targets) {
         // Still syncing from the last check: it brings what this one would.
         if (accountSyncsInFlight_.count(acc.accountId)) continue;
+        // Its inbox is being fetched on its own (RefreshFolderSoon): the next
+        // tick of the timer checks the account again.
+        if (folderSyncInFlight_.count(acc.accountId + "\nINBOX")) continue;
         const Account* account = nullptr;
         for (const auto& a : accounts_) if (a.accountId == acc.accountId) account = &a;
         const std::string email = account ? account->email : "";
@@ -3810,6 +3959,8 @@ void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
                     connection_[aid].serverInbox = outcome.stats.serverMessages;
                 NoteConnection(aid, ConnectionState::Connected);
                 vaultLockReported_ = false;
+                // The mail older than what the check brought itself.
+                ContinueHistory(aid, "INBOX", outcome.stats.bodiesLeft);
                 if (last) ShowAccountStatus();
                 // The senders of the new mail only, and all of them at once:
                 // one by one, each was a search of the address book and a
@@ -3856,6 +4007,13 @@ void UltraMailApp::SyncAccounts(const std::vector<ScheduledAccount>& targets,
             });
             // The trailing partial batch (< 20) is left for the final Refresh(),
             // which re-queries the store and shows every message anyway.
+        },
+                              // onFolders - on the worker too: an account just
+                              // added has its folders in the tree before its
+                              // inbox is fetched, not after.
+                              [this]() {
+            auto* app = UltraCanvas::UltraCanvasApplicationBase::GetCurrent();
+            if (app) app->PostToUIThread([this]() { mailView_.FoldersChanged(); });
         });
         scheduler_.MarkSynced(acc.accountId, now);
     }
@@ -4811,6 +4969,7 @@ void UltraMailApp::ForgetDownloadedMail(const std::string& accountId) {
     // A sync still running against the old server may write a few rows after
     // this; the next sync's checks (UIDNEXT, the reconcile with the server's
     // list) drop them again.
+    StopHistory(accountId);
     store_.ClearAccountMail(accountId);
     std::error_code ec;
     std::filesystem::remove_all(PathFromUtf8(mailDir_) / PathFromUtf8(accountId), ec);
@@ -4842,6 +5001,7 @@ void UltraMailApp::HandleDeleteAccount(const std::string& accountId) {
             // references; at worst it re-inserts a few rows after this, which
             // the next removal (or a restart) clears — acceptable here.
             scheduler_.Remove(accountId);
+            StopHistory(accountId);
             offline_.Reached(accountId);   // and its held-back network failure
             connection_.erase(accountId);
 

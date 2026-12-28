@@ -1,4 +1,7 @@
 // Apps/UltraMail/ui/UltraMailMessagePreview.cpp
+// Version: 0.31.0 - messages are shown from what Prefetch made ready off the UI thread (read,
+//                   decrypted, parsed: UltraMailPrefetch.h) when it has; the one just read is
+//                   kept as well, so going back to it reads nothing again
 // Version: 0.30.0 - a draft kept on this computer (SetDraftStore) is shown from its database,
 //                   with Edit and Delete in place of Reply, Forward and More
 // Version: 0.29.1 - the tooltip of a code's own copy button goes through TrF (it was English only)
@@ -1859,6 +1862,51 @@ void MessagePreview::IconCached(const std::string& key) {
     avatarHost_->AddChild(MakeSenderBadgeElement("prevBadge", shownBadge_, kAvatarSide));
 }
 
+PreparedMessagePtr MessagePreview::PreparedBody(const MessageEnvelope& env, const std::string& path) {
+    BodyStamp stamp;
+    if (!StampOf(path, stamp)) return nullptr;
+    const std::string key = MessageKey(env);
+    if (PreparedMessagePtr ready = prepared_.Find(key, stamp)) return ready;
+    PreparedMessagePtr made = PrepareMessageFile(path);
+    prepared_.Keep(key, made);
+    return made;
+}
+
+PreparedMessagePtr MessagePreview::PrepareDraft(const MessageEnvelope& env) const {
+    // A kept draft has no message file: its text is made from the drafts
+    // database.
+    SavedDraft saved;
+    bool found = false;
+    if (drafts_ && drafts_->Load(LocalDraftId(env.uid), saved, found) && found)
+        return std::make_shared<const PreparedMessage>(PrepareText(DraftMessageText(saved)));
+    auto missing = std::make_shared<PreparedMessage>();
+    missing->problem = PreparedMessage::Problem::Unreadable;
+    return missing;
+}
+
+std::vector<MessageEnvelope> MessagePreview::Prefetch(const std::vector<MessageEnvelope>& messages) {
+    std::vector<MessageEnvelope>      missing;
+    std::vector<MessagePreparer::Job> jobs;
+    for (const MessageEnvelope& m : messages) {
+        if (IsLocalDraftUid(m.uid)) continue;   // made from the drafts database, not a file
+        const std::string path = CachedBodyPath(mailDir_, m.accountId, m.folder, m.uid);
+        BodyStamp stamp;
+        if (!StampOf(path, stamp))
+            missing.push_back(m);
+        else if (std::string key = MessageKey(m);
+                 stamp.size <= PreparedMessages::kMaxFileBytes && !prepared_.Find(key, stamp))
+            jobs.push_back({std::move(key), path});
+    }
+    preparer_.Want(std::move(jobs), [this, alive = alive_](const std::string& key, PreparedMessagePtr message) {
+        auto* app = UltraCanvasApplicationBase::GetCurrent();
+        if (!app) return;
+        app->PostToUIThread([this, alive, key, message]() {
+            if (alive->load()) prepared_.Keep(key, message);
+        });
+    });
+    return missing;
+}
+
 void MessagePreview::Show(const MessageEnvelope& env) {
     std::optional<Trace::Stage> step;
     step.emplace("Header fields", 0);
@@ -1915,112 +1963,84 @@ void MessagePreview::Show(const MessageEnvelope& env) {
 
     // The badge (and the warning strip) need the scan verdict, which needs the
     // body — so both are filled in after it has been loaded, below.
-    std::string raw;
-    std::string pendingBody;
-    bool pendingHtml = false, havePending = false;
-    // Signed or encrypted: `received` is the message as it came, `raw` what
-    // it reads as once opened; `secure` what was found, null until then.
+    // Signed or encrypted: `received` is the message as it came, `content`
+    // what it reads as once opened; `secure` what was found, null until then.
+    PreparedMessagePtr content;
+    bool showContent = false;
     std::string received;
     std::shared_ptr<const SecureMessage> secure;
     bool securePending = false;
 
-    // Load the cached body (.eml) and decode it.
+    // Load the cached body (.eml) and decode it - done already for a message
+    // near the one read before (Prefetch).
     step.emplace("Load and decode the body (.eml)", 0);
     // The SyncEngine's own path: the folder's directory is not just its name.
-    fs::path path = PathFromUtf8(CachedBodyPath(mailDir_, env.accountId, env.folder, env.uid));
-    // Read through the framework's file loader: a cached body is never
-    // compressed, but unlike a bare ifstream it reports why a read failed, so an
-    // unreadable file says so instead of looking as if it were never downloaded.
-    // Then opened with the mailbox's body key: stored mail is sealed at rest.
-    // A kept draft has no such file: its text is made from the drafts database.
-    auto load = [&]() {
-        if (!draft) return UltraCanvas::UltraCanvasFileLoader::LoadFile(PathToUtf8(path));
-        UltraCanvas::FileBytesResult made;
-        SavedDraft saved;
-        bool found = false;
-        if (drafts_ && drafts_->Load(LocalDraftId(env.uid), saved, found) && found) {
-            const std::string text = DraftMessageText(saved);
-            made.bytes.assign(text.begin(), text.end());
-            made.success = true;
-        }
-        return made;
+    const std::string path = CachedBodyPath(mailDir_, env.accountId, env.folder, env.uid);
+    PreparedMessagePtr stored = draft ? PrepareDraft(env) : PreparedBody(env, path);
+    // Nothing of a message without a body to show: the note says why.
+    auto showNote = [this](const std::string& note) {
+        RenderBody(note, false);
+        attachmentStrip_.SetAttachments({});
+        SyncAttachmentColumn();
+        current_.body.clear();
+        current_.attachments.clear();
+        curRaw_.clear();
     };
-    std::error_code ec;
-    bodyMissing_ = !draft && !fs::exists(path, ec);
+    bodyMissing_ = !draft && !stored;
     if (bodyMissing_) {
-        RenderBody("(message body not downloaded yet)", false);
-        attachmentStrip_.SetAttachments({});
-        SyncAttachmentColumn();
-        current_.body.clear();
-        current_.attachments.clear();
-        curRaw_.clear();
-    } else if (auto loaded = load(); !loaded.success) {
-        RenderBody("(this message's body could not be read)\n\n"
-                   + (!loaded.error.empty() ? loaded.error : draft ? std::string() : PathToUtf8(path)),
-                   false);
-        attachmentStrip_.SetAttachments({});
-        SyncAttachmentColumn();
-        current_.body.clear();
-        current_.attachments.clear();
-        curRaw_.clear();
-    } else if (!OpenBody(GetBodyKey(), std::string(loaded.bytes.begin(), loaded.bytes.end()), raw)) {
+        showNote("(message body not downloaded yet)");
+    } else if (stored->problem == PreparedMessage::Problem::Unreadable) {
+        showNote("(this message's body could not be read)\n\n"
+                 + (!stored->error.empty() ? stored->error : draft ? std::string() : path));
+    } else if (stored->problem == PreparedMessage::Problem::Undecryptable) {
         // Sealed with a key this mailbox does not have (UltraMailStorage.h):
         // a file from another installation, or a damaged one.
-        RenderBody("(this message's body could not be decrypted)\n\n" + PathToUtf8(path), false);
-        attachmentStrip_.SetAttachments({});
-        SyncAttachmentColumn();
-        current_.body.clear();
-        current_.attachments.clear();
-        curRaw_.clear();
-    } else if (bool encryptedForm = false; SecureFormOf(raw, &encryptedForm) != SecureMethod::Plain
-               && !(secure = CachedSecure(secureCache_, env)) && (OpenSecure(env, raw), securePending = true)
-               && encryptedForm) {
+        showNote("(this message's body could not be decrypted)\n\n" + path);
+    } else if (bool encryptedForm = false; stored->secureForm
+               && SecureFormOf(stored->raw, &encryptedForm) != SecureMethod::Plain
+               && !(secure = CachedSecure(secureCache_, env))
+               && (OpenSecure(env, stored->raw), securePending = true) && encryptedForm) {
         // Encrypted and not opened yet: nothing to show until it is.
-        curRaw_ = raw;
-        received = raw;
-        RenderBody("Decrypting this message\xE2\x80\xA6", false);
-        attachmentStrip_.SetAttachments({});
-        SyncAttachmentColumn();
-        current_.body.clear();
-        current_.attachments.clear();
+        content  = stored;
+        received = stored->raw;
+        showNote("Decrypting this message\xE2\x80\xA6");
+        curRaw_ = stored->raw;
     } else if (secure && secure->encrypted && !secure->decrypted) {
         // Encrypted to a key that is not here: said instead of a blank body
         // and a .p7m or .asc attachment nobody can open.
-        curRaw_ = raw;
-        received = raw;
-        RenderBody(TrF("This message is encrypted ({0}), and it cannot be opened here.",
-                       std::string(SecureMethodName(secure->encryption))) + "\n\n" + secure->problem + "\n\n" +
-                   (secure->encryption == SecureMethod::Smime
-                        ? Tr("If it was sent to your certificate, import it in Account Settings (S/MIME).")
-                        : Tr("It needs the secret key it was encrypted to in your GnuPG keyring.")),
-                   false);
-        attachmentStrip_.SetAttachments({});
-        SyncAttachmentColumn();
-        current_.body.clear();
-        current_.attachments.clear();
+        content  = stored;
+        received = stored->raw;
+        showNote(TrF("This message is encrypted ({0}), and it cannot be opened here.",
+                     std::string(SecureMethodName(secure->encryption))) + "\n\n" + secure->problem + "\n\n" +
+                 (secure->encryption == SecureMethod::Smime
+                      ? Tr("If it was sent to your certificate, import it in Account Settings (S/MIME).")
+                      : Tr("It needs the secret key it was encrypted to in your GnuPG keyring.")));
+        curRaw_ = stored->raw;
     } else {
-        curRaw_ = raw;   // kept for "View source"
+        curRaw_ = stored->raw;   // kept for "View source"
         if (secure) {
-            received = raw;
-            raw = secure->raw;
+            received = stored->raw;
+            content = std::make_shared<const PreparedMessage>(PrepareText(secure->raw));
         } else if (securePending) {
-            received = raw;   // signed: readable now, checked meanwhile
+            received = stored->raw;   // signed: readable now, checked meanwhile
+            content = std::make_shared<const PreparedMessage>(PrepareText(stored->raw));
+        } else {
+            content = stored;
         }
-        ParsedMessage pm = MimeCodec::Parse(raw);
         // Rendered below, once the verdict says whether remote images may load.
-        pendingBody = pm.body;
-        pendingHtml = pm.bodyIsHtml;
-        havePending = true;
-        attachmentStrip_.SetAttachments(pm.attachments);
+        showContent = true;
+        attachmentStrip_.SetAttachments(content->parsed.attachments);
         SyncAttachmentColumn();
         // The text for a plain reply, and the HTML a formatted one is built
         // from (UltraMailRichComposer).
-        current_.body = pm.bodyIsHtml ? HTML::ExtractPlainText(pm.body, HTML::PlainTextLayout::Lines)
-                                      : pm.body;
-        current_.bodyHtml = pm.bodyIsHtml ? pm.body : std::string();
-        current_.attachments = pm.attachments;
+        current_.body = content->plainText;
+        current_.bodyHtml = content->parsed.bodyIsHtml ? content->parsed.body : std::string();
+        current_.attachments = content->parsed.attachments;
         current_.encryptedWith = secure && secure->encrypted ? SecureMethodName(secure->encryption) : "";
     }
+    // The text everything below reads: empty while there is no body.
+    static const std::string kNoText;
+    const std::string& raw = content ? content->raw : kNoText;
 
     // Who the message is from, in the same badge the list row wears, and the
     // warning strip when the scan found something.
@@ -2076,15 +2096,15 @@ void MessagePreview::Show(const MessageEnvelope& env) {
     // The body, with its images: the message's own always, remote ones when
     // the reader has allowed this sender - never for a suspicious message.
     step.emplace("Body", 0);
-    if (havePending) {
+    if (showContent) {
         remoteDangerous_ = status.Dangerous() || junkFolder_;
         remoteAllowed_ = !remoteDangerous_ && remoteImagesAllowed &&
                          !env.fromAddr.empty() && remoteImagesAllowed(env.fromAddr);
-        if (pendingHtml) {
-            curHtml_ = pendingBody;
-            inlineImages_ = CollectInlineImages(raw);
+        if (content->parsed.bodyIsHtml) {
+            curHtml_ = content->parsed.body;
+            inlineImages_ = content->images;
         }
-        RenderBody(pendingBody, pendingHtml);
+        RenderBody(content->parsed.body, content->parsed.bodyIsHtml);
         step.emplace("Start loading pictures from the web", 0);
         if (remoteAllowed_ && !blockedRemote_.empty()) {
             remoteAllowed_ = false;      // FetchRemoteImages sets it once loaded

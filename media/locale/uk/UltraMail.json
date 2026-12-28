@@ -217,6 +217,7 @@
   "Doesn't need an answer": "Не потребує відповіді",
   "Download new mail for this account now": "Завантажити нову пошту для цього облікового запису зараз",
   "Download the icons of known senders": "Завантажувати значки відомих відправників",
+  "Downloading older messages ({0} to go)": "Завантаження старіших повідомлень (залишилося: {0})",
   "E-mail messages (.eml, .emlx, Outlook .msg)": "Повідомлення електронної пошти (.eml, .emlx, Outlook .msg)",
   "Edit contact": "Редагувати контакт",
   "Edit contact…": "Редагувати контакт…",

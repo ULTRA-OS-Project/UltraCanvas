@@ -1,4 +1,5 @@
 // Apps/UltraMail/engine/UltraMailSyncService.cpp
+// Version: 0.4.0 - onFolders
 // Version: 0.3.1 - each step of a background sync in the timing trace (sign-in,
 //                  folder list, the folder's refresh), with what it brought
 // Version: 0.3.0 - the inbox and an opened folder go through RefreshFolder: the
@@ -22,7 +23,8 @@ void TraceOutcome(const SyncOutcome& outcome) {
     const SyncStats& st = outcome.stats;
     std::string text = outcome.ok ? "result: " : "FAILED: " + outcome.message + "; so far: ";
     text += std::to_string(st.messages) + " message(s) stored, " + std::to_string(st.bodies) +
-            " bodies, " + std::to_string(st.reconciled) + " flag change(s), " +
+            " bodies" + (st.bodiesLeft > 0 ? " (" + std::to_string(st.bodiesLeft) + " to come)" : "") +
+            ", " + std::to_string(st.reconciled) + " flag change(s), " +
             std::to_string(st.expunged) + " removed";
     if (st.serverMessages >= 0) text += "; the server holds " + std::to_string(st.serverMessages);
     if (st.cacheReset) text += "; the cache was fetched again";
@@ -32,11 +34,14 @@ void TraceOutcome(const SyncOutcome& outcome) {
 } // namespace
 
 SyncOutcome SyncService::SyncNow(const std::string& accountId, const std::string& serverUrl,
-                                 const UltraNetMailOptions& options, ProgressFn onProgress) {
+                                 const UltraNetMailOptions& options, ProgressFn onProgress,
+                                 FoldersFn onFolders) {
     std::optional<Trace::Stage> step;
     step.emplace("Folder list from the server", 0);
     SyncOutcome folders = engine_.SyncFolders(accountId, serverUrl, options);
     if (!folders.ok) return folders;
+    if (onFolders && (folders.stats.foldersAdded > 0 || folders.stats.foldersRemoved > 0))
+        onFolders();
 
     // The whole refresh, not just "UIDs above the highest held": mail deleted
     // or read on another computer follows here too, and a message an earlier
@@ -55,6 +60,8 @@ SyncOutcome SyncService::SyncNow(const std::string& accountId, const std::string
     out.diagnostics = inbox.diagnostics;
     out.stats = inbox.stats;
     out.stats.folders = folders.stats.folders;
+    out.stats.foldersAdded = folders.stats.foldersAdded;
+    out.stats.foldersRemoved = folders.stats.foldersRemoved;
     return out;
 }
 
@@ -69,11 +76,12 @@ void SyncService::SyncInBackground(const std::string& accountId, const std::stri
 void SyncService::SyncInBackground(const std::string& accountId, const std::string& serverUrl,
                                    const UltraNetMailOptions& options, PrepareFn prepare,
                                    std::function<void(SyncOutcome)> onDone,
-                                   ProgressFn onProgress) {
+                                   ProgressFn onProgress, FoldersFn onFolders) {
     // `opts` is the worker's own mutable copy (a plain capture of the const
     // reference would stay const and could not be prepared in place).
     std::thread([this, accountId, serverUrl, opts = options, prepare = std::move(prepare),
-                 onDone = std::move(onDone), onProgress = std::move(onProgress)]() mutable {
+                 onDone = std::move(onDone), onProgress = std::move(onProgress),
+                 onFolders = std::move(onFolders)]() mutable {
         SyncOutcome result;
         {
             // One block in the trace when it is over, every step timed.
@@ -82,7 +90,8 @@ void SyncService::SyncInBackground(const std::string& accountId, const std::stri
             step.emplace("Sign-in credentials (vault, OAuth token)", 0);
             UltraNetResult prepared = prepare ? prepare(opts) : UltraNetResult::Ok();
             step.reset();
-            result = prepared ? SyncNow(accountId, serverUrl, opts, std::move(onProgress))
+            result = prepared ? SyncNow(accountId, serverUrl, opts, std::move(onProgress),
+                                        std::move(onFolders))
                               : SyncOutcome::Fail(prepared);
             TraceOutcome(result);
         }

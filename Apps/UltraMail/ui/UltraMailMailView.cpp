@@ -1,4 +1,6 @@
 // Apps/UltraMail/ui/UltraMailMailView.cpp
+// Version: 0.29.0 - the five messages below the selected one and the two above are made ready
+//                   (PrefetchAround), so opening one of them shows it at once
 // Version: 0.28.2 - the filter panel's date fields show a whole date in a narrow list too:
 //                   its Clear button goes under them there
 // Version: 0.28.1 - the search field is emptied on a switch to another account, and filled
@@ -134,6 +136,9 @@ constexpr int kListMinWidth    = 300;
 // its calendar button. Two of them fit beside each other in the narrowest list.
 constexpr float kDateFieldWidth = 130.0f;
 constexpr int kPreviewMinWidth = 466;
+// How long a message stays selected before the ones around it are made ready
+// (PrefetchSoon).
+constexpr unsigned int kPrefetchDelayMs = 120;
 
 const char* kFolderNodePrefix  = "f::";
 const char* kAccountNodePrefix  = "acct::";
@@ -1571,15 +1576,41 @@ void MailView::RefreshRowBadge(const MessageEnvelope& message,
     security_[message.uid] = security;
     for (std::size_t row = 0; row < messages_.size(); ++row) {
         if (messages_[row].uid != message.uid) continue;
-        if (row >= rowBadges_.size()) break;
-        rowBadges_[row] = BadgeFor(messages_[row]);
-        if (row < rowStates_.size())
-            rowStates_[row].attachments = security.attachments > 0 ? security.attachments : 0;
-        // Writing the cell tooltip also notifies the view, which redraws the row.
-        model_->SetData(ListIndex{static_cast<int>(row), 1}, ListDataRole::ToolTipRole,
-                        rowBadges_[row].tooltip);
+        ApplyRowSecurity(row, security);
         break;
     }
+}
+
+bool MailView::ApplyRowSecurity(std::size_t row, const MessageSecurity& security) {
+    if (row >= messages_.size() || row >= rowBadges_.size()) return false;
+    security_[messages_[row].uid] = security;
+    rowBadges_[row] = BadgeFor(messages_[row]);
+    if (row < rowStates_.size())
+        rowStates_[row].attachments = security.attachments > 0 ? security.attachments : 0;
+    // Writing the cell tooltip also notifies the view, which redraws the row.
+    model_->SetData(ListIndex{static_cast<int>(row), 1}, ListDataRole::ToolTipRole,
+                    rowBadges_[row].tooltip);
+    return true;
+}
+
+void MailView::BodiesArrived(const std::string& accountId, const std::string& folder,
+                             const std::vector<int64_t>& uids) {
+    if (!store_ || !model_ || accountId != curAccount_ || folder != curFolder_) return;
+    Trace::Stage trace("Verdicts of " + std::to_string(uids.size()) + " downloaded message(s) into the list", 50);
+    const std::unordered_set<int64_t> arrived(uids.begin(), uids.end());
+    bool shown = false;
+    for (std::size_t row = 0; row < messages_.size(); ++row) {
+        if (!arrived.count(messages_[row].uid)) continue;
+        MessageSecurity security;
+        if (store_->GetSecurity(accountId, folder, messages_[row].uid, security))
+            ApplyRowSecurity(row, security);
+        if (messages_[row].uid == selectedUid_ && selectedFolder_ == folder) {
+            preview_.BodyArrived(messages_[row]);
+            shown = true;
+        }
+    }
+    // Its neighbours usually came with it.
+    if (shown) preview_.Prefetch(MessagesAround());
 }
 
 SenderBadge MailView::BadgeFor(const MessageEnvelope& m) const {
@@ -2645,7 +2676,9 @@ void MailView::DiffListFromStore(bool /*markTopRead*/) {
     const ListViewState view = CaptureListView();
 
     // Refresh the badge inputs (scan verdicts + the needs-answer ↩ set) as the
-    // full rebuild does; existing rows' badges do not change during a sync.
+    // full rebuild does. A row listed when only its header had come was given
+    // its badge without a verdict: the verdicts before tell which changed.
+    const std::map<int64_t, MessageSecurity> before = std::move(security_);
     curFolderIsJunk_ = CurrentFolderIsJunk();
     preview_.SetJunkFolder(curFolderIsJunk_);
     security_.clear();
@@ -2713,6 +2746,12 @@ void MailView::DiffListFromStore(bool /*markTopRead*/) {
                 rowStates_[pos].waiting = waiting;
                 RefreshRowText(static_cast<int>(pos));
             }
+            // The badge, once the sync has scanned a body already listed.
+            const auto was = before.find(f.uid);
+            const auto is  = security_.find(f.uid);
+            const MessageSecurity none;
+            const MessageSecurity& now = is == security_.end() ? none : is->second;
+            if (!now.SameVerdict(was == before.end() ? none : was->second)) ApplyRowSecurity(pos, now);
             // The paperclip, once the sync has counted a body already listed.
             int attachments = 0;
             if (auto it = security_.find(f.uid); it != security_.end() && it->second.attachments > 0)
@@ -2780,6 +2819,39 @@ void MailView::AppendMessages(const std::string& accountId,
     RestoreListScroll(view);
 }
 
+void MailView::PrefetchSoon() {
+    const uint64_t token = ++prefetchToken_;
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) return;
+    app->StartTimer(kPrefetchDelayMs, /*periodic=*/false, [this, token](TimerId) {
+        if (token == prefetchToken_) PrefetchAround();
+    });
+}
+
+std::vector<MessageEnvelope> MailView::MessagesAround() const {
+    std::vector<MessageEnvelope> around;
+    const int count = static_cast<int>(messages_.size());
+    for (int row = 0; row < count; ++row) {
+        const MessageEnvelope& m = messages_[static_cast<std::size_t>(row)];
+        if (m.uid != selectedUid_ || m.folder != selectedFolder_) continue;
+        for (int neighbour : PrefetchRows(row, count))
+            around.push_back(messages_[static_cast<std::size_t>(neighbour)]);
+        break;
+    }
+    return around;
+}
+
+void MailView::PrefetchAround() {
+    std::vector<MessageEnvelope> missing = preview_.Prefetch(MessagesAround());
+    if (onPrefetchBodies) onPrefetchBodies(std::move(missing));
+}
+
+void MailView::BodyArrived(const MessageEnvelope& env) {
+    preview_.BodyArrived(env);
+    // One of those asked for by PrefetchAround: ready to be shown, too.
+    preview_.Prefetch(MessagesAround());
+}
+
 void MailView::SelectRow(int row) {
     // A genuine click / arrow-key selection marks the message read; a
     // programmatic selection during RebuildList sets suppressAutoRead_ so only
@@ -2816,6 +2888,7 @@ void MailView::SelectRowImpl(int row, bool markRead) {
     if (!preview_.Shows(m.accountId, m.folder, m.uid) || preview_.BodyMissing())
         preview_.Show(m);
     if (!readingPane_) OpenMessageInPlace();
+    PrefetchSoon();
     // Opening an unread message reads it: hand the app the envelope so it can
     // set \Seen locally and on the server. MarkRowRead (driven back through
     // MarkRead) then updates this very row, so re-selecting it won't re-fire.

@@ -33,6 +33,7 @@ set(ULTRAMAIL_ENGINE_SOURCES
     engine/UltraMailInlineImages.cpp
     engine/UltraMailMessageFilter.cpp
     engine/UltraMailBodyText.cpp
+    engine/UltraMailPrefetch.cpp
     engine/UltraMailMessageSort.cpp
     engine/UltraMailSyncEngine.cpp
     engine/UltraMailDiscovery.cpp

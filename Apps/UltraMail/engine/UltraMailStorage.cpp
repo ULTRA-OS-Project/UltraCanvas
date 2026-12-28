@@ -1,5 +1,6 @@
 // Apps/UltraMail/engine/UltraMailStorage.cpp
 // See UltraMailStorage.h.
+// Version: 0.1.1 - every write of a file goes through a temporary file of its own
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailStorage.h"
@@ -7,6 +8,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCrypt/UltraCryptCore.h"
 
+#include <atomic>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
@@ -49,10 +51,14 @@ bool ReadWhole(const fs::path& path, std::string& out) {
     return !in.bad();
 }
 
-// `bytes` as `path`, through `<path>.part` and a rename.
+// `bytes` as `path`, through `<path>.<n>.part` and a rename. The number is a
+// new one for every write: two workers storing the same message at once (the
+// download of a folder's history, the reader opening the message) wrote into
+// one and the same file before, and left it unreadable.
 bool WriteWhole(const fs::path& path, const std::string& bytes, std::string* error) {
+    static std::atomic<unsigned> writes{0};
     fs::path part = path;
-    part += ".part";
+    part += "." + std::to_string(++writes) + ".part";
     {
         std::ofstream out(part, std::ios::binary | std::ios::trunc);
         if (!out) {
@@ -203,7 +209,9 @@ bool OpenBody(const StorageKey& key, const std::string& stored, std::string& out
     return true;
 }
 
-bool ReadBodyFile(const std::string& path, std::string& out, std::string* error) {
+bool ReadBodyFile(const std::string& path, std::string& out, std::string* error,
+                  bool* undecryptable) {
+    if (undecryptable) *undecryptable = false;
     std::string stored;
     if (!ReadWhole(PathFromUtf8(path), stored)) {
         if (error) *error = "cannot read " + path;
@@ -211,6 +219,7 @@ bool ReadBodyFile(const std::string& path, std::string& out, std::string* error)
     }
     if (!OpenBody(GetBodyKey(), stored, out)) {
         if (error) *error = path + " does not open with this mailbox's key";
+        if (undecryptable) *undecryptable = true;
         return false;
     }
     return true;

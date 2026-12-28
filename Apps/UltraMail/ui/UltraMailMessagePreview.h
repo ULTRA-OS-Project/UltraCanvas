@@ -3,6 +3,7 @@
 // the body (HTML rendered natively through HTMLReader / CSSLayout, plain text
 // in a read-only text area) and the attachment strip. Fed one envelope at a
 // time from the mail view's list; the cached .eml body is decoded on show.
+// Version: 0.22.0 - Prefetch: messages near the one being read made ready off the UI thread
 // Version: 0.21.0 - a draft kept on this computer (SetDraftStore): shown from the
 //                   drafts database, with Edit and Delete as its actions
 // Version: 0.20.0 - copiedButton_ / copySerial_: the copy button that is green from the last copy
@@ -44,7 +45,7 @@
 //                  pictures hosted on trusted websites load by themselves.
 // Version: 0.4.0 - the sender badge replaces the initial avatar, and a warning
 //                  strip above the body says why a message looks like a scam.
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -59,6 +60,7 @@
 
 #include "UltraMailAttachmentStrip.h"
 #include "UltraMailInlineImages.h"
+#include "UltraMailPrefetch.h"
 #include "UltraMailComposer.h"   // SourceMessage
 #include "UltraMailDraftStore.h"
 #include "UltraMailSenderBadge.h"
@@ -129,6 +131,14 @@ public:
     void Show(const MessageEnvelope& env);
     // Back to the empty "Select a message" state.
     void Clear();
+
+    // Messages likely to be opened next, the likeliest first: the downloaded
+    // ones are read, decrypted and parsed off the UI thread and kept until
+    // Show takes them. Replaces what an earlier call asked for and has not
+    // begun. Returns the ones that are not downloaded.
+    std::vector<MessageEnvelope> Prefetch(const std::vector<MessageEnvelope>& messages);
+    // The messages ready to be shown, for tests.
+    const PreparedMessages& Prepared() const { return prepared_; }
 
     // Whether the pane shows this message now.
     bool Shows(const std::string& accountId, const std::string& folder, int64_t uid) const {
@@ -305,6 +315,14 @@ private:
     // message raised nothing.
     void ShowSecurityWarning(const SenderStatus& status, const MessageSecurity& security,
                              const std::string& raw);
+
+    // The stored message at `path`: as Prefetch prepared it, or read now (and
+    // kept). Null when it is not downloaded.
+    PreparedMessagePtr PreparedBody(const MessageEnvelope& env, const std::string& path);
+    // A draft kept on this computer, as the message it would be sent as.
+    PreparedMessagePtr PrepareDraft(const MessageEnvelope& env) const;
+    PreparedMessages prepared_;
+    MessagePreparer  preparer_;
 
     std::string          mailDir_;
     std::vector<Account> accounts_;

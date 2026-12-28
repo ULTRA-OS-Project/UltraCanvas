@@ -204,6 +204,7 @@
   "Doesn't need an answer": "返信は不要",
   "Download new mail for this account now": "このアカウントの新着メールを今すぐダウンロード",
   "Download the icons of known senders": "既知の送信者のアイコンをダウンロード",
+  "Downloading older messages ({0} to go)": "古いメッセージをダウンロード中（残り {0} 件）",
   "E-mail messages (.eml, .emlx, Outlook .msg)": "メールメッセージ(.eml、.emlx、Outlook の .msg)",
   "Edit contact": "連絡先を編集",
   "Edit contact…": "連絡先を編集…",
