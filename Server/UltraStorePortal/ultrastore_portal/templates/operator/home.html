@@ -7,8 +7,11 @@
 {% for run in upkeep.failed %}<div class="alert alert-warning"><b>Failed on {{ run.at|date:"j F Y, H:i" }}:</b> {{ run.parts|join:", " }}. The other parts are done. Why it failed: <span class="font-monospace">journalctl -u {{ run.unit }}</span></div>{% endfor %}
 {% if selling_missing %}<div class="alert alert-warning"><b>The store is not selling:</b> paid apps show their price and nothing can be bought. Missing: {{ selling_missing|join:", " }}</div>{% endif %}
 {% if still_charged %}<div class="alert alert-warning"><b>Buyers who may still be charged:</b> the licence is taken back and the payment provider has not ended the recurring payment.{% for order in still_charged %} <a href="{% url 'operator:order' order.pk %}">{{ order.app_name }}, {{ order.payer_email|default:order.public_id }}</a>{% if not forloop.last %},{% endif %}{% endfor %}</div>{% endif %}
-<div><div class="row row-cols-2 row-cols-md-3 row-cols-xl-6 g-3">
+{% if ads_waiting %}<div class="alert alert-info"><b>{{ ads_waiting }} ad{{ ads_waiting|pluralize }} wait{{ ads_waiting|pluralize:"s," }} for a look before {{ ads_waiting|pluralize:"it is,they are" }} shown.</b> <a href="{% url 'operator:ads' %}">Ads to confirm</a></div>{% endif %}
+{% for notice in notices %}<div class="alert alert-warning">{{ notice.text }} <a href="{{ notice.url }}">Look at it</a></div>{% endfor %}
+<div><div class="row row-cols-2 row-cols-md-4 g-3">
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Releases in review</span><b>{{ queue|length }}</b></div></div></div>
+  <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">New products</span><b>{{ products|length }}</b></div></div></div>
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Publisher applications</span><b>{{ applications|length }}</b></div></div></div>
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Open reports</span><b>{{ reports|length }}</b></div></div></div>
   <div class="col"><div class="card tile h-100"><div class="card-body"><span class="text-secondary">Apps in the store</span><b>{{ counts.apps }}</b></div></div></div>
@@ -36,6 +39,29 @@
   </table>
   </div>
   {% else %}<p class="text-secondary mb-0">Nothing is waiting.</p>{% endif %}
+</div></div>
+
+<div class="card" id="products"><div class="card-body">
+  <div class="d-flex flex-wrap gap-2 align-items-center"><h2>New products waiting for a look</h2>
+    {% if may.review_decide %}<form method="post" class="ms-auto">{% csrf_token %}<input type="hidden" name="product_review" value="{% if product_review %}0{% else %}1{% endif %}"><button class="btn btn-outline-secondary btn-sm">{% if product_review %}Let new products appear without a look{% else %}Look at new products first{% endif %}</button></form>{% endif %}</div>
+  {% if products %}
+  <div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>Product</th><th>Shop</th><th>Merchant</th><th>Sent</th><th></th></tr></thead>
+    <tbody>
+    {% for product in products %}
+    <tr>
+      <td><b>{{ product.app.name }}</b><div class="font-monospace text-secondary">{{ product.app.app_id }}</div></td>
+      <td>{{ product.shop_name }}, {{ product.kind_name|lower }}</td>
+      <td><a href="{% url 'operator:publisher' product.app.publisher.slug %}">{{ product.app.publisher.name }}</a></td>
+      <td>{{ product.submitted_at|timesince }} ago</td>
+      <td class="text-end"><a class="btn btn-primary btn-sm" href="{% url 'operator:product' product.app.app_id %}">Review</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}<p class="text-secondary mb-0">{% if product_review %}Nothing is waiting.{% else %}New products appear without a look: the switch is off.{% endif %}</p>{% endif %}
 </div></div>
 
 <div class="card"><div class="card-body">

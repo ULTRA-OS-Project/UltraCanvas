@@ -48,9 +48,14 @@
 // Pause / Resume / Cancel. The worker posts to the UI thread
 // (UltraCanvasApplication::PostToUIThread) and never touches an element.
 //
+// Advertisements (StoreAds.cpp): the Sponsored tiles of Discover, of a
+// search's results, of a category's list and of an app page, asked of the
+// service the catalog names (Promote.h) without saying who asks.
+//
 // Pictures (icons, screenshots) come through AssetCache on a second thread
 // and are set on the cards when they arrive.
-// Version: 0.10.0 - the account's parcels: how far each is, and the news beside the name (StoreParcels.cpp)
+// Version: 0.11.0 - the account's parcels: how far each is, and the news beside the name (StoreParcels.cpp)
+// Version: 0.10.0 - advertisements (StoreAds.cpp)
 // Version: 0.9.0 - the way back (the header's arrow, the history of the pages shown); a screenshot at full size
 // Version: 0.8.0 - Sign in with the ULTRA OS account (the portal's, UltraAccountCore): the pill always there, the
 //                  browser sign-in on a thread, the account page for it
@@ -71,6 +76,7 @@
 #include "PackageResolver.h"
 #include "Parcels.h"
 #include "PlatformInfo.h"
+#include "Promote.h"
 #include "Purchase.h"
 #include "Report.h"
 #include "StoreEngine.h"
@@ -96,6 +102,7 @@
 #include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"
 
 #include <atomic>
+#include <chrono>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -228,7 +235,9 @@ private:
     // The cards of the apps into a wrapping grid, or the empty text.
     void FillGrid(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& grid, const std::vector<AppListing>& apps,
                   const std::string& idPrefix, const std::string& emptyText);
-    std::shared_ptr<UltraCanvas::UltraCanvasCard> MakeAppCard(const AppListing& l, const std::string& id);
+    // `touched`, when given, is asked before the card or its button does what it does; false: it does not (an advertisement's click).
+    std::shared_ptr<UltraCanvas::UltraCanvasCard> MakeAppCard(const AppListing& l, const std::string& id,
+                                                              const std::function<bool()>& touched = {});
     // A numbered row of "New and updated": the icon, the name, the version
     // line, the action.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeAppRow(const AppListing& l, const std::string& id, int number);
@@ -293,6 +302,7 @@ private:
         bool resume = false;   // Buy: the settings' open order, not a new one
         std::string country;   // Buy: where the buyer is (BuyerCountryNow), set when the job is queued
         std::string ref, via;  // Buy: the affiliate links followed (StoreSettings::ReferralFor, LastReferral), set when the job is queued
+        std::string promote;   // Buy: the advertisement for the app clicked last (StoreSettings::AdClickFor), as well
         AffiliateLink link;    // Referral: the ultrastore://r/ link to report to the payment service
     };
     struct JobResult {
@@ -332,6 +342,47 @@ private:
     bool Busy() const { return running_.has_value(); }
     bool HasJobFor(const std::string& appId) const;
     void StopJobThread();
+
+    // ===== advertisements (StoreAds.cpp) =====
+    // A page that has room for advertisements says so while it is built;
+    // they are asked for once the page is shown and stands still for a
+    // moment, so that no word is asked for on the way to the next, and the
+    // tiles go to the front of `grid` when the answer comes. `around` (a
+    // section of their own) shows itself with the first one. An answer is
+    // used again for some minutes, so a page built again keeps its tiles.
+    // `listed`: the apps a short list shows already, which are not shown
+    // again above it.
+    void OfferAdSlot(const std::string& page, AdQuestion question, const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& grid,
+                     const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& around = nullptr, std::set<std::string> listed = {});
+    void ClearAdSlots(const std::string& page);   // the page is about to be built again
+    void ServeAds();                         // soon: the slots of the page shown
+    void ServeAdsNow();
+    void StopAds();
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeAdTile(const Advertisement& ad, const std::string& id);   // null for one not to be shown here
+    void AdClicked(const Advertisement& ad);
+    void AdInstalled(const std::string& appId);
+    void HideAd(int64_t campaign);
+    void TellAds(std::vector<std::pair<std::string, AdEvent>> events);   // on a thread, nothing waits for it
+    struct AdSlot {
+        std::string page;
+        AdQuestion question;
+        std::set<std::string> listed;
+        std::weak_ptr<UltraCanvas::UltraCanvasContainer> grid, around;
+        std::vector<std::pair<int64_t, std::weak_ptr<UltraCanvas::UltraCanvasContainer>>> tiles;   // by campaign
+        bool filled = false;
+    };
+    struct AdAnswer {
+        std::vector<Advertisement> ads;
+        std::chrono::steady_clock::time_point at{};
+        bool asking = false;
+    };
+    void FillAdSlot(AdSlot& slot, const AdAnswer& answer);
+    std::vector<AdSlot> adSlots_;
+    std::map<std::string, AdAnswer> adAnswers_;   // by AdQuestion::Key
+    std::set<std::string> adsTold_;               // the tokens reported as shown
+    std::map<int64_t, int> adsShown_;             // how often this run showed a campaign
+    UltraCanvas::TimerId adTimer_ = UltraCanvas::InvalidTimerId;
+    int adTiles_ = 0;                             // for the tiles' names
 
     // ===== the account (StoreAccountPage.cpp) =====
     std::string AccountUrl() const;          // the setting, else the catalog's account_url

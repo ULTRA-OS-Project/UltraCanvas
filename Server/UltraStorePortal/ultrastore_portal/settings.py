@@ -1,7 +1,7 @@
 """The portal's settings, every one of them from the environment
 (ULTRASTORE_PORTAL_<NAME>, deploy/ultrastore-portal.env.example).
 
-Version: 0.27.0 - what affiliates earn on the project's own products (AFFILIATE_OWN_...);
+Version: 0.28.0 - what affiliates earn on the project's own products (AFFILIATE_OWN_...);
                   the days payouts wait after new payout details (PAYOUT_DETAILS_HOLD_DAYS)
 Version: 0.24.0 - the object storage behind the cloud storage: STORAGE_ENDPOINT, STORAGE_BUCKET, STORAGE_REGION,
                   STORAGE_ACCESS_KEY_ID, STORAGE_SECRET_ACCESS_KEY
@@ -182,7 +182,9 @@ TEMPLATES = [
                 "ultrastore_portal.web.context.portal",
             ],
             # {% load portal_ui %}: a form's field drawn with Bootstrap's classes (web/ui.py).
-            "libraries": {"portal_ui": "ultrastore_portal.web.ui", "portal_pictures": "ultrastore_portal.web.pictures"},
+            "libraries": {"portal_ui": "ultrastore_portal.web.ui", "portal_pictures": "ultrastore_portal.web.pictures",
+                          # {% load portal_take_part %}: the invitations to publish and to advertise (web/take_part.py).
+                          "portal_take_part": "ultrastore_portal.web.take_part"},
         },
     },
 ]

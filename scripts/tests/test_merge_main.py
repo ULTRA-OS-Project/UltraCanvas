@@ -238,7 +238,7 @@ class PackageVersion(unittest.TestCase):
     TOML = '[project]\nname = "p"\nversion = "{}"\ndescription = "one"\nother = 1\n'
 
     def test_ours_stays_above_mains(self):
-        base, ours = self.TOML.format("0.24.0"), self.TOML.format("0.27.0").replace("other = 1", "other = 2")
+        base, ours = self.TOML.format("0.24.0"), self.TOML.format("0.28.0").replace("other = 1", "other = 2")
         self.assertEqual(merge.merge_package(base, ours, self.TOML.format("0.26.0")), (ours, 0))
 
     def test_the_same_or_a_lower_one_is_a_persons_to_raise(self):
@@ -457,6 +457,21 @@ class WholeRun(unittest.TestCase):
         self.assertIn("this branch's 0003_ours is now 0004_ours", out)
         self.renumbered()
         self.assertEqual(run("git", "status", "--porcelain", cwd=self.repo).stdout, "")
+
+    def test_one_version_for_two_packages_is_named(self):
+        toml = PackageVersion.TOML
+        run("git", "checkout", "-q", "main", cwd=self.repo)
+        self.write("P/pyproject.toml", toml.format("0.24.0"))
+        self.commit("main: a package")
+        run("git", "checkout", "-q", "work", cwd=self.repo)
+        run("git", "merge", "-q", "--ff-only", "main", cwd=self.repo)
+        self.write("P/pyproject.toml", toml.format("0.25.0"))
+        self.commit("work: 0.25.0")
+        run("git", "checkout", "-q", "main", cwd=self.repo)
+        self.write("P/pyproject.toml", toml.format("0.25.0"))
+        self.commit("main: another 0.25.0")
+        run("git", "checkout", "-q", "work", cwd=self.repo)
+        self.assertIn("P/pyproject.toml: both sides are 0.25.0", self.merge_main("-m", "Merge main")[1])
 
     def test_a_merge_committed_without_this_is_put_right_later(self):
         self.both_add_migrations()

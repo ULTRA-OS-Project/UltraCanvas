@@ -152,6 +152,14 @@ if [ "${UC_VCPKG_ONLY_DOWNLOADS:-}" = "1" ]; then
     args+=(--only-downloads)
 fi
 
+# Sources from mirrors before vcpkg asks its own hosts: GNU archives from
+# other GNU mirrors, FreeType from its GitHub mirror when gitlab.freedesktop.org
+# refuses with 429 (scripts/vcpkg_seed_gnu_sources.py). vcpkg takes a file in
+# its downloads folder whose SHA512 is the port's; the helper never fails the
+# build, vcpkg then tries itself as before.
+python3 "$ROOT/scripts/vcpkg_seed_gnu_sources.py" --vcpkg-root "$VCPKG_ROOT" --manifest "$DEPS_DIR" \
+    --downloads "${VCPKG_DOWNLOADS:-$VCPKG_ROOT/downloads}" --overlay "$DEPS_DIR/ports" >&2 || true
+
 if [ "$only_downloads" = 1 ]; then
     echo "macos-deps: downloading the sources for $triplet (building nothing)" >&2
 else

@@ -128,6 +128,19 @@ install_args=(
 [ "$with_gl" -eq 1 ] && install_args+=(--x-feature=gl)
 [ "${UC_VCPKG_KEEP_GOING:-}" = "1" ] && install_args+=(--keep-going)
 
+# Sources from mirrors before vcpkg asks its own hosts: GNU archives from
+# other GNU mirrors, FreeType from its GitHub mirror when gitlab.freedesktop.org
+# refuses with 429 (scripts/vcpkg_seed_gnu_sources.py). vcpkg takes a file in
+# its downloads folder whose SHA512 is the port's; the helper never fails the
+# build, vcpkg then tries itself as before.
+seed_args=(--vcpkg-root "$vcpkg_root" --manifest "$manifest_dir"
+           --downloads "${VCPKG_DOWNLOADS:-$vcpkg_root/downloads}"
+           --overlay "$repo/MacOS/deps/ports" --overlay "$manifest_dir/ports")
+[ "$with_net" -eq 1 ] && seed_args+=(--feature net)
+[ "$with_chatcube" -eq 1 ] && seed_args+=(--feature chatcube)
+[ "$with_gl" -eq 1 ] && seed_args+=(--feature gl)
+python3 "$repo/scripts/vcpkg_seed_gnu_sources.py" "${seed_args[@]}" >&2 || true
+
 {
     echo "ios-bootstrap-sysroot: SDK      $sdk_path"
     echo "ios-bootstrap-sysroot: vcpkg    $vcpkg_root"

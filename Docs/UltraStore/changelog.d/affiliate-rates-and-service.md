@@ -1,5 +1,5 @@
 - **Affiliates earn 30 % on ULTRA OS software and 10 % on ULTRA OS hardware**
-  (portal 0.27.0), on every sale; everything else stays at 5 % and whatever
+  (portal 0.28.0), on every sale; everything else stays at 5 % and whatever
   its publisher adds. The 5 % come out of the store's fee as before, the rest
   out of the ULTRA OS Project's own proceeds. The rates and the publishers
   they are for are settings.

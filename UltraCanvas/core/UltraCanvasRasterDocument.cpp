@@ -13,6 +13,7 @@
 // it in its undo entry (RasterUndoEntry::textBefore), the same way it keeps
 // the pixels; structural operations carry the text with the layer objects
 // they share or replace.
+// Version: 1.8.0 - FlipSelection
 // Version: 1.7.0 - ExportToFile: the file SaveToFile writes, as a copy - the document keeps its own file
 //                  and its unsaved changes
 // Version: 1.6.2 - SaveToFile keeps a BMP's transparency when the options or the save settings ask for
@@ -29,7 +30,7 @@
 //                 the text kept in .ucraster projects)
 // Version: 1.2.0 - SaveToFile without options writes with the user's save
 //                 settings for the format (UltraCanvasFileLoader), once set
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterDocument.h"
@@ -806,6 +807,20 @@ namespace {
         }
         return out;
     }
+
+    // Takes the selected pixels in `area` off the layer, a half selected one by half.
+    void EraseSelected(UCRasterLayer& layer, const UCRasterSelection& sel, const Rect2Di& area) {
+        for (int y = area.y; y < area.y + area.height; ++y) {
+            uint8_t* row = layer.Row(y);
+            for (int x = area.x; x < area.x + area.width; ++x) {
+                const int cov = sel.Coverage(x, y);
+                if (!cov) continue;
+                uint8_t* p = row + static_cast<size_t>(x) * 4;
+                p[3] = static_cast<uint8_t>((p[3] * (255 - cov) + 127) / 255);
+                if (p[3] == 0) p[0] = p[1] = p[2] = 0;
+            }
+        }
+    }
 }
 
 std::shared_ptr<UCRasterLayer> UCRasterDocument::CopySelection(Point2Di& origin) const {
@@ -825,17 +840,38 @@ void UCRasterDocument::DeleteSelection() {
     if (!layer || layer->locked) return;
     const Rect2Di area = selection.IsActive() ? selection.GetBounds() : GetRect();
     BeginEdit(Tr("Delete"), activeLayer, area);
-    for (int y = area.y; y < area.y + area.height; ++y) {
-        uint8_t* row = layer->Row(y);
-        for (int x = area.x; x < area.x + area.width; ++x) {
-            const int cov = selection.Coverage(x, y);
-            if (!cov) continue;
-            uint8_t* p = row + static_cast<size_t>(x) * 4;
-            p[3] = static_cast<uint8_t>((p[3] * (255 - cov) + 127) / 255);
-            if (p[3] == 0) p[0] = p[1] = p[2] = 0;
+    EraseSelected(*layer, selection, area);
+    EndEdit();
+}
+
+bool UCRasterDocument::FlipSelection(bool horizontal) {
+    auto layer = GetActiveLayer();
+    if (!selection.IsActive() || !layer || layer->locked) return false;
+    Point2Di origin;
+    auto lifted = CopySelection(origin);
+    if (!lifted || !lifted->IsValid()) return false;
+    const Rect2Di b = selection.GetBounds();
+
+    std::vector<uint8_t> mask(static_cast<size_t>(width) * height, 0);
+    for (int y = 0; y < b.height; ++y) {
+        for (int x = 0; x < b.width; ++x) {
+            const int toX = horizontal ? b.width - 1 - x : x;
+            const int toY = horizontal ? y : b.height - 1 - y;
+            mask[static_cast<size_t>(b.y + toY) * width + b.x + toX] = selection.Coverage(b.x + x, b.y + y);
         }
     }
-    EndEdit();
+
+    BeginStructuralUndo(horizontal ? Tr("Flip Selection Horizontally") : Tr("Flip Selection Vertically"));
+    auto next = layer->Clone();
+    next->text.reset();   // mirrored pixels are no longer what the text draws
+    EraseSelected(*next, selection, b);
+    if (horizontal) lifted->FlipHorizontal(); else lifted->FlipVertical();
+    next->BlendFrom(*lifted, b.x, b.y);
+    layers[static_cast<size_t>(activeLayer)] = next;
+    selection.SetMask(mask);
+    InvalidateComposite(b);
+    EndStructuralUndo();
+    return true;
 }
 
 void UCRasterDocument::FillSelection(const RasterPixel& colour) {

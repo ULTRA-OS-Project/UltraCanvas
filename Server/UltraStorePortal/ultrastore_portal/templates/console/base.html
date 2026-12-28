@@ -8,7 +8,7 @@
         <div class="who px-2 pb-3 mb-2 border-bottom"><span class="small text-secondary">Developer console</span><b>{{ my_publisher.name|default:"No publisher yet" }}</b></div>
         {% with name=request.resolver_match.url_name %}
         <nav class="nav nav-pills flex-column" aria-label="Developer console">
-          <a class="nav-link{% if not app and name == 'home' %} active{% endif %}" href="{% url 'console:home' %}">All apps</a>
+          {% if not my_publisher.advertiser_only or my_publisher.state != "approved" %}<a class="nav-link{% if not app and name == 'home' and request.resolver_match.namespace == 'console' %} active{% endif %}" href="{% url 'console:home' %}">{% if my_publisher.approved %}All apps{% else %}Your account{% endif %}</a>{% endif %}
           {% if my_publisher.approved %}
             {% if my_role == "owner" or my_role == "developer" %}
             <a class="nav-link{% if name == 'app_new' %} active{% endif %}" href="{% url 'console:app_new' %}">Create an app</a>
@@ -18,6 +18,9 @@
             {% if promote_on %}<a class="nav-link{% if request.resolver_match.namespace == 'promote' or name == 'promote' %} active{% endif %}" href="{% url 'promote:home' %}">Advertising</a>{% endif %}
             {% if affiliates_on %}<a class="nav-link{% if name == 'affiliates' %} active{% endif %}" href="{% url 'console:affiliates' %}">Affiliates</a>{% endif %}
             {% if my_role == "owner" or my_role == "developer" %}<a class="nav-link{% if name == 'publisher' %} active{% endif %}" href="{% url 'console:publisher' %}">Publisher profile</a>{% endif %}
+          {% elif my_publisher.may_advertise and promote_on %}
+            <a class="nav-link{% if request.resolver_match.namespace == 'promote' %} active{% endif %}" href="{% url 'promote:home' %}">Advertising</a>
+            {% if my_publisher.state == "approved" %}<a class="nav-link{% if name == 'apply' %} active{% endif %}" href="{% url 'console:apply' %}">Become a publisher</a>{% endif %}
           {% endif %}
           {% if app and my_role == "owner" or app and my_role == "developer" %}
             <div class="sub">{{ app.name }}</div>

@@ -35,7 +35,7 @@ from ..billing import parcels, payouts, split, tax
 from ..billing.models import Payment, Payout
 from ..store.models import PublisherMember
 from ..store import constants, services
-from ..store.models import App, Package, Release, Screenshot, TermsVersion
+from ..store.models import App, Package, Publisher, Release, Screenshot, TermsVersion
 from ..store.packages import store_upload
 from .forms import (AppCreateForm, AppListingForm, IconForm, PackageEditForm, PackageForm, PublisherApplyForm, PublisherProfileForm,
                     ReleaseForm, ScreenshotForm)
@@ -72,6 +72,8 @@ def home(request):
     if membership is None:
         return redirect("console:apply")
     publisher = membership.publisher
+    if publisher.advertiser_only and publisher.state == Publisher.APPROVED and settings.PROMOTE:
+        return redirect("promote:home")   # an advertiser without a shop: its advertisements are what it has here
     if not publisher.approved:
         return render(request, "console/standing.html", {"publisher": publisher})
     if membership.role not in membership.APPS:   # Marketing, Billing, Analyst: advertising is what they are here for
@@ -94,9 +96,11 @@ def home(request):
 
 @login_required
 def apply(request):
-    if services.publisher_of(request.user):
+    known = services.publisher_of(request.user)
+    if known and not (known.advertiser_only and known.state == Publisher.APPROVED):
         return redirect("console:home")
-    form = PublisherApplyForm(request.POST or None, initial={"support_email": request.user.email})
+    # An advertiser that wants to publish as well applies with the account it has.
+    form = PublisherApplyForm(request.POST or None, instance=known, initial=None if known else {"support_email": request.user.email})
     if request.method == "POST" and form.is_valid():
         try:
             services.apply_for_publisher(request.user, form.save(commit=False))
@@ -105,7 +109,7 @@ def apply(request):
         else:
             messages.success(request, "Your application is with the store's operator. We mail you the decision.")
             return redirect("console:home")
-    return render(request, "console/apply.html", {"form": form, "terms": TermsVersion.current()})
+    return render(request, "console/apply.html", {"form": form, "terms": TermsVersion.current(), "known": known})
 
 
 @publisher_required
@@ -165,7 +169,8 @@ def accept_terms(request):
 
 @publisher_required
 def app_new(request):
-    form = AppCreateForm(request.POST or None)
+    category = request.GET.get("category", "")   # the games shop's "Publish a game" (web/take_part.py)
+    form = AppCreateForm(request.POST or None, initial={"category": category} if category in constants.CATEGORY_NAMES else None)
     if request.method == "POST" and form.is_valid():
         app = form.save(commit=False)
         app.publisher = request.publisher

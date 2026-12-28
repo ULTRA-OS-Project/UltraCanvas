@@ -1,4 +1,5 @@
 // Apps/UltraFiler/UltraFilerRemoteDrives.cpp
+// Version: 1.17.2 - ResultCode::NotInPlan is named in the log
 // Version: 1.17.1 - a full cloud storage (ResultCode::StorageFull) is named in the log
 // Version: 1.17.0 - Submit puts a change ahead of the transfers waiting (ChangeQueuePositionLocked)
 // Version: 1.16.0 - onTransferFailed (a failed upload or download, to try again); DropQueuedTransfers;
@@ -32,7 +33,7 @@
 //                   under a name of its own; CachedListing, Revalidate
 // Version: 1.9.0 - a running preview copy can be called off (CancelActivePreviewLocked)
 // Version: 1.8.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraFilerRemoteDrives.h"
 #include "UltraFilerRemoteCache.h"
@@ -270,6 +271,7 @@ RemoteFailure FailureOf(const UltraCloud::Result& r) {
         case UltraCloud::ResultCode::InvalidArgument:
         case UltraCloud::ResultCode::IoError:
         case UltraCloud::ResultCode::StorageFull:
+        case UltraCloud::ResultCode::NotInPlan:
         case UltraCloud::ResultCode::Unknown:     return RemoteFailure::Lasting;
     }
     return RemoteFailure::Lasting;
@@ -297,6 +299,8 @@ std::string DescribeResultCode(UltraCloud::ResultCode code) {
             words = "Cancelled"; break;
         case UltraCloud::ResultCode::StorageFull:
             words = "Storage full - the account has no room for the file"; break;
+        case UltraCloud::ResultCode::NotInPlan:
+            words = "Not in the plan - the account's plan does not have this"; break;
     }
     return words + " (UltraCloud code " + std::to_string(static_cast<int>(code)) + ")";
 }

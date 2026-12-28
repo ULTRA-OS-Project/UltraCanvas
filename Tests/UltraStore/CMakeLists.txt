@@ -23,6 +23,7 @@ add_executable(UltraStoreCoreTests
     test_report.cpp
     test_parcels.cpp
     test_account.cpp
+    test_promote.cpp
 )
 target_compile_features(UltraStoreCoreTests PRIVATE cxx_std_20)
 target_include_directories(UltraStoreCoreTests PRIVATE

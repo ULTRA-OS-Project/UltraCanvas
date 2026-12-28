@@ -2,7 +2,7 @@
 the affiliate, the merchant's boost, a click on an affiliate's link, the
 commission a sale earns, what was paid, and the record of a block or a ban.
 
-Version: 0.27.0 - Commission.awaits_delivery
+Version: 0.28.0 - Commission.awaits_delivery
 Version: 0.13.0 - the rest of phase 3: a ban's settlement (Commission.FORFEITED,
                   Sanction.settled_*); the self-billed credit note of a payout
                   (AffiliatePayout.document_*); paying through Skrill

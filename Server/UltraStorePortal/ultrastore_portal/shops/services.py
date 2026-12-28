@@ -1,18 +1,25 @@
 """What the shops do: the basket in the session, the checkout of several
 sellers in one payment, what follows a paid order (stock, counts, the
-delivery), reviews and quote requests, publishing a product."""
+delivery), reviews and quote requests, publishing a product - which the
+operator looks at first (publish, decide).
+
+Version: 0.3.0 - a new product waits for the operator (publish, decide, the switch)
+Version: 0.2.0 - a new product waits for the operator (publish, decide, waiting), and the switch for it
+"""
 
 from __future__ import annotations
 
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
 from ..billing import services as billing
 from ..billing.models import Order
-from ..store.services import audit
+from ..store.models import Setting
+from ..store.services import audit, notify
 from . import constants
 from .models import Basket, BasketLine, Checkout, Delivery, Product, QuoteRequest, Review
 from . import progress, selling
@@ -294,24 +301,99 @@ def problems_of(product: Product) -> list[str]:
     return out
 
 
+REVIEW_SETTING = "shops.review"
+
+
+def review_on() -> bool:
+    """Whether a new product waits for the operator before it is in the
+    shop. The operator's own switch, on the review queue; on unless it was
+    switched off."""
+    row = Setting.objects.filter(key=REVIEW_SETTING).first()
+    return row is None or row.value != "0"
+
+
+def set_review(on: bool, actor) -> None:
+    Setting.objects.update_or_create(key=REVIEW_SETTING, defaults={"value": "1" if on else "0"})
+    audit(actor, "product.review", "setting", REVIEW_SETTING, on=on)
+
+
+def waiting():
+    """The products the operator has still to look at, the longest waiting
+    first. One the operator suspended meanwhile is decided."""
+    return Product.objects.filter(submitted_at__isnull=False, app__suspended=False).select_related("app__publisher").order_by("submitted_at", "id")
+
+
 def publish(product: Product, actor) -> list[str]:
+    """The merchant's *Publish*: what the product still needs, or [] and
+    it is in the shop - or, the first time, on the operator's list and in
+    the shop as soon as they release it."""
     problems = problems_of(product)
     if problems:
         return problems
+    if product.confirmed_at is None and review_on():
+        if product.submitted_at is None:
+            product.submitted_at, product.review_message = timezone.now(), ""
+            product.save(update_fields=["submitted_at", "review_message"])
+            audit(actor, "product.submit", "app", product.app.app_id, shop=product.shop)
+        return []
+    _go_live(product, actor)
+    return []
+
+
+RELEASE, ASK = "release", "change"
+
+
+@transaction.atomic
+def decide(product: Product, actor, action: str, message: str = "", version: str = "") -> Product:
+    """The operator's decision on a product that waits. `version` is what
+    was on the page they decided from."""
+    product = Product.objects.select_for_update().select_related("app__publisher").get(pk=product.pk)
+    message = message.strip()
+    if not product.waiting:
+        raise ShopError("This one does not wait any more: its merchant took it back, or it is decided.")
+    if version != product.version:
+        raise ShopError("The merchant changed it since you opened this page. Look at it again.")
+    if action not in (RELEASE, ASK):
+        raise ShopError("Release it, or ask for a change.")
+    if action == ASK and not message:
+        raise ShopError("Say what to change: the merchant reads it.")
+    app = product.app
+    if action == RELEASE:
+        if not app.publisher.approved:
+            raise ShopError("The merchant is not in good standing.")
+        if problems := problems_of(product):
+            raise ShopError("It lacks " + ", ".join(problems) + " by now: ask for a change.")
+    product.submitted_at, product.review_message = None, message if action == ASK else ""
+    product.reviewed_by = actor if getattr(actor, "pk", None) else None
+    if action == RELEASE:
+        product.confirmed_at = timezone.now()
+    product.save(update_fields=["submitted_at", "review_message", "reviewed_by", "confirmed_at"])
+    audit(actor, f"product.{action}", "app", app.app_id, shop=product.shop, message=message)
+    page = f"{settings.BASE_URL}/console/products/{app.app_id}/"
+    if action == RELEASE:
+        _go_live(product, actor)
+        subject, text = f"{app.name} is released", f"{app.name} is in the {product.shop_name.lower()} now."
+    else:
+        subject, text = f"{app.name} needs a change", f"{app.name} is not in the {product.shop_name.lower()} yet. Change it and send it again:"
+    transaction.on_commit(lambda: notify(app.publisher, subject, "\n\n".join(filter(None, (text, message, page)))))
+    return product
+
+
+def _go_live(product: Product, actor) -> None:
     now = timezone.now()
-    product.published_at = now
-    product.save(update_fields=["published_at"])
+    product.published_at, product.submitted_at = now, None
+    product.save(update_fields=["published_at", "submitted_at"])
     app = product.app
     app.first_published = app.first_published or now
     app.last_published = now
     app.save(update_fields=["first_published", "last_published"])
     audit(actor, "product.publish", "app", app.app_id, shop=product.shop)
-    return []
 
 
 def unpublish(product: Product, actor) -> None:
-    product.published_at = None
-    product.save(update_fields=["published_at"])
+    """Out of the shop, or back from the operator's list."""
+    product.published_at = product.submitted_at = None
+    product.save(update_fields=["published_at", "submitted_at"])
     audit(actor, "product.unpublish", "app", product.app.app_id, shop=product.shop)
 
 

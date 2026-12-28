@@ -1,7 +1,7 @@
 """A purchase: the order a store or a visitor opened, and every movement of
 money on it - the sale, a subscription's renewals, refunds, a chargeback.
 
-Version: 0.27.0 - Payment.waits_for
+Version: 0.28.0 - Payment.waits_for
 Version: 0.13.0 - room for any provider's ids; recurring_end_due: a
                   recurring payment the provider still has to end
 Version: 0.12.0 - an order of the store's own cloud storage (is_storage)

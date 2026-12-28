@@ -12,7 +12,7 @@ remind`), `SHIP_REMINDER_DAYS` after the payment - later where the product
 promises a longer delivery - and every week after that. It is one mail for
 all the parcels that wait.
 
-Version: 0.27.0
+Version: 0.28.0
 """
 
 from __future__ import annotations

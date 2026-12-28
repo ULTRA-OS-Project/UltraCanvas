@@ -17,7 +17,7 @@ class Migration(migrations.Migration):
 
     dependencies = [
         ("billing", "0007_any_provider"),
-        ("shops", "0002_picture_variants"),
+        ("shops", "0004_known_products"),
     ]
 
     operations = [

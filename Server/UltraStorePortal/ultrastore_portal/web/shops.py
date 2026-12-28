@@ -5,7 +5,7 @@ seller's page (the store, the supplier, the channel, the artist, the
 author), the basket and the checkout of several sellers at once, and what a
 buyer does on a paid order: the download, the review, the return.
 
-Version: 0.27.0 - the basket's checkout carries the affiliates' links
+Version: 0.28.0 - the basket's checkout carries the affiliates' links
 Version: 0.1.0
 """
 
@@ -257,7 +257,7 @@ def play(request, shop: str, app_id: str, pk: int = 0):
 
 def seller(request, shop: str, slug: str):
     shop_or_404(shop)
-    publisher = get_object_or_404(Publisher, slug=slug, state=Publisher.APPROVED)
+    publisher = get_object_or_404(Publisher, slug=slug, state=Publisher.APPROVED, advertiser_only=False)
     products = live(shop).filter(app__publisher=publisher)
     sort = request.GET.get("sort", "new")
     kind = request.GET.get("kind", "")

@@ -29,8 +29,9 @@
 // The same questions bring a device that was away for longer than the relay
 // keeps a message what it missed (CATCHING UP, below): a round of its own,
 // begun by the device itself.
+// Version: 0.2.0 - a large file's message says where the file is stored
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -422,6 +423,7 @@ void DirectProvider::HandleHistoryAnswer(const Envelope& envelope, const JSONVal
             std::string preview;
             if (!HistoryRecordFromJson(item, asked.chat, identity_.userId, record, preview)) continue;
             record.message.providerId = providerId_;
+            record.cloud.createdMs = NowMs();
             record.message.attachment.thumbnailPath =
                 KeepHistoryPreview(record.message.senderId, record.message.attachment.remoteUrl, preview);
             records.push_back(std::move(record));
@@ -490,13 +492,17 @@ void DirectProvider::HandleHistoryRequest(const Envelope& envelope, const JSONVa
         const int64_t before = body["before"].GetInteger(0);
         const int64_t since = std::max<int64_t>(0, body["since"].GetInteger(0));
         int64_t next = 0;
-        const std::vector<HistoryRecord> page = store_.HistoryPage(chat, before > 0 ? before : INT64_MAX, since,
+        std::vector<HistoryRecord> page = store_.HistoryPage(chat, before > 0 ? before : INT64_MAX, since,
                                                                    HistoryLimit(body["limit"].GetInteger(0)), next);
         // As many as one answer holds - it is one envelope on the link.
         std::vector<JSONValue> items;
         std::vector<int64_t> places;
         std::vector<size_t> sizes;
-        for (const HistoryRecord& record : page) {
+        for (HistoryRecord& record : page) {
+            // (A large file's address goes along: it is fetched from its storage, not from here.)
+            const UltraIMAttachment& file = record.message.attachment;
+            if (file.remoteUrl.empty() || !cloudFiles_.WhereIs(record.message.senderId, file.remoteUrl, record.cloud))
+                record.cloud = StoredCloudFile();
             items.push_back(HistoryRecordToJson(record, ReadHistoryPreview(record.message.attachment.thumbnailPath)));
             places.push_back(record.place);
             sizes.push_back(UltraCanvas::JSON::Serialize(items.back()).size());

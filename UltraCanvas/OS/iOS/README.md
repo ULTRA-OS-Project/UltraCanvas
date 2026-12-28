@@ -101,6 +101,7 @@ layout on an iPhone: `Apps/ChatCube/ios/README.md`.
 | `UltraCanvas-ios-simulator-arm64` | `UltraCanvasDemo-simulator-arm64.zip` | the iOS simulator of an Apple-silicon Mac |
 | `UltraCanvas-ios-simulator-x86_64` | `UltraCanvasDemo-simulator-x86_64.zip` | the iOS simulator of an Intel Mac, which is also what a macOS virtual machine on a PC has. Built only when asked for (the *intel_simulator* box of *Run workflow*, or the variable `IOS_INTEL_SIMULATOR` = `true`), and without GL surfaces |
 | `UltraCanvas-ios-device-unsigned` | `UltraCanvasDemo-device-unsigned.zip` | an iPhone or iPad, once signed (`scripts/ios-sign-app.sh`, below) |
+| `UltraCanvas-ios-device-symbols` | `UltraCanvasDemo`, `UltraFiler`, `ChatCube`: each device program before stripping | reading a crash report: `atos -o ChatCube -arch arm64 -l <load address> <address>...`. A release build's app ships without its symbol table, as an Xcode archive does (`ultracanvas_ios_strip` in `CMakeLists.txt`); a Debug build keeps it |
 | `UltraCanvas-ios-ipa` | `UltraCanvasDemo-development.ipa`, `-adhoc.ipa`, `-appstore.ipa` - one per kind of provisioning profile the secrets hold | the devices a development or ad hoc profile lists; App Store Connect and TestFlight for `-appstore` |
 | `UltraCanvasDemo-ios-simulator` | the screenshot and logs of the run's own simulator check | reading, not running |
 

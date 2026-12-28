@@ -82,6 +82,7 @@ class Publisher(PaidTo):
 
     APPLIED, APPROVED, REJECTED, SUSPENDED = "applied", "approved", "rejected", "suspended"
     STATES = [(APPLIED, "Waiting for the operator"), (APPROVED, "Approved"), (REJECTED, "Rejected"), (SUSPENDED, "Suspended")]
+    ADVERTISING = (APPROVED, APPLIED)   # the states an advertisement of theirs may run in
 
     slug = models.CharField("publisher id", max_length=64, unique=True, validators=[SLUG_VALIDATOR],
                             help_text="The id the catalog names the publisher by. It cannot be changed later.")
@@ -95,6 +96,12 @@ class Publisher(PaidTo):
     legal_name = models.CharField(max_length=200, blank=True, help_text="The name the account is held in: yours, or the company's.")
     vat_id = models.CharField("VAT id", max_length=32, blank=True, help_text="If you have one.")
     state = models.CharField(max_length=16, choices=STATES, default=APPLIED, db_index=True)
+    # Somebody who advertises in the store and sells nothing in it
+    # (promote/direct.py): in good standing without an application, because
+    # every advertisement of theirs is confirmed one by one, and never
+    # `approved`, so that none of a publisher's pages open. Applying to
+    # publish leaves it set; being approved takes it off.
+    advertiser_only = models.BooleanField(default=False, help_text="Advertises in the store and sells nothing in it.")
     decision_message = models.TextField(blank=True)
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     decided_at = models.DateTimeField(null=True, blank=True)
@@ -115,7 +122,19 @@ class Publisher(PaidTo):
 
     @property
     def approved(self) -> bool:
-        return self.state == self.APPROVED
+        return self.state == self.APPROVED and not self.advertiser_only
+
+    @property
+    def may_advertise(self) -> bool:
+        """An advertiser without a shop, a publisher, and one whose
+        application waits; not one that was refused or is suspended."""
+        return self.state in self.ADVERTISING
+
+    @property
+    def standing(self) -> str:
+        """The state in words: an advertiser without a shop is not a
+        publisher that was approved."""
+        return "Advertiser, no shop" if self.advertiser_only and self.state == self.APPROVED else self.get_state_display()
 
     def terms_due(self) -> "TermsVersion | None":
         """The terms version in force this publisher has not accepted yet."""

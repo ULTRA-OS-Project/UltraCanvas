@@ -3,13 +3,13 @@
 {% block content %}
 <h1>Advertisements in the store</h1>
 <p class="text-secondary mt-1">Every advertisement that runs, or ran in the last twelve months: what is promoted, who pays for it, where it appears and what it is shown for. Advertisements here are chosen from what is on the page, never from who is looking.</p>
-<form method="get" class="d-flex gap-2 my-4" role="search"><input class="form-control" style="max-width:24rem" type="search" name="q" value="{{ q }}" placeholder="An app or a publisher" aria-label="Search the advertisements"><button class="btn btn-outline-secondary">Search</button></form>
+<form method="get" class="d-flex gap-2 my-4" role="search"><input class="form-control" style="max-width:24rem" type="search" name="q" value="{{ q }}" placeholder="What is advertised, or who pays" aria-label="Search the advertisements"><button class="btn btn-outline-secondary">Search</button></form>
 {% if page.object_list %}
 <div class="table-responsive"><table class="table align-middle">
   <thead><tr><th>Promoted</th><th>Paid for by</th><th>Shown</th><th>Where</th><th>Shown for</th></tr></thead>
   <tbody>
   {% for row in page %}
-  <tr><td><a href="{{ row.app.get_absolute_url }}"><b>{{ row.app.name }}</b></a></td><td><a href="{{ row.publisher.get_absolute_url }}">{{ row.publisher.name }}</a></td>
+  <tr><td>{% if row.app %}<a href="{{ row.app.get_absolute_url }}"><b>{{ row.name }}</b></a>{% else %}<b>{{ row.name }}</b><div class="small text-secondary">{% if row.direct.confirmed %}Direct ad, leads to {{ row.direct.domain }}{% else %}The advertiser changed it since; the new one waits for the store.{% endif %}</div>{% endif %}</td><td>{% if row.publisher.approved %}<a href="{{ row.publisher.get_absolute_url }}">{{ row.publisher.name }}</a>{% else %}{{ row.publisher.name }}{% endif %}</td>
     <td>{{ row.first|date:"j M Y" }} - {% if row.running %}<span class="badge bg-success-subtle text-success-emphasis">runs now</span>{% else %}{{ row.last|date:"j M Y" }}{% endif %}</td>
     <td>{% for place in row.places %}<div class="small">{{ place.area_name }}: {{ place.name|lower }}</div>{% endfor %}</td><td class="small">{{ row.shown_for }}</td></tr>
   {% endfor %}

@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ("store", "0009_payout_words"),
+        ("store", "0010_advertiser_only"),
     ]
 
     operations = [

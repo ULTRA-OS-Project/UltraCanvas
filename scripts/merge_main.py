@@ -37,7 +37,8 @@ already in progress) and then, for every conflicted file:
     only those conflicts in it;
   * the version in a Python package's pyproject.toml, raised by both - this
     branch's when it is above main's. When it is not, a person gives it the
-    next number, because the documents that name it have to follow;
+    next number, because the documents that name it have to follow; the same
+    number on both sides, which git does not see as a conflict, is named;
   * English catalogue - scripts/extract_ui_strings.py rebuilds it, once no
     source file is conflicted any more;
   * translated catalogue - merged key by key from the three versions (a key
@@ -433,6 +434,22 @@ def resolve_package(path, report):
     return True
 
 
+def same_package_versions():
+    """The packages both sides of the merge in progress raised to one and the
+    same version - which git merges without a word. Returns the notes."""
+    base = git("merge-base", "HEAD", "MERGE_HEAD", check=False).stdout.strip()
+    notes = []
+    for path in git("ls-files", "--", "*pyproject.toml").stdout.splitlines():
+        found = []
+        for ref in (base, "HEAD", "MERGE_HEAD"):
+            r = git("show", f"{ref}:{path}", check=False)
+            found.append(package_version(r.stdout) if r.returncode == 0 else None)
+        if None not in found and found[1][1] == found[2][1] != found[0][1]:
+            notes.append(f"  {path}: both sides are {found[1][0].group(2)} - give this branch's work the next number, "
+                         "in the documents that name it too")
+    return notes
+
+
 def rebuild_english(paths, report):
     script = os.path.join(HERE, "extract_ui_strings.py")
     r = subprocess.run([sys.executable, script], capture_output=True, text=True)
@@ -701,6 +718,7 @@ def main():
     notes += dedupe_catalogues()
     # And so are migrations of both sides that follow the same one.
     notes += renumber_migrations("MERGE_HEAD")
+    notes += same_package_versions()
     labels = (("generated", "generated file(s), main's copy taken"),
               ("history", "header histor(ies) - both sides' Version entries kept"),
               ("english", "English catalogue(s) rebuilt from the sources"),

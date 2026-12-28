@@ -247,7 +247,7 @@ class ApiTests(ParcelCase):
     def test_goods_sold_before_have_a_delivery_to_mark(self):
         delivery = self.sold()
         Delivery.objects.all().delete()
-        module = MigrationExecutor(connection).loader.get_migration("shops", "0003_parcel_progress")
+        module = MigrationExecutor(connection).loader.get_migration("shops", "0005_parcel_progress")
         fill = next(op for op in module.operations if hasattr(op, "code")).code
         from django.apps import apps
         fill(apps, None)

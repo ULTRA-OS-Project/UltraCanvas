@@ -15,6 +15,10 @@
 // A link is asked for with the account's token and followed WITHOUT it: the
 // token is the account's and not the object storage's to see.
 //
+//   hand over  a word for a stored file (/v1/storage/share), with which another
+//              application, whose person has no account, asks for the link
+//              (/v1/storage/shared). ChatCube sends its large files this way.
+//
 // The sign-in is the account's own page in the browser (OpenID Connect with
 // PKCE, https://account.ultraos.eu) as the public client "ultraaccount", so
 // there is no secret in the application and no sign-in service in between.
@@ -24,8 +28,9 @@
 // Another installation, a developer's machine: ULTRACLOUD_ULTRAOS_ACCOUNT_URL
 // and ULTRACLOUD_ULTRAOS_STORE_URL in the environment (both the same address
 // when the account has no host of its own).
+// Version: 0.2.0 - HandOver, TakeBack, FetchHandedOver
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -33,7 +38,8 @@
 
 namespace UltraCloud {
 
-class UltraOsProvider : public OAuthProviderBase, public IStorageUsageProvider {
+class UltraOsProvider : public OAuthProviderBase, public IStorageUsageProvider,
+                        public IHandOverProvider {
 public:
     static constexpr const char* kAccountUrl = "https://account.ultraos.eu";
     static constexpr const char* kStoreUrl   = "https://store.ultraos.eu";
@@ -71,8 +77,14 @@ public:
     Result CreateShareLink(const Account& account, const Credentials& credentials,
                            const std::string& remotePath,
                            const ShareLinkOptions& options, ShareLink& out) override;
-    // What the account keeps, its limit, and the page to get more
-    // (StorageUsage::moreUrl).
+    Result HandOver(const Account& account, const Credentials& credentials,
+                    const std::string& remotePath, std::string& word) override;
+    Result TakeBack(const Account& account, const Credentials& credentials,
+                    const std::string& remotePath) override;
+    Result FetchHandedOver(const std::string& word, int64_t expectedBytes,
+                           const std::string& localPath) override;
+    // What the account keeps, its limit, the page to get more
+    // (StorageUsage::moreUrl), and the largest file it may hand over.
     Result GetUsage(const Account& account, const Credentials& credentials,
                     StorageUsage& out) override;
 
