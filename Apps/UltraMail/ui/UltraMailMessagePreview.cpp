@@ -369,6 +369,9 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
     actions_ = CreateContainer("prevActions", 0, 0, 0, 0);
     actions_->layout.SetFlexRow()
                     .SetFlexGap(Theme::kInnerGap)
+                    // On a second line in a narrow pane, where the last of them
+                    // (More) was cut off in most languages.
+                    .SetFlexWrap(CSSLayout::FlexWrap::Wrap)
                     .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     if (auto s = actions_->GetContainerStyle(); true) {
         s.autoShowScrollbars = false;   // chrome row: never fabricate a scrollbar
@@ -529,7 +532,7 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
 
     date_ = Theme::MakeLine("prevDate", "", kHeaderLine, Theme::SizeSecondary(),
                             Theme::TextSecondary);
-    date_->SetElementSize(Size2Df(kDateWidth, kHeaderLine));
+    Theme::FitToLabel(date_, kDateWidth);   // as wide as the language writes a date and time
     date_->SetAlignment(TextAlignment::Right);
     header->AddChild(date_);
     date_->layoutItem.SetFlexShrink(0);

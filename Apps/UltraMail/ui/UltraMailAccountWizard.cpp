@@ -248,7 +248,7 @@ void AccountWizard::Show(UltraCanvasWindowBase* parent,
     extra->header = Theme::FitDialogHeader(header, kFormWidth);
     // Beside its button, the guide's line may need two.
     extra->guide = Theme::FitWrapped(guideLabel, kFormWidth - Theme::kInnerGap
-                                     - std::max(90.0f, Theme::NaturalWidth(*guideBtn)), Theme::kControlHeight);
+                                     - std::max(90.0f, Theme::NaturalWidth(*guideBtn)), Theme::kControlHeight, /*inRow=*/true);
     guideRow->SetElementSize(Size2Df(0, Theme::kControlHeight + extra->guide));
     fitWindow();
     content->layoutItem.SetFlexGrow(1);

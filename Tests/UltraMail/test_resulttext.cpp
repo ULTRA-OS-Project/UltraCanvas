@@ -110,6 +110,7 @@ TEST(result_text_a_reason_becomes_a_sentence) {
 
     REQUIRE_EQ(WithoutFullStop("The mail server did not respond in time."),
                std::string("The mail server did not respond in time"));
+    REQUIRE_EQ(Quoted("plan.pdf"), std::string("\"plan.pdf\""));
     REQUIRE_EQ(WithoutFullStop("the server did not send it"), std::string("the server did not send it"));
     REQUIRE_EQ(WithoutFullStop("\xE9\x82\xAE\xE3\x80\x82"), std::string("\xE9\x82\xAE"));
 }

@@ -68,6 +68,10 @@ std::string AsSentence(const std::string& text) {
     return UltraCanvas::LocalisationDetail::Substitute(TrC("sentence", "{0}."), { UpperFirst(text) });
 }
 
+std::string Quoted(const std::string& text) {
+    return TrF("\"{0}\"", text);
+}
+
 std::string WithoutFullStop(std::string text) {
     for (std::string_view end : { ".", "\xE3\x80\x82", "\xE0\xA5\xA4" })
         if (text.size() >= end.size() && text.compare(text.size() - end.size(), end.size(), end) == 0) {
@@ -114,9 +118,9 @@ std::string FriendlyMessage(const UltraNetResult& result, const std::string& ser
                         : UpperFirst(TrF("The security certificate of {0} has expired, so the "
                               "connection was not trusted.", server));
         case UltraNetResultCode::TlsPublicKeyMismatch:
-            return mail ? Tr("The mail server did not present the security key it was trusted "
-                             "with, so the connection was not trusted.")
-                        : UpperFirst(TrF("{0} did not present the security key it was trusted with, so the "
+            return mail ? Tr("The mail server did not present the security key that was trusted "
+                             "before, so the connection was not trusted.")
+                        : UpperFirst(TrF("{0} did not present the security key that was trusted before, so the "
                               "connection was not trusted.", server));
         case UltraNetResultCode::AuthenticationRequired:
             return mail ? Tr("The mail server asked for a sign-in. Add the password for "

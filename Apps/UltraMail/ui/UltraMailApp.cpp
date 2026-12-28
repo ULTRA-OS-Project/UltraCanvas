@@ -1224,7 +1224,7 @@ void UltraMailApp::ShowMessageLinks(const std::vector<MessageLink>& links) {
         std::string href = links[i].href;
         if (href.size() > 90) href = href.substr(0, 87) + "...";
         if (!list.empty()) list += "\n";
-        list += (text.empty() ? Tr("(no text)") : "\"" + text + "\"") + "  \xE2\x86\x92  " + href;
+        list += (text.empty() ? Tr("(no text)") : Quoted(text)) + "  \xE2\x86\x92  " + href;
     }
     if (links.size() > shown)
         list += "\n" + TrN("… and {n} more", "… and {n} more", static_cast<int64_t>(links.size() - shown));
@@ -4737,7 +4737,7 @@ void UltraMailApp::SaveAttachment(const Attachment& attachment) {
     const std::string suggested =
         AttachmentCache::SanitizeFilename(attachment.filename, attachment.mediaType);
     const std::string name = attachment.filename.empty() ? Tr("The attachment")
-                                                         : "\"" + attachment.filename + "\"";
+                                                         : Quoted(attachment.filename);
 
     // Let the user choose where it goes, through the framework's file dialog.
     UltraCanvas::FileDialogOptions opts;

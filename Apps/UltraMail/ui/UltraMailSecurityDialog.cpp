@@ -268,7 +268,7 @@ void SecurityDialog::Show(UltraCanvasWindowBase* parent, Options options) {
     const float formWidth = width - 2 * kPadding;
     float more = Theme::FitDialogHeader(header, formWidth) + Theme::FitWrapped(intro, formWidth, 36.0f);
     for (const auto& [row, note] : wrapped) {
-        const float lines = Theme::FitWrapped(note, formWidth - captionWidth - Theme::kInnerGap, Theme::kControlHeight);
+        const float lines = Theme::FitWrapped(note, formWidth - captionWidth - Theme::kInnerGap, Theme::kControlHeight, /*inRow=*/true);
         row->SetElementSize(Size2Df(0, Theme::kControlHeight + lines));
         more += lines;
     }

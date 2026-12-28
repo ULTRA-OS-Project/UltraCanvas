@@ -50,7 +50,7 @@ std::string ICloudSetupGuide() {
     const DiscoveryResult icloud = AutoDiscovery::FromPresets("someone@icloud.com");
     auto security = [](MailSecurity s) {
         return s == MailSecurity::SslTls ? std::string("SSL/TLS")
-             : s == MailSecurity::StartTls ? std::string("STARTTLS") : TrC("connection security", "none");
+             : s == MailSecurity::StartTls ? std::string("STARTTLS") : TrC("connection security", "no encryption");
     };
     const std::string incoming = TrF("{0}, port {1}, {2}", "**" + icloud.imap.host + "**",
         "**" + std::to_string(icloud.imap.port) + "**", security(icloud.imap.security));
@@ -84,7 +84,7 @@ std::string ICloudSetupGuide() {
         "- " + Tr("Changing your Apple Account password revokes every app-specific "
                   "password: create a new one.") + "\n"
         "- " + Tr("Check that iCloud Mail is turned on.") + "\n"
-        "- " + Tr("With an own domain, the username must be your @icloud.com address.") + "\n";
+        "- " + Tr("With a domain of your own, the username must be your @icloud.com address.") + "\n";
 }
 
 bool OffersICloudSetupGuide(const std::string& email) {

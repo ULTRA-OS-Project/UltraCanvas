@@ -782,15 +782,17 @@ inline float NaturalWidth(UltraCanvas::UltraCanvasUIElement& element) {
 
 // A wrapped text as tall as its lines at `width`, and never under `minHeight`
 // (what the English text takes). Returns how much more it got: the dialog
-// around it grows by that. Call it once the label is in its window.
+// around it grows by that. `inRow`: it shares a row, whose free width it takes.
+// Call it once the label is in its window.
 inline float FitWrapped(const std::shared_ptr<UltraCanvas::UltraCanvasLabel>& label, float width,
-                        float minHeight) {
+                        float minHeight, bool inRow = false) {
     if (!label || width <= 0.0f) return 0.0f;
     const float lines = label->GetText().empty() ? 0.0f
         : std::ceil(label->MeasureOwnContent(width, UltraCanvas::CSSLayout::LayoutContext{}).height);
     const float height = std::max(minHeight, lines);
-    label->SetElementSize(UltraCanvas::Size2Df(0, height));
-    label->layoutItem.SetFlexShrink(0);
+    // The height alone: a width of 0 would be one, and hide the text.
+    label->SetElementSize(label->size.width, UltraCanvas::CSSLayout::Dimension::Px(height));
+    label->layoutItem.SetFlexShrink(inRow ? 1.0f : 0.0f);
     return height - minHeight;
 }
 
@@ -862,8 +864,8 @@ inline float FitDialogHeader(const std::shared_ptr<UltraCanvas::UltraCanvasConta
     if (!line) return 0.0f;
     const float given = line->size.height.value;
     const float more = FitWrapped(line, width - kDialogTile - kDialogTileGap, given);
-    header->SetElementSize(UltraCanvas::Size2Df(
-        0, std::max(kDialogTile, kDialogTitleHeight + 2.0f + given + more)));
+    header->SetElementSize(header->size.width, UltraCanvas::CSSLayout::Dimension::Px(
+        std::max(kDialogTile, kDialogTitleHeight + 2.0f + given + more)));
     return std::max(0.0f, more - std::max(0.0f, kDialogTile - kDialogTitleHeight - 2.0f - given));
 }
 

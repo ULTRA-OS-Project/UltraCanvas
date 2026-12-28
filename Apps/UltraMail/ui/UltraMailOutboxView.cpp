@@ -22,6 +22,9 @@ namespace UltraMail {
 
 namespace {
 
+constexpr int kTriesColumn = 3, kStatusColumn = 4;
+constexpr int kTriesWidth = 44, kStatusWidth = 220;
+
 std::string Join(const std::vector<std::string>& v) {
     std::string out;
     for (size_t i = 0; i < v.size(); ++i) out += (i ? ", " : "") + v[i];
@@ -62,8 +65,8 @@ std::shared_ptr<UltraCanvasContainer> OutboxView::Build() {
         ListColumnDef(Tr("To"), 150),
         ListColumnDef(Tr("Subject"), 170),
         ListColumnDef(Tr("From"), 140),
-        ListColumnDef(Tr("Tries"), 44, TextAlignment::Right),
-        ListColumnDef(Tr("Status"), 220),
+        ListColumnDef(Tr("Tries"), kTriesWidth, TextAlignment::Right),
+        ListColumnDef(Tr("Status"), kStatusWidth),
     });
     list_ = std::make_shared<UltraCanvasListView>("outboxList");
     list_->SetModel(model_);
@@ -191,9 +194,12 @@ void OutboxView::SetItems(const std::vector<OutboxItem>& items, bool sending,
     list_->RequestRedraw();
 
     // "Tries" is a short word in English only.
-    constexpr int kTriesColumn = 3;
-    if (IRenderContext* ctx = list_->GetRenderContext(); ctx && !list_->ColumnsUserAdjusted())
-        list_->SetColumnWidth(kTriesColumn, std::max(44, list_->MeasureHeaderWidth(ctx, kTriesColumn)));
+    if (IRenderContext* ctx = list_->GetRenderContext(); ctx && !list_->ColumnsUserAdjusted()) {
+        const int tries = std::max(kTriesWidth, list_->MeasureHeaderWidth(ctx, kTriesColumn));
+        list_->SetColumnWidth(kTriesColumn, tries);
+        // Out of the last column, so the list needs no scrollbar for it.
+        list_->SetColumnWidth(kStatusColumn, std::max(kStatusWidth / 2, kStatusWidth - (tries - kTriesWidth)));
+    }
 
     UpdateSummary();
     UpdateButtons();

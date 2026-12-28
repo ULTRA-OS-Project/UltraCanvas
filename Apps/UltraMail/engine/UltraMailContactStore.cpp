@@ -16,6 +16,7 @@
 namespace UltraMail {
 
 using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace {
 
@@ -434,14 +435,14 @@ UltraDbResult ContactStore::AddGroup(const std::string& name) {
                               ContactSection::Services, ContactSection::Other })
         if (LowerAscii(DisplayName(s)) == lower)
             return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                        "\"" + DisplayName(s) + "\" is already a section");
+                                        TrF("\"{0}\" is already a section", DisplayName(s)));
     UltraDbResultSet rs;
     UltraDbResult q = UltraDb_Query(connection_,
         "SELECT 1 FROM contact_groups WHERE LOWER(name) = LOWER(?)", { name }, rs);
     if (!q) return q;
     if (!rs.Empty())
         return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
-                                    "a group called \"" + name + "\" already exists");
+                                    TrF("a group called \"{0}\" already exists", name));
     return UltraDb_Exec(connection_,
         "INSERT INTO contact_groups(name, created_at) VALUES(?, datetime('now'))", { name });
 }
