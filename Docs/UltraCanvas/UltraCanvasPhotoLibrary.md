@@ -3,10 +3,12 @@
 <!-- doc-check: void ShowPhotos(const std::vector<PhotoLibraryItem>& photos); -->
 <!-- doc-check: void ShowTile(const std::string& id, const std::string& path); -->
 <!-- doc-check: void ShowPhoto(const std::string& path); -->
+<!-- doc-check: std::vector<PhotoLibraryItem> selected; void Say(const std::string& text); -->
 <!-- doc-check: std::unique_ptr<UltraCanvasPhotoLibrary> library; PhotoLibraryItem item; std::string cache; -->
 
-The photos and videos of the device, read only: what the phone's own gallery
-shows, newest first, after the permission the platform asks for. An app does
+The photos and videos of the device: what the phone's own gallery shows,
+newest first, after the permission the platform asks for, and what a user does
+with them there - share, delete, mark as a favourite. An app does
 not search a phone's storage itself - it may not - and it does not have to:
 the system keeps the list, the dates, the favourites and small pictures.
 
@@ -74,6 +76,37 @@ library->RequestThumbnail(item, 256, cache + "/" + item.id + ".jpg",
                           [&](bool made) { if (made) ShowTile(item.id, cache + "/" + item.id + ".jpg"); });
 library->RequestFile(item, cache, ShowPhoto);
 ```
+
+## Sharing, deleting, favourites
+
+`Perform(action, items, done)` does one thing with several photos and videos;
+`CanPerform(action)` says whether it can be done here, so that an app shows no
+button for what would not work.
+
+| `PhotoLibraryAction` | On Android |
+|---|---|
+| `Share` | the share sheet; the user picks the app, which may read these items and no others |
+| `Trash` | Android 11 on: into the gallery's trash, where the system keeps them for some weeks |
+| `Favourite`, `Unfavourite` | Android 11 on: the gallery's own mark |
+
+Android itself asks the user before everything but `Share`, so an app need not
+ask as well, and needs no permission to write. On desktops none of it is there
+yet.
+
+```cpp
+if (library->CanPerform(PhotoLibraryAction::Trash))
+    library->Perform(PhotoLibraryAction::Trash, selected, [&](PhotoLibraryResult result) {
+        if (result == PhotoLibraryResult::Failed) Say("That did not work.");
+        if (result == PhotoLibraryResult::Done) library->ListItems(ShowPhotos);
+    });
+```
+
+| `PhotoLibraryResult` | |
+|---|---|
+| `Done` | done; for `Share`, the sheet is on the screen - what is picked there is not told |
+| `Cancelled` | the user said no to the system's question |
+| `TooMany` | more than `MostPhotoLibraryItems(action)`: 500 to share, 2000 for the others |
+| `Failed` | it could not be done |
 
 A `PhotoLibraryItem` has its `id` (stable while the photo exists; a path on a
 desktop), `isVideo`, `takenAt` and `modifiedAt` (seconds since 1970),

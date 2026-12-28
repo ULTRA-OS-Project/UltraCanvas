@@ -1,7 +1,8 @@
 // UltraCloud/providers/UltraCloudUltraOs.cpp
+// Version: 0.2.1 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.2.0 - HandOver, TakeBack, FetchHandedOver
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudUltraOs.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -91,7 +92,7 @@ UltraNetOAuth2Config UltraOsProvider::OAuthConfig(const OAuthApp& app) const {
 
 Result UltraOsProvider::Ask(const Credentials& credentials, const std::string& endpoint,
                             const std::string& jsonBody, UltraNetResponse& response,
-                            const std::string& what) {
+                            const LocalisedText& what) {
     UltraNetHttpRequest req;
     req.url = storeUrl_ + "/v1/storage/" + endpoint;
     req.method = UltraNetHttpMethod::Post;
@@ -106,10 +107,11 @@ Result UltraOsProvider::Verify(const Account& account, const Credentials& creden
     req.url = storeUrl_ + "/v1/storage";
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    Result r = FromHttp(net, resp, "sign in to the ULTRA OS Cloud");
+    Result r = FromHttp(net, resp, TrBoth("sign in to {0}", LocalisedText("the ULTRA OS Cloud", "ULTRA OS Cloud")));
     if (!r) return r;
     if (!ParseJson(BodyText(resp))["connected"].GetBoolean(false))
-        return Result::Error(ResultCode::Unsupported, "there is no cloud storage at " + storeUrl_ + " yet");
+        return Result::Error(ResultCode::Unsupported,
+                             TrBoth("there is no cloud storage at {0} yet", storeUrl_));
     std::vector<Entry> top;
     return List(account, credentials, "/", top);   // the token may ask for the files
 }
@@ -120,7 +122,7 @@ Result UltraOsProvider::AccountInfo(const Account&, const Credentials& credentia
     req.url = accountUrl_ + "/oauth/userinfo";
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    Result r = FromHttp(net, resp, "read the account");
+    Result r = FromHttp(net, resp, TrBoth("read the account"));
     if (!r) return r;
     const JSONValue v = ParseJson(BodyText(resp));
     username = v["email"].GetString();
@@ -135,7 +137,7 @@ Result UltraOsProvider::GetUsage(const Account&, const Credentials& credentials,
     req.url = storeUrl_ + "/v1/storage";
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    Result r = FromHttp(net, resp, "read the storage used");
+    Result r = FromHttp(net, resp, TrBoth("read the storage used"));
     if (!r) return r;
     const JSONValue v = ParseJson(BodyText(resp));
     out.usedBytes = v["used_bytes"].GetInteger(StorageUsage::kUnknown);
@@ -143,7 +145,8 @@ Result UltraOsProvider::GetUsage(const Account&, const Credentials& credentials,
     out.moreUrl = v["url"].GetString();
     out.handOverBytes = v["chatcube"]["file_bytes"].GetInteger(0);
     if (out.usedBytes < 0)
-        return Result::Error(ResultCode::Unsupported, "the store does not say how much is used");
+        return Result::Error(ResultCode::Unsupported, LocalisedText("the store does not say how much is used",
+                                           Tr("the server does not say how much is used")));
     return Result::Ok();
 }
 
@@ -155,11 +158,12 @@ Result UltraOsProvider::List(const Account&, const Credentials& credentials,
     body.Set("path", folder);
     for (int page = 1;; ++page) {
         UltraNetResponse resp;
-        Result r = Ask(credentials, "list", ToJson(body), resp, "list " + folder);
+        Result r = Ask(credentials, "list", ToJson(body), resp, TrBoth("list {0}", folder));
         if (!r) return r;
         const JSONValue v = ParseJson(BodyText(resp));
         if (!v["folder"].GetBoolean(true))
-            return Result::Error(ResultCode::InvalidArgument, "list " + folder + ": this is a file");
+            return Result::Error(ResultCode::InvalidArgument,
+                                 Failed(TrBoth("list {0}", folder), TrBoth("this is a file")));
         const JSONValue& items = v["items"];
         for (std::size_t i = 0; i < items.GetSize(); ++i) {
             Entry e;
@@ -186,14 +190,14 @@ Result UltraOsProvider::List(const Account&, const Credentials& credentials,
 Result UltraOsProvider::MakeDirectory(const Account&, const Credentials& credentials,
                                       const std::string& path) {
     UltraNetResponse resp;   // one that is there already is the answer too
-    return Ask(credentials, "folder", PathBody(path), resp, "create folder " + path);
+    return Ask(credentials, "folder", PathBody(path), resp, TrBoth("create folder {0}", path));
 }
 
 Result UltraOsProvider::Upload(const Account&, const Credentials& credentials,
                                const std::string& localPath, const std::string& remotePath) {
     const int64_t total = FileSize(localPath);
-    if (total < 0) return Result::Error(ResultCode::IoError, "cannot read " + localPath);
-    const std::string what = "upload " + remotePath;
+    if (total < 0) return Result::Error(ResultCode::IoError, TrBoth("cannot read {0}", localPath));
+    const LocalisedText what = TrBoth("upload {0}", remotePath);
 
     JSONValue body = JSONValue::MakeObject();
     body.Set("path", NormalizePath(remotePath));
@@ -210,7 +214,7 @@ Result UltraOsProvider::Upload(const Account&, const Credentials& credentials,
     const JSONValue link = ParseJson(BodyText(asked));
     const std::string upload = link["upload"].GetString();
     if (upload.empty() || !LinkIsGood(link, storeUrl_))
-        return Result::Error(ResultCode::Server, what + ": no link in the answer");
+        return Result::Error(ResultCode::Server, Failed(what, TrBoth("no link in the answer")));
     JSONValue which = JSONValue::MakeObject();
     which.Set("upload", upload);
 
@@ -250,13 +254,13 @@ Result UltraOsProvider::Upload(const Account&, const Credentials& credentials,
 
 Result UltraOsProvider::Download(const Account&, const Credentials& credentials,
                                  const std::string& remotePath, const std::string& localPath) {
-    const std::string what = "download " + remotePath;
+    const LocalisedText what = TrBoth("download {0}", remotePath);
     UltraNetResponse asked;
     Result r = Ask(credentials, "download", PathBody(remotePath), asked, what);
     if (!r) return r;
     const JSONValue link = ParseJson(BodyText(asked));
     if (!LinkIsGood(link, storeUrl_))
-        return Result::Error(ResultCode::Server, what + ": no link in the answer");
+        return Result::Error(ResultCode::Server, Failed(what, TrBoth("no link in the answer")));
     r = DownloadToFile(Credentials{}, RequestOf(link), localPath, what);   // without the account's token
     if (!r && r.code == ResultCode::AuthFailed) r.code = ResultCode::Server;
     if (r) GiveFileDates(localPath, ParseRfc3339(link["modified"].GetString()), 0);
@@ -332,24 +336,25 @@ Result UltraOsProvider::FetchHandedOver(const std::string& word, int64_t expecte
 Result UltraOsProvider::Delete(const Account&, const Credentials& credentials,
                                const std::string& path, bool) {
     UltraNetResponse resp;
-    return Ask(credentials, "delete", PathBody(path), resp, "delete " + path);
+    return Ask(credentials, "delete", PathBody(path), resp, TrBoth("delete {0}", path));
 }
 
 Result UltraOsProvider::Rename(const Account&, const Credentials& credentials,
                                const std::string& path, const std::string& newName) {
     if (newName.empty() || newName.find('/') != std::string::npos)
-        return Result::Error(ResultCode::InvalidArgument, "not a name: " + newName);
+        return Result::Error(ResultCode::InvalidArgument, TrBoth("not a name: {0}", newName));
     const std::string from = NormalizePath(path);
     JSONValue body = JSONValue::MakeObject();
     body.Set("from", from);
     body.Set("to", Joined(Parent(from), newName));
     UltraNetResponse resp;
-    return Ask(credentials, "move", ToJson(body), resp, "rename " + path);
+    return Ask(credentials, "move", ToJson(body), resp, TrBoth("rename {0}", path));
 }
 
 Result UltraOsProvider::CreateShareLink(const Account&, const Credentials&, const std::string&,
                                         const ShareLinkOptions&, ShareLink&) {
-    return Result::Error(ResultCode::Unsupported, "the ULTRA OS Cloud has no links to share yet");
+    return Result::Error(ResultCode::Unsupported, LocalisedText("the ULTRA OS Cloud has no links to share yet",
+                                       TrF("{0} has no links to share", "ULTRA OS Cloud")));
 }
 
 } // namespace UltraCloud

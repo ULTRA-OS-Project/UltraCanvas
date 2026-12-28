@@ -81,6 +81,7 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.58.0 - FitScanButton: the search field's button gives way to the text typed beside it
 // Version: 1.57.0 - the History keeps what is on a drive that is not connected and leaves it out
 //                  until the drive is back (ReadHistory; HistoryReason::ViewOpened went)
 // Version: 1.56.0 - ReadPins: which pins are there is read behind the window; one whose drive is
@@ -839,7 +840,12 @@ private:
     // the two captions as well and the Preview button's text - the search
     // field and the button itself stay.
     void FitCommandBar();
-    // Defers UpdateScanButton() off the layout pass that changed the answer.
+    // What the search field's button shows: its words while they and all of
+    // what was typed fit the field, then an icon, and nothing where even that
+    // would leave no readable field.
+    enum class ScanButtonForm { Words, Icon, Hidden };
+    ScanButtonForm FitScanButton(const std::string& words) const;
+    // Defers UpdateScanButton() off the layout pass that changed the width.
     void ApplyScanButtonFit();
     // The search field's in-field button: "Scan sub folder" while there is
     // something to search for, "Stop" while a scan runs.
@@ -1958,11 +1964,8 @@ private:
     std::string searchStatus;              // what the status bar says about it
     bool searchResultsShown = false;       // first batch already on display
     bool scanButtonStops = false;          // the in-field button reads "Stop"
-    // Whether the search box is still wide enough for the button and a
-    // readable field both. Answered by the box itself as the layout engine
-    // sizes it; false hides the button however much there is to search for.
-    bool scanButtonFits = true;
-    // Applies scanButtonFits on the next turn of the event loop - the layout
+    ScanButtonForm scanButtonForm = ScanButtonForm::Words;   // what it shows now
+    // Fits the button on the next turn of the event loop - the layout
     // pass that decides it must not also mutate it.
     TimerId scanFitTimer = InvalidTimerId;
     // Workers of cancelled scans, waiting to be joined (ReapSearchWorkers).

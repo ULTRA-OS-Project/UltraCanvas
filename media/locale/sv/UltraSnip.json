@@ -68,7 +68,6 @@
   "Save the recording as": "Spara inspelningen som",
   "saved": "sparad",
   "Saved as {0}": "Sparad som {0}",
-  "Screen {0}: {1} × {2} px (key {0})": "Skärm {0}: {1} × {2} px (tangent {0})",
   "Scroll to zoom, drag to move, double-click to fit": "Rulla för att zooma, dra för att flytta, dubbelklicka för att anpassa",
   "Settings for .{0}": "Inställningar för .{0}",
   "settings page|Saving": "Spara",
@@ -130,6 +129,7 @@
   "Window: the window you click": "Fönster: fönstret som du klickar på",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "Med båda avstängda visas ett skärmklipp bara i fönstret, där Spara som och Kopiera gör resten. Spara som erbjuder alltid alla typer och valfri mapp, oavsett vad som är inställt här.",
   "Write every picture to the folder below": "Skriv varje bild till mappen nedan",
+  "{0} (key {1})": "{0} (tangent {1})",
   "{0} recorded": "{0} inspelat",
   "{0} × {1} px": "{0} × {1} px"
 }

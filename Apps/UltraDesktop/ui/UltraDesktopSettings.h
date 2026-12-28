@@ -5,6 +5,11 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.44.0 - ShippedWallpapers, WallpaperFile: a picture that came with ULTRA OS is kept by its name
+// Version: 0.43.0 - IsToDoBoard
+// Version: 0.42.0 - ClockSettings: the toolbar clock's design, seconds, 12 or 24 hours, the date and the
+//                  name of the day, in place of clockStyle (an older file's is taken over); a clock
+//                  card has the framework's designs (GaugeClockDesign), with or without the seconds
 // Version: 0.41.0 - widget kind "radio" (DesktopWidget::station, stationName, stationId, country, language,
 //                  search, volume)
 // Version: 0.40.0 - WidgetSettings::firstBoard, LayOutFirstBoard, UsualHeight, kCardGrid, kCardWidth; a weather card's
@@ -183,12 +188,38 @@ struct DesktopWidget {
     // "europe-globe", "europe-closeup", "india" or "asia"; co2: "history"
     // (every year since 1880) or "recent" (the last years with the seasons);
     // news: "short" (headlines of at most two lines), "full" (the whole
-    // headline) or "summary" (with the text under it); clock: the design,
-    // "classic", "station", "minimal", "roman", "digital" or "rings"; "" for
-    // every other kind.
+    // headline) or "summary" (with the text under it); clock: the design, one
+    // of the framework's (GetGaugeClockDesignId: "classic", "station" ...);
+    // "" for every other kind.
     std::string display;
+    // clock: whether it shows the seconds.
+    bool seconds = true;
 
     bool IsPlaced() const { return x >= 0 && y >= 0; }
+};
+
+// The toolbar's clock, set up in its window (UltraDesktopClockSettings.h).
+struct ClockSettings {
+    // The framework's design by its id (GetGaugeClockDesignId): "classic",
+    // "station", "daynight", "figures" ...
+    std::string design = "classic";
+    bool seconds = true;
+    std::string hours = "region";      // "region" (as it writes a time), "24" or "12"
+    // The date under or beside the clock: "none", "short" (28 Dec), "numbers"
+    // (28/12) or "year" (28/12/2026), each as the region writes it; and the
+    // name of the day over it: "none", "short" (Mo) or "long" (Monday).
+    std::string date = "short";
+    std::string weekday = "none";
+
+    static bool IsDesign(const std::string& design);
+    static bool IsHours(const std::string& hours);
+    static bool IsDate(const std::string& date);
+    static bool IsWeekday(const std::string& weekday);
+    // What the five types a settings file before 0.42.0 names (clockStyle:
+    // "analog-date", "analog", "digital-date", "digital", "digital-seconds")
+    // are here; the defaults for anything else.
+    static ClockSettings FromStyle(const std::string& style);
+    bool operator==(const ClockSettings& other) const = default;
 };
 
 // The widgets: the weather beside the clock on the bars, and the widget
@@ -327,6 +358,12 @@ struct DesktopLayoutChoice {
 // DesktopLayoutChoice::label in the person's language, for showing.
 std::string DesktopLayoutLabel(const DesktopLayoutChoice& choice);
 
+// A wallpaper that ships with ULTRA OS (DesktopSettings::ShippedWallpapers).
+struct ShippedWallpaper {
+    const char* name;       // "ULTRA OS A": shown as it is, and the value of DesktopSettings::wallpaper
+    const char* thumbnail;  // a JPEG of it under the resources, which every build can read
+};
+
 struct DesktopSettings {
     // How the desktop is arranged:
     //   "bars"  - the taskbar on an edge (taskbarEdge) and the right bar with
@@ -337,7 +374,7 @@ struct DesktopSettings {
     //   "panel" - everything in one panel on the left, with words: the
     //             running applications as rows with their titles, the main
     //             services with their values.
-    // Chosen in UOS-Settings > Desktop and on the desktop's right-click menu.
+    // Chosen in UOS-Settings (Desktop) and on the desktop's right-click menu.
     std::string layout = "bars";
     static bool IsLayout(const std::string& layout);
     // The layouts in the order the settings show them.
@@ -366,7 +403,7 @@ struct DesktopSettings {
     // puts the application used last at one end of the bar - the top of an
     // upright bar or its bottom (appOrderVertical), the right end of a lying
     // one or its left (appOrderHorizontal) - and the others after it, the
-    // one used longest ago last. Chosen in UOS-Settings > Handling > Taskbar.
+    // one used longest ago last. Chosen in UOS-Settings > Desktop > Taskbar.
     std::string appOrder = "automatic";
     std::string appOrderVertical = "top";
     std::string appOrderHorizontal = "right";
@@ -381,7 +418,14 @@ struct DesktopSettings {
     // Whether the application used last comes first on a bar - its top or
     // left end - lying upright (`vertical`) or not.
     bool LastUsedFirst(bool vertical) const;
-    std::string wallpaper;              // "" = the framework's default picture
+    // "" = the default picture; the name of one that ships with ULTRA OS -
+    // kept as its name, as the folder it is in moves with the installation (an
+    // AppImage's at every start); else the path of a picture.
+    std::string wallpaper;
+    static const std::vector<ShippedWallpaper>& ShippedWallpapers();   // the default one first
+    // The file to show for a `wallpaper`: a shipped one's in this
+    // installation (its AVIF, or the JPEG where that is missing), else the path as it is.
+    static std::string WallpaperFile(const std::string& wallpaper);
     // How the background's picture meets the screen: "fill" (it covers the
     // screen, what is too much is cut off - the default), "whole" (all of it,
     // with bars where the proportions differ) or "stretch" (all of it, pulled
@@ -403,11 +447,8 @@ struct DesktopSettings {
     // A folder: the button opens that folder. "" = no RAM disc button.
     std::string ramDiscPath = kRamDiscFromFiler;
     std::string filerProgram = "UltraFiler";
-    // The clock at the foot of the right bar: "analog-date" (the face over
-    // the date, the default), "analog", "digital-date", "digital" or
-    // "digital-seconds"; chosen on the clock's right-click menu.
-    std::string clockStyle = "analog-date";
-    static bool IsClockStyle(const std::string& style);
+    // The toolbar's clock; set up in the window a right click on it opens.
+    ClockSettings clock;
     // The bars' colours: "dark" (light icons on dark grey, the default) or
     // "light" (dark icons on light grey); chosen on the desktop's
     // right-click menu or in UOS-Settings.
@@ -433,7 +474,7 @@ struct DesktopSettings {
     // again at batteryCriticalPercent (the second, which stays until
     // closed). 0 switches a warning off; else 1..99, the second below the
     // first (UltraDesktopBatteryWatch.h). The battery's icon is red from
-    // the first level down. Chosen in UOS-Settings (Desktop).
+    // the first level down. Chosen in UOS-Settings (Power).
     int batteryLowPercent = 25;
     int batteryCriticalPercent = 5;
     // While nobody is at the computer: the screen is dimmed after
@@ -443,7 +484,7 @@ struct DesktopSettings {
     // 1..1440 (UltraDesktopIdleWatch.h). Only where the desktop is the one
     // that has to - not beside another desktop's power manager, and not on
     // Windows or macOS, which do it themselves. Chosen in UOS-Settings
-    // (Desktop).
+    // (Power).
     int idleDimMinutes = 5;
     int idleSuspendBatteryMinutes = 15;
     int idleSuspendMainsMinutes = 0;
@@ -453,6 +494,10 @@ struct DesktopSettings {
     // so they show only on that group; true lists them on the taskbar as
     // well. Chosen in UOS-Settings and on the desktop's right-click menu.
     bool toolAppsOnTaskbar = false;
+    // The board UltraToDo shows for the desktop (Apps/UltraToDo/core/
+    // ToDoBoard.h), told from its window by the title: "UltraToDo" and no
+    // version, with the overdue tasks' count in front ("(2) UltraToDo").
+    static bool IsToDoBoard(const std::string& appClass, const std::string& title);
     // Whether a window of `appClass` (WM_CLASS, or the program's name on
     // Windows) belongs to one of those tool applications.
     static bool IsToolApplication(const std::string& appClass);
@@ -563,7 +608,7 @@ struct DesktopSettings {
     // "folder:<Start-menu folder>").
     std::map<std::string, std::string> appMoves;
     // Applications the person removed from the Apps window (PinKeys): not
-    // listed until they are shown again (UOS-Settings > Launcher > Display).
+    // listed until they are shown again (UOS-Settings > Apps > Apps window).
     // The application itself stays installed.
     std::vector<std::string> hiddenApps;
     // Programs, shortcuts and desktop entries the person dropped on the Apps

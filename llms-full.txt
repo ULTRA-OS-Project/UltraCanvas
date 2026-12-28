@@ -857,7 +857,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   settings window set the style; it, UltraSnip's and UOS-Settings (a main
   window with the logo above its tree, through `SettingsWindowOptions`) are
   built on the kit; the demo's *Widgets > Settings Window* page shows it.
-  Core in `core/UltraCanvasSettingsPageKit.cpp`. See
+  A section takes an icon (`AddSection`), a group of settings a framed box
+  (`MakeCard`). Core in `core/UltraCanvasSettingsPageKit.cpp`. See
   `Docs/UltraCanvas/UltraCanvasSettingsPageKit.md`.
 
 - **UltraCanvasSingleInstance** (`UltraCanvasSingleInstance.h`) — one running
@@ -1544,6 +1545,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`WindowType::Overlay`). Core in `core/UltraCanvasScreenAreaPicker.cpp`.
   See `Docs/UltraCanvas/UltraCanvasScreenAreaPicker.md`.
 
+- **UltraCanvasScreenPicture** (`UltraCanvasScreenPicture.h`) — a screen as a
+  chooser shows it: drawn as what it is (`ScreenShape`: a monitor on its
+  stand, a laptop with its keyboard, a tablet; `ScreenPicture::Make`, `Svg`),
+  called what a person calls it (`TitleOf`: *DELL U2720Q*, *Built-in screen
+  of XPS 13 9310*), with its size, resolution and DPI (`MeasuresOf`,
+  `LineOf`). What the screen shows is the caller's: a wallpaper, a number and
+  a name, or the real capture. Used by UOS-Settings, UltraSnip and ChatCube.
+  Core in `core/UltraCanvasScreenPicture.cpp`. See
+  `Docs/UltraCanvas/UltraCanvasScreenPicture.md`.
+
 - **UltraCanvasMapView** (`UltraCanvasMapView.h`) — a map of the world from
   OpenStreetMap's tiles (or another slippy-map server): the element (drag,
   wheel zoom, a pin by a click), `DrawMap` into any rectangle (a map card in
@@ -1934,11 +1945,20 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`UltraFilerDeviceProvider.h`). See
   `Docs/UltraCanvas/UltraCanvasPortableDevices.md`.
 
+- **UltraCanvasPictureDecodeQueue** (`UltraCanvasPictureDecodeQueue.h`) — the
+  pictures a scrolling view draws, decoded on worker threads to the exact
+  pixels they cover and kept within a budget: `Find` (a lookup, never a
+  decode), `Want` (the most urgent first, in place of what was asked before),
+  `Forget`, `SetBudget`. Used by UltraCanvasAlbum
+  (`AlbumConfig::decodeInBackground`). See
+  `Docs/UltraCanvas/UltraCanvasPictureDecodeQueue.md`.
+
 - **UltraCanvasPhotoLibrary** (`UltraCanvasPhotoLibrary.h`) — the photos and
-  videos of the device, read only, behind the platform's permission: `Open`,
+  videos of the device, behind the platform's permission: `Open`,
   `GetAccess` / `RequestAccess` / `OpenAccessSettings` (`PhotoLibraryAccess`:
   NotAsked, Denied, Blocked, Limited - Android 14's chosen photos - , Full),
-  `ListItems` (newest first), `RequestThumbnail`, `RequestFile`, `onChanged`;
+  `ListItems` (newest first), `RequestThumbnail`, `RequestFile`, `Perform`
+  (share, trash, favourite; `CanPerform`), `onChanged`;
   every call and answer on the UI thread. Backends: Android's MediaStore
   (`OS/Android/UltraCanvasAndroidPhotoLibrary.cpp` with `PhotoLibrary.java`);
   the Pictures and Videos folders on desktops
@@ -7172,13 +7192,16 @@ input, it sets `LATEST` to that version instead, after checking that the
 version's `SHA256SUMS` is there. Each version of `main` also has a GitHub release tagged
 `v<version>` (the `publish-sdk` job of `.github/workflows/build.yml` creates
 it from the release build that `changelog-fold.yml` dispatches, with the
-version's changelog section as its notes), and the archives are its assets at
-a fixed address:
+version's changelog section as its notes), and the archives are its assets:
 
 ```
 https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v<version>/<archive>
-https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v0.9.211/UltraCanvas-SDK-Windows-0.9.211-x86_64.zip
 ```
+
+Only the newest five versions, and the newest two that begin a series
+(`x.y.0`), keep their release there; `.github/workflows/release-prune.yml`
+deletes the others every six hours. For an address that has to last, use the
+website's.
 
 UltraCanvasStart's Framework step names the archive for the platform and
 architecture it runs on and the version it was built from. *Download* fetches
@@ -7438,7 +7461,7 @@ The everyday controls every application is built from.
 16. **Spinner / SpinBox**: Select a value with up/down (or left/right) arrow buttons, arrow keys, the mouse wheel, or by typing. Variants: Integer Spinner, Decimal Spinner, List / Value Cycle, Horizontal Stepper.
 17. **Scrollbars**: Standalone scrollbars: preset styles, colour options, corner-radius / end-shape control and a custom SVG handle. Variants: Preset Styles, Colour Options, Corner Radius / End Shape, Custom SVG Handle, Horizontal Orientation.
 18. **Breadcrumb**: Hierarchical path navigation with clickable segments. Variants: Default Style, Compact Style, Pills Style, File Explorer Style, Web Docs Style, Separator Styles, Dropdown Items, Icons, Live Navigation, Collapse Overflow, Ellipsize Overflow, ShrinkText Overflow, Rounded Strip.
-19. **Gauges**: Mode-driven gauges: analog dials, progress/LED bars, circular rings, batteries, thermometers, clocks and digital panels. Variants: Round Gauges, Progress & Linear, Specialized, Analog.
+19. **Gauges**: Mode-driven gauges: analog dials, progress/LED bars, circular rings, batteries, thermometers, clocks and digital panels. Variants: Round Gauges, Progress & Linear, Specialized, Analog, Clocks.
 20. **Alert / Message Box**: Modal, always-on-top alert dialogs (info, success, warning, error, confirm). Variants: Info / Success, Warning / Error, Confirm (Yes/No), Rich (details / buttons).
 21. **Notification Toast**: Non-modal notifications in a screen corner, never focused, gone by themselves - how ULTRA OS shows every application's notification. Variants: The element, On the screen (host), Updates in place, Toast or Alert?.
 22. **Pagination**: Page-navigation strip with ellipsis windowing, compact and simple modes. Variants: Numbered / Ellipsis, From Item Count, Compact, Simple.
@@ -8423,13 +8446,19 @@ the system rather than to one app.
 **Capabilities:**
 - A page tree with the selected page beside it. There is no Apply button:
   every change is saved at once.
-- Desktop: taskbar edge, wallpaper, RAM disc folder, file manager, number of
-  virtual desktops.
-- On Windows: what starts at sign-in (the Windows desktop, UltraDesktop
-  beside Explorer, or UltraDesktop instead of Explorer).
-- File dialogs: one shared last-used folder or one per application.
-- Devices: the scanner and printer certificates trusted on first use, which
-  can be forgotten.
+- Eight sections by subject, each with its icon; what a choice looks like is
+  shown, so it is chosen by its picture.
+- Appearance: light or dark, accent, font; the wallpaper; emoji.
+- Desktop: the layout and the bars of each screen, the taskbar's and the
+  toolbar's order, the widgets, the Sticker board.
+- Apps: the Apps window, what starts with the desktop; on Windows, what starts
+  at sign-in (the Windows desktop, UltraDesktop beside Explorer, or
+  UltraDesktop instead of Explorer).
+- Files: the file manager and the RAM disc; one shared last-used folder or one
+  per application.
+- Power, Language, Notifications.
+- Network: the proxy, and the scanner and printer certificates trusted on
+  first use, which can be forgotten.
 
 **Built on:** the UltraCanvas core and UltraDesktop's settings code.
 **Version:** 0.5.0 (2026-10-15).
@@ -13152,6 +13181,7 @@ FILE: Docs/UltraCanvas/UltraCanvasAlbumExamples.md
   - [Items](#items)
   - [Automatic video poster frames](#automatic-video-poster-frames)
   - [Thumbnails on demand](#thumbnails-on-demand)
+  - [Pictures decoded in the background](#pictures-decoded-in-the-background)
   - [Pictures saved over](#pictures-saved-over)
   - [Configuration](#configuration)
   - [Section headers](#section-headers)
@@ -13336,6 +13366,18 @@ album->onThumbnailNeeded = [&](size_t index) { wanted.push_back(index); };
 album->SetItemThumbnail(7, "/path/to/cache/7.jpg");
 ```
 
+A grid pinched to one or two in a row draws its tiles several times larger. An
+app that makes thumbnails in more than one size says what each was made for
+(`AlbumItem::thumbnailSide`, the last argument of `SetItemThumbnail`) and is
+told when a tile is drawn more than a quarter larger than that; the thumbnail
+it has stays until the sharper one comes:
+
+```cpp
+album->onSharperThumbnailNeeded = [&](size_t index, int side) { wanted.push_back(index); };
+
+album->SetItemThumbnail(7, "/path/to/cache/7-1024.jpg", 1024);
+```
+
 - It is called **while the album paints**, for each visible tile without a
   readable thumbnail, first to last, then for the tiles of one view's height
   above and below. Note the index and do the work after the paint
@@ -13349,6 +13391,34 @@ album->SetItemThumbnail(7, "/path/to/cache/7.jpg");
 
 `Apps/UltraAlbum` does this with
 [`UltraCanvasPhotoLibrary`](UltraCanvasPhotoLibrary.md) and a cache on disk.
+
+### Pictures decoded in the background
+
+A tile's picture is read and decoded in the paint that first draws it. For a
+page of an album that is not seen; in a scroll through hundreds, on a phone's
+sharp screen, each new row stops the picture for some hundredths of a second.
+`decodeInBackground` moves that to worker threads:
+
+```cpp
+AlbumConfig cfg = album->GetConfig();
+cfg.decodeInBackground = true;
+album->SetConfig(cfg);
+```
+
+- A tile stays quiet until its picture is there; the ones in view come first,
+  then those within a view's height, in the direction of the scroll first. A
+  scroll at a finger's speed finds them ready.
+- Each is decoded once, to exactly the screen pixels its tile covers, and
+  copied from then on. The album keeps about eight views of them (32 to 128
+  MB; [`UltraCanvasPictureDecodeQueue`](UltraCanvasPictureDecodeQueue.md)).
+- A tile that changes its size - a pinch - shows the picture it has,
+  enlarged, until the sharp one is ready.
+- Give the items their `aspectRatio`. A layout that follows the shape of the
+  pictures reads each file whose shape it is not told, on the UI thread.
+- `GetPicturesWaiting()` counts what is still being decoded.
+
+It is off by default: an album of a few pictures is painted complete the first
+time without it.
 
 ### Pictures saved over
 
@@ -13373,6 +13443,7 @@ cfg.targetImageWidth = 220;   // used when sizingMode == ImageSize
 cfg.pinchItemsPerRow    = true;   // two fingers change itemsPerRow (default off) ...
 cfg.pinchMinItemsPerRow = 3;      // ... between these two
 cfg.pinchMaxItemsPerRow = 7;
+cfg.wholeAtOnePerRow    = true;   // Uniform Grid, one per row: each picture in its own proportions (default off)
 cfg.holdToSelect     = true;      // a finger's hold on a tile starts selecting (default off)
 cfg.fastScrollHandle = true;      // a handle a finger can drag, not the thin bar (default off)
 cfg.fastScrollHideMs = 1500;      // it hides this long after a scroll; 0 = always there
@@ -13598,6 +13669,7 @@ std::function<void(const std::vector<size_t>&)> onSelectionChanged;
 std::function<void(bool)> onSelectingChanged;     // the selecting state began / ended
 std::function<void(int)> onItemsPerRowPinched;   // a pinch changed the items per row to this many
 std::function<void(size_t)> onThumbnailNeeded;   // a tile in view has no thumbnail (called while painting)
+std::function<void(size_t, int)> onSharperThumbnailNeeded;   // ... or one too small for how large it is drawn: the side needed
 std::function<std::string(size_t)> fastScrollLabel;  // what the handle's label reads for the item at the top
 ```
 
@@ -30230,7 +30302,7 @@ never to "every desktop".
 | Call | Meaning |
 |---|---|
 | `GetScreenSize(w, h)` | The default screen's size in pixels; on Windows the primary monitor's, the one at 0,0 that a desktop window covers; on macOS the main display's - the one with the menu bar - in points (see `ListScreens`). |
-| `ListScreens()` | Every monitor as a `DesktopScreenInfo` — `x`, `y`, `width`, `height` in physical pixels, `primary`, `number` - the system's own number for the monitor where it gives one (Windows: n of `\\.\DISPLAYn`, as its display settings number them; 0 on X11), `name` - what the system calls it (X11: the RandR monitor, `HDMI-1`; Windows: `DISPLAY2`; Wayland: the output's; empty where it gives none), to keep a setting per monitor by; two infos that differ only in it compare equal - and `scale`, the capture's pixels per unit of the rectangle (1 where it is in pixels already; a display's backing scale on macOS, 2 on a Retina display: the rectangle times `scale` is the monitor as `CaptureScreenImage` and `CaptureScreenArea` count it) — the primary first, the rest left to right. On Windows `EnumDisplayMonitors`, the primary at 0,0 and a monitor left of or above it at negative coordinates; on X11 RandR's monitors in root-window coordinates, and while nobody chose a primary the one at the origin. On macOS the active displays (Quartz Display Services; of displays that mirror one another one is listed), in **points** - what a window is placed and sized in there, so a rectangle from here goes to `SetWindowPosition` as it is on every platform: the main display (the one with the menu bar) is the primary at 0,0, y runs down, a display left of or above it lies at negative coordinates, and `number` is 0. A capture there counts a display's own pixels, `scale` times as many. Where the platform tells no monitors apart, the one screen `GetScreenSize` reports; a monitor that spans others (a server's automatic whole-screen monitor listed beside ones set with `xrandr --setmonitor`) is left out. A desktop puts its own window on the primary monitor through `WindowConfig::desktopArea` and covers the others with windows of `WindowType::Desktop` placed the same way — UltraDesktop puts its wallpaper there, so a monitor is not left black. |
+| `ListScreens()` | Every monitor as a `DesktopScreenInfo` — `x`, `y`, `width`, `height` in physical pixels, `primary`, `number` - the system's own number for the monitor where it gives one (Windows: n of `\\.\DISPLAYn`, as its display settings number them; 0 on X11), `name` - what the system calls it (X11: the RandR monitor, `HDMI-1`; Windows: `DISPLAY2`; Wayland: the output's; empty where it gives none), to keep a setting per monitor by; two infos that differ only in it compare equal -, `model` - what the monitor calls itself (`DELL U2720Q`), the name to show a person who has to tell two apart: from the EDID on X11 (the RandR output's property) and Windows (`QueryDisplayConfig`), the compositor's model on Wayland, the display's name in System Settings on macOS; empty where the monitor does not say (a laptop's panel seldom does, a virtual machine's or a remote session's screen never), the same for two monitors of one model, and not compared either -, `builtIn` - whether it is the computer's own panel, which `UltraCanvasHardwareInfo::GetComputerModelName` names - and `scale`, the capture's pixels per unit of the rectangle (1 where it is in pixels already; a display's backing scale on macOS, 2 on a Retina display: the rectangle times `scale` is the monitor as `CaptureScreenImage` and `CaptureScreenArea` count it), `pixelWidth` and `pixelHeight` - the resolution in the monitor's own pixels, also where the rectangle is smaller because the system enlarges everything (macOS' points, a Wayland output with a scale) - and `widthMillimetres` and `heightMillimetres`, how large the monitor is (see [How large a monitor is](#how-large-a-monitor-is)) — the primary first, the rest left to right. On Windows `EnumDisplayMonitors`, the primary at 0,0 and a monitor left of or above it at negative coordinates; on X11 RandR's monitors in root-window coordinates, and while nobody chose a primary the one at the origin. On macOS the active displays (Quartz Display Services; of displays that mirror one another one is listed), in **points** - what a window is placed and sized in there, so a rectangle from here goes to `SetWindowPosition` as it is on every platform: the main display (the one with the menu bar) is the primary at 0,0, y runs down, a display left of or above it lies at negative coordinates, and `number` is 0. A capture there counts a display's own pixels, `scale` times as many. Where the platform tells no monitors apart, the one screen `GetScreenSize` reports; a monitor that spans others (a server's automatic whole-screen monitor listed beside ones set with `xrandr --setmonitor`) is left out. A desktop puts its own window on the primary monitor through `WindowConfig::desktopArea` and covers the others with windows of `WindowType::Desktop` placed the same way — UltraDesktop puts its wallpaper there, so a monitor is not left black. |
 | `GetPointerPosition(x, y)` | Where the mouse pointer is, in the units of `ListScreens` - to open a window on the monitor the person is working on (UltraSnip's bar). X11: `XQueryPointer` on the root window; Windows: `GetCursorPos`; macOS: the location of an event made for the purpose (`CGEventCreate`), in points, without a permission. False with 0,0 on Wayland, which tells a client the pointer only over its own surfaces, and where the window system cannot answer (Windows' secure desktop). |
 | `ReserveScreenEdges(windowId, left, right, top, bottom)` | Reserve strips along the screen's edges for a window — a desktop's bars, a dock — so maximised and tiled windows stop short of them (`_NET_WM_STRUT_PARTIAL` and `_NET_WM_STRUT` on X11; the work area shrinks accordingly). Physical pixels, 0 for an edge that reserves nothing, each strip the full length of its edge; call again to change, four zeros to release. `windowId` is the window's native handle. On X11 a strut is measured from the root window's edge whatever monitor the window is on, so a window that covers one monitor of several reserves an edge only where its monitor lies on that edge of the root (a strip from the root's edge across another monitor would push that monitor's windows aside) and its strips run the window's own extent, not the root's: a desktop on the right monitor reserves its right bar along its own height and nothing on the left. On Windows the edges are those of the monitor the window is on, so a bar on every monitor can reserve its own; each edge is an appbar of its own while Explorer's taskbar runs (placed beside Explorer's bars, and released when the window closes), and the work area itself (`SPI_SETWORKAREA`) when nothing else keeps it — UltraDesktop as the shell; call it from the window's own thread. Asking again for the same strips changes nothing. |
 | `KeepMinimizedWindowsHidden()` | For a desktop that is the session's shell: on Windows without Explorer's taskbar, minimized windows kept out of sight as Explorer keeps them, instead of parked as small title bars along the bottom of the screen (Windows' behaviour when no shell says otherwise). Switches `ARW_HIDE` on for the session whenever something turned it off - an Explorer started and ended during the session puts it back as it ends - and moves a minimized window parked meanwhile off the screen, still minimized. Cheap enough every few seconds; UltraDesktop calls it every two. False beside Explorer's taskbar and on other systems. |
@@ -30259,6 +30331,40 @@ for (const DesktopScreenInfo& screen : UltraCanvasDesktopShell::ListScreens()) {
     }
 }
 ```
+
+#### How large a monitor is
+
+A monitor does not report a DPI but its size in millimetres, and
+`DesktopScreenInfo` calculates from it: `DiagonalInches()` is the size it is
+sold by, `Dpi()` its real pixels per inch.
+
+```cpp
+for (const DesktopScreenInfo& screen : UltraCanvasDesktopShell::ListScreens()) {
+    if (screen.widthMillimetres <= 0) continue;   // the monitor does not say
+    // DELL U2720Q: 597 x 336 mm, 27.0 inches, 163 DPI
+    std::printf("%s: %d x %d mm, %.1f inches, %.0f DPI\n", screen.model.c_str(), screen.widthMillimetres,
+                screen.heightMillimetres, screen.DiagonalInches(), screen.Dpi());
+}
+```
+
+| Platform | Where the millimetres come from |
+|---|---|
+| Windows | the monitor's EDID, which Windows keeps in the device's registry key |
+| X11 | the EDID (the RandR output's property), else RandR's own millimetres (Xwayland's are the compositor's) |
+| Wayland | the compositor (`wl_output`) |
+| macOS | Quartz Display Services (`CGDisplayScreenSize`) |
+
+- **Unknown is 0**, for the millimetres and for both functions: a projector has
+  no size, a remote session's screen none either, and a size that cannot be
+  the monitor's is not passed on - an aspect ratio sent in its place (160 x 90,
+  1600 x 900 mm: televisions do that), or one the platform made up from 72
+  (macOS) or 96 DPI (an X server without a monitor's data).
+- The size is turned with the picture: a monitor that stands upright is higher
+  than wide.
+- `Dpi()` is that of the resolution shown. It is **not** the DPI windows are
+  scaled by (96, 120 or 144 on Windows, for 100, 125 or 150 %), which is the
+  person's choice: to size a control use logical pixels, as everywhere; the real
+  one is for a ruler, a preview in print size, or to tell two monitors apart.
 
 ### Devices
 
@@ -33197,6 +33303,7 @@ EPS support is **implemented**: the interpreter covers the level-1/2 core that d
 - `save`/`restore` only restore graphics state, not VM state
 - `initclip` cannot widen an active clip; `strokepath` leaves the path unchanged
 - Rotated/sheared *text* renders unrotated at the transformed size (paths transform fully)
+- A program ends with a warning, and shows what it has drawn so far, after 10 million operators or when it keeps more than 256 MB (paths, saved states, arrays, dictionaries, strings)
 
 `EPSDocument::GetDiagnostics()` reports every operator the interpreter did not recognize (with use counts) and each approximation taken — the first thing to check when a file renders wrong. `Tests/EPSProbeTest` prints that triage from the command line and, with `--render <dir>`, rasterizes files to PNG for comparison against a ghostscript rendering.
 
@@ -36802,7 +36909,7 @@ it", because the two are the same thing on Windows and unrelated on Unix.
 | `ProbeFileLocks(paths, wantHolders = false)` | A batch, in **one pass**, one answer per path in the order asked. |
 | `FileLockProbeAvailable()` | Whether this build can answer at all. False means every probe returns `Unknown`, so a caller can skip both the call and the display. |
 | `FileLockAttributeLetter(state)` | `'X'` for `Locked`, `'O'` for `OpenElsewhere`, `0` otherwise — for a compact `"DRHX"`-style attribute string. |
-| `FileLockText(info)` | One sentence, or `""` for `Free` / `Unknown`: *"In use by Firefox (1234) (cannot be replaced)"*, *"Open in another program"*. |
+| `FileLockText(info)` | One sentence in the user's language, or `""` for `Free` / `Unknown`: *"In use by Firefox (1234) (cannot be replaced)"*, *"Open in another program"*. |
 
 **Ask for holders sparingly.** Naming the program costs a Restart Manager
 session per file on Windows and a per-process scan on Linux — right for the
@@ -44283,6 +44390,7 @@ FILE: Docs/UltraCanvas/UltraCanvasGaugeExamples.md
   - [Sub-Dial](#sub-dial)
   - [Display Options](#display-options)
   - [Digital Display & Clock](#digital-display--clock)
+  - [Clock Designs](#clock-designs)
   - [Stopwatch Controls](#stopwatch-controls)
   - [Callbacks](#callbacks)
 - [Examples](#examples)
@@ -44323,6 +44431,7 @@ All modes share the same value model (`min`/`max`/`current`), the same colour an
 - **Progress & linear meters**: Linear Bar, LED bar, Segmented (brick) bar, Multi-Pointer bar, Bar with arrow, Linear Scale
 - **Round (CircularRing) gauges**: solid-arc, segmented, dashed and chunky "segmented-ring" styles, with optional liquid surface fill (straight or waved), faded colours, and a centre value/label/icon
 - **Specialized shapes**: Battery (bar or LED pointer), Thermometer, Cylinder, Digital LED/LCD panel
+- **Clock designs**: `AnalogClock` in eleven designs - a station clock, Roman numerals, a pilot's watch, a sky with the sun and the moon, rings, a clock radio ... - with or without the seconds, 12 or 24 hours
 - **Live displays**: Analog Clock and Digital clock mode tick once a second; Stopwatch has Start/Stop/Reset controls
 - **Decorations**: coloured `GaugeRangeSegment` zones, `GaugeThreshold` markers, `GaugeExternalPointer` arrows and a secondary `GaugeSubDial`
 - **Built-in centre icons**: battery and bolt glyphs for round gauges
@@ -44359,7 +44468,7 @@ enum class GaugeMode {
     Semicircular,       // 180° arc gauge with needle (temperature, sales)
     Quadrant,           // 90° arc gauge
     Compass,            // 360° compass with cardinal directions
-    AnalogClock,        // analog clock with hour/minute/second hands
+    AnalogClock,        // a clock that keeps time, in one of eleven designs (SetClockDesign)
     Stopwatch,          // stopwatch with optional sub-dial
 
     // Progress / bar
@@ -44564,6 +44673,57 @@ void SetSegmentCount(int count);     // LED / segmented bar segments
 void SetDigitalClock(bool en);
 // Comma-separated font fallback list, e.g. "DSEG7 Classic,Monospace".
 void SetDigitalFontFamily(const std::string& family);
+// The seconds and 12 or 24 hours, for this clock and for AnalogClock.
+void SetClockSeconds(bool show);             // on by default
+void SetClockHours(GaugeClockHours hours);   // AsRegion (the default), TwentyFour, Twelve
+```
+
+With `AsRegion` the figures of an `AnalogClock` design follow the region's
+formats (`UltraLocalisation::CurrentFormats`); the `Digital` mode's clock
+counts 24 hours unless it is told `Twelve`.
+
+### Clock Designs
+
+```cpp
+void SetClockDesign(GaugeClockDesign design);   // AnalogClock's look, Classic by default
+void SetClockCompact(bool compact);             // Classic fills the element, for a bar or a row
+```
+
+`UltraCanvasGaugeClockDesigns.h` (included with the element) lists them:
+
+| `GaugeClockDesign` | id | What it is |
+|---|---|---|
+| `Classic` | `classic` | the gauge's own dial: ticks, numbers (`SetShowLabels`), three hands |
+| `Station` | `station` | a railway station's white dial with bars and a red second hand |
+| `Minimal` | `minimal` | a thin ring, four marks, the seconds a dot on the ring |
+| `Roman` | `roman` | an ivory dial with Roman numerals; it has no seconds |
+| `Pilot` | `pilot` | an airman's black dial, a triangle at twelve, luminous numbers |
+| `Bauhaus` | `bauhaus` | a red disc for the hours, a blue bar for the minutes, a yellow triangle for the seconds |
+| `DayAndNight` | `daynight` | the sky of the hour: the sun crosses it by day, the moon among stars by night |
+| `Rings` | `rings` | hours, minutes and seconds as three rings that fill, the time in the middle |
+| `Digital` | `digital` | hours and minutes on two flaps, the seconds a line under them |
+| `SevenSegments` | `segments` | a clock radio's red segments on black |
+| `Figures` | `figures` | the time as text and nothing else |
+
+`Minimal`, `Rings`, `Digital` and `Figures` are drawn in the clock's colours
+(`SetClockHandColor`, `SetClockTickColor`, `SetBackgroundColor`,
+`SetTrackColor`, and `SetGaugeColor` for the seconds); the others have their
+own on any ground. Every design but `Classic` fills the element, under the
+title if it has one, and draws fewer marks when it is small, so it works at
+44 px in a status bar as at 400.
+
+For a list of them - a menu, a gallery, a settings file:
+
+```cpp
+const std::vector<GaugeClockDesign>& GetGaugeClockDesigns();
+std::string GetGaugeClockDesignName(GaugeClockDesign design);   // translated: "Station clock"
+std::string GetGaugeClockDesignId(GaugeClockDesign design);     // "station"
+bool GetGaugeClockDesignById(const std::string& id, GaugeClockDesign& design);
+bool IsGaugeClockDial(GaugeClockDesign design);                 // as wide as high, not a line of figures
+bool HasGaugeClockSeconds(GaugeClockDesign design);
+float GetGaugeClockHeight(GaugeClockDesign design, float width, bool seconds = true);
+std::string FormatGaugeClockTime(const std::tm& time, GaugeClockHours hours = GaugeClockHours::AsRegion,
+                                 bool seconds = false);         // "14:05", "2:05 PM"
 ```
 
 ### Stopwatch Controls
@@ -44667,6 +44827,16 @@ night->SetShowLabels(false);
 night->SetBackgroundColor(Colors::Black);
 night->SetClockHandColor(Colors::White);
 night->SetClockTickColor(Color(255, 255, 255, 140));
+```
+
+Another design is one call; here the clock of a bar, 48 px, without the
+seconds:
+
+```cpp
+auto sky = CreateGaugeDiagramElement("sky", 0, 0, 48, 48);
+sky->SetMode(GaugeMode::AnalogClock);
+sky->SetClockDesign(GaugeClockDesign::DayAndNight);
+sky->SetClockSeconds(false);
 ```
 
 ### 5. Stopwatch with Start/Stop/Reset
@@ -44992,7 +45162,8 @@ slider->onValueChanged = [gaugePtr](float v) {
   `AddExternalPointer` is for `LinearMultiPointer` / `LinearWithArrow`; and the
   ring-centre icon/label options apply only to `CircularRing`.
 - **Let live modes own their timers.** `AnalogClock`, the `Digital` clock and a
-  running `Stopwatch` redraw themselves once a second; you don't need to push
+  running `Stopwatch` redraw themselves when the second changes (a clock without
+  seconds: the minute); you don't need to push
   values to keep them ticking.
 - **Use `onGaugeValueChange` for read-back.** It fires for every value change,
   whether driven by a slider, by `SetValue()` or by the stopwatch — ideal for
@@ -47994,7 +48165,7 @@ deliberate call, and it clears the snapshot cache so nothing masked is reused.
 
 | Struct | Notable fields |
 |---|---|
-| `SystemInfo` | host name, OS and kernel, vendor/model, mainboard, firmware, chassis, uptime |
+| `SystemInfo` | host name, OS and kernel, vendor/model/family, mainboard, firmware, chassis, uptime. `GetComputerModelName(system)` is the model as its owner knows it: `XPS 13 9310`, `ThinkPad X1 Carbon Gen 9` (the family, where Lenovo's product name is the type number `20XW004AGE`); empty for a board's placeholder (`To Be Filled By O.E.M.`) and for Apple's identifiers (`Mac14,2`). `GetComputerForm(system)` is its build, whatever the platform calls the chassis: `ComputerForm::Laptop` (convertibles and detachables too), `Tablet`, `AllInOne`, `Desktop`, or `Unknown` for a virtual machine, a server and a firmware that does not say (newer Macs among them) |
 | `CPUInfo` | vendor, model, architecture, packages/cores/threads, base/max/current clock, `caches`, `coreGroups` (hybrid P/E tiers), `instructionSets`, `x86MicroarchitectureLevel`, `emulation`, `temperatureC`, `loadPercent`, `utilizationPercent` (with the counters `cpuBusyTime`, `cpuTotalTime`) |
 | `CPUCacheInfo` | level, type, size, line size, associativity, `instanceCount`, `sharedByLogicalCores`, `Describe()` |
 | `GPUInfo` | vendor, model, driver, PCI ids, `kind` (integrated/discrete/virtual/software), VRAM, compute units, clock, temperature, utilisation |
@@ -48670,7 +48841,7 @@ come from it too.
 - Header: `UltraCanvas/include/UltraCanvasHostAppearance.h` (header-only, pure)
 - The settings file: `UltraCanvas/include/UltraCanvasAppearanceSettings.h` (`Appearance.conf`, applied over the host on every read)
 - Application: `GetHostAppearance`, `RefreshHostAppearance`, `ScheduleHostAppearanceRefresh`, `AddHostAppearanceHandler` / `RemoveHostAppearanceHandler` (`UltraCanvasApplication.h`)
-- Platform code: `OS/MSWindows/UltraCanvasWindowsHostAppearance.cpp`, `OS/MacOS/UltraCanvasMacOSHostAppearance.mm`, `OS/Linux/UltraCanvasLinuxHostAppearance.cpp` with `UltraCanvasLinuxHostAppearanceWatch.cpp` (X11 and Wayland, the BSDs with them), `OS/WASM/UltraCanvasWASMApplication.cpp`; Android answers the default with its font detectors' fonts
+- Platform code: `OS/MSWindows/UltraCanvasWindowsHostAppearance.cpp`, `OS/MacOS/UltraCanvasMacOSHostAppearance.mm`, `OS/Linux/UltraCanvasLinuxHostAppearance.cpp` with `UltraCanvasLinuxHostAppearanceWatch.cpp` (X11 and Wayland, the BSDs with them), `OS/WASM/UltraCanvasWASMApplication.cpp`; `OS/Android/UltraCanvasAndroidApplication.cpp`; `OS/iOS/UltraCanvasiOSApplication.mm`
 - Tests: `Tests/HostAppearanceTest.cpp` (target `HostAppearanceTest`, no display), `Tests/LinuxHostAppearanceTest.cpp` (`LinuxHostAppearanceTest`, the Linux detector against a made-up config home, no display, no session)
 
 ## Contents
@@ -48750,7 +48921,8 @@ hand-painted panel reads the new roles from `UltraCanvasTheme::Current()`.
 | macOS | `NSApp.effectiveAppearance` best match of Aqua / DarkAqua (10.14); `NSWorkspace` `accessibilityDisplayShouldIncreaseContrast`, `...ShouldReduceMotion` | `NSColor.controlAccentColor` in sRGB (10.14) | the system font and the system monospace; scale 1.0, macOS scales the display | KVO on `effectiveAppearance`, `NSSystemColorsDidChangeNotification`, `NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification`, installed once `NSApp` exists |
 | Linux, BSD (X11 and Wayland) | the portal's `org.freedesktop.appearance color-scheme` over the session bus first (every modern desktop answers it); then GSettings `color-scheme` (`prefer-dark`) and `gtk-theme`, the XSETTINGS manager's `Net/ThemeName` (X11), `settings.ini`'s `gtk-application-prefer-dark-theme` and `gtk-theme-name`, `kdeglobals`' `ColorScheme` and `[Colors:Window] BackgroundNormal` (dark under half luminance) - the KDE file first in a KDE session; high contrast from GSettings `org.gnome.desktop.a11y.interface high-contrast` or a theme named HighContrast; motion from GSettings `enable-animations`, XSETTINGS `Gtk/EnableAnimations` or `kdeglobals`' `AnimationDurationFactor` | GSettings `accent-color` (GNOME 47's names) or `kdeglobals`' `AccentColor` | the font detectors ([`UltraCanvasSystemFont.md`](UltraCanvasSystemFont.md)); GSettings `text-scaling-factor` | `PropertyNotify` on the XSETTINGS manager's window (X11); `UltraCanvasFolderWatcher` on `~/.config`, `~/.config/dconf` (GSettings' database, the portal on GNOME), `gtk-4.0/` and `gtk-3.0/` |
 | WebAssembly | `prefers-color-scheme: dark`, `prefers-contrast: more`, `prefers-reduced-motion: reduce` | none | the bundled fonts | the media queries' `change` events |
-| Android | light (its own backend is to come) | none | the font detectors | none yet |
+| Android | the configuration's night mode; contrast and motion are not read | none | Roboto 12 (the 16 sp of Android's own texts) and Droid Sans Mono 12; `Configuration.fontScale` (Settings, Display, Font size) | `APP_CMD_CONFIG_CHANGED`, where the manifest's `configChanges` names `uiMode` and `fontScale` - otherwise Android starts the activity anew |
+| iOS | `UITraitCollection` `userInterfaceStyle`, `accessibilityContrast` or Darken Colors, Reduce Motion | the app's tint colour | the bundled Ubuntu 12 and Ubuntu Mono 12; Dynamic Type: the body font's size over its 17 pt default | the root view's trait changes |
 | Everywhere | The `default`: light, no accent, the bundled Ubuntu 12 and Ubuntu Mono 12, when nothing answers | | | |
 
 ## The override
@@ -57819,7 +57991,8 @@ The toolbar and the path bar are made for a mouse and a wide window.
 
 - **above the picture** a Back button, what is shown in two lines, and *More
   options* (three dots), which opens the viewer's menu: Previous, Next, the
-  slideshow, and the zoom where the file has one;
+  slideshow, and the zoom where the file has one - *Fit to screen* only while a
+  picture is enlarged or reduced (`IsZoomedToFit()`);
 - **under it** the information line, Details, and Unlock or Repair where the
   file needs it.
 
@@ -63080,7 +63253,7 @@ the 64-bit view (`SetRegView 64`), where the applications wrote them.
 A folder unpacked from the ZIP package has no uninstaller, so the same removal
 is offered three more ways:
 
-- UOS-Settings, *Notifications > Registrations*: the list
+- UOS-Settings, *Notifications*: the list
   (`ListNotificationRegistrations()`) and a *Remove all* button;
 - `UOS-Settings --remove-notification-registrations`, with no window;
 - `uc-remove-registrations.cmd`, which `package-win.sh` puts in the ZIP beside
@@ -67184,10 +67357,12 @@ FILE: Docs/UltraCanvas/UltraCanvasPhotoLibrary.md
 <!-- doc-check: void ShowPhotos(const std::vector<PhotoLibraryItem>& photos); -->
 <!-- doc-check: void ShowTile(const std::string& id, const std::string& path); -->
 <!-- doc-check: void ShowPhoto(const std::string& path); -->
+<!-- doc-check: std::vector<PhotoLibraryItem> selected; void Say(const std::string& text); -->
 <!-- doc-check: std::unique_ptr<UltraCanvasPhotoLibrary> library; PhotoLibraryItem item; std::string cache; -->
 
-The photos and videos of the device, read only: what the phone's own gallery
-shows, newest first, after the permission the platform asks for. An app does
+The photos and videos of the device: what the phone's own gallery shows,
+newest first, after the permission the platform asks for, and what a user does
+with them there - share, delete, mark as a favourite. An app does
 not search a phone's storage itself - it may not - and it does not have to:
 the system keeps the list, the dates, the favourites and small pictures.
 
@@ -67256,6 +67431,37 @@ library->RequestThumbnail(item, 256, cache + "/" + item.id + ".jpg",
 library->RequestFile(item, cache, ShowPhoto);
 ```
 
+## Sharing, deleting, favourites
+
+`Perform(action, items, done)` does one thing with several photos and videos;
+`CanPerform(action)` says whether it can be done here, so that an app shows no
+button for what would not work.
+
+| `PhotoLibraryAction` | On Android |
+|---|---|
+| `Share` | the share sheet; the user picks the app, which may read these items and no others |
+| `Trash` | Android 11 on: into the gallery's trash, where the system keeps them for some weeks |
+| `Favourite`, `Unfavourite` | Android 11 on: the gallery's own mark |
+
+Android itself asks the user before everything but `Share`, so an app need not
+ask as well, and needs no permission to write. On desktops none of it is there
+yet.
+
+```cpp
+if (library->CanPerform(PhotoLibraryAction::Trash))
+    library->Perform(PhotoLibraryAction::Trash, selected, [&](PhotoLibraryResult result) {
+        if (result == PhotoLibraryResult::Failed) Say("That did not work.");
+        if (result == PhotoLibraryResult::Done) library->ListItems(ShowPhotos);
+    });
+```
+
+| `PhotoLibraryResult` | |
+|---|---|
+| `Done` | done; for `Share`, the sheet is on the screen - what is picked there is not told |
+| `Cancelled` | the user said no to the system's question |
+| `TooMany` | more than `MostPhotoLibraryItems(action)`: 500 to share, 2000 for the others |
+| `Failed` | it could not be done |
+
 A `PhotoLibraryItem` has its `id` (stable while the photo exists; a path on a
 desktop), `isVideo`, `takenAt` and `modifiedAt` (seconds since 1970),
 `width` / `height` (0 when not known), `durationMs`, `favourite`, `fileSize`,
@@ -67265,6 +67471,99 @@ For a grid of them, `UltraCanvasAlbum::onThumbnailNeeded` says which
 thumbnails are wanted now
 ([UltraCanvasAlbum](UltraCanvasAlbumExamples.md)); `Apps/UltraAlbum` puts the
 two together, with a cache on disk.
+
+==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasPictureDecodeQueue.md
+==============================================================================
+
+# UltraCanvasPictureDecodeQueue
+
+<!-- doc-check: std::vector<std::string> photos; -->
+
+Decodes the pictures a scrolling view draws on worker threads, each to the
+exact pixels it covers on the screen, and keeps them within a budget.
+
+```cpp
+#include "UltraCanvasPictureDecodeQueue.h"
+
+class PhotoStrip : public UltraCanvasUIElement {
+public:
+    using UltraCanvasUIElement::UltraCanvasUIElement;
+
+    void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override {
+        UltraCanvasUIElement::Render(ctx, dirtyRect);
+        std::vector<UltraCanvasPictureDecodeQueue::Request> missing;
+        const double scale = ctx->GetDeviceScale();
+        double y = 0;
+        for (const std::string& path : photos) {
+            UltraCanvasPictureDecodeQueue::Request request;
+            request.path = path;
+            request.width = static_cast<int>(200 * scale);    // the screen's pixels
+            request.height = static_cast<int>(150 * scale);
+            UltraCanvasPictureDecodeQueue::Picture picture;
+            if (!decoder.Find(request, picture)) missing.push_back(request);
+            else if (picture.pixmap)
+                ctx->DrawPixmap(*picture.pixmap, Rect2Dd(0, y, 200, 150), ImageFitMode::Cover);
+            y += 160;
+        }
+        decoder.Want(missing);    // in place of what was asked for before
+    }
+
+    std::vector<std::string> photos;
+
+private:
+    // On the UI thread, once for all that is ready by then. Raw `this` is
+    // safe: nothing is called once the queue is destroyed.
+    UltraCanvasPictureDecodeQueue decoder{[this]() { RequestRedraw(); }};
+};
+```
+
+## Why it exists
+
+`UCImage::Get()` and `DrawImage()` read, decode and scale a picture where they
+are called. The first paint of each picture pays for it, and in a scroll that
+is every frame in which a row comes into view. The image caches only help the
+second time, and they are shared with everything the application draws: a few
+screens of photos push each other, and the icons, out.
+
+`Find()` is a lookup. What it does not find is painted as a quiet tile and
+handed to `Want()`, the most urgent first: what is in view, then what a scroll
+reaches next. `Want()` replaces what was asked for before and has not begun,
+so a fast scroll leaves no backlog of pictures nobody sees.
+
+## Request
+
+| Field | Default | |
+|---|---|---|
+| `path` | | the file, UTF-8 |
+| `width`, `height` | 0 | the box in the screen's pixels: units times `GetDeviceScale()` |
+| `fit` | `Cover` | `Cover`, `Contain` or `Fill` |
+| `zoom` | 1 | `Cover`: enlarged by this |
+| `focusX`, `focusY` | 0.5 | `Cover`: the point that stays in view, 0 to 1 |
+
+A `Cover` or `Fill` picture is exactly as large as its box, a `Contain` one
+fits in it. Drawn at whole pixels with smoothing off
+(`IRenderContext::SetImageSmoothing`) it is copied, not resampled.
+
+## Reference
+
+| Call | |
+|---|---|
+| `Find(request, picture)` | false while nothing of the file is there. `picture.exact` is false for another size or cut of it, to be shown until the right one is ready: ask for that one too. `picture.pixmap` is null for a file that cannot be decoded |
+| `Want(requests)` | the most urgent first; what is there or being decoded is left out |
+| `Forget(path)`, `Clear()` | the file was written anew, or all of them |
+| `SetBudget(bytes)` | 64 MB by default; what was not drawn for longest goes first |
+| `Waiting()`, `BytesHeld()` | what is asked for and not decoded, and the memory taken |
+
+Every call is made on the UI thread. One to three workers start with the first
+`Want()`, fewer than the machine has cores, and end with the queue; its
+destructor waits for a decode in progress. `picture.stamp` is the version of
+the file the picture was read from, for an
+[`UltraCanvasImageFileWatch`](UltraCanvasImageFileWatch.md).
+
+The album uses it with `AlbumConfig::decodeInBackground`
+([UltraCanvasAlbum](UltraCanvasAlbumExamples.md)). `Tests/AlbumTouchScrollTest.cpp`
+checks both.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasPieChartExamples.md
@@ -78643,6 +78942,130 @@ logical pixels), in the middle of it.
   (`media/locale/en/Standard.json`).
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasScreenPicture.md
+==============================================================================
+
+# UltraCanvas Screen Picture Documentation
+
+## Overview
+
+**UltraCanvasScreenPicture** shows a person which screen is meant, wherever
+one is chosen. It draws a screen as what it is - a monitor on its stand, a
+laptop with its keyboard under it, a tablet - and calls it what it is called:
+*DELL U2720Q*, or *Built-in screen of XPS 13 9310* for a laptop's own panel,
+with its size, its resolution and its real pixels per inch. UOS-Settings
+draws its picture of the screens with it, UltraSnip asks *Which screen?* with
+it, and ChatCube's *Share screen* menu lists the screens with it.
+
+**File Location**: `include/UltraCanvasScreenPicture.h`, `core/UltraCanvasScreenPicture.cpp`
+**Version**: 0.1.0
+**Author**: UltraCanvas Framework
+
+## Features
+
+- ✅ The shape from the hardware: `DesktopScreenInfo::builtIn` and the
+  computer's form (`UltraCanvasHardwareInfo::GetComputerForm`) - a laptop's
+  panel is a laptop, an all-in-one's stands as a monitor does
+- ✅ The name on the monitor's case, the laptop's model for its own panel, the
+  connection (`HDMI-1`, `DISPLAY2`) where a monitor does not say; two monitors
+  of one model carry their connection as well
+- ✅ Measures in the user's number format: *13.4″, 1920 × 1200, 169 DPI*
+- ✅ What the screen shows is yours: a wallpaper, a number and a name, or the
+  real capture of it - any SVG
+- ✅ From menu icons (about 22 pixels high) to large pictures; vector, so sharp
+  at every display scale
+
+## Quick Start
+
+```cpp
+#include "UltraCanvasButton.h"
+#include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasScreenPicture.h"
+
+#include <memory>
+#include <string>
+#include <vector>
+
+using namespace UltraCanvas;
+
+std::vector<std::shared_ptr<UltraCanvasButton>> MakeScreenButtons() {
+    std::vector<std::shared_ptr<UltraCanvasButton>> buttons;
+    const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
+    for (size_t i = 0; i < screens.size(); ++i) {
+        const int number = static_cast<int>(i) + 1;
+        const int width = 160;
+        const int height = width * screens[i].height / screens[i].width;
+        const ScreenShape shape = ScreenPicture::ShapeOf(screens[i]);
+        const std::string name = ScreenPicture::TitleOf(screens, i).shown;
+
+        auto button = CreateButton("screen" + std::to_string(number), 0, 0, 180, 130, name);
+        button->SetIcon(ScreenPicture::Make(shape, width, height, [&](const Size2Di& glass) {
+            return ScreenPicture::Wallpaper(glass) +
+                   ScreenPicture::Caption(Rect2Di(0, 0, glass.width, glass.height), std::to_string(number), name);
+        }));
+        button->SetTooltip(ScreenPicture::LineOf(screens, i, number));
+        buttons.push_back(button);
+    }
+    return buttons;
+}
+```
+
+## API
+
+Everything is in the namespace `UltraCanvas::ScreenPicture`.
+
+| Function | What it gives |
+|---|---|
+| `ShapeOf(screen)` | `ScreenShape::Monitor`, `Laptop` or `Tablet`. A screen that is not built in is a monitor; for one that is, the computer is asked once and remembered |
+| `ShapeOf(screen, computer)` | The same with the `ComputerForm` given |
+| `TitleOf(screen)` | `ScreenTitle`: `shown` for a place with little room (*XPS 13 9310*), `full` in words (*Built-in screen of XPS 13 9310*). Both may be empty where the platform names nothing |
+| `TitleOf(screens, index)` | The same, with the connection behind the name where another of `screens` has the same one: *DELL U2720Q (HDMI-1)* |
+| `MeasuresOf(screen, dpi = true)` | *27″, 3840 × 2160, 163 DPI*; the resolution alone where the monitor does not say how large it is |
+| `LineOf(screens, index, number, brief = false)` | *Screen 1 (main screen) - DELL U2720Q, 27″, 3840 × 2160, 163 DPI*. `brief`, for a menu beside the picture: the short name and no DPI |
+| `Make(shape, width, screenHeight, content)` | The picture as a `UCImage`: `width` across, `screenHeight` for the screen in its case and `StandHeight` below it |
+| `Svg(...)` | The same as SVG text, to be put into a larger picture |
+| `StandHeight(shape, screenHeight)` | How much the stand or the keyboard adds below; 0 for a tablet, never more than `kTallestStand` (18) |
+| `Wallpaper(size)` | A plain ground for the screen; what `Make` shows without `content` |
+| `Caption(room, number, name)` | A large number and the name under it, cut to the room; without the name where it could not be read |
+| `Capture(size, image)` | What the screen really shows, filling it |
+
+`content` is called with the size of the screen inside its case and returns
+SVG in those measures, from 0,0. Text put into it has to be escaped;
+`Caption` does so.
+
+## A picture of what is on the screen
+
+`UltraCanvasDesktopShell::CaptureScreenImage` gives the whole screen;
+`ScreenArea::CropToRgba` ([UltraCanvasScreenAreaPicker](UltraCanvasScreenAreaPicker.md))
+cuts one monitor out of it. Make the cut small first: a picture 180 pixels
+wide does not need the 8 million pixels of a 4K monitor, which `Capture`
+would write into it as a PNG.
+
+```cpp
+std::shared_ptr<UCImage> PictureOf(const DesktopScreenInfo& screen, const ClipboardDib::RgbaImage& small) {
+    return ScreenPicture::Make(ScreenPicture::ShapeOf(screen), 180, 101,
+                               [&](const Size2Di& glass) { return ScreenPicture::Capture(glass, small); });
+}
+```
+
+## Notes
+
+- The names, sizes and `builtIn` come from
+  [UltraCanvasDesktopShell](UltraCanvasDesktopShell.md)'s `ListScreens`, the
+  computer from [UltraCanvasHardwareInfo](UltraCanvasHardwareInfo.md); what a
+  platform does not tell is described there.
+- A computer whose firmware gives no form - a virtual machine, some hand-built
+  ones - but has a built-in screen is drawn as a laptop.
+- The texts go through `Tr` and are in the standard catalogue
+  (`media/locale/en/Standard.json`).
+
+## See Also
+
+- [UltraCanvasScreenAreaPicker](UltraCanvasScreenAreaPicker.md) - an area of
+  the screen chosen over a frozen capture
+- [UltraCanvasDesktopShell](UltraCanvasDesktopShell.md) - the screens
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasScrollbarExamples.md
 ==============================================================================
 
@@ -80123,7 +80546,7 @@ the next application's, so every settings window reads as one family and a
 change to the look lands everywhere.
 
 **File Location**: `include/UltraCanvasSettingsPageKit.h`
-**Version**: 1.2.0
+**Version**: 1.4.0
 **Author**: UltraCanvas Framework
 
 Everything is in `namespace UltraCanvas::SettingsPageKit`.
@@ -80137,12 +80560,12 @@ and calls `Finish`:
 | Call | Meaning |
 |---|---|
 | `Create(parent, title, options)` | The window (not shown yet), the empty tree with a hidden root, the page area and the bottom bar; Escape closes it. False when the window could not be made. `SettingsWindowOptions`: `width` and `height` (700 x 560), `treeWidth` (180; wider for a long page list), `sidebarHeader` (an element above the tree: UOS-Settings' logo), `dialog` (true: a dialog of `parent`; false: an application's own main window, as UOS-Settings is) and `closeLabel` ("Close", for a translated window). |
-| `AddSection(id, text)` | A top-level section of the tree (Display, Handling, ...). A section has no page of its own: selecting it moves on to its first page. |
+| `AddSection(id, text, iconFile = "")` | A top-level section of the tree (Display, Handling, ...), with an icon before its name when `iconFile` - a file of `media/icons/`, in its own colours - is given; the icon is as high as the row leaves room for, so set the tree's row height first. A section without a page moves on to its first one when it is selected; one with a page of its own (`AddPage(id, ...)`) is that page. |
 | `AddTreeNode(parentId, id, text)` | A node under any node; its id is the page id. |
 | `AddPage(pageId, page)` | A page under its node id. |
 | `resets[pageId] = PageReset{label, width, action}` | The page's *Restore defaults* button in the bottom bar: labelled and wired for it while the page is up, hidden for a page without one. |
 | `Finish(startPage, show = true)` | After the nodes and pages: hides the root (which promotes the sections to the top level), wires the selection, shows `startPage` and, unless `show` is false, the window. The sections start closed. |
-| `ShowPage(nodeId)`, `SelectPage(pageId)` | Show a page; select its tree row (its section opened) and show it. |
+| `ShowPage(nodeId)`, `SelectPage(pageId)` | Show a page; select its tree row (its section opened, the row scrolled into view) and show it. |
 | `onPageShown`, `onClosed` | Called after a page is shown (a page of live figures re-reads them) and when the window has closed (`closed` is set first). |
 | `window`, `tree`, `pageArea`, `pages`, `restoreButton`, `shownPage`, `closed`, `IsOpen()` | The parts, for what the calls above do not cover. |
 
@@ -80166,6 +80589,7 @@ under the caption, before the list.
 | `MakeButton(id, label, width, onClick, iconFile)`, `MakeButtonRow(id)` | The window's button (an icon from `media/icons/` as a mask), and a row of them. |
 | `MakeChoiceRow(id)`, `MakeLabelledRow(id, caption, control)` | A row of small choices that wraps; "caption [control]" on one line. |
 | `MakeColorBox(id, color, tooltip, onClick)`, `SetColorBoxColor(box, color)` | A box showing a configured colour, the same shade in every state. |
+| `MakeCard(id)` | A rounded box on the tree's ground that holds the settings of one group, one under the other; the page puts the group's heading above it. |
 | `IconPath(fileName)` | `media/icons/<fileName>` resolved. |
 
 The type scale and colours are the theme's, read as functions of the
@@ -80258,8 +80682,9 @@ as a main window with the ULTRA OS logo above its tree:
 using namespace UltraCanvas::SettingsPageKit;
 UltraCanvasSettingsWindow shell;
 SettingsWindowOptions options;
-options.width = 860;
-options.height = 580;
+options.width = 978;
+options.height = 660;
+options.treeWidth = 264;
 options.sidebarHeader = logo;
 options.dialog = false;
 shell.Create(nullptr, "UOS-Settings 1.0", options);
@@ -100560,7 +100985,7 @@ Positioning inside a container is the CSS layout engine's job (`layout` /
 | Progress of a long operation (ring + percentage + Cancel) | `UltraCanvasProgressDialog` | `UltraCanvasProgressDialog.h` |
 | A service needs an AI model that is not on this computer: offer the local runtime's models that fit, download the chosen one with its engine, progress, then carry on (the UltraAI module's dialog; link `UltraAI_UI`) | `UltraAI::UltraAILocalModelDialog` (`Show`, `NeedsInstall`) | `UltraAI/ui/include/UltraAILocalModelDialog.h` |
 | "Working on it" with no percentage — a turning ring, two counter-turning rings, swelling dots, a sliding bar, a pulsing circle or a ring of circling dots (`BusyIndicatorKind`) for a status line, a row or a button (not a spin box: that is `UltraCanvasSpinner`) | `UltraCanvasBusyIndicator` (`CreateBusyIndicator`) | `UltraCanvasBusyIndicator.h` |
-| A gauge: speedometer, ring, battery, thermometer, LED/segmented bar — and `GaugeMode::LinearBar`, the progress bar for a status line, a row or a panel footer; a small ring marker of 12-40 px in a row (`CircularRing` with `SetRingCompact`, `SetRingValueText(false)`) | `UltraCanvasGaugeDiagramElement` (`CreateGaugeDiagramElement`) | `Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h` |
+| A gauge: speedometer, ring, battery, thermometer, LED/segmented bar — and `GaugeMode::LinearBar`, the progress bar for a status line, a row or a panel footer; a small ring marker of 12-40 px in a row (`CircularRing` with `SetRingCompact`, `SetRingValueText(false)`); **a clock that keeps time**, in eleven designs (`GaugeMode::AnalogClock` with `SetClockDesign`) | `UltraCanvasGaugeDiagramElement` (`CreateGaugeDiagramElement`) | `Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h` |
 | Open / save a file or pick a folder (filters as a dropdown or as toggle buttons), prompt for a value | `UltraCanvasFileDialog` ([doc](UltraCanvasFileDialog.md)), `UltraCanvasInputDialog` — the ULTRA OS system dialogs ([doc](UltraCanvasSystemDialogs.md)) | `UltraCanvasModalDialog.h` |
 | Native OS file, message and print dialog | `UltraCanvasNativeDialogs` ([doc](UltraCanvasSystemDialogs.md)) | `UltraCanvasNativeDialogs.h` |
 | The icon of a file about to be saved, dragged onto a folder of the window to choose where it goes (the RISC OS save box's icon; the Save dialog has a big one left of its name and type, "Drag to Folder" under it) | `UltraCanvasFileDragIcon` (`CreateFileDragIcon`; [doc](UltraCanvasFileDialog.md#the-file-icon)) | `UltraCanvasFileDragIcon.h` |
@@ -117940,6 +118365,14 @@ Step:      The service is limiting requests: it asks to wait 30 s
 A failure's `Result` says the same things without the log
 (`HttpProviderBase::FromHttp`):
 
+- **Two languages.** `message` is English, for a log, a bug report and a
+  comparison in a test; `ShownMessage()` is what a window shows: the same
+  text in the person's language (`localMessage`), or `message` where a
+  provider gave no translation. What the server itself said is in both, word
+  for word. A provider builds the pair with `TrBoth` (UltraLocalisation) and
+  hands it to `Result::Error`; a plain string is the same in both.
+  `UltraCloudUI`'s `DescribeResult(r)` is the whole sentence to put before it.
+
 - `message` keeps the service's reason, read from each service's error body
   (`ServerErrorReason`: Dropbox's `error_summary`, Graph's `error.code` and
   `message`, Google's `errors[].reason`, OAuth's `error` /
@@ -121143,12 +121576,16 @@ wrong one) with the provider's `authStep` `Password`
 **Confirming the e-mail and phone; account recovery** (the `AccountRecovery`
 capability). `UltraIMAccountProfile` also says what the service says:
 `emailVerified` (the link e-mailed there was opened) / `phoneVerified` (the
-code texted there came back), `recoveryAvailable`, `phoneCodesAvailable`
-and `recoveryEnabled`. A changed address gets a link that confirms it when
+code texted there came back), `recoveryAvailable`, `phoneCodesAvailable`,
+`emailLinkFailed` and `phoneCodeFailed` (the last link for this address, the
+last code for this number, could not be sent: there is none to wait for) and
+`recoveryEnabled`. A changed address gets a link that confirms it when
 opened, a changed number a code: `UltraIM_VerifyContact(provider,
 UltraIMContactChannel::Phone, code, cb)` sends the code back,
 `UltraIM_ResendContactCode(provider, channel, cb)` asks for another link or
-code. `UltraIM_SetRecoveryEnabled(provider, on, cb)` turns recovery on (the
+code, and fails when it could not be sent. After a sign-in, or a changed
+address or number, a `ProfileChange` event says that `emailLinkFailed` or
+`phoneCodeFailed` is set: fetch the profile again. `UltraIM_SetRecoveryEnabled(provider, on, cb)` turns recovery on (the
 address confirmed) or off. On a computer without the account,
 `UltraIM_StartRecovery(provider, server, address, cb)` has a link e-mailed
 to the account's address - the `UltraIMRecoveryChallenge` looks the same for
@@ -121195,7 +121632,7 @@ spare key).
 |---|---|---|
 | `UltraIM_RemoveDevice(provider, device, eraseHistory, cb)` | the main device | the device is off the account: sent nothing more, and told so when it connects. `eraseHistory` asks it to delete its chats |
 | `UltraIM_LeaveDevice(provider, eraseHistory, cb)` | a linked device | it signs itself out. The account is then on it no more - an `AccountGone` event, `errorText` saying why |
-| `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent. `UltraIMDevice::isLoggedOut` then. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
+| `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent, `PluginError` that it could not be (nothing changes then). `UltraIMDevice::isLoggedOut` once confirmed. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
 | `UltraIM_LetDeviceBackIn(provider, device, cb)` | the main device | undoes a logout |
 | `UltraIM_AskBackIn(provider, code, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) - with `code`, at once |
 | `UltraIM_StartLogOutCodeSetup(provider, outOtpAuthUri)` | the main device | a logout is to be confirmed by an authenticator's code instead of the e-mailed link: answers the `otpauth://` link of a new key, to show as a QR code. Nothing changes yet |
@@ -122795,6 +123232,17 @@ std::string open = TrC("button", "Open");                         // the "button
 std::string files = TrN("{n} file", "{n} files", count);          // "3 Dateien": the language's plural rule
 std::string mails = TrNC("mail", "{n} message", "{n} messages", count);   // the "mail|{n} message" entry: a plural with a context
 std::string progress = TrF("Deleted {0} of {1}", done, count);    // "1 von 3 gelöscht"
+LocalisedText why = TrBoth("cannot read {0}", path);              // why.english for the log, why.local for the window
+```
+
+`TrBoth` is for a library that reports a failure to both a person and a log.
+A log, a bug report and a test compare the English text; the window shows the
+person's. It gives a `LocalisedText` with the two, and takes one as an
+argument, so a reason put into a sentence stays in its own language in each:
+
+```cpp
+LocalisedText full = TrBoth("the storage is full ({0})", "HTTP 507");
+LocalisedText text = TrBoth("{0} - the server said \"{1}\"", full, reply);   // a plain string is the same in both
 ```
 
 ## Contents
@@ -124292,6 +124740,9 @@ App / Module (UltraCanvas, UltraAI, IODeviceManager, ...)
   WebSockets / async requests.
 * `UltraNetResult` for every blocking operation — explicit error
   code, message, HTTP status, processing time.
+  `UltraNet_ResultText(result)` (`UltraNet/UltraNetResultText.h`,
+  header-only) is the failure in the person's language beside the English
+  one, with the server's own refusal word for word.
 * Sync **and** async variants for HTTP requests; cancellation via
   `UltraNet_CancelRequest(handle)`.
 * Protocol additions are **plugin-only** — the core binary doesn't
@@ -126432,7 +126883,7 @@ vault.Lock();                                       // wipes the derived key
 | Group | Members |
 |---|---|
 | Taking turns | `Use(function)`, `UseWithPassphrase(passphrase, function)` - opens this vault's file, runs the function, closes it again, under the lock every `DeviceKeyVault` in the process shares. The process has **one** open UltraVault store, so two vaults in one program (two messenger providers, say) take turns in it; a vault unlocked directly keeps working too - it re-opens its own file before each read or write when another vault took the store meanwhile (see below) |
-| Unlocking | `TryAutoUnlock()`, `Unlock(passphrase) -> UnlockStatus`, `GetLastUnlockStatus()` (why the last attempt left it closed), `DescribeUnlockStatus(status)` (that, in words), `PersistDeviceKey(passphrase)`, `IsUnlocked()`, `Lock()`, `Exists()`, `VaultPath()` |
+| Unlocking | `TryAutoUnlock()`, `Unlock(passphrase) -> UnlockStatus`, `GetLastUnlockStatus()` (why the last attempt left it closed), `DescribeUnlockStatus(status)` (that, in English words, for a log), `UnlockStatusText(status)` from `UltraVaultText.h` (in the person's language, for a window), `PersistDeviceKey(passphrase)`, `IsUnlocked()`, `Lock()`, `Exists()`, `VaultPath()` |
 | A Primary Password | `NeedsPassphrase()` (a vault without a device key: it opens only with its passphrase), `ChangePassphrase(current, new, keepAsDeviceKey)`, `NewDeviceKey()`, `ForgetDeviceKey()` - see below |
 | Secrets | `Store(account, secret)`, `Retrieve(account, out)`, `Has(account)`, `Holds(account)` (whether there is one, without opening the file each time - see below), `Remove(account)`, `KeyFor(account)` |
 | OAuth2 token sets | `StoreOAuthTokens`, `RetrieveOAuthTokens`, `HasOAuthTokens`, `RemoveOAuthTokens`, `MethodFor(account) -> SignInMethod` |
@@ -129270,7 +129721,9 @@ direct zlib calls throughout the codebase.
   interfaces use `IVirtualFSProvider`. Callbacks use `on<Event>`
   (base verb form per Code Guidelines V8).
 * **Errors:** every call returns `VirtualFSResult`. Operator `bool`
-  for quick success checks; `VirtualFSResultToString()` for messages.
+  for quick success checks; `VirtualFSResultToString()` for a log
+  (English); an UltraCanvas window shows `VirtualFSResultText()` from
+  `UltraCanvasVirtualFSText.h`, the same in the person's language.
 * **Paths:** forward slashes only, normalized automatically. Archive
   boundaries detected by extension matching against 40+ known formats.
 * **Extraction stays inside the destination.** `ExtractAll` refuses an
@@ -131340,7 +131793,7 @@ FILE: Docs/UltraAlbum/README.md
 
 The photos and videos of your phone in one grid, newest first, by day, month
 or year. It reads the phone's own gallery and has no internet permission:
-nothing leaves the phone.
+nothing leaves the phone unless you share it.
 
 ## Contents
 
@@ -131351,13 +131804,30 @@ nothing leaves the phone.
 - [Building](#building)
 - [Not there yet](#not-there-yet)
 
+## Installing it
+
+For a phone with Android 9 or later, 64-bit ARM (nearly every phone):
+
+1. On the phone, open
+   [the newest release's UltraAlbum](https://github.com/ULTRA-OS-Project/UltraCanvas/releases/latest/download/UltraAlbum-Android-arm64.apk).
+   A release gets it about twenty minutes after it appears; until then the
+   link finds nothing, and the
+   [list of releases](https://github.com/ULTRA-OS-Project/UltraCanvas/releases)
+   has the one before.
+2. Open the downloaded file. The first time, Android asks to allow the
+   browser to install apps.
+
+A newer one installs over it and keeps your settings. Only a test build from
+before the releases carried it has to be uninstalled first; your photos stay
+where they are.
+
 ## Using it
 
 | | |
 |---|---|
 | Drag up or down | scrolls; a quick flick runs on |
 | The handle at the right edge | drags through the whole library and names the month |
-| Pinch | more or fewer columns, three to seven on a phone, kept for the next start |
+| Pinch | more or fewer columns, from seven on a phone down to one, kept for the next start; one in a row shows each photo whole |
 | *Years*, *Months*, *Days* | what the headers group by, kept for the next start |
 | Tap | opens the photo or video |
 | Swipe over an open one | to the left the next (older) one, to the right the previous |
@@ -131365,10 +131835,18 @@ nothing leaves the phone.
 | The arrow at the upper left, or the back key | returns to the grid |
 | The three dots at the upper right | the slideshow, the zoom, the previous and the next one |
 | *Select*, or hold a photo | selects; hold and drag selects all between. *Done* or the back key ends it |
+| *Share*, below the selected photos | the phone's share sheet: you pick the app they go to |
+| *Favourite* | marks them with a heart; *Unfavourite* when all of them have one |
+| *Delete* | moves them to the phone's trash, from where its own gallery app can bring them back |
 
 A video shows its length at the lower right, a favourite a heart at the lower
 left. A photo taken or deleted meanwhile appears or goes by itself. The look
-is light or dark as the phone's.
+is light or dark as the phone's, and the texts follow the text size set in the
+phone's settings.
+
+Before it deletes or marks anything Android asks once more itself. *Favourite*
+and *Delete* need Android 11 or later, and no more than 500 photos can be
+shared, or 2000 deleted, at a time.
 
 ## Access to your photos
 
@@ -131386,7 +131864,9 @@ A change made in the phone's settings is seen when you come back.
 
 ## Thumbnails
 
-Made as they come into view and kept in the app's cache, up to 500 MB; above
+Made as they come into view - sharper ones when one or two stand in a row -
+and, while there is nothing else to do and UltraAlbum is in front, for the
+newest 5000 beforehand. They are kept in the app's cache, up to 500 MB; above
 that the oldest go. Clearing the app's cache in the phone's settings only
 means they are made again.
 
@@ -131411,7 +131891,8 @@ window over a gallery the test plays).
 
 ## Not there yet
 
-Albums, search, sharing, deleting and editing; a pinch to zoom an open photo;
+Albums, search and editing; sharing and deleting on a computer, or from an
+open photo; a pinch to zoom an open photo;
 HEIC photos full size on Android; the iPhone.
 
 ==============================================================================
@@ -131508,8 +131989,10 @@ With two or more monitors connected, *Full screen* asks which (from *Start*,
 `UltraSnip --screen` or the desktop's *Snip the whole screen*; the Print
 Screen key brings the bar up first, and its *Start* asks): the screen
 freezes, dimmed, and a small window at the centre of the monitor the
-pointer is on shows one panel a monitor - that monitor's part of the
-frozen screen, and its number under it - and *All*. Each monitor's number
+pointer is on shows one panel a monitor - drawn as what it is, a monitor on
+its stand or a laptop, with its part of the frozen screen in it, its number
+and its name under it (*2 - DELL U2720Q*), its size and resolution in the
+tooltip - and *All*, the monitors where they stand beside each other. Each monitor's number
 is also drawn large in its middle on the dimmed screen, as display
 settings show them, so the panels and the screens match:
 
@@ -131625,6 +132108,15 @@ change is kept in the settings folder and shows at the next start.
 | `ui/UltraSnipRecordingBar.*` | The floating bar: a notification-type window (above everything, never taking the keyboard) with the time, Pause / Resume and Stop |
 | `ui/UltraSnipWindow.*` | The window: the bar (`UltraCanvasButton`, two `UltraCanvasSegmentedControl`s, an `UltraCanvasDropdown`), the result (`UltraCanvasImageElement` / `UltraCanvasMediaViewer`), the actions and the Settings button, and the capture step by step |
 | `main.cpp` | The command line and the single instance |
+
+==============================================================================
+FILE: Docs/UltraSnip/changelog.d/screen-pictures.md
+==============================================================================
+
+- **Which screen? shows the screens as they are.** Each panel is the monitor on
+  its stand or the laptop, with what is on it inside, and its number and name
+  under it (*2 - DELL U2720Q*); the tooltip adds size and resolution. *All*
+  shows them where they stand beside each other.
 
 ==============================================================================
 FILE: Docs/FontFinder/README.md
@@ -131987,6 +132479,15 @@ says what it does.
 | Pencil (*Edit*) | everything about the task, in the task dialog (open tasks) |
 | Bin (*Delete*) | deletes the task and the files attached to it, after asking |
 
+**On the ULTRA OS desktop.** The desktop's own button for UltraToDo (the
+tools under the desktop numbers) shows it as a board: without a frame, over
+the whole space between the bars, as the Sticker board and the widgets. The
+same button hides it, as do Escape, opening another board and the cross at
+the top right; *Quit* beside the cross ends the program. Hidden, it goes on giving
+its reminders. Started in any other way - from the Applications window, a
+file manager, a prompt - UltraToDo is a window with a frame, and turns back
+into one when it was a board.
+
 **Columns.** A window wide enough for two panels side by side shows the
 list in columns - one below about 900 px, then two, three, up to four,
 sharing the width. The columns are filled one after the other: the most
@@ -132193,7 +132694,15 @@ several is read as it was, one reminder and one alarm a task.
 UltraToDo                the window
 UltraToDo --background   no window: the daily check, the reminders and alarms run
 UltraToDo --version
+UltraToDo --board <x>,<y>,<width>,<height>        a board without a frame, there
+UltraToDo --move-board <x>,<y>,<width>,<height>   moves the board, if it is open
+UltraToDo --hide-board                            hides it, if it is open
 ```
+
+The last three are what the ULTRA OS desktop asks with: the place in the
+pixels of the screen, the size in the window's own units
+(`core/ToDoBoard.h`). They reach the copy that is running; without one,
+`--board` starts it, and the other two do nothing.
 
 One copy runs per user: a second start brings the running one forward.
 
@@ -132205,6 +132714,18 @@ and alarms are shown in the window alone. The task model and the store
 (`Apps/UltraToDo/core`, library `UltraToDoCore`) have no UI;
 `Tests/UltraToDoTests.cpp` (with `BUILD_TESTS`) checks the order, the
 reminders, the daily check and the store.
+
+==============================================================================
+FILE: Docs/UltraToDo/changelog.d/desktop-board.md
+==============================================================================
+
+- **A board of the ULTRA OS desktop.** Opened with the desktop's own button,
+  UltraToDo fills the space between the bars, without a frame, as the Sticker
+  board and the widgets do; the button again, Escape or the cross at the top
+  right puts it away, and the reminders go on. Started in any other way it is the
+  window it was. `--board <x>,<y>,<width>,<height>`, `--move-board` and
+  `--hide-board` are what the desktop asks it with.
+- **No scroll bar while every task fits.**
 
 ==============================================================================
 FILE: Docs/UltraPaint/FeatureGapAnalysis.md
@@ -132933,7 +133454,7 @@ edge for one run, start it with `UltraDesktop --edge top`, `--edge bottom` or
 **The taskbar** (left by default; any other edge in the settings) has three
 groups:
 
-1. **ULTRA OS settings** (⚙) opens UOS-Settings on its *Desktop* page, and
+1. **ULTRA OS settings** (⚙) opens UOS-Settings on its *Desktop* section, and
    **Applications** (⋮⋮) opens the list of installed programs.
 2. **Your open windows** on the current desktop, one button each.
    The program you used last is on top - on the right when the taskbar
@@ -133001,8 +133522,8 @@ it is showing.
   - **Cards**: a card per category;
   - **Tree**: the categories as a tree beside a list of the chosen one's
     programs.
-  The window remembers the choice; UOS-Settings > Launcher > Display >
-  **Apps window** sets it too. **App icons** on the same page puts each
+  The window remembers the choice; UOS-Settings > Apps > Apps window >
+  **Layout** sets it too. **App icons** on the same page puts each
   icon on a light background plate; without it, the default, the icon
   stands alone.
 - A tap of the **Super key** (the Win key) on its own opens the same window
@@ -133030,7 +133551,7 @@ highlighted.
 
 The buttons sort themselves: the program you used last moves to the top, or
 to the right when the bar lies along the top or bottom. They stay where they
-are while the pointer is on them. UOS-Settings > **Handling** > **Taskbar**
+are while the pointer is on them. UOS-Settings > **Desktop** > **Taskbar**
 puts the last one at the other end instead, or sets **App order** to
 **Manual**: then the buttons stay where you drag them.
 
@@ -133071,8 +133592,8 @@ Click one to switch to it. The taskbar then shows that desktop's windows.
 Desktop **1** is the wallpaper's: click it while you are on it and its
 windows are minimised, so the wallpaper shows.
 
-- To change how many there are, use UOS-Settings → Desktop → **Virtual
-  desktops** (section 5). The bar always shows at least that many; where
+- To change how many there are, use UOS-Settings → Desktop → Toolbar →
+  **Virtual desktops** (section 5). The bar always shows at least that many; where
   the window manager has more, it shows those too.
 - To put a window on another desktop, right-click its taskbar button →
   **Move to**.
@@ -133197,12 +133718,26 @@ The board, its look, how cards are shown and the preview size are kept.
 
 The clock at the top of the right bar shows the time on a small analog face
 and the date under it; rest the pointer on it for the whole date and time.
-Right-click it to show it as an analog or a digital clock, with or without
-the date.
+
 Click it for the clock panel: the time large, on a face and in figures,
 today written out, and this month's calendar with today marked. You can page
 through other months; nothing is chosen there. Escape, or a click anywhere
 else, closes it.
+
+**Right-click the clock** to set it up (**Clock settings...** in the clock
+panel opens the same window). On the left you see the clock as it will be on
+the bar, only larger; every change shows on the bar at once:
+
+- **Design** - eleven clocks to choose from, each running: a classic dial, a
+  station clock, a minimal one, Roman numerals, a pilot's watch, a Bauhaus
+  dial, a sky with the sun by day and the moon by night, three rings, two
+  flaps, a clock radio's red digits, and plain figures.
+- **Seconds** - on or off. The dial with the Roman numerals never shows them.
+- **Hours** - as your region writes the time, or always 24 or 12 hours.
+- **Name of the day** - off, short (*Mo*) or in full (*Monday*).
+- **Date** - off, *28 Dec*, *28/12* or *28/12/2026*, as your region writes it.
+
+**Restore defaults** brings back the classic dial with the date under it.
 
 ### 4.9 The loudspeaker
 
@@ -133552,10 +134087,18 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **Station clock** - a white dial with bold strokes and a red second hand;
   - **Minimal** - four marks and two hands, with a dot on the rim for the seconds;
   - **Roman numerals** - a cream dial in a brass ring;
+  - **Pilot's watch** - a black dial with glowing numbers and an orange second hand;
+  - **Bauhaus** - a red disc for the hour, a blue bar for the minute, a yellow
+    triangle for the second;
+  - **Day and night** - the sky at that hour, with the sun or the moon crossing it;
+  - **Rings** - the hour, the minute and the second as three rings that fill up,
+    with the time in the middle;
   - **Digital** - the hour and the minute on two flaps, the seconds as a bar under
     them, with 12 or 24 hours as your region writes them;
-  - **Rings** - the hour, the minute and the second as three rings that fill up,
-    with the time in the middle.
+  - **Clock radio** - red digits on black;
+  - **Plain figures** - the time as large as it fits, and nothing else.
+
+  **Show the seconds**, at the end of the list, turns them off.
 - **System monitor** - how busy the processor is, how much of the memory is
   in use and how full the disk with your home folder is, as three rings that
   turn orange above 70 % and red above 90 %; under them the processor's load
@@ -133613,31 +134156,54 @@ the screen is wide, at the sizes they have. Places and sizes are kept with the b
 
 ## 5. Settings
 
-UltraDesktop's settings are the **Desktop** page of **UOS-Settings**. Click
-the **ULTRA OS settings** button (⚙), or right-click it and choose **ULTRA OS
-settings**.
+UltraDesktop's settings are pages of **UOS-Settings**. Click the **ULTRA OS
+settings** button (⚙), or right-click it and choose **ULTRA OS settings**: it
+opens on **Desktop > Screens and layout**. Whatever can be shown is chosen by
+its picture.
+
+**Desktop > Screens and layout**
 
 | Setting | What it does |
 |---|---|
-| **Screens** | With more than one screen: a picture of them all, each with its bars. Click one, and **Layout**, **Taskbar** and **Toolbar** below are that screen's own. |
+| **Screens** | With more than one screen: a picture of them all, each with its bars, its number and the monitor's own name (a laptop's screen shows the laptop's). Click one, and **Layout**, **Taskbar** and **Toolbar** below are that screen's own. |
 | **Layout** | Three pictures: **Taskbar and toolbar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
 | **Taskbar** | The **Left**, **Right**, **Top** or **Bottom** edge, or **Not shown**. The dock is always at the bottom, the panel on the left or the right. |
 | **Toolbar** | The same for the bar with the clock, the desktops, the tools and the info icons. The strip above the dock is always at the top; the panel is one with the taskbar. |
-| **Handling > Taskbar** (a page of its own) | **Apps shown**: **All apps** on every taskbar, or on each **Only apps on the same screen**. **App order**: **Automatic**, the program used last first, or **Manual**, the order you drag the buttons into. **Placing rule**: whether the last one is on top or at the bottom of a vertical bar, and on the right or the left of a horizontal one. |
-| **Theme** | **Dark** or **Light** bars. |
-| **Dropped files** | **Sticker board (Unsorted)** or **Desktop (as icons)**: where files dragged onto the wallpaper go (section 4.13). |
-| **Wallpaper** | A picture file (**Browse...**). Empty: the framework's landscape picture. |
-| **RAM disc** | The folder the RAM disc button opens. Empty: no button. On Linux it is `/dev/shm` unless you change it; on Windows it is empty unless you set one. |
-| **File manager** | The program the folder buttons start (UltraFiler unless you change it). |
-| **Virtual desktops** | 1 to 9. The bar shows at least this many; on Windows a missing one is added when its button is clicked. |
-| **Tool order** | *Most used first* (the default): the tools under the desktop numbers - Sticker board, notes, widgets, clipboard, Snip, UltraToDo - move up as you use them more often. A tool passes the one above it only once you have used it clearly more often, so two tools you use about as often do not keep swapping, and the buttons change places only after the pointer has left them. *Fixed*: they keep their usual order. Also on the wallpaper's right-click menu, as **Tools ordered by use**. |
+
+**Desktop > Taskbar**
+
+| Setting | What it does |
+|---|---|
+| **App order** | **Automatic**, the program used last first, or **Manual**, the order you drag the buttons into. |
+| **Horizontal bar**, **Vertical bar** | Where the one used last goes under **Automatic**: on the right or the left of a horizontal bar, on top or at the bottom of a vertical one. |
+| **Apps shown** | **All apps** on every taskbar, or on each **Only apps on the same screen**. |
 | **Tool applications** | *Only on the tool group* (the default): UltraClipboard, UltraSnip and UltraToDo keep their windows off the taskbar and show only on their buttons under the desktop numbers. *On the taskbar too*: their windows are listed on the taskbar as well. Also on the wallpaper's right-click menu. |
-| **At sign-in** (Windows only) | **The Windows desktop**, **UltraDesktop beside Explorer** or - on Windows 11 - **UltraDesktop instead of Explorer**. See section 6. |
+
+**Desktop > Toolbar**
+
+| Setting | What it does |
+|---|---|
+| **Tool order** | *Most used first* (the default): the tools under the desktop numbers - Sticker board, notes, widgets, clipboard, Snip, UltraToDo - move up as you use them more often. A tool passes the one above it only once you have used it clearly more often, so two tools you use about as often do not keep swapping, and the buttons change places only after the pointer has left them. *Fixed*: they keep their usual order. Also on the wallpaper's right-click menu, as **Tools ordered by use**. |
+| **Battery** | The percentage beside the battery's icon, or the icon only. |
+| **Virtual desktops** | 1 to 9. The bar shows at least this many; on Windows a missing one is added when its button is clicked. |
+| **Info bar** | Which icons are at the foot of the toolbar. |
+
+**The other pages**
+
+| Setting | What it does |
+|---|---|
+| **Appearance > Look** | **Light**, **Dark** or the computer's own look, for the bars and every program. |
+| **Appearance > Wallpaper** | One of ULTRA OS's pictures or your own (**Browse...**), how it fits the screen, or the newest picture of the Earth in its place. |
+| **Desktop > Sticker board** | How its cards and the picture beside them look; **Dropped files**: **Sticker board (Unsorted)** or **Desktop (as icons)**, where files dragged onto the wallpaper go (section 4.13). |
+| **Apps > Apps window** | How the list of installed programs looks. |
+| **Apps > Startup** | The programs that start with the desktop. On Windows also **At sign-in**: **The Windows desktop**, **UltraDesktop beside Explorer** or - on Windows 11 - **UltraDesktop instead of Explorer**. See section 6. |
+| **Files > File manager** | The program the folder buttons start (UltraFiler unless you change it). **RAM disc**: The folder the RAM disc button opens. Empty: no button. On Linux it is `/dev/shm` unless you change it; on Windows it is empty unless you set one. |
+| **Power** | When a low battery is announced; when the screen is dimmed and the computer suspended while nobody is at it. |
 
 Changes are saved at once: a choice when you make it, a text field when you
 leave it or press Return. A running UltraDesktop takes them over within a
-second; there is no need to restart it. The line under the settings names the
-file they were saved to, or says why they were not saved.
+second; there is no need to restart it. The foot of a page names the file they
+are saved in, and a line over it says why, should one not be saved.
 
 The ⚙ button's **right-click menu** also has **Lock screen** (or press
 Super+L), and - on Linux, and on Windows instead of Explorer - **Sign out**,
@@ -133672,7 +134238,7 @@ working, and UltraDesktop is your desktop at once.
 
 You can switch in any of three places, and each can undo the others:
 
-- **UOS-Settings → Desktop → At sign-in**;
+- **UOS-Settings → Apps → Startup → At sign-in**;
 - the **right-click menu of the ULTRA OS settings button** (⚙) on
   UltraDesktop's taskbar;
 - a command at a prompt: `UltraDesktop --use-as-desktop`,
@@ -133771,7 +134337,7 @@ UOS-Settings.
 
 Any of these works, whichever mode you are in:
 
-- UOS-Settings → Desktop → At sign-in → **The Windows desktop**;
+- UOS-Settings → Apps → Startup → At sign-in → **The Windows desktop**;
 - ⚙ right-click menu → **Switch back to the Windows desktop**;
 - `UltraDesktop --restore-desktop` at a prompt;
 - **when nothing responds:** press **Ctrl+Shift+Esc**, choose **Run new
@@ -133802,7 +134368,7 @@ at sign-in.
 | Any window, Linux | Super+L | locks the screen (on Windows Win+L is Windows' own) |
 | Any window | Super+Shift+S (Win+Shift+S) | UltraSnip snips an area (on Windows only instead of Explorer; Win+Shift+S is Windows' own beside it) |
 | Any window | Alt+Tab / Alt+Shift+Tab | the overview of the open windows: Tab on, Shift+Tab or the arrows back, let go of Alt to switch, Escape to cancel (on Linux; on Windows only instead of Explorer) |
-| Clock | click / right-click | the clock panel / analog or digital, with or without the date |
+| Clock | click / right-click | the clock panel / the clock's settings: design, seconds, name of the day, date |
 | Wallpaper | right-click / drop files | wallpaper, theme, taskbar position, drop files, notes, display settings, desktop settings / onto the Sticker board's Unsorted category, or onto the desktop |
 | Desktop icon | click / Ctrl+click / Shift+click / double-click / drag / right-click | select / add or remove / add / open / move, or onto another program's window to give it the files / Open, Show in the file manager, Delete, Select all, Arrange icons |
 | Wallpaper, with desktop icons | drag / Ctrl+drag | select the icons in the box / add them |
@@ -133815,7 +134381,7 @@ at sign-in.
 | Taskbar window button | click / right-click / drag / wheel | activate or minimise / window menu / reorder (with **App order** on **Manual**) / scroll the row |
 | ⚙ button | click / right-click | UOS-Settings / desktop menu (switching, sign out …) |
 | Clipboard button | click / right-click | the panel / pause, open UltraClipboard, clear |
-| UltraToDo button | click | opens UltraToDo, the task list |
+| UltraToDo button | click | shows UltraToDo, the task list, as a board between the bars; again, its cross or Escape hides it |
 | Screenshot button | click / right-click | UltraSnip snips an area / a window, the whole screen, a recording, the plain screenshot, open UltraSnip |
 | Clipboard panel | Up, Down, Enter, Delete, F2, Escape | choose, copy, delete, edit, close |
 | Sticker board | drop files / double-click a card / double-click a category title | add / open / rename |
@@ -133892,7 +134458,7 @@ you give them bars (section 5). Instead
 of Explorer, and on Linux, UltraDesktop covers them with its wallpaper; a
 monitor whose wallpaper was closed is covered again within a few seconds.
 
-**The bars are on the wrong monitor.** UOS-Settings > **Desktop** has a
+**The bars are on the wrong monitor.** UOS-Settings > **Desktop** > **Screens and layout** has a
 picture of your screens: click one and choose which bars it shows (section
 5). At first only the primary monitor has bars: on Linux `xrandr --output <name> --primary` chooses it (your desktop's
 display settings do the same), and UltraDesktop moves there within a few
@@ -133910,8 +134476,8 @@ is on the bar itself once its switch *On the bar* is on in that list.
 manager has to be running.
 
 **A setting does not seem to take effect.** Settings are saved when you leave
-the field or press Return. The status line on the Desktop page says where
-they were saved, or why not. A running UltraDesktop picks them up within a
+the field or press Return. A page of UOS-Settings says so when a
+change could not be saved, and why; its foot names the file. A running UltraDesktop picks them up within a
 second.
 
 **Something else.** `UltraDesktop --windows`, `--apps` and `--devices`
@@ -134151,7 +134717,7 @@ does one thing on all of them.
 
 ### The order of the running applications
 
-`appOrder` - UOS-Settings, *Handling > Taskbar > App order*:
+`appOrder` - UOS-Settings, *Desktop > Taskbar > App order*:
 
 - `automatic` (the default): by last use. The application used last is on
   top of an upright bar (`appOrderVertical`: `top`, or `bottom`) and on the
@@ -134167,7 +134733,7 @@ does one thing on all of them.
 
 ### The applications of each screen
 
-`appsShown` - UOS-Settings, *Handling > Taskbar > Apps shown* - matters where
+`appsShown` - UOS-Settings, *Desktop > Taskbar > Apps shown* - matters where
 more than one screen has a taskbar:
 
 - `all` (the default): every taskbar shows all running applications.
@@ -134187,17 +134753,22 @@ stands for all UltraFiler windows.
 ### Right bar
 
 - **Clock**, at the top of the bar, white on black (black on white in the
-  light theme): by default the
-  framework's gauge element in its analog clock mode
-  ([UltraCanvasGaugeDiagramElement](../UltraCanvas/UltraCanvasGaugeExamples.md)),
-  which ticks on its own, over the date ("30 Oct"); the tooltip has the
-  whole date and time. A right click chooses how it shows: *Analog clock
-  with the date*, *Analog clock*, *Digital clock with the date*, *Digital
-  clock* (21:50) or *Digital clock with seconds* (21:50:52), kept as
-  `clockStyle` in the settings. A click opens the clock panel beside the
-  bar: the time large as an analog face and in figures (the gauge's digital
-  clock), today in words, and the month on the calendar view with today
-  marked.
+  light theme): the framework's gauge element in its clock mode
+  ([UltraCanvasGaugeDiagramElement](../UltraCanvas/UltraCanvasGaugeExamples.md#clock-designs)),
+  which keeps time on its own, by default the classic dial over the date
+  ("30 Oct"); the tooltip has the whole date and time. A click opens the
+  clock panel beside the bar: the time large, in the bar's design and in
+  figures (the gauge's digital clock), today in words, the month on the
+  calendar view with today marked, and **Clock settings...**.
+- **Clock settings** (`UltraDesktopClockSettings`), which a right click on the
+  clock opens: on the left the clock as the bar shows it, larger, on the bar's
+  ground; on the right the gauge's eleven designs as small clocks that run
+  (`UltraCanvasGalleryPicker`), **Seconds** on or off (the Roman dial has
+  none), **Hours** as the regional format writes them, 24 or 12, the **Name of
+  the day** (off, *Mo*, *Monday*) and the **Date** (off, *28 Dec*, *28/12*,
+  *28/12/2026*), each choice written as it reads today. A change shows on every
+  screen's bar at once; **Restore defaults** is the dial over the date. Kept as
+  `clock` in the settings.
 - **Weather**, under the clock: the picture for the weather now
   (`media/icons/weather/*.svg`, from the WMO code Open-Meteo answers) over
   the temperature; the tooltip names the place and the weather. A click
@@ -134216,17 +134787,26 @@ stands for all UltraFiler windows.
   it while on it minimises its windows. Then the tool group: the
   *Sticker board* (the pinboard), the *widget board* (four tiles) and the
   *notes* toggles, the *clipboard*,
-  *screenshot* and *UltraToDo* (which opens [UltraToDo](../UltraToDo/README.md)),
+  *screenshot* and *UltraToDo* ([UltraToDo](../UltraToDo/README.md) as a board),
   each with the application's own icon in its colours
   (`media/appicon/UltraStickerboard.svg`, `UltraWidgets.svg`,
   `UltraNotes.svg`, `UltraClipboard.svg`, `UltraSnip.svg`, `UltraToDo.svg`);
   the clipboard button turns to the bar's crossed-out glyph while recording
   is paused.
-  The three toggles show one at a time: opening one closes the one that was
+  Those three toggles and UltraToDo show one at a time: opening one closes the one that was
   open, also when it opens from a menu, the weather panel or a file dropped on
   the wallpaper (`PutAwayOtherBoards`), and a click on the open one closes it.
-  The other three are applications with windows of their own and leave the
-  boards as they are.
+  The clipboard and the screenshot are applications with windows of their own
+  and leave the boards as they are.
+  UltraToDo's board is a window of UltraToDo, which alone keeps the tasks and
+  their reminders: the button starts `UltraToDo --board <place>` with the work
+  area of its monitor, and the running copy takes it (`ToggleToDoBoard`). The
+  desktop knows the board among the windows by its title, *UltraToDo* without
+  a version (`DesktopSettings::IsToDoBoard`), so the button also follows when
+  the board is closed from its own cross; the board is not on the taskbar or
+  among the windows of Alt+Tab, nor minimised with a desktop's windows. When
+  the bars move, `--move-board` moves it once they have settled. It is not
+  opened again when the desktop starts.
   The tools are ordered by how often they are used (`toolOrder` `"use"`, the
   default): a click on one counts as a use (a toggle when it opens its
   board, not when it closes it), and a tool moves up past the one above it
@@ -134236,12 +134816,12 @@ stands for all UltraFiler windows.
   off the tools for 1.5 s, so a button never moves from under it, and when
   the bars are built. The counts, in the order shown, are `toolUses` in the
   settings; they all halve once they add up past 1,000, so the order follows
-  recent habits. `"fixed"` keeps the usual order (UOS-Settings → Desktop →
+  recent habits. `"fixed"` keeps the usual order (UOS-Settings → Desktop → Toolbar →
   *Tool order*, or *Tools ordered by use* on the wallpaper's right-click
   menu); the uses are counted either way.
   The windows of UltraClipboard, UltraSnip and UltraToDo stay off the
   taskbar's running applications, since their buttons are here, unless
-  `toolAppsOnTaskbar` is set (UOS-Settings → Desktop → *Tool applications*,
+  `toolAppsOnTaskbar` is set (UOS-Settings → Desktop → Taskbar → *Tool applications*,
   or the wallpaper's right-click menu). A click
   on the screenshot button opens [UltraSnip](../UltraSnip/README.md) to snip
   an area; its right-click menu offers a window, the whole screen, a video
@@ -134282,7 +134862,7 @@ stands for all UltraFiler windows.
   *Wi-Fi*, *Loudspeaker*) and has an on/off switch in that title - green on,
   red off; the menu stays open after a switch, so the icon can be switched
   back on at once - or
-  UOS-Settings > Desktop > Info bar, which *Info bar icons...* on the same
+  UOS-Settings > Desktop > Toolbar, which *Info bar icons...* on the same
   menu opens (`hiddenInfoItems` in `desktop.json`). On a screen less than 960 pixels
   high the icons are smaller, and those that still do not fit fold into a
   chevron menu at the bar's foot, least used first - keyboard, VPN, USB,
@@ -134303,7 +134883,7 @@ stands for all UltraFiler windows.
   the white outline. Charging: green with a white bolt. At the first
   warning level or below (25 % unless changed) on battery: red.
   The percentage badge can be switched off - *Show the percentage* on the
-  battery's right-click menu, or UOS-Settings > Desktop > Battery
+  battery's right-click menu, or UOS-Settings > Desktop > Toolbar > *Battery*
   (`batteryPercent` in `desktop.json`); the tooltip still says it.
 
   **Battery warnings.** When the battery, not charging, has fallen to the
@@ -134629,7 +135209,7 @@ UOS-Settings is followed within a second.
     desktop's settings); *Back to …* - or dragging it back - returns it to
     the category its own name gives it.
   - **Sub-categories.** A category with more than eight applications (UOS-
-    Settings > Launcher > Display > *Sub-categories*) is split into its kinds - Web
+    Settings > Apps > Apps window > *Sub-categories*) is split into its kinds - Web
     browsers, Email, Painting, Photos, Text editors; for Games 3D, Retro,
     Board games, Adventure, Strategy and Simulation - with *Other* last.
   - **A card per category.** Each category is a card: a coloured bar at its
@@ -134653,12 +135233,12 @@ UOS-Settings is followed within a second.
     (104 px at least); the cards' are 104 px wide.
   - **Icons with or without a plate.** An icon stands alone, or on a plate -
     a light rounded square behind it, white in the light look: UOS-Settings
-    > Launcher > Display > *App icons* (`appsIconPlate` in the desktop's
+    > Apps > Apps window > *App icons* (`appsIconPlate` in the desktop's
     settings, off unless chosen). The icon is in the same place either way.
   - **Three displays.** The switch at the window's top left - *Group
     boxes*, *Cards*, *Tree* - chooses how the groups are shown (also
-    UOS-Settings > Launcher > Display > *Apps window*; kept as `appsDisplay` in the
-    desktop's settings, the group boxes unless chosen otherwise; a settings
+    UOS-Settings > Apps > Apps window > *Layout*; kept as `appsDisplay` in the
+    desktop's settings, the cards unless chosen otherwise; a settings
     file from before 0.18.0 whose `appsView` was the tree opens on the tree).
     *Cards* is the card per category above. *Tree* shows the groups as a
     tree, a split category's sub-categories under it, beside a list of the
@@ -134703,9 +135283,10 @@ UOS-Settings is followed within a second.
   after asking, for one that does not close. The desktop's own windows (the
   Task Manager itself, its dialogs, the Sticker board) are not listed - the machine — CPU load and temperature, memory, storage, the
   interfaces — on the framework's hardware panel on the second.
-- **Settings**: the desktop's settings - each screen's bars, the theme, the wallpaper,
-  the RAM disc path, the file manager program, the number of virtual
-  desktops - are the *Desktop* page of UOS-Settings. They live in the
+- **Settings**: the desktop's settings - each screen's bars, the taskbar's and
+  the toolbar's order, the wallpaper, the RAM disc path, the file manager
+  program, the battery warnings - are pages of UOS-Settings
+  ([where each is](../UOSSettings/README.md#pages)). They live in the
   desktop's settings file; the desktop checks it once a second and rebuilds
   the bars in place when UOS-Settings changed one of them.
 - **Widget board** (the four-tile button, or *Widget board* on the
@@ -134765,8 +135346,8 @@ UOS-Settings is followed within a second.
   name; an MP3 stream, a stream's address typed in too; it goes on playing while
   the board is hidden, stops with its card, and never starts by itself,
   `UltraDesktopRadio.h`), a clock
-  (six designs on the palette's menu, `ClockDesigns`: the gauge's analog clock,
-  and five `ClockFace` draws), a
+  (the gauge element's eleven designs on the palette's menu, with or without
+  the seconds), a
   system monitor (processor, memory and disk as `UltraCanvasGaugeDiagramElement`
   rings, the processor's load over two minutes as a graph, the network's
   rates between the desktop's last two device readings; read every three seconds on a
@@ -134851,7 +135432,7 @@ UOS-Settings is followed within a second.
   default) or *Thumbnail and text in a row*, and sets the size of the *Mouse
   hover preview* (*Small*, *Medium*, *Large*): when the pointer stops on a
   file's card, a larger picture of it opens beside the card.
-  The *Desktop* page of UOS-Settings has the same two choices. The board,
+  UOS-Settings' *Desktop > Sticker board* has the same two choices. The board,
   its style and its display are kept.
 - **Notes** (the note button below it): free sticky notes over the
   wallpaper. *+* in the corner adds one; each note is edited in place,
@@ -134896,7 +135477,7 @@ keyboard focus.
 
 ### The other layouts
 
-Chosen in UOS-Settings (*Desktop > Layout*, three pictures) or under
+Chosen in UOS-Settings (*Desktop > Screens and layout*, three pictures) or under
 **Desktop layout** on the wallpaper's and the bars' right-click menus; the
 desktop rebuilds itself in place. The groups, their buttons, menus, badges
 and panels are the ones described above - only where they sit differs.
@@ -134907,9 +135488,9 @@ and panels are the ones described above - only where they sit differs.
 | `dock` | **Top strip and dock.** A strip along the top, as thick as a horizontal taskbar: the ULTRA OS settings, the desktop organiser, the info panel (anchored to the right, folding into its chevron when the strip is too short) and the clock. The Applications button, the running applications and the pins are a dock with rounded corners floating 12 px above the screen's foot, with 48 px buttons and 32 px icons; it is as long as what it holds and stays centred (`PlaceDock`), and when it would be wider than the screen the running band takes what is left and scrolls. Window pictures open above the dock, the bars' panels under the icon that opens them. |
 | `panel` | **One panel with labels.** One panel 264 px wide on the left: the ULTRA OS settings and the clock; an **Applications** row; **Desktops** - the desktops as wide buttons over the organiser's tools; **Running** - a row per application with its icon and its window's title (the application's name and a count for several), taking the room left and scrolling; **Pinned**; Wi-Fi, Bluetooth, the loudspeaker and the battery as rows that say their state (the words of their tooltips, `SyncInfoRows`); the other services as small icons, the least used in the chevron's menu. Window pictures and the panels open to the right of the panel. |
 
-In `dock` and `panel` the clock is a box with the time over the date: the
-`digital*` styles as they are, the `analog*` ones as their digital
-counterparts (the face needs an upright bar's box). **Taskbar position** is
+In `dock` and `panel`, and on a toolbar along the top or the bottom, the clock
+lies: a dial has the name of the day and the date beside it, figures have them
+in one line under the time (`ClockPlace`). **Taskbar position** is
 there in `bars` only; `dock` keeps `taskbarEdge` for the return, and `panel`
 reads *right* from it. `RoomOfBars` says how much room each layout's bars
 take - the strip and the dock's band (top 52, bottom 88), the panel's 264 px -
@@ -134975,7 +135556,7 @@ earlier versions kept under `~/.config` is moved on the first start):
   "ramDiscPath": "ultrafiler",
   "filerProgram": "UltraFiler",
   "virtualDesktops": 3,
-  "clockStyle": "analog-date",
+  "clock": { "design": "classic", "seconds": true, "hours": "region", "date": "short", "weekday": "none" },
   "theme": "dark",
   "dropFilesOn": "board",
   "batteryPercent": true,
@@ -135036,9 +135617,13 @@ Windows the shortcut's path or `store:<AppUserModelID>`.
 desktop icons' places in the work area by name, and forgets one whose entry
 has gone. `theme` records what the bars show, `dark` or `light` - the look
 itself is Appearance.conf's, and `lookMigrated` says the desktop's earlier
-choice was handed to it; `clockStyle` one of
-`analog-date` (the default), `analog`, `digital-date`, `digital` and
-`digital-seconds`.
+choice was handed to it; `clock` is the toolbar's clock: its `design`
+(`classic`, `station`, `minimal`, `roman`, `pilot`, `bauhaus`, `daynight`,
+`rings`, `digital`, `segments` or `figures`), whether it shows the `seconds`,
+its `hours` (`region`, `24` or `12`), the `date` (`none`, `short`, `numbers`
+or `year`) and the `weekday` (`none`, `short` or `long`). A file from before
+it has `clockStyle` instead (`analog-date`, `analog`, `digital-date`,
+`digital` or `digital-seconds`), which is taken over.
 `widgets` is the weather and the widget board: the place (its name as the
 search gave it and its coordinates; none until one is chosen), `units`
 `metric` or `imperial`, how often each reading is fetched again
@@ -135058,8 +135643,8 @@ converted, the others in `symbols`, all by their three-letter codes, and the sam
 `radio` (the `station` last played, by its stream's address, with its `stationName`
 and `stationId` in the directory; which stations are listed, by `country`, `language`
 or `search`; and the `volume`, 0 to 1),
-`clock` (`display` `classic`, the default, `station`, `minimal`, `roman`, `digital`
-or `rings`), `system` (the system monitor), `memory`
+`clock` (`display` one of the designs of the toolbar's clock, `classic` by
+default, and `seconds`), `system` (the system monitor), `memory`
 (what the memory is used for), `ultranews` (ULTRA OS News) and `air` (air
 quality at the weather's place). A card dragged to a place of its own has `x` and `y` (pixels from
 the board's top left; without them it follows the others in rows), and one
@@ -135080,8 +135665,8 @@ and `UltraMail` are the ones it offers; empty (the default), none.
 ## Programs that start with the desktop
 
 Some programs can start with the desktop, unseen, so they are at work or
-ready before they are asked for. Tick them in UOS-Settings > Desktop >
-*Start with the desktop*, or on the settings button's right-click menu
+ready before they are asked for. Tick them in UOS-Settings > Apps >
+Startup > *Start with the desktop*, or on the settings button's right-click menu
 (*Start with the desktop*). Three seconds after the desktop starts - so it
 shows first - each ticked one that is not running yet is started:
 
@@ -135156,7 +135741,8 @@ ends the trial.
 Any one of these switches over, for this account only, without administrator
 rights:
 
-- **UOS-Settings → Desktop → At sign-in**: *UltraDesktop beside Explorer*;
+- **UOS-Settings → Apps → Startup → At sign-in**: *UltraDesktop beside
+  Explorer*;
 - the settings button's right-click menu: *Use as the Windows desktop (beside
   Explorer)*;
 - `UltraDesktop --use-as-desktop` (what the installer's finish page runs).
@@ -135179,7 +135765,7 @@ of the three ways below says why instead of switching (the note under the
 list in UOS-Settings, *Use instead of Explorer...* on the menu, the command's
 output). Beside Explorer is the Windows 10 mode.
 
-- **UOS-Settings → Desktop → At sign-in**: *UltraDesktop instead of
+- **UOS-Settings → Apps → Startup → At sign-in**: *UltraDesktop instead of
   Explorer*;
 - the settings button's right-click menu: *Use instead of Explorer (from the
   next sign-in)*;
@@ -135255,7 +135841,7 @@ has the guard start the programs that start with Windows also beside it.
 
 ### Back to the Windows desktop
 
-- UOS-Settings → Desktop → At sign-in: *The Windows desktop*;
+- UOS-Settings → Apps → Startup → At sign-in: *The Windows desktop*;
 - the settings button's right-click menu: *Switch back to the Windows
   desktop*;
 - `UltraDesktop --restore-desktop` — also from Task Manager when nothing else
@@ -135283,6 +135869,52 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/clock-settings-window.md
+==============================================================================
+
+- **A window for the clock's settings.** A right click on the toolbar's clock
+  opens it instead of a menu of five types: a large live preview, eleven designs
+  as small clocks that run, the seconds on or off, 24 or 12 hours or as the
+  regional format has it, the **name of the day** (*Mo* or *Monday*) and the
+  date in three ways. Changes show on the bar at once; the clock panel has a
+  button to it, and its face takes the bar's design. The type chosen before is
+  taken over.
+- **The dials on every bar.** On a toolbar along the top or the bottom, in the
+  dock layout's strip and in the panel the clock can be a dial too, with the day
+  and the date beside it; before, it was figures there.
+- **The clock card on the widget board** has the new designs and can hide its
+  seconds.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/shipped-wallpapers.md
+==============================================================================
+
+- **The wallpaper can be one of ULTRA OS's by its name** (`"wallpaper":
+  "ULTRA OS H"`), so the choice still holds after an update moved the files.
+  UOS-Settings offers the three as pictures.
+- *Info bar icons...*, *Battery warnings...* and the Apps window's settings
+  button open the new pages of UOS-Settings.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/sticker-board-no-counts.md
+==============================================================================
+
+- **Sticker board: a category's header is its name alone.** The number of its
+  entries in brackets after the name - *Docs (1)* - is gone, in every design and
+  on the buttons of the dialog that asks for a category when something is
+  pasted.
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/todo-board.md
+==============================================================================
+
+- **UltraToDo opens as a board.** Its button on the organiser shows the tasks
+  over the whole space between the bars, as the Sticker board and the widgets,
+  and hides them again; one board shows at a time, and the board follows when
+  the bars move. On a second monitor it opens on the monitor whose button was
+  clicked. It keeps off the taskbar and Alt+Tab, as the other boards do.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md

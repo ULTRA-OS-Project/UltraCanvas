@@ -68,7 +68,6 @@
   "Save the recording as": "録画の保存形式",
   "saved": "保存済み",
   "Saved as {0}": "{0} として保存しました",
-  "Screen {0}: {1} × {2} px (key {0})": "画面 {0}: {1} × {2} px (キー {0})",
   "Scroll to zoom, drag to move, double-click to fit": "スクロールで拡大縮小、ドラッグで移動、ダブルクリックで全体表示",
   "Settings for .{0}": ".{0} の設定",
   "settings page|Saving": "保存",
@@ -130,6 +129,7 @@
   "Window: the window you click": "ウィンドウ: クリックしたウィンドウ",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "両方をオフにすると、キャプチャはウィンドウに表示されるだけになり、あとは「名前を付けて保存」と「コピー」で行います。「名前を付けて保存」では、ここでの設定にかかわらず、常にすべての形式と任意のフォルダーを選べます。",
   "Write every picture to the folder below": "すべての画像を下のフォルダーに書き出す",
+  "{0} (key {1})": "{0} (キー {1})",
   "{0} recorded": "{0} 録画済み",
   "{0} × {1} px": "{0} × {1} px"
 }

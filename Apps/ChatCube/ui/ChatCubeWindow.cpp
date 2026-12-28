@@ -1,5 +1,9 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.73 - "What do you share?" shows each screen as the monitor or the laptop it is, with its name
+//                   and its size
+// Version: 0.3.72 - the status line says when the e-mail with the address's link, or the SMS with the phone
+//                   number's code, could not be sent, which the sign-in asks the relay for (OnProfileChanged)
 // Version: 0.3.71 - a file larger than the relay takes goes through the owner's ULTRA OS Cloud; when it cannot, a
 //                   question says why and leads to the settings page or the store
 // Version: 0.3.70 - a device that was linked asks "Copy your chats to this device?" - everything, the last 30
@@ -194,7 +198,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -230,6 +234,7 @@
 #include "UltraCanvasMapView.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasScreenPicture.h"
 #include "UltraCanvasSegmentedControl.h"
 #include "UltraCanvasSplitPane.h"
 #include "UltraCanvasPathUtf8.h"
@@ -3582,6 +3587,21 @@ void ChatCubeWindow::RefreshMyPicture() {
             picture->SetPicturePath(show ? p.picturePath : std::string());
         }
         UpdateMePage();
+    });
+}
+
+void ChatCubeWindow::OnProfileChanged() {
+    profileWindow_->ConnectionChanged();    // Edit profile, when open, reads it again
+    UltraIM_FetchAccountProfile(providerId_, [this](const UltraIMResult& r, const UltraIMAccountProfile& p) {
+        if (!r) return;
+        const bool noLink = p.recoveryAvailable && p.emailLinkFailed;
+        const bool noCode = p.phoneCodesAvailable && p.phoneCodeFailed;
+        if (noLink && noCode)
+            SetStatus(Tr("Neither the e-mail nor the SMS that confirms your profile could be sent - Edit profile sends them again."));
+        else if (noLink)
+            SetStatus(Tr("The e-mail with the link for your address could not be sent - Edit profile sends it again."));
+        else if (noCode)
+            SetStatus(Tr("The SMS with the code for your phone number could not be sent - Edit profile sends it again."));
     });
 }
 
@@ -9418,6 +9438,12 @@ void ChatCubeWindow::OpenShareMenu() {
     // A whole monitor at once; a window or an area through the picker.
     shareMenu_ = std::make_shared<UltraCanvasMenu>("cc-share-menu", 0, 0, 260, 0);
     shareMenu_->SetMenuType(MenuType::PopupMenu);
+    // Rows with room for a picture of each screen.
+    constexpr int shareIcon = 40;
+    MenuStyle shareStyle = shareMenu_->GetStyle();
+    shareStyle.iconSize = shareIcon;
+    shareStyle.itemHeight = shareIcon + 6;
+    shareMenu_->SetStyle(shareStyle);
     shareMenu_->AddItem(MenuItemData::Header(Tr("What do you share?")));
     const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
     for (size_t i = 0; i < screens.size(); ++i) {
@@ -9427,13 +9453,24 @@ void ChatCubeWindow::OpenShareMenu() {
                      static_cast<int>(static_cast<float>(screen.y) * screen.scale),
                      static_cast<int>(static_cast<float>(screen.width) * screen.scale),
                      static_cast<int>(static_cast<float>(screen.height) * screen.scale));
-        const std::string number = std::to_string(screen.number > 0 ? screen.number : static_cast<int>(i) + 1);
-        const std::string size = std::to_string(area.width) + " \xC3\x97 " + std::to_string(area.height);
-        const std::string text = screens.size() == 1 ? Tr("The whole screen")
-                                 : screen.primary   ? TrF("Screen {0} ({1}, the main one)", number, size)
-                                                    : TrF("Screen {0} ({1})", number, size);
-        shareMenu_->AddItem(MenuItemData::Action(text, MenuIconPath("share-screen"),
-                                                 [this, area]() { BeginScreenShare(area); }));
+        const int number = screen.number > 0 ? screen.number : static_cast<int>(i) + 1;
+        // "Screen 2 - DELL U2720Q, 27\xE2\x80\xB3, 3840 \xC3\x97 2160"
+        MenuItemData item = MenuItemData::Action(
+                screens.size() == 1 ? Tr("The whole screen") : ScreenPicture::LineOf(screens, i, number, true),
+                MenuIconPath("share-screen"), [this, area]() { BeginScreenShare(area); });
+        // As the monitor, the laptop or the tablet it is; its number on it
+        // where there are several.
+        const int tallest = std::max({1, screen.width, screen.height});
+        const int across = shareIcon * screen.width / tallest;
+        const int height = shareIcon * screen.height / tallest;
+        item.iconImage = ScreenPicture::Make(ScreenPicture::ShapeOf(screen), across, height,
+                                             [&](const Size2Di& glass) {
+            std::string shown = ScreenPicture::Wallpaper(glass);
+            if (screens.size() > 1)
+                shown += ScreenPicture::Caption(Rect2Di(0, 0, glass.width, glass.height), std::to_string(number), "");
+            return shown;
+        });
+        shareMenu_->AddItem(item);
     }
     shareMenu_->AddItem(MenuItemData::Action(Tr("A window or an area\xE2\x80\xA6"), MenuIconPath("share-area"),
                                              [this]() { TakeScreenshot(true); }));
@@ -9752,9 +9789,8 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
         hooks.leaveDevice = [this, told](bool erase, std::function<void(const std::string&)> done) {
             UltraIM_LeaveDevice(providerId_, erase, told(done));
         };
-        hooks.logOutDevice = [this, told](const std::string& deviceId, const std::string& code,
-                                          std::function<void(const std::string&)> done) {
-            UltraIM_LogOutDevice(providerId_, deviceId, code, told(done));
+        hooks.logOutDevice = [this](const std::string& deviceId, const std::string& code, UltraIMResultCallback done) {
+            UltraIM_LogOutDevice(providerId_, deviceId, code, std::move(done));
         };
         hooks.startLogOutCode = [this](std::string& link) {
             const UltraIMResult r = UltraIM_StartLogOutCodeSetup(providerId_, link);
@@ -9770,8 +9806,8 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
                                              std::function<void(const std::string&)> done) {
             UltraIM_LetDeviceBackIn(providerId_, deviceId, told(done));
         };
-        hooks.askBackIn = [this, told](const std::string& code, std::function<void(const std::string&)> done) {
-            UltraIM_AskBackIn(providerId_, code, told(done));
+        hooks.askBackIn = [this](const std::string& code, UltraIMResultCallback done) {
+            UltraIM_AskBackIn(providerId_, code, std::move(done));
         };
         hooks.makeSpareKey = [this](const std::string& deviceId,
                                     std::function<void(const std::string&, std::vector<std::string>)> done) {
@@ -10212,6 +10248,9 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
             break;
         case UltraIMEventType::AccountGone:
             if (e.providerId == providerId_) OnAccountGone(e.errorText);
+            break;
+        case UltraIMEventType::ProfileChange:
+            if (e.providerId == providerId_) OnProfileChanged();
             break;
         case UltraIMEventType::AuthStepChange:
             if (telegram) UpdateTelegramForm();

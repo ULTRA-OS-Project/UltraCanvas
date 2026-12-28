@@ -149,51 +149,10 @@ python3 "$repo/scripts/vcpkg_seed_gnu_sources.py" "${seed_args[@]}" >&2 || true
     echo
 } >&2
 
-# Whether every port the run logged in $1 could not build lacked only its
-# source: a later try can fetch that, and cannot mend a compiler's error.
-only_downloads_failed() {
-    awk '
-        /^Building [a-z0-9]/                         { download = 0 }
-        /Download failed, halting portfile/          { download = 1 }
-        /^error: building .* failed with: CASCADED_/ { next }
-        /^error: building .* failed with: /          { if (download) missing++; else broken++; download = 0 }
-        END                                          { exit !(missing > 0 && broken == 0) }
-    ' "$1"
-}
-
-# Build output to stderr, so the prefix is the only thing on stdout; a copy is
-# kept to name the ports that failed (as scripts/macos-deps.sh does).
-#
-# vcpkg tries a download three times within half a minute and gives it up, and
-# a server that has had too many requests refuses for longer than that: on
-# pull request #1622 gitlab.freedesktop.org answered 429 for pixman, which
-# ended a run whose other libraries were all built. So a run that lacked only
-# sources is started again after a wait; what is installed stays, and only the
-# rest is built.
-vcpkg_log="$(mktemp "${TMPDIR:-/tmp}/ios-bootstrap-sysroot.XXXXXX")"
-trap 'rm -f "$vcpkg_log"' EXIT
-attempts=${UC_NET_ATTEMPTS:-4} delay=${UC_NET_RETRY_DELAY:-60} n=1
-until VCPKG_ROOT="$vcpkg_root" "$vcpkg_root/vcpkg" "${install_args[@]}" 2>&1 | tee "$vcpkg_log" >&2; do
-    if [ "$n" -lt "$attempts" ] && only_downloads_failed "$vcpkg_log"; then
-        echo "ios-bootstrap-sysroot: sources did not download (try $n of $attempts), trying again in ${delay}s" >&2
-        sleep "$delay"
-        n=$((n + 1))
-        delay=$((delay * 2))
-        continue
-    fi
-    failed=$(grep -oE '[a-z0-9][a-z0-9-]*:[a-z0-9-]+( failed with)?: [A-Z_]+' "$vcpkg_log" \
-        | grep -vE ': (SUCCEEDED|CASCADED_[A-Z_]*)$' | cut -d: -f1 | sort -u | tr '\n' ' ' || true)
-    for port in $failed; do
-        for log in "$vcpkg_root/buildtrees/$port"/*.log; do
-            [ -f "$log" ] || continue
-            echo "::group::$port/$(basename "$log") (last 80 lines)" >&2
-            tail -n 80 "$log" >&2
-            echo "::endgroup::" >&2
-        done
-    done
-    echo "ios-bootstrap-sysroot: vcpkg failed; ports that failed to build: ${failed:-none named - see the vcpkg output above}" >&2
-    exit 1
-done
+# Build output to stderr, so the prefix is the only thing on stdout. Started
+# again when only downloads failed.
+. "$(dirname "$0")/vcpkg-install.sh"
+vcpkg_install ios-bootstrap-sysroot "$vcpkg_root" "${install_args[@]}"
 
 installed="$sysroot/$triplet"
 if [ ! -d "$installed/lib/pkgconfig" ]; then

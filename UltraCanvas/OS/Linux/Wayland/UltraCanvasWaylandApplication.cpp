@@ -3,13 +3,14 @@
 // Version: 0.6.0 - smooth scrolling goes on as the travel it measured (UCEvent::wheelNotches, marked
 //                  wheelTouchpad from fingers) instead of being added up into whole notches here;
 //                  a wheel's discrete step carries its one notch
+// Version: 0.5.1 - an output's size in millimetres is kept
 // Version: 0.5.0 - the session lock (ext-session-lock-v1); xdg_wm_base at
 //                  version 3 for popups that move
 // Version: 0.4.0 - DetectHostAppearanceNative (LinuxHostAppearance) and the config folders' watch
 // Version: 0.3.0 - xdg-activation (RaiseAndFocus); the keyboard window
 // Version: 0.2.0 - the layer shell global; FindOutputAt
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaylandApplication.h"
@@ -79,11 +80,15 @@ namespace UltraCanvas {
             }
             return nullptr;
         }
-        static void OutputGeometry(void* data, wl_output* output, int32_t x, int32_t y, int32_t, int32_t,
-                                   int32_t, const char* make, const char* model, int32_t) {
+        static void OutputGeometry(void* data, wl_output* output, int32_t x, int32_t y, int32_t widthMillimetres,
+                                   int32_t heightMillimetres, int32_t, const char* make, const char* model, int32_t) {
             if (auto* o = Output(data, output)) {
                 o->x = x;
                 o->y = y;
+                o->widthMillimetres = widthMillimetres;
+                o->heightMillimetres = heightMillimetres;
+                o->make = make ? make : "";
+                o->model = model ? model : "";
                 if (o->description.empty()) {
                     o->description = std::string(make ? make : "") + " " + (model ? model : "");
                 }

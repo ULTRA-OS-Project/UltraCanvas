@@ -22,8 +22,8 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasPhotoLibrary](../../UltraCanvas/UltraCanvasPhotoLibrary.md)
 - [UltraCanvasFilerWidget](../../UltraCanvas/UltraCanvasFilerWidget.md)
 - [UltraCanvasImageFileWatch](../../UltraCanvas/UltraCanvasImageFileWatch.md)
+- [UltraCanvasPictureDecodeQueue](../../UltraCanvas/UltraCanvasPictureDecodeQueue.md)
 - [UltraCanvasSlideEdit](../../UltraCanvas/UltraCanvasSlideEdit.md)
-- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 
 ## Creating it
 
@@ -52,6 +52,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 |---|---|---|
 | `SetItemSections()` | `void SetItemSections(const std::function<AlbumSection(const AlbumItem&)>& sectionOf)` | Groups the items anew (days, months, years) without replacing them: `sectionOf` is asked once for each, and what is selected stays so. The item at the top of the view stays there. |
 | `onThumbnailNeeded` | `std::function<void(size_t)> onThumbnailNeeded` | For a library too large to make every thumbnail beforehand. While it is set, an item without a thumbnailPath - or with one that can no longer be read - draws as a quiet empty tile, never from its own full-size file, and its index is handed over here: the ones in view, then those within a view's height above and below. … |
+| `onSharperThumbnailNeeded` | `std::function<void(size_t, int side)> onSharperThumbnailNeeded` | A tile in view is drawn a good deal larger than its thumbnail was made for (AlbumItem::thumbnailSide, where that is set): its index, and the shorter side it is drawn at in the screen's pixels. The thumbnail it has stays until SetItemThumbnail brings another. Asked at every paint, from inside it, as onThumbnailNeeded … |
 | `onItemClicked` | `std::function<void(size_t)> onItemClicked` | single click / tap |
 | `onItemPressed` | `std::function<void(size_t)> onItemPressed` | The left button pressed on a tile, before anything is decided: an app that carries the tile's drag itself arms it here and, once its drag starts, calls ReleaseDrag() so the album's own reorder (edit modes) does not follow the same press. |
 | `onLinkClicked` | `std::function<void(size_t)> onLinkClicked` | subtitle link row clicked |
@@ -86,7 +87,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetItems` | `void SetItems(const std::vector<AlbumItem>& items)` |  |
 | `ClearItems` | `void ClearItems()` |  |
 | `RemoveItem` | `bool RemoveItem(size_t index)` |  |
-| `SetItemThumbnail` | `void SetItemThumbnail(size_t index, const std::string& path)` | The thumbnail asked for by onThumbnailNeeded is there: the tile draws `path` from now on. The layout stays as it is, so set the item's aspectRatio beforehand for a layout that follows it. |
+| `SetItemThumbnail` | `void SetItemThumbnail(size_t index, const std::string& path, int side = 0)` | The thumbnail asked for by onThumbnailNeeded is there: the tile draws `path` from now on. The layout stays as it is, so set the item's aspectRatio beforehand for a layout that follows it. `side`: see AlbumItem::thumbnailSide. |
 | `AddAction` | `void AddAction(const AlbumAction& action)` |  |
 | `ClearActions` | `void ClearActions()` |  |
 | `ClearSelection` | `void ClearSelection()` |  |
@@ -107,6 +108,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsSelecting` | `bool IsSelecting() const` |  |
 | `CanScrollByTouch` | `bool CanScrollByTouch(int dx, int dy) const override` | The album keeps its own scroll position, so it answers the application's finger-drag scrolling itself: a drag along its scrolling axis (down for the grids, across for the Filmstrip) moves the content with the finger, and a fast release flings it on. A drag that starts on the album's scrollbar is the bar's, and in the … |
 | `GetScrollPosition` | `Point2Di GetScrollPosition() const` | How far the content is scrolled, in pixels: x for the Filmstrip, y for the other layouts. |
+| `GetDrawnImageCount` | `size_t GetDrawnImageCount() const` | What the last paint showed: the pictures drawn, and with decodeInBackground those still being decoded (the view's and the ones prepared around it). |
+| `GetPicturesWaiting` | `size_t GetPicturesWaiting() const` |  |
 
 ## Other methods
 
@@ -241,6 +244,7 @@ The translucent backing drawn behind each kebab / action glyph.
 | `favourite` | `bool favourite = false` | A heart on the tile's lower left corner. |
 | `focusPoint` | `Point2Df focusPoint{0.5f, 0.5f}` | Focus point (0..1) used when the image is cropped / zoomed. (0,0) keeps the top-left, (0.5,0.5) centers, (1,1) keeps the bottom-right. |
 | `aspectRatio` | `double aspectRatio = 0.0` | Known aspect ratio (width / height). 0 = derive from the bitmap; used by Justified / Masonry so the layout can run without decoding every image. |
+| `thumbnailSide` | `int thumbnailSide = 0` | What the thumbnail's shorter side was made for, in pixels, where the app makes thumbnails in several sizes (onSharperThumbnailNeeded). 0 = the only size there is. |
 | `featured` | `bool featured = false` | Promote this item in the Mosaic layout (spans a 2x2 block). The first featured item wins; if none is flagged, item 0 is treated as featured. |
 
 ### struct `AlbumSection`
@@ -281,6 +285,8 @@ Rendered as an overlay icon button and/or a context-menu row depending on config
 | `pinchItemsPerRow` | `bool pinchItemsPerRow = false` | Two fingers pinched on a touch screen change the items per row: apart for fewer, larger tiles, together for more, smaller ones, within these limits. For the layouts built from columns (Uniform Grid, Cards, Masonry, Mosaic); in the ImageSize mode a pinch goes on from the columns that size gives, and sets ItemsPerRow. … |
 | `pinchMinItemsPerRow` | `int pinchMinItemsPerRow = 3` |  |
 | `pinchMaxItemsPerRow` | `int pinchMaxItemsPerRow = 7` |  |
+| `wholeAtOnePerRow` | `bool wholeAtOnePerRow = false` | The Uniform Grid with one item per row, as a pinch can leave it: each picture in its own proportions (its aspectRatio, no taller than the view), in place of the grid's cell. Opt-in. |
+| `decodeInBackground` | `bool decodeInBackground = false` | Pictures are decoded on worker threads, to the screen's own pixels, the ones a scroll reaches next beforehand; a tile stays quiet until its picture is there. Without it each is decoded in the paint that first draws it, which a scroll through many shows as a stutter. Give the items their aspectRatio: a layout that has … |
 | `gap` | `int gap = 8` | spacing between tiles (px) |
 | `outerPadding` | `int outerPadding = 12` | padding around the whole album (px) |
 | `imageDisplay` | `AlbumImageDisplay imageDisplay = AlbumImageDisplay::Crop` |  |

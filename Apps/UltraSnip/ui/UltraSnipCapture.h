@@ -2,6 +2,7 @@
 // The arithmetic of a snip, with no window in sight so a test can run it:
 // where the recording bar goes so it stays out of the recording, the file a
 // snip goes to, and a file written whole under its UTF-8 name.
+// Version: 0.4.0 - SnipScreen::monitor
 // Version: 0.3.0 - ScreensInShot, ShrinkToFit: the monitors a whole-screen capture shows, for
 //                  the choice of one of them, and their pictures made small for it
 // Version: 0.2.1 - ToWindowUnits
@@ -44,6 +45,7 @@ UltraCanvas::Rect2Di ToWindowUnits(const UltraCanvas::Rect2Di& pixels, float pix
 struct SnipScreen {
     int number = 0;
     UltraCanvas::Rect2Di pixels;
+    UltraCanvas::DesktopScreenInfo monitor;   // as the system lists it: its name, its size
 };
 
 // The monitors of `screens` (UltraCanvasDesktopShell::ListScreens) that the

@@ -49,6 +49,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetItems` | `void SetItems(const std::vector<GalleryPickerItem>& items)` |  |
 | `SetSelectedIndex` | `void SetSelectedIndex(int index)` | The picked tile, -1 for none. Setting it does not call onSelectionChanged. |
 | `SetTileSize` | `void SetTileSize(int width, int height, int pictureHeight)` | A tile's size, its picture's height within it (default 168 x 132, 100). |
+| `SetSpacing` | `void SetSpacing(int betweenTiles, int around)` | The room between two tiles and around all of them (default 10 and 8). At least 3 around, which the ring of the keyboard focus takes. |
+| `SetPictureBackground` | `void SetPictureBackground(const Color& color)` | The ground under every picture, white until set: a picture made for another one (a clock on a dark bar) is shown on its own. A faded picture fades into it. |
 
 ## Queries
 
@@ -61,12 +63,15 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetTileWidth` | `int GetTileWidth() const` |  |
 | `GetTileHeight` | `int GetTileHeight() const` |  |
 | `GetPictureHeight` | `int GetPictureHeight() const` |  |
+| `GetPictureBackground` | `const Color& GetPictureBackground() const` |  |
 
 ## Other methods
 
 | Member | Signature | Notes |
 |---|---|---|
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
+| `TitleHeightFor` | `int TitleHeightFor(int tileWidth) const` | How much room under the picture the tallest title needs at this tile width, in the theme's caption font: one line, or as many as it wraps onto. For a tile height that shows every title whole: SetTileSize(w, picture + TitleHeightFor(w), picture). |
+| `WidthFor` | `int WidthFor(int columns) const` | How wide the gallery is with `columns` tiles beside each other. |
 | `ContentHeightFor` | `int ContentHeightFor(int width) const` | How tall the gallery is at `width`: every section with its tiles. |
 | `TileBox` | `Rect2Di TileBox(int index) const` | The tile's box (and the section heading's top) in the element. |
 | `SectionTop` | `int SectionTop(const std::string& section) const` |  |

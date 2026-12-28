@@ -11,6 +11,7 @@
   - [Items](#items)
   - [Automatic video poster frames](#automatic-video-poster-frames)
   - [Thumbnails on demand](#thumbnails-on-demand)
+  - [Pictures decoded in the background](#pictures-decoded-in-the-background)
   - [Pictures saved over](#pictures-saved-over)
   - [Configuration](#configuration)
   - [Section headers](#section-headers)
@@ -195,6 +196,18 @@ album->onThumbnailNeeded = [&](size_t index) { wanted.push_back(index); };
 album->SetItemThumbnail(7, "/path/to/cache/7.jpg");
 ```
 
+A grid pinched to one or two in a row draws its tiles several times larger. An
+app that makes thumbnails in more than one size says what each was made for
+(`AlbumItem::thumbnailSide`, the last argument of `SetItemThumbnail`) and is
+told when a tile is drawn more than a quarter larger than that; the thumbnail
+it has stays until the sharper one comes:
+
+```cpp
+album->onSharperThumbnailNeeded = [&](size_t index, int side) { wanted.push_back(index); };
+
+album->SetItemThumbnail(7, "/path/to/cache/7-1024.jpg", 1024);
+```
+
 - It is called **while the album paints**, for each visible tile without a
   readable thumbnail, first to last, then for the tiles of one view's height
   above and below. Note the index and do the work after the paint
@@ -208,6 +221,34 @@ album->SetItemThumbnail(7, "/path/to/cache/7.jpg");
 
 `Apps/UltraAlbum` does this with
 [`UltraCanvasPhotoLibrary`](UltraCanvasPhotoLibrary.md) and a cache on disk.
+
+### Pictures decoded in the background
+
+A tile's picture is read and decoded in the paint that first draws it. For a
+page of an album that is not seen; in a scroll through hundreds, on a phone's
+sharp screen, each new row stops the picture for some hundredths of a second.
+`decodeInBackground` moves that to worker threads:
+
+```cpp
+AlbumConfig cfg = album->GetConfig();
+cfg.decodeInBackground = true;
+album->SetConfig(cfg);
+```
+
+- A tile stays quiet until its picture is there; the ones in view come first,
+  then those within a view's height, in the direction of the scroll first. A
+  scroll at a finger's speed finds them ready.
+- Each is decoded once, to exactly the screen pixels its tile covers, and
+  copied from then on. The album keeps about eight views of them (32 to 128
+  MB; [`UltraCanvasPictureDecodeQueue`](UltraCanvasPictureDecodeQueue.md)).
+- A tile that changes its size - a pinch - shows the picture it has,
+  enlarged, until the sharp one is ready.
+- Give the items their `aspectRatio`. A layout that follows the shape of the
+  pictures reads each file whose shape it is not told, on the UI thread.
+- `GetPicturesWaiting()` counts what is still being decoded.
+
+It is off by default: an album of a few pictures is painted complete the first
+time without it.
 
 ### Pictures saved over
 
@@ -232,6 +273,7 @@ cfg.targetImageWidth = 220;   // used when sizingMode == ImageSize
 cfg.pinchItemsPerRow    = true;   // two fingers change itemsPerRow (default off) ...
 cfg.pinchMinItemsPerRow = 3;      // ... between these two
 cfg.pinchMaxItemsPerRow = 7;
+cfg.wholeAtOnePerRow    = true;   // Uniform Grid, one per row: each picture in its own proportions (default off)
 cfg.holdToSelect     = true;      // a finger's hold on a tile starts selecting (default off)
 cfg.fastScrollHandle = true;      // a handle a finger can drag, not the thin bar (default off)
 cfg.fastScrollHideMs = 1500;      // it hides this long after a scroll; 0 = always there
@@ -457,6 +499,7 @@ std::function<void(const std::vector<size_t>&)> onSelectionChanged;
 std::function<void(bool)> onSelectingChanged;     // the selecting state began / ended
 std::function<void(int)> onItemsPerRowPinched;   // a pinch changed the items per row to this many
 std::function<void(size_t)> onThumbnailNeeded;   // a tile in view has no thumbnail (called while painting)
+std::function<void(size_t, int)> onSharperThumbnailNeeded;   // ... or one too small for how large it is drawn: the side needed
 std::function<std::string(size_t)> fastScrollLabel;  // what the handle's label reads for the item at the top
 ```
 

@@ -2,21 +2,26 @@
 // Core data types of the UltraCloud module: results, accounts, credentials,
 // remote entries and share links. Provider-independent; every provider and
 // every app-facing call speaks in these.
+// Version: 0.10.0 - Result::localMessage: the reason of a failure in the person's language
 // Version: 0.9.0 - StorageUsage::handOverBytes, ResultCode::NotInPlan
 // Version: 0.8.0 - StorageUsage::moreUrl
 // Version: 0.7.0 - StorageUsage, ResultCode::StorageFull
 // Version: 0.6.0 - ProviderCapabilities::partialUploadsRemain
 // Version: 0.5.1 - Credentials::privateKeyFile (SFTP with a key)
 // Version: 0.5.0 - ResultCode::Cancelled
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
+
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
 namespace UltraCloud {
+
+using UltraCanvas::LocalisedText;
 
 enum class ResultCode {
     Ok = 0,
@@ -42,7 +47,7 @@ enum class ResultCode {
 
 struct Result {
     ResultCode  code = ResultCode::Ok;
-    std::string message;
+    std::string message;          // in English: for the log, a bug report, code that compares it
     int         httpStatus = 0;   // when a server was involved
     // On a failure, what the transport knew about the connection, one
     // "Name: value" line each - the error with the library's own code, the
@@ -50,13 +55,20 @@ struct Result {
     // (UltraNetResult::diagnostics). For a "Details" view and bug reports;
     // empty when the provider had nothing to add.
     std::string diagnostics;
+    // `message` in the person's language, for the screen: "upload /x: the
+    // storage is full (HTTP 507)". A service's own words in it stay as they
+    // came. Empty when the message was set without one - ShownMessage() then
+    // answers the English.
+    std::string localMessage;
+
+    const std::string& ShownMessage() const { return localMessage.empty() ? message : localMessage; }
 
     bool IsOk() const { return code == ResultCode::Ok; }
     explicit operator bool() const { return IsOk(); }
 
     static Result Ok() { return Result{}; }
-    static Result Error(ResultCode code, const std::string& message, int httpStatus = 0) {
-        return Result{code, message, httpStatus, {}};
+    static Result Error(ResultCode code, const LocalisedText& message, int httpStatus = 0) {
+        return Result{code, message.english, httpStatus, {}, message.local};
     }
 };
 

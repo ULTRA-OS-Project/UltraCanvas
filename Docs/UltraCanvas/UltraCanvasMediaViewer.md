@@ -830,7 +830,8 @@ The toolbar and the path bar are made for a mouse and a wide window.
 
 - **above the picture** a Back button, what is shown in two lines, and *More
   options* (three dots), which opens the viewer's menu: Previous, Next, the
-  slideshow, and the zoom where the file has one;
+  slideshow, and the zoom where the file has one - *Fit to screen* only while a
+  picture is enlarged or reduced (`IsZoomedToFit()`);
 - **under it** the information line, Details, and Unlock or Repair where the
   file needs it.
 

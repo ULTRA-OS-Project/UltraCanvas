@@ -16,6 +16,7 @@
   "Choose more": "เลือกเพิ่ม",
   "Choose photos": "เลือกรูปภาพ",
   "Days": "วัน",
+  "Favourite": "รายการโปรด",
   "No access to your photos": "เข้าถึงรูปภาพของคุณไม่ได้",
   "No photos here": "ไม่มีรูปภาพที่นี่",
   "No photos yet": "ยังไม่มีรูปภาพ",
@@ -24,10 +25,15 @@
   "Reading your photos": "กำลังอ่านรูปภาพของคุณ",
   "See your photos here": "ดูรูปภาพของคุณที่นี่",
   "Select": "เลือก",
+  "Select at most 1 photo at a time.": {
+    "other": "เลือกได้ไม่เกิน {n} รูปต่อครั้ง"
+  },
+  "That did not work for the selected photos.": "ทำกับรูปภาพที่เลือกไม่สำเร็จ",
   "The photos and videos you take appear here.": "รูปภาพและวิดีโอที่คุณถ่ายจะปรากฏที่นี่",
   "This photo cannot be opened. Its file may be gone.": "เปิดรูปภาพนี้ไม่ได้ ไฟล์อาจไม่อยู่แล้ว",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum ยังอ่านรูปภาพในอุปกรณ์นี้ไม่ได้",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum ไม่ได้รับอนุญาตให้อ่านรูปภาพและวิดีโอในอุปกรณ์นี้ จึงไม่มีอะไรให้แสดง",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum แสดงรูปภาพและวิดีโอในอุปกรณ์นี้ ทุกอย่างอยู่ในเครื่อง ไม่มีการอัปโหลดใดๆ",
+  "Unfavourite": "เลิกโปรด",
   "You have not chosen any photos for UltraAlbum.": "คุณยังไม่ได้เลือกรูปภาพสำหรับ UltraAlbum"
 }

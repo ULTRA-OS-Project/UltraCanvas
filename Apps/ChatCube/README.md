@@ -167,7 +167,8 @@ instead.
    confirm it by a link the relay e-mails to your ID's address (give and
    confirm one in *Edit profile*; without it a device can only be removed
    on the main device); nothing is logged out before you open the link and
-   press its button. The device is then let in no more and is sent nothing.
+   press its button. When the relay could not send that e-mail, ChatCube says
+   so (relay 1.16.1). The device is then let in no more and is sent nothing.
    Your main device lets it back in (*Manage > Let it back in*) or removes
    it for good; a main device that was logged out by mistake asks to be let
    back in itself (*Manage > Ask to be let back in*), which you confirm the
@@ -203,7 +204,10 @@ instead.
    **Getting your ID back.** Your relay confirms the e-mail address by the
    link it e-mails there (under the field in Edit profile: *Check* once you
    have opened it, *Send again* for a new one) and, if it can send SMS, the
-   phone number by a code it texts - type it under that field. With the
+   phone number by a code it texts - type it under that field. An e-mail
+   or an SMS the relay could not send is said there, and in the status line
+   after signing in: check the address or the number, or *Send again* later.
+   With the
    address confirmed, *Turn recovery on* (under *Getting this ID back*) lets
    the relay keep a copy of your key. On another computer, *Recover my
    ChatCube ID* under the sign-in card asks for your e-mail address (the
@@ -645,7 +649,8 @@ instead.
    ring; the one that answers or declines stops the others.
    **Share screen** in the bar - once the call is answered - shows the other
    person your screen: a menu asks what, **The whole screen** (with several
-   monitors, each by its number and size) or **A window or an area…**, which
+   monitors, each by its picture - a laptop, a monitor on its stand - its
+   number, name and size) or **A window or an area…**, which
    hides ChatCube and opens the screenshot's picker (click a window, drag an
    area, Enter for the whole screen, Escape to give up). About ten pictures
    a second go out, at up to 1920 × 1080 and sharper than a camera's, so

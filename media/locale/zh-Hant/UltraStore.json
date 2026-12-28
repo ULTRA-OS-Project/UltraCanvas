@@ -143,7 +143,6 @@
   "cannot place {0}": "無法放置 {0}",
   "cannot replace {0}: {1}": "無法取代 {0}：{1}",
   "Cannot write {0}": "無法寫入 {0}",
-  "cannot write {0}": "無法寫入 {0}",
   "Catalog": "目錄",
   "Catalog sequence {0}, fetched {1} from {2}": "目錄序號 {0}，於 {1} 從 {2} 取得",
   "Catalog updated: {0}, sequence {1}, from {2}": "目錄已更新：{0}，序號 {1}，來自 {2}",

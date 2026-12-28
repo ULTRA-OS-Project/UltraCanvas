@@ -1,4 +1,5 @@
 // UltraCloud/providers/UltraCloudFtp.cpp
+// Version: 0.9.1 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.9.0 - an upload past the account's allocation (552) is StorageFull
 // Version: 0.8.0 - FtpServerOf / FtpServerUrl / FtpDefaultPort for a form that
 //                  asks for the protocol, the host and the port; Verify
@@ -11,7 +12,7 @@
 // Version: 0.5.0 - a transfer called off is Cancelled, not a server refusal
 // Version: 0.4.0 - SFTP with a private key (Credentials::privateKeyFile)
 // Version: 0.2.0 - a failure carries UltraNet's diagnostics
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudFtp.h>
 
@@ -34,6 +35,8 @@
 #include <vector>
 
 namespace UltraCloud {
+
+using internal::Failed;
 
 namespace {
 
@@ -183,10 +186,11 @@ bool FtpEntryToEntry(const UltraNetFtpEntry& in, const std::string& folderPath,
 namespace {
 
 // UltraNet's classification of a failure as UltraCloud's.
-Result ClassifyFtpOutcome(const UltraNetResult& net, const std::string& what) {
+Result ClassifyFtpOutcome(const UltraNetResult& net, const LocalisedText& what) {
     if (net.success) return Result::Ok();
 
-    const std::string message = net.message.empty() ? what : what + ": " + net.message;
+    const LocalisedText why = UltraNet_ResultText(net);
+    const LocalisedText message = why.english.empty() ? what : Failed(what, why);
     switch (net.code) {
         case UltraNetResultCode::AuthenticationRequired:
         case UltraNetResultCode::AuthenticationFailed:
@@ -221,7 +225,7 @@ Result ClassifyFtpOutcome(const UltraNetResult& net, const std::string& what) {
 
 } // namespace
 
-Result FromFtp(const UltraNetResult& net, const std::string& what) {
+Result FromFtp(const UltraNetResult& net, const LocalisedText& what) {
     Result r = ClassifyFtpOutcome(net, what);
     // The connection chain UltraNet put together, so whoever shows the
     // failure can show how far it got.
@@ -296,16 +300,16 @@ UltraNetFtpOptions FtpProvider::OptionsFor(const Account& account,
 
 Result FtpProvider::Verify(const Account& account, const Credentials& credentials) {
     if (account.serverUrl.empty())
-        return Result::Error(ResultCode::InvalidArgument, "no server URL configured");
+        return Result::Error(ResultCode::InvalidArgument, TrBoth("no server URL configured"));
     // A scheme this provider does not speak - https://, pasted from the
     // browser's address bar - used to be tried as plain FTP on port 21, and
     // what came back was a web server's silence. Said before anything is
     // sent, in words that name the mistake.
     if (!FtpSchemeKnown(account.serverUrl))
         return Result::Error(ResultCode::InvalidArgument,
-                             "the server URL starts with " + SchemeOf(account.serverUrl) +
-                             "://, which is not FTP: it has to start with ftp://, ftps://, "
-                             "ftpes:// or sftp://");
+                             TrBoth("the server URL starts with {0}://, which is not FTP: it has to "
+                                    "start with ftp://, ftps://, ftpes:// or sftp://",
+                                    SchemeOf(account.serverUrl)));
     if (!ops_.list)
         return Result::Error(ResultCode::Unsupported, "no FTP listing function");
 
@@ -314,20 +318,20 @@ Result FtpProvider::Verify(const Account& account, const Credentials& credential
     std::vector<UltraNetFtpEntry> entries;
     const UltraNetResult net =
             ops_.list(FtpUrl(account, "/", true), entries, OptionsFor(account, credentials));
-    return FromFtp(net, "sign in");
+    return FromFtp(net, TrBoth("sign in"));
 }
 
 Result FtpProvider::List(const Account& account, const Credentials& credentials,
                          const std::string& path, std::vector<Entry>& out) {
     if (account.serverUrl.empty())
-        return Result::Error(ResultCode::InvalidArgument, "no server URL configured");
+        return Result::Error(ResultCode::InvalidArgument, TrBoth("no server URL configured"));
     if (!ops_.list)
         return Result::Error(ResultCode::Unsupported, "no FTP listing function");
 
     std::vector<UltraNetFtpEntry> entries;
     const UltraNetResult net = ops_.list(FtpUrl(account, path, true), entries,
                                          OptionsFor(account, credentials));
-    if (!net.success) return FromFtp(net, "list " + NormalizePath(path));
+    if (!net.success) return FromFtp(net, TrBoth("list {0}", NormalizePath(path)));
 
     out.clear();
     out.reserve(entries.size());
@@ -347,7 +351,7 @@ Result FtpProvider::List(const Account& account, const Credentials& credentials,
 Result FtpProvider::MakeDirectory(const Account& account, const Credentials& credentials,
                                   const std::string& path) {
     if (account.serverUrl.empty())
-        return Result::Error(ResultCode::InvalidArgument, "no server URL configured");
+        return Result::Error(ResultCode::InvalidArgument, TrBoth("no server URL configured"));
     if (!ops_.createDirectory)
         return Result::Error(ResultCode::Unsupported, "no FTP mkdir function");
 
@@ -355,15 +359,15 @@ Result FtpProvider::MakeDirectory(const Account& account, const Credentials& cre
     // cutting the URL at its last '/'.
     const UltraNetResult net = ops_.createDirectory(FtpUrl(account, path, false),
                                                     OptionsFor(account, credentials));
-    return FromFtp(net, "create " + NormalizePath(path));
+    return FromFtp(net, TrBoth("create folder {0}", NormalizePath(path)));
 }
 
 Result FtpProvider::Upload(const Account& account, const Credentials& credentials,
                            const std::string& localPath, const std::string& remotePath) {
     if (account.serverUrl.empty())
-        return Result::Error(ResultCode::InvalidArgument, "no server URL configured");
+        return Result::Error(ResultCode::InvalidArgument, TrBoth("no server URL configured"));
     if (localPath.empty())
-        return Result::Error(ResultCode::InvalidArgument, "no local file given");
+        return Result::Error(ResultCode::InvalidArgument, TrBoth("no local file given"));
     if (!ops_.upload)
         return Result::Error(ResultCode::Unsupported, "no FTP upload function");
 
@@ -440,7 +444,7 @@ Result FtpProvider::Upload(const Account& account, const Credentials& credential
     options.setRemoteModificationTime = modified;
     const UltraNetResult net = ops_.upload(localPath, FtpUrl(account, remotePath, false),
                                            options);
-    Result r = FromFtp(net, "upload " + NormalizePath(remotePath));
+    Result r = FromFtp(net, TrBoth("upload {0}", NormalizePath(remotePath)));
     if (!r && *full) r.code = ResultCode::StorageFull;
     return r;
 }
@@ -448,9 +452,9 @@ Result FtpProvider::Upload(const Account& account, const Credentials& credential
 Result FtpProvider::Download(const Account& account, const Credentials& credentials,
                              const std::string& remotePath, const std::string& localPath) {
     if (account.serverUrl.empty())
-        return Result::Error(ResultCode::InvalidArgument, "no server URL configured");
+        return Result::Error(ResultCode::InvalidArgument, TrBoth("no server URL configured"));
     if (localPath.empty())
-        return Result::Error(ResultCode::InvalidArgument, "no local file given");
+        return Result::Error(ResultCode::InvalidArgument, TrBoth("no local file given"));
     if (!ops_.download)
         return Result::Error(ResultCode::Unsupported, "no FTP download function");
 
@@ -480,16 +484,17 @@ Result FtpProvider::Download(const Account& account, const Credentials& credenti
         net = ops_.download(url, localPath, options);
     }
     if (net.success && *serverDate > 0) internal::GiveFileDates(localPath, *serverDate, 0);
-    return FromFtp(net, "download " + NormalizePath(remotePath));
+    return FromFtp(net, TrBoth("download {0}", NormalizePath(remotePath)));
 }
 
 Result FtpProvider::Delete(const Account& account, const Credentials& credentials,
                            const std::string& path, bool isDirectory) {
     if (account.serverUrl.empty())
-        return Result::Error(ResultCode::InvalidArgument, "no server URL configured");
+        return Result::Error(ResultCode::InvalidArgument, TrBoth("no server URL configured"));
     const std::string normalized = NormalizePath(path);
     if (normalized == "/")
-        return Result::Error(ResultCode::InvalidArgument, "refusing to delete the root");
+        return Result::Error(ResultCode::InvalidArgument,
+                             LocalisedText("refusing to delete the root", Tr("the top folder cannot be deleted")));
 
     // A file is DELE and a folder is RMD; the server rejects the wrong one,
     // so the caller's `isDirectory` is what picks.
@@ -498,27 +503,28 @@ Result FtpProvider::Delete(const Account& account, const Credentials& credential
 
     const UltraNetResult net = fn(FtpUrl(account, path, false),
                                   OptionsFor(account, credentials));
-    return FromFtp(net, "delete " + normalized);
+    return FromFtp(net, TrBoth("delete {0}", normalized));
 }
 
 Result FtpProvider::Rename(const Account& account, const Credentials& credentials,
                            const std::string& path, const std::string& newName) {
     if (account.serverUrl.empty())
-        return Result::Error(ResultCode::InvalidArgument, "no server URL configured");
+        return Result::Error(ResultCode::InvalidArgument, TrBoth("no server URL configured"));
     if (newName.empty())
-        return Result::Error(ResultCode::InvalidArgument, "no new name given");
+        return Result::Error(ResultCode::InvalidArgument, TrBoth("no new name given"));
     // RNTO takes a name, and a caller that passes a path means a move - which
     // this does not do, and must not do by accident.
     if (newName.find('/') != std::string::npos)
-        return Result::Error(ResultCode::InvalidArgument, "a new name cannot contain '/'");
+        return Result::Error(ResultCode::InvalidArgument, TrBoth("a new name cannot contain '/'"));
     if (NormalizePath(path) == "/")
-        return Result::Error(ResultCode::InvalidArgument, "refusing to rename the root");
+        return Result::Error(ResultCode::InvalidArgument,
+                             LocalisedText("refusing to rename the root", Tr("the top folder cannot be renamed")));
     if (!ops_.rename)
         return Result::Error(ResultCode::Unsupported, "no FTP rename function");
 
     const UltraNetResult net = ops_.rename(FtpUrl(account, path, false), newName,
                                            OptionsFor(account, credentials));
-    return FromFtp(net, "rename " + NormalizePath(path));
+    return FromFtp(net, TrBoth("rename {0}", NormalizePath(path)));
 }
 
 Result FtpProvider::CreateShareLink(const Account& account, const Credentials& credentials,
@@ -526,7 +532,8 @@ Result FtpProvider::CreateShareLink(const Account& account, const Credentials& c
                                     const ShareLinkOptions& options, ShareLink& out) {
     (void)account; (void)credentials; (void)remotePath; (void)options; (void)out;
     return Result::Error(ResultCode::Unsupported,
-                         "an FTP server cannot create share links");
+                         LocalisedText("an FTP server cannot create share links",
+                                       TrF("{0} has no links to share", "FTP")));
 }
 
 } // namespace UltraCloud

@@ -11,13 +11,14 @@
 // shell is bound here, because a Desktop window of this backend is a layer
 // surface (UltraCanvasWaylandWindow); the window list's foreign-toplevel
 // manager lives on the shell backend's own connection.
+// Version: 0.5.1 - WaylandOutput: the monitor's size in millimetres
 // Version: 0.5.0 - the session lock (ext-session-lock-v1); xdg_wm_base at
 //                  version 3 for popups that move
 // Version: 0.4.0 - DetectHostAppearanceNative and the config folders' watch
 // Version: 0.3.0 - xdg-activation (RaiseAndFocus); the keyboard window
 // Version: 0.2.0 - the layer shell global; FindOutputAt
 // Version: 0.1.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVAS_WAYLAND_APPLICATION_H
@@ -67,9 +68,13 @@ namespace UltraCanvas {
         int y = 0;
         int pixelWidth = 0;      // the current mode
         int pixelHeight = 0;
+        int widthMillimetres = 0;    // of the monitor as built, not turned with the picture; 0: unknown
+        int heightMillimetres = 0;
         int scale = 1;
         std::string name;        // "DP-1"; "" from a compositor older than wl_output v4
         std::string description;
+        std::string make;        // "Dell Inc."; "Unknown" from some compositors
+        std::string model;       // "DELL U2720Q", or a number ("0x40F5")
         bool done = false;       // the first wl_output.done has arrived
         int Width() const { return scale > 0 ? pixelWidth / scale : pixelWidth; }
         int Height() const { return scale > 0 ? pixelHeight / scale : pixelHeight; }
