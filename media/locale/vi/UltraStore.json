@@ -143,7 +143,6 @@
   "cannot place {0}": "không thể đặt {0}",
   "cannot replace {0}: {1}": "không thể thay thế {0}: {1}",
   "Cannot write {0}": "Không thể ghi {0}",
-  "cannot write {0}": "không thể ghi {0}",
   "Catalog": "Danh sách ứng dụng",
   "Catalog sequence {0}, fetched {1} from {2}": "Danh sách ứng dụng số thứ tự {0}, tải lúc {1} từ {2}",
   "Catalog updated: {0}, sequence {1}, from {2}": "Đã cập nhật danh sách ứng dụng: {0}, số thứ tự {1}, từ {2}",

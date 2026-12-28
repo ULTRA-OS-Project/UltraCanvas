@@ -2,14 +2,17 @@
 // Small helpers shared by the module's own sources (not public API): JSON in
 // and out, RFC 3339 dates, query-string building, and what an upload tells
 // CloudService about itself (UploadReport).
+// Version: 0.6.0 - Failed: a failure's message in English and in the person's language
 // Version: 0.5.0 - LocalFileDates / GiveFileDates, ParseRfc3339 / ParseHttpDate:
 //                  a transfer keeps the file's dates
 // Version: 0.4.0 - UploadReport
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include <DataFormats/UltraCanvasJSON.h>
+#include <UltraCloud/UltraCloudTypes.h>
+#include <UltraNet/UltraNetResultText.h>
 #include <UltraNet/UltraNetUrl.h>
 
 #include <cstdint>
@@ -25,7 +28,19 @@
 #include "../../UltraCanvas/include/UltraCanvasFileTimes.h"   // a file's dates across a transfer
 
 namespace UltraCloud {
+
+// For the module's own sources: every text a failure may show is a TrBoth.
+using UltraCanvas::Tr;
+using UltraCanvas::TrBoth;
+using UltraCanvas::TrF;
+
 namespace internal {
+
+// "upload /x: the storage is full (HTTP 507)": what was being done and why it
+// did not work.
+inline LocalisedText Failed(const LocalisedText& what, const LocalisedText& why) {
+    return TrBoth("{0}: {1}", what, why);   // French writes a space before the colon
+}
 
 using UltraCanvas::JSONValue;
 

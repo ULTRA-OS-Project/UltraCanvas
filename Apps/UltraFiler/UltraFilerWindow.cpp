@@ -66,6 +66,9 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.72.0 - the search field's text stays in sight: its "Scan sub folder" button becomes an
+//                  icon as soon as its words and what was typed do not both fit (FitScanButton);
+//                  in a language with longer words it covered the whole field
 // Version: 1.71.3 - the tab strips' designs are the framework's (UltraCanvasTabDesign)
 // Version: 1.71.2 - the home folder's name, the status bar with what a drive is doing, the History
 //                  and Favorites tabs, the drive cards, the search's "no match" and the titles of
@@ -911,59 +914,13 @@ namespace {
         return c;
     }
 
-    // The search box, which gives up its in-field button before it gives up
-    // the field it sits in.
-    //
-    // A flex row shrinks its shrinkable child first, so as the command bar
-    // narrows the text input is squeezed away while the fixed-width button
-    // keeps its 118 px - the field disappears and a clipped sliver of blue
-    // button is all that is left of the search control. The button is the one
-    // of the two that can be done without: Enter runs the same scan, and the
-    // filer offers it again in the middle of an empty result. So the box says
-    // when it no longer has room for both and the window drops the button.
-    //
-    // The answer is only known once the layout engine has sized the box, which
-    // is what Arrange() is; a resize callback would be reading the previous
-    // width. But the answer must not be *acted on* there: hiding a child in
-    // the middle of the pass that is arranging it leaves the flex line half
-    // measured, and the text input comes out zero-wide and stays that way
-    // even after the window is widened again. So Arrange only reports, and the
-    // window applies it on the next turn of the event loop. Hiding the button
-    // cannot change the box's own width - that comes from its flex basis, not
-    // its content - so the report does not flip back and forth.
-    class UltraFilerSearchBox : public UltraCanvasContainer {
-    public:
-        UltraFilerSearchBox(const std::string& id, float w, float h)
-                : UltraCanvasContainer(id, -1, -1, w, h) {}
-
-        // How wide the box must be before the button earns its place: the
-        // button, the gap, and enough field left to read what was typed.
-        float widthForButton = 0.0f;
-        // Fired only when the answer changes, not on every layout pass.
-        std::function<void(bool fits)> onButtonFitChanged;
-        bool ButtonFits() const { return buttonFits; }
-
-        void Arrange(const Rect2Df& finalRect,
-                     const CSSLayout::LayoutContext& ctx) override {
-            UltraCanvasContainer::Arrange(finalRect, ctx);
-            const bool fits =
-                    static_cast<float>(GetContentArea().width) >= widthForButton;
-            if (fits == buttonFits) return;
-            buttonFits = fits;
-            if (onButtonFitChanged) onButtonFitChanged(fits);
-        }
-
-    private:
-        bool buttonFits = true;
-    };
-
     // The split under the toolbars, which says when the window gave it a new
     // width - so the folder tree can be kept to the room the file display
-    // leaves it (UltraFilerWindow::FitTreeToRoom). Like the search box above,
-    // it reports from Arrange, where the new width is known (a resize
-    // callback would read the previous one), and the window acts on the
-    // report on the next turn of the event loop, not in the middle of the
-    // pass that is laying the panes out. The panes' sizes do not change the
+    // leaves it (UltraFilerWindow::FitTreeToRoom). It reports from Arrange,
+    // where the new width is known (a resize callback would read the previous
+    // one), and the window acts on the report on the next turn of the event
+    // loop, not in the middle of the pass that is laying the panes out: a
+    // child hidden there leaves its flex line half measured. The panes' sizes do not change the
     // split's own width, so acting on it cannot report back.
     class UltraFilerSplitPane : public UltraCanvasSplitPane {
     public:
@@ -986,14 +943,16 @@ namespace {
         int lastWidth = 0;
     };
 
-    // The command bar, which says when the window gave it a new width: what
-    // it shows depends on it (UltraFilerWindow::FitCommandBar). Reported from
-    // Arrange and acted on later, as above; the bar is as wide as the window
-    // whatever is on it, so acting on it cannot report back.
+    // The command bar and the search box on it, which say when the layout
+    // gave them a new width: what they show depends on it
+    // (UltraFilerWindow::FitCommandBar, FitScanButton). Reported from Arrange
+    // and acted on later, as above. The bar is as wide as the window whatever
+    // is on it, and the box takes its width from its flex basis, not from the
+    // field and the button in it, so acting on it cannot report back.
     class UltraFilerCommandRow : public UltraCanvasContainer {
     public:
-        explicit UltraFilerCommandRow(const std::string& id)
-                : UltraCanvasContainer(id, -1, -1, -1, -1) {}
+        explicit UltraFilerCommandRow(const std::string& id, float w = -1, float h = -1)
+                : UltraCanvasContainer(id, -1, -1, w, h) {}
 
         // Fired only when the width changed, not on every layout pass.
         std::function<void()> onWidthChanged;
@@ -1128,6 +1087,14 @@ namespace {
     constexpr float kSearchShrink    = 1000.0f;
     constexpr float kVideoLeastWidth = 84.0f;
     constexpr int   kToolIconWidth   = 30;     // a button with an icon and no text
+
+    // The search field's "Scan sub folder" / "Stop" button as an icon: a
+    // narrower one than the bar's, as the field needs the room. And the least
+    // of the field that is kept beside it - about eight characters, enough to
+    // see what is being searched for.
+    constexpr int   kScanIconWidth   = 26;
+    constexpr float kScanGap         = 3.0f;
+    constexpr float kFieldLeastWidth = 70.0f;
 
     // What says what a dropdown sets: its word, the icon, or its tooltip only.
     enum class CaptionForm { Text, Icon, Hidden };
@@ -5149,7 +5116,7 @@ void UltraFilerWindow::ReapSearchWorkers(bool waitForAll) {
 }
 
 void UltraFilerWindow::ApplyScanButtonFit() {
-    // Off the layout pass that produced the answer: see UltraFilerSearchBox.
+    // Off the layout pass that gave the box its width: see UltraFilerCommandRow.
     // A one-shot timer is this window's usual way of saying "next turn of the
     // event loop" (see ArmFolderPreviewDelay).
     auto* app = UltraCanvasApplication::GetInstance();
@@ -5161,26 +5128,68 @@ void UltraFilerWindow::ApplyScanButtonFit() {
     });
 }
 
+UltraFilerWindow::ScanButtonForm UltraFilerWindow::FitScanButton(const std::string& words) const {
+    const float room = searchBox->GetContentArea().width;
+    IRenderContext* rc = searchInput->GetRenderContext();
+    if (room <= 0.0f || !rc) return ScanButtonForm::Icon;   // its first width comes back here
+
+    const TextInputStyle& field = searchInput->GetStyle();
+    rc->PushState();
+    rc->SetFontFace(field.fontStyle.fontFamily, field.fontStyle.fontWeight, FontSlant::Normal);
+    rc->SetFontSize(UiFontSize());
+    const float typed = static_cast<float>(rc->GetTextLineWidth(searchInput->GetText()));
+    const float label = static_cast<float>(rc->GetTextLineWidth(words));
+    rc->PopState();
+
+    // What was typed comes first: the words stand beside it only while all of
+    // it is in sight - with room for the caret and the next character. A text
+    // longer than the field scrolls in it as ever.
+    const float fieldWidth = std::max(kFieldLeastWidth,
+            typed + field.paddingLeft + field.paddingRight + UiFontSize());
+    const float wordsWidth = label + scanButton->GetTotalPaddingHorizontal() +
+                             scanButton->GetTotalBorderHorizontal();
+    if (fieldWidth + kScanGap + wordsWidth <= room) return ScanButtonForm::Words;
+    if (kFieldLeastWidth + kScanGap + kScanIconWidth <= room) return ScanButtonForm::Icon;
+    return ScanButtonForm::Hidden;
+}
+
 void UltraFilerWindow::UpdateScanButton() {
-    if (!scanButton) return;
+    if (!scanButton || !searchBox || !searchInput) return;
     const bool searching = static_cast<bool>(searchState);
-    const bool hasQuery = searchInput && !searchInput->GetText().empty();
+    // Nothing to search for and nothing running: the field is a plain search
+    // field again and gets its full width back.
+    if (!searching && searchInput->GetText().empty()) {
+        scanButton->SetVisible(false);
+        return;
+    }
+    // The button gives way to the text typed next to it, never the other way
+    // round: its words turn into an icon, as the bar's captions do, and where
+    // even that would leave no readable field it goes - Enter still starts
+    // the scan, and the filer still offers it in the middle of an empty
+    // result.
+    const std::string words = searching ? Tr("Stop") : Tr("Scan sub folder");
+    const ScanButtonForm form = FitScanButton(words);
+    scanButton->SetVisible(form != ScanButtonForm::Hidden);
+    if (form == ScanButtonForm::Hidden) return;
     // Guarded: while a scan runs this is called with every batch of results,
     // and each set here would invalidate the command bar's layout again.
-    if (searching != scanButtonStops) {
+    const bool changed = searching != scanButtonStops;
+    if (changed || form != scanButtonForm) {
+        scanButtonForm = form;
+        const bool icon = form == ScanButtonForm::Icon;
+        if (icon) scanButton->SetIcon(IconPath(searching ? "circle-stop.svg" : "menu/folder-tree.svg"));
+        else scanButton->SetIcon(std::shared_ptr<UCImage>());   // none: an empty path still takes its room
+        scanButton->SetText(icon ? std::string() : words);
+        scanButton->SetAccessibleName(words);
+        scanButton->InvalidateLayout();
+    }
+    if (changed || scanButton->GetTooltip().empty()) {
         scanButtonStops = searching;
-        scanButton->SetText(searching ? Tr("Stop") : Tr("Scan sub folder"));
         scanButton->SetTooltip(searching
                 ? Tr("Stop the sub-folder scan")
                 : Tr("Search every sub folder of this folder (Enter)"));
         ApplyScanButtonColors();
     }
-    // Nothing to search for and nothing running: the field is a plain search
-    // field again and gets its full width back. And when the command bar has
-    // narrowed to where the button would leave no readable field, the button
-    // goes instead of the field - Enter still starts the scan, and the filer
-    // still offers it in the middle of an empty result.
-    scanButton->SetVisible((searching || hasQuery) && scanButtonFits);
 }
 
 // ===== COMMAND BAR (New / clipboard / rename / delete / search / sort / view / preview) =====
@@ -5287,9 +5296,9 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     // while that scan runs. An empty field returns to the folder display.
     // The box carries the border and the white ground the field used to draw
     // itself, so the two children read as one control.
-    // Fixed width: the field gives way to the button rather than the whole box
-    // growing, so the controls to its right do not shift when it appears.
-    auto box = std::make_shared<UltraFilerSearchBox>("ufl-search-box", 320, 26);
+    // Fixed width: the two share it rather than the whole box growing, so the
+    // controls to its right do not shift when the button appears.
+    auto box = std::make_shared<UltraFilerCommandRow>("ufl-search-box", 320, 26);
     {
         ContainerStyle st;
         st.autoShowScrollbars           = false;
@@ -5297,16 +5306,9 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
         st.forceShowHorizontalScrollbar = false;
         box->SetContainerStyle(st);
     }
-    // Below this the button goes and the field keeps what is left: the
-    // button's 118, the row's 3 px gap, and 70 px of field - about eight
-    // characters at this size, enough to see what is being searched for.
-    box->widthForButton = 118 + 3 + 70;
-    box->onButtonFitChanged = [this](bool fits) {
-        scanButtonFits = fits;
-        ApplyScanButtonFit();
-    };
+    box->onWidthChanged = [this]() { ApplyScanButtonFit(); };
     searchBox = box;
-    searchBox->layout.SetFlexRow().SetFlexGap(3)
+    searchBox->layout.SetFlexRow().SetFlexGap(kScanGap)
                      .SetFlexAlignItems(CSSLayout::AlignItems::Center);
     searchBox->SetBackgroundColor(Look().panel);
     searchBox->SetBorders(1.0f, Look().line, 4.0f);
@@ -5340,11 +5342,14 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
                            .SetAlignSelf(CSSLayout::AlignSelf::Center);
     searchBox->AddChild(searchInput);
 
-    // Wide enough for the label at UiFontSize() - a clipped "Scan sub fol…"
-    // is worse than the few pixels the field gives up for it.
+    // As wide as the icon; the words, where they fit, widen it to theirs
+    // (UpdateScanButton). Never a clipped "Scan sub fol…".
     scanButton = std::make_shared<UltraCanvasButton>(
-            "ufl-scan-sub", 0, 0, 118, 22, Tr("Scan sub folder"));
+            "ufl-scan-sub", 0, 0, kScanIconWidth, 22, Tr("Scan sub folder"));
     scanButton->SetFontSize(UiFontSize());
+    scanButton->SetIconSize(14, 14);
+    scanButton->SetIconSpacing(0);
+    scanButton->SetUseIconAsMask(true);   // in the words' colour
     scanButton->SetCornerRadius(3.0f);
     ApplyScanButtonColors();
     scanButton->SetBorder(0.0f, Colors::Transparent);

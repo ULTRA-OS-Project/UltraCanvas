@@ -1016,9 +1016,7 @@
   "Byte Columns + Values": "Colonne di byte + valori",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "Colonne di byte invece di un righello di bit, una fascia di offset esadecimali e sottocampi disegnati dentro il loro genitore (Type of Service si divide in DSCP ed ECN, Flags in R/DF/MF). I valori dei campi provengono dall'applicazione host - il widget non decodifica nulla da sé. Mouse: passa sopra per vedere offset, lunghezza e valore.",
   "C": "C",
-  "C++ Header": "Intestazione C++",
   "C++ header, included by other units": "Intestazione C++, inclusa da altre unità",
-  "C++ Source": "Sorgente C++",
   "C++ Syntax (Dark Theme)": "Sintassi C++ (tema scuro)",
   "C++ Syntax Highlighting": "Evidenziazione della sintassi C++",
   "C++ translation unit, compiled by the build": "Unità di traduzione C++, compilata dalla build",
@@ -1940,7 +1938,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "Modalità dei gradi cambiata - qui i collegamenti non sono orientati, quindi In entrata/In uscita dividono ogni coppia in base all'ordine in cui è stata dichiarata.",
   "Delay & reverb": "Ritardo e riverbero",
   "Delay ms": "Ritardo ms",
-  "Delete (Del)": "Elimina (Canc)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "Elimina - nessuna selezione. Fai prima clic su un nodo o su un collegamento, poi su Elimina.",
   "Delete the selected item permanently?": "Eliminare definitivamente l'elemento selezionato?",
   "Delete {n} clip on {0}, gap": {

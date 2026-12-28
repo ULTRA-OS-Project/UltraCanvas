@@ -1016,9 +1016,7 @@
   "Byte Columns + Values": "बाइट कॉलम + मान",
   "Byte columns instead of a bit ruler, a hex offset gutter, and sub-fields drawn inside their parent (Type of Service splits into DSCP and ECN, Flags into R/DF/MF). Field values come from the host application - the widget decodes nothing itself. Mouse: hover to see offset, length and value.": "बिट रूलर के बजाय बाइट स्तंभ, hex ऑफ़सेट गटर, और अपने पैरेंट के अंदर खींचे गए उप-फ़ील्ड (Type of Service, DSCP और ECN में बँटता है, Flags R/DF/MF में)। फ़ील्ड मान होस्ट ऐप्लिकेशन से आते हैं - विजेट स्वयं कुछ डिकोड नहीं करता। माउस: ऑफ़सेट, लंबाई और मान देखने के लिए होवर करें।",
   "C": "म",
-  "C++ Header": "C++ हेडर",
   "C++ header, included by other units": "C++ हेडर, अन्य इकाइयों द्वारा शामिल",
-  "C++ Source": "C++ स्रोत",
   "C++ Syntax (Dark Theme)": "C++ सिंटैक्स (गहरी थीम)",
   "C++ Syntax Highlighting": "C++ सिंटैक्स हाइलाइटिंग",
   "C++ translation unit, compiled by the build": "C++ अनुवाद इकाई, बिल्ड द्वारा कंपाइल की जाती है",
@@ -1940,7 +1938,6 @@
   "Degree mode changed - links here are undirected, so Incoming/Outgoing split each pair by the order it was declared in.": "डिग्री मोड बदला गया - यहाँ लिंक अदिश हैं, इसलिए Incoming/Outgoing हर जोड़ी को उसके घोषित क्रम से विभाजित करते हैं।",
   "Delay & reverb": "विलंब और रिवर्ब",
   "Delay ms": "विलंब ms",
-  "Delete (Del)": "हटाएँ (Del)",
   "Delete - Nothing selected. Click a node or link first, then Delete.": "हटाएँ - कुछ भी चयनित नहीं। पहले किसी नोड या लिंक पर क्लिक करें, फिर हटाएँ।",
   "Delete the selected item permanently?": "चयनित आइटम स्थायी रूप से हटाएँ?",
   "Delete {n} clip on {0}, gap": {
