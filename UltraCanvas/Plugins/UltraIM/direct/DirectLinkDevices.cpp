@@ -17,8 +17,9 @@
 // group's members, direct links and calls. Those move to a device's own key
 // with the next phase.
 //
+// Version: 0.1.1 - what the owner writes while the entry for a new device is on its way is for that device too
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -660,8 +661,10 @@ void DirectProvider::GrantLink() {
         return FailLink(error.empty() ? "This device cannot be linked" : "This device cannot be linked: " + error);
     JSONValue body = JSONValue::MakeObject();
     body.Set("entry", entry.ToJson());
+    addingDevice_ = true;           // what the owner writes from here on is for it too (QueueForOwnDevices)
     relay->Request("POST", "/v1/devices", &body,
                    [this, relay, list, after, entries, entry, device](const RelayResponse& r) {
+        if (!r.Ok()) addingDevice_ = false;
         if (r.status == 409) {
             // The list moved on meanwhile: read it, and sign again.
             bool again = false;
@@ -681,6 +684,7 @@ void DirectProvider::GrantLink() {
         std::vector<DeviceEntry> all = entries;
         all.push_back(entry);
         KeepOwnDevices(after, all);
+        addingDevice_ = false;
         const std::string id = DeviceIdFor(device.key);
         if (!device.name.empty()) {
             JSONValue name = JSONValue::MakeObject();

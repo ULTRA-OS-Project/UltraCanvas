@@ -909,6 +909,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProxySettings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasProxySettingsDialog.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAppLookChoice.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTabDesign.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasThemeFollow.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasAppearanceSettings.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSettingsWatcher.cpp
@@ -3654,7 +3655,7 @@ target_include_directories(UltraCanvasBase32 PUBLIC
 target_compile_features(UltraCanvasBase32 PUBLIC cxx_std_20)
 set_target_properties(UltraCanvasBase32 PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# Cryptographic services (Masterfile_modules.md §8). Deliberately free of any
+# Cryptographic services (Masterfile_modules.md §7). Deliberately free of any
 # UI dependency so headless consumers — UltraVault, UltraDatabase, tools — can
 # link it without pulling in the widget layer.
 # The archive is uc-crypt; UltraCrypt is its home (see "MODULE HOMES").
@@ -4731,7 +4732,7 @@ if(TARGET UltraCrypt)
 endif()
 
 # ===== BUILD ULTRAMESSAGE LIBRARY (Phase 1: channel + journal) =====
-# The per-user message channel (Masterfile_modules.md §13): broker, local
+# The per-user message channel (Masterfile_modules.md §12): broker, local
 # socket / named pipe transport, subscriptions, recorded delivery, request /
 # reply and the journal on UltraDatabase. UI-free like UltraDatabase and
 # UltraVault, so tools and the test suite link it headless; an UltraCanvas
@@ -5166,6 +5167,7 @@ endif()
 if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDatabase AND TARGET UltraVault)
     set(_ultraim_direct_dir ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/UltraIM/direct)
     add_library(UltraIMDirectCore STATIC
+        ${_ultraim_direct_dir}/DirectCloudFiles.cpp
         ${_ultraim_direct_dir}/DirectCrypto.cpp
         ${_ultraim_direct_dir}/DirectDevices.cpp
         ${_ultraim_direct_dir}/DirectLinking.cpp
@@ -5178,6 +5180,7 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
         ${_ultraim_direct_dir}/DirectOwnState.cpp
         ${_ultraim_direct_dir}/DirectSpareDevices.cpp
         ${_ultraim_direct_dir}/DirectWordList.cpp
+        ${_ultraim_direct_dir}/DirectFileSeal.cpp
         ${_ultraim_direct_dir}/DirectGroups.cpp
         ${_ultraim_direct_dir}/DirectKeys.cpp
         ${_ultraim_direct_dir}/DirectOwnDevices.cpp
@@ -5190,6 +5193,7 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
         ${_ultraim_direct_dir}/DirectRelayClient.cpp
         ${_ultraim_direct_dir}/DirectCalls.cpp
         ${_ultraim_direct_dir}/DirectLan.cpp
+        ${_ultraim_direct_dir}/DirectLargeFiles.cpp
         ${_ultraim_direct_dir}/DirectLinks.cpp
         ${_ultraim_direct_dir}/DirectProvider.cpp)
     set_target_properties(UltraIMDirectCore PROPERTIES POSITION_INDEPENDENT_CODE ON)

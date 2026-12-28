@@ -1,6 +1,6 @@
 // UltraCanvas/include/UltraMessage/UltraMessage.h
 // UltraMessage — the cross-platform message channel of the ULTRA OS stack
-// (Masterfile_modules.md §13). One per-user broker, one wire protocol, RISC OS
+// (Masterfile_modules.md §12). One per-user broker, one wire protocol, RISC OS
 // Wimp semantics: post, recorded post that bounces when nobody acknowledged
 // it, request/reply, topic subscriptions, and a journal of the persistent
 // topics the desktop feed lists.

@@ -28,7 +28,7 @@ six phases, is
 
 | Part | What it does |
 |---|---|
-| The tabs | **Start**, then one tab per open file; the icon says its kind, a dot marks unsaved changes, **+** goes to the Start tab (shown only while a file is open beside it) |
+| The tabs | **Start**, then one tab per open file; the icon says its kind, a dot marks unsaved changes, **+** goes to the Start tab (shown only while a file is open beside it). *Settings > Tab style* has six looks for them |
 | The Start tab | On a wide window the UltraOffice logo, the title and its overview at the left; the six files opened last as pictures with their names (whole, at any length, in the theme's font), **Open a file...** with **Show more recent files** beside it (all those kept, up to 50, in a box with a scrollbar), the three new kinds as tiles with their signs, the templates. A narrow window puts the logo and the title above |
 | The toolbar | One row at the top: **File** (the menu below), **Undo**, **Redo**, **Save**, and last, at its right end, the kind's **view group** (below), which is never a panel |
 | The tool panels | At the left of the document, sheet or slides: the kind's tools in a column of panels (*The tool panels*, below), a splitter between them and the document; the navigator stays at the document's right |
@@ -539,6 +539,7 @@ and each page says when it applies.
 | | Reopen the files open at the last close | off by default; a start with files of its own opens those | the next start |
 | | Tools | *Panels at the left* (the default) or *Toolbar at the top*, the command tabs | at once, every tab |
 | | Icon rail | the panels as a strip of icons at any width (they are one anyway below 1100 px) | at once, every tab |
+| Tab style | The tabs' look | a line below the open tab (the default), a line above it, a filled or an outlined capsule, boxes or rounded tabs, each shown by an example ([`UltraCanvasTabDesign`](../UltraCanvas/UltraCanvasTabDesign.md)) | at once |
 | Saving | New files are saved as | Office Open XML or OpenDocument (as the File menu's choice, also *Save as template*'s type) | at once |
 | | Autosave documents into their own files | each document with a file it can write saved into it | at once |
 | | Keep recovery copies of unsaved changes | the copies of *Autosave and recovery* (on by default) | at once |
@@ -576,6 +577,7 @@ folder (`UltraCanvasAppSettings`), read and written through the model in
 | `sheetGridlines` | shown or not |
 | `sheetSpellCheck`, `documentSpellCheck`, `spellLanguage`, `spellDetectLanguage`, `spellAutoCorrect` | whether the cells' spelling is checked (off); the documents' (off); the dictionary, as `de_DE` (empty: the desktop's language); whether the language is detected from the text (on); whether a misspelled word is corrected once it has been entered (off). Set by *Review*'s tools and the *Spelling* menu, not in the settings window |
 | `slideSize`, `showOnSecondScreen`, `presenterView` | `16:9` or `4:3`; on or off; on or off |
+| `tabDesign` | `line-below` (the default), `line-above`, `filled-capsule`, `outlined-capsule`, `boxes` or `rounded` |
 | `toolLayout`, `toolRail` | `panels` (the default) or `toolbar`; the icon rail chosen or not |
 | `documentPanels`, `spreadsheetPanels`, `presentationPanels` | a kind's panels: their order, the open ones and the rail, as `UltraCanvasToolPanelStack::SaveState` writes them (`order=style,font,paragraph,clipboard,...;open=font,paragraph;rail=0`); empty: the defaults; not reset by *Restore defaults* |
 | `documentPanelWidth`, `spreadsheetPanelWidth`, `presentationPanelWidth` | the column's width in pixels, 160 to 400 (286) |

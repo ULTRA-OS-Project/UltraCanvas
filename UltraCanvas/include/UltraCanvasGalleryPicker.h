@@ -17,8 +17,10 @@
 //
 // The pictures are drawn, never sent events: a tile is one target.
 //
+// Version: 1.1.0 - screen readers and scripts read the picked tile's title and pick a tile by it;
+//                  a gallery deeper in a scrolling page keeps the picked tile in view too
 // Version: 1.0.0 - sections of tiles with live pictures; mouse and keyboard picking
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -45,6 +47,9 @@ public:
 
     bool AcceptsFocus() const override { return true; }
     AccessibleRole GetAccessibleRole() const override { return AccessibleRole::List; }
+    // The picked tile's title; setting one picks its tile, as a click would.
+    std::string GetAccessibleValueText() const override;
+    bool SetAccessibleValueText(const std::string& title) override;
 
     void SetItems(const std::vector<GalleryPickerItem>& items);
     const std::vector<GalleryPickerItem>& GetItems() const { return items; }
@@ -66,7 +71,8 @@ public:
     int SectionTop(const std::string& section) const;
     // The tile under a point of the element, -1 for none.
     int TileAt(int x, int y) const;
-    // Scrolls the container holding the gallery so the tile is in view.
+    // Scrolls the container holding the gallery - the nearest one above it that
+    // scrolls - so the tile is in view.
     void ScrollIntoView(int index);
     // Scrolls the container so the section's heading is at its top.
     void ScrollToSection(const std::string& section);
@@ -95,6 +101,7 @@ private:
     void Place(int width) const;
     int ColumnsFor(int width) const;
     void Pick(int index, bool tell);
+    UltraCanvasContainer* ScrollingView(int& offset) const;
     int Neighbour(int index, int dx, int dy) const;
 };
 

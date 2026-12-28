@@ -1,3 +1,135 @@
+#### 2026-12-28 *0.9.789*
+- **pixman's source no longer comes from one server only, and an incomplete set
+  of the macOS libraries' sources is no longer kept as a complete one.**
+  `gitlab.freedesktop.org`, pixman's single address, sent a page in the
+  archive's place on pull request #1691, and the macOS build failed for want
+  of 800 KB. `scripts/vcpkg_seed_gnu_sources.py` now takes it from copies on
+  GitHub first, as freetype and fontconfig already: byte for byte the same
+  file, since vcpkg's SHA512 decides. The macOS, iOS and Android libraries all
+  use it.
+  - vcpkg ends a download-only run with success whatever is missing, so CI
+    saved its source cache without pixman, and no later run would have filled
+    the gap. `scripts/macos-deps.sh` now reads vcpkg's log, names the libraries
+    whose source is missing and fails, so only a complete set is saved.
+  - What the mirrors deliver goes into that source cache too, where vcpkg
+    would not have added it.
+- **The module registry lists only modules, and every module.**
+  `Masterfile_modules.md` no longer counts the plug-ins and NetworkMonitor as
+  modules of their own: both are now sections of the UltraCanvas entry (§1),
+  and the modules after them are renumbered (UltraNet §4 to AudioFX §20);
+  every reference to a registry section number in the docs and sources
+  follows. PixelFX (§21), IODeviceManager (§22, until now a part of the
+  UltraCanvas entry) and SmartHome (§23) are registered as modules of their
+  own.
+- **Every plug-in is named in the registry.** The old plug-in entry named
+  eight folders, one of which does not exist; §1's *Plug-ins section* now
+  describes all sixteen folders of `UltraCanvas/Plugins/` - elements,
+  file formats, module providers - with how each is reached and its docs.
+- **AGENTS.md lists every module** (it named seven of the twenty-three), with
+  its registry section, and the parts inside UltraCanvas an agent must not
+  rebuild: the plug-ins, NetworkMonitor and the framework services.
+- **New: `Docs/Modules/ModuleOverview.md`**, every ULTRA OS module besides
+  UltraCanvas in one table - a line each and its registry section - followed
+  by a section per module: purpose, what it offers, what it is built on, its
+  status and where its code and docs are.
+- **UltraDatabase's drivers are where the docs say.** The registry and the
+  module's README put the drivers "under `Plugins/UltraDatabase/`" behind an
+  `IDatabaseDriverPlugin`; that directory does not exist and the interface is
+  `IUltraDbDriverPlugin`. Every driver is compiled into the module from
+  `UltraCanvas/core/UltraDatabase/`; loadable driver plug-ins are planned.
+  The registry also listed asynchronous queries as planned - they are built
+  (`UltraDb_QueryAsync`); connection pooling is what is still to come.
+
+#### 2026-12-28 *0.9.788*
+- **`UltraCanvasPaintSurface`'s loupe crosshair meets the pixel at its centre.**
+  The diagonals run up to the corners of that image pixel, at whatever size it is
+  shown, and cover none of it. They stopped 8 view pixels from the centre at every
+  zoom. `SetLoupeCrosshair(show, gap)` counts `gap` from the pixel's corners now,
+  and its default is 0.
+- **`UltraCanvasRasterDocument::FlipSelection(horizontal)`** mirrors the active
+  layer's selected pixels inside the selection's bounds, and the selection with
+  them, as one undo step. It returns false without a selection or on a locked
+  layer. `FlipHorizontal` / `FlipVertical` still turn the whole image.
+- **A toolbar item removed while it was in the overflow menu was read after it
+  was freed.** `UltraCanvasToolbar` keeps the items that do not fit in a list of
+  their own, and `RemoveItem`, `RemoveItemAt` and `ClearItemBadge` left them in
+  it, so the next layout touched an element that no longer existed. An element
+  the program itself kept stayed hidden for good.
+- **Tab designs, and a gallery to pick one from.** `UltraCanvasTabDesign.h` has
+  six looks for a tab strip - filled capsule, outlined capsule, boxes, a line
+  below or above the open tab, rounded tabs - in the theme's colours, in every
+  one of which the open tab can be told at a glance, in a light, a dark and a
+  high contrast look. `ApplyTabDesign` puts one on a strip;
+  `CreateTabDesignPicker` is the control for a settings page, each design shown
+  by an example strip, and `MakeTabDesignPage` the whole page for a settings
+  window.
+- **`UltraCanvasTabbedContainer`:** the Modern style's line can sit at the
+  strip's outer edge (`SetActiveTabIndicatorEdge`), and the open tab's unsaved
+  dot can have a colour of its own (`SetActiveTabMarkerColor`) and its icon a
+  plate behind it (`SetActiveTabIconPlateColor`).
+- **`UltraCanvasGalleryPicker`:** screen readers read the picked tile and can
+  pick one; a gallery deeper in a scrolling page keeps the tile picked with the
+  keys in view.
+- **A web form's own texts are translated.** What a control says when the page
+  names nothing - "Submit", "Reset", "Choose file", "No file chosen" - and the
+  web view's error page were English in every language.
+- A button or a list in a web page is as wide as its letters: the width was
+  taken from the bytes, so Cyrillic or Arabic made it twice as wide as needed.
+
+#### 2026-12-28 *0.9.787*
+- **Text in a text area was cut off on the right after the window was made
+  smaller.** The area learned its new width but kept the line breaks of the
+  old one whenever a container resized it through `SetBounds`, as the tabs do;
+  only tables were sized again. Every line is now laid out again when the area
+  has another width than it was laid out for - a smaller or larger window, a
+  scrollbar that comes or goes, a wider line-number gutter - in plain text and
+  in Markdown, and the line at the top of the view stays there.
+  `TextAreaResizeWrapTest`.
+  - A new area whose text needed the scrollbar no longer runs its first frame's
+    lines underneath it.
+
+#### 2026-12-28 *0.9.786*
+- **UltraCloud: a stored file for somebody without an account**
+  (`CloudService::HandOver`, `FetchHandedOver`, `TakeBack`; the provider
+  interface `IHandOverProvider`): a word one copy of an application passes to
+  another, not a link for a browser. `StorageUsage::handOverBytes` is the
+  largest such file, `ResultCode::NotInPlan` the answer when the account's plan
+  has none of it. The ULTRA OS Cloud offers it.
+- **UltraCloud tells how far a transfer is** (`SetThreadTransferProgress`).
+- **UltraCloud: a slow upload is not lost when the sign-in runs out meanwhile.**
+  A file that took longer than the access token lasts was refused after it was
+  through, and had to be sent again. The token is now renewed and the service
+  asked once more.
+- **UltraCloud: two transfers at once no longer end a sign-in.** Both renewed
+  the token with the same refresh token, which a service may answer by ending
+  the sign-in; now one renews and the other waits for it. A renewal without a
+  network reads as "no network", no longer as "sign in again".
+- **UltraIM: a storage for files too large for a network**
+  (`IUltraIMFileStore`, `UltraIM_SetFileStore`), given by the application.
+  ChatCube Direct uses it for files over 64 MiB. Provider modules built before
+  this have to be built again (plug-in ABI 23).
+
+#### 2026-12-27 *0.9.785*
+- **A finished release build is no longer refused by GitHub (403).** The tag of
+  a version was made when its release build published, hours after the version's
+  commit. GitHub allows that only while a branch still has the same workflow
+  files as the commit, so a change to `build.yml` on `main` in between could
+  stop it: 0.9.730, 0.9.734, 0.9.735 and 0.9.764 were built on every platform
+  and never released. `changelog-fold.yml` now makes the tag together with the
+  version's commit, and the release build uses it.
+- **A release build that GitHub had no macOS machine for is tried again.** The
+  workflow that repeats such builds (`build-result.yml`) goes by the events
+  GitHub sends when a Build run ends, and GitHub sends none for a release
+  build, which `changelog-fold.yml` starts with the repository's own token: 20
+  of the 46 release builds that failed between 2026-11-26 and 2026-12-25 had
+  only lost their macOS job that way, and nobody repeated them.
+  `scripts/rerun_dropped_builds.py` now looks for them itself, whenever a
+  Build run ends and once an hour, and gives them the same six attempts.
+  - Only the newest dropped version is repeated, and none once a later build
+    of `main` has published: each version has the changes of those before it.
+  - GitHub's "Latest" release is the newest version, also when an older one
+    is made after it.
+
 #### 2026-12-27 *0.9.784*
 - **UltraIM: the earlier chats on a device that was linked** (plug-in
   interface 23). `UltraIM_RequestHistory(provider, scope, cb)` asks another

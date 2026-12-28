@@ -1,6 +1,7 @@
+{% load portal_take_part %}{# `invite`: the row ends with the shop's invitation to publish, in the place of its eighth card. #}
 {% if items %}
 <section>
   <div class="d-flex align-items-baseline gap-3 mb-3"><h2>{{ title }}</h2>{% if note %}<span class="text-secondary">{{ note }}</span>{% endif %}{% if more_url %}<a class="ms-auto fw-semibold" href="{{ more_url }}">See all</a>{% endif %}</div>
-  <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 {% if shop == 'video' %}row-cols-xxl-4{% else %}row-cols-xxl-5{% endif %} g-3">{% for product in items %}<div class="col">{% include "shops/_card.html" %}</div>{% endfor %}</div>
+  <div class="row row-cols-2 row-cols-md-3 row-cols-xl-4 {% if shop == 'video' %}row-cols-xxl-4{% else %}row-cols-xxl-5{% endif %} g-3">{% if invite %}{% for product in items|slice:":7" %}<div class="col">{% include "shops/_card.html" %}</div>{% endfor %}{% publish_card shop %}{% else %}{% for product in items %}<div class="col">{% include "shops/_card.html" %}</div>{% endfor %}{% endif %}</div>
 </section>
 {% endif %}

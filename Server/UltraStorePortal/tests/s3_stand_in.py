@@ -150,8 +150,16 @@ class _Request(BaseHTTPRequestHandler):
         if key:
             if key not in self.server.kept:
                 return self._no(404, "NoSuchKey")
-            return self._say(200, self.server.kept[key], Content_Type=query.get("response-content-type", "binary/octet-stream"),
-                             **({"Content_Disposition": query["response-content-disposition"]} if "response-content-disposition" in query else {}))
+            whole = self.server.kept[key]
+            headers = {"Content_Type": query.get("response-content-type", "binary/octet-stream"), "ETag": f'"{hashlib.md5(whole).hexdigest()}"'}
+            if "response-content-disposition" in query:
+                headers["Content_Disposition"] = query["response-content-disposition"]
+            if part := re.fullmatch(r"bytes=(\d+)-", self.headers.get("Range", "")):   # a download that goes on after a break
+                start = int(part[1])
+                if start >= len(whole):
+                    return self._say(416, Content_Range=f"bytes */{len(whole)}")
+                return self._say(206, whole[start:], Content_Range=f"bytes {start}-{len(whole) - 1}/{len(whole)}", **headers)
+            return self._say(200, whole, **headers)
         keys = sorted(name for name in self.server.kept if name.startswith(query.get("prefix", "")) and name > query.get("continuation-token", ""))
         page = keys[:self.server.page]
         rows = "".join(f"<Contents><Key>{name}</Key><LastModified>{self.server.dates[name]:%Y-%m-%dT%H:%M:%S.000Z}</LastModified>"
