@@ -8870,6 +8870,34 @@ endif()
 
 message(STATUS "")
 
+# ===== WHEEL TRAVEL DISPATCH TEST =====
+# A wheel event that measured its travel (UCEvent::wheelNotches) - a fraction
+# of a notch from a touchpad - through the application's dispatch: an element
+# that counts steps gets whole steps and never a fraction, one that takes
+# travel (OnWheelTravel) gets every event, a scroll view scrolls by the share
+# of a notch, and a step-counting element and the view around it do not both
+# answer one swipe. Opens a window, so it skips itself without a DISPLAY; run
+# it under xvfb-run.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building WheelTravelDispatchTest...")
+    add_executable(WheelTravelDispatchTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/WheelTravelDispatchTest.cpp
+    )
+    target_include_directories(WheelTravelDispatchTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(WheelTravelDispatchTest PRIVATE cxx_std_20)
+    target_link_libraries(WheelTravelDispatchTest PRIVATE UltraCanvas)
+    set_target_properties(WheelTravelDispatchTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME WheelTravelDispatchTest COMMAND WheelTravelDispatchTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: WheelTravelDispatchTest")
+else()
+    message(STATUS "  WheelTravelDispatchTest skipped (UltraCanvas target not present)")
+endif()
+
+message(STATUS "")
+
 # ===== FILER FOLDER PREVIEW / NAME ENCODING / HOST ICONS / SHORTCUT TESTS =====
 # Defined in FilerTests.cmake, which the top level also includes on its own
 # (ULTRACANVAS_BUILD_FILER_TESTS) where BUILD_TESTS is off - the Windows row.

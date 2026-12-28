@@ -208,12 +208,138 @@ of the gesture.
 
 ### A touchpad is not a wheel
 
-A wheel notch is one zoom step. A touchpad's two-finger scroll is not notches,
-but every platform delivers it as if it were: a dense stream of wheel events,
-dozens a second, each counted as a whole notch (X11 and Wayland turn a few
-pixels of finger travel into one, Win32 and AppKit send one per frame of the
-gesture). A short swipe therefore zoomed several times further than the wheel
-it was mistaken for.
+A wheel notch is one step. A touchpad's two-finger scroll is not notches, but
+arrives as a dense stream of wheel events, dozens a second. Counted as a notch
+each, a short swipe scrolled a page away and zoomed several times further than
+the wheel it was mistaken for.
+
+Where the platform measures how far the wheel or the fingers moved, the event
+says so in **`UCEvent::wheelNotches`**: `1.0` for a wheel's detent, `0.125`
+for an eighth of one, signed as `wheelDelta`.
+
+| Platform | `wheelNotches` |
+|---|---|
+| Windows | `WM_MOUSEWHEEL` / `WM_MOUSEHWHEEL`'s delta over `WHEEL_DELTA` |
+| macOS | a trackpad's points, 40 to a notch; 0 for a classic wheel, whose accelerated lines are no measure |
+| Wayland | a wheel's discrete step is `1.0`; smooth scrolling is the axis value over 10, and `wheelTouchpad` is set when the compositor names fingers as its source |
+| the web | the wheel event's delta: 100 pixels or 3 lines to a notch |
+| X11, Android, iOS | 0: X11 reports wheel buttons, a whole notch each |
+
+#### Who gets what
+
+The application sorts a measured event out before any element sees it
+(`UltraCanvasApplicationBase::DispatchMeasuredWheel`), so that the two kinds of
+element under the pointer each get what they understand:
+
+- **An element that counts steps** - a spinner, a date picker, a diagram that
+  zooms by the notch, every element written before the travel was measured -
+  gets a `MouseWheel` event through `OnEvent` each time the travel adds up to a
+  whole step, with the steps in `wheelDelta` and `wheelNotches` 0. `OnEvent`
+  never sees a fraction: **code that reads `wheelDelta` there is right as it
+  stands**, and no longer takes a touchpad's every small move for a notch.
+- **An element that moves by an amount** - a scroll view, a zoom - overrides
+  `OnWheelTravel(const UCEvent&)` and takes the travel itself, as smoothly as
+  it comes. `event.WheelTravel()` is the notches the event stands for; true
+  means taken, and no step event follows for that travel.
+
+Both climb from the element under the pointer to the window, as the wheel
+always has, and stop at the first element that takes either. One more rule
+keeps a step-counting element and the scroll view around it from both
+answering the same swipe: once an element has taken a step event, the elements
+around it are no longer offered the travel in between - they get the steps it
+leaves, whole. A sideways wheel (`MouseWheelHorizontal`) goes on as whole
+steps. A window event filter for `MouseWheel` sees both: the travel as it
+comes (`wheelNotches` not 0) and the whole steps (`wheelNotches` 0) - one that
+counts steps acts on the latter, one that only notes activity needs neither
+told apart.
+
+`UltraCanvasContainer` (through its scrollbars), `UltraCanvasListView`,
+`UltraCanvasTreeView`, `UltraCanvasTextArea`, `UltraCanvasFilerWidget`,
+`UltraCanvasAlbum`, `UltraCanvasFontViewer`, `UltraCanvasPDFView` and the media
+viewer's picture take travel. A class derived from `UltraCanvasContainer` does
+not inherit that - it may count the wheel in steps in its own `OnEvent` - and
+opts in with one line:
+
+```cpp
+class MyScrollPanel : public UltraCanvasContainer {
+public:
+    using UltraCanvasContainer::UltraCanvasContainer;
+    bool OnWheelTravel(const UCEvent& event) override { return ScrollByWheelTravel(event); }
+};
+```
+
+#### Scrolling by travel
+
+An element with a scrollbar child hands the travel to it:
+`UltraCanvasScrollbar::ScrollByTravel(event.WheelTravel())` scrolls the
+distance `ScrollByWheel` gives a notch, and that share of it for a fraction. A
+whole notch or more glides; a touchpad's fraction is smooth already and lands
+at once (unless a glide is in flight, which it extends).
+
+An element that owns its offset asks its animator the same way:
+
+```cpp
+class MyScrollingView : public UltraCanvasUIElement {
+    static constexpr double kWheelStep = 64.0;   // px per notch
+    double scrollY = 0.0;
+    UltraCanvasSmoothScroll scrollAnim;
+
+    double MaxScrollY() const { return 2000.0; }
+
+public:
+    MyScrollingView(const std::string& id, float x, float y, float w, float h)
+            : UltraCanvasUIElement(id, x, y, w, h) {
+        scrollAnim.Bind([this] { return scrollY; },
+                        [this](double v) { scrollY = v; RequestRedraw(); });
+    }
+
+    // a measured event: a notch glides, a touchpad's fraction lands at once
+    bool OnWheelTravel(const UCEvent& event) override {
+        scrollAnim.MoveByTravel(-event.WheelTravel(), kWheelStep, 0, MaxScrollY());
+        return true;
+    }
+
+    // whole steps: an unmeasured platform
+    bool OnEvent(const UCEvent& event) override {
+        if (event.type != UCEventType::MouseWheel) return UltraCanvasUIElement::OnEvent(event);
+        scrollAnim.AnimateBy(-event.wheelDelta * kWheelStep, 0, MaxScrollY());
+        return true;
+    }
+};
+```
+
+An override that counts part of what it does in steps - a text view whose
+Ctrl+wheel changes the font size, a page that turns at its edge - keeps an
+`UltraCanvasWheelSteps` for that part and still answers true:
+
+```cpp
+class MyTextView : public UltraCanvasUIElement {
+    UltraCanvasWheelSteps fontSteps;
+    int fontSize = 12;
+    double scrollY = 0.0;
+
+public:
+    using UltraCanvasUIElement::UltraCanvasUIElement;
+
+    bool OnWheelTravel(const UCEvent& event) override {
+        if (!event.ctrl) {
+            scrollY -= event.WheelTravel() * 48.0;
+        } else if (const int steps = fontSteps.Add(event)) {
+            fontSize += steps;          // ten tenths of a notch: one size
+        }
+        RequestRedraw();
+        return true;
+    }
+};
+```
+
+`UltraCanvasWheelSteps::Add` answers the whole steps a piece of travel
+completes and keeps the rest for the next event - unless the wheel turns round
+or rests for a second (`kRestMs`) first: half a notch left over from a swipe a
+while ago does not make the next touch a step. The application keeps one for
+each wheel axis.
+
+#### Zooming by travel
 
 `UltraCanvasWheelZoomStep` gives each wheel event the share of a notch it
 stands for. A zoom keeps one of these and raises its notch factor to that
@@ -224,11 +350,7 @@ class MySteppedZoomView : public UltraCanvasUIElement {
     UltraCanvasWheelZoomStep wheelZoomStep;
     double zoomLevel = 1.0;
 
-public:
-    using UltraCanvasUIElement::UltraCanvasUIElement;
-
-    bool OnEvent(const UCEvent& event) override {
-        if (event.type != UCEventType::MouseWheel) return UltraCanvasUIElement::OnEvent(event);
+    bool ZoomByWheel(const UCEvent& event) {
         // 1.1 for a notch, less for a touchpad's small step
         const double factor = wheelZoomStep.Factor(1.1, event);
         zoomLevel = UltraCanvasWheelZoomStep::ZoomsIn(event) ? zoomLevel * factor
@@ -236,16 +358,23 @@ public:
         RequestRedraw();
         return true;
     }
+
+public:
+    using UltraCanvasUIElement::UltraCanvasUIElement;
+
+    bool OnWheelTravel(const UCEvent& event) override { return ZoomByWheel(event); }
+    bool OnEvent(const UCEvent& event) override {
+        if (event.type != UCEventType::MouseWheel) return UltraCanvasUIElement::OnEvent(event);
+        return ZoomByWheel(event);
+    }
 };
 ```
 
-Where the weight comes from depends on what the platform says about the
-event:
-
-| The event | Platforms | Weight |
-|---|---|---|
-| measured its travel: `UCEvent::wheelNotches` is not 0 | Windows (`WM_MOUSEWHEEL`'s delta over `WHEEL_DELTA`), macOS (a trackpad's points, 40 to a notch) | exactly that travel: `0.125` for an eighth of a notch, `3` for a wheel spun three notches in one event - whatever the timing |
-| did not: `wheelNotches` is 0 | X11 (wheel buttons), Wayland and the web (they count notches themselves), Android, iOS, a classic wheel on macOS, an event made by hand | by the time since the wheel event before (`UCEvent::timestamp`): a notch's interval apart or more (`kNotchIntervalMs`, 60 ms) is a notch and counts in full; closer together the events are a stream, and each counts for its share of that interval, down to a third of a notch (`kStreamWeight`) |
+| The event | Weight |
+|---|---|
+| measured its travel (`wheelNotches` is not 0) | exactly that travel: `0.125` for an eighth of a notch, `3` for a wheel spun three notches in one event - whatever the timing |
+| ... from a touch surface (`wheelTouchpad`) | a third of it (`kTouchpadShare`): the platform counts its notches for scrolling, and a swipe covers far more of them than a hand turns a wheel |
+| did not (X11's wheel buttons, Android, iOS, a classic wheel on macOS, an event made by hand) | by the time since the wheel event before (`UCEvent::timestamp`): a notch's interval apart or more (`kNotchIntervalMs`, 60 ms) is a notch and counts in full; closer together the events are a stream, and each counts for its share of that interval, down to a third of a notch (`kStreamWeight`) |
 
 `ZoomsIn(event)` is the direction: the measured travel's sign where there is
 one, `wheelDelta`'s otherwise (they agree - `wheelDelta` is the travel rounded
@@ -255,9 +384,6 @@ to whole steps, never to 0).
 `Weight(when)` and `Factor(notchFactor, when)` go by the timing only, for a
 caller that has no event. The media viewer's image surface and
 `UltraCanvasPDFView` zoom through `Factor(notchFactor, event)`.
-
-`wheelNotches` is there for any handler that moves by an amount. One that
-moves by steps - a list scrolling three lines a notch - keeps to `wheelDelta`.
 
 ---
 

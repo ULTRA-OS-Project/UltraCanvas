@@ -2,6 +2,8 @@
 // Container component with scrollbars and child element management.
 // Children storage lives in CSSLayout::Element (inherited via UltraCanvasUIElement);
 // this class provides typed UI accessors over that storage.
+// Version: 4.12.0 - OnWheelTravel: a wheel event's measured travel scrolls the container, a
+//                   touchpad's fraction as it comes (ScrollByWheelTravel for a derived class)
 // Version: 4.11.0 - ForgetDestroyedWindow reaches its scrollbars too
 // Version: 4.10.0 - a finger's drag scrolls it (CanScrollByTouch / ScrollByTouch); its own
 //                   scrollbar keeps a drag that starts on it (ClaimsTouchDrag)
@@ -15,7 +17,7 @@
 // Version: 4.5.0 - FinishArrange for subclasses that place their own children
 // Version: 4.4.0 - ContainerStyle::clipChildren (false: CSS overflow: visible)
 // Version: 4.3.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -222,6 +224,14 @@ namespace UltraCanvas {
         void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override;
 
         bool OnEvent(const UCEvent &event) override;
+        // A wheel event's measured travel scrolls the container by its
+        // scrollbars, a touchpad's fraction as it comes (ScrollByWheelTravel).
+        // Only a container itself answers: a class derived from it may count
+        // the wheel in steps in its OnEvent - zoom, turn a page - which
+        // travel taken here would never reach. Such a class that scrolls by
+        // the container's bars opts in:
+        //   bool OnWheelTravel(const UCEvent& e) override { return ScrollByWheelTravel(e); }
+        bool OnWheelTravel(const UCEvent &event) override;
         // The theme reaches every child
         void OnThemeChanged(const UltraCanvasTheme& theme) override {
             UltraCanvasUIElement::OnThemeChanged(theme);
@@ -254,6 +264,12 @@ namespace UltraCanvas {
         // Event handling helpers
         bool HandleScrollbarEvents(const UCEvent &event);
         bool HandleScrollWheel(const UCEvent &event);
+    protected:
+        // The travel to the scrollbar that takes the wheel: the vertical
+        // one, or the horizontal one with Shift - as HandleScrollbarEvents
+        // routes a MouseWheel event.
+        bool ScrollByWheelTravel(const UCEvent &event);
+    private:
         // Whether the wheel - and a finger - scroll this axis: its bar is
         // forced, or autoShowScrollbars showed it.
         bool ScrollsVertically() const;

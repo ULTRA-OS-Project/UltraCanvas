@@ -1,7 +1,11 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
-// Version: 1.45.3 - the picture adjustments' sliders are reached by Tab; after a drag Left / Right still browse
+// Version: 1.46.1 - the picture adjustments' sliders are reached by Tab; after a drag Left / Right still browse
+// Version: 1.46.0 - the Details panel's text and the note view keep their dark colours under a light
+//                   theme (they followed it and turned into a white page inside the dark frame);
+//                   the picture takes a wheel event's measured travel (OnWheelTravel), on Wayland
+//                   and the web too
 // Version: 1.45.2 - the phone's menu offers "Fit to screen" only where it changes something (IsZoomedToFit)
 // Version: 1.45.1 - the phone layout's texts in the theme's sizes (PhoneText), a third smaller than before
 // Version: 1.45.0 - every text the viewer shows goes through Tr: the toolbar's tooltips, the zoom and
@@ -1710,6 +1714,11 @@ void UltraCanvasMediaSurface::ApplyZoomFactorAtCursor(double factor,
     }
 }
 
+bool UltraCanvasMediaSurface::OnWheelTravel(const UCEvent& event) {
+    // The picture zooms by the travel as it comes (HandleWheelZoom).
+    return HandleWheelZoom(event);
+}
+
 bool UltraCanvasMediaSurface::OnEvent(const UCEvent& event) {
     auto* app = UltraCanvasApplication::GetInstance();
     switch (event.type) {
@@ -2413,6 +2422,9 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         auto nv = std::make_shared<UltraCanvasTextArea>("MV_Note", 0, 0, 0, 0);
         nv->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                       .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        // Its own dark colours in either theme: left following, a light
+        // theme coming round again turned it into a white page.
+        nv->SetFollowTheme(false);
         nv->ApplyDarkTheme();
         nv->SetBackgroundColor(Color(24, 24, 28, 255));
         nv->SetFontSize(12);
@@ -2679,6 +2691,10 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         auto dv = std::make_shared<UltraCanvasTextArea>("MV_Details_Text", 0, 0, 0, 0);
         dv->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                       .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        // Dark as the panel around it, in either theme: left following, a
+        // light theme coming round again showed the facts black on white
+        // inside the dark frame.
+        dv->SetFollowTheme(false);
         dv->ApplyDarkTheme();
         dv->SetBackgroundColor(panelBg);
         dv->SetBorders(0.0f, Colors::Transparent);
