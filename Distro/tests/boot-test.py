@@ -38,6 +38,9 @@ from PIL import Image
 # desktop of whoever signs in, then says what it found.
 REPORT = r"""
 say() { echo "ULTRAOS-TEST $*"; }
+crashes() {
+    journalctl -b --no-pager | grep -oE '[^ ]+: .*(status=[0-9]+/(SEGV|ABRT|BUS|ILL|FPE)|segfault at|trap invalid opcode)' | cut -c1-120 | sort -u | tr '\n' ' '
+}
 say started
 end=$(( $(date +%s) + @SECONDS@ ))
 while [ "$(date +%s)" -lt "$end" ]; do
@@ -48,7 +51,8 @@ done
 # The installer looks at the disks and the memory first, then shows its pages.
 while [ -e /run/ultraos-install ] && [ "$(date +%s)" -lt "$end" ]; do
     grep -qs "requirements have been checked" /root/.cache/calamares/session.log && break
-    sleep 1
+    [ -n "$(crashes)" ] && break
+    sleep 2
 done
 sleep 15
 say "id=$(. /etc/os-release; echo "$ID")"
@@ -59,7 +63,7 @@ for process in labwc UltraDesktop nwg-hello calamares plymouthd swayidle; do
     say "$process=$(pgrep -f "$process" >/dev/null && echo runs || echo no)"
 done
 say "failed=$(systemctl list-units --state=failed --plain --no-legend | awk '{print $1}' | tr '\n' ' ')"
-say "crashed=$(journalctl -b --no-pager | grep -oE '[^ ]+: .*(status=[0-9]+/(SEGV|ABRT|BUS|ILL|FPE)|segfault at)' | cut -c1-120 | sort -u | tr '\n' ' ')"
+say "crashed=$(crashes)"
 for user in $(loginctl list-users --no-legend | awk '$1 >= 1000 {print $2}'); do
     say "user=$user"
     say "userfailed=$(systemctl --user -M "$user@" list-units --state=failed --plain --no-legend | awk '{print $1}' | tr '\n' ' ')"
@@ -103,10 +107,12 @@ class Machine:
                    "-device", "qemu-xhci", "-device", "usb-tablet", "-audiodev", "none,id=sound",
                    "-device", "intel-hda", "-device", "hda-duplex,audiodev=sound",
                    "-serial", f"file:{self.log}", "-qmp", f"unix:{folder}/qmp,server=on,wait=off"]
-        # Without AVX2 in the emulation: QEMU's masked loads (vpmaskmovd) read
-        # what a real processor skips, and Qt's drawing crashes on that.
+        # The emulated processor is one without AVX2: QEMU's masked loads
+        # (vpmaskmovd) read what a real processor skips, and Qt's drawing
+        # crashes on that. A real model, not "max" without AVX2: that still
+        # says it has VAES, for which Qt uses AVX2.
         command += (["-enable-kvm", "-cpu", "host"] if self.accelerated
-                    else ["-accel", "tcg,thread=multi", "-cpu", "max,avx2=off"])
+                    else ["-accel", "tcg,thread=multi", "-cpu", "IvyBridge-v1"])
         for number, (name, text) in enumerate(credentials.items()):
             file = folder / f"credential-{number}"
             file.write_text(f"io.systemd.credential.binary:{name}={base64.b64encode(text.encode()).decode()}")
@@ -204,6 +210,7 @@ def main():
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     machine = Machine(folder, options)
     failures = []
+    stays = False
 
     def check(what, passed):
         print(("ok:     " if passed else "FAILED: ") + what, flush=True)
@@ -247,9 +254,10 @@ def main():
         check(f"nothing crashed ({found.get('crashed', '?')})", found.get("crashed") == "")
         check("something is on the screen", colours(machine.picture("end")) > 100)
         if options.stay:
+            stays = True
             print(f"the machine stays: process {machine.process.pid}, {folder}/qmp")
     finally:
-        if not options.stay:
+        if not stays:
             machine.process.terminate()
             machine.process.wait()
     print(f"pictures and the serial log: {folder}")
