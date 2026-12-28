@@ -4,7 +4,9 @@
 `.github/workflows/ios-build.yml`), but not yet built with Xcode or run on an
 iPad.** The workflow runs on `main` when iOS-only code changes, on a pull
 request labelled `ci:ios`, and on a branch when started by hand. A change to
-ChatCube alone does not start it: ask for a run before publishing the app.
+ChatCube alone does not start it; publishing the app does, since that is this
+workflow with the *testflight* box ticked (below): it uploads only what it
+has just built.
 Each run builds `ChatCube.app` for devices and for the simulator, then starts
 it on an iPad simulator, where it must still be running and drawing 40
 seconds later, and then on an iPhone simulator, where the same is checked.
