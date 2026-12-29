@@ -22,6 +22,7 @@ set(_dbadmin_engine
     ${_dbadmin}/engine/DbAdminCompare.cpp
     ${_dbadmin}/engine/DbAdminConnections.cpp
     ${_dbadmin}/engine/DbAdminDocuments.cpp
+    ${_dbadmin}/engine/DbAdminDuckdb.cpp
     ${_dbadmin}/engine/DbAdminDump.cpp
     ${_dbadmin}/engine/DbAdminEditBuffer.cpp
     ${_dbadmin}/engine/DbAdminExport.cpp
@@ -53,9 +54,9 @@ include(CTest)
 # The engine suite, and the operations suite (the SQL log, operations,
 # search, the schema dump, snippets, the console's helpers, the row form's
 # types), and the schema suite (relations, routines, the server views):
-# three programs over the same sources.
+# four programs over the same sources.
 foreach(_suite UltraDBAdminEngineTests UltraDBAdminOperationsTests UltraDBAdminSchemaTests
-               UltraDBAdminServersTests)
+               UltraDBAdminServersTests UltraDBAdminDuckdbTests)
     add_executable(${_suite} ${_suite}.cpp ${_dbadmin_engine})
     target_compile_features(${_suite} PRIVATE cxx_std_20)
     target_include_directories(${_suite} PRIVATE
@@ -75,6 +76,10 @@ add_test(NAME UltraDBAdminSchema COMMAND UltraDBAdminSchemaTests
 # SQL Server and MongoDB: the dialect and the JSON helpers always, the live
 # parts against ULTRADB_TEST_MSSQL_* / ULTRADB_TEST_MONGO_* servers.
 add_test(NAME UltraDBAdminServers COMMAND UltraDBAdminServersTests
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+# DuckDB: the plans and definitions always, the live parts where its library
+# is found (ULTRADATABASE_DUCKDB_LIBRARY; ULTRADB_TEST_DUCKDB_REQUIRED).
+add_test(NAME UltraDBAdminDuckdb COMMAND UltraDBAdminDuckdbTests
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 # Connections through a real SSH tunnel: the store, UltraDatabase's tunnel

@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminRoutines.cpp
+// Version: 0.5.0 - DuckDB: macros, and triggers from 2.0 on
 // Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.3.0 - SQL Server: triggers, functions and procedures from sys.objects; CREATE OR ALTER to edit
 // Version: 0.2.0 - MySQL / MariaDB: triggers, functions and procedures; DELIMITER scripts to edit
@@ -6,6 +7,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminRoutines.h"
 
+#include "DbAdminDuckdb.h"
 #include "DbAdminExport.h"   // QuotedName
 
 #include <UltraLocalisation/UltraLocalisation.h>
@@ -162,6 +164,53 @@ UltraDbResult ListMssqlRoutines(const std::string& connection, const std::string
     return UltraDbResult::Ok();
 }
 
+// DuckDB: the macros, one entry to a name whatever its parameter lists, and
+// the triggers where this DuckDB has them.
+UltraDbResult ListDuckdbRoutines(const std::string& connection, const std::string& schema,
+                                 std::vector<RoutineInfo>& out) {
+    UltraDbResultSet rows;
+    UltraDbResult result = UltraDb_Query(
+        connection, "SELECT 1 FROM duckdb_functions() WHERE function_name = 'duckdb_triggers' LIMIT 1", {}, rows);
+    if (!result) return result;
+    if (!rows.Empty()) {
+        result = UltraDb_Query(connection,
+                               "SELECT trigger_name AS name, table_name AS tbl, sql AS def FROM duckdb_triggers()"
+                               " WHERE database_name = current_database() AND schema_name = ? ORDER BY tbl, name",
+                               {UltraDbValue(schema)}, rows);
+        if (!result) return result;
+        for (const auto& row : rows) {
+            RoutineInfo routine;
+            routine.kind = RoutineInfo::Kind::Trigger;
+            routine.schema = schema;
+            routine.name = Text(row, "name");
+            routine.table = Text(row, "tbl");
+            routine.definition = Text(row, "def");
+            out.push_back(std::move(routine));
+        }
+    }
+    std::vector<DuckdbMacro> macros;
+    result = ListDuckdbMacros(connection, schema, macros);
+    if (!result) return result;
+    for (size_t i = 0; i < macros.size();) {
+        RoutineInfo routine;
+        routine.kind = RoutineInfo::Kind::Function;
+        routine.schema = schema;
+        routine.name = macros[i].name;
+        routine.returns = macros[i].table ? "TABLE" : std::string();
+        routine.language = "macro";
+        std::vector<DuckdbMacro> overloads;
+        for (; i < macros.size() && macros[i].name == routine.name; ++i) {
+            std::string parameters;
+            for (const auto& parameter : macros[i].parameters) parameters += (parameters.empty() ? "" : ", ") + parameter;
+            routine.arguments += (overloads.empty() ? "" : "; ") + parameters;
+            overloads.push_back(macros[i]);
+        }
+        routine.definition = DuckdbMacroSql(schema, overloads);
+        out.push_back(std::move(routine));
+    }
+    return UltraDbResult::Ok();
+}
+
 // The first CREATE of a definition made CREATE OR ALTER (SQL Server 2016 SP1),
 // so running the text again replaces the object instead of failing on it.
 std::string CreateOrAlter(const std::string& sql) {
@@ -229,6 +278,7 @@ UltraDbResult ListRoutines(const std::string& connection, SqlEngine engine, cons
     UltraDbResultSet rows;
     if (engine == SqlEngine::MySql) return ListMysqlRoutines(connection, schema, out);
     if (engine == SqlEngine::SqlServer) return ListMssqlRoutines(connection, schema, out);
+    if (engine == SqlEngine::DuckDb) return ListDuckdbRoutines(connection, schema.empty() ? std::string("main") : schema, out);
     if (engine == SqlEngine::Sqlite) {
         const UltraDbResult result = UltraDb_Query(
             connection,
@@ -329,6 +379,11 @@ OperationPlan DropRoutinePlan(SqlEngine engine, const RoutineInfo& routine) {
         if (routine.kind != RoutineInfo::Kind::Trigger)
             plan.notes.push_back(Tr("A view or a function bound WITH SCHEMABINDING to it makes the server refuse; "
                                     "other callers fail from now on."));
+        return plan;
+    }
+    if (engine == SqlEngine::DuckDb && routine.kind != RoutineInfo::Kind::Trigger) {
+        // All its parameter lists go with the name.
+        plan.statements.push_back("DROP FUNCTION " + QualifiedName(engine, routine.schema, routine.name));
         return plan;
     }
     switch (routine.kind) {
@@ -434,6 +489,18 @@ std::string RoutineTemplate(SqlEngine engine, RoutineInfo::Kind kind, const std:
                "    SELECT 1;\n"
                "END;\n";
     }
+    if (engine == SqlEngine::DuckDb) {
+        if (kind == RoutineInfo::Kind::Trigger)
+            return "-- A new trigger (DuckDB 2.0 or later): name it, pick its event, write its statement.\n"
+                   "CREATE TRIGGER trigger_name\n"
+                   "AFTER INSERT ON " + target + "\n"
+                   "REFERENCING NEW TABLE AS inserted\n"
+                   "FOR EACH STATEMENT\n"
+                   "INSERT INTO log_table SELECT * FROM inserted;\n";
+        return "-- A macro: a value from an expression - or, with AS TABLE SELECT ..., a table.\n"
+               "CREATE OR REPLACE FUNCTION " + QualifiedName(engine, schema, "function_name") + "(arg, factor := 2) AS\n"
+               "    arg * factor;\n";
+    }
     if (kind == RoutineInfo::Kind::Trigger) {
         return "-- A new trigger: its function first, then the trigger that calls it.\n"
                "CREATE OR REPLACE FUNCTION " + QualifiedName(engine, schema, "trigger_function") + "()\n"
@@ -490,6 +557,9 @@ std::string EditableDefinition(SqlEngine engine, const RoutineInfo& routine) {
                "COMMIT;\n";
     }
     std::string sql = Trimmed(routine.definition);
+    if (engine == SqlEngine::DuckDb && routine.kind == RoutineInfo::Kind::Function && !routine.arguments.empty())
+        return "-- DuckDB does not report the default value of a parameter: write it back (name := value) where there\n"
+               "-- was one.\n" + sql + ";\n";
     // pg_get_triggerdef says CREATE TRIGGER; PostgreSQL 14 replaces one in place.
     if (routine.kind == RoutineInfo::Kind::Trigger && sql.rfind("CREATE TRIGGER", 0) == 0)
         sql = "CREATE OR REPLACE TRIGGER" + sql.substr(14);
