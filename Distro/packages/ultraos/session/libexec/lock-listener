@@ -1,0 +1,9 @@
+#!/bin/sh
+# Locks the screen when logind says so - UltraDesktop's "Lock screen" and
+# Super+L, `loginctl lock-session` - and before the computer sleeps.
+# UltraDesktop itself dims the screen and suspends an idle computer.
+libexec=$(dirname "$(readlink -f "$0")")
+exec swayidle -w \
+    lock "$libexec/lock-screen" \
+    unlock 'pkill -USR1 -x swaylock' \
+    before-sleep "$libexec/lock-screen"

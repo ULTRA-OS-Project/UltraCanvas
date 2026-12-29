@@ -1,0 +1,54 @@
+# ULTRA OS window frames for labwc: the graphite of UltraDesktop's bars, the
+# red of the ULTRA OS logo on the close button.
+border.width: 1
+window.active.border.color: #3a3d42
+window.inactive.border.color: #55585e
+
+window.active.title.bg.color: #2b2d31
+window.inactive.title.bg.color: #45484e
+window.active.label.text.color: #f4f4f5
+window.inactive.label.text.color: #b9bbc0
+window.label.text.justify: center
+
+window.titlebar.padding.width: 6
+window.titlebar.padding.height: 3
+window.button.width: 26
+window.button.height: 24
+window.button.spacing: 2
+window.button.hover.bg.corner-radius: 5
+
+window.active.button.unpressed.image.color: #e3e4e6
+window.inactive.button.unpressed.image.color: #a7a9ae
+window.active.button.close.unpressed.image.color: #ff5a52
+window.inactive.button.close.unpressed.image.color: #a7a9ae
+
+window.active.shadow.size: 40
+window.inactive.shadow.size: 24
+window.active.shadow.color: #00000060
+window.inactive.shadow.color: #00000040
+
+menu.border.width: 1
+menu.border.color: #3a3d42
+menu.items.bg.color: #2b2d31
+menu.items.text.color: #f4f4f5
+menu.items.active.bg.color: #a30b12
+menu.items.active.text.color: #ffffff
+menu.items.padding.x: 12
+menu.items.padding.y: 6
+menu.separator.color: #55585e
+menu.title.bg.color: #1f2023
+menu.title.text.color: #f4f4f5
+
+osd.bg.color: #2b2d31
+osd.border.color: #55585e
+osd.border.width: 1
+osd.label.text.color: #f4f4f5
+osd.window-switcher.width: 50%
+osd.window-switcher.padding: 8
+osd.window-switcher.item.padding.x: 12
+osd.window-switcher.item.padding.y: 6
+osd.window-switcher.item.active.border.width: 2
+osd.window-switcher.preview.border.color: #a30b12,#ffffff,#a30b12
+
+snapping.overlay.region.bg.color: #a30b1240
+snapping.overlay.edge.bg.color: #a30b1240

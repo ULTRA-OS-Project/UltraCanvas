@@ -1,0 +1,10 @@
+# The installed system: what a person has after the installation.
+ultraos-desktop
+ultraos-hw-pc
+plymouth
+plymouth-label
+os-prober
+# An encrypted disk is opened from the initramfs.
+cryptsetup-initramfs
+# Installs from the live medium and is removed from the new system.
+ultraos-installer

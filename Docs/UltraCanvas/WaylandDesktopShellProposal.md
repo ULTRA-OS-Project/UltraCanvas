@@ -210,7 +210,7 @@ one, where the capabilities allow. The manager's `done` wakes the monitor.
 A compositor without the manager (sway 1.9, weston) has one desktop. The
 protocol ties no toplevel to a workspace and foreign toplevels name none,
 so a window's `virtualDesktop` is −1 and `MoveWindowToVirtualDesktop`
-answers false. Compositors that speak it: sway 1.11, labwc 0.9, KWin.
+answers false. Compositors that speak it: sway 1.11, labwc 0.8.3, KWin.
 
 ### 4.4 Screenshots and global shortcuts (built): the portals
 

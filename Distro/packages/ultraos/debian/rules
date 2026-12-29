@@ -1,0 +1,101 @@
+#!/usr/bin/make -f
+# The packages that make a Debian system ULTRA OS: configuration, pictures and
+# lists of packages, nothing compiled. Distro/scripts/build-packages.sh
+# prepares the build folder: this directory, artwork/ (copies of the project's
+# logo and wallpapers), release (UltraOS_VERSION and the Debian it stands on)
+# and a debian/changelog.
+include release
+
+FONTS = /usr/share/fonts/truetype/dejavu
+THEME = debian/ultraos-branding/usr/share/grub/themes/ultraos
+FILL = sed -e 's/@VERSION@/$(ULTRAOS_VERSION)/g' -e 's/@DEBIAN_VERSION@/$(DEBIAN_VERSION)/g' \
+	-e 's/@CODENAME@/$(DEBIAN_CODENAME)/g'
+
+%:
+	dh $@
+
+override_dh_auto_build:
+	python3 branding/make-artwork.py artwork build/artwork
+
+override_dh_auto_clean:
+	rm -rf build
+
+override_dh_auto_install:
+	# --- name and logo ---
+	mkdir -p debian/ultraos-branding/usr/lib debian/ultraos-branding/etc
+	$(FILL) branding/os-release.in > debian/ultraos-branding/usr/lib/os-release
+	$(FILL) branding/issue.in > debian/ultraos-branding/etc/issue
+	set -e; for picture in build/artwork/icons/*; do \
+		size=$$(basename $$picture); \
+		install -Dm644 $$picture/distributor-logo.png \
+			debian/ultraos-branding/usr/share/icons/hicolor/$${size}x$${size}/apps/distributor-logo.png; \
+	done
+	install -Dm644 -t debian/ultraos-branding/usr/share/backgrounds/ultraos artwork/wallpapers/*.jpg
+	# --- the boot menu ---
+	install -Dm644 -t $(THEME) branding/grub/theme.txt build/artwork/grub/*.png
+	grub-mkfont -s 14 -o $(THEME)/dejavu-14.pf2 $(FONTS)/DejaVuSans.ttf
+	grub-mkfont -s 18 -o $(THEME)/dejavu-18.pf2 $(FONTS)/DejaVuSans.ttf
+	grub-mkfont -s 18 -o $(THEME)/dejavu-bold-18.pf2 $(FONTS)/DejaVuSans-Bold.ttf
+	grub-mkfont -s 14 -o $(THEME)/dejavu-mono-14.pf2 $(FONTS)/DejaVuSansMono.ttf
+	install -Dm644 branding/grub/ultraos.cfg debian/ultraos-branding/etc/default/grub.d/ultraos.cfg
+	# --- the boot picture ---
+	install -Dm644 -t debian/ultraos-branding/usr/share/plymouth/themes/ultraos \
+		branding/plymouth/ultraos.plymouth branding/plymouth/ultraos.script build/artwork/plymouth/*.png
+	install -Dm644 branding/plymouth/plymouthd.defaults \
+		debian/ultraos-branding/usr/share/plymouth/plymouthd.defaults
+	# --- the session ---
+	install -Dm755 session/bin/ultraos-session debian/ultraos-session/usr/bin/ultraos-session
+	install -Dm755 -t debian/ultraos-session/usr/libexec/ultraos \
+		session/libexec/session-start session/libexec/session-stop session/libexec/lock-screen \
+		session/libexec/lock-listener session/libexec/polkit-agent
+	install -Dm644 -t debian/ultraos-session/usr/libexec/ultraos session/libexec/compositor-environment
+	install -Dm644 -t debian/ultraos-session/usr/lib/systemd/user session/units/*.service session/units/*.target
+	install -Dm644 session/units/no-second-polkit-agent.conf \
+		'debian/ultraos-session/usr/lib/systemd/user/app-polkit\x2dmate\x2dauthentication\x2dagent\x2d1@autostart.service.d/ultraos.conf'
+	install -Dm644 -t debian/ultraos-session/usr/share/wayland-sessions session/wayland-sessions/ultraos.desktop
+	install -Dm644 -t debian/ultraos-session/etc/xdg/ultraos/labwc session/labwc/rc.xml session/labwc/menu.xml
+	install -Dm644 -t debian/ultraos-session/etc/xdg/ultraos session/swaylock.conf
+	install -Dm644 -t debian/ultraos-session/usr/share/themes/ULTRA-OS/labwc session/theme/themerc
+	install -Dm644 -t debian/ultraos-session/usr/share/xdg-desktop-portal session/portals/ultraos-portals.conf
+	install -Dm644 -t debian/ultraos-session/usr/share/applications session/ultraos-mimeapps.list
+	install -Dm644 -t debian/ultraos-session/usr/share/ultraos-session/applications session/applications/*.desktop
+	# --- the sign-in screen ---
+	install -Dm755 -t debian/ultraos-greeter/usr/libexec/ultraos session/libexec/greeter session/libexec/greeter-sessions
+	install -Dm644 -t debian/ultraos-greeter/etc/greetd branding/greeter/ultraos.toml
+	install -Dm644 -t debian/ultraos-greeter/etc/nwg-hello branding/greeter/nwg-hello.json branding/greeter/nwg-hello.css
+	install -Dm644 -t debian/ultraos-greeter/etc/xdg/ultraos/greeter branding/greeter/rc.xml
+	install -Dm644 branding/greeter/greetd-ultraos.conf \
+		debian/ultraos-greeter/usr/lib/systemd/system/greetd.service.d/ultraos.conf
+	# --- the base system ---
+	install -Dm644 base/ultraos-backports.pref debian/ultraos-base/etc/apt/preferences.d/ultraos-backports.pref
+	# --- the repository's key, once there is one (Distro/keys/README.md) ---
+	if [ -f ultraos-archive-keyring.gpg ]; then \
+		install -Dm644 ultraos-archive-keyring.gpg \
+			debian/ultraos-archive-keyring/usr/share/keyrings/ultraos-archive-keyring.gpg; \
+		install -Dm644 keyring/ultraos.sources \
+			debian/ultraos-archive-keyring/etc/apt/sources.list.d/ultraos.sources; \
+	fi
+	# --- the installer ---
+	install -Dm644 -t debian/ultraos-installer/etc/calamares installer/settings.conf
+	install -Dm644 -t debian/ultraos-installer/etc/calamares/modules installer/modules/*.conf
+	mkdir -p debian/ultraos-installer/etc/calamares/branding/ultraos
+	$(FILL) installer/branding/branding.desc.in > debian/ultraos-installer/etc/calamares/branding/ultraos/branding.desc
+	install -Dm644 -t debian/ultraos-installer/etc/calamares/branding/ultraos \
+		installer/branding/show.qml installer/branding/stylesheet.qss build/artwork/calamares/*
+	install -Dm755 -t debian/ultraos-installer/usr/libexec/ultraos installer/helpers/*
+	install -Dm755 -t debian/ultraos-installer/usr/lib/live/config installer/live/1190-ultraos
+	install -Dm755 installer/ultraos-install debian/ultraos-installer/usr/bin/ultraos-install
+	install -Dm644 installer/ultraos-install.desktop \
+		debian/ultraos-installer/usr/share/applications/ultraos-install.desktop
+	install -Dm644 installer/ultraos-install-autostart.desktop \
+		debian/ultraos-installer/etc/xdg/autostart/ultraos-install.desktop
+	# UltraDesktop's bar looks for a window's icon under the window's class.
+	install -Dm644 build/artwork/icons/48/distributor-logo.png \
+		debian/ultraos-installer/usr/share/icons/hicolor/48x48/apps/io.calamares.calamares.png
+	install -Dm644 build/artwork/icons/256/distributor-logo.png \
+		debian/ultraos-installer/usr/share/icons/hicolor/256x256/apps/io.calamares.calamares.png
+
+# The units belong to the session's target; nothing is enabled or started by
+# installing them, and greetd's own package restarts greetd.
+override_dh_installsystemd:
+override_dh_installsystemduser:

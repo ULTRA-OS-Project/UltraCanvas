@@ -1,0 +1,8 @@
+# The defaults of ULTRA OS (package ultraos-branding, in the place of
+# plymouth's own file); /etc/plymouth/plymouthd.conf is where a person changes
+# them.
+[Daemon]
+Theme=ultraos
+ShowDelay=0
+DeviceTimeout=8
+UseSimpledrm=1
