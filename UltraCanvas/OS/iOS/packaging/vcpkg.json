@@ -7,7 +7,8 @@
     "The same set as the Android manifest (UltraCanvas/OS/Android/packaging/",
     "vcpkg.json): each entry is a pkg_check_modules call in",
     "UltraCanvas/CMakeLists.txt, and libvips is part of UltraCanvas on every",
-    "platform, with the codecs the Android build carries. cairo is built",
+    "platform, with the codecs the Android build carries. zbar reads QR codes",
+    "(QRreader is built on it), from the macOS overlay. cairo is built",
     "without its Quartz surface and fonts (vcpkg turns those on for macOS",
     "only): cairo-quartz.h includes ApplicationServices, which iOS lacks, and",
     "the iOS backend presents an image surface (iOSPortInvestigation.md 3.3).",
@@ -28,6 +29,7 @@
     "glib",
     "tinyxml2",
     "fmt",
+    "zbar",
     {
       "name": "libvips",
       "features": [

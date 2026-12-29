@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    QRreader for Android. The framework's template
+    (UltraCanvas/OS/Android/packaging/AndroidManifest.xml) with QRreader's
+    package, label and library, the camera, and the pictures of other apps.
+    What the template's notes say about each attribute holds here unchanged;
+    only what differs is explained.
+    scripts/android-package-apk.sh packages it (its manifest option).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+          package="org.ultraos.qrreader">
+
+    <!-- Asked for when the person starts to scan, not at start. The only
+         permission: a picture is opened with Android's own picker, which
+         needs none, and with no INTERNET nothing leaves the phone, and
+         Android sees to it. A link is opened by the browser. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- A device without one still reads pictures. -->
+    <uses-feature android:name="android.hardware.camera.any" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
+
+    <uses-feature android:glEsVersion="0x00030000" android:required="false"/>
+
+    <!-- The launcher icon is made from media/appicon/QRreader.png
+         (the icon option of scripts/android-package-apk.sh). -->
+    <application
+        android:label="QRreader"
+        android:icon="@mipmap/ic_launcher"
+        android:hasCode="true">
+
+        <!-- singleTask: a second launch, and a picture shared from another
+             app, reach the one QRreader (UltraCanvasActivity.onNewIntent). -->
+        <activity
+            android:name="org.ultraos.ultracanvas.UltraCanvasActivity"
+            android:label="QRreader"
+            android:launchMode="singleTask"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density"
+            android:exported="true">
+
+            <!-- libQRreader.so, the QRreader target on Android
+                 (Apps/QRreader/CMakeLists.txt). -->
+            <meta-data android:name="android.app.lib_name"
+                       android:value="QRreader"/>
+
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+
+            <!-- In the share sheet of a gallery, a browser, a messenger, for
+                 a picture; the activity copies it and hands it to
+                 UltraCanvasApplicationBase::SetOpenFilesHandler. -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="image/*"/>
+            </intent-filter>
+            <!-- And in "Open with". -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="content" android:mimeType="image/*"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

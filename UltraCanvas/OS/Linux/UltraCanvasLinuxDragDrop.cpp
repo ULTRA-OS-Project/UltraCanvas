@@ -3,8 +3,10 @@
 // Implements XDND version 5: receives file drops from external applications
 // (target side) and drags files out to other applications (source side);
 // XDS (XdndDirectSave0) both ways for the Save dialog's file icon.
+// Version: 1.3.1 - a drop that brings no file (a picture dragged out of a web page is offered as its
+//                  address) ends the drag for the window too: DragLeave, so its drop highlight goes
 // Version: 1.3.0
-// Last Modified: 2026-10-19
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxDragDrop.h"
@@ -284,6 +286,7 @@ namespace UltraCanvas {
         if (sel.property == None) {
             // Selection conversion failed
             debugOutput << "UltraCanvas XDnD: Selection conversion failed" << std::endl;
+            if (!awaitingSaveReply && onDragLeave) onDragLeave(dragX, dragY);
             SendXdndFinished(dragSourceWindow, false);
             EndIncomingDrag();
             return;
@@ -335,8 +338,11 @@ namespace UltraCanvas {
                 debugOutput << "  → " << path << std::endl;
             }
 
-            // Notify via callback
-            if (onFileDrop && !filePaths.empty()) {
+            // Notify via callback. Without a file on this computer there is no
+            // Drop, and the window hears that the drag is over instead.
+            if (filePaths.empty()) {
+                if (onDragLeave) onDragLeave(dragX, dragY);
+            } else if (onFileDrop) {
                 onFileDrop(filePaths, dragX, dragY);
             }
 
@@ -346,6 +352,7 @@ namespace UltraCanvas {
             debugOutput << "UltraCanvas XDnD: Failed to read selection data"
                       << " (result=" << result
                       << ", itemCount=" << itemCount << ")" << std::endl;
+            if (onDragLeave) onDragLeave(dragX, dragY);
             SendXdndFinished(dragSourceWindow, false);
         }
 

@@ -1,0 +1,32 @@
+{
+  "@language": "zh-Hans",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "将二维码图片拖放到此处",
+  "Flashlight": "手电筒",
+  "From the camera": "来自相机",
+  "Hold the camera over a QR code": "将相机对准二维码",
+  "Let go to read the code": "松开即可读取二维码",
+  "Looking for a QR code…": "正在查找二维码…",
+  "No QR code found": "未找到二维码",
+  "Open link": "打开链接",
+  "Open picture": "打开图片",
+  "Open settings": "打开设置",
+  "or open a file, or paste a picture you copied": "或打开文件，或粘贴您复制的图片",
+  "Pasted picture": "粘贴的图片",
+  "Phone number": "电话号码",
+  "QRreader may not use the camera. You can allow it in the settings.": "QRreader 无法使用相机。您可以在设置中允许使用。",
+  "Scan a QR code": "扫描二维码",
+  "Scan code": "扫描二维码",
+  "Scan with the camera": "用相机扫描",
+  "Showing 1 of {0} files.": "正在显示 {0} 个文件中的 1 个。",
+  "The camera could not be opened.": "无法打开相机。",
+  "There is no picture to paste. Copy one first.": "没有可粘贴的图片。请先复制一张图片。",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "请尝试更清晰的图片，或能看到完整二维码及其四周白边的图片。",
+  "Web address": "网址",
+  "with the camera or from a picture": "用相机扫描，或从图片中读取",
+  "You see the link before it opens in your browser. Your pictures stay on this device.": "链接在浏览器中打开之前会先显示给您。您的图片会留在这台设备上。",
+  "{0} is not a picture this device can read.": "{0} 不是这台设备能读取的图片。",
+  "{n} QR code found": {
+    "other": "找到 {n} 个二维码"
+  }
+}

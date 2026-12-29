@@ -303,7 +303,7 @@ their *License* is likewise marked **—** (OS component).
 | Audio decode AIFF | miniaudio (bundled) | miniaudio (bundled) | miniaudio (bundled) |
 | Video playback & capture | GStreamer (optional) | AVFoundation (optional) | Media Foundation (optional) |
 | OpenGL 3D surface | OpenGL, EGL / GLX (optional) | OpenGL, CGL (optional) | OpenGL, GLEW / WGL (optional) |
-| QR / barcode decoding | zbar (optional) | zbar (optional) | zbar (optional) |
+| QR / barcode decoding (also Android and iOS) | zbar (optional) | zbar (optional) | zbar (optional) |
 | QR code generation | qrcodegen (bundled) | qrcodegen (bundled) | qrcodegen (bundled) |
 | ZIP for ODS / XLSX I/O | miniz (bundled) | miniz (bundled) | miniz (bundled) |
 | JSON parsing (UltraCanvasJSON) | yyjson (bundled) | yyjson (bundled) | yyjson (bundled) |

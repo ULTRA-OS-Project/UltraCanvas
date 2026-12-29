@@ -135,6 +135,10 @@ check "$repo/UltraCanvas/core/UltraCanvasPictureDecodeQueue.cpp"
 for f in "$repo"/Apps/UltraAlbum/*.cpp "$repo"/Apps/UltraAlbum/*/*.cpp; do
     check "$f" -I "$repo/Apps/UltraAlbum" '-DULTRAALBUM_VERSION="0.0.0"'
 done
+# QRreader, likewise.
+for f in "$repo"/Apps/QRreader/*.cpp "$repo"/Apps/QRreader/*/*.cpp; do
+    check "$f" -I "$repo/Apps/QRreader" -I "$repo/Apps/QRreader/ui" '-DQRREADER_VERSION="0.0.0"'
+done
 
 # MobilePC runs on Android only: no other build compiles its control pad.
 check "$repo/Apps/MobilePC/MobilePCControlPad.cpp" -I "$repo/Apps/MobilePC" '-DMOBILEPC_VERSION="0.0.0"'
