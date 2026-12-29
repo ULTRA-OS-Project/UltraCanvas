@@ -7,6 +7,9 @@
 // paragraph). That byte belongs to the run it precedes, so a run's byte span
 // is [start, start + (lineBreakBefore ? 1 : 0) + text.size()).
 //
+// Version: 1.15.0 - Set/GetTableProperties: a line's width and colour, a cell's padding and alignment
+//                   change only where that property was changed (the mixed flags); a Word table's frame
+//                   and inner lines, its cells' own paddings, survive the header row turned on
 // Version: 1.14.1 - CorrectWord keeps the formatting of each of two words
 // Version: 1.14.0 - CorrectWord; Undo and Redo report an automatic correction
 // Version: 1.13.0 - table lines and looks: CellsOfScope, GetCellBorders, SetCellBorders, RestyleCellBorders,
@@ -3537,18 +3540,32 @@ bool UCRichDocumentEditor::GetTableProperties(int blockIndex, RichTablePropertie
         if (!row.cells.empty()) { first = &row.cells.front(); break; }
     }
     if (block.tableBordersFromDocument) {
-        out.borderWidthPt = first ? first->borderTop.widthPt : 0.0f;
+        // The width, colour and style of the first line a cell draws (0 when
+        // none does), and whether every other side is of them too: a side
+        // with no line differs in width from one with a line.
+        out.borderWidthPt = 0.0f;
         out.borderColor = first ? first->borderTop.color : std::string();
-        // The style of the first line a cell draws, and whether every other
-        // line is of it too.
         bool seen = false;
         for (const RichTableRow& row : block.tableRows) {
             for (const RichTableCell& cell : row.cells) {
                 for (const RichBorder* side : {&cell.borderTop, &cell.borderBottom, &cell.borderLeft, &cell.borderRight}) {
                     if (!side->IsVisible()) continue;
-                    if (!seen) out.borderStyle = side->style;
-                    else if (side->style != out.borderStyle) out.borderStyleMixed = true;
+                    if (!seen) {
+                        out.borderWidthPt = side->widthPt;
+                        out.borderColor = side->color;
+                        out.borderStyle = side->style;
+                    } else {
+                        if (side->color != out.borderColor) out.borderColorMixed = true;
+                        if (side->style != out.borderStyle) out.borderStyleMixed = true;
+                    }
                     seen = true;
+                }
+            }
+        }
+        for (const RichTableRow& row : block.tableRows) {
+            for (const RichTableCell& cell : row.cells) {
+                for (const RichBorder* side : {&cell.borderTop, &cell.borderBottom, &cell.borderLeft, &cell.borderRight}) {
+                    if (side->widthPt != out.borderWidthPt) out.borderWidthMixed = true;
                 }
             }
         }
@@ -3557,6 +3574,14 @@ bool UCRichDocumentEditor::GetTableProperties(int blockIndex, RichTablePropertie
     if (first) {
         out.cellPaddingPt = first->paddingLeftPt;
         out.verticalAlign = first->verticalAlign;
+        for (const RichTableRow& row : block.tableRows) {
+            for (const RichTableCell& cell : row.cells) {
+                for (float side : {cell.paddingTopPt, cell.paddingBottomPt, cell.paddingLeftPt, cell.paddingRightPt}) {
+                    if (side != out.cellPaddingPt) out.cellPaddingMixed = true;
+                }
+                if (cell.verticalAlign != out.verticalAlign) out.verticalAlignMixed = true;
+            }
+        }
     }
     return true;
 }
@@ -3568,11 +3593,26 @@ bool UCRichDocumentEditor::SetTableProperties(int blockIndex, const RichTablePro
     if (properties.borderWidthPt < 0.0f) {
         properties.borderStyle = RichBorderStyle::Solid;
         properties.borderStyleMixed = false;
+        properties.borderWidthMixed = properties.borderColorMixed = false;
     }
     RichTableProperties now;
     if (!GetTableProperties(blockIndex, now) || now == properties) return false;
-    // Lines of several styles, the style left as read: each keeps its own.
-    const bool keepStyles = properties.borderStyleMixed && now.borderStyleMixed && properties.borderStyle == now.borderStyle;
+    // A property is changed when its value is not the one read, or its mixed
+    // flag was turned off (every line or cell to have it now). One left as
+    // read stays as each line and cell had it.
+    const bool linesFromDocument = properties.borderWidthPt >= 0.0f;
+    const bool linesTurnedOn = linesFromDocument && now.borderWidthPt < 0.0f;
+    auto changed = [](bool differs, bool wasMixed, bool isMixed) { return differs || (wasMixed && !isMixed); };
+    const bool setWidth = linesTurnedOn ||
+        changed(properties.borderWidthPt != now.borderWidthPt, now.borderWidthMixed, properties.borderWidthMixed);
+    const bool setColour = linesTurnedOn ||
+        changed(properties.borderColor != now.borderColor, now.borderColorMixed, properties.borderColorMixed);
+    const bool setStyle = linesTurnedOn ||
+        changed(properties.borderStyle != now.borderStyle, now.borderStyleMixed, properties.borderStyleMixed);
+    const bool setPadding =
+        changed(properties.cellPaddingPt != now.cellPaddingPt, now.cellPaddingMixed, properties.cellPaddingMixed);
+    const bool setVertical =
+        changed(properties.verticalAlign != now.verticalAlign, now.verticalAlignMixed, properties.verticalAlignMixed);
     {
         EditScope scope(*this, blockIndex, 1);
         RichDocBlock& block = doc->blocks[static_cast<size_t>(blockIndex)];
@@ -3585,7 +3625,7 @@ bool UCRichDocumentEditor::SetTableProperties(int blockIndex, const RichTablePro
             // The header is the first row's; turning it off clears every row's.
             block.tableRows[r].header = properties.headerRow && r == 0;
         }
-        block.tableBordersFromDocument = properties.borderWidthPt >= 0.0f;
+        block.tableBordersFromDocument = linesFromDocument;
         // Where the document has the table's lines, it has its header's look
         // too: bold on a grey fill, or - switched off - neither.
         if (block.tableBordersFromDocument && properties.headerRow != now.headerRow && !block.tableRows.empty()) {
@@ -3593,22 +3633,19 @@ bool UCRichDocumentEditor::SetTableProperties(int blockIndex, const RichTablePro
             const std::string fill = first.cells.empty() ? std::string() : first.cells.front().backgroundColor;
             SetHeaderLook(first, properties.headerRow, !properties.headerRow ? std::string() : fill.empty() ? kHeaderFill : fill);
         }
-        RichBorder line;
-        line.widthPt = std::max(0.0f, properties.borderWidthPt);
-        line.color = properties.borderColor;
-        line.style = properties.borderStyle;
+        const float lineWidth = std::max(0.0f, properties.borderWidthPt);
         const float padding = properties.cellPaddingPt >= 0.0f ? properties.cellPaddingPt : -1.0f;
         for (RichTableRow& row : block.tableRows) {
             for (RichTableCell& cell : row.cells) {
-                if (properties.borderWidthPt >= 0.0f) {
+                if (linesFromDocument) {
                     for (RichBorder* side : {&cell.borderTop, &cell.borderBottom, &cell.borderLeft, &cell.borderRight}) {
-                        const RichBorderStyle own = side->style;
-                        *side = line;
-                        if (keepStyles) side->style = own;
+                        if (setWidth) side->widthPt = lineWidth;
+                        if (setColour) side->color = properties.borderColor;
+                        if (setStyle) side->style = properties.borderStyle;
                     }
                 }
-                cell.paddingTopPt = cell.paddingBottomPt = cell.paddingLeftPt = cell.paddingRightPt = padding;
-                cell.verticalAlign = properties.verticalAlign;
+                if (setPadding) cell.paddingTopPt = cell.paddingBottomPt = cell.paddingLeftPt = cell.paddingRightPt = padding;
+                if (setVertical) cell.verticalAlign = properties.verticalAlign;
             }
         }
     }

@@ -1,6 +1,7 @@
 // Apps/UltraOffice/UltraOfficeHost.cpp
 // Helpers every kind of tab shares.
 //
+// Version: 0.6.0 - ShowChartDataDialog (the slides' Chart data dialog, for documents too)
 // Version: 0.5.0 - AttachTableSizePicker
 // Version: 0.4.0 - AddFontList, FontListSettings, ApplyFontChoice
 // Version: 0.3.0 - AddActionGroup; an icon-only tool has a narrower padding
@@ -14,11 +15,14 @@
 
 #include "UltraCanvasAppSettings.h"
 #include "UltraCanvasRichTextEdit.h"
+#include "UltraCanvasSlideDeckEditor.h"   // ChartDataRows, ChartWithDataRows
+#include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasTableSizePicker.h"
 
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasTextUtils.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -216,6 +220,67 @@ void ApplyFontChoice(UltraCanvasRichTextEdit& edit, const FontPickerChoice& choi
         delta.italic = run.italic;
     }
     edit.ApplyCharFormat(delta);
+}
+
+// ===== THE CHART'S DATA =====
+
+void ShowChartDataDialog(UltraCanvasWindowBase* window, const RichChart& chart,
+                         std::function<void(const RichChart&)> onDone, std::function<void()> onCancelled) {
+    const std::vector<std::vector<std::string>> rows = UCSlideDeckEditor::ChartDataRows(chart);
+    DialogConfig config;
+    config.title = Tr("Chart data");
+    config.dialogType = DialogType::Information;
+    config.buttons = DialogButtons::OKCancel;
+    config.defaultButton = DialogButton::OK;
+    // Enter finishes a cell, as in a sheet, and a letter typed into a cell
+    // is no button's mnemonic (the dialog takes the grid for no text field).
+    config.activateDefaultOnEnter = false;
+    config.useButtonMnemonics = false;
+    config.showIcon = false;
+    config.width = 660;
+    config.height = 440;
+    auto dialog = UltraCanvasDialogManager::CreateDialog(config);
+    if (!dialog) {
+        if (onCancelled) onCancelled();
+        return;
+    }
+    dialog->SetMessageVisible(false);
+    auto sheet = CreateSpreadsheetElement("office-chart-data", 620.0f, 300.0f);
+    sheet->size.width = CSSLayout::Dimension::Px(620);
+    sheet->size.height = CSSLayout::Dimension::Px(300);
+    sheet->SetShowSheetTabs(false);
+    size_t columns = 0;
+    for (size_t r = 0; r < rows.size(); ++r) {
+        columns = std::max(columns, rows[r].size());
+        for (size_t c = 0; c < rows[r].size(); ++c) {
+            const std::string& text = rows[r][c];
+            double number = 0;
+            if (r > 0 && c > 0 && TryParseFloat(text, number)) sheet->SetCellValue(static_cast<int>(r), static_cast<int>(c), number);
+            else if (!text.empty()) sheet->SetCellValue(static_cast<int>(r), static_cast<int>(c), text);
+        }
+    }
+    sheet->SetActiveCell(1, 1);
+    dialog->AddDialogElement(sheet);
+    // The dialog owns the sheet for as long as it is open: raw.
+    UltraCanvasSpreadsheet* raw = sheet.get();
+    const size_t lastRow = rows.size() + 40, lastColumn = columns + 16;
+    UltraCanvasDialogManager::ShowDialog(dialog, [raw, chart, lastRow, lastColumn, onDone, onCancelled](DialogResult result) {
+        if (result != DialogResult::OK) {
+            if (onCancelled) onCancelled();
+            return;
+        }
+        raw->StopEditing(true);
+        std::vector<std::vector<std::string>> grid(lastRow, std::vector<std::string>(lastColumn));
+        for (size_t r = 0; r < lastRow; ++r)
+            for (size_t c = 0; c < lastColumn; ++c) {
+                const SpreadsheetCell* cell = raw->GetCellIfExists(static_cast<int>(r), static_cast<int>(c));
+                if (!cell) continue;
+                grid[r][c] = cell->GetValueType() == CellValueType::Number
+                                 ? FormatFloatClassic(raw->GetCellNumber(static_cast<int>(r), static_cast<int>(c)), 12)
+                                 : raw->GetCellText(static_cast<int>(r), static_cast<int>(c));
+            }
+        if (onDone) onDone(UCSlideDeckEditor::ChartWithDataRows(chart, grid));
+    }, window);
 }
 
 } // namespace UltraOffice
