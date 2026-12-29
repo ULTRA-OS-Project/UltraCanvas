@@ -1,5 +1,8 @@
 // include/UltraCanvasSpreadsheet.h
 // Main spreadsheet UI component with multi-sheet support
+// Version: 1.24.0 - pictures: InsertPicture / InsertPictureFromData, SetPicture, RemovePicture, SelectPicture,
+//                  GetPictureBounds; drawn over the cells and under the charts, moved and resized with
+//                  handles, each change an undo step; Copy / Cut a selected picture, Paste a picture
 // Version: 1.23.0 - a misspelled word is corrected once it has been entered (SetAutoCorrectEnabled, with
 //                  UltraCanvasSpellChecker's SpellAutoCorrectOptions); F7 opens the corrections of a
 //                  misspelled word (OpenSpellSuggestions), the context-menu key and Shift+F10 the cell
@@ -48,7 +51,7 @@
 //                  a list rule's dropdown (ShowValidationListAt, Alt+Down); a typed value is an undo step
 // Version: 1.4.0 - LoadFromFile / LoadODS open a password-protected .ods with its password
 // Version: 1.3.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -128,6 +131,9 @@ struct SpreadsheetUndoAction {
     // ChartChange: the sheet's charts on the other side of the step; undo
     // and redo each swap them with what is there now.
     std::vector<SpreadsheetChart> chartData;
+    // PictureChange: the sheet's pictures on the other side of the step; undo
+    // and redo each swap them with what is there now.
+    std::vector<SpreadsheetPicture> pictureData;
     // RulesChange: the sheet's conditional formats and range validation
     // rules on the other side of the step, and the cells' own validation
     // rules it changed (no rule: none); undo and redo each swap them with
@@ -209,6 +215,11 @@ public:
     // A chart was double-clicked: (index). Unset, the chart's properties
     // dialog opens (ShowChartPropertiesDialog).
     std::function<void(int)> onChartDoubleClick;
+    // The selected picture changed: its index on the active sheet, -1 for none.
+    std::function<void(int)> onPictureSelectionChange;
+    // A picture was inserted, changed, moved, resized or removed (an undo or
+    // redo of one too).
+    std::function<void()> onPicturesChange;
     // A pivot table was inserted, changed, refreshed or removed.
     std::function<void()> onPivotTablesChange;
     // A value or total of a pivot was double-clicked: (row, col). Unset, a
@@ -445,6 +456,29 @@ private:
     int ChartAt(int x, int y) const;
     void RecordChartStep(SpreadsheetSheet& sheet, std::vector<SpreadsheetChart> before, const std::string& description);
     void ApplyChartStep(SpreadsheetUndoAction& action);
+    // Pictures (UltraCanvasSpreadsheetPicture.h): the selected one on the
+    // active sheet and a move or resize in progress.
+    int selectedPicture_ = -1;
+    uint64_t selectedPictureSheet_ = 0;
+    int pictureDrag_ = 0;                // 0 none, 1 moving, 2 resizing
+    int pictureHandle_ = 0;              // SlideHandle while resizing
+    Point2Di pictureDragFrom_;
+    Rect2Di pictureDragBox_;             // the picture's box in sheet pixels when the drag began
+    std::vector<SpreadsheetPicture> picturesBeforeDrag_;
+    bool HandlePictureEvent(const UCEvent& event);
+    // True while a picture is dragged, or when a press lands on the selected
+    // picture's handles: the picture takes the event before the charts.
+    bool PictureTakesEventFirst(const UCEvent& event) const;
+    void RenderPictures(IRenderContext* ctx);
+    // The selected picture's frame and handles, drawn over the charts.
+    void RenderPictureSelection(IRenderContext* ctx);
+    Rect2Di PictureScreenRect(const SpreadsheetPicture& picture) const;
+    int PictureAt(int x, int y) const;
+    void RecordPictureStep(SpreadsheetSheet& sheet, std::vector<SpreadsheetPicture> before, const std::string& description);
+    void ApplyPictureStep(SpreadsheetUndoAction& action);
+    // A picture on the system clipboard (and not the grid's own cells) pasted
+    // at the active cell: true when there was one.
+    bool PastePictures();
     // A conditional-format or validation change about to be made to `sheet`,
     // as one undo step (RulesChange): its rules as they are now, and the
     // cells' own rules in `cellRules`.
@@ -892,6 +926,10 @@ public:
     // undo step. With a chart selected, Copy and Cut take the chart instead:
     // a static copy for a document or a slide (CopyChartToClipboard,
     // UltraCanvasOfficeClipboard.h), a picture and its data for other programs.
+    // With a picture selected they take the picture (its bytes as an image);
+    // a picture on the clipboard - a screenshot, picture files copied in a
+    // file manager (GetClipboardPictures) - is pasted as a picture at the
+    // active cell.
     void Cut();
     void Copy();
     void Paste();
@@ -977,6 +1015,31 @@ public:
     // The chart gallery for chart `index`, its own type chosen; the type
     // picked becomes its type (one undo step).
     void ShowChartTypeDialog(int index);
+
+    // ===== PICTURES (UltraCanvasSpreadsheetPicture.h) =====
+    // On the active sheet, above the cells and under the charts. `picture`
+    // placed as its anchor says (PlaceSpreadsheetPicture), named "Picture N"
+    // when it has no name, selected; its index. One undo step; -1 without
+    // bytes.
+    int InsertPicture(const SpreadsheetPicture& picture);
+    // A picture of `bytes` (MakeSpreadsheetPicture) at the active cell, at
+    // its own size but no larger than 640 x 480: its index, -1 when the
+    // bytes are no picture. `description` is its alt text.
+    int InsertPictureFromData(std::vector<uint8_t> bytes, const std::string& mimeType = std::string(),
+                              const std::string& description = std::string());
+    int GetPictureCount() const;
+    const SpreadsheetPicture* GetPicture(int index) const;
+    // Picture `index` becomes `picture` (its anchor, name, description ...).
+    // One undo step; false for no such picture.
+    bool SetPicture(int index, const SpreadsheetPicture& picture);
+    bool RemovePicture(int index);               // one undo step
+    int GetSelectedPicture() const;              // -1: none
+    // -1 selects none; selecting a picture lets go of a selected chart, and
+    // selecting a chart of a selected picture.
+    void SelectPicture(int index);
+    // Picture `index`'s box in the element's coordinates (it may lie outside
+    // the cells shown).
+    Rect2Di GetPictureBounds(int index) const;
 
     // ===== PIVOT TABLES (UltraCanvasSpreadsheetPivot.h) =====
     // `pivot` written onto sheet `sheetIndex` - or, with -1, onto a new

@@ -2,8 +2,8 @@ name: iOS build
 
 # Phase 1 of Docs/UltraCanvas/iOSPortInvestigation.md: the dependency stack
 # for iOS. scripts/ios-bootstrap-sysroot.sh builds cairo, pango, glib,
-# harfbuzz, fontconfig, freetype, tinyxml2, fmt and libvips (with the codecs
-# the Android build carries) as static libraries with vcpkg and the runner's
+# harfbuzz, fontconfig, freetype, tinyxml2, fmt, zbar and libvips (with the
+# codecs the Android build carries) as static libraries with vcpkg and the runner's
 # Xcode, once for the iOS simulator and once for devices, and
 # scripts/ios-check-sysroot.sh checks every archive was built for the
 # platform its triplet names and every pkg-config file the core asks for is
@@ -29,8 +29,11 @@ name: iOS build
 # both configures say -DBUILD_CHATCUBE=ON (UltraDatabase, UltraRTC and UltraIM
 # with it, the providers linked into ChatCube.app), and the simulator job
 # runs it on an iPad simulator and then on an iPhone simulator (its phone
-# layout): it must still be running, and drawing, a while after launch. All
-# three apps are iPhone and iPad.
+# layout): it must still be running, and drawing, a while after launch.
+#
+# QRreader (Apps/QRreader/ios/README.md) is packaged too: the simulator job
+# starts it with a poster (Tests/QRreader/poster.jpg), whose QR code it must
+# read, and then without one. All the apps are iPhone and iPad.
 #
 # The packages a run leaves (UltraCanvas/OS/iOS/README.md, "The packages a CI
 # run leaves", says how each is run):
@@ -69,7 +72,9 @@ name: iOS build
 # refused for the wrong one. Its exit status fails the job. Audio and video:
 # Tests/iOS/UltraCanvasIosCheck.cpp, an app, is installed and launched on
 # the same simulator, plays a video through AVFoundation and an MP3 through
-# miniaudio, and prints its verdict last; the job fails unless it passed.
+# miniaudio, opens a tone in each format the sysroot's codecs and AudioToolbox
+# read (AAC, Apple Lossless, AIFF, Ogg Vorbis, Opus), and prints its verdict
+# last; the job fails unless it passed.
 #
 # Runs on a push to main that changes iOS-only code (the paths below), on a pull request labelled ci:ios (see `on:`), and by hand
 # from the Actions tab against any branch. A cold build takes the better part of an hour per
@@ -104,10 +109,10 @@ on:
     # runs of two jobs each on 2026-12-28, on the scarcest runners, and in 5 of
     # them GitHub dropped a job it had no Mac for. Of 50 pushes that ran it
     # from 2026-12-18 on, this list starts 4.
-    # An app that is a desktop program too (ChatCube) stays out: most of its
-    # changes are not about the phone. A fault that only iOS shows is therefore
-    # found by the next run here, or by one asked for: ci:ios on the pull
-    # request, or by hand. This file is not in the list either: try a change
+    # An app that is a desktop program too (ChatCube, QRreader) stays out: most
+    # of its changes are not about the phone. A fault that only iOS shows is
+    # therefore found by the next run here, or by one asked for: ci:ios on the
+    # pull request, or by hand. This file is not in the list either: try a change
     # to it the same way.
     # An app made for iPhone or iPad alone would add its folder here.
     paths:
@@ -177,7 +182,7 @@ jobs:
       ARCH: ${{ matrix.arch }}
       FEATURES: ${{ matrix.features }}
       # The apps packaged for people to run; the check apps are not.
-      IOS_APPS: UltraCanvasDemo UltraFiler ChatCube
+      IOS_APPS: UltraCanvasDemo UltraFiler ChatCube QRreader
       # Whether the repository has what signing needs (a step cannot test a
       # secret, an environment variable it can).
       HAVE_SIGNING: ${{ secrets.IOS_CERTIFICATES_P12 != '' && secrets.IOS_PROFILES != '' }}
@@ -199,8 +204,8 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           ls -d /Applications/Xcode*.app
 
-      # vcpkg's binary cache, keyed by the manifest, the triplets, the libvips
-      # overlay and the script (which pins the vcpkg commit); restore-keys
+      # vcpkg's binary cache, keyed by the manifest, the triplets, the overlay
+      # ports and the script (which pins the vcpkg commit); restore-keys
       # falls back to the newest. Saved only when a run built something, a
       # failed run too, so the libraries it did build are kept (the reasons
       # are android-build.yml's). The key carries the run attempt: a key can
@@ -209,10 +214,25 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: ${{ env.VCPKG_CACHE }}
-          key: ios-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/iOS/packaging/**', 'MacOS/deps/ports/libvips/**', 'scripts/ios-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ios-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/iOS/packaging/**', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/ios-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            ios-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/iOS/packaging/**', 'MacOS/deps/ports/libvips/**', 'scripts/ios-bootstrap-sysroot.sh') }}-
+            ios-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/iOS/packaging/**', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/ios-bootstrap-sysroot.sh') }}-
             ios-vcpkg-${{ env.TRIPLET }}-
+
+      # The source archives the macOS build keeps (vcpkg-assets-* in build.yml):
+      # the same vcpkg commit, so freetype, fontconfig, cairo and the others
+      # are the same files. vcpkg looks here before the library's own site and
+      # checks the SHA-512 either way. On 2026-12-27 gitlab.freedesktop.org
+      # answered 429 for freetype and then sent a fontconfig archive with
+      # another hash, try after try. Read only: build.yml is the one that saves
+      # it; without it the sources are downloaded as before.
+      - name: Restore the macOS build's source archives
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ github.workspace }}/.vcpkg/asset-cache
+          key: vcpkg-assets-${{ hashFiles('MacOS/deps/**', 'scripts/macos-deps.sh') }}
+          restore-keys: |
+            vcpkg-assets-
 
       - name: Count the restored cache
         id: cache-before
@@ -225,12 +245,15 @@ jobs:
         timeout-minutes: 180
         env:
           VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/.vcpkg/binary-cache,readwrite
+          X_VCPKG_ASSET_SOURCES: clear;x-azurl,file://${{ github.workspace }}/.vcpkg/asset-cache/,,read
           # Report every port that fails in one run, not just the first.
           UC_VCPKG_KEEP_GOING: "1"
           # Outside the workspace: CMake refuses to export a link directory
           # from inside the source tree.
           UC_IOS_SYSROOT: ${{ runner.temp }}/ios-sysroot
         run: |
+          mkdir -p .vcpkg/asset-cache
+          echo "Sources in the asset cache: $(find .vcpkg/asset-cache -type f | wc -l | tr -d ' ') files"
           # shellcheck disable=SC2086  # FEATURES is a list of options
           prefix=$(scripts/ios-bootstrap-sysroot.sh $FEATURES "$KIND" | tail -n 1)
           echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
@@ -248,7 +271,7 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: ${{ env.VCPKG_CACHE }}
-          key: ios-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/iOS/packaging/**', 'MacOS/deps/ports/libvips/**', 'scripts/ios-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ios-vcpkg-${{ env.TRIPLET }}-${{ hashFiles('UltraCanvas/OS/iOS/packaging/**', 'MacOS/deps/ports/libvips/**', 'MacOS/deps/ports/zbar/**', 'scripts/ios-bootstrap-sysroot.sh') }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Check the sysroot
         # shellcheck disable=SC2086  # FEATURES is a list of options
@@ -615,6 +638,7 @@ jobs:
           echo "APP=$(find build-ios -maxdepth 3 -name UltraCanvasDemo.app -type d -print -quit)" >> "$GITHUB_ENV"
           echo "FILER_APP=$(find build-ios -maxdepth 3 -name UltraFiler.app -type d -print -quit)" >> "$GITHUB_ENV"
           echo "CHATCUBE_APP=$(find build-ios -maxdepth 3 -name ChatCube.app -type d -print -quit)" >> "$GITHUB_ENV"
+          echo "QRREADER_APP=$(find build-ios -maxdepth 3 -name QRreader.app -type d -print -quit)" >> "$GITHUB_ENV"
 
       # The simulator's app for people to run: unzip it on a Mac whose
       # simulator has this architecture, then `xcrun simctl install booted
@@ -812,6 +836,60 @@ jobs:
             echo "::error::ChatCube runs on the iPhone but its screen is empty (screenshot in the artifact)"
             exit 1
           fi
+
+      # QRreader on the iPhone simulator, twice: with a poster on its command
+      # line, which it must read - the QR decoder and the picture codecs of the
+      # iOS sysroot at work - and without, for its start page. The simulator
+      # has no camera, so scanning is not run here. The debug log, which says
+      # what was read, goes to a file in the app's container.
+      - name: Run QRreader on an iPhone simulator
+        if: (success() || failure()) && matrix.kind == 'simulator' && env.QRREADER_APP != '' && env.UDID != ''
+        timeout-minutes: 10
+        run: |
+          xcrun simctl bootstatus "$UDID" -b
+          mkdir -p ios-run
+          xcrun simctl install "$UDID" "$QRREADER_APP"
+          container="$(xcrun simctl get_app_container "$UDID" org.ultraos.QRreader data)"
+          mkdir -p "$container/Documents"
+          cp Tests/QRreader/poster.jpg "$container/Documents/poster.jpg"
+          SIMCTL_CHILD_ULTRACANVAS_DEBUG_LOG="$container/Documents/qrreader.log" \
+            xcrun simctl launch --terminate-running-process \
+            --stdout="$PWD/ios-run/qrreader-stdout.txt" --stderr="$PWD/ios-run/qrreader-stderr.txt" \
+            "$UDID" org.ultraos.QRreader "$container/Documents/poster.jpg"
+          for _ in $(seq 20); do
+            sleep 3
+            if grep -q 'QRreader: read ' "$container/Documents/qrreader.log" 2>/dev/null; then break; fi
+          done
+          sleep 3
+          xcrun simctl io "$UDID" screenshot ios-run/qrreader-picture-screenshot.png || true
+          cp "$container/Documents/qrreader.log" ios-run/qrreader.log || true
+          xcrun simctl spawn "$UDID" log show --last 2m --style compact \
+            --predicate 'process == "QRreader"' > ios-run/qrreader-system-log.txt 2>&1 || true
+          echo "--- stderr"; tail -n 40 ios-run/qrreader-stderr.txt || true
+          echo "--- log"; tail -n 60 ios-run/qrreader.log || true
+          echo "--- system log (last 40 lines)"; tail -n 40 ios-run/qrreader-system-log.txt || true
+          # The start page.
+          xcrun simctl launch --terminate-running-process "$UDID" org.ultraos.QRreader
+          sleep 15
+          xcrun simctl io "$UDID" screenshot ios-run/qrreader-start-screenshot.png || true
+          services="$(xcrun simctl spawn "$UDID" launchctl list 2>/dev/null || true)"
+          xcrun simctl terminate "$UDID" org.ultraos.QRreader || true
+          if ! grep -q 'org.ultraos.QRreader' <<<"$services"; then
+            echo "::error::QRreader is not running 15 s after launch (see the artifact's logs)"
+            cp ~/Library/Logs/DiagnosticReports/QRreader* ios-run/ 2>/dev/null || true
+            exit 1
+          fi
+          if ! grep -qF 'QRreader: read https://www.example.com/menu?table=5' ios-run/qrreader.log; then
+            echo "::error::QRreader did not read the poster's QR code in the simulator (its log is above)"
+            exit 1
+          fi
+          echo "QRreader read the poster and is running"
+          for shot in picture start; do
+            if ! python3 scripts/ios-check-screenshot.py "ios-run/qrreader-$shot-screenshot.png"; then
+              echo "::error::QRreader runs but its $shot page is empty (screenshot in the artifact)"
+              exit 1
+            fi
+          done
 
       # Phase 4: UltraNet inside the simulator, which has the Mac's network
       # and none of its files: a lookup, an HTTPS fetch through libcurl, a

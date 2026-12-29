@@ -15,6 +15,8 @@
 // to ITextLayout, so layout hit-testing maps to these offsets with no
 // translation step.
 //
+// Version: 1.15.0 - RichTableProperties: borderWidthMixed, borderColorMixed, cellPaddingMixed,
+//                   verticalAlignMixed; SetTableProperties changes only the properties that were changed
 // Version: 1.14.1 - CorrectWord keeps the formatting of each of two words
 // Version: 1.14.0 - CorrectWord: a word replaced with the caret, the selection and the typing format kept;
 //                   onAutoCorrectionUndone
@@ -270,9 +272,14 @@ struct RichTableProperties {
     bool autoFit = false;               // columns widen to hold their content
     bool headerRow = false;             // the first row is a header row
     // Lines round every cell: < 0 = the view's own grid (no lines of the
-    // document's), 0 = none, > 0 = lines this wide, in borderColor.
+    // document's), 0 = none, > 0 = lines this wide, in borderColor. Read from
+    // the first line a cell draws; borderWidthMixed / borderColorMixed when
+    // the cells' lines are not all of one width / colour (a Word table's
+    // thick frame round thin inner lines, or lines on some sides only).
     float borderWidthPt = -1.0f;
     std::string borderColor;            // "#RRGGBB"; empty = automatic (black)
+    bool borderWidthMixed = false;
+    bool borderColorMixed = false;
     // How the lines are drawn: solid, dashed, dotted or double. Read from the
     // first line a cell draws; borderStyleMixed when the cells' lines are not
     // all of one style. Set with the mixed flag still on and the style as
@@ -282,6 +289,15 @@ struct RichTableProperties {
     bool borderStyleMixed = false;
     float cellPaddingPt = -1.0f;        // < 0 = the view's default
     RichVerticalAlign verticalAlign = RichVerticalAlign::Top;
+    // The cells' paddings (every side of every cell) or vertical alignments
+    // are not all the first cell's.
+    bool cellPaddingMixed = false;
+    bool verticalAlignMixed = false;
+    // SetTableProperties changes a line's width, colour or style, a cell's
+    // padding or alignment, only where that property was changed: a value
+    // other than the one read, or its mixed flag turned off. Everything left
+    // as read stays as each line and cell had it - turning on the header row
+    // keeps a Word table's frame, its inner lines and its cells' paddings.
     bool operator==(const RichTableProperties& other) const = default;
 };
 

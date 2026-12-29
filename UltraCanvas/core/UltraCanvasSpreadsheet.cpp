@@ -1,5 +1,7 @@
 // core/UltraCanvasSpreadsheet.cpp
 // Main spreadsheet UI component implementation
+// Version: 1.19.0 - pictures: drawn above the cells and under the charts, handled after them; Copy, Cut
+//                   and Paste of a selected picture (an image on the clipboard)
 // Version: 1.18.0 - an entry's words go to the spell checker for correction; F7, the context-menu key and
 //                  Shift+F10 open the cell's menu
 // Version: 1.17.0 - the sort warning is only for formulas that read other rows: the others stay right
@@ -28,7 +30,7 @@
 // Version: 1.4.0 - every line of text (cells, headers, formula bar, tabs) is centred
 //                 on its capitals rather than its line box
 // Version: 1.3.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include <stdexcept>
@@ -43,6 +45,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasOfficeClipboard.h"
 #include "UltraCanvasSpreadsheetChart.h"
+#include "UltraCanvasSpreadsheetPicture.h"
 #include "UltraCanvasTooltipManager.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
@@ -156,7 +159,9 @@ void UltraCanvasSpreadsheet::Render(IRenderContext* ctx, const Rect2Df& dirtyRec
     RenderCells(ctx);
     RenderSelection(ctx);
     RenderFormulaRangeHighlights(ctx);
-    RenderCharts(ctx);   // over the cells (UltraCanvasSpreadsheetChart.cpp)
+    RenderPictures(ctx);   // over the cells (UltraCanvasSpreadsheetPicture.cpp)
+    RenderCharts(ctx);     // and over them (UltraCanvasSpreadsheetChart.cpp)
+    RenderPictureSelection(ctx);   // the selected picture's handles over both
 
     if (HasFrozenPanes()) {
         RenderFreezeLines(ctx);
@@ -1305,8 +1310,12 @@ CellRange UltraCanvasSpreadsheet::AutoFillTargetFor(int row, int col) const {
 // ============================================================================
 
 bool UltraCanvasSpreadsheet::OnEvent(const UCEvent& event) {
-    // A chart under the pointer, or the selected one, takes the event first.
+    // A chart under the pointer, or the selected one, takes the event first;
+    // then a picture (the charts lie over the pictures) - but a picture being
+    // dragged, or the selected picture's handles, come before the charts.
+    if (PictureTakesEventFirst(event) && HandlePictureEvent(event)) return true;
     if (HandleChartEvent(event)) return true;
+    if (HandlePictureEvent(event)) return true;
     switch (event.type) {
         case UCEventType::MouseDown:
             HandleMouseDown(event);
@@ -3119,6 +3128,16 @@ void UltraCanvasSpreadsheet::Copy() {
         return;
     }
     ClearClipboardChart();
+    // A selected picture: its bytes as an image, for this grid's Paste and
+    // for other programs.
+    if (const int index = GetSelectedPicture(); index >= 0) {
+        const SpreadsheetPicture* picture = GetPicture(index);
+        if (picture && picture->HasData()) {
+            if (HasClipboardData()) ClearClipboard();
+            if (UltraCanvasClipboard* clipboard = GetClipboard()) clipboard->SetImage(*picture->data, picture->mimeType);
+        }
+        return;
+    }
 
     clipboardRange_ = GetSelection();
     clipboardSheetName_ = sheet->GetName();
@@ -3136,6 +3155,11 @@ void UltraCanvasSpreadsheet::Cut() {
     if (const int chart = GetSelectedChart(); chart >= 0) {
         Copy();
         RemoveChart(chart);
+        return;
+    }
+    if (const int picture = GetSelectedPicture(); picture >= 0) {
+        Copy();
+        RemovePicture(picture);
         return;
     }
     Copy();
@@ -3181,6 +3205,9 @@ void UltraCanvasSpreadsheet::Paste() {
     // Another program copied since: the grid's own copy is stale, and its
     // outline goes.
     if (HasClipboardData()) ClearClipboard();
+    // A picture (a screenshot, a picture copied here or in another program,
+    // picture files copied in a file manager) is pasted as a picture.
+    if (PastePictures()) return;
     std::string html;
     if (GetClipboardHtml(html) && PasteHtml(html)) return;
     if (haveText) PasteText(text);

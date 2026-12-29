@@ -27,12 +27,10 @@
 //   UltraStore remove <app-id> [--root <dir>] removes an app and what only it needed
 //   UltraStore installed [--root <dir>]       what is installed
 //   UltraStore gc [--root <dir>]              removes components nothing depends on
-//   UltraStore account signup <email> [--country DE] [--year 1990] [--marketing]
-//                                             an account: the password asked for, a code mailed
-//   UltraStore account verify <email> <code>  the code; this machine signed in
-//   UltraStore account signin <email> [--totp <code> | --recovery <code>]
-//   UltraStore account signout [--everywhere] | me | devices | licences | notices | sync
-//                                             the account signed in on this machine (--root)
+//   UltraStore account signin | signout | me  the UltraAccount this machine is signed in to (the browser signs in)
+//   UltraStore account purchases              what the account bought
+//   UltraStore account sync                   brings the licences this machine lacks
+//   UltraStore account add                    puts what was bought here signed out on the account
 //   UltraStore --version | --help
 //
 //   UltraStore [--catalog <catalog.json>] [--root <dir>] [--channel beta]
@@ -40,6 +38,8 @@
 //
 // --root is the store's folder; without it UltraCanvasLocalDataFolderRoot()/UltraStore.
 //
+// Version: 0.10.0 - account: the UltraAccount signed in on this machine - signin (in the browser), signout, me,
+//                   purchases, add, sync; the earlier account service's commands are gone
 // Version: 0.9.0 - update puts apps installed earlier into the application menu; install says when it could not
 // Version: 0.8.1 - the program is UltraStore in the usage and --version (was ultrastore)
 // Version: 0.8.0 - account: signup, verify, signin, signout, me, devices, licences, notices, sync
@@ -55,12 +55,12 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Commands.h"
 
-#include "Account.h"
 #include "Catalog.h"
 #include "CatalogClient.h"
 #include "PackageResolver.h"
 #include "PlatformInfo.h"
 #include "Purchase.h"
+#include "Purchases.h"
 #include "Report.h"
 #include "StoreEngine.h"
 #include "StoreQuery.h"
@@ -68,6 +68,10 @@
 #include "Verifier.h"
 
 #include "UltraCanvasDataFolder.h"
+
+#ifdef ULTRASTORE_ULTRAACCOUNT
+#include "UltraAccountClient.h"
+#endif
 
 #include <iostream>
 #include "UltraCanvasPathUtf8.h"
@@ -119,13 +123,11 @@ int UltraStore::Cli::Usage(FILE* to) {
         "  UltraStore ultrastore://code/<CODE>  the same, from a QR code or a page: opens the window with it\n"
         "  UltraStore ultrastore://r/<handle>[/<app-id>]\n"
         "                                     an affiliate's link: the window reports it to the payment service and a purchase within 90 days credits them\n"
-        "  UltraStore account signup <email> [--country DE] [--year 1990] [--marketing] [--url <service>] [--root <dir>]\n"
-        "                                     an account at the catalog's account service: the password from ULTRASTORE_PASSWORD or a line on stdin, a code mailed\n"
-        "  UltraStore account verify <email> <code> [--url <service>] [--root <dir>]\n"
-        "                                     the mailed code; this machine is signed in and its licences go up to the account\n"
-        "  UltraStore account signin <email> [--totp <code> | --recovery <code>] [--url <service>] [--root <dir>]\n"
-        "  UltraStore account signout [--everywhere] | me | devices | licences | notices | sync   [--root <dir>]\n"
-        "                                     the account this machine is signed in to; sync brings the licences in step\n"
+        "  UltraStore account signin | signout | me\n"
+        "                                     the UltraAccount this machine is signed in to; the browser signs in, for every ULTRA OS application here\n"
+        "  UltraStore account purchases | sync | add [<catalog.json>] [--root <dir>]\n"
+        "                                     what the account bought; sync brings the licences this machine lacks, add puts what was\n"
+        "                                     bought here signed out on the account. The store is the catalog's (default: the cached one)\n"
         "  UltraStore --version | --help\n",
         ULTRASTORE_VERSION);
     return to == stdout ? 0 : 2;
@@ -510,10 +512,10 @@ int CmdBuy(const std::vector<std::string>& args) {
     // Where the buyer is, for the tax in the price: --country, else the
     // settings', else the region of the system's language.
     const std::string asked = Option(args, "--country");
-    if (!asked.empty() && BuyerCountry(asked, "", "").empty()) return Fail("--country is two letters, such as DE");
+    if (!asked.empty() && BuyerCountry(asked, "").empty()) return Fail("--country is two letters, such as DE");
     std::string system = CountryOfLanguageTags(UltraCanvas::SystemLanguageTags());
     if (system.empty()) system = SystemCountry();
-    const std::string country = BuyerCountry(asked, StoreSettings::Load().country, system);
+    const std::string country = BuyerCountry(BuyerCountry(asked, StoreSettings::Load().country), system);
     const StoreSettings kept = StoreSettings::Load();
     const std::string today = NowIso8601Utc().substr(0, 10);
     const auto started = StartCheckout(catalog.paymentUrl, pos[2], code, http, country, kept.ReferralFor(pos[2], today), kept.LastReferral(today));
@@ -667,149 +669,95 @@ int CmdUnsubscribe(const std::vector<std::string>& args) {
 }
 
 // ----- the account -----
-std::string PasswordFromEnvOrStdin() {
-    std::string p = UltraCanvas::GetEnvUtf8("ULTRASTORE_PASSWORD");   // path-string-ok: GetEnvUtf8 is the UTF-8 read
-    if (!p.empty()) return p;
-    std::fprintf(stderr, "password: ");
-    std::getline(std::cin, p);
-    return p;
-}
-
-DeviceInfo CliDevice() {
-    DeviceInfo d;
-    d.name = DefaultDeviceName();
-    d.os = PlatformInfo::Detect().Describe();
-    d.client = std::string("ultrastore ") + ULTRASTORE_VERSION;
-    return d;
-}
-
-// The service: --url, else the settings' account.url, else the session's,
-// else the cached catalog's account_url.
-std::string AccountServiceUrl(const std::vector<std::string>& args, const AccountSession& session) {
-    std::string url = Option(args, "--url");
-    if (url.empty()) url = StoreSettings::Load().accountUrl;
-    if (url.empty()) url = session.url;
-    if (url.empty()) {
-        StoreSettings settings = StoreSettings::Load();
-        CatalogClientConfig config;
-        config.baseUrls = settings.Servers();
-        config.trustedKeys = settings.TrustedKeys();
-        CatalogClient client(config);
-        if (const auto cached = client.LoadCached()) url = cached.Value().accountUrl;
-    }
-    return url;
+#ifdef ULTRASTORE_ULTRAACCOUNT
+// The catalog given, or the one the window cached: its store and its licence key.
+bool AccountCatalog(const std::vector<std::string>& pos, Catalog& catalog) {
+    if (pos.size() > 2) return LoadCatalog(pos[2], catalog);
+    const StoreSettings settings = StoreSettings::Load();
+    CatalogClientConfig config;
+    config.baseUrls = settings.Servers();
+    config.trustedKeys = settings.TrustedKeys();
+    const auto cached = CatalogClient(config).LoadCached();
+    if (!cached) { Fail("No catalog is cached: name one, or open UltraStore once"); return false; }
+    catalog = cached.Value();
+    return true;
 }
 
 int CmdAccount(const std::vector<std::string>& args) {
     const auto pos = Positional(args);
     if (pos.size() < 2) return Usage(stderr);
-    const std::string root = StoreRoot(args);
-    AccountSession session = AccountSession::Load(root);
-    const std::string url = AccountServiceUrl(args, session);
-    if (url.empty()) return Fail("No account service: the catalog names none (account_url); --url names one");
-    const AccountClient client(url);
     const std::string& what = pos[1];
-    if (what == "signup") {
-        if (pos.size() < 3) return Usage(stderr);
-        const std::string password = PasswordFromEnvOrStdin();
-        const auto r = client.SignUp(pos[2], password, Option(args, "--country"), std::atoi(Option(args, "--year", "0").c_str()),   // locale-ok: digits only
-                                     StoreSettings::Load().Language(), std::find(args.begin(), args.end(), "--marketing") != args.end());
-        if (!r) return Fail(r.error);
-        std::printf("a code was mailed to %s: UltraStore account verify %s <code>\n", pos[2].c_str(), pos[2].c_str());
-        return 0;
-    }
-    auto keep = [&](const SignedIn& s) -> int {
-        session.url = url; session.token = s.token; session.userId = s.profile.id; session.email = s.profile.email;
-        session.displayName = s.profile.displayName; session.deviceId = s.device.id;
-        if (const auto saved = session.Save(root); !saved) return Fail(saved.error);
-        std::printf("signed in as %s on %s (%s)\n", s.profile.email.c_str(), s.device.name.c_str(), s.device.id.c_str());
-        StoreEngine engine(root);
-        if (engine.Open()) {
-            const auto sync = SyncLicencesWithAccount(engine.Registry(), client, session.token, "");
-            if (sync) std::printf("%zu licence(s) attached to the account; `UltraStore account sync` fetches the account's with a catalog\n", sync.Value().attached.size());
-        }
-        return 0;
-    };
-    if (what == "verify") {
-        if (pos.size() < 4) return Usage(stderr);
-        const auto r = client.VerifySignUp(pos[2], pos[3], CliDevice());
-        if (!r) return Fail(r.error);
-        return keep(r.Value());
-    }
     if (what == "signin") {
-        if (pos.size() < 3) return Usage(stderr);
-        const auto r = client.SignIn(pos[2], PasswordFromEnvOrStdin(), CliDevice(), Option(args, "--totp"), Option(args, "--recovery"));
-        if (!r) return Fail(r.error);
-        return keep(r.Value());
+        const auto session = ::UltraAccount::Client().SignIn([](const std::string& url) {
+            std::printf("sign in at %s\n", url.c_str());
+            std::fflush(stdout);
+            UltraCanvas::OpenURL(url);
+        });
+        if (!session) return Fail(session.error.message);
+        if (!session.Value().Save()) return Fail("The sign-in could not be kept on this machine");
+        std::printf("signed in as %s\n", session.Value().email.c_str());
+        return 0;
     }
-    if (!session.SignedIn()) return Fail("Not signed in on this machine: UltraStore account signin <email>");
+    if (what != "signout" && what != "me" && what != "purchases" && what != "sync" && what != "add") return Usage(stderr);
+    if (!::UltraAccount::Session::Load().SignedIn()) return Fail("Not signed in on this machine: UltraStore account signin");
+    const auto current = ::UltraAccount::CurrentSession();
     if (what == "signout") {
-        if (std::find(args.begin(), args.end(), "--everywhere") != args.end()) {
-            if (const auto r = client.SignOutOthers(session.token); !r) return Fail(r.error);
-        }
-        if (const auto r = client.SignOut(session.token); !r && r.error.detail != "signed_out") return Fail(r.error);
-        AccountSession::Clear(root);
+        // The tokens are given back where the account can be reached; the machine forgets them either way.
+        if (current) ::UltraAccount::Client(current.Value().url).SignOut(current.Value());
+        ::UltraAccount::Session::Clear();
         std::printf("signed out\n");
         return 0;
     }
+    if (!current) return Fail(current.error.message);
     if (what == "me") {
-        const auto r = client.GetMe(session.token);
-        if (!r) return Fail(r.error);
-        const Me& me = r.Value();
-        std::printf("%s  %s  @%s  %s  since %s\n  two-factor %s, %d recovery codes left  ·  %zu device(s), %zu licence(s), %d unread notice(s)\n",
-                    me.profile.id.c_str(), me.profile.email.c_str(), me.profile.handle.c_str(), me.profile.Name().c_str(), me.profile.createdAt.substr(0, 10).c_str(),
-                    me.profile.twoFactor ? "on" : "off", me.profile.recoveryCodesLeft, me.devices.size(), me.licences.size(), me.unreadNotices);
-        if (me.profile.state == "deleting") std::printf("  deletion requested: the account is deleted on %s\n", me.profile.deleteAfter.c_str());
+        std::printf("%s  %s  at %s\n", current.Value().email.c_str(), current.Value().displayName.c_str(), current.Value().url.c_str());
         return 0;
     }
-    if (what == "devices") {
-        const auto r = client.Devices(session.token);
-        if (!r) return Fail(r.error);
-        for (const AccountDevice& d : r.Value())
-            std::printf("%-14s %-28s %-36s last seen %s%s\n", d.id.c_str(), d.name.c_str(), d.os.c_str(), d.lastSeen.c_str(), d.current ? "  (this machine)" : "");
+
+    Catalog catalog;
+    if (!AccountCatalog(pos, catalog)) return 1;
+    if (catalog.paymentUrl.empty()) return Fail("The catalog names no payment service");
+    if (!PaymentServiceIsTheAccounts(catalog.paymentUrl, current.Value().url))
+        return Fail(catalog.paymentUrl + " is not the store of the account at " + current.Value().url);
+    const std::string token = current.Value().token, today = NowIso8601Utc().substr(0, 10);
+    const AccountCall call = UltraNetAccountCall();
+    auto bought = FetchPurchases(catalog.paymentUrl, token, call);
+    if (!bought) return Fail(bought.error.detail == "insufficient_scope" ? "The sign-in is from before the store could ask for purchases: UltraStore account signin" : bought.error.message);
+    if (what == "purchases") {
+        if (bought.Value().empty()) std::printf("nothing was bought with the account\n");
+        for (const AccountPurchase& p : bought.Value())
+            std::printf("%-32s %s  %s\n", p.order.app.c_str(), p.order.appName.c_str(), PurchaseSentence(p, today).c_str());
         return 0;
     }
-    if (what == "licences") {
-        const auto r = client.Licences(session.token);
-        if (!r) return Fail(r.error);
-        if (r.Value().empty()) { std::printf("no licence on the account\n"); return 0; }
-        for (const AccountLicence& l : r.Value())
-            std::printf("%-32s %s  bought %s  seats %d of %d%s\n", l.app.c_str(), l.id.c_str(), l.issued.c_str(), l.seatsUsed, l.seats, l.InstalledOn(session.deviceId) ? "  (a seat here)" : "");
-        return 0;
-    }
-    if (what == "notices") {
-        const auto r = client.Notices(session.token);
-        if (!r) return Fail(r.error);
-        if (r.Value().empty()) { std::printf("no notices\n"); return 0; }
-        for (const AccountNotice& n : r.Value())
-            std::printf("%s  %s  %-12s %s%s\n%s%s", n.readAt.empty() ? "*" : " ", n.createdAt.substr(0, 10).c_str(), n.kind.c_str(), n.subject.c_str(),
-                        n.createdBy == "operator" ? "  (from the operator)" : "", n.text.empty() ? "" : ("    " + n.text + "\n").c_str(), "");
-        return 0;
-    }
-    if (what == "sync") {
-        StoreEngine engine(root);
-        if (const auto opened = engine.Open(); !opened) return Fail(opened.error);
-        std::string licenceKey;
-        {
-            StoreSettings settings = StoreSettings::Load();
-            CatalogClientConfig config;
-            config.baseUrls = settings.Servers();
-            config.trustedKeys = settings.TrustedKeys();
-            CatalogClient catalogClient(config);
-            if (const auto cached = catalogClient.LoadCached()) licenceKey = cached.Value().licenceKey;
+
+    StoreEngine engine(StoreRoot(args));
+    if (const auto opened = engine.Open(); !opened) return Fail(opened.error);
+    const auto here = engine.Registry().Licences();
+    if (!here) return Fail(here.error);
+    int failed = 0;
+    if (what == "add") {
+        const auto missing = LicencesNotOnAccount(here.Value(), bought.Value());
+        for (const LicenceRecord& record : missing) {
+            const auto claimed = ClaimPurchase(catalog.paymentUrl, token, record.orderId, record.orderSecret, call);
+            std::printf("%s: %s\n", record.app.c_str(), claimed ? "on the account" : claimed.error.message.c_str());
+            if (!claimed) ++failed;
         }
-        const auto sync = SyncLicencesWithAccount(engine.Registry(), client, session.token, licenceKey);
-        if (!sync) return Fail(sync.error);
-        for (const std::string& app : sync.Value().fetched) {
-            if (const auto record = engine.Registry().GetLicence(app)) WriteLicenceFile(LicenceFilePath(root, app), record.Value().token);
-        }
-        std::printf("%zu attached, %zu fetched, %zu without a seat here, %zu failed\n", sync.Value().attached.size(), sync.Value().fetched.size(),
-                    sync.Value().noSeat.size(), sync.Value().failed.size());
-        for (const auto& [app, error] : sync.Value().failed) std::printf("  %s: %s\n", app.c_str(), error.message.c_str());
-        return sync.Value().failed.empty() ? 0 : 1;
+        if (missing.empty()) std::printf("every purchase here is on the account\n");
+        return failed ? 1 : 0;
     }
-    return Usage(stderr);
+    if (catalog.licenceKey.empty()) return Fail("The catalog names no licence key: a licence from the account cannot be checked");
+    const auto bring = LicencesToBring(here.Value(), bought.Value(), catalog.licenceKey, today);
+    for (const LicenceRecord& record : bring) {
+        if (const auto put = engine.Registry().PutLicence(record); !put) { std::printf("%s: %s\n", record.app.c_str(), put.error.message.c_str()); ++failed; continue; }
+        if (engine.Registry().Current(record.app)) engine.WriteLicenceFile(record.app);   // an install writes it itself
+        std::printf("%s: licence %s\n", record.app.c_str(), record.licenceId.c_str());
+    }
+    if (bring.empty()) std::printf("this machine has every licence of the account\n");
+    return failed ? 1 : 0;
 }
+#else
+int CmdAccount(const std::vector<std::string>&) { return Fail("This build has no Sign in (UltraAccountCore)"); }
+#endif
 
 // code [<CODE> | clear]: the code in force, checked against the cached
 // catalog with the settings' keys, kept in the settings file for

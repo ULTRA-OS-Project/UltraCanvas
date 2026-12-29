@@ -31,6 +31,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -1248,6 +1250,149 @@ TEST(refresh_folder_downloads_a_body_an_earlier_download_missed) {
     REQUIRE(fs::exists(engine.BodyPath("erika", "INBOX", 2)));
     REQUIRE_EQ(fx.fake.lastBodyUids.size(), (size_t)1);
     REQUIRE_EQ(fx.fake.lastBodyUids[0], 2u);
+}
+
+// ---- The first download of a large folder ------------------------------------
+
+namespace {
+// `count` messages in the fake's INBOX, uid 1 the oldest, each with a body.
+void ServeLargeInbox(FakeMailbox& fake, int count) {
+    fake.envelopes["INBOX"].clear();
+    fake.bodies.clear();
+    for (int uid = 1; uid <= count; ++uid) {
+        UltraNetMailEnvelope e = Env(static_cast<uint32_t>(uid), "Ann <ann@x.com>", {"erika@example.com"},
+                                     "Message " + std::to_string(uid), UltraNetMailFlags::NoFlags);
+        char date[64];
+        std::snprintf(date, sizeof(date), "2026-01-%02dT%02d:%02d:00Z", 1 + uid / 1440, (uid / 60) % 24, uid % 60);
+        e.date = date;
+        fake.envelopes["INBOX"].push_back(e);
+        fake.bodies["INBOX/" + std::to_string(uid)] =
+            BuildRaw("Ann <ann@x.com>", "Message " + std::to_string(uid), "text " + std::to_string(uid));
+    }
+    ServerListsInbox(fake);
+}
+int BodiesHeld(SyncEngine& engine, int count) {
+    int held = 0;
+    for (int uid = 1; uid <= count; ++uid)
+        if (fs::exists(UltraCanvas::PathFromUtf8(engine.BodyPath("erika", "INBOX", uid)))) ++held;
+    return held;
+}
+} // namespace
+
+TEST(a_first_sync_brings_every_header_but_only_the_newest_bodies) {
+    Fixture fx("first-sync");
+    const int count = 350;
+    ServeLargeInbox(fx.fake, count);
+    SyncEngine engine(fx.store, fx.fake, fx.emlDir);
+    SyncService svc(fx.store, fx.fake, fx.emlDir);
+    UltraNetMailOptions opts;
+    int headers = 0, headersWhenFoldersCame = -1, folderNews = 0;
+    const SyncOutcome r = svc.SyncNow("erika", "imaps://x/", opts,
+        [&](const MessageEnvelope&) { ++headers; },
+        [&]() { ++folderNews; headersWhenFoldersCame = headers; });
+    REQUIRE(r.ok);
+    REQUIRE_EQ(r.stats.messages, count);
+    REQUIRE_EQ(headers, count);
+    // The folder list is told before the first header, and once.
+    REQUIRE_EQ(folderNews, 1);
+    REQUIRE_EQ(headersWhenFoldersCame, 0);
+    // The newest bodies came with the check, the others are counted.
+    REQUIRE_EQ(r.stats.bodies, SyncEngine::kBodiesWithCheck);
+    REQUIRE_EQ(r.stats.bodiesLeft, count - SyncEngine::kBodiesWithCheck);
+    REQUIRE_EQ(BodiesHeld(engine, count), SyncEngine::kBodiesWithCheck);
+    REQUIRE(fs::exists(UltraCanvas::PathFromUtf8(engine.BodyPath("erika", "INBOX", count))));
+    REQUIRE(fs::exists(UltraCanvas::PathFromUtf8(engine.BodyPath("erika", "INBOX", count - 99))));
+    REQUIRE(!fs::exists(UltraCanvas::PathFromUtf8(engine.BodyPath("erika", "INBOX", count - 100))));
+
+    // A second check: the folders are known, nothing is left over anew.
+    const SyncOutcome again = svc.SyncNow("erika", "imaps://x/", opts, {}, [&]() { ++folderNews; });
+    REQUIRE(again.ok);
+    REQUIRE_EQ(folderNews, 1);
+    REQUIRE_EQ(again.stats.messages, 0);
+    REQUIRE_EQ(again.stats.bodiesLeft, 0);
+}
+
+TEST(download_history_brings_the_other_bodies_newest_first) {
+    Fixture fx("history");
+    const int count = 800;
+    ServeLargeInbox(fx.fake, count);
+    SyncEngine engine(fx.store, fx.fake, fx.emlDir);
+    UltraNetMailOptions opts;
+    REQUIRE(engine.RefreshFolder("erika", "INBOX", "imaps://x/", opts, /*fetchBodies=*/true).ok);
+    REQUIRE_EQ(engine.UidsWithoutBody("erika", "INBOX").size(), (size_t)700);
+    REQUIRE_EQ(engine.UidsWithoutBody("erika", "INBOX").front(), (int64_t)700);
+
+    // Uid 100 is opened by the reader meanwhile: not asked for a second time.
+    std::vector<int64_t> order;
+    std::vector<int> left;
+    fx.fake.fetchBodiesCalls = 0;
+    const SyncOutcome r = engine.DownloadHistory("erika", "INBOX", "imaps://x/", opts,
+        [&](const std::vector<int64_t>& uids, int more) {
+            if (left.empty()) REQUIRE(!engine.FetchBody("erika", "INBOX", 100, "imaps://x/", opts).empty());
+            order.insert(order.end(), uids.begin(), uids.end());
+            left.push_back(more);
+        });
+    REQUIRE(r.ok);
+    REQUIRE_EQ(r.stats.bodies, 699);
+    REQUIRE_EQ(order.size(), (size_t)699);
+    REQUIRE_EQ(order.front(), (int64_t)700);
+    REQUIRE_EQ(order.back(), (int64_t)1);
+    REQUIRE(std::is_sorted(order.rbegin(), order.rend()));
+    REQUIRE(std::find(order.begin(), order.end(), (int64_t)100) == order.end());
+    REQUIRE_EQ(left.front(), 650);
+    REQUIRE_EQ(left.size(), (size_t)14);
+    REQUIRE_EQ(left.back(), 0);
+    REQUIRE_EQ(BodiesHeld(engine, count), count);
+    // Everything is here: nothing is asked for.
+    fx.fake.fetchBodiesCalls = 0;
+    REQUIRE(engine.DownloadHistory("erika", "INBOX", "imaps://x/", opts).ok);
+    REQUIRE_EQ(fx.fake.fetchBodiesCalls, 0);
+}
+
+TEST(half_written_bodies_are_cleared_away) {
+    Fixture fx("halves");
+    SyncEngine engine(fx.store, fx.fake, fx.emlDir);
+    UltraNetMailOptions opts;
+    engine.SyncMessages("erika", "INBOX", "imaps://x/", opts, /*fetchBodies=*/true);
+    const fs::path dir = UltraCanvas::PathFromUtf8(engine.BodyPath("erika", "INBOX", 1)).parent_path();
+    // One left behind by a run that was cut off, one being written now.
+    std::ofstream(dir / "9.eml.3.part") << "half";
+    std::ofstream(dir / "8.eml.4.part") << "half";
+    fs::last_write_time(dir / "9.eml.3.part", fs::file_time_type::clock::now() - std::chrono::hours(48));
+    REQUIRE_EQ(engine.PruneBodies("erika", "INBOX", {1, 2, 3}, 3), 0);
+    REQUIRE(!fs::exists(dir / "9.eml.3.part"));
+    REQUIRE(fs::exists(dir / "8.eml.4.part"));
+    REQUIRE(fs::exists(dir / "1.eml"));
+}
+
+TEST(download_history_stops_and_goes_on_later) {
+    Fixture fx("history-stop");
+    const int count = 800;
+    ServeLargeInbox(fx.fake, count);
+    SyncEngine engine(fx.store, fx.fake, fx.emlDir);
+    UltraNetMailOptions opts;
+    REQUIRE(engine.RefreshFolder("erika", "INBOX", "imaps://x/", opts, /*fetchBodies=*/true).ok);
+
+    // Stopped in the middle of a request: nothing more is stored, nor told.
+    int asked = 0, portions = 0;
+    REQUIRE(engine.DownloadHistory("erika", "INBOX", "imaps://x/", opts,
+                                   [&](const std::vector<int64_t>&, int) { ++portions; },
+                                   [&]() { return ++asked > 31; }).ok);
+    REQUIRE_EQ(portions, 0);
+    REQUIRE_EQ(BodiesHeld(engine, count), SyncEngine::kBodiesWithCheck + 30);
+
+    // The server stops answering: two empty requests end it as a failure.
+    std::map<std::string, std::string> bodies;
+    bodies.swap(fx.fake.bodies);
+    fx.fake.fetchBodiesCalls = 0;
+    REQUIRE(!engine.DownloadHistory("erika", "INBOX", "imaps://x/", opts).ok);
+    REQUIRE_EQ(fx.fake.fetchBodiesCalls, 2);
+
+    // One request of mail gone from the server does not end it.
+    bodies.swap(fx.fake.bodies);
+    for (int uid = 371; uid <= 670; ++uid) fx.fake.bodies.erase("INBOX/" + std::to_string(uid));
+    REQUIRE(engine.DownloadHistory("erika", "INBOX", "imaps://x/", opts).ok);
+    REQUIRE_EQ(BodiesHeld(engine, count), count - 300);
 }
 
 // ---- The folder list follows the server -------------------------------------

@@ -241,7 +241,7 @@ void DirectProvider::NoteOnline(int64_t nowMs, bool signedIn) {
 // ============================================================================
 
 void DirectProvider::TendHistory(int64_t nowMs) {
-    if (historyWanted_ == 0 || !identity_.IsKnown() || !store_.IsOpen()) return;
+    if (historyWanted_ == 0 || !identitySettled_ || !store_.IsOpen()) return;
     // What the owner asked for first, then what this device missed.
     std::string round;
     if (!store_.GetSetting(K(kAsked, kScope)).empty() && store_.GetSetting(K(kAsked, kFinished)) != "1") round = kAsked;

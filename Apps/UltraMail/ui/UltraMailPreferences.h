@@ -4,6 +4,7 @@
 // the other per-user files under the data directory (preferences.ini), the
 // same way oauth.ini lives there. Not per-account server settings — those stay
 // on the Account in the local store.
+// Version: 0.20.0 - CheckMailEveryLabel; the choices' labels in the reader's language
 // Version: 0.19.0 - spellAutoCorrect
 // Version: 0.18.0 - spellCheck, spellLanguage, spellAutoLanguage: the compose
 //                   window's Spelling menu
@@ -178,6 +179,8 @@ struct Preferences {
     static int NearestCheckMailChoice(int seconds);
     // "20 seconds", "1 minute", "10 minutes".
     static std::string CheckMailLabel(int seconds);
+    // The same as the choice reads in the list: "Every 20 seconds".
+    static std::string CheckMailEveryLabel(int seconds);
 
     // Settings > Mail > Connection: after the computer was switched on - when
     // UltraMail starts or the computer wakes and its last connection to a mail

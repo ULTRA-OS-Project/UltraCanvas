@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=ULTRA OS
+Description=The ULTRA OS logo while the computer starts and stops
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/ultraos
+ScriptFile=/usr/share/plymouth/themes/ultraos/ultraos.script

@@ -1,10 +1,12 @@
 // Apps/UltraMail/ui/UltraMailAlerts.cpp
+// Version: 0.4.0 - every text goes through Tr
 // Version: 0.3.0 - the result-to-text helpers moved to engine/UltraMailResultText.cpp
 // Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailAlerts.h"
 
 #include "UltraCanvasUtils.h"   // UltraCanvas::versionString
+#include "UltraLocalisation/UltraLocalisation.h"
 
 using namespace UltraCanvas;
 
@@ -16,7 +18,7 @@ std::string WithDiagnostics(const std::string& detail, const std::string& diagno
     if (!out.empty()) out += "\n\n";
     // The first link of the chain is the program itself: which UltraMail on
     // which framework - the plug-in only knows itself.
-    out += "**Connection details**\n\n```\n";
+    out += "**" + Tr("Connection details") + "**\n\n```\n";
     out += std::string("Application: UltraMail ") + ULTRAMAIL_VERSION + ", UltraCanvas "
          + UltraCanvas::versionString + "\n";
     out += diagnostics;

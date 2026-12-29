@@ -1,0 +1,9 @@
+[Unit]
+Description=ULTRA OS session
+Documentation=https://ultraos.eu
+BindsTo=graphical-session.target
+Wants=graphical-session-pre.target
+After=graphical-session-pre.target
+Wants=ultradesktop.service ultraos-polkit-agent.service ultraos-lock.service
+Wants=xdg-desktop-autostart.target
+Before=xdg-desktop-autostart.target

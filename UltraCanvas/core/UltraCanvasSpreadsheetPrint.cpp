@@ -6,11 +6,13 @@
 // 0.75 (points per pixel) times the print scale, so a printed sheet at 100 %
 // is the size it is on screen at 100 %.
 //
+// Version: 1.4.0 - the sheet's pictures print where they stand, under its charts, and the cells under them
+//                  are printed
 // Version: 1.3.0 - a text runs over the empty cells beside it, as on screen, on to the next page too
 // Version: 1.2.0 - the sheet's charts print where they stand, and the cells under them are printed
 // Version: 1.1.0 - the sheet's own print titles (PrintSettings repeatRows / repeatColumns) repeat
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #include "UltraCanvasSpreadsheetPrint.h"
 
@@ -94,14 +96,17 @@ void SpreadsheetPrintPages::PaperSizePoints(const PrintSettings& settings, doubl
 CellRange SpreadsheetPrintPages::PrintedRange() const {
     if (settings_.HasPrintArea()) return settings_.printArea;
     CellRange range = sheet_->GetUsedRange();
-    // The cells under the charts too: a chart beside the data prints.
-    for (const SpreadsheetChart& chart : sheet_->GetCharts()) {
-        if (range.end.row < 0 || range.end.col < 0) range = CellRange(chart.anchor.from, chart.anchor.from);
-        range.start.row = std::min(range.start.row, chart.anchor.from.row);
-        range.start.col = std::min(range.start.col, chart.anchor.from.col);
-        range.end.row = std::max(range.end.row, chart.anchor.to.row);
-        range.end.col = std::max(range.end.col, chart.anchor.to.col);
-    }
+    // The cells under the charts and pictures too: a chart or a logo beside
+    // the data prints.
+    auto cover = [&range](const SpreadsheetChartAnchor& anchor) {
+        if (range.end.row < 0 || range.end.col < 0) range = CellRange(anchor.from, anchor.from);
+        range.start.row = std::min(range.start.row, anchor.from.row);
+        range.start.col = std::min(range.start.col, anchor.from.col);
+        range.end.row = std::max(range.end.row, anchor.to.row);
+        range.end.col = std::max(range.end.col, anchor.to.col);
+    };
+    for (const SpreadsheetChart& chart : sheet_->GetCharts()) cover(chart.anchor);
+    for (const SpreadsheetPicture& picture : sheet_->GetPictures()) cover(picture.anchor);
     return range;
 }
 
@@ -379,9 +384,9 @@ void SpreadsheetPrintPages::RenderPage(IRenderContext* ctx, int index) {
         if (cells[i].drawn) UltraCanvasSpreadsheet::PaintCell(ctx, sheet, cells[i].row, cells[i].col, cells[i].bounds, values[i]);
     ctx->PopState();
 
-    // The charts, where they stand among this page's own cells (the title
-    // rows and columns are not under them).
-    if (!sheet.GetCharts().empty()) {
+    // The pictures and over them the charts, where they stand among this
+    // page's own cells (the title rows and columns are not under them).
+    if (!sheet.GetCharts().empty() || !sheet.GetPictures().empty()) {
         int ownLeft = static_cast<int>(headingWidth), ownTop = static_cast<int>(headingHeight);
         for (size_t ci = 0; ci < cols.size(); ++ci) if (cols[ci] < page.firstCol) ownLeft = colLeft[ci] + sheet.GetColumnWidth(cols[ci]);
         for (size_t ri = 0; ri < rows.size(); ++ri) if (rows[ri] < page.firstRow) ownTop = rowTop[ri] + sheet.GetRowHeight(rows[ri]);
@@ -391,6 +396,11 @@ void SpreadsheetPrintPages::RenderPage(IRenderContext* ctx, int index) {
         const Rect2Di pageOrigin = SpreadsheetChartBox(sheet, origin);
         ctx->PushState();
         ctx->ClipRect(Rect2Dd(ownLeft, ownTop, std::max(0, width - ownLeft), std::max(0, height - ownTop)));
+        for (const SpreadsheetPicture& picture : sheet.GetPictures()) {
+            const Rect2Di box = SpreadsheetChartBox(sheet, picture.anchor);
+            DrawSpreadsheetPicture(ctx, picture, Rect2Dd(ownLeft + box.x - pageOrigin.x, ownTop + box.y - pageOrigin.y,
+                                                         box.width, box.height));
+        }
         for (const SpreadsheetChart& chart : sheet.GetCharts()) {
             const Rect2Di box = SpreadsheetChartBox(sheet, chart.anchor);
             DrawSpreadsheetChart(ctx, chart, Rect2Dd(ownLeft + box.x - pageOrigin.x, ownTop + box.y - pageOrigin.y,

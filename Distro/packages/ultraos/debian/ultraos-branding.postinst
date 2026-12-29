@@ -1,0 +1,16 @@
+#!/bin/sh
+set -e
+
+if [ "$1" = configure ]; then
+    # The boot menu, where there is one (not in a container, nor while the
+    # live medium is built).
+    if [ -e /boot/grub/grub.cfg ] && command -v update-grub >/dev/null 2>&1; then
+        update-grub || true
+    fi
+    # The boot picture is inside the initramfs.
+    if command -v update-initramfs >/dev/null 2>&1 && [ -d /usr/share/plymouth/themes ]; then
+        update-initramfs -u || true
+    fi
+fi
+
+#DEBHELPER#

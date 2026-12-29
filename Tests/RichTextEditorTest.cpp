@@ -1080,6 +1080,110 @@ static void TestTableBorderStyle() {
     CHECK(ed.GetBlock(table).tableRows[0].cells[0].borderTop.style == RichBorderStyle::Solid);
 }
 
+// A Word table: a thick black frame round thin grey inner lines, its cells
+// padded at the sides only, the first column centred. Turning on its header
+// row changes none of that; a width, a colour or a padding chosen goes to
+// every line or cell, and leaves the other properties as they were.
+static void TestTableKeepsItsLines() {
+    std::cout << "\n--- Table keeps its own lines ---\n";
+
+    UCRichDocumentEditor ed(MakeDocument({"intro"}));
+    const int table = ed.InsertTable(2, 2);
+    RichDocBlock& block = ed.GetDocument()->blocks[static_cast<size_t>(table)];
+    block.tableBordersFromDocument = true;
+    RichBorder frame{1.5f, "#000000", RichBorderStyle::Solid};
+    RichBorder inner{0.5f, "#808080", RichBorderStyle::Solid};
+    for (size_t r = 0; r < 2; ++r) {
+        for (size_t c = 0; c < 2; ++c) {
+            RichTableCell& cell = block.tableRows[r].cells[c];
+            cell.borderTop = r == 0 ? frame : inner;
+            cell.borderBottom = r == 1 ? frame : inner;
+            cell.borderLeft = c == 0 ? frame : inner;
+            cell.borderRight = c == 1 ? frame : inner;
+            cell.paddingTopPt = cell.paddingBottomPt = 0.0f;
+            cell.paddingLeftPt = cell.paddingRightPt = 5.4f;
+            cell.verticalAlign = c == 0 ? RichVerticalAlign::Middle : RichVerticalAlign::Top;
+        }
+    }
+    const RichDocBlock before = ed.GetBlock(table);
+    ed.ClearUndoHistory();
+    auto sameLinesAndCells = [&](const RichDocBlock& a, const RichDocBlock& b) {
+        for (size_t r = 0; r < 2; ++r) {
+            for (size_t c = 0; c < 2; ++c) {
+                const RichTableCell& x = a.tableRows[r].cells[c];
+                const RichTableCell& y = b.tableRows[r].cells[c];
+                if (!(x.borderTop == y.borderTop && x.borderBottom == y.borderBottom && x.borderLeft == y.borderLeft &&
+                      x.borderRight == y.borderRight && x.paddingTopPt == y.paddingTopPt &&
+                      x.paddingLeftPt == y.paddingLeftPt && x.verticalAlign == y.verticalAlign)) return false;
+            }
+        }
+        return true;
+    };
+
+    RichTableProperties props;
+    CHECK(ed.GetTableProperties(table, props));
+    CHECK(props.borderWidthMixed && props.borderColorMixed && !props.borderStyleMixed);
+    CHECK(props.cellPaddingMixed && props.verticalAlignMixed);
+    CHECK(props.borderWidthPt == 1.5f);              // the first cell's top line
+
+    // The header row turned on: every line, padding and alignment as it was.
+    props.headerRow = true;
+    CHECK(ed.SetTableProperties(table, props));
+    CHECK(ed.GetBlock(table).tableRows[0].header);
+    CHECK(sameLinesAndCells(ed.GetBlock(table), before));
+
+    // A colour chosen: every line takes it, each keeps its width.
+    CHECK(ed.GetTableProperties(table, props));
+    props.borderColor = "#0000FF";
+    props.borderColorMixed = false;
+    CHECK(ed.SetTableProperties(table, props));
+    const RichTableCell& corner = ed.GetBlock(table).tableRows[0].cells[0];
+    const RichTableCell& middle = ed.GetBlock(table).tableRows[1].cells[1];
+    CHECK(corner.borderTop.color == "#0000FF" && middle.borderTop.color == "#0000FF");
+    CHECK(corner.borderTop.widthPt == 1.5f && middle.borderTop.widthPt == 0.5f);
+    CHECK(corner.paddingTopPt == 0.0f && corner.paddingLeftPt == 5.4f);
+
+    // A width chosen: every line that wide; the mixed flag off is the choice
+    // even when the width is the one read.
+    CHECK(ed.GetTableProperties(table, props));
+    CHECK(props.borderWidthMixed && !props.borderColorMixed);
+    props.borderWidthMixed = false;
+    CHECK(ed.SetTableProperties(table, props));
+    CHECK(ed.GetBlock(table).tableRows[1].cells[1].borderTop.widthPt == 1.5f);
+    CHECK(ed.GetTableProperties(table, props));
+    CHECK(!props.borderWidthMixed);
+
+    // A padding chosen: every side of every cell; the alignments untouched.
+    props.cellPaddingPt = 3.0f;
+    props.cellPaddingMixed = false;
+    CHECK(ed.SetTableProperties(table, props));
+    const RichTableCell& padded = ed.GetBlock(table).tableRows[0].cells[0];
+    CHECK(padded.paddingTopPt == 3.0f && padded.paddingRightPt == 3.0f);
+    CHECK(padded.verticalAlign == RichVerticalAlign::Middle &&
+          ed.GetBlock(table).tableRows[0].cells[1].verticalAlign == RichVerticalAlign::Top);
+
+    // Each change one undo step, back to the Word table as it came.
+    CHECK(ed.Undo());
+    CHECK(ed.Undo());
+    CHECK(ed.Undo());
+    CHECK(ed.Undo());
+    CHECK(sameLinesAndCells(ed.GetBlock(table), before) && !ed.GetBlock(table).tableRows[0].header);
+
+    // A line under the first row only: lines of the document's all the same,
+    // read from the one drawn (not "no lines" from the first cell's top).
+    UCRichDocumentEditor ruled(MakeDocument({"x"}));
+    const int ruledTable = ruled.InsertTable(2, 2);
+    RichDocBlock& ruledBlock = ruled.GetDocument()->blocks[static_cast<size_t>(ruledTable)];
+    ruledBlock.tableBordersFromDocument = true;
+    for (RichTableCell& cell : ruledBlock.tableRows[0].cells) cell.borderBottom = RichBorder{0.75f, "#336699", RichBorderStyle::Solid};
+    CHECK(ruled.GetTableProperties(ruledTable, props));
+    CHECK(props.borderWidthPt == 0.75f && props.borderColor == "#336699" && props.borderWidthMixed && !props.borderColorMixed);
+    props.headerRow = true;
+    CHECK(ruled.SetTableProperties(ruledTable, props));
+    CHECK(ruled.GetBlock(ruledTable).tableRows[0].cells[1].borderBottom.widthPt == 0.75f &&
+          !ruled.GetBlock(ruledTable).tableRows[1].cells[1].borderBottom.IsVisible());
+}
+
 static void TestTableRowsAndColumns() {
     std::cout << "\n--- Table rows and columns ---\n";
 
@@ -2503,6 +2607,7 @@ int main() {
     TestTableGrid();
     TestTableInsertion();
     TestTableBorderStyle();
+    TestTableKeepsItsLines();
     TestCellBorders();
     TestTableDesigns();
     TestTableColumnWidths();

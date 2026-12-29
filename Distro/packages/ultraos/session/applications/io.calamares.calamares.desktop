@@ -1,0 +1,8 @@
+# Gives the installer's window its name and icon in the ULTRA OS session; the
+# list of programs has ultraos-install.desktop.
+[Desktop Entry]
+Type=Application
+Name=ULTRA OS Installer
+Exec=ultraos-install
+Icon=distributor-logo
+NoDisplay=true

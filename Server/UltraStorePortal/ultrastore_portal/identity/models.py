@@ -43,7 +43,7 @@ SCOPES = {
     "offline_access": "To stay signed in while you are away",
     "recovery_keys": "To keep and remove the recovery keys of your applications",
     "cloud_storage": "To read, store and delete your files in the cloud storage",
-    "purchases": "To show what you bought and how far its parcels are",
+    "purchases": "To show what you bought, with its licences, and how far its parcels are",
     "affiliate": "To show what you earn as an affiliate and change your affiliate profile, with where you are paid",
 }
 LOOPBACK_HOSTS = {"127.0.0.1", "::1", "localhost"}

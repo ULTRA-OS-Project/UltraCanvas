@@ -331,6 +331,25 @@ or with no browser installed, nothing opens and the reason is in logcat
 (`UltraCanvas` tag). An address that starts with `-` or holds a control
 character is refused before it gets that far, as on every platform.
 
+### Opening the app's settings: `OpenAppSettings`
+
+After a second refusal Android shows no permission prompt any more.
+`OpenAppSettings` (`UltraCanvasUtils.h`) opens the app's own page in the
+phone's settings, where the permission can be given
+(`ACTION_APPLICATION_DETAILS_SETTINGS`). No answer comes: the person returns
+to the app.
+
+### Files from other apps: `SetOpenFilesHandler`
+
+An app whose manifest has intent filters for `ACTION_VIEW`, `ACTION_SEND` or
+`ACTION_SEND_MULTIPLE` is offered by other apps' *Open with* and *Share*.
+The activity copies what the intent names into the app cache, off the UI
+thread, as it does for a picked document, and the application gets the paths
+through `UltraCanvasApplicationBase::SetOpenFilesHandler` - those it was
+started with once it has a handler, later ones as they come (`onNewIntent`:
+the activity must be `singleTask` or `singleTop`).
+`Apps/QRreader/android/AndroidManifest.xml` is an example.
+
 ## Touch input
 
 Every finger is delivered as `TouchStart` / `TouchMove` / `TouchEnd`, carrying
@@ -556,6 +575,11 @@ cross-compiled sysroot.
   containers and codecs fail `Start()` with a message: the platform muxer
   writes MP4 and WebM, but Android has no Vorbis encoder and only newer
   releases an Opus one.
+- **Light and zoom.** `SetTorch` and `SetZoom` set the flash mode and the zoom
+  of the running session's request, for the preview and a recording. From
+  Android 11 on the zoom is the camera's ratio, which also takes a phone from
+  one lens to the next; before, the middle of the one sensor. Zooming out to
+  an ultra-wide lens (below 1.0) is not offered.
 - **Permissions.** The camera needs `android.permission.CAMERA` in the manifest
   (see `packaging/AndroidManifest.xml`) and at runtime:
   `UltraCanvasVideoDevices::RequestCameraPermission` shows the system prompt
@@ -577,7 +601,11 @@ Limits to know:
   microphone's timestamps come from different clocks on many devices, so they
   cannot be compared directly. Sync is therefore as good as the two streams'
   start latencies are equal, which is typically within a frame.
-- Like everything here, none of it has run on a device yet.
+- Playback, thumbnails and recording have not run on a device yet. The camera
+  has on the emulator: CI's `emulator-qrreader` job is refused it, is then
+  allowed it, gets the virtual camera's preview, upright and filling
+  QRreader's page, reads the poster on the wall of its room, and opens and
+  closes the camera six times more (Android 14, seen 2026-12-27).
 
 ## Diagnostics: seeing anything at all
 

@@ -98,6 +98,7 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.46.0 - GetSoundDuration: whether the sound on show was opened, and its length
 // Version: 1.45.0 - the Details panel's text and the note view stay dark under a light theme; the
 //                   picture surface takes a wheel event's measured travel (OnWheelTravel)
 // Version: 1.44.0 - right-click on the path bar: Open folder (in the file manager), Copy path
@@ -755,6 +756,9 @@ public:
     // or not a video or sound at all. For a host deciding whether it may
     // reopen the shown file - reopening restarts playback from the start.
     bool IsPlayingMedia() const;
+    // The length in seconds of the sound on show; 0 when what is shown is not
+    // a sound, or is one no decoder here could open.
+    double GetSoundDuration() const;
 
     UltraCanvasMediaSurface* GetSurface() const { return surface.get(); }
 

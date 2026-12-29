@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.19.2 - the worker leaves the identity alone while a sign-in is writing it (identitySettled_); the
+//                   owner's name is a SharedText
 // Version: 0.19.1 - an edit of a message that has not left yet waits for it: a copy of the edit goes to a device
 //                   once the message's own has (Pump), and a large file still being stored takes the new words
 //                   along (LeavesLater)
@@ -746,6 +748,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         finish(UltraIMResult::Error(UltraIMResultCode::PluginError, error));
         return;
     }
+    identitySettled_ = true;    // written, both keys: the worker may look at them
     StartCloudFiles();
     LoadOwnDevices();
     // The ID's list of devices: taken from a recovery that brought the ID
@@ -765,9 +768,10 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         Emit(event);
     }
     const std::string nameBefore = displayName_;
-    displayName_ = !credentials.displayName.empty() ? credentials.displayName : start_.Get("display_name");
-    if (displayName_.empty()) displayName_ = "ChatCube user";
-    start_.Set("display_name", displayName_);
+    std::string name = !credentials.displayName.empty() ? credentials.displayName : start_.Get("display_name");
+    if (name.empty()) name = "ChatCube user";
+    displayName_ = name;
+    start_.Set("display_name", name);
     // A link is between two devices: this one's address.
     links_.SetLocalUserId(DeviceAddress(identity_.userId, GetDeviceId()));
     calls_.SetLocalUserId(identity_.userId);
@@ -776,7 +780,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     TendSessions(NowMs());      // the local network's first hello has our prekeys
     // Running from a try before, when the relay was not reached: it stays as
     // it is, with its connections - unless it says another name.
-    const bool lanStays = lan_.IsRunning() && displayName_ == nameBefore;
+    const bool lanStays = lan_.IsRunning() && name == nameBefore;
     if (lanOn_ && !lanStays && !StartLan(error)) {
         // Without a relay that is the end of it; with one, the relay still works.
         if (relayUrl.empty()) {
@@ -1345,7 +1349,7 @@ UltraIMResult DirectProvider::StartAuthenticatorSetup(std::string& outOtpAuthUri
 // of the ID so two identities on one phone differ.
 std::string DirectProvider::AuthenticatorAccount() const {
     std::string account;
-    for (const char c : displayName_)
+    for (const char c : displayName_.Get())
         if (c != ':' && static_cast<unsigned char>(c) >= 0x20) account += c;
     account = Trimmed(account);
     return account + (account.empty() ? "" : " ") + ("(" + identity_.userId.substr(0, 8) + ")");
@@ -4216,7 +4220,7 @@ std::shared_ptr<RelayClient> DirectProvider::Relay() const {
 
 void DirectProvider::Pump() {
     std::shared_ptr<RelayClient> relay = Relay();
-    if (!identity_.IsKnown() || (!relay && !lan_.IsRunning())) return;
+    if (!identitySettled_ || (!relay && !lan_.IsRunning())) return;
     const int64_t now = NowMs();
     links_.ExpireStale(now, timings_.linkTimeoutMs);
     calls_.ExpireStale(now);

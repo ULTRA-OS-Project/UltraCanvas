@@ -1,14 +1,21 @@
 // Apps/UltraMail/engine/UltraMailFolderNames.cpp
+// Version: 0.5.0 - every text goes through Tr
+// Version: 0.4.0 - FoldersToDownload
 // Version: 0.3.0 - NewFolderName: a JMAP account's names are plain UTF-8
 // Version: 0.2.0 - NewFolderName / CanDeleteFolder
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailFolderNames.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <UltraNet/UltraNetMime.h>   // UltraNet_ImapUtf7Decode / Encode
 
+#include <algorithm>
 #include <cctype>
 #include <map>
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraMail {
 
@@ -96,13 +103,13 @@ std::vector<std::string> FolderLevels(const std::string& name, const std::string
 }
 
 std::string FolderDisplayName(const std::string& name, const std::string& delimiter) {
-    if (IsInbox(name)) return "Inbox";
+    if (IsInbox(name)) return Tr("Inbox");
     const std::vector<std::string> levels = FolderLevels(name, delimiter);
     return LevelName(levels.empty() ? name : levels.back());
 }
 
 std::string FolderDisplayPath(const std::string& name, const std::string& delimiter) {
-    if (IsInbox(name)) return "Inbox";
+    if (IsInbox(name)) return Tr("Inbox");
     std::vector<std::string> levels = FolderLevels(name, delimiter);
     if (levels.size() > 1 && IsInbox(levels.front())) levels.erase(levels.begin());
     std::string path;
@@ -118,7 +125,7 @@ std::string NewFolderName(const std::string& typed, const std::string& parent,
                           MailProtocol protocol) {
     error.clear();
     const std::string name = Trimmed(typed);
-    if (name.empty()) { error = "Type a name for the folder."; return std::string(); }
+    if (name.empty()) { error = Tr("Type a name for the folder."); return std::string(); }
 
     const Folder* parentFolder = nullptr;
     if (!parent.empty() && !IsInbox(parent))
@@ -127,16 +134,16 @@ std::string NewFolderName(const std::string& typed, const std::string& parent,
     const std::string delimiter = parentFolder ? FolderDelimiter(*parentFolder, accountFolders)
                                                : AccountFolderDelimiter(accountFolders);
     if (!delimiter.empty() && name.find(delimiter) != std::string::npos) {
-        error = "A folder name cannot contain \"" + delimiter + "\" on this server.";
+        error = TrF("A folder name cannot contain \"{0}\" on this server.", delimiter);
         return std::string();
     }
     for (unsigned char c : name) {
         if (c == '*' || c == '%') {
-            error = "A folder name cannot contain * or %.";
+            error = Tr("A folder name cannot contain * or %.");
             return std::string();
         }
         if (c < 0x20 || c == 0x7F) {
-            error = "A folder name cannot contain control characters.";
+            error = Tr("A folder name cannot contain control characters.");
             return std::string();
         }
     }
@@ -152,7 +159,7 @@ std::string NewFolderName(const std::string& typed, const std::string& parent,
     bool taken = IsInbox(full);
     for (const auto& f : accountFolders) taken = taken || SameNameNoCase(f.name, full);
     if (taken) {
-        error = "There is already a folder named \"" + name + "\" here.";
+        error = TrF("There is already a folder named \"{0}\" here.", name);
         return std::string();
     }
     return full;
@@ -160,21 +167,42 @@ std::string NewFolderName(const std::string& typed, const std::string& parent,
 
 bool CanDeleteFolder(const Folder& folder, const std::vector<Folder>& accountFolders,
                      std::string* error) {
-    auto refuse = [&](const char* why) {
+    auto refuse = [&](const std::string& why) {
         if (error) *error = why;
         return false;
     };
     if (folder.name.empty() || IsInbox(folder.name))
-        return refuse("The inbox cannot be deleted.");
+        return refuse(Tr("The inbox cannot be deleted."));
     if (folder.role != FolderRole::Normal)
-        return refuse("This folder has a role (Sent, Drafts, Trash, Junk or Archive) "
-                      "and cannot be deleted here.");
+        return refuse(Tr("This folder has a role (Sent, Drafts, Trash, Junk or Archive) "
+                         "and cannot be deleted here."));
     const std::string below = folder.name + FolderDelimiter(folder, accountFolders);
     for (const auto& f : accountFolders)
         if (f.name.size() > below.size() && f.name.compare(0, below.size(), below) == 0)
-            return refuse("Delete the folders inside it first.");
+            return refuse(Tr("Delete the folders inside it first."));
     if (error) error->clear();
     return true;
+}
+
+std::vector<std::string> FoldersToDownload(const std::vector<Folder>& accountFolders) {
+    auto rank = [](const Folder& f) {
+        switch (f.role) {
+            case FolderRole::Sent:   return 0;
+            case FolderRole::Drafts: return 1;
+            case FolderRole::Trash:  return 3;
+            case FolderRole::Junk:   return 4;
+            case FolderRole::All:    return 5;
+            default:                 return 2;
+        }
+    };
+    std::vector<Folder> wanted;
+    for (const Folder& f : accountFolders)
+        if (f.selectable && f.role != FolderRole::Inbox && f.name != "INBOX") wanted.push_back(f);
+    std::stable_sort(wanted.begin(), wanted.end(),
+                     [&](const Folder& a, const Folder& b) { return rank(a) < rank(b); });
+    std::vector<std::string> names;
+    for (const Folder& f : wanted) names.push_back(f.name);
+    return names;
 }
 
 } // namespace UltraMail
