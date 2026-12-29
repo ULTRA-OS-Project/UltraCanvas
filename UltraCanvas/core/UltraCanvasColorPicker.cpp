@@ -1,5 +1,6 @@
 // core/UltraCanvasColorPicker.cpp
 // Implementation of the comprehensive colour picker widget.
+// Version: 1.12.0 - no transparent tile while the alpha channel is hidden (SetShowAlpha(false))
 // Version: 1.11.0 - the design names, the Channels line and the tooltips in the person's language (Tr)
 // Version: 1.10.0 - SetSurfacePreview: a palette swatch hovered floods the surface
 // Version: 1.9.0 - SetShowBackgroundColor: a foreground-only picker
@@ -14,7 +15,7 @@
 // Version: 1.5.1 - the SV / hue x lightness marker is grabbed where it
 //                  overhangs the area; every drag captures the mouse
 // Version: 1.5.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasColorPicker.h"
@@ -694,10 +695,12 @@ namespace UltraCanvas {
 
         // Transparent tile in the free bottom-left corner (below the
         // foreground swatch, left of the background swatch), bottom-aligned
-        // with the background swatch.
+        // with the background swatch. Without the alpha channel the picker
+        // is of opaque colours and has no tile.
         const float transSize = swatch * 0.38f;
-        transparentRect = Rect2Df(x0, swatchTop + pairSpan - transSize,
-                                  transSize, transSize);
+        transparentRect = showAlpha ? Rect2Df(x0, swatchTop + pairSpan - transSize,
+                                              transSize, transSize)
+                                    : Rect2Df();
 
         // Eyedropper (screen colour picker) sits just right of the background
         // swatch, bottom-aligned with it, as tall as the text fields (the hex
@@ -1210,11 +1213,13 @@ namespace UltraCanvas {
         ctx->SetStrokeWidth(1.0);
 
         // Transparent tile: a plain checkerboard.
-        DrawCheckerboard(ctx, transparentRect, std::max(2.0f, transparentRect.width / 3.0f));
-        ctx->SetStrokePaint(style.borderColor);
-        ctx->SetStrokeWidth(1.0);
-        ctx->DrawRectangle(Rect2Dd(transparentRect.x, transparentRect.y,
-                                   transparentRect.width, transparentRect.height));
+        if (showAlpha) {
+            DrawCheckerboard(ctx, transparentRect, std::max(2.0f, transparentRect.width / 3.0f));
+            ctx->SetStrokePaint(style.borderColor);
+            ctx->SetStrokeWidth(1.0);
+            ctx->DrawRectangle(Rect2Dd(transparentRect.x, transparentRect.y,
+                                       transparentRect.width, transparentRect.height));
+        }
         if (!showBackground) return;
 
         // Swap symbol: bent double-headed arrow in the corner between the two
@@ -1662,7 +1667,7 @@ namespace UltraCanvas {
                 Changed(false);
                 return true;
             }
-            if (transparentRect.Contains(p)) {
+            if (showAlpha && transparentRect.Contains(p)) {
                 // Left/Select: foreground transparent; right/Adjust: background.
                 // The colour is kept, only its alpha goes to 0, so raising the
                 // alpha again brings the colour back.
@@ -1846,7 +1851,7 @@ namespace UltraCanvas {
         }
 
         // Transparent tile.
-        if (text.empty() && showColorWheel && over(transparentRect)) {
+        if (text.empty() && showColorWheel && showAlpha && over(transparentRect)) {
             text = showBackground
                    ? Tr("Transparent: click for the foreground, right-click for the background")
                    : Tr("Transparent");

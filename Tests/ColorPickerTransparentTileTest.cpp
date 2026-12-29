@@ -4,7 +4,9 @@
 // click makes the foreground transparent, a right (Adjust) click the
 // background; only the alpha goes to 0, the colour is kept. A
 // foreground-only picker (SetShowBackgroundColor(false)) has the tile too,
-// and both buttons make its one colour transparent.
+// and both buttons make its one colour transparent. A picker without the
+// alpha channel (SetShowAlpha(false)) has no tile: nothing is drawn there and
+// a click there changes nothing.
 //
 // The tile's geometry is not public, so the test finds it: it probes the
 // left edge of the picker for the point a left click turns the foreground
@@ -17,8 +19,8 @@
 // Every event goes through the application's own dispatch, as the backend
 // delivers it. Opens a real window, so it runs under Xvfb (xvfb-run -a) and
 // skips itself without a DISPLAY.
-// Version: 1.0.0
-// Last Modified: 2026-12-03
+// Version: 1.1.0 - no tile while the alpha channel is hidden
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
@@ -206,6 +208,44 @@ int main() {
     TEST("foreground-only: right click makes the foreground transparent",
          picker->GetForegroundColor().a == 0 && SameRgb(picker->GetForegroundColor(), heldFg));
     TEST("foreground-only: background untouched", picker->GetBackgroundColor() == heldBg);
+
+    // ----- No alpha channel: no tile, drawn or clicked -----
+    // Whether the tile's place shows more than the one surface colour.
+    auto tileDrawn = [&]() {
+        DisplayTest::Frame(window, {picker});
+        const int cx = static_cast<int>(std::lround(PickerX + tileX));
+        const int cy = static_cast<int>(std::lround(PickerY + tileY));
+        Color first = Colors::Black;
+        window->GetPixelColor(cx - 3, cy - 3, first);
+        for (int dy = -3; dy <= 3; ++dy) {
+            for (int dx = -3; dx <= 3; ++dx) {
+                Color px = Colors::Black;
+                window->GetPixelColor(cx + dx, cy + dy, px);
+                if (!SameRgb(px, first)) return true;
+            }
+        }
+        return false;
+    };
+    for (const bool pair : {false, true}) {
+        const std::string which = pair ? "swatch pair" : "foreground-only";
+        picker->SetShowBackgroundColor(pair);
+        picker->SetShowAlpha(true);
+        reset();
+        TEST(which + ", alpha shown: the tile is drawn", tileDrawn());
+        picker->SetShowAlpha(false);
+        reset();
+        TEST(which + ", alpha hidden: no tile is drawn", !tileDrawn());
+        click(tileX, tileY, UCMouseButton::Left);
+        click(tileX, tileY, UCMouseButton::Right);
+        TEST(which + ", alpha hidden: a click where it was changes neither colour",
+             picker->GetForegroundColor() == heldFg && picker->GetBackgroundColor() == heldBg);
+        TEST(which + ", alpha hidden: ... and reports none", fgReports == 0 && bgReports == 0);
+    }
+    picker->SetShowAlpha(true);
+    DisplayTest::Frame(window, {picker});
+    reset();
+    click(tileX, tileY, UCMouseButton::Left);
+    TEST("alpha shown again: the tile is back", picker->GetForegroundColor().a == 0);
 
     std::cerr << "========================================" << std::endl;
     std::cerr << "Tests: " << testCount << ", failed: " << failCount << std::endl;

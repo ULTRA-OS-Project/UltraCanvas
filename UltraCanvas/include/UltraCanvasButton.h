@@ -1,5 +1,7 @@
 // include/UltraCanvasButton.h
 // Interactive button component with styling options
+// Version: 2.18.1 - PrimaryStyle / DangerStyle / SuccessStyle under a dark theme: a disabled button is the
+//                  panel with faint ink, not a near-white block louder than the active one
 // Version: 2.18.0 - SetFocusOnClick: a button the Tab key still reaches, but that a click leaves the
 //                  keyboard where it was (a file manager's toolbar, whose list keeps Ctrl+V)
 // Version: 2.17.0 - SetToggleOnRelease: a toggle that changes when the press ends over it, not
@@ -24,7 +26,7 @@
 // Version: 2.7.1 - GetIconWidth / GetIconHeight
 // Version: 2.7.0 - onDoubleClick
 // Version: 2.6.0
-// Last Modified: 2026-12-13
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -604,6 +606,18 @@ namespace UltraCanvas {
             return ButtonStyle();
         }
 
+        // The stock colours a preset with a coloured face keeps are a light
+        // window's: its disabled face, a light grey, is the loudest thing on a
+        // dark one. There the disabled state and the frame are the theme's, as
+        // FromTheme has them.
+        inline void FitDarkTheme(ButtonStyle& style) {
+            const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+            if (!theme.dark) return;
+            style.disabledColor = theme.roles.panel;
+            style.disabledTextColor = theme.roles.inkFaint;
+            style.borderColor = theme.roles.lineStrong;
+        }
+
         inline ButtonStyle PrimaryStyle() {
             // the accent of the theme in force, the text that reads on it
             const ThemeRoles& r = UltraCanvasTheme::Current().roles;
@@ -616,6 +630,7 @@ namespace UltraCanvas {
             style.hoverTextColor = r.onAccent;
             style.pressedTextColor = r.onAccent;
             style.fontWeight = FontWeight::Normal;
+            FitDarkTheme(style);
             return style;
         }
 
@@ -636,6 +651,7 @@ namespace UltraCanvas {
             style.normalTextColor = Colors::White;
             style.hoverTextColor = Colors::White;
             style.pressedTextColor = Colors::White;
+            FitDarkTheme(style);
             return style;
         }
 
@@ -647,6 +663,7 @@ namespace UltraCanvas {
             style.normalTextColor = Colors::White;
             style.hoverTextColor = Colors::White;
             style.pressedTextColor = Colors::White;
+            FitDarkTheme(style);
             return style;
         }
 

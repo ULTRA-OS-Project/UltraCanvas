@@ -10,6 +10,8 @@
 // background (right/Adjust mouse) colour — the button used on the icon selects
 // the target swatch, which live-previews the pixel under the pointer as the
 // mouse moves.
+// Version: 1.15.0 - no transparent tile while the alpha channel is hidden (SetShowAlpha(false)):
+//                  a picker of opaque colours does not offer a transparent one
 // Version: 1.14.0 - SetSaveSpace: on the colour circle (Ring) design the swatch / hex
 //                  block under the circle rises into the circle's free bottom
 //                  corners, a margin clear of the ring; the hex field takes the
@@ -41,7 +43,7 @@
 // Version: 1.5.1 - the SV / hue x lightness marker is grabbed where it
 //                  overhangs the area; every drag captures the mouse
 // Version: 1.5.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -389,6 +391,8 @@ namespace UltraCanvas {
         void SetShowColorWheel(bool show);
         bool GetShowColorWheel() const { return showColorWheel; }
 
+        // The alpha channel: its slider row, the slider design's transparency
+        // bar and the transparent tile. Off for a picker of opaque colours.
         void SetShowAlpha(bool show);
         bool GetShowAlpha() const { return showAlpha; }
 
@@ -616,7 +620,8 @@ namespace UltraCanvas {
         Rect2Df previousSwatchRect;
         Rect2Df swapArrowRect;
         // Transparent tile, bottom-left between the foreground and background
-        // swatches: a click sets that swatch's alpha to 0.
+        // swatches: a click sets that swatch's alpha to 0. Empty while the
+        // alpha channel is hidden.
         Rect2Df transparentRect;
         Rect2Df screenPickRect;     // eyedropper (screen colour picker) button
         Rect2Df modeButtonRect;     // dropdown selector (Dropdown mode only)
