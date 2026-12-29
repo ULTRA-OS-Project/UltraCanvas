@@ -4005,7 +4005,8 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 `UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`;
 `UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
 microphone, speaker and camera an application chose: what a Start call
-opens when it names none, moved during a call too).
+opens when it names none - by id, then by name - moved during a call too,
+with what became of each answered).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
 `UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),
@@ -15977,6 +15978,10 @@ The configure log says which routes there are — `Audio codec: AAC/M4A decode
   mode); `AudioLiveFrame` is the block both pass around. A call stack or a
   codec can use them without a device, and `Tests/AudioStreamingTest.cpp`
   does.
+- A device delivers from a thread of its own, and may do so before the
+  recorder's `Start` has returned: set `onLiveFrame` and the other callbacks
+  before `Start`, as they may be called at once
+  (`Tests/AudioRecorderStartTest.cpp`).
 - Decoders/encoders beyond miniaudio's built-ins live in
   `libspecific/Audio/AudioCodecsExtra.cpp`, compile-gated on the
   `ULTRACANVAS_HAS_*` defines set by CMake codec detection. The backend
@@ -126493,7 +126498,7 @@ card and no camera (a CI runner, a container), takes about eight seconds:
 
 ```
 Lifecycle  [8 working / 8 probed]
-  UltraRtc_GetVersion                    WORKING          "0.3.0"
+  UltraRtc_GetVersion                    WORKING          "0.4.0"
   UltraRtc_SetPreferredDevices           WORKING          the microphone, speaker and camera chosen are kept; no call was running to move
   UltraRtc_GetCapabilities               WORKING          libdatachannel 0.24.6; data channels yes, audio yes, video yes
   UltraRtc_Shutdown                      WORKING          closes the open peers and refuses new ones; the engine starts again afterwards
@@ -126646,7 +126651,7 @@ engine choice and phases: [`Docs/Research/ChatCubeDirectPlan.md`](../../Research
 ## What this build can do
 
 ```cpp
-std::string version = UltraRtc_GetVersion();        // the API's version, "0.3.0"; engine or not
+std::string version = UltraRtc_GetVersion();        // the API's version, "0.4.0"; engine or not
 UltraRtcCapabilities caps = UltraRtc_GetCapabilities();
 if (!caps.available) { /* no engine in this build: every call answers Unsupported */ }
 // caps.engine "libdatachannel 0.24.6"; caps.dataChannels, caps.audio (Opus), caps.video (VP8)
@@ -126730,14 +126735,35 @@ UltraRtcDevices devices;                       // "" = the system's default
 devices.microphone = "in:alsa_input.usb-headset";     // ids as UltraCanvasAudioDevices lists them
 devices.speaker    = "out:alsa_output.usb-headset";
 devices.camera     = "/dev/video2";                   // as UltraCanvasVideoDevices::ListCameras
-UltraRtc_SetPreferredDevices(devices);
+devices.microphoneName = "USB headset";        // the names they are listed with (may stay empty)
+devices.speakerName    = "USB headset";
+devices.cameraName     = "Webcam";
+UltraRtcDevicesMoved moved = UltraRtc_SetPreferredDevices(devices);
+if (moved.microphone == UltraRtcDeviceMove::Lost) { /* a call goes on, and nobody hears us */ }
 ```
 
-A Start call with `deviceId` `""` opens the preferred device, and the
-system's default where none is preferred or the preferred one will not open
-(unplugged since it was chosen). A microphone, playback or camera that was
-started with `""` is closed and opened on the new choice when it changes, so
-a call in progress moves with it. `UltraRtc_GetPreferredDevices` reads the
+A Start call with `deviceId` `""` opens the preferred device - the one with
+that id, else the one with that name: the system may have given it another id
+since (ALSA numbers its sound cards, and Linux its cameras, as they come) -
+and the system's default where none is preferred or the preferred one will not
+open (unplugged since it was chosen). A microphone, playback or camera that
+was started with `""` is closed and opened on the new choice when it changes,
+so a call in progress moves with it. That holds until it is stopped: also for
+one whose Start call failed, or that found no device at an earlier choice -
+setting the same choice again tries just these, and a device that went silent
+when it was unplugged (plugged in by now).
+`UltraRtc_SetPreferredDevices` answers what became of each kind of device in
+use:
+
+| `UltraRtcDeviceMove` | |
+|---|---|
+| `NotInUse` | no track wanted one, or the one in use is the choice already |
+| `Moved` | the chosen device is in use |
+| `FellBack` | it would not open: the system's default is in use |
+| `Kept` | neither opened: the one before goes on |
+| `Lost` | nothing opened: the track is without one, until a later call finds one |
+
+It waits for the devices it opens. `UltraRtc_GetPreferredDevices` reads the
 choice back; it is kept before `UltraRtc_Initialize`, across
 `UltraRtc_Shutdown` and in a build without an engine. A `deviceId` given
 outright is opened as given, and fails when it is not there.
