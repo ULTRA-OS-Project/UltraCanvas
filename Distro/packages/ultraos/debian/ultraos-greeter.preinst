@@ -1,0 +1,12 @@
+#!/bin/sh
+# The compositor alone is no desktop: its own entry leaves the list of
+# sessions as long as this sign-in screen is installed.
+set -e
+
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+    dpkg-divert --package ultraos-greeter --rename \
+        --divert /usr/share/wayland-sessions/labwc.desktop.disabled \
+        --add /usr/share/wayland-sessions/labwc.desktop >/dev/null
+fi
+
+#DEBHELPER#

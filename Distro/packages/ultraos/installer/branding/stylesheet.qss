@@ -1,0 +1,5 @@
+/* What branding.desc has no colours for: the buttons under the list of steps
+   are drawn in the page's dark text, on a dark ground. */
+#aboutButton, #debugButton {
+    color: #c8c9cc;
+}

@@ -1,0 +1,160 @@
+# ULTRA OS, the Linux distribution (Distro/README.md).
+#
+# On a pull request or a push to main that changes what the distribution is
+# made of: the names it uses are checked against the rest of the repository
+# (check-distro.py, seconds), and the packages that hold configuration are
+# built on Debian and put into a repository signed with a throwaway key, which
+# apt then reads (minutes).
+#
+# The suite's packages, the session's test and the installer image take hours,
+# so they run only when asked for: "Run workflow", or the label distro:image
+# on a pull request. (Not "ci:...": the Build workflow starts for every label
+# that begins so.) The image starts in a virtual machine - UEFI with Secure
+# Boot, and BIOS - and is an artifact of the run for a week.
+name: ULTRA OS distribution
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'Distro/**'
+      - 'Docs/UltraOSDistro/**'
+      - 'Apps/*/*.desktop'
+      - 'package-linux.sh'
+      - '.github/workflows/distro.yml'
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths:
+      - 'Distro/**'
+      - 'Docs/UltraOSDistro/**'
+      - 'Apps/*/*.desktop'
+      - 'package-linux.sh'
+      - '.github/workflows/distro.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Another label being added must not cancel a run.
+  group: distro-${{ github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'distro:image' && '-other-label' || '' }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: names and scripts
+    if: github.event.action != 'labeled' || github.event.label.name == 'distro:image'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the names the packaging uses
+        run: python3 Distro/tests/check-distro.py
+      - name: Check the shell scripts
+        run: |
+          grep -rlE '^#!/bin/(ba)?sh' Distro | xargs shellcheck -x --severity=warning
+
+  # The jobs below work in a bare Debian 13: Distro/scripts/ci-job.sh takes its
+  # image from the first registry that answers and does the work there. No job
+  # `container:` - that hangs on one registry (AGENTS.md, "Downloads in CI
+  # retry"). The script runs the same way on any computer with Docker.
+  system-packages:
+    name: configuration packages, repository
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build, make a repository and read it with apt
+        run: Distro/scripts/ci-job.sh system
+      - uses: actions/upload-artifact@v6
+        with:
+          name: system-packages
+          path: dist/distro/packages/*.deb
+          retention-days: 7
+
+  suite-packages:
+    name: UltraCanvas and the programs
+    needs: check
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'distro:image'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+      - uses: actions/cache/restore@v5
+        id: ccache
+        with:
+          path: .ccache
+          key: ccache-distro-trixie-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-distro-trixie-
+      - name: Build
+        run: Distro/scripts/ci-job.sh suite
+      # On main only, as every workflow here: a pull request's cache is no use
+      # to another one, and the repository's 10 GB are for all of them.
+      # Also after a build that ran out of time: the next one goes on from it.
+      - uses: actions/cache/save@v5
+        if: always() && github.ref == 'refs/heads/main' && steps.ccache.outcome == 'success'
+        with:
+          path: .ccache
+          key: ${{ steps.ccache.outputs.cache-primary-key }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: suite-packages
+          path: dist/distro/packages/*.deb
+          retention-days: 7
+
+  session:
+    name: the session, without a screen
+    needs: [system-packages, suite-packages]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: '*-packages'
+          merge-multiple: true
+          path: dist/distro/packages
+      - name: Test
+        run: Distro/scripts/ci-job.sh session
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: session-pictures
+          path: pictures
+          retention-days: 7
+
+  image:
+    name: the installer image
+    needs: [system-packages, suite-packages]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: '*-packages'
+          merge-multiple: true
+          path: dist/distro/packages
+      - name: Build the image
+        id: image
+        run: Distro/scripts/ci-job.sh image
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ultraos-image
+          path: dist/distro/image/*
+          compression-level: 0
+          retention-days: 7
+      - name: Start it with UEFI and Secure Boot
+        run: Distro/scripts/ci-job.sh boot secure-boot try
+      - name: Start it with BIOS, into the installer
+        if: "!cancelled() && steps.image.outcome == 'success'"
+        run: Distro/scripts/ci-job.sh boot bios install
+      - uses: actions/upload-artifact@v6
+        if: always() && steps.image.outcome == 'success'
+        with:
+          name: boot-pictures
+          path: pictures
+          retention-days: 7

@@ -44,6 +44,7 @@
 #   UOSLOCALISATION_VERSION    (Docs/UOSLocalisation/CHANGELOG.md)
 #   ULTRAOFFICE_VERSION        (Docs/UltraOffice/CHANGELOG.md)
 #   ULTRAWIN_VERSION           (Docs/Modules/UltraWin/CHANGELOG.md)
+#   ULTRAOSDISTRO_VERSION      (Docs/UltraOSDistro/CHANGELOG.md)
 #
 # Each of those also gets _VERSION_DATE (the date on the same changelog line —
 # when that release shipped, not when the build ran) and _DOT4 / _COMMA4
@@ -170,6 +171,9 @@ _ultracanvas_declare_product(ULTRAPRESS          "Docs/UltraPress/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAPAINT          "Docs/UltraPaint/CHANGELOG.md")
 _ultracanvas_declare_product(ARTCREATOR         "Docs/ArtCreator/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAWIN            "Docs/Modules/UltraWin/CHANGELOG.md")
+# The Linux distribution (Distro/): nothing compiled reads it - its scripts
+# take the version from the same first line.
+_ultracanvas_declare_product(ULTRAOSDISTRO       "Docs/UltraOSDistro/CHANGELOG.md")
 
 # Re-run the configure step when a changelog gains a new entry, so an
 # already-configured build tree picks the new version up instead of baking in

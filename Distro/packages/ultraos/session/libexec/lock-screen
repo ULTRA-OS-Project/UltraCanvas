@@ -1,0 +1,8 @@
+#!/bin/sh
+# Locks the screen: swaylock with ULTRA OS's look. Returns once it is locked.
+# One locker at a time: a second lock while locked does nothing.
+set -u
+pgrep -u "$(id -u)" -x swaylock >/dev/null 2>&1 && exit 0
+config="${XDG_CONFIG_HOME:-$HOME/.config}/swaylock/config"
+[ -r "$config" ] || config=/etc/xdg/ultraos/swaylock.conf
+exec swaylock --daemonize --config "$config"

@@ -1,12 +1,14 @@
 // Apps/ChatCube/ui/ChatCubeSounds.cpp
 // The sounds ChatCube makes (ChatCubeSounds.h): what each is made of, and
 // the thread that plays them.
+// Version: 0.2.0 - a device whose id changed since it was chosen is found by its name, before the default
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSounds.h"
 
+#include "UltraCanvasAudioDevices.h"
 #include "UltraCanvasAudioPlayer.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -80,6 +82,14 @@ std::chrono::milliseconds Gap(SoundEvent event) {
         default: break;
     }
     return std::chrono::milliseconds(0);
+}
+
+// The id of the output device listed with this name now, "" when there is none.
+std::string OutputNamed(const std::string& name) {
+    if (name.empty()) return std::string();
+    for (const AudioDeviceInfo& device : UltraCanvasAudioDevices::ListOutputDevices())
+        if (device.name == name) return device.id;
+    return std::string();
 }
 
 } // namespace
@@ -176,8 +186,10 @@ void Sounds::Post(Command command) {
         if (command.kind != Command::Kind::Play && command.kind != Command::Kind::Preview) return;
         thread_ = std::thread([this]() { Loop(); });
     }
-    if (!command.ownDevice && (command.kind == Command::Kind::Play || command.kind == Command::Kind::Preview))
+    if (!command.ownDevice && (command.kind == Command::Kind::Play || command.kind == Command::Kind::Preview)) {
         command.device = device_;
+        command.deviceName = deviceName_;
+    }
     commands_.push_back(std::move(command));
     wake_.notify_one();
 }
@@ -193,9 +205,10 @@ void Sounds::SetChoices(const SoundChoices& choices) {
     Post(std::move(command));
 }
 
-void Sounds::SetOutputDevice(const std::string& deviceId) {
+void Sounds::SetOutputDevice(const std::string& deviceId, const std::string& deviceName) {
     {
         std::lock_guard<std::mutex> lock(mutex_);
+        deviceName_ = deviceName;
         if (device_ == deviceId) return;
         device_ = deviceId;
     }
@@ -244,12 +257,14 @@ void Sounds::Preview(SoundEvent event, const SoundChoice& choice) {
     Post(std::move(command));
 }
 
-void Sounds::Preview(SoundEvent event, const SoundChoice& choice, const std::string& deviceId) {
+void Sounds::Preview(SoundEvent event, const SoundChoice& choice, const std::string& deviceId,
+                     const std::string& deviceName) {
     Command command;
     command.kind = Command::Kind::Preview;
     command.event = event;
     command.choice = choice;
     command.device = deviceId;
+    command.deviceName = deviceName;
     command.ownDevice = true;
     Post(std::move(command));
 }
@@ -289,21 +304,28 @@ bool Sounds::StartFile(Loaded& slot, const std::string& path, const std::string&
     return false;
 }
 
-void Sounds::Start(Loaded& slot, SoundEvent event, const SoundChoice& choice, const std::string& device, bool repeat) {
+void Sounds::Start(Loaded& slot, const Command& command, bool repeat) {
+    const SoundChoice& choice = command.choice;
     if (choice.kind == SoundChoice::Kind::Silent) {
         if (slot.player) slot.player->Stop();
         return;
     }
-    // The person's file, then ChatCube's own sound; on the chosen device,
+    // The person's file, then ChatCube's own sound; on the chosen device - by
+    // its id, then by its name, looked up only when the id opens nothing -
     // then on the system's default.
     std::vector<std::string> paths;
     if (choice.kind == SoundChoice::Kind::File && !choice.file.empty()) paths.push_back(choice.file);
-    paths.push_back(BuiltInPath(event));
-    std::vector<std::string> devices = {device};
-    if (!device.empty()) devices.emplace_back();
-    for (const std::string& path : paths)
-        for (const std::string& on : devices)
-            if (StartFile(slot, path, on, repeat)) return;
+    paths.push_back(BuiltInPath(command.event));
+    std::string named;
+    bool looked = false;
+    for (const std::string& path : paths) {
+        if (StartFile(slot, path, command.device, repeat)) return;
+        if (command.device.empty()) continue;
+        if (!looked) named = OutputNamed(command.deviceName);
+        looked = true;
+        if (!named.empty() && named != command.device && StartFile(slot, path, named, repeat)) return;
+        if (StartFile(slot, path, std::string(), repeat)) return;
+    }
 }
 
 void Sounds::Loop() {
@@ -316,11 +338,10 @@ void Sounds::Loop() {
         lock.unlock();
         switch (command.kind) {
             case Command::Kind::Play:
-                Start(players_[command.event], command.event, command.choice, command.device,
-                      SoundRepeats(command.event));
+                Start(players_[command.event], command, SoundRepeats(command.event));
                 break;
             case Command::Kind::Preview:
-                Start(preview_, command.event, command.choice, command.device, false);
+                Start(preview_, command, false);
                 break;
             case Command::Kind::Stop: {
                 auto it = players_.find(command.event);

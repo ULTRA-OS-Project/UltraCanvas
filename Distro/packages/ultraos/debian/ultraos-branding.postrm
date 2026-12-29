@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+
+restore() {
+    if [ -e "$1.debian" ]; then
+        mv -f "$1.debian" "$1"
+    fi
+    dpkg-divert --package ultraos-branding --no-rename --divert "$1.debian" --remove "$1" >/dev/null
+}
+
+if [ "$1" = remove ] || [ "$1" = abort-install ] || [ "$1" = disappear ]; then
+    restore /usr/lib/os-release
+    restore /etc/issue
+    restore /usr/share/plymouth/plymouthd.defaults
+fi
+
+#DEBHELPER#

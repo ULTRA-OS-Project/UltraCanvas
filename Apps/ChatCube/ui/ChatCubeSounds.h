@@ -4,7 +4,7 @@
 // ended, a message came, a message went out.
 //
 //   sounds.SetChoices(settings.sounds);          // which sound for which event
-//   sounds.SetOutputDevice(deviceId);            // "" = the system's default
+//   sounds.SetOutputDevice(deviceId, name);      // "" = the system's default
 //   sounds.Play(SoundEvent::Ring);               // returns at once
 //   sounds.Stop(SoundEvent::Ring);               // answered, declined, given up
 //
@@ -19,8 +19,9 @@
 // opening the device the first time, and starting and stopping it, waits for
 // the system's sound server, and the window must not wait with it.
 //
+// Version: 0.2.0 - SetOutputDevice and Preview take the device's name too: it is found by that once its id changed
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -92,9 +93,10 @@ public:
 
     // Which sound each event has. A change ends whatever is playing.
     void SetChoices(const SoundChoices& choices);
-    // The device the sounds play on ("" = the system's default; one that
-    // will not open gives way to the default).
-    void SetOutputDevice(const std::string& deviceId);
+    // The device the sounds play on ("" = the system's default). One that is
+    // not there under its id is looked for by its name, as it is listed; one
+    // that will not open gives way to the default.
+    void SetOutputDevice(const std::string& deviceId, const std::string& deviceName = std::string());
 
     // Plays the event's sound from its start; a repeating one goes on until
     // Stop. Nothing for an event set to no sound, and nothing for a message
@@ -110,7 +112,8 @@ public:
     void Preview(SoundEvent event, const SoundChoice& choice);
     // The same on a device of the caller's choosing ("" = the system's
     // default) - the speaker's test.
-    void Preview(SoundEvent event, const SoundChoice& choice, const std::string& deviceId);
+    void Preview(SoundEvent event, const SoundChoice& choice, const std::string& deviceId,
+                 const std::string& deviceName = std::string());
 
 private:
     struct Command {
@@ -119,6 +122,7 @@ private:
         SoundEvent  event = SoundEvent::MessageIn;
         SoundChoice choice;             // Play, Preview: what to play
         std::string device;             // Play, Preview: where
+        std::string deviceName;         // and the name that device has
         bool        ownDevice = false;  // `device` is the caller's, not the one set for the sounds
     };
     // A sound loaded, and what it was loaded from.
@@ -130,16 +134,16 @@ private:
     void Post(Command command);
     void Loop();                        // the sounds' thread
     // On that thread:
-    void Start(Loaded& slot, SoundEvent event, const SoundChoice& choice, const std::string& device, bool repeat);
+    void Start(Loaded& slot, const Command& command, bool repeat);
     bool StartFile(Loaded& slot, const std::string& path, const std::string& device, bool repeat);
     std::string BuiltInPath(SoundEvent event);
 
     std::string cacheFolder_;
-    std::mutex mutex_;                  // commands_, choices_, device_, stop_
+    std::mutex mutex_;                  // commands_, choices_, device_, deviceName_, stop_
     std::condition_variable wake_;
     std::deque<Command> commands_;
     SoundChoices choices_;
-    std::string device_;
+    std::string device_, deviceName_;
     bool stop_ = false;
     std::thread thread_;                // started by the first sound
     std::map<SoundEvent, std::chrono::steady_clock::time_point> lastPlayed_;   // the caller's thread
