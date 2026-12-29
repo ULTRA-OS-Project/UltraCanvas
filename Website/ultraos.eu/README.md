@@ -75,11 +75,12 @@ sections of the homepage.
 1. **Imprint and privacy policy.** Both pages have to be written and linked in
    the footer, and the privacy policy beside the newsletter's checkbox. The
    imprint needs the register number and the managing director's name.
-2. **The education offer.** The page says that universities, schools and
-   students get ULTRA OS software free and apply by email from their school or
-   university address. To confirm: does it cover ULTRA OS and ULTRA OS Desktop
-   as well as the apps, what proof is asked for, may a university use it for
-   its administration, and who answers the applications?
+2. **The education offer.** Decided on 2026-12-29: universities, schools and
+   students get all ULTRA OS software free, ULTRA OS (€99) and ULTRA OS Desktop
+   (€49) included. The page says they apply by email from their school or
+   university address. Still to confirm: is that address proof enough, may a
+   university use the software for its administration, how does a free copy of
+   a paid app reach the applicant, and who answers the applications?
 3. **The release dates.** *About 12/2026* for ULTRA OS Desktop is the current
    site's date and is over now.
 4. **The services.** The site names tailored systems, OEM versions, programming,
