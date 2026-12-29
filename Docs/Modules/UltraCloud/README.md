@@ -249,6 +249,21 @@ an application that promises more encrypts them first and sends the key along
 with the word. A provider offers all this by implementing `IHandOverProvider`
 beside `ICloudProvider`; the ULTRA OS Cloud does.
 
+### A pass that says the account pays for a plan
+
+Another service of the same people may give something only to who pays, and
+know no accounts: ChatCube's relay texts the code that confirms a phone number
+only for a ChatCube ID whose owner pays for a plan, because every SMS is its
+operator's money. The storage's service knows who pays, and says it in a
+**pass** it signs for one subject - `CloudService::GetPlanPass(accountId,
+subject, pass)`, the subject being the ChatCube ID. The application carries
+the pass over (`UltraIM_ShowPlanPass`); it is good for minutes, so it is asked
+for when it is needed. `ResultCode::NotInPlan` when the account pays for
+nothing now (`StorageUsage::moreUrl` is where it can), `Unsupported` for a
+provider that signs none. A provider offers it by implementing
+`IPlanPassProvider` beside `ICloudProvider`; the ULTRA OS Cloud does (the
+portal's `POST /v1/chatcube/plan-pass`).
+
 ### Watching a transfer, and calling it off
 
 `SetThreadTransferProgress` hears, on the calling thread and several times a
@@ -600,7 +615,7 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | Header | Contents |
 |---|---|
 | `UltraCloudTypes.h` | `Result` / `ResultCode` (`RateLimited` for a throttled request, `StorageFull` for an upload the account has no room for, `NotInPlan` for what the account's plan does not include, `Cancelled` for a sign-in or a transfer called off; a failure carries `diagnostics` - the HTTP providers' status, reason, request ID and timing, and the transport's connection chain, which the FTP provider fills from `UltraNetResult::diagnostics`), `Account`, `Credentials` (password or token + refresh token + expiry, and the SFTP private key's path), `Entry`, `StorageUsage` (used, limit, unlimited, `FreeBytes`, `handOverBytes`), `ShareLinkOptions`, `ShareLink`, `ProviderCapabilities` |
-| `UltraCloudProvider.h` | `ICloudProvider` (Verify, List, MakeDirectory, Upload, Download, CreateShareLink, SignIn, RefreshCredentials, AccountInfo, and the optional Delete / Rename); `IStorageUsageProvider` (`GetUsage`); `IHandOverProvider` (`HandOver`, `TakeBack`, `FetchHandedOver`); `SetThreadTransferProgress`, `SetThreadCredentialRenewal`, `RenewThreadCredentials`; `RegisterProvider`, `GetProvider`, `ListProviders`, `RegisterBuiltInProviders`; `UltraCloudPluginHost`, `LoadProviderPlugins`, `Get/SetPluginDirectory`; `SetThreadSignInCancel`, `SignInCancelled` |
+| `UltraCloudProvider.h` | `ICloudProvider` (Verify, List, MakeDirectory, Upload, Download, CreateShareLink, SignIn, RefreshCredentials, AccountInfo, and the optional Delete / Rename); `IStorageUsageProvider` (`GetUsage`); `IHandOverProvider` (`HandOver`, `TakeBack`, `FetchHandedOver`); `IPlanPassProvider` (`GetPlanPass`); `SetThreadTransferProgress`, `SetThreadCredentialRenewal`, `RenewThreadCredentials`; `RegisterProvider`, `GetProvider`, `ListProviders`, `RegisterBuiltInProviders`; `UltraCloudPluginHost`, `LoadProviderPlugins`, `Get/SetPluginDirectory`; `SetThreadSignInCancel`, `SignInCancelled` |
 | `UltraCloudHttp.h` | `HttpFn`, `HttpProviderBase` (auth from credentials, every request logged, a throttled request sent again, HTTP → Result with the service's reason; `DownloadToFile` writes a download to disk as it arrives, never holding the file in memory, with no whole-transfer time limit and a half-written file removed; uploads send their bytes from the file as they go - `UltraNetHttpRequest::bodyFilePath`, a range of it per upload-session chunk - except Google Drive's multipart body, at most 5 MB), `RateLimitPolicy`, `SetThreadRateLimitPolicy` |
 | `UltraCloudLog.h` | The session log: `LogKind`, `LogLine`, `LogCallback`, `SetThreadLog`, `ThreadLogActive`, `LogToThread`; `LoggableUrl`, `ServerErrorReason`, `RetryAfterSeconds` |
 | `UltraCloudOAuth.h` | `OAuthApp` (= `UltraNetOAuth2App`), `SetOAuthApp` / `GetOAuthApp` / `HasOAuthApp` / `UsesSignInService` / `CanSignIn` / `DefaultRedirectUri` / `EnsureOAuthAppsRegistered` (the profile of UltraNet's shared app registry and its sign-in service), `OAuthHooks`, `OAuthProviderBase` (`OAuthConfig`, `SignInServiceProviderId`, `OAuthServiceConfig`) |
@@ -612,7 +627,7 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | `UltraCloudAccounts.h` | `AccountStore` (Open, Upsert, Remove, Get, List, SetDefault, GetDefault; the uploads' records: `AddPendingUpload`, `RemovePendingUpload`, `ListPendingUploads`, `SetUploadsDirect`, `UploadsDirect`), `MakeAccountId` |
 | `UltraCloudUploads.h` | Uploads to a server that writes them as they arrive: `UploadPartName`, `UploadNameOfPart`, `UploadSetAsideName`, `IsAnonymousFtpLogin`, `InPlaceOps` / `InPlace` / `PutUploadInPlace`, `PendingUpload`, `IsLeftByPendingUpload`, `kPendingUploadMaxAgeSeconds`, `kPendingCleanupTriesPerRun`; a complete upload whose rename was cut off: `IsCompletePart`, `CompletePartReplaces`, `kCompleteUploadReplacesSeconds`, `UploadKeptName`, `AtName` / `CompletePart` / `PlaceCompletePart` |
 | `UltraCloudSecrets.h` | `ISecretStore`, `VaultSecretStore`, `MemorySecretStore`, `MigrateLegacyFileSecrets` (carries the obfuscated per-account files of earlier builds into a store once) |
-| `UltraCloudService.h` | `CloudService` (over stores the caller keeps, or owning shared ones; AddAccount, SignInAccount, RemoveAccount, List, Upload, Download, CreateShareLink, UploadAndShare, `GetUsage`, `HandOver` / `TakeBack` / `FetchHandedOver`, and the change verbs Delete / Rename / MakeDirectory); `TransfersInProgress` - the uploads and downloads under way, for a host that asks before it quits |
+| `UltraCloudService.h` | `CloudService` (over stores the caller keeps, or owning shared ones; AddAccount, SignInAccount, RemoveAccount, List, Upload, Download, CreateShareLink, UploadAndShare, `GetUsage`, `HandOver` / `TakeBack` / `FetchHandedOver`, `GetPlanPass`, and the change verbs Delete / Rename / MakeDirectory); `TransfersInProgress` - the uploads and downloads under way, for a host that asks before it quits |
 | `UltraCloudWebDav.h` | `WebDavProvider` (with `Delete` and `Rename`: DELETE and MOVE) and the helpers `EncodePath`, `JoinUrl`, `NormalizePath`, `ParseMultistatus`, `ParseQuota`, `PublicFolderLink`, `WebDavErrorMessage` |
 | `UltraCloudNextcloud.h` | `NextcloudProvider`, `NextcloudDavUrl`, `BuildOcsShareForm`, `ParseOcsShareResponse` |
 | `UltraCloudMemory.h` | `MemoryProvider` (+ `Seed` / `SetLimit` / `Clear`) |

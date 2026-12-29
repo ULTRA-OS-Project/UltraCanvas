@@ -540,6 +540,36 @@ confirmed one is refused with the reason (ChatCube Direct with relay 1.17.0;
 an older relay sends a link only to an account with recovery on, and leaves
 `linkSent` false).
 
+**What an SMS costs.** A code by SMS is paid for by whoever runs the service,
+so a service may text one only for an account whose owner pays for a plan
+(ChatCube Direct with relay 1.18.0: the plan of the owner's ULTRA OS
+account). The profile says `phoneCodesAvailable` (the service texts codes and
+can tell a plan), `paidPlan` and `paidUntil` (seconds since 1970; the plan the
+service knows for this account). The application gets a **pass** from where
+the plan is paid - ChatCube from the owner's cloud account,
+`UltraCloud::CloudService::GetPlanPass` - and
+`UltraIM_ShowPlanPass(provider, pass, cb)` hands it over: `Ok` once the
+service took it, `PermissionDenied` for a pass it does not take or a plan that
+has ended, `CapabilityMissing` for a service that checks none. Without a plan
+a number is kept, not confirmed, and `UltraIM_ResendContactCode` for the phone
+answers `PermissionDenied`.
+
+**The account back by its phone number.** Where the profile says
+`phoneRecoveryAvailable`, `UltraIM_StartRecovery` takes the account's
+confirmed phone number in place of the address: the link is texted, and the
+challenge says `byPhone` and `waitSeconds`. A number can come into other
+hands, so the account is handed over only that long after the link was
+confirmed - a day, as ChatCube's relay is set. `UltraIM_FinishRecovery` says
+`NeedsInput` all that time, and `AuthFailed` when the owner stopped it. The
+provider keeps such a recovery while it waits, also across a restart:
+`UltraIM_GetPendingRecovery(provider, out)` answers what it kept - the
+service, the recovery's id, the number it was asked with, and `releaseAt`
+(seconds since 1970) once the link was confirmed - or false for none, and
+`UltraIM_FinishRecovery` with that id takes it up again. On every device
+signed in to the account a `ProfileChange` event says that such a recovery was
+confirmed: the profile's `recoveryWaitingUntil` is when the account is handed
+over (0: none), and `UltraIM_StopRecovery(provider, cb)` stops it.
+
 **One account on several devices.** A provider whose
 `UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the
 account's devices - `UltraIM_FetchDevices(provider, cb)`: an `UltraIMDevice`
