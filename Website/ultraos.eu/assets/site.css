@@ -147,7 +147,13 @@ dt { font-weight: 700; }
 /* education: light blue, a calm colour of its own; red would read as a warning */
 .education { --edu: #c9e9fb; --edu-soft: #2f4a5a; --edu-button: #0a5a8c; --edu-button-hover: #08466d; background: var(--edu); color: var(--ink); }
 .education h2 { font-weight: 700; max-width: 16em; }
+.education a:not(.button) { color: var(--edu-button); }
 .education .intro { color: var(--edu-soft); }
+.edu-apps { display: grid; grid-template-columns: 1.15fr 1fr; gap: 40px 64px; margin-top: 56px; }
+.edu-apps > div { display: grid; grid-template-columns: 88px minmax(0, 1fr); gap: 24px; align-items: start; }
+.edu-apps img { border-radius: 16px; }
+.edu-apps h3 { font-size: 24px; margin-bottom: 10px; }
+.edu-apps .when { margin-top: 12px; color: var(--edu-soft); font-weight: 500; }
 .edu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; margin-top: 56px; }
 .edu > div { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .edu h3 { font-size: 24px; }
@@ -159,6 +165,7 @@ dt { font-weight: 700; }
 .hardware :focus-visible, .top :focus-visible, footer :focus-visible, .hero :focus-visible { outline-color: #fff; }
 
 /* UltraCanvas */
+.canvas-grid p + p:not(.actions) { margin-top: 14px; }
 .canvas-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px 56px; margin-top: 52px; align-items: start; }
 .canvas-grid img { border: 1px solid var(--line); border-radius: 8px; }
 figcaption { margin-top: 12px; font-size: 15px; color: var(--ink-soft); }
@@ -239,7 +246,7 @@ address { margin: 18px 0; font-style: normal; }
   .win.back { width: 74vw; left: 16px; top: 8%; }
   .win.front { width: 80vw; right: 16px; top: 34%; }
   .split { margin-top: 56px; }
-  .edu, .principles, .store-more { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .edu, .edu-apps, .principles, .store-more { grid-template-columns: minmax(0, 1fr); gap: 32px; }
   .edu p { flex: none; }
   .phone { max-width: 340px; margin-inline: auto; }
   .paths { display: block; margin-top: 36px; }
@@ -258,6 +265,8 @@ address { margin: 18px 0; font-style: normal; }
   .apps { grid-template-columns: minmax(0, 1fr); }
   .rows > div, #support .rows > div { grid-template-columns: minmax(0, 1fr); }
   .rows .state { text-align: left; }
+  .edu-apps > div { grid-template-columns: 56px minmax(0, 1fr); gap: 16px; }
+  .edu-apps img { width: 56px; height: 56px; border-radius: 11px; }
   /* the row's name above its two values, so both editions stay on the screen */
   .compare, .compare thead, .compare tbody, .compare tfoot { display: block; min-width: 0; }
   .compare tr { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }

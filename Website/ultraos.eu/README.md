@@ -76,13 +76,23 @@ sections of the homepage.
    the footer, and the privacy policy beside the newsletter's checkbox. The
    imprint needs the register number and the managing director's name.
 2. **The education offer.** Decided on 2026-12-29: universities, schools,
-   students and pupils (Studenten und Schüler) get all ULTRA OS software free,
-   ULTRA OS (€99) and ULTRA OS Desktop (€49) included. The page says they apply
-   by email from their school or university address, and that a pupil without
-   one asks a teacher to write. Still to confirm: is that proof enough, may a
-   university use the software for its administration, how does a free copy of
-   a paid app reach the applicant, who answers the applications, and what does
-   the privacy policy say about applications from children?
+   students and pupils (Studenten und Schüler) get all ULTRA OS software free:
+   ULTRA OS (€99), ULTRA OS Desktop (€49), CoderBox, UltraOffice and the store
+   apps. The page says they apply by email from their school or university
+   address, and that a pupil without one asks a teacher to write. Still to
+   confirm: is that proof enough, may a university use the software for its
+   administration, how does a free copy of a paid app reach the applicant, who
+   answers the applications, and what does the privacy policy say about
+   applications from children?
+
+   CoderBox is available from February 2027 (decided on 2026-12-29); the page
+   says so in the education and the UltraCanvas section. UltraOffice has no
+   date yet and reads "when it is released". Neither is in UltraStore today.
+   What the page says CoderBox can do follows
+   [`Docs/CoderBox/README.md`](../../Docs/CoderBox/README.md): C, C++ and
+   Pascal, not yet Python, Java or the others. To decide for UltraOffice: its
+   price for everybody else, and whether ULTRA OS Desktop and ULTRA OS include
+   it (the comparison table does not name it). It has no page on the site yet.
 3. **The release dates.** *About 12/2026* for ULTRA OS Desktop is the current
    site's date and is over now.
 4. **The services.** The site names tailored systems, OEM versions, programming,
