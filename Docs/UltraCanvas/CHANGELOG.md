@@ -1,3 +1,76 @@
+#### 2026-12-29 *0.9.803*
+- **A label measures its text once per width.** A layout pass asks each label
+  for its size many times over - for a table cell its narrowest, its natural
+  and its final width, and again for every flex box and scrollbar pass around
+  it - and every answer shaped the text anew. `UltraCanvasLabel` now keeps
+  what it measured until the text, the font, the wrap or an inline image
+  changes. Laying out an HTML page of tables takes about a third of the time
+  (a 120-row table in UltraMail's reading pane: 290 ms before, 92 ms now).
+  `GetTextMeasurementCount()` counts the measurements, for a test.
+- `UCTextLayout` asks Pango for the font's ascent and descent only where it
+  uses them (centring a line in a font without a cap height), not at every
+  measurement.
+
+#### 2026-12-29 *0.9.802*
+- **`UltraCanvasVideoRecorder` keeps its state and its last error safe between
+  threads.** When a camera failed to open, the capture backend's thread and
+  the caller's both wrote the error at the same moment, without a lock.
+  `GetLastError()` returns a `std::string` now, not a reference to one that
+  the next error writes over.
+
+#### 2026-12-29 *0.9.801*
+- **Audio: a stream opens the device it names.** The miniaudio backend read
+  no stream's `deviceId`: `AudioCaptureConfig::deviceId`,
+  `AudioPlaybackConfig::deviceId` and
+  `UltraCanvasAudioPlayer::SetOutputDevice` were kept and never used, so
+  every player, recorder and call opened the system's default device
+  whatever was asked for. A stream now opens the device named, and one that
+  is not there (any more) opens nothing - `""` opens the default, as before.
+  `AudioDeviceInfo::id` is no longer the device's place in the list
+  (`"in:2"`, another device after anything was plugged in) but what the
+  system's own sound API calls it, behind `in:` / `out:` - a PulseAudio
+  source or sink, a WASAPI endpoint, a Core Audio UID, an ALSA device - so
+  it is the same after a restart and can be kept in a settings file.
+- **UltraRTC: the devices an application chose for its calls** (API 0.3.0).
+  `UltraRtc_SetPreferredDevices({microphone, speaker, camera})` sets what
+  `UltraRtc_StartMicrophone`, `UltraRtc_StartPlayback` and
+  `UltraRtc_StartCamera` open when their `deviceId` is `""` - the system's
+  default for a field left empty, and where the chosen device will not open
+  (unplugged since it was chosen): a call with the wrong microphone is
+  heard, one with none is not. A device in use that was started with `""`
+  moves to the new choice at once, so a call in progress goes on with it.
+  `UltraRtc_GetPreferredDevices` reads the choice back. Kept before
+  `UltraRtc_Initialize`, across `UltraRtc_Shutdown`, and in a build without
+  an engine. ChatCube's *Settings > Calls and sounds > Devices* is built on
+  it.
+- **Windows: a crashed program could hang instead of ending.** Writing the
+  crash dump stopped every other thread; when one of them was just allocating
+  memory or loading a library, the program waited for it for good, with no
+  report and an empty dump. A second process writes the dump now: the program
+  itself, started once more for only that. `CrashReporterTest` crashes a
+  program while four threads allocate without a pause.
+- **`package-macos.sh --mas-app`: each store app declares its encryption.**
+  `mas_export_compliance_of` holds the declaration: `true` or `false`, and
+  later the export compliance code App Store Connect issues. It is written
+  into the store bundle's Info.plist as `ITSAppUsesNonExemptEncryption` and
+  `ITSEncryptionExportComplianceCode`, so App Store Connect stops asking the
+  export questions for every build. `--mas-app` refuses an app without a
+  declaration.
+- **UltraRTC's module docs are compiled in CI.** The README's first example
+  called the reader's own `Signal`, `Decode` and `Show` without declaring
+  them, and the probe example of `ApiStatus.md` the test tool's macros; both
+  declare them now, and `Docs/Modules/UltraRTC` is on
+  `check_doc_examples.py`'s list of checked module docs
+  (`CHECKED_MODULE_DOCS`, `doc-examples.yml`).
+- **Closing a video could end the application on macOS and iOS.** The player
+  stopped asking for frames, but did not wait for the one being fetched on its
+  own thread, which went on with a player that was gone; an end-of-clip notice
+  still on its way did the same. Closing now waits for the frame and drops the
+  notice. The iOS check closes a video 25 times while it plays.
+- **A frame callback may ask the player for its position while the player is
+  being destroyed.** On macOS, iOS, Android and Windows on ARM that ended the
+  program.
+
 #### 2026-12-29 *0.9.800*
 - **A slider takes the keyboard focus: the arrow keys, Home, End and Page Up /
   Down move it, as its documentation said all along.** `UltraCanvasSlider`

@@ -1,9 +1,12 @@
 // Apps/UltraMail/engine/UltraMailSenderIconCache.cpp
+// Version: 0.3.1 - a loader that is fetching counts as a worker (WorkerMark), for the
+//                  program's end
 // Version: 0.3.0 - a website's icon is found by UltraNet (UltraNetSiteIcon.h)
 // Version: 0.2.0 - the loader threads (Request), website icons, keys
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSenderIconCache.h"
+#include "UltraMailWorkers.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 #include "UltraNet/UltraNetSiteIcon.h"
 
@@ -121,8 +124,11 @@ void RunIconLoader(std::shared_ptr<SenderIconCache::Loader> loader) {
         lock.unlock();
 
         std::vector<uint8_t> bytes;
-        const bool fetched = CarryOut(plan.iconUrl, plan.siteDomain, plan.fetcher,
-                                      plan.pageFetcher, bytes);
+        bool fetched = false;
+        {
+            const WorkerMark mark;   // idle, it holds nothing the program's end takes away
+            fetched = CarryOut(plan.iconUrl, plan.siteDomain, plan.fetcher, plan.pageFetcher, bytes);
+        }
 
         lock.lock();
         --loader->inFlight;

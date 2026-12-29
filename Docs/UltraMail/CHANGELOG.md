@@ -1,3 +1,41 @@
+#### 2026-12-29 *0.10.115*
+- **A new account asks whether to download its other folders too.** While the inbox of an account just added comes in, UltraMail asks whether the messages in its other folders should be downloaded in the background as well. *Download all folders* fetches them after the inbox, one folder at a time (Sent and Drafts first, Gmail's All Mail last), so they open at once and can be read offline; *Only the inbox* leaves them to be fetched when a folder is opened, as before. The account can be used while the question is open, and UltraMail closed without an answer asks again.
+- **Account Settings has a Folders choice.** *Download all folders in the background* turns the same thing on or off for any account, also one added earlier; turned off, a download that is running stops. The status bar names the folder being downloaded and how many messages are to go.
+- **UltraMail closed while it fetches mail no longer ends in a crash.** Threads still talking to the server used the mail database and the plug-ins after the program had let go of them. UltraMail now stops the background downloads, waits up to a second and a half for what is nearly done, and then ends; downloads go on at the next start.
+- **Every text of UltraMail is shown in the chosen language.** Labels such as *New email*, *Contacts* and *Display name*, the dialogs, the address book, the outbox, the alerts, the tooltips and the reasons UltraMail gives when something fails were English in every language. All of them are translated into the 29 languages UltraMail comes in. When mail cannot be fetched, the network's own words are still there, under the connection details.
+- **No text is cut off in a language with longer words.** The captions in front of a dialog's fields are as wide as their widest word, a dialog grows with its title and its explanation, and choices and check boxes take the width their words need. In a narrow reading pane the message buttons go on to a second line, so *More* can always be reached.
+- **Dates and times are written the way your country writes them**, such as 14.01.2025 and 14:02 in German: in the message list, over the message, in the account's status and for a certificate's validity. The months were English and the time always on the 24-hour clock.
+- **An account just added can be used while its mail comes in.** The first
+  download of a large mailbox took every message's text in one go, and until
+  the last one was there the account counted as being checked:
+  - the folder tree showed *Inbox* only; it now shows all folders as soon as
+    the server has named them;
+  - the status line stayed at "Receiving messages…", *Update* at "Updating…",
+    and the counts on the account's tile at what they were at the start. The
+    list of messages and the text of the newest 100 are now fetched first, and
+    the account is up to date after that; the older messages follow in the
+    background, newest first, with "Downloading older messages (11800 to go)"
+    in the status line;
+  - no new mail was looked for the whole time; checks now run beside the
+    download;
+  - clicking the account's tile, or its inbox, while the mail was coming in
+    downloaded the whole mailbox a second time beside the first.
+  - A download cut off (UltraMail closed, the connection lost) goes on after
+    the next check instead of leaving the older messages without their text.
+- **The next message is there when you open it.** While you read a message,
+  the five below it in the list and the two above are fetched and made ready.
+  They are not marked as read, no pictures on the web are loaded for them, and
+  encrypted messages are left closed until you open them.
+- **Messages with tables open three to four times faster** (newsletters,
+  invoices, order lists): a table of 120 rows took a third of a second.
+- **A folder opened before its account had a sign-in stored** was not fetched
+  again when you opened it later in the same session.
+- **The sender badge of a message listed while its account was syncing** stayed
+  that of an unchecked message until the folder was opened anew; it now follows
+  once the message's text is there.
+- Two downloads of the same message at the same time can no longer leave a
+  damaged file behind.
+
 #### 2026-12-27 *0.10.114*
 - **A space in the wrong place is corrected as you write.** "mor eintelligent"
   becomes "more intelligent", "t he" "the" and "ofthe" "of the", with *Correct

@@ -15,6 +15,8 @@
 
 namespace UltraMail {
 
+using UltraCanvas::TrF;
+
 namespace {
 
 std::string Lower(std::string s) {
@@ -132,7 +134,7 @@ std::string Describe(const MessageFilter& filter) {
     using UltraCanvas::Tr;
     switch (filter.kind) {
         case MessageFilterKind::All:         return Tr("All");
-        case MessageFilterKind::SameSender:  return UltraCanvas::TrF("From {0}", filter.sender);
+        case MessageFilterKind::SameSender:  return TrF("From {0}", filter.sender);
         case MessageFilterKind::Unread:      return Tr("Unread");
         case MessageFilterKind::NeedsAnswer: return Tr("Needs an answer");
         case MessageFilterKind::Spam:        return Tr("Spam");
