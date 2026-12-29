@@ -1649,6 +1649,29 @@ For assistants:
    lines, a Version line with one real conflict - each resolved by hand
    and each for another whole CI run.)
 
+   **A block moved to another file takes what `main` added to it.** When one
+   side moved a block of `CMakeLists.txt` into a file of its own (an
+   `include(cmake/<Name>.cmake)` where the block was) and the other side added
+   a line to the block where it was, git reports an ordinary conflict - the
+   `include` against the whole block - and taking the moving side looks right,
+   because the block is in the new file. The other side's new line is in
+   neither: it is gone, and nothing fails at compile time, since a missing
+   `set(ULTRACANVAS_HAS_...)` or `option(...)` only turns a feature off. So
+   whichever branch merges second compares the block it drops with the moved
+   file and carries the new lines over (`git diff <merge-base> origin/main --
+   CMakeLists.txt` shows what `main` added). `scripts/check_merge_drops.py`
+   checks it: every code line one side added to a build file (`CMakeLists.txt`,
+   `*.cmake`) must be somewhere in the merge's build files - where it was, or
+   in the file its block moved to - unless both sides edited the same statement
+   and one value was chosen. `merge_main.py` runs it on the staged merge and
+   does not commit one that leaves a line out; *Source checks* runs it on every
+   merge commit a pull request carries (`--base FETCH_HEAD --head <the
+   pull request's head>`). A line meant to go is named in the merge commit's
+   message, `Dropped on purpose: <line> - <why>`. (#1504 moved the platform
+   features into `cmake/UltraCanvasPlatformFeatures.cmake` while `main` added
+   `ULTRACANVAS_HAS_NATIVE_USER_FONTS` for FontFinder; the plain resolution
+   would have built every platform without the user-font install.)
+
 5. **CI needs an open PR.** The Build and llms.txt workflows run on pull
    requests and on pushes to `main` — *not* on pushes to feature branches.
    A commit pushed to a `claude/**` branch with no open PR gets no 3-OS

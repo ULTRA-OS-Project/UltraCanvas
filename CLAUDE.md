@@ -71,7 +71,10 @@ Quick pointers:
   and resolves what a rule can - both sides' `// Version:` lines, the
   catalogues in every language, generated files - and lists what is left for
   a person; it never pushes - see rule 4 of *Branch and pull-request rules*
-  in `AGENTS.md`
+  in `AGENTS.md`. A conflict where one side moved a block of `CMakeLists.txt`
+  into a `cmake/*.cmake` file: carry the lines `main` added to the block into
+  the moved file - `scripts/check_merge_drops.py` (run by `merge_main.py` and
+  CI) refuses a merge that leaves a build-file line out
 - A pull request that changes the browser build (`UltraCanvas/OS/WASM/`,
   the wasm sysroot, `EMSCRIPTEN` branches, or an app built as a page or on
   the runtime: UltraPaint, ArtCreator, UltraDBAdmin, the UltraStore web
