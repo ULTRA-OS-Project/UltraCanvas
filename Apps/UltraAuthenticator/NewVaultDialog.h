@@ -18,6 +18,7 @@
 // meter, a checklist of what makes a safe password ticks off as it is typed —
 // recommendations only; Create never requires them (PasswordAdvice.h).
 //
+// Version: 0.3.0 - wider: the password advice's second column was cut off
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -70,7 +71,7 @@ private:
     bool created_  = false;
     bool quitting_ = false;
 
-    static constexpr long kDialogWidth  = 460;
+    static constexpr long kDialogWidth  = 480;
     static constexpr long kDialogHeight = 412 + kBrandHeaderHeight + kPasswordAdviceHeight;
 };
 

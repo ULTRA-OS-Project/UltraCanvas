@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/RecoveryDialog.cpp
+// Version: 0.3.0 - the colours follow the look (Theme.h)
 // Version: 0.2.0 - the machine's UltraAccount session (the UltraAccount app
 //                  signs in, in the browser); no password is typed here
 // Version: 0.1.0
@@ -29,7 +30,7 @@ std::shared_ptr<UltraCanvasLabel> Caption(UltraCanvasModalDialog& dialog, const 
                                           long h, const std::string& text) {
     auto label = std::make_shared<UltraCanvasLabel>(id, x, y, w, h, text);
     label->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    label->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(label, Theme::TextSecondary);
     label->SetWrap(TextWrap::WrapWord);
     dialog.AddChild(label);
     return label;
@@ -60,7 +61,7 @@ void RecoveryDialog::CreateRecoveryDialog() {
 
     auto title = std::make_shared<UltraCanvasLabel>("rec-title", margin, y, width, 24, Tr("Recovery"));
     title->SetFont(Theme::kUiFont, Theme::kSizeTitle, FontWeight::Bold);
-    title->SetTextColor(Theme::kTextPrimary);
+    Theme::SetInk(title, Theme::TextPrimary);
     AddChild(title);
     y += 30;
 
@@ -93,14 +94,14 @@ void RecoveryDialog::CreateRecoveryDialog() {
     y += 60;
     codeLabel_ = std::make_shared<UltraCanvasLabel>("rec-code", margin, y, width, 44, "");
     codeLabel_->SetFont(Theme::kCodeFont, Theme::kSizeBody, FontWeight::Bold);
-    codeLabel_->SetTextColor(Theme::kCodeText);
+    Theme::SetInk(codeLabel_, Theme::CodeText);
     codeLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(codeLabel_);
     y += 46;
 
     errorLabel_ = std::make_shared<UltraCanvasLabel>("rec-error", margin, y, width, 34, "");
     errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
+    Theme::SetInk(errorLabel_, Theme::Danger);
     errorLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(errorLabel_);
 
@@ -133,13 +134,13 @@ void RecoveryDialog::Refresh() {
     const VaultRecoveryInfo info = store_.GetRecoveryInfo();
     if (!info.enabled) {
         stateLabel_->SetText(Tr("Recovery is off: without the master password, this vault cannot be opened."));
-        stateLabel_->SetTextColor(Theme::kDanger);
+        Theme::SetInk(stateLabel_, Theme::Danger);
     } else if (info.escrowId.empty()) {
         stateLabel_->SetText(Tr("Recovery is on, with the recovery code you wrote down."));
-        stateLabel_->SetTextColor(Theme::kCountdownCalm);
+        Theme::SetInk(stateLabel_, Theme::CountdownCalm);
     } else {
         stateLabel_->SetText(Tr("Recovery is on: a code to your UltraAccount, or the recovery code you wrote down."));
-        stateLabel_->SetTextColor(Theme::kCountdownCalm);
+        Theme::SetInk(stateLabel_, Theme::CountdownCalm);
     }
     onButton_->SetText(info.enabled ? Tr("Renew") : Tr("Turn on"));
     offButton_->SetDisabled(!info.enabled);

@@ -1,4 +1,5 @@
 // Apps/UltraPassword/ui/ExportDialog.cpp
+// Version: 0.3.0 - the colours follow the look
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -31,7 +32,7 @@ void ExportDialog::Show(UltraCanvasWindowBase* parent,
                   .SetFlexGap(Theme::kGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     dialog->SetPadding(20);
-    dialog->SetBackgroundColor(Theme::CardBackground());
+    Theme::SetFill(dialog, Theme::CardBackground);
 
     // The choice is remembered here and read when the dialog closes.
     auto choice = std::make_shared<ExportChoice>(ExportChoice::VaultCopy);
@@ -51,7 +52,7 @@ void ExportDialog::Show(UltraCanvasWindowBase* parent,
         };
         row->AddChild(button);
         auto line = Theme::MakeLine(id + "Text", text, 44, Theme::SizeSmall(),
-                                    danger ? Theme::Danger() : Theme::TextSecondary());
+                                    danger ? Theme::Danger : Theme::TextSecondary);
         line->SetWrap(TextWrap::WrapWord);
         line->layoutItem.SetFlexGrow(1);
         row->AddChild(line);
@@ -60,8 +61,9 @@ void ExportDialog::Show(UltraCanvasWindowBase* parent,
 
     auto intro = Theme::MakeLine("exIntro",
         Tr("The vault file is the export: a copy opens in UltraPassword on any "
-           "computer with its password."), 30, Theme::SizeBody(), Theme::TextSecondary());
+           "computer with its password."), 30, Theme::SizeBody(), Theme::TextSecondary);
     intro->SetWrap(TextWrap::WrapWord);
+    intro->size.height = CSSLayout::Dimension::Auto();
     dialog->AddChild(intro);
 
     addOption("exCopy", Tr("Vault file…"),

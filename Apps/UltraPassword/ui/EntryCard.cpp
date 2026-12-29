@@ -1,4 +1,5 @@
 // Apps/UltraPassword/ui/EntryCard.cpp
+// Version: 0.3.0 - the colours follow the look
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -47,11 +48,11 @@ std::shared_ptr<UltraCanvasLabel> AddField(const std::shared_ptr<UltraCanvasCont
                                            const std::string& id, const std::string& caption,
                                            const std::string& value) {
     auto cap = Theme::MakeLine(id + ".cap", caption, Theme::kControlHeight,
-                               Theme::SizeBody(), Theme::TextSecondary());
+                               Theme::SizeBody(), Theme::TextSecondary);
     cap->SetElementSize(Size2Df(kFieldLabelWidth, Theme::kControlHeight));
     row->AddChild(cap);
     auto val = Theme::MakeLine(id + ".val", value, Theme::kControlHeight, Theme::SizeBody(),
-                               Theme::TextPrimary());
+                               Theme::TextPrimary);
     val->layoutItem.SetFlexGrow(1);
     row->AddChild(val);
     return val;
@@ -66,7 +67,7 @@ BuildEntryCard(const PasswordEntry& entry, const std::string& groupPath,
 
     auto card = CreateContainer(id, 0, 0, 0, 0);
     Theme::ApplyCard(card);
-    if (highlighted) card->SetBorders(2.0f, Theme::Accent(), Theme::kCardRadius);
+    if (highlighted) Theme::SetFrame(card, 2.0f, Theme::Accent, Theme::kCardRadius);
     card->SetPadding(12);
     // Keeps the right border inside the scroll pane's clip.
     card->SetMargin(0, 2, 0, 0);
@@ -79,14 +80,14 @@ BuildEntryCard(const PasswordEntry& entry, const std::string& groupPath,
     // ----- title + sign-in method + rating -----
     auto head = MakeRow(id + ".head", 26);
     auto title = Theme::MakeLine(id + ".title", entry.title, 26, Theme::SizeHeading(),
-                                 Theme::TextPrimary(), FontWeight::Bold);
+                                 Theme::TextPrimary, FontWeight::Bold);
     title->layoutItem.SetFlexGrow(1);
     head->AddChild(title);
-    auto method = Theme::MakePill(id + ".method", info.shortName, Theme::Accent());
+    auto method = Theme::MakePill(id + ".method", info.shortName, Theme::Accent);
     method->SetTooltip(std::string("Sign-in: ") + info.name);
     head->AddChild(method);
     auto rating = Theme::MakePill(id + ".level", SecurityLevelName(info.level),
-                                  Theme::SecurityColor(info.level));
+                                  [level = info.level]() { return Theme::SecurityColor(level); });
     rating->SetTooltip(Tr("How well this sign-in method resists phishing and stolen passwords"));
     head->AddChild(rating);
     card->AddChild(head);
@@ -160,14 +161,14 @@ BuildEntryCard(const PasswordEntry& entry, const std::string& groupPath,
 
     // ----- what the method means -----
     auto why = Theme::MakeLine(id + ".why", info.description, 30, Theme::SizeSmall(),
-                               Theme::SecurityColor(info.level));
+                               [level = info.level]() { return Theme::SecurityColor(level); });
     why->SetWrap(TextWrap::WrapWord);
     why->size.height = CSSLayout::Dimension::Auto();
     card->AddChild(why);
 
     if (!entry.notes.empty()) {
         auto notes = Theme::MakeLine(id + ".notes", entry.notes, 32, Theme::SizeSmall(),
-                                     Theme::TextSecondary());
+                                     Theme::TextSecondary);
         notes->SetWrap(TextWrap::WrapWord);
         notes->size.height = CSSLayout::Dimension::Auto();
         card->AddChild(notes);
@@ -179,7 +180,7 @@ BuildEntryCard(const PasswordEntry& entry, const std::string& groupPath,
     const std::string changed = FormatDate(entry.modified);
     if (!changed.empty()) meta += "  ·  changed " + changed;
     auto metaLabel = Theme::MakeLine(id + ".meta", meta, Theme::kControlHeight,
-                                     Theme::SizeSmall(), Theme::TextMuted());
+                                     Theme::SizeSmall(), Theme::TextMuted);
     metaLabel->layoutItem.SetFlexGrow(1);
     foot->AddChild(metaLabel);
     auto edit = Theme::MakeButton(id + ".edit", Tr("Edit"), 56);

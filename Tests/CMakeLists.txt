@@ -3256,6 +3256,21 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraCanvasThemeTest")
 endif()
 
+# ===== VAULT APPS THEME TEST =====
+# UltraPassword's and UltraAuthenticator's colours (their Theme.h) under the
+# four looks without a display: every text readable on its surface, an open
+# window following a change.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building VaultAppsThemeTest...")
+    add_executable(VaultAppsThemeTest ${CMAKE_CURRENT_SOURCE_DIR}/VaultAppsThemeTest.cpp)
+    target_include_directories(VaultAppsThemeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/UltraPassword)
+    target_link_libraries(VaultAppsThemeTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_features(VaultAppsThemeTest PRIVATE cxx_std_20)
+    set_target_properties(VaultAppsThemeTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME VaultAppsThemeTest COMMAND VaultAppsThemeTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: VaultAppsThemeTest")
+endif()
+
 # ===== HOST APPEARANCE TEST =====
 # UltraCanvasHostAppearance.h without a display: the default, the raw-value
 # conversions of the Windows backend, the ULTRACANVAS_HOST_APPEARANCE

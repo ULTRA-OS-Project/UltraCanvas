@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/RecoverVaultDialog.cpp
+// Version: 0.2.0 - the colours follow the look (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -27,7 +28,7 @@ std::shared_ptr<UltraCanvasLabel> Caption(UltraCanvasModalDialog& dialog, const 
                                           long h, const std::string& text) {
     auto label = std::make_shared<UltraCanvasLabel>(id, x, y, w, h, text);
     label->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    label->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(label, Theme::TextSecondary);
     label->SetWrap(TextWrap::WrapWord);
     dialog.AddChild(label);
     return label;
@@ -55,7 +56,7 @@ void RecoverVaultDialog::CreateRecoverVaultDialog() {
 
     auto title = std::make_shared<UltraCanvasLabel>("rv-title", margin, y, width, 24, Tr("Recover the vault"));
     title->SetFont(Theme::kUiFont, Theme::kSizeTitle, FontWeight::Bold);
-    title->SetTextColor(Theme::kTextPrimary);
+    Theme::SetInk(title, Theme::TextPrimary);
     AddChild(title);
     y += 32;
 
@@ -130,7 +131,7 @@ void RecoverVaultDialog::CreateRecoverVaultDialog() {
 
     errorLabel_ = std::make_shared<UltraCanvasLabel>("rv-error", margin, y, width, 50, "");
     errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
+    Theme::SetInk(errorLabel_, Theme::Danger);
     errorLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(errorLabel_);
 
@@ -144,7 +145,7 @@ void RecoverVaultDialog::CreateRecoverVaultDialog() {
 void RecoverVaultDialog::SetError(const std::string& text, bool isError) {
     if (!errorLabel_) return;
     errorLabel_->SetText(text);
-    errorLabel_->SetTextColor(isError ? Theme::kDanger : Theme::kTextSecondary);
+    Theme::SetInk(errorLabel_, isError ? Theme::Danger : Theme::TextSecondary);
 }
 
 void RecoverVaultDialog::SendCode(const std::string& channel) {

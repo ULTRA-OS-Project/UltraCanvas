@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/NewVaultDialog.cpp
+// Version: 0.3.0 - the colours follow the look (Theme.h); room for all four lines of the introduction
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -48,7 +49,7 @@ void NewVaultDialog::CreateNewVaultDialog() {
     auto title = std::make_shared<UltraCanvasLabel>(
         "nv-title", margin, y, fieldWidth, 24, "Choose a master password");
     title->SetFont(Theme::kUiFont, Theme::kSizeTitle, FontWeight::Bold);
-    title->SetTextColor(Theme::kTextPrimary);
+    Theme::SetInk(title, Theme::TextPrimary);
     AddChild(title);
     y += 30;
 
@@ -56,22 +57,22 @@ void NewVaultDialog::CreateNewVaultDialog() {
     // Three to four lines at this width, and the box must cover all of them: a
     // label centres its text in the box it is given, so a line the box has no
     // room for spills half above (into the title) and half below (into the
-    // caption). Sized for four; the first attempt at three lost a line each way.
+    // caption). Sized for four of a tall font (18 px each on some desktops).
     auto intro = std::make_shared<UltraCanvasLabel>(
-        "nv-intro", margin, y, fieldWidth, 60,
+        "nv-intro", margin, y, fieldWidth, 76,
         "It protects every account in this app. Forget it and the accounts "
         "are gone - unless you turn on Recovery once the vault is made. It "
         "is typed twice, since a typo here would become the password.");
     intro->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    intro->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(intro, Theme::TextSecondary);
     intro->SetWrap(TextWrap::WrapWord);
     AddChild(intro);
-    y += 68;
+    y += 84;
 
     auto caption = std::make_shared<UltraCanvasLabel>(
         "nv-pw-lbl", margin, y, fieldWidth, 18, "Master password");
     caption->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    caption->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(caption, Theme::TextSecondary);
     AddChild(caption);
     y += 20;
 
@@ -95,7 +96,7 @@ void NewVaultDialog::CreateNewVaultDialog() {
     auto confirmCaption = std::make_shared<UltraCanvasLabel>(
         "nv-confirm-lbl", margin, y, fieldWidth, 18, "Confirm master password");
     confirmCaption->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    confirmCaption->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(confirmCaption, Theme::TextSecondary);
     AddChild(confirmCaption);
     y += 20;
 
@@ -111,7 +112,7 @@ void NewVaultDialog::CreateNewVaultDialog() {
     errorLabel_ = std::make_shared<UltraCanvasLabel>(
         "nv-error", margin, y, fieldWidth, 34, "");
     errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
+    Theme::SetInk(errorLabel_, Theme::Danger);
     errorLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(errorLabel_);
 

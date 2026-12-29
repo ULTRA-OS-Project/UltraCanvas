@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/EditAccountDialog.cpp
+// Version: 0.2.0 - the colours follow the look (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -43,7 +44,7 @@ std::shared_ptr<UltraCanvasLabel> FieldLabel(const std::string& id, long x,
                                              const std::string& text) {
     auto label = std::make_shared<UltraCanvasLabel>(id, x, y, w, 18, text);
     label->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    label->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(label, Theme::TextSecondary);
     return label;
 }
 
@@ -78,7 +79,7 @@ void EditAccountDialog::CreateEditAccountDialog(const Otp::Parameters& current) 
     auto section1 = std::make_shared<UltraCanvasLabel>(
         "edit-sec1", margin, y, fieldWidth, 20, "Name");
     section1->SetFont(Theme::kUiFont, Theme::kSizeBody, FontWeight::Bold);
-    section1->SetTextColor(Theme::kTextPrimary);
+    Theme::SetInk(section1, Theme::TextPrimary);
     AddChild(section1);
     y += 24;
 
@@ -86,7 +87,7 @@ void EditAccountDialog::CreateEditAccountDialog(const Otp::Parameters& current) 
         "edit-name-help", margin, y, fieldWidth, 18,
         "Only affects how this account is shown here.");
     nameHelp->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    nameHelp->SetTextColor(Theme::kTextMuted);
+    Theme::SetInk(nameHelp, Theme::TextMuted);
     AddChild(nameHelp);
     y += 24;
 
@@ -113,7 +114,7 @@ void EditAccountDialog::CreateEditAccountDialog(const Otp::Parameters& current) 
     auto section2 = std::make_shared<UltraCanvasLabel>(
         "edit-sec2", margin, y, fieldWidth, 20, "Code settings");
     section2->SetFont(Theme::kUiFont, Theme::kSizeBody, FontWeight::Bold);
-    section2->SetTextColor(Theme::kTextPrimary);
+    Theme::SetInk(section2, Theme::TextPrimary);
     AddChild(section2);
     y += 26;
 
@@ -126,7 +127,7 @@ void EditAccountDialog::CreateEditAccountDialog(const Otp::Parameters& current) 
         "tell the service anything — a wrong value just produces codes it "
         "will reject.");
     warn->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    warn->SetTextColor(Theme::kDanger);
+    Theme::SetInk(warn, Theme::Danger);
     warn->SetWrap(TextWrap::WrapWord);
     AddChild(warn);
     y += 62;
@@ -182,7 +183,7 @@ void EditAccountDialog::CreateEditAccountDialog(const Otp::Parameters& current) 
             "edit-counter-help", margin + halfWidth + 14, y, halfWidth, 28,
             "Set this only to resynchronise with the service.");
         counterHelp->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-        counterHelp->SetTextColor(Theme::kTextMuted);
+        Theme::SetInk(counterHelp, Theme::TextMuted);
         counterHelp->SetWrap(TextWrap::WrapWord);
         AddChild(counterHelp);
     }
@@ -191,7 +192,7 @@ void EditAccountDialog::CreateEditAccountDialog(const Otp::Parameters& current) 
     errorLabel_ = std::make_shared<UltraCanvasLabel>(
         "edit-error", margin, y, fieldWidth, 34, "");
     errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
+    Theme::SetInk(errorLabel_, Theme::Danger);
     errorLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(errorLabel_);
 

@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/ChangePasswordDialog.cpp
+// Version: 0.3.0 - the colours follow the look (Theme.h)
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -48,7 +49,7 @@ void ChangePasswordDialog::CreateChangePasswordDialog() {
         "This re-encrypts the vault with a key derived from the new password. "
         "Copies of the old file stay readable with the old password.");
     intro->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    intro->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(intro, Theme::TextSecondary);
     intro->SetWrap(TextWrap::WrapWord);
     AddChild(intro);
     y += 62;
@@ -69,7 +70,7 @@ void ChangePasswordDialog::CreateChangePasswordDialog() {
             std::string(field.id) + "-lbl", margin, y, fieldWidth, 18,
             field.caption);
         caption->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-        caption->SetTextColor(Theme::kTextSecondary);
+        Theme::SetInk(caption, Theme::TextSecondary);
         AddChild(caption);
         y += 20;
 
@@ -89,7 +90,7 @@ void ChangePasswordDialog::CreateChangePasswordDialog() {
     errorLabel_ = std::make_shared<UltraCanvasLabel>(
         "cpw-error", margin, y, fieldWidth, 34, "");
     errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
+    Theme::SetInk(errorLabel_, Theme::Danger);
     errorLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(errorLabel_);
 

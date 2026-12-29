@@ -50,6 +50,9 @@ cryptography is [UltraCrypt](../Modules/UltraCrypt/README.md).
   actions; hover over one for its name.
 - **The line at the foot** reports what the last action did, or what went
   wrong.
+- **Light or dark** as the desktop is, or as *Settings > Theme* says for
+  UltraAuthenticator alone; an open window changes at once. A dark or a
+  high-contrast look takes the framework theme's colours (`Theme.h`).
 
 ## What the secret is
 

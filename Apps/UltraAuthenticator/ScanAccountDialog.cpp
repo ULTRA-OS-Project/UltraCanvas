@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/ScanAccountDialog.cpp
+// Version: 0.3.0 - the colours follow the look (Theme.h); room for the introduction's third line
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -66,15 +67,15 @@ void ScanAccountDialog::CreateScanAccountDialog() {
     long y = margin;
 
     hintLabel_ = std::make_shared<UltraCanvasLabel>(
-        "scan-hint", margin, y, fieldWidth, 36,
+        "scan-hint", margin, y, fieldWidth, 56,
         "Point the camera at the QR code the service showed you, or read it "
         "from an image file or from this screen. Nothing is recorded — no "
         "picture is ever saved.");
     hintLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    hintLabel_->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(hintLabel_, Theme::TextSecondary);
     hintLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(hintLabel_);
-    y += 46;
+    y += 64;
 
     // The catalogue's recorder element draws the live preview; this dialog only
     // reads frames off its recorder. Nothing here paints video by hand.
@@ -114,7 +115,7 @@ void ScanAccountDialog::CreateScanAccountDialog() {
     statusLabel_ = std::make_shared<UltraCanvasLabel>(
         "scan-status", margin, y, fieldWidth, 36, "Looking for a QR code…");
     statusLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    statusLabel_->SetTextColor(Theme::kTextMuted);
+    Theme::SetInk(statusLabel_, Theme::TextMuted);
     statusLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(statusLabel_);
 
@@ -168,7 +169,7 @@ void ScanAccountDialog::CreateScanAccountDialog() {
 void ScanAccountDialog::SetStatus(const std::string& text, bool isError) {
     if (!statusLabel_) return;
     statusLabel_->SetText(text);
-    statusLabel_->SetTextColor(isError ? Theme::kDanger : Theme::kTextMuted);
+    Theme::SetInk(statusLabel_, isError ? Theme::Danger : Theme::TextMuted);
 }
 
 void ScanAccountDialog::StartScanning() {

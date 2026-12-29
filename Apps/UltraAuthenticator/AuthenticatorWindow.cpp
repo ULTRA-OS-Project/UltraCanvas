@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/AuthenticatorWindow.cpp
+// Version: 0.5.0 - the colours follow the look (Theme.h)
 // Version: 0.4.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -189,7 +190,7 @@ bool AuthenticatorWindow::Create() {
     window_ = CreateWindow(cfg);
     if (!window_) return false;
 
-    window_->SetBackgroundColor(Theme::kPageBackground);
+    Theme::SetFill(window_, Theme::PageBackground);
 
     window_->onWindowClosing = [this]() {
         // Drop the decrypted vault on close rather than waiting for process
@@ -230,8 +231,10 @@ bool AuthenticatorWindow::Create() {
     // --- band: who this is, and the two things findable without reading ----
     auto band = std::make_shared<UltraCanvasContainer>(
         "auth-band", 0, 0, kWindowWidth, kBandHeight);
-    band->SetBackgroundColor(Theme::kCardBackground);
-    band->SetBorderBottom(1.0f, Theme::kDivider);
+    Theme::SetFill(band, Theme::CardBackground);
+    UltraCanvasThemeFollow::Style(band, "rule", [](UltraCanvasContainer& c, const UltraCanvasTheme&) {
+        c.SetBorderBottom(1.0f, Theme::Divider());
+    });
     window_->AddChild(band);
 
     constexpr long kLogoSize = 40;
@@ -246,13 +249,13 @@ bool AuthenticatorWindow::Create() {
     auto title = std::make_shared<UltraCanvasLabel>(
         "auth-title", textX, 14, 320, 26, "UltraAuthenticator");
     title->SetFont(Theme::kUiFont, Theme::kSizeTitle, FontWeight::Bold);
-    title->SetTextColor(Theme::kTextPrimary);
+    Theme::SetInk(title, Theme::TextPrimary);
     band->AddChild(title);
 
     summaryLabel_ = std::make_shared<UltraCanvasLabel>(
         "auth-summary", textX, 40, 320, 18, "");
     summaryLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    summaryLabel_->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(summaryLabel_, Theme::TextSecondary);
     band->AddChild(summaryLabel_);
 
     // Lock sits alone at the far right: it is the one action that should be
@@ -283,7 +286,7 @@ bool AuthenticatorWindow::Create() {
         kWindowWidth - margin - Theme::kButtonLock - 2 * Theme::kButtonGap - Theme::kIconButton - 4 - kRecoveryWidth,
         bandButtonY, kRecoveryWidth, Theme::kButtonHeight);
     recoveryBtn->SetText(Tr("Recovery"));
-    Theme::StyleButton(recoveryBtn, Theme::GhostButton());
+    Theme::StyleButton(recoveryBtn, &Theme::GhostButton);
     recoveryBtn->SetTooltip(Tr("A way back in when the master password is forgotten"));
     recoveryBtn->onClick = [this]() { OpenRecoveryDialog(); };
     band->AddChild(recoveryBtn);
@@ -317,7 +320,7 @@ bool AuthenticatorWindow::Create() {
     auto restoreBtn = std::make_shared<UltraCanvasButton>(
         "auth-restore", vx, actionY, Theme::kButtonRestore, Theme::kButtonHeight);
     restoreBtn->SetText("Restore…");
-    Theme::StyleButton(restoreBtn, Theme::GhostButton(), "restore");
+    Theme::StyleButton(restoreBtn, &Theme::GhostButton, "restore");
     restoreBtn->SetTooltip("Add the accounts from a backup file");
     restoreBtn->onClick = [this]() { OpenRestoreDialog(); };
     window_->AddChild(restoreBtn);
@@ -326,7 +329,7 @@ bool AuthenticatorWindow::Create() {
     auto backupBtn = std::make_shared<UltraCanvasButton>(
         "auth-backup", vx, actionY, Theme::kButtonBackup, Theme::kButtonHeight);
     backupBtn->SetText("Back up…");
-    Theme::StyleButton(backupBtn, Theme::GhostButton(), "backup");
+    Theme::StyleButton(backupBtn, &Theme::GhostButton, "backup");
     backupBtn->SetTooltip("Save every account to an encrypted backup file");
     backupBtn->onClick = [this]() { OpenBackupDialog(); };
     window_->AddChild(backupBtn);
@@ -335,7 +338,7 @@ bool AuthenticatorWindow::Create() {
     auto pwBtn = std::make_shared<UltraCanvasButton>(
         "auth-pw", vx, actionY, Theme::kButtonPassword, Theme::kButtonHeight);
     pwBtn->SetText("Password…");
-    Theme::StyleButton(pwBtn, Theme::GhostButton(), "password");
+    Theme::StyleButton(pwBtn, &Theme::GhostButton, "password");
     pwBtn->SetTooltip("Change the master password");
     pwBtn->onClick = [this]() { OpenChangePasswordDialog(); };
     window_->AddChild(pwBtn);
@@ -343,14 +346,16 @@ bool AuthenticatorWindow::Create() {
     // --- status line, at the foot --------------------------------------------
     auto footer = std::make_shared<UltraCanvasContainer>(
         "auth-footer", 0, kWindowHeight - kFooterHeight, kWindowWidth, kFooterHeight);
-    footer->SetBackgroundColor(Theme::kCardBackground);
-    footer->SetBorderTop(1.0f, Theme::kDivider);
+    Theme::SetFill(footer, Theme::CardBackground);
+    UltraCanvasThemeFollow::Style(footer, "rule", [](UltraCanvasContainer& c, const UltraCanvasTheme&) {
+        c.SetBorderTop(1.0f, Theme::Divider());
+    });
     window_->AddChild(footer);
 
     statusLabel_ = std::make_shared<UltraCanvasLabel>(
         "auth-status", margin, (kFooterHeight - 18) / 2, width, 18, "");
     statusLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    statusLabel_->SetTextColor(Theme::kTextMuted);
+    Theme::SetInk(statusLabel_, Theme::TextMuted);
     footer->AddChild(statusLabel_);
 
     // --- the cards -------------------------------------------------------------
@@ -372,7 +377,7 @@ bool AuthenticatorWindow::Create() {
     emptyLabel_ = std::make_shared<UltraCanvasLabel>(
         "auth-empty", 0, 96, width, 24, "");
     emptyLabel_->SetFont(Theme::kUiFont, Theme::kSizeHeading, FontWeight::Bold);
-    emptyLabel_->SetTextColor(Theme::kTextPrimary);
+    Theme::SetInk(emptyLabel_, Theme::TextPrimary);
     emptyLabel_->SetAlignment(TextAlignment::Center);
     listContainer_->AddChild(emptyLabel_);
 
@@ -381,7 +386,7 @@ bool AuthenticatorWindow::Create() {
     emptyHint_ = std::make_shared<UltraCanvasLabel>(
         "auth-empty-hint", 0, 126, width, 20, "");
     emptyHint_->SetFont(Theme::kUiFont, Theme::kSizeBody);
-    emptyHint_->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(emptyHint_, Theme::TextSecondary);
     emptyHint_->SetAlignment(TextAlignment::Center);
     listContainer_->AddChild(emptyHint_);
 
@@ -416,7 +421,7 @@ void AuthenticatorWindow::Show() {
 void AuthenticatorWindow::SetStatus(const std::string& text, bool isError) {
     if (!statusLabel_) return;
     statusLabel_->SetText(text);
-    statusLabel_->SetTextColor(isError ? Theme::kDanger : Theme::kTextMuted);
+    Theme::SetInk(statusLabel_, isError ? Theme::Danger : Theme::TextMuted);
 }
 
 void AuthenticatorWindow::SetSummary(const std::string& text) {
@@ -604,7 +609,6 @@ void AuthenticatorWindow::RebuildRows() {
         const std::string issuerText = account.params.issuer.empty()
                                            ? account.params.accountName
                                            : account.params.issuer;
-        const Theme::MonogramLook look = Theme::MonogramLookFor(issuerText);
         row.monogram = std::make_shared<UltraCanvasBadge>(
             id + "-mono", pad, (Theme::kCardHeight - Theme::kMonogramSize) / 2,
             Theme::kMonogramSize, Theme::kMonogramSize);
@@ -615,13 +619,19 @@ void AuthenticatorWindow::RebuildRows() {
             style.paddingH   = 0.0f;
             style.fontSize   = 16.0f;
             style.fontFamily = Theme::kUiFont;
-            style.textColor   = look.ink;
-            style.borderColor = look.border;
-            style.borderWidth = look.borderWidth;
             row.monogram->SetStyle(style);
         }
+        UltraCanvasThemeFollow::Style(row.monogram, "look",
+            [issuerText](UltraCanvasBadge& mono, const UltraCanvasTheme&) {
+                const Theme::MonogramLook look = Theme::MonogramLookFor(issuerText);
+                BadgeStyle style  = mono.GetStyle();
+                style.textColor   = look.ink;
+                style.borderColor = look.border;
+                style.borderWidth = look.borderWidth;
+                mono.SetStyle(style);
+                mono.SetColor(look.fill);
+            });
         row.monogram->SetText(MonogramText(issuerText));
-        row.monogram->SetColor(look.fill);
         row.card->AddChild(row.monogram);
 
         // The labels stop short of the action buttons, which share their
@@ -632,14 +642,14 @@ void AuthenticatorWindow::RebuildRows() {
             id + "-issuer", textX, 12, textWidth, 20, issuerText);
         row.issuerLabel->SetFont(Theme::kUiFont, Theme::kSizeBody,
                                  FontWeight::Bold);
-        row.issuerLabel->SetTextColor(Theme::kTextPrimary);
+        Theme::SetInk(row.issuerLabel, Theme::TextPrimary);
         row.card->AddChild(row.issuerLabel);
 
         row.accountLabel = std::make_shared<UltraCanvasLabel>(
             id + "-account", textX, 32, textWidth, 18,
             SubtitleFor(account.params));
         row.accountLabel->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-        row.accountLabel->SetTextColor(Theme::kTextSecondary);
+        Theme::SetInk(row.accountLabel, Theme::TextSecondary);
         row.card->AddChild(row.accountLabel);
 
         // --- code ---------------------------------------------------------
@@ -650,7 +660,7 @@ void AuthenticatorWindow::RebuildRows() {
             CodePlaceholder(account.params.digits));
         row.codeLabel->SetFont(Theme::kCodeFont, Theme::kSizeCode,
                                FontWeight::Bold);
-        row.codeLabel->SetTextColor(Theme::kCodeText);
+        Theme::SetInk(row.codeLabel, Theme::CodeText);
         if (prefs_.hideCodes) {
             // A label with a click handler reports the hand cursor, which is
             // the affordance: the mask is something to click.
@@ -680,7 +690,7 @@ void AuthenticatorWindow::RebuildRows() {
             id + "-left", copyX + Theme::kIconButton + 6, 63, 130, 20, "");
         row.countdownLabel->SetFont(Theme::kUiFont, Theme::kSizeSecondary,
                                     FontWeight::Bold);
-        row.countdownLabel->SetTextColor(Theme::kTextMuted);
+        Theme::SetInk(row.countdownLabel, Theme::TextMuted);
         row.card->AddChild(row.countdownLabel);
 
         if (row.isHotp) {
@@ -711,9 +721,14 @@ void AuthenticatorWindow::RebuildRows() {
             row.countdownRing->SetValue(0.0);
             row.countdownRing->SetDecimalPlaces(0);
             row.countdownRing->SetRingThickness(4.0f);
-            row.countdownRing->SetTrackColor(Theme::kCountdownTrack);
-            row.countdownRing->SetGaugeColor(Theme::kCountdownCalm);
-            row.countdownRing->SetTextColor(Theme::kTextPrimary);
+            // The ring's own colour and its number's are the countdown's,
+            // set with every tick (RefreshCodes).
+            UltraCanvasThemeFollow::Style(row.countdownRing, "track",
+                [](UltraCanvasGaugeDiagramElement& ring, const UltraCanvasTheme&) {
+                    ring.SetTrackColor(Theme::CountdownTrack());
+                    ring.SetGaugeColor(Theme::CountdownCalm());
+                    ring.SetTextColor(Theme::TextPrimary());
+                });
             row.countdownRing->SetDisabled(true);
             row.countdownRing->SetVisible(false);   // until the first code lands
             row.card->AddChild(row.countdownRing);
@@ -817,7 +832,7 @@ void AuthenticatorWindow::RefreshCodes() {
             if (row.countdownRing) row.countdownRing->SetVisible(false);
             if (row.countdownLabel) {
                 row.countdownLabel->SetText("click to show");
-                row.countdownLabel->SetTextColor(Theme::kTextMuted);
+                Theme::SetInk(row.countdownLabel, Theme::TextMuted);
             }
             continue;
         }
@@ -883,7 +898,7 @@ void AuthenticatorWindow::AdvanceHotpRow(const std::string& key) {
         row.hotpCode = code;
         if (row.countdownLabel) {
             row.countdownLabel->SetText("used once");
-            row.countdownLabel->SetTextColor(Theme::kTextMuted);
+            Theme::SetInk(row.countdownLabel, Theme::TextMuted);
         }
         // The stored counter has moved on; keep the subtitle honest.
         row.params.counter += 1;

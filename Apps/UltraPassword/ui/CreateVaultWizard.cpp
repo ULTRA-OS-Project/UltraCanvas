@@ -1,4 +1,6 @@
 // Apps/UltraPassword/ui/CreateVaultWizard.cpp
+// Version: 0.3.0 - the colours follow the look; the two notes are as high as their text (both were cut off), the labels
+//                  and the dialog wide enough for theirs
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -19,15 +21,15 @@ using namespace UltraCanvas;
 namespace UltraPassword {
 
 namespace {
-constexpr float kLabelWidth = 120.0f;
+constexpr float kLabelWidth = 140.0f;
 } // namespace
 
 void CreateVaultWizard::Show(UltraCanvasWindowBase* parent,
                              std::function<void(VaultDraft&)> onSubmit) {
     DialogConfig config;
     config.title      = Tr("Create password vault");
-    config.width      = 470;
-    config.height     = 350;
+    config.width      = 540;
+    config.height     = 370;
     config.dialogType = DialogType::Custom;
     config.buttons    = DialogButtons::NoButtons;
 
@@ -39,7 +41,7 @@ void CreateVaultWizard::Show(UltraCanvasWindowBase* parent,
                   .SetFlexGap(Theme::kGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     dialog->SetPadding(20);
-    dialog->SetBackgroundColor(Theme::CardBackground());
+    Theme::SetFill(dialog, Theme::CardBackground);
 
     auto content = CreateContainer("cvwForm", 0, 0, 0, 0);
     content->layout.SetFlexColumn()
@@ -49,8 +51,9 @@ void CreateVaultWizard::Show(UltraCanvasWindowBase* parent,
     auto intro = Theme::MakeLine("cvwIntro",
         Tr("Your passwords are encrypted with a key made from the master password. "
            "Choose one you can remember - nobody can recover it for you."), 30,
-        Theme::SizeBody(), Theme::TextSecondary());
+        Theme::SizeBody(), Theme::TextSecondary);
     intro->SetWrap(TextWrap::WrapWord);
+    intro->size.height = CSSLayout::Dimension::Auto();   // as many lines as the language needs
     content->AddChild(intro);
 
     // [label + element] rows, as in UltraMail's wizard.
@@ -61,7 +64,7 @@ void CreateVaultWizard::Show(UltraCanvasWindowBase* parent,
                    .SetFlexGap(Theme::kInnerGap)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         auto label = Theme::MakeLine(id + "Label", labelText, Theme::kControlHeight,
-                                     Theme::SizeBody(), Theme::TextSecondary());
+                                     Theme::SizeBody(), Theme::TextSecondary);
         label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
         row->AddChild(label);
         row->AddChild(element);
@@ -99,11 +102,12 @@ void CreateVaultWizard::Show(UltraCanvasWindowBase* parent,
     auto hint = Theme::MakeLine("cvwHint",
         "Encryption: XChaCha20-Poly1305 with a 256-bit key. A long passphrase of "
         "four or more unrelated words is strong and easy to remember.", 30,
-        Theme::SizeSmall(), Theme::TextMuted());
+        Theme::SizeSmall(), Theme::TextMuted);
     hint->SetWrap(TextWrap::WrapWord);
+    hint->size.height = CSSLayout::Dimension::Auto();
     content->AddChild(hint);
 
-    auto error = Theme::MakeLine("cvwError", "", 18, Theme::SizeBody(), Theme::Danger());
+    auto error = Theme::MakeLine("cvwError", "", 18, Theme::SizeBody(), Theme::Danger);
     error->SetWrap(TextWrap::WrapWord);
     content->AddChild(error);
 

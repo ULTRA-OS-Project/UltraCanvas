@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/RevealSecretDialog.cpp
+// Version: 0.2.0 - the colours follow the look (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -57,25 +58,25 @@ void RevealSecretDialog::CreateRevealSecretDialog(const std::string& displayName
     auto title = std::make_shared<UltraCanvasLabel>(
         "rev-title", margin, y, fieldWidth, 22, displayName);
     title->SetFont(Theme::kUiFont, Theme::kSizeBody, FontWeight::Bold);
-    title->SetTextColor(Theme::kTextPrimary);
+    Theme::SetInk(title, Theme::TextPrimary);
     AddChild(title);
     y += 28;
 
     promptLabel_ = std::make_shared<UltraCanvasLabel>(
-        "rev-prompt", margin, y, fieldWidth, 50,
+        "rev-prompt", margin, y, fieldWidth, 56,
         "The setup key is the second factor itself: anyone who copies it can "
         "generate this account's codes forever. Enter your master password to "
         "show it.");
     promptLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    promptLabel_->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(promptLabel_, Theme::TextSecondary);
     promptLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(promptLabel_);
-    y += 58;
+    y += 62;
 
     passwordCaption_ = std::make_shared<UltraCanvasLabel>(
         "rev-pw-lbl", margin, y, fieldWidth, 18, "Master password");
     passwordCaption_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    passwordCaption_->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(passwordCaption_, Theme::TextSecondary);
     AddChild(passwordCaption_);
     y += 20;
 
@@ -87,7 +88,7 @@ void RevealSecretDialog::CreateRevealSecretDialog(const std::string& displayName
     errorLabel_ = std::make_shared<UltraCanvasLabel>(
         "rev-error", margin, y, fieldWidth, 34, "");
     errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
+    Theme::SetInk(errorLabel_, Theme::Danger);
     errorLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(errorLabel_);
 
@@ -172,7 +173,7 @@ void RevealSecretDialog::ShowSecret(const std::string& uri) {
     secretCaption_ = std::make_shared<UltraCanvasLabel>(
         "rev-secret-lbl", margin, y, fieldWidth, 18, "Setup key");
     secretCaption_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    secretCaption_->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(secretCaption_, Theme::TextSecondary);
     AddChild(secretCaption_);
     y += 20;
 
@@ -188,7 +189,7 @@ void RevealSecretDialog::ShowSecret(const std::string& uri) {
     uriCaption_ = std::make_shared<UltraCanvasLabel>(
         "rev-uri-lbl", margin, y, fieldWidth, 18, "Full otpauth:// URI");
     uriCaption_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    uriCaption_->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(uriCaption_, Theme::TextSecondary);
     AddChild(uriCaption_);
     y += 20;
 
@@ -204,7 +205,7 @@ void RevealSecretDialog::ShowSecret(const std::string& uri) {
         "Do not photograph this or paste it into a chat. Close this window "
         "once the other device is enrolled.");
     handlingWarning_->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    handlingWarning_->SetTextColor(Theme::kDanger);
+    Theme::SetInk(handlingWarning_, Theme::Danger);
     handlingWarning_->SetWrap(TextWrap::WrapWord);
     AddChild(handlingWarning_);
 }

@@ -1,7 +1,8 @@
 // Apps/DemoApp/UltraCanvasTextInputExamples.cpp
 // Implementation of all component example creators
 // Version: 1.6.0 - the page in a dark look: the search box and the text areas' frames take the
-//                  theme's field colours, the search button its accent
+//                  theme's field colours, the search button its accent; the strength meters as
+//                  high as their text
 // Version: 1.5.0 - a field with its own action button, built as UltraFiler's
 //                  Filter / Search box (framed row, borderless field, button)
 // Version: 1.4.0 - the shared page look (UltraCanvasDemoPageKit): one card per
@@ -220,6 +221,9 @@ namespace UltraCanvas {
         strengthBar->LinkToInput(passwordInput1.get());
         strengthBar->SetShowLabel(true);
         strengthBar->SetShowPercentage(true);
+        // As high as the bar and the text under it ("Weak (45%)"): 20 px has
+        // the text beside the bar instead.
+        strengthBar->SetElementSize(Size2Df(350, strengthBar->GetContentHeight()));
         DemoKit::AddStretched(barCard, strengthBar);
 
         // Description
@@ -333,7 +337,7 @@ namespace UltraCanvas {
         DemoKit::Add(completeFields, showPassword4);
 
         // Circular Strength Meter
-        auto circularMeter = CreateCircularStrengthMeter("CircularMeter", 0, 0, 70);
+        auto circularMeter = CreateCircularStrengthMeter("CircularMeter", 0, 0, 90);
         circularMeter->LinkToInput(passwordInput4.get());
 
         StrengthMeterConfig circularConfig;

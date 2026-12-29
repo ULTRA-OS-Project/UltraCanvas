@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/BackupDialog.cpp
+// Version: 0.2.0 - the colours follow the look (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -24,7 +25,7 @@ std::shared_ptr<UltraCanvasLabel> Caption(const std::string& id, long x, long y,
                                           long w, const std::string& text) {
     auto label = std::make_shared<UltraCanvasLabel>(id, x, y, w, 18, text);
     label->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    label->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(label, Theme::TextSecondary);
     return label;
 }
 
@@ -62,7 +63,7 @@ void BackupDialog::CreateBackupDialog() {
             : "This adds the accounts from a backup file. Accounts you already "
               "have are kept as they are, never replaced.");
     intro->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    intro->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(intro, Theme::TextSecondary);
     intro->SetWrap(TextWrap::WrapWord);
     AddChild(intro);
     // Both texts wrap to three lines at this width, so both need the same
@@ -106,7 +107,7 @@ void BackupDialog::CreateBackupDialog() {
             "Use a different passphrase from your master password — a backup "
             "travels, and this one is refused if they match.");
         note->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-        note->SetTextColor(Theme::kTextMuted);
+        Theme::SetInk(note, Theme::TextMuted);
         note->SetWrap(TextWrap::WrapWord);
         AddChild(note);
         y += 62;
@@ -115,7 +116,7 @@ void BackupDialog::CreateBackupDialog() {
     errorLabel_ = std::make_shared<UltraCanvasLabel>(
         "bk-error", margin, y, fieldWidth, 40, "");
     errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
+    Theme::SetInk(errorLabel_, Theme::Danger);
     errorLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(errorLabel_);
 

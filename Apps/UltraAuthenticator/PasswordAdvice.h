@@ -10,6 +10,7 @@
 // Built from the catalogue's UltraCanvasPasswordRuleLegend, in two columns so
 // five rules take three rows.
 //
+// Version: 0.2.0 - the colours follow the look
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -43,7 +44,7 @@ inline long AddPasswordAdvice(UltraCanvasModalDialog& dialog, const std::string&
         idPrefix + "-advice-lbl", x, y, width, 16,
         "A safe password has (recommended, not required):");
     heading->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    heading->SetTextColor(Theme::kTextMuted);
+    Theme::SetInk(heading, Theme::TextMuted);
     dialog.AddChild(heading);
     y += 18;
 
@@ -52,9 +53,6 @@ inline long AddPasswordAdvice(UltraCanvasModalDialog& dialog, const std::string&
     cfg.showMetRules = true;
     cfg.itemSpacing  = 4;
     cfg.iconSize     = 14;
-    cfg.metColor     = Theme::kCountdownCalm;
-    cfg.unmetColor   = Theme::kTextMuted;
-    cfg.textColor    = Theme::kTextSecondary;
     cfg.metIcon      = "✓";
     cfg.unmetIcon    = "○";
 
@@ -65,6 +63,14 @@ inline long AddPasswordAdvice(UltraCanvasModalDialog& dialog, const std::string&
             idPrefix + "-advice-" + std::to_string(column),
             x + column * columnWidth, y, columnWidth, 70);
         legend->SetConfig(cfg);
+        UltraCanvasThemeFollow::Style(legend, "colours",
+            [](UltraCanvasPasswordRuleLegend& l, const UltraCanvasTheme&) {
+                PasswordRuleLegendConfig colours = l.GetConfig();
+                colours.metColor   = Theme::CountdownCalm();
+                colours.unmetColor = Theme::TextMuted();
+                colours.textColor  = Theme::TextSecondary();
+                l.SetConfig(colours);
+            });
         legend->ClearRules();
         if (column == 0) {
             legend->AddRule(ValidationRule::MinLength(

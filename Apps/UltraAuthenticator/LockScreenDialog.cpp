@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/LockScreenDialog.cpp
+// Version: 0.3.0 - the colours follow the look (Theme.h)
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -49,7 +50,7 @@ void LockScreenDialog::CreateLockScreenDialog(const std::string& message) {
     auto title = std::make_shared<UltraCanvasLabel>(
         "lock-title", margin, y, fieldWidth, 24, "Locked");
     title->SetFont(Theme::kUiFont, Theme::kSizeTitle, FontWeight::Bold);
-    title->SetTextColor(Theme::kTextPrimary);
+    Theme::SetInk(title, Theme::TextPrimary);
     AddChild(title);
     y += 30;
 
@@ -57,7 +58,7 @@ void LockScreenDialog::CreateLockScreenDialog(const std::string& message) {
         "lock-reason", margin, y, fieldWidth, 36,
         message);
     reasonLabel_->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    reasonLabel_->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(reasonLabel_, Theme::TextSecondary);
     reasonLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(reasonLabel_);
     y += 44;
@@ -65,7 +66,7 @@ void LockScreenDialog::CreateLockScreenDialog(const std::string& message) {
     auto caption = std::make_shared<UltraCanvasLabel>(
         "lock-pw-lbl", margin, y, fieldWidth, 18, "Master password");
     caption->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    caption->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(caption, Theme::TextSecondary);
     AddChild(caption);
     y += 20;
 
@@ -81,7 +82,7 @@ void LockScreenDialog::CreateLockScreenDialog(const std::string& message) {
     errorLabel_ = std::make_shared<UltraCanvasLabel>(
         "lock-error", margin, y, fieldWidth, 34, "");
     errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
+    Theme::SetInk(errorLabel_, Theme::Danger);
     errorLabel_->SetWrap(TextWrap::WrapWord);
     AddChild(errorLabel_);
 
@@ -98,7 +99,7 @@ void LockScreenDialog::CreateLockScreenDialog(const std::string& message) {
     auto forgotBtn = std::make_shared<UltraCanvasButton>(
         "lock-forgot", margin, kDialogHeight - 54, 150, 32);
     forgotBtn->SetText(Tr("Forgot password"));
-    Theme::StyleButton(forgotBtn, Theme::GhostButton());
+    Theme::StyleButton(forgotBtn, &Theme::GhostButton);
     forgotBtn->onClick = [this]() {
         if (onForgot && !unlocked_ && !quitting_) onForgot();
     };

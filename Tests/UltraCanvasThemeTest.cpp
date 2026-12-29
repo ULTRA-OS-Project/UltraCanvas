@@ -3,6 +3,7 @@
 // the current theme, and the styles the timeline and the timecode field
 // take from a theme - shared roles mapped, element roles honoured, the
 // palette's colour where a theme is silent.
+// Version: 1.25.0 - the strength meter's text inside the element: under the bar, beside it, or left out
 // Version: 1.24.0 - the password checklist and strength meter: readable on the panel in every preset, following by default
 // Version: 1.23.0 - UltraCanvasThemeFollow: a colour set by hand is set again on a theme change, per element and slot
 // Version: 1.22.0 - a dropdown's, a spinner's and a checkbox's size set by hand (SetFontSize) through ApplyTheme
@@ -870,6 +871,31 @@ int main() {
         freshMeter->OnThemeChanged(dark);
         CHECK(!freshRules->GetFollowTheme() && Same(freshRules->GetConfig().textColor, Color(9, 9, 90)) && Same(freshRules->GetConfig().unmetColor, PasswordRuleLegendConfig().unmetColor)
               && !freshMeter->GetFollowTheme() && Same(freshMeter->GetConfig().backgroundColor, Color(9, 90, 9)), "a config with a colour of its own stops the following");
+        // where the bar's text goes: it was drawn below the edge of every
+        // meter lower than bar and text together, so it never showed
+        const Size2Di word(74, 15);
+        const StrengthMeterBarLayout tall = UltraCanvasPasswordStrengthMeter::LayoutBar(Size2Di(350, 40), 8, word);
+        CHECK(!tall.labelBeside && tall.bar.width == 350 && tall.label.y >= tall.bar.y + tall.bar.height && tall.label.y + tall.label.height <= 40
+              && std::abs(tall.bar.y - (40 - (tall.label.y + tall.label.height))) <= 1, "a tall meter: the text under the bar, the two in the middle of the element");
+        for (int height : {14, 16, 18, 20}) {
+            const StrengthMeterBarLayout low = UltraCanvasPasswordStrengthMeter::LayoutBar(Size2Di(350, height), 8, word);
+            CHECK(low.labelBeside && low.label.width == word.width && low.label.x + low.label.width == 350 && low.bar.width > 200
+                  && low.bar.x + low.bar.width < low.label.x && low.bar.y == (height - 8) / 2 && low.label.y == 0 && low.label.height == height,
+                  ("a meter " + std::to_string(height) + " high: the text beside a shorter bar").c_str());
+        }
+        const StrengthMeterBarLayout narrow = UltraCanvasPasswordStrengthMeter::LayoutBar(Size2Di(100, 16), 8, word);
+        const StrengthMeterBarLayout silent = UltraCanvasPasswordStrengthMeter::LayoutBar(Size2Di(350, 40), 8, Size2Di(0, 0));
+        CHECK(narrow.label.width == 0 && narrow.bar.width == 100 && silent.label.width == 0 && silent.bar.y == 16, "no room or no text: the bar alone, centred");
+        auto shown = CreateBarStrengthMeter("shown-meter", 0, 0, 300, 20);
+        const float withText = shown->GetContentHeight();
+        CHECK(!UltraCanvasPasswordStrengthMeter::LayoutBar(Size2Di(300, static_cast<int>(withText)), 8, word).labelBeside, "its content height has the text under the bar");
+        shown->SetShowLabel(false);
+        CHECK(withText >= 26.0f && shown->GetContentHeight() == 8.0f, "without a text the bar's height is enough");
+        std::string told;
+        shown->onStrengthLevelChanged = [&told](const std::string& level) { told = level; };
+        shown->SetStrength(45.0f);
+        CHECK(shown->GetStrengthLabel() == "Fair" && told == "Fair" && Same(shown->GetStrengthColor(), StrengthMeterConfig().fairColor),
+              "a strength set by hand brings its word and its colour");
         freshCols->SetColumnStyle(TreeColumnStyle());
         CHECK(!freshBar->GetFollowTheme() && !freshList->GetFollowTheme() && !freshCols->GetFollowTheme(), "a hand-set style stops their following");
         freshTree->SetTextColor(Colors::Red);

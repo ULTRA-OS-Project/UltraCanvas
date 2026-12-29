@@ -1,4 +1,5 @@
 // Apps/UltraPassword/ui/EntryDialog.cpp
+// Version: 0.3.0 - the colours follow the look
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -75,7 +76,7 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
                   .SetFlexGap(Theme::kGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     dialog->SetPadding(20);
-    dialog->SetBackgroundColor(Theme::CardBackground());
+    Theme::SetFill(dialog, Theme::CardBackground);
 
     auto content = CreateContainer("edForm", 0, 0, 0, 0);
     content->layout.SetFlexColumn()
@@ -90,7 +91,7 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
                    .SetFlexGap(Theme::kInnerGap)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         auto label = Theme::MakeLine(id + "Label", labelText, Theme::kControlHeight,
-                                     Theme::SizeBody(), Theme::TextSecondary());
+                                     Theme::SizeBody(), Theme::TextSecondary);
         label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
         label->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
         row->AddChild(label);
@@ -134,9 +135,9 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
     addRow("edMethod", "Sign-in", {method});
 
     auto methodInfo = Theme::MakeLine("edMethodInfo", MethodLine(entry.method), 42,
-                                      Theme::SizeSmall(), Theme::TextSecondary());
+                                      Theme::SizeSmall(), Theme::TextSecondary);
     methodInfo->SetWrap(TextWrap::WrapWord);
-    methodInfo->SetTextColor(Theme::SecurityColor(GetSignInMethodInfo(entry.method).level));
+    Theme::SetInk(methodInfo, [level = GetSignInMethodInfo(entry.method).level]() { return Theme::SecurityColor(level); });
     content->AddChild(methodInfo);
 
     auto sso = CreateTextInput("edSso", 0, 0, 0, Theme::kControlHeight);
@@ -160,7 +161,7 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
     };
     auto passRow = addRow("edPass", "Password", {password, generate});
 
-    auto meter = CreateBarStrengthMeter("edStrength", 0, 0, 0, 14);
+    auto meter = CreateBarStrengthMeter("edStrength", 0, 0, 0, 16);
     meter->LinkToInput(password.get());
     auto meterRow = addRow("edStrength", "", {meter}, 16);
 
@@ -169,14 +170,16 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
     meterRow->SetVisible(usesPassword || !entry.password.empty());
 
     method->onSelectionChanged =
-        [methodInfo = methodInfo.get(), ssoRow = ssoRow.get(), passRow = passRow.get(),
+        [methodInfo = std::weak_ptr<UltraCanvasLabel>(methodInfo), ssoRow = ssoRow.get(), passRow = passRow.get(),
          meterRow = meterRow.get(), password = password.get()](int index, const DropdownItem&) {
             const auto& all = AllSignInMethods();
             if (index < 0 || static_cast<size_t>(index) >= all.size()) return;
             const SignInMethod m = all[static_cast<size_t>(index)];
             const auto& info = GetSignInMethodInfo(m);
-            methodInfo->SetText(MethodLine(m));
-            methodInfo->SetTextColor(Theme::SecurityColor(info.level));
+            if (auto line = methodInfo.lock()) {
+                line->SetText(MethodLine(m));
+                Theme::SetInk(line, [level = info.level]() { return Theme::SecurityColor(level); });
+            }
             ssoRow->SetVisible(m == SignInMethod::SingleSignOn);
             // A passkey-only or SSO account has no password to store; keep the
             // row while one is filled in, so nothing typed vanishes unseen.
@@ -205,12 +208,10 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
     notes->SetText(entry.notes, false);
     notes->SetPlaceholder(Tr("Recovery codes, security questions, ..."));
     notes->SetFontSize(Theme::SizeBody() + 1.0f);
-    notes->GetStyle().borderColor     = Theme::CardBorder();
-    notes->GetStyle().backgroundColor = Theme::CardBackground();
-    notes->GetStyle().textPadding     = 6.0f;
+    Theme::StyleTextArea(notes);
     addRow("edNotes", "Notes", {notes}, 70);
 
-    auto error = Theme::MakeLine("edError", "", 18, Theme::SizeBody(), Theme::Danger());
+    auto error = Theme::MakeLine("edError", "", 18, Theme::SizeBody(), Theme::Danger);
     content->AddChild(error);
 
     dialog->AddChild(content);

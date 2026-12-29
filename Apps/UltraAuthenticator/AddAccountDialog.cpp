@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/AddAccountDialog.cpp
+// Version: 0.3.0 - the colours follow the look (Theme.h)
 // Version: 0.2.0 - styled from Theme.h like the other dialogs
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -81,7 +82,7 @@ void AddAccountDialog::CreateAddAccountDialog() {
         "Enter the setup key exactly as the service showed it. "
         "Spaces and lower case are fine.");
     intro->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    intro->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(intro, Theme::TextSecondary);
     intro->SetWrap(TextWrap::WrapWord);
     AddChild(intro);
     y += 44;
@@ -89,7 +90,7 @@ void AddAccountDialog::CreateAddAccountDialog() {
     auto issuerLabel = std::make_shared<UltraCanvasLabel>(
         "add-issuer-lbl", kMargin, y, fieldWidth, 18, "Service (issuer)");
     issuerLabel->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    issuerLabel->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(issuerLabel, Theme::TextSecondary);
     AddChild(issuerLabel);
     y += 20;
     issuerInput_ = std::make_shared<UltraCanvasTextInput>(
@@ -102,7 +103,7 @@ void AddAccountDialog::CreateAddAccountDialog() {
     auto accountLabel = std::make_shared<UltraCanvasLabel>(
         "add-account-lbl", kMargin, y, fieldWidth, 18, "Account name");
     accountLabel->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    accountLabel->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(accountLabel, Theme::TextSecondary);
     AddChild(accountLabel);
     y += 20;
     accountInput_ = std::make_shared<UltraCanvasTextInput>(
@@ -115,7 +116,7 @@ void AddAccountDialog::CreateAddAccountDialog() {
     auto secretLabel = std::make_shared<UltraCanvasLabel>(
         "add-secret-lbl", kMargin, y, fieldWidth, 18, "Setup key");
     secretLabel->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    secretLabel->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(secretLabel, Theme::TextSecondary);
     AddChild(secretLabel);
     y += 20;
     // Password mode: the setup key is the second factor itself, so it is
@@ -128,7 +129,7 @@ void AddAccountDialog::CreateAddAccountDialog() {
     errorLabel_ = std::make_shared<UltraCanvasLabel>(
         "add-error", kMargin, y, fieldWidth, 20, "");
     errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    errorLabel_->SetTextColor(Theme::kDanger);
+    Theme::SetInk(errorLabel_, Theme::Danger);
     AddChild(errorLabel_);
 
     auto addBtn = std::make_shared<UltraCanvasButton>(

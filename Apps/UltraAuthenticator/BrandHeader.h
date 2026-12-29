@@ -6,6 +6,7 @@
 // meets first is recognisably this app's and not some other program's. It is
 // the same media/appicon/UltraAuthenticator.png the window and taskbar use.
 //
+// Version: 0.2.0 - the colours follow the look (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -46,7 +47,7 @@ inline long AddBrandHeader(UltraCanvasModalDialog& dialog, const std::string& id
     auto name = std::make_shared<UltraCanvasLabel>(
         idPrefix + "-appname", 0, y, dialogWidth, kBrandNameHeight, "UltraAuthenticator");
     name->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    name->SetTextColor(Theme::kTextMuted);
+    Theme::SetInk(name, Theme::TextMuted);
     name->SetAlignment(TextAlignment::Center);
     dialog.AddChild(name);
     y += kBrandNameHeight + 14;

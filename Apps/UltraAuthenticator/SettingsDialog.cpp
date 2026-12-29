@@ -1,4 +1,6 @@
 // Apps/UltraAuthenticator/SettingsDialog.cpp
+// Version: 0.3.0 - the colours follow the look (Theme.h); the Theme choice stands in its row (it was drawn over
+//                  the first heading)
 // Version: 0.2.0 - Display has a Theme row: System, Light or Dark for UltraAuthenticator alone
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -67,14 +69,14 @@ void SettingsDialog::CreateSettingsDialog(const Preferences& current) {
     auto heading = std::make_shared<UltraCanvasLabel>(
         "set-lock-hd", margin, y, fieldWidth, 20, "Locking");
     heading->SetFont(Theme::kUiFont, Theme::kSizeBody, FontWeight::Bold);
-    heading->SetTextColor(Theme::kTextPrimary);
+    Theme::SetInk(heading, Theme::TextPrimary);
     AddChild(heading);
     y += 26;
 
     auto idleCaption = std::make_shared<UltraCanvasLabel>(
         "set-idle-lbl", margin, y + 6, 200, 18, "Lock after no input for");
     idleCaption->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    idleCaption->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(idleCaption, Theme::TextSecondary);
     AddChild(idleCaption);
 
     idleDropdown_ = std::make_shared<UltraCanvasDropdown>(
@@ -102,7 +104,7 @@ void SettingsDialog::CreateSettingsDialog(const Preferences& current) {
         "Locking drops the decrypted accounts from memory; the master "
         "password is needed to show codes again.");
     note->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    note->SetTextColor(Theme::kTextMuted);
+    Theme::SetInk(note, Theme::TextMuted);
     note->SetWrap(TextWrap::WrapWord);
     AddChild(note);
     y += 44;
@@ -110,7 +112,7 @@ void SettingsDialog::CreateSettingsDialog(const Preferences& current) {
     auto heading2 = std::make_shared<UltraCanvasLabel>(
         "set-disp-hd", margin, y, fieldWidth, 20, "Display");
     heading2->SetFont(Theme::kUiFont, Theme::kSizeBody, FontWeight::Bold);
-    heading2->SetTextColor(Theme::kTextPrimary);
+    Theme::SetInk(heading2, Theme::TextPrimary);
     AddChild(heading2);
     y += 26;
 
@@ -126,10 +128,10 @@ void SettingsDialog::CreateSettingsDialog(const Preferences& current) {
     auto lookCaption = std::make_shared<UltraCanvasLabel>(
         "set-theme-lbl", margin, y + 6, 200, 18, AppLookCaption());
     lookCaption->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    lookCaption->SetTextColor(Theme::kTextSecondary);
+    Theme::SetInk(lookCaption, Theme::TextSecondary);
     AddChild(lookCaption);
     auto lookDropdown = CreateAppLookDropdown("set-theme", static_cast<float>(fieldWidth - 210), 30);
-    lookDropdown->SetPosition(margin + 210, y);
+    lookDropdown->SetElementAbsolutePosition(Point2Df(static_cast<float>(margin + 210), static_cast<float>(y)));
     Theme::StyleDropdown(lookDropdown);
     AddChild(lookDropdown);
     y += 42;

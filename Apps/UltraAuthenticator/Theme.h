@@ -9,10 +9,14 @@
 //
 // Nothing here paints anything. These are values handed to catalogue elements
 // through their own SetStyle/SetFont/SetTextColor/SetBorders APIs, per the
-// framework rule that applications never hand-roll a widget. The palette is
-// UltraPassword's (Apps/UltraPassword/ui/Theme.h), so the two vault apps read
-// as one family.
+// framework rule that applications never hand-roll a widget. Under a dark
+// look the colours are the framework theme's, as in UltraPassword
+// (Apps/UltraPassword/ui/Theme.h), so the two vault apps read as one family.
 //
+// Version: 0.5.0 - the colours are functions: the app's own palette under a light look, the framework
+//                  theme's roles under a dark or a high-contrast one (the dialogs turned dark while
+//                  the texts on them stayed dark ink); SetInk, SetFill, SetFrame and the Style helpers
+//                  set them again when the look changes (UltraCanvasThemeFollow)
 // Version: 0.4.0 - StyleSwitch: on-off switches in the accent blue
 // Version: 0.3.0 - a known service's monogram takes its brand colour
 // Version: 0.2.0 - button, input and card helpers; icons; monogram colours
@@ -30,9 +34,12 @@
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasSwitch.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTheme.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraCanvasUtils.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -43,47 +50,91 @@ namespace Theme {
 // ---------------------------------------------------------------------------
 // Colour
 // ---------------------------------------------------------------------------
+// Each colour is a function, read when an element is styled: the app's own
+// palette under a light look, the framework theme's role
+// (UltraCanvasTheme.h) under a dark or a high-contrast one - the look of the
+// dialogs' own surfaces, which the framework draws. An element styled
+// through the helpers below is styled again when the look changes.
+inline const ThemeRoles& Roles() { return UltraCanvasTheme::Current().roles; }
+inline bool Dark() { return UltraCanvasTheme::Current().dark; }
+// Whether the theme's roles stand in for the palette
+inline bool Themed() { return Dark() || UltraCanvasTheme::Current().highContrast; }
+// `a` moved toward `b` by t (0 = a, 1 = b)
+inline Color Mix(const Color& a, const Color& b, float t) {
+    auto mix = [t](uint8_t x, uint8_t y) { return static_cast<uint8_t>(x + (static_cast<float>(y) - x) * t + 0.5f); };
+    return Color(mix(a.r, b.r), mix(a.g, b.g), mix(a.b, b.b), a.a);
+}
+
 // A near-white page with white cards, so a card reads as raised; a hairline
 // border and rounded corners do the rest of the lifting.
-inline const Color kPageBackground   {245, 246, 248};
-inline const Color kCardBackground   {255, 255, 255};
-inline const Color kCardBorder       {226, 229, 234};
-inline const Color kDivider          {234, 236, 240};
+inline Color PageBackground()  { return Themed() ? Roles().ground      : Color(245, 246, 248); }
+inline Color CardBackground()  { return Themed() ? Roles().panel       : Color(255, 255, 255); }
+inline Color CardBorder()      { return Themed() ? Roles().line        : Color(226, 229, 234); }
+inline Color Divider()         { return Themed() ? Roles().line        : Color(234, 236, 240); }
+// A field: white with the card's hairline, or the theme's inset well with
+// the line that shows on it.
+inline Color FieldBackground() { return Themed() ? Roles().well        : Color(255, 255, 255); }
+inline Color FieldBorder()     { return Themed() ? Roles().lineStrong  : CardBorder(); }
 
-inline const Color kTextPrimary      { 24,  28,  35};
-inline const Color kTextSecondary    {104, 112, 125};
-inline const Color kTextMuted        {142, 150, 163};
+inline Color TextPrimary()     { return Themed() ? Roles().ink         : Color( 24,  28,  35); }
+inline Color TextSecondary()   { return Themed() ? Roles().inkMuted    : Color(104, 112, 125); }
+inline Color TextMuted()       { return Themed() ? Roles().inkFaint    : Color(142, 150, 163); }
 
-inline const Color kAccent           { 37,  99, 235};   // links, focus, primary action
-inline const Color kAccentHover      { 29,  78, 216};
-inline const Color kAccentPressed    { 30,  64, 175};
-inline const Color kAccentSoft       {232, 240, 254};
-inline const Color kHover            {241, 243, 246};   // a ghost button under the pointer
-inline const Color kPressed          {226, 232, 240};
+inline Color Accent()          { return Themed() ? Roles().accent      : Color( 37,  99, 235); }   // links, focus, primary action
+inline Color AccentHover()     { return Themed() ? Roles().accentHover : Color( 29,  78, 216); }
+inline Color AccentPressed()   { return Themed() ? Mix(Roles().accentHover, Roles().ink, 0.15f) : Color(30, 64, 175); }
+inline Color AccentSoft()      { return Themed() ? Roles().accentSoft  : Color(232, 240, 254); }
+inline Color OnAccent()        { return Themed() ? Roles().onAccent    : Color(255, 255, 255); }
+inline Color Hover()           { return Themed() ? Roles().hover       : Color(241, 243, 246); }   // a ghost button under the pointer
+inline Color Pressed()         { return Themed() ? Roles().pressed     : Color(226, 232, 240); }
 
-inline const Color kDanger           {197,  48,  48};   // destructive actions
-inline const Color kDangerSoft       {254, 236, 236};
+inline Color Danger()          { return Themed() ? Roles().danger      : Color(197,  48,  48); }   // destructive actions
+inline Color DangerSoft()      { return Themed() ? Mix(Roles().panel, Roles().danger, 0.18f) : Color(254, 236, 236); }
+inline Color DangerPressed()   { return Themed() ? Mix(Roles().panel, Roles().danger, 0.30f) : Color(252, 215, 215); }
 
 // The code itself: near-black with a touch of the accent, so the one thing
 // the user came for is the strongest ink on the card without shouting.
-inline const Color kCodeText         { 22,  38,  84};
+inline Color CodeText()        { return Themed() ? Roles().ink         : Color( 22,  38,  84); }
 
 // The countdown runs through these as the step expires. Colour is the second
 // signal, not the only one: the number is always shown, because a user who
-// cannot distinguish these greens and reds still needs to know.
-inline const Color kCountdownCalm    { 22, 128,  93};   // plenty of time
-inline const Color kCountdownWarn    {181, 111,  16};   // getting short
-inline const Color kCountdownUrgent  {197,  48,  48};   // about to roll over
-inline const Color kCountdownTrack   {230, 233, 238};   // the part already spent
+// cannot distinguish these greens and reds still needs to know. Lighter on a
+// dark card, where the light look's would sink into it.
+inline Color CountdownCalm()   { return Dark() ? Color( 74, 201, 152) : Color( 22, 128,  93); }   // plenty of time
+inline Color CountdownWarn()   { return Dark() ? Color(240, 178,  84) : Color(181, 111,  16); }   // getting short
+inline Color CountdownUrgent() { return Danger(); }                                                // about to roll over
+inline Color CountdownTrack()  { return Themed() ? Roles().pressed     : Color(230, 233, 238); }   // the part already spent
 
 // Seconds at or below which the countdown escalates.
 constexpr uint32_t kCountdownWarnAt   = 10;
 constexpr uint32_t kCountdownUrgentAt = 5;
 
 inline Color CountdownColor(uint32_t secondsRemaining) {
-    if (secondsRemaining <= kCountdownUrgentAt) return kCountdownUrgent;
-    if (secondsRemaining <= kCountdownWarnAt)   return kCountdownWarn;
-    return kCountdownCalm;
+    if (secondsRemaining <= kCountdownUrgentAt) return CountdownUrgent();
+    if (secondsRemaining <= kCountdownWarnAt)   return CountdownWarn();
+    return CountdownCalm();
+}
+
+// ---------------------------------------------------------------------------
+// Following the look
+// ---------------------------------------------------------------------------
+// A colour handed over as the function that reads it - Theme::TextSecondary,
+// not Theme::TextSecondary(): set now, and again whenever the look changes.
+// A later call on the same element replaces the earlier (a status line that
+// turns into an error).
+using Tone = std::function<Color()>;
+
+template <typename E>
+inline void SetInk(const std::shared_ptr<E>& e, const Tone& tone) {
+    UltraCanvasThemeFollow::Style(e, "ink", [tone](E& x, const UltraCanvasTheme&) { x.SetTextColor(tone()); });
+}
+template <typename E>
+inline void SetFill(const std::shared_ptr<E>& e, const Tone& tone) {
+    UltraCanvasThemeFollow::Style(e, "fill", [tone](E& x, const UltraCanvasTheme&) { x.SetBackgroundColor(tone()); });
+}
+template <typename E>
+inline void SetFrame(const std::shared_ptr<E>& e, float width, const Tone& tone, float radius = 0.0f) {
+    UltraCanvasThemeFollow::Style(e, "frame", [width, tone, radius](E& x, const UltraCanvasTheme&) { x.SetBorders(width, tone(), radius); });
 }
 
 // The round monogram at the left of a card. A well-known service gets its
@@ -126,9 +177,10 @@ inline MonogramLook MonogramLookFor(const std::string& name) {
     MonogramLook look;
     if (const BrandColor* brand = FindBrand(name)) {
         if (brand->letterOnWhite) {
-            look.fill        = kCardBackground;
+            // White under a dark look too: the brand's colour is for white.
+            look.fill        = Color(255, 255, 255);
             look.ink         = BrandRgb(*brand);
-            look.border      = kCardBorder;
+            look.border      = CardBorder();
             look.borderWidth = 1.0f;
             return look;
         }
@@ -138,6 +190,11 @@ inline MonogramLook MonogramLookFor(const std::string& name) {
     }
     // Several brand colours are light; their letter is dark.
     look.ink = MonogramInkFor(look.fill);
+    // A black or navy circle would sink into a dark card: a hairline round it.
+    if (Dark() && UltraCanvasTheme::Contrast(look.fill, CardBackground()) < 1.5) {
+        look.border      = Roles().lineStrong;
+        look.borderWidth = 1.0f;
+    }
     return look;
 }
 
@@ -212,16 +269,17 @@ inline std::string IconPath(const std::string& name) {
 // Primary: the one action a screen is for (Scan, Unlock, Add, Save).
 inline ButtonStyle PrimaryButton() {
     ButtonStyle s;
-    s.normalColor       = kAccent;
-    s.hoverColor        = kAccentHover;
-    s.pressedColor      = kAccentPressed;
-    s.disabledColor     = Color(191, 205, 235, 255);
-    s.normalTextColor   = Colors::White;
-    s.hoverTextColor    = Colors::White;
-    s.pressedTextColor  = Colors::White;
-    s.disabledTextColor = Colors::White;
+    s.normalColor       = Accent();
+    s.hoverColor        = AccentHover();
+    s.pressedColor      = AccentPressed();
+    s.disabledColor     = Dark() ? Mix(Accent(), CardBackground(), 0.6f) : Color(191, 205, 235, 255);
+    s.normalTextColor   = OnAccent();
+    s.hoverTextColor    = OnAccent();
+    s.pressedTextColor  = OnAccent();
+    s.disabledTextColor = Dark() ? TextSecondary() : Colors::White;
     s.borderWidth       = 0.0f;
-    s.borderColor       = kAccent;
+    s.borderColor       = Accent();
+    if (Themed()) s.focusedColor = Roles().focus;
     s.cornerRadius      = kButtonRadius;
     s.fontFamily        = kUiFont;
     s.fontSize          = kSizeSecondary;
@@ -232,16 +290,17 @@ inline ButtonStyle PrimaryButton() {
 // Secondary: everything else that sits in a row of buttons.
 inline ButtonStyle SecondaryButton() {
     ButtonStyle s;
-    s.normalColor       = kCardBackground;
-    s.hoverColor        = kHover;
-    s.pressedColor      = kPressed;
-    s.disabledColor     = kPageBackground;
-    s.normalTextColor   = kTextPrimary;
-    s.hoverTextColor    = kTextPrimary;
-    s.pressedTextColor  = kTextPrimary;
-    s.disabledTextColor = kTextMuted;
+    s.normalColor       = CardBackground();
+    s.hoverColor        = Hover();
+    s.pressedColor      = Pressed();
+    s.disabledColor     = PageBackground();
+    s.normalTextColor   = TextPrimary();
+    s.hoverTextColor    = TextPrimary();
+    s.pressedTextColor  = TextPrimary();
+    s.disabledTextColor = TextMuted();
     s.borderWidth       = 1.0f;
-    s.borderColor       = kCardBorder;
+    s.borderColor       = CardBorder();
+    if (Themed()) s.focusedColor = Roles().focus;
     s.cornerRadius      = kButtonRadius;
     s.fontFamily        = kUiFont;
     s.fontSize          = kSizeSecondary;
@@ -254,27 +313,44 @@ inline ButtonStyle GhostButton() {
     ButtonStyle s = SecondaryButton();
     s.normalColor     = Colors::Transparent;
     s.borderWidth     = 0.0f;
-    s.normalTextColor = kTextSecondary;
-    s.hoverTextColor  = kTextPrimary;
+    s.normalTextColor = TextSecondary();
+    s.hoverTextColor  = TextPrimary();
     return s;
 }
 
 // A ghost button whose action destroys something: red ink, red wash on hover.
 inline ButtonStyle GhostDangerButton() {
     ButtonStyle s = GhostButton();
-    s.hoverColor       = kDangerSoft;
-    s.pressedColor     = Color(252, 215, 215, 255);
-    s.normalTextColor  = kTextSecondary;
-    s.hoverTextColor   = kDanger;
-    s.pressedTextColor = kDanger;
+    s.hoverColor       = DangerSoft();
+    s.pressedColor     = DangerPressed();
+    s.normalTextColor  = TextSecondary();
+    s.hoverTextColor   = Danger();
+    s.pressedTextColor = Danger();
     return s;
 }
 
+// A button in one of the looks above: the style now, and its colours alone
+// when the look changes (its icon stays as set since).
 inline void StyleButton(const std::shared_ptr<UltraCanvasButton>& b,
-                        const ButtonStyle& style,
+                        ButtonStyle (*look)(),
                         const std::string& icon = std::string()) {
     if (!b) return;
-    b->SetStyle(style);
+    b->SetStyle(look());
+    UltraCanvasThemeFollow::Style(b, "style", [look](UltraCanvasButton& x, const UltraCanvasTheme&) {
+        const ButtonStyle from = look();
+        ButtonStyle to = x.GetStyle();
+        to.normalColor       = from.normalColor;
+        to.hoverColor        = from.hoverColor;
+        to.pressedColor      = from.pressedColor;
+        to.disabledColor     = from.disabledColor;
+        to.focusedColor      = from.focusedColor;
+        to.normalTextColor   = from.normalTextColor;
+        to.hoverTextColor    = from.hoverTextColor;
+        to.pressedTextColor  = from.pressedTextColor;
+        to.disabledTextColor = from.disabledTextColor;
+        to.borderColor       = from.borderColor;
+        x.SetStyle(to);
+    });
     if (!icon.empty()) {
         b->SetIcon(IconPath(icon));
         b->SetIconPosition(ButtonIconPosition::Left);
@@ -286,11 +362,11 @@ inline void StyleButton(const std::shared_ptr<UltraCanvasButton>& b,
 
 inline void StylePrimary(const std::shared_ptr<UltraCanvasButton>& b,
                          const std::string& icon = std::string()) {
-    StyleButton(b, PrimaryButton(), icon);
+    StyleButton(b, &PrimaryButton, icon);
 }
 inline void StyleSecondary(const std::shared_ptr<UltraCanvasButton>& b,
                            const std::string& icon = std::string()) {
-    StyleButton(b, SecondaryButton(), icon);
+    StyleButton(b, &SecondaryButton, icon);
 }
 
 // An icon-only button. The tooltip carries the words the button has no room
@@ -299,7 +375,7 @@ inline void StyleIconButton(const std::shared_ptr<UltraCanvasButton>& b,
                             const std::string& icon, const std::string& tooltip,
                             bool danger = false) {
     if (!b) return;
-    b->SetStyle(danger ? GhostDangerButton() : GhostButton());
+    StyleButton(b, danger ? &GhostDangerButton : &GhostButton);
     b->SetText("");
     b->SetIcon(IconPath(icon));
     b->SetIconPosition(ButtonIconPosition::Center);
@@ -311,51 +387,63 @@ inline void StyleIconButton(const std::shared_ptr<UltraCanvasButton>& b,
 // ---------------------------------------------------------------------------
 // Inputs
 // ---------------------------------------------------------------------------
+// `base` with the theme's field colours (caret, selection, disabled ...) and
+// this app's face, border and text over them.
 inline TextInputStyle InputStyle(const TextInputStyle& base) {
-    TextInputStyle s = base;
-    s.borderColor      = kCardBorder;
-    s.focusBorderColor = kAccent;
-    s.validBorderColor = kCardBorder;
-    s.textColor        = kTextPrimary;
-    s.placeholderColor = kTextMuted;
-    s.selectionColor   = Color(kAccent.r, kAccent.g, kAccent.b, 70);
-    s.caretColor       = kTextPrimary;
+    TextInputStyle s = TextInputStyle::FromTheme(UltraCanvasTheme::Current(), base);
+    s.fontStyle        = base.fontStyle;
+    s.backgroundColor  = FieldBackground();
+    s.borderColor      = FieldBorder();
+    s.focusBorderColor = Accent();
+    s.validBorderColor = FieldBorder();
+    s.textColor        = TextPrimary();
+    s.placeholderColor = TextMuted();
+    s.selectionColor   = Accent().WithAlpha(Themed() ? 100 : 70);
+    s.caretColor       = TextPrimary();
     s.borderRadius     = static_cast<int>(kButtonRadius);
     s.paddingLeft      = 10;
     s.paddingRight     = 10;
     return s;
 }
 inline void StyleInput(const std::shared_ptr<UltraCanvasTextInput>& in) {
-    if (in) in->SetStyle(InputStyle(in->GetStyle()));
+    UltraCanvasThemeFollow::Style(in, "style", [](UltraCanvasTextInput& x, const UltraCanvasTheme&) {
+        x.SetStyle(InputStyle(x.GetStyle()));
+    });
 }
 
 inline void StyleDropdown(const std::shared_ptr<UltraCanvasDropdown>& dd) {
-    if (!dd) return;
-    DropdownStyle s = dd->GetStyle();
-    s.borderColor        = kCardBorder;
-    s.focusBorderColor   = kAccent;
-    s.listBorderColor    = kCardBorder;
-    s.hoverColor         = kHover;
-    s.pressedColor       = kPressed;
-    s.itemHoverColor     = kHover;
-    s.itemSelectedColor  = kAccentSoft;
-    s.normalTextColor    = kTextPrimary;
-    dd->SetStyle(s);
+    UltraCanvasThemeFollow::Style(dd, "style", [](UltraCanvasDropdown& x, const UltraCanvasTheme& theme) {
+        DropdownStyle s = DropdownStyle::FromTheme(theme, x.GetStyle());
+        if (!Themed()) {
+            s.borderColor        = CardBorder();
+            s.focusBorderColor   = Accent();
+            s.listBorderColor    = CardBorder();
+            s.hoverColor         = Hover();
+            s.pressedColor       = Pressed();
+            s.itemHoverColor     = Hover();
+            s.itemSelectedColor  = AccentSoft();
+            s.normalTextColor    = TextPrimary();
+        }
+        x.SetStyle(s);
+    });
 }
 
 // The framework's switch is green when on; here it is the accent blue, like
 // every other "this is selected" in the app, on a neutral grey when off.
 inline void StyleSwitch(const std::shared_ptr<UltraCanvasSwitch>& sw) {
-    if (!sw) return;
-    SwitchVisualStyle s = sw->GetVisualStyle();
-    s.trackOnColor           = kAccent;
-    s.trackOffColor          = Color(209, 213, 219, 255);
-    s.trackBorderColor       = kCardBorder;
-    s.thumbBorderColor       = kCardBorder;
-    s.thumbIconOnColor       = kAccent;
-    s.sideLabelActiveColor   = kTextPrimary;
-    s.sideLabelInactiveColor = kTextSecondary;
-    sw->SetVisualStyle(s);
+    UltraCanvasThemeFollow::Style(sw, "style", [](UltraCanvasSwitch& x, const UltraCanvasTheme& theme) {
+        SwitchVisualStyle s = SwitchVisualStyle::FromTheme(theme, x.GetVisualStyle());
+        if (!Themed()) {
+            s.trackOnColor           = Accent();
+            s.trackOffColor          = Color(209, 213, 219, 255);
+            s.trackBorderColor       = CardBorder();
+            s.thumbBorderColor       = CardBorder();
+            s.thumbIconOnColor       = Accent();
+            s.sideLabelActiveColor   = TextPrimary();
+            s.sideLabelInactiveColor = TextSecondary();
+        }
+        x.SetVisualStyle(s);
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -364,8 +452,8 @@ inline void StyleSwitch(const std::shared_ptr<UltraCanvasSwitch>& sw) {
 inline void ApplyCard(const std::shared_ptr<UltraCanvasContainer>& c,
                       float radius = kCardRadius) {
     if (!c) return;
-    c->SetBackgroundColor(kCardBackground);
-    c->SetBorders(1.0f, kCardBorder, radius);
+    SetFill(c, CardBackground);
+    SetFrame(c, 1.0f, CardBorder, radius);
 }
 
 } // namespace Theme

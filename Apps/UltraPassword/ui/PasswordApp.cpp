@@ -1,4 +1,6 @@
 // Apps/UltraPassword/ui/PasswordApp.cpp
+// Version: 0.4.0 - the open window follows a change of the look (its texts stayed on the earlier look's colours,
+//                  unreadable after the Theme button); the selected row's text reads on its colour
 // Version: 0.3.0 - a Theme button in the toolbar: System, Light or Dark for UltraPassword alone
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
 // Version: 0.1.0
@@ -100,6 +102,7 @@ bool PasswordApp::Create() {
     config.backgroundColor = Theme::PageBackground();
     window_ = CreateWindow(config);
     if (!window_) return false;
+    Theme::SetFill(window_, Theme::PageBackground);
 
     auto start = startPage_.Build();
     startPage_.onCreate    = [this]() { BeginCreateVault(); };
@@ -160,8 +163,7 @@ void PasswordApp::ResizeViews(float width, float height) {
 
 std::shared_ptr<UltraCanvasContainer> PasswordApp::BuildToolbar() {
     auto bar = CreateContainer("upwToolbar", 0, 0, 0, Theme::kToolbarHeight + 12);
-    bar->SetBackgroundColor(Theme::CardBackground());
-    bar->SetBorders(0.0f, Theme::CardBorder(), 0.0f);
+    Theme::SetFill(bar, Theme::CardBackground);
     bar->SetPadding(6, Theme::kPagePadding);
     bar->layout.SetFlexRow()
                .SetFlexGap(Theme::kInnerGap)
@@ -223,33 +225,39 @@ std::shared_ptr<UltraCanvasContainer> PasswordApp::BuildToolbar() {
 
 std::shared_ptr<UltraCanvasContainer> PasswordApp::BuildVaultView() {
     auto view = CreateContainer("upwVaultView", 0, 0, 0, 0);
-    view->SetBackgroundColor(Theme::PageBackground());
+    Theme::SetFill(view, Theme::PageBackground);
     view->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
     view->AddChild(BuildToolbar());
 
     auto split = std::make_shared<UltraCanvasSplitPane>("upwSplit", SplitOrientation::Horizontal);
     split->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    SplitPaneStyle splitStyle;
-    splitStyle.splitterThickness = 6;
-    splitStyle.splitterHitMargin = 3;
-    splitStyle.splitterColor     = Theme::Divider();
-    split->SetSplitPaneStyle(splitStyle);
+    UltraCanvasThemeFollow::Style(split, "style", [](UltraCanvasSplitPane& s, const UltraCanvasTheme&) {
+        SplitPaneStyle splitStyle;
+        splitStyle.splitterThickness = 6;
+        splitStyle.splitterHitMargin = 3;
+        splitStyle.splitterColor     = Theme::Divider();
+        s.SetSplitPaneStyle(splitStyle);
+    });
 
     // ----- left: the group tree -----
     auto treePane = split->AddPane(1.0);
     split->SetPaneFixedSize(0, kTreeWidth);
     split->SetPaneMinSize(0, 180);
     treePane->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    treePane->SetBackgroundColor(Theme::Sidebar());
+    Theme::SetFill(treePane, Theme::Sidebar);
 
     tree_ = std::make_shared<UltraCanvasTreeView>("upwTree");
     tree_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     tree_->SetRowHeight(24);
     tree_->SetFontSize(Theme::SizeBody());
     tree_->SetSelectionMode(TreeSelectionMode::Single);
-    tree_->SetSelectionColor(Theme::RowSelected());
-    tree_->SetHoverColor(Theme::RowHover());
+    UltraCanvasThemeFollow::Style(tree_, "rows", [](UltraCanvasTreeView& t, const UltraCanvasTheme&) {
+        t.SetSelectionColor(Theme::RowSelected());
+        t.SetSelectionTextColor(Theme::TextPrimary());
+        t.SetHoverColor(Theme::RowHover());
+        t.RequestRedraw();
+    });
     tree_->SetShowFirstChildOnExpand(false);
     tree_->onNodeSelected  = [this](TreeNode* node) { OnTreeSelection(node); };
     tree_->onNodeExpanded  = [this](TreeNode* node) { if (node) expandedNodes_.insert(node->data.nodeId); };
@@ -262,11 +270,11 @@ std::shared_ptr<UltraCanvasContainer> PasswordApp::BuildVaultView() {
     cardsSide->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     cardsSide->SetPadding(Theme::kPagePadding);
 
-    paneTitle_ = Theme::MakeLine("upwPaneTitle", "", 24, Theme::SizeTitle(), Theme::TextPrimary(),
+    paneTitle_ = Theme::MakeLine("upwPaneTitle", "", 24, Theme::SizeTitle(), Theme::TextPrimary,
                                  FontWeight::Bold);
     paneTitle_->layoutItem.SetFlexShrink(0);
     cardsSide->AddChild(paneTitle_);
-    paneSummary_ = Theme::MakeLine("upwPaneSummary", "", 20, Theme::SizeBody(), Theme::TextSecondary());
+    paneSummary_ = Theme::MakeLine("upwPaneSummary", "", 20, Theme::SizeBody(), Theme::TextSecondary);
     paneSummary_->layoutItem.SetFlexShrink(0);
     cardsSide->AddChild(paneSummary_);
 
@@ -284,7 +292,7 @@ std::shared_ptr<UltraCanvasContainer> PasswordApp::BuildVaultView() {
     view->AddChild(split);
 
     // ----- status line -----
-    statusLabel_ = Theme::MakeLine("upwStatus", "", 22, Theme::SizeSmall(), Theme::TextMuted());
+    statusLabel_ = Theme::MakeLine("upwStatus", "", 22, Theme::SizeSmall(), Theme::TextMuted);
     statusLabel_->SetPadding(0, Theme::kPagePadding);
     statusLabel_->layoutItem.SetFlexShrink(0);
     view->AddChild(statusLabel_);
@@ -437,7 +445,7 @@ void PasswordApp::RebuildTree() {
     TreeNodeData root(GroupNode(kRootGroupId),
                       vault_.GetName().empty() ? "Vault" : vault_.GetName());
     root.leftIcon = TreeNodeIcon(Icon("folder-open.svg"), 16, 16);
-    root.textColor = Theme::TextPrimary();
+    root.leftIcon.drawnInTextColor = true;   // a black outline: light in the dark look
     root.showFirstChildOnExpand = false;
     tree_->SetRootNode(root);
     AddGroupNodes(kRootGroupId, GroupNode(kRootGroupId));
@@ -462,7 +470,6 @@ void PasswordApp::AddGroupNodes(const std::string& parentGroupId, const std::str
     for (const PasswordGroup* g : vault_.ChildGroups(parentGroupId)) {
         TreeNodeData data(GroupNode(g->id), g->name);
         data.leftIcon = TreeNodeIcon(Icon("folder.png"), 16, 16);
-        data.textColor = Theme::TextPrimary();
         data.showFirstChildOnExpand = false;
         tree_->AddNode(parentNodeId, data);
         AddGroupNodes(g->id, data.nodeId);
@@ -470,8 +477,9 @@ void PasswordApp::AddGroupNodes(const std::string& parentGroupId, const std::str
     for (const PasswordEntry* e : vault_.EntriesIn(parentGroupId)) {
         TreeNodeData data(EntryNode(e->id), e->title);
         data.leftIcon = TreeNodeIcon(Icon("key.svg"), 14, 14);
+        data.leftIcon.drawnInTextColor = true;
         const auto& info = GetSignInMethodInfo(e->method);
-        data.textColor = Theme::TextSecondary();
+        data.dimmed = true;   // quieter than a group; the tree's own colour, so it follows the look
         data.tooltip = std::string(info.name) + " - " + SecurityLevelName(info.level);
         tree_->AddNode(parentNodeId, data);
     }
@@ -555,7 +563,7 @@ void PasswordApp::RebuildCards() {
     if (shown.empty() && searchText_.empty()) {
         auto hint = Theme::MakeLine("upwEmptyHint",
             Tr("No passwords here yet. \"New password\" adds one to this group; "
-               "\"New group\" adds a group inside it."), 40, Theme::SizeBody(), Theme::TextMuted());
+               "\"New group\" adds a group inside it."), 40, Theme::SizeBody(), Theme::TextMuted);
         hint->SetWrap(TextWrap::WrapWord);
         cardsPane_->AddChild(hint);
     }
@@ -983,7 +991,7 @@ void PasswordApp::ClearClipboardIfOurs() {
 void PasswordApp::SetStatus(const std::string& text, bool isError) {
     if (!statusLabel_) return;
     statusLabel_->SetText(text);
-    statusLabel_->SetTextColor(isError ? Theme::Danger() : Theme::TextMuted());
+    Theme::SetInk(statusLabel_, isError ? Theme::Danger : Theme::TextMuted);
 }
 
 void PasswordApp::Alert(const std::string& message, bool isError) {
