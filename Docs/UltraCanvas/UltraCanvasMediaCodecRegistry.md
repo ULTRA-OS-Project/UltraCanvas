@@ -133,10 +133,14 @@ build — and, for the formats the operating system decodes, *this computer*:
   encoding from the optional system codec libraries; AAC (`m4a`/`m4b`, `aac`)
   from FAAD2, fdk-aac or the system's decoder (Media Foundation, AudioToolbox,
   MediaCodec, GStreamer); `wma` and `mka` from the system's decoder. The system is asked
-  what it decodes at the first query, once: on Linux that depends on the
-  installed GStreamer plugins, and `.m4a` used to be offered without them. That
-  query starts GStreamer, which can take most of a second the first time after
-  an installation; other threads wait for it rather than see half a list. See
+  what it decodes once, at the first query that wants to know: on Linux that
+  depends on the installed GStreamer plugins, and `.m4a` used to be offered
+  without them. Asking starts GStreamer, which can take seconds the first time
+  after an installation; other threads wait for it rather than see half a list.
+  So `GetRegisteredMediaCodecs(Audio)` asks, and a lookup or
+  `CanDecodeMediaFile` of one of these four types; `IsMediaFileOfKind`,
+  `CanEncodeMediaExtension`, the video types, and the format inventory for
+  anything but audio do not. See
   [UltraCanvasAudio.md](UltraCanvasAudio.md).
 - **Video** — the platform backend's demuxer/muxer matrix (GStreamer, Media
   Foundation, AVFoundation). `canEncode` is true only for the containers the

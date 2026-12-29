@@ -19,8 +19,11 @@
 - **The list of audio formats is true for the computer it is read on.** Linux
   offered `.m4a`, `.aac` and `.wma` in every open dialog and failed on each
   file when GStreamer's `gst-libav` plugins were not installed. The codec
-  registry now asks the system's decoder, once; what it does not decode is not
-  offered, and the message names the plugin package. AIFF was listed on Linux
+  registry now asks the system's decoder, once, and only when somebody wants to
+  know whether a sound can be read: asking starts GStreamer, seconds the first
+  time on a computer, which a program that saves a picture or lists a folder
+  does not pay. What it does not decode is not offered, and the message names the
+  plugin package. AIFF was listed on Linux
   only and is read everywhere (miniaudio).
   - `AudioCodecs::PlatformDecodes`, `PlatformDecoderName` and `AacLibraryName`
     replace `HasPlatformAudioDecoder`.

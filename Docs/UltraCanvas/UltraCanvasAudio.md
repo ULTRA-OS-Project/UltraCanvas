@@ -59,8 +59,11 @@ plug-ins, in `lib/gstreamer-1.0`; nothing has to be installed for them.
 
 The system's decoder is Media Foundation on Windows, AudioToolbox on macOS and
 iOS, MediaCodec on Android, GStreamer on Linux. It is **asked**, once, when the
-first query needs the list: a format it does not decode on this computer is not
-on the list, so no dialog offers it.
+first query needs the answer: a format it does not decode on this computer is not
+on the list, so no dialog offers it. Asking can take a moment (on Linux it starts
+GStreamer, which lists its plugins the first time on a computer: seconds), so
+only a question about reading audio does it, never one about pictures, documents
+or video, nor whether a file is a sound at all (`IsMediaFileOfKind`).
 
 The matrix itself lives in the codec registry —
 [UltraCanvasMediaCodecRegistry.md](UltraCanvasMediaCodecRegistry.md) — which is
