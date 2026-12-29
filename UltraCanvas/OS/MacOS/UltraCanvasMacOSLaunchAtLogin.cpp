@@ -5,10 +5,14 @@
 // "Allow in the Background"). It is not loaded now - that would start a
 // second copy at once - only at the next sign-in. A program inside an .app
 // bundle is started through `open -a <bundle>`, so it starts as an
-// application (Dock icon, menu bar) rather than as a bare process.
+// application (Dock icon, menu bar) rather than as a bare process; one that
+// opens no window (LaunchAtLoginEntry::background) is just that bare process:
+// started through `open` it would be the application to the system, and the
+// user's own start of it would only find the one without a window.
 // In the App Sandbox (a program from the Mac App Store) the application
 // itself is the system's login item instead (UltraCanvasMacOSLoginItem.mm):
 // the LaunchAgent would land in its container, where launchd never looks.
+// Version: 1.2.0 - programs without a window; Arguments
 // Version: 1.1.0 - in the macOS App Sandbox: SMAppService (UltraCanvasMacOSLoginItem)
 // Version: 1.0.0
 // Last Modified: 2026-12-26
@@ -61,7 +65,7 @@ std::vector<std::string> ProgramArguments(const LaunchAtLoginEntry& entry) {
     if (program.empty()) return {};
     std::vector<std::string> argv;
     const std::string bundle = BundleOf(program);
-    if (!bundle.empty()) {
+    if (!bundle.empty() && !entry.background) {
         argv = {"/usr/bin/open", "-a", bundle};
         if (!entry.arguments.empty()) argv.push_back("--args");
     } else {
@@ -190,6 +194,10 @@ std::string Command(const LaunchAtLoginEntry& entry) {
         line += arg;
     }
     return line;
+}
+
+std::vector<std::string> Arguments(const LaunchAtLoginEntry& entry) {
+    return ProgramArguments(entry);
 }
 
 } // namespace LaunchAtLoginBackend

@@ -3,6 +3,7 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.17.1 - the layer opacity slider is reached by Tab; dragging it leaves the keys with the canvas
 // Version: 2.17.0 - the image tabs in a design of the settings (Settings > Display > Tab style), the open
 //                  one a filled capsule by default; every window takes a change at once
 // Version: 2.16.0 - the magnification glass has the pointer's whole pixel at its centre (AimMagnifier)
@@ -107,7 +108,7 @@
 //                  buttons in the palette and the toolbar; every menu entry has an
 //                  icon from the 16 px menu set (media/icons/ultrapaint/16)
 // Version: 1.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraPaintWindow.h"
@@ -1158,6 +1159,7 @@ void UltraPaintWindow::BuildRightPanel() {
     layerOpacity->SetStep(1);
     layerOpacity->SetValue(100);
     layerOpacity->SetValueDisplay(SliderValueDisplay::NoDisplay);
+    layerOpacity->SetFocusOnClick(false);   // the canvas keeps the keys
     layerOpacity->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     layerOpacity->onValueChanged = [this](float v) {
         if (document) document->SetLayerOpacity(document->GetActiveLayerIndex(), v / 100.0f);

@@ -36,6 +36,8 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.11.0 - Calls and sounds: the microphone, speaker and camera chosen and tried (Devices, Test), what
+//                   an incoming call does, and each event's sound - the hooks sounds, inCall, mediaPermission
 // Version: 0.10.2 - logOutDevice and askBackIn answer the whole result: whether the link could be e-mailed
 // Version: 0.10.1 - Networks > Cloud storage: the ULTRA OS Cloud, for files over 64 MB; Show at a page
 // Version: 0.10.0 - Networks > Devices: the earlier chats copied from another device - the hooks historyState
@@ -77,6 +79,7 @@ class UltraCanvasWindowBase;
 namespace ChatCube {
 
 class Translation;
+class Sounds;
 
 class ChatCubeSettingsWindow {
 public:
@@ -185,6 +188,16 @@ public:
         std::function<void(std::function<void(const std::string& error)> done)> deleteSpareKey;
         // Handling > Translation; null: this build has none, and no page.
         Translation* translation = nullptr;
+        // Calls and sounds. `sounds` plays a sound for its Play button and
+        // for the speaker's test (null: neither). `inCall`: a call is going
+        // on - the microphone and the camera are its own then, and no test
+        // opens them. `mediaPermission`: the main window's
+        // HaveMediaPermission - a phone asks before the microphone or the
+        // camera opens; false means it is asking, and `retry` runs when the
+        // person said yes.
+        Sounds* sounds = nullptr;
+        std::function<bool()> inCall;
+        std::function<bool(bool camera, std::function<void()> retry)> mediaPermission;
     };
 
     ChatCubeSettingsWindow(Settings& settings, std::string version, std::string dataFolder, Hooks hooks);

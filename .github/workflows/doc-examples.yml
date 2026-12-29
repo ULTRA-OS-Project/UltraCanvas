@@ -42,6 +42,7 @@ on:
       - 'Docs/Modules/UltraIM/*.md'
       - 'Docs/Modules/UltraLocalisation/*.md'
       - 'Docs/Modules/UltraNet/*.md'     # (its README mirrors UltraNet/README.md)
+      - 'Docs/Modules/UltraRTC/*.md'
       - 'Docs/Modules/UltraSite/*.md'
       - 'UltraSite/include/**'
       - 'UltraCanvas/include/**'

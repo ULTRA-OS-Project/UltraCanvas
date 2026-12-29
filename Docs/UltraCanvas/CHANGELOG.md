@@ -1,3 +1,219 @@
+#### 2026-12-29 *0.9.801*
+- **Audio: a stream opens the device it names.** The miniaudio backend read
+  no stream's `deviceId`: `AudioCaptureConfig::deviceId`,
+  `AudioPlaybackConfig::deviceId` and
+  `UltraCanvasAudioPlayer::SetOutputDevice` were kept and never used, so
+  every player, recorder and call opened the system's default device
+  whatever was asked for. A stream now opens the device named, and one that
+  is not there (any more) opens nothing - `""` opens the default, as before.
+  `AudioDeviceInfo::id` is no longer the device's place in the list
+  (`"in:2"`, another device after anything was plugged in) but what the
+  system's own sound API calls it, behind `in:` / `out:` - a PulseAudio
+  source or sink, a WASAPI endpoint, a Core Audio UID, an ALSA device - so
+  it is the same after a restart and can be kept in a settings file.
+- **UltraRTC: the devices an application chose for its calls** (API 0.3.0).
+  `UltraRtc_SetPreferredDevices({microphone, speaker, camera})` sets what
+  `UltraRtc_StartMicrophone`, `UltraRtc_StartPlayback` and
+  `UltraRtc_StartCamera` open when their `deviceId` is `""` - the system's
+  default for a field left empty, and where the chosen device will not open
+  (unplugged since it was chosen): a call with the wrong microphone is
+  heard, one with none is not. A device in use that was started with `""`
+  moves to the new choice at once, so a call in progress goes on with it.
+  `UltraRtc_GetPreferredDevices` reads the choice back. Kept before
+  `UltraRtc_Initialize`, across `UltraRtc_Shutdown`, and in a build without
+  an engine. ChatCube's *Settings > Calls and sounds > Devices* is built on
+  it.
+- **Windows: a crashed program could hang instead of ending.** Writing the
+  crash dump stopped every other thread; when one of them was just allocating
+  memory or loading a library, the program waited for it for good, with no
+  report and an empty dump. A second process writes the dump now: the program
+  itself, started once more for only that. `CrashReporterTest` crashes a
+  program while four threads allocate without a pause.
+- **`package-macos.sh --mas-app`: each store app declares its encryption.**
+  `mas_export_compliance_of` holds the declaration: `true` or `false`, and
+  later the export compliance code App Store Connect issues. It is written
+  into the store bundle's Info.plist as `ITSAppUsesNonExemptEncryption` and
+  `ITSEncryptionExportComplianceCode`, so App Store Connect stops asking the
+  export questions for every build. `--mas-app` refuses an app without a
+  declaration.
+- **UltraRTC's module docs are compiled in CI.** The README's first example
+  called the reader's own `Signal`, `Decode` and `Show` without declaring
+  them, and the probe example of `ApiStatus.md` the test tool's macros; both
+  declare them now, and `Docs/Modules/UltraRTC` is on
+  `check_doc_examples.py`'s list of checked module docs
+  (`CHECKED_MODULE_DOCS`, `doc-examples.yml`).
+- **Closing a video could end the application on macOS and iOS.** The player
+  stopped asking for frames, but did not wait for the one being fetched on its
+  own thread, which went on with a player that was gone; an end-of-clip notice
+  still on its way did the same. Closing now waits for the frame and drops the
+  notice. The iOS check closes a video 25 times while it plays.
+- **A frame callback may ask the player for its position while the player is
+  being destroyed.** On macOS, iOS, Android and Windows on ARM that ended the
+  program.
+
+#### 2026-12-29 *0.9.800*
+- **A slider takes the keyboard focus: the arrow keys, Home, End and Page Up /
+  Down move it, as its documentation said all along.** `UltraCanvasSlider`
+  handled the keys but never accepted the focus (`AcceptsFocus()` was the
+  default, `false`), so no key ever reached it. Now a press or Tab gives it
+  the focus, in every style.
+  - The focus shows: a rim on the handle, on a knob's cap and a field's
+    outline, or a frame around a style with no handle
+    (`SliderVisualStyle::hasFocusRing`, `focusRingColor`; the theme's focus
+    role).
+  - `SetFocusOnClick(false)`, as on `UltraCanvasButton`: Tab reaches the
+    slider, but a press leaves the focus where it was. Set where the view
+    beside the slider has arrow keys of its own, which go on working after a
+    drag: the options, layer opacity and Adjust panel of UltraPaint, the
+    options and the display quality of ArtCreator, the inspector, zoom and
+    volume of UltraVideo, the media viewer's picture adjustments, the font
+    viewer's size, the audio player and recorder, and the zoom of the profile
+    picture's frame. `SetAcceptsFocus(false)` makes a slider no stop at all.
+  - Keys held with Ctrl, Alt or the command key pass the slider by, so
+    shortcuts like Alt+Left still reach the window.
+  - Two handles: Tab goes from the lower handle to the upper and then on to
+    the next element (it used to go round between the two for good); the handle
+    pressed last is the one the keys move; with none active both move and keep
+    their distance; Home, End and Page Up / Down work there too.
+    `GetActiveHandle()` says which handle is active.
+
+#### 2026-12-29 *0.9.799*
+- **Demo app: Tools > Translation.** A text on the left, its translation on the
+  right while you type, made on this computer: no server, no account. German,
+  English, French, Portuguese, Russian and Spanish, with an example for each.
+  - A language is downloaded once (about 65 MB) when you press its button, and
+    can be stopped, continued and removed there. ChatCube uses the same ones.
+  - Not on the browser's demo.
+- **Spell checker: a word with the same letters in another order is taken first.**
+  "fliter" becomes "filter" like "fitler" does ("flitter" was as close, so
+  nothing happened), and letters mixed up over a few places are corrected as you
+  type: "dymanic", "procotol", "envorinment".
+  - Of several words as close, the one that is far more common is meant: "wierd"
+    becomes "weird" and not "wired", "glas" becomes "glass". A rare word is no
+    longer put in where a common one is nearly as close: "fiter" stays marked,
+    with "fitter" and "filter" to choose from. The lists of common words have
+    5000 words for each of 27 languages now, 3000 before.
+  - Measured on misspellings people had corrected themselves: of 100 English ones
+    49 are put right while typing (44 before) and 6 wrongly (5); of typical
+    French slips 59 (51) and 4 (6), of German ones 36 (32) and 3 (3).
+  - `SpellCheckText::SortByCloseness` takes the language as a third parameter.
+
+#### 2026-12-29 *0.9.798*
+- **X11: windows no longer freeze while a screen saver window is up.** The
+  framework asked the X server for a backing store for every window, and the
+  server does not bring that copy to the screen while any program's saver
+  window - a screen locker's, for one - is up. Each window now has a picture
+  of its own on the server instead, as on the other platforms: frames are put
+  together in it and copied to the window, and a part that comes to light is
+  copied from it without anything being drawn again.
+- **UltraCanvasSystemPower: a screen saver timeout above 9 hours is put
+  back.** On X11, where the server had been started with such a one, serving
+  the idle inhibition ended the program with an X error; one above 18 hours
+  came back as a far shorter one.
+- **Test `WindowExposeTest`:** what the screen shows of a window after another
+  program's window, a menu or a tooltip was in front of it, and while a screen
+  saver window is up.
+
+#### 2026-12-29 *0.9.797*
+- **UltraIM: a message can be edited before it was sent.** `UltraIM_EditMessage`
+  takes one that is still being uploaded or not even handed to its provider yet
+  (`UltraIM_AnnounceMessage` says that it exists): the words go along when they
+  can, else they are kept and passed on as an edit once the network has the
+  message. `UltraIM_CanEditMessage` says whether a message can be changed now;
+  the new event `MessageEditFailed` brings an edit that was refused afterwards,
+  with the words that stand.
+  - Providers: `GetEditSupport()` (`UltraIMEditSupport`: captions, an outbox of
+    its own, words asked for when the file is up) and `UltraIM_WordsToSend`.
+    `ULTRAIM_PLUGIN_HOST_ABI_VERSION` is 27: modules built for 26 are skipped
+    until they are rebuilt.
+  - Captions of sent pictures and videos can be changed in Matrix, Telegram
+    (`editMessageCaption`), Signal (the file goes with the edit), Mastodon,
+    Mattermost, Zulip and ChatCube Direct. In Direct an edit no longer
+    overtakes the message it changes, and a large file still being stored
+    takes the new words along.
+  - An edit that Matrix, Telegram, Signal, Mastodon, Mattermost or Zulip
+    refuses is told; it was dropped without a word.
+- **UltraIM, Mastodon: a picture just sent lost its file on this device** when
+  the message before it in the chat had been edited: the next look at the server
+  replaced the record, and the picture was fetched again.
+
+#### 2026-12-29 *0.9.796*
+- **A touchpad scrolls by how far the fingers moved, and no longer steps
+  every widget once per event.** Where the platform measures the wheel's
+  travel (`UCEvent::wheelNotches`), a touchpad sends dozens of small events a
+  second. Each was a whole notch to every element: on Windows a short swipe
+  scrolled a list by pages, stepped a spinner many times and zoomed a diagram
+  out of sight. The application now sorts a measured event out before an
+  element sees it (`UltraCanvasApplicationBase::DispatchMeasuredWheel`):
+  - An element that moves by an amount overrides the new
+    `UltraCanvasUIElement::OnWheelTravel` and takes the travel as it comes.
+    `UltraCanvasContainer` (through `UltraCanvasScrollbar::ScrollByTravel`),
+    `UltraCanvasListView`, `UltraCanvasTreeView`, `UltraCanvasTextArea`,
+    `UltraCanvasFilerWidget`, `UltraCanvasAlbum`, `UltraCanvasFontViewer`,
+    `UltraCanvasPDFView` and the media viewer's picture do: a fraction of a
+    notch moves its share at once, a whole notch glides the distance it
+    always did.
+  - Every other element gets a `MouseWheel` event with whole steps in
+    `wheelDelta` - and `wheelNotches` 0 - each time the travel adds up to
+    one. `OnEvent` never sees a fraction, so code that counts steps is right
+    as it stands, in the framework, the plug-ins and the applications.
+  - The wheel climbs from the element under the pointer as before. Once an
+    element has taken a step event, the scroll view around it is no longer
+    offered the travel in between, so a chart that zooms by the notch does
+    not have its page scroll under it.
+  - A sideways wheel's travel goes on as whole steps.
+  - A window event filter for `MouseWheel` sees the travel as it comes
+    (`wheelNotches` not 0) and then the whole steps; one that counts steps
+    acts on the latter.
+  - New helpers in `UltraCanvasSmoothScroll.h`: `UltraCanvasWheelSteps` (the
+    whole steps in a stream of travel), `UltraCanvasSmoothScroll::MoveByTravel`,
+    and `UCEvent::WheelTravel()`. A class derived from `UltraCanvasContainer`
+    opts in with `ScrollByWheelTravel`.
+  - **Behaviour changes:** on Windows and macOS a touchpad swipe moves
+    step-counting elements once per notch of travel, not once per event; on
+    macOS a trackpad scrolls a container about 1.5 px per point (each point
+    was taken for a notch). A mouse wheel behaves as before everywhere.
+- **Wayland and the web pass the measured travel through.** Both added
+  smooth scrolling up into whole notches themselves, so a zoom there could
+  only go by the timing of the events. The Wayland layer now sends a frame's
+  axis value as `wheelNotches` (10 to a notch, as before; a wheel's discrete
+  step is one notch) and the web layer each wheel event's delta (100 px or 3
+  lines to a notch); the application does the adding up for the elements
+  that count steps, so they get the same notches as before.
+  - `UCEvent::wheelTouchpad` marks travel that came from fingers on a touch
+    surface, where the compositor says so (Wayland's axis source). Scrolling
+    keeps its notches; `UltraCanvasWheelZoomStep` takes a third of them
+    (`kTouchpadShare`), which is what the timing rule gave a dense stream.
+  - The PDF page and the picture now zoom by the travel on Wayland and the
+    web as on Windows and macOS. X11 reports wheel buttons and stays on the
+    timing rule.
+- **Media viewer: the Details panel and the note view stay dark under a
+  light theme.** Their text areas followed the application's theme, and a
+  light one coming round again showed the facts black on white inside the
+  dark frame.
+
+#### 2026-12-28 *0.9.795*
+- **CI: iOS is built only for a mobile app.** A push to `main` starts the iOS
+  build when it changes an app made for iPhone or iPad (today ChatCube) or
+  code only iOS apps are made of, no longer for every change to shared code,
+  `CMakeLists.txt` or DemoApp. It takes two of the few Macs GitHub gives the
+  project, and its waiting jobs held up the other builds. A pull request gets
+  it with the label `ci:ios`, for the same changes or when somebody asks for
+  an iOS build; it can still be started by hand on any branch.
+- **CI: a change to ChatCube starts no iOS build either.** The iOS build runs
+  on `main` only when code that nothing but an iOS app is made of changes, and
+  otherwise when it is asked for: with the label `ci:ios` on a pull request,
+  or by hand - as before ChatCube is published for iPhone or iPad.
+- **Programs of the Linux packages start with the computer.** Their entry in
+  the startup list named the program itself, which does not find the package's
+  libraries, so nothing started. It now names the package's launcher script,
+  and an UltraStore runtime with its library path (`UltraCanvasLaunchAtLogin`
+  1.1.0; ChatCube, UltraToDo).
+- `LaunchAtLoginEntry::background` for a program without a window (on macOS
+  started as itself, not through `open`), `LaunchAtLoginAvailable(entry)`, and
+  `LaunchAtLoginArguments(entry)` to start now what the entry starts at the
+  next sign-in.
+
 #### 2026-12-28 *0.9.794*
 - **Charts write their numbers in the person's regional format.** Axis
   labels, value labels, legends and tooltips read `100,00` where the decimal

@@ -1,5 +1,7 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.23.0 - DispatchMeasuredWheel: a wheel event that measured its travel goes to the
+//                  elements that take travel as it is, to the others as whole steps
 // Version: 1.22.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click;
 //                  IsTouchHeld: a finger's hold that an element took is still down
 // Version: 1.22.0 - ShowEditMenuNative: the platform's own Cut / Copy / Paste menu for a text element
@@ -32,7 +34,7 @@
 // Version: 1.8.0 - keys aimed at a blocked window go to the modal
 // Version: 1.7.0 - a theme change reaches every window
 // Version: 1.6.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -44,6 +46,7 @@
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasTimer.h"
+#include "UltraCanvasSmoothScroll.h"
 #include "UltraCanvasFocusHistory.h"
 #include "UltraCanvasHostAppearance.h"
 #include <atomic>
@@ -345,6 +348,9 @@ namespace UltraCanvas {
             std::deque<std::pair<std::chrono::steady_clock::time_point, Point2Di>> samples;
         };
         TouchScrollState touchScroll;
+        // The whole steps in the measured wheel travel, one count per axis
+        UltraCanvasWheelSteps wheelStepsVertical;
+        UltraCanvasWheelSteps wheelStepsHorizontal;
         struct TouchFlingState {
             TimerId timer = InvalidTimerId;
             UltraCanvasUIElement* scroller = nullptr;
@@ -504,6 +510,13 @@ namespace UltraCanvas {
         bool DispatchEventToElement(UltraCanvasUIElement* elem, UCEvent event);
 
         bool HandleEventWithBubbling(UltraCanvasUIElement* elem, const UCEvent &event);
+        // A wheel event that measured its travel (UCEvent::wheelNotches), for
+        // the element under the pointer and the ones around it: each is
+        // offered the travel (OnWheelTravel) and, when `steps` - the whole
+        // steps the travel has completed - is not 0, a MouseWheel event with
+        // those steps. See UltraCanvasUIElement::OnWheelTravel.
+        bool DispatchMeasuredWheel(UltraCanvasUIElement* elem, const UCEvent& event, int steps);
+        bool DispatchWheelTravelToElement(UltraCanvasUIElement* elem, UCEvent event);
         void RegisterEventLoopRunCallback(std::function<void()> callback);
 
         // Timer API - timers fire on the main thread

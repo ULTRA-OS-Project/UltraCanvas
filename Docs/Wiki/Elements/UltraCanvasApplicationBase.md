@@ -116,6 +116,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `DispatchEvent` | `void DispatchEvent(const UCEvent& event)` |  |
 | `DispatchEventToElement` | `bool DispatchEventToElement(UltraCanvasUIElement* elem, UCEvent event)` |  |
 | `HandleEventWithBubbling` | `bool HandleEventWithBubbling(UltraCanvasUIElement* elem, const UCEvent &event)` |  |
+| `DispatchMeasuredWheel` | `bool DispatchMeasuredWheel(UltraCanvasUIElement* elem, const UCEvent& event, int steps)` | A wheel event that measured its travel (UCEvent::wheelNotches), for the element under the pointer and the ones around it: each is offered the travel (OnWheelTravel) and, when `steps` - the whole steps the travel has completed - is not 0, a MouseWheel event with those steps. See UltraCanvasUIElement::OnWheelTravel. |
+| `DispatchWheelTravelToElement` | `bool DispatchWheelTravelToElement(UltraCanvasUIElement* elem, UCEvent event)` |  |
 | `StopTimer` | `void StopTimer(TimerId id)` |  |
 | `InstallWindowEventFilter` | `static void InstallWindowEventFilter(UltraCanvasUIElement* elem, const std::vector<UCEventType>& interestedEvents)` |  |
 | `UnInstallWindowEventFilter` | `static void UnInstallWindowEventFilter(UltraCanvasUIElement* elem)` |  |

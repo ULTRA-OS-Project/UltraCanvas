@@ -24,6 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.19.1 - an edit of a message that has not left yet waits for it, or goes along with its large file
+//                   (LeavesLater); GetEditSupport
 // Version: 0.19.0 - an ID that is on this device, and does not let it in, is recovered or linked here: mainElsewhere_,
 //                   TakesAnIdentity
 // Version: 0.18.2 - a message that left by an older list of its recipient's devices also goes to those that were
@@ -120,7 +122,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -315,6 +317,13 @@ public:
     // isEdited set. Only the sender's own, and only what is not empty for a text.
     UltraIMResult EditMessage(const std::string& conversationId, const std::string& messageId,
                               const std::string& newText) override;
+    // Any message of ours, sent or not: the outbox is on this device.
+    UltraIMEditSupport GetEditSupport() const override {
+        UltraIMEditSupport support;
+        support.captions = true;
+        support.beforeSent = true;
+        return support;
+    }
     // Everything arrives by itself (the sender pushes the parts): this waits
     // for the file when it is still on its way, and answers from disk when
     // it is here.
@@ -902,6 +911,9 @@ private:
     void StoreForSending(const UltraIMMessage& message, const UltraCanvas::JSONValue& body);
     // The file is stored: its message leaves.
     UltraIMResult SendStoredFile(const StoredCloudFile& file);
+    // Whether this message waits for its large file to be stored: an edit of
+    // it goes along (storedFileMutex_ held).
+    bool LeavesLater(const std::string& clientId);
     void EmitTransfer(const StoredCloudFile& file, int64_t done, int64_t total, bool upload);
     // A file somebody stored for the owner. False: not one this ChatCube can open.
     bool HandleStoredFileBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
@@ -1208,6 +1220,10 @@ private:
         bool removed = false;
     };
     std::mutex groupOrderMutex_;                        // a group record's check and write, as one step
+    // A large file's message written and put in the outbox, and an edit's new
+    // words kept: one after the other, so the words are in one or follow it.
+    std::mutex storedFileMutex_;
+    std::set<std::string> leftStoredFiles_;             // (storedFileMutex_) the messages that did
     std::map<std::string, GroupRevision> groupRevisions_;   // group conversation -> newest applied
     std::set<std::string> adopting_;                    // (mutex_) groups whose first entry is on its way
     std::set<std::string> fetchingUsers_;
