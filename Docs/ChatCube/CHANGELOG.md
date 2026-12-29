@@ -1,3 +1,8 @@
+#### 2026-12-29 *0.1.94*
+- **The search over the chats and the one in the Forward window ignore capitals in
+  every script, and accents may be left out**: "über" found no "Übersetzer"; now
+  "uber" does too.
+
 #### 2026-12-29 *0.1.93*
 - **Four places where ChatCube's threads could get in each other's way are
   closed.** Nobody reported a crash from any of them; they were found with a

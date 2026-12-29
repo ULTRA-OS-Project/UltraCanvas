@@ -1,3 +1,214 @@
+#### 2026-12-29 *0.9.804*
+- **UltraCanvasColumnsTreeView: Arabic and Hebrew column titles stood on the
+  wrong side.** A title or cell that starts with a right-to-left letter was drawn
+  at the opposite side of its column, away from the numbers under it. A column's
+  `alignment` is now the side its texts are on whatever their direction.
+- **`UltraCanvasColumnsTreeView` can be sorted by its columns.** A click on a
+  column's title calls the new `onHeaderClicked` with its index, and
+  `SetSortIndicator(column, ascending)` shows a small triangle beside the title
+  of the sorted column, as `UltraCanvasListView` does it. The owner sorts: the
+  cells are texts, and only it knows the numbers behind them.
+  `TreeColumnStyle::sortIndicatorSize` is the triangle's size.
+- **A click on the column titles of an `UltraCanvasColumnsTreeView` no longer
+  clears the selection.** It was taken for a click beside the rows.
+- **UltraCanvasHardwareInfo's report is in the interface's language**, in all 29
+  translations: the names of the rows, the titles, the notes on what cannot be
+  read, the words the system answers with, and the numbers. `BuildReport`,
+  `ToText` and `UltraCanvasHardwareInfoPanel` were English in every language.
+  `ToJSON` stays English.
+  - **`HardwareProperty::id`** is new, the same in every language: find a row by
+    it, not by `name`.
+  - **`HardwareSnapshot::warnings` holds `HardwareWarning`** - a `HardwareNote`
+    and the technical `detail` - where it held strings. The report shows one
+    sentence for each note; the JSON has the details as before.
+  - A kind of processor core and a USB controller are groups with rows of their
+    own. Two caches of one name (a hybrid processor's), and two memory modules
+    the firmware names alike, are told apart in the panel.
+  - `CPUInfo::emulation` is what the program was built for and what it runs on:
+    "x64 → ARM64".
+- **UltraCanvasHardwareInfo: the memory installed, apart from what the system can
+  use.** `MemoryInfo::installedBytes` is what the modules add up to
+  (`GetPhysicallyInstalledSystemMemory` on Windows, `hw.memsize` on macOS, the
+  device manager's database on Linux, which needs no root); `totalBytes` stays what the system can
+  use. The report's *Installed* row showed `totalBytes`, which on a machine with
+  built-in graphics is gigabytes less than what is in it: the rows are now
+  *Installed*, *Usable* and *Reserved for hardware*, and *Usable* alone where the
+  installed memory is not known. The JSON has `installedBytes`.
+- **Windows: the memory modules, slots and chassis type were missing** on every
+  machine whose firmware table has a record without strings before them, which is
+  usual. Such a record ends in two zero bytes; only one was skipped, so every
+  record behind it was read a byte off. The parser is shared now
+  (`HardwareInfoBackend::ParseSmbiosTable`) and tested.
+- **`UltraCanvasHardwareInfo::ListProcessMemory` and `GroupProcessMemory`**: the
+  memory each running process holds, and the same by application, on Linux,
+  Windows and macOS.
+- **Linux: the memory modules and slots without root.** The firmware's records
+  are for the administrator only, so everybody else saw no modules and no
+  installed memory. Both come from the device manager's database now
+  (`/run/udev/data/+dmi:id`, systemd 248 or later) when the records themselves
+  cannot be read.
+- **The text filter of a list ignores capitals in every script.** "über" found no
+  "Übersetzer" in a list behind `UltraCanvasListSortFilterProxy`, nor "привет" a
+  "Привет": only A to Z were taken alike. `GetFilterText()` now returns the text
+  as it was typed.
+- **Accents may be left out of a search**, for a keyboard that does not have them:
+  "uber" finds "Übersetzer", "strasse" finds "Straße". An accent that is typed has
+  to be there.
+- **`UltraLocalisation::ContainsText`** is that search for any other field, and
+  `StartsWithText` the same at the beginning of a text.
+- **The suggestions under a text field, the message centre and the translation
+  editor search this way too** (`UltraCanvasAutoComplete`, `UltraCanvasMessageCenter`,
+  `UltraCanvasLocalisationEditor`).
+- **Of two quick clicks on a column heading the second counts too**, in
+  `UltraCanvasListView` and in the Details view of `UltraCanvasFilerWidget`. The
+  list ignored it; the file display took it for a double-click on the file
+  scrolled under the heading, and opened that. In a list whose columns can be
+  resized, the second of two quick presses on a border now drags it.
+- **Names with accents are sorted with their letter.** "Übersetzer" came after
+  "Zoom" in every sorted list: names were compared by the codes of their
+  characters. They are now in the order of the interface's language - ü with u
+  in German, å ä ö after z in Swedish, ł after l in Polish - in
+  `UltraCanvasListSortFilterProxy`, `UltraCanvasTreeView`,
+  `UltraCanvasFilerWidget`, the folders of the file dialog, the alphabetical
+  list of tabs, the installed applications, the removable drives, the Wi-Fi
+  networks and Bluetooth devices, the message centre's messengers and Zulip's
+  contacts. Names without accents keep the order they had.
+- **`UltraLocalisation::CompareText` and `CompareNatural`** compare two names for
+  such a list; the second takes a number for what it is ("Part 2" before
+  "Part 10").
+- **QRreader, a new application** (`Apps/QRreader`, `BUILD_QRREADER`): reads
+  the QR code in a picture that is opened, dropped or pasted, shows where its
+  link goes and opens it. In the Linux, Windows and macOS packages; left out
+  of a build without zbar.
+- **`QRCodeUtils::ScanQRCodePicture`: a still picture read thoroughly.** The
+  scans for camera frames look once, against one threshold for the whole
+  picture, and missed codes at one pixel per module, light on dark, in a pale
+  print or in uneven light. The new one enlarges a small picture, brings a
+  large photo down (and tries again larger), reads it against its local
+  brightness and then as light on dark; QR codes only, corners in the
+  picture's own pixels. Takes a `UCImage`. `ScanQRCodeFile` and
+  `ScanQRCodeImage` are unchanged.
+- **`UltraCanvasZoomPanImage::GetShownImageRect`**: where the picture lies in
+  the element at the current zoom, for marks a subclass draws over it.
+- **A dashed border goes round its rounded corners.** The four sides were
+  stroked one by one along their straight parts, so every rounded drop zone
+  had gaps at its corners.
+- **Linux: a drop that brings no file ends the drag for the window.** A
+  picture dragged out of a web page is offered as its address: the window had
+  its `DragEnter` and `DragOver` and then heard nothing, so a drop highlight
+  stayed lit until the next drag. It gets a `DragLeave` now, on X11 and on
+  Wayland.
+- **QRreader is an Android and an iOS app as well** (`libQRreader.so`,
+  `QRreader.app`; `BUILD_QRREADER`). `android-build.yml` and `ios-build.yml`
+  build and package it and run it on an emulator and on a simulator, where it
+  must read a poster. zbar is in both sysroots now, from the macOS overlay
+  port, so the framework's QR code reader works on Android and iOS. The
+  Android app is attached to each release (`QRreader-Android-arm64.apk`).
+- **`UltraCanvasApplicationBase::SetOpenFilesHandler`**: the files another
+  app opens with this one or shares with it (`UltraCanvasApplication.h`).
+  Android's `ACTION_VIEW`, `ACTION_SEND` and `ACTION_SEND_MULTIPLE` and iOS's
+  "Open in" arrive as paths of copies, at the start and while the application
+  runs. An app names its file types in its manifest or `Info.plist`.
+- **`OpenAppSettings`** (`UltraCanvasUtils.h`): the app's own page in a
+  phone's settings, for a permission that was refused.
+- **iOS: opening a picture offers the photo library.** A file dialog whose
+  filters name JPEG asks *Photo library* or *Files*; the library is the
+  system's picker, which needs no permission and gives HEIC photos as JPEG.
+  Until now only the Files app could be reached, where a phone's photos are
+  not.
+- **Android: closing the camera no longer freezes the application.** It did
+  whenever a preview frame was just being read, in every application with a
+  camera (`VideoBackendAndroidCapture.cpp`).
+- **iOS: the camera's picture is upright** however the phone is held, in the
+  preview and in a recording.
+- **`UltraCanvasVideoRecorderElement` as a viewfinder**:
+  `VideoRecorderStyle::previewFit` (the camera filling the element) and
+  `cornerRadius`; without a record button, elapsed time and camera list there
+  is no bar. "Starting camera…" and "Camera off" are translated and centred.
+- **The camera's light and zoom**: `UltraCanvasVideoRecorder::HasTorch`,
+  `SetTorch`, `GetMaxZoom`, `SetZoom`, for the preview and a recording, on
+  Android and iOS (the light also on a Mac whose camera has one).
+  `UltraCanvasVideoRecorderElement` zooms with two fingers on the preview
+  (`onZoomChanged`, `VideoRecorderStyle::pinchZoomLimit`), in every
+  application with a camera. New icon `media/icons/flashlight.svg`.
+- **`SetCameraBackend`** (`IVideoBackend.h`): a test gives the application a
+  camera of its own.
+- **`RequestCameraPermission` answers on the UI thread** on every platform; on
+  macOS and iOS the callback ran on a thread of the system's.
+- **Pictures in spreadsheets.** A sheet holds pictures (PNG, JPEG, GIF, BMP,
+  TIFF, WebP, SVG, EMF, WMF) anchored to its cells, above them and under its
+  charts: `SpreadsheetPicture` in the new `UltraCanvasSpreadsheetPicture.h`,
+  kept by `SpreadsheetSheet::GetPictures`. The grid inserts one at the active
+  cell at its own size (`InsertPictureFromData`, `InsertPicture`), draws it,
+  and selects, moves, resizes (a corner keeps the proportions), deletes,
+  copies, cuts and pastes it - each an undo step
+  (`UndoActionType::PictureChange`); `onPictureSelectionChange` and
+  `onPicturesChange` tell the host. Pictures move with inserted rows and
+  columns, keep their size when columns are fitted under them after a load,
+  and print and export to PDF where they stand.
+- **.xlsx and .ods keep a sheet's pictures, with their alt text.** .xlsx
+  writes an `xdr:pic` in the drawing the sheet's charts share, the bytes in
+  `xl/media` with an image relationship and a `Default` content type; .ods a
+  `draw:frame` with a `draw:image` of `Pictures/`, listed in the manifest.
+  Excel's one-cell anchors and LibreOffice's frames anchored in a cell are
+  read too. LibreOffice opens both and shows the pictures where they stand.
+- **M4A opens on Windows, macOS, iOS and Android.** `.m4a`, `.m4b` and `.aac` - what
+  iPhones and iTunes write - go through the system's own decoder: Media
+  Foundation (`AudioDecoderWindows.cpp`), AudioToolbox
+  (`AudioDecoderApple.cpp`) and Android's MediaCodec
+  (`AudioDecoderAndroid.cpp`), as GStreamer does it on Linux. Apple Lossless in
+  `.m4a` comes with it on Windows, macOS and iOS, Windows Media Audio on Windows,
+  Matroska audio on Windows and Android. No library and no licence is added to
+  these packages.
+- **The Linux package plays M4A and video as unpacked, on every distribution.**
+  It brings the GStreamer it was built with (Ubuntu 22.04's, 1.20), and
+  GStreamer's codecs are plugins that load only into their own version or a newer
+  one. On a newer distribution none of the installed ones fitted, whatever was
+  installed; on Fedora, Arch and openSUSE it did not look where they are.
+  `package-linux.sh` now puts the matching plugins, gst-libav for AAC and H.264
+  among them, into `lib/gstreamer-1.0`, and the launchers read
+  `scripts/gstreamer-env.sh` to use them; `package-store-app.sh` carries them
+  into the UltraStore packages. The system's own plugins are used as well where
+  the version is the same.
+- **The list of audio formats is true for the computer it is read on.** Linux
+  offered `.m4a`, `.aac` and `.wma` in every open dialog and failed on each
+  file when GStreamer's `gst-libav` plugins were not installed. The codec
+  registry now asks the system's decoder, once, and only when somebody wants to
+  know whether a sound can be read: asking starts GStreamer, seconds the first
+  time on a computer, which a program that saves a picture or lists a folder
+  does not pay. What it does not decode is not offered, and the message names the
+  plugin package. AIFF was listed on Linux
+  only and is read everywhere (miniaudio).
+  - `AudioCodecs::PlatformDecodes`, `PlatformDecoderName` and `AacLibraryName`
+    replace `HasPlatformAudioDecoder`.
+  - Several threads asking the registry for the first time wait for the whole
+    list; one of them could see half of it.
+- **A sound file GStreamer cannot read fails at once**, not after ten seconds
+  with the window standing still: a cut-off `.m4a`, a format with no plugin.
+- **The Mac packages save Opus.** `libopusenc` was in them all along, but
+  vcpkg's comes without a pkg-config file and the build did not find it; it is
+  now looked for by its files too.
+- **Android and iOS open and save Ogg Vorbis and Opus**: libvorbis, opusfile and
+  libopusenc are in both sysroots, and both builds fail without them.
+- `Tests/AudioDecodeTest.cpp` holds the list to a sample file of every format,
+  on Linux, Windows and macOS (`ULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS`,
+  `UC_AUDIO_EXPECT`), and the Linux package to its own plugins; the iOS check
+  opens and saves them in the simulator, and MobilePC's emulator test opens an
+  `.m4a` in UltraViewer (`UltraCanvasMediaViewer::GetSoundDuration`).
+- **Tables keep their own lines.** Changing a table's properties no longer
+  makes every line the first cell's width and colour, or every cell the first
+  cell's padding and alignment. Turning on the header row of a Word table with
+  a thick frame round thin inner lines, or with lines on some sides only,
+  keeps all of them. A width, colour, padding or alignment chosen in the Table
+  properties dialog still goes to every line or cell, and the other
+  properties stay as they were. `RichTableProperties` has the new
+  `borderWidthMixed`, `borderColorMixed`, `cellPaddingMixed` and
+  `verticalAlignMixed` flags.
+- **A double-click on a document's chart selects it.** Before, it opened the
+  chart's frame for words, an empty text box in the chart's place.
+  `UltraCanvasRichTextEdit::onChartActivated` gives the chart to the host,
+  which can open its data (UltraOffice's *Chart data*).
+
 #### 2026-12-29 *0.9.803*
 - **A label measures its text once per width.** A layout pass asks each label
   for its size many times over - for a table cell its narrowest, its natural
