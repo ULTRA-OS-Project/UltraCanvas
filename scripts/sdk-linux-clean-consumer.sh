@@ -20,7 +20,8 @@
 #      added to its lib/ from UltraCanvasStart's lib/ (which holds the core's
 #      whole closure), each with an $ORIGIN runpath, the core's included, so
 #      an application finds them without LD_LIBRARY_PATH. A library the core
-#      needs that neither has fails the job.
+#      needs that neither has fails the job. So does one this machine has in a
+#      version too old for the core, unless UltraCanvasStart's fits.
 #      GStreamer's plug-ins (lib/gstreamer-1.0, sdk-bundle-deps.sh) are opened
 #      by name, so the core's closure does not show what they need: of the
 #      libraries beside them, those this machine lacks stay.
@@ -31,7 +32,8 @@
 #   5. The SDK packed again into <out-dir>, under its own name: that archive,
 #      with the libraries added, is what the release publishes.
 #
-# Version: 0.2.0 - GStreamer's plug-ins, and a sound file of every format
+# Version: 0.2.0 - GStreamer's plug-ins, and a sound file of every format; a
+#                  library this machine has, too old for the core, is replaced
 # Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
@@ -128,6 +130,44 @@ if LD_LIBRARY_PATH="$SDK/lib" ldd "$CORE" | grep -q 'not found'; then
     LD_LIBRARY_PATH="$SDK/lib" ldd "$CORE" | grep 'not found'
     exit 1
 fi
+# A library of the right name may still be too old. Ubuntu 22.04 has a
+# libheif.so.1 of its own, 1.12, and CI builds the core with 1.19: every
+# application linked and started, and ended with "undefined symbol: heif_init"
+# the first time it asked which pictures it can read. ldd -r looks every
+# function up: for one this machine's libraries do not have, the library of
+# UltraCanvasStart's lib/ that has it goes into the SDK, with what that one
+# needs and is not here.
+fits() { LD_LIBRARY_PATH="$SDK/lib" ldd -r "$CORE" 2>&1 || true; }
+for _ in 1 2 3 4 5 6 7 8; do
+    absent=$(fits | awk '/^undefined symbol:/ {sub(/,$/, "", $3); print $3} /not found/ {print $1}' | sort -u)
+    [ -n "$absent" ] || break
+    for need in $absent; do
+        if [ -e "$START/lib/$need" ]; then
+            names=$need
+        else
+            names=""
+            for f in "$START"/lib/*.so*; do
+                if nm -D --defined-only "$f" 2>/dev/null | awk '{sub(/@.*/, "", $3); print $3}' | grep -xF "$need" > /dev/null; then
+                    names="$names ${f##*/}"
+                fi
+            done
+        fi
+        if [ -z "$names" ]; then
+            echo "::error::the core needs $need, which neither this machine nor UltraCanvasStart's lib/ has"
+            exit 1
+        fi
+        for name in $names; do
+            [ ! -e "$SDK/lib/$name" ] || continue
+            cp -L "$START/lib/$name" "$SDK/lib/$name"
+            echo "  + $name (for $need)"
+            added=$((added + 1))
+        done
+    done
+done
+if fits | grep -E 'undefined symbol|not found'; then
+    echo "::error::the libraries on this machine do not fit the core: see above"
+    exit 1
+fi
 # The same for GStreamer's plug-ins, which the core opens by name. The leg
 # that built the SDK put beside them every library they need and the core does
 # not; one this machine has goes, one of the core's comes from UltraCanvasStart.
@@ -176,8 +216,8 @@ if env -u LD_LIBRARY_PATH ldd "$CORE" | grep -q 'not found'; then
     ldd "$CORE" | grep 'not found'
     exit 1
 fi
-if [ -d "$GST" ] && ldd "$GST"/* | grep 'not found'; then
-    echo "::error::without LD_LIBRARY_PATH GStreamer's plug-ins still miss the libraries above"
+if [ -d "$GST" ] && ldd -r "$GST"/* 2>&1 | grep -E 'not found|undefined symbol'; then
+    echo "::error::without LD_LIBRARY_PATH GStreamer's plug-ins still miss what is listed above"
     exit 1
 fi
 endgroup

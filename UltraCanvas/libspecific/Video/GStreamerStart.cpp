@@ -15,13 +15,15 @@
 // while it starts and gone again after: a program this one opens (a video
 // player, say) has a GStreamer and codecs of its own, and with these it would
 // look in our folder instead of its own.
+//
+// StartReading, StillReading and WaitUntilStarted are for damaged files, which
+// GStreamer's decodebin does not always end: on a busy computer one held the
+// application up for ten seconds, or for good.
 // Version: 1.0.0
 // Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "GStreamerStart.h"
-
-#include <gst/gst.h>
 
 #include <dlfcn.h>
 #include <sys/utsname.h>
@@ -162,7 +164,90 @@ bool Start() {
     return started;
 }
 
+// The source's pad, held while the pipeline starts.
+struct HeldPad {
+    GstPad* pad = nullptr;
+    gulong probe = 0;
+};
+
+// uridecodebin's "source-setup", raised inside the state change: the source is
+// there and has read nothing yet. A source without a pad of its own yet (some
+// network streams) starts as it always did.
+void HoldSource(GstElement*, GstElement* source, gpointer user) {
+    auto* held = static_cast<HeldPad*>(user);
+    GstPad* pad = held->pad ? nullptr : gst_element_get_static_pad(source, "src");
+    if (!pad) return;
+    held->pad = pad;
+    held->probe = gst_pad_add_probe(
+        pad, static_cast<GstPadProbeType>(GST_PAD_PROBE_TYPE_BLOCK | GST_PAD_PROBE_TYPE_PULL |
+                                          GST_PAD_PROBE_TYPE_PUSH | GST_PAD_PROBE_TYPE_BUFFER),
+        [](GstPad*, GstPadProbeInfo*, gpointer) { return GST_PAD_PROBE_OK; }, nullptr, nullptr);
+}
+
 } // namespace
+
+GstStateChangeReturn StartReading(GstElement* pipeline, GstElement* decoder, GstState state) {
+    HeldPad held;
+    const gulong handler = g_signal_connect(decoder, "source-setup", G_CALLBACK(HoldSource), &held);
+    const GstStateChangeReturn result = gst_element_set_state(pipeline, state);
+    g_signal_handler_disconnect(decoder, handler);
+    if (held.pad) {
+        if (held.probe) gst_pad_remove_probe(held.pad, held.probe);
+        gst_object_unref(held.pad);
+    }
+    return result;
+}
+
+bool StillReading(GstElement* pipeline) {
+    // Every thread of a pipeline is the task of a pad; one that has nothing
+    // left to do pauses.
+    bool reading = false;
+    GstIterator* elements = gst_bin_iterate_recurse(GST_BIN(pipeline));
+    GValue value = G_VALUE_INIT;
+    for (bool more = true; more;) {
+        switch (gst_iterator_next(elements, &value)) {
+            case GST_ITERATOR_OK: {
+                auto* element = GST_ELEMENT(g_value_get_object(&value));
+                GST_OBJECT_LOCK(element);
+                for (GList* pad = element->pads; pad && !reading; pad = pad->next)
+                    reading = gst_pad_get_task_state(GST_PAD(pad->data)) == GST_TASK_STARTED;
+                GST_OBJECT_UNLOCK(element);
+                g_value_reset(&value);
+                more = !reading;
+                break;
+            }
+            case GST_ITERATOR_RESYNC:
+                gst_iterator_resync(elements);      // parts came or went: from the start
+                break;
+            default:
+                more = false;
+        }
+    }
+    g_value_unset(&value);
+    gst_iterator_free(elements);
+    return reading;
+}
+
+bool WaitUntilStarted(GstElement* pipeline, GstClockTime longest) {
+    constexpr GstClockTime kStep = 20 * GST_MSECOND;
+    GstBus* bus = gst_element_get_bus(pipeline);
+    bool started = false;
+    int idle = 0;
+    for (GstClockTime waited = 0; waited < longest; waited += kStep) {
+        const GstStateChangeReturn state = gst_element_get_state(pipeline, nullptr, nullptr, kStep);
+        started = state == GST_STATE_CHANGE_SUCCESS;
+        if (state != GST_STATE_CHANGE_ASYNC) break;
+        GstMessage* error = bus ? gst_bus_pop_filtered(bus, GST_MESSAGE_ERROR) : nullptr;
+        if (error) {
+            gst_message_unref(error);
+            break;
+        }
+        idle = StillReading(pipeline) ? 0 : idle + 1;
+        if (idle > 1) break;
+    }
+    if (bus) gst_object_unref(bus);
+    return started;
+}
 
 bool StartGStreamer() {
     // An application that uses GStreamer itself may have started it.

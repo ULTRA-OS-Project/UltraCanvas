@@ -14,7 +14,7 @@
 //      Foundation (AudioDecoderWindows.cpp), on macOS and iOS AudioToolbox
 //      (AudioDecoderApple.cpp), on Android MediaCodec (AudioDecoderAndroid.cpp).
 // Version: 0.2.1 - GStreamer is started in one place (GStreamerStart), with the codecs that came
-//                  with the framework
+//                  with the framework; a damaged file ends at once on a busy computer too
 // Version: 0.2.0 - the system decoder of Windows, macOS, iOS and Android; what the
 //                  system decodes is asked, not assumed (PlatformDecodes);
 //                  a file GStreamer cannot read fails at once, not in 10 s
@@ -332,7 +332,7 @@ std::shared_ptr<UCAudio> DecodeViaGStreamer(const std::string& path) {
 
     if (!dec || !sink) { cleanup(); return nullptr; }
 
-    if (gst_element_set_state(pipeline, GST_STATE_PLAYING) == GST_STATE_CHANGE_FAILURE) {
+    if (StartReading(pipeline, dec, GST_STATE_PLAYING) == GST_STATE_CHANGE_FAILURE) {
         cleanup();
         return nullptr;
     }
@@ -343,10 +343,12 @@ std::shared_ptr<UCAudio> DecodeViaGStreamer(const std::string& path) {
     // A file no installed plugin can decode, or one cut off, fails on the bus
     // while a pull waits - so the pulls are short, and the bus is read between
     // them. One pull of ten seconds stopped the window for that long at every
-    // such file. A wedged decoder still ends after ten seconds: this runs on
-    // whatever thread asked to open the file.
+    // such file. Not every failure reaches the bus, so it also ends when no
+    // thread works on the file any more (StillReading). A wedged decoder still
+    // ends after ten seconds: this runs on whatever thread asked to open the file.
     constexpr GstClockTime kStep = 20 * GST_MSECOND, kStalled = 10 * GST_SECOND;
     GstClockTime waited = 0;
+    int idle = 0;
     bool failed = false;
 
     for (;;) {
@@ -359,10 +361,12 @@ std::shared_ptr<UCAudio> DecodeViaGStreamer(const std::string& path) {
         GstSample* sample = gst_app_sink_try_pull_sample(GST_APP_SINK(sink), failed ? 0 : kStep);
         if (!sample) {
             waited += kStep;
-            if (failed || gst_app_sink_is_eos(GST_APP_SINK(sink)) || waited >= kStalled) break;
+            idle = StillReading(pipeline) ? 0 : idle + 1;
+            if (failed || gst_app_sink_is_eos(GST_APP_SINK(sink)) || idle > 1 || waited >= kStalled) break;
             continue;
         }
         waited = 0;
+        idle = 0;
 
         if (rate == 0) {
             if (GstCaps* caps = gst_sample_get_caps(sample)) {

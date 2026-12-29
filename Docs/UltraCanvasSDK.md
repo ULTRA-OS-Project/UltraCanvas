@@ -234,8 +234,9 @@ glib, tinyxml2 and libvips through pkg-config:
     1. It runs the standalone UltraCanvasStart's install command, and
        `--check` must then find nothing missing.
     2. It adds to the SDK what the core still cannot load, from
-       UltraCanvasStart's own `lib/`, and takes out of `lib/gstreamer-1.0/`
-       the libraries that machine has.
+       UltraCanvasStart's own `lib/`. A library the machine has in a version
+       too old for the core counts as missing. Out of `lib/gstreamer-1.0/` it
+       takes the libraries the machine has.
     3. It builds UltraCanvasStart's skeleton with the Build step's two
        commands, and builds and runs `PackageConsumer`.
     4. It builds `Tests/AudioDecodeTest.cpp` against the SDK, which opens a

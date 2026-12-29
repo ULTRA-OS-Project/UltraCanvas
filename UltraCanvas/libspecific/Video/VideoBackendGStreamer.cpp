@@ -11,7 +11,8 @@
 // the engine buffers the latest frame for the UI thread to upload to a pixmap.
 //
 // Version: 0.1.14 - GStreamer is started in one place (GStreamerStart), with the codecs that came
-//                  with the framework
+//                  with the framework; a damaged file is reported at once (OnOpening), where a
+//                  busy computer waited for it for eight seconds, or for good
 // Version: 0.1.13 - pulsesink is probed to READY before playbin gets it: without a
 //                  PulseAudio server playbin falls back to autoaudiosink and plays
 // Version: 0.1.12 - Stop() no longer hangs when it comes before the loop has begun
@@ -248,11 +249,9 @@ UCVideoFramePtr GstGrabThumbnail(const std::string& source, const VideoThumbnail
     if (!dec || !sink) { cleanup(); return result; }
 
     // Preroll. Blocks until the first frame is decoded and held, or failure.
-    if (gst_element_set_state(pipeline, GST_STATE_PAUSED) == GST_STATE_CHANGE_FAILURE) {
-        cleanup(); return result;
-    }
-    if (gst_element_get_state(pipeline, nullptr, nullptr, 8 * GST_SECOND)
-            != GST_STATE_CHANGE_SUCCESS) {
+    // A damaged file is told from a slow one, and answered at once.
+    if (StartReading(pipeline, dec, GST_STATE_PAUSED) == GST_STATE_CHANGE_FAILURE ||
+        !WaitUntilStarted(pipeline, 8 * GST_SECOND)) {
         cleanup(); return result;
     }
 
@@ -403,8 +402,12 @@ public:
         g_source_set_callback(busSource, (GSourceFunc)&GstDecodeSession::OnBus, this, nullptr);
         g_source_attach(busSource, Runtime().Context());
 
+        openingSource = g_timeout_source_new(kOpeningStepMs);
+        g_source_set_callback(openingSource, &GstDecodeSession::OnOpening, this, nullptr);
+        g_source_attach(openingSource, Runtime().Context());
+
         // Preroll to PAUSED so duration/caps become queryable.
-        gst_element_set_state(pipeline, GST_STATE_PAUSED);
+        StartReading(pipeline, pipeline, GST_STATE_PAUSED);
         return true;
     }
 
@@ -449,9 +452,11 @@ public:
     const VideoStreamInfo& GetStreamInfo() const override { return streamInfo; }
 
     void SetVolume(float v) override {
+        listening = true;
         if (pipeline) g_object_set(pipeline, "volume", static_cast<double>(v), nullptr);
     }
     void SetMute(bool mute) override {
+        listening = true;
         if (pipeline) g_object_set(pipeline, "mute", mute ? TRUE : FALSE, nullptr);
     }
     void SetLoop(bool loop) override { looping = loop; }
@@ -484,6 +489,7 @@ private:
     // request. The deferred state is applied from the ASYNC_DONE handler once
     // the in-flight (and any coalesced) seek has fully settled.
     bool RequestState(GstState s) {
+        listening = true;
         if (!pipeline) return false;
         {
             std::lock_guard<std::mutex> lk(seekMutex);
@@ -574,6 +580,27 @@ private:
         if (onLoaded) onLoaded();
     }
 
+    // Runs on the loop, like OnBus, until the file is open or has failed. Two
+    // failures would be waited for in vain otherwise: one that comes before the
+    // caller has set onError (it gets the session with the file already being
+    // read), and one GStreamer reports nowhere (StillReading).
+    static gboolean OnOpening(gpointer user) {
+        auto* self = static_cast<GstDecodeSession*>(user);
+        if (self->failure.empty()) {
+            if (self->opened) return self->listening ? G_SOURCE_REMOVE : G_SOURCE_CONTINUE;
+            self->idle = StillReading(self->pipeline) ? 0 : self->idle + 1;
+            // Teardown stops the threads too: that is no failure.
+            if (self->closing || self->idle < 2) return G_SOURCE_CONTINUE;
+            gchar* text = gst_error_get_message(GST_STREAM_ERROR, GST_STREAM_ERROR_DECODE);
+            self->failure = text ? text : "GStreamer error";
+            g_free(text);
+        }
+        if (!self->listening) return G_SOURCE_CONTINUE;
+        const std::string message = self->failure;
+        if (self->onError) self->onError(message);      // may end this session
+        return G_SOURCE_REMOVE;
+    }
+
     static gboolean OnBus(GstBus*, GstMessage* msg, gpointer user) {
         auto* self = static_cast<GstDecodeSession*>(user);
         switch (GST_MESSAGE_TYPE(msg)) {
@@ -588,9 +615,15 @@ private:
             case GST_MESSAGE_ERROR: {
                 GError* err = nullptr; gchar* dbg = nullptr;
                 gst_message_parse_error(msg, &err, &dbg);
-                if (self->onError) self->onError(err ? err->message : "GStreamer error");
+                const std::string message = err && err->message ? err->message : "GStreamer error";
                 if (err) g_error_free(err);
                 g_free(dbg);
+                if (!self->listening) {
+                    if (self->failure.empty()) self->failure = message;     // OnOpening passes it on
+                    break;
+                }
+                self->opened = true;        // answered: nothing left for OnOpening
+                if (self->onError) self->onError(message);
                 break;
             }
             case GST_MESSAGE_CLOCK_LOST:
@@ -607,6 +640,7 @@ private:
                 // (child elements post their own, which we must ignore). Release
                 // the in-flight slot, or issue the coalesced pending target.
                 if (GST_MESSAGE_SRC(msg) == GST_OBJECT(self->pipeline)) {
+                    self->opened = true;
                     double next = 0.0; bool issue = false;
                     bool applyState = false; GstState apply = GST_STATE_PAUSED;
                     {
@@ -637,6 +671,7 @@ private:
     }
 
     void Teardown() {
+        closing = true;
         // Order matters. (1) Stop dataflow and JOIN the streaming threads first
         // so no appsink callback or bus message can fire into this object during
         // teardown. (2) Only then remove the bus watch, and do it on the loop
@@ -647,6 +682,7 @@ private:
             gst_element_set_state(pipeline, GST_STATE_NULL);
             gst_element_get_state(pipeline, nullptr, nullptr, GST_CLOCK_TIME_NONE);
         }
+        if (openingSource) { DestroyBusSource(openingSource); openingSource = nullptr; }
         if (busSource) { DestroyBusSource(busSource); busSource = nullptr; }
         if (pipeline) {
             gst_object_unref(pipeline);   // also drops the embedded appsink
@@ -664,6 +700,18 @@ private:
     GSource* busSource = nullptr;
     VideoStreamInfo streamInfo;
     std::atomic<bool> infoReady{false};
+
+    // Opening (OnOpening). The caller sets its callbacks and then calls the
+    // session, so from its first call on they may be used. The other three
+    // belong to the loop's thread.
+    static constexpr guint kOpeningStepMs = 50;
+    GSource* openingSource = nullptr;
+    std::atomic<bool> listening{false};
+    std::atomic<bool> closing{false};
+    bool        opened = false;
+    int         idle = 0;
+    std::string failure;
+
     bool   looping = false;
     gdouble rate = 1.0;
 

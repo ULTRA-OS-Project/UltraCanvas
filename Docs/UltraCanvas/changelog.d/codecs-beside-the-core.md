@@ -19,6 +19,17 @@
     have looked for its codecs in the package's folder.
   - `scripts/gstreamer-plugins.sh` holds the list of plug-ins for the packages and
     the SDK.
+- **An application built with the Linux SDK no longer ends on Ubuntu 22.04 when it asks
+  which pictures it can read** ("undefined symbol: heif_init"). The core is built with
+  a newer libheif than that system has under the same name, and the SDK left out every
+  library whose name was there. `scripts/sdk-linux-clean-consumer.sh` now looks up
+  every function as well (`ldd -r`) and adds the library that has it.
+- **A damaged sound file or video no longer holds a Linux application up.** On a busy
+  computer GStreamer's `decodebin` loses the error now and then: opening the file then
+  waited ten seconds, a video's thumbnail eight, and now and then the call never came
+  back. The file is now read only once the pipeline stands (`StartReading`), and the
+  wait ends when none of its threads works any more (`StillReading`), in the video
+  player too, which reports the file as unreadable.
 - **The Linux packages carry `gst-plugin-scanner`**, with which GStreamer looks at a
   new plug-in in a process of its own: without it one that crashes takes the
   application with it. Ubuntu 22.04's pkg-config file names a folder it is not in, so
