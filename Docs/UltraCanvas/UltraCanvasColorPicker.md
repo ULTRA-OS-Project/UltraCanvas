@@ -116,6 +116,8 @@ natively with the framework's `IRenderContext` primitives.
   preview). Hosts can override the behaviour (e.g. for real whole-screen
   sampling) via `onScreenColorPick`.
 - ✅ **Hex input** — click to edit, accepts `#RGB`, `#RRGGBB` and `#RRGGBBAA`.
+  With `SetShowAlpha(false)` it shows `#RRGGBB`, and an eight-digit code typed or
+  pasted gives its colour alone.
 - ✅ **Full inline text editing** — the hex and numeric value fields are real
   single-line editors: click places the caret, drag selects, double-click
   selects all, with the usual keyboard shortcuts (arrows / Home / End with

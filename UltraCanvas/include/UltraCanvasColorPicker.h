@@ -10,8 +10,8 @@
 // background (right/Adjust mouse) colour — the button used on the icon selects
 // the target swatch, which live-previews the pixel under the pointer as the
 // mouse moves.
-// Version: 1.15.0 - no transparent tile while the alpha channel is hidden (SetShowAlpha(false)):
-//                  a picker of opaque colours does not offer a transparent one
+// Version: 1.15.0 - while the alpha channel is hidden (SetShowAlpha(false)) the picker offers no
+//                  transparent colour: no transparent tile, and the hex code is #RRGGBB
 // Version: 1.14.0 - SetSaveSpace: on the colour circle (Ring) design the swatch / hex
 //                  block under the circle rises into the circle's free bottom
 //                  corners, a margin clear of the ring; the hex field takes the
@@ -392,7 +392,8 @@ namespace UltraCanvas {
         bool GetShowColorWheel() const { return showColorWheel; }
 
         // The alpha channel: its slider row, the slider design's transparency
-        // bar and the transparent tile. Off for a picker of opaque colours.
+        // bar, the transparent tile and the last two digits of the hex code.
+        // Off for a picker of opaque colours.
         void SetShowAlpha(bool show);
         bool GetShowAlpha() const { return showAlpha; }
 
@@ -774,6 +775,9 @@ namespace UltraCanvas {
         void BeginEdit(EditField field, const Point2Df* clickAt = nullptr);
         void CommitEdit();
         void CancelEdit();
+        // The colour's code as the hex field shows it: #RRGGBBAA, #RRGGBB
+        // while the alpha channel is hidden.
+        std::string HexText() const;
         std::string CurrentFieldText(EditField field) const;
 
         // ----- Inline text editor -----

@@ -514,10 +514,7 @@ void UltraPaintAdjustPanel::BuildTint(Section& section) {
     tintPicker->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Start);
     auto picked = [this](const Color& c) {
         if (syncing) return;
-        stack.tint.colour = Color(c.r, c.g, c.b, 255);
-        // A tint is of a colour, never of a transparent one, though the
-        // picker's hex field can ask for that.
-        if (c.a != 255) tintPicker->SetColor(stack.tint.colour, false);
+        stack.tint.colour = c;
         ShowTintTrack();
         // A colour picked is the tint wanted.
         if (stack.tint.strength <= 0) {

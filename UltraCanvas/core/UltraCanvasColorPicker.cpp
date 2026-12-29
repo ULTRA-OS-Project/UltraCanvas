@@ -1,6 +1,7 @@
 // core/UltraCanvasColorPicker.cpp
 // Implementation of the comprehensive colour picker widget.
-// Version: 1.12.0 - no transparent tile while the alpha channel is hidden (SetShowAlpha(false))
+// Version: 1.12.0 - while the alpha channel is hidden (SetShowAlpha(false)): no transparent tile, and
+//                  the hex code is #RRGGBB, shown and typed
 // Version: 1.11.0 - the design names, the Channels line and the tooltips in the person's language (Tr)
 // Version: 1.10.0 - SetSurfacePreview: a palette swatch hovered floods the surface
 // Version: 1.9.0 - SetShowBackgroundColor: a foreground-only picker
@@ -1291,7 +1292,7 @@ namespace UltraCanvas {
             SetFont(ctx);
             ctx->SetTextAlignment(TextAlignment::Left);
             ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
-            ctx->DrawTextInRect(GetColor().ToHexStringWithAlpha(),
+            ctx->DrawTextInRect(HexText(),
                                 Rect2Dd(hexFieldRect.x + Scaled(8.0f), hexFieldRect.y,
                                         hexFieldRect.width - Scaled(12.0f), hexFieldRect.height));
         }
@@ -1340,7 +1341,7 @@ namespace UltraCanvas {
         ctx->SetTextAlignment(TextAlignment::Left);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
         ctx->DrawTextInRect(slidersExpanded ? TrC("colour channels", "Channels")
-                                            : TrF("Channels  ({0})", GetColor().ToHexStringWithAlpha()),
+                                            : TrF("Channels  ({0})", HexText()),
                             Rect2Dd(hr.x + Scaled(18.0f), hr.y,
                                     hr.width - Scaled(20.0f), hr.height));
     }
@@ -1811,7 +1812,8 @@ namespace UltraCanvas {
         if (label == "G")   return Tr("Green (0–255)");
         if (label == "B")   return Tr("Blue (0–255)");
         if (label == "A")   return Tr("Alpha / Opacity (0–255)");
-        if (label == "Hex") return Tr("Hex colour code (#RRGGBB or #RRGGBBAA)");
+        if (label == "Hex") return showAlpha ? Tr("Hex colour code (#RRGGBB or #RRGGBBAA)")
+                                             : Tr("Hex colour code (#RRGGBB)");
         return "";
     }
 
@@ -2148,9 +2150,13 @@ namespace UltraCanvas {
     // ===================================================================
     // Inline editing
     // ===================================================================
+    std::string UltraCanvasColorPicker::HexText() const {
+        return showAlpha ? GetColor().ToHexStringWithAlpha() : GetColor().ToHexString();
+    }
+
     std::string UltraCanvasColorPicker::CurrentFieldText(EditField field) const {
         switch (field) {
-            case EditField::Hex:      return GetColor().ToHexStringWithAlpha();
+            case EditField::Hex:      return HexText();
             case EditField::Channel0: return FormatChannel(0);
             case EditField::Channel1: return FormatChannel(1);
             case EditField::Channel2: return FormatChannel(2);
@@ -2288,7 +2294,9 @@ namespace UltraCanvas {
                     unsigned long r = std::stoul(hex.substr(0, 2), nullptr, 16);
                     unsigned long g = std::stoul(hex.substr(2, 2), nullptr, 16);
                     unsigned long b = std::stoul(hex.substr(4, 2), nullptr, 16);
-                    unsigned long a = (hex.size() == 8)
+                    // Without the alpha channel an eight-digit code pasted in
+                    // gives its colour; its last two digits are not taken.
+                    unsigned long a = (hex.size() == 8 && showAlpha)
                                       ? std::stoul(hex.substr(6, 2), nullptr, 16) : alpha;
                     SetColor(Color((uint8_t)r, (uint8_t)g, (uint8_t)b, (uint8_t)a), true);
                 }
