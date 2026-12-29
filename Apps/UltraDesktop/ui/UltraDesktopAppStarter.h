@@ -193,7 +193,8 @@ public:
 
     // On the monitor of `over` (the desktop's window)
     void Open(UltraCanvas::UltraCanvasWindowBase* over = nullptr);
-    void Raise();
+    // To the front, and onto the monitor of `over` when it is on another.
+    void Raise(UltraCanvas::UltraCanvasWindowBase* over = nullptr);
     // Open while its window is: a window destroyed without its close
     // (the system took it down) opens anew rather than being raised.
     bool IsOpen() const { return open_ && window_ && window_->IsCreated(); }

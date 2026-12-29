@@ -678,6 +678,13 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`UltraCanvasScriptBridge.h`, §13; `SetScriptable(false)` keeps them out). See
   `Docs/UltraCanvas/UltraCanvasSingleInstance.md`.
 
+- **UltraCanvasLaunchScreen** (`UltraCanvasLaunchScreen.h`) — the monitor a
+  program is started from, handed to it in its environment: its first window
+  opens there, and a copy already running shows its window there. Automatic at
+  both ends; a desktop names the clicked monitor with
+  `SetLaunchScreenProvider(provider)`. Core in
+  `core/UltraCanvasLaunchScreen.cpp`, `Tests/LaunchScreenTest.cpp`.
+
 - **UltraCanvasArchiveRun** (`UltraCanvasArchiveRun.h`) — "Extract and
   run": what it takes to start a program that is inside an archive, whose
   virtual path no system can execute. The run folders and the rule for which

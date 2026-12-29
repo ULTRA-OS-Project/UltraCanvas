@@ -674,6 +674,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasEvent.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasConfig.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasUtils.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLaunchScreen.cpp
         # Kept out of UltraCanvasUtils.cpp so that file stays linkable on
         # its own; this one needs UltraCanvasJSON for the Dropbox
         # configuration. (The plain text helpers live in the

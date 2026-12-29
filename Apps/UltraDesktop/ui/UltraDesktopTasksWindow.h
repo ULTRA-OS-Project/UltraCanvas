@@ -39,7 +39,8 @@ public:
 
     // Over `over` (the desktop's window), on its monitor
     void Open(UltraCanvas::UltraCanvasWindowBase* over = nullptr);
-    void Raise();
+    // To the front, and onto the monitor of `over` when it is on another.
+    void Raise(UltraCanvas::UltraCanvasWindowBase* over = nullptr);
     bool IsOpen() const { return open_; }
     // A window of another program: not the desktop's own (its window, its
     // dialogs, panels and Sticker board), and not one that keeps out of

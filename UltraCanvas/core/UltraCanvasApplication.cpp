@@ -103,6 +103,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasUtils.h"
+#include "UltraCanvasLaunchScreen.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasEmojiSettings.h"
 #include "UltraCanvasFontCoverage.h"     // GetFontFamilySubstitutes
@@ -1425,6 +1426,22 @@ namespace UltraCanvas {
 
     bool UltraCanvasApplicationBase::Initialize(const std::string& app) {
         appName = app;
+
+        // Read now, so no program started from here inherits it.
+        LaunchScreen startedOn;
+        if (GetStartScreen(startedOn)) {
+            debugOutput << "UltraCanvas: started from the monitor " << LaunchScreenToText(startedOn) << std::endl;
+        }
+        // What this application starts opens on the monitor the person is
+        // working on in it; a desktop sets a provider of its own.
+        if (!HasLaunchScreenProvider()) {
+            SetLaunchScreenProvider([](LaunchScreen& screen) {
+                UltraCanvasWindowBase* active = UltraCanvasWindowBase::FindActiveWindow();
+                if (!active || !active->IsCreated()) return false;
+                active->GetScreenBounds(screen.x, screen.y, screen.width, screen.height);
+                return screen.IsValid();
+            });
+        }
 
         // A theme change reaches every element of every window (the ones
         // that follow the theme re-style themselves) and the tooltips

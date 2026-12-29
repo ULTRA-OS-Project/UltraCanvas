@@ -223,8 +223,11 @@ void UltraDesktopTasksWindow::ApplyLook() {
     window_->RequestRedraw();
 }
 
-void UltraDesktopTasksWindow::Raise() {
-    if (window_) window_->RaiseAndFocus();
+void UltraDesktopTasksWindow::Raise(UltraCanvasWindowBase* over) {
+    if (!window_) return;
+    if (window_->IsMinimized()) window_->Restore();
+    window_->MoveToScreenOfWindow(over);
+    window_->RaiseAndFocus();
 }
 
 void UltraDesktopTasksWindow::OnTimer() {

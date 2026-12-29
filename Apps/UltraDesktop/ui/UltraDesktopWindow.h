@@ -41,6 +41,7 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.26.0 - the monitor in use (usedArea_, UseScreenAt, UsePointerScreen, FollowWindow)
 // Version: 0.25.0 - ToggleToDoBoard in place of OpenToDo
 // Version: 0.24.0 - BuildClock(place), OpenClockSettings, SetClock: the toolbar's clock and its window
 // Version: 0.23.1 - the network rates over the time between two readings (pendingAt_, lastActivityAt_)
@@ -241,6 +242,7 @@ public:
     // away (PutAwayOtherBoards), whatever opened it.
     void ToggleStickerboard(bool visible);
     void ToggleCategoryBoard(bool visible);
+    void CloseCategoryBoard();   // its own close button's: on whichever screen it is
     // The Sticker board's window: over the work area, below the application
     // that was in front.
     void ShowCategoryBoard();
@@ -667,6 +669,18 @@ private:
     // From here on what happens in the screen's window makes it the one in
     // use (`at_`).
     void AttachScreen(const std::shared_ptr<DeskScreen>& screen);
+    // The monitor at a point of the screen is the one in use: `at_` where the
+    // desktop has a window on it, else the main screen, and usedArea_ always.
+    void UseScreenAt(int x, int y);
+    // The one the mouse pointer is on, for a key pressed in any window; the
+    // main screen where the system does not say where the pointer is.
+    void UsePointerScreen();
+    // A window that was opened over `at_`, onto the monitor in use: beside
+    // Explorer that can be one without a window of the desktop's.
+    void BringToUsedScreen(UltraCanvas::UltraCanvasWindowBase* window);
+    // A press or a key in another window of the desktop's (the Apps window, a
+    // board) makes the monitor that window is on the one in use.
+    void FollowWindow(UltraCanvas::UltraCanvasWindowBase* window);
     void FollowPrimaryScreen();
     void CoverOtherScreens();
     // The window and the bars of another screen; `report` says a failure once.
@@ -738,6 +752,10 @@ private:
     std::shared_ptr<DeskScreen> main_;
     std::vector<std::shared_ptr<DeskScreen>> others_;
     std::shared_ptr<DeskScreen> at_;
+    // The monitor the person last did something on: what is started opens
+    // there (SetLaunchScreenProvider). Width 0 until then: the main one.
+    UltraCanvas::DesktopScreenInfo usedArea_;
+    UltraCanvas::DesktopScreenInfo clipboardScreen_;   // the clipboard panel's
     std::chrono::steady_clock::time_point nextScreenCheck_{};
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> popupMenu_;
     std::shared_ptr<UltraDesktopStickerboard> stickerboard_;

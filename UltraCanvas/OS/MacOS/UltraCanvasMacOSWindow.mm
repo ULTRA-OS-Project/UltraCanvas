@@ -1006,6 +1006,7 @@ namespace UltraCanvas {
         if (!_created || _windowVisible) return;
 
         debugOutput << "UltraCanvas macOS: Showing window..." << std::endl;
+        FollowRequestedScreen(true);
         if (!UltraCanvasApplication::GetInstance()->IsRunning()) {
             debugOutput << "UltraCanvas Application is not running yet, delaying window show..." << std::endl;
             pendingShow = true;
@@ -1129,6 +1130,7 @@ namespace UltraCanvas {
 
     void UltraCanvasMacOSWindow::RaiseAndFocus() {
         if (!_created) return;
+        FollowRequestedScreen(false);
 
         @autoreleasepool {
             [nsWindow makeKeyAndOrderFront:nil];
