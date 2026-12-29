@@ -50,6 +50,7 @@ std::string ToString(FolderRole role) {
         case FolderRole::Junk:    return "junk";
         case FolderRole::Trash:   return "trash";
         case FolderRole::Archive: return "archive";
+        case FolderRole::All:     return "all";
         case FolderRole::Normal:
         default:                  return "normal";
     }
@@ -140,7 +141,23 @@ FolderRole FolderRoleFromString(const std::string& s) {
     if (s == "junk")    return FolderRole::Junk;
     if (s == "trash")   return FolderRole::Trash;
     if (s == "archive") return FolderRole::Archive;
+    if (s == "all")     return FolderRole::All;
     return FolderRole::Normal;
+}
+
+std::string ToString(FolderDownload choice) {
+    switch (choice) {
+        case FolderDownload::AllFolders: return "all";
+        case FolderDownload::Ask:        return "ask";
+        case FolderDownload::InboxOnly:
+        default:                         return "inbox";
+    }
+}
+
+FolderDownload FolderDownloadFromString(const std::string& s) {
+    if (s == "all") return FolderDownload::AllFolders;
+    if (s == "ask") return FolderDownload::Ask;
+    return FolderDownload::InboxOnly;
 }
 
 } // namespace UltraMail

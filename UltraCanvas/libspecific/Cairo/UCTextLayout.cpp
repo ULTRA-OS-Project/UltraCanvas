@@ -1,5 +1,7 @@
 // libspecific/Cairo/UCTextLayout.cpp
 // Pango text layout wrapper for UltraCanvas Framework
+// Version: 1.6.0 - measuring a text no longer asks Pango for the font's metrics each time: only the vertical
+//                  centring without a cap height uses them, and it was a quarter of laying out a long table
 // Version: 1.5.0 - SetBaseDirection: a document layout's paragraphs right to left (or left to right) whatever
 //                  their first letter; a justified right-to-left paragraph ends on the right
 // Version: 1.4.0 - GetCursorRect: the strong cursor in fractional pixels
@@ -13,7 +15,7 @@
 //                  characters (Pango's own default left it whole, running
 //                  past the width it was given)
 // Version: 1.1.4
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-28
 // V1.1.4: text that is not valid UTF-8 is repaired before it reaches Pango,
 //   which would otherwise log "Invalid UTF-8 string passed to
 //   pango_layout_set_text()" and drop the string.
@@ -615,8 +617,14 @@ namespace UltraCanvas {
                 // is close.
                 const bool singleLine = (pango_layout_get_line_count(layout) <= 1);
                 const double capHeight = singleLine ? GetCapHeight() : 0;
-                const double ascent  = cachedAscentPU  / PANGO_SCALE_D;
-                const double descent = cachedDescentPU / PANGO_SCALE_D;
+                double ascent = 0, descent = 0;
+                if (singleLine && capHeight <= 0) {
+                    PangoFontMetrics* metrics = pango_context_get_metrics(
+                        pango_layout_get_context(layout), pango_layout_get_font_description(layout), nullptr);
+                    ascent  = pango_font_metrics_get_ascent(metrics)  / PANGO_SCALE_D;
+                    descent = pango_font_metrics_get_descent(metrics) / PANGO_SCALE_D;
+                    pango_font_metrics_unref(metrics);
+                }
                 if (singleLine && capHeight > 0) {
                     const double baseline = pango_layout_get_baseline(layout) / PANGO_SCALE_D;
                     offset = explicitHeight / 2.0 + capHeight / 2.0 - baseline;
@@ -883,13 +891,6 @@ namespace UltraCanvas {
             pango_layout_get_extents(layout, &ink, &logical);
             extents.ink = Rect2Dd(ink.x / PANGO_SCALE_D, ink.y / PANGO_SCALE_D, ink.width / PANGO_SCALE_D, ink.height / PANGO_SCALE_D);
             extents.logical = Rect2Dd(logical.x / PANGO_SCALE_D, logical.y / PANGO_SCALE_D, logical.width / PANGO_SCALE_D, logical.height / PANGO_SCALE_D);
-
-            PangoContext* ctx = pango_layout_get_context(layout);
-            const PangoFontDescription* desc = pango_layout_get_font_description(layout);
-            PangoFontMetrics* metrics = pango_context_get_metrics(ctx, desc, nullptr);
-            cachedAscentPU = pango_font_metrics_get_ascent(metrics);
-            cachedDescentPU = pango_font_metrics_get_descent(metrics);
-            pango_font_metrics_unref(metrics);
 
             extentsDirty = false;
         }

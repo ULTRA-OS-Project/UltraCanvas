@@ -1,5 +1,6 @@
 // Apps/UltraMail/engine/UltraMailLocalStore.cpp
 // LocalStore implementation on top of UltraDatabase.
+// Version: 0.8.0 - schema 14 (folder_download): SetAccountFolderDownload
 // Version: 0.7.1 - the INBOX folder row always has the inbox role: SetFolderUidState
 //                  no longer re-creates it without one (after ClearAccountMail),
 //                  and Open repairs a store where it lost it (the account bar
@@ -247,6 +248,9 @@ UltraDbResult LocalStore::Open(const std::string& connectionName,
           "ALTER TABLE accounts ADD COLUMN security_sign INTEGER DEFAULT 1;"
           "ALTER TABLE accounts ADD COLUMN security_encrypt INTEGER DEFAULT 0;"
           "ALTER TABLE accounts ADD COLUMN pgp_key TEXT DEFAULT '';" },
+        { 14, "folders downloaded without being opened",
+          // 'inbox' keeps what existing accounts did.
+          "ALTER TABLE accounts ADD COLUMN folder_download TEXT DEFAULT 'inbox';" },
     };
     UltraDbResult migrated = UltraDb_Migrate(connection_, steps);
     if (!migrated) return migrated;
@@ -338,7 +342,8 @@ UltraDbResult LocalStore::ListAccounts(std::vector<Account>& out) const {
         "  smtp_host, smtp_port, smtp_security, smtp_username, smtp_oauth, "
         "  provider_name, imap_auth, smtp_auth, incoming_protocol, "
         "  signature_kind, signature_text, signature_html, signature_replies, "
-        "  security_method, security_sign, security_encrypt, pgp_key FROM accounts "
+        "  security_method, security_sign, security_encrypt, pgp_key, folder_download "
+        "FROM accounts "
         "ORDER BY short_name", rs);
     if (!q) return q;
     for (const auto& row : rs) {
@@ -369,6 +374,7 @@ UltraDbResult LocalStore::ListAccounts(std::vector<Account>& out) const {
         a.security.sign       = row["security_sign"].AsInt() != 0;
         a.security.encrypt    = row["security_encrypt"].AsInt() != 0;
         a.security.openPgpKey = row["pgp_key"].AsString();
+        a.folderDownload      = FolderDownloadFromString(row["folder_download"].AsString());
         out.push_back(std::move(a));
     }
     return UltraDbResult::Ok();
@@ -396,6 +402,15 @@ UltraDbResult LocalStore::SetAccountSecurity(const std::string& accountId,
         "pgp_key=? WHERE account_id=?",
         { security.method, static_cast<int64_t>(security.sign ? 1 : 0),
           static_cast<int64_t>(security.encrypt ? 1 : 0), security.openPgpKey, accountId });
+}
+
+UltraDbResult LocalStore::SetAccountFolderDownload(const std::string& accountId,
+                                                   FolderDownload choice) {
+    if (accountId.empty())
+        return UltraDbResult::Error(UltraDbResultCode::InvalidArgument,
+                                    "account id must not be empty");
+    return UltraDb_Exec(connection_, "UPDATE accounts SET folder_download=? WHERE account_id=?",
+                        { ToString(choice), accountId });
 }
 
 UltraDbResult LocalStore::RemoveAccount(const std::string& accountId) {

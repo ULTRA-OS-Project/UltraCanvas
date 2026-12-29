@@ -1,12 +1,16 @@
 // Apps/UltraMail/engine/UltraMailContacts.cpp
 // ContactSection <-> string mapping and section ordering.
+// Version: 0.3.0 - every text goes through Tr
 // Version: 0.2.0 - EditableEmailIndex, ReplaceContactEmail
 // Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailContacts.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
+
+using UltraCanvas::TrC;
 
 namespace UltraMail {
 
@@ -33,13 +37,13 @@ ContactSection ContactSectionFromString(const std::string& s) {
 
 std::string DisplayName(ContactSection s) {
     switch (s) {
-        case ContactSection::Family:   return "Family";
-        case ContactSection::Friends:  return "Friends";
-        case ContactSection::Work:     return "Work";
-        case ContactSection::Leisure:  return "Leisure";
-        case ContactSection::Services: return "Services";
+        case ContactSection::Family:   return TrC("contacts", "Family");
+        case ContactSection::Friends:  return TrC("contacts", "Friends");
+        case ContactSection::Work:     return TrC("contacts", "Work");
+        case ContactSection::Leisure:  return TrC("contacts", "Leisure");
+        case ContactSection::Services: return TrC("contacts", "Services");
         case ContactSection::Other:
-        default:                       return "Other";
+        default:                       return TrC("contacts", "Other");
     }
 }
 
