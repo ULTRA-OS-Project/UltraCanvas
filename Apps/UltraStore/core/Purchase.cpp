@@ -171,8 +171,8 @@ bool PaymentServiceIsTheAccounts(const std::string& paymentUrl, const std::strin
     return domain == payHost.substr(storePrefix.size()) && domain.find('.') != std::string::npos && domain.find(':') == std::string::npos;
 }
 
-std::string BuyerCountry(const std::string& setting, const std::string& accountCountry, const std::string& systemCountry) {
-    for (const std::string* candidate : {&setting, &accountCountry, &systemCountry}) {
+std::string BuyerCountry(const std::string& setting, const std::string& systemCountry) {
+    for (const std::string* candidate : {&setting, &systemCountry}) {
         std::string country;
         for (char c : *candidate) {
             if (std::isspace(static_cast<unsigned char>(c))) continue;
