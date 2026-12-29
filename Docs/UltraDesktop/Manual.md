@@ -441,9 +441,18 @@ balloons.
 
 The Task Manager icon at the foot of the info panel opens it.
 
-- **Windows** lists the open windows, each with **Activate** and **Close**.
+- **Windows** lists the open windows, each with **Show**, **Close** and **Kill
+  task**.
+- **Memory** shows how much memory each application holds, the largest first,
+  with all its processes counted together. Above the list you see how much of
+  the computer's memory is in use. The list is read again every two seconds.
+  Click a column's title to sort by it - by name, by the number of processes or
+  by memory - and again to turn the order round; the small triangle shows which
+  column it is and which way.
 - **Hardware** shows the machine: CPU load and temperature, memory, storage
-  and the network interfaces.
+  and the network interfaces. Under *Memory*, **Installed** is what is in the
+  computer, **Usable** what programs can have of it, and **Reserved for
+  hardware** what built-in graphics and the firmware keep for themselves.
 
 ### 4.13 The desktop's menus
 
@@ -1141,12 +1150,19 @@ UltraDesktop --windows             print the open windows and exit
 UltraDesktop --apps                print the installed applications and exit
 UltraDesktop --devices             print what the info panel sees and exit
 UltraDesktop --screenshot [file]   capture the screen (default: Pictures/Screenshots)
+UltraDesktop --command <name>      ask the running desktop for: applications, clipboard,
+                                   snip, lock, tasks or settings
 UltraDesktop --use-as-desktop      Windows: beside Explorer from now on, and open it
 UltraDesktop --use-instead-of-explorer
                                    Windows 11: instead of Explorer from the next sign-in
 UltraDesktop --restore-desktop     Windows: back to the Windows desktop
 UltraDesktop --version | --help
 ```
+
+With `--command` you can put what the desktop does on a key of your own in a
+Wayland session, where only the compositor hears the keys: in sway,
+`bindsym --release Super_L exec UltraDesktop --command applications`. ULTRA OS's
+own session has these keys already.
 
 `--session` and `--shell` are what the sign-in starts UltraDesktop with; you
 do not need them yourself.

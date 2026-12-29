@@ -943,6 +943,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasSpreadsheetChart.cpp`, `core/UltraCanvasSpreadsheetChartIO.cpp`,
   `core/UltraCanvasSpreadsheetChartGallery.cpp`.
   See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#charts`.
+- **UltraCanvasSpreadsheetPicture** (`UltraCanvasSpreadsheetPicture.h`) —
+  pictures on a spreadsheet: `SpreadsheetPicture` (the bytes as their file
+  holds them, the type, a name, the alt text, a two-cell
+  `SpreadsheetChartAnchor`), `MakeSpreadsheetPicture`,
+  `SpreadsheetPictureMimeType` / `SpreadsheetPictureExtension`,
+  `SpreadsheetPictureOwnSize`, `PlaceSpreadsheetPicture` (at a cell at its own
+  size, made smaller to fit), `DrawSpreadsheetPicture` (decoded through
+  `UCImage`, a metafile through the vector formats), and the .ods parts
+  (`ReadOdsPictures`, `WriteOdsSheetPictureFrames`,
+  `OdsPictureManifestEntries`); the .xlsx `xdr:pic` and `xl/media` parts are
+  read and written with the charts' drawing (`ReadXlsxSheetCharts`,
+  `WriteXlsxCharts`). A sheet keeps them (`SpreadsheetSheet::GetPictures`);
+  the grid inserts (`InsertPicture`, `InsertPictureFromData`), draws,
+  selects, moves, resizes, deletes, copies, pastes and undoes them, and
+  prints them. In `core/UltraCanvasSpreadsheetPicture.cpp`,
+  `core/UltraCanvasSpreadsheetChartIO.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#pictures`.
 - **UltraCanvasSpreadsheetPivot** (`UltraCanvasSpreadsheetPivot.h`) — pivot
   tables: `SpreadsheetPivotTable` (a source block, row / column / filter
   fields `PivotField` with order, subtotals, hidden items and `PivotGrouping`,
@@ -1290,6 +1307,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (Dropdown, Slider, Label, Scrollbar) and scrolling eases through
   `UltraCanvasSmoothScroll`.
   See `Docs/UltraCanvas/UltraCanvasFontViewer.md`.
+
+- **UltraCanvasQRCode** (`Plugins/QRCode/UltraCanvasQRCode.h`) — a QR code as
+  an element (module and finder styles, colours, gradient, logo), and
+  `QRCodeUtils` around it: `GenerateQRCode`, `ExportToSVG`, and the reading
+  (zbar; `IsDecoderAvailable`) - `ScanQRCodeImage` for pixels and camera
+  frames, `ScanQRCodeFile` for a file, `ScanQRCodePicture` for a still picture
+  a person chose, read thoroughly. On Android and iOS as well. QRreader
+  (`Apps/QRreader`) is the application built on it: pictures through the last
+  one, and on a phone the camera's frames through the first.
+  See `Docs/UltraCanvas/UltraCanvasQRCodeExamples.md`.
 
 - **UltraCanvasMediaViewerWindow** (`UltraCanvasMediaViewerWindow.h`) — one
   file, full size, in its own window: an `UltraCanvasMediaViewer` filling a
@@ -1853,9 +1880,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `RefreshSensors(snapshot)` — re-reads temperatures, clocks, utilisation,
     the memory in use and link state in place, never adding or removing a
     device, so a monitor loop keeps its indices.
+  - `MemoryInfo::installedBytes` — the memory in the machine, of which the
+    system can use `totalBytes` (built-in graphics and the firmware keep the
+    rest); 0 where it cannot be read. On Linux from the device manager's
+    database, which needs no root.
   - `MemoryInfo::usage` (`MemoryUsage`) — what the memory is used for:
     applications, the system, the file cache, nothing; `DivideMemory` is its
     arithmetic.
+  - `ListProcessMemory` / `GroupProcessMemory` (`ProcessMemory`,
+    `ApplicationMemory`) — the memory each running program holds, by process
+    and by application.
   - Single-category helpers `GetCPU` / `GetMemory` / `GetSystem` / `ListGPUs` /
     `ListNPUs` / `ListStorageDevices` / `ListNetworkInterfaces` /
     `ListUSBDevices` / `ListUSBControllers` / `ListBluetoothAdapters`.
@@ -1863,12 +1897,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     (on by default — serial numbers, MACs and BSSIDs keep only their tail),
     sensor inclusion, USB hubs, snapshot cache lifetime; `MaskIdentifier`
     applies the same rule to a caller's own string.
-  - `BuildReport` → `HardwarePropertyGroup` tree, and the `ToText` / `ToJSON`
-    renderings built on it; `FormatBytes` / `FormatFrequencyMHz` /
+  - `BuildReport` → `HardwarePropertyGroup` tree in the interface's language,
+    each `HardwareProperty` with an `id` that is the same in all of them, and
+    `ToText`, its rendering; `ToJSON`, the snapshot in English for programs
+    and support; `FormatBytes` / `FormatFrequencyMHz` /
     `FormatTemperature` / `FormatBitrateMbps` / `FormatDuration`.
   - `GetBackendName` (`"sysfs"` / `"win32"` / `"iokit"` / `"null"`),
     `IsAvailable`. A value that cannot be read never becomes a zero: the
-    reason goes into `HardwareSnapshot::warnings` in words a user can act on.
+    reason goes into `HardwareSnapshot::warnings` (`HardwareWarning`: a
+    `HardwareNote` the report says in a sentence, translated, and the technical
+    `detail`, which the JSON has).
   - **UltraCanvasHardwareInfoPanel** (`UltraCanvasHardwareInfoPanel.h`) — the
     ready-made system-information view, an `UltraCanvasColumnsTreeView` that
     fills itself from a snapshot: `Refresh`, `RefreshSensors` (updates values
@@ -3768,7 +3806,8 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 `UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`;
 `UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
 microphone, speaker and camera an application chose: what a Start call
-opens when it names none, moved during a call too).
+opens when it names none - by id, then by name - moved during a call too,
+with what became of each answered).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
 `UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),
@@ -3827,6 +3866,10 @@ L1. Public surface:
   `SetLanguage` with `AddChangeHandler` / `RemoveChangeHandler`,
   `CurrentLanguage`, `CurrentApplication`, `AvailableLanguages`, `NativeName`,
   `UseBaseSets` / `BaseSets`, `AddSet` / `LibrarySets` (a plugin's own set),
+  `CompareText` / `CompareNatural` (the order of names in the language, for
+  every list a person reads; `UltraLocalisationOrder.cpp`), `ContainsText` /
+  `StartsWithText` (a filter's or search field's text in another, capitals
+  alike in every script, an accent may be left out),
   `OriginOf` / `StandardKeys` / `EntryCount` (which layer answered),
   `PluralCategory` (pure), `ReadCatalogue`, `Reset` (for tests).
 

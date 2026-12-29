@@ -4,6 +4,8 @@
 // mailboxes beneath) and, on the right, the content area — either the message
 // list beside the message preview (reading pane on) or the list alone with the
 // clicked message opening in its place (reading pane off). Driven by LocalStore.
+// Version: 0.25.0 - the messages around the one being read are made ready (PrefetchAround):
+//                  five below, two above; onPrefetchBodies for those not downloaded
 // Version: 0.24.1 - the search belongs to its account, as the filter does: it no longer
 //                  narrows the next account's list
 // Version: 0.24.0 - the drafts kept on this computer (SetDraftStore) stand in the account's
@@ -170,6 +172,15 @@ public:
     // at start, so the window appears with it rather than an empty pane.
     void ShowPendingPreviewNow();
 
+    // The folders of an account changed in the store (the first folder list of
+    // an account just added): the tree shows them. The list stays as it is.
+    void FoldersChanged() { RebuildFolderTree(); }
+    // The bodies of these messages were downloaded in the background: their
+    // rows get the badge and the paperclip the body decides, and the reading
+    // pane the message when it is the one waited for.
+    void BodiesArrived(const std::string& accountId, const std::string& folder,
+                       const std::vector<int64_t>& uids);
+
     // Append freshly-synced messages to the list as their headers arrive, so a
     // large mailbox fills in instead of looking hung. No-op unless the batch is
     // for the account and folder currently shown (each envelope carries its
@@ -228,7 +239,15 @@ public:
     // The reading pane's message had no downloaded body; the app fetches it
     // (MessagePreview::onBodyMissing) and reports back here.
     std::function<void(const MessageEnvelope&)> onBodyMissing;
-    void BodyArrived(const MessageEnvelope& env) { preview_.BodyArrived(env); }
+    void BodyArrived(const MessageEnvelope& env);
+    // A moment after a message was selected: of the five below it in the list
+    // and the two above, the ones that are not downloaded, the likeliest to
+    // be opened next first - to be downloaded quietly, in place of the ones
+    // asked for before (so it is raised with none, too). Each is reported by
+    // BodyArrived. The downloaded ones the reading pane prepares itself.
+    std::function<void(std::vector<MessageEnvelope>)> onPrefetchBodies;
+    // What is ready to be shown, for a test.
+    const PreparedMessages& Prepared() const { return preview_.Prepared(); }
     void ShowBodyNote(const MessageEnvelope& env, const std::string& note) {
         if (preview_.Shows(env.accountId, env.folder, env.uid)) preview_.ShowBodyNote(note);
     }
@@ -432,6 +451,14 @@ private:
     void PreviewAfterPaint(int row, bool markRead);
     uint64_t previewToken_ = 0;   // the latest PreviewAfterPaint wins
     std::function<void()> pendingPreview_;   // the one it posted (ShowPendingPreviewNow)
+    // Make the messages around the selected one ready to be opened, once the
+    // selection has rested on it for a moment: an arrow key held down passes
+    // rows nobody reads.
+    void PrefetchSoon();
+    void PrefetchAround();
+    // PrefetchRows around the selected message, as messages.
+    std::vector<MessageEnvelope> MessagesAround() const;
+    uint64_t prefetchToken_ = 0;   // the latest PrefetchSoon wins
     // The next message shown follows an account switch: the timing trace
     // reports it with its steps however fast it was (a click on a message
     // only when it was slow).
@@ -449,6 +476,8 @@ private:
     // Re-draw one row's badge after the reading pane scanned that message's
     // body for the first time.
     void RefreshRowBadge(const MessageEnvelope& message, const MessageSecurity& security);
+    // The same for a known row; false when there is no such row.
+    bool ApplyRowSecurity(std::size_t row, const MessageSecurity& security);
     void UpdateListTitle();
     // Show the message at `row` in the preview. The public entry marks it read
     // unless a programmatic (background) selection is in progress; SelectRowImpl

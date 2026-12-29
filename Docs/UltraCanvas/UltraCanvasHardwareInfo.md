@@ -148,6 +148,24 @@ modem's dial-up connection - the total is that of the busiest other adapter.
 For a speed, keep a reading and divide the difference to the next by the time
 between them.
 
+**How much memory there is** is two figures. `memory.installedBytes` is what is
+in the machine: the modules together. `memory.totalBytes` is the part of it the
+system can use, and what `usedBytes`, `availableBytes` and `usage` are counted
+against. A processor's built-in graphics and the firmware take the rest before
+the system starts, which can be gigabytes: a laptop sold with 12 GB may have
+9.85 GB to use. The report shows both, and the difference as *Reserved for
+hardware*. `installedBytes` is 0 where it is not known - a virtual machine may
+have no table of its modules - and then the report says *Usable* alone rather
+than calling that figure installed.
+
+**On Linux** the firmware's own records (`/sys/firmware/dmi/entries`) are for
+root only. The device manager reads them as root when the system starts and
+keeps the memory in its database, in `/run/udev/data/+dmi:id`, which everybody
+can read; where the records themselves cannot be read, the installed memory,
+the slots and the modules come from there. That needs systemd 248 (2021) or
+later. The voltage of a module is only in the records: the database rounds it
+to whole volts.
+
 **What the memory is used for** is `memory.usage`, four parts that add up to
 `memory.totalBytes`:
 
@@ -178,6 +196,35 @@ if (machine.memory.usage) {
 the arithmetic on its own: the system gets what is left, and counters that add
 up to more than there is are cut to the total.
 
+**Which program holds how much** is `ListProcessMemory`, every process with the
+memory only it holds, and `GroupProcessMemory`, the same by application, the
+largest first - a browser runs a process per page, and a person wants to know
+about the browser.
+
+```cpp
+for (const ApplicationMemory& application :
+     UltraCanvasHardwareInfo::GroupProcessMemory(UltraCanvasHardwareInfo::ListProcessMemory())) {
+    std::printf("%-30s %3d processes  %s\n", application.name.c_str(),
+                static_cast<int>(application.processIds.size()),
+                UltraCanvasHardwareInfo::FormatBytes(application.memoryBytes).c_str());
+}
+```
+
+| | Linux | Windows | macOS |
+|---|---|---|---|
+| `memoryBytes` | anonymous memory (`RssAnon`) | private working set, as the task manager's "Memory" | physical footprint, as Activity Monitor's "Memory" |
+| of whose processes | everybody's | everybody's, the services too | the person's own; the others are listed without it |
+| `program` | the person's own, and what was started by its full path | what Windows lets the person ask about | nearly all |
+| `description` | - | the program's version resource ("Microsoft Word") | - |
+
+Memory that programs share - their code, files they both read - is in none of
+these figures, so they add up to less than what is in use. Processes belong to
+one application when they run the same program (on macOS, a program of the same
+outermost `.app` bundle); one whose program the system does not tell goes with
+the only program of its name. The kernel's own threads are not listed. The list
+is not part of a snapshot: each call reads it anew, opening every process, so
+call it on a worker thread. It is empty where there is no native backend.
+
 Snapshots are cached for `HardwareInfoOptions::cacheLifetimeMs` (2 s by
 default), so several widgets asking at once cost one probe. `forceRefresh`
 bypasses that.
@@ -206,12 +253,13 @@ deliberate call, and it clears the snapshot cache so nothing masked is reused.
 
 | Struct | Notable fields |
 |---|---|
+| `HardwareWarning` | `note` (what is missing, shown translated), `detail` (why, in technical English) |
 | `SystemInfo` | host name, OS and kernel, vendor/model/family, mainboard, firmware, chassis, uptime. `GetComputerModelName(system)` is the model as its owner knows it: `XPS 13 9310`, `ThinkPad X1 Carbon Gen 9` (the family, where Lenovo's product name is the type number `20XW004AGE`); empty for a board's placeholder (`To Be Filled By O.E.M.`) and for Apple's identifiers (`Mac14,2`). `GetComputerForm(system)` is its build, whatever the platform calls the chassis: `ComputerForm::Laptop` (convertibles and detachables too), `Tablet`, `AllInOne`, `Desktop`, or `Unknown` for a virtual machine, a server and a firmware that does not say (newer Macs among them) |
 | `CPUInfo` | vendor, model, architecture, packages/cores/threads, base/max/current clock, `caches`, `coreGroups` (hybrid P/E tiers), `instructionSets`, `x86MicroarchitectureLevel`, `emulation`, `temperatureC`, `loadPercent`, `utilizationPercent` (with the counters `cpuBusyTime`, `cpuTotalTime`) |
 | `CPUCacheInfo` | level, type, size, line size, associativity, `instanceCount`, `sharedByLogicalCores`, `Describe()` |
 | `GPUInfo` | vendor, model, driver, PCI ids, `kind` (integrated/discrete/virtual/software), VRAM, compute units, clock, temperature, utilisation |
 | `NPUInfo` | vendor, model, driver, `runtime` (OpenVINO / DirectML / Core ML / RKNN …), integrated flag |
-| `MemoryInfo` | installed / available / used, `usage`, swap, page size, slots, `modules` |
+| `MemoryInfo` | installed (`installedBytes`), usable (`totalBytes`), available, used, `usage`, swap, page size, slots, `modules` |
 | `MemoryUsage` | what the memory is used for: `applicationBytes`, `systemBytes`, `cacheBytes`, `freeBytes` |
 | `MemoryModuleInfo` | slot locator, type (DDR4/DDR5/LPDDR5), form factor, manufacturer, part and serial numbers, configured and rated MT/s, width and ECC, voltage |
 | `StorageDeviceInfo` | device path, model, firmware, serial, `bus`, `media`, `connector`, capacity, on-drive `cacheBytes`, rotation, sector sizes, `temperatureC`, `volumes` |
@@ -237,7 +285,8 @@ Ryzen 5 5500U faulting on `VGF2P8AFFINEQB` while the crash reporter read
 `[SSE4.2 AVX AVX2]`.
 
 `CPUInfo::x86MicroarchitectureLevel` is the actionable form: the highest x86-64
-psABI level the CPU satisfies (1–4), shown as **Baseline level: x86-64-v3**.
+psABI level the CPU satisfies (1–4), shown as **Level: x86-64-v3** under
+*Instruction sets*.
 `-march=x86-64-v<N>` means exactly that feature set, so a build targeting it is
 guaranteed to run here — something a packager can paste, rather than a vague
 "lower the baseline". GFNI, VAES, VPCLMULQDQ and SHA are listed among the
@@ -261,10 +310,11 @@ must stay in step, and both are covered by tests over synthetic feature sets.
 ### Emulation: when half the struct describes something else
 
 `CPUInfo::emulation` is set when the process is not running natively on the CPU
-above — `"x64 image on an ARM64 machine"` (Windows on ARM, via
-`IsWow64Process2`), `"x86_64 image translated by Rosetta on Apple Silicon"` (via
-`sysctl.proc_translated`). It is empty when native, and the panel shows it as a
-**Running under** row directly beneath the architecture.
+above — `"x64 → ARM64"` (Windows on ARM, via `IsWow64Process2`),
+`"x86_64 → ARM64 (Rosetta)"` (via `sysctl.proc_translated`): what the program was
+built for, and what it runs on. It is empty when native, and the panel shows it as
+a **Translated program** row directly beneath the architecture, with what follows
+from it as the tooltip.
 
 It earns its place because the two halves of `CPUInfo` then describe different
 things: `model`, the core counts and the caches come from the silicon, while
@@ -291,16 +341,24 @@ guessed at.
 
 ### `warnings` is part of the answer
 
-A capture always returns a snapshot. When a value cannot be read, the reason
-goes into `snapshot.warnings` in words a user can act on:
+A capture always returns a snapshot. When a value cannot be read, a
+`HardwareWarning` goes into `snapshot.warnings`. It has two parts, for two
+readers:
 
-```
-Drive cache size is unavailable: reading it needs ATA IDENTIFY on the block
-device, which requires root (try the disk group or run as root).
-```
+| | For | Example |
+|---|---|---|
+| `note` (`HardwareNote`) | a person | `HardwareNote::DriveCaches`, shown as "Only an administrator can read the cache sizes of the drives." in the interface's language |
+| `detail` | support, the JSON export; always English | "Drive cache size is unavailable: reading it needs ATA IDENTIFY on the block device, which requires root (try the disk group or run as root)." |
 
-The panel shows those under a **Notes** section. Prefer them to inventing a
-placeholder.
+The panel shows each `note` once under **Notes**, however many reasons there
+are for it. Prefer a warning to inventing a placeholder.
+
+```cpp
+HardwareSnapshot machine = UltraCanvasHardwareInfo::Capture();
+for (const HardwareWarning& warning : machine.warnings)
+    if (warning.note == HardwareNote::InstalledMemory)
+        std::printf("%s\n", warning.detail.c_str());
+```
 
 ## Platform coverage
 
@@ -318,7 +376,9 @@ internal `UltraCanvasHardwareInfoBackend.h`. `GetBackendName()` returns
 | Instruction sets, psABI level | ✅ CPUID (x86), `/proc/cpuinfo` (ARM) | ✅ CPUID (x86), `PF_ARM_*` (ARM) | ✅ CPUID (Intel), `hw.optional.*` (Apple Silicon) |
 | Emulation / translation | ✖ no reliable check | ✅ `IsWow64Process2` | ✅ `sysctl.proc_translated` |
 | Memory totals, what it is used for | ✅ | ✅ | ✅ |
-| Memory modules | root only (DMI) | ✅ `GetSystemFirmwareTable` | ✖ |
+| Memory installed | ✅ the device manager's database, or DMI as root | ✅ `GetPhysicallyInstalledSystemMemory` | ✅ `hw.memsize` |
+| Memory by process | ✅ `/proc/<pid>/status` | ✅ `NtQuerySystemInformation` | own processes (`proc_pid_rusage`) |
+| Memory modules | ✅ the device manager's database, or DMI as root | ✅ `GetSystemFirmwareTable` | ✖ |
 | GPU | ✅ DRM + PCI | ✅ display class registry | ✅ IOKit |
 | GPU temperature / load | ✅ amdgpu, hwmon | ✖ vendor libraries | ✖ |
 | NPU | ✅ `/sys/class/accel`, PCI class 12h | ✅ compute-accelerator class | ✅ Neural Engine service |
@@ -332,8 +392,8 @@ internal `UltraCanvasHardwareInfoBackend.h`. `GetBackendName()` returns
 | Bluetooth adapters | ✅ | ✅ | ✅ |
 | Bluetooth devices | live connections only | ✅ paired and connected | ✖ needs IOBluetooth |
 
-Everything marked ✖ produces a warning naming the interface that would be
-needed, not a zero. Platforms without a native backend (WASM, Android, the
+Everything marked ✖ produces a warning whose `detail` names the interface that
+would be needed, not a zero. Platforms without a native backend (WASM, Android, the
 BSDs) link a fallback that reports what the C++ runtime knows and says so.
 
 No new third-party dependency is introduced on any platform: the Linux backend
@@ -386,11 +446,31 @@ rendering of your own starts from the same rows and cannot drift from them.
 `ToJSON` serialises the snapshot with real types (byte counts as numbers, not
 formatted strings) through `UltraCanvasJSON`, so it round-trips.
 
+**The report is in the interface's language**, and so are the panel and
+`ToText`: the names of the rows, the titles, the numbers ("9,85 GB" in German)
+and the words a system answers with - a "Low Profile Desktop" and a "Pizza Box"
+are both *Desktop*, translated; a product's name and a protocol are shown as
+they are. **The JSON is English whatever the language**, with the words as the
+system gave them: it is for programs and for support.
+
+A row is therefore found by its `id`, never by its `name`. The ids are the same
+in every language and unique within their group:
+
+```cpp
+HardwareSnapshot machine = UltraCanvasHardwareInfo::Capture(HardwareQuery::Memory);
+for (const HardwarePropertyGroup& group : UltraCanvasHardwareInfo::BuildReport(machine))
+    for (const HardwareProperty& property : group.properties)
+        if (group.id == "memory" && property.id == "installed")
+            std::printf("%s: %s\n", property.name.c_str(), property.value.c_str());
+```
+
 ## Formatting helpers
 
 `FormatBytes`, `FormatFrequencyMHz`, `FormatTemperature`, `FormatBitrateMbps`
 and `FormatDuration` are the ones the report itself uses — use them so a value
-you format by hand reads the same as the rest of the panel.
+you format by hand reads the same as the rest of the panel. They write numbers
+and units as the interface's language does: "12.0 GB" in English, "12,0 GB" in
+German; `FormatDuration` gives "04:15", and "3 days, 04:15" from a day on.
 
 ## Threading
 
@@ -405,5 +485,8 @@ thread and hand the result to the panel with `SetSnapshot`.
 `Tests/HardwareInfoTest.cpp` (`ctest -R HardwareInfoTests`) covers the
 formatters, masking, the query selector, report shape, and the invariants a live
 capture must hold on the machine it runs on — cores ≥ 1, physical ≤ logical,
-available memory ≤ installed, the parts of the memory adding up to it, a narrowed query touching nothing else, a sensor
+available memory ≤ usable ≤ installed, the parts of the memory adding up to what is
+usable, the firmware's table with records that have no strings, the device
+manager's database entry (Linux), processes grouped by application, the report in
+another language with the same ids and no text left out, the JSON the same in both, the test finding itself among the processes, a narrowed query touching nothing else, a sensor
 refresh preserving the device lists, and the JSON export parsing back.

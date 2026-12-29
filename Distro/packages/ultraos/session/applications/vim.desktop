@@ -1,0 +1,7 @@
+# Not in the list of programs in the ULTRA OS session (ultraos-session sets
+# XDG_DATA_DIRS); every other desktop shows it as before.
+[Desktop Entry]
+Type=Application
+Name=vim
+Exec=false
+Hidden=true

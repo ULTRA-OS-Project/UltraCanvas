@@ -57,7 +57,8 @@ Changelog and version: [`Docs/UltraDesktop/CHANGELOG.md`](../../Docs/UltraDeskto
 | `ui/UltraDesktopAppCategories.*` | Where an application goes: the main category and sub-category from its freedesktop `Categories=`, or for a Windows shortcut from its name, program and Start-menu folder; `GroupApplications` builds Recent, splits a category above the threshold, makes a big Start-menu folder a category of its own (`AppFolderOf`) and applies the moves the person made. No UI, tested by `Tests/UltraDesktopAppCategoriesTest.cpp` |
 | `ui/UltraDesktopWindowPreviews.*` | The pictures of an application's windows beside its taskbar button (a strip of tiles: icon, title, picture, close mark): live compositor thumbnails where the platform draws them (`UltraCanvasDesktopShell::ShowWindowThumbnail`, Windows' DWM, minimized windows included), else captures on a worker thread (`CaptureWindowImage`), a minimized window showing the last one taken |
 | `ui/UltraDesktopWindowSwitcher.*` | Alt+Tab's overview of the open windows (`UltraDesktopWindow::SwitchWindows`, from the exclusive `Alt+Tab` / `Alt+Shift+Tab` shortcuts where the desktop owns the session): a borderless window that takes the focus, centred on the monitor, one tile per window - a live compositor thumbnail (`ShowWindowThumbnail`) or a capture on a worker thread, the icon, the title - the most recently used first (`recentWindows_`, kept by `RefreshWindows`); Tab / Shift+Tab / the arrows move, Alt's release, Enter or a click chooses, Escape or the focus going elsewhere cancels |
-| `ui/UltraDesktopTasksWindow.*` | The Task Manager: the open windows under a column header (icon, window, state as an icon from `media/icons/desktop/window-*.svg`, display and - with several - virtual desktop in bordered boxes) with Show (`BringWindowOnScreen`), Close and Kill task (`KillWindowProcess`, after a confirmation), and the machine on `UltraCanvasHardwareInfoPanel` |
+| `ui/UltraDesktopTasksWindow.*` | The Task Manager: the open windows under a column header (icon, window, state as an icon from `media/icons/desktop/window-*.svg`, display and - with several - virtual desktop in bordered boxes) with Show (`BringWindowOnScreen`), Close and Kill task (`KillWindowProcess`, after a confirmation), the applications by the memory they hold, and the machine on `UltraCanvasHardwareInfoPanel` |
+| `ui/UltraDesktopApplicationMemory.*` | What the Task Manager's Memory page lists: each application with its name, icon, processes and memory (`GroupProcessMemory`), read on a worker thread; no UI |
 | `main.cpp` | Bootstrap, one desktop per user (`UltraCanvasSingleInstance`: a second start quits, a newer build takes over from an older one), and the command line: `--edge`, `--settings`, `--windows`, `--apps`, `--devices`, `--screenshot`, `--version`, `--help` |
 | `UltraDesktop.desktop` | The freedesktop entry (NoDisplay: the session starts the desktop, not the menu); `make install` places it with the app icon (`media/appicon/UltraDesktop.png` / `.svg`) in the `hicolor` theme |
 
@@ -76,8 +77,8 @@ high. The button is larger than the others so that it can be read: the
 whole width of a vertical bar (48 px), an item's height on a horizontal one
 (62 x 38), the bar's thickness in the panel layout's header (78 x 48). The
 emblem alone stays beside them as `ultraos-logo-dark.png` /
-`ultraos-logo-light.png` (384 x 200; UOS-Settings shows the light one over
-its page tree).
+`ultraos-logo-light.png` (384 x 200). UOS-Settings shows the lettered logo
+over its page tree too, the one for the look in force.
 
 ## Data flow
 

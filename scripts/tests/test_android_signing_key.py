@@ -85,13 +85,22 @@ class Workflows(unittest.TestCase):
         uploads for arm64-v8a, and the packaging README names it."""
         publish = ANDROID.split("  publish-apks:\n")[1].split("\n  # The demo, run")[0]
         apps = re.findall(r"name: (\w+)-arm64-v8a$", publish, re.M)
-        self.assertEqual(sorted(apps), ["ChatCube", "MobilePC", "UltraAlbum"])
+        self.assertEqual(sorted(apps), ["ChatCube", "MobilePC", "QRreader", "UltraAlbum"])
         readme = (ROOT / "UltraCanvas/OS/Android/packaging/README.md").read_text(encoding="utf-8")
         for app in apps:
             self.assertIn(f"          name: {app}-${{{{ matrix.abi }}}}\n", ANDROID)
             manifest = (ROOT / f"Apps/{app}/android/AndroidManifest.xml").read_text(encoding="utf-8")
             package = re.search(r'package="([^"]+)"', manifest).group(1)
             self.assertIn(f"| `{app}-Android-arm64.apk` | {app} | `{package}` |", readme)
+
+    def test_no_emulator_runs_for_a_release(self):
+        """A release's run builds arm64-v8a alone: an emulator job, which
+        installs the x86_64 APK, would find none and turn the run red."""
+        jobs = re.findall(r"^  (emulator[\w-]*):\n(.*?)^    runs-on:", ANDROID, re.M | re.S)
+        self.assertGreaterEqual(len(jobs), 5)
+        for name, head in jobs:
+            condition = re.search(r"^    if: (.*)$", head, re.M).group(1)
+            self.assertIn("!inputs.release", condition, name)
 
     def test_the_release_starts_a_run_with_inputs_it_has(self):
         call = re.search(r"gh workflow run android-build\.yml.*\\\n(.*)", BUILD)

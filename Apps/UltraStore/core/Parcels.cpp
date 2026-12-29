@@ -1,14 +1,12 @@
 // Apps/UltraStore/core/Parcels.cpp
+// Version: 0.2.0 - AskAsAccount (AccountRequest.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Parcels.h"
 
-#include "DataFormats/UltraCanvasJSON.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
-#include <cstdlib>
-#include <ctime>
 
 using UltraCanvas::JSONValue;
 using UltraCanvas::Tr;
@@ -18,45 +16,9 @@ namespace UltraStore {
 
 namespace {
 
-Result<JSONValue> Ask(const std::string& method, const std::string& storeUrl, const std::string& path, const std::string& token,
-                      const std::string& body, const AccountCall& call) {
-    using R = Result<JSONValue>;
-    if (storeUrl.empty() || token.empty()) return R::Failure(ErrorCode::NotAvailable, Tr("Not signed in."), "signed_out");
-    std::string root = storeUrl;
-    while (!root.empty() && root.back() == '/') root.pop_back();
-    const HttpReply reply = call(method, root + path, "Bearer " + token, body);
-    if (!reply.error.empty() || reply.status == 0) return R::Failure(ErrorCode::NetworkError, Tr("The store could not be reached"), reply.error);
-    UltraCanvas::JSONParseResult parse;
-    const JSONValue v = UltraCanvas::JSON::Parse(reply.body, &parse);
-    if (reply.status < 200 || reply.status >= 300) {
-        const std::string code = parse.success && v.IsObject() ? v.Get("error").GetString() : std::string();
-        return R::Failure(reply.status == 404 ? ErrorCode::NotFound : ErrorCode::NetworkError, TrF("The store answered HTTP {0}", reply.status),
-                          code.empty() ? "HTTP " + std::to_string(reply.status) : code);
-    }
-    if (!parse.success || !v.IsObject()) return R::Failure(ErrorCode::ParseError, Tr("The store's answer is not JSON"), parse.errorMessage);
-    return R::Succeed(v);
-}
-
 // A link the app may open: the browser's https and nothing else.
 std::string WebLink(const std::string& url) {
     return url.rfind("https://", 0) == 0 ? url : std::string();
-}
-
-// The page of a purchase is the store's own, which a developer runs over
-// http on this machine.
-std::string StoreLink(const std::string& url) {
-    return url.rfind("http://", 0) == 0 ? url : WebLink(url);
-}
-
-// "2026-12-27" as the person's language writes a day.
-std::string DayText(const std::string& iso) {
-    if (iso.size() != 10 || iso[4] != '-' || iso[7] != '-') return iso;
-    std::tm day{};
-    day.tm_year = std::atoi(iso.substr(0, 4).c_str()) - 1900;   // locale-ok: digits only
-    day.tm_mon = std::atoi(iso.substr(5, 2).c_str()) - 1;       // locale-ok: digits only
-    day.tm_mday = std::atoi(iso.substr(8, 2).c_str());          // locale-ok: digits only
-    if (day.tm_year < 70 || day.tm_mon < 0 || day.tm_mon > 11 || day.tm_mday < 1 || day.tm_mday > 31) return iso;
-    return UltraCanvas::UltraLocalisation::FormatDate(day, UltraCanvas::UltraLocalisation::DateStyle::Medium);
 }
 
 } // namespace
@@ -67,7 +29,7 @@ int ParcelList::Unread() const {
 
 Result<ParcelList> FetchParcels(const std::string& storeUrl, const std::string& token, const AccountCall& call) {
     using R = Result<ParcelList>;
-    const auto answer = Ask("GET", storeUrl, "/v1/parcels", token, {}, call);
+    const auto answer = AskAsAccount("GET", storeUrl, "/v1/parcels", token, {}, call);
     if (!answer) return R::Failure(answer.error.code, answer.error.message, answer.error.detail);
     ParcelList list;
     list.asOf = answer.Value().Get("as_of").GetString();
@@ -97,7 +59,7 @@ Result<ParcelList> FetchParcels(const std::string& storeUrl, const std::string& 
 Result<void> MarkParcelsShown(const std::string& storeUrl, const std::string& token, const std::string& asOf, const AccountCall& call) {
     JSONValue body = JSONValue::MakeObject();
     body.Set("as_of", asOf);
-    const auto answer = Ask("POST", storeUrl, "/v1/parcels/seen", token, UltraCanvas::JSON::Serialize(body), call);
+    const auto answer = AskAsAccount("POST", storeUrl, "/v1/parcels/seen", token, UltraCanvas::JSON::Serialize(body), call);
     return answer ? Result<void>::Succeed() : Result<void>::Failure(answer.error.code, answer.error.message, answer.error.detail);
 }
 

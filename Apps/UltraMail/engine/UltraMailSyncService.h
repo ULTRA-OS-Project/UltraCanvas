@@ -3,6 +3,7 @@
 // inbox's envelopes + bodies) and can run it on a background worker thread. The
 // completion callback fires on the worker thread — the app marshals it to the
 // UI with UltraCanvasApplication::PostToUIThread.
+// Version: 0.4.0 - onFolders: the folder list is told as soon as it is stored
 // Version: 0.3.0 - every sync refreshes the folder whole (RefreshFolder)
 // Version: 0.2.0 - background sync with a worker-thread prepare step
 // Author: UltraCanvas Framework / ULTRA OS
@@ -25,12 +26,18 @@ public:
     // mailbox. Marshal to the UI thread before touching any widget.
     using ProgressFn = std::function<void(const MessageEnvelope&)>;
 
+    // Fired (on the worker thread) once the server's folder list is stored, when
+    // it changed anything - before the inbox is fetched, so the folder tree of
+    // an account just added need not wait for its whole first download.
+    using FoldersFn = std::function<void()>;
+
     // Synchronous full sync for one account: LIST folders, then refresh the
     // inbox (SyncEngine::RefreshFolder: new envelopes + bodies, the reconcile
     // with the server's list, the mail an earlier sync missed). Returns the
     // combined outcome.
     SyncOutcome SyncNow(const std::string& accountId, const std::string& serverUrl,
-                        const UltraNetMailOptions& options, ProgressFn onProgress = {});
+                        const UltraNetMailOptions& options, ProgressFn onProgress = {},
+                        FoldersFn onFolders = {});
 
     // Run SyncNow on a detached worker thread; onDone fires on that thread.
     void SyncInBackground(const std::string& accountId, const std::string& serverUrl,
@@ -44,7 +51,7 @@ public:
     void SyncInBackground(const std::string& accountId, const std::string& serverUrl,
                           const UltraNetMailOptions& options, PrepareFn prepare,
                           std::function<void(SyncOutcome)> onDone,
-                          ProgressFn onProgress = {});
+                          ProgressFn onProgress = {}, FoldersFn onFolders = {});
 
     // Sync one folder's messages (envelopes + bodies) on a detached worker,
     // skipping the folder LIST — the folder set is already known from the last

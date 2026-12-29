@@ -75,11 +75,10 @@ struct Order {
 };
 
 // Where the buyer is, for the tax in the price (the store's README,
-// *Payment*): two capital letters, or "" when nothing says. The first of
-// these that is a country: what the person set in the store's settings, the
-// country of the account they are signed in to, the region of the system's
-// language. The last is a guess, which is why the first two go before it.
-std::string BuyerCountry(const std::string& setting, const std::string& accountCountry, const std::string& systemCountry);
+// *Payment*): two capital letters, or "" when nothing says. What the person
+// set in the store's settings when that is a country, else the region of the
+// system's language, which is a guess.
+std::string BuyerCountry(const std::string& setting, const std::string& systemCountry);
 
 // POST /v1/checkout: the order, with the checkout URL to open in the browser.
 // `country` (BuyerCountry) goes with it when there is one: the service takes

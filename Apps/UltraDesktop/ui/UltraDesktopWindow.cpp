@@ -5365,13 +5365,13 @@ void UltraDesktopWindow::UsePointerScreen() {
     usedArea_ = main_->area;
 }
 
-void UltraDesktopWindow::BringToUsedScreen(UltraCanvasWindowBase* window) {
-    if (!window || usedArea_.width <= 0) return;
+bool UltraDesktopWindow::BringToUsedScreen(UltraCanvasWindowBase* window) {
+    if (!window || usedArea_.width <= 0) return false;
     for (const DesktopScreenInfo& area : UltraCanvasDesktopShell::ListScreens()) {
         if (area.x != usedArea_.x || area.y != usedArea_.y) continue;
-        window->MoveToScreenArea(Rect2Di(area.x, area.y, area.width, area.height));
-        return;
+        return window->MoveToScreenArea(Rect2Di(area.x, area.y, area.width, area.height));
     }
+    return false;
 }
 
 void UltraDesktopWindow::FollowWindow(UltraCanvasWindowBase* window) {
@@ -5642,6 +5642,38 @@ void UltraDesktopWindow::StartDesktopShortcuts() {
         }
     }, &error);
     if (!lock) debugOutput << "UltraDesktop: Super+L does not lock the screen: " << error << std::endl;
+}
+
+bool UltraDesktopWindow::IsCommand(const std::string& name) {
+    static const char* const kCommands[] = {"applications", "clipboard", "snip", "lock", "tasks", "settings"};
+    return std::any_of(std::begin(kCommands), std::end(kCommands),
+                       [&name](const char* command) { return name == command; });
+}
+
+bool UltraDesktopWindow::RunCommand(const std::string& name) {
+    if (!IsCommand(name)) return false;
+    UsePointerScreen();   // as the shortcuts do
+    if (name == "applications") {
+        // The key that opened it puts it away again (Super alone, in ULTRA
+        // OS's session); one that is behind other windows comes to the front,
+        // and one on another monitor than the pointer's comes over.
+        if (appStarter_ && appStarter_->IsFocused() && !BringToUsedScreen(appStarter_->Window().get())) {
+            appStarter_->Close();
+        } else {
+            OpenAppStarter();
+        }
+    } else if (name == "clipboard") {
+        ToggleClipboardPanel(false);
+    } else if (name == "snip") {
+        OpenSnip({"--rectangle"});
+    } else if (name == "lock") {
+        LockScreen();
+    } else if (name == "tasks") {
+        OpenTasks();
+    } else {
+        OpenSystemSettings();
+    }
+    return true;
 }
 
 void UltraDesktopWindow::StartSnipShortcut() {

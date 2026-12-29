@@ -204,6 +204,7 @@ commit and attaches them, some twenty minutes after the release appears:
 | `UltraAlbum-Android-arm64.apk` | UltraAlbum | `org.ultraos.ultraalbum` |
 | `ChatCube-Android-arm64.apk` | ChatCube | `org.ultraos.chatcube` |
 | `MobilePC-Android-arm64.apk` | MobilePC | `org.ultraos.mobilepc` |
+| `QRreader-Android-arm64.apk` | QRreader | `org.ultraos.qrreader` |
 
 `https://github.com/ULTRA-OS-Project/UltraCanvas/releases/latest/download/<file>`
 is always the newest release's. For a release that has none, use

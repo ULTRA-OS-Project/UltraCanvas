@@ -19,8 +19,8 @@
 #   --runtime           org.ultraos.runtime at the framework's version: the
 #                       core library and what the loader resolves for it, the
 #                       plug-in families every app may load (all but UltraIM)
-#                       with theirs, the run-time modules of libvips, libheif
-#                       and ImageMagick, and the media the framework loads -
+#                       with theirs, the run-time modules of libvips, libheif,
+#                       GStreamer and ImageMagick, and the media the framework loads -
 #                       laid out like the suite, at the top of the archive.
 #   <App> --on-runtime  the app without what that runtime carries, its release
 #                       depending on org.ultraos.runtime@<framework version>:
@@ -30,7 +30,7 @@
 #
 #   Linux    dist/UltraCanvas-Linux-<fw>-<arch>/  ->  dist-store/<id>-<v>-linux-<arch>.tar.xz
 #            <App>/<App>             the launcher (lib/ on the path, the module folders
-#                                    of libvips, libheif and ImageMagick) - the entry
+#                                    of libvips, libheif, GStreamer, ImageMagick) - the entry
 #            <App>/bin/<App>         the executable
 #            <App>/bin/UltraFeedback the programs it starts by name (COMPANIONS below)
 #            <App>/bin/Plugins/...   the plug-in families it loads (below)
@@ -460,10 +460,11 @@ copy_plugins() {
 
 # copy_modules DEST: the modules the libraries in DEST/lib open at run time,
 # which ldd cannot see - libvips' loaders and libheif's codec plug-ins
-# (HEIC, AVIF, JPEG XL), ImageMagick's coders behind libvips' magick loader
-# - with their layout, where the launcher points libvips (VIPSHOME), libheif
-# (LIBHEIF_PLUGIN_PATH) and ImageMagick (MAGICK_*) at them, when the library
-# that opens them is in DEST/lib; then their own closure.
+# (HEIC, AVIF, JPEG XL), GStreamer's (every audio and video codec),
+# ImageMagick's coders behind libvips' magick loader - with their layout,
+# where the launcher points libvips (VIPSHOME), libheif (LIBHEIF_PLUGIN_PATH),
+# GStreamer (lib/gstreamer-1.0/env.sh) and ImageMagick (MAGICK_*) at them,
+# when the library that opens them is in DEST/lib; then their own closure.
 copy_modules() {
     local dest="$1" d rel
     local dirs=() modules=()
@@ -481,6 +482,10 @@ copy_modules() {
         mkdir -p "$dest/lib/libheif"
         cp -a "$SOURCE/lib/libheif/plugins" "$dest/lib/libheif/"
         dirs+=("$dest/lib/libheif/plugins")
+    fi
+    if has_lib 'libgstreamer-1.0.so*' && [ -d "$SOURCE/lib/gstreamer-1.0" ]; then
+        cp -a "$SOURCE/lib/gstreamer-1.0" "$dest/lib/"
+        dirs+=("$dest/lib/gstreamer-1.0")
     fi
     if [ "${#dirs[@]}" -gt 0 ]; then
         mapfile -t modules < <(elf_files "${dirs[@]}")
@@ -543,6 +548,10 @@ for R in "\$HERE" "\${ULTRACANVAS_RUNTIME_DIR:-}"; do
     fi
     if [ -z "\${LIBHEIF_PLUGIN_PATH:-}" ] && [ -d "\$R/lib/libheif/plugins" ]; then
         export LIBHEIF_PLUGIN_PATH="\$R/lib/libheif/plugins"
+    fi
+    GST_DIR="\$R/lib/gstreamer-1.0"
+    if [ -f "\$GST_DIR/env.sh" ]; then
+        . "\$GST_DIR/env.sh"
     fi
     IM_LIB="\$(ls -d "\$R"/lib/ImageMagick-* 2>/dev/null | head -1)"
     if [ -z "\${MAGICK_HOME:-}" ] && [ -n "\$IM_LIB" ]; then

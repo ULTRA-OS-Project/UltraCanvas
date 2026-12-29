@@ -496,6 +496,9 @@ instead.
    A chat opens with its newest messages. **Scrolling up** brings the
    earlier ones, a page at a time and before you reach the top, back to the
    chat's first message; you stay where you are reading while they come.
+   That holds while a linked device copies your earlier chats from another
+   of your devices too: a chat that is open stays where you are reading,
+   and what was copied is above it when you scroll up.
 
    Hovering over a message shows the most used of these as small icons
    standing on its top right corner, over its edge but not its words (under
@@ -791,7 +794,9 @@ instead.
    computer uses by itself) or one of the devices there are. A change
    applies at once, in a call that is going on too; a device that is
    unplugged stays chosen (*not connected*), with the system's own in use
-   until it is back. *Calls and sounds > Test*: **Test the microphone**
+   until it is back - plugged in elsewhere, it is found by its name. When a
+   call cannot open the device chosen, the page and the status line say so,
+   and what the call uses instead. *Calls and sounds > Test*: **Test the microphone**
    records five seconds and plays them back on the speaker - a bar shows how
    loud the microphone is while you speak, and ChatCube says when it heard
    nothing or a device would not open; **Test the speaker** plays the ring

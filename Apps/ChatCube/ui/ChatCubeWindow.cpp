@@ -1,5 +1,11 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.78 - devices changed during a call: a microphone, speaker or camera that will not open is said in
+//                   the status line and in Settings, with what the call uses instead, and the call bar's "No
+//                   microphone" comes and goes with it; a device whose id changed is found by its name
+// Version: 0.3.77 - an open chat that gets earlier messages (a history copy, what a device missed) keeps the
+//                  reader's place: its newest page is put in the place of what is shown, not opened anew
+//                  (RefreshMessages)
 // Version: 0.3.76 - sounds: someone calling rings and the caller hears the calling tone until the call is
 //                   answered or over, a call that ended and a message sent are heard too (ChatCubeSounds,
 //                   each event's sound chosen in Settings); someone calling brings the window to the front
@@ -3267,9 +3273,9 @@ void ChatCubeWindow::AskForHistory() {
 void ChatCubeWindow::OnHistoryChanged(const std::string& conversationId) {
     if (!conversationId.empty()) {
         // The chat that is open got earlier messages: shown, where they
-        // belong - unless a search has the list.
-        if (conversationId == activeConversation_ && activeProvider_ == providerId_ && searchText_.empty())
-            LoadMessages();
+        // belong, and the reader stays where they are - unless a search
+        // has the list.
+        if (conversationId == activeConversation_ && activeProvider_ == providerId_) RefreshMessages();
         return;
     }
     // Where it stands: said when that changes, not with every page. That
@@ -5574,6 +5580,7 @@ void ChatCubeWindow::LoadMessages() {
     const std::string provider = activeProvider_;
     olderShown_ = false;
     earlierEmpty_ = 0;
+    refreshAtEnd_ = false;
     auto history = [this, conversationId, serial, provider]() {
         UltraIM_FetchMessages(provider, conversationId, "", kHistoryPage,
                               [this, conversationId, serial](const UltraIMResult& r, const std::vector<UltraIMMessage>& list) {
@@ -6196,17 +6203,63 @@ void ChatCubeWindow::LoadEarlierMessages() {
     });
 }
 
+void ChatCubeWindow::LoadEarlierWhenNear() {
+    if (!messageList_) return;
+    const MessageListView::ScrollMetrics at = messageList_->GetScrollMetrics();
+    if (at.scrollOffset <= std::max(kEarlierWithin, at.viewportHeight)) LoadEarlierMessages();
+}
+
+void ChatCubeWindow::RefreshMessages() {
+    const std::string conversationId = activeConversation_;
+    if (conversationId.empty() || !messageList_ || !searchText_.empty() || shownKind_ != UltraIMSearchKind::AnyKind)
+        return;
+    // There may be earlier messages to scroll up to now, where there were none.
+    earlierEnd_ = -1;
+    earlierEmpty_ = 0;
+    const int serial = searchSerial_;       // (the list that is shown, not a new one)
+    std::weak_ptr<bool> alive = alive_;
+    UltraIM_FetchMessages(activeProvider_, conversationId, "", kHistoryPage,
+                          [this, alive, conversationId, serial](const UltraIMResult& r,
+                                                                const std::vector<UltraIMMessage>& list) {
+        if (auto a = alive.lock(); !a || !*a) return;
+        if (!r) return;                     // what is shown stays; the next page of the copy asks again
+        KeepMessages(conversationId, list);
+        // The user moved on, searches, or the chat was opened anew meanwhile.
+        if (conversationId != activeConversation_ || serial != searchSerial_ || !messageList_ ||
+            !searchText_.empty() || shownKind_ != UltraIMSearchKind::AnyKind)
+            return;
+        const MessageListModel::PageFit fit = messages_->FitOf(list);
+        if (fit == MessageListModel::PageFit::Apart && olderShown_ && !followEnd_) {
+            // The reader is further up, in pages they scrolled to, and this
+            // one does not reach them: shown in their place it would take
+            // the reader's away. It is shown when they are back at the end.
+            refreshAtEnd_ = true;
+        } else if (fit != MessageListModel::PageFit::Same) {
+            ShowFetchedMessages(list);
+            FindQuoted();
+        }
+        // At the oldest message shown already: the page before it, which
+        // may be there now - no scrolling would ask for it.
+        if (!followEnd_) LoadEarlierWhenNear();
+    });
+}
+
 void ChatCubeWindow::OnMessagesScrolled(bool atEnd) {
     // Scrolled up to within a screen of the oldest message shown: the page
     // before it is fetched, to be there when the reader gets to it.
-    if (!atEnd && messageList_) {
-        const MessageListView::ScrollMetrics at = messageList_->GetScrollMetrics();
-        if (at.scrollOffset <= std::max(kEarlierWithin, at.viewportHeight)) LoadEarlierMessages();
+    if (!atEnd) LoadEarlierWhenNear();
+    if (atEnd != followEnd_ || (atEnd && unseenBelow_ > 0)) {
+        followEnd_ = atEnd;
+        if (atEnd) SeeMessagesBelow();     // scrolled down to them
+        UpdateJumpDown();
     }
-    if (atEnd == followEnd_ && !(atEnd && unseenBelow_ > 0)) return;
-    followEnd_ = atEnd;
-    if (atEnd) SeeMessagesBelow();     // scrolled down to them
-    UpdateJumpDown();
+    // Back at the end, with a newest page that was held back (RefreshMessages)
+    // - once it is said that the reader follows the end: a fetch may answer
+    // within the call.
+    if (atEnd && refreshAtEnd_) {
+        refreshAtEnd_ = false;
+        RefreshMessages();
+    }
 }
 
 // The messages that came while the chat was scrolled up are in sight now:
@@ -9511,9 +9564,24 @@ void ChatCubeWindow::AnnounceCall(const UltraIMEvent& e) {
 }
 
 void ChatCubeWindow::ApplyCallSettings() {
-    ApplyCallDevices(settings_.devices);
+    const UltraRtcDevicesMoved moved = ApplyCallDevices(settings_.devices);
     sounds_->SetChoices(settings_.sounds);
-    sounds_->SetOutputDevice(settings_.devices.ringer.id);
+    sounds_->SetOutputDevice(settings_.devices.ringer.id, settings_.devices.ringer.name);
+    const std::string said = callDeviceNote_;
+    callDeviceNote_ = callId_.empty() ? std::string() : DeviceMoveNote(moved);
+    // What was said about a device last is over once this choice worked.
+    if (!said.empty() && actionStatus_ == said) SetStatus(callDeviceNote_);
+    if (callId_.empty()) return;
+    using Move = UltraRtcDeviceMove;
+    if (moved.microphone != Move::NotInUse) callNoMicrophone_ = moved.microphone == Move::Lost;
+    if (moved.speaker != Move::NotInUse) callNoSpeaker_ = moved.speaker == Move::Lost;
+    // The self view shows the shared screen meanwhile.
+    if (moved.camera != Move::NotInUse && !sharingScreen_) {
+        if (moved.camera == Move::Lost) selfVideo_->ClearFrame();
+        selfVideo_->SetCaption(moved.camera == Move::Lost ? Tr("No camera") : Tr("Starting camera\xE2\x80\xA6"));
+    }
+    if (!callDeviceNote_.empty()) SetStatus(callDeviceNote_);
+    UpdateCallBar();
 }
 
 void ChatCubeWindow::EndCall() {
@@ -9894,6 +9962,7 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
         hooks.copyMyId = [this]() { CopyMyId(); };
         hooks.sounds = sounds_.get();
         hooks.inCall = [this]() { return !callId_.empty(); };
+        hooks.deviceNote = [this]() { return callDeviceNote_; };
         hooks.mediaPermission = [this](bool camera, std::function<void()> retry) {
             return HaveMediaPermission(camera, std::move(retry));
         };

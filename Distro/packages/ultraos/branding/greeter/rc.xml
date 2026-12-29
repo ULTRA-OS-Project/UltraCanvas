@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!-- The compositor under the sign-in screen: no key bindings, no menus. -->
+<labwc_config>
+  <theme><name>ULTRA-OS</name></theme>
+  <keyboard>
+    <keybind key="A-Tab"><action name="None" /></keybind>
+  </keyboard>
+  <mouse>
+    <context name="Root"><mousebind button="Right" action="Press"><action name="None" /></mousebind></context>
+  </mouse>
+</labwc_config>
