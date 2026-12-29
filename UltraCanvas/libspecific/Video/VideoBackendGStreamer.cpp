@@ -402,12 +402,14 @@ public:
         g_source_set_callback(busSource, (GSourceFunc)&GstDecodeSession::OnBus, this, nullptr);
         g_source_attach(busSource, Runtime().Context());
 
+        // Preroll to PAUSED so duration/caps become queryable.
+        StartReading(pipeline, pipeline, GST_STATE_PAUSED);
+
+        // Only now: before this no thread reads yet, which is what OnOpening
+        // takes for the end.
         openingSource = g_timeout_source_new(kOpeningStepMs);
         g_source_set_callback(openingSource, &GstDecodeSession::OnOpening, this, nullptr);
         g_source_attach(openingSource, Runtime().Context());
-
-        // Preroll to PAUSED so duration/caps become queryable.
-        StartReading(pipeline, pipeline, GST_STATE_PAUSED);
         return true;
     }
 

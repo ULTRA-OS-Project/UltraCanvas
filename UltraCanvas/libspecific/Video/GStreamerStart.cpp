@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <mutex>
 #include <string>
 #include <utility>
@@ -199,8 +200,9 @@ GstStateChangeReturn StartReading(GstElement* pipeline, GstElement* decoder, Gst
 }
 
 bool StillReading(GstElement* pipeline) {
-    // Every thread of a pipeline is the task of a pad; one that has nothing
-    // left to do pauses.
+    // A thread that reads or decodes is the task of a pad, and pauses when it
+    // has nothing left to do. Sources and demuxers of network streams (RTSP,
+    // HLS, DASH) also have threads no pad shows: those are never called done.
     bool reading = false;
     GstIterator* elements = gst_bin_iterate_recurse(GST_BIN(pipeline));
     GValue value = G_VALUE_INIT;
@@ -208,6 +210,8 @@ bool StillReading(GstElement* pipeline) {
         switch (gst_iterator_next(elements, &value)) {
             case GST_ITERATOR_OK: {
                 auto* element = GST_ELEMENT(g_value_get_object(&value));
+                const gchar* kind = gst_element_get_metadata(element, GST_ELEMENT_METADATA_KLASS);
+                if (kind && (std::strstr(kind, "Network") || std::strstr(kind, "Adaptive"))) reading = true;
                 GST_OBJECT_LOCK(element);
                 for (GList* pad = element->pads; pad && !reading; pad = pad->next)
                     reading = gst_pad_get_task_state(GST_PAD(pad->data)) == GST_TASK_STARTED;

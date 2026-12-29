@@ -27,7 +27,8 @@ GstStateChangeReturn StartReading(GstElement* pipeline, GstElement* decoder, Gst
 // comes after that. Needed because decodebin throws an error away that a part
 // reports while decodebin is starting it, so a damaged file may end without an
 // error and without an end. Ask twice, a moment apart, and look for what
-// arrived in between.
+// arrived in between; not before StartReading is through. Always true for a
+// network stream.
 bool StillReading(GstElement* pipeline);
 
 // Waits until the pipeline has the state it was asked for. False when it fails,
