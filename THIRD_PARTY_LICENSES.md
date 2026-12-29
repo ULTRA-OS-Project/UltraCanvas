@@ -667,11 +667,13 @@ one MPL file stays under it and its source is published here.
   a decoder of the operating system's: Media Foundation on Windows, AudioToolbox
   on macOS and iOS, MediaCodec on Android, none of them shipped with
   UltraCanvas; and on Linux GStreamer's gst-libav plugin.
-- **The Linux package carries that one:** GStreamer and its plugins, gst-libav
-  among them (all LGPL-2.1-or-later, https://gstreamer.freedesktop.org), as
-  separate shared objects in `lib/` and `lib/gstreamer-1.0/`. gst-libav is a
-  binding to FFmpeg, which does the decoding and is in the package anyway (its
-  own entry is below: Ubuntu's build is GPL).
+- **The Linux package and the Linux SDK carry that one:** GStreamer and its
+  plugins, gst-libav among them (all LGPL-2.1-or-later,
+  https://gstreamer.freedesktop.org), as separate shared objects in `lib/` and
+  `lib/gstreamer-1.0/`. gst-libav is a binding to FFmpeg, which does the decoding
+  and is in the package anyway (its own entry is below: Ubuntu's build is GPL).
+  In the SDK FFmpeg comes with the plugins, in `lib/gstreamer-1.0/`: an
+  application built with the SDK ships it only if it ships that folder.
 - **FAAD2** — https://github.com/knik0/faad2, **GPL-2.0-or-later**. Linking it
   makes the resulting binary a GPL work: a distributor who enables it must
   ship under the GPL. That is why it is opt-in-by-presence rather than a

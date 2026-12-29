@@ -12,8 +12,9 @@
 // list says, so a CI row notices a decoder that went missing:
 //   UC_AUDIO_EXPECT="load=m4a,aac,alac,aiff save=opus"
 // Headless. Exits non-zero on any failure.
+// Version: 1.1.0 - the environment other programs inherit is as it was before
 // Version: 1.0.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudio.h"
@@ -282,10 +283,21 @@ void TestDamaged(const fs::path& folder) {
     Check(slowest < 5.0, "cut-off files are answered at once", text);
 }
 
+// The Linux packages and the SDK carry GStreamer's plugins beside the core,
+// which names their folder in these while GStreamer starts. Left there, a
+// program this one opens would look for its codecs in that folder too.
+std::string GStreamerVariables() {
+    std::string all;
+    for (const char* name : { "GST_PLUGIN_SYSTEM_PATH_1_0", "GST_PLUGIN_SCANNER_1_0", "GST_REGISTRY_1_0" })
+        all += std::string(name) + "=" + GetEnvUtf8(name) + " ";
+    return all;
+}
+
 } // namespace
 
 int main() {
     const fs::path folder = PathFromUtf8(UC_AUDIO_FIXTURES_DIR);
+    const std::string variables = GStreamerVariables();
     TestFirstQueryFromManyThreads();
     for (const auto& codec : GetRegisteredMediaCodecs(MediaCodecKind::Audio))
         std::printf("     .%-5s load %s save %s  %s%s%s\n", codec.extension.c_str(), codec.canDecode ? "yes" : "no ",
@@ -299,6 +311,7 @@ int main() {
     TestSaving();
     TestFileNames(folder);
     TestDamaged(folder);
+    Check(GStreamerVariables() == variables, "the environment is as it was", GStreamerVariables());
     std::printf("%s (%d failed)\n", failures == 0 ? "All audio decode checks passed" : "FAILED", failures);
     return failures == 0 ? 0 : 1;
 }

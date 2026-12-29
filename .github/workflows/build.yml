@@ -2065,7 +2065,8 @@ jobs:
           # Windows and macOS: add the headers, import libraries / dylibs
           # and .pc files of the libraries the framework uses, so the SDK
           # builds an application on a machine without MSYS2's or
-          # Homebrew's packages (scripts/sdk-bundle-deps.sh; a no-op on Linux).
+          # Homebrew's packages. Linux: GStreamer's plug-ins, the audio and
+          # video codecs (scripts/sdk-bundle-deps.sh).
           bash scripts/sdk-bundle-deps.sh "$PWD/$SDK"
           cmake -S Tests/PackageConsumer -B build-package-consumer \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
@@ -3289,7 +3290,8 @@ jobs:
           rm -rf "$dir"
 
       # GStreamer's codecs are plug-ins that fit one version, so the package
-      # brings its own (lib/gstreamer-1.0). With those alone - as on a
+      # brings its own (lib/gstreamer-1.0), which the core finds beside
+      # itself. With those alone - the runner's are hidden, as on a
       # distribution whose own are newer, where the packages up to 0.9.793
       # played no .m4a and no video, whatever was installed - and the package's
       # libraries, every sound file it lists has to open.
@@ -3298,12 +3300,9 @@ jobs:
         run: |
           set -euo pipefail
           pkg=$(ls -d "$PWD"/dist/UltraCanvas-Linux-*/ | head -1); pkg=${pkg%/}
-          GST_DIR="$pkg/lib/gstreamer-1.0"
-          export GST_PLUGIN_SYSTEM_PATH_1_0="$GST_DIR"
-          . "$GST_DIR/env.sh"
-          export LD_LIBRARY_PATH="$pkg/lib"
-          export UC_AUDIO_EXPECT="load=m4a,aac,alac,aiff,ogg,opus save=mp3,flac,ogg,opus"
-          build/bin/AudioDecodeTest
+          sudo unshare --mount sh -c 'mount -t tmpfs none "$1" && exec env LD_LIBRARY_PATH="$2/lib" \
+            XDG_CACHE_HOME="$3" UC_AUDIO_EXPECT="load=m4a,aac,alac,aiff,ogg,opus save=mp3,flac,ogg,opus" \
+            build/bin/AudioDecodeTest' sh "$(pkg-config --variable=pluginsdir gstreamer-1.0)" "$pkg" "$(mktemp -d)"
 
       # NSIS for the installer: preinstalled on the Windows Server 2022 and
       # Windows-on-Arm runner images, not on 2025's, and MSYS2 packages it
