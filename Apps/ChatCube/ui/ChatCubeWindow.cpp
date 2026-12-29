@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.75 - Up in the empty message field edits our last message; a message can be changed while it is
+//                   still being sent, a picture's or a video's caption as well (CanEdit asks UltraIM, SendText and
+//                   SendAttachment announce the message); a change the network refused is taken back and told
 // Version: 0.3.74 - a device that holds the ID and is not among its devices says so over the chats, with "Link this
 //                   device" and "Recover my ChatCube ID" there: the sign-in page's two ways, which only a
 //                   computer without an ID reached (BringIdHere); such a device recovers its ID also with
@@ -1929,7 +1932,10 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         // Its first click is no click on a message that was not sent.
         CancelSendFailureSoon();
         const UltraIMMessage& m = rows[static_cast<size_t>(row)].message;
-        if (CanEdit(m)) StartEdit(m);
+        // (On the picture itself the first click opened it.)
+        Rect2Di media;
+        const bool onPicture = bubbles_->MediaRect(messages_.get(), row, media) && media.Contains(at);
+        if (!onPicture && CanEdit(m)) StartEdit(m);
         else SelectMessageWord(row, at);
     };
     messageList_->onContextMenu = [this](int row, const UCEvent& event) {
@@ -2348,6 +2354,8 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
             ClearComposerMode();
             return true;
         }
+        // Up with nothing written goes to our last message, to change it.
+        if (e.virtualKey == UCKeys::Up && !e.shift && !e.ctrl && !e.alt && !e.meta && EditLastMessage()) return true;
         const bool enter = e.virtualKey == UCKeys::Return || e.virtualKey == UCKeys::NumPadEnter;
         const bool sends = settings_.ctrlEnterSends ? (e.ctrl && !e.shift && !e.alt) : !e.shift;
         if (enter && sends) {
@@ -5685,6 +5693,13 @@ void ChatCubeWindow::UpdateKept(const UltraIMEvent& e) {
                 if (same(m)) m.deliveryStatus = std::max(m.deliveryStatus, e.deliveryStatus);
             }
             break;
+        case UltraIMEventType::MessageEditFailed:
+            for (UltraIMMessage& m : list) {
+                if (!same(m)) continue;
+                m.text = e.message.text;
+                m.isEdited = e.message.isEdited;
+            }
+            break;
         case UltraIMEventType::MessageDelete:
             list.erase(std::remove_if(list.begin(), list.end(), same), list.end());
             break;
@@ -6306,6 +6321,7 @@ void ChatCubeWindow::SendText(const std::string& text, const std::string& replyT
     message.timestampMs = NowMs();
     message.isOwn = true;
     message.deliveryStatus = UltraIMDeliveryStatus::Sending;
+    UltraIM_AnnounceMessage(activeProvider_, message);      // can be changed from here on (CanEdit)
     const int rowsBefore = messages_->GetRowCount();
     messages_->Upsert(message);
     FollowNewMessage(messages_->GetRowCount() > rowsBefore);
@@ -7061,6 +7077,7 @@ void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& 
     message.timestampMs = NowMs();
     message.isOwn = true;
     message.deliveryStatus = UltraIMDeliveryStatus::Sending;
+    UltraIM_AnnounceMessage(activeProvider_, message);      // its caption can be changed from here on (CanEdit)
     const int rowsBefore = messages_->GetRowCount();
     messages_->Upsert(message);
     // A file of some size shows its bar from the start.
@@ -7567,11 +7584,9 @@ bool ChatCubeWindow::CanReply(const UltraIMMessage& message) const {
 }
 
 bool ChatCubeWindow::CanEdit(const UltraIMMessage& message) const {
-    // Our own texts, once they have gone.
-    if (!message.isOwn || message.type != UltraIMMessageType::Text || !Settled(message)) return false;
-    UltraIMProviderInfo info;
-    return UltraIM_GetProviderInfo(activeProvider_, info) &&
-           UltraIM_HasCapability(info.capabilities, UltraIMCapabilityFlags::EditMessage);
+    // Ours, sent or still on its way (UltraIM keeps the new words for it);
+    // what else can be changed than a text is the network's to say.
+    return UltraIM_CanEditMessage(activeProvider_, message);
 }
 
 bool ChatCubeWindow::CanReact(const UltraIMMessage& message) const {
@@ -7650,13 +7665,31 @@ void ChatCubeWindow::StartEdit(const UltraIMMessage& message) {
     input_->SetFocus(true);
 }
 
+bool ChatCubeWindow::EditLastMessage() {
+    if (activeConversation_.empty() || voiceRecorder_ || choosing_ != Choosing::Off || !input_->GetText().empty() ||
+        !staged_.empty() || !replyTo_.messageId.empty() || !editing_.clientMessageId.empty())
+        return false;
+    // Among a search's matches the last one is not the last one written.
+    if (!searchText_.empty() || shownKind_ != UltraIMSearchKind::AnyKind) return false;
+    const UltraIMMessage* last = messages_->LastOwnMessage([this](const UltraIMMessage& m) { return CanEdit(m); });
+    if (!last) return false;
+    const UltraIMMessage message = *last;
+    messageList_->ShowRow(messages_->RowOfId(message.clientMessageId));
+    StartEdit(message);
+    return true;
+}
+
 void ChatCubeWindow::SaveEdit(const std::string& text) {
-    UltraIMMessage message = editing_;
-    if (text == message.text) {
+    // As it is now: while the words were being changed it may have been sent,
+    // and has the network's id and its ticks since.
+    const UltraIMMessage* shown = messages_->FindMessage(editing_.clientMessageId);
+    UltraIMMessage message = shown ? *shown : editing_;
+    if (text == editing_.text || text == message.text) {
         ClearComposerMode();
         return;
     }
-    if (text.empty()) {
+    // (A picture can do without a caption.)
+    if (text.empty() && message.type == UltraIMMessageType::Text) {
         SetStatus(Tr("A message cannot be empty - delete it instead."));
         return;
     }
@@ -7665,9 +7698,10 @@ void ChatCubeWindow::SaveEdit(const std::string& text) {
         SetStatus(TrF("Could not change the message: {0}", r.message));
         return;
     }
-    // At once here; the provider's MessageUpdate follows.
+    // At once here; the provider's MessageUpdate follows. (One not sent yet
+    // is not marked: nobody has seen it with other words.)
     message.text = text;
-    message.isEdited = true;
+    if (Settled(message)) message.isEdited = true;
     if (message.conversationId == activeConversation_) messages_->Upsert(message);
     ClearComposerMode();
 }
@@ -7793,7 +7827,7 @@ void ChatCubeWindow::UpdateComposerBar() {
     const bool replying = !replyTo_.messageId.empty();
     if (editing) {
         composerBarTitle_->SetText(Tr("Edit message"));
-        composerBarText_->SetText(OneLine(editing_.text, 90));
+        composerBarText_->SetText(OneLine(MessageGist(editing_), 90));
     } else if (replying) {
         const std::string who = replyTo_.isOwn ? Tr("yourself")
                                 : !replyTo_.senderName.empty() ? replyTo_.senderName
@@ -7802,8 +7836,8 @@ void ChatCubeWindow::UpdateComposerBar() {
         composerBarTitle_->SetText(TrF("Reply to {0}", who));
         composerBarText_->SetText(OneLine(MessageGist(replyTo_), 90));
     }
-    // The picture replied to, beside its words.
-    const std::string picture = replying && !editing ? MessagePicture(replyTo_) : std::string();
+    // The picture replied to, or whose caption is changed, beside its words.
+    const std::string picture = editing ? MessagePicture(editing_) : replying ? MessagePicture(replyTo_) : std::string();
     composerBarPicture_->SetVisible(!picture.empty() && composerBarPicture_->LoadFromFile(picture));
     composerBar_->SetVisible(editing || replying);
     const std::string key = settings_.ctrlEnterSends ? Tr("Ctrl+Enter") : Tr("Enter");
@@ -9065,6 +9099,7 @@ void ChatCubeWindow::ForwardMessages(const std::string& providerId, const std::v
                 shown.timestampMs = NowMs();
                 shown.isOwn = true;
                 shown.deliveryStatus = UltraIMDeliveryStatus::Sending;
+                UltraIM_AnnounceMessage(providerId, shown);
                 const int rowsBefore = messages_->GetRowCount();
                 messages_->Upsert(shown);
                 FollowNewMessage(messages_->GetRowCount() > rowsBefore);
@@ -10180,10 +10215,32 @@ void ChatCubeWindow::OnEvent(const UltraIMEvent& e) {
                     if (update.attachment.durationSeconds <= 0)
                         update.attachment.durationSeconds = shown->attachment.durationSeconds;
                 }
+                // Our own picture stays the size it is shown in: a provider may know only its preview's.
+                if (shown && shown->isOwn && update.type == UltraIMMessageType::Image &&
+                    !shown->attachment.localPath.empty() &&
+                    update.attachment.localPath == shown->attachment.localPath) {
+                    update.attachment.width = shown->attachment.width;
+                    update.attachment.height = shown->attachment.height;
+                }
                 messages_->Upsert(update);
                 EnsureVideoPreview(update);
                 messageWindow_->Update(update);
             }
+            break;
+        case UltraIMEventType::MessageEditFailed:
+            // New words that did not get there: the ones the others have, again.
+            if (e.conversationId == activeConversation_) {
+                const UltraIMMessage* shown = messages_->FindMessage(e.message.clientMessageId);
+                if (!shown) shown = messages_->FindMessage(e.message.messageId);
+                if (shown) {
+                    UltraIMMessage before = *shown;
+                    before.text = e.message.text;
+                    before.isEdited = e.message.isEdited;
+                    messages_->Upsert(before);
+                    messageWindow_->Update(before);
+                }
+            }
+            SetStatus(TrF("Could not change the message: {0}", e.errorText));
             break;
         case UltraIMEventType::TransferProgress:
             // A file on its way: its bubble's bar, gone once it is all there.

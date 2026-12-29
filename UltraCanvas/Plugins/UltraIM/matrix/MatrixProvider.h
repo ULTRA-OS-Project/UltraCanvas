@@ -21,7 +21,7 @@
 // Version: 0.2.2 - preview pictures sent along; SetCreateEncrypted (tests)
 // Version: 0.2.1 - attachments: downloaded (plain and encrypted), SendImage / SendVideo / SendFile
 // Version: 0.2.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -119,6 +119,13 @@ public:
                             UltraIMAttachmentCallback onResult) override;
     UltraIMResult EditMessage(const std::string& conversationId, const std::string& messageId,
                               const std::string& newText) override;
+    // A caption too, and a file's words until it is up (UltraIM_WordsToSend).
+    UltraIMEditSupport GetEditSupport() const override {
+        UltraIMEditSupport support;
+        support.captions = true;
+        support.lateWords = true;
+        return support;
+    }
     // Matrix deletes for everyone (a redaction) or not at all: one's own messages.
     UltraIMResult DeleteMessage(const std::string& conversationId, const std::string& messageId,
                                 UltraIMDeleteScope scope) override;
@@ -193,6 +200,7 @@ private:
         UltraCanvas::JSONValue thumbnailFile;
         std::string mimeType;
         std::string fileName;
+        UltraCanvas::JSONValue info;    // the event's own, for an edit of the caption
     };
     // What a download is for.
     struct MediaUse {

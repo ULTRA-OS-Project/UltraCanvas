@@ -136,6 +136,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.72 - EditLastMessage: Up in the empty message field changes our last message
 // Version: 0.3.71 - BringIdHere: an ID on a device that is none of its devices, linked or recovered there
 // Version: 0.3.70 - a file larger than the relay takes goes through the owner's ULTRA OS Cloud (ChatCubeCloud.h),
 //                   or a question says what it needs (LargeFilesMayGo, AskAboutCloud)
@@ -293,7 +294,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -718,7 +719,8 @@ private:
     // ---- reply and edit --------------------------------------------------------
     // The composer answers a message (Reply), or changes one of ours (Edit:
     // its words in the field, Enter keeps them, Escape gives up); a bar over
-    // the field says which, with a x.
+    // the field says which, with a x. A text or a picture's caption can be
+    // changed from the moment it shows, also while it is still being sent.
     bool CanReply(const UltraIMMessage& message) const;
     bool CanEdit(const UltraIMMessage& message) const;
     void StartReply(const UltraIMMessage& message);
@@ -730,6 +732,9 @@ private:
     void ToggleReaction(const UltraIMMessage& message, const std::string& emoji);
     void OpenReactionPicker(const UltraIMMessage& message, const UltraCanvas::Point2Di& at);
     void StartEdit(const UltraIMMessage& message);
+    // Up in an empty field: the newest of our messages that can be changed,
+    // in sight and in the field. False: there is none, or the field is busy.
+    bool EditLastMessage();
     void SaveEdit(const std::string& text);
     void ClearComposerMode();
     void UpdateComposerBar();
