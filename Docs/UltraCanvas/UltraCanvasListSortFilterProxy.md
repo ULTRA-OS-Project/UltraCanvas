@@ -121,8 +121,8 @@ proxy->ClearFilter();
 
 The text filter and the predicate are **both** applied: a row has to pass each.
 Capitals make no difference to the text filter in any script - `über` finds
-`Übersetzer`, `привет` finds `Привет` - while a letter without its accent is
-another one: `uber` finds neither. It is
+`Übersetzer`, `привет` finds `Привет` - and an accent may be left out: `uber`
+finds `Übersetzer` as well, though `über` does not find `Ubersetzer`. It is
 [`UltraLocalisation::ContainsText`](../Modules/UltraLocalisation/README.md#the-order-of-names),
 which a search field of your own can call as well.
 

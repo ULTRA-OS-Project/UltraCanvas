@@ -135,7 +135,7 @@ static void TestModel() {
     for (const auto* e : names.Search("U")) found += e->title + " ";
     Check(groups == "Editor Élan Übersetzer Uhr Zoom ", "groups in the order of their names: " + groups);
     Check(titles == groups, "entries too: " + titles);
-    Check(found == "Uhr ", "a letter without its accent is another one: " + found);
+    Check(found == "Übersetzer Uhr ", "an accent may be left out of a search: " + found);
     Check(names.Search("über").size() == 1 && names.Search("ÉLAN").size() == 1, "search ignores capitals with accents");
 
     Check(v.RemoveGroup(work->id), "remove Work");

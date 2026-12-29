@@ -3,9 +3,9 @@
 <!-- doc-check: int count = 3; int done = 1; std::vector<std::string> systemLanguages; -->
 
 **Status:** Phases L1 to L3 of [`UltraCanvasLocalisationProposal.md`](../../UltraCanvas/UltraCanvasLocalisationProposal.md) implemented: the module, the three layers of catalogues, the override folder, the fallback walk, plurals, `Language.conf`, the language choice, the start-up wiring (L1); the English standard set and the sixteen base sets under `media/locale/en/`, the framework's own dialogs wrapped in `Tr`, and the three scripts with their CI check (L2); the drafting tool over UltraAI with its script, the first drafts of the standard and base sets in German, French, Spanish, Italian, Dutch, Portuguese, Japanese and Simplified Chinese, and the UOS-Settings Language page (L3); the localisation editor - every set in one grid, the merge operations, the two save paths, the compare column, the drafting button - as an element, a dialog, the UOS-Settings Translations page and a DemoApp page (L4, [`UltraCanvasLocalisationEditor.md`](../../UltraCanvas/UltraCanvasLocalisationEditor.md)). Numbers, dates, times and sizes as the person writes them, from the operating system's regional settings or the language's (L6, [below](#numbers-dates-times-and-sizes)); names in the order the language has them ([below](#the-order-of-names)). The applications (L5) follow.
-**Version:** 1.5.0
+**Version:** 1.6.0
 **Author:** UltraCanvas Framework / ULTRA OS
-**Last Modified:** 2026-12-27
+**Last Modified:** 2026-12-29
 
 `Tr("Save")` gives the translation of the English text written at the
 site, in the language the person's desktop is set to, from three layers of
@@ -258,12 +258,19 @@ never a lowered copy: `std::tolower` knows A to Z alone.
 
 ```cpp
 bool hit = UltraLocalisation::ContainsText("Übersetzer", "über");      // true, and for "ÜBER"
-bool other = UltraLocalisation::ContainsText("Übersetzer", "uber");    // false: the accent counts
+bool plain = UltraLocalisation::ContainsText("Übersetzer", "uber");    // true: an accent may be left out
+bool other = UltraLocalisation::ContainsText("Ubersetzer", "über");    // false: one that is typed has to be there
+bool first = UltraLocalisation::StartsWithText("Übersetzer", "uber");  // true: the same, at the beginning
 ```
 
-Capitals make no difference in any script in use, in every language alike (the
-Turkish `İ` and `ı` are an `i` to it); the points of Hebrew and Arabic, which most
-texts leave out, are not looked at. `ß` and `ss` are two different texts.
+- **Capitals make no difference** in any script in use, in every language alike (the
+  Turkish `İ` and `ı` are an `i` to it).
+- **An accent may be left out**, for a keyboard that does not have it: `lodz` finds
+  `Łódź`, `strasse` finds `Straße` and `aero` finds `Ærø`. The other way round it
+  counts: `ß` does not find `ss`.
+- **A letter with a key of its own is another letter**, also where Unicode writes it
+  with a mark: й is not и, ї not і, が not か.
+- The points of Hebrew and Arabic, which most texts leave out, are not looked at.
 
 Not covered: pairs of letters that are one letter in an alphabet (Czech `ch`,
 Hungarian `cs`, Danish `aa`), and a reading order for Chinese and Japanese

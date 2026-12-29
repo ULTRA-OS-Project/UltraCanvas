@@ -206,7 +206,8 @@ before adding cross-module code. A one-page summary of the modules is
   gets it from `UltraCanvasListSortFilterProxy`. A key a program looks up is
   compared by its bytes: its order must not change with the language. A filter
   or search field asks `UltraLocalisation::ContainsText`, not a `find` in
-  `std::tolower`ed texts, to which "über" is not in "Übersetzer".
+  `std::tolower`ed texts, to which "über" is not in "Übersetzer"; "uber" finds
+  it there as well.
 - **Every file the user loads or saves goes through `UltraCanvasFileLoader`.**
   An application built on UltraCanvas opens, saves, imports and exports
   through FileLoader: its dialogs (`OpenFileDialog`, `SaveFileDialog`), its

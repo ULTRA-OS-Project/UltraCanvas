@@ -38,7 +38,7 @@
 //   std::string progress = UltraCanvas::TrF("Deleted {0} of {1}", done, count);      // "1 von 3 gelöscht"
 //   std::string language = UltraCanvas::UltraLocalisation::CurrentLanguage();        // "de"
 //
-// Version: 1.6.0 - ContainsText: a list's filter
+// Version: 1.6.0 - ContainsText, StartsWithText: a list's filter
 // Version: 1.5.0 - CompareText, CompareNatural: the order of names in the person's language
 // Version: 1.4.0 - TrBoth, LocalisedText: a message in English for the log and in the person's
 //                  language for the screen
@@ -392,9 +392,14 @@ namespace UltraCanvas {
         // Whether `part`, as typed into a filter or a search field, is in
         // `text`: "über" in "Übersetzer", "ПРИВЕТ" in "Привет" - capitals make
         // no difference in any script in use, nor how an accent is written.
-        // The accent itself does: "uber" is not in "Übersetzer". The same in
-        // every language; an empty part is in every text.
+        // An accent may be left out, but one that is typed has to be there:
+        // "uber" is in "Übersetzer" and "strasse" in "Straße", "über" is not
+        // in "Ubersetzer". The same in every language; an empty part is in
+        // every text.
         static bool ContainsText(std::string_view text, std::string_view part);
+        // The same, at the beginning of `text`: for a suggestion that completes
+        // what is typed.
+        static bool StartsWithText(std::string_view text, std::string_view part);
 
         // Reads one catalogue file as Load does; false when it is not there
         // or not a catalogue.

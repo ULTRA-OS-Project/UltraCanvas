@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailMailView.cpp
+// Version: 0.28.3 - the filter panel's sender and subject: an accent may be left out ("uber" finds "Über")
 // Version: 0.28.2 - the filter panel's date fields show a whole date in a narrow list too:
 //                   its Clear button goes under them there
 // Version: 0.28.1 - the search field is emptied on a switch to another account, and filled
@@ -2369,17 +2370,13 @@ void MailView::ApplyFilter(std::vector<MessageEnvelope>& messages,
     std::vector<MessageEnvelope> kept;
     kept.reserve(messages.size());
     const int64_t todayStart = LocalStore::StartOfToday();
-    // Unicode-aware, case-insensitive, like the search field.
-    const TextContains contains = [](const std::string& text, const std::string& word) {
-        return utf8_find(text, word, 0, false) >= 0;
-    };
     for (auto& m : messages) {
         if (filter_.Active() &&
             !FilterMatches(filter_, m, FactsFor(m, waitingUids, todayStart))) continue;
         if (searching && !SearchMatches(m)) continue;
         // The panel's conditions, against the sender and subject as shown.
         if (narrowed && !CriteriaMatch(criteria_, m, DisplayHeader(m.fromName),
-                                       DisplayHeader(m.subject), contains)) continue;
+                                       DisplayHeader(m.subject))) continue;
         kept.push_back(std::move(m));
     }
     messages = std::move(kept);

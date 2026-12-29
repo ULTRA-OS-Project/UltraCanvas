@@ -356,6 +356,13 @@ void TestGrouping() {
         if (g.category != AppCategory::Recent) listed += g.count;
     }
     Check(listed == 4, "the filter lists only the matching applications");
+    UCDesktopEntry translator;
+    translator.name = "Übersetzer";
+    translator.genericName = "Переводчик";
+    Check(MatchesAppFilter(translator, "über") && MatchesAppFilter(translator, "ÜBER") &&
+          MatchesAppFilter(translator, "uber") && MatchesAppFilter(translator, "ПЕРЕ") && MatchesAppFilter(translator, ""),
+          "typed in capitals or not, with the accent or without");
+    Check(!MatchesAppFilter(translator, "zoom"), "and nothing else");
 
     options.filter = "";
     options.recent.clear();

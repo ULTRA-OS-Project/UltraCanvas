@@ -120,7 +120,7 @@ public:
 
     // ===== FILTERING =====
     // The rows with this text in one of the filter columns (all of them by
-    // default), capitals or not in any script: "über" finds "Übersetzer"
+    // default), capitals or not in any script: "über" and "uber" find "Übersetzer"
     // (UltraLocalisation::ContainsText). An empty string clears it.
     void SetFilterText(const std::string& text);
     const std::string& GetFilterText() const { return filterText_; }

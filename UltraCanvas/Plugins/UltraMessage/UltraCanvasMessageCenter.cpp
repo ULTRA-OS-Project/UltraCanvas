@@ -1,5 +1,6 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasMessageCenter.cpp
 // See include/Plugins/UltraMessage/UltraCanvasMessageCenter.h.
+// Version: 0.4.3 - the search ignores capitals in every script; an accent may be left out
 // Version: 0.4.2 - the messengers: names are in the order of the interface's language, accents with their letter
 // Version: 0.4.1 - the detail as a mail; Open without an action brings the application in front;
 //                  the real unread count; icons on the buttons and the row menu
@@ -48,10 +49,6 @@ std::string Lower(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return text;
-}
-
-bool ContainsNoCase(const std::string& haystack, const std::string& needleLower) {
-    return needleLower.empty() || Lower(haystack).find(needleLower) != std::string::npos;
 }
 
 std::string FirstLine(const std::string& text) {
@@ -1122,7 +1119,7 @@ void UltraCanvasMessageCenter::SetUnreadOnly(bool unreadOnly) {
 }
 
 void UltraCanvasMessageCenter::SetSearchText(const std::string& text) {
-    searchText_ = Lower(text);
+    searchText_ = text;
     if (search_ && search_->GetText() != text) search_->SetText(text);
     RebuildVisible();
 }
@@ -1134,9 +1131,9 @@ bool UltraCanvasMessageCenter::Matches(const MessageCenterEntry& entry) const {
     if (!serviceFilter_.empty() && entry.service != serviceFilter_) return false;
     if (unreadOnly_ && !entry.unread) return false;
     if (!searchText_.empty() &&
-        !ContainsNoCase(entry.title, searchText_) && !ContainsNoCase(entry.snippet, searchText_) &&
-        !ContainsNoCase(entry.body, searchText_) && !ContainsNoCase(entry.sender, searchText_) &&
-        !ContainsNoCase(entry.sourceTitle, searchText_))
+        !UltraLocalisation::ContainsText(entry.title, searchText_) && !UltraLocalisation::ContainsText(entry.snippet, searchText_) &&
+        !UltraLocalisation::ContainsText(entry.body, searchText_) && !UltraLocalisation::ContainsText(entry.sender, searchText_) &&
+        !UltraLocalisation::ContainsText(entry.sourceTitle, searchText_))
         return false;
     return true;
 }

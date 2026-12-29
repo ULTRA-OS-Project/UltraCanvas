@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.46 - the words typed over the chats: capitals in every script, an accent may be left out
 // Version: 0.2.45 - LastOwnMessage: the newest of our messages that can be changed
 // Version: 0.2.44 - a message's translation under its words (translationOf)
 // Version: 0.2.43 - OldestMessageId, OlderOf
@@ -2504,8 +2505,8 @@ bool ConversationListModel::Before(const UltraIMConversation& a, const UltraIMCo
 
 bool ConversationListModel::Shows(const UltraIMConversation& c) const {
     if (!filter_.empty() && filter_.count(c.providerId) == 0) return false;
-    return textFilter_.empty() || ToLowerCase(c.title).find(textFilter_) != std::string::npos ||
-           ToLowerCase(c.lastMessageSnippet).find(textFilter_) != std::string::npos;
+    return UltraLocalisation::ContainsText(c.title, textFilter_) ||
+           UltraLocalisation::ContainsText(c.lastMessageSnippet, textFilter_);
 }
 
 void ConversationListModel::RowsChanged() {
@@ -2514,9 +2515,8 @@ void ConversationListModel::RowsChanged() {
 }
 
 void ConversationListModel::SetTextFilter(const std::string& text) {
-    const std::string lower = ToLowerCase(text);
-    if (lower == textFilter_) return;
-    textFilter_ = lower;
+    if (text == textFilter_) return;
+    textFilter_ = text;
     Sort();
     RowsChanged();
 }

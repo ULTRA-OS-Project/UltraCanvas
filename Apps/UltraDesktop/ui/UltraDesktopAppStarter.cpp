@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
+// Version: 0.10.5 - the search ignores capitals in every script; an accent may be left out
 // Version: 0.10.4 - added programs among the installed ones: names are in the order of the interface's language, accents with their letter
 // Version: 0.10.3 - Open(over): measured and centred on the desktop's monitor, not on whichever
 //                   the platform first put the new window on
@@ -227,12 +228,6 @@ TileGrid BoxGrid(float pageWidth) {
     return grid;
 }
 
-std::string Lower(std::string text) {
-    std::transform(text.begin(), text.end(), text.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return text;
-}
-
 std::string IconsDir() {
     return NormalizePath(GetResourcesDir() + "media/icons/appstarter/");
 }
@@ -381,7 +376,7 @@ void UltraDesktopAppStarter::Open(UltraCanvasWindowBase* over) {
     // The magnifier before the text, in the placeholder's colour.
     filterBox_->SetLeadingIcon(NormalizePath(GetResourcesDir() + "media/icons/menu/search.svg"), 14);
     filterBox_->onTextChanged = [this](const std::string& text) {
-        filter_ = Lower(text);
+        filter_ = text;
         Rebuild();
     };
     filterBox_->layoutItem.SetFlexGrow(1.0f);

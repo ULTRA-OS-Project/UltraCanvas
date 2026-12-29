@@ -30,7 +30,7 @@ removes it with everything inside after saying how much that is.
 cards; selecting a password shows its card alone; typing in the search field
 searches title, website, user name, notes and single-sign-on provider across
 the whole vault (never the passwords themselves); capitals make no difference,
-accents included. Groups and cards are in the order of their names in the
+and accents may be left out. Groups and cards are in the order of their names in the
 interface's language. A card shows the website
 (with *Open*), the user name (*Copy*), the password masked (*Show*, *Copy*),
 notes, the group and the date it last changed. A copied password is cleared

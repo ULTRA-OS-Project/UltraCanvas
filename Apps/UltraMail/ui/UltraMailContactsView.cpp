@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailContactsView.cpp
+// Version: 0.8.1 - the filter ignores capitals in every script; an accent may be left out
 // Version: 0.8.0 - the list, the sidebar's rows and the avatars follow a change of the look
 // Version: 0.7.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.6.0 - Services' menu: "Remove no-reply contacts…" (what the
@@ -65,20 +66,13 @@ std::string Initial(const std::string& name) {
     return "?";
 }
 
-std::string LowerAscii(std::string s) {
-    for (char& ch : s)
-        if (ch >= 'A' && ch <= 'Z') ch = static_cast<char>(ch - 'A' + 'a');
-    return s;
-}
-
-bool Matches(const Contact& c, const std::string& needle) {
-    if (needle.empty()) return true;
-    if (LowerAscii(c.displayName).find(needle) != std::string::npos) return true;
-    if (LowerAscii(c.organization).find(needle) != std::string::npos) return true;
+bool Matches(const Contact& c, const std::string& typed) {
+    if (UltraLocalisation::ContainsText(c.displayName, typed)) return true;
+    if (UltraLocalisation::ContainsText(c.organization, typed)) return true;
     for (const auto& e : c.emails)
-        if (LowerAscii(e.address).find(needle) != std::string::npos) return true;
+        if (UltraLocalisation::ContainsText(e.address, typed)) return true;
     for (const auto& p : c.phones)
-        if (p.number.find(needle) != std::string::npos) return true;
+        if (UltraLocalisation::ContainsText(p.number, typed)) return true;
     return false;
 }
 
@@ -464,11 +458,11 @@ void ContactsView::LoadContacts() {
 
 void ContactsView::ApplyFilter() {
     if (!model_) return;
-    const std::string needle = filter_ ? LowerAscii(filter_->GetText()) : std::string();
+    const std::string typed = filter_ ? filter_->GetText() : std::string();
     shown_.clear();
     std::vector<ListItem> items;
     for (const auto& c : contacts_) {
-        if (!Matches(c, needle)) continue;
+        if (!Matches(c, typed)) continue;
         shown_.push_back(c);
         items.emplace_back(c.displayName);
     }

@@ -352,7 +352,8 @@ new mail shows.
 panel under it: *Sender or recipient address* (every word must occur in the
 sender's name or address or in a recipient's address - `anna`,
 `@example.com`), *Subject contains*, and a *From date* and a *To date* (both
-days included, either may be left open). The conditions apply together, and
+days included, either may be left open). Capitals make no difference and accents
+may be left out. The conditions apply together, and
 together with the search field and the *Show emails ▸* kind; **Clear** takes them all off (in a
 narrow list it stands under the two dates, which keep the room for a whole
 date). They stay when the folder changes, as the search does. Both belong to the account they were set

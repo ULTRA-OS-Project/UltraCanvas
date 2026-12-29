@@ -184,7 +184,8 @@ int main() {
     Check(order == "Editor Élan Überwachung Uhr Zebra ", "devices are with their letter: " + order);
     Check(backends == order, "backends too: " + backends);
     Check(GroupDevices(accents, DeviceGrouping::Backend, "ÜBER").size() == 1 &&
-          GroupDevices(accents, DeviceGrouping::Backend, "élan").size() == 1, "found typed either way");
+          GroupDevices(accents, DeviceGrouping::Backend, "élan").size() == 1 &&
+          GroupDevices(accents, DeviceGrouping::Backend, "elan").size() == 1, "found typed either way");
 
     // ===== DETAILS =====
     std::cout << "Details\n";

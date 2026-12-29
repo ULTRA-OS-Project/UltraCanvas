@@ -1,13 +1,14 @@
 // core/UltraLocalisation/UltraLocalisationOrder.cpp
 // UltraLocalisation::CompareText and CompareNatural, the order of names as a
-// person reads them, and ContainsText, the search of a list's filter. A text
-// is read as plain small letters, each with its marks
+// person reads them, and ContainsText and StartsWithText, the search of a
+// list's filter. A text is read as plain small letters, each with its marks
 // (UltraLocalisationLetters.h); the letters decide the order, the marks only
 // between texts that are otherwise the same. The letters a language has
 // between or after the plain ones - Swedish å ä ö after z, Polish ł after l -
 // are kOwnLetters. Self-contained as the module is: no locale of the C
 // library, so a list has the same order on every system.
-// Version: 1.1.0 - ContainsText; the capitals of every script in use (Georgian, Cherokee, full-width Latin, ...)
+// Version: 1.1.0 - ContainsText and StartsWithText, where a letter without its accent finds the one with it; the capitals of every script in use (Georgian,
+//                  Cherokee, full-width Latin, ...)
 // Version: 1.0.0
 // Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
@@ -163,12 +164,37 @@ private:
     bool read_ = false;
 };
 
-// Whether a search tells a letter with this mark from the one without: an
-// accent, a dot, a hamza, a voiced kana. Not the vowel points of Hebrew and
-// Arabic, which most texts leave out, nor what no one sees or types.
+// Whether a search looks at this mark: an accent, a dot, a hamza. Not at the
+// vowel points of Hebrew and Arabic, which most texts leave out, nor at what
+// no one sees or types.
 bool IsSearched(char32_t mark) {
     return (mark >= 0x300 && mark <= 0x36F) || (mark >= 0x653 && mark <= 0x655) || mark == 0x93C ||
-           (mark >= 0x1AB0 && mark <= 0x1AFF) || (mark >= 0x1DC0 && mark <= 0x1DFF) || mark == 0x3099 || mark == 0x309A;
+           (mark >= 0x1AB0 && mark <= 0x1AFF) || (mark >= 0x1DC0 && mark <= 0x1DFF);
+}
+
+// The mark that makes `plain` another letter for a search, one with a key of
+// its own wherever it is written, and which of them: the voiced kana, й ї ў of
+// Cyrillic and ѓ ќ of Macedonian. 0 for an accent, which one may leave out.
+uint8_t OtherLetter(char32_t plain, char32_t mark) {
+    switch (mark) {
+        case 0x3099: return 1;
+        case 0x309A: return 2;
+        case kBreve: return plain == 0x438 || plain == 0x443 ? 1 : 0;
+        case kDiaeresis: return plain == 0x456 ? 1 : 0;
+        case kAcute: return plain == 0x433 || plain == 0x43A ? 1 : 0;
+        default: return 0;
+    }
+}
+
+// The two letters written as one, "ae" of æ; nullptr for any other.
+const char* TwoLetters(char32_t plain) {
+    switch (plain) {
+        case kAe: return "ae";
+        case kOe: return "oe";
+        case kIj: return "ij";
+        case kSharpS: return "ss";
+        default: return nullptr;
+    }
 }
 
 class Reader {
@@ -215,18 +241,30 @@ public:
     // The next letter as a search takes it, the same in every language; false
     // at the end.
     bool NextSearched(Letter& out) {
+        if (second_ != 0) {
+            out = {PlaceOf(second_), 0};
+            second_ = 0;
+            return true;
+        }
         while (at_ < text_.size()) {
             if (NextAscii(out)) return true;
-            Marks marks;
+            Marks marks, searched;
             const char32_t plain = ReadLetter(marks);
-            Marks searched;
+            uint8_t other = 0;
             for (int i = 0; i < marks.count; ++i) {
                 // I, i, İ and ı: which is the capital of which is the language's.
                 if (plain == 'i' && (marks.at[i] == kDot || marks.at[i] == kVariant)) continue;
-                if (IsSearched(marks.at[i])) searched.Add(marks.at[i]);
+                if (const uint8_t of = OtherLetter(plain, marks.at[i])) other = of;
+                else if (IsSearched(marks.at[i])) searched.Add(marks.at[i]);
             }
             if (plain == 0 && searched.count == 0) continue;     // nothing but what no one sees
-            out = {PlaceOf(plain), searched.Packed()};
+            out.place = PlaceOf(plain, other);
+            if (const char* two = TwoLetters(plain)) {
+                out.place = PlaceOf(static_cast<char32_t>(two[0]));
+                second_ = static_cast<char32_t>(two[1]);
+                searched.Add(kVariant);
+            }
+            out.marks = searched.Packed();
             return true;
         }
         return false;
@@ -333,9 +371,7 @@ private:
         const char32_t plain = ReadLetter(marks);
         out.place = PlaceOf(plain);
         if (!TakeOwn(alphabet_.Own(), plain, marks, out.place) && !TakeOwn(kEveryLanguage, plain, marks, out.place)) {
-            // Two letters written as one.
-            const char* two = plain == kAe ? "ae" : plain == kOe ? "oe" : plain == kIj ? "ij" : plain == kSharpS ? "ss" : nullptr;
-            if (two) {
+            if (const char* two = TwoLetters(plain)) {
                 out.place = PlaceOf(static_cast<char32_t>(two[0]));
                 second_ = static_cast<char32_t>(two[1]);
                 marks.Add(kVariant);
@@ -397,6 +433,30 @@ int Compare(std::string_view left, std::string_view right, std::string_view lang
     }
 }
 
+// Whether a letter as typed finds one in a text: an accent that was typed has
+// to be there, one that was not may be.
+bool IsFoundBy(const Letter& typed, const Letter& letter) {
+    if (typed.place != letter.place) return false;
+    if (typed.marks == letter.marks) return true;
+    for (uint64_t marks = typed.marks; marks != 0; marks <<= 16) {
+        bool there = false;
+        for (uint64_t rest = letter.marks; rest != 0 && !there; rest <<= 16) there = (rest >> 48) == (marks >> 48);
+        if (!there) return false;
+    }
+    return true;
+}
+
+// Whether `text` goes on with `part`, from where both stand.
+enum class Found { Yes, No, TooShort };
+
+Found GoesOnWith(Reader text, Reader part) {
+    for (Letter typed, letter;;) {
+        if (!part.NextSearched(typed)) return Found::Yes;
+        if (!text.NextSearched(letter)) return Found::TooShort;
+        if (!IsFoundBy(typed, letter)) return Found::No;
+    }
+}
+
 }  // namespace
 
 int UltraLocalisation::CompareText(std::string_view left, std::string_view right, std::string_view language) {
@@ -409,18 +469,20 @@ int UltraLocalisation::CompareNatural(std::string_view left, std::string_view ri
 
 bool UltraLocalisation::ContainsText(std::string_view text, std::string_view part) {
     Alphabet unused({});
-    Reader start(text, unused);
-    const Reader wanted(part, unused);
-    for (;;) {
-        Reader a = start, b = wanted;
-        Letter la, lb;
-        for (;;) {
-            if (!b.NextSearched(lb)) return true;
-            if (!a.NextSearched(la)) return false;       // what is left is shorter than the part
-            if (la.place != lb.place || la.marks != lb.marks) break;
-        }
-        start.NextSearched(la);
+    Reader at(text, unused), wanted(part, unused);
+    Letter first, letter;
+    if (!wanted.NextSearched(first)) return true;
+    while (at.NextSearched(letter)) {
+        if (!IsFoundBy(first, letter)) continue;
+        const Found rest = GoesOnWith(at, wanted);
+        if (rest != Found::No) return rest == Found::Yes;    // too short here is too short further on
     }
+    return false;
+}
+
+bool UltraLocalisation::StartsWithText(std::string_view text, std::string_view part) {
+    Alphabet unused({});
+    return GoesOnWith(Reader(text, unused), Reader(part, unused)) == Found::Yes;
 }
 
 }  // namespace UltraCanvas

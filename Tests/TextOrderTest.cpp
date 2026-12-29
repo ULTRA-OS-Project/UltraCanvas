@@ -9,7 +9,8 @@
 // - It is an order: no three names go round in a circle, in any language, with
 //   numbers, marks and broken bytes among them (std::sort needs that).
 // - A search finds a text in capitals or not, in every script, however an
-//   accent is written; the letter without its accent is another one.
+//   accent is written, and without it: "uber" finds "Übersetzer", "über" does
+//   not find "Ubersetzer".
 // Version: 1.1.0 - ContainsText
 // Version: 1.0.0
 // Last Modified: 2026-12-28
@@ -182,13 +183,28 @@ int main() {
     found("aaab", "aab");                                    // a start that fails holds the next one
     found("Übersetzer", "");
     found("", "");
-    missing("Übersetzer", "uber");
-    missing("Ubersetzer", "über");
-    missing("cafe\xCC\x81", "cafe");
+    found("Übersetzer", "uber");                              // an accent may be left out
+    found("cafe\xCC\x81 noir", "CAFE N");
+    found("Łódź", "lodz");
+    found("Đà Nẵng", "da nang");
+    found("Приём", "прием");
+    found("أحمد", "احمد");
+    found("Ấn", "â");                                         // one of two typed
+    found("Straße", "strasse");                              // and two letters written as one
+    found("Straße", "stras");
+    found("Ærø", "aero");
+    missing("Ubersetzer", "über");                            // but one that is typed has to be there
+    missing("ân", "ấ");
+    missing("aà", "àa");
+    missing("Strasse", "straße");
+    missing("йод", "иод");                                    // letters with a key of their own
+    missing("її", "і");
     missing("がく", "かく");
     missing("Übersetzer", "übersetzers");
     missing("", "a");
-    missing("Straße", "strasse");
+    Check(UltraLocalisation::StartsWithText("Übersetzer", "uber") && UltraLocalisation::StartsWithText("Übersetzer", "") &&
+              !UltraLocalisation::StartsWithText("Der Übersetzer", "über") && !UltraLocalisation::StartsWithText("Üb", "über"),
+          "a text starts with a part, or not");
     int differently = 0;
     for (int i = 0; i < 200000; ++i) {
         std::string text, part;

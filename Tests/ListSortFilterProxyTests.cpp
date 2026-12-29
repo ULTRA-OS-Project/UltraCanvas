@@ -342,7 +342,7 @@ static void TestFiltering() {
     accents.SetFilterText("привет");
     CheckInt(accents.GetRowCount(), 1, "in another script");
     accents.SetFilterText("uber");
-    CheckInt(accents.GetRowCount(), 0, "a letter without its accent is another one");
+    CheckInt(accents.GetRowCount(), 1, "and without the accent");
 
     proxy.SetFilterText("R-2026070");
     CheckInt(proxy.GetRowCount(), 4, "a substring that every row carries keeps all of them");
