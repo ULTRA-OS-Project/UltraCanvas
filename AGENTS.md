@@ -910,7 +910,9 @@ framework on top. The rules:
   record in `mas_record_id` (exactly - App Store Connect compares the case;
   the suite's bundle is built with it), the App Sandbox with what the app
   does in `mas_sandbox_of` (the devices come from the usage lines above),
-  what the sandbox cannot run in `mas_left_out_of`, and an installer
+  what the sandbox cannot run in `mas_left_out_of`, its answer to App
+  Store Connect's export questions in `mas_export_compliance_of` (its
+  maker's declaration - `--mas-app` refuses an app without one), and an installer
   package in `dist-mas/`, signed for the store when `MAS_PROVISIONING_PROFILE`
   names its profile. In the code, `RunsInMacAppSandbox()` is that program:
   the framework's file dialogs are the system's panels there, `OpenURL`
