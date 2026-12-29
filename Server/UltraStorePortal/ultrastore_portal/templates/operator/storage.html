@@ -18,6 +18,17 @@
 </div></div>
 
 <div class="card"><div class="card-body">
+  <h2>Large files in ChatCube</h2>
+  <p class="text-secondary">ChatCube sends up to 64 MB without a storage. A larger file goes through the sender's own storage, encrypted before it leaves their computer, and counts there; who receives it needs no account. The largest one, in MB (1024 MB are 1 GB); 0: none.</p>
+  <form method="post" class="row g-2 align-items-end">
+    {% csrf_token %}<input type="hidden" name="action" value="settings">
+    <div class="col-md-3"><label class="form-label" for="chatcube_paid_mb">With an offer of below, MB</label><input class="form-control" id="chatcube_paid_mb" name="chatcube_paid_mb" value="{{ chatcube_paid_mb }}" inputmode="numeric"{% if not may.money_manage %} disabled{% endif %}></div>
+    <div class="col-md-3"><label class="form-label" for="chatcube_free_mb">With the free storage, MB</label><input class="form-control" id="chatcube_free_mb" name="chatcube_free_mb" value="{{ chatcube_free_mb }}" inputmode="numeric"{% if not may.money_manage %} disabled{% endif %}></div>
+    {% if may.money_manage %}<div class="col-md-2"><button class="btn btn-primary">Save</button></div>{% endif %}
+  </form>
+</div></div>
+
+<div class="card"><div class="card-body">
   <h2>The offers</h2>
   <p class="text-secondary">A size is the account's whole storage while it is paid for, the free amount included. Leave a price empty to sell it by the other one alone. A new price is for new buyers: a subscription goes on at the price it was bought for, and an offer switched off stays with who has it.</p>
   {% if plans %}
@@ -48,6 +59,17 @@
     <div class="col-md-3"><label class="form-label" for="new-yearly">A year, {{ currency }}</label><input class="form-control" id="new-yearly" name="yearly" inputmode="decimal"></div>
     <div class="col-md-2"><button class="btn btn-primary">Offer it</button></div>
     <div class="form-text" id="new-size-help">1024 GB are 1 TB. A size that is there already takes the new prices.</div>
+  </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
+</div></div>
+
+<div class="card"><div class="card-body">
+  <h2>Stop a shared file</h2>
+  <p class="text-secondary">For a file that was reported, by its word (43 letters and digits). Nobody can fetch it then, and its account cannot share it again. What is in it cannot be read here.</p>
+  {% if may.reports_handle %}<form method="post" action="{% url 'operator:storage_shared' %}" class="row g-2 align-items-end">
+    {% csrf_token %}
+    <div class="col-md-5"><label class="form-label" for="shared-word">Its word</label><input class="form-control" id="shared-word" name="word" maxlength="60" autocomplete="off" spellcheck="false" required></div>
+    <div class="col-md-4"><label class="form-label" for="shared-because">Why</label><input class="form-control" id="shared-because" name="because" maxlength="200"></div>
+    <div class="col-md-3 d-flex gap-2"><button class="btn btn-danger" name="action" value="stop">Stop it</button><button class="btn btn-outline-secondary" name="action" value="allow">Allow it again</button></div>
   </form>{% else %}{% include "operator/_read_only.html" %}{% endif %}
 </div></div>
 </div>

@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 REGISTER_CONTEXT = b"chatcube-register-v1\n"
 LOGIN_CONTEXT = b"chatcube-login-v2\n"
 PREKEY_CONTEXT = b"chatcube-prekey-v1\n"
+RECOVER_CONTEXT = b"chatcube-recover-v1\n"
 
 
 def decode_b64(value: str) -> bytes | None:
@@ -48,6 +49,12 @@ def register_message(public_key_b64: str, display_name: str) -> bytes:
 def login_message(nonce_b64: str, device: str) -> bytes:
     """What a device signs, with its own key, to sign in."""
     return LOGIN_CONTEXT + nonce_b64.encode() + b"\n" + device.encode()
+
+
+def recover_message(nonce_b64: str, address: str) -> bytes:
+    """What a computer that has the ID's key, and is none of the ID's
+    devices, signs with it to ask for the link that makes it the main one."""
+    return RECOVER_CONTEXT + nonce_b64.encode() + b"\n" + address.encode("utf-8")
 
 
 def prekey_message(user_id: str, prekeys: dict) -> bytes:

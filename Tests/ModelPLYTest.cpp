@@ -444,19 +444,19 @@ static void TestRoundTrip(const std::string& mediaRoot) {
         exact.PreferBinary = binary;
         exact.Precision = NumericPrecision::Full;
 
-        std::vector<uint8_t> small, full;
-        converter.ExportToMemory(*original, small, compact);
+        std::vector<uint8_t> smallOne, full;
+        converter.ExportToMemory(*original, smallOne, compact);
         converter.ExportToMemory(*original, full, exact);
-        Check(small.size() < full.size(),
+        Check(smallOne.size() < full.size(),
               std::string(label) + ": Compact is smaller than Full, as it is meant to be");
-        Check(std::string(small.begin(), small.begin() + std::min<size_t>(small.size(), 400))
+        Check(std::string(smallOne.begin(), smallOne.begin() + std::min<size_t>(smallOne.size(), 400))
                       .find("property float x") != std::string::npos,
               std::string(label) + ": and writes float positions");
 
-        auto back = converter.ImportFromMemory(small, compact);
+        auto back = converter.ImportFromMemory(smallOne, compact);
         Check(back != nullptr && back->TotalVertexCount() == original->TotalVertexCount(),
               std::string(label) + ": which still reads back whole");
-        std::printf("      %s: compact %zu bytes vs full %zu\n", label, small.size(), full.size());
+        std::printf("      %s: compact %zu bytes vs full %zu\n", label, smallOne.size(), full.size());
     }
 }
 

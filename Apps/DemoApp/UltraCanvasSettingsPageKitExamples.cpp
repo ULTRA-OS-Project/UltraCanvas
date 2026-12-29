@@ -220,10 +220,10 @@ namespace {
         auto d = std::make_shared<SampleDialog>();
         d->status = status;
         if (!d->Create(parent, Tr("Sample application - Settings"))) return;
-        d->AddSection(kPageLook, Tr("Look"));
+        d->AddSection(kPageLook, Tr("Look"), "settings/appearance.svg");
         d->AddTreeNode(kPageLook, kPageTheme, Tr("Theme"));
         d->AddTreeNode(kPageLook, kPageText, Tr("Text"));
-        d->AddSection(kPageFiles, Tr("Files"));
+        d->AddSection(kPageFiles, Tr("Files"), "settings/files.svg");
         d->AddTreeNode(kPageFiles, kPageFormats, Tr("File formats"));
         d->AddPage(kPageTheme, BuildThemePage(d.get()));
         d->AddPage(kPageText, BuildTextPage(d.get()));

@@ -92,7 +92,6 @@
   "Save the recording as": "Save the recording as",
   "saved": "saved",
   "Saved as {0}": "Saved as {0}",
-  "Screen {0}: {1} × {2} px (key {0})": "Screen {0}: {1} × {2} px (key {0})",
   "Scroll to zoom, drag to move, double-click to fit": "Scroll to zoom, drag to move, double-click to fit",
   "Settings for .{0}": "Settings for .{0}",
   "settings page|Saving": "Saving",
@@ -154,6 +153,7 @@
   "Window: the window you click": "Window: the window you click",
   "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.": "With both off a snip only shows in the window, where Save as and Copy do the rest. Save as always offers every type and any folder, whatever is set here.",
   "Write every picture to the folder below": "Write every picture to the folder below",
+  "{0} (key {1})": "{0} (key {1})",
   "{0} recorded": "{0} recorded",
   "{0} × {1} px": "{0} × {1} px"
 }

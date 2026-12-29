@@ -1139,6 +1139,14 @@ static void TestEncodings() {
 
     // Base64Decode is lenient by long-standing contract (it skips characters it
     // does not recognise), so there is deliberately no rejection case for it.
+    // What is cut short must not end the program either: the size reserved for
+    // two or three characters ending in '=' was negative.
+    for (const char* cut : {"=", "==", "===", "i=", "i=="}) {
+        Check(UltraCanvas::Base64Decode(cut).empty(),
+              std::string("Base64 cut short holds nothing: ") + cut);
+    }
+    Check(UltraCanvas::Base64Decode("QQ=") == std::vector<uint8_t>{'A'},
+          "Base64 with half its padding is read");
 }
 
 // ===== Key agreement — RFC 7748 §6.1 vector, Ed25519 conversion =====

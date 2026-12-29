@@ -25,7 +25,7 @@ The research and the full design — the platform survey, the wire format, the
 adapters that will feed messenger and mail notifications onto the bus, the
 security model and the delivery plan — is the proposal,
 `Docs/Research/UltraMessageDesignProposal.md`. This document is the reference
-for what is built. The registry entry is `Masterfile_modules.md` §13.
+for what is built. The registry entry is `Masterfile_modules.md` §12.
 
 **It is not a network protocol** (everything is local to one user session;
 mail and messengers come in through UltraNet) and **not a scripting

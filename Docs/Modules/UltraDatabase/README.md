@@ -137,7 +137,7 @@ the connection's settings change under it.
 SQLite ships inside the module so every app has working local
 persistence with no external server and no extra dependency.
 
-### Driver-supplied (plugins under `Plugins/UltraDatabase/`)
+### Driver-supplied (built into the module from `UltraCanvas/core/UltraDatabase/`)
 
 | Engine | Category | Backing library |
 |---|---|---|
@@ -148,9 +148,12 @@ persistence with no external server and no extra dependency.
 | Redis / Valkey | Key-value cache | `hiredis` |
 | MongoDB | Document store | `libmongoc` (MongoDB C driver, Apache-2.0) - built into the module when found |
 
-Each engine is added through the `IDatabaseDriverPlugin` interface in
-`UltraDatabase/UltraDatabasePlugins.h`, exactly the way UltraNet adds
-SMTP/MQTT/SSH — the core binary does not change to add an engine. The
+Each engine is added through the `IUltraDbDriverPlugin` interface in
+`UltraDatabase/UltraDatabasePlugins.h` and registered with
+`UltraDb_RegisterDriver` — no caller changes to add an engine. Today every
+driver is compiled into the module from `UltraCanvas/core/UltraDatabase/`
+wherever its client library is found; drivers as loadable plug-in libraries
+(`Plugins/UltraDatabase/`, the way UltraNet adds SMTP/MQTT/SSH) are planned. The
 relational drivers expose the full SQL query API below; non-relational
 drivers expose their natural verbs: MongoDB the document calls of
 `UltraDatabaseDocument.h` (below).
@@ -169,7 +172,7 @@ App / Module (UltraMail, ULTRA Store, UltraAI, ...)
   │     ├─► SQLite core                          (bundled, embedded)
   │     │
   │     └─► Driver manager
-  │            └─► IDatabaseDriverPlugin         (postgresql, mysql, ...)
+  │            └─► IUltraDbDriverPlugin          (postgresql, mysql, ...)
   │                   └─► libpq / libmariadb / ODBC / ...
   │
   ├─► UltraVault                                 (connection credentials)
@@ -778,7 +781,7 @@ UltraCanvas/                          (or wherever the build places it)
 │   ├── UltraDatabaseRelayUltraNet.h  the relay's transport over UltraNet's WebSocket (header-only)
 │   ├── UltraDatabaseEncryption.h     SQLite files encrypted at rest
 │   ├── UltraDatabaseDocument.h       the document calls (MongoDB)
-│   └── UltraDatabasePlugins.h        IDatabaseDriverPlugin
+│   └── UltraDatabasePlugins.h        IUltraDbDriverPlugin
 ├── core/UltraDatabase/               (.cpp implementations)
 │   ├── UltraDatabaseSqlite*.cpp      the SQLite driver, its introspection, its encrypting VFS
 │   ├── UltraDatabasePostgres*.cpp    the PostgreSQL driver (libpq), its SQL lexing, introspection
@@ -790,7 +793,7 @@ UltraCanvas/                          (or wherever the build places it)
 │   ├── UltraDatabaseServerViews.cpp  server administration for the server engines
 │   └── UltraDatabaseRelay*.cpp       the relay: its JSON wire format, the client driver, the server
 ├── OS/<Platform>/UltraDatabaseSupport.cpp
-└── Plugins/UltraDatabase/            (later drivers as loadable plug-ins)
+└── Plugins/UltraDatabase/            (planned, not there yet: drivers as loadable plug-ins)
     ├── redis/
     └── ...
 ```
@@ -822,7 +825,7 @@ headless data module usable from any ULTRA OS process.
 - **Naming:** `UltraDb_<Action><Target>()` (e.g. `UltraDb_Query`,
   `UltraDb_RegisterConnection`, `UltraDb_ExecPrepared`). Types use
   `UltraDb<Type>` (`UltraDbResult`, `UltraDbValue`, `UltraDbHandle`).
-  Driver plugins use `IDatabaseDriverPlugin`. Callbacks use `on<Event>`.
+  Driver plugins use `IUltraDbDriverPlugin`. Callbacks use `on<Event>`.
 - **Errors:** every blocking call returns `UltraDbResult`. Operator
   `bool` for quick success checks; structured fields (code, message,
   driver, SQLSTATE, affected rows, timing) for diagnostics.

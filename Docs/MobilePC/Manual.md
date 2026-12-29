@@ -13,7 +13,10 @@ How to use your phone as a computer on a TV or monitor. Companion documents:
 
 ## 1. What you need
 
-- An Android phone or tablet (Android 9 or later).
+- An Android phone or tablet (Android 9 or later) with MobilePC on it:
+  [download it](https://github.com/ULTRA-OS-Project/UltraCanvas/releases/latest/download/MobilePC-Android-arm64.apk)
+  on the phone and open the file; the first time, Android asks to allow the
+  browser to install apps.
 - A TV or monitor, and either a USB-C to HDMI cable or dock - your phone must
   send video over USB-C (most Samsung Galaxy S and Tab models, recent Pixels
   and many others do) - or a wireless display your phone connects to as a

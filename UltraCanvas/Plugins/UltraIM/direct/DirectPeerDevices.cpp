@@ -17,9 +17,11 @@
 // words for it; such a list has no entries (its number is 0) and is begun
 // from the first entry once the whole of it can be read.
 //
+// Version: 0.2.1 - a device known by its certificate is no new one when the list is read; what waited for a device
+//                  that is out goes to those that came (KeepDevices)
 // Version: 0.2.0 - a line in the chat when a contact's devices change; a list that was rewritten is said
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -60,8 +62,16 @@ DeviceListState DirectProvider::DevicesOf(const std::string& userId) {
     return peerDevices_.emplace(userId, std::move(state)).first->second;
 }
 
-void DirectProvider::KeepDevices(const std::string& userId, const DeviceListState& state) {
+void DirectProvider::KeepDevices(const std::string& userId, const DeviceListState& read) {
     const DeviceListState before = DevicesOf(userId);
+    DeviceListState state = read;
+    if (before.seq == 0) {
+        // Known by its certificate until now: it had its copy of what was
+        // written by then, whatever entry of the list it is.
+        for (ListedDevice& device : state.devices) {
+            if (before.Has(device.id)) device.sinceSeq = 0;
+        }
+    }
     store_.SetSetting(SettingOf(userId), UltraCanvas::JSON::Serialize(state.ToJson()));
     {
         std::lock_guard<std::mutex> lock(devicesMutex_);
@@ -74,6 +84,7 @@ void DirectProvider::KeepDevices(const std::string& userId, const DeviceListStat
         removed = true;
         // Off their list: nothing is sealed for it any more, and no session
         // with it is kept - on the list's word, which their ID signed.
+        PassOnOutbox(DeviceAddress(userId, device.id), state.seq);
         ForgetDevice(DeviceAddress(userId, device.id));
     }
     if (added) {

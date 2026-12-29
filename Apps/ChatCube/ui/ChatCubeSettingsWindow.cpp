@@ -23,6 +23,14 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.19.0 - Calls and sounds: Devices (the microphone, the speaker, where the ring plays, the camera),
+//                   Test (five seconds of the microphone played back, the speaker, the camera's picture),
+//                   Incoming calls (to the front, a notification) and Sounds (each event's: ChatCube's, none,
+//                   or a file); Messages > New messages' sound switch is the Sounds page's choice
+// Version: 0.18.1 - Networks > Devices: says when the e-mail whose link logs a device out, or lets this one back
+//                   in, could not be sent, and that it is being sent
+// Version: 0.18.0 - Networks > Cloud storage: signing in to the ULTRA OS Cloud, what ChatCube keeps there, and
+//                   whether files over 64 MB go through it
 // Version: 0.17.0 - Networks > Devices: this device's menu copies the earlier chats from another device, and a
 //                   line says where that stands
 // Version: 0.16.0 - Handling > Translation: Translate in a message's menu, off until turned on; the language
@@ -71,21 +79,25 @@
 // Version: 0.2.0 - Networks > Proxy: the proxy Matrix and the relay are
 //                  reached through, shared by every ULTRA OS application
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettingsWindow.h"
+#include "ChatCubeCallDevices.h"
 #include "ChatCubeFit.h"
+#include "ChatCubeSounds.h"
 #include "ChatCubeTheme.h"
 #include "ChatCubeTranslation.h"
 #include "ChatCubeViews.h"      // GroupUserId, FormatSize
 
 #include "UltraCanvasAlert.h"
+#include "UltraCanvasApplication.h"       // the microphone test reports on the UI thread
 #include "UltraCanvasButton.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDropdown.h"
 #include "UltraCanvasFileAssociations.h"
+#include "UltraCanvasFileLoader.h"        // a sound file chosen
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasLaunchAtLogin.h"     // General > Startup
@@ -99,12 +111,15 @@
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasUtils.h"
+#include "UltraCanvasVideoTile.h"         // the camera's picture
 #include "UltraCanvasWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
+#include "Plugins/Diagrams/UltraCanvasGaugeDiagramElement.h"   // how loud the microphone is
 #include "Plugins/QRCode/UltraCanvasQRCode.h"   // the authenticator that confirms a logout
 
 #include <algorithm>
 #include <cctype>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <utility>
@@ -159,6 +174,11 @@ constexpr const char* kPageFormatting  = "messages/formatting";
 constexpr const char* kPageLastSeen    = "messages/last-online";
 constexpr const char* kPageAlerts      = "messages/alerts";
 constexpr const char* kPageBlocked     = "messages/blocked";
+constexpr const char* kPageCalls       = "calls";
+constexpr const char* kPageCallDevices = "calls/devices";
+constexpr const char* kPageCallTest    = "calls/test";
+constexpr const char* kPageIncoming    = "calls/incoming";
+constexpr const char* kPageSounds      = "calls/sounds";
 constexpr const char* kPageHandling    = "handling";
 constexpr const char* kPageTransfer    = "handling/transfer-images";
 constexpr const char* kPageVideoPreviews = "handling/video-previews";
@@ -170,6 +190,7 @@ constexpr const char* kPageLocal       = "networks/local";
 constexpr const char* kPageProxy       = "networks/proxy";
 constexpr const char* kPageRelay       = "networks/relay";
 constexpr const char* kPageDevices     = "networks/devices";
+constexpr const char* kPageCloud       = ChatCubeSettingsWindow::kCloudPage;
 constexpr const char* kPageExtras      = "extras";
 constexpr const char* kPageDataFolder  = "extras/data";
 constexpr const char* kPageAbout       = "extras/about";
@@ -254,6 +275,21 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     std::shared_ptr<UltraCanvasLabel>  lastSeenStatus;
     int                                lastSeenAsked = 0;   // the newest question: an older one's answer is dropped
     std::shared_ptr<UltraCanvasSwitch> alertSoundSwitch, alertDesktopSwitch, alertTaskbarSwitch;
+    // Calls and sounds > Devices: the devices as read last (FillCallDevices)
+    std::shared_ptr<UltraCanvasDropdown> microphoneDrop, speakerDrop, ringerDrop, cameraDrop;
+    std::vector<DeviceEntry>             microphones, speakers, cameras;
+    // Calls and sounds > Test. The picture's tile outlives the preview that
+    // pushes into it: the preview is declared after it, so it goes first.
+    std::shared_ptr<UltraCanvasButton>   micTestButton, cameraTestButton;
+    std::shared_ptr<UltraCanvasGaugeDiagramElement> micLevel;
+    std::shared_ptr<UltraCanvasLabel>    micTestStatus, cameraTestStatus;
+    std::shared_ptr<UltraCanvasVideoTile> cameraTile;
+    std::unique_ptr<MicrophoneTest>      microphoneTest;
+    std::unique_ptr<CameraPreview>       cameraPreview;
+    // Calls and sounds > Incoming calls
+    std::shared_ptr<UltraCanvasSwitch>   callToFrontSwitch, callNotifySwitch;
+    // Calls and sounds > Sounds: a dropdown an event, kAllSoundEvents' order
+    std::vector<std::shared_ptr<UltraCanvasDropdown>> soundDrops;
     // Networks > Accounts: filled again by RefreshAccounts
     std::shared_ptr<UltraCanvasContainer> accountsBox;
     // Networks > Devices: the list filled again by FillDevices; "Link a
@@ -287,6 +323,11 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     std::shared_ptr<UltraCanvasSwitch> showNearbySwitch;
     // Networks > Relay
     std::shared_ptr<UltraCanvasTextInput> relayInput;
+    // Networks > Cloud storage: the account filled again by FillCloud
+    std::shared_ptr<UltraCanvasContainer> cloudBox;
+    std::shared_ptr<UltraCanvasSwitch>    cloudSwitch;
+    std::shared_ptr<UltraCanvasDropdown>  cloudKeepDrop;
+    std::string                           cloudProblem;     // what the last question came to
     // Extras > Data folder
     std::shared_ptr<UltraCanvasLabel>  dataStatus;
 };
@@ -1245,9 +1286,9 @@ std::shared_ptr<UltraCanvasContainer> BuildLastSeenPage(State* d) {
 std::shared_ptr<UltraCanvasContainer> BuildAlertsPage(State* d) {
     PageParts parts = MakePage("cc-set-page-alerts", Tr("New messages"),
                                Tr("How ChatCube tells you a message came while you look elsewhere:"));
-    d->alertSoundSwitch = MakeSwitch("cc-set-alert-sound", Tr("Play a sound"), d->settings->alertSound,
+    d->alertSoundSwitch = MakeSwitch("cc-set-alert-sound", Tr("Play a sound"), d->settings->AlertSound(),
                                      [d](bool on) {
-        d->settings->alertSound = on;
+        d->settings->SetAlertSound(on);     // which sound: Calls and sounds > Sounds
         ApplyAndSave(d);
     });
     parts.body->AddChild(d->alertSoundSwitch);
@@ -1265,7 +1306,7 @@ std::shared_ptr<UltraCanvasContainer> BuildAlertsPage(State* d) {
     });
     parts.body->AddChild(d->alertTaskbarSwitch);
     d->resets[kPageAlerts] = [d]() {
-        d->settings->alertSound = true;
+        d->settings->SetAlertSound(true);
         d->settings->alertDesktop = true;
         d->settings->alertTaskbar = true;
         d->alertSoundSwitch->SetChecked(true);
@@ -1284,6 +1325,439 @@ std::shared_ptr<UltraCanvasContainer> BuildAlertsPage(State* d) {
     AddNote(parts, "cc-set-alert-note3",
             Tr("Nothing is announced during a call, nor for a chat muted with Mute in its menu (a right-click "
             "in the list); a muted chat's messages are not counted on the taskbar either."));
+    return parts.page;
+}
+
+// ===== CALLS AND SOUNDS =====
+
+// A dropdown in the window's look.
+std::shared_ptr<UltraCanvasDropdown> MakeDropdown(const std::string& id, int width) {
+    auto drop = std::make_shared<UltraCanvasDropdown>(id, 0, 0, width, kControlHeight);
+    drop->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    OnLook(drop, [](UltraCanvasDropdown& dd) {
+        DropdownStyle st = DropdownStyle::FromTheme(UltraCanvasTheme::Current(), dd.GetStyle());
+        st.fontSize = kTextFontSize;
+        st.cornerRadius = 6.0f;
+        dd.SetStyle(st);
+    });
+    return drop;
+}
+
+// What a control is, then the control: one line of a page.
+std::shared_ptr<UltraCanvasContainer> MakeFieldRow(const std::string& id, const std::string& name,
+                                                   const std::shared_ptr<UltraCanvasUIElement>& control) {
+    auto row = std::make_shared<UltraCanvasContainer>(id);
+    row->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    row->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    row->SetPadding(4, 0, 4, 0);
+    auto label = MakeText(id + "-name", name, 150);
+    label->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    row->AddChild(label);
+    row->AddChild(control);
+    return row;
+}
+
+// ----- Devices -----
+
+// The dropdown of one kind of device: the system's own choice first, then
+// the devices there are, then - chosen but not there - the one unplugged.
+// True when the choice was found under another id (by its name) and was
+// brought up to date.
+bool FillDeviceDrop(const std::shared_ptr<UltraCanvasDropdown>& drop, const std::vector<DeviceEntry>& list,
+                    DeviceChoice& choice) {
+    if (!drop) return false;
+    bool renamed = false;
+    drop->ClearItems();
+    drop->AddItem(Tr("The system's choice"), "");
+    for (const DeviceEntry& entry : list) drop->AddItem(entry.name, entry.id);
+    int selected = 0;
+    if (!choice.IsDefault()) {
+        const int at = FindDevice(choice, list);
+        if (at >= 0) {
+            const DeviceEntry& entry = list[static_cast<size_t>(at)];
+            renamed = entry.id != choice.id;
+            choice.id = entry.id;
+            choice.name = entry.name;
+            selected = at + 1;
+        } else {
+            drop->AddItem(TrF("{0} (not connected)", choice.name.empty() ? choice.id : choice.name), choice.id);
+            selected = static_cast<int>(list.size()) + 1;
+        }
+    }
+    drop->SetSelectedIndex(selected, false);
+    return renamed;
+}
+
+// The devices read again, and the four dropdowns with them.
+void FillCallDevices(State* d) {
+    if (!d->microphoneDrop) return;
+    d->microphones = ListMicrophones();
+    d->speakers = ListSpeakers();
+    d->cameras = ListCameras();
+    CallDevices& chosen = d->settings->devices;
+    bool renamed = FillDeviceDrop(d->microphoneDrop, d->microphones, chosen.microphone);
+    renamed = FillDeviceDrop(d->speakerDrop, d->speakers, chosen.speaker) || renamed;
+    renamed = FillDeviceDrop(d->ringerDrop, d->speakers, chosen.ringer) || renamed;
+    renamed = FillDeviceDrop(d->cameraDrop, d->cameras, chosen.camera) || renamed;
+    // A device the system gave another id since: the calls get the new one.
+    if (renamed) ApplyAndSave(d);
+    if (d->window) d->window->RequestRedraw();
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildCallDevicesPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-call-devices", Tr("Devices"),
+                               Tr("The microphone, the speaker and the camera ChatCube uses:"));
+    // One kind of device: its dropdown, and the choice it sets.
+    auto add = [d, &parts](const char* key, const std::string& name, std::shared_ptr<UltraCanvasDropdown>& drop,
+                           DeviceChoice CallDevices::*which, std::vector<DeviceEntry> State::*list) {
+        drop = MakeDropdown(std::string("cc-set-device-") + key, 280);
+        drop->onSelectionChanged = [d, which, list](int, const DropdownItem& item) {
+            DeviceChoice choice;
+            choice.id = item.value;
+            for (const DeviceEntry& entry : d->*list)
+                if (entry.id == choice.id) choice.name = entry.name;
+            // Chosen again while unplugged: its name stays.
+            if (!choice.id.empty() && choice.name.empty() && (d->settings->devices.*which).id == choice.id)
+                choice.name = (d->settings->devices.*which).name;
+            d->settings->devices.*which = choice;
+            ApplyAndSave(d);
+        };
+        parts.body->AddChild(MakeFieldRow(std::string("cc-set-device-row-") + key, name, drop));
+    };
+    add("microphone", Tr("Microphone"), d->microphoneDrop, &CallDevices::microphone, &State::microphones);
+    add("speaker", Tr("Speaker or headphones"), d->speakerDrop, &CallDevices::speaker, &State::speakers);
+    add("ringer", Tr("The ring and other sounds"), d->ringerDrop, &CallDevices::ringer, &State::speakers);
+    add("camera", Tr("Camera"), d->cameraDrop, &CallDevices::camera, &State::cameras);
+    auto row = MakeButtonRow("cc-set-device-buttons");
+    row->AddChild(MakeButton("cc-set-device-refresh", Tr("Look for devices again"), 200, [d]() { FillCallDevices(d); }));
+    parts.body->AddChild(row);
+    d->resets[kPageCallDevices] = [d]() {
+        d->settings->devices = CallDevices();
+        FillCallDevices(d);
+    };
+    AddNote(parts, "cc-set-device-note1",
+            Tr("The system's choice is whatever the computer uses by itself; it changes when headphones are "
+               "plugged in. A change here applies at once, in a call that is going on too."));
+    AddNote(parts, "cc-set-device-note2",
+            Tr("A device that is not connected stays chosen: the system's own is used until it is back. Try "
+               "what you chose on the Test page."));
+    return parts.page;
+}
+
+// ----- Test -----
+
+void ShowMicrophoneTest(State* d, const MicrophoneTest::Progress& p) {
+    if (!d->micTestStatus) return;
+    using Phase = MicrophoneTest::Phase;
+    const bool running = p.phase == Phase::Recording || p.phase == Phase::Playing;
+    d->micTestButton->SetText(running ? Tr("Stop") : Tr("Test the microphone"));
+    d->micLevel->SetValue(p.phase == Phase::Recording ? static_cast<double>(p.level) * 100.0 : 0.0);
+    std::string text;
+    switch (p.phase) {
+        case Phase::Idle:
+            text = Tr("Five seconds of what the microphone hears, played back to you.");
+            break;
+        case Phase::Recording:
+            text = Tr("Speak now\xE2\x80\xA6");
+            break;
+        case Phase::Playing:
+            text = Tr("Listen: this is what the microphone heard.");
+            break;
+        case Phase::Done:
+            text = p.loudest < MicrophoneTest::kSilence
+                       ? Tr("The microphone heard nothing. Is it switched off, or is another one the right one? "
+                            "Choose it under Devices.")
+                       : Tr("Did you hear yourself? Then the microphone and the speaker work. If not, choose "
+                            "another speaker under Devices.");
+            break;
+        case Phase::Failed:
+            if (p.noMicrophone)
+                text = p.error.empty() ? Tr("The microphone could not be opened.")
+                                       : TrF("The microphone could not be opened: {0}", p.error);
+            else
+                text = p.error.empty() ? Tr("The speaker could not be opened.")
+                                       : TrF("The speaker could not be opened: {0}", p.error);
+            break;
+    }
+    d->micTestStatus->SetText(text);
+    if (d->window) {
+        d->window->InvalidateLayout();
+        d->window->RequestRedraw();
+    }
+}
+
+void HideCamera(State* d) {
+    if (d->cameraPreview) d->cameraPreview->Stop();
+    if (d->cameraTile) {
+        d->cameraTile->ClearFrame();
+        d->cameraTile->SetVisible(false);
+    }
+    if (d->cameraTestButton) d->cameraTestButton->SetText(Tr("Show the camera's picture"));
+    if (d->window) {
+        d->window->InvalidateLayout();
+        d->window->RequestRedraw();
+    }
+}
+
+// Leaving the page, closing the window: no device stays open.
+void StopDeviceTests(State* d) {
+    if (d->microphoneTest && d->microphoneTest->IsRunning()) d->microphoneTest->Stop();
+    if (d->cameraPreview && d->cameraPreview->IsRunning()) {
+        HideCamera(d);
+        if (d->cameraTestStatus) d->cameraTestStatus->SetText("");
+    }
+}
+
+void ToggleMicrophoneTest(State* d) {
+    if (!d->microphoneTest) return;
+    if (d->microphoneTest->IsRunning()) {
+        d->microphoneTest->Stop();
+        return;
+    }
+    if (d->hooks->inCall && d->hooks->inCall()) {
+        d->micTestStatus->SetText(Tr("Not during a call: the microphone is the call's."));
+        if (d->window) d->window->RequestRedraw();
+        return;
+    }
+    if (d->hooks->mediaPermission && !d->hooks->mediaPermission(false, [d]() { ToggleMicrophoneTest(d); })) return;
+    MicrophoneTest::Progress first;
+    first.phase = MicrophoneTest::Phase::Recording;
+    ShowMicrophoneTest(d, first);
+    d->microphoneTest->Start(d->settings->devices.microphone.id, d->settings->devices.speaker.id);
+}
+
+void ToggleCamera(State* d) {
+    if (!d->cameraPreview) return;
+    if (d->cameraPreview->IsRunning()) {
+        HideCamera(d);
+        d->cameraTestStatus->SetText("");
+        return;
+    }
+    if (d->hooks->inCall && d->hooks->inCall()) {
+        d->cameraTestStatus->SetText(Tr("Not during a call: the camera is the call's."));
+        if (d->window) d->window->RequestRedraw();
+        return;
+    }
+    if (d->hooks->mediaPermission && !d->hooks->mediaPermission(true, [d]() { ToggleCamera(d); })) return;
+    // The tile takes pictures from any thread, and is there for as long as
+    // the preview runs (StopDeviceTests, and the order they are destroyed in).
+    UltraCanvasVideoTile* tile = d->cameraTile.get();
+    std::string error;
+    const bool started = d->cameraPreview->Start(d->settings->devices.camera.id,
+        [tile](const uint8_t* rgba, int width, int height) { tile->PushFrame(rgba, width, height); }, error);
+    if (!started) {
+        d->cameraTestStatus->SetText(error.empty() ? Tr("The camera could not be opened.")
+                                                   : TrF("The camera could not be opened: {0}", error));
+        if (d->window) d->window->RequestRedraw();
+        return;
+    }
+    d->cameraTile->SetVisible(true);
+    d->cameraTestButton->SetText(Tr("Hide the camera's picture"));
+    d->cameraTestStatus->SetText("");
+    if (d->window) {
+        d->window->InvalidateLayout();
+        d->window->RequestRedraw();
+    }
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildCallTestPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-call-test", Tr("Test"),
+                               Tr("Try the devices chosen under Devices before a call:"));
+    d->microphoneTest = std::make_unique<MicrophoneTest>([](std::function<void()> run) {
+        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(std::move(run));
+    });
+    d->microphoneTest->onProgress = [d](const MicrophoneTest::Progress& p) { ShowMicrophoneTest(d, p); };
+    d->cameraPreview = std::make_unique<CameraPreview>();
+
+    // ----- the microphone, and the speaker with it -----
+    auto micRow = MakeButtonRow("cc-set-test-mic-row");
+    d->micTestButton = MakeButton("cc-set-test-mic", Tr("Test the microphone"), 200, [d]() { ToggleMicrophoneTest(d); },
+                                  "mic");
+    micRow->AddChild(d->micTestButton);
+    // How loud the microphone is while it listens. A display, not a control.
+    d->micLevel = std::make_shared<UltraCanvasGaugeDiagramElement>("cc-set-test-mic-level", 0, 0, 220, 10);
+    d->micLevel->SetMode(GaugeMode::LinearBar);
+    d->micLevel->SetOrientation(GaugeOrientation::Horizontal);
+    d->micLevel->SetMinValue(0.0);
+    d->micLevel->SetMaxValue(100.0);
+    d->micLevel->SetValue(0.0);
+    d->micLevel->SetTitle("");
+    d->micLevel->SetUnit("");
+    d->micLevel->SetShowLabels(false);
+    d->micLevel->SetDisabled(true);
+    d->micLevel->size.width = CSSLayout::Dimension::Px(220);
+    d->micLevel->size.height = CSSLayout::Dimension::Px(10);
+    d->micLevel->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    OnLook(d->micLevel, [](UltraCanvasGaugeDiagramElement& g) {
+        g.SetGaugeColor(L().accent);
+        g.SetTrackColor(L().line);
+        g.SetBackgroundColor(L().panel);
+    });
+    micRow->AddChild(d->micLevel);
+    parts.body->AddChild(micRow);
+    d->micTestStatus = MakeText("cc-set-test-mic-status", "", kTextWidth, kTextFontSize, &Look::inkMuted);
+    parts.body->AddChild(d->micTestStatus);
+    ShowMicrophoneTest(d, MicrophoneTest::Progress());
+
+    // ----- the speaker alone -----
+    if (d->hooks->sounds) {
+        auto speakerRow = MakeButtonRow("cc-set-test-speaker-row");
+        speakerRow->SetMargin(8, 0, 0, 0);
+        speakerRow->AddChild(MakeButton("cc-set-test-speaker", Tr("Test the speaker"), 200, [d]() {
+            // The ring, once, on the device the other side's voice comes from.
+            d->hooks->sounds->Preview(SoundEvent::Ring, SoundChoice(), d->settings->devices.speaker.id);
+        }));
+        parts.body->AddChild(speakerRow);
+    }
+
+    // ----- the camera -----
+    auto cameraRow = MakeButtonRow("cc-set-test-camera-row");
+    cameraRow->SetMargin(8, 0, 0, 0);
+    d->cameraTestButton = MakeButton("cc-set-test-camera", Tr("Show the camera's picture"), 240,
+                                     [d]() { ToggleCamera(d); }, "video");
+    cameraRow->AddChild(d->cameraTestButton);
+    parts.body->AddChild(cameraRow);
+    d->cameraTile = std::make_shared<UltraCanvasVideoTile>("cc-set-test-camera-picture", 0, 0, 240, 180);
+    d->cameraTile->SetMirrored(true);       // as a call's self view
+    d->cameraTile->SetCaption(Tr("Starting camera\xE2\x80\xA6"));
+    d->cameraTile->size.width = CSSLayout::Dimension::Px(240);
+    d->cameraTile->size.height = CSSLayout::Dimension::Px(180);
+    d->cameraTile->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    d->cameraTile->SetVisible(false);
+    parts.body->AddChild(d->cameraTile);
+    d->cameraTestStatus = MakeText("cc-set-test-camera-status", "", kTextWidth, kTextFontSize, &Look::inkMuted);
+    parts.body->AddChild(d->cameraTestStatus);
+
+    AddNote(parts, "cc-set-test-note1",
+            Tr("The microphone's test records five seconds and plays them back on the speaker chosen for calls. "
+               "With loudspeakers, not headphones, keep quiet while it plays."));
+    AddNote(parts, "cc-set-test-note2",
+            Tr("During a call the microphone and the camera are the call's, and nothing is tried here."));
+    return parts.page;
+}
+
+// ----- Incoming calls -----
+
+std::shared_ptr<UltraCanvasContainer> BuildIncomingCallsPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-incoming", Tr("Incoming calls"),
+                               Tr("What ChatCube does when someone calls you, besides ringing:"));
+    d->callToFrontSwitch = MakeSwitch("cc-set-call-front", Tr("Bring ChatCube to the front"),
+                                      d->settings->callToFront, [d](bool on) {
+        d->settings->callToFront = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->callToFrontSwitch);
+    d->callNotifySwitch = MakeSwitch("cc-set-call-notify",
+                                     Tr("Show a notification on the desktop, with Accept and Decline"),
+                                     d->settings->callNotify, [d](bool on) {
+        d->settings->callNotify = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->callNotifySwitch);
+    d->resets[kPageIncoming] = [d]() {
+        d->settings->callToFront = true;
+        d->settings->callNotify = true;
+        d->callToFrontSwitch->SetChecked(true);
+        d->callNotifySwitch->SetChecked(true);
+    };
+    AddNote(parts, "cc-set-incoming-note1",
+            Tr("Some systems let no window come to the front by itself. ChatCube's button on the taskbar "
+               "flashes there, and the notification says who is calling."));
+    AddNote(parts, "cc-set-incoming-note2",
+            Tr("The notification shows only while ChatCube is not in front, and goes when the call is answered "
+               "or over. The ring is chosen on the Sounds page."));
+    return parts.page;
+}
+
+// ----- Sounds -----
+
+constexpr const char* kSoundChooseFile = "choose-file";
+
+// An event's dropdown: ChatCube's own sound, none, the file chosen (when
+// one is), and the way to choose one.
+void FillSoundDrop(State* d, size_t index) {
+    const SoundEvent event = kAllSoundEvents[index];
+    const SoundChoice& choice = d->settings->sounds.Get(event);
+    auto& drop = d->soundDrops[index];
+    drop->ClearItems();
+    drop->AddItem(Tr("ChatCube's sound"), "default");
+    drop->AddItem(Tr("No sound"), "none");
+    int selected = choice.kind == SoundChoice::Kind::Silent ? 1 : 0;
+    if (choice.kind == SoundChoice::Kind::File) {
+        // The file's name; its folder is in the tooltip.
+        drop->AddItem(PathToUtf8(PathFromUtf8(choice.file).filename()), choice.file);
+        selected = 2;
+    }
+    drop->AddItem(Tr("Choose a sound file\xE2\x80\xA6"), kSoundChooseFile);
+    drop->SetSelectedIndex(selected, false);
+    drop->SetTooltip(choice.kind == SoundChoice::Kind::File ? choice.file : std::string());
+}
+
+void ChooseSoundFile(State* d, size_t index) {
+    FileDialogOptions opts;
+    opts.SetTitle(Tr("Choose a sound file")).SetParentWindow(d->window.get());
+    UltraCanvasFileLoader::AddLoadTypes(opts, Tr("Sound files"), {MediaFormatCategory::Audio});
+    opts.AddFilter(Tr("All files"), std::vector<std::string>{"*"});
+    std::weak_ptr<State> weak = d->weak_from_this();
+    UltraCanvasFileLoader::OpenFileDialog(opts, [weak, index](DialogResult result, const std::string& path) {
+        auto state = weak.lock();
+        if (!state || state->closed) return;
+        State* d = state.get();
+        if (result == DialogResult::OK && !path.empty()) {
+            SoundChoice choice;
+            choice.kind = SoundChoice::Kind::File;
+            choice.file = path;
+            d->settings->sounds.Set(kAllSoundEvents[index], choice);
+            ApplyAndSave(d);
+        }
+        // Chosen, or given up: the dropdown says what is set.
+        FillSoundDrop(d, index);
+        if (d->window) d->window->RequestRedraw();
+    });
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildSoundsPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-sounds", Tr("Sounds"), Tr("What you hear, and when:"));
+    d->soundDrops.clear();
+    for (size_t index = 0; index < kAllSoundEvents.size(); ++index) {
+        const SoundEvent event = kAllSoundEvents[index];
+        const std::string key = SoundEventKey(event);
+        auto controls = std::make_shared<UltraCanvasContainer>("cc-set-sound-controls-" + key);
+        controls->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        controls->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+        auto drop = MakeDropdown("cc-set-sound-" + key, 200);
+        drop->onSelectionChanged = [d, index](int, const DropdownItem& item) {
+            if (item.value == kSoundChooseFile) {
+                ChooseSoundFile(d, index);
+                return;
+            }
+            d->settings->sounds.Set(kAllSoundEvents[index], SoundChoice::FromSetting(item.value));
+            ApplyAndSave(d);
+            d->soundDrops[index]->SetTooltip(item.value != "default" && item.value != "none" ? item.value
+                                                                                               : std::string());
+        };
+        d->soundDrops.push_back(drop);
+        controls->AddChild(drop);
+        if (d->hooks->sounds) {
+            controls->AddChild(MakeButton("cc-set-sound-play-" + key, Tr("Play"), 70, [d, event]() {
+                d->hooks->sounds->Preview(event, d->settings->sounds.Get(event));
+            }));
+        }
+        parts.body->AddChild(MakeFieldRow("cc-set-sound-row-" + key, SoundEventName(event), controls));
+        FillSoundDrop(d, index);
+    }
+    d->resets[kPageSounds] = [d]() {
+        d->settings->sounds = SoundChoices();
+        for (size_t index = 0; index < d->soundDrops.size(); ++index) FillSoundDrop(d, index);
+    };
+    AddNote(parts, "cc-set-sounds-note1",
+            Tr("The ring and the calling tone go on until the call is answered or over. A sound file that "
+               "cannot be played gives way to ChatCube's own sound."));
+    AddNote(parts, "cc-set-sounds-note2",
+            Tr("A message that came is heard while it is in another chat or ChatCube is not in front - never "
+               "during a call, and never for a muted chat. The sounds play on the device chosen for them on the "
+               "Devices page."));
     return parts.page;
 }
 
@@ -1468,6 +1942,28 @@ std::function<void(const std::string&)> AfterDeviceAction(State* d, std::functio
     };
 }
 
+// The same for what the owner confirms by a link e-mailed to them. The relay
+// answers once its mail server took the e-mail, which may take a while: the
+// line under the list says so meanwhile. `notSent`: what to say when no e-mail
+// went out, and so no link comes.
+UltraIMResultCallback AfterMailedLink(State* d, const std::string& notSent, std::function<void()> then) {
+    if (d->logoutHow) {
+        d->logoutHow->SetText(Tr("Sending\xE2\x80\xA6"));
+        d->logoutHow->SetVisible(true);
+        if (d->window) d->window->RequestRedraw();
+    }
+    return [after = AfterDeviceAction(d, std::move(then)), notSent](const UltraIMResult& r) {
+        after(r ? std::string() : r.code == UltraIMResultCode::PluginError ? notSent : r.message);
+    };
+}
+
+// And for what an authenticator's code confirms at once.
+UltraIMResultCallback AfterLogoutCode(State* d, std::function<void()> then) {
+    return [after = AfterDeviceAction(d, std::move(then))](const UltraIMResult& r) {
+        after(r ? std::string() : r.message);
+    };
+}
+
 // A question with a heading, answered yes or no.
 void AskDevice(State* d, const std::string& heading, const std::string& message, std::function<void(bool)> answer) {
     AlertOptions ask;
@@ -1567,7 +2063,7 @@ void LogOutDevice(State* d, const DeviceRow& device, const UltraIMDeviceSafety& 
             if (!yes) return;
             TypeForDevice(d, Tr("The 6-digit code your authenticator shows for \"ChatCube logout\":"), std::string(), 12,
                           [d, id, name](const std::string& code) {
-                d->hooks->logOutDevice(id, code, AfterDeviceAction(d, [d, name]() {
+                d->hooks->logOutDevice(id, code, AfterLogoutCode(d, [d, name]() {
                     UltraCanvasAlert::Info(TrF("\"{0}\" is logged out.", name), DeviceTitle(), nullptr,
                                            d->window.get());
                 }));
@@ -1583,9 +2079,15 @@ void LogOutDevice(State* d, const DeviceRow& device, const UltraIMDeviceSafety& 
                   : Tr("Do this when the device is lost or stolen. It is let in no more and is sent nothing, until "
                        "your main device lets it back in or removes it. You confirm it by a link that is e-mailed "
                        "to you - nothing is logged out before."),
-              [d, id, name, address](bool yes) {
+              [d, id, name, address, isMain = device.isMain](bool yes) {
         if (!yes) return;
-        d->hooks->logOutDevice(id, std::string(), AfterDeviceAction(d, [d, name, address]() {
+        // (Removing, on the main device, needs no e-mail - unless the main device is the one that is gone.)
+        const std::string notSent =
+            isMain ? TrF("The e-mail with the link could not be sent, so \"{0}\" is not logged out. Try again later.",
+                         name)
+                   : TrF("The e-mail with the link could not be sent, so \"{0}\" is not logged out. Try again later, "
+                         "or remove the device on your main device.", name);
+        d->hooks->logOutDevice(id, std::string(), AfterMailedLink(d, notSent, [d, name, address]() {
             UltraCanvasAlert::Info(
                 address.empty() ? TrF("A link was e-mailed to you. Open it and confirm there: \"{0}\" is logged out "
                                       "at once then.", name)
@@ -1713,15 +2215,16 @@ void OpenDeviceMenu(State* d, const DeviceRow& device, const UltraIMDeviceSafety
                 if (safety.logOutByCode) {
                     TypeForDevice(d, Tr("The 6-digit code your authenticator shows for \"ChatCube logout\":"),
                                   std::string(), 12, [d](const std::string& code) {
-                        d->hooks->askBackIn(code, AfterDeviceAction(d, [d]() {
+                        d->hooks->askBackIn(code, AfterLogoutCode(d, [d]() {
                             UltraCanvasAlert::Info(Tr("This device is let back in, and connects by itself."),
                                                    DeviceTitle(), nullptr, d->window.get());
                         }));
                     });
                     return;
                 }
-                const std::string address = safety.logOutAddress;
-                d->hooks->askBackIn(std::string(), AfterDeviceAction(d, [d, address]() {
+                const std::string notSent = Tr("The e-mail with the link could not be sent, so this device is still "
+                                               "logged out. Try again later.");
+                d->hooks->askBackIn(std::string(), AfterMailedLink(d, notSent, [d]() {
                     UltraCanvasAlert::Info(
                         Tr("A link was e-mailed to your ChatCube ID's address. Open it and confirm there: this "
                            "device is let back in then, and connects by itself."),
@@ -2175,6 +2678,183 @@ std::shared_ptr<UltraCanvasContainer> BuildDevicesPage(State* d) {
     return parts.page;
 }
 
+// ===== NETWORKS > CLOUD STORAGE =====
+// The ULTRA OS Cloud, which files larger than the relay takes go through
+// (ChatCubeCloud.h). The page shows what ChatCube heard last and asks again
+// each time it is opened.
+
+void FillCloud(State* d);
+void ApplyNarrow(State* d);
+
+// The answer of a question asked from the page: the page may be gone.
+CloudStorage::Answer CloudAnswer(State* d) {
+    std::weak_ptr<State> weak = d->weak_from_this();
+    return [weak](const std::string& error) {
+        const auto state = weak.lock();
+        if (!state || state->closed) return;
+        state->cloudProblem = error;
+        FillCloud(state.get());
+    };
+}
+
+void FillCloud(State* d) {
+    const std::shared_ptr<CloudStorage>& cloud = d->hooks->cloud;
+    if (!d->cloudBox || !cloud) return;
+    d->cloudBox->ClearChildren();
+    const CloudStorage::Info info = cloud->GetInfo();
+    const bool waiting = cloud->IsSigningIn();
+    const auto line = [d](const char* id, const std::string& text) {
+        d->cloudBox->AddChild(MakeText(std::string("cc-set-cloud-") + id, text, kTextWidth - 26, kTextFontSize,
+                                       &Look::inkMuted));
+    };
+    // "5 GB" as the store writes it: units of 1024.
+    const auto size = [](int64_t bytes) { return UltraLocalisation::FormatFileSize(static_cast<uint64_t>(bytes)); };
+    auto name = MakeLabel("cc-set-cloud-name", "ULTRA OS Cloud", 11.0f);
+    name->SetFontWeight(FontWeight::Bold);
+    d->cloudBox->AddChild(name);
+    if (waiting) line("state", Tr("Waiting for the sign-in in your browser\xE2\x80\xA6"));
+    else if (!info.signedIn) line("state", Tr("Not signed in."));
+    else line("state", TrF("Signed in as {0}.", info.account));
+    if (info.signedIn && !waiting) {
+        if (info.usedBytes >= 0) {
+            std::string used = info.limitBytes >= 0
+                                   ? TrF("{0} of {1} used.", size(info.usedBytes), size(info.limitBytes))
+                                   : TrF("{0} used.", size(info.usedBytes));
+            if (info.ownFiles > 0)
+                used += " " + TrF("By ChatCube: {0} in {1}.", size(info.ownBytes),
+                                  TrN("{n} file", "{n} files", info.ownFiles));
+            line("used", used);
+            line("largest", info.largestFile > 0
+                                ? TrF("ChatCube can send files up to {0} through it.", size(info.largestFile))
+                                : Tr("It does not take files over 64 MB for ChatCube: that comes with a storage plan."));
+        }
+    }
+    if (!d->cloudProblem.empty() && !waiting) {
+        auto problem = MakeText("cc-set-cloud-problem", d->cloudProblem, kTextWidth - 26);
+        d->cloudBox->AddChild(problem);
+    }
+    auto row = MakeButtonRow("cc-set-cloud-row");
+    row->size.width = CSSLayout::Dimension::Px(kTextWidth - 26);
+    if (waiting) {
+        row->AddChild(MakeButton("cc-set-cloud-cancel", Tr("Cancel"), 110, [cloud]() { cloud->CancelSignIn(); }));
+    } else {
+        if (!info.signedIn || info.signInAgain) {
+            row->AddChild(MakeButton("cc-set-cloud-sign-in", Tr("Sign in"), 130, [d, cloud]() {
+                d->cloudProblem.clear();
+                cloud->SignIn([](const std::string& url) { OpenURL(url); }, CloudAnswer(d));
+                FillCloud(d);
+            }, "sign-in"));
+        }
+        if (info.signedIn && info.moreUrl.rfind("http", 0) == 0) {
+            row->AddChild(MakeButton("cc-set-cloud-more", Tr("Get more storage"), 160,
+                                     [url = info.moreUrl]() { OpenURL(url); }));
+        }
+        if (info.signedIn) {
+            row->AddChild(MakeButton("cc-set-cloud-sign-out", Tr("Sign out"), 110, [d, cloud]() {
+                UltraCanvasAlert::Confirm(
+                    Tr("Sign out of your ULTRA OS Cloud? What ChatCube stored there stays, and can still be fetched; "
+                       "files over 64 MB are not sent any more."),
+                    Tr("ChatCube - Sign out"),
+                    [weak = d->weak_from_this(), cloud](bool yes) {
+                        const auto state = weak.lock();
+                        if (yes && state && !state->closed) cloud->SignOut(CloudAnswer(state.get()));
+                    },
+                    d->window.get());
+            }));
+        }
+    }
+    d->cloudBox->AddChild(row);
+    if (d->window) {
+        ApplyNarrow(d);         // the new texts fit the room there is
+        d->window->RequestRedraw();
+    }
+}
+
+void RefreshCloud(State* d) {
+    d->cloudProblem.clear();
+    FillCloud(d);
+    if (d->hooks->cloud && d->hooks->cloud->GetInfo().signedIn) d->hooks->cloud->Refresh(CloudAnswer(d));
+}
+
+constexpr int kCloudKeepDays[] = {0, 30, 90, 180, 365};
+
+std::string CloudKeepName(int days) {
+    switch (days) {
+        case 30:  return Tr("After 30 days");
+        case 90:  return Tr("After 90 days");
+        case 180: return Tr("After half a year");
+        case 365: return Tr("After a year");
+        default:  return Tr("Never by itself");
+    }
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildCloudPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-cloud", Tr("Cloud storage"),
+                               Tr("ChatCube sends files up to 64 MB by itself. Larger ones go through your ULTRA OS "
+                                  "Cloud:"));
+    d->cloudBox = std::make_shared<UltraCanvasContainer>("cc-set-cloud");
+    d->cloudBox->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    d->cloudBox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    d->cloudBox->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    OnLook(d->cloudBox, [](UltraCanvasContainer& c) {
+        c.SetBackgroundColor(L().panel);
+        c.SetBorders(1.0f, L().line, 8.0f);
+    });
+    d->cloudBox->SetPadding(8, 12, 8, 12);
+    parts.body->AddChild(d->cloudBox);
+
+    d->cloudSwitch = MakeSwitch("cc-set-cloud-switch", Tr("Send files over 64 MB through it"), d->settings->cloudFiles,
+                                [d](bool on) {
+        d->settings->cloudFiles = on;
+        ApplyAndSave(d);
+    });
+    d->cloudSwitch->SetMargin(6, 0, 0, 0);
+    parts.body->AddChild(d->cloudSwitch);
+
+    auto row = std::make_shared<UltraCanvasContainer>("cc-set-cloud-keep");
+    row->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    row->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    row->size.width = CSSLayout::Dimension::Px(kTextWidth);
+    auto words = MakeText("cc-set-cloud-keep-text", Tr("Delete the files ChatCube stored there:"), 250);
+    row->AddChild(words);
+    d->cloudKeepDrop = std::make_shared<UltraCanvasDropdown>("cc-set-cloud-keep-drop", 0, 0, 180, kControlHeight);
+    d->cloudKeepDrop->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    OnLook(d->cloudKeepDrop, [](UltraCanvasDropdown& dd) {
+        DropdownStyle st = DropdownStyle::FromTheme(UltraCanvasTheme::Current(), dd.GetStyle());
+        st.fontSize = kTextFontSize;
+        st.cornerRadius = 6.0f;
+        dd.SetStyle(st);
+    });
+    int selected = 0, n = 0;
+    for (int days : kCloudKeepDays) {
+        d->cloudKeepDrop->AddItem(CloudKeepName(days), std::to_string(days));
+        if (d->settings->cloudDeleteAfterDays >= days) selected = n;
+        ++n;
+    }
+    d->cloudKeepDrop->SetSelectedIndex(selected, false);
+    d->cloudKeepDrop->onSelectionChanged = [d](int index, const DropdownItem&) {
+        if (index < 0 || index >= static_cast<int>(std::size(kCloudKeepDays))) return;
+        d->settings->cloudDeleteAfterDays = kCloudKeepDays[index];
+        ApplyAndSave(d);
+    };
+    row->AddChild(d->cloudKeepDrop);
+    parts.body->AddChild(row);
+    d->resets[kPageCloud] = [d]() {
+        d->settings->cloudFiles = true;
+        d->settings->cloudDeleteAfterDays = 0;
+        d->cloudSwitch->SetChecked(true);
+        d->cloudKeepDrop->SetSelectedIndex(0, false);
+    };
+
+    AddNote(parts, "cc-set-cloud-note1",
+            Tr("A file is encrypted on this computer before it leaves, and its key goes to the chat alone: neither "
+               "the storage nor ULTRA OS can open it or see its name."));
+    AddNote(parts, "cc-set-cloud-note2",
+            Tr("Whoever receives a file needs no account. The file stays in your storage, and counts there, until "
+               "you delete its message for everyone or its time is over; then it can no longer be fetched."));
+    return parts.page;
+}
+
 // ===== NETWORKS > RELAY =====
 
 std::shared_ptr<UltraCanvasContainer> BuildRelayPage(State* d) {
@@ -2322,6 +3002,9 @@ std::shared_ptr<UltraCanvasContainer> BuildStartPage() {
                "and the magnification glass for a screenshot's area."));
     AddNote(parts, "cc-set-start-note2",
             Tr("Messages - the key that sends, and whether typing is shown, to the other side and to you."));
+    AddNote(parts, "cc-set-start-note-calls",
+            Tr("Calls and sounds - the microphone, the speaker and the camera of a call, and what you hear when "
+               "someone calls or writes."));
     AddNote(parts, "cc-set-start-note-handling",
             Tr("Handling - whether a picture is sent as a smaller, optimized copy or as the original file, "
                "and which videos are fetched to show their preview picture."));
@@ -2378,11 +3061,22 @@ void ShowPage(State* d, const std::string& nodeId) {
     d->shownPage = nodeId;
     for (auto& [id, page] : d->pages) page->SetVisible(id == nodeId);
     if (nodeId == kPageAccounts) FillAccounts(d);     // where each network stands now
+    if (nodeId == kPageCloud) RefreshCloud(d);        // how full it is now
     if (nodeId == kPageStartup) FillStartup(d);       // what the startup list says now
     if (nodeId == kPageLastSeen) FillLastSeen(d);     // what the relay says now
     if (nodeId == kPageBlocked) FillBlocked(d);       // who is blocked now
     if (nodeId == kPageDevices) FillDevices(d);       // the ID's devices now
     if (nodeId == kPageTranslation) FillLanguages(d); // the languages here now
+    if (nodeId == kPageCallDevices) FillCallDevices(d);   // the devices there are now
+    if (nodeId != kPageCallTest) StopDeviceTests(d);      // no device open behind another page
+    // The sound of a message that came is set on two pages: each shows what the other set.
+    if (nodeId == kPageAlerts && d->alertSoundSwitch) {
+        d->syncing = true;
+        d->alertSoundSwitch->SetChecked(d->settings->AlertSound());
+        d->syncing = false;
+    }
+    if (nodeId == kPageSounds)
+        for (size_t index = 0; index < d->soundDrops.size(); ++index) FillSoundDrop(d, index);
     UpdateRestoreButton(d);
     ApplyNarrow(d);
     if (d->window) d->window->RequestRedraw();
@@ -2498,6 +3192,12 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, kPageMessages, kPageLastSeen, Tr("Last online"));
     AddTreeNode(d, kPageMessages, kPageAlerts, Tr("New messages"));
     AddTreeNode(d, kPageMessages, kPageBlocked, Tr("Blocked people"));
+    AddTreeNode(d, "settings", kPageCalls, Tr("Calls and sounds"));
+    AddTreeNode(d, kPageCalls, kPageCallDevices, Tr("Devices"));
+    AddTreeNode(d, kPageCalls, kPageCallTest, Tr("Test"));
+    // A phone has one window, in front already, and its own notifications.
+    if (!kPhone) AddTreeNode(d, kPageCalls, kPageIncoming, Tr("Incoming calls"));
+    AddTreeNode(d, kPageCalls, kPageSounds, Tr("Sounds"));
     AddTreeNode(d, "settings", kPageHandling, Tr("Handling"));
     AddTreeNode(d, kPageHandling, kPageTransfer, Tr("Transfer images"));
     AddTreeNode(d, kPageHandling, kPageVideoPreviews, Tr("Video previews"));
@@ -2509,6 +3209,8 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddTreeNode(d, kPageNetworks, kPageLocal, Tr("Local network"));
     AddTreeNode(d, kPageNetworks, kPageProxy, Tr("Proxy"));
     AddTreeNode(d, kPageNetworks, kPageRelay, Tr("Relay"));
+    const bool hasCloud = d->hooks->cloud && d->hooks->cloud->GetInfo().canSignIn;
+    if (hasCloud) AddTreeNode(d, kPageNetworks, kPageCloud, Tr("Cloud storage"));
     AddTreeNode(d, "settings", kPageExtras, Tr("Extras"));
     AddTreeNode(d, kPageExtras, kPageDataFolder, Tr("Data folder"));
     AddTreeNode(d, kPageExtras, kPageAbout, Tr("About"));
@@ -2533,6 +3235,10 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageLastSeen, BuildLastSeenPage(d));
     AddPage(d, kPageAlerts, BuildAlertsPage(d));
     AddPage(d, kPageBlocked, BuildBlockedPage(d));
+    AddPage(d, kPageCallDevices, BuildCallDevicesPage(d));
+    AddPage(d, kPageCallTest, BuildCallTestPage(d));
+    AddPage(d, kPageIncoming, BuildIncomingCallsPage(d));
+    AddPage(d, kPageSounds, BuildSoundsPage(d));
     AddPage(d, kPageTransfer, BuildTransferPage(d));
     AddPage(d, kPageVideoPreviews, BuildVideoPreviewsPage(d));
     AddPage(d, kPageCopyMessages, BuildCopyMessagesPage(d));
@@ -2542,6 +3248,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageLocal, BuildLocalNetworkPage(d));
     AddPage(d, kPageProxy, MakeProxySettingsPage("cc-set-proxy", d->window.get()));
     AddPage(d, kPageRelay, BuildRelayPage(d));
+    if (hasCloud) AddPage(d, kPageCloud, BuildCloudPage(d));
     AddPage(d, kPageDataFolder, BuildDataFolderPage(d));
     AddPage(d, kPageAbout, BuildAboutPage(d));
     AddPage(d, kPageStart, BuildStartPage());
@@ -2608,7 +3315,10 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
         }
         return false;
     });
-    d->window->onWindowClosed = [d]() { d->closed = true; };
+    d->window->onWindowClosed = [d]() {
+        d->closed = true;
+        StopDeviceTests(d);         // the microphone and the camera are let go
+    };
     d->window->Show();
 }
 
@@ -2623,10 +3333,18 @@ ChatCubeSettingsWindow::~ChatCubeSettingsWindow() {
     Close();
 }
 
-void ChatCubeSettingsWindow::Show(UltraCanvasWindowBase* parent) {
+void ChatCubeSettingsWindow::Show(UltraCanvasWindowBase* parent, const std::string& page) {
+    // The page's place in the list, which opens the page.
+    const auto showPage = [&page](State* d) {
+        TreeNode* node = page.empty() ? nullptr : d->tree->FindNode(page);
+        if (!node) return;
+        if (TreeNode* section = node->parent) d->tree->ExpandNode(section);
+        d->tree->SelectNode(node);
+    };
     // Raise the open one instead of opening a second.
     if (state_ && state_->window && !state_->closed) {
         state_->window->Show();
+        showPage(state_.get());
         return;
     }
     auto state = std::make_shared<State>();
@@ -2637,6 +3355,7 @@ void ChatCubeSettingsWindow::Show(UltraCanvasWindowBase* parent) {
     BuildWindow(state.get(), parent);
     if (!state->window) return;
     state_ = std::move(state);      // keeps the widgets alive, the last closed one's going now
+    showPage(state_.get());
 }
 
 void ChatCubeSettingsWindow::Close() {

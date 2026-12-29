@@ -12,8 +12,8 @@
 
 The component documentation with explained, compiled C++ examples:
 
-- [UltraCanvasCoordinateSystemGuide](../../UltraCanvas/UltraCanvasCoordinateSystemGuide.md)
 - [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
+- [UltraCanvasCoordinateSystemGuide](../../UltraCanvas/UltraCanvasCoordinateSystemGuide.md)
 - [UltraCanvasMenuExamples](../../UltraCanvas/UltraCanvasMenuExamples.md)
 - [UltraCanvasFlowChartExamples](../../UltraCanvas/UltraCanvasFlowChartExamples.md)
 - [UltraCanvasCDRExamples](../../UltraCanvas/UltraCanvasCDRExamples.md)
@@ -173,6 +173,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetParentContainer` | `UltraCanvasContainer* GetParentContainer() const` |  |
 | `GetWindow` | `UltraCanvasWindowBase* GetWindow() const` |  |
 | `GetRenderContext` | `IRenderContext* GetRenderContext() const` |  |
+| `HasTakenWheelSteps` | `bool HasTakenWheelSteps() const` |  |
 | `CanScrollByTouch` | `virtual bool CanScrollByTouch(int dx, int dy) const` | A scroll view answers both of these. `dx`, `dy` are the finger's movement on the screen, in logical pixels: dy < 0 is a finger moving up, which pulls the content up and shows what is below. CanScrollByTouch: whether the content can still move that way (a list at its top cannot follow a finger moving down - an outer … |
 | `GetRootContainer` | `UltraCanvasContainer* GetRootContainer()` |  |
 | `IsDescendantOf` | `bool IsDescendantOf(const UltraCanvasContainer* container) const` |  |
@@ -198,6 +199,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `ArrangeOwnBox` | `void ArrangeOwnBox(const Rect2Df& newFinalRect)` | Arrange() for an element that places its children itself: takes the box and redraws what it covered, but runs no layout of the children. |
 | `OnEvent` | `virtual bool OnEvent(const UCEvent& event)` |  |
 | `OnEventFilter` | `virtual bool OnEventFilter(const UCEvent& event)` |  |
+| `OnWheelTravel` | `virtual bool OnWheelTravel(const UCEvent& event)` | An override that counts part of what it does in steps (Ctrl+wheel changes a font size) keeps an UltraCanvasWheelSteps for that and still answers true. A window event filter for MouseWheel sees both: the travel as it comes (wheelNotches not 0), then the whole steps (wheelNotches 0) - one that counts steps acts on the … |
+| `NoteWheelStepsTaken` | `void NoteWheelStepsTaken()` | Set by the application once the element has taken a whole-step wheel event made from measured travel: from then on the elements around it are not offered the travel in between, so a chart that zooms by the notch does not have its page scroll under it. |
 | `ScrollByTouch` | `virtual bool ScrollByTouch(int dx, int dy)` |  |
 | `EndScrollByTouch` | `virtual bool EndScrollByTouch(float vx, float vy)` | The finger that scrolled this element let go, moving at (vx, vy) points per second - 0, 0 when it had come to rest, or when a second finger ended the drag. True: the element settles by itself (a page that turns or springs back) and is not flung on. |
 | `ClaimsTouchDrag` | `virtual bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const` | An element that uses a finger's drag itself - a slider's thumb, a drawing surface, a scrollbar - keeps a drag that started on it at `pressInWindow` (window coordinates) and set off in the direction (dx, dy): it is never taken for scrolling. Asked of the element under the finger and of each one around it, up to the … |

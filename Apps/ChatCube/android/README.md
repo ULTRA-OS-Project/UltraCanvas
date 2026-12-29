@@ -24,6 +24,7 @@ back key).
 | Matrix end-to-end encryption | yes, with cargo | no: vodozemac has no Android cross-build yet (`ULTRAIM_MATRIX_E2EE` is off); encrypted rooms say they cannot be read |
 | Video calls | VP8 through FFmpeg | sound only: FFmpeg is not in the Android sysroot |
 | Finding people on the local network | the mDNS plug-in | not yet: it is an UltraNet module, and none is loaded on Android |
+| Files over 64 MB (the ULTRA OS Cloud) | sent and fetched | fetched; sending them is not yet: the sign-in in the browser is to come |
 | One copy at a time | `UltraCanvasSingleInstance` | the activity's `singleTask` launch mode |
 | Microphone, camera | the system asks by itself | asked for at the first recording or call (`HaveMediaPermission`) |
 | Layout | side by side, one column on a narrow window | one column (the compact layout, below 640 logical px wide), with the phone's pages and sheets |
@@ -62,7 +63,9 @@ adb install ChatCube-x86_64.apk
 
 `arm64-v8a` in place of `x86_64` for a phone. CI does all of this on
 `main` and uploads `ChatCube-arm64-v8a` and `ChatCube-x86_64`
-(debug-signed APKs); a pull request labelled `ci:emulator` builds
+(signed with the project's key, so they install over each other); each GitHub
+release carries the phone's as `ChatCube-Android-arm64.apk`
+(`UltraCanvas/OS/Android/packaging/README.md`, *Signing*). A pull request labelled `ci:emulator` builds
 `ChatCube-x86_64` and runs it on the emulator.
 
 ## Tried on the emulator
@@ -126,7 +129,20 @@ artifact.
 
 ## Known gaps
 
-- Messages arrive only while ChatCube is in the foreground: there is no
-  background service or push notification yet.
+- Messages and calls arrive only while ChatCube is in the foreground: there
+  is no background service or push notification yet. Someone calling rings
+  (ChatCube's own ring, Settings > Calls and sounds > Sounds) and shows the
+  call's bar, in front of any other ChatCube window, while ChatCube is open.
+  A call that wakes the phone and shows over the lock screen, as WhatsApp's
+  or Telegram's does, needs three things ChatCube does not have: the relay
+  sending a push message for a call (Firebase Cloud Messaging, with a
+  Firebase project of ULTRA OS's), a foreground service that receives it
+  while ChatCube is not running, and a notification with a full-screen
+  intent (`USE_FULL_SCREEN_INTENT`, `POST_NOTIFICATIONS`) from the
+  framework's activity.
+- Settings > Calls and sounds > Devices lists what the sound layer names on
+  Android - usually the system's choice alone: the earpiece, the
+  loudspeaker and a headset are the system's to switch between, and
+  ChatCube has no button for that yet.
 - Not run on a phone yet, only on the emulator; calls, voice and video
   notes, pictures and files have not been tried on either.

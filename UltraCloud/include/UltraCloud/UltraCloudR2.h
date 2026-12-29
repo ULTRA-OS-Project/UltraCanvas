@@ -113,21 +113,21 @@ private:
     // Signs and sends.
     Result Ask(const Account& account, const Credentials& credentials, const std::string& key,
                const Params& params, UltraNetHttpRequest request, UltraNetResponse& response,
-               const std::string& what, const std::string& payloadHash = std::string()) const;
+               const LocalisedText& what, const std::string& payloadHash = std::string()) const;
     // What is there under `prefix`, a page at a time; with `folders` the keys
     // below the next "/" as one folder each.
     Result ListPage(const Account& account, const Credentials& credentials,
                     const std::string& prefix, bool folders, std::string next, int most,
-                    Page& out, const std::string& what) const;
+                    Page& out, const LocalisedText& what) const;
     Result ListAll(const Account& account, const Credentials& credentials,
-                   const std::string& prefix, std::vector<Object>& out, const std::string& what) const;
+                   const std::string& prefix, std::vector<Object>& out, const LocalisedText& what) const;
     Result DeleteKey(const Account& account, const Credentials& credentials,
-                     const std::string& key, const std::string& what) const;
+                     const std::string& key, const LocalisedText& what) const;
     Result Copy(const Account& account, const Credentials& credentials, const Object& from,
-                const std::string& to, const std::string& what) const;
+                const std::string& to, const LocalisedText& what) const;
     Result InParts(const Account& account, const Credentials& credentials, const std::string& key,
                    int64_t total, int64_t partSize, const UltraNetHttpRequest& create,
-                   const FillPart& fill, const std::string& what) const;
+                   const FillPart& fill, const LocalisedText& what) const;
 
     int64_t singleUploadLimit_ = 100ll * 1024 * 1024;
     int64_t partSize_          = 64ll * 1024 * 1024;

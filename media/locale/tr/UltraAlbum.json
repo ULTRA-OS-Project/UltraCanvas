@@ -19,6 +19,7 @@
   "Choose more": "Daha fazla seç",
   "Choose photos": "Fotoğraf seç",
   "Days": "Günler",
+  "Favourite": "Favori",
   "No access to your photos": "Fotoğraflarınıza erişim yok",
   "No photos here": "Burada fotoğraf yok",
   "No photos yet": "Henüz fotoğraf yok",
@@ -27,10 +28,16 @@
   "Reading your photos": "Fotoğraflarınız okunuyor",
   "See your photos here": "Fotoğraflarınızı burada görün",
   "Select": "Seç",
+  "Select at most 1 photo at a time.": {
+    "one": "Bir seferde en fazla {n} fotoğraf seçin.",
+    "other": "Bir seferde en fazla {n} fotoğraf seçin."
+  },
+  "That did not work for the selected photos.": "Seçilen fotoğraflarda bu yapılamadı.",
   "The photos and videos you take appear here.": "Çektiğiniz fotoğraf ve videolar burada görünür.",
   "This photo cannot be opened. Its file may be gone.": "Bu fotoğraf açılamıyor. Dosyası artık olmayabilir.",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum bu cihazdaki fotoğrafları henüz okuyamıyor.",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum'un bu cihazdaki fotoğraf ve videoları okumasına izin verilmedi, bu yüzden gösterilecek bir şey yok.",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum bu cihazdaki fotoğraf ve videoları gösterir. Hepsi cihazda kalır: hiçbir şey yüklenmez.",
+  "Unfavourite": "Favoriden çıkar",
   "You have not chosen any photos for UltraAlbum.": "UltraAlbum için hiç fotoğraf seçmediniz."
 }

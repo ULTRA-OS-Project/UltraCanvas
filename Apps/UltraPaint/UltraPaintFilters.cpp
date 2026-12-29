@@ -1,11 +1,12 @@
 // Apps/UltraPaint/UltraPaintFilters.cpp
 // The filter catalogue (PixelFX operations with parameters) and the
 // parameter dialog with live preview.
+// Version: 1.2.0 - the parameter dialog: Enter is OK, Escape is Cancel
 // Version: 1.1.0 - the menu texts, dialog titles and parameter captions in the person's language
 // Version: 1.0.1 - Auto contrast counts with UltraCanvasHistogramModel and leaves transparent
 //                  pixels out of the stretch
 // Version: 1.0.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraPaintFilters.h"
@@ -602,14 +603,16 @@ void UltraPaintFilterDialog::BuildLayout(const PaintFilter& filter) {
 
     okButton = std::make_shared<UltraCanvasButton>("upf-ok", 0, 0, 80, 30, Tr("OK"));
     okButton->SetStyle(ButtonStyles::PrimaryStyle());
-    okButton->onClick = [this]() {
+    const auto accept = [this]() {
         accepted = true;
         if (onAccept) onAccept(values);
         Close();
     };
+    okButton->onClick = accept;
     UltraPaintDialogParts::SizeButtonToText(okButton);
     row->AddChild(okButton);
     AddChild(row);
+    UltraPaintDialogParts::AnswerKeys(this, accept);
 }
 
 void UltraPaintFilterDialog::ResetValues() {

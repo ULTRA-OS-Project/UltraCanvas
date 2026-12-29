@@ -1,10 +1,12 @@
 // Plugins/Charts/UltraCanvasPieChart.cpp
 // Comprehensive pie / donut / 3D chart element for UltraCanvas
+// Version: 1.0.3 - a centre number a little too wide for the hole is drawn smaller
 // Version: 1.0.2 - a centre caption too wide for the hole is left out, the number stays
 // Version: 1.0.1
-// Last Modified: 2026-09-06
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "Plugins/Charts/UltraCanvasPieChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
 #include "../../libspecific/Cairo/RenderContextCairo.h"
 
@@ -445,20 +447,13 @@ namespace UltraCanvas {
 
     std::string UltraCanvasPieChartElement::FormatPercent(double pct) const {
         if (percentFormatter) return percentFormatter(pct);
-        char buf[32];
-        std::snprintf(buf, sizeof(buf), "%.1f%%", pct * 100.0);
-        return std::string(buf);
+        return ChartNumber(pct * 100.0, 1) + "%";
     }
 
     std::string UltraCanvasPieChartElement::FormatValue(double v) const {
         if (valueFormatter) return valueFormatter(v);
-        char buf[32];
-        if (std::floor(v) == v && std::fabs(v) < 1e12) {
-            std::snprintf(buf, sizeof(buf), "%.0f", v);
-        } else {
-            std::snprintf(buf, sizeof(buf), "%g", v);
-        }
-        return std::string(buf);
+        if (std::floor(v) == v && std::fabs(v) < 1e12) return ChartNumber(v, 0);
+        return ChartNumberShort(v);
     }
 
     std::string UltraCanvasPieChartElement::BuildLabelText(const Slice& s) const {
@@ -568,9 +563,22 @@ namespace UltraCanvas {
         Size2Di capSize = centerKpiCaption.empty() ? Size2Di{0, 0}
                         : ctx->GetTextLineDimensions(centerKpiCaption);
 
+        const double room = holeRadius * 1.8f;
+        // A number a little too wide is drawn smaller: the font a system has
+        // in place of the one asked for may be wider (DejaVu Sans for Arial,
+        // by a fifth), and the ring would be empty. Not by more than a
+        // quarter - then it is left out, as it could no longer be read.
+        float kpiFontSize = centerFontSize;
+        for (int i = 0; i < 3 && kpiSize.width > room; ++i) {
+            kpiFontSize *= static_cast<float>(room / kpiSize.width) * (i == 0 ? 1.0f : 0.98f);
+            if (kpiFontSize < centerFontSize * 0.75f) break;
+            ctx->SetFontSize(kpiFontSize);
+            ctx->SetFontWeight(centerFontWeight);
+            kpiSize = ctx->GetTextLineDimensions(centerKpiText);
+        }
+
         // A caption too wide for the hole is left out - a word another language
         // writes longer must not take the number with it.
-        const double room = holeRadius * 1.8f;
         const bool showCaption = !centerKpiCaption.empty() && capSize.width <= room;
         if (!showCaption) capSize = Size2Di{0, 0};
 
@@ -580,12 +588,14 @@ namespace UltraCanvas {
 
         if (kpiSize.width <= room) {
             if (showCaption) {
+                ctx->SetFontSize(captionFontSize);
+                ctx->SetFontWeight(FontWeight::Normal);
                 ctx->DrawText(centerKpiCaption,
                               Point2Dd(cachedCenter.x - capSize.width / 2.0, top));
                 top += capSize.height + gap;
             }
             if (!centerKpiText.empty()) {
-                ctx->SetFontSize(centerFontSize);
+                ctx->SetFontSize(kpiFontSize);
                 ctx->SetFontWeight(centerFontWeight);
                 ctx->DrawText(centerKpiText,
                               Point2Dd(cachedCenter.x - kpiSize.width / 2.0, top));

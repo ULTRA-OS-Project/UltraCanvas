@@ -1,3 +1,16 @@
+#### 2026-12-28 *0.8.44*
+- **You can see which drawing is open.** The tabs were all drawn flat on the same
+  ground; the open drawing's tab is now a capsule in the accent colour.
+- **Edit > Settings**, a settings window, with **Display > Tab style**: six looks
+  for the tabs, each shown by an example - filled capsule, outlined capsule,
+  boxes, a line below or above the open tab, rounded tabs. A pick shows at once
+  in every ArtCreator window and is kept.
+- **The zoom buttons moved from the toolbar to the right end of the status bar:**
+  zoom out, the zoom in percent, zoom in, *Fit Page*, *Fit Page Width* and *Actual
+  Size*. They stay there in a narrow window, and a click on them leaves the keys
+  with the canvas, so Space+drag pans at once. The toolbar's *Zoom* group is still
+  offered (right-click the toolbar), off by default.
+
 #### 2026-12-25 *0.8.43*
 - **Scripts that control other applications** (`Docs/ArtCreator/Scripting.md`,
   *Other applications*). `application("UltraPaint")` opens files, chooses from

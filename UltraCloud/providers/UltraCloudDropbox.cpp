@@ -1,5 +1,6 @@
 // UltraCloud/providers/UltraCloudDropbox.cpp
 // Version: 0.8.0 - a link ends when Dropbox says (a team's default, a link made earlier)
+// Version: 0.7.1 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.7.0 - GetUsage
 // Version: 0.6.0 - a transfer keeps the file's date: client_modified on an upload,
 //                  Dropbox-API-Result's on a download
@@ -67,7 +68,7 @@ UltraNetOAuth2Config DropboxProvider::OAuthConfig(const OAuthApp& app) const {
 
 Result DropboxProvider::Rpc(const Credentials& credentials, const std::string& endpoint,
                             const std::string& jsonBody, UltraNetResponse& response,
-                            const std::string& what) {
+                            const LocalisedText& what) {
     UltraNetHttpRequest req;
     req.url = std::string(kApi) + endpoint;
     req.method = UltraNetHttpMethod::Post;
@@ -81,7 +82,7 @@ Result DropboxProvider::ContentFromFile(const Credentials& credentials,
                                         const std::string& endpoint, const std::string& apiArg,
                                         const std::string& localPath, int64_t offset,
                                         int64_t length, UltraNetResponse& response,
-                                        const std::string& what) {
+                                        const LocalisedText& what) {
     UltraNetHttpRequest req;
     req.url = std::string(kContent) + endpoint;
     req.method = UltraNetHttpMethod::Post;
@@ -99,13 +100,13 @@ Result DropboxProvider::ContentFromFile(const Credentials& credentials,
 
 Result DropboxProvider::Verify(const Account&, const Credentials& credentials) {
     UltraNetResponse resp;
-    return Rpc(credentials, "users/get_current_account", "null", resp, "sign in to Dropbox");
+    return Rpc(credentials, "users/get_current_account", "null", resp, TrBoth("sign in to {0}", "Dropbox"));
 }
 
 Result DropboxProvider::AccountInfo(const Account&, const Credentials& credentials,
                                     std::string& username, std::string& displayName) {
     UltraNetResponse resp;
-    Result r = Rpc(credentials, "users/get_current_account", "null", resp, "read Dropbox account");
+    Result r = Rpc(credentials, "users/get_current_account", "null", resp, TrBoth("read the {0} account", "Dropbox"));
     if (!r) return r;
     JSONValue v = ParseJson(BodyText(resp));
     username = v["email"].GetString();
@@ -117,7 +118,7 @@ Result DropboxProvider::GetUsage(const Account&, const Credentials& credentials,
                                  StorageUsage& out) {
     out = StorageUsage{};
     UltraNetResponse resp;
-    Result r = Rpc(credentials, "users/get_space_usage", "null", resp, "read the storage used");
+    Result r = Rpc(credentials, "users/get_space_usage", "null", resp, TrBoth("read the storage used"));
     if (!r) return r;
     const JSONValue v = ParseJson(BodyText(resp));
     const JSONValue& allocation = v["allocation"];
@@ -132,7 +133,8 @@ Result DropboxProvider::GetUsage(const Account&, const Credentials& credentials,
     }
     if (limit > 0) out.limitBytes = limit;
     if (out.usedBytes < 0)
-        return Result::Error(ResultCode::Unsupported, "Dropbox does not say how much is used");
+        return Result::Error(ResultCode::Unsupported,
+                             TrBoth("{0} does not say how much is used", "Dropbox"));
     return Result::Ok();
 }
 
@@ -142,7 +144,7 @@ Result DropboxProvider::List(const Account&, const Credentials& credentials,
     UltraNetResponse resp;
     JSONValue arg = JSONValue::MakeObject();
     arg.Set("path", DropboxPath(path));
-    Result r = Rpc(credentials, "files/list_folder", ToJson(arg), resp, "list " + path);
+    Result r = Rpc(credentials, "files/list_folder", ToJson(arg), resp, TrBoth("list {0}", path));
     if (!r) return r;
     int page = 1;
     while (true) {
@@ -155,7 +157,7 @@ Result DropboxProvider::List(const Account&, const Credentials& credentials,
         JSONValue cont = JSONValue::MakeObject();
         cont.Set("cursor", v["cursor"].GetString());
         resp = UltraNetResponse{};
-        r = Rpc(credentials, "files/list_folder/continue", ToJson(cont), resp, "list " + path);
+        r = Rpc(credentials, "files/list_folder/continue", ToJson(cont), resp, TrBoth("list {0}", path));
         if (!r) return r;
     }
     std::stable_sort(out.begin(), out.end(), [](const Entry& a, const Entry& b) {
@@ -171,7 +173,7 @@ Result DropboxProvider::MakeDirectory(const Account&, const Credentials& credent
     JSONValue arg = JSONValue::MakeObject();
     arg.Set("path", DropboxPath(path));
     arg.Set("autorename", false);
-    Result r = Rpc(credentials, "files/create_folder_v2", ToJson(arg), resp, "create folder " + path);
+    Result r = Rpc(credentials, "files/create_folder_v2", ToJson(arg), resp, TrBoth("create folder {0}", path));
     // Already there: Dropbox answers 409 with a path/conflict error.
     if (!r && resp.statusCode == 409 && BodyText(resp).find("conflict") != std::string::npos)
         return Result::Ok();
@@ -181,8 +183,8 @@ Result DropboxProvider::MakeDirectory(const Account&, const Credentials& credent
 Result DropboxProvider::Upload(const Account&, const Credentials& credentials,
                                const std::string& localPath, const std::string& remotePath) {
     const int64_t total = FileSize(localPath);
-    if (total < 0) return Result::Error(ResultCode::IoError, "cannot read " + localPath);
-    const std::string what = "upload " + remotePath;
+    if (total < 0) return Result::Error(ResultCode::IoError, TrBoth("cannot read {0}", localPath));
+    const LocalisedText what = TrBoth("upload {0}", remotePath);
 
     JSONValue commit = JSONValue::MakeObject();
     commit.Set("path", DropboxPath(remotePath));
@@ -212,7 +214,10 @@ Result DropboxProvider::Upload(const Account&, const Credentials& credentials,
                                localPath, 0, offset, startResp, what);
     if (!r) return r;
     const std::string sessionId = ParseJson(BodyText(startResp))["session_id"].GetString();
-    if (sessionId.empty()) return Result::Error(ResultCode::Server, what + ": no upload session");
+    if (sessionId.empty())
+        return Result::Error(ResultCode::Server,
+                             Failed(what,
+                                    LocalisedText("no upload session", Tr("the service opened no upload"))));
 
     auto cursor = [&sessionId](int64_t at) {
         JSONValue c = JSONValue::MakeObject();
@@ -248,7 +253,7 @@ Result DropboxProvider::Download(const Account&, const Credentials& credentials,
     req.headers.Set("Dropbox-API-Arg", ToJson(arg));
     // Written to disk as it arrives, not held in memory first.
     UltraNetResponse answer;
-    Result r = DownloadToFile(credentials, std::move(req), localPath, "download " + remotePath,
+    Result r = DownloadToFile(credentials, std::move(req), localPath, TrBoth("download {0}", remotePath),
                               &answer);
     // The copy keeps the file's date: the metadata rides in this header.
     if (r) {
@@ -274,7 +279,7 @@ Result DropboxProvider::CreateShareLink(const Account&, const Credentials& crede
 
     UltraNetResponse resp;
     Result r = Rpc(credentials, "sharing/create_shared_link_with_settings", ToJson(arg), resp,
-                   "share " + remotePath);
+                   TrBoth("share {0}", remotePath));
     if (!r) {
         // A link already exists for the file: fetch it instead of failing.
         if (resp.statusCode == 409 &&
@@ -284,12 +289,14 @@ Result DropboxProvider::CreateShareLink(const Account&, const Credentials& crede
             q.Set("direct_only", true);
             UltraNetResponse listResp;
             Result lr = Rpc(credentials, "sharing/list_shared_links", ToJson(q), listResp,
-                            "share " + remotePath);
+                            TrBoth("share {0}", remotePath));
             if (!lr) return lr;
             JSONValue v = ParseJson(BodyText(listResp));
             const JSONValue& links = v["links"];
             if (links.GetSize() == 0)
-                return Result::Error(ResultCode::Server, "share " + remotePath + ": no link returned");
+                return Result::Error(ResultCode::Server,
+                                     Failed(TrBoth("share {0}", remotePath),
+                                            LocalisedText("no link returned", Tr("no link in the answer"))));
             out = ShareLink{};
             out.url = links[0]["url"].GetString();
             out.id = links[0]["id"].GetString();
@@ -300,7 +307,8 @@ Result DropboxProvider::CreateShareLink(const Account&, const Credentials& crede
     }
     JSONValue v = ParseJson(BodyText(resp));
     if (v["url"].GetString().empty())
-        return Result::Error(ResultCode::Server, "share " + remotePath + ": no link in the answer");
+        return Result::Error(ResultCode::Server,
+                             Failed(TrBoth("share {0}", remotePath), TrBoth("no link in the answer")));
     out = ShareLink{};
     out.url = v["url"].GetString();
     out.id = v["id"].GetString();

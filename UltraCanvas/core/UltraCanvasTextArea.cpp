@@ -1,5 +1,10 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.24.0 - OnWheelTravel: a wheel event's measured travel scrolls the text, a touchpad's fraction as it comes
+// Version: 3.23.1 - lines are laid out again whenever the visible width is another one than they were
+//                 laid out for (FitLinesToVisibleArea): an area a container resized through
+//                 SetBounds kept the old line breaks, and the ends of the lines were cut off.
+//                 The line at the top of the view stays there
 // Version: 3.23.0 - a Markdown task list shows checkboxes, ticked when a press is let go on one; a press
 //                 dragged off it selects text; they are read as part of the line
 // Version: 3.22.0 - error and warning markers are drawn (they were only kept)
@@ -57,7 +62,7 @@
 //                 says "Remote image:" / "Missing image:" instead of "🌐" / "⚠"
 // Version: 3.7.3 - style.scrollbarWidth / scrollbarCornerRadius / scrollbarThumbInset
 //                 replace the fixed 15px square scrollbar
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"
@@ -1689,24 +1694,14 @@ namespace UltraCanvas {
         UpdateLineLayouts(ctx);
 
         if (isNeedRecalculateVisibleArea) {
-            ctx->PushState();
             if (editingMode == TextAreaEditingMode::Hex) {
+                ctx->PushState();
                 CalculateHexLayout();
+                ctx->PopState();
             } else {
-                CalculateVisibleArea();
+                FitLinesToVisibleArea(ctx);
             }
-            ctx->PopState();
-            // Wrap width probably changed — let UpdateLineLayouts detect and reset.
             isNeedRecalculateVisibleArea = false;
-            // Tables are as wide as the visible area. Without word wrap the
-            // layouts above were built before it was measured (the first
-            // frame, a resize, a scrollbar coming or going): lay them out
-            // again at the width now known, or a table keeps the 100 px
-            // floor and wraps its header words.
-            if (tablesLaidOutWidth >= 0.0f && tablesLaidOutWidth != visibleTextArea.width) {
-                isNeedRebuildLineLayouts = true;
-                UpdateLineLayouts(ctx);
-            }
         }
 
         // A relayout (smaller font, wider wrap) can shrink the content below
@@ -2691,6 +2686,27 @@ namespace UltraCanvas {
         return true;
     }
 
+    bool UltraCanvasTextArea::OnWheelTravel(const UCEvent& event) {
+        if (IsDisabled() || !IsVisible() || !Contains(event.pointer)) return false;
+        const double travel = static_cast<double>(event.WheelTravel());
+        if (editingMode == TextAreaEditingMode::Hex) {
+            // Rows, one to a notch as HandleMouseWheel: a touchpad's
+            // fractions add up to whole ones.
+            const int rows = wheelRows.Add(travel, event.timestamp);
+            if (rows != 0) {
+                const int maxFirstRow = std::max(0, hexTotalRows - hexMaxVisibleRows);
+                hexFirstVisibleRow = std::clamp(hexFirstVisibleRow - rows, 0, maxFirstRow);
+                RequestRedraw();
+            }
+            return true;
+        }
+        // Three lines to a notch, as HandleMouseWheel; a touchpad's
+        // fraction moves its share of them as it comes.
+        if (scrollAnimV.MoveByTravel(-travel * 3.0, ScrollStepHeight(), 0.0, MaxVerticalScroll()))
+            RequestRedraw();
+        return true;
+    }
+
     bool UltraCanvasTextArea::HandleKeyDown(const UCEvent& event) {
         bool handled = true;
 
@@ -3012,14 +3028,37 @@ namespace UltraCanvas {
             }
         }
 
-        // UpdateLineLayouts detects wrap-width changes via lineLayoutsWrapWidth and
-        // invalidates the cache automatically.
+        // UpdateLineLayouts lays the lines out again when they were laid out
+        // for another width (lineLayoutsWidth).
 
         if (!needVerticalScrollbar && IsNeedVerticalScrollbar()) {
             visibleTextArea.width -= ScrollbarWidth();
             if (!needHorizontalScrollbar && IsNeedHorizontalScrollbar()) {
                 visibleTextArea.height -= ScrollbarWidth();
             }
+        }
+    }
+
+    // The lines need the visible width to break at, and the width needs the
+    // lines: their height decides whether the scrollbar takes a strip of it.
+    // So the two are worked out in turn until they agree. Text gets no lower
+    // in a narrower area, so for text they always do. A picture does (it is
+    // scaled to the width), so a page can need the scrollbar at the full width
+    // and not beside it: back at a width it had just before, the area stays as
+    // narrow as its lines, or the scrollbar would cover their ends.
+    void UltraCanvasTextArea::FitLinesToVisibleArea(IRenderContext* ctx) {
+        float widthBefore = -1.0f;
+        // From another width to the full one, beside the scrollbar and back
+        // takes four turns; the bound is for a width that never settles.
+        for (int turn = 0; turn < 5; ++turn) {
+            CalculateVisibleArea();
+            if (!LinesAreAsWideAsTheArea() || lineLayoutsWidth == visibleTextArea.width) return;
+            if (visibleTextArea.width > lineLayoutsWidth && visibleTextArea.width == widthBefore) {
+                visibleTextArea.width = lineLayoutsWidth;
+                return;
+            }
+            widthBefore = lineLayoutsWidth;
+            UpdateLineLayouts(ctx);
         }
     }
 
@@ -3045,8 +3084,12 @@ namespace UltraCanvas {
         } else {
             CalculateVisibleArea();
         }
+        const float widthDrawn = lineLayoutsWidth;
         UpdateLineLayouts(ctx);
         ctx->PopState();
+        // Laid out for another width than the last frame: the next one works
+        // out again what of it the scrollbar takes.
+        if (lineLayoutsWidth != widthDrawn) isNeedRecalculateVisibleArea = true;
 
         return GetContentHeight();
     }
@@ -4854,15 +4897,20 @@ namespace UltraCanvas {
         if (editingMode == TextAreaEditingMode::MarkdownHybrid && isNeedRebuildLineLayouts) {
             RebuildMarkdownIndex();
         }
-        if (isNeedRebuildLineLayouts) {
+        // Lines laid out for another width have their breaks in the wrong places
+        // and the wrong heights: a resize (SetBounds tells only the visible area),
+        // a scrollbar that came or went, a gutter that grew.
+        const bool otherWidth = LinesAreAsWideAsTheArea() && lineLayoutsWidth != visibleTextArea.width;
+        lineLayoutsWidth = visibleTextArea.width;
+        // The lines above the view get other heights as well: the line at the
+        // top of it stays there.
+        if (otherWidth) RememberScrollAnchor();
+        if (isNeedRebuildLineLayouts || otherWidth) {
             for (auto& ll : lineLayouts) ll.reset();
             isNeedRebuildLineLayouts = false;
         }
 
         ReconcileLayoutState();
-
-        // If the wrap width changed (resize, word-wrap toggle), every cached layout's line-break
-        // positions and heights are stale. Invalidate the whole cache before rebuilding.
 
         lineLayouts.resize(lines.size());
 
@@ -4927,7 +4975,6 @@ namespace UltraCanvas {
 
         // Pass 2: normalize per-table column widths. Updates each cell's layout wrap width,
         // finalBounds.x / width, and the row's finalBounds.height (so Pass 3 sees correct heights).
-        tablesLaidOutWidth = -1.0f;   // set again by every table sized
         for (auto [s, e] : tableSpans) {
             NormalizeTableGroupWidths(s, e);
         }

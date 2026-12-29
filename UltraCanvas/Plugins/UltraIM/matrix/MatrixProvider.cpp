@@ -1,5 +1,8 @@
 // Plugins/UltraIM/matrix/MatrixProvider.cpp
 // Matrix as an UltraIM provider
+// Version: 0.2.11 - a caption can be changed: the edit is the whole media message with the new body, and one
+//                   coming in is read the same way; the words of a message that waited for an upload as they
+//                   are when it goes (UltraIM_WordsToSend); a refused edit is told (MessageEditFailed)
 // Version: 0.2.10 - when someone was last online: last_active_ago of an m.presence event
 // Version: 0.2.9 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.2.8 - reactions: the m.reaction events (m.annotation) on a message counted per key, in the sync,
@@ -18,7 +21,7 @@
 // Version: 0.2.2 - a picture or a video sent goes with its preview picture (UltraIM_MakePreview)
 // Version: 0.2.1 - attachments: downloaded (plain and encrypted), SendImage / SendVideo / SendFile
 // Version: 0.2.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "MatrixProvider.h"
@@ -914,6 +917,7 @@ bool MatrixProvider::MessageFrom(const Room& room, const JSONValue& event, Ultra
             media.thumbnailFile = thumbnailFile.IsObject() ? thumbnailFile : JSONValue();
             media.mimeType = out.attachment.mimeType;
             media.fileName = out.attachment.fileName;
+            media.info = info;
         }
     }
     if (!replyTo.empty()) {
@@ -1041,7 +1045,16 @@ bool MatrixProvider::ApplyEvent(Room& room, const JSONValue& event, bool live, s
         const std::string target = relates["event_id"].GetString();
         for (auto& m : room.timeline) {
             if (m.messageId != target || m.senderId != event["sender"].GetString()) continue;
-            m.text = content["m.new_content"]["body"].GetString(m.text);
+            const JSONValue& fresh = content["m.new_content"];
+            const std::string words = fresh["body"].GetString(m.text);
+            const std::string msgtype = fresh["msgtype"].GetString();
+            if (msgtype == "m.image" || msgtype == "m.file" || msgtype == "m.audio" || msgtype == "m.video") {
+                // As in MessageFrom: the body is the caption, or the file's name.
+                const std::string filename = fresh["filename"].GetString();
+                m.text = !filename.empty() && words != filename ? words : std::string();
+            } else {
+                m.text = words;
+            }
             m.isEdited = true;
             if (live) {
                 UltraIMEvent e;
@@ -1737,14 +1750,17 @@ UltraIMResult MatrixProvider::SendText(const std::string& conversationId, const 
     };
     if (encrypted) {
         // Sharing the room's key waits on the server: the send thread, in order.
-        Enqueue([this, http, conversationId, clientId, body, invited, delivered]() {
+        Enqueue([this, http, conversationId, clientId, body, text, invited, delivered]() {
             if (invited) {
                 MatrixResponse joined = http->Await("POST", std::string(kClient) + "/join/" + PathSegment(conversationId),
                                                     nullptr, 20000);
                 if (!joined.Ok()) return delivered(UltraIMDeliveryStatus::Failed, std::string(), WhyFailed(joined));
             }
+            // As they are now: it may have waited behind a big file.
+            JSONValue latest = body;
+            latest.Set("body", JSONValue(UltraIM_WordsToSend(providerId_, clientId, text)));
             std::string eventId, error;
-            if (SendEncrypted(http, conversationId, clientId, "m.room.message", body, eventId, error))
+            if (SendEncrypted(http, conversationId, clientId, "m.room.message", latest, eventId, error))
                 delivered(UltraIMDeliveryStatus::Sent, eventId);
             else
                 delivered(UltraIMDeliveryStatus::Failed, std::string(), error);
@@ -2217,7 +2233,6 @@ UltraIMResult MatrixProvider::SendMedia(const std::string& conversationId, const
         }
         JSONValue body = JSONValue::MakeObject();
         body.Set("msgtype", JSONValue(msgtype));
-        body.Set("body", JSONValue(caption.empty() ? name : caption));
         body.Set("filename", JSONValue(name));
         JSONValue info = JSONValue::MakeObject();
         info.Set("mimetype", JSONValue(mime));
@@ -2275,6 +2290,9 @@ UltraIMResult MatrixProvider::SendMedia(const std::string& conversationId, const
             relates.Set("m.in_reply_to", inReplyTo);
             body.Set("m.relates_to", relates);
         }
+        // The words as they are now: they may have changed while the file went up.
+        const std::string words = UltraIM_WordsToSend(providerId_, clientId, caption);
+        body.Set("body", JSONValue(words.empty() ? name : words));
         std::string eventId;
         if (encrypted) {
             if (SendEncrypted(http, conversationId, clientId, "m.room.message", body, eventId, error))
@@ -2297,12 +2315,52 @@ UltraIMResult MatrixProvider::EditMessage(const std::string& conversationId, con
     std::shared_ptr<MatrixHttp> http = Http();
     if (!http) return UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in to Matrix");
     JSONValue fresh = JSONValue::MakeObject();
-    fresh.Set("msgtype", JSONValue("m.text"));
-    fresh.Set("body", JSONValue(newText));
-    JSONValue body = JSONValue::MakeObject();
-    body.Set("msgtype", JSONValue("m.text"));
-    body.Set("body", JSONValue("* " + newText));          // what an older client shows
+    std::string words = newText;
+    std::string msgtype = "m.text";
+    UltraIMMessage before;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto room = rooms_.find(conversationId);
+        if (room != rooms_.end()) {
+            for (const auto& m : room->second.timeline) {
+                if (m.messageId == messageId) before = m;
+            }
+        }
+        auto media = media_.find(messageId);
+        const bool hasFile = before.type == UltraIMMessageType::Image || before.type == UltraIMMessageType::Video ||
+                             before.type == UltraIMMessageType::Audio || before.type == UltraIMMessageType::File;
+        if (hasFile && media != media_.end()) {
+            // The new content stands for the whole message: the file as it was,
+            // with other words - its name where there are none.
+            const Media& kept = media->second;
+            msgtype = before.type == UltraIMMessageType::Image   ? "m.image"
+                      : before.type == UltraIMMessageType::Video ? "m.video"
+                      : before.type == UltraIMMessageType::Audio ? "m.audio"
+                                                                 : "m.file";
+            if (words.empty()) words = kept.fileName;
+            fresh.Set("filename", JSONValue(kept.fileName));
+            if (kept.info.IsObject()) fresh.Set("info", kept.info);
+            if (kept.file.IsObject()) fresh.Set("file", kept.file);
+            else fresh.Set("url", JSONValue(kept.url));
+        } else if (words.empty()) {
+            return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "A text cannot be empty - delete it instead");
+        }
+    }
+    fresh.Set("msgtype", JSONValue(msgtype));
+    fresh.Set("body", JSONValue(words));
+    JSONValue body = fresh;
+    body.Set("body", JSONValue("* " + words));            // what an older client shows
     body.Set("m.new_content", fresh);
+    before.messageId = messageId;
+    const auto refused = [this, conversationId, before](const std::string& why) {
+        UltraIMEvent e;
+        e.type = UltraIMEventType::MessageEditFailed;
+        e.providerId = providerId_;
+        e.conversationId = conversationId;
+        e.message = before;
+        e.errorText = why;
+        Emit(e);
+    };
     JSONValue relates = JSONValue::MakeObject();
     relates.Set("rel_type", JSONValue("m.replace"));
     relates.Set("event_id", JSONValue(messageId));
@@ -2317,16 +2375,19 @@ UltraIMResult MatrixProvider::EditMessage(const std::string& conversationId, con
         if (!crypto_.IsOpen())
             return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
                                         "This Matrix room is end-to-end encrypted: " + GetEncryptionError());
-        Enqueue([this, http, conversationId, body]() {
+        Enqueue([this, http, conversationId, body, refused]() {
             std::string eventId, error;
-            SendEncrypted(http, conversationId, UltraIM_NewClientMessageId(), "m.room.message", body, eventId, error);
+            if (!SendEncrypted(http, conversationId, UltraIM_NewClientMessageId(), "m.room.message", body, eventId, error))
+                refused(error);
         });
         return UltraIMResult::Ok();
     }
     // The edit arrives back through the sync as a MessageUpdate.
     http->Request("PUT", std::string(kClient) + "/rooms/" + PathSegment(conversationId) + "/send/m.room.message/" +
                              PathSegment(UltraIM_NewClientMessageId()),
-                  &body, 30000, [](const MatrixResponse&) {});
+                  &body, 30000, [refused](const MatrixResponse& r) {
+        if (!r.Ok()) refused(WhyFailed(r));
+    });
     return UltraIMResult::Ok();
 }
 

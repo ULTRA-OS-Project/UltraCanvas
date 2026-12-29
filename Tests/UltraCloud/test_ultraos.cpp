@@ -5,6 +5,8 @@
 // Everything against a fake portal and storage in this file; the last test
 // runs against real ones when it is told where they are
 // (ULTRACLOUD_TEST_ULTRAOS_URL, _TOKEN).
+// Version: 0.3.0 - a sign-in that runs out during an upload
+// Version: 0.2.0 - a file handed over to somebody without an account
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
@@ -41,7 +43,7 @@ JSONValue Parsed(const std::string& text) {
     return JSON::Parse(text, &result);
 }
 
-struct Asked { std::string method, url, authorization, body, ifNoneMatch, contentLength, file; int64_t length; };
+struct Asked { std::string method, url, authorization, body, ifNoneMatch, contentLength, file; int64_t length, from; };
 
 // The portal and the storage in one: `answer` maps an endpoint ("upload") or
 // "PUT" / "GET" of the storage to a status and a body.
@@ -57,7 +59,7 @@ struct Fake {
             const std::string body(req.body.begin(), req.body.end());
             asked.push_back({method, req.url, req.headers.Get("Authorization"), body,
                              req.headers.Get("If-None-Match"), req.headers.Get("Content-Length"),
-                             req.bodyFilePath, req.bodyFileLength});
+                             req.bodyFilePath, req.bodyFileLength, req.options.resumeFromOffset});
             const std::string prefix = std::string(kStore) + "/v1/storage/";
             const std::string what = !portal ? method
                 : req.url.rfind(prefix, 0) == 0 ? req.url.substr(prefix.size()) : "storage";
@@ -65,6 +67,10 @@ struct Fake {
             resp.statusCode = status;
             const std::vector<uint8_t> bytes(text.begin(), text.end());
             if (req.onHeaders) req.onHeaders(resp);   // a download, streamed as UltraNet does
+            if (req.onUploadProgress) req.onUploadProgress(req.bodyFileLength / 2, req.bodyFileLength);
+            if (req.onDownloadProgress)
+                req.onDownloadProgress(req.options.resumeFromOffset + static_cast<int64_t>(bytes.size()),
+                                       req.options.resumeFromOffset + static_cast<int64_t>(bytes.size()));
             if (req.onDataChunk) req.onDataChunk(bytes);
             else resp.body = bytes;
             UltraNetResult r;
@@ -106,6 +112,46 @@ const std::string kPutLink = std::string(R"({"upload":"u1","method":"PUT","url":
     R"(1?X-Amz-Signature=s","headers":{"Content-Length":"5","If-None-Match":"*"},"expires_in":900})";
 
 } // namespace
+
+TEST(ultraos_a_token_that_runs_out_during_an_upload) {
+    // The file is through when the portal finds the token too old: that is
+    // renewed, and the file is not sent once more.
+    TempDir dir("slow");
+    Fake fake;
+    fake.answer = [&fake](const std::string& what, const JSONValue&) -> std::pair<int, std::string> {
+        if (what == "upload") return {200, kPutLink};
+        if (what == "PUT")    return {200, ""};
+        return fake.asked.back().authorization == "Bearer next-token"
+                   ? std::pair<int, std::string>{200, R"({"item":{"name":"a.txt"}})"}
+                   : std::pair<int, std::string>{401, R"({"error":"unauthorized"})"};
+    };
+    int renewals = 0;
+    OAuthHooks hooks;
+    hooks.refresh = [&renewals](const UltraNetOAuth2Config&, const std::string& spent, UltraNetOAuth2Token& out) {
+        ++renewals;
+        REQUIRE_EQ(spent, std::string("r1"));
+        out.accessToken = "next-token"; out.refreshToken = "r2"; out.expiresInSeconds = 3600;
+        UltraNetResult r; r.success = true; r.code = UltraNetResultCode::Ok;
+        return r;
+    };
+    RegisterProvider(std::make_shared<UltraOsProvider>(fake.Http(), hooks, "", kStore));
+    AccountStore accounts;
+    REQUIRE(accounts.Open("uctest-ultraos-slow", ":memory:"));
+    MemorySecretStore secrets;
+    CloudService service(accounts, secrets);
+    Account account; account.providerId = "ultraos"; account.username = "erika@example.org";
+    Credentials first = Token(); first.refreshToken = "r1";
+    REQUIRE(service.AddAccount(account, first, /*verify=*/false));
+
+    REQUIRE(service.Upload(account.accountId, dir.Write("a.txt", "hello"), "/a.txt"));
+    REQUIRE_EQ(fake.Order(), std::string("upload PUT finish finish"));
+    REQUIRE_EQ(renewals, 1);
+    Credentials kept;
+    REQUIRE(secrets.Retrieve(account.accountId, kept));
+    REQUIRE_EQ(kept.token, std::string("next-token"));
+    REQUIRE_EQ(kept.refreshToken, std::string("r2"));
+    RegisterProvider(std::make_shared<UltraOsProvider>());
+}
 
 TEST(ultraos_upload_through_a_link) {
     TempDir dir("up");
@@ -284,6 +330,106 @@ TEST(ultraos_usage_and_verify) {
     REQUIRE(cloud.Verify({}, Token()).code == ResultCode::Unsupported);
 }
 
+TEST(ultraos_a_file_handed_over) {
+    Fake fake;
+    int status = 200;
+    std::string body = R"({"share":"the-word"})";
+    fake.answer = [&](const std::string&, const JSONValue&) { return std::make_pair(status, body); };
+    UltraOsProvider cloud(fake.Http(), {}, "", kStore);
+    std::string word;
+    REQUIRE(cloud.HandOver({}, Token(), "ChatCube/a", word));
+    REQUIRE_EQ(word, std::string("the-word"));
+    REQUIRE(cloud.TakeBack({}, Token(), "/ChatCube/a"));
+    REQUIRE_EQ(fake.Order(), std::string("share unshare"));
+    REQUIRE_EQ(Parsed(fake.asked[0].body)["path"].GetString(), std::string("/ChatCube/a"));
+    REQUIRE_EQ(fake.asked[0].authorization, std::string("Bearer account-token"));
+
+    status = 403;
+    body = R"({"error":"not_in_plan","error_description":"Sending files through the cloud comes with paid storage"})";
+    REQUIRE(cloud.HandOver({}, Token(), "/a", word).code == ResultCode::NotInPlan);
+    status = 413;
+    body = R"({"error":"too_large","most_bytes":5})";
+    REQUIRE(cloud.HandOver({}, Token(), "/a", word).code == ResultCode::NotInPlan);
+    status = 403;
+    body = R"({"error":"stopped"})";
+    REQUIRE(cloud.HandOver({}, Token(), "/a", word).code == ResultCode::InvalidArgument);
+    body = R"({"error":"insufficient_scope"})";
+    REQUIRE(cloud.HandOver({}, Token(), "/a", word).code == ResultCode::AuthFailed);
+
+    StorageUsage usage;
+    status = 200;
+    body = R"({"limit_bytes":9,"used_bytes":4,"connected":true,"chatcube":{"file_bytes":2147483648}})";
+    REQUIRE(cloud.GetUsage({}, Token(), usage));
+    REQUIRE_EQ(usage.handOverBytes, (int64_t)2147483648);
+}
+
+TEST(ultraos_a_handed_over_file_is_fetched_without_an_account) {
+    TempDir dir("handed");
+    const std::string file = "0123456789";
+    Fake fake;
+    std::string url = std::string(kBucket) + "1?X-Amz-Signature=s";
+    int portal = 200, storage = 200;
+    std::string refused, sent = file;
+    int64_t from = 0;
+    fake.answer = [&](const std::string& what, const JSONValue&) -> std::pair<int, std::string> {
+        if (what == "shared")
+            return {portal, portal == 200 ? R"({"method":"GET","url":")" + url + R"(","headers":{},"expires_in":900,"size":10})" : refused};
+        from = fake.asked.back().from;
+        if (from > 0 && storage == 200) return {206, sent.substr(static_cast<size_t>(from))};
+        return {storage, storage == 200 ? sent : "<Error><Code>SlowDown</Code></Error>"};
+    };
+    UltraOsProvider cloud(fake.Http(), {}, "", kStore);
+    std::vector<std::pair<int64_t, int64_t>> told;
+    SetThreadTransferProgress([&](int64_t done, int64_t total) { told.push_back({done, total}); });
+    REQUIRE(cloud.FetchHandedOver("the-word", 10, dir.File("a")));
+    REQUIRE_EQ(dir.Read("a"), file);
+    REQUIRE_EQ(fake.Order(), std::string("shared GET"));
+    REQUIRE_EQ(Parsed(fake.asked[0].body)["share"].GetString(), std::string("the-word"));
+    REQUIRE_EQ(fake.asked[0].authorization + fake.asked[1].authorization, std::string());
+    REQUIRE_EQ(told.size(), (size_t)1);
+    REQUIRE_EQ(told[0].first, (int64_t)10);
+    SetThreadTransferProgress(nullptr);
+
+    // The rest of one that was begun - with or without the thread's leave.
+    dir.Write("b", "0123");
+    REQUIRE(cloud.FetchHandedOver("the-word", 10, dir.File("b")));
+    REQUIRE_EQ(from, (int64_t)4);
+    REQUIRE_EQ(dir.Read("b"), file);
+    REQUIRE(!DownloadContinues());
+    // One that is whole already is not asked for again.
+    fake.asked.clear();
+    REQUIRE(cloud.FetchHandedOver("the-word", 10, dir.File("b")));
+    REQUIRE_EQ(fake.Order(), std::string("shared"));
+
+    // Not the size it was said to have, neither by the portal nor by what comes.
+    fake.asked.clear();
+    REQUIRE(cloud.FetchHandedOver("the-word", 11, dir.File("c")).code == ResultCode::NotFound);
+    REQUIRE_EQ(fake.Order(), std::string("shared"));
+    sent = "01234567890";
+    REQUIRE(cloud.FetchHandedOver("the-word", 10, dir.File("c")).code == ResultCode::Server);
+    REQUIRE(!fs::exists(dir.path / "c"));
+    sent = file;
+
+    // A failure leaves what was there for the next try.
+    dir.Write("d", "0123");
+    storage = 503;
+    REQUIRE(!cloud.FetchHandedOver("the-word", 10, dir.File("d")));
+    REQUIRE_EQ(dir.Read("d"), std::string("0123"));
+    storage = 200;
+    // Deleted there, stopped, or a link that leads elsewhere.
+    portal = 404;
+    REQUIRE(cloud.FetchHandedOver("the-word", 10, dir.File("e")).code == ResultCode::NotFound);
+    portal = 410;
+    refused = R"({"error":"stopped"})";
+    REQUIRE(cloud.FetchHandedOver("the-word", 10, dir.File("e")).code == ResultCode::NotFound);
+    portal = 429;
+    REQUIRE(cloud.FetchHandedOver("the-word", 10, dir.File("e")).code == ResultCode::RateLimited);
+    portal = 200;
+    url = "http://abc.eu.r2.example/f";
+    REQUIRE(cloud.FetchHandedOver("the-word", 10, dir.File("e")).code == ResultCode::Server);
+    REQUIRE(!fs::exists(dir.path / "e"));
+}
+
 TEST(ultraos_signs_in_at_the_account_itself) {
     UltraNetOAuth2Config used;
     int viaService = 0;
@@ -356,6 +502,24 @@ TEST(ultraos_against_a_portal) {
     StorageUsage usage;
     REQUIRE(cloud.GetUsage(a, c, usage));
     REQUIRE_EQ(usage.usedBytes, (int64_t)large.size());
+    // For somebody without an account, when the account's plan has it.
+    std::string word;
+    const Result handed = cloud.HandOver(a, c, "/Größe/ü 1.bin", word);
+    if (usage.handOverBytes >= (int64_t)large.size()) {
+        REQUIRE(handed);
+        const std::string part = large.substr(0, 5 * 1024 * 1024);
+        dir.Write("fetched", part);   // a fetch that broke off
+        std::vector<int64_t> told;
+        SetThreadTransferProgress([&](int64_t done, int64_t) { told.push_back(done); });
+        REQUIRE(cloud.FetchHandedOver(word, (int64_t)large.size(), dir.File("fetched")));
+        SetThreadTransferProgress(nullptr);
+        REQUIRE(dir.Read("fetched") == large);
+        REQUIRE(!told.empty() && told.front() > (int64_t)part.size() && told.back() == (int64_t)large.size());
+        REQUIRE(cloud.TakeBack(a, c, "/Größe/ü 1.bin"));
+        REQUIRE(cloud.FetchHandedOver(word, (int64_t)large.size(), dir.File("again")).code == ResultCode::NotFound);
+    } else {
+        REQUIRE(handed.code == ResultCode::NotInPlan);
+    }
     REQUIRE(cloud.Rename(a, c, "/Größe", "Other"));
     REQUIRE(cloud.Download(a, c, "/Größe/ü 1.bin", dir.File("back")).code == ResultCode::NotFound);
     REQUIRE(cloud.Delete(a, c, "/Other", true));

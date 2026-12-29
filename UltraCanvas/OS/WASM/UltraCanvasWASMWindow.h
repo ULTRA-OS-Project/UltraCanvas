@@ -128,10 +128,6 @@ namespace UltraCanvas {
         // brought back where it can be reached.
         void KeepFrameReachable();
 
-        // Wheel notch accumulators (trackpads deliver many sub-notch deltas)
-        double wheelAccumX = 0.0;
-        double wheelAccumY = 0.0;
-
         // BGRX -> RGBA staging buffer reused across presents
         std::vector<uint8_t> presentBuffer;
 

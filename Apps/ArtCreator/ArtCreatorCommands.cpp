@@ -7,6 +7,9 @@
 // whose shortcut a key press is; and the menus and toolbars read each
 // command's state - Undo with its step, what needs a selection, the active
 // tool - from the command itself (RefreshCommandStates).
+// Version: 1.8.1 - the display quality slider is reached by Tab; dragging it leaves the keys with the canvas
+// Version: 1.8.0 - Edit > Settings
+// Version: 1.7.0 - the zoom buttons are in the status bar: the toolbar's Zoom group is offered, off by default
 // Version: 1.6.0 - Script: Record Script, Stop Recording; a recording is told of every command
 // Version: 1.5.1 - Undo / Redo walk the drawing's undo list: page changes are undone with the edits
 // Version: 1.5.0 - the Script menu: Script Editor, Run Script
@@ -18,7 +21,7 @@
 // Version: 1.1.0 - the menus are saved with ArtCreator's and merged with a newer version's
 //                  (a command it adds appears); the toolbar's commands have their own 24 px icons
 // Version: 1.0.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -250,6 +253,7 @@ void ArtCreatorWindow::RegisterCommands() {
     action("edit.delete", Tr("Edit"), Tr("Delete"), "delete.svg", "Del", [this]() { CmdDelete(); }, hasSelection);
     action("edit.select-all", Tr("Edit"), Tr("Select All"), "select-all.svg", "Ctrl+A", [this]() { CmdSelectAll(); });
     action("edit.select-none", Tr("Edit"), Tr("Select None"), "select-none.svg", "Ctrl+Shift+A", [this]() { CmdSelectNone(); }, hasSelection);
+    action("edit.settings", Tr("Edit"), Tr("Settings..."), "settings.svg", "", [this]() { CmdSettings(); });
 
     // ----- Arrange -----
     action("arrange.to-front", Tr("Arrange"), Tr("Bring to Front"), "to-front.svg", "Ctrl+F", [this]() { CmdReorder(ZOrderMove::ToFront); }, hasSelection);
@@ -422,6 +426,7 @@ void ArtCreatorWindow::RegisterCommands() {
             const VectorDisplayQuality now = canvas ? canvas->GetDisplayQuality() : VectorDisplayQuality::Normal;
             qualitySlider->SetValue(static_cast<float>(now));
             qualitySlider->SetValueDisplay(SliderValueDisplay::NoDisplay);
+            qualitySlider->SetFocusOnClick(false);   // the canvas keeps the keys
             qualitySlider->SetTooltip(Tr("Display quality: outlines / fills and lines / antialiased"));
             qualitySlider->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
             qualitySlider->onValueChanging = [this](float v) { SetDisplayQuality(static_cast<int>(std::lround(v))); };
@@ -509,7 +514,8 @@ MenuLayoutSet ArtCreatorWindow::DefaultMenuLayout() {
                        Item("file.document-setup"), Sep(), Item("file.quit") }),
         Submenu("Edit", { Item("edit.undo"), Item("edit.redo"), Sep(),
                        Item("edit.cut"), Item("edit.copy"), Item("edit.paste"), Item("edit.duplicate"), Item("edit.delete"), Sep(),
-                       Item("edit.select-all"), Item("edit.select-none") }),
+                       Item("edit.select-all"), Item("edit.select-none"), Sep(),
+                       Item("edit.settings") }),
         Submenu("Arrange", { Item("arrange.to-front"), Item("arrange.forward"), Item("arrange.backward"), Item("arrange.to-back"), Sep(),
                           Item("arrange.group"), Item("arrange.ungroup"), Sep(),
                           Item("arrange.mirror-h"), Item("arrange.mirror-v"), Sep(),
@@ -557,15 +563,16 @@ ToolbarLayout ArtCreatorWindow::DefaultToolbarLayout() {
         Group("file", Tr("File"), { "file.new", "file.open", "file.save", "file.save-as", "file.export" },
               { "file.save-as", "file.export" }),
         Group("history", Tr("History"), { "edit.undo", "edit.redo" }),
-        Group("zoom", Tr("Zoom"), { "view.zoom-out", "view.zoom-in", "view.fit-page", "view.fit-width", "view.actual",
-                                "view.fit-drawing", "view.fit-selection" },
-              { "view.fit-drawing", "view.fit-selection" }),
         Group("arrange", Tr("Arrange"), { "arrange.group", "arrange.ungroup", "arrange.to-front", "arrange.to-back",
                                       "arrange.forward", "arrange.backward" },
               { "arrange.forward", "arrange.backward" }),
         Group("mirror", Tr("Mirror"), { "arrange.mirror-h", "arrange.mirror-v" }),
         Group("quality", Tr("Quality"), { "view.quality" }),
-        // Offered, off until the user turns them on.
+        // Offered, off until the user turns them on. The zoom buttons are in
+        // the status bar.
+        Group("zoom", Tr("Zoom"), { "view.zoom-out", "view.zoom-in", "view.fit-page", "view.fit-width", "view.actual",
+                                "view.fit-drawing", "view.fit-selection" },
+              { "view.fit-drawing", "view.fit-selection" }, false),
         Group("edit", Tr("Edit"), { "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.delete" }, {}, false),
         Group("align", Tr("Align"), { "align.left", "align.hcentre", "align.right", "align.top", "align.vcentre",
                                   "align.bottom", "align.page" }, {}, false),
@@ -678,8 +685,12 @@ void ArtCreatorWindow::ApplyMenuLayout() {
 void ArtCreatorWindow::ApplyToolbarLayout() {
     if (!toolbar || !toolbarLayout) return;
     MaterializeToolbar(*toolbar, *toolbarLayout, commands);
-    // Flat buttons with rounded corners, as the panels' icon bars.
-    for (const auto& item : toolbar->GetItems()) {
+    StyleBarButtons(*toolbar);
+}
+
+// Flat buttons with rounded corners, as the panels' icon bars.
+void ArtCreatorWindow::StyleBarButtons(UltraCanvasToolbar& bar) {
+    for (const auto& item : bar.GetItems()) {
         if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(item)) {
             const UltraCanvasTheme& look = UltraCanvasTheme::Current();
             ButtonStyle flat = b->GetStyle();

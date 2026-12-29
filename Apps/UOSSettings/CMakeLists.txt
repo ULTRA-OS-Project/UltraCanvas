@@ -3,6 +3,7 @@
 # the system rather than to one application (first page: where the file
 # dialogs of all applications open).
 #
+# Version: 0.3.0 - the pictures of the choices (UOSSettingsPictures, UOSSettingsPictureChoice)
 # Version: 0.2.0 - the desktop's widget feeds (Desktop > Widgets searches for a place),
 #                  UltraNet for them (ULTRADESKTOP_HAVE_NET)
 # Version: 0.1.0
@@ -13,13 +14,15 @@ if(NOT ULTRACANVAS_LIBRARY)
     return()
 endif()
 
-# The Desktop page reads and writes UltraDesktop's settings file through the
+# The pages about the desktop read and write UltraDesktop's settings file through the
 # desktop's own settings code (no UI in it), so the two programs cannot
 # disagree about the file - whether or not UltraDesktop itself is built.
 set(UOSSETTINGS_DESKTOP_DIR ${CMAKE_CURRENT_SOURCE_DIR}/../UltraDesktop/ui)
 add_executable(UOSSettings
     main.cpp
     ui/UOSSettingsWindow.cpp
+    ui/UOSSettingsPictures.cpp
+    ui/UOSSettingsPictureChoice.cpp
     ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopSettings.cpp
     ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopWidgetFeeds.cpp
 )

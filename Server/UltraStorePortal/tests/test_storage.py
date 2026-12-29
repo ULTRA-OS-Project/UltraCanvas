@@ -73,7 +73,8 @@ class StorageCase(PortalCase):
 class VariableTests(StorageCase):
     def test_nothing_is_offered_until_the_operator_offers_it(self):
         self.assertContains(self.client.get("/storage/"), "<b>5 GB</b> free")
-        self.assertEqual(self.client.get("/v1/storage/plans").json(), {"free_bytes": 5 * GB, "currency": "EUR", "url": ROOT + "/storage/", "connected": True, "plans": []})
+        self.assertEqual(self.client.get("/v1/storage/plans").json(), {"free_bytes": 5 * GB, "currency": "EUR", "url": ROOT + "/storage/", "connected": True, "plans": [],
+                                                                           "chatcube": {"free_file_bytes": 0, "paid_file_bytes": 2 * GB}})
         self.assertFalse(App.objects.filter(kind=constants.STORAGE).exists())
 
     def test_without_a_storage_there_is_nothing_to_sell(self):
@@ -154,7 +155,7 @@ class VariableTests(StorageCase):
 class BuyingTests(StorageCase):
     def test_bought_by_the_month_from_the_page(self):
         self.offer()
-        self.assertEqual(self.mine(), {"limit_bytes": 5 * GB, "free_bytes": 5 * GB, "url": ROOT + "/storage/", "used_bytes": 0, "connected": True, "paid": []})
+        self.assertEqual(self.mine(), {"limit_bytes": 5 * GB, "free_bytes": 5 * GB, "url": ROOT + "/storage/", "used_bytes": 0, "connected": True, "chatcube": {"file_bytes": 0}, "paid": []})
         self.assertIn("signin", self.client.get("/storage/100/monthly/")["Location"])   # an account it is for
         self.sign_in("carl@example.org")
         self.assertContains(self.client.get("/storage/100/monthly/"), "1.99 EUR now and every month")
@@ -166,7 +167,7 @@ class BuyingTests(StorageCase):
         self.assertContains(self.client.get(f"/pay/{order.public_id}/"), "Cloud storage 100 GB")
         self.post(f"/pay/{order.public_id}/test/", {"outcome": "paid"})
         until = billing.add_cycle(timezone.localdate(), "month")
-        self.assertEqual(self.mine(), {"limit_bytes": 100 * GB, "free_bytes": 5 * GB, "url": ROOT + "/storage/", "used_bytes": 0, "connected": True,
+        self.assertEqual(self.mine(), {"limit_bytes": 100 * GB, "free_bytes": 5 * GB, "url": ROOT + "/storage/", "used_bytes": 0, "connected": True, "chatcube": {"file_bytes": 2 * GB},
                                        "paid": [{"gigabytes": 100, "bytes": 100 * GB, "cycle": "month", "paid_until": until.isoformat(), "renews": True}]})
         # The order's page, the mail and the storage page speak of storage, not of an app to install.
         page = self.client.get(f"/pay/{order.public_id}/return/", follow=True)

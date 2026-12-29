@@ -1,7 +1,7 @@
 // Apps/UltraAlbum/ui/UltraAlbumWindow.cpp
 // See UltraAlbumWindow.h.
-// Version: 0.1.0
-// Last Modified: 2026-12-22
+// Version: 0.3.0
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraAlbumWindow.h"
 
@@ -32,9 +32,9 @@ namespace {
 
 constexpr float kSidePadding   = 16.0f;
 constexpr float kButtonHeight  = 44.0f;    // a finger's
+constexpr float kActionHeight = 58;      // an icon and its name
 constexpr float kSwitchHeight  = 44.0f;
 constexpr float kSwitchWidth   = 420.0f;   // at most: on a tablet it does not run from edge to edge
-constexpr float kTitleSize     = 26.0f;
 constexpr float kMessageWidth  = 320.0f;
 constexpr int   kPhoneWidth    = 600;      // below this a window is a phone's
 constexpr int   kPhoneTile     = 105;      // four columns on most phones held upright
@@ -45,10 +45,10 @@ const Color kBlueOnDark(120, 160, 255);
 
 int64_t Now() { return static_cast<int64_t>(std::time(nullptr)); }
 
-std::shared_ptr<UltraCanvasLabel> MakeLabel(const std::string& id, float size, LabelVariant variant,
+// Its size is the theme's for its role: see ApplyLook.
+std::shared_ptr<UltraCanvasLabel> MakeLabel(const std::string& id, LabelVariant variant,
                                             FontWeight weight = FontWeight::Normal, bool wrap = false) {
     auto label = CreateLabel(id, 0, 0, 0, 20, "");
-    label->SetFontSize(size);
     label->SetFontWeight(weight);
     label->SetThemeVariant(variant);
     label->SetFollowTheme(true);
@@ -69,6 +69,23 @@ std::shared_ptr<UltraCanvasButton> MakePill(const std::string& id, const std::st
     button->SetStyle(style);
     button->SetPadding(0, 18, 0, 18);
     button->SetThemeVariant(variant);
+    button->SetFollowTheme(true);
+    return button;
+}
+
+// An icon over its name, as phones show what can be done with a selection.
+std::shared_ptr<UltraCanvasButton> MakeAction(const std::string& id, const std::string& text, const char* icon) {
+    auto button = CreateButton(id, 0, 0, 80, kActionHeight, text);
+    button->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
+    button->SetIconPosition(ButtonIconPosition::Top);
+    button->SetIcon(NormalizePath(GetResourcesDir() + "media/icons/" + icon));
+    button->SetIconSize(22, 22);
+    ButtonStyle style = button->GetStyle();
+    style.useIconAsMask = true;   // in the text's colour, light or dark
+    style.borderWidth = 0.0f;
+    style.cornerRadius = 12.0f;
+    button->SetStyle(style);
+    button->SetThemeVariant(ButtonVariant::Ghost);
     button->SetFollowTheme(true);
     return button;
 }
@@ -183,9 +200,9 @@ void UltraAlbumWindow::UseLibrary(std::unique_ptr<UltraCanvasPhotoLibrary> libra
 bool UltraAlbumWindow::Create() {
     settings_ = AlbumSettings::Load(settingsFolder_);
     thumbnails_ = std::make_unique<ThumbnailStore>(*library_, thumbnailFolder_);
-    thumbnails_->onReady = [this](const std::string& id, const std::string& path) {
+    thumbnails_->onReady = [this](const std::string& id, const std::string& path, int side) {
         const auto found = indexOf_.find(id);
-        if (found != indexOf_.end()) album_->SetItemThumbnail(found->second, path);
+        if (found != indexOf_.end()) album_->SetItemThumbnail(found->second, path, side);
         if (thumbnails_->Waiting() == 0)
             debugOutput << "UltraAlbum: thumbnails made, " << thumbnails_->Failed() << " failed" << std::endl;
     };
@@ -199,18 +216,26 @@ bool UltraAlbumWindow::Create() {
     config.backgroundColor = UltraCanvasTheme::Current().roles.ground;
     window_ = CreateWindow(config);
     if (!window_) return false;
+    for (const PhotoLibraryAction action :
+         {PhotoLibraryAction::Share, PhotoLibraryAction::Favourite, PhotoLibraryAction::Trash})
+        canSelect_ = canSelect_ || library_->CanPerform(action);
     window_->layout.SetFlexColumn().SetFlexGap(0).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
     BuildHeader();
     BuildAlbum();
     BuildMessage();
+    BuildActions();
     ApplyLook();
     themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
 
     window_->onWindowResize = [this](int width, int) { LayoutColumns(width); };
     LayoutColumns(window_->GetConfig().width);
     // Back from the system's settings or its picker, or another day.
-    window_->onWindowFocus = [this]() { Refresh(); };
+    window_->onWindowFocus = [this]() {
+        thumbnails_->PauseFill(false);
+        Refresh();
+    };
+    window_->onWindowBlur = [this]() { thumbnails_->PauseFill(true); };
     window_->onWindowClosing = [this]() {
         // Android's back key asks the window to close: selecting ends first.
         if (album_->IsSelecting()) {
@@ -256,8 +281,8 @@ void UltraAlbumWindow::BuildHeader() {
     texts->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     texts->size.height = CSSLayout::Dimension::Auto();
     texts->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
-    title_ = MakeLabel("ua-title", kTitleSize, LabelVariant::Heading, FontWeight::Bold);
-    count_ = MakeLabel("ua-count", 13.0f, LabelVariant::Muted);
+    title_ = MakeLabel("ua-title", LabelVariant::Heading, FontWeight::Bold);
+    count_ = MakeLabel("ua-count", LabelVariant::Muted);
     texts->AddChild(title_);
     texts->AddChild(count_);
     titleRow_->AddChild(texts);
@@ -292,7 +317,7 @@ void UltraAlbumWindow::BuildHeader() {
     notice_->SetPadding(8, kSidePadding, 8, kSidePadding);
     notice_->size.height = CSSLayout::Dimension::Auto();
     notice_->layoutItem.SetFlexShrink(0);
-    noticeText_ = MakeLabel("ua-notice-text", 14.0f, LabelVariant::Body, FontWeight::Normal, true);
+    noticeText_ = MakeLabel("ua-notice-text", LabelVariant::Body, FontWeight::Normal, true);
     noticeText_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     noticeButton_ = MakePill("ua-notice-button", "", ButtonVariant::Primary);
     noticeButton_->onClick = [this]() { AskForAccess(); };
@@ -317,18 +342,22 @@ void UltraAlbumWindow::BuildAlbum() {
     config.hoverScrim = false;
     config.videoPosterFrames = false;
     config.sectionInset = static_cast<int>(kSidePadding);
-    config.sectionFontSize = 16.0f;
     config.pinchItemsPerRow = true;
-    config.holdToSelect = true;
+    config.pinchMinItemsPerRow = 1;
+    config.wholeAtOnePerRow = true;
+    config.holdToSelect = canSelect_;
+    config.decodeInBackground = true;
     config.fastScrollHandle = true;
     album_->SetConfig(config);
 
     album_->onThumbnailNeeded = [this](size_t index) {
         // From inside the paint: noted, and asked for once it is over.
-        wanted_.push_back(index);
-        if (wantedPosted_) return;
-        wantedPosted_ = true;
-        app_.PostToUIThread([this, alive = alive_]() { if (*alive) AskForThumbnails(); });
+        WantThumbnail(index, ThumbnailStore::kSide);
+    };
+    album_->onSharperThumbnailNeeded = [this](size_t index, int drawn) {
+        const int side = ThumbnailStore::SideFor(drawn);
+        const AlbumItem* item = album_->GetItem(index);
+        if (item && side > item->thumbnailSide) WantThumbnail(index, side);
     };
     album_->fastScrollLabel = [this](size_t index) {
         if (index >= photos_.size()) return std::string();
@@ -336,9 +365,13 @@ void UltraAlbumWindow::BuildAlbum() {
                                                      : MonthTitle(photos_[index].takenAt);
     };
     album_->onItemClicked = [this](size_t index) { if (!album_->IsSelecting()) OpenPhoto(index); };
-    album_->onSelectionChanged = [this](const std::vector<size_t>&) { UpdateHeader(); };
+    album_->onSelectionChanged = [this](const std::vector<size_t>&) {
+        UpdateHeader();
+        UpdateActions();
+    };
     album_->onSelectingChanged = [this](bool selecting) {
         UpdateHeader();
+        UpdateActions();
         if (!selecting && std::exchange(reloadWhenDone_, false)) LoadPhotos();
     };
     album_->onItemsPerRowPinched = [this](int columns) {
@@ -354,8 +387,8 @@ void UltraAlbumWindow::BuildMessage() {
                     .SetFlexJustifyContent(CSSLayout::JustifyContent::Center);
     message_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetFlexBasis(CSSLayout::Dimension::Px(0));
     message_->SetPadding(kSidePadding, kSidePadding, 80, kSidePadding);
-    messageTitle_ = MakeLabel("ua-message-title", 20.0f, LabelVariant::Heading, FontWeight::Bold, true);
-    messageText_ = MakeLabel("ua-message-text", 15.0f, LabelVariant::Muted, FontWeight::Normal, true);
+    messageTitle_ = MakeLabel("ua-message-title", LabelVariant::Heading, FontWeight::Bold, true);
+    messageText_ = MakeLabel("ua-message-text", LabelVariant::Muted, FontWeight::Normal, true);
     for (const auto& label : {messageTitle_, messageText_}) {
         label->size.width = CSSLayout::Dimension::Px(kMessageWidth);
         label->SetAlignment(TextAlignment::Center);
@@ -365,6 +398,69 @@ void UltraAlbumWindow::BuildMessage() {
     messageButton_->onClick = [this]() { PressMessageButton(); };
     message_->AddChild(messageButton_);
     window_->AddChild(message_);
+}
+
+// ===== WHAT CAN BE DONE WITH THE SELECTED =====
+
+void UltraAlbumWindow::BuildActions() {
+    actions_ = CreateContainer("ua-actions", 0, 0, 0, 0);
+    actions_->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    actions_->SetPadding(6, kSidePadding, 8, kSidePadding);
+    actions_->size.height = CSSLayout::Dimension::Auto();
+    actions_->layoutItem.SetFlexShrink(0);
+    share_ = MakeAction("ua-share", Tr("Share"), "share.svg");
+    favourite_ = MakeAction("ua-favourite", Tr("Favourite"), "rating-heart-on.svg");
+    delete_ = MakeAction("ua-delete", Tr("Delete"), "delete.svg");
+    share_->onClick = [this]() { PerformOnSelected(PhotoLibraryAction::Share); };
+    favourite_->onClick = [this]() {
+        PerformOnSelected(unfavourite_ ? PhotoLibraryAction::Unfavourite : PhotoLibraryAction::Favourite);
+    };
+    delete_->onClick = [this]() { PerformOnSelected(PhotoLibraryAction::Trash); };
+    share_->SetVisible(library_->CanPerform(PhotoLibraryAction::Share));
+    favourite_->SetVisible(library_->CanPerform(PhotoLibraryAction::Favourite));
+    delete_->SetVisible(library_->CanPerform(PhotoLibraryAction::Trash));
+    for (const auto& button : {share_, favourite_, delete_}) actions_->AddChild(button);
+    actions_->SetVisible(false);
+    window_->AddChild(actions_);
+}
+
+void UltraAlbumWindow::UpdateActions() {
+    if (!actions_) return;
+    const std::vector<size_t>& selected = album_->GetSelectedIndices();
+    unfavourite_ = !selected.empty() && std::all_of(selected.begin(), selected.end(), [this](size_t i) {
+        return i < photos_.size() && photos_[i].favourite;
+    });
+    favourite_->SetText(unfavourite_ ? Tr("Unfavourite") : Tr("Favourite"));
+    for (const auto& button : {share_, favourite_, delete_}) button->SetDisabled(selected.empty());
+    actions_->SetVisible(album_->IsSelecting());
+    if (window_) window_->RequestRedraw();
+}
+
+void UltraAlbumWindow::PerformOnSelected(PhotoLibraryAction action) {
+    std::vector<PhotoLibraryItem> items;
+    for (const size_t index : album_->GetSelectedIndices())
+        if (index < photos_.size()) items.push_back(photos_[index]);
+    if (items.empty()) return;
+    UpdateNotice();
+    library_->Perform(action, items, [this, action](PhotoLibraryResult result) {
+        switch (result) {
+            case PhotoLibraryResult::Done:
+                // Read again even where the system says nothing of the change.
+                if (action != PhotoLibraryAction::Share) reloadWhenDone_ = true;
+                album_->EndSelecting();
+                break;
+            case PhotoLibraryResult::Cancelled:
+                break;   // still selected, to try something else
+            case PhotoLibraryResult::TooMany: {
+                const auto most = static_cast<long long>(MostPhotoLibraryItems(action));
+                ShowNotice(TrN("Select at most 1 photo at a time.", "Select at most {n} photos at a time.", most), "");
+                break;
+            }
+            case PhotoLibraryResult::Failed:
+                ShowNotice(Tr("That did not work for the selected photos."), "");
+                break;
+        }
+    });
 }
 
 // ===== ACCESS =====
@@ -527,6 +623,7 @@ void UltraAlbumWindow::ShowPhotos(std::vector<PhotoLibraryItem> photos) {
             item.id = photo.id;
             item.title = photo.name;
             item.thumbnailPath = thumbnails_->Find(photo);
+            item.thumbnailSide = ThumbnailStore::kSide;
             item.mediaType = photo.isVideo ? AlbumMediaType::Video : AlbumMediaType::Photo;
             if (photo.isVideo && photo.durationMs > 0) item.badgeText = LengthText(photo.durationMs);
             item.favourite = photo.favourite;
@@ -536,6 +633,7 @@ void UltraAlbumWindow::ShowPhotos(std::vector<PhotoLibraryItem> photos) {
             indexOf_[photo.id] = i;
         }
         album_->SetItems(items);
+        thumbnails_->Fill(photos_);
     }
     debugOutput << "UltraAlbum: " << photos_.size() << " photos and videos" << std::endl;
     ShowPage(photos_.empty() ? Page::Empty : Page::Photos);
@@ -556,14 +654,12 @@ void UltraAlbumWindow::LayoutColumns(int width) {
     if (width <= 0 || !album_) return;
     const bool phone = width < kPhoneWidth;
     AlbumConfig config = album_->GetConfig();
-    config.pinchMinItemsPerRow = phone ? 3 : std::max(3, width / 300);
     config.pinchMaxItemsPerRow = phone ? 7 : std::max(7, width / 75);
     const int tile = settings_.tileWidth > 0 ? settings_.tileWidth : phone ? kPhoneTile : kTabletTile;
     config.itemsPerRow = std::clamp(static_cast<int>(std::lround(static_cast<double>(width) / tile)),
                                     config.pinchMinItemsPerRow, config.pinchMaxItemsPerRow);
     const AlbumConfig& now = album_->GetConfig();
-    if (config.itemsPerRow == now.itemsPerRow && config.pinchMinItemsPerRow == now.pinchMinItemsPerRow &&
-        config.pinchMaxItemsPerRow == now.pinchMaxItemsPerRow)
+    if (config.itemsPerRow == now.itemsPerRow && config.pinchMaxItemsPerRow == now.pinchMaxItemsPerRow)
         return;
     album_->SetConfig(config);
 }
@@ -587,16 +683,29 @@ void UltraAlbumWindow::UpdateHeader() {
     count_->SetText(count);
     count_->SetVisible(!count.empty());
     select_->SetText(selecting ? Tr("Done") : Tr("Select"));
-    select_->SetVisible(page_ == Page::Photos);
+    select_->SetVisible(page_ == Page::Photos && canSelect_);
     if (window_) window_->RequestRedraw();
+}
+
+void UltraAlbumWindow::WantThumbnail(size_t index, int side) {
+    wanted_.emplace_back(index, side);
+    if (std::exchange(wantedPosted_, true)) return;
+    app_.PostToUIThread([this, alive = alive_]() { if (*alive) AskForThumbnails(); });
 }
 
 void UltraAlbumWindow::AskForThumbnails() {
     wantedPosted_ = false;
-    std::vector<PhotoLibraryItem> items;
+    std::vector<ThumbnailStore::Wanted> items;
     items.reserve(wanted_.size());
-    for (const size_t index : wanted_)
-        if (index < photos_.size()) items.push_back(photos_[index]);
+    for (const auto& [index, side] : wanted_) {
+        if (index >= photos_.size()) continue;
+        // A sharper one made earlier. The grid's own size is only asked for
+        // when its file is not there, or not to be read, so it is made.
+        const std::string made = side > ThumbnailStore::kSide ? thumbnails_->Find(photos_[index], side) : std::string();
+        std::error_code ec;
+        if (!made.empty() && fs::is_regular_file(PathFromUtf8(made), ec)) album_->SetItemThumbnail(index, made, side);
+        else items.push_back({photos_[index], side});
+    }
     wanted_.clear();
     thumbnails_->Want(items);
 }
@@ -660,7 +769,20 @@ void UltraAlbumWindow::ApplyLook() {
     AlbumConfig config = AlbumConfig::FromTheme(theme, album_->GetConfig());
     config.backgroundColor = r.ground;
     config.itemBackgroundColor = r.well;
+    config.sectionFontSize = static_cast<float>(theme.FontSize(ThemeTextRole::Body));
     album_->SetConfig(config);
+
+    // The theme's sizes, in points, with the phone's own text size in them.
+    const std::pair<UltraCanvasLabel*, ThemeTextRole> texts[] = {
+        {title_.get(), ThemeTextRole::Title},          {count_.get(), ThemeTextRole::Small},
+        {noticeText_.get(), ThemeTextRole::Caption},   {messageTitle_.get(), ThemeTextRole::Heading},
+        {messageText_.get(), ThemeTextRole::Caption}};
+    for (const auto& [label, role] : texts) label->SetFontSize(static_cast<float>(theme.FontSize(role)));
+    const float control = static_cast<float>(theme.FontSize(ThemeTextRole::Caption));
+    for (const auto& button : {select_, noticeButton_, messageButton_}) button->SetFontSize(control);
+    for (const auto& button : {share_, favourite_, delete_})
+        button->SetFontSize(static_cast<float>(theme.FontSize(ThemeTextRole::Small)));
+    actions_->SetBackgroundColor(r.ground);
 
     // The design's switch: a well with the chosen one raised out of it.
     SegmentedControlStyle style = SegmentedControlStyle::FromTheme(theme, groupingSwitch_->GetStyle());
@@ -673,7 +795,7 @@ void UltraAlbumWindow::ApplyLook() {
     style.borderWidth = 3.0;
     style.separatorWidth = 0.0;
     style.cornerRadius = 11.0;
-    style.fontSize = 14.0f;
+    style.fontSize = control;
     groupingSwitch_->SetStyle(style);
     window_->RequestRedraw();
 }

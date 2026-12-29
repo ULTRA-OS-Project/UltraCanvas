@@ -2,6 +2,8 @@
 // Editable raster view: zoom / pan, checkerboard, pixel grid, marching-ants
 // selection, brush cursor, and pointer events forwarded to the active tool
 // in image coordinates.
+// Version: 1.3.0 - the loupe's diagonals run up to the corners of the image pixel at its centre,
+//                  whatever its size on the screen, and never over it
 // Version: 1.2.2 - the image is drawn from a whole device pixel (SnapOrigin): centred with an odd
 //                 number of pixels to spare it lay half a pixel off and was soft at 100 %
 // Version: 1.2.1 - a document change that moves the view (a pending resize, a new canvas size)
@@ -10,7 +12,7 @@
 //                  re-centres an image smaller than itself) at once, not at the next edit
 // Version: 1.1.1 - the surfaces showing one document share one marching-ants clock
 // Version: 1.1.0 - loupe mode: a second surface that shows the pixels around a point magnified
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPaintSurface.h"
@@ -245,11 +247,25 @@ void UltraCanvasPaintSurface::SetLoupeView(double zoom, double imageX, double im
 void UltraCanvasPaintSurface::DrawLoupeCrosshair(IRenderContext* ctx) {
     if (!loupeMode || !loupeCrosshair) return;
     const Rect2Df b = GetLocalBounds();
-    // The centre of the element is the image point SetLoupeView was given.
-    const double cx = b.x + b.width * 0.5, cy = b.y + b.height * 0.5;
-    const double gap = std::max(0.0, loupeCrosshairGap);
-    // Along each diagonal, the unit step from the centre towards a corner.
+    // The image pixel at the centre of the element, as it is painted: a
+    // picture enlarged without smoothing fills whole pixels of the screen, so
+    // its edges are rounded to them, and it is never less than one.
+    const double scale = deviceScale > 0.0 ? deviceScale : 1.0;
+    const auto toScreen = [scale](double v) { return std::round(v * scale) / scale; };
+    const auto pixelEdges = [&](double centre, double origin, double& low, double& high) {
+        const double at = std::floor((centre - origin) / view.zoom);
+        low  = toScreen(origin + at * view.zoom);
+        high = std::max(toScreen(origin + (at + 1.0) * view.zoom), low + 1.0 / scale);
+    };
+    double left, right, top, bottom;
+    pixelEdges(b.width * 0.5, view.originX, left, right);
+    pixelEdges(b.height * 0.5, view.originY, top, bottom);
+    // Each diagonal starts at a corner of that pixel, `gap` further out if
+    // asked for, and runs outwards: the end of the line is square to it, so
+    // it touches the pixel at the corner and covers none of it. d is the unit
+    // step along a diagonal.
     const double d = std::sqrt(0.5);
+    const double gap = std::max(0.0, loupeCrosshairGap) * d;
     const double reach = std::max(b.width, b.height);
     ctx->SetLineDash(UCDashPattern());
     // A translucent light line under a translucent dark one reads on dark
@@ -260,8 +276,10 @@ void UltraCanvasPaintSurface::DrawLoupeCrosshair(IRenderContext* ctx) {
         ctx->ClearPath();
         for (int sx = -1; sx <= 1; sx += 2) {
             for (int sy = -1; sy <= 1; sy += 2) {
-                ctx->MoveTo(cx + sx * gap * d, cy + sy * gap * d);
-                ctx->LineTo(cx + sx * reach * d, cy + sy * reach * d);
+                const double x = (sx < 0 ? left : right) + sx * gap;
+                const double y = (sy < 0 ? top : bottom) + sy * gap;
+                ctx->MoveTo(x, y);
+                ctx->LineTo(x + sx * reach * d, y + sy * reach * d);
             }
         }
         ctx->Stroke();

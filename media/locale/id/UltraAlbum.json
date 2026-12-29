@@ -16,6 +16,7 @@
   "Choose more": "Pilih lagi",
   "Choose photos": "Pilih foto",
   "Days": "Hari",
+  "Favourite": "Favorit",
   "No access to your photos": "Tidak ada akses ke foto Anda",
   "No photos here": "Tidak ada foto di sini",
   "No photos yet": "Belum ada foto",
@@ -24,10 +25,15 @@
   "Reading your photos": "Membaca foto Anda",
   "See your photos here": "Lihat foto Anda di sini",
   "Select": "Pilih",
+  "Select at most 1 photo at a time.": {
+    "other": "Pilih paling banyak {n} foto sekaligus."
+  },
+  "That did not work for the selected photos.": "Tidak berhasil untuk foto yang dipilih.",
   "The photos and videos you take appear here.": "Foto dan video yang Anda ambil muncul di sini.",
   "This photo cannot be opened. Its file may be gone.": "Foto ini tidak dapat dibuka. Filenya mungkin sudah tidak ada.",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum belum dapat membaca foto di perangkat ini.",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum tidak diizinkan membaca foto dan video di perangkat ini, jadi tidak ada yang dapat ditampilkan.",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum menampilkan foto dan video di perangkat ini. Semuanya tetap di sini: tidak ada yang diunggah.",
+  "Unfavourite": "Hapus favorit",
   "You have not chosen any photos for UltraAlbum.": "Anda belum memilih foto untuk UltraAlbum."
 }

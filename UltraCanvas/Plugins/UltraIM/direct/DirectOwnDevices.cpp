@@ -17,9 +17,13 @@
 // reach, another installation began one at the relay - cannot both stand.
 // The relay's does: it is the one the owner's other devices and contacts
 // follow. This device is then not on the ID's list, which is said
-// (GetOwnDevices: its id is not among the devices); becoming the main device
-// there is a later step (the proposal's section 11.4).
+// (GetDeviceSafety: isNotListedHere). Its owner then makes it the main device
+// by a recovery (StartRecovery), or links it (StartDeviceLink) - with the ID
+// and the chats it has.
 //
+// Version: 0.4.0 - a device that holds the ID and is not on its list says so (mainElsewhere_), and only when the
+//                  relay has another list; the ID's list taken in the place of one begun here is no news
+// Version: 0.3.3 - what waited for a device that is out goes to those that came (KeepOwnDevices)
 // Version: 0.3.2 - ReadOwnDevicesThen: the list read again for a device that is new here, and whoever waits told
 // Version: 0.3.1 - a sign-in that is let in ends the device's being logged out
 // Version: 0.3.0 - a linked device writes nothing into the list, and is told when it is no longer on it; a
@@ -28,7 +32,7 @@
 //                  written there first where it may be (EnrollDevice): a list's first entry, or a new main
 //                  device after a recovery (AdoptRecoveredDevices)
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -133,6 +137,7 @@ void DirectProvider::LoginToRelay(RelayClient* relay, std::function<void(const U
             if (!l.Ok()) return fail(l, std::string());
             relay->SetToken(l.body["token"].GetString());
             loggedOutHere_ = false;         // let back in, when it was out
+            mainElsewhere_ = false;
             // Where the relay settled: https:// for a bare host, the
             // target of a redirect - so the next start goes straight there.
             start_.Set("relay_url", relay->GetBaseUrl());
@@ -148,6 +153,12 @@ void DirectProvider::EnrollDevice(RelayClient* relay, std::function<void(const U
     const auto refuse = [this, finish](const std::string& why) {
         SetState(UltraIMConnectionState::Error, why);
         finish(UltraIMResult::Error(UltraIMResultCode::AuthFailed, why));
+    };
+    // Said, and known (GetDeviceSafety): from here on the ID may be recovered
+    // on this device, or the device linked, with the ID it holds.
+    const auto elsewhere = [this, refuse]() {
+        mainElsewhere_ = true;
+        refuse(kElsewhere);
     };
     // A linked device writes nothing into the ID's list. That the relay does
     // not know it means it was taken off it.
@@ -176,14 +187,16 @@ void DirectProvider::EnrollDevice(RelayClient* relay, std::function<void(const U
         body.Set("main_token", JSONValue(token));
         becomesMain = true;
     } else {
-        return refuse(kElsewhere);
+        return elsewhere();
     }
     body.Set("entry", entry.ToJson());
     relay->Request("POST", "/v1/devices", &body,
-                   [this, relay, finish, refuse, list, entries, entry, becomesMain](const RelayResponse& r) {
-        if (r.status == 0) return refuse(RelayError(r, UltraIMResultCode::NetworkError).message);
-        // The relay has another list for this ID, on which this device is not.
-        if (!r.Ok()) return refuse(kElsewhere);
+                   [this, relay, finish, refuse, elsewhere, list, entries, entry, becomesMain](const RelayResponse& r) {
+        // The relay has another list for this ID, on which this device is not
+        // - when that is what it says: one that is out of reach, or has a
+        // trouble of its own, says nothing about whose main device is where.
+        if (r.status == 401 || r.status == 403 || r.status == 409) return elsewhere();
+        if (!r.Ok()) return refuse(RelayError(r, UltraIMResultCode::NetworkError).message);
         if (becomesMain) {
             DeviceListState after = list;
             std::vector<DeviceEntry> all = entries;
@@ -257,19 +270,25 @@ void DirectProvider::KeepOwnDevices(const DeviceListState& state, const std::vec
     kept.Set("entries", list);
     store_.SetSetting(kOwnDevicesSetting, UltraCanvas::JSON::Serialize(kept));
     DeviceListState before;
+    bool another = false;
     {
         std::lock_guard<std::mutex> lock(devicesMutex_);
+        // The ID's list in the place of one this device had begun on its own:
+        // who is on it is no news to tell.
+        another = !ownEntries_.empty() && !entries.empty() &&
+                  ownEntries_.front().Hash(identity_.userId) != entries.front().Hash(identity_.userId);
         before = ownDevices_;
         ownDevices_ = state;
         ownEntries_ = entries;
     }
-    NoteOwnDevicesChanged(before, state);
+    NoteOwnDevicesChanged(another ? DeviceListState() : before, state);
     bool added = false;
     for (const ListedDevice& device : state.devices) added = added || !before.Has(device.id);
     for (const ListedDevice& device : before.devices) {
         if (state.Has(device.id)) continue;
         // Off the list: no session with it, nothing waiting for it - and it
         // keeps no spare key any more as far as this device is concerned.
+        PassOnOutbox(DeviceAddress(identity_.userId, device.id), state.seq);
         ForgetDevice(DeviceAddress(identity_.userId, device.id));
         for (const char* mark : {"spare_device", "spare_pending"}) {
             if (start_.Get(mark) == device.id) start_.Set(mark, std::string());

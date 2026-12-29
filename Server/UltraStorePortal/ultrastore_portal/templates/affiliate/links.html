@@ -37,7 +37,7 @@
       </div>
       <p class="text-secondary">{% if target == "join" %}Whoever follows it and becomes an affiliate has you above them: you earn {{ super_percent }} % of what they earn, on top of it - it costs them nothing.
         {% elif app %}You earn <b>{{ earns.total }} %</b> of the net price when somebody follows it and buys {{ app.name }} within {{ link_days }} days{% if earns.boost %} - {{ earns.base }} % from the store and {{ earns.boost }} % the publisher adds{% endif %}. Somebody new to the store who comes through it becomes your customer.
-        {% else %}It wins no product; somebody new to the store who signs up or first buys after following it becomes <b>your customer</b>, and you earn {{ base_percent }} % of everything they buy later.{% endif %}</p>
+        {% else %}It wins no product; somebody new to the store who signs up or first buys after following it becomes <b>your customer</b>, and you earn {{ base_percent }} % of everything they buy later, and more on ULTRA OS products.{% endif %}</p>
       <a class="btn btn-outline-secondary" href="{% url 'affiliate:products' %}">Every product, and what it pays</a>
     </div>
     <div class="col-12 col-lg-5">

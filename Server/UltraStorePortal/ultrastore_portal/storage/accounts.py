@@ -165,7 +165,7 @@ def allow(user, why: str, actor) -> None:
 def _open(user) -> User:
     """The account, locked as an upload locks it: one that is being begun is
     over before the change, or finds it."""
-    user = files.lock(user)
+    user = files._lock(user)
     if user.state == user.ERASED:
         raise Refused("This account is erased.")
     return user

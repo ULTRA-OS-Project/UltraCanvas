@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
+// Version: 0.11.0 - every picture of the Earth is kept (EarthArchive); the newest from before is shown at once
 // Version: 0.10.0 - the weather of every place on the board; nothing for a board never opened
 // Version: 0.9.0 - currencies, and the daily rates of central banks
 // Version: 0.8.0 - the logo of each news feed's website, asked for once
@@ -35,6 +36,12 @@ constexpr auto kCheckEvery = std::chrono::seconds(1);
 // What its service brings once a day - a daily picture of the Earth, the CO2
 // level, a central bank's rates - at an hour of its own: a few looks a day find it soon enough.
 constexpr auto kDailyEvery = std::chrono::hours(3);
+
+// A picture of the Earth, and the moments of those kept of its view by now.
+struct EarthAnswer {
+    EarthPicture picture;
+    std::vector<std::string> kept;
+};
 } // namespace
 
 struct UltraDesktopWidgetHub::StocksKey {
@@ -257,23 +264,65 @@ void UltraDesktopWidgetHub::Tick() {
     }
     for (const std::string& view : earthViews) {
         Slot<EarthPicture>& slot = earth_[view];
+        EarthKept& kept = earthKept_[view];
+        if (slot.inFlight) continue;
+        if (!kept.listed) {
+            // What there is from before is shown at once, and the newest of it
+            // is not fetched again.
+            slot.inFlight = true;
+            work_.Run<EarthAnswer>([view, archive = earthArchive_]() {
+                EarthAnswer answer;
+                answer.kept = archive.Times(view);
+                if (answer.kept.empty()) return answer;
+                answer.picture.view = view;
+                answer.picture.time = answer.kept.back();
+                answer.picture.bytes = archive.Read(view, answer.picture.time);
+                answer.picture.ok = !answer.picture.bytes.empty();
+                return answer;
+            }, [this, view](EarthAnswer answer) {
+                earth_[view].inFlight = false;
+                earthKept_[view].listed = true;
+                if (answer.picture.ok) {
+                    earth_[view].data = std::move(answer.picture);
+                    earthKept_[view].times = std::move(answer.kept);
+                    Notify();
+                }
+                nextCheck_ = {};
+                Tick();
+            });
+            continue;
+        }
         const EarthView* known = FindEarthView(view);
         const std::chrono::minutes atLeast =
                 known && known->everyMinutes > 0 ? std::chrono::minutes(known->everyMinutes) : kDailyEvery;
-        if (!Due(slot.have, slot.data.ok, slot.inFlight, slot.fetched, atLeast)) continue;
+        if (!Due(slot.have, kept.answered, slot.inFlight, slot.fetched, atLeast)) continue;
         slot.inFlight = true;
         const std::string have = slot.data.ok ? slot.data.time : std::string();
-        work_.Run<EarthPicture>([view, have]() { return FetchEarthPicture(view, have); },
-                                [this, view](EarthPicture picture) {
-                                    Slot<EarthPicture>& done = earth_[view];
-                                    done.inFlight = false;
-                                    if (picture.unchanged) done.data.error.clear();
-                                    else if (picture.ok || !done.data.ok) done.data = std::move(picture);
-                                    else done.data.error = picture.error;
-                                    done.have = true;
-                                    done.fetched = std::chrono::steady_clock::now();
-                                    Notify();
-                                });
+        work_.Run<EarthAnswer>([view, have, archive = earthArchive_]() {
+            EarthAnswer answer;
+            answer.picture = FetchEarthPicture(view, have);
+            if (answer.picture.ok && !answer.picture.unchanged) archive.Keep(answer.picture);
+            answer.kept = archive.Times(view);
+            return answer;
+        }, [this, view](EarthAnswer answer) {
+            Slot<EarthPicture>& done = earth_[view];
+            EarthKept& kept = earthKept_[view];
+            EarthPicture& picture = answer.picture;
+            done.inFlight = false;
+            kept.answered = kept.answered || picture.ok;
+            if (picture.unchanged) done.data.error.clear();
+            else if (picture.ok || !done.data.ok) done.data = std::move(picture);
+            else done.data.error = picture.error;
+            done.have = true;
+            done.fetched = std::chrono::steady_clock::now();
+            // The one on show is among them even where nothing can be written.
+            kept.times = std::move(answer.kept);
+            if (done.data.ok) {
+                const auto at = std::lower_bound(kept.times.begin(), kept.times.end(), done.data.time);
+                if (at == kept.times.end() || *at != done.data.time) kept.times.insert(at, done.data.time);
+            }
+            Notify();
+        });
     }
     if (co2Shown && Due(co2_.have, co2_.data.ok, co2_.inFlight, co2_.fetched, kDailyEvery)) {
         co2_.inFlight = true;
@@ -420,7 +469,13 @@ const AirQualityReport* UltraDesktopWidgetHub::AirQuality() const {
 
 const EarthPicture* UltraDesktopWidgetHub::Earth(const std::string& view) const {
     const auto it = earth_.find(view);
-    return it != earth_.end() && it->second.have ? &it->second.data : nullptr;
+    return it != earth_.end() && (it->second.have || it->second.data.ok) ? &it->second.data : nullptr;
+}
+
+const std::vector<std::string>& UltraDesktopWidgetHub::EarthTimes(const std::string& view) const {
+    static const std::vector<std::string> none;
+    const auto it = earthKept_.find(view);
+    return it != earthKept_.end() ? it->second.times : none;
 }
 
 const OfficialRates* UltraDesktopWidgetHub::EcbRates() const { return ecbRates_.have ? &ecbRates_.data : nullptr; }

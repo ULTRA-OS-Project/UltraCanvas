@@ -7,7 +7,7 @@
   <dl class="facts">
     <dt>Publisher</dt><dd><a href="{% url 'operator:publisher' payout.publisher.slug %}">{{ payout.publisher.name }}</a>{% if payout.publisher.legal_name %} - {{ payout.publisher.legal_name }}{% endif %}{% if payout.publisher.vat_id %}, VAT id {{ payout.publisher.vat_id }}{% endif %}</dd>
     <dt>To pay</dt><dd><b>{{ payout.amount }} {{ payout.currency }}</b>, for what was due on {{ payout.until|date:"j F Y" }}</dd>
-    <dt>Where</dt><dd>{% if payout.details %}{{ payout.details|linebreaksbr }}{% else %}<span class="text-danger">The publisher had given no payout details when this was made.</span>{% if payout.publisher.payout_details %} Now: {{ payout.publisher.payout_details|linebreaksbr }}{% endif %}{% endif %}</dd>
+    <dt>Where</dt><dd>{% if payout.details %}{{ payout.details|linebreaksbr }}{% else %}<span class="text-danger">The publisher had given no payout details when this was made.</span>{% if payout.publisher.payout_details %} Now: {{ payout.publisher.payout_details|linebreaksbr }}{% if payout.publisher.payouts_from %}<br><b class="text-danger">Changed on {{ payout.publisher.paid_to_changed|date:"j F Y" }}: pay nothing there before {{ payout.publisher.payouts_from|date:"j F Y" }}.</b>{% endif %}{% endif %}{% endif %}</dd>
     <dt>Made</dt><dd>{{ payout.created|date:"j F Y, H:i" }}{% if payout.created_by %} by {{ payout.created_by.display_name }}{% endif %}</dd>
     {% if payout.paid_at %}<dt>Paid</dt><dd>{{ payout.paid_at|date:"j F Y, H:i" }}{% if payout.paid_by %} by {{ payout.paid_by.display_name }}{% endif %}, reference <span class="font-monospace">{{ payout.reference }}</span></dd>{% endif %}
     {% if payout.note %}<dt>Note</dt><dd>{{ payout.note }}</dd>{% endif %}

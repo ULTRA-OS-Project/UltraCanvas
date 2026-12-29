@@ -1,10 +1,12 @@
 // UltraCloud/core/UltraCloudAccountStore.cpp
 // Version: 0.4.0 - MakeAccountId: an R2 account's id names its bucket
+// Version: 0.3.1 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.3.0 - a pending upload's completedAt (migration 4)
 // Version: 0.2.0 - pending uploads; accounts that upload straight to the name
 // Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudAccounts.h>
+#include "core/UltraCloudInternal.h"   // Tr, TrBoth, Failed
 
 #include <UltraDatabase/UltraDatabase.h>
 #include <UltraCloud/UltraCloudR2.h>   // R2AddressOf
@@ -19,7 +21,10 @@ namespace {
 
 Result FromDb(const UltraDbResult& r, const std::string& what) {
     if (r) return Result::Ok();
-    return Result::Error(ResultCode::IoError, what + ": " + r.message);
+    return Result::Error(ResultCode::IoError,
+                         LocalisedText(what + ": " + r.message,
+                                       TrF("the list of accounts could not be read or written: {0}",
+                                           r.message)));
 }
 
 Account RowToAccount(const UltraDbRow& row) {
@@ -162,7 +167,9 @@ Result AccountStore::Get(const std::string& accountId, Account& out) const {
         "SELECT " + std::string(kColumns) + " FROM cloud_accounts WHERE account_id=?",
         { accountId }, rs);
     if (!q) return FromDb(q, "read cloud account");
-    if (rs.Empty()) return Result::Error(ResultCode::NotFound, "no cloud account " + accountId);
+    if (rs.Empty())
+        return Result::Error(ResultCode::NotFound,
+                             TrBoth("no cloud account {0}", accountId));
     out = RowToAccount(rs.Row(0));
     return Result::Ok();
 }
@@ -191,7 +198,8 @@ Result AccountStore::SetDefault(const std::string& accountId) {
 
 Result AccountStore::AddPendingUpload(const PendingUpload& upload) {
     if (upload.accountId.empty() || upload.remotePath.empty())
-        return Result::Error(ResultCode::InvalidArgument, "a pending upload needs an account and a path");
+        return Result::Error(ResultCode::InvalidArgument,
+                             "a pending upload needs an account and a path");
     UltraDbResult r = UltraDb_Exec(connection_,
         "INSERT INTO cloud_pending_uploads(account_id, remote_path, part_name, file_size, "
         "started_at, completed_at) VALUES(?,?,?,?,?,?) ON CONFLICT(account_id, remote_path) "

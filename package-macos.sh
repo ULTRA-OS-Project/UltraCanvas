@@ -216,6 +216,26 @@ mas_record_id() {
     esac
 }
 
+# What an app's Mac App Store bundle answers to App Store Connect's export
+# questions, which App Store Connect otherwise asks for every build: the
+# first word is ITSAppUsesNonExemptEncryption - true when the app carries
+# encryption of its own besides Apple's, false when it uses none or Apple's
+# alone; the second, once App Store Connect has approved the app's
+# encryption documents, the ITSEncryptionExportComplianceCode it shows then
+# (mas_prepare_bundle writes both into the Info.plist). ChatCube encrypts
+# with standard algorithms of its own - TLS, its end-to-end encryption
+# (libsodium), Matrix's Olm and Megolm, Telegram's MTProto, DTLS-SRTP in
+# calls - so true; by Apple's table that asks for the French encryption
+# declaration where it is sold in France, and nothing else (no CCATS: no
+# algorithm of its own). The answer is its maker's declaration and is not
+# guessed: --mas-app refuses an app with no line here.
+# (Apps/ChatCube/macos/README.md, *Export compliance*.)
+mas_export_compliance_of() {
+    case "$1" in
+        ChatCube) echo "true" ;;
+    esac
+}
+
 # The oldest macOS the apps must run on - the same variable the compiler,
 # CMake and cargo read, so the code and this promise agree. See
 # check_min_macos for what is checked against it.
@@ -273,6 +293,13 @@ if [ "${#MAS_APPS[@]}" -gt 0 ]; then
             echo "Error: --mas-app $mas_app: $mas_app has no App Store Connect record in mas_record_id"
             exit 1
         fi
+        read -r mas_uses _ <<<"$(mas_export_compliance_of "$mas_app")"
+        case "$mas_uses" in
+            true|false) ;;
+            *)
+                echo "Error: --mas-app $mas_app: no answer to App Store Connect's export questions in mas_export_compliance_of (true or false - whether $mas_app carries encryption of its own)"
+                exit 1 ;;
+        esac
     done
     if [ -n "${MAS_PROVISIONING_PROFILE:-}" ] && [ ! -f "$MAS_PROVISIONING_PROFILE" ]; then
         echo "Error: MAS_PROVISIONING_PROFILE names no file: $MAS_PROVISIONING_PROFILE"
@@ -2040,8 +2067,9 @@ mas_bundle_version() {
 }
 
 # The bundle as the store has it, before any signature: the record's
-# identifier (refused if the suite gave it another), the app's own version
-# and the build number.
+# identifier (refused if the suite gave it another), the app's own version,
+# the build number and the answers to the export questions
+# (mas_export_compliance_of).
 mas_prepare_bundle() {
     local app="$1" name plist want have version build
     name="$(basename "$app" .app)"
@@ -2068,8 +2096,16 @@ mas_prepare_bundle() {
     fi
     /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $version" \
                             -c "Set :CFBundleVersion $build" "$plist"
+    local uses code
+    read -r uses code <<<"$(mas_export_compliance_of "$name")"
+    /usr/libexec/PlistBuddy -c "Delete :ITSAppUsesNonExemptEncryption" "$plist" 2>/dev/null || true
+    /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool $uses" "$plist"
+    /usr/libexec/PlistBuddy -c "Delete :ITSEncryptionExportComplianceCode" "$plist" 2>/dev/null || true
+    if [ -n "$code" ]; then
+        /usr/libexec/PlistBuddy -c "Add :ITSEncryptionExportComplianceCode string $code" "$plist"
+    fi
     plutil -lint "$plist"
-    echo "  For the Mac App Store: $want, version $version, build $build"
+    echo "  For the Mac App Store: $want, version $version, build $build, ITSAppUsesNonExemptEncryption $uses${code:+, export compliance code $code}"
 }
 
 # mas_sign_bundle APP IDENTITY [PREFIX TEAM] - sign the Mac App Store bundle
@@ -2374,6 +2410,16 @@ package_if_built "UltraAccount" build_app_bundle \
     "com.cloverleaf.UltraAccount" \
     "media/appicon/UltraAccount.png" \
     "public.app-category.utilities" \
+    ""
+
+# Package UltraAffiliates: the store's affiliate programme - links, QR codes,
+# the numbers and the payouts
+package_if_built "UltraAffiliates" build_app_bundle \
+    "UltraAffiliates" \
+    "UltraAffiliates" \
+    "com.cloverleaf.UltraAffiliates" \
+    "media/appicon/UltraAffiliates.png" \
+    "public.app-category.business" \
     ""
 
 # Package UltraFeedback: error reports, feature wishes, proposals and

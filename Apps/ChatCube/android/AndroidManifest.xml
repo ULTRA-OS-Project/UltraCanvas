@@ -40,7 +40,7 @@
             android:name="org.ultraos.ultracanvas.UltraCanvasActivity"
             android:label="ChatCube"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode|fontScale"
             android:exported="true">
 
             <!-- libChatCube.so, the ChatCube target on Android

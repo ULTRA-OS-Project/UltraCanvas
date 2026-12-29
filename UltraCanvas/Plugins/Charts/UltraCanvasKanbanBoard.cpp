@@ -3,6 +3,7 @@
 // with priorities/due dates/assignees/tags, drag & drop, a built-in card
 // editor, move history for flow metrics, text-definition (Mermaid kanban)
 // and JSON loading, and a preset-based design/palette system.
+// Version: 1.5.1 - "+ Add card" in the user's language
 // Version: 1.5.0 - a card's link, onAddCard, onEditCard, pasting into the editor and a column's
 //                  name, a column's look as a button's (GetColumnButtonStyle)
 // Version: 1.4.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
@@ -20,6 +21,7 @@
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasTheme.h"
 #include "DataFormats/UltraCanvasJSON.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -2551,6 +2553,7 @@ void UltraCanvasKanbanBoardElement::RenderEditingChrome(IRenderContext* ctx) {
     if (!editable) return;
 
     ctx->SetFontSize(11.5f);
+    const std::string addCard = "+ " + Tr("Add card");
     for (const auto& cl : layout.columns) {
         if (cl.addButtonRect.height <= 0) continue;
         ctx->SetStrokePaint(style.addButtonColor.WithAlpha(140));
@@ -2559,7 +2562,7 @@ void UltraCanvasKanbanBoardElement::RenderEditingChrome(IRenderContext* ctx) {
         ctx->DrawRoundedRectangle(cl.addButtonRect, 5.0);
         ctx->SetLineDash(UCDashPattern::EMPTY);
         ctx->SetTextPaint(style.addButtonColor);
-        DrawCellText(ctx, "+ Add card", cl.addButtonRect, TextAlignment::Center);
+        DrawCellText(ctx, addCard, cl.addButtonRect, TextAlignment::Center);
     }
     if (layout.addColumnRect.width > 0) {
         ctx->SetFillPaint(style.addButtonColor.WithAlpha(30));

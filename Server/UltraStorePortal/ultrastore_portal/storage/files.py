@@ -112,7 +112,7 @@ def _place(user, path) -> tuple[StoredItem | None, str, str, StoredItem | None]:
     return folder, names[-1], slot, StoredItem.objects.select_related("content").filter(slot=slot).first()
 
 
-def lock(user):
+def _lock(user):
     """One change of an account's tree at a time."""
     return User.objects.select_for_update().get(pk=user.pk)
 
@@ -144,7 +144,7 @@ def listing(user, path, after=None) -> Page:
 @transaction.atomic
 def make_folder(user, path) -> tuple[StoredItem, bool]:
     """The folder, and whether it is new."""
-    user = lock(user)
+    user = _lock(user)
     folder, name, slot, there = _place(user, path)
     if there is not None:
         if there.is_folder:
@@ -157,7 +157,7 @@ def make_folder(user, path) -> tuple[StoredItem, bool]:
 @transaction.atomic
 def move(user, source, target) -> StoredItem:
     """Another name, another folder, or both."""
-    user = lock(user)
+    user = _lock(user)
     item = _find(user, names_of(source))
     if item is None:
         raise Refused(400, "bad_path", "The top folder stays where it is")
@@ -177,7 +177,7 @@ def move(user, source, target) -> StoredItem:
 @transaction.atomic
 def delete(user, path) -> int:
     """A file, or a folder with everything in it. How many files and folders went."""
-    user = lock(user)
+    user = _lock(user)
     item = _find(user, names_of(path))
     if item is None:
         raise Refused(400, "bad_path", "The top folder stays: delete what is in it")
@@ -247,7 +247,7 @@ def begin_upload(user, path, size, modified=None) -> tuple[StoredContent, object
     if not user.email_verified:
         raise Refused(403, "unverified", "Confirm the account's email address first")
     with transaction.atomic():
-        user = lock(user)
+        user = _lock(user)
         if why := services.stopped(user):
             raise Refused(423, "stopped", f"This account stores nothing new at the moment: {why}")
         folder, name, slot, there = _place(user, path)
@@ -291,7 +291,7 @@ def finish_upload(user, key) -> StoredItem:
             _drop([content.key])
             raise Refused(409, "wrong_size", "The file that arrived is not as large as it was said to be")
     with transaction.atomic():
-        user = lock(user)
+        user = _lock(user)
         content.refresh_from_db()
         if content.state == StoredContent.KEPT:
             return content.item

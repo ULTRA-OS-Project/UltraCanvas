@@ -1,3 +1,12 @@
+#### 2026-12-28 *0.2.3*
+- **One sign-in is enough for UltraAffiliates too.** Signing in on this
+  machine asks for the permission the affiliate programme's application
+  needs. Whoever is signed in from before is asked to sign in once more, in
+  UltraAffiliates only; every other application goes on as it is.
+- **It asks for the permission to show what was bought and how far its
+  parcels are**, which UltraStore needs for *Your parcels*. UltraStore asks
+  whoever is signed in from before to sign in once more.
+
 #### 2026-12-12 *0.2.2*
 - **A theme of its own: System, Light or Dark.** A Theme button beside the status line, on every page, opens the choice. System follows the desktop, Light and Dark hold for UltraAccount alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

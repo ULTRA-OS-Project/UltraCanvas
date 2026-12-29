@@ -88,10 +88,9 @@ std::string ListedKey(const std::string& xml, const std::string& name, bool enco
 // A copy, or the end of an upload in parts, can fail after R2 has begun its
 // answer: a 200 with an <Error> in it.
 Result InAnswer(const Result& r, const UltraNetResponse& response, const std::string& body,
-                const std::string& what) {
+                const LocalisedText& what) {
     if (!r || body.find("<Error>") == std::string::npos) return r;
-    return Result::Error(ResultCode::Server, what + ": " + ElementText(body, "Message"),
-                         response.statusCode);
+    return Result::Error(ResultCode::Server, Failed(what, ElementText(body, "Message")), response.statusCode);
 }
 
 // What a browser is told a file is, when it opens a link: a PDF or a picture
@@ -144,8 +143,10 @@ int64_t PartSizeFor(int64_t total, int64_t wanted) {
 Result R2AddressOf(const std::string& serverUrl, R2Address& out) {
     out = R2Address{};
     auto wrong = [](const std::string& why) {
+        const std::string address = "https://<account id>" + std::string(kHost) + "/<bucket>";
         return Result::Error(ResultCode::InvalidArgument,
-                             why + " - the address is https://<account id>" + kHost + "/<bucket>");
+                             LocalisedText(why + " - the address is " + address,
+                                           TrF("the address of an R2 bucket is {0}", address)));
     };
     std::string url = Trimmed(serverUrl);
     if (url.find("://") == std::string::npos) url = "https://" + url;
@@ -192,14 +193,16 @@ Result R2Provider::Sign(const Account& account, const Credentials& credentials,
     const AwsKey signingKey = KeyOf(account, credentials);
     if (signingKey.accessKeyId.empty() || signingKey.secretAccessKey.empty())
         return Result::Error(ResultCode::AuthFailed,
-                             "R2 signs in with an Access Key ID and a Secret Access Key");
+                             LocalisedText("R2 signs in with an Access Key ID and a Secret Access Key",
+                                           Tr("Enter the Access Key ID and the Secret Access Key.")));
     request.url = ObjectUrl(where, key);
     if (!params.empty()) request.url += "?" + AwsQuery(params);
     const std::string hash = payloadHash.empty() ? AwsHash(request.body.data(), request.body.size())
                                                  : payloadHash;
     if (hash.empty() || !AwsSignRequest(request, signingKey, hash, Now()))
         return Result::Error(ResultCode::Unsupported,
-                             "this build has no cryptography to sign a request to R2 with");
+                             LocalisedText("this build has no cryptography to sign a request to R2 with",
+                                           Tr("This cloud service cannot do that.")));
     // An object as it is stored, at its real size, not packed for the way.
     // Unsigned: what is between here and R2 may rewrite this header.
     if (!key.empty()) request.headers.Set("Accept-Encoding", "identity");
@@ -208,7 +211,7 @@ Result R2Provider::Sign(const Account& account, const Credentials& credentials,
 
 Result R2Provider::Ask(const Account& account, const Credentials& credentials, const std::string& key,
                        const Params& params, UltraNetHttpRequest request, UltraNetResponse& response,
-                       const std::string& what, const std::string& payloadHash) const {
+                       const LocalisedText& what, const std::string& payloadHash) const {
     Result r = Sign(account, credentials, key, params, payloadHash, request);
     if (!r) return r;
     // The signature is the sign-in: Send is given no credentials to add.
@@ -219,12 +222,13 @@ Result R2Provider::Ask(const Account& account, const Credentials& credentials, c
 Result R2Provider::Verify(const Account& account, const Credentials& credentials) {
     // What a token for one bucket may do; it may not list the buckets.
     Page page;
-    return ListPage(account, credentials, "", false, "", 1, page, "sign in to Cloudflare R2");
+    return ListPage(account, credentials, "", false, "", 1, page,
+                    TrBoth("sign in to {0}", "Cloudflare R2"));
 }
 
 Result R2Provider::ListPage(const Account& account, const Credentials& credentials,
                             const std::string& prefix, bool folders, std::string next,
-                            int most, Page& out, const std::string& what) const {
+                            int most, Page& out, const LocalisedText& what) const {
     out = Page{};
     Params params = {{"list-type", "2"}, {"encoding-type", "url"}, {"max-keys", std::to_string(most)}};
     if (!prefix.empty()) params.push_back({"prefix", prefix});
@@ -236,7 +240,10 @@ Result R2Provider::ListPage(const Account& account, const Credentials& credentia
 
     const std::string xml = BodyText(resp);
     if (xml.find("<ListBucketResult") == std::string::npos)
-        return Result::Error(ResultCode::Server, what + ": the answer is no listing", resp.statusCode);
+        return Result::Error(ResultCode::Server,
+                             Failed(what, LocalisedText("the answer is no listing",
+                                                        Tr("The server answered with an error."))),
+                             resp.statusCode);
     const bool encoded = Element(xml, "EncodingType") == "url";
     std::size_t at = 0;
     for (;;) {
@@ -260,7 +267,7 @@ Result R2Provider::ListPage(const Account& account, const Credentials& credentia
 
 Result R2Provider::ListAll(const Account& account, const Credentials& credentials,
                            const std::string& prefix, std::vector<Object>& out,
-                           const std::string& what) const {
+                           const LocalisedText& what) const {
     out.clear();
     Page page;
     do {
@@ -324,17 +331,22 @@ Result R2Provider::MakeDirectory(const Account& account, const Credentials& cred
     req.headers.Set("x-amz-storage-class", kStandard);
     req.headers.Set("If-None-Match", "*");
     UltraNetResponse resp;
-    Result r = Ask(account, credentials, PrefixOfPath(path), {}, req, resp, "create folder " + path);
+    Result r = Ask(account, credentials, PrefixOfPath(path), {}, req, resp,
+                   TrBoth("create folder {0}", path));
     if (resp.statusCode == 412) return Result::Ok();   // there already
     return r;
 }
 
 Result R2Provider::Upload(const Account& account, const Credentials& credentials,
                           const std::string& localPath, const std::string& remotePath) {
-    const std::string what = "upload " + remotePath, key = KeyOfPath(remotePath);
-    if (key.empty()) return Result::Error(ResultCode::InvalidArgument, what + ": no name for the file");
+    const LocalisedText what = TrBoth("upload {0}", remotePath);
+    const std::string key = KeyOfPath(remotePath);
+    if (key.empty())
+        return Result::Error(ResultCode::InvalidArgument,
+                             Failed(what, LocalisedText("no name for the file",
+                                                        Tr("The address, path or name is not valid."))));
     const int64_t total = FileSize(localPath);
-    if (total < 0) return Result::Error(ResultCode::IoError, "cannot read " + localPath);
+    if (total < 0) return Result::Error(ResultCode::IoError, TrBoth("cannot read {0}", localPath));
 
     UltraNetHttpRequest object;
     object.headers.Set("Content-Type", ContentTypeOf(remotePath));
@@ -348,8 +360,8 @@ Result R2Provider::Upload(const Account& account, const Credentials& credentials
         hash = AwsHashFile(localPath, offset, length);
         if (hash.empty())
             return UltraNet_ThreadAbortRequested()
-                           ? Result::Error(ResultCode::Cancelled, what + ": called off")
-                           : Result::Error(ResultCode::IoError, "cannot read " + localPath);
+                           ? Result::Error(ResultCode::Cancelled, Failed(what, TrBoth("called off")))
+                           : Result::Error(ResultCode::IoError, TrBoth("cannot read {0}", localPath));
         req.headers.Set("x-amz-content-sha256", hash);
         req.bodyFilePath = localPath;
         req.bodyFileOffset = offset;
@@ -373,13 +385,16 @@ Result R2Provider::Upload(const Account& account, const Credentials& credentials
 Result R2Provider::InParts(const Account& account, const Credentials& credentials,
                            const std::string& key, int64_t total, int64_t partSize,
                            const UltraNetHttpRequest& create, const FillPart& fill,
-                           const std::string& what) const {
+                           const LocalisedText& what) const {
     UltraNetResponse resp;
     Result r = Ask(account, credentials, key, {{"uploads", ""}}, create, resp, what);
     if (!r) return r;
     const std::string upload = ElementText(BodyText(resp), "UploadId");
     if (upload.empty())
-        return Result::Error(ResultCode::Server, what + ": no upload in the answer", resp.statusCode);
+        return Result::Error(ResultCode::Server,
+                             Failed(what, LocalisedText("no upload in the answer",
+                                                        Tr("the service opened no upload"))),
+                             resp.statusCode);
 
     std::string parts;
     int number = 0;
@@ -399,8 +414,10 @@ Result R2Provider::InParts(const Account& account, const Credentials& credential
         std::string tag = resp.headers.Get("ETag");
         if (tag.empty()) tag = ElementText(body, "ETag");
         if (r && tag.empty())
-            r = Result::Error(ResultCode::Server, what + ": part " + std::to_string(number) +
-                                                  " was not confirmed", resp.statusCode);
+            r = Result::Error(ResultCode::Server,
+                              Failed(what, LocalisedText("part " + std::to_string(number) + " was not confirmed",
+                                                         Tr("The server answered with an error."))),
+                              resp.statusCode);
         parts += "<Part><PartNumber>" + std::to_string(number) + "</PartNumber><ETag>" +
                  UltraCanvas::HTML::EscapeText(tag) + "</ETag></Part>";
     }
@@ -421,14 +438,14 @@ Result R2Provider::InParts(const Account& account, const Credentials& credential
         UltraNetHttpRequest end;
         end.method = UltraNetHttpMethod::Delete;
         end.options.timeoutMs = 15000;
-        Ask(account, credentials, key, {{"uploadId", upload}}, end, resp, "end the " + what);
+        Ask(account, credentials, key, {{"uploadId", upload}}, end, resp, "end the " + what.english);
     }
     return r;
 }
 
 Result R2Provider::Download(const Account& account, const Credentials& credentials,
                             const std::string& remotePath, const std::string& localPath) {
-    const std::string what = "download " + remotePath;
+    const LocalisedText what = TrBoth("download {0}", remotePath);
     UltraNetHttpRequest req;
     Result r = Sign(account, credentials, KeyOfPath(remotePath), {}, "", req);
     if (!r) return r;
@@ -442,7 +459,7 @@ Result R2Provider::Download(const Account& account, const Credentials& credentia
 }
 
 Result R2Provider::DeleteKey(const Account& account, const Credentials& credentials,
-                             const std::string& key, const std::string& what) const {
+                             const std::string& key, const LocalisedText& what) const {
     UltraNetHttpRequest req;
     req.method = UltraNetHttpMethod::Delete;
     UltraNetResponse resp;
@@ -451,9 +468,10 @@ Result R2Provider::DeleteKey(const Account& account, const Credentials& credenti
 
 Result R2Provider::Delete(const Account& account, const Credentials& credentials,
                           const std::string& path, bool isDirectory) {
-    const std::string what = "delete " + path;
+    const LocalisedText what = TrBoth("delete {0}", path);
     if (NormalizePath(path) == "/")
-        return Result::Error(ResultCode::InvalidArgument, "refusing to delete the root");
+        return Result::Error(ResultCode::InvalidArgument,
+                             LocalisedText("refusing to delete the root", Tr("the top folder cannot be deleted")));
     if (!isDirectory) return DeleteKey(account, credentials, KeyOfPath(path), what);
     // None is no failure: the folder went with its last file.
     std::vector<Object> all;
@@ -465,7 +483,7 @@ Result R2Provider::Delete(const Account& account, const Credentials& credentials
 }
 
 Result R2Provider::Copy(const Account& account, const Credentials& credentials, const Object& from,
-                        const std::string& to, const std::string& what) const {
+                        const std::string& to, const LocalisedText& what) const {
     R2Address where;
     Result r = R2AddressOf(account.serverUrl, where);
     if (!r) return r;
@@ -511,10 +529,15 @@ Result R2Provider::Copy(const Account& account, const Credentials& credentials, 
 
 Result R2Provider::Rename(const Account& account, const Credentials& credentials,
                           const std::string& path, const std::string& newName) {
-    const std::string what = "rename " + path, from = NormalizePath(path);
-    if (from == "/") return Result::Error(ResultCode::InvalidArgument, "refusing to rename the root");
+    const LocalisedText what = TrBoth("rename {0}", path);
+    const std::string from = NormalizePath(path);
+    if (from == "/")
+        return Result::Error(ResultCode::InvalidArgument,
+                             LocalisedText("refusing to rename the root", Tr("the top folder cannot be renamed")));
     if (newName.empty() || newName.find('/') != std::string::npos)
-        return Result::Error(ResultCode::InvalidArgument, "a new name, not a path");
+        return Result::Error(ResultCode::InvalidArgument,
+                             newName.empty() ? TrBoth("no new name given")
+                                             : TrBoth("a new name cannot contain '/'"));
     if (newName == Leaf(from)) return Result::Ok();
     const std::string to = (Parent(from) == "/" ? "" : Parent(from)) + "/" + newName;
 
@@ -543,11 +566,15 @@ Result R2Provider::Rename(const Account& account, const Credentials& credentials
     Result r = look(from, file, folder);
     if (!r) return r;
     if (file.key.empty() && !folder)
-        return Result::Error(ResultCode::NotFound, what + ": not found");
+        return Result::Error(ResultCode::NotFound,
+                             Failed(what, LocalisedText("not found",
+                                                        Tr("The file or folder was not found on the server."))));
     r = look(to, taken, takenFolder);
     if (!r) return r;
     if (!taken.key.empty() || takenFolder)
-        return Result::Error(ResultCode::InvalidArgument, what + ": there is already \"" + newName + "\"");
+        return Result::Error(ResultCode::InvalidArgument,
+                             LocalisedText(what.english + ": there is already \"" + newName + "\"",
+                                           TrF("Cannot rename: \"{0}\" already exists", newName)));
 
     std::vector<Object> all = {file};
     if (folder) {
@@ -563,13 +590,14 @@ Result R2Provider::Rename(const Account& account, const Credentials& credentials
     }
     if (!r) {
         ClearingUp clearing;
-        while (copied > 0) DeleteKey(account, credentials, newKey(all[--copied]), "undo the " + what);
+        while (copied > 0) DeleteKey(account, credentials, newKey(all[--copied]), "undo the " + what.english);
         return r;
     }
     // All of it is there under the new name. One that cannot be removed under
     // the old one is reported; nothing is lost.
     for (auto it = all.rbegin(); r && it != all.rend(); ++it)
-        r = DeleteKey(account, credentials, it->key, what + ", removing the old name");
+        r = DeleteKey(account, credentials, it->key,
+                      LocalisedText(what.english + ", removing the old name", what.local));
     return r;
 }
 
@@ -577,12 +605,14 @@ Result R2Provider::CreateShareLink(const Account& account, const Credentials& cr
                                    const std::string& remotePath,
                                    const ShareLinkOptions& options, ShareLink& out) {
     out = ShareLink{};
-    const std::string what = "share " + remotePath;
+    const LocalisedText what = TrBoth("share {0}", remotePath);
     if (!options.password.empty())
-        return Result::Error(ResultCode::Unsupported, "R2's links take no password");
+        return Result::Error(ResultCode::Unsupported,
+                             LocalisedText("R2's links take no password", Tr("This cloud service cannot do that.")));
     const int64_t now = Now();
     if (options.expiresAt > 0 && options.expiresAt <= now)
-        return Result::Error(ResultCode::InvalidArgument, what + ": the expiry has passed");
+        return Result::Error(ResultCode::InvalidArgument,
+                             Failed(what, LocalisedText("the expiry has passed", Tr("the end date has passed"))));
     // A link to nothing looks like any other: ask whether the file is there.
     UltraNetHttpRequest head;
     head.method = UltraNetHttpMethod::Head;

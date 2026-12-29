@@ -2,6 +2,8 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.14.0 - operator products/<id>/, promote/policy/; v1/operators/waiting
+Version: 0.13.0 - v1/storage/share, unshare, shared; operator storage/shared/
 Version: 0.12.0 - the cloud storage's files: v1/storage/list, folder, upload, finish, cancel, download, move, delete
 Version: 0.11.0 - v1/stripe/webhook
 Version: 0.10.0 - cloud storage: storage/, operator storage/, v1/storage, v1/storage/plans
@@ -32,6 +34,7 @@ from .api import affiliates as referrals
 from .api import billing as buying
 from .api import feedback, operators
 from .api import news as news_api
+from .api import parcels as parcels_api
 from .api import promote as ads
 from .api import recovery as recovery_keys
 from .api import storage as storage_api
@@ -39,7 +42,7 @@ from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page
-from .web import account, affiliates, console, news, operator, pay, promote, shops, shops_console, storage, storage_accounts, storefront
+from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, shops, shops_console, storage, storage_accounts, storefront
 
 
 class AppId:
@@ -201,6 +204,7 @@ operator_patterns = ([
     path("packages/<int:pk>/", operator.package, name="package"),
     path("apps/", operator.apps, name="apps"),
     path("apps/<appid:app_id>/<slug:action>/", operator.app_action, name="app_action"),
+    path("products/<appid:app_id>/", operator.product, name="product"),
     path("reports/<int:pk>/", operator.report, name="report"),
     path("orders/", operator.orders, name="orders"),
     path("orders/<int:pk>/", operator.order, name="order"),
@@ -213,9 +217,13 @@ operator_patterns = ([
     path("affiliates/payouts/<int:pk>/", affiliates.operator_payout, name="affiliate_payout"),
     path("publish/", operator.publish, name="publish"),
     path("promote/", promote.operator_home, name="promote"),
+    path("promote/policy/", promote.operator_policy, name="policy"),
+    path("promote/ads/", direct_ads.operator_ads, name="ads"),
+    path("promote/ads/<int:pk>/", direct_ads.operator_ads, name="ad"),
     path("storage/", storage.operator_storage, name="storage"),
     path("storage/accounts/", storage_accounts.operator_accounts, name="storage_accounts"),
     path("storage/accounts/<int:pk>/", storage_accounts.operator_account, name="storage_account"),
+    path("storage/shared/", storage.operator_shared, name="storage_shared"),
     path("audit/", operator.audit, name="audit"),
     path("news/", news.operator_news, name="news"),
     path("news/new/", news.operator_news_edit, name="news_new"),
@@ -257,7 +265,25 @@ api_patterns = ([
     path("storage/download", storage_api.download, name="storage_download"),
     path("storage/move", storage_api.move, name="storage_move"),
     path("storage/delete", storage_api.delete, name="storage_delete"),
+    path("storage/share", storage_api.share, name="storage_share"),
+    path("storage/unshare", storage_api.unshare, name="storage_unshare"),
+    path("storage/shared", storage_api.shared, name="storage_shared"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
+    path("affiliates/programme", referrals.programme_route(GET=referrals.programme), name="affiliate_programme"),
+    path("affiliates/me", referrals.programme_route(GET=referrals.me, POST=referrals.apply, PUT=referrals.edit), name="affiliate_me"),
+    path("affiliates/me/phone", referrals.programme_route(POST=referrals.send_code), name="affiliate_phone"),
+    path("affiliates/me/phone/confirm", referrals.programme_route(POST=referrals.confirm_code), name="affiliate_phone_confirm"),
+    path("affiliates/me/pause", referrals.programme_route(POST=referrals.pause), name="affiliate_pause"),
+    path("affiliates/me/resume", referrals.programme_route(POST=referrals.resume), name="affiliate_resume"),
+    path("affiliates/me/sanctions/<int:pk>/statement", referrals.programme_route(POST=referrals.statement), name="affiliate_statement"),
+    path("affiliates/me/numbers", referrals.programme_route(GET=referrals.numbers), name="affiliate_numbers"),
+    path("affiliates/me/commissions", referrals.programme_route(GET=referrals.commissions), name="affiliate_commissions"),
+    path("affiliates/me/products", referrals.programme_route(GET=referrals.products), name="affiliate_products"),
+    path("affiliates/me/payouts", referrals.programme_route(GET=referrals.payouts), name="affiliate_payouts"),
+    path("affiliates/me/payouts/<int:pk>", referrals.programme_route(GET=referrals.payout), name="affiliate_payout"),
+    path("affiliates/me/payouts/<int:pk>/csv", referrals.programme_route(GET=referrals.payout_csv), name="affiliate_payout_csv"),
+    path("parcels", parcels_api.parcels, name="parcels"),
+    path("parcels/seen", parcels_api.parcels_seen, name="parcels_seen"),
     path("promote/decide", ads.decide, name="promote_decide"),
     path("promote/events", ads.events, name="promote_events"),
     path("promote/why/<str:token>", ads.why, name="promote_why"),
@@ -305,7 +331,10 @@ feedback_patterns = ([
 # runs one must still reach the console.
 promote_patterns = ([
     path("", promote.home, name="home"),
+    path("places/", direct_ads.places, name="places"),
+    path("advertise/", direct_ads.advertise, name="advertise"),
     path("campaigns/<int:pk>/", promote.campaign, name="campaign"),
+    path("campaigns/<int:pk>/ad/", direct_ads.change, name="direct_edit"),
     path("campaigns/<int:pk>/edit/", promote.campaign_edit, name="campaign_edit"),
     path("campaigns/<int:pk>/words/", promote.campaign_words, name="campaign_words"),
     path("campaigns/<int:pk>/bids/", promote.campaign_bids, name="campaign_bids"),
@@ -364,6 +393,7 @@ operators_patterns = ([
     path("signin", operators.route(POST=operators.signin), name="signin"),
     path("signout", operators.route(POST=operators.signout), name="signout"),
     path("me", operators.route(GET=operators.me), name="me"),
+    path("waiting", operators.route(GET=operators.waiting), name="waiting"),
 ], "operators")
 
 

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UOS-Settings, page tree: Network, connected computers. A white glyph on a coloured tile, for either look. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d7ff2"/><stop offset="1" stop-color="#4150c4"/></linearGradient></defs>
+  <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#g)"/>
+  <path d="M12 8.8v3.2M7 14.6V12h10v2.6" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><rect x="9.6" y="4.9" width="4.8" height="4" rx="1.1" fill="#ffffff"/><rect x="4.6" y="14.6" width="4.8" height="4" rx="1.1" fill="#ffffff"/><rect x="14.6" y="14.6" width="4.8" height="4" rx="1.1" fill="#ffffff"/>
+</svg>
