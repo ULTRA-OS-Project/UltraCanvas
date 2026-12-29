@@ -3,6 +3,7 @@ have more (/storage/), buying one, and the operator's page where the free
 amount and the offers are set (/operator/storage/). What the operator
 decides for one account is storage_accounts.py.
 
+Version: 0.6.0 - an offer has a first and a last day
 Version: 0.5.0 - the offers' names; no column for a price that no offer has
 Version: 0.4.0 - an account's own amount, and one that is stopped
 Version: 0.3.0 - how large a file ChatCube sends through the cloud; a shared file stopped (/operator/storage/shared/)
@@ -65,9 +66,9 @@ def home(request):
 
 @login_required
 def buy(request, gigabytes: int, pricing: str):
-    plan = get_object_or_404(StoragePlan, gigabytes=gigabytes)
-    price = plan.price(pricing)
-    if price is None or plan not in services.offers(request.user):
+    plan = next((offer for offer in services.offers(request.user) if offer.gigabytes == gigabytes), None)   # today's one of this size
+    price = plan and plan.price(pricing)
+    if price is None:
         raise Http404
     cycle, currency = billing.CYCLES[pricing], services.setting("currency")
     form = CountryForm(request.POST if request.method == "POST" else None)
@@ -103,21 +104,23 @@ def operator_storage(request):
                         services.set_setting(name, given[name], request.user)
                 messages.success(request, "Saved.")
             elif action == "plan":
-                plan = services.save_plan(given.get("gigabytes", ""), given.get("title", ""), given.get("monthly", ""), given.get("yearly", ""), bool(given.get("active")), request.user)
+                before = get_object_or_404(StoragePlan, pk=int(given["plan"])) if given.get("plan", "").isdecimal() else None
+                plan = services.save_plan(given.get("gigabytes", ""), given.get("title", ""), given.get("monthly", ""), given.get("yearly", ""), bool(given.get("active")), request.user,
+                                          starts=given.get("starts", ""), ends=given.get("ends", ""), plan=before)
                 messages.success(request, f"{plan.name}: saved.")
             else:
                 raise services.Refused("Nothing was chosen.")
         except services.Refused as refused:
             messages.error(request, str(refused))
         return redirect("operator:storage")
-    paying = dict(StoragePurchase.objects.filter(order__subscription_status__in=RENEWED).values_list("gigabytes")
+    paying = dict(StoragePurchase.objects.filter(order__subscription_status__in=RENEWED).values_list("plan")
                   .annotate(Count("id")).order_by())
     offered = {plan.pk for plan in services.offers()}
     return render(request, "operator/storage.html", {
         "free_gb": services.setting("free_gb"), "currency": services.setting("currency"), "missing": billing.missing_settings(),
         "unconnected": objects.missing_settings(), "kept": files.totals(),
         "chatcube_paid_mb": services.setting("chatcube_paid_mb"), "chatcube_free_mb": services.setting("chatcube_free_mb"),
-        "plans": [{"plan": plan, "offered": plan.pk in offered, "paying": paying.get(plan.gigabytes, 0)} for plan in StoragePlan.objects.all()]})
+        "plans": [{"plan": plan, "offered": plan.pk in offered, "paying": paying.get(plan.pk, 0)} for plan in StoragePlan.objects.all()]})
 
 
 @operator_required(to="reports.handle")

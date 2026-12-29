@@ -5,6 +5,12 @@ more for whoever pays for an offer by the month or the year.
   amount, the currency, and the offers - a size with a name, its price a
   month, its price a year, or both. The first offers come with the portal
   (migrations/0006_first_offers.py) and are the operator's to change.
+- **An offer can have a first and a last day** it is sold on. So a new price
+  is prepared before its day: the offer there is gets a last day, and one of
+  the same size begins after it. On one day a size is offered once.
+- **What was bought stays as it was bought.** A change of an offer, its end
+  and its last day are for new buyers: a subscription keeps its size, its
+  name and its price until its buyer ends it.
 - **An offer is the whole amount**, not a top-up: 100 GB are 100 GB, the
   free ones included. A person's limit is the free amount or the largest
   amount that is paid for, whichever is more.
@@ -26,6 +32,7 @@ more for whoever pays for an offer by the month or the year.
 What an account keeps, and the limit made binding, is files.py; the storage
 behind it objects.py; what it all earns and costs economics.py.
 
+Version: 0.7.0 - an offer has a first and a last day, can change its size and be deleted
 Version: 0.6.0 - what the payment provider keeps of a payment
 Version: 0.5.0 - the offers have names, and the first ones are there
 Version: 0.4.0 - an amount for one account; an account that is stopped
@@ -36,6 +43,7 @@ Version: 0.1.0
 
 from __future__ import annotations
 
+import datetime as dt
 import logging
 import re
 from decimal import Decimal
@@ -135,8 +143,29 @@ def _price(text: str) -> Decimal | None:
     return value
 
 
-def save_plan(gigabytes: str, title: str, monthly: str, yearly: str, active: bool, actor) -> StoragePlan:
-    """The offer of this size, made or changed."""
+def day_of(text: str, what: str) -> dt.date | None:
+    """A day as it is written in a form, 2027-01-31; None for an empty one."""
+    text = text.strip()
+    if not text:
+        return None
+    try:
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
+            return dt.date.fromisoformat(text)
+    except ValueError:
+        pass
+    raise Refused(f"Give the {what} as YYYY-MM-DD, or leave it empty.")
+
+
+def _days(plan: StoragePlan) -> str:
+    """When an offer is sold, in a sentence."""
+    words = [word for word in (plan.starts and f"from {plan.starts}", plan.ends and f"up to {plan.ends}") if word]
+    return " ".join(words) or "without an end"
+
+
+@transaction.atomic
+def save_plan(gigabytes: str, title: str, monthly: str, yearly: str, active: bool, actor, *, starts: str = "", ends: str = "",
+              plan: StoragePlan | None = None) -> StoragePlan:
+    """A new offer, or everything of this one (`plan`) as it is from now on."""
     if not re.fullmatch("[0-9]{1,7}", gigabytes.strip()) or not 1 <= int(gigabytes) <= MAX_GIGABYTES:
         raise Refused(f"An offer's size is a whole number of gigabytes from 1 to {MAX_GIGABYTES}.")
     title = " ".join(title.split())
@@ -145,9 +174,32 @@ def save_plan(gigabytes: str, title: str, monthly: str, yearly: str, active: boo
     prices = {"monthly": _price(monthly), "yearly": _price(yearly)}
     if active and not any(prices.values()):
         raise Refused("An offer needs a price a month, a price a year, or both.")
-    plan, made = StoragePlan.objects.update_or_create(gigabytes=int(gigabytes), defaults={**prices, "title": title, "active": active})
-    audit(actor, "storage.plan", "storage", str(plan.gigabytes), new=made, title=title, active=active, **{k: str(v or "") for k, v in prices.items()})
+    first, last = day_of(starts, "first day"), day_of(ends, "last day")
+    if first and last and last < first:
+        raise Refused("The last day is before the first.")
+    others = list(StoragePlan.objects.select_for_update())   # none of them is changed while this one is compared with them
+    size, new = int(gigabytes), plan is None
+    plan = plan or StoragePlan()
+    if active:
+        for other in others:
+            if other.pk != plan.pk and other.active and other.gigabytes == size and (other.starts or dt.date.min) <= (last or dt.date.max) and (first or dt.date.min) <= (other.ends or dt.date.max):
+                raise Refused(f"{other.name} is offered {_days(other)}: on one day a size is offered once. Give it a last day before this one begins, or switch it off.")
+    plan.gigabytes, plan.title, plan.monthly, plan.yearly, plan.active, plan.starts, plan.ends = size, title, prices["monthly"], prices["yearly"], active, first, last
+    plan.save()
+    audit(actor, "storage.plan", "storage", str(plan.gigabytes), plan=plan.pk, new=new, title=title, active=active,
+          **{name: str(value or "") for name, value in (*prices.items(), ("starts", first), ("ends", last))})
     return plan
+
+
+@transaction.atomic
+def delete_plan(plan: StoragePlan, actor) -> None:
+    """An offer that nobody ever bought, gone. One that was bought is part
+    of the books: it ends, or is switched off."""
+    StoragePlan.objects.select_for_update().get(pk=plan.pk)
+    if plan.purchases.exists():
+        raise Refused(f"{plan.name} was bought, so it stays in the books. Give it a last day, or switch it off.")
+    audit(actor, "storage.plan.delete", "storage", str(plan.gigabytes), plan=plan.pk, title=plan.title)
+    plan.delete()
 
 
 def offers(user=None) -> list[StoragePlan]:
@@ -157,7 +209,7 @@ def offers(user=None) -> list[StoragePlan]:
     if not billing.selling() or not objects.connected() or stopped(user):
         return []
     free = max(free_gigabytes(), base_gigabytes(user))
-    return [plan for plan in StoragePlan.objects.filter(active=True) if plan.gigabytes > free]
+    return [plan for plan in StoragePlan.sold_on(timezone.localdate()) if plan.gigabytes > free]
 
 
 # ------------------------------------------------------- what a person has
@@ -247,7 +299,7 @@ def buy(user, plan: StoragePlan, pricing: str, *, country: str = "") -> Order:
     with transaction.atomic():
         order = billing.open_order(listing(), name=f"Cloud storage {plan.name}", unit=price, currency=setting("currency"), cycle=cycle,
                                    source="web", email=user.email, country=country, buyer=user)
-        StoragePurchase.objects.create(order=order, gigabytes=plan.gigabytes, title=plan.title)
+        StoragePurchase.objects.create(order=order, plan=plan, gigabytes=plan.gigabytes, title=plan.title)
     return order
 
 

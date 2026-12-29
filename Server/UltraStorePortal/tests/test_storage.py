@@ -47,7 +47,8 @@ class StorageCase(PortalCase):
         StoragePlan.objects.all().delete()   # the first offers (FirstOffersTests): a test names its own
 
     def offer(self, gigabytes=100, monthly="1.99", yearly="19.90", active=True, title="") -> StoragePlan:
-        return services.save_plan(str(gigabytes), title, monthly, yearly, active, self.operator)
+        """The one offer of this size, made or changed."""
+        return services.save_plan(str(gigabytes), title, monthly, yearly, active, self.operator, plan=StoragePlan.objects.filter(gigabytes=gigabytes).first())
 
     def token(self, user, scope="openid") -> dict:
         grant = Grant.objects.create(user=user, client=Client.objects.get(client_id="ultraaccount"), scope=scope, auth_time=timezone.now())
@@ -115,9 +116,9 @@ class VariableTests(StorageCase):
         self.assertNotContains(shown, "/storage/2048/monthly/")
         self.assertEqual({e.action for e in AuditEntry.objects.filter(target_kind="storage", actor=self.operator)}, {"storage.setting", "storage.plan"})
 
-        # Another price for the same size is the same offer; without the tick it is not offered.
+        # Another price for it; without the tick it is not offered.
         self.sign_in("operator@example.org")
-        self.post("/operator/storage/", {"action": "plan", "gigabytes": "100", "monthly": "2.49", "yearly": ""})
+        self.post("/operator/storage/", {"action": "plan", "plan": StoragePlan.objects.get(gigabytes=100).pk, "gigabytes": "100", "monthly": "2.49", "yearly": ""})
         self.assertEqual([p["name"] for p in self.client.get("/v1/storage/plans").json()["plans"]], ["2 TB"])
         plan = StoragePlan.objects.get(gigabytes=100)
         self.assertEqual((plan.monthly, plan.yearly, plan.active), (Decimal("2.49"), None, False))

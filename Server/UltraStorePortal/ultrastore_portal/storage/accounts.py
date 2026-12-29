@@ -19,9 +19,7 @@ Version: 0.1.0
 
 from __future__ import annotations
 
-import datetime as dt
 import logging
-import re
 from decimal import Decimal
 
 from django.conf import settings
@@ -107,16 +105,9 @@ def set_amount(user, gigabytes: str, until: str, why: str, actor) -> AccountStor
     amount = services.gigabytes_of(gigabytes, "The amount")
     if amount != amount.quantize(Decimal("0.01")):
         raise Refused("The amount has at most two decimals.")
-    last = None
-    if until.strip():
-        try:
-            last = dt.date.fromisoformat(until.strip()) if re.fullmatch(r"\d{4}-\d\d-\d\d", until.strip()) else None
-        except ValueError:
-            pass
-        if last is None:
-            raise Refused("Give the last day as YYYY-MM-DD, or leave it empty.")
-        if last < timezone.localdate():
-            raise Refused("The last day has passed already.")
+    last = services.day_of(until, "last day")
+    if last is not None and last < timezone.localdate():
+        raise Refused("The last day has passed already.")
     why, user = _reason(why), _open(user)
     row, _ = AccountStorage.objects.update_or_create(user=user, defaults={"gigabytes": amount, "until": last})
     audit(actor, "storage.account.amount", "account", str(user.pk), gigabytes=f"{amount:f}", until=last.isoformat() if last else "", message=why)

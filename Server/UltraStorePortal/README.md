@@ -102,6 +102,10 @@ account*), and the storage its first offers, Mini to Business Pro (*The amounts*
 hoster, over any range of days, and answers it to the team's application
 UltraCloud Admin (*What it earns and costs*).
 
+0.33.0 gives a storage offer a first and a last day, so that a new price is
+ready before its day, and lets the team make, change, end and delete the
+offers from UltraCloud Admin (*The amounts*).
+
 ## Decisions
 
 | Question | Decision |
@@ -171,7 +175,7 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
 | `POST /v1/storage/share`, `unshare` | the word for one of these files, and taking it back (*Cloud storage*, *A file for somebody else*) |
 | `POST /v1/storage/shared` | the link to a file by its word, **without an account** |
-| `GET /v1/storage/admin/economics`, `…/hosters` … | what the cloud storage earns and costs, and the hosters' prices, for the team's application UltraCloud Admin with an operator's session (*Cloud storage*, *What it earns and costs*) |
+| `GET /v1/storage/admin/economics`, `…/hosters`, `…/plans` … | what the cloud storage earns and costs, the hosters' prices and the offers, for the team's application UltraCloud Admin with an operator's session (*Cloud storage*, *What it earns and costs*) |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
 | `POST /v1/reports` | `{target_kind: app\|release\|merchant, target, kind, text, reporter?}` → 201 `{id, secret, state}`: the native store's *Report a problem* (`Apps/UltraStore/core/Report.cpp`; the catalog's `market_url` is the root) |
@@ -1845,7 +1849,10 @@ change in the audit log):
 | Free storage | what every account has without paying, in gigabytes, decimals allowed; **5** until it is set |
 | Currency | of every offer; EUR until it is set |
 | Large files in ChatCube | the largest file ChatCube sends through its owner's storage, in megabytes (1024 are a gigabyte): one for the accounts that pay for an offer, **2048** until it is set, and one for those that do not, **0** - none; whoever pays never has less than whoever does not (*A file for somebody else*) |
-| The offers | each a size in gigabytes with a name, a price a month, a price a year, or both, and offered or not. The first ones are below |
+| The offers | each a size in gigabytes with a name, a price a month, a price a year, or both, a first and a last day, and offered or not. The first ones are below |
+
+The same is set in UltraCloud Admin, whose page *Plans* is this one: a plan
+there is an offer here.
 
 **The first offers** (decided 2026-12-29) come with the database
 (`migrations/0006_first_offers.py`), by the month alone, VAT included; a size
@@ -1876,8 +1883,18 @@ that a portal offers already is left as it is there:
   are the same code. The limit is there when the provider's report is in,
   and it lasts until the paid period and the grace days
   (`ULTRASTORE_PORTAL_GRACE_DAYS`) are over.
-- **A running subscription keeps its size, its name and its price.** A price changed
-  or an offer switched off is for new buyers.
+- **A running subscription keeps its size, its name and its price.** Whatever
+  is changed of an offer is for new buyers; so is its end, whether it was
+  switched off or its last day has passed.
+- **An offer is sold from its first day up to and including its last one**
+  (days are those of UTC); an empty day sets
+  no limit. **On one day a size is offered once** - the portal refuses a
+  second one -, because `/storage/<GB>/monthly/` leads to the offer of that
+  size that is sold today. So a new price from the first of February is: the
+  offer there is gets 31 January as its last day, and one of the same size
+  with the new price begins on 1 February.
+- **An offer that was bought is not deleted**: it is part of the books. It
+  ends, or is switched off. One nobody bought can go.
 - **Another size is another subscription**, paid from today. The one before
   is cancelled as soon as the new one is paid; nothing of it is refunded,
   and its amount stays until its period ends. If the provider does not
@@ -2068,6 +2085,9 @@ an application of the team's, which asks for it with an operator's session:
 | `POST …/hosters`, `PUT`, `DELETE …/hosters/<id>` | a hoster: its name, and what its endpoints end with |
 | `POST …/hosters/<id>/prices`, `DELETE …/prices/<id>` | its prices from a day on; the price of a day that has one is corrected |
 | `PUT /v1/storage/admin/payments` | `{percent, fixed}`: what the payment provider keeps of a payment |
+| `GET /v1/storage/admin/plans` | the offers (*The amounts*) with their state today and the subscriptions that run on them, whether the store sells at all, and what holds for everybody |
+| `POST …/plans`, `PUT`, `DELETE …/plans/<id>` | an offer: `{gigabytes, title, monthly, yearly, starts, ends, active}`; a `PUT` leaves what it does not name |
+| `PUT /v1/storage/admin/settings` | `{free_gb, currency, chatcube_paid_mb, chatcube_free_mb}`: all that is named, or nothing |
 
 Every operator reads all of it; what changes something is an admin's
 (`money.manage`) and stands in the audit log. The shapes are written at the

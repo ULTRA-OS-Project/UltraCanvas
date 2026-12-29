@@ -2,6 +2,7 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.16.0 - v1/storage/admin/: the offers
 Version: 0.15.0 - v1/storage/admin/: the figures UltraCloud Admin shows, the hosters and their prices
 Version: 0.14.0 - operator products/<id>/, promote/policy/; v1/operators/waiting
 Version: 0.13.0 - v1/storage/share, unshare, shared; operator storage/shared/
@@ -277,6 +278,9 @@ api_patterns = ([
     path("storage/admin/hosters/<int:pk>/prices", storage_admin.route(POST=storage_admin.price_put), name="storage_hoster_prices"),
     path("storage/admin/hosters/<int:pk>/prices/<int:price>", storage_admin.route(DELETE=storage_admin.price_delete), name="storage_hoster_price"),
     path("storage/admin/payments", storage_admin.route(PUT=storage_admin.payments), name="storage_payments"),
+    path("storage/admin/plans", storage_admin.route(GET=storage_admin.plans, POST=storage_admin.plan_add), name="storage_admin_plans"),
+    path("storage/admin/plans/<int:pk>", storage_admin.route(PUT=storage_admin.plan_put, DELETE=storage_admin.plan_delete), name="storage_admin_plan"),
+    path("storage/admin/settings", storage_admin.route(PUT=storage_admin.settings_put), name="storage_admin_settings"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
     path("affiliates/programme", referrals.programme_route(GET=referrals.programme), name="affiliate_programme"),
     path("affiliates/me", referrals.programme_route(GET=referrals.me, POST=referrals.apply, PUT=referrals.edit), name="affiliate_me"),

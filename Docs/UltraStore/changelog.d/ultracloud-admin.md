@@ -8,3 +8,11 @@
   start, with the higher storage price of 2027.
 - **How much the bucket holds is written down once a day**, and the requests
   to it are counted: that is what the cost is reckoned from.
+- **Storage plans have a first and a last day** (portal 0.33.0), so a new
+  price is prepared before its day: the plan there is ends, and one of the
+  same size begins on the next day. On one day a size is sold once.
+- **The team makes, changes, ends and deletes the plans in UltraCloud
+  Admin**, as on the operator's page: the name, the size, the price a month
+  and a year, the days, whether it is offered - and the free storage, the
+  currency and ChatCube's file sizes. Whoever has a plan keeps what was
+  bought; a plan somebody bought cannot be deleted.

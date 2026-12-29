@@ -5,6 +5,7 @@ somebody without an account may fetch (SharedFile). And for what it all
 costs: who keeps the bucket and at which prices (StorageHoster,
 HosterPrice), and how much was in it day by day (StorageDay).
 
+Version: 0.7.0 - an offer has a first and a last day; a purchase knows its offer
 Version: 0.6.0 - StorageHoster, HosterPrice, StorageDay
 Version: 0.5.0 - an offer has a name
 Version: 0.4.0 - AccountStorage
@@ -15,6 +16,7 @@ Version: 0.1.0
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import secrets
 from decimal import Decimal
@@ -48,22 +50,42 @@ def _named(title: str, gigabytes) -> str:
 
 class StoragePlan(models.Model):
     """One offer: so much storage, for a price a month, a price a year, or
-    both. The operator's to add, to name, to price and to switch off; the
-    size is what the offer is known by and is not changed afterwards."""
+    both, from a day on, up to a day, or always. All of it is the operator's
+    to change (services.save_plan): who bought it has a StoragePurchase and
+    an order of their own, which a change does not touch. On one day a size
+    is offered once, so that a size and a day name an offer."""
 
-    gigabytes = models.PositiveIntegerField(unique=True, validators=[MinValueValidator(1), MaxValueValidator(MAX_GIGABYTES)],
+    ON_SALE, COMING, OVER, OFF = "on_sale", "coming", "over", "off"
+
+    gigabytes = models.PositiveIntegerField(validators=[MinValueValidator(1), MaxValueValidator(MAX_GIGABYTES)],
                                             help_text="All the storage of the account while this is paid for, the free amount included.")
     title = models.CharField("name", max_length=40, blank=True, help_text="Such as Basic; empty: its size is its name.")
     monthly = models.DecimalField("price a month", max_digits=9, decimal_places=2, null=True, blank=True)
     yearly = models.DecimalField("price a year", max_digits=9, decimal_places=2, null=True, blank=True)
     active = models.BooleanField("offered", default=True, help_text="Switched off it is not sold any more; who has it keeps it.")
+    starts = models.DateField("first day", null=True, blank=True, help_text="Empty: it is sold at once.")
+    ends = models.DateField("last day", null=True, blank=True, help_text="The last day it is sold; empty: until it is switched off.")
     created = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        ordering = ["gigabytes"]
+        ordering = ["gigabytes", models.F("starts").asc(nulls_first=True), "pk"]
 
     def __str__(self) -> str:
         return self.name
+
+    @classmethod
+    def sold_on(cls, day: dt.date) -> models.QuerySet:
+        return cls.objects.filter(models.Q(starts__isnull=True) | models.Q(starts__lte=day), models.Q(ends__isnull=True) | models.Q(ends__gte=day), active=True)
+
+    @property
+    def state(self) -> str:
+        """Whether it is sold today, will be, or was."""
+        today = timezone.localdate()
+        if not self.active:
+            return self.OFF
+        if self.ends is not None and self.ends < today:
+            return self.OVER
+        return self.COMING if self.starts is not None and self.starts > today else self.ON_SALE
 
     @property
     def name(self) -> str:
@@ -84,6 +106,7 @@ class StoragePurchase(models.Model):
     offer."""
 
     order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="storage")
+    plan = models.ForeignKey(StoragePlan, on_delete=models.SET_NULL, null=True, related_name="purchases")
     gigabytes = models.PositiveIntegerField()
     title = models.CharField(max_length=40, blank=True)
 

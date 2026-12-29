@@ -324,17 +324,15 @@ def _packages(running: dict[int, _Paid], price: HosterPrice | None) -> list[dict
     without paying are one of them. What the hoster gives free is taken off
     no package's cost: it belongs to none of them."""
     used = dict(StoredContent.objects.filter(state=StoredContent.KEPT, user__isnull=False).values_list("user").annotate(Sum("size")).order_by())
-    of: dict[int, list] = defaultdict(lambda: [0, 0, ZERO, ZERO])
-    titles = {}
+    of: dict[tuple[int, str], list] = defaultdict(lambda: [0, 0, ZERO, ZERO])
     for buyer, row in running.items():
-        line = of[row.gigabytes]
+        line = of[row.gigabytes, row.title]
         line[0], line[1], line[2], line[3] = line[0] + 1, line[1] + int(used.pop(buyer, 0)), line[2] + row.monthly, line[3] + row.monthly_net
-        titles.setdefault(row.gigabytes, row.title)
     out = [{"name": "", "size": size_text(services.free_gigabytes()), "gigabytes": float(services.free_gigabytes()), "paid": False,
             "accounts": len(used), "used_bytes": int(sum(used.values())), "monthly_gross": "0.00", "monthly_net": "0.00"}]
-    for gigabytes in sorted(of):
-        number, bytes_, gross, net = of[gigabytes]
-        out.append({"name": titles[gigabytes], "size": size_text(gigabytes), "gigabytes": gigabytes, "paid": True, "accounts": number, "used_bytes": bytes_,
+    for gigabytes, title in sorted(of):
+        number, bytes_, gross, net = of[gigabytes, title]
+        out.append({"name": title, "size": size_text(gigabytes), "gigabytes": gigabytes, "paid": True, "accounts": number, "used_bytes": bytes_,
                     "monthly_gross": cents(gross), "monthly_net": cents(net)})
     for line in out:
         line["monthly_cost"] = cents(_month_cost(price, line["used_bytes"], free=False)) if price else None
