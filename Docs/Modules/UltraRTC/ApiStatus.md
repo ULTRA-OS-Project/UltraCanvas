@@ -65,8 +65,9 @@ A Linux build with OpenSSL, libopus and FFmpeg, on a machine with no sound
 card and no camera (a CI runner, a container), takes about eight seconds:
 
 ```
-Lifecycle  [6 working / 6 probed]
-  UltraRtc_GetVersion                    WORKING          "0.1.0"
+Lifecycle  [8 working / 8 probed]
+  UltraRtc_GetVersion                    WORKING          "0.3.0"
+  UltraRtc_SetPreferredDevices           WORKING          the microphone, speaker and camera chosen are kept; no call was running to move
   UltraRtc_GetCapabilities               WORKING          libdatachannel 0.24.6; data channels yes, audio yes, video yes
   UltraRtc_Shutdown                      WORKING          closes the open peers and refuses new ones; the engine starts again afterwards
   ...
@@ -74,7 +75,7 @@ Audio  [5 working / 9 probed]
   UltraRtc_SetAudioFrameCallback         WORKING          decoded 20 ms frames at 48 kHz mono: a 660 Hz tone arrived as 660 Hz; nullptr stops the delivery
   UltraRtc_StartMicrophone               IMPLEMENTED      no microphone could be opened on this machine: failed to open input stream
   ...
-TOTAL 41 API entries probed:  34 working, 7 implemented (unverified here), 0 not implemented, 0 broken
+TOTAL 43 API entries probed:  36 working, 7 implemented (unverified here), 0 not implemented, 0 broken
 ```
 
 The seven are the four device functions for audio, the two for the camera,
@@ -86,8 +87,9 @@ nothing in the process can hear it.
 
 In a build without OpenSSL the module is the stub: `UltraRtc_GetVersion`,
 `UltraRtc_IsAvailable` and `UltraRtc_GetCapabilities` are `WORKING` (they
-answer truthfully that there is no engine) and the other 38 are
-`NOT IMPLEMENTED`.
+answer truthfully that there is no engine), so are
+`UltraRtc_SetPreferredDevices` and `UltraRtc_GetPreferredDevices` (the
+choice is kept whatever the build), and the other 38 are `NOT IMPLEMENTED`.
 
 ---
 
@@ -140,6 +142,16 @@ ULTRARTC_PROBE("DataChannels", UltraRtc_GetDataChannelLabel) {
 }
 ```
 
+<!-- doc-check: namespace ultrartc_apistatus { struct Outcome {}; Outcome Working(std::string detail); struct Side { UltraRtcHandle channel; }; struct Pair { Side a, b; }; Pair& DataPair(); }
+using namespace ultrartc_apistatus;
+#define ULTRARTC_PROBE(areaName, symbol) if (true)
+#define REQUIRE_ENGINE() do {} while (0)
+#define REQUIRE_AUDIO() do {} while (0)
+#define REQUIRE_VIDEO() do {} while (0)
+#define REQUIRE_PAIR(pair) do { (void)(pair); } while (0)
+#define PROBE_EXPECT(condition) do { (void)(condition); } while (0)
+#define PROBE_EXPECT_MSG(condition, message) do { (void)(condition); } while (0)
+-->
 Rules that keep the report trustworthy:
 
 * A failed `PROBE_EXPECT` means the API misbehaved: `BROKEN`, never

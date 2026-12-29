@@ -325,9 +325,10 @@ UltraVault.
 **Capabilities:**
 - Queries (synchronous and asynchronous), prepared statements,
   transactions, cursors, cancellation and versioned migrations.
-- SQLite is bundled, and the PostgreSQL driver is implemented.
-- MySQL / MariaDB, MSSQL, Redis / Valkey, MongoDB and DuckDB are specified
-  as driver plugins.
+- SQLite is bundled. The PostgreSQL, MySQL / MariaDB, Microsoft SQL Server
+  and MongoDB drivers are implemented, each built in where its client library
+  is found.
+- Redis / Valkey and DuckDB drivers and connection pooling are planned.
 
 **Docs:** `Docs/Modules/UltraDatabase/README.md`.
 
@@ -600,6 +601,7 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | FontFinder | Openly licensed fonts to try and install | UltraNet, UltraCrypt |
 | UltraCharMap | Every character of a font, to insert or copy | core |
 | UltraAccount | The one ULTRA OS account | UltraNet |
+| UltraAffiliates | The store's affiliate programme: links, QR codes, numbers, payouts | UltraNet (through UltraAccount), Charts |
 | UltraFeedback | Error reports, wishes and proposals to the team | UltraNet (through UltraAccount) |
 | SmartHomeCenter | Every room and device of the home in one window | SmartHome |
 | MobilePC | An Android phone as a desktop computer on a TV or monitor | core (Android back end) |

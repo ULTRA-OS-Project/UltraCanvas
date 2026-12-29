@@ -149,7 +149,7 @@ and wraps its open-source engine so that the engine can be replaced.
 | Module | Purpose |
 |---|---|
 | **UltraNet** | HTTP(S), WebSocket, FTP, TCP / UDP, TLS (verification on by default), DNS |
-| **UltraDatabase** | Named connections, parameter binding only (no string-built SQL), transactions, cursors, async queries, migrations. SQLite is bundled; PostgreSQL is implemented; MySQL / MariaDB, MSSQL, Redis, MongoDB and DuckDB are specified as driver plug-ins |
+| **UltraDatabase** | Named connections, parameter binding only (no string-built SQL), transactions, cursors, async queries, migrations. SQLite is bundled; PostgreSQL, MySQL / MariaDB, Microsoft SQL Server and MongoDB are implemented, each built in where its client library is found; Redis / Valkey and DuckDB are planned |
 | **UltraCrypt / UltraVault** | AEAD-only cryptography (XChaCha20-Poly1305 + Argon2id on libsodium) and a credential vault |
 | **VirtualFS** | Virtual filesystem, archives, compression, RAM discs |
 | **UltraAI** | Provider-agnostic AI: text LLMs, embeddings, speech-to-text, text-to-speech, vision, image / video / music generation, translation, code assist. Adapters for Anthropic, OpenAI (and OpenAI-compatible servers), local Qwen / llama.cpp / Ollama / vLLM, and mocks for tests |

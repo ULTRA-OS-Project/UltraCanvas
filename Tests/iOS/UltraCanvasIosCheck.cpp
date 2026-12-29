@@ -13,7 +13,8 @@
 //
 //   - Video: media/videos' sample, played through UltraCanvasVideoPlayer (the
 //     AVFoundation backend): frames of the movie's size must arrive, and the
-//     position must move.
+//     position must move. Then the same movie is closed again and again
+//     while it plays, which must neither crash nor let a frame arrive after.
 //   - Audio: media/audios' MP3, decoded by miniaudio and played through
 //     UltraCanvasAudioPlayer: the position the output callback advances must
 //     move. A machine with no audio output at all - nothing for Core Audio to
@@ -39,7 +40,8 @@
 //     cancelled, for opening and for saving.
 //
 // The samples are copied into the bundle's share/ (CMakeLists.txt).
-// Version: 0.5.0 - the sound files: AAC, ALAC, AIFF, Ogg Vorbis, Opus; the last two saved
+// Version: 0.6.0 - the sound files: AAC, ALAC, AIFF, Ogg Vorbis, Opus; the last two saved
+// Version: 0.5.0 - a video closed while it plays
 // Version: 0.4.0 - the UI: touch, keyboard, trackpad scroll, document picker
 // Version: 0.3.0 - spelling through UITextChecker
 // Version: 0.2.0 - GL: a context through ANGLE, a cleared framebuffer read back
@@ -74,7 +76,9 @@
 #include <cstdio>
 #include <filesystem>
 #include <functional>
+#include <memory>
 #include <string>
+#include <thread>
 
 using namespace UltraCanvas;
 
@@ -144,6 +148,38 @@ namespace {
                      : std::to_string(frames.load()) + " frames of " + std::to_string(width.load()) +
                            "x" + std::to_string(height.load()) + ", at " + Seconds(position) +
                            " of " + Seconds(player.GetDuration()));
+    }
+
+    // Closes the movie in the middle of its frames. They come on a thread of
+    // the backend's: one being fetched as the player closed used to run on in
+    // a player that was gone, which now and then ended this program after
+    // "video plays" had passed.
+    void CheckVideoClosing(const std::string& file) {
+        constexpr int kTimes = 25;
+        int played = 0;
+        int late = 0;
+        for (int i = 0; i < kTimes; ++i) {
+            std::atomic<int> frames{0};
+            std::atomic<bool> closed{false};
+            std::atomic<int> after{0};
+            auto player = std::make_unique<UltraCanvasVideoPlayer>();
+            player->onFrameReady = [&](UCVideoFramePtr) {
+                if (closed) ++after;
+                ++frames;
+            };
+            if (!player->LoadFromFile(file)) break;
+            player->Play();
+            if (PumpUntil([&] { return frames >= 2; }, 15.0)) ++played;
+            // A different moment between two frames each time
+            std::this_thread::sleep_for(std::chrono::milliseconds(i));
+            player.reset();
+            closed = true;
+            PumpUntil([] { return false; }, 0.05);
+            late += after;
+        }
+        Check(played == kTimes && late == 0, "video closes while it plays",
+              std::to_string(played) + " of " + std::to_string(kTimes) + " played, " + std::to_string(late) +
+                  " frames after closing");
     }
 
     void CheckAudio(const std::string& file) {
@@ -292,6 +328,7 @@ extern "C" int ultracanvas_app_main(int argc, char** argv) {
     const std::filesystem::path share = bundle / "share" / "media";
 
     CheckVideo(PathToUtf8(share / "videos" / "sample.mp4"));
+    CheckVideoClosing(PathToUtf8(share / "videos" / "sample.mp4"));
     CheckAudio(PathToUtf8(share / "audios" / "sample.mp3"));
     CheckSoundFile(share / "audios", "audio-tone.m4a", 1.0);
     CheckSoundFile(share / "audios", "audio-tone-alac.m4a", 0.5);

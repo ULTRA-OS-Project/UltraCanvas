@@ -1,5 +1,6 @@
 // include/UltraCanvasListView.h
 // Model-View-Delegate ListView widget
+// Version: 1.18.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows
 // Version: 1.17.0 - GetFocusedRow
 // Version: 1.16.1 - a finger resting before it drags across text it selects (claimsTouchDragInCell)
 //                   opens no context menu
@@ -39,7 +40,7 @@
 //                  subclasses, instead of wrapping those callbacks
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth: what fitting a
 //                  column to its title and its rows' text takes
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"
@@ -594,6 +595,10 @@ namespace UltraCanvas {
         bool HandleMouseUp(const UCEvent& event);
         bool HandleMouseDoubleClick(const UCEvent& event);
         bool HandleMouseWheel(const UCEvent& event);
+    public:
+        // A wheel event's measured travel scrolls the rows (UltraCanvasUIElement)
+        bool OnWheelTravel(const UCEvent& event) override;
+    private:
         bool HandleKeyDown(const UCEvent& event);
 
         // Keyboard navigation

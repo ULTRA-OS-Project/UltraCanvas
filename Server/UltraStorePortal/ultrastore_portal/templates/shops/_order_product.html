@@ -15,10 +15,11 @@
   {% elif product.kind == 'goods' or product.kind == 'offer' %}
     <h2 class="mb-2">Delivery</h2>
     {% if delivery %}
-      <p>{{ order.quantity }} × {{ order.app_name }} to {{ delivery.address }}.</p>
+      <p>{{ order.quantity }} × {{ order.app_name }}{% if delivery.address %} to {{ delivery.address }}{% else %}. {{ order.app.publisher.name }} asks you by mail where to send it{% endif %}.</p>
       <p>{% include "_state.html" with state=delivery.state label=delivery.get_state_display %}
         {% if delivery.state == 'shipped' %} on {{ delivery.shipped_at|date:"j F Y" }}{% if delivery.carrier %} with {{ delivery.carrier }}{% endif %}{% if delivery.tracking %}, tracking <span class="font-monospace">{{ delivery.tracking }}</span>{% endif %}
-        {% elif delivery.state == 'delivered' %} on {{ delivery.delivered_at|date:"j F Y" }}{% elif delivery.state == 'returned' %} on {{ delivery.returned_at|date:"j F Y" }}; the money came back{% else %}: {{ order.app.publisher.name }} is preparing it, {{ product.delivery_days }} working days to the door{% endif %}.</p>
+        {% elif delivery.state == 'delivered' %} on {{ delivery.delivered_at|date:"j F Y" }}{% elif delivery.state == 'returned' %} on {{ delivery.returned_at|date:"j F Y" }}; the money came back{% else %}: {{ order.app.publisher.name }} is preparing it, {{ product.delivery_days }} working days to the door. You get a mail when it is sent{% endif %}.</p>
+      {% if delivery.tracking_url and delivery.state == 'shipped' %}<p><a class="btn btn-primary" href="{{ delivery.tracking_url }}" target="_blank" rel="noopener noreferrer nofollow">Follow the parcel</a> <span class="small text-secondary ms-2">The seller's link: it leads to {{ delivery.tracking_host }}.</span></p>{% endif %}
       {% if delivery.return_requested_at and delivery.state != 'returned' %}<div class="alert alert-primary">Return requested on {{ delivery.return_requested_at|date:"j F Y" }}: {{ delivery.return_reason }}. The seller tells you where to send it; the refund follows the goods.</div>
       {% elif delivery.may_return %}
       <form method="post" action="{% url 'store:order_return' order.public_id %}?secret={{ order.secret }}" class="d-flex flex-wrap gap-2 align-items-center">{% csrf_token %}<input class="form-control" style="max-width:360px" name="reason" placeholder="Why it goes back" required><button class="btn btn-outline-secondary">Request a return</button></form>

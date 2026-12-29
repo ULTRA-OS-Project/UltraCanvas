@@ -43,6 +43,7 @@ STANDARD = "Standard"
 ADDED_SETS = {
     "MobilePC": ["UltraDesktop", "UltraFiler", "UltraTexter", "UltraPaint", "ArtCreator"],
     "UOS-Settings": ["UltraDesktop"],
+    "UltraAffiliates": ["UltraAccount"],
     "UltraFeedbackAdmin": ["UltraFeedback"],
 }
 

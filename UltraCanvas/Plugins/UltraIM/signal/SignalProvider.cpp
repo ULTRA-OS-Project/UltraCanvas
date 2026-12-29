@@ -1,5 +1,7 @@
 // Plugins/UltraIM/signal/SignalProvider.cpp
 // Signal - signal-cli's accounts, contacts and groups as UltraIM conversations
+// Version: 0.2.4 - a caption can be changed: the edit carries the file again; the words of a message that waited
+//                  as they are when it goes (UltraIM_WordsToSend); a refused edit is told (MessageEditFailed)
 // Version: 0.2.3 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.2.2 - reactions: a data message's reaction (and one from the phone, its sync copy) counted on
 //                  the message it is on, one per person, taken back by isRemove; a MessageUpdate
@@ -11,7 +13,7 @@
 //                  than 0.13.13), is not left to connect directly
 // Version: 0.1.1 - a receipt that comes before the send is recorded is kept and applied, not lost
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "SignalProvider.h"
@@ -1769,7 +1771,9 @@ UltraIMResult SignalProvider::SendSignal(const std::string& conversationId, cons
                 }
             }
         }
-        if (!text.empty()) params.Set("message", JSONValue(text));
+        // As they are now: the message may have waited behind a big file.
+        const std::string words = UltraIM_WordsToSend(providerId_, clientId, text);
+        if (!words.empty()) params.Set("message", JSONValue(words));
         if (!localPath.empty()) {
             // signal-cli reads the file from disk itself.
             params.Set("attachments", StringArray({localPath}));
@@ -1795,7 +1799,7 @@ UltraIMResult SignalProvider::SendSignal(const std::string& conversationId, cons
         {
             std::lock_guard<std::mutex> lock(mutex_);
             JSONValue dm = JSONValue::MakeObject();
-            dm.Set("message", JSONValue(text));
+            dm.Set("message", JSONValue(words));
             const std::string id = MessageIdOf(account_, ts);
             clientOf_[id] = clientId;
             sent = MessageFrom(dm, account_, ts, conversationId, true);
@@ -1861,20 +1865,28 @@ UltraIMResult SignalProvider::SendSignal(const std::string& conversationId, cons
 
 UltraIMResult SignalProvider::EditMessage(const std::string& conversationId, const std::string& messageId,
                                           const std::string& newText) {
-    std::string id;
+    std::string id, file;
     int64_t at = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         const UltraIMMessage* m = FindMessage(messageId);
         if (!m) return UltraIMResult::Error(UltraIMResultCode::NotFound, "No such message");
         if (!m->isOwn) return UltraIMResult::Error(UltraIMResultCode::PermissionDenied, "Only its sender can change a message");
+        if (!m->attachment.remoteUrl.empty() || !m->attachment.localPath.empty()) {
+            // An edit is the whole message anew: without its file, the
+            // others would be left with the words alone.
+            std::error_code ec;
+            file = m->attachment.localPath;
+            if (file.empty() || !std::filesystem::is_regular_file(UltraCanvas::PathFromUtf8(file), ec))
+                return UltraIMResult::Error(UltraIMResultCode::NotFound, "The message's file is not on this device");
+        }
         if (Trim(newText).empty() && m->attachment.remoteUrl.empty() && m->attachment.localPath.empty())
             return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "A text cannot be empty - delete it instead");
         std::string author;
         if (!SplitMessageId(m->messageId, author, at)) return UltraIMResult::Error(UltraIMResultCode::NotFound, "No such message");
         id = m->messageId;
     }
-    Enqueue([this, conversationId, id, at, newText]() {
+    Enqueue([this, conversationId, id, at, newText, file]() {
         JSONValue params = JSONValue::MakeObject();
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -1883,10 +1895,21 @@ UltraIMResult SignalProvider::EditMessage(const std::string& conversationId, con
             Target(chat->second, params);
         }
         params.Set("message", JSONValue(newText));
+        if (!file.empty()) params.Set("attachments", StringArray({file}));
         // Signal names the message edited by its first timestamp, at every edit.
         params.Set("editTimestamp", JSONValue(at));
-        const SignalResponse r = Rpc("send", params, 60000);
-        if (!r.Ok()) return;
+        const SignalResponse r = Rpc("send", params, file.empty() ? 60000 : 900000);
+        if (!r.Ok()) {
+            UltraIMEvent refused = EventOf(UltraIMEventType::MessageEditFailed, providerId_, conversationId);
+            refused.errorText = r.error;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                const UltraIMMessage* kept = FindMessage(id);
+                if (!kept) return;
+                refused.message = *kept;
+            }
+            return Emit(refused);
+        }
         UltraIMMessage m;
         {
             std::lock_guard<std::mutex> lock(mutex_);

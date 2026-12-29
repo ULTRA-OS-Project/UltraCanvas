@@ -20,7 +20,13 @@ add_library(UltraAI::AdapterMarian ALIAS UltraAI_AdapterMarian)
 target_include_directories(UltraAI_AdapterMarian PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 )
-target_link_libraries(UltraAI_AdapterMarian PUBLIC UltraAI)
+# OwnUse, the mark that the user's own AI works. An application that adds this
+# folder for itself has it also where the adapters are switched off.
+if(NOT TARGET UltraAI_AdapterShared)
+    add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../_shared"
+                     "${CMAKE_CURRENT_BINARY_DIR}/shared" EXCLUDE_FROM_ALL)
+endif()
+target_link_libraries(UltraAI_AdapterMarian PUBLIC UltraAI PRIVATE UltraAI_AdapterShared)
 target_compile_features(UltraAI_AdapterMarian PUBLIC cxx_std_20)
 # Fetching a language when a user asks for it (UltraAIMarianModels.h):
 # UltraNet for the transfer, UltraCrypt for the SHA-256. Translating needs

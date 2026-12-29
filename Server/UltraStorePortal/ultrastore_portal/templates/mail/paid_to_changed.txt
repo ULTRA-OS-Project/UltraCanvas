@@ -1,0 +1,24 @@
+{% autoescape off %}Hello {{ user.display_name }},
+
+where the store pays {{ whose }} was changed on
+{{ when|date:"j F Y, H:i" }} UTC:
+{% for row in rows %}
+{{ row.what|capfirst }}
+  before: {{ row.old }}
+  now:    {{ row.new }}
+{% endfor %}
+If this was you, there is nothing to do. {% if payouts_from %}To protect you, no payout is made
+before {{ payouts_from|date:"j F Y" }}; from then on they go there. One that is already
+made out keeps the details it was made with.{% else %}The next payout goes there; one that
+is already made out keeps the details it was made with.{% endif %}
+
+If this was not you, somebody else is in your account.{% if payouts_from %} Nothing is paid to
+the new details before {{ payouts_from|date:"j F Y" }}.{% endif %} At once:
+
+1. Choose a new password. It signs everybody out, everywhere:
+   {{ reset }}
+2. Put your own details back:
+   {{ page }}
+3. Tell the store's operator, so that no payout goes to the wrong place.
+
+UltraStore{% endautoescape %}

@@ -15,6 +15,7 @@
 // none of, or a proxy it refuses, takes Telegram off the network instead of
 // connecting directly, and fails a sign-in before anything is started.
 // Which libtdjson is loaded: the one ULTRAIM_TDJSON_PATH names, and no other.
+// Version: 0.1.20 - a caption changed and taken away; an edit Telegram refuses is told
 // Version: 0.1.19 - blocking people: on the list by name, the last first; unblocked, off it
 // Version: 0.1.18 - reporting in Telegram's steps (a reason, the messages, words); the report as made
 // Version: 0.1.17 - bans: Carol may not ban; Alice bans a member of the supergroup (out of it, on the
@@ -42,7 +43,7 @@
 // Version: 0.1.2 - the code asked for another way
 // Version: 0.1.1 - the step timeout
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "TdJson.h"
@@ -793,6 +794,19 @@ void TestTelegram() {
                e.message.attachment.isDownloaded;
     }, &photoHere));
     CHECK(photoHere.message.attachment.localPath == picture && photoHere.message.type == UltraIMMessageType::Image);
+    // The photo's caption changed, taken away and put back: not a text's request.
+    for (const std::string caption : {"look here", "", "look"}) {
+        CHECK(alice->EditMessage(dm.conversationId, photoSent.message.messageId, caption));
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == photoGot.message.messageId &&
+                   e.message.isEdited && e.message.text == caption && e.message.type == UltraIMMessageType::Image;
+        }));
+    }
+    // One Telegram refuses is told, with the words that stand.
+    CHECK(alice->EditMessage(dm.conversationId, "4095", "nobody has it"));
+    UltraIMEvent refused;
+    CHECK(aliceEvents.WaitFor([](const UltraIMEvent& e) { return e.type == UltraIMEventType::MessageEditFailed; }, &refused));
+    CHECK(refused.message.messageId == "4095" && refused.conversationId == dm.conversationId && !refused.errorText.empty());
     CHECK(bobEvents.WaitFor([&](const UltraIMEvent& e) {
         return e.type == UltraIMEventType::ConversationUpdate && e.conversationId == got.conversationId &&
                e.conversation.lastMessageSnippet == "[photo] look";

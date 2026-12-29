@@ -521,7 +521,7 @@ bundled file of code and one of data (the last row).
 | Anthropic adapter JSON (`ULTRAAI_ADAPTER_ANTHROPIC`, default ON) | vendored nlohmann/json | vendored nlohmann/json | vendored nlohmann/json |
 | Local llama.cpp adapter (`ULTRAAI_ADAPTER_LLAMACPP`, default OFF) | llama.cpp + ggml (FetchContent, pinned commit) | llama.cpp + ggml (FetchContent, pinned commit) | llama.cpp + ggml (FetchContent, pinned commit) |
 | Local text-to-speech adapter (`ULTRAAI_ADAPTER_MOONSHINE`, default OFF) | Moonshine Voice with ONNX Runtime (prebuilt archive fetched at configure time, SHA-256 checked) | the same | the same |
-| Offline translation adapter (`UltraAI/adapters/marian`), ChatCube's *Translate* | Firefox Translations models (data, MPL 2.0; **downloaded only when the user asks**, from a release of this repository, else from Hugging Face); the engine that runs them is in-tree | the same | the same |
+| Offline translation adapter (`UltraAI/adapters/marian`), ChatCube's *Translate* and the demo app's *Translation* page | Firefox Translations models (data, MPL 2.0; **downloaded only when the user asks**, from a release of this repository, else from Hugging Face); the engine that runs them is in-tree | the same | the same |
 | Local runtime and `local` provider (`ULTRAAI_LOCAL_RUNTIME`, default ON, in-tree only) | llama.cpp `llama-server` (**runtime only** — a release archive downloaded on demand, hash-verified, spawned as a child process; never linked), through UltraNet, UltraCrypt and VirtualFS | same | same |
 
 > The local runtime links nothing new: the engine it runs is a prebuilt

@@ -1,5 +1,8 @@
 // include/UltraCanvasSlider.h
 // Interactive slider control with multiple styles, value display options, and dual-handle range support
+// Version: 3.12.0 - takes the keyboard focus, on a click and by Tab, and shows it: AcceptsFocus,
+//                   SetAcceptsFocus, SetFocusOnClick, hasFocusRing / focusRingColor; with two
+//                   handles Tab goes from the one to the other and then on
 // Version: 3.11.0 - a finger dragging along the slider moves its thumb; across it, the view around scrolls
 // Version: 3.10.0 - sizes itself: MeasureOwnContent / ComputeIntrinsicSizes, GetMinimumSize, and a
 //                   size given too small across the bar for its ticks, labels or value grows to fit
@@ -15,7 +18,7 @@
 // Version: 3.6.0 - SliderVisualStyle::FromTheme, ApplyTheme
 // Version: 3.5.0 - a slider to screen readers, with a value they can read and set
 // Version: 3.3.1
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -145,10 +148,15 @@ namespace UltraCanvas {
         Color histogramColor = Color(205, 205, 210);
         Color histogramActiveColor = Color(0, 120, 215, 200);
 
+        // The rim of the handle the keys move, while the slider has the
+        // keyboard focus (a frame where the style has no handle).
+        // Transparent: the colour of the active track
+        Color focusRingColor = Colors::Transparent;
+
         // The theme's roles: the pressed fill for the track, the accent for
         // the active part, the raised surface for the handle, ink (muted ink
-        // for ticks, ink for the bubble), the line for the histogram; the
-        // element roles "slider.handle" and "slider.handle-border" where a
+        // for ticks, ink for the bubble), the line for the histogram, the
+        // focus role for the ring; the element roles "slider.handle" and "slider.handle-border" where a
         // theme names them
         // over a base's own shape (sizes, fonts, flags), or a default one
         static SliderVisualStyle FromTheme(const UltraCanvasTheme& theme, const SliderVisualStyle& base);
@@ -169,6 +177,8 @@ namespace UltraCanvas {
         float handleGap = 0.0f;
         // A sunken, bevelled track: a dark top edge and a light bottom one
         bool trackInset = false;
+        // Show the keyboard focus (focusRingColor)
+        bool hasFocusRing = true;
         // Tick lengths (a Ramp grows up to tickLength) and the space between
         // the track's edge and the ticks
         float tickLength = 6.0f;
@@ -212,6 +222,8 @@ namespace UltraCanvas {
         // ===== STATE MANAGEMENT =====
         SliderState currentState = SliderState::Normal;
         bool isDragging = false;
+        bool canAcceptFocus = true;
+        bool focusOnClick = true;   // a press takes the keyboard (SetFocusOnClick)
         bool showTooltip = false;
         Point2Di dragStartPos;
         float dragStartValue = 0.0f;
@@ -513,6 +525,25 @@ namespace UltraCanvas {
         // ===== RENDERING (REQUIRED OVERRIDE) =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
 
+        // ===== KEYBOARD FOCUS =====
+        // A slider takes the focus from Tab and from a press, and steps its
+        // value by the arrow keys, Home / End and Page Up / Page Down while it
+        // has it (never with Ctrl, Alt or the command key held: those are the
+        // window's shortcuts). Off, it is no stop for Tab either - a slider
+        // that only shows a level.
+        bool AcceptsFocus() const override { return canAcceptFocus; }
+        void SetAcceptsFocus(bool accept) { canAcceptFocus = accept; }
+        // Whether a press gives the slider the keyboard (on by default). Off,
+        // Tab still reaches it and the keys work then, but a press or a drag
+        // leaves the focus where it was - a slider beside a canvas, a timeline
+        // or a grid whose own arrow keys have to go on working after it
+        // (the same as UltraCanvasButton::SetFocusOnClick).
+        void SetFocusOnClick(bool on) { focusOnClick = on; }
+        bool GetFocusOnClick() const { return focusOnClick; }
+        // Range mode: the handle the keys move - the one pressed last, or the
+        // one Tab went to; NoneRange while they move both.
+        RangeHandle GetActiveHandle() const { return activeHandle; }
+
         // ===== EVENT HANDLING (REQUIRED OVERRIDE) =====
         bool OnEvent(const UCEvent& event) override;
         // A finger's drag along the slider is the thumb's; one across it
@@ -538,7 +569,13 @@ namespace UltraCanvas {
         void RenderRangeSlider(const Rect2Di& bounds, IRenderContext* ctx);
         void RenderCircularSlider(const Rect2Di& bounds, IRenderContext* ctx);
         void RenderProgressSlider(const Rect2Di& bounds, IRenderContext* ctx);
-        void RenderHandle(const Point2Di& position, IRenderContext* ctx, bool highlighted = false);
+        // `focused` draws the focus rim on it (a focused slider's handle; in
+        // range mode the active one, or both)
+        void RenderHandle(const Point2Di& position, IRenderContext* ctx, bool highlighted = false, bool focused = false);
+        // The focus of a style that has no handle: a frame just inside `frame`
+        void RenderFocusFrame(IRenderContext* ctx, const Rect2Di& frame, double radius);
+        bool ShowsFocus() const { return style.hasFocusRing && IsFocused() && !IsDisabled(); }
+        Color FocusRingColorOn(const Color& ground) const;
 
         void RenderValueDisplay(const Rect2Di& bounds, IRenderContext* ctx);
         void RenderKnobSlider(const Rect2Di& bounds, IRenderContext* ctx);
@@ -611,6 +648,11 @@ namespace UltraCanvas {
         bool HandleMouseUp(const UCEvent& event);
 
         bool HandleKeyDown(const UCEvent& event);
+        bool HandleRangeKey(const UCEvent& event, float increment);
+        // Tab / Shift+Tab with two handles; false when the focus goes on
+        bool MoveToNextHandle(bool backwards);
+        // Both handles by the same amount, the distance between them kept
+        void MoveRange(float delta);
 
         bool HandleWheel(const UCEvent& event);
 

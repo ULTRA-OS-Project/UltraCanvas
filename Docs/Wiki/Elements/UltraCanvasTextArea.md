@@ -16,10 +16,10 @@ The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasTextAreaExamples](../../UltraCanvas/UltraCanvasTextAreaExamples.md)
 - [UltraCanvasRichTextEdit](../../UltraCanvas/UltraCanvasRichTextEdit.md)
+- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [UltraCanvasSpellChecker](../../UltraCanvas/UltraCanvasSpellChecker.md)
 - [UltraCanvasTextInputExamples](../../UltraCanvas/UltraCanvasTextInputExamples.md)
 - [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
-- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 
 ## Creating it
 
@@ -214,6 +214,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `Render` | `virtual void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` | Render method |
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` | CSS layout: externally sized (explicit size or parent stretch). The engine sets finalBounds via Arrange; we flag the visible-area cache for recompute on resize. (UpdateLineLayouts/CalculateVisibleArea still run lazily in Render via the flag.) |
 | `OnEvent` | `virtual bool OnEvent(const UCEvent& event) override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel scrolls the text, a touchpad's fraction as it comes (UltraCanvasUIElement) |
 | `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |
 | `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` |  |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | The theme's roles over the light or dark token colours: the well behind the text, ink, the hover fill for the current line, the accent behind a selection, faint ink for line numbers |

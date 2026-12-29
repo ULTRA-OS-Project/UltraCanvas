@@ -46,6 +46,8 @@ Test-only endpoints (POST, JSON):
                                            the phone: to the recipients, and a
                                            sync copy to the sender's device here
     /_test/state       {}                  the accounts, groups and links
+    /_test/last_edit   {from}              how many attachments the last edit
+                                           "send" was given carried
     /_test/send_delay  {seconds}           "send" answers that much later (the
                                            message delivered at once), so the
                                            recipient's receipt comes first
@@ -261,6 +263,8 @@ def send_from(sender, params, sync_copy=False):
     ts = now_ms()
     msg = data_message(sender, params, ts, gid)
     edit = params.get("editTimestamp")
+    if edit:
+        LAST_EDIT[sender] = len(msg.get("attachments") or [])
     for m in members:
         know(m, sender)
         know(sender, m)
@@ -351,6 +355,7 @@ def m_receive(params):
 
 
 SEND_DELAY = {"seconds": 0.0}     # /_test/send_delay: "send" answers this much later
+LAST_EDIT = {}                      # who sent an edit last -> its attachments (t_last_edit)
 
 
 def m_send(params):
@@ -626,7 +631,14 @@ def t_state(body):
     }
 
 
-TEST = {"/_test/scan": t_scan, "/_test/expire": t_expire, "/_test/phone_send": t_phone_send, "/_test/phone_react": t_phone_react,
+def t_last_edit(body):
+    sender = resolve(body.get("from") or "")
+    if sender not in LAST_EDIT:
+        return 404, {"error": "no edit"}
+    return 200, {"attachments": LAST_EDIT[sender]}
+
+
+TEST = {"/_test/last_edit": t_last_edit, "/_test/scan": t_scan, "/_test/expire": t_expire, "/_test/phone_send": t_phone_send, "/_test/phone_react": t_phone_react,
         "/_test/state": t_state, "/_test/send_delay": t_send_delay}
 
 

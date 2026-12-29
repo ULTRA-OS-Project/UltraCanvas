@@ -20,10 +20,10 @@ The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasAlbumExamples](../../UltraCanvas/UltraCanvasAlbumExamples.md)
 - [UltraCanvasPhotoLibrary](../../UltraCanvas/UltraCanvasPhotoLibrary.md)
+- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [UltraCanvasFilerWidget](../../UltraCanvas/UltraCanvasFilerWidget.md)
 - [UltraCanvasImageFileWatch](../../UltraCanvas/UltraCanvasImageFileWatch.md)
 - [UltraCanvasPictureDecodeQueue](../../UltraCanvas/UltraCanvasPictureDecodeQueue.md)
-- [UltraCanvasSlideEdit](../../UltraCanvas/UltraCanvasSlideEdit.md)
 
 ## Creating it
 
@@ -122,6 +122,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ReleaseDrag` | `void ReleaseDrag()` | The owner carries the pressed tile itself (its drag, armed from onItemPressed, has started): the press is forgotten, so no click and no reorder follows it. |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel scrolls the pictures, a touchpad's fraction as it comes (UltraCanvasUIElement) |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | The theme's colours over the album's own layout: the panel and raised surfaces, hairlines, ink, the accent |
 | `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |
 | `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` |  |

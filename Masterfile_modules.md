@@ -568,9 +568,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
 - **UltraCanvasLaunchAtLogin** (`UltraCanvasLaunchAtLogin.h`) — starting a
   program when the user signs in: `SetLaunchAtLogin(entry, enabled, error)`,
   `IsLaunchAtLoginEnabled(id)`, `LaunchAtLoginAvailable()`,
-  `LaunchAtLoginCommand(entry)`; `LaunchAtLoginEntry` (id, name, comment, icon,
-  executable - empty for this program, the AppImage or the .app bundle -
-  and arguments). The computer's own list is the record, so an entry switched
+  `LaunchAtLoginCommand(entry)`, `LaunchAtLoginArguments(entry)` (to start the
+  same now); `LaunchAtLoginEntry` (id, name, comment, icon,
+  executable - empty for this program, the AppImage, the package's launcher
+  script or the .app bundle -, arguments, `background` for a program without a
+  window). The computer's own list is the record, so an entry switched
   off there reads as off. Backends: `OS/Linux/UltraCanvasLinuxLaunchAtLogin.cpp`
   (an XDG autostart entry in `$XDG_CONFIG_HOME/autostart`, `Hidden=true` over a
   system one), `OS/MSWindows/UltraCanvasWindowsLaunchAtLogin.cpp` (the HKCU
@@ -579,7 +581,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `RunAtLoad`). Not available in a Flatpak, a Snap or an MSIX package; Android,
   iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
   (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
-  General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+  General > Startup*, UltraToDo and UltraAI (sharing with the Ultra AI Pool
+  while it is closed) use it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
 - **UltraCanvasUserFonts** (`UltraCanvasUserFonts.h`) — installing a font
   for the user, without an administrator, and taking it away again:
   `InstallUserFontFile(source, options, result, error)` (`fileName` to install
@@ -667,7 +670,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
   UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, UltraAlbum, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
-  UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
+  UltraAuthenticator, UltraAccount, UltraAffiliates, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
   ArtCreator, UltraVideo, AnchorPoint). While it listens, scripts of other
@@ -2374,7 +2377,10 @@ those catalogues and topics come from is `Server/UltraAIModelServer`
 `UltraAI/pool/`, `UltraAI_Pool`): `PoolClient` (`GetCapacity`, `Join`,
 `GetDonor`, `ChangeDonor`, `Leave`) and `PoolShare`, the worker that answers
 universities' and schools' questions with this computer's models or an AI API
-(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`); the server is
+(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`) and rests while the
+owner uses an AI (`OwnUse`, `UltraAIOwnUse.h`, marked by every adapter);
+UltraAI shares through it while it is open, or with a program without a window
+(`UltraAIApp --pool-background`); the server is
 `Server/UltraAIPool` (FastAPI on SQLite); `Docs/Modules/UltraAI/Pool.md`.
 
 ### **3. FileLoader**
@@ -3635,6 +3641,10 @@ UltraIM elements must comply with the following rules:
   `UltraIM_SendVideo`, `UltraIM_SendSticker`, `UltraIM_SendVoiceNote`,
   `UltraIM_DeleteMessage`, `UltraIM_EditMessage`, `UltraIM_MarkRead`,
   `UltraIM_SetTyping`
+- `UltraIM_CanEditMessage` (whether a message's words can be changed now),
+  `UltraIM_AnnounceMessage` (a message shown and not handed over yet: it can
+  be changed from then on), `UltraIM_WordsToSend` (for providers: the words
+  of a message as they are when its file was uploaded)
 - `UltraIM_DownloadAttachment` (a video, a file or a voice note fetched to
   disk when asked for; pictures the provider fetches by itself)
 - `UltraIM_SetPreviewMaker`, `UltraIM_MakePreview` (the application's way
@@ -3748,7 +3758,10 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 **Phase 2 — audio:** `UltraRtc_AddAudioTrack`, `UltraRtc_SendAudioFrame`,
 `UltraRtc_SetAudioFrameCallback`, `UltraRtc_SetTrackEnabled`,
 `UltraRtc_IsTrackOpen`, `UltraRtc_StartMicrophone` / `UltraRtc_StopMicrophone`,
-`UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`.
+`UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`;
+`UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
+microphone, speaker and camera an application chose: what a Start call
+opens when it names none, moved during a call too).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
 `UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),

@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectCrypto.h
 // ChatCube Direct - identity keys, the end-to-end message envelope, signed signalling
+// Version: 0.4.1 - RecoverMessage
 // Version: 0.4.0 - SignalMessage names both devices: signalling is a device's, signed with its own key
 // Version: 0.3.1 - Identity::IsKnown (a linked device has its ID's public key alone); Envelope::ownCopy, ownPeer
 // Version: 0.3.0 - an envelope names the two devices it is between (fromDevice, toDevice: "fd", "td"), which
@@ -7,7 +8,7 @@
 // Version: 0.2.1 - SecurityCode
 // Version: 0.2.0 - the envelope of a session with forward secrecy (v 2, DirectRatchet.h); SealWith, OpenWith
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -54,6 +55,9 @@ bool Verify(const std::vector<uint8_t>& signPublic, const std::string& message, 
 // key to register the ID, by a device's own key to sign that device in.
 std::string RegisterMessage(const std::string& publicKeyBase64, const std::string& displayName);
 std::string LoginMessage(const std::string& nonceBase64, const std::string& deviceId);
+// What a computer that has the ID's key, and is none of the ID's devices,
+// signs with it to ask for the link that makes it the main device.
+std::string RecoverMessage(const std::string& nonceBase64, const std::string& address);
 // What a signalling payload is signed over - by the key of the device that
 // sends it: who and which device of theirs, to whom and which of theirs,
 // which link or call, what.

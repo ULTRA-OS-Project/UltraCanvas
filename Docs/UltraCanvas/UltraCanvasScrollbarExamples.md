@@ -253,6 +253,10 @@ bool ScrollPageDown();
 // delta is a signed wheel-notch count (+/-1 per notch); scrolls
 // scrollSpeed * wheelScrollLines pixels per notch.
 bool ScrollByWheel(int delta);
+// A wheel event's measured travel (event.WheelTravel(), in notches): the
+// same distance for a notch, that share of it for a fraction. A whole notch
+// glides; a touchpad's fraction lands at once.
+bool ScrollByTravel(float notches);
 // Animated scrolling; successive calls accumulate on the pending target so
 // fast wheel notches chain into one glide. Immediate when smoothScrolling
 // is off. IsScrollAnimating() reports a scroll animation in flight.

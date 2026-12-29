@@ -404,6 +404,35 @@ if (UltraCanvasAudioDevices::GetMicrophonePermission() != MicrophonePermission::
 Permission states `Undetermined / Granted / Denied / Restricted` cover the
 macOS/Windows OS-prompt flow; Linux always reports `Granted`.
 
+A device's `id` is `in:` or `out:` followed by what the system's own sound
+API calls the device (a PulseAudio source or sink, a WASAPI endpoint, a Core
+Audio UID, an ALSA device), so it is the same after a restart and whatever
+else is plugged in: keep it in a settings file, with the `name` for showing
+a device that is unplugged. Hand it to the player or the recorder to use
+that device instead of the system's default:
+
+```cpp
+UltraCanvasAudioPlayer player;
+for (const AudioDeviceInfo& device : UltraCanvasAudioDevices::ListOutputDevices())
+    if (device.name == "USB headset") player.SetOutputDevice(device.id);
+player.LoadFromFile("ring.wav");
+if (!player.Play()) {
+    // The device is not there (any more): the system's default instead.
+    player.SetOutputDevice("");
+    player.Play();
+}
+
+AudioCaptureConfig capture;
+capture.deviceId = UltraCanvasAudioDevices::ListInputDevices().front().id;
+UltraCanvasAudioRecorder recorder(capture);
+```
+
+`""` opens the system's default device. A device that is named and is not
+there opens nothing - `Play`, `OpenSink` and the recorder's `Open` answer
+false - so the caller decides what to fall back to. (Before 0.9.785 the id
+was the device's place in the list and no stream read it: every stream
+opened the default.)
+
 ## Visual elements
 
 ### `UltraCanvasAudioPlayerElement`

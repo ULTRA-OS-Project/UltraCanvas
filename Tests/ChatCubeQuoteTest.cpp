@@ -24,13 +24,16 @@
 // And the date floating at the top of the messages (MessageListView::DateAtTop):
 // while the line of the day in sight is scrolled out, and pushed out by the
 // next day's.
+// And the message Up in the empty field goes to (LastOwnMessage): the newest
+// of our own that can be changed.
 // Opens no window.
+// Version: 1.5.0 - LastOwnMessage
 // Version: 1.4.0 - the page before the messages shown (OldestMessageId, OlderOf)
 // Version: 1.3.0 - the floating date
 // Version: 1.2.0 - CopiedText: what several messages chosen are copied as
 // Version: 1.1.0 - the chat list: one chat put in its place by Upsert, against a whole sort
 // Version: 1.0.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "ChatCubeViews.h"
@@ -397,7 +400,29 @@ static void CopiedWords() {
              "[" + FormatTime(one) + "] Anna: x\ny\n[" + FormatTime(two) + "] Bo: z");
 }
 
+static void LastOwn() {
+    MessageListModel model;
+    const auto any = [](const UltraIMMessage&) { return true; };
+    TEST("no message of ours among none", model.LastOwnMessage(any) == nullptr);
+    std::vector<UltraIMMessage> shown = {Message(1), Message(2), Message(3, 1), Message(4, 1)};
+    TEST("nor among other people's", (model.SetMessages(shown), model.LastOwnMessage(any) == nullptr));
+    shown[0].isOwn = shown[1].isOwn = true;
+    model.SetMessages(shown);
+    const UltraIMMessage* last = model.LastOwnMessage(any);
+    TEST("the newest of ours, before theirs of another day", last && last->clientMessageId == shown[1].clientMessageId);
+    last = model.LastOwnMessage([&](const UltraIMMessage& m) { return m.clientMessageId != shown[1].clientMessageId; });
+    TEST("the one before, when it cannot be changed", last && last->clientMessageId == shown[0].clientMessageId);
+    TEST("none, when none can", model.LastOwnMessage([](const UltraIMMessage&) { return false; }) == nullptr);
+    UltraIMMessage sending = Message(5, 1);
+    sending.isOwn = true;
+    sending.deliveryStatus = UltraIMDeliveryStatus::Sending;
+    model.Upsert(sending);
+    last = model.LastOwnMessage(any);
+    TEST("one still being sent is the last", last && last->clientMessageId == sending.clientMessageId);
+}
+
 int main() {
+    LastOwn();
     QuotedMessages();
     Colours();
     OlderHistory();
