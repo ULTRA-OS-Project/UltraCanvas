@@ -556,7 +556,7 @@ already.
   *Theme* as submenus.
 
 **The background** is a picture file (`wallpaper`) or the *live Earth*
-(`liveEarth`): the newest picture of one of the Earth widget's nine views,
+(`liveEarth`): the newest picture of one of the Earth widget's ten views,
 fetched again at an interval (*New picture*: every 10 or 30 minutes, every
 hour, every 3 - the default - or 6 hours, once a day).
 `UltraDesktopLiveWallpaper` does it on a worker thread.
@@ -566,12 +566,12 @@ hour, every 3 - the default - or 6 hours, once a day).
   screen, up to a few megabytes on a 4K one, for which EUMETSAT's servers take
   about a minute, so a smaller one comes first. Without it the picture has half as many pixels each way.
 - Two views are the round Earth in space (`EarthView::globe`), Europe and Africa
-  and Asia and Australia: shown whole whatever *Wallpaper size* says, in the
+  and Asia and Australia each as a globe: shown whole whatever *Wallpaper size* says, in the
   middle of the screen, with black around it. The space in the picture itself,
   in Himawari's a very dark gray, is made black too (`EarthImage`), so it has no
   edge. Europe and Africa is asked for as high as the screen, 2160 x 2160 pixels
   on a 4K one (EUMETView's picture seen from straight above 0° N 0° E,
-  `EarthView::srs` `AUTO:42003`); Asia and Australia comes in one size,
+  `EarthView::srs` `AUTO:42003`); the globe of Asia and Australia comes in one size,
   601 x 601 pixels, and is soft on a large screen.
 - The last picture is kept in the cache folder (`UltraDesktop/live-earth.jpg`
   and its facts beside it): it shows at once when the desktop starts, with or
@@ -803,13 +803,13 @@ UOS-Settings is followed within a second.
   no graph, `StockQuote::closesDoubtful`. Twenty cryptocurrencies are on the same
   list, `IsCryptocurrency`, read by their price in dollars, `BTC-USD`; over a
   weekend the other currency's last rate stands), the Earth (one of
-  nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
+  ten pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
-  the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
+  the whole Earth, the Americas and a map of Asia and Australia; from EUMETSAT's EUMETView Europe and Africa, as
   a map and as a globe,
   Europe alone with its coastlines, which show under winter's clouds too, and, by
-  daylight, India and the Middle East; Asia and Australia, by daylight, from the
-  Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
+  daylight, India and the Middle East; Asia and Australia as a globe, by daylight,
+  from the Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
   `EarthViews`; every one is kept, see *The Earth's past pictures* below), the CO2 in
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
@@ -1159,7 +1159,7 @@ Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 converted, the others in `symbols`, all by their three-letter codes, and the same
 `display`),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
-(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`, and `period`,
+(with Africa), `europe-globe`, `europe-closeup`, `india`, `asia` (with Australia) or `asia-globe`, and `period`,
 how far back its slider goes, `week`, the default, `day` or `month`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `radio` (the `station` last played, by its stream's address, with its `stationName`

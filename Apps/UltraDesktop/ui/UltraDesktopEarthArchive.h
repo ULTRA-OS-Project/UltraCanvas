@@ -14,6 +14,7 @@
 //
 // Reading and writing are plain file access, for a worker thread; an
 // EarthArchive is a folder's name and is copied into one.
+// Version: 0.3.0 - MoveOldGlobes: Asia's kept globes apart from its map's pictures
 // Version: 0.2.0 - a picture as a file for another program to open (FileOf, EarthPictureToOpen)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -45,6 +46,9 @@ public:
     // (EarthTimesToDrop) of every view, shown or not. False when it could not
     // be written.
     bool Keep(const EarthPicture& picture) const;
+    // "asia" was the globe before there was a map of it: the pictures kept of
+    // it then are "asia-globe"'s, and go there. A map's are named by a day.
+    void MoveOldGlobes() const;
     // The file of one of them, for another program to open; empty when it is
     // not there.
     std::filesystem::path FileOf(const std::string& view, const std::string& time) const;

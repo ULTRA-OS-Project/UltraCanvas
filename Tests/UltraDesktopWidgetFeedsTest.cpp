@@ -21,6 +21,7 @@
 // offers (or those of the country or language `text`, or with it in their address) the way a news
 // card does and names the ones that do not answer with headlines. It fails when more than one in a hundred
 // seems gone.
+// Version: 1.17.0 - Asia and Australia as a map and as a globe; the kept globes move (MoveOldGlobes)
 // Version: 1.16.0 - a picture of the Earth as a file for UltraViewer (EarthPictureToOpen)
 // Version: 1.15.0 - the pictures of the Earth that are kept (EarthArchive) and the period an Earth card shows
 // Version: 1.14.1 - --check-sources: a feed is gone only when something proves it (IsGone); whatever else a
@@ -988,7 +989,7 @@ void TestEarth() {
         names.insert(EarthViewName(view.id));
         displays = displays && WidgetSettings::IsWidgetDisplay("earth", view.id);
     }
-    Check(EarthViews().size() == 9 && names.size() == 9 && !names.count("") && displays,
+    Check(EarthViews().size() == 10 && names.size() == 10 && !names.count("") && displays,
           "each picture has a name and can be kept in the settings");
     const EarthView& sea = *FindEarthView("sea");
     const EarthView& earth = *FindEarthView("earth");
@@ -1036,8 +1037,17 @@ void TestEarth() {
                   meteosat.find("&BBOX=-52,-38,62,70&WIDTH=912&HEIGHT=864&") != std::string::npos,
           "the address of Meteosat's picture");
 
+    // Asia and Australia: a map, one a day, beside the globe.
+    const EarthView& asiaMap = *FindEarthView("asia");
+    Check(!asiaMap.globe && ParseEarthTimes(days, asiaMap, 2) == std::vector<std::string>({"2026-12-31", "2026-12-30"}),
+          "the map of Asia is of the last whole day");
+    Check(EarthPictureUrl(asiaMap, "2026-12-31")
+                          .find("&LAYERS=VIIRS_NOAA20_CorrectedReflectance_TrueColor,Coastlines_15m&STYLES=&SRS=EPSG:4326"
+                                "&BBOX=66,-50,180,55&WIDTH=912&HEIGHT=840&") != std::string::npos,
+          "the address of it");
+
     // The page of JMA's pictures: a file is named by the time its scan began.
-    const EarthView& asia = *FindEarthView("asia");
+    const EarthView& asia = *FindEarthView("asia-globe");
     const std::string page = "<option value=\"trm\">True Color Reproduction Image</option>"
                              "<option value=0600>06:10 UTC 1 January 2027</option>"
                              "<option value=0550>06:00 UTC 1 January 2027</option>"
@@ -1189,13 +1199,31 @@ void TestEarthArchive() {
         asked = 0;
         EarthPicture disc;
         disc.ok = true;
-        disc.view = "asia";
+        disc.view = "asia-globe";
         disc.time = "2026-12-28T06:00:00Z";
         disc.bytes = "\xFF\xD8 disc";
         Check(archive.Keep(disc) &&
-                      EarthPictureToOpen(archive, large, *FindEarthView("asia"), "Asia", disc.time, why, fetch) ==
-                              archive.FileOf("asia", disc.time) && asked == 0,
+                      EarthPictureToOpen(archive, large, *FindEarthView("asia-globe"), "Asia", disc.time, why, fetch) ==
+                              archive.FileOf("asia-globe", disc.time) && asked == 0,
               "a service with one size: the card's is the large one");
+    }
+
+    // Kept while "asia" was the globe: a moment's picture is one, a day's a map.
+    {
+        EarthPicture old;
+        old.ok = true;
+        old.view = "asia";
+        old.bytes = "\xFF\xD8 old";
+        for (const char* time : {"2026-12-27", "2026-12-28T04:00:00Z", "2026-12-28T05:00:00Z"}) {
+            old.time = time;
+            archive.Keep(old);
+        }
+        archive.MoveOldGlobes();
+        const Days globes = {"2026-12-28T04:00:00Z", "2026-12-28T05:00:00Z", "2026-12-28T06:00:00Z"};
+        Check(archive.Times("asia") == Days({"2026-12-27"}) && archive.Times("asia-globe") == globes,
+              "the globes kept as Asia go to Asia's globe, the maps stay");
+        archive.MoveOldGlobes();
+        Check(archive.Times("asia-globe") == globes, "and there is nothing left to move");
     }
     picture.view = "../elsewhere";
     Check(!archive.Keep(picture) && archive.Times("../elsewhere").empty(), "only the views there are");
@@ -1251,7 +1279,7 @@ void TestLiveEarth() {
         Check(std::abs(shape - 16.0 / 9.0) < 0.01, "the landscape of \"" + view.id + "\" is 16 to 9");
     }
     Check(withinScreen, "at most a 4K screen's pixels, whatever the screen");
-    const EarthView& asia = *FindEarthView("asia");
+    const EarthView& asia = *FindEarthView("asia-globe");
     Check(asia.globe && EarthWallpaperFit(asia, "fill") == "whole" && EarthWallpaperFit(asia, "stretch") == "whole" &&
                   EarthWallpaperFit(americas, "fill") == "fill",
           "a round Earth is shown whole, a map the way the setting says");

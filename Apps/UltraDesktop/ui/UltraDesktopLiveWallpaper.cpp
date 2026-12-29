@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopLiveWallpaper.cpp
 // The Earth from space as the desktop's background. See the header.
+// Version: 0.2.1 - a kept globe of Asia is not shown as the map of it
 // Version: 0.2.0 - a globe is shown whole, whatever the wallpaper's size is set to (Fit)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -119,7 +120,11 @@ UltraDesktopLiveWallpaper::Kept UltraDesktopLiveWallpaper::ReadKept() {
     kept.time = facts.Get("time").GetString();
     kept.looked = facts.Get("looked").GetInteger(0);
     kept.bytes = ReadWhole(KeptFile(kPictureFile));
-    kept.ok = FindEarthView(kept.what.view) && MomentSeconds(kept.time) >= 0 && !kept.bytes.empty();
+    const EarthView* view = FindEarthView(kept.what.view);
+    // A day for a view with one picture a day, a moment for the others: "asia"
+    // was a globe, several a day, before there was a map of it.
+    kept.ok = view && MomentSeconds(kept.time) >= 0 && (kept.time.size() == 10) == (view->everyMinutes == 0) &&
+              !kept.bytes.empty();
     return kept;
 }
 

@@ -475,7 +475,8 @@ Right-click the **wallpaper** for the desktop's menu:
 - **Wallpaper size**: **Fill the screen, edges cut off**, **Show the whole
   picture** or **Stretch to the screen** - for your own pictures and for the live
   Earth. The two round ones, **Europe and Africa as a globe** and **Asia and
-  Australia**, are always shown whole, in the middle of a black screen.
+  Australia as a globe**, are always shown whole, in the middle of a black
+  screen.
 - **Theme**: **Dark** (light icons on dark grey bars) or **Light** (dark
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
@@ -673,8 +674,11 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **India and the Middle East** - from Turkey to Burma, from the European
     satellite over the Indian Ocean, with coastlines. A picture by daylight:
     the card keeps the one of 9:00 UTC until the next morning;
-  - **Asia and Australia** - the half of the Earth the Japanese weather
-    satellite sees, from India to Hawaii, in the colours an eye would
+  - **Asia and Australia** - a map from India to New Zealand with coastlines, as
+    a satellite saw it yesterday. One picture a day, taken by daylight
+    everywhere;
+  - **Asia and Australia as a globe** - the half of the Earth the Japanese
+    weather satellite sees, from India to Hawaii, in the colours an eye would
     see. It is dark there at night, so the card keeps the last picture taken by
     daylight, at 6:00 UTC, until the next morning.
 

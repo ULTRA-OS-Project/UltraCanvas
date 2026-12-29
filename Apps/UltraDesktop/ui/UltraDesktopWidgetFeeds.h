@@ -322,7 +322,8 @@ struct EarthView {
     };
     // "sea" | "rain" | "earth" | "americas" | "europe" (with Africa) |
     // "europe-globe" (the same, as a globe) | "europe-closeup" |
-    // "india" (with the Middle East) | "asia" (with Australia, as a globe)
+    // "india" (with the Middle East) | "asia" (with Australia) |
+    // "asia-globe" (the same, as a globe)
     std::string id;
     std::string layers;        // drawn in this order, comma-separated; Jma: the kind of picture
     std::string timeLayer;     // the one whose times count

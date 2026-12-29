@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.16.0 - Asia and Australia as a map, from NASA; the Japanese satellite's disc is "asia-globe"
 // Version: 0.15.0 - one moment's picture of the Earth in large (FetchLargeEarthPicture)
 // Version: 0.14.1 - a news feed is asked for under UltraDesktop's own name, which publishers answer that refuse
 //                  half a browser's; one that refuses it is not a wrong key
@@ -1066,10 +1067,22 @@ const std::vector<EarthView>& EarthViews() {
              .daylightUntil = 9 * 60,
              .landscape = {14, -8, 110, 46},
              .product = "Natural Colour Enhanced"},
+            // The same day's picture as "earth", in the scale of "europe": no
+            // service has a map of Himawari's pictures in natural colours. The
+            // map ends at 180 degrees, so its landscape begins at Turkey.
+            {.id = "asia",
+             .layers = "VIIRS_NOAA20_CorrectedReflectance_TrueColor,Coastlines_15m",
+             .timeLayer = "VIIRS_NOAA20_CorrectedReflectance_TrueColor",
+             .tileSet = "250m",
+             .area = {66, -50, 180, 55},
+             .width = 912,
+             .height = 840,
+             .fillsDuringDay = true,
+             .landscape = {24, -43.5, 180, 44.25}},
             // Himawari, at 140.7 degrees east: the whole disc in the colours an
             // eye would see, so nothing at night. East Asia and Australia are
             // both lit from 0 to 6 o'clock UTC.
-            {.id = "asia",
+            {.id = "asia-globe",
              .layers = "trm",
              .width = 601,
              .height = 601,
@@ -1098,6 +1111,7 @@ std::string EarthViewName(const std::string& id) {
     if (id == "europe-closeup") return Tr("Europe");
     if (id == "india") return Tr("India and the Middle East");
     if (id == "asia") return Tr("Asia and Australia");
+    if (id == "asia-globe") return Tr("Asia and Australia as a globe");
     return {};
 }
 

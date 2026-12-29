@@ -186,10 +186,11 @@ struct DesktopWidget {
     // indexes, commodities and currencies: "values" (the level and the day's change) or
     // "graphs" (the last month as a line under each); earth: which picture,
     // "sea", "rain", "earth", "americas", "europe" (with Africa),
-    // "europe-globe", "europe-closeup", "india" or "asia"; co2: "history"
-    // (every year since 1880) or "recent" (the last years with the seasons);
-    // news: "short" (headlines of at most two lines), "full" (the whole
-    // headline) or "summary" (with the text under it); clock: the design, one
+    // "europe-globe", "europe-closeup", "india", "asia" (with Australia) or
+    // "asia-globe"; co2: "history" (every year since 1880) or "recent" (the
+    // last years with the seasons); news: "short" (headlines of at most two
+    // lines), "full" (the whole headline) or "summary" (with the text under
+    // it); clock: the design, one
     // of the framework's (GetGaugeClockDesignId: "classic", "station" ...);
     // "" for every other kind.
     std::string display;

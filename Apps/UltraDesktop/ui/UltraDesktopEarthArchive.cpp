@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopEarthArchive.cpp
 // The pictures of the Earth kept on this computer (UltraDesktopEarthArchive.h).
+// Version: 0.3.0 - Asia's kept globes apart from its map's pictures (MoveOldGlobes)
 // Version: 0.2.0 - a picture as a file for another program to open (FileOf, EarthPictureToOpen)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -150,6 +151,17 @@ std::string EarthArchive::Read(const std::string& view, const std::string& time)
     std::ifstream in(folder / UltraCanvas::PathFromUtf8(name), std::ios::binary);
     if (!in) return {};
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+}
+
+void EarthArchive::MoveOldGlobes() const {
+    const fs::path from = FolderOf("asia"), to = FolderOf("asia-globe");
+    for (const std::string& time : Times("asia")) {
+        if (IsDay(time)) continue;
+        const fs::path name = UltraCanvas::PathFromUtf8(EarthFileName(time));
+        std::error_code error;
+        fs::create_directories(to, error);
+        fs::rename(from / name, to / name, error);
+    }
 }
 
 fs::path EarthArchive::FileOf(const std::string& view, const std::string& time) const {
