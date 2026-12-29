@@ -18,6 +18,8 @@
 // UltraCanvasDropdown, UltraCanvasButton and UltraCanvasColorPicker, and drive
 // them from GetFormatState() plus the formatting methods below.
 //
+// Version: 1.33.0 - onChartActivated: a double-click on a chart selects it and gives it to the host (its
+//                   data), instead of opening the chart's frame for words
 // Version: 1.32.0 - RequestSpellCheck, BuildSpellingMenuItems, BuildSpellSuggestionItems, onSpellCheckChange: the
 //                   spelling entries of an application's own menu and toolbar, as UltraCanvasSpreadsheet has them
 // Version: 1.31.0 - a misspelled word is corrected once it has been typed (SetAutoCorrectEnabled, with
@@ -807,6 +809,9 @@ public:
     // A comment's box was double-clicked: a host opens its editor
     // (SetCommentText). Its text is selected already.
     std::function<void(int commentIndex)> onCommentActivated;
+    // A chart was double-clicked: a host opens its data (SetSelectedChart).
+    // The chart is selected already. Without it a double-click only selects.
+    std::function<void(int frameIndex)> onChartActivated;
 
     // ===== FONTS THE DOCUMENT NEEDS =====
     // What this computer lacks to show the document as it was written: the

@@ -95,10 +95,9 @@ buyer follows the parcel by mail and in the app, and its seller is told of the
 sale and reminded to send it (*The shops*, *The buyer is told*, *The seller is
 told*). What the store does by itself every day has its timers (*The timers*).
 
-0.31.0 gives the operator a say over a single account's cloud storage (*One
-account*), and the storage its first offers, Mini to Business Pro (*The amounts*).
-
-0.32.0 reckons what the cloud storage earns and what it costs, hoster by
+0.32.0 gives the operator a say over a single account's cloud storage (*One
+account*), and the storage its first offers, Mini to Business Pro (*The
+amounts*). It reckons what the cloud storage earns and what it costs, hoster by
 hoster, over any range of days, and answers it to the team's application
 UltraCloud Admin (*What it earns and costs*).
 
@@ -142,7 +141,7 @@ offers from UltraCloud Admin (*The amounts*).
 | `/console/…` | the developer console |
 | `/account/signin/code/`, `/account/two-factor/` | the second step of a sign-in for an account with two-factor sign-in, and the page that sets it up (*The operator's staff*) |
 | `/operator/…` | the operator's pages (staff only; what one may change there is the role's) |
-| `/admin/` | Django's admin site: every record as it is (staff only); `/admin/login/` is the account's sign-in |
+| `/admin/` | Django's admin site: every record as it is (staff only); `/admin/login/` is the account's sign-in, and the account chooser for somebody signed in who is no operator |
 | `/v1/operators/signin`, `…/signout`, `…/me`, `…/waiting` | the team's applications signing an operator in, and what waits for one (*The operator's staff*, *What waits for the operator*) |
 | `/v1/…` | the JSON service (below) |
 | `/feedback/v1/…`, `/feedback/healthz` | the feedback board's JSON service, for the UltraFeedback applications (*Feedback*) |
@@ -169,6 +168,8 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `GET /v1/products/<id>` | one product |
 | `GET /v1/parcels` | the parcels of what an account bought, with a token that was granted the scope `purchases` (*The buyer is told*): `{as_of, unread, parcels: [{id, name, quantity, seller, state, carrier, tracking, tracking_url, paid_on, shipped_on, delivered_on, return_requested_on, returned_on, news_at, unread, url}]}`, the newest fifty; `state` is `preparing`, `shipped`, `delivered`, `returned` or `cancelled` (refunded before it was sent), `url` the purchase's own page. Never cached |
 | `POST /v1/parcels/seen` | `{as_of}` of that answer: everything up to then was shown → `{as_of, unread}` |
+| `GET /v1/purchases` | everything an account bought and paid for, with a token that was granted the scope `purchases` (*A person's purchases*): `{purchases: [{order_id, secret, app, name, kind, seller, quantity, amount, currency, status, paid_on, receipt_no, licence_id, licence, cycle, paid_until, valid_until, subscription_status, revoked, revoked_reason, url}], next}`, the newest first, 100 at a time; `before=<next>` is the page after. Never cached |
+| `POST /v1/purchases` | `{order_id, secret}` with such a token: a paid order that is on no account yet becomes this account's → `{purchase}`; `not_paid`, `taken` (409) |
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
 | `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, connected, chatcube: {free_file_bytes, paid_file_bytes}, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
 | `GET /v1/storage` | what one account may keep and keeps, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, used_bytes, free_bytes, url, connected, chatcube: {file_bytes}, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
@@ -867,10 +868,35 @@ through its own endpoints. One independent review of the code was made
 and what it found is fixed, each finding with a test; it is **not yet run
 against the OpenID Foundation's conformance suite and not reviewed from
 outside the project** - both before a service that is not ours is let in.
-In two-host mode the admin site's own sign-in (`/admin/login/` on the
-store's host) still takes a password directly. Also not built: a second
-factor at the sign-in, passkeys, telling a service's server that a person
-signed out (back-channel logout), a service registering itself.
+Also not built: passkeys, telling a service's server that a person signed
+out (back-channel logout), a service registering itself. The admin site
+(`/admin/login/`) signs in here like everything else, in either mode, and a
+second factor is asked for wherever a password is taken (*Two-factor
+sign-in*).
+
+## A person's purchases
+
+What a person bought follows their account to every machine they sign in
+on. `GET /v1/purchases` (`api/purchases.py`) answers the native store with
+the paid orders of the account whose access token it sends, under the scope
+`purchases` that the desktop's client has had since the parcels. The orders
+are those made signed in, and those made signed out with the account's own
+verified address - the rule of the parcels.
+
+- **The licence is the order's**, signed as it was issued; the store checks
+  it with the catalog's `licence_key`. It is empty once it was taken back.
+- **The order's secret comes with it**, so the second machine is worth as
+  much as the first: it asks for the order again (a renewal, a refund),
+  downloads a paid app's packages and ends a subscription as described
+  under *Buying*. That is why the answer goes to a token with the scope
+  alone, never to a browser's session, and is never cached.
+- **An order that is nobody's** - bought signed out, under another address
+  or none - is put on the account with `POST /v1/purchases` and the order's
+  secret, which only the machine that bought it holds. It is written once
+  (`order.claim` in the audit log); an order on another account stays there
+  (`taken`).
+- **Machines are not counted.** A licence works on each machine the person
+  signs in on, and stays on one they sign out of.
 
 ## Recovery keys
 
@@ -1288,9 +1314,9 @@ stands beside its currency; `invalid` (400) names each wrong field under
 
 **What the binding does not reach yet.** The native store sends a link's
 token with the checkout since 0.15.0, so a purchase made in the app earns
-the affiliate; but the store does not sign in at the portal yet, so the
-order is nobody's and binds nobody until its owner opens it signed in
-under the same address (*What comes next*, 3). With the account on a host
+the affiliate; an order made in the app signed out is nobody's and binds
+nobody until its owner opens it signed in under the same address, or adds
+it to the account (*A person's purchases*). With the account on a host
 of its own (`ACCOUNT_HOST`), a sign-up there does not see the link the
 store's session holds; the binding is then made at the first order.
 
@@ -1912,7 +1938,7 @@ A discount for the time left on the plan before is not there.
 ### One account
 
 The storage is the operator's, and so is the say over each account's part
-of it (`storage/accounts.py`, 0.31.0). `/operator/storage/accounts/` lists
+of it (`storage/accounts.py`, 0.32.0). `/operator/storage/accounts/` lists
 who keeps how much, the most first, with what each may keep and why so much;
 it shows the accounts that are nearly full, over their limit, have an amount
 of their own or are stopped, and finds any account by its address. On one
@@ -2171,7 +2197,9 @@ is used up; nobody is signed in between the two, and a code is taken once.
 That holds wherever a password signs in: a service's sign-in request
 through the provider passes the same page, a closed account coming back is
 asked too, and the admin site has no sign-in of its own (`/admin/login/`
-leads to the account's). New recovery codes and turning it off take the
+leads to the account's). Somebody who is signed in there and is no operator
+is led to the account chooser, to go on as another of their accounts or to
+add one; the account they were signed in with stays. New recovery codes and turning it off take the
 password again. Somebody who lost the phone and the codes asks an
 operator, who - after checking who is asking another way - removes the
 second factor on the account's page in the admin site.
@@ -2422,7 +2450,8 @@ ultrastore_portal/
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   waiting.py       what waits for the operator, for the pages and the team's application
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
-                   affiliates.py (the UltraAffiliates application), parcels.py (the buyer's parcels, for the UltraStore application),
+                   affiliates.py (the UltraAffiliates application), parcels.py (the buyer's parcels) and purchases.py (their purchases, with the licences),
+                   both for the UltraStore application,
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
                    operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), storage_admin.py (what it earns and costs, for UltraCloud Admin)
   templates/       the pages; console/_*.html are the parts a page draws again in place
@@ -2448,18 +2477,11 @@ In the order the store needs it:
    interface, and the self-billed document a payout is to a publisher -
    both built for the affiliates' payouts (*Affiliates*, 0.15.0), to be
    carried over.
-3. **Buyer accounts** - sign-in from the native store, licences that follow
-   a person across machines, devices. An order knows its buyer's account
-   since 0.11.0 (*Buying*), and the sign-in is there (*One sign-in for
-   every service*) and used by the UltraAccount application since 0.16.0
-   (`UltraAccountCore`, *Recovery keys*). The native store uses that
-   session since 2026-12-15 (its README, *The account tier*): *Sign in*
-   in its header, and the access token sent with the checkout (an
-   affiliate's link goes with it since 0.15.0), so an order made in the
-   app knows its buyer. What is missing is a service for a person's
-   purchases and the licences hung on the person, for the store to show
-   and to fetch on another machine. Until then a purchase made in the app
-   is reached by its order's secret alone.
+3. **Buyer accounts** - built: the sign-in from the native store
+   (2026-12-15), and the purchases with their licences on every machine a
+   person signs in on (*A person's purchases*, 0.31.0). What is left is
+   devices: a licence is not counted by the machines it is on, and a
+   person sees no list of them.
 4. **Review of listing changes.** Today an edit to a public listing, an
    app's or a product's, is live at once; an app's releases, a product's
    first appearance and the card of a product's advertisement are looked at.

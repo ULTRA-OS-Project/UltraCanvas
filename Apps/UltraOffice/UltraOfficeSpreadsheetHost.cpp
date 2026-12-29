@@ -10,6 +10,8 @@
 // with the tool panels, beside the grid with the toolbar; each change in it is applied to the
 // pivot at once.
 //
+// Version: 0.15.0 - Insert: Picture (a picture file at the active cell) and Delete picture, the Picture
+//                   panel while a picture is selected
 // Version: 0.14.0 - the spelling tools are shared with the documents (UltraOfficeSpelling.h)
 // Version: 0.13.0 - correcting misspelled words as they are entered is remembered
 // Version: 0.12.0 - Insert: rows and columns inserted and deleted; Data: the function list, SUM over the values
@@ -34,7 +36,7 @@
 //                  its properties and Delete chart
 // Version: 0.2.0 - Export as PDF and Print, through the sheet's print pages
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeHost.h"
 #include "UltraOfficeSettings.h"
@@ -50,9 +52,11 @@
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetChart.h"
 #include "UltraCanvasSpreadsheetFormulaValues.h"
+#include "UltraCanvasSpreadsheetPicture.h"
 #include "UltraCanvasSpreadsheetPivot.h"
 #include "UltraCanvasSpreadsheetPivotPanel.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasOfficeClipboard.h"   // LoadOfficePicture
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -118,6 +122,8 @@ public:
         sheet_->onSelectionChange = [this]() { Sync(); if (onChanged) onChanged(); };
         sheet_->onChartsChange = changed;
         sheet_->onChartSelectionChange = [this](int) { Sync(); };
+        sheet_->onPicturesChange = changed;
+        sheet_->onPictureSelectionChange = [this](int) { Sync(); };
         sheet_->onPivotTablesChange = changed;
         sheet_->onSpellCheckChange = [this](bool on) {
             if (settings_) {
@@ -279,6 +285,37 @@ private:
         if (sheet_->IsEditing() && sheet_->GetEditBuffer().rfind("=", 0) != 0) sheet_->StopEditing(true);
     }
 
+    // Insert > Picture: a picture file, read through UltraCanvasFileLoader
+    // (LoadOfficePicture keeps the types .xlsx and .ods carry, and makes any
+    // other a PNG), at the active cell at its own size - smaller where it
+    // would not fit 640 x 480 - named by its file, selected.
+    void InsertPicture() {
+        if (sheet_->IsEditing()) sheet_->StopEditing(true);
+        FileDialogOptions opts;
+        opts.title = Tr("Insert picture");
+        UltraCanvasFileLoader::AddLoadTypes(opts, Tr("Pictures"), {MediaFormatCategory::Bitmap, MediaFormatCategory::Vector});
+        opts.parentWindow = window_;
+        UltraCanvasSpreadsheet* sheet = sheet_.get();
+        UltraCanvasWindowBase* window = window_;
+        UltraCanvasFileLoader::OpenFileDialog(opts, [this, sheet, window](DialogResult result, const std::string& path) {
+            if (result != DialogResult::OK || path.empty()) return;
+            OfficePicture file;
+            SpreadsheetSheet* active = sheet->GetActiveSheet();
+            if (!active || !LoadOfficePicture(path, OfficePictureUse::Slide, file)) {
+                UltraCanvasDialogManager::ShowError(Tr("The picture could not be read."), Tr("Insert picture"), nullptr, window);
+                return;
+            }
+            SpreadsheetPicture picture = MakeSpreadsheetPicture(std::move(file.bytes), file.mimeType);
+            picture.name = file.title;
+            const CellAddress at = sheet->GetActiveCell();
+            PlaceSpreadsheetPicture(*active, picture, at.row, at.col);
+            sheet->InsertPicture(picture);
+            Sync();
+            sheet->SetFocus(true);
+            if (onChanged) onChanged();
+        });
+    }
+
     std::function<void()> Act(std::function<void(UltraCanvasSpreadsheet&)> action) {
         UltraCanvasSpreadsheet* sheet = sheet_.get();
         return [this, sheet, action]() {
@@ -301,11 +338,13 @@ private:
         tools_.inContext = [sheet](ToolContext context) {
             switch (context) {
                 case ToolContext::ChartSelected: return sheet->GetSelectedChart() >= 0;
+                case ToolContext::PictureSelected: return sheet->GetSelectedPicture() >= 0;
                 case ToolContext::PivotCell: return sheet->GetActivePivotTable() >= 0;
                 default: return false;
             }
         };
         auto chartSelected = [sheet]() { return sheet->GetSelectedChart() >= 0; };
+        auto pictureSelected = [sheet]() { return sheet->GetSelectedPicture() >= 0; };
         auto print = [sheet]() -> const PrintSettings& { return sheet->GetPrintSettings(); };
         ToolWriter w(tools_);
 
@@ -392,7 +431,8 @@ private:
 
         // Insert: rows and columns, and deleting them | a chart of the selected cells, of the type picked in the
         // chart gallery; the selected chart's type and properties, and
-        // deleting it | a pivot table.
+        // deleting it | a picture from a file, and deleting the selected one
+        // | a pivot table.
         w.Tab("insert", Tr("Insert"), "office-sheet-insert");
         w.Button("sheet-insert-row", "office/insert-row.svg", Tr("Insert rows above"), Tr("Insert rows above"),
                  P::Insert, Act([](auto& s) { s.InsertSelectedRows(); }));
@@ -426,6 +466,16 @@ private:
             remove.labelOnBar = true;
             remove.context = ToolContext::ChartSelected;
             remove.isEnabled = chartSelected;
+        }
+        w.NextGroup();
+        w.Button("sheet-picture", "image.svg", Tr("Picture"), Tr("Picture: insert a picture from a file"), P::Insert,
+                 [this]() { InsertPicture(); }).labelOnBar = true;
+        {
+            ToolEntry& remove = w.Button("sheet-picture-delete", "delete.svg", Tr("Delete picture"),
+                                         Tr("Remove the selected picture (Delete)"), P::Picture,
+                                         Act([](auto& s) { s.RemovePicture(s.GetSelectedPicture()); }));
+            remove.context = ToolContext::PictureSelected;
+            remove.isEnabled = pictureSelected;
         }
         w.NextGroup();
         w.Button("sheet-pivot", "table.svg", Tr("Pivot table"),

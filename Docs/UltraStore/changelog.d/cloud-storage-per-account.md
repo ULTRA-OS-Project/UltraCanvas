@@ -1,4 +1,4 @@
-- **The operator sees who uses how much cloud storage** (portal 0.31.0), on
+- **The operator sees who uses how much cloud storage** (portal 0.32.0), on
   `/operator/storage/accounts/`: every account with what it keeps and what it
   may keep, the largest first, and lists of those that are nearly full, over
   their limit or stopped. Names of files are not shown.
