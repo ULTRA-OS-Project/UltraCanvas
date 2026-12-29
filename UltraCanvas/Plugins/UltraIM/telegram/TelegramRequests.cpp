@@ -1,5 +1,6 @@
 // Plugins/UltraIM/telegram/TelegramRequests.cpp
 // Telegram provider - the TDLib requests it sends
+// Version: 0.1.16 - EditCaption
 // Version: 0.1.15 - SetUserBlocked, GetBlockedUsers
 // Version: 0.1.14 - ReportChat
 // Version: 0.1.13 - BanChatMember, UnbanChatMember, GetBannedSupergroupMembers
@@ -18,7 +19,7 @@
 // Version: 0.1.2 - RequestQrCode
 // Version: 0.1.1 - ResendCode
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "TelegramRequests.h"
@@ -288,6 +289,14 @@ TdObject EditText(int64_t chatId, int64_t messageId, const std::string& text) {
     o.Set("chat_id", TdObject(chatId));
     o.Set("message_id", TdObject(messageId));
     o.Set("input_message_content", Text(text));
+    return o;
+}
+
+TdObject EditCaption(int64_t chatId, int64_t messageId, const std::string& caption) {
+    TdObject o = Make("editMessageCaption");
+    o.Set("chat_id", TdObject(chatId));
+    o.Set("message_id", TdObject(messageId));
+    o.Set("caption", Formatted(caption));
     return o;
 }
 

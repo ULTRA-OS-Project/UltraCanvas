@@ -15,7 +15,9 @@
 // that. Nothing here draws. The system monitor is read more often - every
 // few seconds while a system or a memory card is on the board - and keeps a
 // short history of the processor's load and of what the memory is used for,
-// for the cards' graphs.
+// for the cards' graphs. The pictures of the Earth are kept on the disk
+// (UltraDesktopEarthArchive.h), so the card can look back at them.
+// Version: 0.11.0 - the pictures of the Earth are kept (EarthTimes, EarthPictures)
 // Version: 0.10.0 - the weather of more than one place (Weather(card)); nothing is read for a board
 //                  nobody has opened yet
 // Version: 0.9.0 - currencies, each against the dollar, and the daily rates of central banks (EcbRates, BankRates)
@@ -32,6 +34,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
+#include "UltraDesktopEarthArchive.h"
 #include "UltraDesktopPanelWork.h"
 #include "UltraDesktopSystemReading.h"
 #include "UltraDesktopWidgetFeeds.h"
@@ -91,8 +94,13 @@ public:
     const OfficialRates* BankRates(const std::string& code) const;
     // The air quality at the settings' place; nullptr before the first answer.
     const AirQualityReport* AirQuality() const;
-    // The newest picture of a view (EarthView::id); nullptr before the first answer.
+    // The newest picture of a view (EarthView::id) - before the first answer
+    // the newest one kept from before; nullptr with neither.
     const EarthPicture* Earth(const std::string& view) const;
+    // The moments of its pictures kept on this computer, oldest first, that
+    // one among them; and where they are kept.
+    const std::vector<std::string>& EarthTimes(const std::string& view) const;
+    const EarthArchive& EarthPictures() const { return earthArchive_; }
     // The CO2 in the air; nullptr before the first answer.
     const Co2Report* Co2() const;
     // The newest system reading; nullptr before the first.
@@ -144,6 +152,15 @@ private:
     std::map<std::string, Slot<StockQuote>> quotes_;      // by symbol
     std::map<std::string, Slot<AirQualityReport>> air_;   // by "lat,lon"
     std::map<std::string, Slot<EarthPicture>> earth_;     // by view
+    // What is kept of each view: looked for once, before its first picture is
+    // asked for, and again after every one that was.
+    struct EarthKept {
+        bool listed = false;
+        bool answered = false;      // the service gave a picture since the desktop started
+        std::vector<std::string> times;
+    };
+    std::map<std::string, EarthKept> earthKept_;
+    EarthArchive earthArchive_;
     Slot<Co2Report> co2_;
     Slot<OfficialRates> ecbRates_;
     std::map<std::string, Slot<OfficialRates>> bankRates_;   // by the currency's code

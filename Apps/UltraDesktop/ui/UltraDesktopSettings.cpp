@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.48.0 - an Earth card's period (DesktopWidget::period), and room for its slider on the first board
 // Version: 0.47.0 - ShippedWallpapers, WallpaperFile
 // Version: 0.46.0 - IsToDoBoard
 // Version: 0.45.0 - clock (ClockSettings) in place of clockStyle, taken over from an older file
@@ -295,6 +296,7 @@ std::string DesktopSettings::ToJson() const {
         }
         if (!w.display.empty()) card.Set("display", w.display);
         if (w.kind == "clock") card.Set("seconds", w.seconds);
+        if (w.kind == "earth") card.Set("period", w.period);
         if (!w.base.empty()) card.Set("base", w.base);
         if (w.kind == "currencies") card.Set("amount", w.amount);
         if (w.IsPlaced()) {
@@ -554,6 +556,8 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                 const std::string display = card.Get("display").GetString();
                 if (WidgetSettings::IsWidgetDisplay(kind, display)) w.display = display;
                 w.seconds = card.Get("seconds").GetBoolean(true);
+                const std::string period = card.Get("period").GetString();
+                if (WidgetSettings::IsEarthPeriod(period)) w.period = period;
                 if (kind == "currencies") {
                     const std::string base = card.Get("base").GetString();
                     if (WidgetSettings::IsCurrencyCode(base)) w.base = base;
@@ -1118,6 +1122,10 @@ bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string&
     return false;
 }
 
+bool WidgetSettings::IsEarthPeriod(const std::string& period) {
+    return period == "day" || period == "week" || period == "month";
+}
+
 std::string WidgetSettings::DefaultDisplay(const std::string& kind) {
     if (kind == "indexes" || kind == "commodities" || kind == "currencies") return "values";
     if (kind == "earth") return "sea";
@@ -1186,7 +1194,7 @@ bool SaveStocksKey(const std::string& key, std::string* error) {
 float WidgetSettings::UsualHeight(const std::string& kind) {
     constexpr std::pair<const char*, float> kHeights[] = {
             {"clock", 320},  {"weather", 432}, {"news", 480},       {"co2", 480},   {"memory", 352},
-            {"air", 400},    {"earth", 464},   {"currencies", 464}, {"stocks", 384}, {"ultranews", 240},
+            {"air", 400},    {"earth", 512},   {"currencies", 464}, {"stocks", 384}, {"ultranews", 240},
             {"indexes", 464}, {"commodities", 512}, {"system", 400}, {"radio", 464}};
     for (const auto& [name, height] : kHeights) {
         if (kind == name) return height;

@@ -46,6 +46,7 @@
 // cards back in rows, at the sizes they have. A card follows the pointer
 // freely and settles on a 16 px grid - the board's gap - when it is let go,
 // unless Shift is held then.
+// Version: 0.12.0 - the Earth card looks back at the pictures kept (UltraDesktopEarthPlayer, SetEarthPeriod)
 // Version: 0.11.0 - the radio card (AddRadio, FillRadio, ShowStationMenu)
 // Version: 0.10.0 - SetUpFirstBoard; WidgetBoardHooks::setPlace in place of choosePlace: a place is
 //                  searched for on the card, and a weather card can have its own (AddPlace);
@@ -97,6 +98,7 @@ struct DesktopWidget;
 struct StockQuote;
 struct WeatherPlace;
 struct WidgetSettings;
+class UltraDesktopEarthPlayer;
 class UltraDesktopWidgetHub;
 class UsageGraph;
 
@@ -143,6 +145,8 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasLabel> station;    // radio: its name, and under it what is on
         std::shared_ptr<UltraCanvas::UltraCanvasLabel> onAir;
         bool playShowsStop = false;
+        std::shared_ptr<UltraDesktopEarthPlayer> earth;            // earth: its picture, and the past ones; stays while the card is refilled
+        std::shared_ptr<UltraCanvas::UltraCanvasLabel> credit;     // earth: when the picture on show was taken, and by whom
         // weather, air: what the search for a place says, and whether the
         // field for it is open because there is no place yet.
         std::string searchNote;
@@ -175,7 +179,10 @@ private:
     // The stock indexes and the commodities cards.
     void FillIndexes(const DesktopWidget& widget, CardView& view);
     void FillCurrencies(const DesktopWidget& widget, CardView& view);
-    void FillEarth(const DesktopWidget& widget, CardView& view);
+    // The Earth card: its player is built once and given the newest pictures in place.
+    bool FillEarth(const DesktopWidget& widget, CardView& view);
+    void ShowEarthCredit(const DesktopWidget& widget, CardView& view);
+    void EarthShown(const std::string& id);   // its player shows another picture
     void FillCo2(const DesktopWidget& widget, CardView& view);
     // One index or commodity: its name, level and day's change, with the last month under them when `graph`.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> IndexTile(const std::string& id, const std::string& symbol,
@@ -245,8 +252,10 @@ private:
     void SetBase(const std::string& id, const std::string& code);
     void SetAmount(const std::string& id, double amount);
     void SaveAmount();
-    // The Earth card's menu: its pictures, and the one shown in a larger size in the browser.
+    // The Earth card's menu: its pictures, how far back it looks, and the one shown in a larger size
+    // in the browser.
     void ShowEarthMenu(const std::string& id);
+    void SetEarthPeriod(const std::string& id, const std::string& period);
     // The clock card's menu: its designs.
     void ShowClockMenu(const std::string& id);
     void SetDisplay(const std::string& id, const std::string& display);
@@ -292,8 +301,6 @@ private:
     std::map<std::string, CardView> views_;   // by DesktopWidget::id
     // The ULTRA OS News covers, decoded once, by their address.
     std::map<std::string, std::shared_ptr<UltraCanvas::UCImage>> newsCovers_;
-    // The Earth's pictures, decoded once: by view, with the moment each is of.
-    std::map<std::string, std::pair<std::string, std::shared_ptr<UltraCanvas::UCImage>>> earthPictures_;
     std::vector<std::string> order_;          // the ids in the order cards_ holds them
     bool light_ = false;                       // the palette the board was styled for
     bool amountUnsaved_ = false;               // an amount typed since the settings were written

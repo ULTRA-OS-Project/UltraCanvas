@@ -2,9 +2,11 @@
 // ChatCube Direct - DirectProvider's part in files that go through an online
 // storage (DirectCloudFiles.h): whether one may go, the message that carries
 // it, and the one that arrives
+// Version: 0.1.2 - the message carries the words as they are when it leaves: they may have been changed while
+//                  the file was being stored (LeavesLater)
 // Version: 0.1.1 - a file whose message went while it was fetched does not stay on the disk
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -105,6 +107,16 @@ void DirectProvider::StoreForSending(const UltraIMMessage& message, const JSONVa
     cloudFiles_.Add(stored);
 }
 
+bool DirectProvider::LeavesLater(const std::string& clientId) {
+    if (leftStoredFiles_.count(clientId)) return false;
+    for (const CloudFileState state : {CloudFileState::ToStore, CloudFileState::ToSend}) {
+        for (const StoredCloudFile& file : store_.CloudFiles(state)) {
+            if (file.clientId == clientId && file.sender == identity_.userId) return true;
+        }
+    }
+    return false;
+}
+
 UltraIMResult DirectProvider::SendStoredFile(const StoredCloudFile& stored) {
     UltraIMConversation conversation;
     UltraIMMessage message;
@@ -127,6 +139,11 @@ UltraIMResult DirectProvider::SendStoredFile(const StoredCloudFile& stored) {
     if (recipients.empty())
         return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "The group has no other members");
 
+    // The words as they are now, and no edit between here and the outbox.
+    std::unique_lock<std::mutex> lock(storedFileMutex_);
+    if (!store_.FindMessage(stored.conversationId, stored.clientId, message))
+        return UltraIMResult::Error(UltraIMResultCode::NotFound, "The message was deleted");
+    if (!message.text.empty() || file.Contains("text")) file.Set("text", JSONValue(message.text));
     file.Set("sender_name", JSONValue(displayName_));
     file.Set("cloud", CloudToJson(stored));
     JSONValue body = JSONValue::MakeObject();
@@ -148,6 +165,8 @@ UltraIMResult DirectProvider::SendStoredFile(const StoredCloudFile& stored) {
     const std::string text = UltraCanvas::JSON::Serialize(body);
     QueueBody(wire, recipients, stored.clientId, text, now);
     QueueOwnCopies(wire, conversation.isGroup ? std::string() : stored.conversationId, stored.clientId, text, now);
+    leftStoredFiles_.insert(stored.clientId);
+    lock.unlock();
     EmitTransfer(stored, message.attachment.fileSizeBytes, message.attachment.fileSizeBytes, true);
     return UltraIMResult::Ok();
 }

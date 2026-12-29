@@ -283,6 +283,8 @@ void TestRequests() {
         {"sendMessage (voice note)", Request::SendVoiceNote(777000, "/tmp/voice.ogg", 3, 1048576)},
         {"downloadFile", Request::DownloadFile(1, 32)},
         {"editMessageText", Request::EditText(777000, 1048576, "edited")},
+        {"editMessageCaption", Request::EditCaption(777000, 1048576, "edited")},
+        {"editMessageCaption (none)", Request::EditCaption(777000, 1048576, "")},
         {"addMessageReaction", Request::AddReaction(777000, 1048576, "\xF0\x9F\x91\x8D")},
         {"removeMessageReaction", Request::RemoveReaction(777000, 1048576, "\xF0\x9F\x91\x8D")},
         {"getMessageAvailableReactions", Request::GetAvailableReactions(777000, 1048576, 8)},

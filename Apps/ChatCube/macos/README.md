@@ -94,9 +94,39 @@ once Apple has processed it. Nothing uploads without the box: an upload is a
 build in App Store Connect, which cannot be taken back. Every run keeps the
 package as the artifact `ChatCube-MacAppStore-<version>-arm64`.
 
-Before a build goes to review, App Store Connect asks about export
-compliance: ChatCube encrypts its messages end to end, and the bundle does
-not answer the question itself (no `ITSAppUsesNonExemptEncryption`).
+## Export compliance
+
+App Store Connect asks every build whether the app uses encryption, unless
+its `Info.plist` answers. ChatCube's store bundle answers
+`ITSAppUsesNonExemptEncryption` = `true` (`mas_export_compliance_of` in
+`package-macos.sh`). The key is a declaration for the export rules, not a
+limit on the app: ChatCube keeps its encryption. It encrypts with standard
+algorithms that are its own rather than Apple's - TLS, its end-to-end
+encryption (libsodium), Matrix's Olm and Megolm, Telegram's MTProto,
+DTLS-SRTP in calls - which is what `true` says.
+
+By Apple's table, *Export compliance documentation for encryption*, an app
+with industry-standard algorithms not provided by Apple's operating system
+needs one document: the **French encryption declaration**, and only where
+it is sold in France. A US classification (CCATS) is for proprietary
+algorithms, which ChatCube has none of. In the US ChatCube is mass-market
+software (EAR 5D992.c, License Exception ENC 740.17(b)(1)), which since
+March 2021 needs no yearly self-classification report; have the export
+adviser confirm that for the company. The App Store Connect record holds
+the documents, so they serve the iOS and the macOS app alike.
+
+With `true` App Store Connect still asks the questions for each build until
+it has the documents:
+
+1. Answer them for the first build: standard encryption algorithms, and
+   whether ChatCube is to be on the App Store in France.
+2. For France, file the declaration with ANSSI and upload its receipt in App
+   Store Connect (*App Information* > *App Encryption Documentation*) - or
+   leave France out of the app's availability until then.
+3. Once App Store Connect has approved the documents, it shows the value of
+   `ITSEncryptionExportComplianceCode`. Put it after `true` in
+   `mas_export_compliance_of` (`ChatCube) echo "true <code>" ;;`): every
+   later build carries it, and the questions stop.
 
 ## Building it on a Mac
 

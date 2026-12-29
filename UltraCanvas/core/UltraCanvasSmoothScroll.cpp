@@ -59,6 +59,18 @@ namespace UltraCanvas {
         return AnimateTo(base + delta, lo, hi);
     }
 
+    bool UltraCanvasSmoothScroll::MoveByTravel(double notches, double step, double lo, double hi) {
+        const double delta = notches * step;
+        if (delta == 0.0 || !IsBound()) return false;
+        if (animating || std::fabs(notches) >= 1.0) return AnimateBy(delta, lo, hi);
+        const double low = std::min(lo, hi), high = std::max(lo, hi);
+        const double from = readValue();
+        const double to = std::clamp(from + delta, low, high);
+        if (to == from) return false;
+        writeValue(to);
+        return true;
+    }
+
     bool UltraCanvasSmoothScroll::AnimateTo(double value, double lo, double hi) {
         if (!IsBound()) return false;
         const double low = std::min(lo, hi), high = std::max(lo, hi);

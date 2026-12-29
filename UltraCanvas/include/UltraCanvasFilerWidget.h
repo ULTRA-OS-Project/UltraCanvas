@@ -104,6 +104,7 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.73.0 - OnWheelTravel: a wheel event's measured travel scrolls the files
 // Version: 1.72.0 - FilerEntry::unavailable: a file list's entry whose drive is away stays on
 //                  display, greyed out (UnavailableEntry, onUnavailableUsed)
 // Version: 1.71.0 - UpdateFileList / StatEntryForPath: a file list read on a worker thread put on
@@ -221,7 +222,7 @@
 // Version: 1.40.0 - RequestBackgroundStop / BackgroundStopped: a host can let the workers
 //                  end before it destroys the widget
 // Version: 1.39.2
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -2341,6 +2342,9 @@ namespace UltraCanvas {
         // ===== OVERRIDES =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
+        // A wheel event's measured travel scrolls the files, a touchpad's
+        // fraction as it comes (UltraCanvasUIElement)
+        bool OnWheelTravel(const UCEvent& event) override;
         bool AcceptsFocus() const override { return true; }
 
     private:

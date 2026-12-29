@@ -6,7 +6,8 @@
 // last); the engine supervision with the fake engine of fake_engine.cpp
 // (Ensure under each download policy, the shared record, a second Ensure
 // finding the running engine, idle stop, the restart marker after two
-// failed starts); and the `local` provider talking to the fake engine over
+// failed starts); engines started for others, which give way to the owner's;
+// and the `local` provider talking to the fake engine over
 // real loopback HTTP, for chat, embeddings and speech to text (the fake
 // engine started as whisper-server: its command line, translation, the
 // segments; a speech model whose engine has no build here not offered);
@@ -26,6 +27,7 @@
 #include "UltraAILocalRuntime.h"
 #include "LocalRuntimeInternal.h"
 #include "UltraAILocal.h"
+#include "UltraAIOwnUse.h"
 #include "UltraAI.h"
 #include "UltraAITransport.h"
 #ifdef ULTRAAI_HAS_ULTRANET
@@ -727,6 +729,60 @@ void TestEnsureAndSupervision() {
 
     rt.StopAll();
     EXPECT_EQ(rt.ListRunning().size(), size_t(0));
+}
+
+// Lent to others and used by the owner: whose an engine is, and who goes.
+void TestLending() {
+    Fixture fx("lending");
+    OwnUse::SetFolder(PathToUtf8(fx.root / "own-use"));
+    LocalRuntime rt(fx.Options(/*overrideEngine=*/true));
+    EngineEndpoint lent, own;
+    {
+        const OwnUse::LentScope scope;
+        EXPECT_TRUE(rt.Ensure("tiny", lent, true).IsOk());
+        EXPECT_TRUE(!OwnUse::Blocks());                     // no use of the owner's
+    }
+    EXPECT_TRUE(rt.ListRunning()[0].lent && rt.Runs(lent));
+    // Another model for the owner: what only others used is gone first.
+    EXPECT_TRUE(rt.Ensure("tiny-embed", own, true).IsOk());
+    EXPECT_TRUE(!rt.Runs(lent) && rt.Runs(own));
+    EXPECT_EQ(rt.ListRunning().size(), size_t(1));
+    EXPECT_TRUE(!rt.ListRunning()[0].lent && OwnUse::Blocks());
+    // Now nothing is started for others.
+    {
+        const OwnUse::LentScope scope;
+        const Error error = rt.Ensure("tiny", lent, true);
+        EXPECT_TRUE(error.code == ErrorCode::Cancelled);
+        EXPECT_EQ(error.providerCode, std::string("own-use"));
+    }
+    EXPECT_EQ(rt.ListRunning().size(), size_t(1));
+    rt.StopLent();
+    EXPECT_TRUE(rt.Runs(own));                              // the owner's stays
+
+
+    // The five minutes are over. The pool uses what the owner had loaded,
+    // which stays the owner's.
+    OwnUse::SetFolder(PathToUtf8(fx.root / "own-use-later"));
+    {
+        const OwnUse::LentScope scope;
+        EXPECT_TRUE(rt.Ensure("tiny-embed", lent, true).IsOk());
+    }
+    EXPECT_EQ(lent.processId, own.processId);
+    EXPECT_TRUE(!rt.ListRunning()[0].lent);
+    rt.StopAll();
+    // And the owner what the pool had loaded: at once, and the owner's now.
+    {
+        const OwnUse::LentScope scope;
+        EXPECT_TRUE(rt.Ensure("tiny", lent, true).IsOk());
+    }
+    EXPECT_TRUE(rt.ListRunning()[0].lent);
+    EXPECT_TRUE(rt.Ensure("tiny", own, true).IsOk());
+    EXPECT_EQ(own.processId, lent.processId);
+    EXPECT_TRUE(!rt.ListRunning()[0].lent);
+    rt.StopLent();
+    EXPECT_TRUE(rt.Runs(own));
+    rt.StopAll();
+    EXPECT_TRUE(!rt.Runs(own));
 }
 
 void TestLocalProvider() {
@@ -1876,6 +1932,7 @@ int main(int argc, char** argv) {
     g_fakeEngine = argv[1];
     g_scratch = fs::temp_directory_path() / ("ultraai-local-runtime-" + std::to_string(ThisProcessId()));
     fs::create_directories(g_scratch);
+    OwnUse::SetFolder(PathToUtf8(g_scratch / "own-use"));   // a test is nobody's use of AI
 
     TestBuiltinData();
     TestFitAndBundles();
@@ -1888,6 +1945,7 @@ int main(int argc, char** argv) {
     TestHuggingFace();
     TestEngineAccelerators();
     TestEnsureAndSupervision();
+    TestLending();
     TestLocalProvider();
     TestLocalSpeech();
     TestLiveEngineInstall();

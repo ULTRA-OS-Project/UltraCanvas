@@ -1,6 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
-// Version: 0.2.45 - MessageListModel::FitOf
+// Version: 0.2.46 - MessageListModel::FitOf
+// Version: 0.2.45 - LastOwnMessage: the newest of our messages that can be changed
 // Version: 0.2.44 - a message's translation under its words (translationOf)
 // Version: 0.2.43 - OldestMessageId, OlderOf
 // Version: 0.2.42 - the date of the messages at the top floats there while its own line is scrolled out,
@@ -81,7 +82,7 @@
 //                  rounded selection, bubbles without borders in the theme's colours, senders in
 //                  their avatar's colour
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeViews.h"
@@ -681,6 +682,13 @@ int MessageListModel::DateRowOf(int row) const {
 const UltraIMMessage* MessageListModel::FindMessage(const std::string& id) const {
     const int row = RowOfId(id);
     return row >= 0 ? &rows_[static_cast<size_t>(row)].message : nullptr;
+}
+
+const UltraIMMessage* MessageListModel::LastOwnMessage(const std::function<bool(const UltraIMMessage&)>& takes) const {
+    for (auto row = rows_.rbegin(); row != rows_.rend(); ++row) {
+        if (row->kind == MessageRow::Kind::Message && row->message.isOwn && takes(row->message)) return &row->message;
+    }
+    return nullptr;
 }
 
 const UltraIMMessage* MessageListModel::QuotedMessage(const UltraIMMessage& reply) const {

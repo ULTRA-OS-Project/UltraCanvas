@@ -639,11 +639,23 @@ that cannot have caused it is that, not the change.
 The Android build (`android-build.yml`) builds arm64-v8a alone on a pull
 request; the x86_64 build, ChatCube's two and the three emulator jobs run
 on main (a push, the weekly run, a dispatch).
-The iOS build (`ios-build.yml`) runs on main and on a pull request labelled
-`ci:ios` - on each push; adding the label starts a run. It takes two macOS
-runners, the scarcest, so it is not on every pull request: label one that
-changes the iOS backend, its sysroot or the demo's branches for it. (By
-hand: Actions tab -> *Run workflow*, against any branch.)
+**iOS is built only for iOS-only code, or when it is asked for** (since
+2026-12-28), because it takes two macOS runners, the scarcest.
+`ios-build.yml` runs on main when a push changes code only iOS apps are made
+of (`UltraCanvas/OS/iOS/`, `scripts/ios-*`, `Tests/iOS/`), and on a pull
+request labelled `ci:ios` - on each push; adding the label starts a run. Give
+a pull request that label only when it changes that code, or when the user
+asks for an iOS build. **ChatCube is not a reason**, although it is an iPhone
+and iPad app too, and neither is shared code that an iOS app happens to link
+(the core, UltraNet, UltraAI's adapters, a `CMakeLists.txt`): #1689 was
+labelled for that and turned red on 2026-12-28 only because GitHub twice had
+no Mac for its `ios (device)` job. When a pull request carries the label
+without such a reason, take it off and cancel its waiting iOS run; no check
+of `main` waits for it. Publishing ChatCube for iPhone or iPad needs no
+iOS build beforehand: it is this workflow with the *testflight* box ticked,
+which builds the app and uploads it only when that build succeeded. (By
+hand: Actions tab -> *Run workflow*, against any branch.) An app made for iPhone or iPad alone adds its folder to the `paths`
+of `ios-build.yml`; one that is a desktop program too does not.
 The WebAssembly build (`wasm-build.yml`) runs on main and on a pull request
 labelled `ci:wasm` - every variant, on each push; adding the label starts a
 run. Label a pull request `ci:wasm` when it changes the browser build: the
@@ -898,7 +910,9 @@ framework on top. The rules:
   record in `mas_record_id` (exactly - App Store Connect compares the case;
   the suite's bundle is built with it), the App Sandbox with what the app
   does in `mas_sandbox_of` (the devices come from the usage lines above),
-  what the sandbox cannot run in `mas_left_out_of`, and an installer
+  what the sandbox cannot run in `mas_left_out_of`, its answer to App
+  Store Connect's export questions in `mas_export_compliance_of` (its
+  maker's declaration - `--mas-app` refuses an app without one), and an installer
   package in `dist-mas/`, signed for the store when `MAS_PROVISIONING_PROFILE`
   names its profile. In the code, `RunsInMacAppSandbox()` is that program:
   the framework's file dialogs are the system's panels there, `OpenURL`
@@ -1299,7 +1313,8 @@ and never introduce a new literal copy of one:
    `*Examples.md` docs pass it. CI runs it over every doc under
    `Docs/UltraCanvas/` but the changelog, and over the module docs listed in
    `CHECKED_MODULE_DOCS` in the script (`Docs/Modules/` AudioFX, FileLoader,
-   UltraCrypt, UltraIM, UltraLocalisation, UltraMessage, UltraNet and UltraSite so far)
+   UltraCrypt, UltraIM, UltraLocalisation, UltraMessage, UltraNet, UltraRTC and
+   UltraSite so far)
    (`--all --strict`, `doc-examples.yml`) whenever a doc or a public header
    changes, and fails on any finding a component doc has. A module doc
    joins that list once its examples compile, and is fixed, not baselined. The design documents (a Proposal,
@@ -1678,6 +1693,10 @@ For assistants:
    A change to the Android layer (`UltraCanvas/OS/Android/`) or to what
    MobilePC carries also gets `ci:emulator`: a pull request otherwise builds
    arm64 alone and runs no emulator (*Building and testing*).
+
+   iOS is the other way round: leave `ci:ios` off unless the pull request
+   changes iOS-only code or the user asks for an iOS build - a change to
+   ChatCube is no reason (*Building and testing*).
 
    And when you report CI or merge "on green", count only the rows that
    built: a row the PR leaves out reports **success** in a few seconds with

@@ -129,7 +129,20 @@ artifact.
 
 ## Known gaps
 
-- Messages arrive only while ChatCube is in the foreground: there is no
-  background service or push notification yet.
+- Messages and calls arrive only while ChatCube is in the foreground: there
+  is no background service or push notification yet. Someone calling rings
+  (ChatCube's own ring, Settings > Calls and sounds > Sounds) and shows the
+  call's bar, in front of any other ChatCube window, while ChatCube is open.
+  A call that wakes the phone and shows over the lock screen, as WhatsApp's
+  or Telegram's does, needs three things ChatCube does not have: the relay
+  sending a push message for a call (Firebase Cloud Messaging, with a
+  Firebase project of ULTRA OS's), a foreground service that receives it
+  while ChatCube is not running, and a notification with a full-screen
+  intent (`USE_FULL_SCREEN_INTENT`, `POST_NOTIFICATIONS`) from the
+  framework's activity.
+- Settings > Calls and sounds > Devices lists what the sound layer names on
+  Android - usually the system's choice alone: the earpiece, the
+  loudspeaker and a headset are the system's to switch between, and
+  ChatCube has no button for that yet.
 - Not run on a phone yet, only on the emulator; calls, voice and video
   notes, pictures and files have not been tried on either.
