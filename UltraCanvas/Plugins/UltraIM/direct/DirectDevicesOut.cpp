@@ -889,6 +889,7 @@ void DirectProvider::ForgetIdentityNow(bool erase, bool keepSpare) {
         vault_.Lock();
     }
     UltraCrypt_SecureZero(password.data(), password.size());
+    identitySettled_ = false;
     identity_ = Identity();
     device_ = Identity();
     {

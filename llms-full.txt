@@ -3964,7 +3964,10 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 **Phase 2 — audio:** `UltraRtc_AddAudioTrack`, `UltraRtc_SendAudioFrame`,
 `UltraRtc_SetAudioFrameCallback`, `UltraRtc_SetTrackEnabled`,
 `UltraRtc_IsTrackOpen`, `UltraRtc_StartMicrophone` / `UltraRtc_StopMicrophone`,
-`UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`.
+`UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`;
+`UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
+microphone, speaker and camera an application chose: what a Start call
+opens when it names none, moved during a call too).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
 `UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),
@@ -15693,6 +15696,35 @@ if (UltraCanvasAudioDevices::GetMicrophonePermission() != MicrophonePermission::
 
 Permission states `Undetermined / Granted / Denied / Restricted` cover the
 macOS/Windows OS-prompt flow; Linux always reports `Granted`.
+
+A device's `id` is `in:` or `out:` followed by what the system's own sound
+API calls the device (a PulseAudio source or sink, a WASAPI endpoint, a Core
+Audio UID, an ALSA device), so it is the same after a restart and whatever
+else is plugged in: keep it in a settings file, with the `name` for showing
+a device that is unplugged. Hand it to the player or the recorder to use
+that device instead of the system's default:
+
+```cpp
+UltraCanvasAudioPlayer player;
+for (const AudioDeviceInfo& device : UltraCanvasAudioDevices::ListOutputDevices())
+    if (device.name == "USB headset") player.SetOutputDevice(device.id);
+player.LoadFromFile("ring.wav");
+if (!player.Play()) {
+    // The device is not there (any more): the system's default instead.
+    player.SetOutputDevice("");
+    player.Play();
+}
+
+AudioCaptureConfig capture;
+capture.deviceId = UltraCanvasAudioDevices::ListInputDevices().front().id;
+UltraCanvasAudioRecorder recorder(capture);
+```
+
+`""` opens the system's default device. A device that is named and is not
+there opens nothing - `Play`, `OpenSink` and the recorder's `Open` answer
+false - so the caller decides what to fall back to. (Before 0.9.785 the id
+was the device's place in the list and no stream read it: every stream
+opened the default.)
 
 ## Visual elements
 
@@ -103546,6 +103578,10 @@ Frame access: `GetCurrentFrame()` (thread-safe).
 Callbacks: `onLoaded`, `onPlaybackStateChanged`, `onFrameReady`,
 `onPositionChanged`, `onEnded`, `onError`.
 
+`Unload()`, loading another source and destroying the player wait for a frame
+callback that is running, and none comes after them. So a callback must not
+wait for the thread that closes the player, and must not close it itself.
+
 ### File facts — `UltraCanvasVideoFileInfo.h`
 
 `ReadVideoFileInfo(path, info)` reads a clip's technical facts from its
@@ -106000,7 +106036,20 @@ what a debugger needs to say *where* the crash was and *how it got there*,
 and it is written with `MiniDumpWriteDump` from the `dbghelp.dll` every
 Windows ships (resolved at startup, since a crash handler can load nothing).
 Expect a few to a few tens of megabytes; a full memory dump is deliberately
-not taken. To read one: open it in WinDbg (`File → Open Crash Dump`, then
+not taken.
+
+A second process writes it: the program starts itself once more with
+`--ultracanvas-write-crash-dump ...`, and that process writes the dump while
+it is still loading, before any code of the application runs, and ends. It
+opens no window and writes only dumps of its own program. When it meets the
+crashed program in the middle of loading a library it tries again, up to 20
+times; if that fails too, the report is written without a dump. Up to version
+1.3.0 of the reporter the crashed program wrote the dump itself, which stops
+its other threads; when one of them was just allocating memory or loading a
+library, the program hung with an empty dump instead of ending. It still
+writes it itself where no second process can be started.
+
+To read one: open it in WinDbg (`File → Open Crash Dump`, then
 `!analyze -v`; `.ecxr` and `k` for the faulting stack), or in Visual Studio
 (`File → Open`, *Debug with Native Only*). With the matching `.pdb` or the
 unstripped build beside it the stack has names; without them it still has
@@ -125904,8 +125953,9 @@ A Linux build with OpenSSL, libopus and FFmpeg, on a machine with no sound
 card and no camera (a CI runner, a container), takes about eight seconds:
 
 ```
-Lifecycle  [6 working / 6 probed]
-  UltraRtc_GetVersion                    WORKING          "0.1.0"
+Lifecycle  [8 working / 8 probed]
+  UltraRtc_GetVersion                    WORKING          "0.3.0"
+  UltraRtc_SetPreferredDevices           WORKING          the microphone, speaker and camera chosen are kept; no call was running to move
   UltraRtc_GetCapabilities               WORKING          libdatachannel 0.24.6; data channels yes, audio yes, video yes
   UltraRtc_Shutdown                      WORKING          closes the open peers and refuses new ones; the engine starts again afterwards
   ...
@@ -125913,7 +125963,7 @@ Audio  [5 working / 9 probed]
   UltraRtc_SetAudioFrameCallback         WORKING          decoded 20 ms frames at 48 kHz mono: a 660 Hz tone arrived as 660 Hz; nullptr stops the delivery
   UltraRtc_StartMicrophone               IMPLEMENTED      no microphone could be opened on this machine: failed to open input stream
   ...
-TOTAL 41 API entries probed:  34 working, 7 implemented (unverified here), 0 not implemented, 0 broken
+TOTAL 43 API entries probed:  36 working, 7 implemented (unverified here), 0 not implemented, 0 broken
 ```
 
 The seven are the four device functions for audio, the two for the camera,
@@ -125925,8 +125975,9 @@ nothing in the process can hear it.
 
 In a build without OpenSSL the module is the stub: `UltraRtc_GetVersion`,
 `UltraRtc_IsAvailable` and `UltraRtc_GetCapabilities` are `WORKING` (they
-answer truthfully that there is no engine) and the other 38 are
-`NOT IMPLEMENTED`.
+answer truthfully that there is no engine), so are
+`UltraRtc_SetPreferredDevices` and `UltraRtc_GetPreferredDevices` (the
+choice is kept whatever the build), and the other 38 are `NOT IMPLEMENTED`.
 
 ---
 
@@ -125979,6 +126030,16 @@ ULTRARTC_PROBE("DataChannels", UltraRtc_GetDataChannelLabel) {
 }
 ```
 
+<!-- doc-check: namespace ultrartc_apistatus { struct Outcome {}; Outcome Working(std::string detail); struct Side { UltraRtcHandle channel; }; struct Pair { Side a, b; }; Pair& DataPair(); }
+using namespace ultrartc_apistatus;
+#define ULTRARTC_PROBE(areaName, symbol) if (true)
+#define REQUIRE_ENGINE() do {} while (0)
+#define REQUIRE_AUDIO() do {} while (0)
+#define REQUIRE_VIDEO() do {} while (0)
+#define REQUIRE_PAIR(pair) do { (void)(pair); } while (0)
+#define PROBE_EXPECT(condition) do { (void)(condition); } while (0)
+#define PROBE_EXPECT_MSG(condition, message) do { (void)(condition); } while (0)
+-->
 Rules that keep the report trustworthy:
 
 * A failed `PROBE_EXPECT` means the API misbehaved: `BROKEN`, never
@@ -126046,7 +126107,7 @@ engine choice and phases: [`Docs/Research/ChatCubeDirectPlan.md`](../../Research
 ## What this build can do
 
 ```cpp
-std::string version = UltraRtc_GetVersion();        // the API's version, "0.1.0"; engine or not
+std::string version = UltraRtc_GetVersion();        // the API's version, "0.3.0"; engine or not
 UltraRtcCapabilities caps = UltraRtc_GetCapabilities();
 if (!caps.available) { /* no engine in this build: every call answers Unsupported */ }
 // caps.engine "libdatachannel 0.24.6"; caps.dataChannels, caps.audio (Opus), caps.video (VP8)
@@ -126093,6 +126154,11 @@ UltraRtc_ClosePeer(peer);
 UltraRtc_Shutdown();
 ```
 
+<!-- doc-check: void Signal(const char* kind, UltraRtcSdpType type, const std::string& sdp); void Signal(const char* kind, const std::string& candidate, const std::string& mid); std::string Decode(const std::vector<uint8_t>& bytes); void Show(const std::string& text); UltraRtcHandle remoteChannel; -->
+`Signal` stands for the application's own signalling channel - whatever
+carries the offer, the answer and the candidates to the other side - and
+`Decode` and `Show` for what it does with a message.
+
 With `autoNegotiation = false` call `UltraRtc_SetLocalDescription(peer)`
 yourself once the channels are added and after each remote offer.
 
@@ -126112,10 +126178,30 @@ UltraRtc_AddAudioTrack(peer, "audio", UltraRtcDirection::SendRecv, track);
 UltraRtc_SetLocalDescription(peer, UltraRtcSdpType::Offer);   // the caller only
 
 // On the TrackOpen event for `track`: the microphone and the speaker.
-UltraRtc_StartMicrophone(track);       // "" = the default device
+UltraRtc_StartMicrophone(track);       // "" = the preferred device, else the system's default
 UltraRtc_StartPlayback(track);
 UltraRtc_SetTrackEnabled(track, false);   // mute
 ```
+
+Which devices: an application that lets its user choose says so once, for
+the whole program, and every call follows - also one that is going on:
+
+```cpp
+UltraRtcDevices devices;                       // "" = the system's default
+devices.microphone = "in:alsa_input.usb-headset";     // ids as UltraCanvasAudioDevices lists them
+devices.speaker    = "out:alsa_output.usb-headset";
+devices.camera     = "/dev/video2";                   // as UltraCanvasVideoDevices::ListCameras
+UltraRtc_SetPreferredDevices(devices);
+```
+
+A Start call with `deviceId` `""` opens the preferred device, and the
+system's default where none is preferred or the preferred one will not open
+(unplugged since it was chosen). A microphone, playback or camera that was
+started with `""` is closed and opened on the new choice when it changes, so
+a call in progress moves with it. `UltraRtc_GetPreferredDevices` reads the
+choice back; it is kept before `UltraRtc_Initialize`, across
+`UltraRtc_Shutdown` and in a build without an engine. A `deviceId` given
+outright is opened as given, and fails when it is not there.
 
 `UltraRtc_SendAudioFrame` / `UltraRtc_SetAudioFrameCallback` feed and read
 the track directly (tests, an application with its own audio): PCM of any
@@ -136474,25 +136560,6 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
-
-==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/earth-card-past-pictures.md
-==============================================================================
-
-- **The Earth card keeps its pictures and looks back at them.** Every picture
-  the card shows is kept on the computer, and under the picture is a slider over
-  the past ones and a play button that shows them as a film. *Pictures ▸ Past
-  pictures* chooses how far back: the last day, the last week (the default) or
-  the last month. The pictures are collected all the time the desktop runs, also
-  while the board is hidden, and the newest one from before is there at once
-  when the desktop starts.
-- **The past pictures as a movie file.** The film button beside the slider
-  writes the chosen time as a WebM - or MP4, MKV, MOV or AVI, by the name given in the
-  dialog - with a line under each picture that says when it was taken and by whom.
-  It is written in the background, with its progress on the card.
-- A satellite's pictures are kept for a week, and one in three hours for a month
-  (`EarthArchive`); that is about 80 MB for a view fetched every half hour.
-- On the first board the Earth card is a little taller, for the slider.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md

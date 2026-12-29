@@ -1,6 +1,7 @@
 // include/UltraCanvasVideoRecorder.h
 // Non-visual cross-platform video capture (camera recording) engine
 // Version: 0.2.0 - the open camera's light and zoom: HasTorch / SetTorch, GetMaxZoom / SetZoom
+// Version: 0.1.1 - GetLastError returns the text itself: the backend's thread may write the next one
 // Version: 0.1.0
 // Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
@@ -82,7 +83,7 @@ public:
     // ===== STATE =====
     VideoRecordingState GetState() const;
     double GetElapsed() const;                // seconds since Start()
-    const std::string& GetLastError() const;
+    std::string GetLastError() const;
     const VideoCaptureConfig& GetConfig() const;
 
     // ===== CONFIG =====
