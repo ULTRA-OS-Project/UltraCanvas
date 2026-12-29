@@ -1,8 +1,9 @@
 // Apps/UltraPaint/UltraPaintAdjustPanel.cpp
 // UltraPaint's Adjust panel. See UltraPaintAdjustPanel.h.
+// Version: 1.2.0 - the Tint section; one MakeSliderRow behind every slider of the panel
 // Version: 1.1.1 - the sliders are reached by Tab; dragging one leaves the keys with the canvas
 // Version: 1.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraPaintAdjustPanel.h"
@@ -30,6 +31,8 @@ namespace {
     constexpr float kQuickH = 28.0f;        // a one-click button
     constexpr float kFooterH = 30.0f;
     constexpr float kCurveSide = 224.0f;
+    constexpr float kSectionInset = 10.0f;  // left and right of a section's controls
+    constexpr float kPickerScale = 0.78f;   // Tint's colour picker: the size of the one in the Colour card
     constexpr float kScrollbarRoom = 14.0f; // right of the sections, for their scrollbar
 
     // The sections the panel is made of: each a title and the catalogue
@@ -40,6 +43,7 @@ namespace {
         static const std::vector<SectionPlan> plan = {
             { "light",   { "brightness-contrast", "gamma" } },
             { "colour",  { "hue-saturation" } },
+            { "tint",    { "tint" } },
             { "levels",  { "levels" } },
             { "curves",  { "curves" } },
             { "effects", { "posterize", "threshold", "solarize" } },
@@ -52,6 +56,7 @@ namespace {
     std::string SectionTitle(const std::string& id) {
         if (id == "light") return Tr("Light");
         if (id == "colour") return Tr("Colour");
+        if (id == "tint") return Tr("Tint");
         if (id == "levels") return Tr("Levels");
         if (id == "curves") return Tr("Curves");
         if (id == "effects") return Tr("Effects");
@@ -158,6 +163,7 @@ UltraPaintAdjustPanel::UltraPaintAdjustPanel(const std::string& id, float panelW
         Section& section = AddSection(sectionId, SectionTitle(sectionId), planItem.steps,
                                       sectionId == "light" || sectionId == "colour");
         if (sectionId == "curves") { BuildCurves(section); continue; }
+        if (sectionId == "tint") { BuildTint(section); continue; }
         if (sectionId == "alpha") { BuildColourToAlpha(section); continue; }
         for (const std::string& step : planItem.steps)
             if (const PaintFilter* filter = stack.FilterOf(step)) AddFilterRows(section, *filter);
@@ -332,7 +338,7 @@ UltraPaintAdjustPanel::Section& UltraPaintAdjustPanel::AddSection(const std::str
     });
     auto body = section.panel->GetBody();
     body->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    body->SetPadding(6, 10, 10, 10);
+    body->SetPadding(6, kSectionInset, 10, kSectionInset);
 
     // Its own Reset in the header, there only while the section changes something.
     const std::string sectionId = id;
@@ -352,8 +358,10 @@ UltraPaintAdjustPanel::Section& UltraPaintAdjustPanel::AddSection(const std::str
     return sectionList.back();
 }
 
-void UltraPaintAdjustPanel::AddSliderRow(UltraCanvasContainer& body, const std::string& rowId, const std::string& caption,
-                                         const std::string& step, size_t param, const PaintFilterParam& p) {
+UltraPaintAdjustPanel::SliderBinding UltraPaintAdjustPanel::MakeSliderRow(UltraCanvasContainer& body,
+                                                                          const std::string& rowId,
+                                                                          const std::string& caption,
+                                                                          const PaintFilterParam& p) {
     // The caption and its value on one line, the slider under them the
     // section's whole width: long enough to set a value finely.
     auto row = std::make_shared<UltraCanvasContainer>(rowId, 0, 0, 0, kCaptionH + kSliderH);
@@ -379,21 +387,27 @@ void UltraPaintAdjustPanel::AddSliderRow(UltraCanvasContainer& body, const std::
     slider->SetValue(p.value);
     slider->SetValueDisplay(SliderValueDisplay::NoDisplay);
     slider->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    const std::vector<GradientStop> track = TrackFor(step, p.name);
-    if (!track.empty()) slider->SetTrackGradient(track);
     row->AddChild(slider);
     body.AddChild(row);
 
     SliderBinding binding;
-    binding.step = step;
-    binding.param = param;
     binding.slider = slider;
     binding.value = value;
     binding.integer = p.integer;
     binding.neutral = p.value;
+    ShowValue(binding, p.value);
+    return binding;
+}
+
+void UltraPaintAdjustPanel::AddSliderRow(UltraCanvasContainer& body, const std::string& rowId, const std::string& caption,
+                                         const std::string& step, size_t param, const PaintFilterParam& p) {
+    SliderBinding binding = MakeSliderRow(body, rowId, caption, p);
+    binding.step = step;
+    binding.param = param;
+    const std::vector<GradientStop> track = TrackFor(step, p.name);
+    if (!track.empty()) binding.slider->SetTrackGradient(track);
     const size_t index = sliders.size();
     sliders.push_back(binding);
-    ShowValue(binding, p.value);
 
     // While it is dragged and when it is let go: the picture follows the handle.
     auto moved = [this, index](float v) {
@@ -416,8 +430,8 @@ void UltraPaintAdjustPanel::AddSliderRow(UltraCanvasContainer& body, const std::
         }
         Changed();
     };
-    slider->onValueChanging = moved;
-    slider->onValueChanged = moved;
+    binding.slider->onValueChanging = moved;
+    binding.slider->onValueChanged = moved;
 }
 
 void UltraPaintAdjustPanel::AddFilterRows(Section& section, const PaintFilter& filter) {
@@ -468,6 +482,73 @@ void UltraPaintAdjustPanel::BuildCurves(Section& section) {
         l.SetTextColor(LookColor(Color(100, 100, 110, 255), &ThemeRoles::inkMuted));
     });
     body->AddChild(hint);
+}
+
+void UltraPaintAdjustPanel::BuildTint(Section& section) {
+    auto body = section.panel->GetBody();
+    const std::string base = GetIdentifier() + "-tint";
+
+    // The strength is the switch too: at 0 there is no tint.
+    tintStrength = MakeSliderRow(*body, base + "-strength", Tr("Strength %"),
+                                 PaintFilterParam{ "strength", 0.0f, 100.0f, static_cast<float>(stack.tint.strength), 1.0f, true });
+    auto moved = [this](float v) {
+        if (syncing) return;
+        ShowValue(tintStrength, std::round(v));
+        stack.tint.strength = static_cast<int>(std::lround(v));
+        Changed();
+    };
+    tintStrength.slider->onValueChanging = moved;
+    tintStrength.slider->onValueChanged = moved;
+
+    // The window's colour picker is out of sight behind this panel: one of
+    // the section's own, in the same look and design, for the one colour.
+    const float innerWidth = width - 2 * kGap - kScrollbarRoom - 2 * kSectionInset;
+    tintPicker = CreateColorPicker(base + "-colour", stack.tint.colour, 0, 0, innerWidth, 240);
+    tintPicker->SetShowAlpha(false);
+    tintPicker->SetShowBackgroundColor(false);
+    tintPicker->SetSaveSpace(true);
+    tintPicker->SetSlidersCollapsible(true, false);
+    if (host.pickerDesign) tintPicker->SetWheelStyle(host.pickerDesign());
+    tintPicker->SetUIScale(kPickerScale);
+    tintPicker->SetAutoHeight(true);
+    tintPicker->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Start);
+    auto picked = [this](const Color& c) {
+        if (syncing) return;
+        stack.tint.colour = Color(c.r, c.g, c.b, 255);
+        // A tint is of a colour, never of a transparent one, though the
+        // picker's transparent tile and its hex field can ask for that.
+        if (c.a != 255) tintPicker->SetColor(stack.tint.colour, false);
+        ShowTintTrack();
+        // A colour picked is the tint wanted.
+        if (stack.tint.strength <= 0) {
+            stack.tint.strength = PaintAdjustTint::PickedStrength;
+            syncing = true;
+            tintStrength.slider->SetValue(static_cast<float>(stack.tint.strength));
+            syncing = false;
+            ShowValue(tintStrength, static_cast<float>(stack.tint.strength));
+        }
+        Changed();
+    };
+    tintPicker->onColorChanging = picked;
+    tintPicker->onColorChanged = picked;
+    body->AddChild(tintPicker);
+    ShowTintTrack();
+}
+
+void UltraPaintAdjustPanel::ShowTintTrack() {
+    if (!tintStrength.slider) return;
+    tintStrength.slider->SetTrackGradient({ GradientStop(0.0, Color(128, 128, 130, 255)), GradientStop(1.0, stack.tint.colour) });
+}
+
+void UltraPaintAdjustPanel::OfferForeground() {
+    // The picker's design as it was last chosen in the Colour card.
+    if (tintPicker && host.pickerDesign) tintPicker->SetWheelStyle(host.pickerDesign());
+    if (!host.foreground || !stack.IsNeutral(PaintAdjustStack::TintId())) return;
+    const Color foreground = host.foreground();
+    if (offeredForeground && *offeredForeground == foreground) return;
+    offeredForeground = foreground;
+    stack.tint.colour = PaintAdjustTint::ColourFor(foreground);
+    SyncControls();
 }
 
 Color UltraPaintAdjustPanel::AlphaChoiceColour(int index) const {
@@ -530,40 +611,9 @@ void UltraPaintAdjustPanel::BuildColourToAlpha(Section& section) {
         { "transparency", Tr("Transparency %"), 100.0f, &PaintAdjustColourToAlpha::transparency },
     };
     for (const AlphaParam& a : params) {
-        const std::string rowId = base + "-" + a.key;
-        auto sliderRow = std::make_shared<UltraCanvasContainer>(rowId, 0, 0, 0, kCaptionH + kSliderH);
-        sliderRow->layout.SetFlexColumn().SetFlexGap(0).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-        sliderRow->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto top = std::make_shared<UltraCanvasContainer>(rowId + "-top", 0, 0, 0, kCaptionH);
-        top->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        top->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        auto name = Caption(rowId + "-caption", a.caption);
-        name->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-        top->AddChild(name);
-        auto value = CreateLabel(rowId + "-value", 0, 0, 52, kCaptionH, "");
-        value->SetFontSize(11);
-        value->SetAlignment(TextAlignment::Right, VerticalAlignment::Middle);
-        value->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        top->AddChild(value);
-        sliderRow->AddChild(top);
-        const float start = static_cast<float>(stack.colourToAlpha.*(a.field));
-        auto slider = CreateHorizontalSlider(rowId + "-slider", 0, 0, 100, kSliderH, 0.0f, a.maxValue);
-        slider->SetStep(1.0f);
-        slider->SetFocusOnClick(false);
-        slider->SetValue(start);
-        slider->SetValueDisplay(SliderValueDisplay::NoDisplay);
-        slider->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        sliderRow->AddChild(slider);
-        body->AddChild(sliderRow);
-
-        SliderBinding binding;
-        binding.slider = slider;
-        binding.value = value;
-        binding.integer = true;
-        binding.neutral = start;
+        const PaintFilterParam p{ a.key, 0.0f, a.maxValue, static_cast<float>(stack.colourToAlpha.*(a.field)), 1.0f, true };
         const size_t index = alphaSliders.size();
-        alphaSliders.push_back(binding);
-        ShowValue(binding, start);
+        alphaSliders.push_back(MakeSliderRow(*body, base + "-" + a.key, a.caption, p));
         int PaintAdjustColourToAlpha::* field = a.field;
         auto moved = [this, index, field](float v) {
             if (syncing) return;
@@ -571,8 +621,8 @@ void UltraPaintAdjustPanel::BuildColourToAlpha(Section& section) {
             stack.colourToAlpha.*field = static_cast<int>(std::lround(v));
             if (stack.colourToAlpha.on) Changed();
         };
-        slider->onValueChanging = moved;
-        slider->onValueChanged = moved;
+        alphaSliders[index].slider->onValueChanging = moved;
+        alphaSliders[index].slider->onValueChanged = moved;
     }
 
     alphaDespill = std::make_shared<UltraCanvasCheckbox>(base + "-despill", 0, 0, 0, kSwitchH,
@@ -673,6 +723,12 @@ void UltraPaintAdjustPanel::SyncControls() {
     for (size_t i = 0; i < quickButtons.size() && i < quickSteps.size(); ++i)
         quickButtons[i]->SetPressed(stack.IsOn(quickSteps[i]));
     if (curveEditor) curveEditor->SetCurves(stack.curves);
+    if (tintStrength.slider) {
+        tintStrength.slider->SetValue(static_cast<float>(stack.tint.strength));
+        ShowValue(tintStrength, static_cast<float>(stack.tint.strength));
+        ShowTintTrack();
+    }
+    if (tintPicker) tintPicker->SetColor(stack.tint.colour, false);
     if (alphaSwitch) alphaSwitch->SetChecked(stack.colourToAlpha.on);
     if (alphaDespill) alphaDespill->SetChecked(stack.colourToAlpha.despill);
     const float alphaValues[] = { static_cast<float>(stack.colourToAlpha.tolerance),
@@ -757,6 +813,12 @@ void UltraPaintAdjustPanel::ApplyLook() {
     if (sections) sections->SetBackgroundColor(GroupBoxVisualStyle::SectionPageColor());
     if (applyButton) applyButton->SetStyle(ButtonStyles::PrimaryStyle());
     for (const SliderBinding& b : sliders) ShowValue(b, stack.Value(b.step, b.param));
+    ShowValue(tintStrength, static_cast<float>(stack.tint.strength));
+    if (tintPicker && host.pickerLook) {
+        ColorPickerStyle look = host.pickerLook();
+        look.uiScale = tintPicker->GetUIScale();   // the scale is part of the style
+        tintPicker->SetStyle(look);
+    }
 }
 
 } // namespace UltraCanvas
