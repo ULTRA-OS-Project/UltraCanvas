@@ -792,7 +792,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `Download` (a coordinated read on iOS, done on the UI thread) and
   `DownloadNow` (the same, waited for on a worker, with Cancel) - the file
   display lists them (`FilerEntry::notDownloaded`) and fetches them before an
-  open, an *Open with* another application, a copy or a move. Test:
+  open, an *Open with* another application, a copy or a move, and for a
+  thumbnail or text page up to `SetPreviewDownloadLimit` (50 MB). Test:
   `FolderAccessTest`.
   See `Docs/UltraCanvas/UltraCanvasFolderAccess.md`.
 

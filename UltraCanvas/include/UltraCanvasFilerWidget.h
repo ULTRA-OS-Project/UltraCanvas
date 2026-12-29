@@ -104,6 +104,8 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.75.0 - SetPreviewDownloadLimit, FetchForPreview: a thumbnail or text page of a file
+//                  iCloud has not put on the device downloads it first, up to a size (iOS)
 // Version: 1.74.0 - FetchEntriesThen, EntryNeedsFetching; FileOpItemCredit::failure: why a copy
 //                  stopped when no error code says it (a file iCloud could not deliver)
 // Version: 1.73.0 - OnWheelTravel: a wheel event's measured travel scrolls the files
@@ -1261,6 +1263,17 @@ namespace UltraCanvas {
         // default; toggling drops the thumbnail cache and re-decodes lazily.
         void SetCompressedThumbnails(bool enabled);
         bool GetCompressedThumbnails() const { return compressedThumbs.load(); }
+
+        // Files a cloud provider has not put on the device (iOS: iCloud
+        // Drive's stand-ins, FilerEntry::notDownloaded): a tile that wants a
+        // thumbnail - or a text page - of one downloads it first, on the
+        // thumbnail worker, when the file is at most this many bytes (the
+        // size its stand-in records). A bigger one keeps its type's icon: a
+        // video of gigabytes is not downloaded for one frame. 0 downloads
+        // nothing for a preview. Default 50 MB. Only tiles on screen or about
+        // to scroll in ask, and one that scrolls away stops its download.
+        void SetPreviewDownloadLimit(uint64_t bytes) { previewDownloadLimit.store(bytes); }
+        uint64_t GetPreviewDownloadLimit() const { return previewDownloadLimit.load(); }
 
         // "Shrink thumbnail rows": in the thumbnail grid views the tiles are
         // square (edge = the selected Small / Medium / Big / Maximized size), so
@@ -2936,6 +2949,17 @@ namespace UltraCanvas {
         size_t thumbHotBytes = 0;
         uint64_t thumbHotTick = 0;
         std::atomic<bool> compressedThumbs{false};
+        std::atomic<uint64_t> previewDownloadLimit{50ull * 1024 * 1024};
+        // What became of a preview's file that a cloud provider had not put
+        // on the device (FetchForPreview): no download needed, fetched, too
+        // big for the limit, stopped (the tile scrolled away, the folder
+        // changed, the view closed), or the provider could not deliver it.
+        enum class PreviewFetch { NotNeeded, Fetched, TooBig, Stopped, Failed };
+        // On a thumbnail worker, never the UI thread: fetches `path` for a
+        // preview when it needs it and is within previewDownloadLimit.
+        // `stop` is asked a few times a second while the download waits.
+        PreviewFetch FetchForPreview(const std::string& path,
+                                     const std::function<bool()>& stop) const;
         mutable std::mutex thumbMutex;          // guards slots/queue/generation
         std::condition_variable thumbCond;
         std::vector<std::thread> thumbWorkers;

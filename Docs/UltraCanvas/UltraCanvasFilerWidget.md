@@ -1293,8 +1293,16 @@ Copy, paste, a drop and a move fetch on the operation's worker
 (`FolderAccess::DownloadNow`): the file chosen, and every file inside a chosen
 folder, whose stand-in is copied as the file it stands for. The progress
 window names the file being fetched and its Cancel stops the wait. A failure
-goes to `onError`, or into the operation's problems. See
-[`UltraCanvasFolderAccess`](UltraCanvasFolderAccess.md).
+goes to `onError`, or into the operation's problems.
+
+A thumbnail or text page of such a file downloads it first, on the thumbnail
+worker, when its stand-in records at most `SetPreviewDownloadLimit` bytes
+(default 50 MB; 0 downloads nothing for a preview). Only the tiles on screen
+and in the prefetch band ask, and a download stops when its tile scrolls away,
+the folder changes or the view closes - that tile asks again when it is back
+in view. A bigger file, or one that could not be delivered, keeps its type's
+icon until the folder is read again. A folder's own icon never downloads the
+pictures it shows. See [`UltraCanvasFolderAccess`](UltraCanvasFolderAccess.md).
 
 Because an icon is the file's identity rather than a courtesy preview, it is
 held apart from the content thumbnails: the two have **separate memory

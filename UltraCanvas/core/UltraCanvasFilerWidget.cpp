@@ -51,6 +51,8 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.78.0 - a thumbnail or text page of a file iCloud has not put on the device downloads
+//                  it first on the thumbnail worker, up to SetPreviewDownloadLimit (iOS)
 // Version: 1.77.0 - a file iCloud has not put on the device is fetched before Open with another
 //                  application (FetchEntriesThen) and on the worker before a copy, paste, drop or
 //                  move - inside a folder too, its stand-in copied as the file (iOS); a folder's
@@ -15399,6 +15401,30 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    UltraCanvasFilerWidget::PreviewFetch UltraCanvasFilerWidget::FetchForPreview(
+            const std::string& path, const std::function<bool()>& stop) const {
+        if (!FolderAccess::NeedsDownload(path)) return PreviewFetch::NotNeeded;
+        const uint64_t limit = previewDownloadLimit.load();
+        if (limit == 0) return PreviewFetch::TooBig;
+        // Its size: what iCloud's stand-in records, else what the provider
+        // lists the file at. Unknown (0) is not held against it.
+        uint64_t size = 0;
+        std::string name;
+        if (!FolderAccess::ReadCloudPlaceholder(FolderAccess::CloudPlaceholderPath(path),
+                                                name, size)) {
+            std::error_code ec;
+            const uintmax_t listed = fs::file_size(PathFromUtf8(path), ec);
+            if (!ec) size = static_cast<uint64_t>(listed);
+        }
+        if (size > limit) return PreviewFetch::TooBig;
+        std::string why;
+        if (FolderAccess::DownloadNow(path, why, stop)) return PreviewFetch::Fetched;
+        if (stop && stop()) return PreviewFetch::Stopped;
+        debugOutput << "UltraCanvasFilerWidget: \"" << path
+                    << "\" could not be downloaded for its preview: " << why << std::endl;
+        return PreviewFetch::Failed;
+    }
+
     void UltraCanvasFilerWidget::ThumbnailWorkerMain() {
         // Where native icon extraction goes through the OS shell it wants
         // the calling thread to have joined a COM apartment; held for the
@@ -15549,13 +15575,27 @@ namespace UltraCanvas {
             }
 
             if (!textPath.empty()) {
+                // A document a cloud provider has not put on the device is
+                // fetched first (within the preview download limit); one
+                // that is not - too big, or the provider could not deliver
+                // it - keeps its icon, with no retries to fetch it again.
+                const PreviewFetch fetched = FetchForPreview(
+                        textPath, [this, &textPath, textGeneration]() {
+                    std::lock_guard<std::mutex> lk(thumbMutex);
+                    return thumbShutdown || textGeneration != thumbGeneration ||
+                           textSlots.find(textPath) == textSlots.end();
+                });
+                const bool notFetched = fetched == PreviewFetch::TooBig ||
+                                        fetched == PreviewFetch::Failed;
                 // Reading + un-wrapping a document, outside the lock.
                 TextPreviewSnippet snippet;
                 bool readable = false;
-                RunGuarded("text preview", textPath, [&]() {
-                    readable = ExtractTextPreview(textPath, snippet.lines,
-                                                  snippet.tabular);
-                });
+                if (!notFetched && fetched != PreviewFetch::Stopped) {
+                    RunGuarded("text preview", textPath, [&]() {
+                        readable = ExtractTextPreview(textPath, snippet.lines,
+                                                      snippet.tabular);
+                    });
+                }
                 bool textReport = false;
                 {
                     std::lock_guard<std::mutex> lk(thumbMutex);
@@ -15568,11 +15608,13 @@ namespace UltraCanvas {
                             slot.state = TextPreviewState::Ready;
                             slot.snippet = std::move(snippet);
                             textReport = true;
-                        } else if (!readable &&
+                        } else if (!readable && !notFetched &&
                                    ++slot.attempts < kUnreadableMaxAttempts) {
                             // The file could not be read - said by the reader
                             // itself, so no second open is needed to find out.
                             // Not an answer about the file: try again shortly.
+                            // (A download that was stopped comes back here
+                            // too: the tile asks again when it is in view.)
                             slot.state = TextPreviewState::Pending;
                             slot.retryAfter = std::chrono::steady_clock::now() +
                                               kUnreadableRetryDelay * slot.attempts;
@@ -15602,7 +15644,25 @@ namespace UltraCanvas {
             // A throw out of a decoder leaves `pm` empty: the slot is marked
             // Failed below and the tile keeps its glyph.
             std::shared_ptr<UCPixmap> pm;
-            const bool nativeIcon = NativeFileIconAvailable(req.path);
+            // A file a cloud provider has not put on the device (iOS: an
+            // iCloud stand-in) is fetched first, here on the worker, when it
+            // is within the preview download limit. The download stops when
+            // the tile is no longer wanted - scrolled away, another folder,
+            // the view closing - and that request comes back as any other.
+            // One not fetched (too big, or not delivered) is read by nothing
+            // below, and is not retried: a retry would only download again.
+            const std::string reqKey = ThumbSlotKey(req.path, req.w, req.h,
+                                                    req.fit, req.scale);
+            const PreviewFetch fetched = FetchForPreview(req.path, [this, &req, &reqKey]() {
+                std::lock_guard<std::mutex> lk(thumbMutex);
+                return thumbShutdown || req.generation != thumbGeneration ||
+                       thumbSlots.find(reqKey) == thumbSlots.end();
+            });
+            const bool notFetched = fetched == PreviewFetch::TooBig ||
+                                    fetched == PreviewFetch::Failed;
+            const bool fetchStopped = fetched == PreviewFetch::Stopped;
+            const bool readFile = !notFetched && !fetchStopped;
+            const bool nativeIcon = readFile && NativeFileIconAvailable(req.path);
             // The file as it is before anything reads it. A thumbnail goes to
             // the disk cache only against this stamp, and only while the file
             // still matches it: one drawn from content the file no longer
@@ -15610,7 +15670,7 @@ namespace UltraCanvas {
             // on the worker - it is a stat, and the paint path never touches
             // the filesystem.
             ThumbnailDiskCache::SourceStamp madeFrom;
-            if (!nativeIcon && ThumbnailDiskCache::IsEnabled()) {
+            if (readFile && !nativeIcon && ThumbnailDiskCache::IsEnabled()) {
                 RunGuarded("thumbnail source stamp", req.path, [&]() {
                     madeFrom = ThumbnailDiskCache::StampSource(req.path);
                 });
@@ -15626,7 +15686,7 @@ namespace UltraCanvas {
             // than this could read a file, and an icon that changed because
             // the program was upgraded must never come from yesterday.
             std::shared_ptr<std::vector<uint8_t>> diskBlob;
-            if (!nativeIcon) {
+            if (readFile && !nativeIcon) {
                 RunGuarded("thumbnail disk cache read", req.path, [&]() {
                     std::vector<uint8_t> stored =
                             ThumbnailDiskCache::Load(DiskCacheRequestFor(req));
@@ -15654,6 +15714,8 @@ namespace UltraCanvas {
             RunGuarded("thumbnail decode", req.path, [&]() {
             if (pm) {
                 // Served from disk above; nothing to decode.
+            } else if (!readFile) {
+                // Not on the device, and not fetched: nothing to read.
             } else if (nativeIcon) {
                 // The icon a program, icon file or shortcut carries, at the
                 // nearest size it embeds.
@@ -15706,10 +15768,12 @@ namespace UltraCanvas {
             // takes. Only a decode that produced nothing asks at all - see
             // the retry rule below.
             const bool unreadable =
-                    !pm && !nativeIcon && !FileReadableNow(req.path);
+                    !pm && !nativeIcon && (!readFile || !FileReadableNow(req.path));
             const bool transientFailure =
-                    unreadable ||
-                    (!pm && !nativeIcon && WrittenVeryRecently(req.path));
+                    fetchStopped ||
+                    (!notFetched &&
+                     (unreadable ||
+                      (!pm && !nativeIcon && WrittenVeryRecently(req.path))));
 
             bool report = false;
             bool producedNothing = false;
@@ -15719,8 +15783,7 @@ namespace UltraCanvas {
                 NoteThumbJobLocked("image:" + req.path, false);
                 if (thumbShutdown) return;
                 if (req.generation == thumbGeneration) {
-                    const std::string key = ThumbSlotKey(req.path, req.w, req.h,
-                                                         req.fit, req.scale);
+                    const std::string& key = reqKey;
                     ThumbSlot& slot = thumbSlots[key];
                     // A re-decode into a slot that already holds something
                     // (the request outlived a prune and came back) must not
@@ -15797,7 +15860,8 @@ namespace UltraCanvas {
             if (producedNothing) {
                 debugOutput << "UltraCanvasFilerWidget: no thumbnail produced for \""
                             << req.path << "\""
-                            << (unreadable ? " (the file could not be read)" : "")
+                            << (notFetched ? " (not on the device, and not downloaded for it)"
+                                : unreadable ? " (the file could not be read)" : "")
                             << std::endl;
             }
             // A sibling worker may be parked on a queued request for the

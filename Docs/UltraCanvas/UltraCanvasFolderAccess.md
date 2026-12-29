@@ -165,6 +165,13 @@ first:
   destination). The progress window names the file being fetched, its
   Cancel stops the wait, and the count before a copy takes each stand-in at
   the size of its file.
+- **Thumbnails and text pages** fetch on the thumbnail workers, for a file
+  whose stand-in records at most `SetPreviewDownloadLimit` bytes (50 MB
+  unless the host says otherwise; 0 fetches nothing for a preview). Only
+  tiles on screen or about to scroll in ask, and a download stops when its
+  tile scrolls away, the folder changes or the view closes. A bigger file,
+  or one the provider could not deliver, keeps its type's icon, and is not
+  tried again until the folder is read again.
 
 A failure goes to `onError`, or into the operation's list of problems.
 
@@ -176,9 +183,11 @@ A failure goes to `onError`, or into the operation's list of problems.
 - **The UI thread.** `Remember`, `Forget`, `Restore` and `Download` belong
   there, as the picker does; `DownloadNow` never does. `ReadCloudPlaceholder`,
   `CloudPlaceholderPath` and `NeedsDownload` answer on any thread.
-- **Thumbnails do not fetch.** A file iCloud keeps as a stand-in shows its
-  type's icon until something has fetched it: drawing a folder must not
-  download the folder.
+- **What a thumbnail costs.** Browsing an iCloud folder in a thumbnail view
+  downloads the whole of each picture and document in view (within the
+  limit): a host on a metered connection can lower the limit, or set it
+  to 0. The pictures a folder's own icon shows are never downloaded
+  for it - a folder of folders would download them all.
 - **Implementation.** `core/UltraCanvasFolderAccess.cpp` (the stand-in
   reader; nothing to keep or fetch elsewhere) and
   `OS/iOS/UltraCanvasiOSFolderAccess.mm` (bookmarks, the coordinated read),
@@ -190,4 +199,5 @@ A failure goes to `onError`, or into the operation's list of problems.
 
 UltraFiler on iOS: *+ Drive > Folder from the Files app...* and the tree's
 *Files app* section; the file display's download of an iCloud file before it
-is opened, opened with another application, copied or moved.
+is opened, opened with another application, copied or moved, or drawn as a
+thumbnail.

@@ -439,8 +439,8 @@ its own.
   (`UltraCanvasFolderAccess`) are compiled, but no CI step can pick a folder
   in the simulator's picker, so they have not been seen working yet. Nor has
   the download of an iCloud file before it is opened, opened with another
-  application, copied or moved (`FolderAccess::Download`, `DownloadNow`): the
-  simulator has no iCloud account in CI.
+  application, copied, moved or drawn as a thumbnail (`FolderAccess::Download`,
+  `DownloadNow`): the simulator has no iCloud account in CI.
 - **The App Store:** the export compliance answer
   (`ITSAppUsesNonExemptEncryption`) is the app owner's: what an app encrypts,
   and with what, is theirs to declare. The x86_64 simulator build has only
