@@ -107,7 +107,7 @@ when the last scan ran and whether hot-plug monitoring is on.
 | Control | What it does |
 |---|---|
 | Group by | Category / Connection / Backend — rebuilds the tree, keeps the selection |
-| Filter | Narrows the tree to devices whose name, manufacturer, model, backend, location, category or connection contains the text; opens every group while it is set |
+| Filter | Narrows the tree to devices whose name, manufacturer, model, backend, location, category or connection contains the text, capitals or not; opens every group while it is set |
 | Rescan | Asks every backend again. Runs in the background; the button is disabled until it finishes |
 | Expand all / Collapse all | Every group at once |
 | About | Version, what the app does, and the backends in this build |

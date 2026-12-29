@@ -297,6 +297,10 @@ int main() {
         editor->SetStatusFilter("");
         editor->SetSearch("trim");
         Check(editor->GetRows().size() == 1 && editor->GetRows().front().key == "Trim", "the search narrows to Trim");
+        for (const char* typed : {"LÖSCHEN", "löschen", "loschen"}) {
+            editor->SetSearch(typed);
+            Check(editor->GetRows().size() == 1 && editor->GetRows().front().key == "Delete", "... and to Delete by its translation, in capitals or without its dots");
+        }
         editor->SetSearch("");
         editor->SetShowWholeSets(true);
         Check(Find(editor->GetRows(), "Open") != nullptr && grid->FindNode("g:3"), "the whole sets add the unused entries' group");

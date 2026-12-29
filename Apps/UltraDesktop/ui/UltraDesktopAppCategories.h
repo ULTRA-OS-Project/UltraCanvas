@@ -133,7 +133,7 @@ struct AppGroupingOptions {
     // A category with more applications than this is split into its
     // sub-categories; 0 never splits.
     size_t splitAbove = 8;
-    // Lower-case words an application's name, generic name or comment must
+    // Words an application's name, generic name or comment must
     // contain to be listed; "" lists every application.
     std::string filter;
     // A Start-menu folder holding at least this many applications (on the
@@ -164,7 +164,8 @@ struct AppGroupingOptions {
 std::vector<AppGroup> GroupApplications(const std::vector<UltraCanvas::UCDesktopEntry>& apps,
                                         const AppGroupingOptions& options);
 
-// What GroupApplications matches `filter` against, lower-cased.
-bool MatchesAppFilter(const UltraCanvas::UCDesktopEntry& entry, const std::string& lowerFilter);
+// Whether GroupApplications keeps the application for this `filter`
+// (UltraLocalisation::ContainsText).
+bool MatchesAppFilter(const UltraCanvas::UCDesktopEntry& entry, const std::string& filter);
 
 } // namespace UltraDesktop

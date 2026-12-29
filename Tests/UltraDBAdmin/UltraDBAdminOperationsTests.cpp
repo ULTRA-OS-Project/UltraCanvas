@@ -877,6 +877,15 @@ void TestSnippets() {
     SnippetStore again;
     Check(again.Open(UltraCanvas::PathToUtf8(dir.path), error) && again.All().size() == 2, "read back from the file");
     Check(again.Remove("Active", error) && again.All().size() == 1, "removed");
+    for (const char* name : {"Zoom", "Übersicht", "Uhrzeit"}) again.Put({name, "SELECT 1"}, error);
+    const auto names = [](const SnippetStore& store) {
+        std::string all;
+        for (const Snippet& snippet : store.All()) all += snippet.name + " ";
+        return all;
+    };
+    Check(names(again) == "TOP CUSTOMERS Übersicht Uhrzeit Zoom ", "a name with an accent is with its letter");
+    SnippetStore reread;
+    Check(reread.Open(UltraCanvas::PathToUtf8(dir.path), error) && names(reread) == names(again), "read back in that order");
     SnippetStore memory;
     Check(memory.Open("", error) && memory.Put({"x", "SELECT 1"}, error), "kept in memory without a folder");
 }
