@@ -40,7 +40,7 @@ class DaysTests(PlanCase):
                 with self.assertRaisesMessage(services.Refused, "not offered"):
                     services.buy(self.carl, plan, "monthly")
         self.on_day(D(2027, 2, 2))
-        self.assertContains(self.client.get("/storage/"), "until 28 February 2027")
+        self.assertContains(self.client.get("/storage/"), "can be bought until 28 February 2027")
 
     def test_a_new_price_is_prepared_before_its_day(self):
         now = self.plan()

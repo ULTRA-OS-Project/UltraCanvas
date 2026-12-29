@@ -37,7 +37,7 @@
       <tbody>
       {% if some_free %}<tr><td><b>Free</b> <span class="text-secondary">{{ free }}</span></td><td class="text-end text-secondary" colspan="{{ cycles|length }}">without paying</td></tr>{% endif %}
       {% for row in offers %}
-      <tr><td><b>{{ row.plan.title|default:row.plan.size }}</b>{% if row.plan.title %} <span class="text-secondary">{{ row.plan.size }}</span>{% endif %}{% if row.plan.ends %}<div class="small text-secondary">until {{ row.plan.ends|date:"j F Y" }}</div>{% endif %}</td>
+      <tr><td><b>{{ row.plan.title|default:row.plan.size }}</b>{% if row.plan.title %} <span class="text-secondary">{{ row.plan.size }}</span>{% endif %}{% if row.plan.ends %}<div class="small text-secondary">can be bought until {{ row.plan.ends|date:"j F Y" }}</div>{% endif %}</td>
         {% for offer in row.prices %}<td class="text-end">{% if offer.yours %}<span class="text-secondary">Yours</span>{% elif offer.price %}<a class="btn btn-soft-primary btn-sm" href="{% url 'storage:buy' row.plan.gigabytes offer.pricing %}">{{ offer.price }} {{ currency }}</a>{% endif %}</td>
         {% endfor %}</tr>
       {% endfor %}

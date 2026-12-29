@@ -33,18 +33,17 @@
   <p class="text-secondary">A size is the account's whole storage while it is paid for, the free amount included. Leave a price empty to sell it by the other one alone. A change is for new buyers: a subscription goes on with the size and at the price it was bought for, also when its offer has ended. An offer is sold from its first day up to its last one; an empty day sets no limit. For a new price from a day on, give the offer a last day and add one of the same size that begins after it.</p>
   {% if plans %}
   <div class="table-responsive"><table class="table align-middle">
-    <thead><tr><th>Size</th><th>Name</th><th>A month, {{ currency }}</th><th>A year, {{ currency }}</th><th>First day</th><th>Last day</th><th>Offered</th><th class="text-end">Subscriptions</th><th></th></tr></thead>
+    <thead><tr><th>Size</th><th>Name</th><th>A month, {{ currency }}</th><th>A year, {{ currency }}</th><th>First day</th><th>Last day</th><th>Offered</th><th></th></tr></thead>
     <tbody>
     {% for row in plans %}{% with plan=row.plan %}
     <tr>
-      <td><b>{{ plan.size }}</b>{% if plan.active and not row.offered and not missing and not unconnected %}<div class="small text-secondary">{% if plan.state == "coming" %}not yet{% elif plan.state == "over" %}over{% else %}not shown: no more than the free amount{% endif %}</div>{% endif %}</td>
-      <td><input form="plan-{{ plan.pk }}" class="form-control form-control-sm" style="min-width:7rem" name="title" value="{{ plan.title }}" maxlength="40" aria-label="{{ plan.size }}, its name"{% if not may.money_manage %} disabled{% endif %}></td>
-      <td><input form="plan-{{ plan.pk }}" class="form-control form-control-sm" style="width:7rem" name="monthly" value="{{ plan.monthly|default_if_none:'' }}" inputmode="decimal" aria-label="{{ plan.size }}, a month"{% if not may.money_manage %} disabled{% endif %}></td>
-      <td><input form="plan-{{ plan.pk }}" class="form-control form-control-sm" style="width:7rem" name="yearly" value="{{ plan.yearly|default_if_none:'' }}" inputmode="decimal" aria-label="{{ plan.size }}, a year"{% if not may.money_manage %} disabled{% endif %}></td>
-      <td><input form="plan-{{ plan.pk }}" class="form-control form-control-sm" type="date" name="starts" value="{{ plan.starts|date:'Y-m-d' }}" aria-label="{{ plan.size }}, its first day"{% if not may.money_manage %} disabled{% endif %}></td>
-      <td><input form="plan-{{ plan.pk }}" class="form-control form-control-sm" type="date" name="ends" value="{{ plan.ends|date:'Y-m-d' }}" aria-label="{{ plan.size }}, its last day"{% if not may.money_manage %} disabled{% endif %}></td>
+      <td class="text-nowrap"><b>{{ plan.size }}</b><div class="small text-secondary">{{ row.paying }} subscription{{ row.paying|pluralize }}</div>{% if plan.active and not row.offered and not missing and not unconnected %}<div class="small text-secondary text-wrap">{% if plan.state == "coming" %}not yet{% elif plan.state == "over" %}over{% else %}not shown: no more than the free amount{% endif %}</div>{% endif %}</td>
+      <td><input form="plan-{{ plan.pk }}" class="form-control form-control-sm" style="width:6.5rem" name="title" value="{{ plan.title }}" maxlength="40" aria-label="{{ plan.size }}, its name"{% if not may.money_manage %} disabled{% endif %}></td>
+      <td><input form="plan-{{ plan.pk }}" class="form-control form-control-sm" style="width:5rem" name="monthly" value="{{ plan.monthly|default_if_none:'' }}" inputmode="decimal" aria-label="{{ plan.size }}, a month"{% if not may.money_manage %} disabled{% endif %}></td>
+      <td><input form="plan-{{ plan.pk }}" class="form-control form-control-sm" style="width:5rem" name="yearly" value="{{ plan.yearly|default_if_none:'' }}" inputmode="decimal" aria-label="{{ plan.size }}, a year"{% if not may.money_manage %} disabled{% endif %}></td>
+      <td><input form="plan-{{ plan.pk }}" class="form-control form-control-sm" style="width:8.5rem" type="date" name="starts" value="{{ plan.starts|date:'Y-m-d' }}" aria-label="{{ plan.size }}, its first day"{% if not may.money_manage %} disabled{% endif %}></td>
+      <td><input form="plan-{{ plan.pk }}" class="form-control form-control-sm" style="width:8.5rem" type="date" name="ends" value="{{ plan.ends|date:'Y-m-d' }}" aria-label="{{ plan.size }}, its last day"{% if not may.money_manage %} disabled{% endif %}></td>
       <td><input form="plan-{{ plan.pk }}" class="form-check-input" type="checkbox" name="active"{% if plan.active %} checked{% endif %} aria-label="{{ plan.size }}, offered"{% if not may.money_manage %} disabled{% endif %}></td>
-      <td class="text-end">{{ row.paying }}</td>
       <td class="text-end">{% if may.money_manage %}<form method="post" id="plan-{{ plan.pk }}">{% csrf_token %}<input type="hidden" name="action" value="plan"><input type="hidden" name="plan" value="{{ plan.pk }}"><input type="hidden" name="gigabytes" value="{{ plan.gigabytes }}"><button class="btn btn-outline-secondary btn-sm">Save</button></form>{% endif %}</td>
     </tr>
     {% endwith %}{% endfor %}
