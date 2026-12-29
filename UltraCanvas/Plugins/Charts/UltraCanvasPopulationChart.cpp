@@ -5,6 +5,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasPopulationChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasWindow.h"
 #include <algorithm>
@@ -503,9 +504,7 @@ namespace UltraCanvas {
             ctx->SetLineDash(UCDashPattern::EMPTY);
 
             // Average age value at the outer end of the line
-            std::ostringstream oss;
-            oss << std::fixed << std::setprecision(1) << avgAge;
-            std::string valueLabel = oss.str();
+            const std::string valueLabel = ChartNumber(avgAge, 1);
             double textX = maleSide ? outerX : outerX - ctx->GetTextLineWidth(valueLabel);
             ctx->SetTextPaint(lineColor);
             ctx->DrawText(valueLabel, Point2Dd(textX, y - fontSize - 4));
@@ -604,20 +603,10 @@ namespace UltraCanvas {
     namespace PopulationChartUtils {
 
         std::string FormatPopulation(double value) {
-            std::ostringstream oss;
-            oss << std::fixed << std::setprecision(1);
-
-            if (value >= 1000000000.0) {
-                oss << (value / 1000000000.0) << "B";
-            } else if (value >= 1000000.0) {
-                oss << (value / 1000000.0) << "M";
-            } else if (value >= 1000.0) {
-                oss << (value / 1000.0) << "K";
-            } else {
-                oss << value;
-            }
-
-            return oss.str();
+            if (value >= 1000000000.0) return ChartNumber(value / 1000000000.0, 1) + "B";
+            if (value >= 1000000.0) return ChartNumber(value / 1000000.0, 1) + "M";
+            if (value >= 1000.0) return ChartNumber(value / 1000.0, 1) + "K";
+            return ChartNumber(value, 1);
         }
 
         double CalculateGenderRatio(double males, double females) {

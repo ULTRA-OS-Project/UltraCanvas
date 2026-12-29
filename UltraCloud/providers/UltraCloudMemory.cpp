@@ -1,8 +1,9 @@
 // UltraCloud/providers/UltraCloudMemory.cpp
+// Version: 0.3.1 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.3.0 - GetUsage, SetLimit
 // Version: 0.2.0 - a transfer keeps the file's dates, as a real drive's does
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudMemory.h>
 #include <UltraCloud/UltraCloudWebDav.h>   // NormalizePath
@@ -18,6 +19,8 @@
 #include "core/UltraCloudInternal.h"   // LocalFileDates / GiveFileDates / Rfc3339
 
 namespace UltraCloud {
+
+using internal::Failed;
 
 namespace {
 
@@ -126,7 +129,7 @@ Result MemoryProvider::MakeDirectory(const Account& account, const Credentials&,
 Result MemoryProvider::Upload(const Account& account, const Credentials&,
                               const std::string& localPath, const std::string& remotePath) {
     std::ifstream is(UltraCanvas::PathFromUtf8(localPath), std::ios::binary);
-    if (!is) return Result::Error(ResultCode::IoError, "cannot read " + localPath);
+    if (!is) return Result::Error(ResultCode::IoError, TrBoth("cannot read {0}", localPath));
     Item item;
     item.data.assign(std::istreambuf_iterator<char>(is), std::istreambuf_iterator<char>());
     item.size = static_cast<int64_t>(item.data.size());
@@ -141,7 +144,8 @@ Result MemoryProvider::Upload(const Account& account, const Credentials&,
         const auto old = tree.find(path);
         const int64_t after = UsedBy(tree) - (old == tree.end() ? 0 : old->second.size) + item.size;
         if (after > limit->second)
-            return Result::Error(ResultCode::StorageFull, "upload " + remotePath + ": the storage is full");
+            return Result::Error(ResultCode::StorageFull,
+                                 Failed(TrBoth("upload {0}", remotePath), "the storage is full"));
     }
     tree[path] = std::move(item);
     return Result::Ok();
@@ -154,11 +158,11 @@ Result MemoryProvider::Download(const Account& account, const Credentials&,
     auto it = tree.find(NormalizePath(remotePath));
     if (it == tree.end()) return Result::Error(ResultCode::NotFound, "no file " + remotePath);
     std::ofstream os(UltraCanvas::PathFromUtf8(localPath), std::ios::binary | std::ios::trunc);
-    if (!os) return Result::Error(ResultCode::IoError, "cannot write " + localPath);
+    if (!os) return Result::Error(ResultCode::IoError, TrBoth("cannot write {0}", localPath));
     os.write(reinterpret_cast<const char*>(it->second.data.data()),
              static_cast<std::streamsize>(it->second.data.size()));
     os.close();
-    if (!os) return Result::Error(ResultCode::IoError, "cannot write " + localPath);
+    if (!os) return Result::Error(ResultCode::IoError, TrBoth("cannot write {0}", localPath));
     internal::GiveFileDates(localPath, it->second.modifiedAt, it->second.createdAt);
     return Result::Ok();
 }

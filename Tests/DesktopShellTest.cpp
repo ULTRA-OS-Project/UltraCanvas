@@ -72,6 +72,10 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.18.0 - Wayland: a window hidden and shown again keeps its application id and title
+// Version: 1.17.0 - how large a monitor is: from its EDID, turned with the picture, no made-up size taken
+// Version: 1.16.0 - what a monitor is called: from its EDID, from a compositor's make and model, on
+//                  a RandR output; a panel inside the computer by its connection
 // Version: 1.15.1 - Windows: the bytes the network received and sent are read
 // Version: 1.15.0 - a notice says whether its count is the publisher's own or a total of
 //                  other programs' counts (DesktopNoticeKind), and it comes back as published
@@ -107,10 +111,11 @@
 // Version: 1.5.0 - ListScreens, Microsoft Store applications, the Win key's tap
 // Version: 1.4.0 - instead of Explorer, the shell guard, the tray host
 // Version: 1.3.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasDesktopShellBackend.h"   // MonitorModelFromEdid
 #include "UltraCanvasHardwareInfo.h"
 #include "UltraCanvasSystemPower.h"
 
@@ -202,6 +207,67 @@ void Check(bool condition, const std::string& what) {
     ++g_checks;
     std::printf("  %s  %s\n", condition ? "PASS" : "FAIL", what.c_str());
     if (!condition) ++g_failures;
+}
+
+// The EDID a monitor of that name sends: the base block's header, and among
+// its descriptors the name's behind one that holds other text. "" leaves the
+// name's out.
+std::vector<unsigned char> EdidNamed(const std::string& name) {
+    std::vector<unsigned char> edid(128, 0);
+    for (int i = 1; i <= 6; ++i) edid[static_cast<size_t>(i)] = 0xFF;
+    const auto describe = [&edid](size_t at, unsigned char kind, const std::string& text) {
+        edid[at + 3] = kind;
+        for (size_t i = 0; i < 13; ++i) {
+            edid[at + 5 + i] = i < text.size() ? static_cast<unsigned char>(text[i]) : i == text.size() ? '\n' : ' ';
+        }
+    };
+    edid[54] = 0x02;                    // the first is a video mode, whose
+    edid[57] = 0xFC;                    // bytes may look like a name's kind
+    describe(72, 0xFF, "SERIAL-0815");
+    if (!name.empty()) describe(90, 0xFC, name);
+    return edid;
+}
+
+// The same with a size: whole centimetres in the block's head, millimetres in
+// its first video mode.
+std::vector<unsigned char> EdidSized(int centimetresAcross, int centimetresDown, int millimetresAcross,
+                                     int millimetresDown) {
+    std::vector<unsigned char> edid = EdidNamed("DELL U2720Q");
+    edid[21] = static_cast<unsigned char>(centimetresAcross);
+    edid[22] = static_cast<unsigned char>(centimetresDown);
+    edid[54 + 12] = static_cast<unsigned char>(millimetresAcross & 0xFF);
+    edid[54 + 13] = static_cast<unsigned char>(millimetresDown & 0xFF);
+    edid[54 + 14] = static_cast<unsigned char>((millimetresAcross >> 8) << 4 | millimetresDown >> 8);
+    return edid;
+}
+
+// What MonitorSizeFromEdid reads there: "597x336", "none".
+std::string EdidSize(const std::vector<unsigned char>& edid) {
+    int width = -1, height = -1;
+    const bool found = DesktopShellBackend::MonitorSizeFromEdid(edid.data(), edid.size(), width, height);
+    if (!found) return width == 0 && height == 0 ? "none" : "none, but " + std::to_string(width);
+    return std::to_string(width) + "x" + std::to_string(height);
+}
+
+// A screen of that resolution, for a size.
+DesktopScreenInfo ScreenOf(int width, int height, float scale = 1.0f) {
+    DesktopScreenInfo screen;
+    screen.width = width;
+    screen.height = height;
+    screen.scale = scale;
+    screen.pixelWidth = static_cast<int>(static_cast<float>(width) * scale);
+    screen.pixelHeight = static_cast<int>(static_cast<float>(height) * scale);
+    return screen;
+}
+
+std::string SizeOf(const DesktopScreenInfo& screen) {
+    return std::to_string(screen.widthMillimetres) + "x" + std::to_string(screen.heightMillimetres);
+}
+
+void PrintMeasures(const DesktopScreenInfo& screen) {
+    std::printf("  (screen \"%s\" \"%s\": %d x %d, %d x %d pixels, %d x %d mm, %.1f inches, %.0f DPI)\n", screen.name.c_str(),
+                screen.model.c_str(), screen.width, screen.height, screen.pixelWidth, screen.pixelHeight,
+                screen.widthMillimetres, screen.heightMillimetres, screen.DiagonalInches(), screen.Dpi());
 }
 
 void SetEnv(const char* name, const std::string& value) {
@@ -704,6 +770,26 @@ int WaylandTwoWindowsChild(const std::string& title) {
     a->Show();
     b->Show();
     app.StartTimer(1500, false, [a](TimerId) { a->RaiseAndFocus(); });
+    SetEnv("ULTRACANVAS_CLOSE_AFTER_MS", "60000");
+    app.Run();
+    return 0;
+}
+
+// --wayland-again <title>: a window that hides itself after a second and a
+// half and shows itself again a second and a half later. Open until it is
+// closed or a minute passes.
+int WaylandAgainChild(const std::string& title) {
+    UltraCanvasApplication app;
+    if (!app.Initialize("DesktopShellTest")) return 2;
+    WindowConfig config;
+    config.width = 320;
+    config.height = 200;
+    config.title = title;
+    auto window = CreateWindow(config);
+    if (!window) return 3;
+    window->Show();
+    app.StartTimer(1500, false, [window](TimerId) { window->Hide(); });
+    app.StartTimer(3000, false, [window](TimerId) { window->Show(); });
     SetEnv("ULTRACANVAS_CLOSE_AFTER_MS", "60000");
     app.Run();
     return 0;
@@ -1626,6 +1712,7 @@ int main(int argc, char** argv) {
     if (argc == 3 && std::strcmp(argv[1], "--wayland-window") == 0) return WaylandWindowChild(argv[2], false);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-desktop") == 0) return WaylandWindowChild(argv[2], true);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-two-windows") == 0) return WaylandTwoWindowsChild(argv[2]);
+    if (argc == 3 && std::strcmp(argv[1], "--wayland-again") == 0) return WaylandAgainChild(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-lock") == 0) return WaylandLockChild(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-popup") == 0) return WaylandPopupChild(argv[2]);
     if (argc == 3 && std::strcmp(argv[1], "--wayland-panel") == 0) return WaylandPanelChild(argv[2]);
@@ -2042,6 +2129,80 @@ int main(int argc, char** argv) {
         std::printf("  (native monitor: %s)\n", monitor.IsNative() ? "yes" : "no");
     }
 
+    // ===== WHAT A MONITOR IS CALLED =====
+    {
+        using namespace DesktopShellBackend;
+        const std::vector<unsigned char> dell = EdidNamed("DELL U2720Q");
+        Check(MonitorModelFromEdid(dell.data(), dell.size()) == "DELL U2720Q", "a monitor's name is read from its EDID");
+        const std::vector<unsigned char> full = EdidNamed("ABCDEFGHIJKLM");
+        Check(MonitorModelFromEdid(full.data(), full.size()) == "ABCDEFGHIJKLM",
+              "one that fills all 13 characters, which no line feed ends, too");
+        const std::vector<unsigned char> unnamed = EdidNamed("");
+        Check(MonitorModelFromEdid(unnamed.data(), unnamed.size()).empty(), "an EDID without a name has none");
+        Check(MonitorModelFromEdid(dell.data(), 100).empty() && MonitorModelFromEdid(nullptr, 0).empty(),
+              "nor has one cut short, or none");
+        std::vector<unsigned char> noHeader = dell;
+        noHeader[0] = 0x55;
+        Check(MonitorModelFromEdid(noHeader.data(), noHeader.size()).empty(), "nor bytes that are no EDID");
+
+        Check(MonitorModelFromMakeAndModel("Dell Inc.", "DELL U2720Q") == "DELL U2720Q", "a compositor's model is the name");
+        Check(MonitorModelFromMakeAndModel("Samsung", "0x40F5") == "Samsung", "the make where the model is a number");
+        Check(MonitorModelFromMakeAndModel("Unknown", "Unknown").empty() && MonitorModelFromMakeAndModel("", "").empty(),
+              "and nothing where the compositor knows nothing");
+
+        Check(IsBuiltInConnection("eDP-1") && IsBuiltInConnection("eDP1") && IsBuiltInConnection("LVDS-1") &&
+                  IsBuiltInConnection("DSI-1"),
+              "a laptop's own panel is known by its connection");
+        Check(!IsBuiltInConnection("DP-1") && !IsBuiltInConnection("HDMI-1") && !IsBuiltInConnection("DISPLAY1") &&
+                  !IsBuiltInConnection(""),
+              "a monitor on a cable is not one");
+    }
+
+    // ===== HOW LARGE A MONITOR IS =====
+    {
+        using namespace DesktopShellBackend;
+        Check(EdidSize(EdidSized(60, 34, 597, 336)) == "597x336", "a monitor's size is read from its EDID to the millimetre");
+        Check(EdidSize(EdidSized(121, 68, 1210, 680)) == "1210x680", "a large one's too, in more than one byte");
+        Check(EdidSize(EdidSized(60, 34, 60, 34)) == "600x340", "the centimetres where the video mode repeats them");
+        Check(EdidSize(EdidSized(60, 34, 0, 0)) == "600x340", "or says nothing");
+        Check(EdidSize(EdidSized(0, 0, 344, 194)) == "344x194", "the millimetres where there are no centimetres");
+        Check(EdidSize(EdidSized(79, 0, 0, 0)) == "none", "an aspect ratio in the centimetres' place is no size");
+        Check(EdidSize(EdidSized(0, 0, 0, 0)) == "none", "a projector has none");
+        Check(EdidSize({}) == "none" && EdidSize(std::vector<unsigned char>(128, 7)) == "none", "nor have bytes that are no EDID");
+
+        DesktopScreenInfo screen = ScreenOf(3840, 2160);
+        Check(screen.DiagonalInches() == 0 && screen.Dpi() == 0, "without a size a screen has no inches and no DPI");
+        SetMonitorSize(screen, 597, 336);
+        Check(SizeOf(screen) == "597x336" && std::lround(screen.DiagonalInches() * 10) == 270 &&
+                  std::lround(screen.Dpi()) == 163,
+              "597 x 336 mm with 3840 x 2160 pixels are 27.0 inches and 163 DPI");
+        DesktopScreenInfo enlarged = ScreenOf(1920, 1080, 2.0f);
+        SetMonitorSize(enlarged, 597, 336);
+        Check(std::lround(enlarged.Dpi()) == 163, "also where the system enlarges everything to twice the size");
+        DesktopScreenInfo upright = ScreenOf(1080, 1920);
+        SetMonitorSize(upright, 527, 296);
+        Check(SizeOf(upright) == "296x527", "a monitor turned upright has its size turned");
+
+        bool ratiosRefused = true;
+        for (const int unit : {1, 10, 100}) {
+            for (const int down : {9, 10}) {
+                SetMonitorSize(screen, 16 * unit, down * unit);
+                ratiosRefused = ratiosRefused && SizeOf(screen) == "0x0";
+            }
+        }
+        Check(ratiosRefused, "16:9 and 16:10 written as a size are none, and a size known before is gone");
+        SetMonitorSize(screen, 0, 336);
+        Check(SizeOf(screen) == "0x0", "nor is a size without a width");
+
+        DesktopScreenInfo invented = ScreenOf(1440, 900, 2.0f);
+        SetMonitorSize(invented, 508, 318, 72);
+        const std::string byUnits = SizeOf(invented);
+        SetMonitorSize(invented, 1016, 635, 72);
+        Check(byUnits == "0x0" && SizeOf(invented) == "0x0", "a size the platform made up from 72 DPI is left out");
+        SetMonitorSize(invented, 286, 179, 72);
+        Check(SizeOf(invented) == "286x179", "a real one on the same display is taken");
+    }
+
     // ===== NO DISPLAY: EVERY QUERY ANSWERS, NONE CRASHES =====
     {
         const auto windows = UltraCanvasDesktopShell::ListWindows();
@@ -2057,7 +2218,9 @@ int main(int argc, char** argv) {
         const auto screens = UltraCanvasDesktopShell::ListScreens();
         bool sized = true;
         for (const DesktopScreenInfo& screen : screens) {
-            sized = sized && screen.width > 0 && screen.height > 0 && screen.scale > 0.0f;
+            sized = sized && screen.width > 0 && screen.height > 0 && screen.scale > 0.0f && screen.pixelWidth > 0 &&
+                    screen.pixelHeight > 0 && (screen.Dpi() > 0) == (screen.widthMillimetres > 0);
+            PrintMeasures(screen);
         }
         int screenWidth = 0, screenHeight = 0;
         const bool haveScreen = UltraCanvasDesktopShell::GetScreenSize(screenWidth, screenHeight);
@@ -2234,6 +2397,16 @@ int main(int argc, char** argv) {
                 right.outputs = output ? &output : nullptr;
                 XRRSetMonitor(display, root, &left);
                 XRRSetMonitor(display, root, &right);
+                // The monitor on the output says what it is, as a driver
+                // hands its EDID on.
+                std::vector<unsigned char> edid = EdidSized(60, 34, 597, 336);
+                const std::vector<unsigned char> named = EdidNamed("UC TEST 27");
+                std::copy(named.begin() + 72, named.end(), edid.begin() + 72);
+                const Atom edidName = XInternAtom(display, RR_PROPERTY_RANDR_EDID, False);
+                if (output) {
+                    XRRChangeOutputProperty(display, output, edidName, XA_INTEGER, 8, PropModeReplace, edid.data(),
+                                            static_cast<int>(edid.size()));
+                }
                 XSync(display, False);
 
                 const auto two = UltraCanvasDesktopShell::ListScreens();
@@ -2241,6 +2414,15 @@ int main(int argc, char** argv) {
                           two[0].height == rightHeight && !two[1].primary && two[1].x == 0 && two[1].width == leftWidth,
                       "two monitors are listed, the primary (right) first, the whole-screen one left out: " +
                           std::to_string(two.size()) + " screens");
+                Check(!output || (two.size() == 2 && two[0].model == "UC TEST 27" && two[0].name == "UltraCanvasTestRight" &&
+                                  two[1].model.empty()),
+                      "the right one by its own name, the left one, which says nothing, without");
+                Check(!output || (two.size() == 2 && two[0].DiagonalInches() > 26.9 && two[0].DiagonalInches() < 27.1),
+                      "the right one is as large as its EDID says, not as the server does");
+                Check(two.size() == 2 && two[1].widthMillimetres == leftWidth / 4 &&
+                          two[1].heightMillimetres == rootHeight / 4,
+                      "the left one, without an EDID, as large as the server says");
+                if (output) XRRDeleteOutputProperty(display, output, edidName);
 
                 const Window onRight = XCreateSimpleWindow(display, root, leftWidth, 0,
                                                            static_cast<unsigned>(rightWidth),
@@ -2815,6 +2997,30 @@ int main(int argc, char** argv) {
                 UltraCanvasDesktopShell::CloseWindow(idB);
                 Check(WaitChild(two, 5000) == 0, "and the program ends when both are closed");
                 EndChild(two);
+
+                // ----- a window hidden and shown again -----
+                // The compositor forgets a window's title and application id
+                // when it is hidden; the window says them again.
+                const std::string againTitle = "DesktopShellTest Again " + std::to_string(std::rand());
+                const pid_t again = SpawnSelf({"--wayland-again", againTitle}, scratch / "again.out");
+                DesktopWindowInfo shownAgain;
+                auto findAgain = [&]() {
+                    for (const DesktopWindowInfo& w : UltraCanvasDesktopShell::ListWindows()) {
+                        if (w.title != againTitle) continue;
+                        shownAgain = w;
+                        return true;
+                    }
+                    return false;
+                };
+                Check(again > 0 && WaitUntil(findAgain, 10000), "a window that will hide itself is listed");
+                const std::string firstClass = shownAgain.appClass;
+                Check(WaitUntil([&]() { return !findAgain(); }, 5000), "hidden, it is not");
+                Check(WaitUntil(findAgain, 5000), "shown again, it is, under its title");
+                Check(!firstClass.empty() && WaitUntil([&]() { return findAgain() && shownAgain.appClass == firstClass; }, 2000),
+                      "and under its application: \"" + firstClass + "\", then \"" + shownAgain.appClass + "\"");
+                UltraCanvasDesktopShell::CloseWindow(shownAgain.id);
+                WaitChild(again, 5000);
+                EndChild(again);
             }
 
             // ----- the virtual desktops -----
@@ -2920,6 +3126,16 @@ int main(int argc, char** argv) {
             const auto screens = UltraCanvasDesktopShell::ListScreens();
             Check(!screens.empty() && screens[0].primary, "the outputs are the screens, the first the primary: " +
                                                               std::to_string(screens.size()));
+            // The rectangle is in units of the output's scale, the resolution
+            // is the output's own.
+            bool inPixels = true;
+            for (const DesktopScreenInfo& screen : screens) {
+                PrintMeasures(screen);
+                const int scale = screen.width > 0 ? screen.pixelWidth / screen.width : 0;
+                inPixels = inPixels && scale >= 1 && screen.pixelHeight / scale == screen.height &&
+                           (screen.Dpi() > 0) == (screen.widthMillimetres > 0);
+            }
+            Check(inPixels, "each with its own resolution, whatever its scale");
             // The portals need a session bus with xdg-desktop-portal on it
             // (DesktopShellPortalTest drives them against a fake one); here
             // either a screenshot arrives or the reason does.

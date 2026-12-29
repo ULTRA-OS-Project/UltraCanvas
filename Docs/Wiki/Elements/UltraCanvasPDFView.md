@@ -17,8 +17,8 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasPDFExamples](../../UltraCanvas/UltraCanvasPDFExamples.md)
 - [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
 - [UltraCanvasPresentationPages](../../UltraCanvas/UltraCanvasPresentationPages.md)
-- [UltraCanvasCoordinateSystemGuide](../../UltraCanvas/UltraCanvasCoordinateSystemGuide.md)
 - [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
+- [UltraCanvasCoordinateSystemGuide](../../UltraCanvas/UltraCanvasCoordinateSystemGuide.md)
 - [README](../../UltraCanvas/README.md)
 
 ## Creating it
@@ -147,6 +147,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `DeleteAnnotation` | `bool DeleteAnnotation(int indexOnCurrentPage)` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel: the zoom by its share of a notch, the page and the thumbnail strip by its whole steps (UltraCanvasUIElement) |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` | The view takes the keyboard when it is clicked, so its page, zoom and selection keys work in a host that places the focus elsewhere (a preview pane beside a file list). |
 
 ## Option types in this header

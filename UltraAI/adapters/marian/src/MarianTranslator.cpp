@@ -1,11 +1,13 @@
 // UltraAI/adapters/marian/src/MarianTranslator.cpp
+// Version: 0.2.1 - says that the user's own AI works (UltraAIOwnUse.h)
 // Version: 0.2.0 - finds out the source language when none is named
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraAI Module
 
 #include "UltraAIMarianModels.h"
 #include "UltraAIMarianTranslator.h"
+#include "UltraAIOwnUse.h"
 
 #include "MarianClockTimes.h"
 #include "MarianLanguageGuess.h"
@@ -196,6 +198,12 @@ public:
             tasks.push_back(std::move(task));
         }
 
+        // It computes here, where no transport sees it: an Ultra AI Pool
+        // rests meanwhile. A text that needs no model is no use of one.
+        std::shared_ptr<void> use;
+        for (const Task& task : tasks) {
+            if (!use && !task.route.empty()) use = OwnUse::Begin();
+        }
         for (size_t i = 0; i < request.texts.size(); ++i) {
             const std::string& text = request.texts[i];
             const Task& task = tasks[i];

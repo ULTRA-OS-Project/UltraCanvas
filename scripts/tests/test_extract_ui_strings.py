@@ -119,12 +119,15 @@ class SitesIn(unittest.TestCase):
             'month = TrC("month-short", "Apr");\n'
             'files = TrN("{n} file",\n            "{n} files",\n            count);\n'
             'msg = TrF("\\"{0}\\" is write-protected.", name);\n'
+            'why = TrBoth("cannot read {0}", TrBoth("the list"));\n'
         )
         self.assertEqual(self.sites(source), [
             ("entry", "Save", None),
             ("context", "month-short|Apr", "Apr"),
             ("plural", "{n} file", "{n} files"),
             ("entry", '"{0}" is write-protected.', None),
+            ("entry", "cannot read {0}", None),
+            ("entry", "the list", None),
         ])
 
     def test_sites_after_a_comment_opener_in_a_string_are_found(self):

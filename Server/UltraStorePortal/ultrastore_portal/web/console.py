@@ -31,7 +31,7 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
-from ..billing import payouts, split, tax
+from ..billing import parcels, payouts, split, tax
 from ..billing.models import Payment, Payout
 from ..store.models import PublisherMember
 from ..store import constants, services
@@ -116,12 +116,13 @@ def apply(request):
 def publisher_profile(request):
     form = PublisherProfileForm(request.POST or None, instance=request.publisher, owner=request.publisher_role == PublisherMember.OWNER)
     if request.method == "POST" and form.is_valid():
-        form.save()
+        form.save(by=request.user)
         services.audit(request.user, "publisher.edit", "publisher", request.publisher.slug, fields=form.changed_data)
         services.republish(request.user)
         messages.success(request, "Saved.")
         return redirect("console:publisher")
-    return render(request, "console/publisher.html", {"form": form, "publisher": request.publisher, "terms_due": request.publisher.terms_due()})
+    return render(request, "console/publisher.html", {"form": form, "publisher": request.publisher, "terms_due": request.publisher.terms_due(),
+                                                       "details_hold_days": settings.PAYOUT_DETAILS_HOLD_DAYS})
 
 
 @publisher_required
@@ -129,7 +130,7 @@ def sales(request):
     """What the publisher's apps sold: every payment and every reversal
     with its split, and per currency what buyers paid, the store's fee and
     the publisher's share (billing/split.py)."""
-    payments = (Payment.objects.filter(order__app__publisher=request.publisher).select_related("order__app").order_by("-at", "-id"))
+    payments = (Payment.objects.filter(order__app__publisher=request.publisher).select_related("order__app", "order__delivery").order_by("-at", "-id"))
     totals: dict[str, dict] = {}
     for payment in payments:
         row = totals.setdefault(payment.currency, {"currency": payment.currency, "sold": 0, "reversed": 0, "net": 0, "sales": 0, "fee": 0, "share": 0})
@@ -147,7 +148,8 @@ def sales(request):
         "payments": payments[:500], "totals": list(totals.values()), "fee_percent": split.percent_text(split.fee_percent()),
         "taxed": tax.configured() or any(row["vat"] for row in totals.values()), "owed": payouts.owed(request.publisher),
         "payouts": Payout.objects.filter(publisher=request.publisher)[:60], "hold_days": settings.PAYOUT_HOLD_DAYS,
-        "payout_details": request.publisher.payout_details})
+        "sells_goods": any(parcels.is_goods(payment.order) for payment in payments),
+        "payout_details": request.publisher.payout_details, "payouts_from": request.publisher.payouts_from})
 
 
 @publisher_required

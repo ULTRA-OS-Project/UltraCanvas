@@ -1,8 +1,9 @@
 // core/UltraCanvasAudioPlayerElement.cpp
 // Composite UI control wrapping UltraCanvasAudioPlayer, built from child widgets
 // (icon buttons, sliders, label) arranged by a flex row layout.
+// Version: 0.3.2 - the seek and volume bars are reached by Tab; a press leaves the focus alone, as the buttons' does
 // Version: 0.3.1
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioPlayerElement.h"
@@ -94,6 +95,8 @@ void UltraCanvasAudioPlayerElement::BuildChildren() {
     seekSlider->SetRange(0.0f, 1.0f);
     seekSlider->SetStep(0.0f);            // continuous (default step 1.0 would snap to ends)
     seekSlider->SetValue(0.0f);
+    // Like the buttons: the viewer the player sits in keeps its keys.
+    seekSlider->SetFocusOnClick(false);
     seekSlider->SetTrackHeight(static_cast<float>(style.sliderHeight));
     seekSlider->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
                           .SetFlexBasis(CSSLayout::Dimension::Px(0))
@@ -134,6 +137,7 @@ void UltraCanvasAudioPlayerElement::BuildChildren() {
     volumeSlider->SetSliderStyle(SliderStyle::Horizontal);
     volumeSlider->SetRange(0.0f, 1.0f);
     volumeSlider->SetStep(0.0f);
+    volumeSlider->SetFocusOnClick(false);
     volumeSlider->SetValue(player->GetVolume());
     volumeSlider->SetTrackHeight(static_cast<float>(style.sliderHeight));
     {

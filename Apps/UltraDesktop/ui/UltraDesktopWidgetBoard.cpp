@@ -1,5 +1,9 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.17.0 - the Earth card keeps its pictures: a slider over the last day, week or month, played as
+//                  a movie on the card and saved as one (UltraDesktopEarthPlayer)
+// Version: 0.16.0 - the clock card draws the framework's clock designs (GaugeClockDesign), with or without
+//                  the seconds
 // Version: 0.15.0 - the radio card (AddRadio, FillRadio): the stations of a country or a language, or found
 //                  by name, played on the card; news feeds of every country, chosen by its part of
 //                  the world or by language
@@ -42,10 +46,10 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWidgetBoard.h"
-#include "UltraDesktopClockFace.h"
-#include "UltraDesktopClockPanel.h"   // TodayInWords
+#include "UltraDesktopToolbarClock.h"   // TodayInWords
 #include "UltraDesktopCountries.h"
 #include "UltraDesktopCurrencies.h"
+#include "UltraDesktopEarthPlayer.h"
 #include "UltraDesktopNewsSources.h"
 #include "UltraDesktopPanelTheme.h"
 #include "UltraDesktopRadio.h"
@@ -1009,10 +1013,28 @@ void UltraDesktopWidgetBoard::ShowEarthMenu(const std::string& id) {
                                                Later([this, id, display]() { SetDisplay(id, display); });
                                            }));
     }
-    const EarthPicture* picture = hub_.Earth(widget->display);
     const EarthView* shown = FindEarthView(widget->display);
-    if (picture && picture->ok && shown) {
-        const std::string address = EarthPictureUrl(*shown, picture->time, 2);
+    menu_->AddItem(MenuItemData::Separator());
+    menu_->AddItem(MenuItemData::Header(Tr("Past pictures")));
+    // A picture that comes once a day has no past day to look back at.
+    const bool daily = shown && shown->everyMinutes == 0;
+    const std::string current = daily && widget->period == "day" ? "week" : widget->period;
+    for (const auto& [period, name] : {std::pair<std::string, std::string>{"day", Tr("The last day")},
+                                       {"week", Tr("The last week")}, {"month", Tr("The last month")}}) {
+        if (daily && period == "day") continue;
+        menu_->AddItem(MenuItemData::Radio(name, 2, period == current, [this, id, period = period]() {
+            Later([this, id, period]() { SetEarthPeriod(id, period); });
+        }));
+    }
+    const EarthPicture* picture = hub_.Earth(widget->display);
+    std::string time = found->second.earth ? found->second.earth->ShownTime() : std::string();
+    if (time.empty() && picture && picture->ok) time = picture->time;
+    // JMA's addresses name the hour only: a day later there is another picture at each.
+    const long long now = std::chrono::duration_cast<std::chrono::seconds>(
+                                  std::chrono::system_clock::now().time_since_epoch()).count();
+    const bool there = shown && (shown->service != EarthView::Service::Jma || now - MomentSeconds(time) < 23 * 3600);
+    if (!time.empty() && there) {
+        const std::string address = EarthPictureUrl(*shown, time, 2);
         menu_->AddItem(MenuItemData::Separator());
         menu_->AddItem(MenuItemData::Action(Tr("Open the large picture"), [address]() { OpenURL(address); }));
     }
@@ -1029,12 +1051,23 @@ void UltraDesktopWidgetBoard::ShowClockMenu(const std::string& id) {
     menu_ = std::make_shared<UltraCanvasMenu>("WidgetBoard.ClockMenu", 0, 0, 220, 0);
     menu_->SetMenuType(MenuType::PopupMenu);
     menu_->AddItem(MenuItemData::Header(KindTitle(widget->kind)));
-    for (const auto& [design, name] : ClockDesigns()) {
+    for (const GaugeClockDesign design : GetGaugeClockDesigns()) {
         // The menu stays open, so the designs can be looked at one after the other.
-        menu_->AddItem(MenuItemData::Radio(name, 1, design == widget->display, [this, id, design = design]() {
-            Later([this, id, design]() { SetDisplay(id, design); });
+        const std::string name = GetGaugeClockDesignId(design);
+        menu_->AddItem(MenuItemData::Radio(GetGaugeClockDesignName(design), 1, name == widget->display, [this, id, name]() {
+            Later([this, id, name]() { SetDisplay(id, name); });
         }));
     }
+    menu_->AddItem(MenuItemData::Separator());
+    menu_->AddItem(MenuItemData::Checkbox(Tr("Show the seconds"), widget->seconds, [this, id](bool on) {
+        Later([this, id, on]() {
+            DesktopWidget* clock = settings_.widgets.FindWidget(id);
+            if (!clock || clock->seconds == on) return;
+            clock->seconds = on;
+            if (hooks_.save) hooks_.save();
+            Sync();
+        });
+    }));
     const Rect2Df at = found->second.change->GetBoundsInWindow();
     PopupElementSettings popup;
     menu_->OpenMenu(Point2Di(static_cast<int>(at.x), static_cast<int>(at.y + at.height)), *window, popup);
@@ -1063,6 +1096,14 @@ void UltraDesktopWidgetBoard::SetDisplay(const std::string& id, const std::strin
     if (hooks_.save) hooks_.save();
     Sync();
     hub_.Tick();   // another picture of the Earth is fetched
+}
+
+void UltraDesktopWidgetBoard::SetEarthPeriod(const std::string& id, const std::string& period) {
+    DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    if (!widget || widget->period == period || !WidgetSettings::IsEarthPeriod(period)) return;
+    widget->period = period;
+    if (hooks_.save) hooks_.save();
+    Sync();
 }
 
 void UltraDesktopWidgetBoard::RemoveWidget(const std::string& id) {
@@ -1701,6 +1742,7 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
         FillMemoryCard(view);
         return build;
     }
+    if (widget.kind == "earth") return FillEarth(widget, view);
     // What the card would show, in a line: refilled only when it changed,
     // so a card the person is reading or clicking is not rebuilt under them.
     std::ostringstream signature;
@@ -1743,10 +1785,6 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
                 signature << item.link << item.title << item.category << item.pinned << item.published << item.image
                           << item.imageBytes.size();
         }
-    } else if (widget.kind == "earth") {
-        const EarthPicture* picture = hub_.Earth(widget.display);
-        signature << widget.display << '|' << settings_.widgets.units << '|' << (picture != nullptr);
-        if (picture) signature << picture->ok << picture->time << picture->error;
     } else if (widget.kind == "co2") {
         const Co2Report* co2 = hub_.Co2();
         signature << widget.display << '|' << (co2 != nullptr);
@@ -1772,7 +1810,7 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
         signature << settings_.widgets.units << '|' << (air != nullptr);
         if (air) signature << air->ok << air->time << air->error << air->europeanAqi << air->usAqi;
     } else {
-        signature << widget.display << '|' << TodayInWords();   // the clock's design and date line
+        signature << widget.display << '|' << widget.seconds << '|' << TodayInWords();   // the clock's design and date line
     }
     if (!force && signature.str() == view.signature) return false;
     view.signature = signature.str();
@@ -1783,7 +1821,6 @@ bool UltraDesktopWidgetBoard::FillCard(const DesktopWidget& widget, CardView& vi
     else if (widget.kind == "stocks") FillStocks(widget, view);
     else if (widget.kind == "currencies") FillCurrencies(widget, view);
     else if (ShowsMarkets(widget.kind)) FillIndexes(widget, view);
-    else if (widget.kind == "earth") FillEarth(widget, view);
     else if (widget.kind == "co2") FillCo2(widget, view);
     else if (widget.kind == "air") FillAir(widget, view);
     else if (widget.kind == "radio") FillRadio(widget, view);
@@ -2280,45 +2317,49 @@ std::shared_ptr<UltraCanvasContainer> UltraDesktopWidgetBoard::CurrencyTile(cons
 
 // ===== THE EARTH AND THE AIR =====
 
-void UltraDesktopWidgetBoard::FillEarth(const DesktopWidget& widget, CardView& view) {
+bool UltraDesktopWidgetBoard::FillEarth(const DesktopWidget& widget, CardView& view) {
     const PanelPalette& colors = PanelColors();
     const std::string id = view.data->GetIdentifier();
-    view.card->SetSubtitle(EarthViewName(widget.display));
     const EarthPicture* picture = hub_.Earth(widget.display);
     const EarthView* area = FindEarthView(widget.display);
-    if (!WidgetNetworkAvailable()) {
-        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
-        return;
-    }
-    if (!picture || !area) {
-        view.data->AddChild(Note(id + ".Loading", Tr("Reading..."), view.inner));
-        return;
-    }
-    if (!picture->ok) {
-        view.data->AddChild(Note(id + ".Error", TrF("The picture could not be read: {0}", picture->error), view.inner,
-                                 true));
-        return;
-    }
-    auto& [moment, image] = earthPictures_[widget.display];
-    if (!image || moment != picture->time) {
-        image = EarthImage(*area, picture->bytes);
-        moment = picture->time;
-    }
-    if (!image) {
-        view.data->AddChild(Note(id + ".Error", TrF("The picture could not be read: {0}",
-                                                    Tr("The service's answer could not be read")), view.inner, true));
-        return;
+    const bool there = WidgetNetworkAvailable() && area && picture && picture->ok;
+    if (there && !view.earth) {
+        view.earth = std::make_shared<UltraDesktopEarthPlayer>(id + ".Player", hub_.EarthPictures());
+        view.earth->onShown = [this, widgetId = widget.id]() { EarthShown(widgetId); };
     }
     // As wide as the card, in the area's own proportions.
     const float width = view.inner - 2;
-    const float height = std::round(width * static_cast<float>(area->height) / static_cast<float>(area->width));
-    auto shown = CreateImageElement(id + ".Picture", width, height);
-    shown->SetElementSize(Size2Df(width, height));
-    shown->SetFitMode(ImageFitMode::Contain);
-    shown->LoadFromImage(image);
-    shown->SetMouseCursor(UCMouseCursor::SizeAll);   // the card is dragged by it too
-    shown->layoutItem.SetFlexShrink(0.0f);
-    view.data->AddChild(shown);
+    if (there) view.earth->Show(*area, hub_.EarthTimes(widget.display), *picture, widget.period, width);
+    const bool readable = there && !view.earth->Unreadable();
+    // Around the player all stays as it is until another picture is chosen.
+    std::ostringstream signature;
+    signature << widget.display << '|' << settings_.widgets.units << '|' << view.inner << '|' << (picture != nullptr)
+              << there << readable << (picture && !picture->ok ? picture->error : std::string());
+    if (signature.str() == view.signature) {
+        if (readable) ShowEarthCredit(widget, view);
+        return false;
+    }
+    view.signature = signature.str();
+    view.data->ClearChildren();
+    view.credit.reset();
+    view.card->InvalidateLayout();
+    view.card->SetSubtitle(EarthViewName(widget.display));
+    if (!WidgetNetworkAvailable()) {
+        view.data->AddChild(Note(id + ".Offline", Tr("This build has no network support"), view.inner));
+        return true;
+    }
+    if (!picture || !area) {
+        view.data->AddChild(Note(id + ".Loading", Tr("Reading..."), view.inner));
+        return true;
+    }
+    if (!readable) {
+        view.data->AddChild(Note(id + ".Error",
+                                 TrF("The picture could not be read: {0}",
+                                     picture->ok ? Tr("The service's answer could not be read") : picture->error),
+                                 view.inner, true));
+        return true;
+    }
+    view.data->AddChild(view.earth);
 
     if (widget.display == "sea") {
         // GIBS's own colours for this layer, half a degree apart.
@@ -2352,12 +2393,35 @@ void UltraDesktopWidgetBoard::FillEarth(const DesktopWidget& widget, CardView& v
     }
     // JMA asks for three names, more than a narrow card's line holds.
     const bool twoLines = area->service == EarthView::Service::Jma && width < 300;
-    auto credit = Line(id + ".Source",
-                       TrF("{0} · Picture from {1}", FormatMoment(picture->time), EarthServiceName(area->service)),
-                       width, twoLines ? 28 : 16, 8.0f, colors.muted);
-    if (twoLines) credit->SetWrap(TextWrap::WrapWord);
-    credit->SetTooltip(EarthServiceCredit(*area, picture->time));
-    view.data->AddChild(credit);
+    view.credit = Line(id + ".Source", std::string(), width, twoLines ? 28 : 16, 8.0f, colors.muted);
+    if (twoLines) view.credit->SetWrap(TextWrap::WrapWord);
+    ShowEarthCredit(widget, view);
+    view.data->AddChild(view.credit);
+    return true;
+}
+
+// When the picture on show was taken, and by whom.
+void UltraDesktopWidgetBoard::ShowEarthCredit(const DesktopWidget& widget, CardView& view) {
+    const EarthView* area = FindEarthView(widget.display);
+    const EarthPicture* picture = hub_.Earth(widget.display);
+    if (!view.credit || !view.earth || !area || !picture) return;
+    const std::string& time = view.earth->ShownTime().empty() ? picture->time : view.earth->ShownTime();
+    const std::string text = TrF("{0} · Picture from {1}", FormatMoment(time), EarthServiceName(area->service));
+    if (view.credit->GetText() == text) return;
+    view.credit->SetText(text);
+    view.credit->SetTooltip(EarthServiceCredit(*area, time));
+}
+
+void UltraDesktopWidgetBoard::EarthShown(const std::string& id) {
+    const DesktopWidget* widget = settings_.widgets.FindWidget(id);
+    const auto found = views_.find(id);
+    if (!widget || found == views_.end() || !found->second.earth) return;
+    if (found->second.credit && !found->second.earth->Unreadable()) {
+        ShowEarthCredit(*widget, found->second);
+    } else if (FillCard(*widget, found->second, false)) {
+        cards_->InvalidateLayout();
+        RequestRedraw();
+    }
 }
 
 void UltraDesktopWidgetBoard::FillCo2(const DesktopWidget& widget, CardView& view) {
@@ -2472,19 +2536,19 @@ void UltraDesktopWidgetBoard::FillClock(const DesktopWidget& widget, CardView& v
     const PanelPalette& colors = PanelColors();
     const std::string id = view.data->GetIdentifier();
     view.card->SetSubtitle(TodayInWords());
-    std::shared_ptr<UltraCanvasUIElement> face;
-    if (widget.display == "classic") {
-        auto gauge = CreateGaugeDiagramElement(id + ".Face", 0, 0, view.inner, 200);
-        gauge->SetMode(GaugeMode::AnalogClock);
-        gauge->SetBackgroundColor(colors.panel);
-        gauge->SetTextColor(colors.text);
-        gauge->SetClockHandColor(colors.text);
-        gauge->SetClockTickColor(colors.muted);
-        gauge->SetShowLabels(true);
-        face = gauge;
-    } else {
-        face = std::make_shared<ClockFace>(id + ".Face", widget.display, view.inner, 200);
-    }
+    auto face = CreateGaugeDiagramElement(id + ".Face", 0, 0, view.inner, 200);
+    face->SetMode(GaugeMode::AnalogClock);
+    GaugeClockDesign design = GaugeClockDesign::Classic;
+    GetGaugeClockDesignById(widget.display, design);
+    face->SetClockDesign(design);
+    face->SetClockSeconds(widget.seconds);
+    face->SetBackgroundColor(colors.panel);
+    face->SetTextColor(colors.text);
+    face->SetClockHandColor(colors.text);
+    face->SetClockTickColor(colors.muted);
+    face->SetTrackColor(colors.row);
+    face->SetGaugeColor(colors.link);
+    face->SetShowLabels(true);
     if (widget.height > 0) {
         // The face fills the card's height, as large as it is made.
         face->SetElementSize(CSSLayout::Dimension::Px(view.inner), CSSLayout::Dimension::Px(120));

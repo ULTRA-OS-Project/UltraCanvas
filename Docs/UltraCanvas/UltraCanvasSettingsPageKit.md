@@ -22,7 +22,7 @@ the next application's, so every settings window reads as one family and a
 change to the look lands everywhere.
 
 **File Location**: `include/UltraCanvasSettingsPageKit.h`
-**Version**: 1.2.0
+**Version**: 1.4.0
 **Author**: UltraCanvas Framework
 
 Everything is in `namespace UltraCanvas::SettingsPageKit`.
@@ -36,12 +36,12 @@ and calls `Finish`:
 | Call | Meaning |
 |---|---|
 | `Create(parent, title, options)` | The window (not shown yet), the empty tree with a hidden root, the page area and the bottom bar; Escape closes it. False when the window could not be made. `SettingsWindowOptions`: `width` and `height` (700 x 560), `treeWidth` (180; wider for a long page list), `sidebarHeader` (an element above the tree: UOS-Settings' logo), `dialog` (true: a dialog of `parent`; false: an application's own main window, as UOS-Settings is) and `closeLabel` ("Close", for a translated window). |
-| `AddSection(id, text)` | A top-level section of the tree (Display, Handling, ...). A section has no page of its own: selecting it moves on to its first page. |
+| `AddSection(id, text, iconFile = "")` | A top-level section of the tree (Display, Handling, ...), with an icon before its name when `iconFile` - a file of `media/icons/`, in its own colours - is given; the icon is as high as the row leaves room for, so set the tree's row height first. A section without a page moves on to its first one when it is selected; one with a page of its own (`AddPage(id, ...)`) is that page. |
 | `AddTreeNode(parentId, id, text)` | A node under any node; its id is the page id. |
 | `AddPage(pageId, page)` | A page under its node id. |
 | `resets[pageId] = PageReset{label, width, action}` | The page's *Restore defaults* button in the bottom bar: labelled and wired for it while the page is up, hidden for a page without one. |
 | `Finish(startPage, show = true)` | After the nodes and pages: hides the root (which promotes the sections to the top level), wires the selection, shows `startPage` and, unless `show` is false, the window. The sections start closed. |
-| `ShowPage(nodeId)`, `SelectPage(pageId)` | Show a page; select its tree row (its section opened) and show it. |
+| `ShowPage(nodeId)`, `SelectPage(pageId)` | Show a page; select its tree row (its section opened, the row scrolled into view) and show it. |
 | `onPageShown`, `onClosed` | Called after a page is shown (a page of live figures re-reads them) and when the window has closed (`closed` is set first). |
 | `window`, `tree`, `pageArea`, `pages`, `restoreButton`, `shownPage`, `closed`, `IsOpen()` | The parts, for what the calls above do not cover. |
 
@@ -65,6 +65,7 @@ under the caption, before the list.
 | `MakeButton(id, label, width, onClick, iconFile)`, `MakeButtonRow(id)` | The window's button (an icon from `media/icons/` as a mask), and a row of them. |
 | `MakeChoiceRow(id)`, `MakeLabelledRow(id, caption, control)` | A row of small choices that wraps; "caption [control]" on one line. |
 | `MakeColorBox(id, color, tooltip, onClick)`, `SetColorBoxColor(box, color)` | A box showing a configured colour, the same shade in every state. |
+| `MakeCard(id)` | A rounded box on the tree's ground that holds the settings of one group, one under the other; the page puts the group's heading above it. |
 | `IconPath(fileName)` | `media/icons/<fileName>` resolved. |
 
 The type scale and colours are the theme's, read as functions of the
@@ -157,8 +158,9 @@ as a main window with the ULTRA OS logo above its tree:
 using namespace UltraCanvas::SettingsPageKit;
 UltraCanvasSettingsWindow shell;
 SettingsWindowOptions options;
-options.width = 860;
-options.height = 580;
+options.width = 978;
+options.height = 660;
+options.treeWidth = 264;
 options.sidebarHeader = logo;
 options.dialog = false;
 shell.Create(nullptr, "UOS-Settings 1.0", options);

@@ -1128,6 +1128,13 @@ if(TARGET VideoFX AND ULTRACANVAS_LIBRARY AND TARGET ${ULTRACANVAS_LIBRARY})
     target_link_libraries(VideoFXUltraCanvasFormats PUBLIC ${ULTRACANVAS_LIBRARY} VideoFX::VideoFX)
     target_compile_features(VideoFXUltraCanvasFormats PUBLIC cxx_std_20)
     message(STATUS "  [✓] VideoFX as FileLoader's video converter (a video's Save as)")
+    # UltraDesktop, added above, saves the pictures its Earth card has kept as
+    # a movie (UltraDesktopEarthMovie); without this its button is not there.
+    if(TARGET UltraDesktop)
+        target_link_libraries(UltraDesktop PRIVATE VideoFXUltraCanvasFormats)
+        target_compile_definitions(UltraDesktop PRIVATE ULTRADESKTOP_HAVE_VIDEOFX=1)
+        message(STATUS "  UltraDesktop: the Earth card saves movies (VideoFX)")
+    endif()
 endif()
 
 # ===== ULTRAVIDEO =====
@@ -1195,6 +1202,16 @@ endif()
 option(BUILD_ULTRAFEEDBACK "Build the UltraFeedback application" ON)
 if(BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraFeedback)
+endif()
+
+# ===== ULTRAAFFILIATES =====
+# The affiliate programme of the ULTRA OS store, for the people who take part
+# in it: applying, links and QR codes, the numbers, the payouts. A person signs
+# in with their UltraAccount, so it comes after it; the service is the
+# UltraStore portal's (Server/UltraStorePortal, under /v1/affiliates).
+option(BUILD_ULTRAAFFILIATES "Build the UltraAffiliates application" ON)
+if(BUILD_ULTRAAFFILIATES AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraAffiliates)
 endif()
 
 # ===== ULTRAFEEDBACK ADMIN =====
@@ -1665,6 +1682,21 @@ if(BUILD_DEMO_APP)
         target_sources(UltraCanvasDemo PRIVATE Apps/DemoApp/UltraCanvasSmartHomeExamples.cpp)
         target_link_libraries(UltraCanvasDemo PRIVATE SmartHomeUI)
         target_compile_definitions(UltraCanvasDemo PRIVATE ULTRACANVAS_DEMO_HAS_SMARTHOME=1)
+    endif()
+
+    # Tools > Translation (Apps/DemoApp/UltraCanvasTranslationExamples.cpp)
+    # runs UltraAI's offline translator, that one adapter alone, as ChatCube
+    # does; ULTRAAI_ADAPTER_MARIAN need not be on for it. It brings no
+    # language along; UltraNet and UltraCrypt fetch one when its button is
+    # pressed. Without them the entry shows the translator's documentation.
+    if(NOT EMSCRIPTEN AND TARGET UltraAI AND TARGET UltraNet AND TARGET UltraCrypt)
+        if(NOT TARGET UltraAI_AdapterMarian)
+            add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/UltraAI/adapters/marian"
+                             "${CMAKE_CURRENT_BINARY_DIR}/demo-translator" EXCLUDE_FROM_ALL)
+        endif()
+        target_sources(UltraCanvasDemo PRIVATE Apps/DemoApp/UltraCanvasTranslationExamples.cpp)
+        target_link_libraries(UltraCanvasDemo PRIVATE UltraAI_AdapterMarian)
+        target_compile_definitions(UltraCanvasDemo PRIVATE ULTRACANVAS_DEMO_HAS_TRANSLATION=1)
     endif()
 
     # The IODeviceManager entry is DeviceExplorer itself: the application's
@@ -2931,6 +2963,8 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
         Apps/UltraAIApp/UltraAISettingsWidgets.cpp
         Apps/UltraAIApp/UltraAILocalModelsPage.cpp
         Apps/UltraAIApp/UltraAIColibriPage.cpp
+        Apps/UltraAIApp/UltraAIPoolWorker.cpp
+        Apps/UltraAIApp/UltraAIPoolBackground.cpp
         Apps/UltraAIApp/UltraAIPoolSharing.cpp
         Apps/UltraAIApp/UltraAIPoolPages.cpp
         Apps/UltraAIApp/UltraAILocalModelText.cpp
@@ -2998,6 +3032,29 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
     endif()
 
     message(STATUS "  UltraAI executable: UltraAIApp")
+
+    # Sharing with an Ultra AI Pool while UltraAI is closed, as the process it
+    # is. Linux only: elsewhere the startup list it is in is the account's own.
+    if(ULTRAAI_BUILD_TESTS AND TARGET UltraVault AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+        add_executable(ultraai_test_pool_background
+            UltraAI/tests/test_pool_background.cpp
+            Apps/UltraAIApp/UltraAIPoolWorker.cpp
+            Apps/UltraAIApp/UltraAIPoolBackground.cpp
+            Apps/UltraAIApp/UltraAIEndpoints.cpp
+            Apps/UltraAIApp/UltraAIAppSettings.cpp
+        )
+        target_include_directories(ultraai_test_pool_background PRIVATE
+            ${ULTRACANVAS_INCLUDE_DIRS}
+            ${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraAIApp
+        )
+        target_link_libraries(ultraai_test_pool_background PRIVATE
+            ${ULTRACANVAS_LIBRARY} UltraAI_Core UltraAI_Pool)
+        target_compile_features(ultraai_test_pool_background PRIVATE cxx_std_20)
+        target_compile_definitions(ultraai_test_pool_background PRIVATE
+            ULTRAAI_APP_VERSION="${ULTRAAI_VERSION}")
+        add_test(NAME ultraai.pool_background COMMAND ultraai_test_pool_background)
+        set_tests_properties(ultraai.pool_background PROPERTIES TIMEOUT 300)
+    endif()
 endif()
 
 if (BUILD_CSSLAYOUT_TESTS)
@@ -3387,6 +3444,21 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # The affiliate programme's client (Apps/UltraAffiliates/core): what it
+    # asks the store, what it makes of the answers and of a refusal, a link
+    # with its campaign and the address of its QR code. Headless, no network.
+    if(TARGET UltraAffiliatesCore)
+        add_executable(UltraAffiliatesClientTests Tests/UltraAffiliatesClientTests.cpp)
+        target_include_directories(UltraAffiliatesClientTests PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
+        target_link_libraries(UltraAffiliatesClientTests PRIVATE UltraAffiliatesCore)
+        target_compile_features(UltraAffiliatesClientTests PRIVATE cxx_std_20)
+        set_target_properties(UltraAffiliatesClientTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraAffiliatesClientTests COMMAND UltraAffiliatesClientTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Password vault core: model, encrypted vault file / export round trips,
     # wrong-password refusal, tamper detection, CSV exchange and the
     # generator. Links only UltraCrypt, so it runs headless.
@@ -3705,7 +3777,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
             UltraDBAdmin FontFinder UltraCharMap UltraNewsAdmin UltraFeedback UltraFeedbackAdmin
-            UltraAccount UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
+            UltraAccount UltraAffiliates UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
         endif()

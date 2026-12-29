@@ -243,6 +243,62 @@ UltraIMResult r = UltraIM_DeleteMessage("direct", message.conversationId, messag
 | Telegram | any message | the sender (Telegram has the last word and may refuse) |
 | Mastodon | not available | the sender, any time |
 
+**Changing a message.** `UltraIM_EditMessage(provider, conversation, message, words)`
+gives one of our own messages new words. It takes a message from the moment
+the application shows it, also one that is still being sent - a picture that
+takes minutes to upload keeps nobody from correcting its caption:
+
+- *before it is handed to its provider* (it waits behind others, or is being
+  prepared): the application says that it exists with
+  `UltraIM_AnnounceMessage(provider, message)` when it shows it, and the
+  provider is given the new words when `UltraIM_Send...` runs;
+- *while its file goes up*: the provider asks for the words when it writes
+  the message (`UltraIM_WordsToSend`), so they go along;
+- *after they have gone, before the network confirmed it*: UltraIM keeps the
+  words and passes them on as an edit once the message is `Sent`, and until
+  then the network's own copies are shown with the new words, not the old.
+
+`UltraIM_CanEditMessage(provider, message)` says whether a message can be
+changed now - ask it for the menu or the button. An edit that is refused
+after `UltraIM_EditMessage` answered `Ok` (it was too late, the message was
+deleted meanwhile) comes as a `MessageEditFailed` event, with the words the
+others still have in `message.text` and the reason in `errorText`. Words
+kept for a message that is never sent, or when the application ends before it
+is, are not sent later - except in ChatCube Direct, which keeps its outbox.
+
+```cpp
+UltraIMMessage message;                 // what the chat shows at once
+message.providerId = "matrix";
+message.conversationId = conversationId;
+message.clientMessageId = message.messageId = UltraIM_NewClientMessageId();
+message.type = UltraIMMessageType::Image;
+message.text = "teh view";
+message.isOwn = true;
+message.deliveryStatus = UltraIMDeliveryStatus::Sending;
+UltraIM_AnnounceMessage("matrix", message);
+
+UltraIMSendOptions options;
+options.clientMessageId = message.clientMessageId;
+UltraIM_SendImage("matrix", conversationId, "/home/me/view.jpg", message.text, options);
+
+if (UltraIM_CanEditMessage("matrix", message))          // at any time from here on
+    UltraIM_EditMessage("matrix", conversationId, message.clientMessageId, "the view");
+```
+
+| Provider | A text | A caption once it was sent | A caption while the file goes up |
+|---|---|---|---|
+| ChatCube Direct | any time | yes, also without words | goes along with a file stored online, else as an edit |
+| Matrix, Mastodon, Mattermost, Zulip | any time | yes, also without words | goes along |
+| Signal | any time | yes: the file goes with the edit, so it has to be on this device | goes along |
+| Telegram | any time | yes, also without words | as an edit, right after the message |
+| XMPP | any time | no | goes along |
+| IRC | no | - | - |
+
+A provider says what it can do besides a sent text with `GetEditSupport()`
+(`UltraIMEditSupport`: `captions`, `beforeSent` for one with an outbox of its
+own, `lateWords` for one that calls `UltraIM_WordsToSend`); it reports a
+refused edit with `MessageEditFailed`.
+
 **Reacting to a message.** A message's `reactions` are the emoji people chose
 and how many each; `ownReactions` are those of this account among them.
 Where a provider has the `Reactions` capability - Telegram, so far; the
@@ -457,12 +513,16 @@ wrong one) with the provider's `authStep` `Password`
 **Confirming the e-mail and phone; account recovery** (the `AccountRecovery`
 capability). `UltraIMAccountProfile` also says what the service says:
 `emailVerified` (the link e-mailed there was opened) / `phoneVerified` (the
-code texted there came back), `recoveryAvailable`, `phoneCodesAvailable`
-and `recoveryEnabled`. A changed address gets a link that confirms it when
+code texted there came back), `recoveryAvailable`, `phoneCodesAvailable`,
+`emailLinkFailed` and `phoneCodeFailed` (the last link for this address, the
+last code for this number, could not be sent: there is none to wait for) and
+`recoveryEnabled`. A changed address gets a link that confirms it when
 opened, a changed number a code: `UltraIM_VerifyContact(provider,
 UltraIMContactChannel::Phone, code, cb)` sends the code back,
 `UltraIM_ResendContactCode(provider, channel, cb)` asks for another link or
-code. `UltraIM_SetRecoveryEnabled(provider, on, cb)` turns recovery on (the
+code, and fails when it could not be sent. After a sign-in, or a changed
+address or number, a `ProfileChange` event says that `emailLinkFailed` or
+`phoneCodeFailed` is set: fetch the profile again. `UltraIM_SetRecoveryEnabled(provider, on, cb)` turns recovery on (the
 address confirmed) or off. On a computer without the account,
 `UltraIM_StartRecovery(provider, server, address, cb)` has a link e-mailed
 to the account's address - the `UltraIMRecoveryChallenge` looks the same for
@@ -472,7 +532,13 @@ the owner opened it and approved: `NeedsInput` while not yet (ask again in a
 few seconds), `AuthFailed` once it expired, `Ok` with the account on this
 computer; an ordinary `UltraIM_SignIn` follows. Only the computer that
 started the recovery can finish it. A computer that has an account refuses
-both.
+both - unless it is none of that account's devices (`isNotListedHere`,
+below). There the account's key, which it has, and the link are enough:
+recovery need not have been on, `UltraIMRecoveryChallenge::linkSent` says
+that the link is on its way, and an address that is not the account's
+confirmed one is refused with the reason (ChatCube Direct with relay 1.17.0;
+an older relay sends a link only to an account with recovery on, and leaves
+`linkSent` false).
 
 **One account on several devices.** A provider whose
 `UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the
@@ -509,8 +575,9 @@ spare key).
 |---|---|---|
 | `UltraIM_RemoveDevice(provider, device, eraseHistory, cb)` | the main device | the device is off the account: sent nothing more, and told so when it connects. `eraseHistory` asks it to delete its chats |
 | `UltraIM_LeaveDevice(provider, eraseHistory, cb)` | a linked device | it signs itself out. The account is then on it no more - an `AccountGone` event, `errorText` saying why |
-| `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent. `UltraIMDevice::isLoggedOut` then. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
+| `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent, `PluginError` that it could not be (nothing changes then). `UltraIMDevice::isLoggedOut` once confirmed. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
 | `UltraIM_LetDeviceBackIn(provider, device, cb)` | the main device | undoes a logout |
+| `UltraIM_StartDeviceLink`, or `UltraIM_StartRecovery` | a device that has the account and is none of its devices, because another one is its main device (`UltraIMDeviceSafety::isNotListedHere`) | is linked, or recovers the account and becomes the main device - keeping its chats, its password and what waits to be sent |
 | `UltraIM_AskBackIn(provider, code, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) - with `code`, at once |
 | `UltraIM_StartLogOutCodeSetup(provider, outOtpAuthUri)` | the main device | a logout is to be confirmed by an authenticator's code instead of the e-mailed link: answers the `otpauth://` link of a new key, to show as a QR code. Nothing changes yet |
 | `UltraIM_FinishLogOutCodeSetup(provider, code, cb)` | the main device | the first code the authenticator shows for it: the service keeps the key from then on and checks the codes |
@@ -591,7 +658,23 @@ public:
                    UltraIMMessagesCallback done) { FetchMessages(conversationId, beforeMessageId, limit, done); },
             search, std::move(onResult));
     }
-    // (the rest of the interface)
+
+    // What every provider has to have:
+    std::string GetProviderId() const override;         // stable: "direct", "matrix", ...
+    std::string GetDisplayName() const override;
+    std::string GetVersion() const override;
+    UltraIMCapabilityFlags GetCapabilities() const override;
+    UltraIMLoginType GetLoginType() const override;
+    UltraIMResult Initialize(const UltraIMConfig& config, UltraIMEventSink sink) override;
+    void Shutdown() override;
+    void SignIn(const UltraIMCredentials& credentials, UltraIMResultCallback onResult) override;
+    void SignOut() override;
+    UltraIMConnectionState GetConnectionState() const override;
+    void FetchConversations(UltraIMConversationsCallback onResult) override;
+    void FetchMessages(const std::string& conversationId, const std::string& beforeMessageId, int limit,
+                       UltraIMMessagesCallback onResult) override;
+    UltraIMResult SendText(const std::string& conversationId, const std::string& text,
+                           const UltraIMSendOptions& options) override;
 };
 ```
 
@@ -1009,7 +1092,10 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   edited (`isEdited`; schema 5); the others are told with an `edit` body on
   the message's path, and take it only from the message's own sender - and
   only when it is newer than the last one, so an old edit sent again changes
-  nothing.
+  nothing. A message can be changed before it has left (`beforeSent`): the
+  `edit` for a device waits in the outbox until the message itself has gone
+  to it, and a large file that is still being stored takes the new words
+  along - nobody sees the old ones.
   `MessageUpdate` follows on both sides.
 - **Replies:** `replyToMessageId` rides in the body as `reply_to`; the
   quote (`replyTo.senderName`, `textSnippet`) is filled in from the record
@@ -1235,6 +1321,11 @@ ends in one program and signalling that is lost where the test wants it - an
 offer that reached nobody, two offers at once, an offer that comes in while
 one is being made here, or while something here keeps asking for a link. It
 needs no relay.
+
+A fifth go of `DirectDeviceTests` is about a computer that has the ID and is
+none of its devices, because another one began the ID's list
+(`DirectDeviceTwinTests`, `go:twin`): it is linked, and the ID is recovered
+on it, and its chats and what was written on it meanwhile stay and go out.
 
 ## Provider: Matrix
 

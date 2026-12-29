@@ -1,8 +1,10 @@
 // Tests/UltraRTC/ApiStatus/ProbeLifecycle.cpp
 // UltraRtcApiStatus: the lifecycle functions - version, availability,
-// capabilities, bringing the engine up and down, the event dispatcher.
+// capabilities, bringing the engine up and down, the event dispatcher, the
+// devices an application chose.
+// Version: 0.2.0 - UltraRtc_SetPreferredDevices, UltraRtc_GetPreferredDevices
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraRtcApiStatus.h"
@@ -34,6 +36,35 @@ ULTRARTC_PROBE("Lifecycle", UltraRtc_GetVersion) {
     }
     PROBE_EXPECT_MSG(dots == 2, "not major.minor.patch: " + version);
     return Working("\"" + version + "\"");
+}
+
+// The chosen devices are kept with or without an engine, so an application
+// reads back what it set whatever the build.
+ULTRARTC_PROBE("Lifecycle", UltraRtc_SetPreferredDevices) {
+    const UltraRtcDevices before = UltraRtc_GetPreferredDevices();
+    UltraRtcDevices chosen;
+    chosen.microphone = "in:probe-microphone";
+    chosen.speaker = "out:probe-speaker";
+    chosen.camera = "probe-camera";
+    UltraRtc_SetPreferredDevices(chosen);
+    const UltraRtcDevices kept = UltraRtc_GetPreferredDevices();
+    UltraRtc_SetPreferredDevices(before);
+    PROBE_EXPECT_MSG(kept.microphone == chosen.microphone && kept.speaker == chosen.speaker &&
+                     kept.camera == chosen.camera, "what was set is not what is read back");
+    return Working("the microphone, speaker and camera chosen are kept; no call was running to move");
+}
+
+ULTRARTC_PROBE("Lifecycle", UltraRtc_GetPreferredDevices) {
+    const UltraRtcDevices before = UltraRtc_GetPreferredDevices();
+    UltraRtcDevices chosen = before;
+    chosen.speaker = "out:probe-speaker-2";
+    UltraRtc_SetPreferredDevices(chosen);
+    const bool read = UltraRtc_GetPreferredDevices().speaker == "out:probe-speaker-2" &&
+                      UltraRtc_GetPreferredDevices().microphone == before.microphone;
+    UltraRtc_SetPreferredDevices(before);
+    PROBE_EXPECT_MSG(read, "a changed speaker was not read back, or the microphone changed with it");
+    PROBE_EXPECT(UltraRtc_GetPreferredDevices().speaker == before.speaker);
+    return Working("answers the last choice set (\"\" = the system's default)");
 }
 
 ULTRARTC_PROBE("Lifecycle", UltraRtc_IsAvailable) {

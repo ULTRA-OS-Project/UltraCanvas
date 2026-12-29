@@ -817,6 +817,9 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasHostedApps.cpp
         # Choosing an area of the screen over a frozen capture (UltraSnip, ChatCube)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasScreenAreaPicker.cpp
+        # A screen drawn as a monitor, a laptop or a tablet, and its name
+        # (the choices of a screen in UOS-Settings, UltraSnip and ChatCube)
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasScreenPicture.cpp
         # A slippy map from OpenStreetMap's tiles: the element, a map drawn
         # into any rectangle, a map picture (ChatCube's locations)
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasMapView.cpp
@@ -895,6 +898,8 @@ set(ULTRACANVAS_CORE_SOURCES
         # Pictures a view keeps drawing (album, slideshow) follow a file
         # saved over: checked on a worker, never on the paint path.
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasImageFileWatch.cpp
+        # ... and are decoded there too, for a view that scrolls (album).
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasPictureDecodeQueue.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasModalDialog.cpp
         # The page an application shows with nothing open: title, hint, the
         # entries opened last, the open action, the app's own new-thing fields.
@@ -1251,6 +1256,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasTreeMapElement.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasFlowChartPalette.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasGaugeDiagramElement.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasGaugeClockDesigns.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasCompositorDiagram.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasRequirementModel.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Diagrams/UltraCanvasRequirementDiagram.cpp
@@ -1657,9 +1663,10 @@ set(UC_WIDGET_Album_PLUGIN
     ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/Widgets/UltraCanvasAlbumPlugin.cpp)
 set(UC_WIDGET_Album_HEADER   "UltraCanvasAlbum.h")
 set(UC_WIDGET_Album_REGISTER "RegisterAlbumElement")
-set(UC_WIDGET_Album_ANCHOR_INCLUDES "UltraCanvasImageFileWatch.h" "UltraCanvasImageAnimation.h" "UltraCanvasVideoHoverPreview.h" "UltraCanvasVideoThumbnail.h" "UltraCanvasMenu.h")
+set(UC_WIDGET_Album_ANCHOR_INCLUDES "UltraCanvasImageFileWatch.h" "UltraCanvasPictureDecodeQueue.h" "UltraCanvasImageAnimation.h" "UltraCanvasVideoHoverPreview.h" "UltraCanvasVideoThumbnail.h" "UltraCanvasMenu.h")
 set(UC_WIDGET_Album_ANCHORS
     "&UltraCanvasImageFileWatch::SetDrawnImages"
+    "&UltraCanvasPictureDecodeQueue::Find"
     "&UCImageAnimationController::GetCurrentFramePixmap"
     "&UltraCanvasVideoHoverPreview::Begin"
     "&CaptureVideoThumbnailPixmap"
@@ -3655,7 +3662,7 @@ target_include_directories(UltraCanvasBase32 PUBLIC
 target_compile_features(UltraCanvasBase32 PUBLIC cxx_std_20)
 set_target_properties(UltraCanvasBase32 PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# Cryptographic services (Masterfile_modules.md §8). Deliberately free of any
+# Cryptographic services (Masterfile_modules.md §7). Deliberately free of any
 # UI dependency so headless consumers — UltraVault, UltraDatabase, tools — can
 # link it without pulling in the widget layer.
 # The archive is uc-crypt; UltraCrypt is its home (see "MODULE HOMES").
@@ -4732,7 +4739,7 @@ if(TARGET UltraCrypt)
 endif()
 
 # ===== BUILD ULTRAMESSAGE LIBRARY (Phase 1: channel + journal) =====
-# The per-user message channel (Masterfile_modules.md §13): broker, local
+# The per-user message channel (Masterfile_modules.md §12): broker, local
 # socket / named pipe transport, subscriptions, recorded delivery, request /
 # reply and the journal on UltraDatabase. UI-free like UltraDatabase and
 # UltraVault, so tools and the test suite link it headless; an UltraCanvas

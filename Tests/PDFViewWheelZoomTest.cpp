@@ -21,9 +21,11 @@
 //  - The viewer's info bar is dark in either theme, so its text stays light:
 //    left following a light theme, the label took the theme's dark ink. The
 //    zoom is a label of its own (MV_InfoZoom) that does not shrink, so a
-//    narrow pane no longer cuts it off the end of the info text.
+//    narrow pane no longer cuts it off the end of the info text. The Details
+//    panel's text and the note view stay dark the same way.
 //
 // Runs headless: nothing is drawn, so the zoom read back is the pending one.
+// Version: 1.2.0 - OnWheelTravel, and a touch surface's third
 // Version: 1.1.0 - the measured travel (UCEvent::wheelNotches); the info bar's look and zoom label
 // Version: 1.0.0
 // Last Modified: 2026-12-12
@@ -33,6 +35,7 @@
 #include "UltraCanvasMediaViewer.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasTextArea.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasPathUtf8.h"
 #ifdef ULTRACANVAS_PLUGIN_PDF
@@ -203,6 +206,26 @@ void TestPDFViewWheel(const std::string& pdf) {
     view.OnEvent(Wheel(3, After(t4, 2000), false, false, 3.0f));
     Check(Near(view.GetPendingZoom(), std::pow(1.1, 3), 0.01), "three notches in one event: three steps");
 
+    // The application hands a measured event to OnWheelTravel (the view
+    // takes travel): the zoom as it comes, a third of it from a touch
+    // surface whose notches the platform counts for scrolling (Wayland).
+    view.SetZoom(1.0f);
+    Check(view.OnWheelTravel(Wheel(1, After(t4, 3000), false, false, 0.5f)), "OnWheelTravel takes the travel");
+    Check(Near(view.GetPendingZoom(), std::sqrt(1.1), 0.01), "half a notch of travel: half a step");
+    view.SetZoom(1.0f);
+    UCEvent fingers = Wheel(1, After(t4, 3100), false, false, 0.9f);
+    fingers.wheelTouchpad = true;
+    view.OnWheelTravel(fingers);
+    Check(Near(view.GetPendingZoom(), std::pow(1.1, 0.3), 0.01),
+          "nine tenths of a notch from a touch surface: three tenths of a step");
+    // Shift scrolls where the plain wheel zooms: by whole steps, so the
+    // travel in between changes nothing - and never the zoom.
+    view.SetZoom(1.0f);
+    for (int i = 0; i < 9; ++i)
+        Check(view.OnWheelTravel(Wheel(-1, After(t4, 4000 + i * 8), false, true, -0.1f)),
+              "Shift + a tenth of a notch: taken");
+    Check(Near(view.GetPendingZoom(), 1.0, 0.001), "... and the zoom is where it was");
+
     // Steps between two frames add up - nothing is drawn here at all.
     view.SetZoom(1.0f);
     view.ZoomIn();
@@ -269,6 +292,18 @@ void TestInfoBarLook(const std::string& file) {
             // The theme comes round again (a host change, the settings).
             viewer->OnThemeChanged(UltraCanvasTheme::Light());
             Check(readable(info) && readable(zoom), "they still read after a theme change");
+
+            // The Details panel's text and the note view are dark like the
+            // frame around them: following the light theme, they came back
+            // as a white page.
+            for (const char* id : {"MV_Details_Text", "MV_Note"}) {
+                auto* text = dynamic_cast<UltraCanvasTextArea*>(viewer->FindChildById(id));
+                Check(text != nullptr, std::string(id) + " is there");
+                if (!text) continue;
+                Check(!text->GetFollowTheme(), std::string(id) + " does not follow the application's theme");
+                Check(UltraCanvasTheme::Contrast(text->GetBackgroundColor(), Colors::White) >= 7.0,
+                      std::string(id) + " is dark after the light theme came round");
+            }
 
             Check(info->GetText().find('%') == std::string::npos,
                   "the info text carries no zoom of its own (\"" + info->GetText() + "\")");

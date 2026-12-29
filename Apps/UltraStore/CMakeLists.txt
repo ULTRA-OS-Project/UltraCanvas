@@ -84,6 +84,7 @@ add_library(UltraStoreCore STATIC
     core/StoreSettings.cpp
     core/Purchase.cpp
     core/Report.cpp
+    core/Parcels.cpp
     core/Account.cpp
     core/Promote.cpp
 )
@@ -107,6 +108,7 @@ message(STATUS "  [✓] UltraStore core - ENABLED")
 add_executable(UltraStore
     ui/main.cpp
     ui/StoreWindow.cpp
+    ui/StoreParcels.cpp
     ui/StoreJobs.cpp
     ui/StoreSettingsPage.cpp
     ui/StoreAccountPage.cpp

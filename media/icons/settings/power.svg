@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UOS-Settings, page tree: Power, a charging battery. A white glyph on a coloured tile, for either look. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4cc764"/><stop offset="1" stop-color="#1f9440"/></linearGradient></defs>
+  <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#g)"/>
+  <rect x="4.4" y="8" width="13.2" height="8" rx="1.9" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M19.9 10.7v2.6" fill="none" stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><path fill="#ffffff" d="M11.9 9.1l-3.3 3.5h2.2l-.9 2.5 3.4-3.6h-2.3z"/>
+</svg>

@@ -1,7 +1,8 @@
 // Apps/UltraPaint/UltraPaintAdjustPanel.cpp
 // UltraPaint's Adjust panel. See UltraPaintAdjustPanel.h.
+// Version: 1.1.1 - the sliders are reached by Tab; dragging one leaves the keys with the canvas
 // Version: 1.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraPaintAdjustPanel.h"
@@ -374,6 +375,7 @@ void UltraPaintAdjustPanel::AddSliderRow(UltraCanvasContainer& body, const std::
 
     auto slider = CreateHorizontalSlider(rowId + "-slider", 0, 0, 100, kSliderH, p.minValue, p.maxValue);
     slider->SetStep(p.step);
+    slider->SetFocusOnClick(false);   // the canvas keeps the keys
     slider->SetValue(p.value);
     slider->SetValueDisplay(SliderValueDisplay::NoDisplay);
     slider->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
@@ -547,6 +549,7 @@ void UltraPaintAdjustPanel::BuildColourToAlpha(Section& section) {
         const float start = static_cast<float>(stack.colourToAlpha.*(a.field));
         auto slider = CreateHorizontalSlider(rowId + "-slider", 0, 0, 100, kSliderH, 0.0f, a.maxValue);
         slider->SetStep(1.0f);
+        slider->SetFocusOnClick(false);
         slider->SetValue(start);
         slider->SetValueDisplay(SliderValueDisplay::NoDisplay);
         slider->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);

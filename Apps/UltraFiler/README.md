@@ -107,7 +107,10 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   and like the centered **Scan sub folder** button the folder display shows
   when nothing in the folder matches — scans the current folder and everything
   under it for names containing the text (case-insensitive, up to 20 000
-  matches).
+  matches). What was typed comes before the button: its words are shown only
+  while they and the whole text fit the field, and turn into an icon where
+  they do not - in a narrow window, with a long text, or in a language with
+  longer words.
   The scan runs on a worker thread and its matches appear **while it walks**,
   in batches, so the window stays usable and results can be opened before it
   finishes; the status bar counts matches and scanned folders as they come in.
@@ -422,7 +425,9 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
     reply, or a cloud service's HTTP status), the likely cause, the last
     steps and the diagnostics chain; its *Message log* tab lists every step
     of every connection the way an FTP client does
-    (`12:03:04  Response: 227 Entering Passive Mode (...)`). *Copy* takes
+    (`12:03:04  Response: 227 Entering Passive Mode (...)`). Both are in
+    the user's language; what a server or service sent, the commands and
+    libcurl's words stay as they came. *Copy* takes
     the tab on show for a mail to whoever runs the server; passwords never
     appear (`PASS ********`). A folder that could not be listed keeps its
     error on the status line. The log is in memory only (the last 200
@@ -583,8 +588,8 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   a picture, a drawing: the **mouse wheel** over it zooms about the pointer,
   and so does **Ctrl+wheel**; over a PDF, **Shift+wheel** scrolls the page
   and turns pages at its edges. A touchpad's two-finger scroll zooms by
-  how far the fingers moved on Windows and macOS, and elsewhere in steps
-  down to a third the size of a wheel notch's. The zoom reached stands at
+  how far the fingers moved on Windows, macOS, Wayland and the web, and on
+  X11 in steps down to a third the size of a wheel notch's. The zoom reached stands at
   the right of the bar under the preview, beside Details. From the keyboard, **Ctrl++**
   and **Ctrl+-** step in and out and **Ctrl+0** goes back to the fit (Cmd on
   a Mac), wherever the focus is - it stays in the file display after the
@@ -715,7 +720,9 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   order mark, so Excel opens non-ASCII names correctly. The semicolon is
   what a spreadsheet set up for a decimal comma expects (German Excel opens
   the file with a double-click); one set up for `,` asks for the separator
-  in its import dialog.
+  in its import dialog. All of these texts are in the user's language - the
+  column names, *Type*'s words, the counts, the proposed file names - while
+  the dates keep the form shown here in every language.
 - **Extras > Open prompt** (in the file context menu's Extras submenu):
   starts the operating system's command line program
   in the folder of the active tab, detached from UltraFiler (closing the file

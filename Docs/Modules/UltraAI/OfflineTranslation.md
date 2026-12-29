@@ -1,10 +1,11 @@
 # Offline translation: the `marian` provider
 
-**Status (2026-12-26): used by ChatCube, off by default.** It translates between
+**Status (2026-12-27): used by ChatCube and the demo app, off by default.** It translates between
 German, English, French, Portuguese, Russian and Spanish on the device, with
 small models made for nothing but translation: no chat model, no server, no
 account, and no text leaves the device. In ChatCube it is *Translate* in a
-message's menu, once turned on in *Settings > Handling > Translation*.
+message's menu, once turned on in *Settings > Handling > Translation*. In the
+demo app it is a page to try it on, *Tools > Translation*.
 [What it does well and what not](#what-it-does-well-and-what-not) says how
 good it is.
 
@@ -17,9 +18,11 @@ chat, answer or follow instructions.
 
 - [Trying it](#trying-it)
 - [Only on request](#only-on-request)
+  - [Fetching a language](#fetching-a-language)
 - [Which language a message is in](#which-language-a-message-is-in)
 - [Using it from code](#using-it-from-code)
 - [The models](#the-models)
+  - [ULTRA OS's own copy](#ultra-oss-own-copy)
 - [Speed and size](#speed-and-size)
 - [What it does well and what not](#what-it-does-well-and-what-not)
 - [Clock times](#clock-times)
@@ -64,6 +67,12 @@ ChatCube does it this way: *Settings > Handling > Translation* has the switch,
 off at first, and the languages with their sizes, each with Download or
 Remove; *Translate* in a message's menu asks before it downloads one. The
 translation stands under the message, never in its place.
+
+The demo app's page *Tools > Translation*
+(`Apps/DemoApp/UltraCanvasTranslationExamples.cpp`) is the short version to
+start from: a text on the left, its translation on the right while you type,
+and a Download button where a language is missing. The browser build has no
+such page.
 
 ### Fetching a language
 

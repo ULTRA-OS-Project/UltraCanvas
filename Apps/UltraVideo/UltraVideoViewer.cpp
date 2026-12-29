@@ -1,5 +1,6 @@
 // Apps/UltraVideo/UltraVideoViewer.cpp
 // The viewer (UltraVideoViewer.h).
+// Version: 0.2.6 - the volume slider is reached by Tab; dragging it leaves the keys with the timeline
 // Version: 0.2.5 - the length label follows the theme
 // Version: 0.2.4 - the transport buttons follow the theme
 // Version: 0.2.3 - a percent zoom is of the project's pixels on the surface and in the player alike; the sliders follow the theme
@@ -7,7 +8,7 @@
 // Version: 0.2.1 - SetFit places the picture in the surface and the player alike
 // Version: 0.2.0 - the transport bar and the fit dropdown follow the theme; DraftPlay reports a refusal
 // Version: 0.1.0
-// Last Modified: 2026-10-11
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #include "UltraVideoViewer.h"
 
@@ -220,6 +221,7 @@ std::shared_ptr<UltraCanvasContainer> Viewer::Build(const Palette& p) {
     volume->SetRange(0.0f, 1.0f);
     volume->SetValue(1.0f);
     volume->SetValueDisplay(SliderValueDisplay::NoDisplay);
+    volume->SetFocusOnClick(false);        // the arrow keys go on stepping the playhead
     SliderVisualStyle volumeStyle = volume->GetStyle();
     volumeStyle.trackHeight = 4.0f;
     volumeStyle.handleSize = 12.0f;

@@ -1,11 +1,12 @@
 // UltraCloud/providers/UltraCloudOneDrive.cpp
+// Version: 0.7.1 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.7.0 - GetUsage
 // Version: 0.6.0 - a transfer keeps the file's dates: fileSystemInfo sent with an
 //                  upload, read back after a download
 // Version: 0.5.0 - a download is written to disk as it arrives (DownloadToFile),
 //                  an upload sent from the file as it goes (bodyFilePath)
 // Version: 0.4.0 - each further page of a listing is logged
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudOneDrive.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -70,7 +71,7 @@ Result OneDriveProvider::Verify(const Account&, const Credentials& credentials) 
     req.url = std::string(kGraph) + "/me/drive";
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    return FromHttp(net, resp, "sign in to OneDrive");
+    return FromHttp(net, resp, TrBoth("sign in to {0}", "OneDrive"));
 }
 
 Result OneDriveProvider::AccountInfo(const Account&, const Credentials& credentials,
@@ -79,7 +80,7 @@ Result OneDriveProvider::AccountInfo(const Account&, const Credentials& credenti
     req.url = std::string(kGraph) + "/me";
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    Result r = FromHttp(net, resp, "read OneDrive account");
+    Result r = FromHttp(net, resp, TrBoth("read the {0} account", "OneDrive"));
     if (!r) return r;
     JSONValue v = ParseJson(BodyText(resp));
     username = v["userPrincipalName"].GetString(v["mail"].GetString());
@@ -94,7 +95,7 @@ Result OneDriveProvider::GetUsage(const Account&, const Credentials& credentials
     req.url = std::string(kGraph) + "/me/drive" + Query({{"$select", "quota"}});
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    Result r = FromHttp(net, resp, "read the storage used");
+    Result r = FromHttp(net, resp, TrBoth("read the storage used"));
     if (!r) return r;
     const JSONValue v = ParseJson(BodyText(resp));
     const JSONValue& quota = v["quota"];
@@ -102,7 +103,8 @@ Result OneDriveProvider::GetUsage(const Account&, const Credentials& credentials
     const int64_t total = quota["total"].GetInteger(0);
     if (total > 0) out.limitBytes = total;
     if (out.usedBytes < 0)
-        return Result::Error(ResultCode::Unsupported, "OneDrive does not say how much is used");
+        return Result::Error(ResultCode::Unsupported,
+                             TrBoth("{0} does not say how much is used", "OneDrive"));
     return Result::Ok();
 }
 
@@ -118,7 +120,7 @@ Result OneDriveProvider::List(const Account&, const Credentials& credentials,
         req.url = url;
         UltraNetResponse resp;
         UltraNetResult net = Send(credentials, req, resp);
-        Result r = FromHttp(net, resp, "list " + path);
+        Result r = FromHttp(net, resp, TrBoth("list {0}", path));
         if (!r) return r;
         JSONValue v = ParseJson(BodyText(resp));
         const JSONValue& items = v["value"];
@@ -150,7 +152,7 @@ Result OneDriveProvider::MakeDirectory(const Account&, const Credentials& creden
     req.body = Bytes(ToJson(body));
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    Result r = FromHttp(net, resp, "create folder " + path);
+    Result r = FromHttp(net, resp, TrBoth("create folder {0}", path));
     if (!r && resp.statusCode == 409) return Result::Ok();   // already there
     return r;
 }
@@ -172,8 +174,8 @@ JSONValue FileSystemInfoFor(const std::string& localPath) {
 Result OneDriveProvider::Upload(const Account&, const Credentials& credentials,
                                 const std::string& localPath, const std::string& remotePath) {
     const int64_t total = FileSize(localPath);
-    if (total < 0) return Result::Error(ResultCode::IoError, "cannot read " + localPath);
-    const std::string what = "upload " + remotePath;
+    if (total < 0) return Result::Error(ResultCode::IoError, TrBoth("cannot read {0}", localPath));
+    const LocalisedText what = TrBoth("upload {0}", remotePath);
 
     // The bytes are read from the file as they are sent, here and in the
     // chunks below.
@@ -223,7 +225,10 @@ Result OneDriveProvider::Upload(const Account&, const Credentials& credentials,
     Result r = FromHttp(net, openResp, what);
     if (!r) return r;
     const std::string uploadUrl = ParseJson(BodyText(openResp))["uploadUrl"].GetString();
-    if (uploadUrl.empty()) return Result::Error(ResultCode::Server, what + ": no upload session");
+    if (uploadUrl.empty())
+        return Result::Error(ResultCode::Server,
+                             Failed(what,
+                                    LocalisedText("no upload session", Tr("the service opened no upload"))));
 
     for (int64_t offset = 0; offset < total; offset += chunkSize_) {
         const int64_t length = std::min(chunkSize_, total - offset);
@@ -249,7 +254,7 @@ Result OneDriveProvider::Download(const Account&, const Credentials& credentials
     UltraNetHttpRequest req;
     req.url = OneDriveItemUrl(remotePath, "content");   // 302 to the bytes; followed
     // Written to disk as it arrives, not held in memory first.
-    Result r = DownloadToFile(credentials, std::move(req), localPath, "download " + remotePath);
+    Result r = DownloadToFile(credentials, std::move(req), localPath, TrBoth("download {0}", remotePath));
     // The copy keeps the file's dates, asked of the item. Best effort: a
     // refusal here leaves the file downloaded, dated now.
     if (r) {
@@ -283,12 +288,13 @@ Result OneDriveProvider::CreateShareLink(const Account&, const Credentials& cred
     req.body = Bytes(ToJson(body));
     UltraNetResponse resp;
     UltraNetResult net = Send(credentials, req, resp);
-    Result r = FromHttp(net, resp, "share " + remotePath);
+    Result r = FromHttp(net, resp, TrBoth("share {0}", remotePath));
     if (!r) return r;
     JSONValue v = ParseJson(BodyText(resp));
     const std::string url = v["link"]["webUrl"].GetString();
     if (url.empty())
-        return Result::Error(ResultCode::Server, "share " + remotePath + ": no link in the answer");
+        return Result::Error(ResultCode::Server,
+                             Failed(TrBoth("share {0}", remotePath), TrBoth("no link in the answer")));
     out = ShareLink{};
     out.url = url;
     out.id = v["id"].GetString();

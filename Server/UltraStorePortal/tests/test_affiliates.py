@@ -9,13 +9,21 @@ import datetime as dt
 import hashlib
 import io
 import re
+import runpy
 from decimal import Decimal
+from unittest import mock
+from urllib.error import URLError
+from urllib.parse import parse_qs, urlsplit
 
+from django.core.cache import cache
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
+from django.db.models import Sum
 from django.test import override_settings
 from django.utils import timezone
 
 from ultrastore_portal import qr
+from ultrastore_portal import settings as portal_settings
 from ultrastore_portal.accounts import closure
 from ultrastore_portal.accounts.models import User
 from ultrastore_portal.affiliates import documents, services, stats, texts
@@ -33,6 +41,12 @@ from .test_portal import PASSWORD
 
 D = Decimal
 BORN = dt.date(1990, 5, 17)
+BUDGETSMS = {"BUDGETSMS_USERNAME": "ultraosdev", "BUDGETSMS_USERID": "123456", "BUDGETSMS_HANDLE": "s3cret"}
+
+
+def budgetsms_answers(answer):
+    """BudgetSMS stands in: an HTTP 200 with this text, or an exception raised."""
+    return mock.patch("urllib.request.urlopen", side_effect=[answer if isinstance(answer, Exception) else io.BytesIO(answer)])
 
 
 # The cases below run with nothing held back and a payout from one cent, so
@@ -433,6 +447,53 @@ class IdentityTests(AffiliateCase):
         with self.assertRaises(services.AffiliateError):                          # not proven, and the operator did not confirm it
             services.activate(ben, self.operator, id_name="Ben", id_birth_date=BORN, id_document="passport", id_country="DE", id_expires=None)
 
+    def test_the_code_goes_through_budgetsms(self):
+        ben = self.affiliate("ben", active=False)
+        with override_settings(**BUDGETSMS), budgetsms_answers(b"OK 25487134\n") as asked, self.assertLogs(texts.log, "INFO") as logged:
+            services.send_phone_code(ben)
+        self.assertEqual(texts.outbox, [])
+        url = urlsplit(asked.call_args.args[0])
+        self.assertEqual((url.scheme, url.netloc, url.path), ("https", "api.budgetsms.net", "/sendsms/"))
+        sent = {name: value for name, (value,) in parse_qs(url.query).items()}
+        code = sent["msg"].split()[0]
+        self.assertEqual(sent, {"username": "ultraosdev", "userid": "123456", "handle": "s3cret", "from": "UltraStore",
+                                "to": "491701234567", "msg": sent["msg"]})        # the number without its plus
+        self.assertIn("25487134", logged.output[0])                               # what BudgetSMS asks for when a text did not arrive
+        self.assertNotIn("1701234567", logged.output[0])
+        self.assertTrue(services.confirm_phone(ben, code))
+
+    def test_the_budgetsms_account_is_whole_and_its_sender_one_it_takes(self):
+        def settings_with(**environment):
+            with mock.patch.dict("os.environ", {f"ULTRASTORE_PORTAL_{name}": value for name, value in environment.items()}):
+                return runpy.run_path(portal_settings.__file__)
+        self.assertEqual(settings_with(**BUDGETSMS, BUDGETSMS_FROM="")["BUDGETSMS_FROM"], "UltraStore")
+        self.assertEqual(settings_with(**BUDGETSMS, BUDGETSMS_FROM="ULTRAOS")["BUDGETSMS_FROM"], "ULTRAOS")
+        for missing in BUDGETSMS:
+            with self.subTest(missing=missing), self.assertRaisesMessage(ImproperlyConfigured, "all three, or none"):
+                settings_with(**{**BUDGETSMS, missing: ""})
+        for sender in ("TwelveLetter", "Ultra Store", "1" * 17):
+            with self.subTest(sender=sender), self.assertRaisesMessage(ImproperlyConfigured, "BUDGETSMS_FROM"):
+                settings_with(**BUDGETSMS, BUDGETSMS_FROM=sender)
+
+    def test_a_text_budgetsms_did_not_take_is_not_on_its_way(self):
+        ben = self.affiliate("ben", active=False)
+        self.sign_in("ben@example.org")
+        for answer, why in ((b"ERR 1001", "not enough credit"), (b"ERR 2010", "2010"), (b"<html>maintenance</html>", "neither OK nor ERR"),
+                            (b"", "neither OK nor ERR"), (URLError("connection refused"), "connection refused")):
+            cache.clear()                                                         # three texts an hour
+            with self.subTest(answer=answer), override_settings(**BUDGETSMS), budgetsms_answers(answer), \
+                    self.assertLogs(texts.log, "WARNING") as logged:
+                self.client.post("/affiliate/phone/")
+            page = self.client.get("/affiliate/")
+            self.assertContains(page, "The text could not be sent.")
+            self.assertNotContains(page, "A code is on its way")
+            self.assertIn(why, logged.output[0])
+            for private in ("1701234567", "s3cret", "is your code"):
+                self.assertNotIn(private, logged.output[0])
+                self.assertNotContains(page, "s3cret")
+            ben.refresh_from_db()
+            self.assertEqual(ben.phone_code_hash, "")                             # no code to guess at
+
     def test_the_pages_of_becoming_an_affiliate(self):
         User.objects.create_user("carl@example.org", PASSWORD, email_verified=True)
         self.sign_in("carl@example.org")
@@ -562,11 +623,12 @@ class AccountTests(AffiliateCase):
         closure.reactivate(User.objects.get(pk=self.anna.user_id))
         self.anna.refresh_from_db()
         self.assertEqual(self.anna.state, "active")
+        AffiliateProfile.objects.filter(pk=self.anna.pk).update(skrill_email="anna@example.org")
         closure.request_deletion(self.anna.user)
         closure.erase(User.objects.get(pk=self.anna.user_id))
         self.anna.refresh_from_db()
         rita.refresh_from_db()
-        self.assertEqual((self.anna.state, self.anna.handle, self.anna.phone, self.anna.id_name, self.anna.payout_details, rita.superaffiliate),
+        self.assertEqual((self.anna.state, self.anna.handle, self.anna.phone, self.anna.id_name, self.anna.payout_details + self.anna.skrill_email, rita.superaffiliate),
                          ("closed", f"erased.{self.anna.pk}", "", "", "", None))
         # The name is free again, and the person is nobody the store knows.
         self.assertIsNotNone(self.affiliate("anna"))
@@ -1420,3 +1482,211 @@ class RestOfPhaseThreeTests(AffiliateCase):
         self.assertEqual((line.affiliate, line.basis, line.label, line.amount), (self.anna, "product_link", "poster", D("1.00")))
         shop = self.client.post("/v1/affiliates/click", {"handle": "anna"}, content_type="application/json").json()
         self.assertEqual((shop["app"], Click.objects.filter(app__isnull=True).count()), ("", 1))
+
+
+class OwnProductsTests(BindingCase):
+    """The project's own products: 30 % for the software, 10 % for the
+    hardware, on every sale - the base from the store's fee, the rest from
+    the project's own proceeds."""
+
+    def setUp(self):
+        super().setUp()
+        override = override_settings(AFFILIATE_OWN_PUBLISHERS=[self.publisher.slug])
+        override.enable()
+        self.addCleanup(override.disable)
+
+    def goods(self, app_id: str = "org.acme.laptop", *, publisher=None, price: str = "1000.00", delivery: str = "0"):
+        from ultrastore_portal.shops.models import Product
+        from ultrastore_portal.store.models import App
+
+        app = App.objects.create(app_id=app_id, publisher=publisher or self.publisher, kind="goods", name="Laptop", summary="A laptop", description="A laptop.",
+                                 pricing_model="one-time", price=D(price), currency="EUR", visibility="listed")
+        Product.objects.create(app=app, shop="market", genre="computers", stock=5, delivery_price=D(delivery), published_at=timezone.now())
+        return app
+
+    def parts(self, payment: Payment) -> tuple:
+        line = Commission.objects.filter(payment=payment).exclude(basis="super").get()
+        return line.basis, line.net, line.base_percent, line.boost_percent, line.operator_part, line.merchant_part, line.amount
+
+    def test_software_earns_thirty_percent_and_the_rest_of_it_is_the_projects_own(self):
+        self.assertEqual(services.percent_for(self.other), (D("5"), D("25")))
+        payment = self.purchase(None, self.other, ref=self.anna)   # 10.00
+        self.assertEqual(self.parts(payment), ("product_link", D("10.00"), D("5"), D("25"), D("0.50"), D("2.50"), D("3.00")))
+        self.assertEqual((payment.store_fee, payment.boost_amount, payment.publisher_share), (D("1.50"), D("2.50"), D("6.00")))
+
+    def test_hardware_earns_ten_percent(self):
+        laptop = self.goods()
+        self.assertEqual(services.percent_for(laptop), (D("5"), D("5")))
+        self.assertEqual(self.parts(self.purchase(None, laptop, ref=self.anna))[-1], D("100.00"))
+
+    def test_other_products_earn_the_base(self):
+        bolt = self.make_publisher("bolt@example.org", "bolt")
+        chair = self.goods("org.bolt.chair", publisher=bolt)
+        self.assertEqual(services.percent_for(chair), (D("5"), D("0")))
+        self.assertEqual(self.parts(self.purchase(None, chair, ref=self.anna))[-1], D("50.00"))
+
+    def test_a_bound_customers_purchase_earns_the_same_rate(self):
+        payment = self.purchase(self.carl, self.other, via=self.anna)
+        self.assertEqual(self.parts(payment)[0], "bound_customer")
+        self.assertEqual(self.parts(payment)[-1], D("3.00"))
+
+    def test_a_boost_that_comes_to_more_counts_and_one_that_comes_to_less_does_not(self):
+        self.boost("10", app=self.other)
+        self.assertEqual(services.percent_for(self.other), (D("5"), D("25")))
+        self.boost("40", app=self.other)
+        self.assertEqual(services.percent_for(self.other), (D("5"), D("40")))
+
+    def test_the_delivery_earns_nothing(self):
+        laptop = self.goods(price="100.00", delivery="20.00")
+        self.client.get(f"/r/anna/{laptop.app_id}/")
+        self.client.post("/basket/add/", {"product": laptop.app_id, "quantity": 2})
+        self.client.post("/basket/checkout/", {"email": "buyer@example.org", "name": "Buyer", "street": "Way 1", "postcode": "10115", "city": "Berlin", "country": "DE"})
+        order = Order.objects.get(app=laptop)
+        self.assertEqual((order.amount, order.delivery_charge), (D("220.00"), D("20.00")))
+        self.client.post(f"/pay/{order.checkout.public_id}/test/", {"outcome": "paid"})
+        payment = Payment.objects.get(order=order, kind="sale")
+        self.assertEqual(self.parts(payment), ("product_link", D("200.00"), D("5"), D("5"), D("10.00"), D("10.00"), D("20.00")))
+
+    def test_a_basket_credits_each_line_to_its_own_link(self):
+        laptop, screen = self.goods(price="100.00"), self.goods("org.acme.screen", price="50.00")
+        self.client.get(f"/r/anna/{laptop.app_id}/")
+        self.client.get(f"/r/bert/{screen.app_id}/")
+        for app in (laptop, screen):
+            self.client.post("/basket/add/", {"product": app.app_id, "quantity": 1})
+        self.client.post("/basket/checkout/", {"email": "buyer@example.org", "name": "Buyer", "street": "Way 1", "postcode": "10115", "city": "Berlin", "country": "DE"})
+        checkout = Order.objects.get(app=laptop).checkout
+        self.client.post(f"/pay/{checkout.public_id}/test/", {"outcome": "paid"})
+        self.assertEqual(sorted(Commission.objects.values_list("affiliate__handle", "amount")), [("anna", D("10.00")), ("bert", D("5.00"))])
+
+    # ----- the days of hardware count from its delivery
+
+    def laptop_bought(self, days_ago: int = 0):
+        """Bought in the basket through anna's link: the order's delivery and
+        anna's commission."""
+        laptop = self.goods()
+        self.client.get(f"/r/anna/{laptop.app_id}/")
+        self.client.post("/basket/add/", {"product": laptop.app_id, "quantity": 1})
+        self.client.post("/basket/checkout/", {"email": "buyer@example.org", "name": "Buyer", "street": "Way 1", "postcode": "10115", "city": "Berlin", "country": "DE"})
+        order = Order.objects.get(app=laptop)
+        self.client.post(f"/pay/{order.checkout.public_id}/test/", {"outcome": "paid"})
+        line = Commission.objects.get(order=order, affiliate=self.anna)
+        if days_ago:
+            Payment.objects.filter(order=order).update(at=timezone.now() - dt.timedelta(days=days_ago))
+        return order.delivery, line
+
+    def console(self, delivery, action: str, **data):
+        self.sign_in("dev@example.org")
+        return self.client.post(f"/console/deliveries/{delivery.pk}/{action}/", data, follow=True)
+
+    def waits(self, line) -> tuple:
+        """In days from today until the line may be approved - None while
+        that is not known - and whether it waits for the delivery."""
+        line = Commission.objects.get(pk=line.pk)
+        return (line.approve_after - timezone.localdate()).days if line.approve_after else None, line.awaits_delivery
+
+    def test_hardware_that_comes_late_is_approved_thirty_days_after_it_came(self):
+        delivery, line = self.laptop_bought(days_ago=25)
+        self.assertEqual(self.waits(line), (None, True))                           # not sent yet: the days have not begun
+        self.console(delivery, "ship", carrier="DHL")
+        self.assertEqual(self.waits(line), (60, True))                             # 30 days to come and 30 to go back
+        self.console(delivery, "delivered")
+        self.assertEqual(self.waits(line), (30, False))
+        today = timezone.localdate()
+        self.assertEqual(services.approve_due(today + dt.timedelta(days=29)), 0)   # 54 days after the payment
+        self.assertEqual(services.approve_due(today + dt.timedelta(days=30)), 1)
+
+    def test_a_superaffiliates_share_waits_for_the_parcel_too(self):
+        self.anna.superaffiliate = self.bert
+        self.anna.save()
+        delivery, line = self.laptop_bought()
+        share = Commission.objects.get(order=delivery.order, affiliate=self.bert)
+        self.assertEqual((self.waits(line), self.waits(share)), ((None, True), (None, True)))
+        self.console(delivery, "delivered")
+        self.assertEqual((self.waits(line), self.waits(share)), ((30, False), (30, False)))
+
+    def test_a_parcel_that_is_not_marked_sent_earns_nothing_yet(self):
+        delivery, line = self.laptop_bought(days_ago=200)
+        Commission.objects.filter(pk=line.pk).update(approve_after=timezone.localdate())   # a day from before the rule
+        self.assertEqual(services.approve_due(), 0)
+        self.assertEqual(self.waits(line), (None, True))
+        self.assertEqual(services.approve_due(timezone.localdate() + dt.timedelta(days=400)), 0)
+
+    def test_a_sale_that_is_refunded_before_it_was_sent_is_settled(self):
+        delivery, line = self.laptop_bought()
+        billing.refund(delivery.order, None)
+        self.assertEqual(self.waits(line), (0, False))
+        self.assertEqual(services.approve_due(), 1)
+        self.assertEqual((services.sums(self.anna)[0]["pending"], services.sums(self.anna)[0]["balance"]), (D("0"), D("0")))
+
+    def test_a_parcel_nobody_marks_delivered_keeps_no_commission_for_ever(self):
+        delivery, line = self.laptop_bought()
+        self.console(delivery, "ship")
+        self.assertEqual(self.waits(line), (60, True))
+        today = timezone.localdate()
+        self.assertEqual(services.approve_due(today + dt.timedelta(days=59)), 0)
+        self.assertEqual(services.approve_due(today + dt.timedelta(days=60)), 1)
+        type(delivery).objects.filter(pk=delivery.pk).update(shipped_at=timezone.now() - dt.timedelta(days=30))
+        Commission.objects.filter(pk=line.pk).update(state="pending")
+        self.assertFalse(Commission.objects.get(pk=line.pk).awaits_delivery)       # by now it counts as delivered
+        Commission.objects.filter(pk=line.pk).update(state="approved")
+        self.console(delivery, "delivered")                                        # approved is approved
+        self.assertEqual(Commission.objects.get(pk=line.pk).state, "approved")
+
+    def test_a_parcel_is_sent_and_delivered_once(self):
+        delivery, line = self.laptop_bought()
+        self.console(delivery, "delivered")
+        first = type(delivery).objects.get(pk=delivery.pk).delivered_at
+        self.assertContains(self.console(delivery, "delivered"), "marked delivered already")
+        self.assertContains(self.console(delivery, "ship"), "was sent already")
+        delivery.refresh_from_db()
+        self.assertEqual((delivery.state, delivery.delivered_at), ("delivered", first))
+        self.assertEqual(self.waits(line), (30, False))
+
+    def test_a_return_that_is_asked_for_has_its_time_before_the_commission_is_approved(self):
+        delivery, line = self.laptop_bought(days_ago=20)
+        self.console(delivery, "delivered")
+        type(delivery).objects.filter(pk=delivery.pk).update(delivered_at=timezone.now() - dt.timedelta(days=13))
+        self.client.logout()
+        self.client.post(f"/orders/{delivery.order.public_id}/return/?secret={delivery.order.secret}", {"reason": "Too loud."})
+        self.assertEqual(self.waits(line), (30, False))                            # not in 17 days, when the parcel is on its way back
+        self.console(delivery, "returned")
+        self.assertEqual(Commission.objects.filter(order=delivery.order).aggregate(sum=Sum("amount"))["sum"], D("0"))
+        services.approve_due(timezone.localdate() + dt.timedelta(days=30))
+        self.assertEqual(services.sums(self.anna, timezone.localdate() + dt.timedelta(days=30))[0]["balance"], D("0"))
+
+    def test_a_line_from_before_that_counts_from_the_payment_is_reckoned_again(self):
+        delivery, line = self.laptop_bought(days_ago=30)
+        self.console(delivery, "delivered")
+        Commission.objects.filter(pk=line.pk).update(approve_after=timezone.localdate())
+        self.assertEqual(services.approve_due(), 0)
+        self.assertEqual(self.waits(line), (30, False))
+
+    def test_software_and_another_sellers_goods(self):
+        self.assertEqual(self.waits(Commission.objects.get(payment=self.purchase(None, self.other, ref=self.anna))), (30, False))
+        bolt = self.make_publisher("bolt@example.org", "bolt")
+        chair = self.goods("org.bolt.chair", publisher=bolt)
+        self.assertEqual(self.waits(Commission.objects.get(payment=self.purchase(None, chair, ref=self.anna))), (None, True))   # goods are goods, whoever sells them
+
+    def test_the_affiliate_reads_what_a_commission_waits_for(self):
+        delivery, _ = self.laptop_bought()
+        self.sign_in("anna@example.org")
+        page = self.client.get("/affiliate/")
+        self.assertContains(page, "Pending, waiting for delivery")
+        self.assertContains(page, "For hardware the 30 days count from its delivery, once the seller has sent it; if the delivery is never reported, from 30 days after the parcel was sent.")
+        self.console(delivery, "delivered")
+        self.sign_in("anna@example.org")
+        page = self.client.get("/affiliate/")
+        day = timezone.localdate() + dt.timedelta(days=30)
+        self.assertContains(page, f"Pending until {day.day} {day:%b}")
+        self.assertNotContains(page, "waiting for delivery")
+
+    def test_the_affiliates_find_the_shops_products_with_what_they_pay(self):
+        from ultrastore_portal.affiliates import links
+
+        self.goods()
+        found = {row["app"].app_id: row["total"] for row in links.products()}
+        self.assertEqual((found["org.acme.laptop"], found["org.acme.notes"]), ("10", "30"))
+        self.assertEqual(links.own_rates(), {"software": "30", "hardware": "10"})
+        with override_settings(AFFILIATE_OWN_PUBLISHERS=[]):
+            self.assertEqual(links.own_rates(), {})
+            self.assertEqual(services.percent_for(self.other), (D("5"), D("0")))

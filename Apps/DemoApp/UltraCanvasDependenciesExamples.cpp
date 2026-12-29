@@ -24,6 +24,7 @@
 // as an external executable (never linked).
 //
 // "(bundled)" = vendored in-tree, "(optional)" = built only when present.
+// Version: 5.6.3 - offline translation is the demo app's too
 // Version: 5.6.2 - AudioFX compiles KissFFT in, for its noise reduction
 // Version: 5.6.1 - AudioFX is built, on no library of its own
 // Version: 5.6.0 - checked against the build: the translation models, UltraIM, UltraRTC, UltraSite,
@@ -33,7 +34,7 @@
 // Version: 5.5.0 - the shared page look (UltraCanvasDemoPageKit): the table in a
 //                  card filling the page area, the description wraps
 // Version: 5.4.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -795,7 +796,7 @@ namespace UltraCanvas {
 
         header(Tr("Ultra AI module"));
         same(Tr("Provider API JSON"), "nlohmann/json (MIT) (bundled)");
-        same(Tr("Offline translation (ChatCube)"), "Firefox Translations models\n(MPL 2.0, downloaded when the user\nasks; the engine is in-tree)");
+        same(Tr("Offline translation"), "Firefox Translations models\n(MPL 2.0, downloaded when the user\nasks; the engine is in-tree)");
         same(Tr("Local language models"), "llama.cpp (MIT)\n(downloaded, runtime only; the\nlinked adapter is optional)");
         same(Tr("Local text to speech"), "Moonshine Voice (MIT) (optional)\nONNX Runtime (MIT)");
 

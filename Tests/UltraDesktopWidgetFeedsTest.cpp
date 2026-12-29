@@ -21,6 +21,7 @@
 // offers (or those of the country or language `text`, or with it in their address) the way a news
 // card does and names the ones that do not answer with headlines. It fails when more than one in a hundred
 // seems gone.
+// Version: 1.15.0 - the pictures of the Earth that are kept (EarthArchive) and the period an Earth card shows
 // Version: 1.14.1 - --check-sources: a feed is gone only when something proves it (IsGone); whatever else a
 //                  publisher answers the machine that asks is undecided
 // Version: 1.14.0 - the news feeds by country (NewsCountries, NewsIn), the countries themselves
@@ -41,11 +42,12 @@
 // Version: 1.2.0 - ULTRA OS News (ParseUltraNews, NewsDay), the "ultranews" card on the first board
 // Version: 1.1.0 - air quality, the system monitor
 // Version: 1.0.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopCountries.h"
 #include "UltraDesktopCurrencies.h"
+#include "UltraDesktopEarthArchive.h"
 #include "UltraDesktopNewsSources.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopSystemReading.h"
@@ -1066,6 +1068,107 @@ void TestEarth() {
           "the picture's own name in its credit");
 }
 
+// `count` moments `minutes` apart, oldest first, the newest at `last` (within a month of 28 days or more).
+std::vector<std::string> MomentsUntil(const std::string& last, int minutes, int count) {
+    std::vector<std::string> times;
+    const long long end = MomentSeconds(last);
+    for (int i = count - 1; i >= 0; --i) {
+        const long long at = end - i * 60LL * minutes;
+        const std::chrono::year_month_day day{std::chrono::floor<std::chrono::days>(std::chrono::sys_seconds{std::chrono::seconds{at}})};
+        char text[40];
+        std::snprintf(text, sizeof(text), "%04d-%02u-%02uT%02lld:%02lld:00Z", static_cast<int>(day.year()),
+                      static_cast<unsigned>(day.month()), static_cast<unsigned>(day.day()), at / 3600 % 24, at / 60 % 60);
+        times.push_back(text);
+    }
+    return times;
+}
+
+// The pictures of the Earth that are kept, for the card's slider and its movie.
+void TestEarthArchive() {
+    namespace fs = std::filesystem;
+    using Days = std::vector<std::string>;
+    std::cout << "The Earth's kept pictures\n";
+    Check(EarthFileName("2026-12-24T16:00:00Z") == "2026-12-24T160000Z.jpg" && EarthFileName("2026-12-23") == "2026-12-23.jpg",
+          "a file named by its moment, with no colon");
+    Check(EarthFileTime("2026-12-24T160000Z.jpg") == "2026-12-24T16:00:00Z" && EarthFileTime("2026-12-23.jpg") == "2026-12-23",
+          "and its moment from the name");
+    Check(EarthFileName("../../x").empty() && EarthFileTime("new.part").empty() && EarthFileTime("2026-13-23.jpg").empty() &&
+                  EarthFileTime("2026-12-24T16:00:00Z.jpg").empty() && EarthFileTime(".jpg").empty(),
+          "nothing else is a picture's name");
+
+    // Forty days of a satellite's pictures, one every half hour.
+    const std::string now = "2026-12-28T12:00:00Z";
+    const std::vector<std::string> all = MomentsUntil(now, 30, 40 * 48);
+    const std::vector<std::string> drop = EarthTimesToDrop(all, now);
+    std::vector<std::string> kept;
+    std::set_difference(all.begin(), all.end(), drop.begin(), drop.end(), std::back_inserter(kept));
+    const auto within = [&](const std::vector<std::string>& times, int from, int until) {   // days before now
+        return std::count_if(times.begin(), times.end(), [&](const std::string& time) {
+            const long long age = MomentSeconds(now) - MomentSeconds(time);
+            return age >= from * 86400LL && age < until * 86400LL;
+        });
+    };
+    Check(within(kept, 0, 7) == 7 * 48, "every picture of the last week is kept");
+    Check(std::abs(within(kept, 7, 31) - 24 * 8) <= 1 && within(kept, 31, 99) == 0,
+          "one in three hours of the month before it, and none older");
+    Check(EarthTimesToDrop(kept, now).empty(), "a second look removes nothing more");
+    std::vector<std::string> days;
+    for (int i = 1; i <= 31; ++i) days.push_back("2026-12-" + std::string(i < 10 ? "0" : "") + std::to_string(i));
+    Check(EarthTimesToDrop(days, "2027-01-05") == Days({"2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"}),
+          "a picture a day: each one, for a month");
+
+    Check(EarthTimesOf(kept, "week").size() == 7 * 48 && EarthTimesOf(kept, "day").size() == 48, "the last week, the last day");
+    const std::vector<std::string> month = EarthTimesOf(kept, "month");
+    Check(std::abs(static_cast<int>(month.size()) - 31 * 8) <= 2 && month.back() == now, "the last month, evenly, up to the newest");
+    Check(EarthTimesOf(days, "week").size() == 7 && EarthTimesOf(days, "day").size() == 7 && EarthTimesOf(days, "month").size() == 31,
+          "a picture a day: a day alone is no movie, so a week");
+    Check(EarthTimesOf({}, "week").empty() && EarthTimesOf({now}, "week") == Days({now}), "none, and one");
+    Check(EarthMovieRate(7) == 3 && EarthMovieRate(48) == 8 && Near(EarthMovieRate(336), 22.4) && EarthMovieRate(5000) == 24,
+          "a week of them plays in a quarter of a minute");
+
+    // On the disk, in a folder with a name of its own.
+    const fs::path folder = fs::temp_directory_path() / ("ultradesktop-earth-\xC3\xA4-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    const EarthArchive archive(folder);
+    Check(archive.Times("europe").empty() && archive.Read("europe", now).empty(), "nothing kept yet");
+    EarthPicture picture;
+    picture.ok = true;
+    picture.view = "europe";
+    bool stored = true;
+    for (const char* time : {"2026-12-28T11:30:00Z", "2026-12-28T12:00:00Z", "2026-11-20T12:00:00Z"}) {
+        picture.time = time;
+        picture.bytes = std::string("\xFF\xD8 ") + time;
+        stored = archive.Keep(picture) && stored;
+    }
+    picture.time = now;
+    picture.bytes = "\xFF\xD8 again";
+    stored = archive.Keep(picture) && stored;
+    Check(stored && archive.Times("europe") == Days({"2026-12-28T11:30:00Z", "2026-12-28T12:00:00Z"}),
+          "two pictures, in their order; one five weeks old is gone");
+    Check(archive.Read("europe", now) == "\xFF\xD8 again" && archive.Read("europe", "2026-12-28T11:30:00Z").size() == 23,
+          "their bytes as they came, the later of one moment");
+    Check(archive.Times("americas").empty(), "each view on its own");
+    picture.view = "../elsewhere";
+    Check(!archive.Keep(picture) && archive.Times("../elsewhere").empty(), "only the views there are");
+    picture.view = "sea";
+    picture.time = "2027-02-20";
+    Check(archive.Keep(picture) && archive.Times("europe").empty() && archive.Times("sea").size() == 1,
+          "a view no longer shown ages with the others");
+    Check(!EarthArchive(fs::path()).Keep(picture) && EarthArchive(fs::path()).Times("sea").empty(), "with no folder nothing is kept");
+    std::error_code ignored;
+    fs::remove_all(folder, ignored);
+
+    DesktopSettings settings, loaded;
+    settings.widgets.board.clear();
+    Check(settings.widgets.AddWidget("earth").period == "week", "a new card looks a week back");
+    settings.widgets.board[0].period = "month";
+    Check(loaded.FromJson(settings.ToJson()) && loaded.widgets.board.size() == 1 && loaded.widgets.board[0].period == "month",
+          "what was chosen, across a save");
+    Check(loaded.FromJson(R"({"widgets":{"board":[{"kind":"earth"},{"kind":"earth","period":"century"}]}})") &&
+                  loaded.widgets.board.size() == 2 && loaded.widgets.board[0].period == "week" &&
+                  loaded.widgets.board[1].period == "week",
+          "none in the file, or an unknown one: a week");
+}
+
 // The picture asked for as the background of a screen.
 void TestLiveEarth() {
     std::cout << "The live Earth behind the desktop\n";
@@ -1489,6 +1592,7 @@ int main(int argc, char** argv) {
     TestCommodities();
     TestCurrencies();
     TestEarth();
+    TestEarthArchive();
     TestLiveEarth();
     TestCo2();
     TestAirQuality();

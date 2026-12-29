@@ -2,6 +2,10 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.48.0 - an Earth card's period (DesktopWidget::period), and room for its slider on the first board
+// Version: 0.47.0 - ShippedWallpapers, WallpaperFile
+// Version: 0.46.0 - IsToDoBoard
+// Version: 0.45.0 - clock (ClockSettings) in place of clockStyle, taken over from an older file
 // Version: 0.44.0 - a widget kind "radio": the station, the stations listed and the volume
 // Version: 0.43.0 - a first board that fills the screen (DefaultBoard, LayOutFirstBoard, firstBoard); a
 //                  weather card's own place; the clock card's designs; news with their text at first
@@ -64,6 +68,8 @@
 #include "UltraDesktopIdleWatch.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
+#include "Plugins/Diagrams/UltraCanvasGaugeClockDesigns.h"   // the clock designs' ids
+#include "UltraCanvasConfig.h"   // GetResourcesDir
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSettingsFolder.h"   // UltraCanvasDesktopSettingsFolder
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -196,7 +202,13 @@ std::string DesktopSettings::ToJson() const {
     root.Set("liveEarthHighResolution", liveEarthHighResolution);
     root.Set("ramDiscPath", ramDiscPath);
     root.Set("filerProgram", filerProgram);
-    root.Set("clockStyle", clockStyle);
+    JSONValue clockJson = JSONValue::MakeObject();
+    clockJson.Set("design", clock.design);
+    clockJson.Set("seconds", clock.seconds);
+    clockJson.Set("hours", clock.hours);
+    clockJson.Set("date", clock.date);
+    clockJson.Set("weekday", clock.weekday);
+    root.Set("clock", std::move(clockJson));
     root.Set("theme", theme);
     root.Set("dropFilesOn", dropFilesOn);
     root.Set("batteryPercent", batteryPercent);
@@ -283,6 +295,8 @@ std::string DesktopSettings::ToJson() const {
             card.Set("symbols", std::move(symbols));
         }
         if (!w.display.empty()) card.Set("display", w.display);
+        if (w.kind == "clock") card.Set("seconds", w.seconds);
+        if (w.kind == "earth") card.Set("period", w.period);
         if (!w.base.empty()) card.Set("base", w.base);
         if (w.kind == "currencies") card.Set("amount", w.amount);
         if (w.IsPlaced()) {
@@ -437,8 +451,22 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     for (size_t i = 0; i < onBar.GetSize(); ++i) {
         loaded.SetTrayIconOnBar(onBar.At(i).GetString(), true);   // once each
     }
-    const std::string clock = root.Get("clockStyle").GetString(loaded.clockStyle);
-    if (IsClockStyle(clock)) loaded.clockStyle = clock;
+    const JSONValue& clockJson = root.Get("clock");
+    if (clockJson.IsObject()) {
+        ClockSettings& clock = loaded.clock;
+        const std::string design = clockJson.Get("design").GetString(clock.design);
+        if (ClockSettings::IsDesign(design)) clock.design = design;
+        clock.seconds = clockJson.Get("seconds").GetBoolean(clock.seconds);
+        const std::string hours = clockJson.Get("hours").GetString(clock.hours);
+        if (ClockSettings::IsHours(hours)) clock.hours = hours;
+        const std::string date = clockJson.Get("date").GetString(clock.date);
+        if (ClockSettings::IsDate(date)) clock.date = date;
+        const std::string weekday = clockJson.Get("weekday").GetString(clock.weekday);
+        if (ClockSettings::IsWeekday(weekday)) clock.weekday = weekday;
+    } else {
+        // A file from before the clock had settings of its own.
+        loaded.clock = ClockSettings::FromStyle(root.Get("clockStyle").GetString());
+    }
     const std::string theme = root.Get("theme").GetString(loaded.theme);
     if (IsTheme(theme)) loaded.theme = theme;
     const std::string drop = root.Get("dropFilesOn").GetString(loaded.dropFilesOn);
@@ -527,6 +555,9 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
                 }
                 const std::string display = card.Get("display").GetString();
                 if (WidgetSettings::IsWidgetDisplay(kind, display)) w.display = display;
+                w.seconds = card.Get("seconds").GetBoolean(true);
+                const std::string period = card.Get("period").GetString();
+                if (WidgetSettings::IsEarthPeriod(period)) w.period = period;
                 if (kind == "currencies") {
                     const std::string base = card.Get("base").GetString();
                     if (WidgetSettings::IsCurrencyCode(base)) w.base = base;
@@ -647,6 +678,27 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
     return true;
 }
 
+const std::vector<ShippedWallpaper>& DesktopSettings::ShippedWallpapers() {
+    static const std::vector<ShippedWallpaper> kWallpapers = {
+        {"ULTRA OS A", "media/images/desktop/ULTRA OS A.jpg"},
+        {"ULTRA OS H", "media/images/desktop/ULTRA OS H.jpg"},
+        {"ULTRA OS K", "media/images/desktop/ULTRA OS K.jpg"},
+    };
+    return kWallpapers;
+}
+
+std::string DesktopSettings::WallpaperFile(const std::string& wallpaper) {
+    for (const ShippedWallpaper& shipped : ShippedWallpapers()) {
+        if (wallpaper != shipped.name && !(wallpaper.empty() && &shipped == &ShippedWallpapers().front())) continue;
+        const std::filesystem::path jpeg = PathFromUtf8(GetResourcesDir() + shipped.thumbnail);
+        std::filesystem::path avif = jpeg;
+        avif.replace_extension(".avif");
+        std::error_code ec;
+        return PathToUtf8(std::filesystem::is_regular_file(avif, ec) ? avif : jpeg);
+    }
+    return wallpaper;
+}
+
 const std::vector<DesktopLayoutChoice>& DesktopSettings::Layouts() {
     // The labels stay English here; DesktopLayoutLabel translates them.
     static const std::vector<DesktopLayoutChoice> kLayouts = {
@@ -733,9 +785,31 @@ bool DesktopSettings::LastUsedFirst(bool vertical) const {
     return vertical ? appOrderVertical == "top" : appOrderHorizontal == "left";
 }
 
-bool DesktopSettings::IsClockStyle(const std::string& style) {
-    return style == "analog-date" || style == "analog" || style == "digital-date" || style == "digital" ||
-           style == "digital-seconds";
+bool ClockSettings::IsDesign(const std::string& design) {
+    UltraCanvas::GaugeClockDesign known;
+    return UltraCanvas::GetGaugeClockDesignById(design, known);
+}
+
+bool ClockSettings::IsHours(const std::string& hours) {
+    return hours == "region" || hours == "24" || hours == "12";
+}
+
+bool ClockSettings::IsDate(const std::string& date) {
+    return date == "none" || date == "short" || date == "numbers" || date == "year";
+}
+
+bool ClockSettings::IsWeekday(const std::string& weekday) {
+    return weekday == "none" || weekday == "short" || weekday == "long";
+}
+
+ClockSettings ClockSettings::FromStyle(const std::string& style) {
+    ClockSettings clock;
+    if (style.rfind("digital", 0) == 0) {
+        clock.design = "figures";
+        clock.seconds = style == "digital-seconds";
+    }
+    if (style == "analog" || style == "digital" || style == "digital-seconds") clock.date = "none";
+    return clock;
 }
 
 bool DesktopSettings::IsTheme(const std::string& theme) {
@@ -807,11 +881,27 @@ std::vector<std::string> DesktopSettings::OrderTools(const std::vector<std::stri
     return order;
 }
 
-bool DesktopSettings::IsToolApplication(const std::string& appClass) {
+namespace {
+// "UltraToDo", "UltraToDo.exe" -> "ultratodo"
+std::string BareClass(const std::string& appClass) {
     std::string name;
     for (const char c : appClass) name += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     if (name.size() > 4 && name.compare(name.size() - 4, 4, ".exe") == 0) name.resize(name.size() - 4);
+    return name;
+}
+} // namespace
+
+bool DesktopSettings::IsToolApplication(const std::string& appClass) {
+    const std::string name = BareClass(appClass);
     return name == "ultraclipboard" || name == "ultrasnip" || name == "ultratodo";
+}
+
+bool DesktopSettings::IsToDoBoard(const std::string& appClass, const std::string& title) {
+    static const std::string board = "UltraToDo";
+    if (BareClass(appClass) != "ultratodo" || title.size() < board.size()) return false;
+    if (title.compare(title.size() - board.size(), board.size(), board) != 0) return false;
+    // Nothing in front of it, or the count.
+    return title.size() == board.size() || (title.front() == '(' && title.find(") " + board) != std::string::npos);
 }
 
 void DesktopSettings::NoteAppStarted(const std::string& key) {
@@ -1028,11 +1118,12 @@ bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string&
     }
     if (kind == "co2") return display == "history" || display == "recent";
     if (kind == "news") return display == "short" || display == "full" || display == "summary";
-    if (kind == "clock") {
-        return display == "classic" || display == "station" || display == "minimal" || display == "roman" ||
-               display == "digital" || display == "rings";
-    }
+    if (kind == "clock") return ClockSettings::IsDesign(display);
     return false;
+}
+
+bool WidgetSettings::IsEarthPeriod(const std::string& period) {
+    return period == "day" || period == "week" || period == "month";
 }
 
 std::string WidgetSettings::DefaultDisplay(const std::string& kind) {
@@ -1103,7 +1194,7 @@ bool SaveStocksKey(const std::string& key, std::string* error) {
 float WidgetSettings::UsualHeight(const std::string& kind) {
     constexpr std::pair<const char*, float> kHeights[] = {
             {"clock", 320},  {"weather", 432}, {"news", 480},       {"co2", 480},   {"memory", 352},
-            {"air", 400},    {"earth", 464},   {"currencies", 464}, {"stocks", 384}, {"ultranews", 240},
+            {"air", 400},    {"earth", 512},   {"currencies", 464}, {"stocks", 384}, {"ultranews", 240},
             {"indexes", 464}, {"commodities", 512}, {"system", 400}, {"radio", 464}};
     for (const auto& [name, height] : kHeights) {
         if (kind == name) return height;

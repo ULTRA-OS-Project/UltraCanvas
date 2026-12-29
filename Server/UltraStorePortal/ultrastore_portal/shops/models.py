@@ -10,6 +10,7 @@ import hashlib
 import json
 import secrets
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -474,15 +475,36 @@ class Delivery(models.Model):
     state = models.CharField(max_length=12, choices=constants.DELIVERY_STATES, default="preparing", db_index=True)
     carrier = models.CharField(max_length=60, blank=True)
     tracking = models.CharField(max_length=80, blank=True)
+    tracking_url = models.URLField(max_length=500, blank=True)   # the carrier's page of this parcel, checked by progress.tracking_link
     shipped_at = models.DateTimeField(null=True, blank=True)
     delivered_at = models.DateTimeField(null=True, blank=True)
     return_requested_at = models.DateTimeField(null=True, blank=True)
     return_reason = models.CharField(max_length=300, blank=True)
     returned_at = models.DateTimeField(null=True, blank=True)
+    # What the buyer was told (progress.py): when something last happened,
+    # and up to when their app has shown it.
+    news_at = models.DateTimeField(null=True, blank=True, editable=False)
+    seen_at = models.DateTimeField(null=True, blank=True, editable=False)
+    reminded_at = models.DateTimeField(null=True, blank=True, editable=False)   # when the seller last was, to send it (selling.py)
 
     @property
     def address(self) -> str:
-        return f"{self.name}, {self.street}, {self.postcode} {self.city}, {self.country}"
+        """Empty for goods that were bought without the basket, which asks for it."""
+        return ", ".join(part for part in (self.name, self.street, f"{self.postcode} {self.city}".strip(), self.country) if part)
+
+    @property
+    def tracking_host(self) -> str:
+        """Where the tracking link leads, for whoever is about to follow it."""
+        return (urlsplit(self.tracking_url).hostname or "").removeprefix("www.")
+
+    @property
+    def cancelled(self) -> bool:
+        """The money went back before the parcel was sent."""
+        return self.state == "preparing" and self.order.revoked
+
+    @property
+    def has_news(self) -> bool:
+        return self.news_at is not None and (self.seen_at is None or self.news_at > self.seen_at)
 
     @property
     def may_return(self) -> bool:

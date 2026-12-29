@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.23 - UltraIM_EditMessage takes a message that is still being sent; UltraIM_CanEditMessage,
+//                   UltraIM_AnnounceMessage; for providers: UltraIM_WordsToSend
 // Version: 0.1.22 - UltraIM_SetFileStore, UltraIM_GetFileStore: a storage for files too large for a network's own way
 // Version: 0.1.13 - the history from another device of the account: UltraIM_RequestHistory, _GetHistoryState
 // Version: 0.1.12 - a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn take the
@@ -34,7 +36,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -266,8 +268,23 @@ UltraIMResult UltraIM_DeleteMessage(const std::string& providerId, const std::st
                                     UltraIMDeleteScope scope = UltraIMDeleteScope::ForEveryone);
 UltraIMDeleteChoices UltraIM_GetDeleteChoices(const std::string& providerId, const std::string& conversationId,
                                               const std::string& messageId);
+// Changes the words of one of our own messages: a text, or what stands with a
+// picture, a video or a file ("" takes a caption away; a text cannot be
+// empty). A message still being sent can be changed as well, by its client id
+// (the id to use until the network's own is known): the new words go with it
+// where they still can - a big picture's caption, while it is uploading - and
+// otherwise follow as an edit the moment it was sent. Ok says the words were
+// taken; if they do not get there after all, a MessageEditFailed event says so.
 UltraIMResult UltraIM_EditMessage(const std::string& providerId, const std::string& conversationId,
                                   const std::string& messageId, const std::string& newText);
+// Whether UltraIM_EditMessage can change this message now: one of our own that
+// did not fail, on a network that takes edits (of captions, for a picture).
+bool          UltraIM_CanEditMessage(const std::string& providerId, const UltraIMMessage& message);
+// A message the application shows already and will hand over in a moment - it
+// waits behind others, or its picture is made smaller first. From here on
+// UltraIM_EditMessage takes it, and the send call with the same client id
+// sends the words as they are by then.
+void          UltraIM_AnnounceMessage(const std::string& providerId, const UltraIMMessage& message);
 // Reacting to a message (the Reactions capability): this account's emoji
 // given, or taken back (chosen false). The network's rules hold - where one
 // person has one reaction, a new one takes the place of the last - and a
@@ -362,6 +379,9 @@ void UltraIM_SetSignInProtection(const std::string& providerId, const UltraIMPro
 // when opened; a changed phone number gets a code (emailVerified /
 // phoneVerified in the profile say when): UltraIM_VerifyContact sends the
 // phone's code back, UltraIM_ResendContactCode asks for a new link or code.
+// One that could not be sent is said at once: ResendContactCode fails, and
+// after a changed address or number the profile's emailLinkFailed or
+// phoneCodeFailed is set (a ProfileChange event says so).
 // UltraIM_SetRecoveryEnabled turns recovery on - the address confirmed - or
 // off. On a computer without the account, UltraIM_StartRecovery(provider,
 // server, the e-mail address) has a link e-mailed to it; UltraIM_FinishRecovery
@@ -370,6 +390,13 @@ void UltraIM_SetSignInProtection(const std::string& providerId, const UltraIMPro
 // AuthFailed when the recovery expired - and UltraIM_SignIn signs in with
 // what it stored. The challenge looks the same for an address the service
 // does not know; such a recovery simply never gets approved.
+// A device that has the account and is none of its devices - the main one is
+// another (UltraIMDeviceSafety::isNotListedHere) - recovers that account the
+// same way: it keeps what it has, and is the main device once signed in. It
+// shows the service that it has the account, so this does not need recovery
+// turned on - the challenge says that the link was sent (linkSent) - and is
+// told why when it cannot be: no confirmed address, or not that one, or an
+// e-mail that could not be sent (PluginError).
 void UltraIM_VerifyContact(const std::string& providerId, UltraIMContactChannel channel, const std::string& code,
                            UltraIMResultCallback onResult);
 void UltraIM_ResendContactCode(const std::string& providerId, UltraIMContactChannel channel,
@@ -396,7 +423,9 @@ void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecovery
 // says where the pairing stands - and UltraIM_ConfirmDeviceLink is the
 // owner's answer where a step asks (Compare, Approve); false, like
 // UltraIM_CancelDeviceLink, ends the pairing. When the new device's pairing
-// is Done the account is on it, and UltraIM_SignIn signs in. A DevicesChange
+// is Done the account is on it, and UltraIM_SignIn signs in. (The new device
+// has no account yet - or this one, and is not listed: isNotListedHere. It
+// keeps its chats.) A DevicesChange
 // event says that the list changed - with the id of a device that was just
 // linked, so that the owner is told on every device.
 void UltraIM_FetchDevices(const std::string& providerId, UltraIMDevicesCallback onResult);
@@ -431,6 +460,7 @@ UltraIMDeviceLink UltraIM_GetDeviceLink(const std::string& providerId);
 //                            (UltraIMDeviceSafety::logOutAddress); Ok says
 //                            the link was sent, and nothing is logged out
 //                            before it is used. A DevicesChange event follows.
+//                            PluginError says it could not be sent.
 //                            An owner who set up an authenticator for it
 //                            (UltraIMDeviceSafety::logOutByCode) confirms it
 //                            with `code`, what the authenticator shows now:
@@ -532,6 +562,14 @@ void          UltraIM_SetPreviewMaker(UltraIMPreviewMaker maker);
 // file cannot be read); its size in outWidth / outHeight.
 std::string   UltraIM_MakePreview(const std::string& path, const std::string& mimeType, int maxSide,
                                   int& outWidth, int& outHeight);
+
+// ---- Words changed while a message is on its way ---------------------------------
+// For providers (UltraIMEditSupport::lateWords): the words to send with the
+// message `clientMessageId` now - `words` as SendX was given them, or what the
+// user made of them since. Called once, when the file is up and the message
+// itself goes out next; an edit made after that follows as an edit.
+std::string   UltraIM_WordsToSend(const std::string& providerId, const std::string& clientMessageId,
+                                  const std::string& words);
 
 // ---- A storage for large files -----------------------------------------------------
 // The application's (IUltraIMFileStore); null: none, and a provider sends

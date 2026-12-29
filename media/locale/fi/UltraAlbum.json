@@ -19,6 +19,7 @@
   "Choose more": "Valitse lisää",
   "Choose photos": "Valitse kuvia",
   "Days": "Päivät",
+  "Favourite": "Suosikki",
   "No access to your photos": "Ei pääsyä kuviisi",
   "No photos here": "Täällä ei ole kuvia",
   "No photos yet": "Ei vielä kuvia",
@@ -27,10 +28,16 @@
   "Reading your photos": "Luetaan kuviasi",
   "See your photos here": "Katso kuviasi täällä",
   "Select": "Valitse",
+  "Select at most 1 photo at a time.": {
+    "one": "Valitse enintään {n} kuva kerrallaan.",
+    "other": "Valitse enintään {n} kuvaa kerrallaan."
+  },
+  "That did not work for the selected photos.": "Se ei onnistunut valituille kuville.",
   "The photos and videos you take appear here.": "Ottamasi kuvat ja videot näkyvät täällä.",
   "This photo cannot be opened. Its file may be gone.": "Kuvaa ei voi avata. Sen tiedosto on ehkä poistunut.",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum ei osaa vielä lukea tämän laitteen kuvia.",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum ei saa lukea tämän laitteen kuvia ja videoita, joten näytettävää ei ole.",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum näyttää tämän laitteen kuvat ja videot. Ne pysyvät laitteessa: mitään ei lähetetä.",
+  "Unfavourite": "Poista suosikki",
   "You have not chosen any photos for UltraAlbum.": "Et ole valinnut kuvia UltraAlbumille."
 }

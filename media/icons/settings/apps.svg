@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- UOS-Settings, page tree: Apps, four of them. A white glyph on a coloured tile, for either look. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff9a3c"/><stop offset="1" stop-color="#e8690b"/></linearGradient></defs>
+  <rect x="1" y="1" width="22" height="22" rx="5.5" fill="url(#g)"/>
+  <rect x="5.7" y="5.7" width="5.4" height="5.4" rx="1.5" fill="#ffffff"/><rect x="5.7" y="12.9" width="5.4" height="5.4" rx="1.5" fill="#ffffff"/><rect x="12.9" y="5.7" width="5.4" height="5.4" rx="1.5" fill="#ffffff"/><rect x="12.9" y="12.9" width="5.4" height="5.4" rx="1.5" fill="#ffffff"/>
+</svg>

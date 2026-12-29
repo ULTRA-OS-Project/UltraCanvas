@@ -22,6 +22,7 @@
   "Choose more": "Выбрать ещё",
   "Choose photos": "Выбрать фото",
   "Days": "Дни",
+  "Favourite": "Избранное",
   "No access to your photos": "Нет доступа к вашим фото",
   "No photos here": "Здесь нет фото",
   "No photos yet": "Пока нет фото",
@@ -30,10 +31,17 @@
   "Reading your photos": "Чтение ваших фото",
   "See your photos here": "Смотрите здесь свои фото",
   "Select": "Выбрать",
+  "Select at most 1 photo at a time.": {
+    "one": "Выбирайте не более {n} фото за раз.",
+    "few": "Выбирайте не более {n} фото за раз.",
+    "many": "Выбирайте не более {n} фото за раз."
+  },
+  "That did not work for the selected photos.": "Не удалось сделать это с выбранными фото.",
   "The photos and videos you take appear here.": "Здесь появятся снятые вами фото и видео.",
   "This photo cannot be opened. Its file may be gone.": "Это фото не удаётся открыть. Возможно, его файла больше нет.",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum пока не умеет читать фото на этом устройстве.",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum не разрешено читать фото и видео на этом устройстве, поэтому показывать нечего.",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum показывает фото и видео с этого устройства. Они остаются на нём: ничего не отправляется.",
+  "Unfavourite": "Из избранного",
   "You have not chosen any photos for UltraAlbum.": "Вы не выбрали ни одного фото для UltraAlbum."
 }

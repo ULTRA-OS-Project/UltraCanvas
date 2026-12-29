@@ -21,6 +21,7 @@ add_executable(UltraStoreCoreTests
     test_settings.cpp
     test_purchase.cpp
     test_report.cpp
+    test_parcels.cpp
     test_account.cpp
     test_promote.cpp
 )

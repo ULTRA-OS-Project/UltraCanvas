@@ -1,5 +1,6 @@
 // Apps/UltraSnip/ui/UltraSnipCapture.cpp
 // See the header.
+// Version: 0.5.0 - SnipScreen::monitor
 // Version: 0.4.0 - ScreensInShot, ShrinkToFit
 // Version: 0.3.1 - ToWindowUnits
 // Version: 0.3.0 - RectBetween, ClipRect, CropToRgba and TopmostWindowAt moved to the framework
@@ -48,6 +49,7 @@ std::vector<SnipScreen> ScreensInShot(const std::vector<DesktopScreenInfo>& scre
         SnipScreen screen;
         screen.number = s.number;
         screen.pixels = pixels;
+        screen.monitor = s;
         found.push_back(screen);
     }
     std::stable_sort(found.begin(), found.end(), [](const SnipScreen& a, const SnipScreen& b) {

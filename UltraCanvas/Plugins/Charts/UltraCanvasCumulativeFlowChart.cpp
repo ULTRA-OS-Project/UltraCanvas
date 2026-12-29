@@ -9,6 +9,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasCumulativeFlowChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -31,13 +32,7 @@ namespace {
     }
 
     std::string FormatCount(double value) {
-        char buf[32];
-        if (std::fabs(value - std::round(value)) < 1e-9) {
-            std::snprintf(buf, sizeof(buf), "%.0f", value);
-        } else {
-            std::snprintf(buf, sizeof(buf), "%.1f", value);
-        }
-        return buf;
+        return ChartNumber(value, std::fabs(value - std::round(value)) < 1e-9 ? 0 : 1);
     }
 
 } // namespace

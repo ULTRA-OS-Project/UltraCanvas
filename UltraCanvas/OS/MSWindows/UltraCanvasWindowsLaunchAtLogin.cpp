@@ -6,8 +6,9 @@
 // binary value whose first byte is even when the entry is on (02) and odd
 // when the user turned it off there (03). An entry turned off there reads as
 // off here; turning it on here removes that value, which means "on".
+// Version: 1.1.0 - Arguments
 // Version: 1.0.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasLaunchAtLogin.h"
 #include "UltraCanvasUtils.h"          // Utf8ToWide / WideToUtf8
@@ -171,6 +172,14 @@ bool Set(const LaunchAtLoginEntry& entry, bool enabled, std::string& error) {
 
 std::string Command(const LaunchAtLoginEntry& entry) {
     return WideToUtf8(CommandLine(entry));
+}
+
+std::vector<std::string> Arguments(const LaunchAtLoginEntry& entry) {
+    const std::string program = entry.executable.empty() ? WideToUtf8(ThisProgram()) : entry.executable;
+    if (program.empty()) return {};
+    std::vector<std::string> argv{program};
+    argv.insert(argv.end(), entry.arguments.begin(), entry.arguments.end());
+    return argv;
 }
 
 } // namespace LaunchAtLoginBackend

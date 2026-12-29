@@ -1,9 +1,11 @@
 {
   "@language": "en",
   "@inherited": [
+    "Delete",
     "Done",
     "Library",
     "Months",
+    "Share",
     "Today",
     "Years",
     "Yesterday"
@@ -26,6 +28,7 @@
   "Choose more": "Choose more",
   "Choose photos": "Choose photos",
   "Days": "Days",
+  "Favourite": "Favourite",
   "No access to your photos": "No access to your photos",
   "No photos here": "No photos here",
   "No photos yet": "No photos yet",
@@ -34,10 +37,16 @@
   "Reading your photos": "Reading your photos",
   "See your photos here": "See your photos here",
   "Select": "Select",
+  "Select at most 1 photo at a time.": {
+    "one": "Select at most 1 photo at a time.",
+    "other": "Select at most {n} photos at a time."
+  },
+  "That did not work for the selected photos.": "That did not work for the selected photos.",
   "The photos and videos you take appear here.": "The photos and videos you take appear here.",
   "This photo cannot be opened. Its file may be gone.": "This photo cannot be opened. Its file may be gone.",
   "UltraAlbum cannot read the photos of this device yet.": "UltraAlbum cannot read the photos of this device yet.",
   "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.": "UltraAlbum may not read the photos and videos on this device, so there is nothing to show.",
   "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.": "UltraAlbum shows the photos and videos on this device. They stay on it: nothing is uploaded.",
+  "Unfavourite": "Unfavourite",
   "You have not chosen any photos for UltraAlbum.": "You have not chosen any photos for UltraAlbum."
 }

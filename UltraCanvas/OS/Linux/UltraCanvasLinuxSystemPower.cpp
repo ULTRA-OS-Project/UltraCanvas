@@ -34,11 +34,13 @@
 //     loaded at run time, the build does not need it) with a timeout of
 //     kSaverProbeSeconds and told neither to blank nor to repaint: it only
 //     changes its state. It has no window of its own, not even one off the
-//     screen: while any saver window is up the server draws nothing of the
-//     32-bit windows it composites itself, and every UltraCanvas window
-//     stood still until the next input. The user's own settings are kept in
-//     a property on the root window and put back at the end - by the next
-//     run if this one dies. Another program being the saver (a locker) is
+//     screen: while any saver window is up the server does not bring the
+//     windows it keeps a copy of itself (32-bit ones, and those with a
+//     backing store) to the screen, and they stand still until the next
+//     input. The user's own settings are kept in a property on the root
+//     window and put back at the end - by the next run if this one dies; a
+//     timeout longer than a request can carry is the server's default, and
+//     asked for as that. Another program being the saver (a locker) is
 //     left alone, and gets the user's timeout back when it comes later; its
 //     timeout is read the same way.
 //   - Backlight: the first device under /sys/class/backlight that belongs
@@ -51,8 +53,8 @@
 //   - Suspend: logind's Manager.CanSuspend ("yes") and Suspend(false) - no
 //     password prompt; a session that may not suspend is told so.
 //
-// Version: 1.1.0
-// Last Modified: 2026-12-24
+// Version: 1.1.1
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSystemPowerBackend.h"
@@ -242,6 +244,14 @@ namespace {
     constexpr int kSaverSlackSeconds = 3;
     constexpr const char* kSaverBeforeProperty = "_ULTRACANVAS_SCREEN_SAVER_BEFORE";
 
+    // XSetScreenSaver carries its times in 16 bits with a sign: 10 hours
+    // arrive as a negative number, and the server's BadValue ends the
+    // program. A time that long is always the server's own default (Xorg -s
+    // and -p, BlankTime in xorg.conf), since no request can set one, and -1
+    // asks for that default.
+    constexpr int kLongestSaverSeconds = 32767;
+    constexpr int kSaverDefault = -1;
+
     struct IdleCounter {
         std::mutex mutex;
         bool tried = false;
@@ -294,6 +304,25 @@ namespace {
         if (counters) XSyncFreeSystemCounterList(counters);
     }
 
+    // A time read from the server, as it can be set again.
+    int SettableSaverSeconds(int seconds) {
+        return seconds < 0 || seconds > kLongestSaverSeconds ? kSaverDefault : seconds;
+    }
+
+    // The timeout now, as it can be set again. XGetScreenSaver answers in 16
+    // bits too, so 20 hours read as an hour and 48 minutes; the extension
+    // tells the time left in milliseconds, and while the saver is off that
+    // and the idle time make the whole of it.
+    int SettableSaverTimeout(IdleCounter& idle, int timeout) {
+        XssInfo info{};
+        if (idle.xss.queryInfo(idle.display, DefaultRootWindow(idle.display), &info) &&
+            info.state == kXssSaverOff && info.tilOrSince > 0) {
+            const uint64_t whole = static_cast<uint64_t>(info.tilOrSince) + info.idle;
+            if (whole / 1000 > static_cast<uint64_t>(kLongestSaverSeconds)) return kSaverDefault;
+        }
+        return SettableSaverSeconds(timeout);
+    }
+
     std::atomic<bool> g_saverRequestRefused{false};
     int NoteSaverRefusal(Display*, XErrorEvent*) {
         g_saverRequestRefused.store(true);
@@ -333,8 +362,9 @@ namespace {
                                &data) == Success && data) {
             if (type == XA_INTEGER && format == 32 && items == 4) {
                 const long* values = reinterpret_cast<const long*>(data);
-                idle.savedTimeout = static_cast<int>(values[0]);
-                idle.savedInterval = static_cast<int>(values[1]);
+                // Settable: a run before 1.1.1 kept a long time as it read it
+                idle.savedTimeout = SettableSaverSeconds(static_cast<int>(values[0]));
+                idle.savedInterval = SettableSaverSeconds(static_cast<int>(values[1]));
                 idle.savedBlanking = static_cast<int>(values[2]);
                 idle.savedExposures = static_cast<int>(values[3]);
                 kept = true;
@@ -344,6 +374,8 @@ namespace {
         if (!kept) {
             XGetScreenSaver(idle.display, &idle.savedTimeout, &idle.savedInterval, &idle.savedBlanking,
                             &idle.savedExposures);
+            idle.savedTimeout = SettableSaverTimeout(idle, idle.savedTimeout);
+            idle.savedInterval = SettableSaverSeconds(idle.savedInterval);
             const long values[4] = {idle.savedTimeout, idle.savedInterval, idle.savedBlanking, idle.savedExposures};
             XChangeProperty(idle.display, root, before, XA_INTEGER, 32, PropModeReplace,
                             reinterpret_cast<const unsigned char*>(values), 4);

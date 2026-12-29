@@ -1,5 +1,13 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.19.1 - an edit of a message that has not left yet waits for it: a copy of the edit goes to a device
+//                   once the message's own has (Pump), and a large file still being stored takes the new words
+//                   along (LeavesLater)
+// Version: 0.19.0 - StartRecovery, FinishRecovery on a device that holds the ID and is not on its list: it becomes
+//                   the main device and keeps what it has, also with recovery off (AskForRecovery: the ID's key
+//                   signs what it asks for)
+// Version: 0.18.3 - an e-mail address's link and a phone number's code the relay could not send (relay 1.16): in
+//                   the profile, and told by a ProfileChange event when the profile was sent (SendProfileToRelay)
 // Version: 0.18.2 - each copy knows by which list of devices it was written, and what takes it says how far the
 //                  list is (NoteLeftBy): the relay's answer to a post, "devices" in a link's "ack"
 // Version: 0.18.1 - a copy for a device that is logged out as far as is known is held back, not left out (HoldBack:
@@ -71,7 +79,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -911,11 +919,19 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
         body.Set("email", JSONValue(email_));
         body.Set("phone", JSONValue(phone_));
     }
-    relay->Request("PUT", "/v1/profile", &body, [onDone](const RelayResponse& r) {
-        if (!onDone) return;
+    relay->Request("PUT", "/v1/profile", &body, [this, onDone](const RelayResponse& r) {
         // Out of reach (no answer at all) is no refusal: the profile is
         // stored here, and the next sign-in sends it - as with no session.
-        onDone(r.Ok() || r.status == 0 ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
+        if (onDone)
+            onDone(r.Ok() || r.status == 0 ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
+        // Saved, but the address's link or the number's code did not go out:
+        // the owner would wait for it - after a sign-in, which nobody else
+        // tells them of.
+        if (!r.Ok() || !(r.body["email_link_failed"].GetBoolean() || r.body["phone_code_failed"].GetBoolean())) return;
+        UltraIMEvent event;
+        event.type = UltraIMEventType::ProfileChange;
+        event.providerId = providerId_;
+        Emit(event);
     });
 }
 
@@ -946,6 +962,9 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
             profile.phoneVerified = r.body["phone_verified"].GetBoolean();
             profile.recoveryAvailable = r.body["recovery_available"].GetBoolean();
             profile.phoneCodesAvailable = r.body["phone_codes_available"].GetBoolean();
+            // (Both false from a relay before 1.16, which does not say.)
+            profile.emailLinkFailed = r.body["email_link_failed"].GetBoolean();
+            profile.phoneCodeFailed = r.body["phone_code_failed"].GetBoolean();
             profile.recoveryEnabled = r.body["recovery_enabled"].GetBoolean();
             // A relay before 1.7 says nothing of it: it has no such switch.
             profile.lastSeenSupported = r.body.Contains("share_last_seen");
@@ -1063,7 +1082,7 @@ void DirectProvider::StartRecovery(const std::string& server, const std::string&
     auto finish = [onResult](const UltraIMResult& r, const UltraIMRecoveryChallenge& c) {
         if (onResult) onResult(r, c);
     };
-    if (HasIdentityHere()) {
+    if (!TakesAnIdentity()) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
                                     "This computer has a ChatCube ID already - recovery puts one on a computer "
                                     "without one"), {});
@@ -1085,12 +1104,39 @@ void DirectProvider::StartRecovery(const std::string& server, const std::string&
     if (recoveryRelay_) recoveryRelay_->Stop();
     recoveryRelay_ = std::make_shared<RelayClient>();
     recoveryRelay_->SetBaseUrl(url);
-    JSONValue body = JSONValue::MakeObject();
-    body.Set("address", JSONValue(Trimmed(address)));
     recoveryId_.clear();
     Wipe(recoveryPollToken_);
-    recoveryRelay_->Request("POST", "/v1/recovery/start", &body, [this, finish](const RelayResponse& r) {
+    RelayClient* relay = recoveryRelay_.get();      // its callbacks run before Stop() returns
+    const std::string to = Trimmed(address);
+    if (!identity_.IsKnown()) return AskForRecovery(relay, to, std::string(), finish);
+    // The ID's key is here, and says so: the relay needs no recovery copy
+    // then, and only the owner's word (relay 1.17; an older one takes it for
+    // a computer without the ID).
+    JSONValue whose = JSONValue::MakeObject();
+    whose.Set("user_id", JSONValue(identity_.userId));
+    relay->Request("POST", "/v1/login/challenge", &whose, [this, relay, to, finish](const RelayResponse& c) {
+        const std::string nonce = c.body["nonce"].GetString();
+        if (!c.Ok() || nonce.empty() || !identity_.IsKnown())
+            return finish(RelayError(c, UltraIMResultCode::NetworkError), {});
+        AskForRecovery(relay, to, nonce, finish);
+    });
+}
+
+void DirectProvider::AskForRecovery(RelayClient* relay, const std::string& address, const std::string& nonce,
+                                    UltraIMRecoveryChallengeCallback finish) {
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("address", JSONValue(address));
+    if (!nonce.empty()) {
+        body.Set("user_id", JSONValue(identity_.userId));
+        body.Set("nonce", JSONValue(nonce));
+        body.Set("signature", JSONValue(Sign(identity_, RecoverMessage(nonce, address))));
+    }
+    relay->Request("POST", "/v1/recovery/start", &body, [this, finish](const RelayResponse& r) {
         if (!r.Ok()) {
+            // (Said to a computer that has the ID's key alone.)
+            if (r.body["error"].GetString() == "not_sent")
+                return finish(UltraIMResult::Error(UltraIMResultCode::PluginError,
+                                                   "The e-mail with the link could not be sent - try again later"), {});
             if (r.status == 503)
                 return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
                                                    "This relay offers no account recovery"), {});
@@ -1099,6 +1145,7 @@ void DirectProvider::StartRecovery(const std::string& server, const std::string&
         UltraIMRecoveryChallenge challenge;
         challenge.recoveryId = r.body["recovery_id"].GetString();
         challenge.expiresInSeconds = static_cast<int>(r.body["expires_in"].GetInteger());
+        challenge.linkSent = r.body["by_key"].GetBoolean();
         recoveryId_ = challenge.recoveryId;
         recoveryPollToken_ = r.body["poll_token"].GetString();
         finish(UltraIMResult::Ok(), challenge);
@@ -1107,7 +1154,7 @@ void DirectProvider::StartRecovery(const std::string& server, const std::string&
 
 void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIMResultCallback onResult) {
     auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
-    if (HasIdentityHere()) {
+    if (!TakesAnIdentity()) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "This computer has a ChatCube ID already"));
         return;
     }
@@ -1136,32 +1183,51 @@ void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIM
         }
         recoveryId_.clear();
         Wipe(recoveryPollToken_);
-        std::string secret = r.body["secret_key"].GetString();
-        UltraCryptSecureBuffer buffer = SecretFromText(secret);
-        Wipe(secret);
+        // To a computer that showed that it has the key none comes back: the
+        // leave alone.
+        const bool byKey = r.body["by_key"].GetBoolean() && identity_.IsKnown();
+        const std::string recoveredId = r.body["user_id"].GetString();
         Identity recovered;
-        std::string error;
-        if (buffer.GetSize() != 64 || !IdentityFromSecret(buffer, recovered, error) ||
-            recovered.userId != r.body["user_id"].GetString()) {
-            return finish(UltraIMResult::Error(UltraIMResultCode::PluginError,
-                                               "The relay gave back a key that is not this ID's"));
+        if (!byKey) {
+            std::string secret = r.body["secret_key"].GetString();
+            UltraCryptSecureBuffer buffer = SecretFromText(secret);
+            Wipe(secret);
+            std::string error;
+            if (buffer.GetSize() != 64 || !IdentityFromSecret(buffer, recovered, error) ||
+                recovered.userId != recoveredId) {
+                return finish(UltraIMResult::Error(UltraIMResultCode::PluginError,
+                                                   "The relay gave back a key that is not this ID's"));
+            }
         }
-        if (HasIdentityHere())
+        if (!TakesAnIdentity())
             return finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
                                                "This computer has a ChatCube ID already"));
-        // Stored as if it had been made here: the device key opens the vault,
-        // no password and no code yet - those are this computer's to choose.
-        identity_ = std::move(recovered);
-        if (!SaveIdentity()) {
-            identity_ = Identity();
-            return finish(UltraIMResult::Error(UltraIMResultCode::PluginError, "The ID could not be stored"));
+        // The ID that is here, and was not let in: what came back is the
+        // leave to become its main device. Another one does not take its
+        // place - the chats here are not that one's.
+        const bool here = HasIdentityHere();
+        if (here && recoveredId != identity_.userId)
+            return finish(UltraIMResult::Error(UltraIMResultCode::AuthFailed,
+                                               "That e-mail address belongs to another ChatCube ID than the one on "
+                                               "this device - nothing was changed here"));
+        if (!here) {
+            // Stored as if it had been made here: the device key opens the
+            // vault, no password and no code yet - those are this computer's
+            // to choose.
+            identity_ = std::move(recovered);
+            if (!SaveIdentity()) {
+                identity_ = Identity();
+                return finish(UltraIMResult::Error(UltraIMResultCode::PluginError, "The ID could not be stored"));
+            }
         }
         {
             std::lock_guard<std::mutex> lock(accountMutex_);
             email_ = r.body["email"].GetString();
             phone_ = r.body["phone"].GetString();
-            vaultPassword_.clear();
-            codeAccepted_ = true;
+            if (!here) {
+                vaultPassword_.clear();
+                codeAccepted_ = true;
+            }
         }
         SaveProfile();
         // The ID's list of devices as it stands, and what lets this computer
@@ -1173,11 +1239,14 @@ void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIM
             for (const auto& entry : r.body["devices"]["entries"].GetElements())
                 recoveredEntries_.push_back(DeviceEntry::FromJson(entry));
         }
+        mainElsewhere_ = false;     // it may be the main device now: its sign-in says whether it is
         displayName_ = r.body["display_name"].GetString();
         start_.Set("display_name", displayName_);
         start_.Set("relay_url", relay->GetBaseUrl());
-        start_.Set("signin_code", "0");
-        start_.Set("totp_last_step", "0");
+        if (!here) {
+            start_.Set("signin_code", "0");
+            start_.Set("totp_last_step", "0");
+        }
         finish(UltraIMResult::Ok());
     });
 }
@@ -3738,8 +3807,15 @@ UltraIMResult DirectProvider::EditMessage(const std::string& conversationId, con
     // Edits are applied in the order they were made, whatever order they
     // arrive in: each has a time of its own, later than the one before.
     const int64_t when = std::max(NowMs(), store_.EditedMs(conversationId, message.clientMessageId) + 1);
-    if (!store_.EditText(conversationId, message.clientMessageId, newText, when))
-        return UltraIMResult::Error(UltraIMResultCode::PluginError, "The message could not be changed");
+    bool leavesLater = false;
+    {
+        // Not while the message is being written (SendStoredFile): it has
+        // either the new words, or left before them.
+        std::lock_guard<std::mutex> lock(storedFileMutex_);
+        if (!store_.EditText(conversationId, message.clientMessageId, newText, when))
+            return UltraIMResult::Error(UltraIMResultCode::PluginError, "The message could not be changed");
+        leavesLater = LeavesLater(message.clientMessageId);
+    }
     store_.FindMessage(conversationId, message.clientMessageId, message);
     FillReply(message);
     UltraIMEvent updated;
@@ -3748,6 +3824,9 @@ UltraIMResult DirectProvider::EditMessage(const std::string& conversationId, con
     updated.conversationId = conversationId;
     updated.message = message;
     Emit(updated);
+    // A large file still on its way to the storage: its message is written
+    // when it is there, with the words as they are then.
+    if (leavesLater) return UltraIMResult::Ok();
 
     std::vector<std::string> recipients;
     if (conversation.isGroup) {
@@ -4159,7 +4238,23 @@ void DirectProvider::Pump() {
     // Copies of a request the relay refused (PostToRelay): by recipient,
     // or one by one.
     std::map<std::string, std::vector<OutboxEntry>> splitCopies;
-    for (const auto& entry : store_.Outbox()) {
+    const std::vector<OutboxEntry> outbox = store_.Outbox();
+    // An edit goes to a device after the message it changes: one that gets
+    // there first changes nothing, and the old words would stay.
+    const auto isEdit = [](const OutboxEntry& entry) { return entry.clientId.rfind("e-", 0) == 0; };
+    std::set<std::string> stillHere;    // the copies of messages, while there is an edit
+    if (std::any_of(outbox.begin(), outbox.end(), isEdit)) {
+        for (const auto& entry : outbox) {
+            if (entry.clientId.rfind("c-", 0) != 0) stillHere.insert(AttemptKey(entry.clientId, entry.recipient));
+        }
+    }
+    for (const auto& entry : outbox) {
+        if (isEdit(entry)) {
+            UltraCanvas::JSONParseResult parsed;
+            const JSONValue body = UltraCanvas::JSON::Parse(entry.body, &parsed);
+            const JSONValue& edit = body["type"].GetString() == "own" ? body["body"] : body;    // (OwnCopyOf)
+            if (stillHere.count(AttemptKey(edit["id"].GetString(), entry.recipient))) continue;
+        }
         const std::string user = UserOfAddress(entry.recipient);
         if (KeyOf(user).empty()) {
             FetchUser(user, [this](bool known) { if (known) Wake(); });

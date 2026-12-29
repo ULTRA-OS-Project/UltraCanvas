@@ -51,10 +51,10 @@ page, run the script and commit this file; CI runs it with `--check`.
 | Audio elements | 2 |
 | Video elements | 2 |
 | Documents | 10 |
-| Tools | 6 |
+| Tools | 7 |
 | Widgets | 13 |
 | ULTRA OS modules | 18 |
-| **Total** | **174** |
+| **Total** | **175** |
 
 Diagrams and infographics together are 32 diagram types.
 Many pages show several variants, so the number of distinct looks is far
@@ -82,7 +82,7 @@ The everyday controls every application is built from.
 16. **Spinner / SpinBox**: Select a value with up/down (or left/right) arrow buttons, arrow keys, the mouse wheel, or by typing. Variants: Integer Spinner, Decimal Spinner, List / Value Cycle, Horizontal Stepper.
 17. **Scrollbars**: Standalone scrollbars: preset styles, colour options, corner-radius / end-shape control and a custom SVG handle. Variants: Preset Styles, Colour Options, Corner Radius / End Shape, Custom SVG Handle, Horizontal Orientation.
 18. **Breadcrumb**: Hierarchical path navigation with clickable segments. Variants: Default Style, Compact Style, Pills Style, File Explorer Style, Web Docs Style, Separator Styles, Dropdown Items, Icons, Live Navigation, Collapse Overflow, Ellipsize Overflow, ShrinkText Overflow, Rounded Strip.
-19. **Gauges**: Mode-driven gauges: analog dials, progress/LED bars, circular rings, batteries, thermometers, clocks and digital panels. Variants: Round Gauges, Progress & Linear, Specialized, Analog.
+19. **Gauges**: Mode-driven gauges: analog dials, progress/LED bars, circular rings, batteries, thermometers, clocks and digital panels. Variants: Round Gauges, Progress & Linear, Specialized, Analog, Clocks.
 20. **Alert / Message Box**: Modal, always-on-top alert dialogs (info, success, warning, error, confirm). Variants: Info / Success, Warning / Error, Confirm (Yes/No), Rich (details / buttons).
 21. **Notification Toast**: Non-modal notifications in a screen corner, never focused, gone by themselves - how ULTRA OS shows every application's notification. Variants: The element, On the screen (host), Updates in place, Toast or Alert?.
 22. **Pagination**: Page-navigation strip with ellipsis windowing, compact and simple modes. Variants: Numbered / Ellipsis, From Item Count, Compact, Simple.
@@ -262,6 +262,7 @@ Codes, recognition and rendering tools.
 4. **Vectorizer**: Raster image to SVG vector tracer.
 5. **Text Rendering**: Configure text antialiasing, hinting style, and hint metrics.
 6. **Spell checker and auto-correction**: Misspelled words are marked, and corrected as you type. A space in the wrong place is put right too (not in the browser build).
+7. **Translation**: Texts translated on this computer: no server, no account, and no text leaves it (not in the browser build).
 
 ## Widgets
 

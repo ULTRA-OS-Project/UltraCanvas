@@ -9,6 +9,7 @@
 
 #include "UltraAI.h"
 #include "UltraAIMarianTranslator.h"
+#include "UltraAIOwnUse.h"
 
 #include "MarianClockTimes.h"
 #include "MarianInt8Kernel.h"
@@ -669,8 +670,20 @@ void TestTranslator() {
     EXPECT_TRUE(caps.providerId == "marian" && caps.models.size() == 1);
     EXPECT_TRUE(caps.models[0].runsLocally && caps.models[0].pairs.size() == 3);     // de-ru through English
 
+    // An Ultra AI Pool gets nothing while the owner's messages are translated:
+    // not for a text that needs no model, nor for what is not the owner's.
+    OwnUse::SetFolder(root + "/use");
+    EXPECT_TEXT(Translate(*translator, "de", "de", "ab").results.at(0).text, "ab");
+    EXPECT_TRUE(!OwnUse::Blocks());
+    {
+        const OwnUse::LentScope lent;
+        EXPECT_TRUE(Translate(*translator, "de", "en", "ab").error.IsOk());
+    }
+    EXPECT_TRUE(!OwnUse::Blocks());
+
     TranslateResponse r = Translate(*translator, "de-AT", "RU", "ab\n\n\U0001F602");
     EXPECT_TRUE(r.error.IsOk() && r.results.size() == 1);
+    EXPECT_TRUE(OwnUse::Blocks() && !OwnUse::Look().now);
     const std::string& text = r.results[0].text;
     EXPECT_TRUE(text.size() >= 6 && text.substr(text.size() - 6) == "\n\n\U0001F602");
     EXPECT_TRUE(r.results[0].detectedSourceLanguage == "de");

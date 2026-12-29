@@ -1,10 +1,13 @@
 // core/UltraCanvasGalleryPicker.cpp
 // Pick one of many choices shown as pictures - see the header.
 // ui-reuse-exempt: UltraCanvasGalleryPicker is the element; its tiles draw live elements, not controls.
+// Version: 1.3.0 - titles over several lines where the tile has room (TitleHeightFor); greyed when disabled;
+//                  SetSpacing, WidthFor
+// Version: 1.2.0 - SetPictureBackground; a title wider than its tile is drawn smaller, down to 8 pt
 // Version: 1.1.0 - the picked tile to screen readers and scripts; scrolls the nearest container that
 //                  scrolls, not only its parent
 // Version: 1.0.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGalleryPicker.h"
@@ -16,6 +19,23 @@
 #include <cmath>
 
 namespace UltraCanvas {
+
+namespace {
+constexpr double kSmallestTitle = 8.0;
+constexpr int kTitleTop = 8;       // between the picture's foot and the title
+constexpr int kTitleBottom = 2;
+constexpr int kTitleSide = 4;
+constexpr int kDisabledVeil = 150;   // of 255, over a picture that cannot be chosen
+
+// How high `text` is, wrapped at `width` in the font set.
+int WrappedHeight(IRenderContext& ctx, const std::string& text, int width) {
+    const TextWrap before = ctx.GetTextStyle().wrap;
+    ctx.SetTextWrap(TextWrap::WrapWord);
+    const int height = ctx.GetTextDimensions(text, Size2Di(width, 0)).height;
+    ctx.SetTextWrap(before);
+    return height;
+}
+}
 
 UltraCanvasGalleryPicker::UltraCanvasGalleryPicker(const std::string& identifier, float x, float y, float w, float h)
     : UltraCanvasUIElement(identifier, x, y, w, h) {}
@@ -40,12 +60,42 @@ void UltraCanvasGalleryPicker::SetSelectedIndex(int index) {
     RequestRedraw();
 }
 
+void UltraCanvasGalleryPicker::SetPictureBackground(const Color& color) {
+    pictureBackground = color;
+    RequestRedraw();
+}
+
 void UltraCanvasGalleryPicker::SetTileSize(int width, int height, int pictureH) {
     tileWidth = std::max(48, width);
     tileHeight = std::max(48, height);
     pictureHeight = std::clamp(pictureH, 16, tileHeight - 16);
     placedForWidth = -1;
     SetItems(items);
+}
+
+void UltraCanvasGalleryPicker::SetSpacing(int betweenTiles, int around) {
+    gap = std::max(0, betweenTiles);
+    padding = std::max(3, around);
+    placedForWidth = -1;
+    RequestRedraw();
+}
+
+int UltraCanvasGalleryPicker::WidthFor(int columns) const {
+    columns = std::max(1, columns);
+    return 2 * padding + columns * tileWidth + (columns - 1) * gap;
+}
+
+int UltraCanvasGalleryPicker::TitleHeightFor(int width) const {
+    const FontStyle caption = UltraCanvasTheme::Current().Font(ThemeTextRole::Caption);
+    int tallest = static_cast<int>(std::ceil(caption.fontSize * 1.8));   // a line, where nothing can be measured
+    if (auto ctx = CreateRenderContext(Size2Di(4, 4), nullptr)) {
+        ctx->SetFontStyle(caption);
+        tallest = ctx->GetTextLineDimensions("Ag").height;
+        for (const GalleryPickerItem& item : items) {
+            tallest = std::max(tallest, WrappedHeight(*ctx, item.title, width - 2 * kTitleSide));
+        }
+    }
+    return kTitleTop + tallest + kTitleBottom + 4;   // and a little air under it
 }
 
 int UltraCanvasGalleryPicker::ColumnsFor(int width) const {
@@ -147,7 +197,7 @@ void UltraCanvasGalleryPicker::ScrollToSection(const std::string& section) {
 }
 
 void UltraCanvasGalleryPicker::Pick(int index, bool tell) {
-    if (index < 0 || index >= static_cast<int>(items.size())) return;
+    if (IsDisabled() || index < 0 || index >= static_cast<int>(items.size())) return;
     const bool changed = index != selected;
     selected = index;
     ScrollIntoView(index);
@@ -207,19 +257,20 @@ void UltraCanvasGalleryPicker::Render(IRenderContext* ctx, const Rect2Df& dirtyR
         ctx->DrawLine(Point2Dd(padding, top + headingHeight - 5.5), Point2Dd(GetWidth() - padding, top + headingHeight - 5.5));
     }
     const FontStyle caption = theme.Font(ThemeTextRole::Caption);
+    const bool disabled = IsDisabled();
     for (size_t i = 0; i < items.size(); ++i) {
         const Rect2Di& box = placed[i].box;
         const bool isPicked = static_cast<int>(i) == selected;
-        const bool isHovered = static_cast<int>(i) == hovered;
+        const bool isHovered = static_cast<int>(i) == hovered && !disabled;
         const Rect2Dd frame(box.x + 0.5, box.y + 0.5, box.width - 1.0, box.height - 1.0);
-        ctx->SetFillPaint(isPicked ? roles.accentSoft : isHovered ? roles.hover : roles.panel);
+        ctx->SetFillPaint(isPicked ? (disabled ? roles.pressed : roles.accentSoft) : isHovered ? roles.hover : roles.panel);
         ctx->FillRoundedRectangle(frame, 6.0);
-        ctx->SetStrokePaint(isPicked ? roles.accent : roles.line);
+        ctx->SetStrokePaint(isPicked ? (disabled ? roles.lineStrong : roles.accent) : roles.line);
         ctx->SetStrokeWidth(isPicked ? 2.0f : 1.0f);
         ctx->DrawRoundedRectangle(frame, 6.0);
-        // The picture, on white as a chart on a page.
+        // The picture on its ground: white, as a chart on a page, unless set.
         const Rect2Dd picture(box.x + 6, box.y + 6, box.width - 12, pictureHeight);
-        ctx->SetFillPaint(Colors::White);
+        ctx->SetFillPaint(pictureBackground);
         ctx->FillRectangle(picture);
         if (items[i].picture) {
             ctx->PushState();
@@ -235,14 +286,36 @@ void UltraCanvasGalleryPicker::Render(IRenderContext* ctx, const Rect2Df& dirtyR
             ctx->PopState();
         }
         if (items[i].faded) {
-            ctx->SetFillPaint(Color(255, 255, 255, 110));
+            ctx->SetFillPaint(pictureBackground.WithAlpha(110));
             ctx->FillRectangle(picture);
         }
-        ctx->SetFontStyle(caption);
-        ctx->SetTextPaint(roles.ink);
+        if (disabled) {
+            // Over the picture, whatever draws it: one that sets its own
+            // opacity would undo ours.
+            ctx->SetFillPaint((isPicked ? roles.pressed : roles.panel).WithAlpha(kDisabledVeil));
+            ctx->FillRectangle(picture);
+        }
+        // A title wider than its tile runs on over the lines there is room
+        // for, and where that is one is drawn smaller rather than cut.
+        FontStyle title = caption;
+        ctx->SetFontStyle(title);
+        const Rect2Dd room(box.x + kTitleSide, box.y + kTitleTop + pictureHeight, box.width - 2 * kTitleSide,
+                           box.height - pictureHeight - kTitleTop - kTitleBottom);
+        const bool several = room.height >= 2 * ctx->GetTextLineDimensions("Ag").height;
+        const auto fits = [&]() {
+            if (!several) return ctx->GetTextLineWidth(items[i].title) < room.width;
+            return WrappedHeight(*ctx, items[i].title, static_cast<int>(room.width)) <= room.height;
+        };
+        while (title.fontSize > kSmallestTitle && !fits()) {
+            title.fontSize -= 0.5;
+            ctx->SetFontStyle(title);
+        }
+        const TextWrap wrap = ctx->GetTextStyle().wrap;
+        if (several) ctx->SetTextWrap(TextWrap::WrapWord);
+        ctx->SetTextPaint(disabled ? roles.inkFaint : roles.ink);
         ctx->SetTextAlignment(TextAlignment::Center);
-        ctx->DrawTextInRect(items[i].title, Rect2Dd(box.x + 4, box.y + 8 + pictureHeight, box.width - 8,
-                                                    box.height - pictureHeight - 10));
+        ctx->DrawTextInRect(items[i].title, room);
+        ctx->SetTextWrap(wrap);
     }
     // The keyboard focus: a ring round the picked tile.
     if (IsFocused() && selected >= 0 && selected < static_cast<int>(placed.size())) {
@@ -255,6 +328,7 @@ void UltraCanvasGalleryPicker::Render(IRenderContext* ctx, const Rect2Df& dirtyR
 }
 
 bool UltraCanvasGalleryPicker::OnEvent(const UCEvent& event) {
+    if (IsDisabled()) return false;
     switch (event.type) {
         case UCEventType::MouseDown: {
             const int hit = TileAt(event.pointer.x, event.pointer.y);

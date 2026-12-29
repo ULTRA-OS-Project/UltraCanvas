@@ -1,4 +1,5 @@
 // UltraCloud/core/UltraCloudService.cpp
+// Version: 0.10.2 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.10.1 - a token renewed by one thread at a time, and during an upload that
 //                  outlasts it (SetThreadCredentialRenewal)
 // Version: 0.10.0 - HandOver, TakeBack, FetchHandedOver
@@ -10,7 +11,7 @@
 //                  unfinished one left is removed by the next call
 // Version: 0.6.0 - TransfersInProgress: uploads and downloads count while
 //                  they run
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudService.h>
 #include <UltraCloud/UltraCloudLog.h>
@@ -70,7 +71,7 @@ Result CloudService::Resolve(const std::string& accountId, Account& account,
     provider = ProviderFor(account);
     if (!provider)
         return Result::Error(ResultCode::Unsupported,
-                             "no provider registered for '" + account.providerId + "'");
+                             TrBoth("no provider registered for '{0}'", account.providerId));
     secrets_.Retrieve(accountId, credentials);
     if (credentials.username.empty()) credentials.username = account.username;
 
@@ -161,13 +162,13 @@ Result CloudService::SignInAccount(Account& account,
     auto provider = GetProvider(account.providerId);
     if (!provider)
         return Result::Error(ResultCode::Unsupported,
-                             "no provider registered for '" + account.providerId + "'");
+                             TrBoth("no provider registered for '{0}'", account.providerId));
     Credentials creds;
     Result signedIn = provider->SignIn(account, openUrl, creds);
     if (!signedIn) return signedIn;
     if (SignInCancelled()) {
         LogToThread(LogKind::Step, "The sign-in was cancelled - the account is not stored");
-        return Result::Error(ResultCode::Cancelled, "sign-in cancelled");
+        return Result::Error(ResultCode::Cancelled, TrBoth("sign-in cancelled"));
     }
 
     std::string username, displayName;
@@ -187,7 +188,7 @@ Result CloudService::AddAccount(Account& account, const Credentials& credentials
     auto provider = GetProvider(account.providerId);
     if (!provider)
         return Result::Error(ResultCode::Unsupported,
-                             "no provider registered for '" + account.providerId + "'");
+                             TrBoth("no provider registered for '{0}'", account.providerId));
     if (account.accountId.empty())
         account.accountId = MakeAccountId(account.providerId, account.username, account.serverUrl);
     if (account.displayName.empty())
@@ -204,10 +205,11 @@ Result CloudService::AddAccount(Account& account, const Credentials& credentials
     // on while it was being checked leaves no account behind.
     if (SignInCancelled()) {
         LogToThread(LogKind::Step, "The sign-in was cancelled - the account is not stored");
-        return Result::Error(ResultCode::Cancelled, "sign-in cancelled");
+        return Result::Error(ResultCode::Cancelled, TrBoth("sign-in cancelled"));
     }
     if (!secrets_.Store(account.accountId, creds))
-        return Result::Error(ResultCode::IoError, "could not store the account's credentials");
+        return Result::Error(ResultCode::IoError,
+                             TrBoth("could not store the account's credentials"));
     Result stored = accounts_.Upsert(account);
     if (!stored) { secrets_.Remove(account.accountId); return stored; }
     // Reflect the default flag the store decided on.
@@ -245,7 +247,8 @@ Result CloudService::GetUsage(const std::string& accountId, StorageUsage& out) {
         auto* usage = dynamic_cast<IStorageUsageProvider*>(&p);
         if (!usage)
             return Result::Error(ResultCode::Unsupported,
-                                 p.DisplayName() + " cannot say how much storage is used");
+                                 LocalisedText(p.DisplayName() + " cannot say how much storage is used",
+                                               TrF("{0} does not say how much is used", p.DisplayName())));
         return usage->GetUsage(a, c, out);
     });
 }
@@ -322,7 +325,7 @@ Result CloudService::Download(const std::string& accountId, const std::string& r
                                   NormalizePath(remotePath)});
     return Run(accountId, [&](const Account& a, const Credentials& c, ICloudProvider& p) {
         if (localPath.empty())
-            return Result::Error(ResultCode::InvalidArgument, "no local file given");
+            return Result::Error(ResultCode::InvalidArgument, TrBoth("no local file given"));
         // The folder has to exist before the provider opens the file in it:
         // every provider but FTP writes with an ofstream, which fails with
         // nothing more useful than "cannot write" when the directory is
@@ -331,7 +334,7 @@ Result CloudService::Download(const std::string& accountId, const std::string& r
         const std::filesystem::path parent = PathFromUtf8(localPath).parent_path();
         if (!parent.empty() && !std::filesystem::is_directory(parent, ec))
             return Result::Error(ResultCode::IoError,
-                                 "no such folder: " + PathToUtf8(parent));
+                                 TrBoth("no such folder: {0}", PathToUtf8(parent)));
         return p.Download(a, c, NormalizePath(remotePath), localPath);
     });
 }
@@ -358,10 +361,11 @@ Result CloudService::UploadAndShareWith(const Account& a, const Credentials& c, 
                                         std::string* remotePathOut) {
     std::error_code ec;
     if (!std::filesystem::is_regular_file(UltraCanvas::PathFromUtf8(localPath), ec))
-        return Result::Error(ResultCode::IoError, "not a file: " + localPath);
+        return Result::Error(ResultCode::IoError, TrBoth("not a file: {0}", localPath));
     // Said before the upload, which would only leave a file nobody asked for.
     if (!p.Capabilities().shareLinks)
-        return Result::Error(ResultCode::Unsupported, p.DisplayName() + " has no links to share");
+        return Result::Error(ResultCode::Unsupported,
+                             TrBoth("{0} has no links to share", p.DisplayName()));
 
     const std::string folder = NormalizePath(remoteFolder.empty() ? a.remoteFolder : remoteFolder);
     if (folder != "/") {
@@ -523,12 +527,15 @@ Result CloudService::UploadWith(const Account& a, const Credentials& c, ICloudPr
             accounts_.AddPendingUpload({a.accountId, partPath, true, fileSize, now, Now()});
             DoneWriting(a.accountId, partPath);
             return Result::Error(calledOff ? ResultCode::Cancelled : ResultCode::Network,
-                                 std::string("the upload is complete, but ") +
-                                         (calledOff ? "was called off"
-                                                    : "the server stopped answering") +
-                                         " before it could be renamed to \"" + name +
-                                         "\" - it is given that name the next time this "
-                                         "account reaches the server");
+                                 calledOff
+                                         ? TrBoth("the upload is complete, but was called off "
+                                                  "before it could be renamed to \"{0}\" - it is "
+                                                  "given that name the next time this account "
+                                                  "reaches the server", name)
+                                         : TrBoth("the upload is complete, but the server stopped "
+                                                  "answering before it could be renamed to \"{0}\" "
+                                                  "- it is given that name the next time this "
+                                                  "account reaches the server", name));
         case InPlace::Refused:
             break;
     }
