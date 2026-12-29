@@ -17,6 +17,7 @@ from chatcube_relay.config import Settings
 from chatcube_relay.identity import login_message, prekey_message, register_message, user_id_for
 from chatcube_relay.notify import Notifier
 from chatcube_relay.store import Store
+from plan_passes import PLANS, with_plan
 
 
 # The main device of everyone who joined: where a test's copy for them goes
@@ -716,7 +717,7 @@ def recovering(tmp_path):
     """A relay that offers recovery, its e-mail and SMS going to an outbox file."""
     outbox = tmp_path / "outbox.jsonl"
     settings = Settings(database=str(tmp_path / "relay.sqlite3"), outbox=str(outbox),
-                        recovery_key=base64.b64encode(os.urandom(32)).decode())
+                        recovery_key=base64.b64encode(os.urandom(32)).decode(), **PLANS)
     with TestClient(create_app(settings)) as c:
         c.outbox = outbox
         yield c
@@ -826,7 +827,7 @@ def test_the_pages_escape_what_they_show(recovering):
 
 
 def test_the_phone_is_confirmed_by_a_code(recovering):
-    erin = Person(recovering, "Erin").join()
+    erin = with_plan(recovering, Person(recovering, "Erin").join())
     r = recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+49 151 2345 6789"})
     assert r.json()["sent"] == ["phone"]
     code = code_in(sent(recovering, "phone", "+4915123456789")[-1])
@@ -840,7 +841,7 @@ def test_the_phone_is_confirmed_by_a_code(recovering):
 
 
 def test_a_code_that_could_not_be_sent_is_said(recovering):
-    erin = Person(recovering, "Erin").join()
+    erin = with_plan(recovering, Person(recovering, "Erin").join())
     # Nothing can be written where the SMS go: none goes out.
     recovering.outbox.mkdir()
     r = recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+49 151 2345 6789"})
@@ -892,7 +893,7 @@ def test_link_and_code_are_waited_for_together(recovering, monkeypatch):
 
     monkeypatch.setattr(Notifier, "send_email", slow)
     monkeypatch.setattr(Notifier, "send_sms", slow)
-    erin = Person(recovering, "Erin").join()
+    erin = with_plan(recovering, Person(recovering, "Erin").join())
     r = recovering.put("/v1/profile", headers=erin.auth, json={"email": "erin@example.org", "phone": "+4915123456789"})
     assert r.json()["sent"] == ["phone"] and r.json()["email_link_failed"] and not r.json()["phone_code_failed"]
 
@@ -939,7 +940,7 @@ def test_a_slow_mail_server_is_no_failure_until_it_is_one(recovering, monkeypatc
 
 
 def test_what_is_kept_of_a_code_is_about_the_number_there_now(recovering):
-    erin = Person(recovering, "Erin").join()
+    erin = with_plan(recovering, Person(recovering, "Erin").join())
     recovering.outbox.mkdir()
     assert recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+4915123456789"}).json()["phone_code_failed"]
     recovering.outbox.rmdir()
@@ -972,9 +973,9 @@ def test_what_budgetsms_refuses_reaches_the_owner(tmp_path, monkeypatch):
 
     monkeypatch.setattr(urllib.request, "urlopen", refuses)
     settings = Settings(database=str(tmp_path / "relay.sqlite3"), sms="budgetsms", budgetsms_username="u",
-                        budgetsms_userid="1", budgetsms_handle="h")
+                        budgetsms_userid="1", budgetsms_handle="h", **PLANS)
     with TestClient(create_app(settings)) as c:
-        erin = Person(c, "Erin").join()
+        erin = with_plan(c, Person(c, "Erin").join())
         r = c.put("/v1/profile", headers=erin.auth, json={"phone": "+4915123456789"})
         assert r.json()["phone_codes_available"] and r.json()["phone_code_failed"] and r.json()["sent"] == []
         # The reason is the operator's, in the log.
@@ -1160,7 +1161,7 @@ def test_the_public_address_is_an_origin_of_its_own(tmp_path):
 def test_what_cannot_be_used_any_more_is_deleted(tmp_path):
     path = str(tmp_path / "relay.sqlite3")
     store = Store(path)
-    long_ago = int(_time.time()) - 2 * 24 * 3600
+    long_ago = int(_time.time()) - 40 * 24 * 3600    # send counts are kept for the limits of a month
     db = store._db
     db.execute("INSERT INTO users(user_id, public_key, display_name, created_at) VALUES ('u1', x'00', 'Erin', 1)")
     store.put_link("live", "confirm", "u1", "e@example.org", 3600)
@@ -1183,7 +1184,7 @@ def test_what_cannot_be_used_any_more_is_deleted(tmp_path):
         live = c.app.state.store
         assert live.find_link("live", "confirm") is not None
         assert live.get_recovery("r-live") is not None and live.get_recovery("r-old") is None
-        assert live.count_sends("k", 7 * 24 * 3600) == 1
+        assert live.count_sends("k", 60 * 24 * 3600) == 1
         count = lambda table: live._db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
         assert (count("links"), count("recoveries"), count("codes"), count("sessions")) == (1, 1, 1, 0)
         assert live.prune() == {"links": 0, "recoveries": 0, "codes": 0, "sends": 0, "sessions": 0}

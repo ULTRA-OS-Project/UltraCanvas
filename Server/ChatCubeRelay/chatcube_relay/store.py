@@ -267,6 +267,30 @@ class Store:
         with self._lock:
             self._db.execute("INSERT INTO sends(key, at) VALUES (?,?)", (key, int(time.time())))
 
+    # ---- the paid plan of an ID (plans.py) -------------------------------------------
+
+    def get_plan(self, user_id: str) -> dict | None:
+        """{account, paid_until, checked_at}: the plan the ID's owner last
+        showed a pass for - paid until then, which may be over."""
+        with self._lock:
+            row = self._db.execute("SELECT account, paid_until, checked_at FROM plans WHERE user_id=?",
+                                   (user_id,)).fetchone()
+        return dict(row) if row else None
+
+    def plan_holder(self, account: str) -> str | None:
+        """The ID this account vouches for."""
+        with self._lock:
+            row = self._db.execute("SELECT user_id FROM plans WHERE account=?", (account,)).fetchone()
+        return row["user_id"] if row else None
+
+    def put_plan(self, user_id: str, account: str, paid_until: int) -> None:
+        """`account` vouches for `user_id`, and for nobody else any more; a
+        plan `user_id` had from another account is replaced."""
+        with self._lock:
+            self._db.execute("DELETE FROM plans WHERE account=? OR user_id=?", (account, user_id))
+            self._db.execute("INSERT INTO plans(user_id, account, paid_until, checked_at) VALUES (?,?,?,?)",
+                             (user_id, account, paid_until, int(time.time())))
+
     # ---- the recovery copy of a key, and recoveries under way ------------------------
 
     def put_escrow(self, user_id: str, nonce: bytes, sealed: bytes) -> None:
@@ -318,30 +342,71 @@ class Store:
             return cur.rowcount == 1
 
     def start_recovery(self, recovery_id: str, user_id: str | None, poll_token: str, ttl: int,
-                       requested_from: str, by_key: bool = False) -> None:
+                       requested_from: str, by_key: bool = False, channel: str = "email") -> None:
         """A recovery for `user_id` (None: an address nobody has - recorded
         anyway, so the answer is the same), which the asking computer polls
-        with `poll_token`. `by_key`: that computer has the ID's key."""
+        with `poll_token`. `by_key`: that computer has the ID's key.
+        `channel`: where its link went, "email" or "phone"."""
         with self._lock:
             now = int(time.time())
             self._db.execute(
-                "INSERT INTO recoveries(recovery_id, user_id, poll_digest, expires_at, requested_from, by_key) "
-                "VALUES (?,?,?,?,?,?)",
-                (recovery_id, user_id, hash_token(poll_token), now + ttl, requested_from, int(by_key)))
+                "INSERT INTO recoveries(recovery_id, user_id, poll_digest, expires_at, requested_from, by_key, "
+                "channel) VALUES (?,?,?,?,?,?,?)",
+                (recovery_id, user_id, hash_token(poll_token), now + ttl, requested_from, int(by_key), channel))
+
+    RECOVERY_COLUMNS = ("recovery_id, user_id, poll_digest, approved_at, expires_at, requested_from, by_key, "
+                        "channel, release_at, cancelled_at")
 
     def get_recovery(self, recovery_id: str) -> dict | None:
         with self._lock:
-            row = self._db.execute(
-                "SELECT recovery_id, user_id, poll_digest, approved_at, expires_at, requested_from, by_key "
-                "FROM recoveries WHERE recovery_id=?", (recovery_id,)).fetchone()
+            row = self._db.execute(f"SELECT {self.RECOVERY_COLUMNS} FROM recoveries WHERE recovery_id=?",
+                                   (recovery_id,)).fetchone()
         return dict(row) if row else None
 
-    def approve_recovery(self, recovery_id: str) -> bool:
+    def approve_recovery(self, recovery_id: str, wait: int = 0, fetch: int = 0) -> bool:
+        """The link's page was confirmed. `wait`: the ID is handed over only
+        so many seconds from now (a recovery by the phone), and the recovery
+        then lasts `fetch` seconds more, for the computer that asked to come
+        for it."""
         with self._lock:
-            cur = self._db.execute(
-                "UPDATE recoveries SET approved_at=? WHERE recovery_id=? AND approved_at IS NULL AND expires_at>=?",
-                (int(time.time()), recovery_id, int(time.time())))
+            now = int(time.time())
+            if wait > 0:
+                cur = self._db.execute(
+                    "UPDATE recoveries SET approved_at=?, release_at=?, expires_at=? "
+                    "WHERE recovery_id=? AND approved_at IS NULL AND cancelled_at IS NULL AND expires_at>=?",
+                    (now, now + wait, now + wait + fetch, recovery_id, now))
+            else:
+                cur = self._db.execute(
+                    "UPDATE recoveries SET approved_at=? "
+                    "WHERE recovery_id=? AND approved_at IS NULL AND cancelled_at IS NULL AND expires_at>=?",
+                    (now, recovery_id, now))
             return cur.rowcount == 1
+
+    def waiting_recovery(self, user_id: str) -> dict | None:
+        """The recovery by the phone that was confirmed for this ID and has
+        not been fetched, stopped or run out: what its owner is warned of.
+        The one handed over first, when there are several."""
+        with self._lock:
+            row = self._db.execute(
+                f"SELECT {self.RECOVERY_COLUMNS} FROM recoveries WHERE user_id=? AND channel='phone' "
+                "AND approved_at IS NOT NULL AND cancelled_at IS NULL AND expires_at>=? "
+                "ORDER BY release_at LIMIT 1", (user_id, int(time.time()))).fetchone()
+        return dict(row) if row else None
+
+    def stop_recoveries(self, user_id: str) -> int:
+        """The owner stops every recovery by the phone under way for the ID,
+        confirmed or not; the links texted for them stop working. Answers how
+        many there were. (The rows stay until they run out, so that the
+        computer that asked is told what happened.)"""
+        with self._lock:
+            now = int(time.time())
+            cur = self._db.execute(
+                "UPDATE recoveries SET cancelled_at=? WHERE user_id=? AND channel='phone' "
+                "AND cancelled_at IS NULL AND expires_at>=?", (now, user_id, now))
+            self._db.execute(
+                "UPDATE links SET used_at=COALESCE(used_at, ?) WHERE recovery_id IN "
+                "(SELECT recovery_id FROM recoveries WHERE user_id=? AND cancelled_at IS NOT NULL)", (now, user_id))
+            return cur.rowcount
 
     def end_recovery(self, recovery_id: str) -> None:
         with self._lock:
@@ -351,8 +416,9 @@ class Store:
 
     # ---- housekeeping ------------------------------------------------------------
 
-    # Send counts are kept this long - longer than any rate limit looks back.
-    SENDS_KEPT_SECONDS = 24 * 3600
+    # Send counts are kept this long - longer than any rate limit looks back
+    # (the codes and recovery links of thirty days, app.py).
+    SENDS_KEPT_SECONDS = 31 * 24 * 3600
 
     def prune(self) -> dict[str, int]:
         """Deletes what can no longer be used: expired or used links, expired

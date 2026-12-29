@@ -108,6 +108,41 @@ class Settings:
     # carrier's CGNAT), and each address has its own limit anyway.
     recovery_starts_per_client: int = 30
 
+    # ---- what an SMS costs (README: "Phone numbers and what an SMS costs") --
+    # An SMS is paid for by whoever runs the relay, so a number is confirmed
+    # only for an ID whose owner pays for a plan. The store's portal says who
+    # does, in a pass it signs (plans.py): its account address - the relay
+    # fetches its keys from <issuer>/oauth/jwks, or from plan_keys_url. Without
+    # an issuer no plan can be told, and the relay confirms no phone number.
+    plan_issuer: str = ""                # "https://account.ultraos.eu"
+    plan_keys_url: str = ""
+    # The portal's keys as a JWKS document, for a relay that must not ask
+    # for them (and for the tests): then nothing is fetched.
+    plan_keys: str = ""
+    # Codes texted for one paid account in thirty days, and to one number in
+    # a day - whichever ID asks. A fraud that is paid by the SMS needs
+    # thousands; an owner needs one.
+    phone_codes_per_month: int = 10
+    phone_codes_per_number_per_day: int = 3
+    # Recovery links texted to one number: in a day, and in thirty days.
+    # Whoever asks for one is not signed in, so the number is all there is
+    # to count by.
+    recovery_texts_per_day: int = 2
+    recovery_texts_per_month: int = 5
+    # Every SMS of a day together. Past it the relay sends none until the
+    # day is over and tells its operator once, by e-mail when operator_email
+    # is set: the last line of defence, and the bill's upper bound. 0: no SMS.
+    sms_per_day: int = 200
+    operator_email: str = ""
+    # A recovery by the link texted to the phone hands the ID over only so
+    # long after the link was confirmed: whoever has the number - by a SIM
+    # swap, or because the carrier gave it to somebody else - is not yet the
+    # owner. Meanwhile every device of the ID and its e-mail address are
+    # told, and each can stop it. Then the computer that asked has so long
+    # to fetch the ID.
+    phone_recovery_wait_seconds: int = 24 * 3600
+    phone_recovery_fetch_seconds: int = 24 * 3600
+
     @classmethod
     def from_environment(cls) -> "Settings":
         s = cls()
@@ -153,4 +188,16 @@ class Settings:
                                            or s.recovery_starts_per_client)
         s.key_recovery_quiet_seconds = int(os.environ.get("CHATCUBE_RELAY_KEY_RECOVERY_QUIET")
                                            or s.key_recovery_quiet_seconds)
+        s.plan_issuer = os.environ.get("CHATCUBE_RELAY_PLAN_ISSUER", "").strip().rstrip("/")
+        s.plan_keys_url = os.environ.get("CHATCUBE_RELAY_PLAN_KEYS_URL", "").strip()
+        s.plan_keys = os.environ.get("CHATCUBE_RELAY_PLAN_KEYS", "").strip()
+        for name, variable in (("phone_codes_per_month", "CHATCUBE_RELAY_PHONE_CODES_PER_MONTH"),
+                               ("phone_codes_per_number_per_day", "CHATCUBE_RELAY_PHONE_CODES_PER_NUMBER_PER_DAY"),
+                               ("recovery_texts_per_day", "CHATCUBE_RELAY_RECOVERY_TEXTS_PER_DAY"),
+                               ("recovery_texts_per_month", "CHATCUBE_RELAY_RECOVERY_TEXTS_PER_MONTH"),
+                               ("sms_per_day", "CHATCUBE_RELAY_SMS_PER_DAY"),
+                               ("phone_recovery_wait_seconds", "CHATCUBE_RELAY_PHONE_RECOVERY_WAIT")):
+            if os.environ.get(variable, "").strip():
+                setattr(s, name, max(0, int(os.environ[variable])))
+        s.operator_email = os.environ.get("CHATCUBE_RELAY_OPERATOR_EMAIL", "").strip()
         return s
