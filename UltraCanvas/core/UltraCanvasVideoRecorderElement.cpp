@@ -1,7 +1,8 @@
 // core/UltraCanvasVideoRecorderElement.cpp
 // Composite UI control wrapping UltraCanvasVideoRecorder: camera preview + REC controls
-// Version: 0.1.5
-// Last Modified: 2026-11-10
+// Version: 0.1.6
+// Last Modified: 2026-12-29
+// V0.1.6: an element destroyed with its camera open closes it while it is still whole.
 // V0.1.5: the camera list opens anchored to the camera selector: above it when there
 //   is no room below (a recorder at the foot of a window), never over it.
 // V0.1.4: CloseCamera() now clears the last preview frame so the surface shows
@@ -66,6 +67,9 @@ UltraCanvasVideoRecorderElement::UltraCanvasVideoRecorderElement(
 
 UltraCanvasVideoRecorderElement::~UltraCanvasVideoRecorderElement() {
     StopFrameTimer();
+    // While this element is still whole: closing the camera waits for its
+    // callbacks, and they use the element's own.
+    recorder.reset();
 }
 
 bool UltraCanvasVideoRecorderElement::OpenCamera(bool live) {

@@ -16,8 +16,10 @@
 //   Capture  : AVCaptureSession with an AVCaptureVideoDataOutput (live preview)
 //              and an AVCaptureMovieFileOutput (records video + audio to file).
 //
-// Version: 0.2.1
-// Last Modified: 2026-12-28
+// Version: 0.2.2
+// Last Modified: 2026-12-29
+// V0.2.2: Closing the camera waits for the frame being delivered and drops what a
+//   recording still had to say: either could reach a session that was gone, and crash.
 // V0.2.1: Closing a player waits for the frame being fetched and drops an end-of-clip
 //   notice still on its way: either could run on in a player that was gone, and crash.
 // V0.2.0: iOS. A player with sound holds the app's audio session (Playback)
@@ -35,6 +37,7 @@
 // Author: UltraCanvas Framework
 
 #include "IVideoBackend.h"
+#include "VideoCallbackGate.h"
 #if defined(ULTRACANVAS_IOS)
 #include "../../OS/iOS/UltraCanvasiOSAudioSession.h"
 #endif
@@ -402,11 +405,16 @@ public:
 
         // ----- Preview output -----
         frameDelegate = [[UCAVFrameDelegate alloc] init];
-        __block AVFCaptureSession* self_ = this;
+        // The blocks run on AVFoundation's threads and may still come after
+        // Close(), so they hold the gate and not this session.
+        const std::shared_ptr<VideoCallbackGate<AVFCaptureSession>> way =
+            std::make_shared<VideoCallbackGate<AVFCaptureSession>>(this);
+        gate = way;
         frameDelegate.onFrame = ^(CVPixelBufferRef pb, double pts) {
-            if (auto f = FrameFromPixelBuffer(pb, pts)) {
-                if (self_->onPreviewFrame) self_->onPreviewFrame(std::move(f));
-            }
+            way->Enter([&](AVFCaptureSession& self) {
+                if (!self.onPreviewFrame) return;
+                if (auto f = FrameFromPixelBuffer(pb, pts)) self.onPreviewFrame(std::move(f));
+            });
         };
         dataOutput = [[AVCaptureVideoDataOutput alloc] init];
         dataOutput.videoSettings = @{
@@ -422,10 +430,14 @@ public:
         if ([session canAddOutput:movieOutput]) [session addOutput:movieOutput];
 
         recordDelegate = [[UCAVRecordDelegate alloc] init];
-        recordDelegate.onStart = ^{ if (self_->onStarted) self_->onStarted(); };
+        recordDelegate.onStart = ^{
+            way->Enter([](AVFCaptureSession& self) { if (self.onStarted) self.onStarted(); });
+        };
         recordDelegate.onFinish = ^(NSError* e) {
-            if (e && self_->onError) self_->onError(e.localizedDescription.UTF8String);
-            if (self_->onStopped) self_->onStopped();
+            way->Enter([&](AVFCaptureSession& self) {
+                if (e && self.onError) self.onError(e.localizedDescription.UTF8String);
+                if (self.onStopped) self.onStopped();
+            });
         };
 
         [session commitConfiguration];
@@ -437,6 +449,9 @@ public:
     void Close() override {
         recording = false;
         if (session) { [session stopRunning]; }
+        // stopRunning ends the camera, not a frame that is being delivered, nor
+        // the notice that a recording is finished, which comes later.
+        if (gate) { gate->Close(); gate.reset(); }
         session = nil; dataOutput = nil; movieOutput = nil;
         frameDelegate = nil; recordDelegate = nil;
         opened = false;
@@ -477,6 +492,7 @@ private:
     UCAVFrameDelegate* frameDelegate = nil;
     UCAVRecordDelegate* recordDelegate = nil;
     dispatch_queue_t previewQueue = nullptr;
+    std::shared_ptr<VideoCallbackGate<AVFCaptureSession>> gate;   // of the open camera
     bool opened = false;
     std::atomic<bool> recording{false};
     double startTime = 0.0;
