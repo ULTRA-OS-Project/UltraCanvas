@@ -1,3 +1,9 @@
+#### 2026-12-29 *0.45.0*
+- **The full ULTRA OS logo over the page tree**, the emblem with its lettering,
+  as on the desktop's taskbar. In a dark look it is the version drawn for a dark
+  ground, and it changes with the look while the window is open.
+- **No frame around the page tree.** The logo and the tree are one sidebar.
+
 #### 2026-12-28 *0.44.0*
 - **Desktop: the screen's name and size with a single screen, too.** A line at
   the top of the page shows what it is - a laptop, a monitor on its stand -

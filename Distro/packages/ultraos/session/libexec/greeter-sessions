@@ -1,0 +1,30 @@
+#!/usr/bin/python3
+"""Makes ULTRA OS the session of everyone who has not chosen one.
+
+nwg-hello preselects the session a user had last, from its cache; without one
+it preselects none that can start. So the greeter runs this first: it enters
+ULTRA OS for the users who are not in the cache, and leaves the others alone.
+"""
+import json
+
+from nwg_hello.tools import list_users
+
+CACHE = "/var/cache/nwg-hello/cache.json"
+SESSION = "/usr/bin/ultraos-session"
+
+try:
+    with open(CACHE, encoding="utf-8") as file:
+        cache = json.load(file)
+except (OSError, ValueError):
+    cache = {}
+if not isinstance(cache, dict):
+    cache = {}
+users = sorted(list_users())
+if not isinstance(cache.get("sessions"), dict):
+    cache["sessions"] = {}
+for user in users:
+    cache["sessions"].setdefault(user, SESSION)
+if users and cache.get("user") not in users:
+    cache["user"] = users[0]
+with open(CACHE, "w", encoding="utf-8") as file:
+    json.dump(cache, file)

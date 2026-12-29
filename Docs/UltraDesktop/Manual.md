@@ -1150,12 +1150,19 @@ UltraDesktop --windows             print the open windows and exit
 UltraDesktop --apps                print the installed applications and exit
 UltraDesktop --devices             print what the info panel sees and exit
 UltraDesktop --screenshot [file]   capture the screen (default: Pictures/Screenshots)
+UltraDesktop --command <name>      ask the running desktop for: applications, clipboard,
+                                   snip, lock, tasks or settings
 UltraDesktop --use-as-desktop      Windows: beside Explorer from now on, and open it
 UltraDesktop --use-instead-of-explorer
                                    Windows 11: instead of Explorer from the next sign-in
 UltraDesktop --restore-desktop     Windows: back to the Windows desktop
 UltraDesktop --version | --help
 ```
+
+With `--command` you can put what the desktop does on a key of your own in a
+Wayland session, where only the compositor hears the keys: in sway,
+`bindsym --release Super_L exec UltraDesktop --command applications`. ULTRA OS's
+own session has these keys already.
 
 `--session` and `--shell` are what the sign-in starts UltraDesktop with; you
 do not need them yourself.

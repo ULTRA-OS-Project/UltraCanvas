@@ -1,0 +1,8 @@
+Explanation: ULTRA OS is Debian stable with a few parts from its backports:
+Explanation: the kernel, its firmware and Mesa, for computers newer than the
+Explanation: stable release. Everything else stays with stable; "apt install
+Explanation: -t trixie-backports <name>" takes one more package from there. A
+Explanation: pin of 500 is what stable itself has, so the newest version wins.
+Package: src:linux src:linux-base src:linux-signed-amd64 src:linux-signed-arm64 src:firmware-nonfree src:firmware-free src:intel-microcode src:amd64-microcode src:mesa src:libdrm
+Pin: release n=trixie-backports
+Pin-Priority: 500

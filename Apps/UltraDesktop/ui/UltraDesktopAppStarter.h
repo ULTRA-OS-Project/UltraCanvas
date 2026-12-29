@@ -39,6 +39,7 @@
 // of time (Preload, a little after it starts), and a later Open shows that
 // list at once and reads it again behind it. One click starts an
 // application; a right click pins it to the taskbar or unpins it.
+// Version: 0.10.2 - Close() and IsFocused(), for the key that opens and closes it
 // Version: 0.10.1 - Open(over): on the desktop's monitor - the new window was measured and
 //                   centred on whichever monitor the platform first put it on
 // Version: 0.10.0 - the display switch as icons, the cards first and the
@@ -194,9 +195,12 @@ public:
     // On the monitor of `over` (the desktop's window)
     void Open(UltraCanvas::UltraCanvasWindowBase* over = nullptr);
     void Raise();
+    void Close();
     // Open while its window is: a window destroyed without its close
     // (the system took it down) opens anew rather than being raised.
     bool IsOpen() const { return open_ && window_ && window_->IsCreated(); }
+    // Open, and the window the keyboard types into.
+    bool IsFocused() const { return IsOpen() && window_->IsWindowFocused(); }
 
     // What UOS-Settings changed while the desktop runs (Apps > Apps window):
     // the display, when a category is split, how many applications Recent
