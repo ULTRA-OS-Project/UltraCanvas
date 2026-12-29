@@ -229,7 +229,7 @@
   "Could not fetch {0}: it is on another of your devices. Open ChatCube there.": "Δεν ήταν δυνατή η λήψη: {0} - βρίσκεται σε άλλη συσκευή σας. Ανοίξτε εκεί το ChatCube.",
   "Could not fetch {0}: it is only on another of your devices. Open it there.": "Δεν ήταν δυνατή η λήψη: {0} - βρίσκεται μόνο σε άλλη συσκευή σας. Ανοίξτε το εκεί.",
   "Could not fetch {0}: none of your devices that are running ChatCube has it.": "Δεν ήταν δυνατή η λήψη: {0} - δεν το έχει καμία από τις συσκευές σας στις οποίες εκτελείται το ChatCube.",
-  "Could not fetch {0}: {1}": "Δεν ήταν δυνατή η λήψη του {0}: {1}",
+  "Could not fetch {0}: {1}": "Δεν ήταν δυνατή η λήψη: {0} - {1}",
   "Could not join {0}: {1}": "Δεν ήταν δυνατή η συμμετοχή στο {0}: {1}",
   "Could not leave {0}: {1}": "Δεν ήταν δυνατή η αποχώρηση από {0}: {1}",
   "Could not load the messages: {0}": "Δεν ήταν δυνατή η φόρτωση των μηνυμάτων: {0}",

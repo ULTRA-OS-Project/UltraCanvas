@@ -496,6 +496,9 @@ instead.
    A chat opens with its newest messages. **Scrolling up** brings the
    earlier ones, a page at a time and before you reach the top, back to the
    chat's first message; you stay where you are reading while they come.
+   That holds while a linked device copies your earlier chats from another
+   of your devices too: a chat that is open stays where you are reading,
+   and what was copied is above it when you scroll up.
 
    Hovering over a message shows the most used of these as small icons
    standing on its top right corner, over its edge but not its words (under
