@@ -477,10 +477,10 @@ void CloudAdminWindow::AddHosterCosts(UltraCanvasContainer& pane, const Economic
 }
 
 void CloudAdminWindow::AddPackages(UltraCanvasContainer& pane, const Economics& figures) {
-    auto section = Ui::MakeSection("caPackages", Tr("Packages"),
+    auto section = Ui::MakeSection("caPackages", TrC("subscriptions for sale", "Plans"),
                                    Tr("What there is now, whatever the days above. The cost is that of what the accounts keep, before what the hoster gives free."));
     auto table = std::make_shared<Ui::Table>("caPackageTable",
-                                             std::vector<Ui::Column>{{Tr("Package")}, {Tr("Size"), true}, {Tr("Accounts"), true}, {Tr("Stored"), true},
+                                             std::vector<Ui::Column>{{TrC("subscriptions for sale", "Plan")}, {Tr("Size"), true}, {Tr("Accounts"), true}, {Tr("Stored"), true},
                                                                      {Tr("Monthly income"), true}, {Tr("Monthly cost"), true}, {Tr("Left per month"), true}});
     std::vector<std::vector<std::string>> rows;
     for (const Package& package : figures.packages) {
@@ -490,7 +490,7 @@ void CloudAdminWindow::AddPackages(UltraCanvasContainer& pane, const Economics& 
     }
     table->SetRows(rows);
     section->AddContent(table);
-    section->AddActionButton("caPackagesOffers", Tr("Offers in the browser"), [this]() { OpenInBrowser("/operator/storage/"); }, 150.0f);
+    section->AddActionButton("caPackagesPlans", Tr("Open the plans"), [this]() { ShowPage(Page::Plans); }, 120.0f);
     pane.AddChild(section);
 }
 

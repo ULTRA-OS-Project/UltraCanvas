@@ -1,8 +1,8 @@
 // Apps/UltraCloudAdmin/core/CloudAdminClient.h
 // The client side of what ULTRA OS Cloud earns and what it costs, for the
 // team: the figures of a range of days - income, the cost of every storage
-// hoster, the result, who pays, how much is stored - and the hosters with
-// their prices. The service is part of the UltraStore portal
+// hoster, the result, who pays, how much is stored -, the plans people buy,
+// and the hosters with their prices. The service is part of the UltraStore portal
 // (Server/UltraStorePortal, its README's "What it earns and costs", under
 // <store root>/v1/storage/admin/); an operator signs in there with the
 // account they have at the portal (UltraFeedback::AdminClient::SignIn - the
@@ -159,6 +159,35 @@ struct Prices {
     std::vector<Hoster> hosters;
 };
 
+// ----- the plans people buy -----
+// The numbers are kept as the service writes them, too.
+struct Plan {
+    // OnSale: people see it and can buy it. Coming: its first day is ahead.
+    // Over: its last day has passed. Off: not offered. TooSmall: on sale, and
+    // shown to nobody, because everybody has as much without paying.
+    enum class State { OnSale, Coming, Over, Off, TooSmall };
+
+    int64_t id = 0;             // 0: a new one
+    std::string title;          // "Basic"; may be empty
+    std::string size;           // "100 GB"
+    std::string gigabytes;      // "100"; 1024 are a terabyte
+    std::string monthly, yearly;   // "2.49"; "" is not sold that way
+    std::string starts, ends;   // the first and the last day it is sold, ISO; "" sets none
+    bool active = true;
+    State state = State::OnSale;
+    int64_t subscribers = 0;    // subscriptions to it that go on
+    bool bought = false;        // then it cannot be deleted
+};
+struct CloudSettings {          // what holds for everybody
+    std::string freeGigabytes, currency;
+    std::string chatcubePaid, chatcubeFree;   // the largest file ChatCube sends through a storage, in MB
+};
+struct Plans {
+    CloudSettings settings;
+    bool selling = false;       // whether the store can sell at all
+    std::vector<Plan> plans;    // by size, then by day
+};
+
 struct Operator {
     std::string id, name, role;
     bool mayChange = false;     // money.manage
@@ -180,6 +209,10 @@ public:
     Result<Done> SavePrice(int64_t hoster, const Price& price) const;   // of its day: entered or corrected
     Result<Done> DeletePrice(int64_t hoster, int64_t price) const;
     Result<Done> SavePayments(const Payments& payments) const;
+    Result<Plans> GetPlans() const;
+    Result<Done> SavePlan(const Plan& plan) const;       // all of it; id 0: a new one
+    Result<Done> DeletePlan(int64_t id) const;
+    Result<Done> SaveSettings(const CloudSettings& settings) const;
 
 private:
     Result<std::string> Ask(const std::string& method, const std::string& path, const std::string& jsonBody = {}) const;

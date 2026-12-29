@@ -7,7 +7,8 @@ and what it costs**. ULTRA OS keeps the files of its users in its own bucket
 at a storage hoster and sells the storage in packages, so there are two sides
 to it: what the accounts pay, and what the hoster and the payment provider
 take. The dashboard puts both beside each other, for now and for any range of
-days. It ships as `Apps/UltraCloudAdmin`, a window built from UltraCanvas
+days. It is also where the team keeps **the plans**: what people can buy, for
+how much, and from which day to which. It ships as `Apps/UltraCloudAdmin`, a window built from UltraCanvas
 elements, on `UltraCloudAdminCore` (`CloudAdminClient`, `CloudAdminSettings`
 in `Apps/UltraCloudAdmin/core/CloudAdminClient.h`). It is an internal tool of
 the team's and never in a public package.
@@ -16,7 +17,7 @@ the team's and never in a public package.
   [`Docs/UltraCloudAdmin/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
 - Service: the UltraStore portal
   ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md),
-  *Cloud storage*, *What it earns and costs*), the calls under
+  *Cloud storage*, *The amounts* and *What it earns and costs*), the calls under
   `/v1/storage/admin/`. The portal does the sums, the window shows them.
   `--service URL` or `ULTRACLOUD_ADMIN_URL` names another portal; the default
   is `https://store.ultraos.eu`.
@@ -37,9 +38,10 @@ the account has two-factor sign-in, to the portal
 some hours; when it is over, the window asks for the sign-in again. *Sign out*
 ends it at the portal too.
 
-Every role reads the dashboard and the prices. Only an **administrator**
-changes a price (the portal's permission `money.manage`); for the others the
-buttons that change something are not there.
+Every role reads the dashboard, the plans and the prices. Only an
+**administrator** changes a plan or a price (the portal's permission
+`money.manage`); for the others the buttons that change something are not
+there.
 
 *Help with signing in*, at the foot of the sign-in window, opens this section
 in the web browser.
@@ -50,7 +52,7 @@ in the web browser.
    and confirms its email address.
 2. An operator who is a superuser opens the portal's admin site
    (`/admin/`, *Users*, the account, *Permissions*), ticks *Operator* and
-   chooses the role - **admin** to change the prices, any other to read. The
+   chooses the role - **admin** to change plans and prices, any other to read. The
    very first operator is made on the server with `ultrastore-portal
    createsuperuser`.
 3. The person should turn on two-factor sign-in (`/account/two-factor/`, any
@@ -125,12 +127,14 @@ prices of that day. The hoster rounds in its own way, and requests the portal
 does not see - a link opened many times, somebody working at the hoster's own
 console - are not in it.
 
-### Packages
+### Plans, on the dashboard
 
-What there is now of each package, the free one included: its size, its
+What there is now of each plan, the free storage included: its size, its
 accounts, what they keep, what they bring in a month, what their storage costs
 and what is left. The storage's cost is taken here without what the hoster
-gives free every month.
+gives free every month. A plan counts as it was bought: after a new name or
+size there are two rows, one for those who have the old one. *Open the plans*
+leads to the page where they are kept.
 
 ### What the window says when it does not know
 
@@ -141,6 +145,55 @@ gives free every month.
   so.
 - The payment provider's share is **not entered**: *What is left* is then too
   high by it.
+
+## Plans
+
+What people can buy at the store, `/storage/` there: a row for each plan with
+its size, its prices, its days, where it stands today and how many
+subscriptions run on it.
+
+| Status | |
+|---|---|
+| **On sale** | people see it and can buy it |
+| **Planned** | its first day is still to come |
+| **Ended** | its last day has passed |
+| **Switched off** | *Offer this plan* is not ticked |
+| **Not shown** | it is on sale, but everybody has as much storage without paying |
+
+**New plan...** makes one; **Change...**, or a double-click, opens the one that
+is selected with everything of it:
+
+| Field | |
+|---|---|
+| **Name** | such as *Basic*; without one the size stands for it |
+| **Size, GB** | all the storage of the account, the free storage included; 1024 GB are 1 TB |
+| **Price per month**, **Price per year** | VAT included; an empty one means it is not sold that way, and a plan needs one of the two |
+| **First day**, **Last day** | from when and until when somebody can buy it, both days included and in UTC; empty: at once, and without an end. *Clear* in the calendar empties a day |
+| **Offer this plan** | without the tick nobody can buy it, whatever its days |
+
+**Every change is for new buyers.** Whoever has a plan keeps its size, its name
+and its price until they cancel it, also after its last day. There is no way
+to raise the price of a subscription that runs.
+
+**A new price from a day on.** On one day a size is on sale once, so the store
+always knows which plan of 100 GB it sells today:
+
+1. Select the plan, **Change...**, and set **Last day** to the day before, for
+   example 31 January.
+2. Select it again and press **Copy...**: the copy begins on 1 February by
+   itself. Type the new price and save it.
+
+The copy is *Planned* until its day and takes over then without anybody doing
+anything. To change a price at once, change it in the plan itself.
+
+**Delete...** is for a plan nobody has bought. One that was bought is part of
+the books: give it a last day, or do not offer it any more.
+
+**For everybody** holds what is not a plan: the free storage, the currency of
+all plans, and the largest file ChatCube sends through the storage of somebody
+with a plan and without one. These count at once, for the accounts there are,
+too: less free storage puts everyone over the limit who keeps more than that
+without paying. Nothing of theirs is deleted, but new files are refused.
 
 ## Hosters and prices
 

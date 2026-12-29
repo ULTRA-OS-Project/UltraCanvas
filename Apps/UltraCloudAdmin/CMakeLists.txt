@@ -36,6 +36,8 @@ add_executable(UltraCloudAdmin
     main.cpp
     ui/CloudAdminWindow.cpp
     ui/CloudDashboard.cpp
+    ui/CloudFormDialog.cpp
+    ui/CloudPlans.cpp
     ui/CloudPrices.cpp
     ${CMAKE_SOURCE_DIR}/Apps/UltraAffiliates/ui/AffiliateUi.cpp
 )

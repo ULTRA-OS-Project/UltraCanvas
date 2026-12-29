@@ -12,8 +12,14 @@
   storage used and the accounts that pay.
 - **Costs by storage hoster**: what each one held, the requests, the traffic,
   the fixed fee and the sum, reckoned with the price of every day.
-- **Packages**: the accounts of each package, what they keep, bring in and
+- **What each plan brings in**: its accounts, what they keep, bring in and
   cost.
+- **Plans**: an administrator makes a plan, changes everything of it - the
+  name, the size, the price a month and a year, its first and its last day,
+  whether it is offered - and deletes one that nobody bought. A copy of a plan
+  begins the day after its last one, so a new price is ready before its day.
+  Whoever has a plan keeps what was bought. The free storage, the currency and
+  ChatCube's file sizes are there, too.
 - **Hosters and prices**: each price with the day it begins, in the hoster's
   currency, so the past keeps the price it had; the payment provider's share.
   An administrator changes them, every other role reads.

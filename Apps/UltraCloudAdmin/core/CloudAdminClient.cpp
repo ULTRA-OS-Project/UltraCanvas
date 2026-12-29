@@ -187,7 +187,30 @@ Hoster HosterOf(const JSONValue& v) {
     return h;
 }
 
+Plan PlanOf(const JSONValue& v) {
+    Plan p;
+    p.id = v.Get("id").GetInteger(0);
+    p.title = v.Get("title").GetString();
+    p.size = v.Get("size").GetString();
+    p.gigabytes = std::to_string(v.Get("gigabytes").GetInteger(0));
+    p.monthly = v.Get("monthly").GetString();
+    p.yearly = v.Get("yearly").GetString();
+    p.starts = v.Get("starts").GetString();
+    p.ends = v.Get("ends").GetString();
+    p.active = v.Get("active").GetBoolean(false);
+    p.subscribers = v.Get("subscribers").GetInteger(0);
+    p.bought = v.Get("bought").GetBoolean(false);
+    const std::string state = v.Get("state").GetString();
+    p.state = state == "coming" ? Plan::State::Coming : state == "over" ? Plan::State::Over : state == "off" ? Plan::State::Off
+              : state == "too_small" ? Plan::State::TooSmall : Plan::State::OnSale;
+    return p;
+}
+
+// "" is none, for the service: null.
+JSONValue TextOrNull(const std::string& text) { return text.empty() ? JSONValue() : JSONValue(text); }
+
 std::string HosterPath(int64_t id) { return "/v1/storage/admin/hosters/" + std::to_string(id); }
+std::string PlanPath(int64_t id) { return "/v1/storage/admin/plans/" + std::to_string(id); }
 
 } // namespace
 
@@ -242,7 +265,7 @@ Result<std::string> CloudAdminClient::Ask(const std::string& method, const std::
         error.message = v->Get("error_description").GetString();
     }
     // A store from before these figures has no such address.
-    if (reply.status == 404 && error.message.empty()) error.message = Tr("This store has no figures of the cloud storage: its portal is older than 0.32.0");
+    if (reply.status == 404 && error.message.empty()) error.message = Tr("This store has no figures of the cloud storage: its portal is older than 0.33.0");
     if (error.message.empty()) error.message = Tr("The service refused the request");
     return Result<std::string>::Fail(error);
 }
@@ -313,6 +336,44 @@ Result<Done> CloudAdminClient::SavePayments(const Payments& payments) const {
     body.Set("percent", JSONValue(payments.percent));
     body.Set("fixed", JSONValue(payments.fixed));
     return Change("PUT", "/v1/storage/admin/payments", Serialize(body));
+}
+
+Result<Plans> CloudAdminClient::GetPlans() const {
+    const Result<std::string> body = Ask("GET", "/v1/storage/admin/plans");
+    if (!body) return Result<Plans>::Fail(body.error);
+    const std::optional<JSONValue> v = ParseObject(body.Value());
+    if (!v || !v->Get("plans").IsArray()) return Result<Plans>::Fail(ParseError());
+    Plans plans;
+    plans.settings.freeGigabytes = v->Get("free_gb").GetString("0");
+    plans.settings.currency = v->Get("currency").GetString("EUR");
+    plans.settings.chatcubePaid = v->Get("chatcube_paid_mb").GetString("0");
+    plans.settings.chatcubeFree = v->Get("chatcube_free_mb").GetString("0");
+    plans.selling = v->Get("selling").GetBoolean(false);
+    for (const JSONValue& row : v->Get("plans").GetElements()) plans.plans.push_back(PlanOf(row));
+    return Result<Plans>::Succeed(plans);
+}
+
+Result<Done> CloudAdminClient::SavePlan(const Plan& plan) const {
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("title", JSONValue(plan.title));
+    body.Set("gigabytes", JSONValue(plan.gigabytes));
+    body.Set("monthly", TextOrNull(plan.monthly));
+    body.Set("yearly", TextOrNull(plan.yearly));
+    body.Set("starts", TextOrNull(plan.starts));
+    body.Set("ends", TextOrNull(plan.ends));
+    body.Set("active", JSONValue(plan.active));
+    return plan.id == 0 ? Change("POST", "/v1/storage/admin/plans", Serialize(body)) : Change("PUT", PlanPath(plan.id), Serialize(body));
+}
+
+Result<Done> CloudAdminClient::DeletePlan(int64_t id) const { return Change("DELETE", PlanPath(id)); }
+
+Result<Done> CloudAdminClient::SaveSettings(const CloudSettings& settings) const {
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("free_gb", JSONValue(settings.freeGigabytes));
+    body.Set("currency", JSONValue(settings.currency));
+    body.Set("chatcube_paid_mb", JSONValue(settings.chatcubePaid));
+    body.Set("chatcube_free_mb", JSONValue(settings.chatcubeFree));
+    return Change("PUT", "/v1/storage/admin/settings", Serialize(body));
 }
 
 // ===========================================================================

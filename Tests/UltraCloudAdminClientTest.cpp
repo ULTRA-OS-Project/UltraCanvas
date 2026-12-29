@@ -2,7 +2,7 @@
 // UltraCloud Admin's client (Apps/UltraCloudAdmin/core) against the store's
 // answers, with no network: an HTTP call that answers from what the test
 // expects - who the bearer is, the figures of a range with what is not known
-// in them, the hosters and their prices, each change, a refusal and a session
+// in them, the plans, the hosters and their prices, each change, a refusal and a session
 // that is over -, the ranges a dashboard offers, the numbers a person types
 // and the settings file.
 // Version: 1.0.0
@@ -162,6 +162,50 @@ void TestPrices() {
           "what the payment provider keeps is saved");
 }
 
+const char* kPlans = R"({
+  "free_gb": "5", "currency": "EUR", "chatcube_paid_mb": "2048", "chatcube_free_mb": "0", "selling": true, "plans": [
+    {"id": 2, "gigabytes": 100, "title": "Basic", "name": "Basic, 100 GB", "size": "100 GB", "active": true, "state": "on_sale", "monthly": "2.49", "yearly": null,
+     "starts": null, "ends": "2027-01-31", "subscribers": 7, "bought": true},
+    {"id": 9, "gigabytes": 100, "title": "Basic", "name": "Basic, 100 GB", "size": "100 GB", "active": true, "state": "coming", "monthly": "2.99", "yearly": "29.90",
+     "starts": "2027-02-01", "ends": null, "subscribers": 0, "bought": false}]})";
+
+void TestPlans() {
+    std::cout << "The plans\n";
+    Fake fake;
+    fake.body = kPlans;
+    const CloudAdminClient service("https://store.example", "secret", fake.Call());
+    const auto plans = service.GetPlans();
+    Check(plans && fake.asked.back().url == "https://store.example/v1/storage/admin/plans" && plans.Value().selling && plans.Value().settings.freeGigabytes == "5" &&
+              plans.Value().settings.currency == "EUR" && plans.Value().settings.chatcubePaid == "2048" && plans.Value().settings.chatcubeFree == "0",
+          "what holds for everybody");
+    if (!plans || plans.Value().plans.size() != 2) {
+        Check(false, "two plans");
+        return;
+    }
+    const Plan& now = plans.Value().plans[0];
+    const Plan& next = plans.Value().plans[1];
+    Check(now.id == 2 && now.title == "Basic" && now.size == "100 GB" && now.gigabytes == "100" && now.monthly == "2.49" && now.yearly.empty() && now.starts.empty() &&
+              now.ends == "2027-01-31" && now.active && now.state == Plan::State::OnSale && now.subscribers == 7 && now.bought,
+          "a plan with its last day");
+    Check(next.state == Plan::State::Coming && next.starts == "2027-02-01" && next.ends.empty() && next.yearly == "29.90" && !next.bought, "the one that follows it");
+
+    fake.status = 201;
+    Plan made = next;
+    made.id = 0;
+    made.yearly.clear();
+    Check(service.SavePlan(made) && fake.asked.back().method == "POST" && fake.asked.back().url == "https://store.example/v1/storage/admin/plans", "a new plan");
+    const std::string sent = fake.asked.back().body;
+    Check(sent.find("\"gigabytes\":\"100\"") != std::string::npos && sent.find("\"monthly\":\"2.99\"") != std::string::npos && sent.find("\"yearly\":null") != std::string::npos &&
+              sent.find("\"starts\":\"2027-02-01\"") != std::string::npos && sent.find("\"ends\":null") != std::string::npos && sent.find("\"active\":true") != std::string::npos,
+          "with everything of it, and null for what it has not");
+    fake.status = 200;
+    Check(service.SavePlan(now) && fake.asked.back().method == "PUT" && fake.asked.back().url == "https://store.example/v1/storage/admin/plans/2", "a plan is changed");
+    Check(service.DeletePlan(9) && fake.asked.back().method == "DELETE" && fake.asked.back().url == "https://store.example/v1/storage/admin/plans/9", "a plan is deleted");
+    Check(service.SaveSettings({"5", "EUR", "4096", "0"}) && fake.asked.back().method == "PUT" && fake.asked.back().url == "https://store.example/v1/storage/admin/settings" &&
+              fake.asked.back().body.find("\"chatcube_paid_mb\":\"4096\"") != std::string::npos,
+          "what holds for everybody is saved");
+}
+
 void TestOperatorAndErrors() {
     std::cout << "The operator, and what goes wrong\n";
     Fake fake;
@@ -186,7 +230,7 @@ void TestOperatorAndErrors() {
     Check(service.GetPrices().error.status == 401, "a session that is over");
     fake.status = 404;
     fake.body = "<h1>Not Found</h1>";
-    Check(service.GetPrices().error.message.find("0.32.0") != std::string::npos, "a store from before these figures says so");
+    Check(service.GetPrices().error.message.find("0.33.0") != std::string::npos, "a store from before these figures says so");
     fake.status = 0;
     fake.body.clear();
     fake.error = "no route";
@@ -235,6 +279,7 @@ int main() {
     TestRanges();
     TestFigures();
     TestPrices();
+    TestPlans();
     TestOperatorAndErrors();
     TestNumbers();
     TestSettings();

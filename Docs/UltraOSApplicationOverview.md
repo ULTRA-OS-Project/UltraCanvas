@@ -739,8 +739,8 @@ never in a public package.
 
 **Purpose:** where the team sees what ULTRA OS Cloud earns and what it costs:
 the storage used, the accounts that pay, the income, the cost of each storage
-hoster and what is left, now and over any range of days; and where the prices
-of the hosters are kept. An internal tool, never in a public package.
+hoster and what is left, now and over any range of days; and where the plans
+people buy and the prices of the hosters are kept. An internal tool, never in a public package.
 
 **Built on:** UltraFeedback, UltraAffiliates and UltraAccount cores; the
 UltraStore portal.

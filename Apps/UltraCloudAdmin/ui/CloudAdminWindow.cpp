@@ -53,7 +53,7 @@ void SignInDialog(UltraCanvasWindowBase* parent, const CloudAdminSettings& setti
 
     dialog->AddChild(Ui::MakeWrapped("csIntro",
                                      Tr("Sign in with your operator account at the UltraStore portal. Every role there reads the figures; "
-                                        "an administrator also changes the prices."),
+                                        "an administrator also changes the plans and the prices."),
                                      Ui::SizeBody(), LabelVariant::Muted));
     Ui::Form form("cs");
     auto email = form.AddLine("email", Tr("Email"), {}, settings.email);
@@ -219,6 +219,9 @@ std::shared_ptr<UltraCanvasContainer> CloudAdminWindow::BuildTopBar() {
     dashboardTab_ = Ui::MakePill("caDashboard", Tr("Dashboard"), 110);
     dashboardTab_->onClick = [this]() { ShowPage(Page::Dashboard); };
     bar->AddChild(dashboardTab_);
+    plansTab_ = Ui::MakePill("caPlans", TrC("subscriptions for sale", "Plans"), 90);
+    plansTab_->onClick = [this]() { ShowPage(Page::Plans); };
+    bar->AddChild(plansTab_);
     pricesTab_ = Ui::MakePill("caPrices", Tr("Hosters and prices"), 150);
     pricesTab_->onClick = [this]() { ShowPage(Page::Prices); };
     bar->AddChild(pricesTab_);
@@ -258,14 +261,20 @@ void CloudAdminWindow::Rebuild() {
         ShowText(Tr("Sign in to see what the cloud storage earns and what it costs."));
         return;
     }
-    if (page_ == Page::Dashboard) BuildDashboard();
-    else BuildPrices();
+    switch (page_) {
+        case Page::Dashboard: BuildDashboard(); break;
+        case Page::Plans: BuildPlans(); break;
+        case Page::Prices: BuildPrices(); break;
+    }
 }
 
 void CloudAdminWindow::Reload() {
     if (!SignedIn()) return;
-    if (page_ == Page::Dashboard) LoadFigures();
-    else LoadPrices();
+    switch (page_) {
+        case Page::Dashboard: LoadFigures(); break;
+        case Page::Plans: LoadPlans(); break;
+        case Page::Prices: LoadPrices(); break;
+    }
 }
 
 UltraCanvasContainer& CloudAdminWindow::NewPane() {
@@ -295,8 +304,9 @@ void CloudAdminWindow::SetNotice(const std::string& text, bool isError) {
 
 void CloudAdminWindow::UpdateFrame() {
     dashboardTab_->SetThemeVariant(page_ == Page::Dashboard ? ButtonVariant::Selected : ButtonVariant::Standard);
+    plansTab_->SetThemeVariant(page_ == Page::Plans ? ButtonVariant::Selected : ButtonVariant::Standard);
     pricesTab_->SetThemeVariant(page_ == Page::Prices ? ButtonVariant::Selected : ButtonVariant::Standard);
-    for (const auto& button : {dashboardTab_, pricesTab_, refresh_}) button->SetDisabled(!SignedIn());
+    for (const auto& button : {dashboardTab_, plansTab_, pricesTab_, refresh_}) button->SetDisabled(!SignedIn());
     if (!SignedIn()) {
         account_->SetText(Tr("Sign in"));
         account_->SetTooltip(Tr("Sign in with your operator account"));
@@ -358,8 +368,10 @@ void CloudAdminWindow::SignOut() {
     settings_.Save();
     me_.reset();
     figures_.reset();
+    plans_.reset();
     prices_.reset();
     ++figuresTurn_;   // what is still on its way is nobody's any more
+    ++plansTurn_;
     ++pricesTurn_;
     Rebuild();
     SetNotice(Tr("Signed out."));
