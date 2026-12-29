@@ -2,7 +2,6 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
-Version: 0.15.0 - v1/chatcube/plan-pass: the pass a ChatCube relay takes for a paid plan
 Version: 0.14.0 - operator products/<id>/, promote/policy/; v1/operators/waiting
 Version: 0.13.0 - v1/storage/share, unshare, shared; operator storage/shared/
 Version: 0.12.0 - the cloud storage's files: v1/storage/list, folder, upload, finish, cancel, download, move, delete
@@ -255,6 +254,8 @@ api_patterns = ([
     path("stripe/webhook", buying.stripe_webhook, name="stripe_webhook"),
     path("skrill/status", buying.skrill_status, name="skrill_status"),
     path("skrill/recurring", buying.skrill_recurring, name="skrill_recurring"),
+    # The pass a ChatCube relay takes for a paid plan (api/chatcube.py).
+    path("chatcube/plan-pass", chatcube_api.plan_pass, name="chatcube_plan_pass"),
     path("storage", storage_api.mine, name="storage"),
     path("storage/plans", storage_api.plans, name="storage_plans"),
     path("storage/list", storage_api.listing, name="storage_list"),
@@ -268,7 +269,6 @@ api_patterns = ([
     path("storage/share", storage_api.share, name="storage_share"),
     path("storage/unshare", storage_api.unshare, name="storage_unshare"),
     path("storage/shared", storage_api.shared, name="storage_shared"),
-    path("chatcube/plan-pass", chatcube_api.plan_pass, name="chatcube_plan_pass"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
     path("affiliates/programme", referrals.programme_route(GET=referrals.programme), name="affiliate_programme"),
     path("affiliates/me", referrals.programme_route(GET=referrals.me, POST=referrals.apply, PUT=referrals.edit), name="affiliate_me"),
