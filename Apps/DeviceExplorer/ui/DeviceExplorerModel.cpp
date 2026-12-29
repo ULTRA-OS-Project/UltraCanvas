@@ -1,7 +1,11 @@
 // Apps/DeviceExplorer/ui/DeviceExplorerModel.cpp
+// Version: 0.2.1 - devices in the order of the interface's language, accents with their letter; the filter
+//                  ignores capitals in every script
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DeviceExplorerModel.h"
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -57,10 +61,6 @@ std::string Lower(std::string text) {
     std::transform(text.begin(), text.end(), text.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return text;
-}
-
-bool ContainsFolded(const std::string& haystack, const std::string& foldedNeedle) {
-    return Lower(haystack).find(foldedNeedle) != std::string::npos;
 }
 
 int CategoryRank(IODeviceCategory category) {
@@ -284,17 +284,17 @@ std::string GroupNodeId(const DeviceGroup& group) {
 
 bool MatchesFilter(const DeviceRecord& record, const std::string& filter) {
     if (filter.empty()) return true;
-    const std::string needle = Lower(filter);
+    const auto has = [&filter](const std::string& text) { return UltraLocalisation::ContainsText(text, filter); };
     const IODeviceInfo& info = record.info;
-    return ContainsFolded(DeviceDisplayName(info), needle) ||
-           ContainsFolded(info.manufacturer, needle) ||
-           ContainsFolded(info.model, needle) ||
-           ContainsFolded(info.backend, needle) ||
-           ContainsFolded(info.location, needle) ||
-           ContainsFolded(info.description, needle) ||
-           ContainsFolded(CategoryDisplayName(info.category), needle) ||
-           ContainsFolded(CategoryGroupTitle(info.category), needle) ||
-           ContainsFolded(TransportDisplayName(info.transport), needle);
+    return has(DeviceDisplayName(info)) ||
+           has(info.manufacturer) ||
+           has(info.model) ||
+           has(info.backend) ||
+           has(info.location) ||
+           has(info.description) ||
+           has(CategoryDisplayName(info.category)) ||
+           has(CategoryGroupTitle(info.category)) ||
+           has(TransportDisplayName(info.transport));
 }
 
 std::vector<DeviceGroup> GroupDevices(const DeviceInventory& inventory,
@@ -357,7 +357,7 @@ std::vector<DeviceGroup> GroupDevices(const DeviceInventory& inventory,
     for (auto& group : groups) {
         std::stable_sort(group.devices.begin(), group.devices.end(),
             [](const DeviceRecord* a, const DeviceRecord* b) {
-                return Lower(DeviceDisplayName(a->info)) < Lower(DeviceDisplayName(b->info));
+                return UltraLocalisation::CompareText(DeviceDisplayName(a->info), DeviceDisplayName(b->info)) < 0;
             });
     }
 
@@ -369,7 +369,7 @@ std::vector<DeviceGroup> GroupDevices(const DeviceInventory& inventory,
                 case DeviceGrouping::Connection:
                     return TransportRank(a.transport) < TransportRank(b.transport);
                 case DeviceGrouping::Backend:
-                    return Lower(a.title) < Lower(b.title);
+                    return UltraLocalisation::CompareText(a.title, b.title) < 0;
             }
             return false;
         });

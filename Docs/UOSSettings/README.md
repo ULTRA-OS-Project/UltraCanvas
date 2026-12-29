@@ -12,9 +12,9 @@ The window is laid out like UltraFiler's settings - a tree of pages on the
 left, the selected page on the right and Close at the foot - and built on the
 same framework kit, `UltraCanvasSettingsPageKit`
 ([doc](../UltraCanvas/UltraCanvasSettingsPageKit.md)), as a main window with
-the ULTRA OS logo above its tree. There is no Apply - every change is
-written at once and is picked up the next time an application opens the
-setting.
+the ULTRA OS logo - the emblem with its lettering, as on the taskbar - above
+its tree. There is no Apply - every change is written at once and is picked
+up the next time an application opens the setting.
 
 ## Pages
 
@@ -243,7 +243,9 @@ Under the rows the page says when a combination is used by another action
 already (it is refused) and when another program holds it at the moment (it is
 saved, and works once that program lets go of it). The notes at the foot say
 whose combinations come first: the window manager's, Explorer's beside
-Explorer, the compositor's in a Wayland session.
+Explorer, the compositor's in a Wayland session. Under labwc - ULTRA OS's own
+session - and sway the keys are in the compositor's configuration and run
+`UltraDesktop --command`; the page does not change those.
 
 ### Apps > Apps window
 

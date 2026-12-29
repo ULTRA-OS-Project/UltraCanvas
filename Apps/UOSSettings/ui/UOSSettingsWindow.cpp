@@ -2,6 +2,8 @@
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
 // Version: 0.41.0 - Desktop > Keyboard shortcuts: the desktop's key combinations, each taken by pressing it
+// Version: 0.40.1 - the logo over the page tree with its lettering, the version for the look in force;
+//                  no frame around the tree
 // Version: 0.40.0 - eight sections by subject, each with its icon, in place of ten: Appearance, Desktop, Apps,
 //                  Files, Power, Language, Notifications, Network; one subject to a page - the long
 //                  Desktop page is seven now - and the old page ids still open theirs (PageFor). What
@@ -184,9 +186,17 @@ namespace {
     constexpr int kSidebarWidth = 264;
     constexpr int kSidebarRow = 28;
     constexpr int kSidebarIndent = 26;   // a page's name under its section's, past the icon
-    // The ULTRA OS logo over the page tree: ultraos-logo-light.png, 384 x 200.
+    // The ULTRA OS logo over the page tree, with its lettering under the
+    // emblem as the desktop's taskbar shows it: ultraos-logo-text-*.png,
+    // 384 x 234.
     constexpr int kLogoWidth = 132;
-    constexpr int kLogoHeight = 132 * 200 / 384;
+    constexpr int kLogoHeight = 132 * 234 / 384;
+    // The version drawn for the ground it stands on: the lettering is black
+    // in the one for a light look, white in the one for a dark look.
+    std::string LogoFile() {
+        return GetResourcesDir() + (UltraCanvasTheme::Current().dark ? "media/icons/desktop/ultraos-logo-text-dark.png"
+                                                                     : "media/icons/desktop/ultraos-logo-text-light.png");
+    }
     using SettingsPageKit::kPagePadding;
     constexpr int kWindowWidth  = 978;
     constexpr int kWindowHeight = 660;
@@ -704,11 +714,14 @@ UOSSettingsWindow::~UOSSettingsWindow() {
 }
 
 bool UOSSettingsWindow::Create() {
-    // The ULTRA OS logo over the page tree - the version drawn for a light
-    // ground, as the desktop's taskbar shows the one for a dark ground.
+    // The ULTRA OS logo over the page tree, the other version of it when the
+    // look changes between light and dark.
     auto logo = std::make_shared<UltraCanvasImageElement>("uos-logo", 0, 0, kLogoWidth, kLogoHeight);
     logo->SetFitMode(ImageFitMode::Contain);
-    logo->LoadFromFile(GetResourcesDir() + "media/icons/desktop/ultraos-logo-light.png");
+    logo->LoadFromFile(LogoFile());
+    SettingsPageKit::FollowKitLook(logo, [](UltraCanvasUIElement& e) {
+        static_cast<UltraCanvasImageElement&>(e).LoadFromFile(LogoFile());
+    });
     logo->SetElementSize(Size2Df(static_cast<float>(kLogoWidth), static_cast<float>(kLogoHeight)));
     logo->layoutItem.SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Center);
     logo->SetMargin(14, 0, 10, 0);
@@ -723,7 +736,8 @@ bool UOSSettingsWindow::Create() {
     options.closeLabel = Tr("Close");
     // Every app shows its version in its main window title (AGENTS.md).
     if (!UltraCanvasSettingsWindow::Create(nullptr, "UOS-Settings " + version_, options)) return false;
-
+    // No frame around the page tree: with the logo above it, it is one sidebar.
+    tree->SetBorders(0);
 
     // By subject, the most often changed first, as the settings of other
     // systems are. A section with its icon; a page under it by name.

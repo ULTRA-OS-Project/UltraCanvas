@@ -1,7 +1,8 @@
 {
-  "$comment": "No registry or baseline: the ports are those of the vcpkg commit scripts/ios-bootstrap-sysroot.sh checks out (the one scripts/macos-deps.sh pins), plus libvips from the macOS overlay (it names the built-in GIF and PPM loaders vcpkg's own port turns off), and the triplets here. ANGLE comes from ./ports/angle, an overlay of vcpkg's port with an iOS (Metal) build.",
+  "$comment": "No registry or baseline: the ports are those of the vcpkg commit scripts/ios-bootstrap-sysroot.sh checks out (the one scripts/macos-deps.sh pins), plus libvips from the macOS overlay (it names the built-in GIF and PPM loaders vcpkg's own port turns off) and zbar, which vcpkg has no port of, and the triplets here. ANGLE comes from ./ports/angle, an overlay of vcpkg's port with an iOS (Metal) build.",
   "overlay-ports": [
     "../../../../MacOS/deps/ports/libvips",
+    "../../../../MacOS/deps/ports/zbar",
     "./ports/angle"
   ],
   "overlay-triplets": [

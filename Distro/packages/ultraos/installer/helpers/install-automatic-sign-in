@@ -1,0 +1,21 @@
+#!/bin/sh
+# install-automatic-sign-in <root of the system> <user>
+#
+# The session starts without a password after the computer has started; signing
+# out leads to the sign-in screen. The live medium uses it too (root: "").
+set -eu
+
+root=${1?the folder of the system}
+user=${2:?the user}
+file="$root/etc/greetd/ultraos.toml"
+if grep -q '^\[initial_session\]' "$file"; then
+    exit 0
+fi
+cat >> "$file" <<TOML
+
+# Chosen in the installer: this user is signed in when the computer starts.
+# Delete these lines to be asked for the password.
+[initial_session]
+command = "/usr/bin/ultraos-session"
+user = "$user"
+TOML

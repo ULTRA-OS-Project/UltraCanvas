@@ -1,7 +1,9 @@
 # ULTRA OS Linux Distribution (Proposal)
 
 **Date:** 2026-12-12
-**Status:** Proposal — for review; no implementation yet
+**Status:** Phase 1 (the x86_64 PC edition) is being implemented in
+[`Distro/`](../../Distro/README.md) since 2026-12-28; the later phases are a
+plan.
 
 How ULTRA OS becomes an installable Linux distribution: which distribution it
 is based on, what the image contains, which hardware it targets and in which
@@ -10,7 +12,8 @@ order, and what this repository still has to provide.
 Facts about this repository were read from the tree on the date above. Facts
 about other projects (package names, versions, hardware support) are from
 general knowledge and were **not verified** while writing; section 10 lists
-them. Check each before work depends on it.
+them, with what has been checked since. Check each of the others before work
+depends on it.
 
 ---
 
@@ -18,11 +21,12 @@ them. Check each before work depends on it.
 
 | Question | Decision | Reason |
 |---|---|---|
-| Base distribution | **Debian**, for every target | The only candidate that covers x86_64 and all three ARM targets from one upstream; it is also what this code is built and tested on (section 2) |
+| Base distribution | **Debian stable with its backports** (now 13, trixie), for every target | The only candidate that covers x86_64 and all three ARM targets from one upstream; it is also what this code is built and tested on (section 2) |
 | CachyOS (the first idea) | Not used | It has no ARM edition; pairing it with Arch Linux ARM means two upstreams whose versions drift apart |
 | Relationship to the base | **Layer on it**: Debian's archive unchanged, plus one signed ULTRA OS repository on top | Forking the base means rebuilding thousands of packages for nothing a user sees |
 | Package selection | **Built up from an empty list**, not stripped down from a desktop edition | Removing packages from a finished desktop leaves their configuration and dependencies behind |
-| What runs under UltraDesktop | A Wayland compositor: **labwc** as the release target; X11 with an EWMH window manager for bring-up | UltraDesktop is a shell, not a window manager (section 3) |
+| What runs under UltraDesktop | A Wayland compositor: **labwc**, from the first day (the X11 stage once planned for bring-up was not needed) | UltraDesktop is a shell, not a window manager (section 3) |
+| labwc's version | Debian stable's own, 0.8.3 | It has the protocols UltraDesktop needs, and Debian keeps it secure; the backports carry no newer one |
 | Target order | x86_64 PC, generic arm64 (virtual machine), Raspberry Pi, Snapdragon laptops, Apple Silicon | Set by the project owner |
 | One base or two for Apple Silicon | One: Asahi's kernel and boot chain on Debian | Apple is the last target; a second base doubles packaging and testing for the targets before it. Re-check when phase 5 starts |
 
@@ -173,6 +177,16 @@ derivatives and its logo terms apply.
 6. Tests: QEMU under UEFI and BIOS; Intel, AMD and NVIDIA graphics; install,
    first boot, sign-in, Wi-Fi, sound, suspend, lock, update.
 
+Where it stands (2026-12-28): 1 to 5 are done for x86_64, except the
+repository's address and its signing key, which their owner has to provide. Of
+6, this ran in a virtual machine: the start of the image with BIOS and with
+UEFI and Secure Boot, up to the desktop and up to the installer; an
+installation onto an empty disk with each of the two; the first start from that
+disk, and signing in there; locking the screen and unlocking it.
+**No real computer has run it yet**: graphics of Intel, AMD and NVIDIA, Wi-Fi,
+sound and suspend are open. So are an update from the repository, an encrypted
+disk, and an installation next to another system.
+
 **Phase 2 - generic arm64 ISO.** The same recipe for arm64, booted in a
 virtual machine. Nearly free once phase 1 exists; it gives CI an ARM target
 and is the base of phase 4.
@@ -212,9 +226,9 @@ and is the base of phase 4.
 
 | Risk | Where | What to do |
 |---|---|---|
-| Global shortcuts on labwc: UltraDesktop's `Super+V` and Super tap use the GlobalShortcuts portal on Wayland, which the wlroots portal backend may not implement | Phase 1 | Test first; fall back to key bindings in the compositor's configuration |
-| The Wayland status is stated two ways: `WaylandDesktopShellProposal.md` marks phase 2 done, `UltraCanvasDesktopShell.md` says the window list and shortcuts are "not available on Wayland yet" | Phase 1 | Test on a real session, then correct the document that is wrong; X11 is the fallback |
-| Debian stable's labwc may predate the window-capture and workspace protocols UltraDesktop uses | Phase 1 | Package a newer labwc in the ULTRA OS repository, or track Debian testing |
+| Global shortcuts on labwc: UltraDesktop's `Super+V` and Super tap use the GlobalShortcuts portal on Wayland, which the wlroots portal backend does not implement | Phase 1 | Settled: labwc's key bindings call `UltraDesktop --command <name>` |
+| The Wayland status was stated two ways | Phase 1 - settled | Tested in the session on Debian 13: the window list, the virtual desktops and the reserved edges work; `UltraCanvasDesktopShell.md` was the outdated one and is corrected |
+| Debian stable's labwc may predate the window-capture and workspace protocols UltraDesktop uses | Phase 1 | Settled for the workspaces: 0.8.3 has `ext-workspace-v1`. Pictures of covered windows (`ext-image-copy-capture-v1` for a window) it lacks, and 0.9.3 does too: the taskbar's previews wait for a labwc that has them |
 | CPU rendering on a Raspberry Pi at high resolutions | Phase 3 | Measure before the application list grows |
 | 16K-page kernels (Pi 5, Apple Silicon) | Phases 3, 5 | One test pass covers both |
 | Windows applications on ARM: `UltraWinDesignProposal.md` plans Hangover for ARM64, and x86 emulation is fragile on 16K pages | All ARM phases | Leave UltraWin out of the ARM editions at first |
@@ -222,9 +236,13 @@ and is the base of phase 4.
 
 ## 9. Open questions
 
-- Debian stable with backports, or Debian testing behind an own snapshot?
-- Which greeter, polkit agent and terminal fill the gaps of section 3, and
-  which of them become UltraCanvas applications?
+- ~~Debian stable with backports, or Debian testing behind an own snapshot?~~
+  Stable with backports (project owner, 2026-12-28).
+- Which of the third-party parts become UltraCanvas applications: the sign-in
+  screen (now greetd with nwg-hello), the lock screen (swaylock), the polkit
+  agent (mate-polkit) and the terminal (foot)?
+- Where the package repository is served from, and who holds its signing key
+  (`Distro/keys/README.md`).
 - How does a user update the system: a page in UOS-Settings over `apt`, or the
   command line for the first release?
 - A mainstream browser beside UltraWeb in the first release?
@@ -233,8 +251,11 @@ and is the base of phase 4.
 
 Stated from general knowledge, to be checked before work depends on them:
 
-- The labwc version in Debian stable and which protocols it offers.
-- Whether `xdg-desktop-portal-wlr` implements the GlobalShortcuts portal.
+- ~~The labwc version in Debian stable and which protocols it offers.~~
+  Checked 2026-12-28: 0.8.3, with layer shell, foreign toplevels, session
+  lock, xdg-activation, idle-notify, screencopy and `ext-workspace-v1`.
+- ~~Whether `xdg-desktop-portal-wlr` implements the GlobalShortcuts portal.~~
+  Checked 2026-12-28: it does not.
 - That Raspberry Pi OS ships labwc as its default compositor, and that the
   Pi 5's default kernel uses 16K pages.
 - The names and current state of `rpi-image-gen`, the Asahi installer's

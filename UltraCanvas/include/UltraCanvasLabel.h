@@ -4,6 +4,7 @@
 // MeasureOwnContent (constraint-aware content sizing) and ComputeIntrinsicSizes
 // (constraint-free max/min-content) so the engine can place the label
 // without the widget mutating finalBounds itself.
+// Version: 2.22.0 - what the text measures is kept while its layout is the same (TextMeasures)
 // Version: 2.21.0 - LabelStyle::minFontSize / SetMinFontSize: a single line too wide for its box is drawn
 //                  smaller, down to this size, before it is cut; GetShownFontSize: the size drawn.
 //                  SetSize / SetBounds by hand re-wrap the text
@@ -46,6 +47,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTextLayoutCache.h"
 #include "UltraCanvasEvent.h"
+#include <array>
 #include <chrono>
 #include <string>
 #include <functional>
@@ -250,6 +252,21 @@ namespace UltraCanvas {
         // (UltraCanvasTextLayoutCache); the inline images are not in the key,
         // and their setter resets it.
         UltraCanvasTextLayoutCache textLayout;
+        // What `textLayout` measured, kept until it is rebuilt. A layout pass
+        // asks a label for its size many times over - a table cell for its
+        // narrowest, its natural and its final width, and again for every
+        // flex box and scrollbar pass around it - and each answer shapes the
+        // text anew: Pango drops its lines when the width changes.
+        struct TextMeasures {
+            float naturalWidth = -1.f;      // -1: not measured yet, here and below
+            float naturalHeight = -1.f;
+            float narrowestWidth = -1.f;    // the widest run that cannot break
+            struct Wrapped { float width = -1.f; float height = 0.f; };
+            std::array<Wrapped, 4> wrapped; // the last widths asked for
+            size_t nextWrapped = 0;
+        };
+        TextMeasures measured;
+        unsigned long textMeasurements = 0;
         // A one-character text centred on its ink (DrawTextCentredOnInk).
         UltraCanvasTextLayoutCache inkLayout;
         bool isMarkup = false;
@@ -420,6 +437,9 @@ namespace UltraCanvas {
         // left-aligned label. 0 for empty text, and before the label can reach
         // a render context (not yet in a window).
         float GetNaturalTextWidth();
+        // How often the text was measured, for a test: a second layout pass
+        // over an unchanged label measures nothing.
+        unsigned long GetTextMeasurementCount() const { return textMeasurements; }
 
         // A size set by hand (SetSize, SetWidth, SetBounds) re-wraps and
         // re-fits the text as one the engine gives does.
@@ -504,6 +524,11 @@ namespace UltraCanvas {
         void RenderTextBoxes(IRenderContext* ctx);
         // Natural (max-content) text width that keeps the natural line breaks.
         float NaturalTextWidth();
+        // The three sizes a layout asks for, each measured once per text
+        // layout (`measured`). EnsureTextLayout first.
+        Size2Df NaturalTextSize();
+        float NarrowestTextWidth();
+        float WrappedTextHeight(float width);
         // The margin box an inline image reserves on its line, label-local.
         Rect2Df InlineImageMarginRect(size_t index);
         // Size the images for a line `width` wide (-1: unbounded); drops the

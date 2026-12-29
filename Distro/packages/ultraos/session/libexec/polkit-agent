@@ -1,0 +1,10 @@
+#!/bin/sh
+# The program that asks for the password when polkit wants one. ULTRA OS has
+# none of its own yet; MATE's needs nothing else of MATE.
+for agent in /usr/libexec/polkit-mate-authentication-agent-1 \
+             /usr/lib/*/polkit-mate/polkit-mate-authentication-agent-1 \
+             /usr/bin/lxpolkit /usr/bin/lxqt-policykit-agent; do
+    [ -x "$agent" ] && exec "$agent"
+done
+echo "polkit-agent: no polkit authentication agent is installed" >&2
+exit 0

@@ -620,6 +620,16 @@ dotted line with a dash pattern and a double one as two thin lines, and the
 DOCX (`w:tcBorders` `w:val`), ODT (`fo:border`) and HTML (`border-*`) writers
 and readers keep it.
 
+The width and the colour work the same way, and so do the cells' padding and
+vertical alignment: `borderWidthMixed`, `borderColorMixed`, `cellPaddingMixed`
+and `verticalAlignMixed` say the lines or cells differ (a Word table's thick
+frame round thin inner lines, lines on some sides only, cells padded at the
+sides only). `SetTableProperties` changes a property only where it was
+changed - a value other than the one read, or its mixed flag turned off - so
+a header row turned on keeps every line and every cell as it was, a colour
+chosen leaves each line its width, and a width chosen gives every line that
+width.
+
 `GetEffectiveTableProperties` gives the same as the table is drawn: where
 the document states no lines, the width of the view's grid line (0.75 pt),
 and where it states no padding, the view's. A cell's fill - the caret's
@@ -1092,6 +1102,7 @@ and changes:
 | `SetSelectedChart(chart)` | gives it another kind, title, legend or data: one undo step; the chart engine draws it anew and it stays selected. False when nothing changes |
 | `RemoveSelectedChart()` | takes it out of its line, one undo step - as Delete does |
 | `InsertChart(chart, widthPt, heightPt, select)` | `select`: the new chart is selected (the caret otherwise stands after it) |
+| `onChartActivated(frameIndex)` | a chart was double-clicked: it is selected, and a host opens its data (UltraOffice's *Chart data*). Without a handler a double-click only selects it; it never opens the chart's frame for words |
 
 The editing core does the same by the frame's index: `GetFrameIndexAt(position)`
 (the frame a placeholder stands for), `FindFrame(frameIndex, position)`,
@@ -1120,6 +1131,16 @@ if (const RichChart* selected = editor->GetSelectedChart()) {
     editor->SetSelectedChart(changed);
 }
 if (editor->GetSelectedChartFrame() >= 0) editor->RemoveSelectedChart();
+
+// A double-click on a chart: its figures to edit (the chart is selected).
+editor->onChartActivated = [&](int frameIndex) {
+    (void)frameIndex;
+    if (const RichChart* selected = editor->GetSelectedChart()) {
+        RichChart figures = *selected;
+        figures.series[0].values[0] = 6.0;
+        editor->SetSelectedChart(figures);
+    }
+};
 ```
 
 ### Structure

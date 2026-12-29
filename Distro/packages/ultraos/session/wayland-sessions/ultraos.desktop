@@ -1,0 +1,8 @@
+[Desktop Entry]
+# What the sign-in screen offers. The name is a product name: not translated.
+Name=ULTRA OS
+Comment=The ULTRA OS desktop
+Exec=/usr/bin/ultraos-session
+TryExec=/usr/bin/ultraos-session
+Type=Application
+DesktopNames=ULTRAOS;wlroots;

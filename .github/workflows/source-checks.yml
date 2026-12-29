@@ -219,6 +219,10 @@ jobs:
         if: *ran
         run: python3 scripts/check_notification_activators.py --strict
 
+      - name: The order of names - the table of letters is current (generate_text_order_letters.py)
+        if: *ran
+        run: python3 scripts/generate_text_order_letters.py --check
+
       # --- was ultravideo-tokens.yml ----------------------------------------
       - name: UltraVideo tokens - the generated files are current (generate_ultravideo_tokens.py)
         if: *ran

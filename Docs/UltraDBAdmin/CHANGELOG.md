@@ -1,3 +1,7 @@
+#### 2026-12-29 *0.19*
+- **Saved snippets with an accent are with their letter**: "Übersicht" stood after
+  "Zoom".
+
 #### 2026-12-17 *0.18*
 - **MongoDB in the browser, through the relay.** ultradbadmin-relay now
   offers MongoDB connections, MongoDB Atlas included, and a connection it
