@@ -607,7 +607,7 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | MobilePC | An Android phone as a desktop computer on a TV or monitor | core (Android back end) |
 | UltraDBAdmin | Database browser and SQL console, also in a browser | UltraDatabase, UltraVault |
 | ultralocalisation-draft | Drafts a translation catalogue | UltraLocalisation, UltraAI |
-| UltraStoreAdmin, UltraFeedback Admin, UltraNewsAdmin, UltraAI ServerAdmin | The team's internal admin tools | UltraNet, UltraCrypt, UltraDatabase |
+| UltraStoreAdmin, UltraFeedback Admin, UltraNewsAdmin, UltraCloudAdmin, UltraAI ServerAdmin | The team's internal admin tools | UltraNet, UltraCrypt, UltraDatabase |
 
 ---
 
