@@ -490,6 +490,9 @@ StockQuote FetchStockQuote(const std::string& symbol, const StockSourceOptions& 
 // takes the service up to a minute.
 EarthPicture FetchEarthPicture(const std::string& view, const std::string& known = {},
                                const EarthFormat& format = {});
+// The picture of one moment twice as wide and as high as the card's, for
+// looking at it whole.
+EarthPicture FetchLargeEarthPicture(const std::string& view, const std::string& time);
 Co2Report FetchCo2();
 OfficialRates FetchEcbRates();
 OfficialRates FetchBankRates(const std::string& code);

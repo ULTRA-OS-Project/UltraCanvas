@@ -1,5 +1,6 @@
 // include/UltraCanvasMenu.h
 // Interactive menu component with styling options and submenu support
+// Version: 1.24.1 - the scroll bar of a menu too long for the screen answers with a submenu open beside it
 // Version: 1.24.0 - a context menu opened by a key: IsContextMenuKey, ContextMenuEventAt,
 //                  HighlightFirstItem / HighlightFirstItemOf
 // Version: 1.23.0 - MenuItemData::HeaderSwitch: a header row with an on/off switch at its right end,
@@ -629,6 +630,22 @@ namespace UltraCanvas {
         void ClampMenuToWindow();
         void ClampMenuToWindowHorizontal();
         void EnsureActiveItemVisible();
+        // Where the scrollbar of an overflowing menu runs, in the menu's own
+        // coordinates.
+        Rect2Di GetScrollbarBounds() const;
+        // The pointer is on the scrollbar's side of the rows: over no row.
+        bool IsOverScrollbar(const UCEvent& event) const;
+        // `event` for the scrollbar, in its coordinates.
+        UCEvent ForScrollbar(const UCEvent& event) const;
+        // An open submenu is the topmost popup and gets every pointer event,
+        // the ones over the menus it came from too. The menu of the tree under
+        // the pointer, this one or the nearest it came from; none: nullptr.
+        std::shared_ptr<UltraCanvasMenu> MenuUnderPointer(const UCEvent& event);
+        // A press on the scrollbar of the menu under the pointer goes to it.
+        bool PressScrollbarUnderPointer(const UCEvent& event);
+        // The rows are about to move: the open submenu, which stands beside
+        // its row, closes, and pointing at a row opens one again.
+        void CloseSubmenuToScroll();
 
         // ===== EVENT HANDLERS =====
         bool HandleMouseMove(const UCEvent& event);

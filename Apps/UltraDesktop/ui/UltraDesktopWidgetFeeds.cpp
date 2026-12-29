@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
+// Version: 0.15.0 - one moment's picture of the Earth in large (FetchLargeEarthPicture)
 // Version: 0.14.1 - a news feed is asked for under UltraDesktop's own name, which publishers answer that refuse
 //                  half a browser's; one that refuses it is not a wrong key
 // Version: 0.14.0 - the daily rates of the European Central Bank and of other central banks; a
@@ -1573,6 +1574,18 @@ NewsFeed FetchUltraNews(const std::string& url, size_t maxItems) {
     return feed;
 }
 
+namespace {
+
+// The newest moments are listed a little before their pictures are there: one
+// of a single colour is a small file. A refusal is an XML text with the
+// status of a success.
+bool IsEarthPicture(const std::string& bytes) {
+    constexpr size_t kEmptyPicture = 20000;
+    return bytes.compare(0, 2, "\xFF\xD8") == 0 && bytes.size() >= kEmptyPicture;
+}
+
+} // namespace
+
 EarthPicture FetchEarthPicture(const std::string& viewId, const std::string& known, const EarthFormat& format) {
     EarthPicture picture;
     picture.view = viewId;
@@ -1586,9 +1599,7 @@ EarthPicture FetchEarthPicture(const std::string& viewId, const std::string& kno
             IsoDay(duration_cast<seconds>(system_clock::now().time_since_epoch()).count());
     const std::string times = FetchBody(EarthTimesUrl(*view, today), picture.error);
     if (!picture.error.empty()) return picture;
-    // The newest moments are listed a little before their pictures are there:
-    // one of a single colour is a small file, and the one before it is asked for.
-    constexpr size_t kEmptyPicture = 20000;
+    // Where a moment's picture is not there yet the one before it is asked for.
     for (const std::string& time : ParseEarthTimes(times, *view, view->everyMinutes > 0 ? 6 : 3)) {
         picture.time = time;
         if (time == known) {
@@ -1598,8 +1609,7 @@ EarthPicture FetchEarthPicture(const std::string& viewId, const std::string& kno
         picture.bytes = FetchBody(EarthPictureUrl(*view, time, format), picture.error, {}, kLargePictureTimeoutMs,
                                   kLargePictureMegabytes);
         if (!picture.error.empty()) return picture;
-        // A refusal is an XML text with the status of a success.
-        if (picture.bytes.compare(0, 2, "\xFF\xD8") == 0 && picture.bytes.size() >= kEmptyPicture) {
+        if (IsEarthPicture(picture.bytes)) {
             picture.ok = true;
             return picture;
         }
@@ -1607,6 +1617,22 @@ EarthPicture FetchEarthPicture(const std::string& viewId, const std::string& kno
     picture.bytes.clear();
     picture.time.clear();
     picture.error = Tr("No picture at the moment");
+    return picture;
+}
+
+EarthPicture FetchLargeEarthPicture(const std::string& viewId, const std::string& time) {
+    EarthPicture picture;
+    picture.view = viewId;
+    picture.time = time;
+    if (const EarthView* view = FindEarthView(viewId); view && MomentSeconds(time) >= 0) {
+        picture.bytes = FetchBody(EarthPictureUrl(*view, time, 2), picture.error, {}, kLargePictureTimeoutMs,
+                                  kLargePictureMegabytes);
+        picture.ok = picture.error.empty() && IsEarthPicture(picture.bytes);
+    }
+    if (!picture.ok) {
+        picture.bytes.clear();
+        if (picture.error.empty()) picture.error = Tr("No picture at the moment");
+    }
     return picture;
 }
 

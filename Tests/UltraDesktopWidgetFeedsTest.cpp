@@ -21,6 +21,7 @@
 // offers (or those of the country or language `text`, or with it in their address) the way a news
 // card does and names the ones that do not answer with headlines. It fails when more than one in a hundred
 // seems gone.
+// Version: 1.16.0 - a picture of the Earth as a file for UltraViewer (EarthPictureToOpen)
 // Version: 1.15.0 - the pictures of the Earth that are kept (EarthArchive) and the period an Earth card shows
 // Version: 1.14.1 - --check-sources: a feed is gone only when something proves it (IsGone); whatever else a
 //                  publisher answers the machine that asks is undecided
@@ -54,6 +55,7 @@
 #include "UltraDesktopTraffic.h"
 #include "UltraDesktopWidgetFeeds.h"
 
+#include "UltraCanvasPathUtf8.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #ifdef ULTRADESKTOP_HAVE_NET
 #include "UltraNet/UltraNetCore.h"
@@ -1147,6 +1149,54 @@ void TestEarthArchive() {
     Check(archive.Read("europe", now) == "\xFF\xD8 again" && archive.Read("europe", "2026-12-28T11:30:00Z").size() == 23,
           "their bytes as they came, the later of one moment");
     Check(archive.Times("americas").empty(), "each view on its own");
+
+    // A click on the picture: the large one as a file for UltraViewer.
+    {
+        const fs::path large = folder / "large";
+        const EarthView& europe = *FindEarthView("europe");
+        const std::string name = "Europe: north/south";   // a language may have anything in it
+        int asked = 0;
+        bool answers = true;
+        const auto fetch = [&](const std::string& view, const std::string& time) {
+            ++asked;
+            EarthPicture big;
+            big.view = view;
+            big.time = time;
+            big.ok = answers;
+            if (answers) big.bytes = "\xFF\xD8 large";
+            else big.error = "no network";
+            return big;
+        };
+        std::string why;
+        const auto open = [&](const std::string& time) {
+            return EarthPictureToOpen(archive, large, europe, name, time, why, fetch);
+        };
+        const fs::path opened = open(now);
+        Check(UltraCanvas::PathToUtf8(opened.filename()) == "Europe  north south 2026-12-28T120000Z.jpg" && why.empty() &&
+                      fs::is_regular_file(opened) && fs::file_size(opened) == 8,
+              "the large picture is fetched into a file with a name to read");
+        Check(open(now) == opened && asked == 1, "clicked again, it is not fetched again");
+        answers = false;
+        const fs::path kept = open("2026-12-28T11:30:00Z");
+        Check(asked == 2 && kept == archive.FileOf("europe", "2026-12-28T11:30:00Z") && fs::is_regular_file(kept) && why.empty(),
+              "without a network, the one the card has");
+        Check(open("2026-12-28T10:00:00Z").empty() && why == "no network", "with neither, the reason");
+        Check(open("../x").empty() && archive.FileOf("europe", "../x").empty(), "no moment, no file");
+        answers = true;
+        for (const std::string& time : MomentsUntil(now, 30, 30)) open(time);
+        Check(std::distance(fs::directory_iterator(large), fs::directory_iterator()) == static_cast<long>(kEarthLargeKept),
+              "the large ones do not pile up");
+        asked = 0;
+        EarthPicture disc;
+        disc.ok = true;
+        disc.view = "asia";
+        disc.time = "2026-12-28T06:00:00Z";
+        disc.bytes = "\xFF\xD8 disc";
+        Check(archive.Keep(disc) &&
+                      EarthPictureToOpen(archive, large, *FindEarthView("asia"), "Asia", disc.time, why, fetch) ==
+                              archive.FileOf("asia", disc.time) && asked == 0,
+              "a service with one size: the card's is the large one");
+    }
     picture.view = "../elsewhere";
     Check(!archive.Keep(picture) && archive.Times("../elsewhere").empty(), "only the views there are");
     picture.view = "sea";

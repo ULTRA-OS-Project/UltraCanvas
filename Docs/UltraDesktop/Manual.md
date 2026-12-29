@@ -678,8 +678,11 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
     see. It is dark there at night, so the card keeps the last picture taken by
     daylight, at 6:00 UTC, until the next morning.
 
-  The line under the picture says when it was taken. **Pictures ▸ Open the
-  large picture** shows it larger in your browser. The line also names who the
+  **Click the picture** to look at it in large in UltraViewer; **Pictures ▸
+  Open the large picture** does the same. Without a connection UltraViewer shows
+  the picture as the card has it.
+
+  The line under the picture says when it was taken. It also names who the
   picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
   its partners. For two pictures side by side, add the card twice.
 

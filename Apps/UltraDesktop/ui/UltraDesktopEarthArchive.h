@@ -14,6 +14,7 @@
 //
 // Reading and writing are plain file access, for a worker thread; an
 // EarthArchive is a folder's name and is copied into one.
+// Version: 0.2.0 - a picture as a file for another program to open (FileOf, EarthPictureToOpen)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -22,6 +23,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -43,6 +45,9 @@ public:
     // (EarthTimesToDrop) of every view, shown or not. False when it could not
     // be written.
     bool Keep(const EarthPicture& picture) const;
+    // The file of one of them, for another program to open; empty when it is
+    // not there.
+    std::filesystem::path FileOf(const std::string& view, const std::string& time) const;
 
 private:
     std::filesystem::path FolderOf(const std::string& view) const;   // empty for no view of ours
@@ -68,6 +73,24 @@ std::vector<std::string> EarthTimesToDrop(const std::vector<std::string>& times,
 // last 24 hours; a week for a view with one picture a day), "week", or
 // "month", which has one in three hours all through, so that it runs evenly.
 std::vector<std::string> EarthTimesOf(const std::vector<std::string>& times, const std::string& period);
+
+// A picture as a file to be looked at in another program: the large one
+// (FetchLargeEarthPicture; `fetch` in its place in a test), put into `folder`
+// under a name a person reads - "Rain and snow 2026-12-23.jpg" - where the
+// newest kEarthLargeKept stay, and which is not fetched again while it is
+// there. Without it - no network, no folder - the one the archive has; so too
+// of a service with one size only, whose large picture that is. Empty, with
+// `error`, when there is neither. Takes as long as the network: for a worker
+// thread, with the view's name asked for by the caller (its words are the UI
+// thread's).
+inline constexpr size_t kEarthLargeKept = 20;
+using EarthLargeFetch = std::function<EarthPicture(const std::string& view, const std::string& time)>;
+std::filesystem::path EarthPictureToOpen(const EarthArchive& archive, const std::filesystem::path& folder,
+                                         const EarthView& view, const std::string& viewName, const std::string& time,
+                                         std::string& error, const EarthLargeFetch& fetch = FetchLargeEarthPicture);
+
+// `text` with nothing in it that a file system refuses in a name.
+std::string EarthNameForFile(std::string text);
 
 // How many pictures a second they are played at: a week in about a quarter of
 // a minute, a few days one by one.

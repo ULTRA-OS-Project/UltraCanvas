@@ -13,9 +13,14 @@
 // there with no window manager), and go with its window, so it never keeps
 // the application running.
 //
+// A menu too long for its window, whose rows have submenus, is scrolled by its
+// scrollbar through the application: hover, press, drag (the pointer captured
+// from the menu's own window) and release.
+//
 // X11 only (it reads the X server's stacking order, shapes and the screen's
 // pixels); runs headless under Xvfb. Skips - rather than fails - without a
 // display.
+// Version: 1.5.0 - a long menu's scrollbar dragged with a submenu open beside it
 // Version: 1.4.0 - a menu of a window at a negative place on the screen has its own window under it
 // Version: 1.3.0 - its window's parent is the window it belongs to; none for an always-on-top window
 // Version: 1.2.0 - closes when another window of the application takes the focus (not a dialog of its
@@ -535,6 +540,65 @@ int main() {
     menu->CloseMenu();
     UltraCanvasWindowBase::SetPopupsInOwnWindows(true);
     Frames(app);
+
+    // A long list of rows with submenus: the thumb of its scrollbar, dragged
+    // with a submenu open - which is the topmost popup, in a window of its own
+    {
+        auto countries = std::make_shared<UltraCanvasMenu>("Countries", 0, 0);
+        countries->SetMenuType(MenuType::PopupMenu);
+        countries->SetStyle(style);
+        for (int i = 0; i < 40; ++i) {
+            countries->AddItem(MenuItemData::Submenu("Country " + std::to_string(i),
+                                                     {MenuItemData::Action("Feed", []() {})}));
+        }
+        int hovered = -1;
+        countries->onItemHovered = [&hovered](int index) { hovered = index; };
+        countries->OpenMenu(Point2Di(20, 0), *target, settings);
+        Frames(app);
+        auto countriesWindow = Shared(app, target->GetPopupWindow(*countries));
+        const Size2Di size = countries->GetSize();
+        const Point2Di row(40, 100);
+        const Point2Di bar(size.width - style.borderWidth - static_cast<int>(style.scrollbarStyle.trackSize) / 2, 20);
+        const auto submenuOpen = [&]() {
+            PopupElement* top = target->GetActivePopupElement();
+            return top && top->element != countries.get();
+        };
+        // Where an event in the menu's window is on the screen: a drag is measured there
+        const auto at = [&](UCEventType type, const Point2Di& local) {
+            int x = 0, y = 0;
+            countriesWindow->GetWindowPosition(x, y);
+            UCEvent event;
+            event.type = type;
+            event.button = (type == UCEventType::MouseMove) ? UCMouseButton::NoneButton : UCMouseButton::Left;
+            event.pointer = event.pointerWindow = local;
+            event.pointerGlobal = Point2Di(x + local.x, y + local.y);
+            event.targetWindow = countriesWindow;
+            event.nativeWindowHandle = countriesWindow->GetNativeHandle();
+            app.DispatchEvent(event);
+            Frames(app, 1);
+        };
+        TEST("the long menu has a window of its own and a scrollbar", countriesWindow && countries->HasScrollbar());
+        if (countriesWindow) {
+            at(UCEventType::MouseMove, row);
+            const int before = hovered;
+            TEST("a row under the pointer opens its submenu", before >= 0 && submenuOpen());
+            at(UCEventType::MouseMove, bar);
+            at(UCEventType::MouseDown, bar);
+            TEST("a press on the scrollbar closes the submenu", !submenuOpen());
+            at(UCEventType::MouseMove, Point2Di(bar.x, bar.y + 80));
+            at(UCEventType::MouseMove, Point2Di(bar.x, bar.y + 500));
+            at(UCEventType::MouseUp, Point2Di(bar.x, bar.y + 500));
+            app.ReleaseMouse();   // the loop's, after the release
+            TEST("the menu is open still", countries->IsVisible());
+            at(UCEventType::MouseMove, Point2Di(row.x, size.height - style.paddingBottom - 10));
+            std::cerr << "  the row under the pointer: " << before << " before the drag, " << hovered
+                      << " at the end of it" << std::endl;
+            TEST("the last row is reached by dragging the thumb", hovered == 39 && submenuOpen());
+        }
+        countries->CloseAllSubmenus();
+        countries->CloseMenu();
+        Frames(app);
+    }
 
     // A popup's window is no application window: with the other window
     // closed, closing the one the menu belongs to ends the application
