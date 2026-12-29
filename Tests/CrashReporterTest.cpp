@@ -9,11 +9,17 @@
 // left, and until 1.3.0 of the reporter they closed the window without a
 // message, a log line or a dump.
 //
+// "busy" crashes while other threads allocate without a pause. Writing a dump
+// stops every other thread, and one stopped inside the heap used to leave the
+// heap locked for the writer: the program hung with an empty dump, now and
+// then in any program with threads, most times in this one.
+//
 // Windows only: the reporter exists nowhere else. Under Wine, which neither
-// ends a program for a corrupted heap nor hands it a stack overflow, those two
-// are named as left out.
+// ends a program for a corrupted heap nor hands it a stack overflow, and writes
+// dumps in a way of its own, "heap", "stack" and "busy" are named as left out.
+// Version: 1.1.0 - "busy": a crash while other threads allocate
 // Version: 1.0.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindowsDiagnostics.h"
@@ -60,11 +66,26 @@ int Deeper(int n) {
     return below + room[(n + 7) % 1024];
 }
 
+void CrashByFault() {
+    volatile int* volatile nowhere = nullptr;   // a store no optimiser drops
+    *nowhere = 1;
+}
+
+// Blocks too large for the heap's lock-free front end, so that a thread is
+// inside the heap's lock most of the time.
+void KeepTheHeapBusy() {
+    for (SIZE_T size = 20000;; size = size < 200000 ? size + 4096 : 20000)
+        HeapFree(GetProcessHeap(), 0, HeapAlloc(GetProcessHeap(), 0, size));
+}
+
 int CrashAs(const std::string& how) {
     UltraCanvas::InstallWindowsCrashReporter("CrashReporterTest");
     if (how == "fault") {
-        int* volatile nowhere = nullptr;
-        *nowhere = 1;
+        CrashByFault();
+    } else if (how == "busy") {
+        for (int i = 0; i < 4; ++i) std::thread(KeepTheHeapBusy).detach();
+        Sleep(100);
+        CrashByFault();
     } else if (how == "abort") {
         std::abort();
     } else if (how == "installed-twice") {
@@ -214,8 +235,9 @@ int main(int argc, char** argv) {
     TestCrash(root, "running-thread", "a std::thread is destroyed");
     TestCrash(root, "installed-twice", "nothing could catch: the picture could not be read");
     if (UnderWine()) {
-        std::printf("heap, stack\n  left out: Wine has neither end\n");
+        std::printf("heap, stack, busy\n  left out: Wine has none of these ends\n");
     } else {
+        TestCrash(root, "busy", "ACCESS_VIOLATION");
         TestCrash(root, "heap", "HEAP_CORRUPTION");
         TestCrash(root, "stack", "STACK_OVERFLOW");
     }
