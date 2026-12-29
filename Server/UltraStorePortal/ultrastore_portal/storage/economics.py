@@ -171,8 +171,7 @@ class Cost:
 class Costs:
     hosters: dict[int, Cost] = field(default_factory=lambda: defaultdict(Cost))
     of_day: dict[dt.date, Decimal] = field(default_factory=lambda: defaultdict(Decimal))
-    held: dict[dt.date, int] = field(default_factory=dict)     # all hosters' bytes, for the days that are known
-    files: dict[dt.date, int] = field(default_factory=dict)
+    held: dict[dt.date, int] = field(default_factory=dict)     # how much the store kept, for the days that are known
 
     @property
     def total(self) -> Decimal:
@@ -195,22 +194,23 @@ def _costs(begin: dt.date, end: dt.date, prices: Prices, today: tuple[int, dict]
     for row in StorageDay.objects.filter(day__gte=first, day__lte=end):
         rows[row.day].append(row)
     last_day = StorageDay.objects.filter(day__lt=first, bytes__isnull=False).order_by("-day").values_list("day", flat=True).first()
-    held = {row.hoster_id: (row.bytes, row.files) for row in StorageDay.objects.filter(day=last_day, bytes__isnull=False)} if last_day else {}
+    held = {row.hoster_id: row.bytes for row in StorageDay.objects.filter(day=last_day, bytes__isnull=False)} if last_day else {}
     month: dict[int, list[int]] = {}
     for number in range((end - first).days + 1):
         day = first + number * DAY
         if day.day == 1:
             month = defaultdict(lambda: [0, 0, 0])
-        written = {row.hoster_id: (row.bytes, row.files) for row in rows[day] if row.bytes is not None}
+        written = {row.hoster_id: row.bytes for row in rows[day] if row.bytes is not None}
         if today is not None and day == timezone.localdate():
-            written = {**written, today[0]: (today[1]["bytes"], today[1]["files"])}
+            written = {**written, today[0]: today[1]["bytes"]}
         held = written or held   # a day the timer left out has what the one before had; after a move the hoster before has nothing more
         asked, counts = {row.hoster_id: (row.writes, row.reads, row.bytes_out) for row in rows[day]}, day >= begin
         if counts and held:
-            out.held[day], out.files[day] = sum(bytes_ for bytes_, _ in held.values()), sum(files_ for _, files_ in held.values())
+            # The store has one bucket: on the day it moves, two hosters keep the same files. Both cost something, but it is one storage.
+            out.held[day] = max(held.values())
         for hoster in {*held, *asked, *prices.rows}:
             price, share = prices.on(hoster, day), Decimal(1) / _days_of(day)
-            cost, bytes_ = out.hosters[hoster] if counts else Cost(), held.get(hoster, (None, 0))[0]
+            cost, bytes_ = out.hosters[hoster] if counts else Cost(), held.get(hoster)
             asked_before, now = month[hoster][:], [old + new for old, new in zip(month[hoster], asked.get(hoster, (0, 0, 0)))]
             month[hoster] = now
             if bytes_ is not None:

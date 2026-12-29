@@ -217,6 +217,15 @@ class CostTests(BooksCase):
         self.assertEqual((found["cost"], found["used_bytes"]), ({"total": "4.80", "complete": True}, 110 * G))
         self.assertEqual([(row["name"], row["in_use"]) for row in found["hosters"]], [("Other", False), ("Cloudflare R2", True)])
 
+    def test_on_the_day_of_a_move_both_cost_and_it_is_stored_once(self):
+        other = hosters.save_hoster("Other", "s3.example.org", self.operator)
+        self.price(other, D(2026, 1, 1), per_gigabyte="0.06")
+        self.kept(D(2026, 11, 16), 110)
+        self.kept(D(2026, 11, 16), 110, other)
+        found = economics.figures(D(2026, 11, 16), D(2026, 11, 16))
+        self.assertEqual((found["used_bytes"], found["course"][0]["used_bytes"]), (110 * G, 110 * G))
+        self.assertEqual({row["name"]: row["storage"] for row in found["hosters"]}, {"Other": "0.22", "Cloudflare R2": "0.10"})
+
     def test_a_fixed_amount_a_month(self):
         backup = hosters.save_hoster("Backup", "", self.operator)
         self.price(backup, D(2026, 11, 16), monthly="9")
