@@ -1677,6 +1677,21 @@ if(BUILD_DEMO_APP)
         target_compile_definitions(UltraCanvasDemo PRIVATE ULTRACANVAS_DEMO_HAS_SMARTHOME=1)
     endif()
 
+    # Tools > Translation (Apps/DemoApp/UltraCanvasTranslationExamples.cpp)
+    # runs UltraAI's offline translator, that one adapter alone, as ChatCube
+    # does; ULTRAAI_ADAPTER_MARIAN need not be on for it. It brings no
+    # language along; UltraNet and UltraCrypt fetch one when its button is
+    # pressed. Without them the entry shows the translator's documentation.
+    if(NOT EMSCRIPTEN AND TARGET UltraAI AND TARGET UltraNet AND TARGET UltraCrypt)
+        if(NOT TARGET UltraAI_AdapterMarian)
+            add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/UltraAI/adapters/marian"
+                             "${CMAKE_CURRENT_BINARY_DIR}/demo-translator" EXCLUDE_FROM_ALL)
+        endif()
+        target_sources(UltraCanvasDemo PRIVATE Apps/DemoApp/UltraCanvasTranslationExamples.cpp)
+        target_link_libraries(UltraCanvasDemo PRIVATE UltraAI_AdapterMarian)
+        target_compile_definitions(UltraCanvasDemo PRIVATE ULTRACANVAS_DEMO_HAS_TRANSLATION=1)
+    endif()
+
     # The IODeviceManager entry is DeviceExplorer itself: the application's
     # panel (Apps/DeviceExplorer/ui), compiled in from the same files, so the
     # page and the application cannot drift apart. Its version is named in

@@ -298,8 +298,8 @@ speaks only the reviewed ones (`Docs/Modules/UltraAI/Adapters.md`,
 
 - **Used by:** the UltraAI offline translator
   (`ULTRAAI_ADAPTER_MARIAN`, off by default), as data it reads; and by
-  ChatCube, which is built with it and downloads a language when its user
-  asks for that.
+  ChatCube and the demo app, which are built with it and download a language
+  when their user asks for that.
 - **Website:** https://github.com/mozilla/translations
 - **Upstream:** Mozilla's published model files, fetched by the application
   or by `scripts/fetch_translation_models.py` and checked against the SHA-256
