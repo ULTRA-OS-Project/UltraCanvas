@@ -2,6 +2,7 @@
 // Telegram provider - the TDLib requests it sends, built in one place (td_api
 // names and fields), so the tests can hand every one of them to a real TDLib
 // and have it say whether it parses.
+// Version: 0.1.16 - EditCaption: the words with a picture, a video or a file
 // Version: 0.1.15 - people blocked: SetUserBlocked (setMessageSenderBlockList), GetBlockedUsers
 // Version: 0.1.14 - ReportChat (a chat, or messages in it, to Telegram's moderators)
 // Version: 0.1.13 - a group's bans: BanChatMember, GetBannedSupergroupMembers (UnbanChatMember: the
@@ -24,7 +25,7 @@
 // Version: 0.1.2 - RequestQrCode
 // Version: 0.1.1 - ResendCode
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -130,6 +131,9 @@ TdObject SendVoiceNote(int64_t chatId, const std::string& localPath, int32_t dur
 // as it stands, and updateFile follows as it comes in.
 TdObject DownloadFile(int32_t fileId, int32_t priority);
 TdObject EditText(int64_t chatId, int64_t messageId, const std::string& text);
+// The words with a picture, a video or a file, which editMessageText refuses
+// ("" takes them away).
+TdObject EditCaption(int64_t chatId, int64_t messageId, const std::string& caption);
 // An emoji given to a message as this account's reaction, or taken back. The
 // paid one (Telegram Stars) is neither: TDLib has a request of its own for it.
 TdObject AddReaction(int64_t chatId, int64_t messageId, const std::string& emoji);

@@ -39,7 +39,7 @@
 // Version: 0.1.1 - TDLib's connection state reported while signing in; a step TDLib does not
 //                  answer times out instead of hanging; TDLib's own log in the data folder
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -170,6 +170,13 @@ public:
                             UltraIMAttachmentCallback onResult) override;
     UltraIMResult EditMessage(const std::string& conversationId, const std::string& messageId,
                               const std::string& newText) override;
+    // A caption too. TDLib takes the words with the file, so new ones for a
+    // message still uploading follow as an edit (UltraIM keeps them).
+    UltraIMEditSupport GetEditSupport() const override {
+        UltraIMEditSupport support;
+        support.captions = true;
+        return support;
+    }
     // One emoji of ours on a message, or taken back; Telegram allows an
     // account one per message (a Premium one more), so a new one takes the
     // place of the last. The paid star is refused: it costs money (Telegram

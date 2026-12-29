@@ -1,5 +1,6 @@
 // SpellCheckerTest.cpp
 // Test suite for the UltraCanvasSpellChecker service, tokenizer and backends
+// Version: 1.7.0 - the same letters in another order, a common word before a rare one
 // Version: 1.6.0 - a space in the wrong place: moved, too many, missing
 // Version: 1.5.0 - hyphenated words, with a dictionary that answers for one half
 // Version: 1.4.0 - the order of the suggestions; the replacement list: what it answers,
@@ -10,7 +11,7 @@
 // Version: 1.2.0 - error rebasing across edits, language detection; the newest-job
 //                  check runs against a gated backend, so it no longer depends on timing
 // Version: 1.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 //
 // Framework-independent: builds straight from the spell sources, with the WASM
@@ -1193,6 +1194,23 @@ int main() {
         TEST("What is as close keeps the dictionary's order",
              (sorted("cst", { "cut", "cat", "cot" }) == Words{ "cut", "cat", "cot" }));
         TEST("Nothing to sort", sorted("teh", {}).empty());
+
+        // As many letters say little; the very same ones say it all.
+        TEST("The same letters in another order before one letter more or another one",
+             (sorted("fitler", { "Hitler", "fitter", "filler", "filer", "filter" }).front() == "filter") &&
+             (sorted("fliter", { "flitter", "flite", "filter" }).front() == "filter"));
+        TEST("Also over a few places",
+             sorted("dymanic", { "manic", "dynamic" }).front() == "dynamic" &&
+             sorted("procotol", { "prolocutor", "protocol" }).front() == "protocol");
+        TEST("A letter left out is not put behind for its length",
+             sorted("tommorow", { "tommyrot", "tomorrow" }).front() == "tomorrow" &&
+             sorted("goverment", { "goverdent", "government" }).front() == "government");
+        std::vector<std::string> common{ "legacies", "lags", "legs" };
+        SpellCheckText::SortByCloseness("lgs", common, "en-US");
+        TEST("With a language, a common word before a rare one as close", common.front() == "legs");
+        common = { "lags", "legs" };
+        SpellCheckText::SortByCloseness("lgs", common, "xx");
+        TEST("One without a list of them keeps the dictionary's order", common.front() == "lags");
         TEST("The distance itself stays what it was",
              Near(SpellCheckText::CorrectionDistance("wich", "which"), 1.0) &&
              Near(SpellCheckText::CorrectionDistance("wich", "wish"), 1.0));
@@ -1214,6 +1232,7 @@ int main() {
         { "adress", { "dress", "address", "a dress", "cadres" } },
         { "finaly", { "final", "finally", "finale", "final y" } },
         { "wierd", { "weird", "wired", "wider" } },
+        { "Wierd", { "Weird", "Wired", "Wider" } },
         { "alot", { "a lot", "alto", "allot", "slot" } },
         { "wich", { "winch", "witch", "which", "wish" } },
         { "async", { "sync", "a sync" } },
@@ -1228,6 +1247,19 @@ int main() {
         { "TEH", { "THE" } },
         { "abc123d", { "abcd" } },
         { "blorfquaz", { "blockade" } },
+        { "fitler", { "filter", "fitter", "filer", "filler", "Hitler" } },
+        { "fliter", { "filter", "flitter", "flier", "flite" } },
+        { "Fliter", { "Filter", "Flitter", "Flier", "Flite" } },
+        { "fiter", { "fitter", "filter", "firer", "finer" } },
+        { "glas", { "gals", "glass", "gas" } },
+        { "dymanic", { "dynamic", "manic" } },
+        { "Dymanic", { "Dynamic", "Manic" } },
+        { "procotol", { "protocol", "prolocutor" } },
+        { "coruse", { "course", "crouse", "ceruse" } },
+        { "Marnis", { "Marsin", "Martins" } },
+        { "wedling", { "welding", "wedding" } },
+        { "thye", { "they", "thy", "the", "thyme", "thee" } },
+        { "thinh", { "thin", "think", "thing" } },
     };
     {
         // A dictionary that answers for one half of a hyphenated word.
@@ -1296,7 +1328,20 @@ int main() {
              correction("adress") == "address" && correction("finaly") == "finally");
         TEST("A missing capital", correction("monday") == "Monday");
 
-        TEST("Two equally good ones: neither", correction("wierd").empty());
+        TEST("The same letters in another order", correction("fitler") == "filter" && correction("coruse") == "course");
+        TEST("Of two as close, the common word", correction("glas") == "glass");
+        TEST("Also one that is not among the most common", correction("wierd") == "weird" && correction("Wierd") == "Weird");
+        TEST("Or the one with the letters that were typed",
+             correction("fliter") == "filter" && correction("Fliter") == "Filter");
+        TEST("Letters mixed up over a few places",
+             correction("dymanic") == "dynamic" && correction("Dymanic") == "Dynamic" &&
+             correction("procotol") == "protocol");
+        TEST("But a name is not made into another", correction("Marnis").empty());
+        TEST("A common word nearly as close leaves it to the user", correction("fiter").empty());
+        TEST("Not where the letters are the very same",
+             correction("wedling") == "welding" && correction("thye") == "they");
+
+        TEST("Two equally good ones, both common: neither", correction("thinh").empty());
         TEST("Two words are not joined into another", correction("alot").empty());
         TEST("Short words with many neighbours are left", correction("wich").empty());
         TEST("Technical words are left", correction("async").empty() && correction("frontend").empty());

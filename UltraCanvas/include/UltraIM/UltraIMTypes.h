@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.30 - changing a message while it is still being sent: UltraIMEditSupport, the MessageEditFailed event
 // Version: 0.1.29 - UltraIMDeviceSafety::isNotListedHere: the account is on this device, which is none of its devices;
 //                   UltraIMRecoveryChallenge::linkSent
 // Version: 0.1.28 - UltraIMAccountProfile::emailLinkFailed, phoneCodeFailed: the link for the e-mail address, the
@@ -51,7 +52,7 @@
 // Version: 0.1.2 - UltraIMAccountProfile (name, e-mail, phone), UltraIMSignInProtection, credentials.email
 // Version: 0.1.1 - UltraIMSharedCredentialsCallback: credentials one provider's service keeps for another
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -686,6 +687,19 @@ struct UltraIMProviderInfo {
     bool                    deviceLinking = false;
 };
 
+// What a provider does with the words of one of our messages
+// (UltraIM_EditMessage), beyond changing a text once it was sent, which the
+// EditMessage capability says. The manager keeps an edit of a message still on
+// its way until it can be made, so an application may ask at any time
+// (UltraIM_CanEditMessage).
+struct UltraIMEditSupport {
+    bool captions = false;      // the words with a picture, a video or a file, once it was sent
+    bool beforeSent = false;    // EditMessage takes a message SendX accepted that has not left yet (a
+                                // provider with an outbox of its own): nothing is kept back for it
+    bool lateWords = false;     // the words with a file are asked for when it was uploaded
+                                // (UltraIM_WordsToSend), so they may change until then
+};
+
 // Reporting a chat, or some of its messages, to the network's moderators
 // (UltraIM_Report). The network leads, a step at a time: each answer says
 // what it needs next, and the next call brings it - the reason chosen, a
@@ -790,8 +804,11 @@ enum class UltraIMEventType {
     AccountGone,            // the account is on this device no more: it was removed on the main device,
                             // replaced as the main device, or signed itself out. errorText says which, as
                             // a sentence; the application is back at its first page
-    ProfileChange           // the service says something new of the account's profile (emailLinkFailed,
+    ProfileChange,          // the service says something new of the account's profile (emailLinkFailed,
                             // phoneCodeFailed): fetch it again
+    MessageEditFailed       // message (its clientMessageId, messageId): new words UltraIM_EditMessage had
+                            // accepted did not get there - message.text is what the others have;
+                            // errorText says why, where the network gave a reason
 };
 
 struct UltraIMEvent {

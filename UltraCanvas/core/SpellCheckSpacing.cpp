@@ -1,7 +1,8 @@
 // core/SpellCheckSpacing.cpp
 // The space in the wrong place: a letter too early or too late, inside a word, or missing
+// Version: 1.0.1 - the word lists are longer; the repairs go by the same 3000 words as before
 // Version: 1.0.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "SpellCheckSpacing.h"
@@ -35,7 +36,7 @@ constexpr double kPartedName = 2.0;       // more, for "Toby"
 constexpr double kSuggested = 1.0;        // enough for the menu
 constexpr double kMargin = 1.0;           // the likeliest is this far ahead of the next
 
-constexpr int kListedWords = 3000;
+constexpr int kListedWords = 3000;        // of the list; the measured weights are for as many
 constexpr double kWholeScale = 9.0;       // the frequencies are in words per thousand million
 
 using Letters = std::vector<uint32_t>;
@@ -114,6 +115,10 @@ public:
     }
 
     const CommonWords& Common() const { return common; }
+    static int RankIn(const CommonWords& words, const Letters& word) {
+        const int rank = words.GetRank(Key(word));
+        return rank <= kListedWords ? rank : 0;
+    }
     static std::string Key(const Letters& word) {
         std::string key;
         for (const uint32_t cp : word) {
@@ -121,9 +126,9 @@ public:
         }
         return key;
     }
-    int Rank(const Letters& word) const { return common.GetRank(Key(word)); }
+    int Rank(const Letters& word) const { return RankIn(common, word); }
     // "such as" in a Spanish text is not "suc has".
-    bool IsEnglish(const Letters& word) const { return english && english->GetRank(Key(word)) != 0; }
+    bool IsEnglish(const Letters& word) const { return english && RankIn(*english, word) != 0; }
     bool IsOneLetterWord(const Letters& word) const { return word.size() == 1 && common.IsOneLetterWord(Key(word)); }
     // A single letter was typed on purpose: "T cells".
     bool IsKnown(const Letters& word) const { return word.size() == 1 || isWord(ToText(word)); }
@@ -173,7 +178,9 @@ CommonWords::CommonWords(const CommonWordList* list) {
     if (!list) return;
     oneLetterWords = SplitAtSpaces(list->oneLetterWords);
     int rank = 0;
-    for (std::string& word : SplitAtSpaces(list->words)) ranks.emplace(std::move(word), ++rank);
+    for (const char* words : { list->words, list->moreWords }) {
+        for (std::string& word : SplitAtSpaces(words)) ranks.emplace(std::move(word), ++rank);
+    }
 }
 
 const CommonWords& CommonWords::ForLanguage(const std::string& languageCode) {
@@ -206,7 +213,7 @@ bool CommonWords::HasNeighbour(const std::string& word, const std::string& first
     const Letters typed = ToLetters(word);
     for (const auto& [listed, rank] : ranks) {
         if (listed.size() + 4 < word.size() || listed.size() > word.size() + 4) continue;   // bytes: a letter has four at most
-        if (listed == first || listed == second) continue;
+        if (rank > kListedWords || listed == first || listed == second) continue;
         const Letters other = ToLetters(listed);
         const size_t shorter = std::min(typed.size(), other.size());
         size_t before = 0;

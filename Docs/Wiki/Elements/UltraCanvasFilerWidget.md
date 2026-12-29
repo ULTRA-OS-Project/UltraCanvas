@@ -19,9 +19,9 @@ Self-rendered (Album pattern): rows, tiles, treemap cells, the hover icon menu a
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasFilerWidget](../../UltraCanvas/UltraCanvasFilerWidget.md)
+- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [UltraCanvasFileAssociations](../../UltraCanvas/UltraCanvasFileAssociations.md)
 - [UltraCanvasFileDialog](../../UltraCanvas/UltraCanvasFileDialog.md)
-- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [UltraCanvasDesktopEntry](../../UltraCanvas/UltraCanvasDesktopEntry.md)
 - [UltraCanvasFilePreviews](../../UltraCanvas/UltraCanvasFilePreviews.md)
 
@@ -346,6 +346,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `BringOperationToFront` | `void BringOperationToFront()` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel scrolls the files, a touchpad's fraction as it comes (UltraCanvasUIElement) |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 
 ## Public fields

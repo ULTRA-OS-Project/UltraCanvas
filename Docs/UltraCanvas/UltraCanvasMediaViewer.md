@@ -382,10 +382,13 @@ viewer->SetDocumentWheelZoom(false);   // plain wheel scrolls the PDF instead
 
 A **touchpad's** two-finger scroll arrives as a dense stream of wheel events,
 each as large as a notch, so it used to zoom several times further than a
-wheel. On Windows and macOS each event says how far the fingers moved
-(`UCEvent::wheelNotches`) and zooms by exactly that share of a notch; where
-the platform does not measure it, wheel events closer together than a notch's
-interval (60 ms) count for their share of it, a third of a notch at the least
+wheel. On Windows, macOS, Wayland and the web each event says how far the
+fingers moved (`UCEvent::wheelNotches`) and zooms by that share of a notch - a
+third of it where the platform counts a touch surface's travel in its own
+scrolling notches (Wayland); the picture surface and the PDF view take the
+travel through `OnWheelTravel`. Where the platform does not measure it (X11),
+wheel events closer together than a notch's interval (60 ms) count for their
+share of it, a third of a notch at the least
 ([`UltraCanvasWheelZoomStep`](UltraCanvasSmoothScroll.md#a-touchpad-is-not-a-wheel)) -
 for pictures and PDF pages alike.
 
@@ -689,7 +692,9 @@ themed: its caption names what is shown (*Image information*, *Document
 information*, *Drawing information* for an SVG, *eBook information* ...) and the **x** at the right end of the
 caption closes it. Inside is an `UltraCanvasTextArea` in `MarkdownHybrid`
 mode at 11 px, so each section is a heading over a two-column *Property /
-Value* table. For a GIF the table has a *Palette* row (the size of the
+Value* table. The text is dark like the frame in either theme, and so is the
+note view: neither follows the application's theme, which under a light one
+used to turn them into a white page inside the dark frame. For a GIF the table has a *Palette* row (the size of the
 colour table, global or the first frame's) and under the text the colour
 table itself is drawn as a block of swatches (`UltraCanvasColorSwatchBar`,
 wrapped, at most half the panel's height); the caption over it names the

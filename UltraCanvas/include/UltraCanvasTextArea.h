@@ -1,5 +1,6 @@
 // UltraCanvasTextArea.h
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.32.0 - OnWheelTravel: a wheel event's measured travel scrolls the text
 // Version: 3.31.1 - lineLayoutsWidth (was tablesLaidOutWidth): every line, not only a table, is laid out
 //                  again when the area has another width than it was laid out for
 // Version: 3.31.0 - Markdown task lists show real checkboxes that a click ticks (ToggleMarkdownCheckbox,
@@ -657,6 +658,9 @@ namespace UltraCanvas {
 
         // Event handling
         virtual bool OnEvent(const UCEvent& event) override;
+        // A wheel event's measured travel scrolls the text, a touchpad's
+        // fraction as it comes (UltraCanvasUIElement)
+        bool OnWheelTravel(const UCEvent& event) override;
         // A finger's drag scrolls the text (UltraCanvasUIElement); one that
         // starts on a scrollbar's thumb is the thumb's. Not in hex mode,
         // which scrolls by rows.
@@ -1592,6 +1596,8 @@ namespace UltraCanvas {
         // directly, and so does dragging a scrollbar thumb.
         UltraCanvasSmoothScroll scrollAnimV;
         UltraCanvasSmoothScroll scrollAnimH;
+        // The whole rows in a touchpad's travel over the hex view
+        UltraCanvasWheelSteps wheelRows;
         // firstVisibleLine / maxVisibleLines removed in Step 8b — pixel-based verticalScrollOffset
         // is now the authoritative scroll state.
         int maxLineWidth;

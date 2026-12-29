@@ -2,6 +2,8 @@
 // Container with scrollbars and child management. Child storage lives on
 // CSSLayout::Element (via UltraCanvasUIElement); we iterate it through
 // Children() and static_pointer_cast each element to UltraCanvasUIElement.
+// Version: 4.12.0 - OnWheelTravel, ScrollByWheelTravel: a wheel event's measured travel scrolls by the
+//                   container's scrollbars
 // Version: 4.11.2 - a child of an unclipped container (clipChildren = false) is found under the pointer
 //                   wherever it is drawn: one in the padding was drawn there and never hovered
 // Version: 4.11.1 - FindElementAtPoint asks a child's Contains, not only its rectangle: a layer that
@@ -24,7 +26,7 @@
 //                 scrolled text, slivers below it); FinishArrange
 // Version: 4.3.0 - clipChildren = false draws children unclipped (overflow: visible)
 // Version: 4.2.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -34,6 +36,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <typeinfo>
 
 namespace UltraCanvas {
     namespace {
@@ -347,6 +350,18 @@ namespace UltraCanvas {
             verticalScrollbar->ScrollByWheel(event.wheelDelta);
             return true;
         }
+        return false;
+    }
+
+    bool UltraCanvasContainer::OnWheelTravel(const UCEvent& event) {
+        if (typeid(*this) != typeid(UltraCanvasContainer)) return false;
+        return ScrollByWheelTravel(event);
+    }
+
+    bool UltraCanvasContainer::ScrollByWheelTravel(const UCEvent& event) {
+        if (!Contains(event.pointer)) return false;
+        if (verticalScrollbar->IsVisible() && verticalScrollbar->OnWheelTravel(event)) return true;
+        if (horizontalScrollbar->IsVisible() && horizontalScrollbar->OnWheelTravel(event)) return true;
         return false;
     }
 
