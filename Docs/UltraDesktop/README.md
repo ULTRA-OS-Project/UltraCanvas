@@ -572,7 +572,8 @@ hour, every 3 - the default - or 6 hours, once a day).
   edge. Europe and Africa is asked for as high as the screen, 2160 x 2160 pixels
   on a 4K one (EUMETView's picture seen from straight above 0° N 0° E,
   `EarthView::srs` `AUTO:42003`); the globe of Asia and Australia comes in one size,
-  601 x 601 pixels, and is soft on a large screen.
+  601 x 601 pixels, and is soft on a large screen. The map of it is as sharp as a Full HD
+  screen; on a 4K one it is a little soft (23 pixels a degree is all the web map has).
 - The last picture is kept in the cache folder (`UltraDesktop/live-earth.jpg`
   and its facts beside it): it shows at once when the desktop starts, with or
   without a network, and a new one is looked for only when it is due. A failed
@@ -805,11 +806,13 @@ UOS-Settings is followed within a second.
   weekend the other currency's last rate stands), the Earth (one of
   ten pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
-  the whole Earth, the Americas and a map of Asia and Australia; from EUMETSAT's EUMETView Europe and Africa, as
+  the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
   a map and as a globe,
   Europe alone with its coastlines, which show under winter's clouds too, and, by
-  daylight, India and the Middle East; Asia and Australia as a globe, by daylight,
-  from the Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
+  daylight, India and the Middle East; from the Japan Meteorological Agency, by
+  daylight, Asia and Australia, as a map - put together from the square tiles of the
+  agency's web map, `UltraDesktopEarthTiles` - and as a globe; the satellites' ones
+  every ten or fifteen minutes;
   `EarthViews`; every one is kept, see *The Earth's past pictures* below), the CO2 in
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice

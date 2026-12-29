@@ -674,9 +674,10 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **India and the Middle East** - from Turkey to Burma, from the European
     satellite over the Indian Ocean, with coastlines. A picture by daylight:
     the card keeps the one of 9:00 UTC until the next morning;
-  - **Asia and Australia** - a map from India to New Zealand with coastlines, as
-    a satellite saw it yesterday. One picture a day, taken by daylight
-    everywhere;
+  - **Asia and Australia** - a map from India to New Zealand, in the colours an
+    eye would see, from the Japanese weather satellite. There is a new picture
+    every ten minutes from 1:00 to 4:00 UTC, while it is day there; the last one
+    stays until the next morning;
   - **Asia and Australia as a globe** - the half of the Earth the Japanese
     weather satellite sees, from India to Hawaii, in the colours an eye would
     see. It is dark there at night, so the card keeps the last picture taken by

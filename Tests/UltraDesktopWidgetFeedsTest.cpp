@@ -11,7 +11,8 @@
 // readings from this machine and what the memory is used for (the memory
 // widget's shares); ULTRA OS News as the store's server sends it; the stock
 // indexes' closes with their days, and the list of indexes the board offers;
-// the commodities, the times and addresses of the pictures of the Earth,
+// the commodities, the times and addresses of the pictures of the Earth, one
+// put together from a web map's tiles,
 // and NOAA's CO2 file; exchange rates - the days Yahoo's rows are of, the rate
 // between two currencies from both against the dollar, past days that do
 // not fit, the past days of central banks, cryptocurrencies, an amount as it
@@ -21,7 +22,8 @@
 // offers (or those of the country or language `text`, or with it in their address) the way a news
 // card does and names the ones that do not answer with headlines. It fails when more than one in a hundred
 // seems gone.
-// Version: 1.17.0 - Asia and Australia as a map and as a globe; the kept globes move (MoveOldGlobes)
+// Version: 1.17.0 - Asia and Australia as a map and as a globe: a picture out of a web map's tiles
+//                  (EarthTilesOf, EarthPictureOfTiles); the kept globes move (MoveOldGlobes)
 // Version: 1.16.0 - a picture of the Earth as a file for UltraViewer (EarthPictureToOpen)
 // Version: 1.15.0 - the pictures of the Earth that are kept (EarthArchive) and the period an Earth card shows
 // Version: 1.14.1 - --check-sources: a feed is gone only when something proves it (IsGone); whatever else a
@@ -50,12 +52,16 @@
 #include "UltraDesktopCountries.h"
 #include "UltraDesktopCurrencies.h"
 #include "UltraDesktopEarthArchive.h"
+#include "UltraDesktopEarthTiles.h"
 #include "UltraDesktopNewsSources.h"
 #include "UltraDesktopSettings.h"
 #include "UltraDesktopSystemReading.h"
 #include "UltraDesktopTraffic.h"
 #include "UltraDesktopWidgetFeeds.h"
 
+#include "PixelFX/PixelFX.h"
+#include "UltraCanvasImage.h"
+#include "UltraCanvasMapView.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #ifdef ULTRADESKTOP_HAVE_NET
@@ -79,6 +85,7 @@
 #include <set>
 #include <string>
 #include <thread>
+#include <tuple>
 #include <vector>
 
 using namespace UltraDesktop;
@@ -1037,14 +1044,32 @@ void TestEarth() {
                   meteosat.find("&BBOX=-52,-38,62,70&WIDTH=912&HEIGHT=864&") != std::string::npos,
           "the address of Meteosat's picture");
 
-    // Asia and Australia: a map, one a day, beside the globe.
+    // JMA's map of Asia and Australia: its list of moments, and a tile of it.
     const EarthView& asiaMap = *FindEarthView("asia");
-    Check(!asiaMap.globe && ParseEarthTimes(days, asiaMap, 2) == std::vector<std::string>({"2026-12-31", "2026-12-30"}),
-          "the map of Asia is of the last whole day");
-    Check(EarthPictureUrl(asiaMap, "2026-12-31")
-                          .find("&LAYERS=VIIRS_NOAA20_CorrectedReflectance_TrueColor,Coastlines_15m&STYLES=&SRS=EPSG:4326"
-                                "&BBOX=66,-50,180,55&WIDTH=912&HEIGHT=840&") != std::string::npos,
-          "the address of it");
+    Check(!asiaMap.globe && EarthTimesUrl(asiaMap, "2026-12-29") ==
+                                    "https://www.jma.go.jp/bosai/himawari/data/satimg/targetTimes_fd.json",
+          "the address of the map's times");
+    const std::string moments = R"([{"basetime": "20261229005000", "validtime": "20261229005000"},
+                                    {"basetime": "20261229035000", "validtime": "20261229035000"},
+                                    {"basetime": "20261229040000", "validtime": "20261229040000"},
+                                    {"basetime": "tomorrow"}, 7,
+                                    {"basetime": "20261229041000", "validtime": "20261229041000"}])";
+    Check(ParseEarthTimes(moments, asiaMap, 6) ==
+                  std::vector<std::string>({"2026-12-29T04:00:00Z", "2026-12-29T03:50:00Z"}),
+          "the map's newest moments by daylight");
+    Check(ParseEarthTimes("<html>", asiaMap, 6).empty() && ParseEarthTimes("{}", asiaMap, 6).empty(),
+          "no list of them in the answer");
+    const std::string tile = "https://www.jma.go.jp/bosai/himawari/data/satimg/20261229040000/fd/20261229040000/REP/ETC/4/";
+    Check(EarthTileUrl(asiaMap, "2026-12-29T04:00:00Z", 4, 13, 9) == tile + "13/9.jpg" &&
+                  EarthTileUrl(asiaMap, "2026-12-29T04:00:00Z", 4, 16, 9) == tile + "0/9.jpg" &&
+                  EarthTileUrl(asiaMap, "2026-12-29T04:00:00Z", 4, -1, 9) == tile + "15/9.jpg",
+          "the address of a tile, also past 180 degrees");
+    Check(EarthTileUrl(asiaMap, "soon", 4, 13, 9).empty() && EarthTileUrl(europe, "2026-12-29T04:00:00Z", 4, 1, 1).empty() &&
+                  EarthPictureUrl(asiaMap, "2026-12-29T04:00:00Z").empty(),
+          "no address where there is none");
+    Check(EarthServiceName(asiaMap.service) == "JMA, NOAA/NESDIS, CSU/CIRA" &&
+                  EarthServiceCredit(asiaMap, "2026-12-29T04:00:00Z").find("put together") != std::string::npos,
+          "the map's makers, and that it is not as they published it");
 
     // The page of JMA's pictures: a file is named by the time its scan began.
     const EarthView& asia = *FindEarthView("asia-globe");
@@ -1208,22 +1233,30 @@ void TestEarthArchive() {
               "a service with one size: the card's is the large one");
     }
 
-    // Kept while "asia" was the globe: a moment's picture is one, a day's a map.
+    // Kept while "asia" was the globe.
     {
+        const EarthArchive before(folder / "before");
         EarthPicture old;
         old.ok = true;
         old.view = "asia";
         old.bytes = "\xFF\xD8 old";
-        for (const char* time : {"2026-12-27", "2026-12-28T04:00:00Z", "2026-12-28T05:00:00Z"}) {
-            old.time = time;
-            archive.Keep(old);
-        }
-        archive.MoveOldGlobes();
-        const Days globes = {"2026-12-28T04:00:00Z", "2026-12-28T05:00:00Z", "2026-12-28T06:00:00Z"};
-        Check(archive.Times("asia") == Days({"2026-12-27"}) && archive.Times("asia-globe") == globes,
-              "the globes kept as Asia go to Asia's globe, the maps stay");
-        archive.MoveOldGlobes();
-        Check(archive.Times("asia-globe") == globes, "and there is nothing left to move");
+        old.time = "2026-12-28T04:00:00Z";
+        before.Keep(old);
+        before.MoveOldGlobes();
+        const Days globe = {"2026-12-28T04:00:00Z"};
+        Check(before.Times("asia").empty() && before.Times("asia-globe") == globe,
+              "the globes kept as Asia go to Asia's globe");
+        old.time = "2026-12-29T04:00:00Z";
+        before.Keep(old);
+        before.MoveOldGlobes();
+        Check(before.Times("asia") == Days({"2026-12-29T04:00:00Z"}) && before.Times("asia-globe") == globe,
+              "and the maps that follow stay");
+        const EarthArchive fresh(folder / "fresh");
+        fresh.MoveOldGlobes();
+        fresh.Keep(old);
+        fresh.MoveOldGlobes();
+        Check(fresh.Times("asia").size() == 1 && fresh.Times("asia-globe").empty(), "the first pictures ever are maps");
+        EarthArchive(fs::path()).MoveOldGlobes();
     }
     picture.view = "../elsewhere";
     Check(!archive.Keep(picture) && archive.Times("../elsewhere").empty(), "only the views there are");
@@ -1658,8 +1691,88 @@ void TestStocksKey() {
 
 } // namespace
 
+// ===== A PICTURE OUT OF TILES =====
+
+// Tiles that say where they are: red two steps a degree of latitude from 60
+// south, green three steps two degrees of longitude from 60 east, counted on
+// past 180. So the picture made of them can be asked whether each part of it
+// lies where the picture says.
+void TestEarthTiles() {
+    std::cout << "A picture out of tiles\n";
+    const EarthView& asia = *FindEarthView("asia");
+    const EarthTiles card = EarthTilesOf(asia.area, asia.width);
+    Check(card.zoom == 4 && card.column == 11 && card.across == 6 && card.row == 5 && card.down == 6,
+          "the tiles of the card's picture");
+    Check(EarthTilesOf(asia.area, asia.width * 2).zoom == 5 && EarthTilesOf(asia.area, 100).zoom == 3 &&
+                  EarthTilesOf(asia.area, 100000).zoom == 5,
+          "a larger picture is of smaller tiles, as far as there are any");
+    Check(EarthTilesOf(EarthView::Area{}, 912).Count() == 0 && EarthTilesOf(asia.area, 0).Count() == 0,
+          "no tiles of nothing");
+
+    constexpr int kTile = UltraCanvas::WebMercator::kTileSize;
+    for (const auto& [area, width, height] : {std::tuple{asia.area, 456, 415}, {asia.landscape, 1600, 900}}) {
+        const EarthTiles where = EarthTilesOf(area, width);
+        std::vector<std::string> tiles;
+        for (int row = 0; row < where.down; ++row) {
+            for (int column = 0; column < where.across; ++column) {
+                std::vector<uint8_t> pixels;
+                for (int y = 0; y < kTile; ++y) {
+                    for (int x = 0; x < kTile; ++x) {
+                        const auto at = UltraCanvas::WebMercator::FromWorld(
+                                {(where.column + column) * kTile + x + 0.5, (where.row + row) * kTile + y + 0.5}, where.zoom);
+                        const double east = at.longitude < 0 ? at.longitude + 360 : at.longitude;
+                        pixels.push_back(static_cast<uint8_t>(std::lround(std::clamp((at.latitude + 60) * 2, 0.0, 255.0))));
+                        pixels.push_back(static_cast<uint8_t>(std::lround(std::clamp((east - 60) * 1.5, 0.0, 255.0))));
+                        pixels.push_back(90);
+                    }
+                }
+                const auto file = PixelFX::FileIO::SaveToBuffer(
+                        PixelFX::Conversion::FromMemory(pixels.data(), kTile, kTile, 3, PixelFX::BandFormat::FmtUChar),
+                        ".jpg[Q=98,subsample-mode=off]");
+                tiles.emplace_back(file.begin(), file.end());
+            }
+        }
+        const std::string jpeg = EarthPictureOfTiles(where, tiles, area, width, height);
+        std::vector<uint8_t> bytes(jpeg.begin(), jpeg.end());
+        double offNorth = 0, offEast = 0;
+        bool sized = false;
+        if (jpeg.compare(0, 2, "\xFF\xD8") == 0) {
+            const PixelFX::PFXImage picture = PixelFX::FileIO::LoadFromMemory(bytes);
+            sized = picture.width() == width && picture.height() == height && picture.bands() == 3;
+            const std::vector<uint8_t> pixels = PixelFX::Conversion::ToMemory(picture);
+            // A block at a time: a JPEG's single pixels are a few steps off.
+            constexpr int kBlock = 16;
+            for (int top = 0; sized && top + kBlock <= height; top += kBlock) {
+                for (int left = 0; left + kBlock <= width; left += kBlock) {
+                    double red = 0, green = 0;
+                    for (int y = top; y < top + kBlock; ++y) {
+                        for (int x = left; x < left + kBlock; ++x) {
+                            const uint8_t* pixel = &pixels[(static_cast<size_t>(y) * width + x) * 3];
+                            red += pixel[0];
+                            green += pixel[1];
+                        }
+                    }
+                    const double north = area.north - (area.north - area.south) * (top + kBlock / 2.0) / height;
+                    const double east = area.west + (area.east - area.west) * (left + kBlock / 2.0) / width;
+                    offNorth = std::max(offNorth, std::fabs(red / (kBlock * kBlock) / 2 - 60 - north));
+                    offEast = std::max(offEast, std::fabs(green / (kBlock * kBlock) / 1.5 + 60 - east));
+                }
+            }
+        }
+        std::cout << "  farthest off: " << offNorth << " degrees of latitude, " << offEast << " of longitude\n";
+        Check(sized && offNorth < 1 && offEast < 1, "every part lies where the picture says");
+
+        std::vector<std::string> broken = tiles;
+        broken.back() = "<html>404</html>";
+        Check(EarthPictureOfTiles(where, broken, area, width, height).empty(), "a tile that is no picture");
+        broken.pop_back();
+        Check(EarthPictureOfTiles(where, broken, area, width, height).empty(), "a tile that is missing");
+    }
+}
+
 int main(int argc, char** argv) {
     if (argc > 1 && std::string(argv[1]) == "--check-sources") return CheckSources(argc > 2 ? argv[2] : "");
+    UltraCanvas::UCImage::InitializeImageSubsysterm(argv[0]);
     TestWeather();
     TestAddresses();
     TestNews();
@@ -1670,6 +1783,7 @@ int main(int argc, char** argv) {
     TestCommodities();
     TestCurrencies();
     TestEarth();
+    TestEarthTiles();
     TestEarthArchive();
     TestLiveEarth();
     TestCo2();

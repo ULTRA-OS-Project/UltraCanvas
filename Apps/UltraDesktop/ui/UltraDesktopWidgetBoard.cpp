@@ -2403,7 +2403,8 @@ bool UltraDesktopWidgetBoard::FillEarth(const DesktopWidget& widget, CardView& v
                                  8.5f, colors.muted));
     }
     // JMA asks for three names, more than a narrow card's line holds.
-    const bool twoLines = area->service == EarthView::Service::Jma && width < 300;
+    const bool twoLines = width < 300 && (area->service == EarthView::Service::Jma ||
+                                          area->service == EarthView::Service::JmaMap);
     view.credit = Line(id + ".Source", std::string(), width, twoLines ? 28 : 16, 8.0f, colors.muted);
     if (twoLines) view.credit->SetWrap(TextWrap::WrapWord);
     ShowEarthCredit(widget, view);

@@ -154,14 +154,11 @@ std::string EarthArchive::Read(const std::string& view, const std::string& time)
 }
 
 void EarthArchive::MoveOldGlobes() const {
-    const fs::path from = FolderOf("asia"), to = FolderOf("asia-globe");
-    for (const std::string& time : Times("asia")) {
-        if (IsDay(time)) continue;
-        const fs::path name = UltraCanvas::PathFromUtf8(EarthFileName(time));
-        std::error_code error;
-        fs::create_directories(to, error);
-        fs::rename(from / name, to / name, error);
-    }
+    const fs::path globes = FolderOf("asia"), folder = FolderOf("asia-globe");
+    std::error_code error;
+    if (folder.empty() || fs::exists(folder, error)) return;
+    if (fs::exists(globes, error)) fs::rename(globes, folder, error);
+    else fs::create_directories(folder, error);
 }
 
 fs::path EarthArchive::FileOf(const std::string& view, const std::string& time) const {

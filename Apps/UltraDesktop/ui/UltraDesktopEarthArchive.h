@@ -4,7 +4,8 @@
 // it shows, in a folder per view -
 //   <machine-local data>/UltraDesktop/Earth/<view>/2026-12-24T160000Z.jpg
 // (UltraCanvasLocalDataFolderRoot; the name has no colons, which Windows
-// takes in none). The bytes are the service's own JPEG, unchanged.
+// takes in none). The bytes are the service's own JPEG, unchanged, or the one
+// put together from its tiles (UltraDesktopEarthTiles).
 //
 // A picture is kept for a month. Of a view with several a day every one is
 // kept for a week, then one in three hours: fetched every half hour, a month of
@@ -47,7 +48,8 @@ public:
     // be written.
     bool Keep(const EarthPicture& picture) const;
     // "asia" was the globe before there was a map of it: the pictures kept of
-    // it then are "asia-globe"'s, and go there. A map's are named by a day.
+    // it then are "asia-globe"'s, and go there - once, for its folder is there
+    // from then on.
     void MoveOldGlobes() const;
     // The file of one of them, for another program to open; empty when it is
     // not there.

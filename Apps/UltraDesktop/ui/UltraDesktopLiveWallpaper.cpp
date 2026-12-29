@@ -16,6 +16,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -52,6 +53,14 @@ constexpr const char* kFactsFile = "live-earth.json";
 std::string ReadWhole(const std::filesystem::path& file) {
     std::ifstream in(file, std::ios::binary);
     return in ? std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()) : std::string();
+}
+
+// Whether a picture asked for this way can be of the view: "asia" was a globe
+// before there was a map of it, and a globe is no picture of a map.
+bool IsShapeOf(const EarthView& view, const EarthFormat& format) {
+    if (format.landscape) return !view.landscape.Empty();
+    const double shape = static_cast<double>(view.width) / view.height;
+    return format.height > 0 && std::fabs(static_cast<double>(format.width) / format.height / shape - 1) < 0.02;
 }
 
 } // namespace
@@ -121,10 +130,7 @@ UltraDesktopLiveWallpaper::Kept UltraDesktopLiveWallpaper::ReadKept() {
     kept.looked = facts.Get("looked").GetInteger(0);
     kept.bytes = ReadWhole(KeptFile(kPictureFile));
     const EarthView* view = FindEarthView(kept.what.view);
-    // A day for a view with one picture a day, a moment for the others: "asia"
-    // was a globe, several a day, before there was a map of it.
-    kept.ok = view && MomentSeconds(kept.time) >= 0 && (kept.time.size() == 10) == (view->everyMinutes == 0) &&
-              !kept.bytes.empty();
+    kept.ok = view && MomentSeconds(kept.time) >= 0 && IsShapeOf(*view, kept.what.format) && !kept.bytes.empty();
     return kept;
 }
 

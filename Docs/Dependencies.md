@@ -781,7 +781,7 @@ names it next to the data.
 |---|---|---|---|
 | Maps, search for places | [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles, [Nominatim](https://nominatim.org/) | `UltraCanvasMapView`, ChatCube's *Location* | Data ODbL 1.0, "© OpenStreetMap contributors"; the tile and Nominatim usage policies |
 | Weather, places, air quality | [Open-Meteo](https://open-meteo.com/en/terms) (air quality: Copernicus CAMS) | UltraDesktop | Data CC BY 4.0; **the free service is for non-commercial use** |
-| Pictures of the Earth | [NASA GIBS](https://earthdata.nasa.gov/gibs), [EUMETSAT](https://view.eumetsat.int/), [Japan Meteorological Agency](https://www.data.jma.go.jp/mscweb/data/himawari/) | UltraDesktop's Earth card | see `THIRD_PARTY_LICENSES.md` |
+| Pictures of the Earth | [NASA GIBS](https://earthdata.nasa.gov/gibs), [EUMETSAT](https://view.eumetsat.int/), [Japan Meteorological Agency](https://www.data.jma.go.jp/mscweb/data/himawari/) and [its web map](https://www.jma.go.jp/bosai/map.html#contents=himawari) | UltraDesktop's Earth card | see `THIRD_PARTY_LICENSES.md` |
 | CO2 levels | [NOAA, Global Monitoring Laboratory](https://gml.noaa.gov/ccgg/trends/) | UltraDesktop's CO2 card | see `THIRD_PARTY_LICENSES.md` |
 | Share prices | [Yahoo Finance](https://finance.yahoo.com/) (not an official interface), [Finnhub](https://finnhub.io/) (with the user's own key) | UltraDesktop's stocks widget | the provider's |
 | News | [BBC News](https://www.bbc.co.uk/news) (the preset feed), any feed the user enters | UltraDesktop | the publisher's |

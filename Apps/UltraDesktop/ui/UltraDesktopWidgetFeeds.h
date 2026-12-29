@@ -44,6 +44,7 @@
 // Without UltraNet in the build (WebAssembly, an iOS build without the net
 // feature) ULTRADESKTOP_HAVE_NET is not defined: the fetch calls answer at
 // once with an error that says so, and the parsers still work.
+// Version: 0.14.0 - EarthView::Service::JmaMap, a map that comes in tiles (EarthTileUrl)
 // Version: 0.13.0 - the daily rates of the European Central Bank and of other central banks (OfficialRates,
 //                  FetchEcbRates, FetchBankRates); StockQuote::day, closesDoubtful
 // Version: 0.12.0 - Europe and Africa as a globe; a news feed's website and its logo (NewsSiteHost,
@@ -313,8 +314,10 @@ std::string CommodityUnitWords(Commodity::Unit unit);
 struct EarthView {
     // Nasa: GIBS. Eumetsat: EUMETView, the pictures of the Meteosat
     // satellites. Jma: the Meteorological Satellite Center of the Japan
-    // Meteorological Agency, the pictures of the Himawari satellites.
-    enum class Service { Nasa, Eumetsat, Jma };
+    // Meteorological Agency, the pictures of the Himawari satellites. JmaMap:
+    // the same satellites on the agency's own web map, which comes in square
+    // tiles that UltraDesktop puts together (UltraDesktopEarthTiles).
+    enum class Service { Nasa, Eumetsat, Jma, JmaMap };
     // The edges of an area, in the units of `srs`.
     struct Area {
         double west = 0, south = 0, east = 0, north = 0;
@@ -325,7 +328,7 @@ struct EarthView {
     // "india" (with the Middle East) | "asia" (with Australia) |
     // "asia-globe" (the same, as a globe)
     std::string id;
-    std::string layers;        // drawn in this order, comma-separated; Jma: the kind of picture
+    std::string layers;        // drawn in this order, comma-separated; Jma, JmaMap: the kind of picture
     std::string timeLayer;     // the one whose times count
     std::string tileSet;       // Nasa: its tile matrix set, which its times are asked by
     Area area{-180, -80, 180, 80};
@@ -377,6 +380,9 @@ std::vector<std::string> ParseEarthTimes(const std::string& xml, const EarthView
 // The picture of a moment, `scale` times as large as the view's; Jma has one size.
 std::string EarthPictureUrl(const EarthView& view, const std::string& time, int scale = 1);
 std::string EarthPictureUrl(const EarthView& view, const std::string& time, const EarthFormat& format);
+// JmaMap has no address of a whole picture: one of a tile of it. A column past
+// 180 degrees east is the one that many round the Earth.
+std::string EarthTileUrl(const EarthView& view, const std::string& time, int zoom, int column, int row);
 // How a view meets the screen as its background: the way `fit` says
 // (DesktopSettings::wallpaperFit), but a globe is always "whole" - neither cut
 // off nor an egg - and black space fills the rest of the screen.

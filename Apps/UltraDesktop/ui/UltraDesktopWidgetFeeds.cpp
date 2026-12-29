@@ -1,6 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
 // The widgets' data: parsers and fetches. See the header.
-// Version: 0.16.0 - Asia and Australia as a map, from NASA; the Japanese satellite's disc is "asia-globe"
+// Version: 0.16.0 - Asia and Australia as a map, put together from the tiles of JMA's (JmaMap); the disc of
+//                  the same satellite is "asia-globe"
 // Version: 0.15.0 - one moment's picture of the Earth in large (FetchLargeEarthPicture)
 // Version: 0.14.1 - a news feed is asked for under UltraDesktop's own name, which publishers answer that refuse
 //                  half a browser's; one that refuses it is not a wrong key
@@ -26,6 +27,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWidgetFeeds.h"
+#include "UltraDesktopEarthTiles.h"
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "HTMLReader/HTMLDocument.h"
@@ -46,10 +48,12 @@
 #include <cctype>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <utility>
 
@@ -930,6 +934,7 @@ long long MomentSeconds(const std::string& iso) {
 namespace {
 
 const std::string kJmaHimawari = "https://www.data.jma.go.jp/mscweb/data/himawari/";
+const std::string kJmaMapTiles = "https://www.jma.go.jp/bosai/himawari/data/satimg/";
 
 // The spans of moments, a step apart, a service lists, in its order: GIBS as
 // <Domain>2026-12-21/2026-12-24T15:30:00Z/PT10M,2026-12-24T15:50:00Z/...</Domain>,
@@ -983,6 +988,24 @@ MomentSpans ListedOptions(const std::string& page) {
         std::snprintf(text, sizeof(text), "%04d-%02d-%02dT%02d:%02d:00Z", year, static_cast<int>(index / 3) + 1, day,
                       hour, minute);
         if (const long long moment = MomentSeconds(text); moment >= 0) spans.emplace_back(moment, moment);
+    }
+    return spans;
+}
+
+// The moments of JMA's map, each its own span:
+// [{"basetime": "20261229040000", "validtime": "20261229040000"}, ...]
+MomentSpans ListedBaseTimes(const std::string& json) {
+    MomentSpans spans;
+    JSONParseResult result;
+    const JSONValue list = JSON::Parse(json, &result);
+    if (!result.success || !list.IsArray()) return spans;
+    for (size_t i = 0; i < list.GetSize(); ++i) {
+        const std::string text = list[i].Get("basetime").GetString();
+        if (text.size() != 14) continue;
+        const long long moment =
+                MomentSeconds(text.substr(0, 4) + "-" + text.substr(4, 2) + "-" + text.substr(6, 2) + "T" +
+                              text.substr(8, 2) + ":" + text.substr(10, 2) + ":" + text.substr(12, 2) + "Z");
+        if (moment >= 0) spans.emplace_back(moment, moment);
     }
     return spans;
 }
@@ -1067,20 +1090,21 @@ const std::vector<EarthView>& EarthViews() {
              .daylightUntil = 9 * 60,
              .landscape = {14, -8, 110, 46},
              .product = "Natural Colour Enhanced"},
-            // The same day's picture as "earth", in the scale of "europe": no
-            // service has a map of Himawari's pictures in natural colours. The
-            // map ends at 180 degrees, so its landscape begins at Turkey.
+            // Himawari's pictures as a map, by the hours in which the least of it
+            // lies in the night: noon is at 2:40 UTC in its middle. The last one
+            // stays until the next morning.
             {.id = "asia",
-             .layers = "VIIRS_NOAA20_CorrectedReflectance_TrueColor,Coastlines_15m",
-             .timeLayer = "VIIRS_NOAA20_CorrectedReflectance_TrueColor",
-             .tileSet = "250m",
-             .area = {66, -50, 180, 55},
+             .layers = "REP/ETC",
+             .area = {72, -48, 184, 54},
              .width = 912,
-             .height = 840,
-             .fillsDuringDay = true,
-             .landscape = {24, -43.5, 180, 44.25}},
-            // Himawari, at 140.7 degrees east: the whole disc in the colours an
-            // eye would see, so nothing at night. East Asia and Australia are
+             .height = 831,
+             .everyMinutes = 10,
+             .service = EarthView::Service::JmaMap,
+             .daylightFrom = 1 * 60,
+             .daylightUntil = 4 * 60,
+             .landscape = {67, -42, 216.3333, 42}},
+            // The whole disc from 140.7 degrees east, in the colours an eye
+            // would see, so nothing at night. East Asia and Australia are
             // both lit from 0 to 6 o'clock UTC.
             {.id = "asia-globe",
              .layers = "trm",
@@ -1119,7 +1143,8 @@ std::string EarthServiceName(EarthView::Service service) {
     switch (service) {
         case EarthView::Service::Eumetsat: return "EUMETSAT";
         // The three names JMA asks for with its true colour pictures.
-        case EarthView::Service::Jma: return "JMA, NOAA/NESDIS, CSU/CIRA";
+        case EarthView::Service::Jma:
+        case EarthView::Service::JmaMap: return "JMA, NOAA/NESDIS, CSU/CIRA";
         case EarthView::Service::Nasa: break;
     }
     return "NASA";
@@ -1131,8 +1156,12 @@ std::string EarthServiceCredit(const EarthView& view, const std::string& time) {
         case EarthView::Service::Eumetsat:
             return "EUMETSAT Meteosat product " + time.substr(0, 4) + " (" + view.product + ", EUMETView), CC BY 4.0";
         case EarthView::Service::Jma:
-            return "Source: Meteorological Satellite Center of JMA website (" + kJmaHimawari +
-                   "). The imagery was developed on the basis of collaboration between the JMA Meteorological "
+        case EarthView::Service::JmaMap:
+            return (view.service == EarthView::Service::Jma
+                            ? "Source: Meteorological Satellite Center of JMA website (" + kJmaHimawari + ")."
+                            : "Source: Japan Meteorological Agency website (https://www.jma.go.jp/bosai/map.html"
+                              "#contents=himawari), put together from its map tiles by UltraDesktop.") +
+                   " The imagery was developed on the basis of collaboration between the JMA Meteorological "
                    "Satellite Center and the NOAA/NESDIS/STAR GOES-R Algorithm Working Group imagery team.";
         case EarthView::Service::Nasa: break;
     }
@@ -1145,6 +1174,7 @@ std::string EarthTimesUrl(const EarthView& view, const std::string& today) {
                "/ows?service=WMS&version=1.3.0&request=GetCapabilities";
     }
     if (view.service == EarthView::Service::Jma) return kJmaHimawari + "sat_img.php?area=fd_";
+    if (view.service == EarthView::Service::JmaMap) return kJmaMapTiles + "targetTimes_fd.json";
     // Back far enough for a layer that has fallen behind by a few days.
     const long long now = MomentSeconds(today);
     return "https://gibs.earthdata.nasa.gov/wmts/epsg4326/best/1.0.0/" + view.timeLayer + "/default/" + view.tileSet +
@@ -1153,6 +1183,7 @@ std::string EarthTimesUrl(const EarthView& view, const std::string& today) {
 
 std::vector<std::string> ParseEarthTimes(const std::string& xml, const EarthView& view, size_t count) {
     MomentSpans spans = view.service == EarthView::Service::Jma        ? ListedOptions(xml)
+                        : view.service == EarthView::Service::JmaMap   ? ListedBaseTimes(xml)
                         : view.service == EarthView::Service::Eumetsat ? ListedSpans(xml, "Dimension")
                                                                        : ListedSpans(xml, "Domain");
     const auto byDaylight = [&view](long long moment) {
@@ -1189,6 +1220,7 @@ std::string EarthPictureUrl(const EarthView& view, const std::string& time, cons
         const std::string began = IsoMoment(MomentSeconds(time) - view.everyMinutes * 60LL);
         return kJmaHimawari + "img/fd_/fd__" + view.layers + "_" + began.substr(11, 2) + began.substr(14, 2) + ".jpg";
     }
+    if (view.service == EarthView::Service::JmaMap) return {};
     auto edge = [](double value) { return FormatFixedClassic(value, 4); };
     const EarthView::Area& area = format.landscape && !view.landscape.Empty() ? view.landscape : view.area;
     const std::string server = view.service == EarthView::Service::Eumetsat
@@ -1200,6 +1232,18 @@ std::string EarthPictureUrl(const EarthView& view, const std::string& time, cons
            "&WIDTH=" + std::to_string(format.width > 0 ? format.width : view.width) +
            "&HEIGHT=" + std::to_string(format.height > 0 ? format.height : view.height) +
            "&FORMAT=image/jpeg&BGCOLOR=0x000000&TIME=" + time;
+}
+
+std::string EarthTileUrl(const EarthView& view, const std::string& time, int zoom, int column, int row) {
+    const long long moment = MomentSeconds(time);
+    if (view.service != EarthView::Service::JmaMap || moment < 0) return {};
+    std::string stamp;
+    for (const char c : IsoMoment(moment)) {
+        if (c >= '0' && c <= '9') stamp += c;
+    }
+    const int round = 1 << zoom;
+    return kJmaMapTiles + stamp + "/fd/" + stamp + "/" + view.layers + "/" + std::to_string(zoom) + "/" +
+           std::to_string((column % round + round) % round) + "/" + std::to_string(row) + ".jpg";
 }
 
 std::string EarthWallpaperFit(const EarthView& view, const std::string& fit) {
@@ -1598,6 +1642,83 @@ bool IsEarthPicture(const std::string& bytes) {
     return bytes.compare(0, 2, "\xFF\xD8") == 0 && bytes.size() >= kEmptyPicture;
 }
 
+// Several files of one server at once, over the same connections. False where
+// one is missing, without an `error` when the server has it not (yet).
+bool FetchTiles(const std::vector<std::string>& urls, std::vector<std::string>& files, std::string& error) {
+    files.assign(urls.size(), {});
+#ifdef ULTRADESKTOP_HAVE_NET
+    constexpr size_t kAtOnce = 6;   // as many as a browser asks of one server
+    struct Answers {
+        std::mutex mutex;
+        std::condition_variable arrived;
+        std::vector<std::string> files;
+        size_t open = 0;
+        bool missing = false;
+        std::string error;
+    };
+    const auto answers = std::make_shared<Answers>();
+    answers->files.resize(urls.size());
+    std::unique_lock<std::mutex> lock(answers->mutex);
+    for (size_t i = 0; i < urls.size() && !answers->missing; ++i) {
+        ++answers->open;
+        lock.unlock();   // a request that cannot start is answered at once
+        UltraNetHttpRequest request;
+        request.url = urls[i];
+        request.options.timeoutMs = 20000;
+        request.options.maxReceiveSize = int64_t(1) << 20;
+        request.headers.Set("User-Agent", kOwnNameAgent);
+        UltraNet_HttpRequestAsync(request, [answers, i](const UltraNetResponse& response) {
+            {
+                std::lock_guard<std::mutex> hold(answers->mutex);
+                --answers->open;
+                if (response.IsComplete() && response.IsSuccess() && !response.body.empty()) {
+                    answers->files[i] = response.GetBodyAsString();
+                } else {
+                    answers->missing = true;
+                    if (!response.IsComplete()) answers->error = response.transferError;
+                    else if (response.statusCode != 404 && !response.IsSuccess())
+                        answers->error = TrF("The server answered {0}", response.statusCode);
+                }
+            }
+            answers->arrived.notify_one();
+        });
+        lock.lock();
+        answers->arrived.wait(lock, [&answers] { return answers->open < kAtOnce; });
+    }
+    answers->arrived.wait(lock, [&answers] { return answers->open == 0; });
+    if (answers->missing) {
+        error = answers->error;
+        return false;
+    }
+    files = std::move(answers->files);
+    return true;
+#else
+    error = Tr("This build has no network support");
+    return false;
+#endif
+}
+
+// The JPEG of a moment; no `error` where it is only not there (yet).
+std::string FetchEarthBytes(const EarthView& view, const std::string& time, const EarthFormat& format,
+                            std::string& error) {
+    if (view.service != EarthView::Service::JmaMap) {
+        return FetchBody(EarthPictureUrl(view, time, format), error, {}, kLargePictureTimeoutMs,
+                         kLargePictureMegabytes);
+    }
+    const EarthView::Area& area = format.landscape && !view.landscape.Empty() ? view.landscape : view.area;
+    const int width = format.width > 0 ? format.width : view.width;
+    const int height = format.height > 0 ? format.height : view.height;
+    const EarthTiles where = EarthTilesOf(area, width);
+    std::vector<std::string> urls, tiles;
+    for (int row = 0; row < where.down; ++row) {
+        for (int column = 0; column < where.across; ++column) {
+            urls.push_back(EarthTileUrl(view, time, where.zoom, where.column + column, where.row + row));
+        }
+    }
+    if (!FetchTiles(urls, tiles, error)) return {};
+    return EarthPictureOfTiles(where, tiles, area, width, height);
+}
+
 } // namespace
 
 EarthPicture FetchEarthPicture(const std::string& viewId, const std::string& known, const EarthFormat& format) {
@@ -1620,8 +1741,7 @@ EarthPicture FetchEarthPicture(const std::string& viewId, const std::string& kno
             picture.ok = picture.unchanged = true;
             return picture;
         }
-        picture.bytes = FetchBody(EarthPictureUrl(*view, time, format), picture.error, {}, kLargePictureTimeoutMs,
-                                  kLargePictureMegabytes);
+        picture.bytes = FetchEarthBytes(*view, time, format, picture.error);
         if (!picture.error.empty()) return picture;
         if (IsEarthPicture(picture.bytes)) {
             picture.ok = true;
@@ -1639,8 +1759,8 @@ EarthPicture FetchLargeEarthPicture(const std::string& viewId, const std::string
     picture.view = viewId;
     picture.time = time;
     if (const EarthView* view = FindEarthView(viewId); view && MomentSeconds(time) >= 0) {
-        picture.bytes = FetchBody(EarthPictureUrl(*view, time, 2), picture.error, {}, kLargePictureTimeoutMs,
-                                  kLargePictureMegabytes);
+        picture.bytes = FetchEarthBytes(*view, time, EarthFormat{false, view->width * 2, view->height * 2},
+                                        picture.error);
         picture.ok = picture.error.empty() && IsEarthPicture(picture.bytes);
     }
     if (!picture.ok) {
