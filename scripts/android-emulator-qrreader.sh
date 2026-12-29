@@ -8,8 +8,9 @@
 #      runs; "Open link" hands the link to the system;
 #   4. "Scan with the camera": Android's own prompt, "Don't allow", which
 #      QRreader says it needs; then allowed, and the camera's pictures arrive;
-#      its zoom, where it has one, doubles what is seen, and its light, where
-#      it has one, is asked of the camera;
+#      QRreader offers the zoom and the light that Android says the camera has;
+#      the zoom, where there is one, doubles what is seen, and the light, where
+#      there is one, is asked of the camera;
 #   5. the camera opened and closed several times.
 # With CAMERA_READS=1 the emulator must have the poster in the room its
 # camera looks into (-camera-back virtualscene -virtualscene-poster
@@ -228,6 +229,34 @@ alive || fail "QRreader died with the camera open"
 place_of() { applog | grep -E "QRreader: $1 at" | tail -1; }
 wait_more 'QRreader: zoom to ' 0 10
 offer="${line#*QRreader: }"
+# As the camera itself says it: Android's description of every camera, kept
+# with the screenshots, and the first one at the back held against the offer.
+adb shell dumpsys media.camera > "$out/cameras.txt" || true
+python3 -I - "$out/cameras.txt" "$offer" <<'PY' ||
+import re, sys
+text = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+offer = re.search(r"zoom to ([0-9.e+]+), (a|no) light", sys.argv[2])
+def values(part, name):
+    found = re.search(re.escape(name) + r" \([0-9a-f]+\): \w+\[\d+\]\s*\[([^\]]*)\]", part)
+    return found.group(1).split() if found else None
+back = None
+for part in re.split(r"(?m)^== Camera HAL device ", text)[1:]:
+    facing = re.search(r"Facing: (\w+)", part)
+    ratio = values(part, "android.control.zoomRatioRange")
+    digital = values(part, "android.scaler.availableMaxDigitalZoom")
+    flash = values(part, "android.flash.info.available")
+    camera = (float((ratio or digital or ["nan"])[-1]), flash[0] if flash else "unknown")
+    print(f"android-emulator-qrreader: camera {part.split()[0]}, {facing.group(1) if facing else 'facing unknown'}: "
+          f"zoom ratio {ratio}, digital zoom {digital}, light {camera[1]}")
+    if back is None and facing and facing.group(1) == "Back":
+        back = camera
+if not offer or back is None or back[0] != back[0] or back[1] not in ("TRUE", "FALSE"):
+    print("::warning::Android's description of the back camera could not be read: what QRreader offers is unchecked")
+    sys.exit(0)
+if abs(float(offer.group(1)) - max(1.0, min(back[0], 8.0))) > 0.01 or (offer.group(2) == "a") != (back[1] == "TRUE"):
+    sys.exit(f"QRreader offers '{sys.argv[2]}', the camera has zoom {back[0]:g}, light {back[1]}")
+PY
+    fail "QRreader does not offer what the camera has"
 if [ "$offer" != "zoom to 1, no light" ]; then wait_more 'QRreader: qr-(zoom0|light) at' 0 10; fi
 if [ -n "$(place_of qr-zoom1)" ]; then
     adb exec-out screencap > "$out/near-1.raw"
