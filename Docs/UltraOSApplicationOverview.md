@@ -11,8 +11,8 @@ Every application versions itself: the first line of its changelog,
 first lines as of 2026-10-18; for the applications added on 2026-12-23
 (UltraSnip, FontFinder, UltraCharMap, UltraAccount, SmartHomeCenter, MobilePC,
 UltraFeedback, the three internal admin tools, UltraDBAdmin and
-ultralocalisation-draft) as of that day, and for UltraAffiliates as of
-2026-12-26, with the date beside each.
+ultralocalisation-draft) as of that day, for UltraAffiliates as of 2026-12-26
+and for QRreader as of 2026-12-27, with the date beside each.
 
 ---
 
@@ -34,6 +34,7 @@ ultralocalisation-draft) as of that day, and for UltraAffiliates as of
 | [AnchorPoint](#anchorpoint) | Peer-to-peer file transfer | 0.2.4 | UltraCrypt |
 | [FontFinder](#fontfinder) | Openly licensed fonts to try and install | 0.1.4 | UltraNet, UltraCrypt |
 | [UltraCharMap](#ultracharmap) | Every character of a font, to insert or copy | 0.1.2 | core |
+| [QRreader](#qrreader) | The QR code in a picture, read and its link opened | 0.1.0 | QRCode |
 | **Web and publishing** | | | |
 | [UltraWeb](#ultraweb) | Browser for web pages and WebAssembly apps | 0.8.3 | HTMLReader, WasmHost, UltraNet |
 | [UltraPress](#ultrapress) | Website and shop builder (WordPress class) | 0.8.2 | UltraCloud, UltraNet |
@@ -311,6 +312,24 @@ not, to put into a text or on the clipboard.
 
 **Built on:** core.
 **Version:** 0.1.2 (2026-12-16).
+
+### QRreader
+
+**Purpose:** reads the QR code in a picture - a photo of a poster, a
+screenshot, a code somebody sent - and opens the link in it.
+
+**Capabilities:**
+- A picture is opened as a file, dropped on the window or pasted.
+- The codes are outlined in the picture; beside it stands what each one
+  says, a link with the site it really goes to.
+- Nothing opens by itself, and only web, mail and phone addresses open at
+  all. The pictures stay on the computer.
+- On Android and iOS it reads through the camera as well, and takes pictures
+  other apps share with it.
+
+**Built on:** the framework's QR code reader (`QRCodeUtils::ScanQRCodePicture`,
+zbar); the camera support on a phone.
+**Version:** 0.1.0 (2026-12-27).
 
 ## Web and publishing
 

@@ -49,6 +49,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `SetOpenFilesHandler` | `void SetOpenFilesHandler(OpenFilesHandler handler)` |  |
 | `RemoveFdWatch` | `void RemoveFdWatch(FdWatchId id)` |  |
 | `ClearKeyboardState` | `void ClearKeyboardState()` | Forget every held key and modifier. Called when a modal dialog closes so the key that dismissed it is not still considered down by whatever regains the focus. |
 | `SetJumpToLastWindowKey` | `void SetJumpToLastWindowKey(UCKeys key, bool ctrl = false, bool shift = false, bool alt = false, bool meta = false)` | Binds a keyboard shortcut that triggers JumpToLastWindow() on KeyDown, before the event reaches any window. Example: app-&gt;SetJumpToLastWindowKey(UCKeys::F6); app-&gt;SetJumpToLastWindowKey(UCKeys::Grave, /*ctrl=*/true); |
@@ -102,6 +103,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `DeliverOpenFiles` | `static void DeliverOpenFiles(std::vector<std::string> paths)` | For the platform's half: the files that have arrived. Any thread, also before the application is there. |
 | `RegisterWindow` | `void RegisterWindow(const std::shared_ptr<UltraCanvasWindowBase>& window)` |  |
 | `UnregisterWindow` | `void UnregisterWindow(UltraCanvasWindowBase* window)` |  |
 | `HandleModalWindowEvents` | `bool HandleModalWindowEvents(const UCEvent& event, UltraCanvasWindow*& targetWindow)` | Modal window management True when the event is swallowed; a key aimed at a blocked window is redirected to the modal (targetWindow changed) and not swallowed |

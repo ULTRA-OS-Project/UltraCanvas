@@ -23,7 +23,8 @@ Every run leaves the apps it built as artifacts - for the simulator, for a
 device unsigned, and signed `.ipa` files when the repository has the signing
 secrets: [The packages a CI run leaves](#the-packages-a-ci-run-leaves) says
 how to run each, [Signed packages from CI](#signed-packages-from-ci) what to
-set. **DemoApp and UltraFiler are the applications built for iOS so far**;
+set. **DemoApp, UltraFiler, ChatCube and QRreader are the applications built
+for iOS so far**;
 UltraFiler is launched on the same simulator after the demo and must be
 running and drawing 30 s later. The others (Texter and the rest) reach
 Android inside MobilePC, which is an Android app, and have no iOS target yet.
@@ -88,9 +89,9 @@ only with the label `ci:ios`.
 On the run's page (Actions, *iOS build*, the run, *Artifacts*). GitHub wraps
 each artifact in a zip of its own, so a downloaded artifact is unzipped once
 for the files below, and a `.zip` among them once more for the `.app`.
-Each holds three apps: DemoApp (`UltraCanvasDemo`), UltraFiler
-(`UltraFiler`) and ChatCube (`ChatCube`). The names below are DemoApp's. The
-other two apps' files are named the same way with their own name in front, and
+Each holds four apps: DemoApp (`UltraCanvasDemo`), UltraFiler
+(`UltraFiler`), ChatCube (`ChatCube`) and QRreader (`QRreader`). The names
+below are DemoApp's. The other apps' files are named the same way with their own name in front, and
 their bundle identifiers end in their name - ChatCube's in lower case, as
 its App Store Connect record has it (`UltraFiler-simulator-arm64.zip`,
 `UltraFiler-development.ipa`, `org.ultraos.UltraFiler`; `ChatCube-development.ipa`,
@@ -225,10 +226,11 @@ membership:
 
    Paste as `IOS_CERTIFICATES_P12`; the password is
    `IOS_CERTIFICATES_PASSWORD`.
-2. **Identifier.** Under *Identifiers*, an App ID for
-   `<prefix>.UltraCanvasDemo` and one for `<prefix>.UltraFiler` (explicit -
-   App Store Connect wants one per app; a wildcard `<prefix>.*` development
-   profile signs both for your own devices). Set the variable
+2. **Identifier.** Under *Identifiers*, an App ID for each app:
+   `<prefix>.UltraCanvasDemo`, `<prefix>.UltraFiler`, `<prefix>.chatcube` and
+   `<prefix>.QRreader` (explicit - App Store Connect wants one per app; a
+   wildcard `<prefix>.*` development profile signs them all for your own
+   devices). Set the variable
    `IOS_BUNDLE_PREFIX` to `<prefix>`. An app no profile fits is left
    unsigned and the run says so; the others are signed.
 3. **Devices.** Under *Devices*, each iPhone and iPad a development or ad hoc
@@ -335,7 +337,22 @@ at every start (`UltraCanvasFolderAccess`, a security-scoped bookmark). Open pro
 Share by e-mail say that an iOS app cannot start another program, and the
 RAM disc is not offered. With `-DBUILD_CHATCUBE=ON`, ChatCube is
 `ChatCube.app` (`--target ChatCube`), for iPhone and iPad, with its networks linked in
-(`Apps/ChatCube/ios/README.md`).
+(`Apps/ChatCube/ios/README.md`). QRreader is `QRreader.app` (`--target
+QRreader`, built where the sysroot has zbar): `Apps/QRreader/ios/README.md`.
+
+### Pictures, and files from other apps
+
+A file dialog that names JPEG among what it opens asks first where the
+picture is: *Photo library* or *Files*. The library is the system's picker
+(`PHPickerViewController`), which runs outside the app: no permission, no
+usage string, and the app gets copies of the chosen photos only, a HEIC one
+as JPEG. `Apps/QRreader` opens its pictures with it.
+
+An app whose `Info.plist` has `CFBundleDocumentTypes` is offered by the Files
+app and others (*Open in*). The scene delegate copies the file into the app's
+temporary folder, and `UltraCanvasApplicationBase::SetOpenFilesHandler` gets
+its path. `OpenAppSettings` opens the app's page in the Settings app, for a
+permission that was refused.
 
 ## A device
 
@@ -411,7 +428,8 @@ its own.
 - **A run on a device:** CI builds for devices and signs with the
   repository's secrets, but cannot run that build; nothing has been seen on
   an iPhone or iPad yet.
-- **The other applications:** DemoApp and UltraFiler have iOS targets.
+- **The other applications:** DemoApp, UltraFiler, ChatCube and QRreader have
+  iOS targets.
   Texter, UltraViewer, UltraPaint and ArtCreator run on Android inside
   MobilePC, which stands on the Android backend's desktop mode; an iOS app
   for any of them is a bundle target and its resources, as UltraFiler's

@@ -675,7 +675,7 @@ private:
     std::vector<UltraIMConversation> all_;          // every conversation, sorted
     std::vector<UltraIMConversation> list_;         // the rows: those of all_ the filter lets through
     std::set<std::string> filter_;                  // provider ids (empty: no filter)
-    std::string textFilter_;                        // lower case ("" no filter)
+    std::string textFilter_;                        // as typed ("" no filter)
     std::set<std::string> pinned_;
     std::set<std::string> markedUnread_;
     std::set<std::string> muted_;

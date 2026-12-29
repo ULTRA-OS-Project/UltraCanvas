@@ -13,7 +13,8 @@
     "release - no Rust - with gdk-pixbuf, libcroco and libxml2 behind it, as on",
     "macOS: without it every .svg icon failed to load ('is not a known file",
     "format'), and the core also finds it through pkg-config for its parse-once",
-    "SVG documents. Deliberately absent: GTK3/X11 (never referenced by the",
+    "SVG documents. zbar reads QR codes (QRreader is built on it), from the",
+    "macOS overlay: vcpkg has no port. Deliberately absent: GTK3/X11 (never referenced by the",
     "Android platform arm), GStreamer (video uses the NDK's MediaCodec). See",
     "AndroidPortInvestigation.md sections 4.1-4.2.",
     "",
@@ -34,6 +35,7 @@
     "glib",
     "tinyxml2",
     "fmt",
+    "zbar",
     {
       "name": "libvips",
       "features": [

@@ -1,5 +1,6 @@
 // OS/iOS/UltraCanvasiOSApplication.mm
 // iOS platform implementation for UltraCanvas Framework.
+// Version: 1.10.0 - OpenAppSettingsiOS: the app's page in the Settings app
 // Version: 1.9.0 - Apple's edit menu for a text field: ShowEditMenuNative, and the commands it runs on the
 //                  focused element (RunEditCommand); the keyboard stays while text is selected in a field
 // Version: 1.8.0 - the windows are a stack (UltraCanvasScreenWindowStack): the top one presents and takes
@@ -14,7 +15,7 @@
 // Version: 1.2.0 - composition: marked text as TextComposition, the caret rect for the IME
 // Version: 1.1.0 - the software and hardware keyboards, host appearance
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -926,6 +927,17 @@ namespace UltraCanvas {
                 return;
             }
             [[UIApplication sharedApplication] openURL:target options:@{} completionHandler:nil];
+        }
+    }
+
+    // ===== OpenAppSettings' iOS half (core/UltraCanvasUtils.cpp) =====
+
+    bool OpenAppSettingsiOS() {
+        @autoreleasepool {
+            NSURL* page = [NSURL URLWithString:UIApplicationOpenSettingsURLString];
+            if (!page) return false;
+            [[UIApplication sharedApplication] openURL:page options:@{} completionHandler:nil];
+            return true;
         }
     }
 

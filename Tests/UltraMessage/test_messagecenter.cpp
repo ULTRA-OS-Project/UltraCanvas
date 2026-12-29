@@ -205,6 +205,12 @@ TEST(message_center_sections_sources_filters_and_search) {
     REQUIRE_EQ(center->GetVisibleCount(), 5);
     center->SetSearchText("MOTH");
     REQUIRE_EQ(center->GetVisibleCount(), 1);
+    center->Ingest(Message("c4", UltraMsgTopics::MessagingMessage, Chat("signal", "Übersetzer", "Übersetzer", "guten Tag"), now - 6000, true, "signal:U"));
+    for (const char* typed : {"über", "ÜBER", "uber"}) {
+        center->SetSearchText(typed);
+        REQUIRE_EQ(center->GetVisibleCount(), 1);
+    }
+    center->RemoveEntry("c4");
     center->SetSearchText("");
     center->SetSection(MessageCenterSection::Mail);
     REQUIRE_EQ(center->GetVisibleCount(), 1);

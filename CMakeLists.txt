@@ -391,6 +391,7 @@ if(EMSCRIPTEN)
     set(BUILD_ULTRAALBUM OFF CACHE BOOL "Build the UltraAlbum application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
+    set(BUILD_QRREADER OFF CACHE BOOL "Build the QRreader application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -561,6 +562,9 @@ if(IOS)
     set(BUILD_ULTRAALBUM OFF CACHE BOOL "Build the UltraAlbum application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
+    # QRreader is one too (QRreader.app, Apps/QRreader/ios/README.md): the
+    # camera, the photo library and what other apps hand it.
+    set(BUILD_QRREADER ON CACHE BOOL "Build the QRreader application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -1072,6 +1076,15 @@ endif()
 option(BUILD_ULTRACHARMAP "Build the UltraCharMap application" ON)
 if(BUILD_ULTRACHARMAP)
     add_subdirectory(Apps/UltraCharMap)
+endif()
+
+# ===== QRREADER =====
+# The QR codes of a picture - a file, a dropped or a pasted one, on a phone
+# the camera's - read, and the link in them shown and opened. Needs the QR
+# decoder (zbar).
+option(BUILD_QRREADER "Build the QRreader application" ON)
+if(BUILD_QRREADER)
+    add_subdirectory(Apps/QRreader)
 endif()
 
 # ===== ULTRASNIP =====
@@ -3317,6 +3330,10 @@ if (BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/third_party/yyjson
     )
     target_compile_features(HardwareInfoTests PRIVATE cxx_std_20)
+    # The report's texts go through Tr; UltraLocalisation is UI-free.
+    target_link_libraries(HardwareInfoTests PRIVATE UltraLocalisation)
+    target_compile_definitions(HardwareInfoTests PRIVATE
+        HARDWAREINFO_LOCALE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media/locale")
     if(WIN32)
         target_link_libraries(HardwareInfoTests PRIVATE
             iphlpapi wlanapi setupapi bthprops ole32 advapi32 ws2_32)
@@ -3430,6 +3447,33 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # What QRreader makes of a code's content: which site a link really goes
+    # to, what may be opened at all, and what stays text. Headless.
+    if(TARGET QRreaderCore)
+        add_executable(QRreaderTests Tests/QRreaderTests.cpp)
+        target_link_libraries(QRreaderTests PRIVATE QRreaderCore)
+        set_target_properties(QRreaderTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME QRreaderTests COMMAND QRreaderTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+    # QRreader's window in both its forms: a desktop's start page, a phone's
+    # upright, sideways and on a small screen, a picture another app hands
+    # over, the back key. Opens a real window, so it runs under Xvfb and skips
+    # itself without a DISPLAY.
+    if(TARGET QRreaderUi)
+        add_executable(QRreaderWindowTest Tests/QRreaderWindowTest.cpp)
+        target_link_libraries(QRreaderWindowTest PRIVATE QRreaderUi)
+        target_compile_definitions(QRreaderWindowTest PRIVATE
+            QRREADER_TEST_POSTER="${CMAKE_CURRENT_SOURCE_DIR}/Tests/QRreader/poster.jpg")
+        set_target_properties(QRreaderWindowTest PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME QRreaderWindowTest COMMAND QRreaderWindowTest
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Authenticator vault: confidentiality on disk, wrong-password refusal,
     # tamper detection over the whole container, and durability of each
     # mutation. Links only UltraCrypt, so it runs headless.
@@ -3480,7 +3524,7 @@ if (BUILD_TESTS)
 
     # Password vault core: model, encrypted vault file / export round trips,
     # wrong-password refusal, tamper detection, CSV exchange and the
-    # generator. Links only UltraCrypt, so it runs headless.
+    # generator. Links only UltraCrypt and UltraLocalisation, so it runs headless.
     if(TARGET UltraPasswordCore)
         add_executable(UltraPasswordTests Tests/UltraPasswordTests.cpp)
         target_link_libraries(UltraPasswordTests PRIVATE UltraPasswordCore)
@@ -3788,7 +3832,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin FontFinder UltraCharMap UltraNewsAdmin UltraFeedback UltraFeedbackAdmin
+            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraFeedback UltraFeedbackAdmin
             UltraAccount UltraAffiliates UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})

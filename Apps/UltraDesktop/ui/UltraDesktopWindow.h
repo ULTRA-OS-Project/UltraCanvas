@@ -200,6 +200,15 @@ public:
     // RAM disc, file manager, virtual desktops).
     // `page`: the UOS-Settings page to open on ("desktop/toolbar").
     void OpenSystemSettings(const std::string& page = std::string());
+    // `UltraDesktop --command <name>`: a second start asks the running
+    // desktop for one of the things its shortcuts do. How a Wayland
+    // compositor's key bindings reach the desktop: no client may take a key
+    // there, and wlroots' portal has no GlobalShortcuts, so the binding runs
+    // the command (ULTRA OS's session does, Distro/). False for a name
+    // IsCommand does not know. UI thread.
+    bool RunCommand(const std::string& name);
+    // "applications", "clipboard", "snip", "lock", "tasks" or "settings".
+    static bool IsCommand(const std::string& name);
     void OpenAppStarter();
     // An application was started from the Apps window or a taskbar pin:
     // first in the Apps window's Recent (DesktopSettings::recentApps).

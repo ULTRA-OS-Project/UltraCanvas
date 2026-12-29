@@ -1,0 +1,36 @@
+---
+componentName: ultraos
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 900px,620px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+
+strings:
+    productName: "ULTRA OS"
+    shortProductName: "ULTRA OS"
+    version: "@VERSION@"
+    shortVersion: "@VERSION@"
+    versionedName: "ULTRA OS @VERSION@"
+    shortVersionedName: "ULTRA OS @VERSION@"
+    bootloaderEntryName: "ULTRA OS"
+    productUrl: "https://ultraos.eu"
+    supportUrl: "https://ultraos.eu"
+    knownIssuesUrl: "https://github.com/ULTRA-OS-Project/UltraCanvas/issues"
+    releaseNotesUrl: "https://ultraos.eu"
+
+images:
+    productLogo: "logo.png"
+    productIcon: "logo.png"
+    productWelcome: "welcome.png"
+
+slideshow: "show.qml"
+slideshowAPI: 2
+
+style:
+    SidebarBackground: "#1f2023"
+    SidebarText: "#c8c9cc"
+    SidebarBackgroundCurrent: "#a30b12"
+    SidebarTextCurrent: "#ffffff"

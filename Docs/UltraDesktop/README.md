@@ -749,8 +749,15 @@ UOS-Settings is followed within a second.
   one; *Close* brings it to the front first, so a program that asks "Save
   the changes?" asks where it is seen; *Kill task* ends the program at once
   after asking, for one that does not close. The desktop's own windows (the
-  Task Manager itself, its dialogs, the Sticker board) are not listed - the machine — CPU load and temperature, memory, storage, the
-  interfaces — on the framework's hardware panel on the second.
+  Task Manager itself, its dialogs, the Sticker board) are not listed. The
+  second tab, *Memory*, lists every application by the memory it holds, the
+  largest first - services and programs without a window too, all processes of
+  one together - with its share of the computer's memory, under how much of
+  that is in use; it is read on a worker thread every two seconds, while the
+  tab is in front. A click on a column's title sorts by it, a second one turns
+  the order round (`SortApplicationMemory`), and the order holds from reading
+  to reading. The third is the machine — CPU load and temperature,
+  memory, storage, the interfaces — on the framework's hardware panel.
 - **Settings**: the desktop's settings - each screen's bars, the taskbar's and
   the toolbar's order, the wallpaper, the RAM disc path, the file manager
   program, the battery warnings - are pages of UOS-Settings
@@ -1005,6 +1012,7 @@ UltraDesktop --windows          print the open windows and exit
 UltraDesktop --apps             print the installed applications and exit
 UltraDesktop --devices          print the device activity and exit
 UltraDesktop --screenshot [f]   capture the screen (default: the Pictures folder)
+UltraDesktop --command <name>   ask the running desktop for one thing and exit
 UltraDesktop --use-as-desktop   Windows: in place of the Windows desktop from now on
 UltraDesktop --restore-desktop  Windows: back to the Windows desktop, and exit
 UltraDesktop --session          started by the sign-in: close when switched back
@@ -1013,6 +1021,25 @@ UltraDesktop --version | --help
 
 The headless modes print what the module sees, which makes it checkable over
 ssh (`--windows` needs a display; `--apps` and `--devices` do not).
+
+`--command` is for a compositor's key bindings. A Wayland client may not take
+a key for itself, and the portal that would do it (`GlobalShortcuts`) is not in
+the wlroots backend, so under labwc or sway the binding runs this command,
+which hands the name to the running desktop (`UltraCanvasSingleInstance`) and
+quits; it never opens a desktop itself. The names, as
+`UltraDesktopWindow::RunCommand` knows them:
+
+| Name | What it does |
+|---|---|
+| `applications` | opens the Apps window; closes it when it has the keyboard |
+| `clipboard` | the clipboard panel, as Super+V |
+| `snip` | a screenshot of a rectangle (UltraSnip) |
+| `lock` | locks the screen |
+| `tasks` | the running programs |
+| `settings` | UOS-Settings |
+
+ULTRA OS's own session binds them in
+`Distro/packages/ultraos/session/labwc/rc.xml`.
 
 On Windows `UltraDesktop.exe` is a GUI program, so no console window flashes
 up when the sign-in, the Start menu or UOS-Settings starts it. Beside it,

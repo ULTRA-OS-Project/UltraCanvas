@@ -1,5 +1,6 @@
 # UltraCanvas/CMakeLists.txt
 # UltraCanvas Core Library - Builds as separate static library with optional plugins
+# Version: 1.5.9 - uc-localisation: UltraLocalisationOrder.cpp
 # Version: 1.5.8 - the system's audio decoder on Windows, macOS, iOS and Android; libopusenc without a pkg-config file
 # Version: 1.5.7 - uc-audiofx: the time stretch
 # Version: 1.5.6 - uc-audiofx: loudness, noise reduction; KissFFT is compiled there, once
@@ -3241,6 +3242,7 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
             "-framework CoreText"
             "-framework Security"
             "-framework UniformTypeIdentifiers"
+            "-framework PhotosUI"
             "-framework AVFoundation"
             ${FONTCONFIG_LIBRARIES}
     )
@@ -3820,7 +3822,8 @@ endif()
 # UltraWin). UI-free and free of the core, so a headless engine links it as
 # it links UltraVault; the shared core absorbs it whole below.
 add_library(uc-localisation STATIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraLocalisation/UltraLocalisation.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraLocalisation/UltraLocalisation.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraLocalisation/UltraLocalisationOrder.cpp)
 set_target_properties(uc-localisation PROPERTIES OUTPUT_NAME "UltraLocalisation")
 target_include_directories(uc-localisation PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

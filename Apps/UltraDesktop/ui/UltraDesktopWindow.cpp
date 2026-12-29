@@ -5546,6 +5546,37 @@ void UltraDesktopWindow::StartDesktopShortcuts() {
     if (!lock) debugOutput << "UltraDesktop: Super+L does not lock the screen: " << error << std::endl;
 }
 
+bool UltraDesktopWindow::IsCommand(const std::string& name) {
+    static const char* const kCommands[] = {"applications", "clipboard", "snip", "lock", "tasks", "settings"};
+    return std::any_of(std::begin(kCommands), std::end(kCommands),
+                       [&name](const char* command) { return name == command; });
+}
+
+bool UltraDesktopWindow::RunCommand(const std::string& name) {
+    if (!IsCommand(name)) return false;
+    at_ = main_;   // as the shortcuts do: the main screen's
+    if (name == "applications") {
+        // The key that opened it puts it away again (Super alone, in ULTRA
+        // OS's session); one that is behind other windows comes to the front.
+        if (appStarter_ && appStarter_->IsFocused()) {
+            appStarter_->Close();
+        } else {
+            OpenAppStarter();
+        }
+    } else if (name == "clipboard") {
+        ToggleClipboardPanel(false);
+    } else if (name == "snip") {
+        OpenSnip({"--rectangle"});
+    } else if (name == "lock") {
+        LockScreen();
+    } else if (name == "tasks") {
+        OpenTasks();
+    } else {
+        OpenSystemSettings();
+    }
+    return true;
+}
+
 void UltraDesktopWindow::StartSnipShortcut() {
     // Super+Shift+S from any window, as the Windows snipping tool: an area
     // in UltraSnip. The shortcut's thread hands the press to the UI thread.

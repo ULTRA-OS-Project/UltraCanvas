@@ -1,0 +1,12 @@
+#!/bin/sh
+# install-boot-fallback <root of the new system>
+#
+# Puts the boot loader into EFI/BOOT as well, where a computer looks that has
+# forgotten its boot entries - with the shim, so that it starts with Secure
+# Boot too.
+set -eu
+
+root=${1:?the folder of the new system}
+[ -d /sys/firmware/efi ] || exit 0
+exec chroot "$root" grub-install --target=x86_64-efi --efi-directory=/boot/efi \
+    --bootloader-id=debian --force-extra-removable --no-nvram

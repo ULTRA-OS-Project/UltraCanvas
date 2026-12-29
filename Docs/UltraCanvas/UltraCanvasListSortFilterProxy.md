@@ -69,11 +69,14 @@ proxy->SetColumnComparator(3, myComparator);
 
 | `ListSortKind` | What it does |
 |---|---|
-| `Auto` (default) | numeric when both values parse as numbers, otherwise case-insensitive text |
-| `Text` | case-insensitive |
+| `Auto` (default) | numeric when both values parse as numbers, otherwise as `Text` |
+| `Text` | as a person reads it, in the interface's language: capitals make no difference, `Übersetzer` is with the names in U |
 | `TextCaseSensitive` | byte order |
 | `Number` | `1234.56` and `1.234,56 €` alike; anything that is not a number sorts last |
-| `Natural` | text with embedded numbers: `Beleg 2` before `Beleg 10` |
+| `Natural` | `Text` with embedded numbers: `Beleg 2` before `Beleg 10` |
+
+`Text` and `Natural` are
+[`UltraLocalisation::CompareText` and `CompareNatural`](../Modules/UltraLocalisation/README.md#the-order-of-names).
 
 `TryReadNumber` reads both decimal conventions — `1234.56`, `1.234,56`,
 `-37,28 €`, `(1.234,56)` — **without touching the C locale**, so a
@@ -108,7 +111,7 @@ A custom comparator (`SetColumnComparator`) wins over both, and receives
 ## Filtering
 
 ```cpp
-proxy->SetFilterText("bratislava");              // case-insensitive substring
+proxy->SetFilterText("bratislava");              // rows with this text, capitals or not
 proxy->SetFilterColumns({ 0, 1 });               // over these columns ({} = all)
 proxy->SetFilterPredicate([](const IListModel& m, int sourceRow) {
     return AmountOf(m, sourceRow) >= 200.0;      // and an arbitrary rule
@@ -117,6 +120,11 @@ proxy->ClearFilter();
 ```
 
 The text filter and the predicate are **both** applied: a row has to pass each.
+Capitals make no difference to the text filter in any script - `über` finds
+`Übersetzer`, `привет` finds `Привет` - and an accent may be left out: `uber`
+finds `Übersetzer` as well, though `über` does not find `Ubersetzer`. It is
+[`UltraLocalisation::ContainsText`](../Modules/UltraLocalisation/README.md#the-order-of-names),
+which a search field of your own can call as well.
 
 ## Change notification
 

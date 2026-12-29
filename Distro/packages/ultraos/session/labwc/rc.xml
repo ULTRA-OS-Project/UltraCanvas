@@ -1,0 +1,124 @@
+<?xml version="1.0"?>
+<!--
+  The compositor of the ULTRA OS session (labwc 0.8.3 or later). Read from
+  /etc/xdg/ultraos/labwc by ultraos-session; copy the folder to
+  ~/.config/ultraos/labwc to change it for one user. man 5 labwc-config.
+
+  UltraDesktop draws the desktop; labwc places and frames the windows. A
+  Wayland client may not take a key for itself, so the desktop's shortcuts
+  are bound here and handed to the running desktop (its "command" option).
+-->
+<labwc_config>
+
+  <core>
+    <decoration>server</decoration>
+    <gap>0</gap>
+    <reuseOutputMode>yes</reuseOutputMode>
+  </core>
+
+  <placement>
+    <policy>cascade</policy>
+  </placement>
+
+  <theme>
+    <name>ULTRA-OS</name>
+    <cornerRadius>8</cornerRadius>
+    <keepBorder>yes</keepBorder>
+    <dropShadows>yes</dropShadows>
+    <font place="ActiveWindow"><name>sans</name><size>10</size></font>
+    <font place="InactiveWindow"><name>sans</name><size>10</size></font>
+    <font place="MenuItem"><name>sans</name><size>10</size></font>
+    <font place="OnScreenDisplay"><name>sans</name><size>10</size></font>
+  </theme>
+
+  <desktops number="4">
+    <popupTime>600</popupTime>
+    <prefix>Desktop</prefix>
+  </desktops>
+
+  <focus>
+    <followMouse>no</followMouse>
+    <raiseOnFocus>no</raiseOnFocus>
+  </focus>
+
+  <snapping>
+    <topMaximize>yes</topMaximize>
+  </snapping>
+
+  <keyboard>
+    <!-- What UltraDesktop does -->
+    <keybind key="Super_L" onRelease="yes">
+      <action name="Execute" command="UltraDesktop --command applications" />
+    </keybind>
+    <keybind key="Super_R" onRelease="yes">
+      <action name="Execute" command="UltraDesktop --command applications" />
+    </keybind>
+    <keybind key="W-v"><action name="Execute" command="UltraDesktop --command clipboard" /></keybind>
+    <keybind key="W-S-s"><action name="Execute" command="UltraDesktop --command snip" /></keybind>
+    <keybind key="Print"><action name="Execute" command="UltraDesktop --command snip" /></keybind>
+    <keybind key="W-l"><action name="Execute" command="loginctl lock-session" /></keybind>
+    <keybind key="W-i"><action name="Execute" command="UltraDesktop --command settings" /></keybind>
+    <keybind key="C-S-Escape"><action name="Execute" command="UltraDesktop --command tasks" /></keybind>
+    <keybind key="C-A-Delete"><action name="Execute" command="UltraDesktop --command tasks" /></keybind>
+
+    <!-- Programs -->
+    <keybind key="W-e"><action name="Execute" command="UltraFiler" /></keybind>
+    <keybind key="C-A-t"><action name="Execute" command="foot" /></keybind>
+    <keybind key="W-Return"><action name="Execute" command="foot" /></keybind>
+
+    <!-- Windows -->
+    <keybind key="A-Tab"><action name="NextWindow" /></keybind>
+    <keybind key="A-S-Tab"><action name="PreviousWindow" /></keybind>
+    <keybind key="A-F4"><action name="Close" /></keybind>
+    <keybind key="A-Space"><action name="ShowMenu" menu="client-menu" /></keybind>
+    <keybind key="W-Up"><action name="ToggleMaximize" /></keybind>
+    <keybind key="W-Down"><action name="Iconify" /></keybind>
+    <keybind key="W-Left"><action name="SnapToEdge" direction="left" /></keybind>
+    <keybind key="W-Right"><action name="SnapToEdge" direction="right" /></keybind>
+    <keybind key="W-F11"><action name="ToggleFullscreen" /></keybind>
+
+    <!-- Virtual desktops -->
+    <keybind key="W-1"><action name="GoToDesktop" to="1" /></keybind>
+    <keybind key="W-2"><action name="GoToDesktop" to="2" /></keybind>
+    <keybind key="W-3"><action name="GoToDesktop" to="3" /></keybind>
+    <keybind key="W-4"><action name="GoToDesktop" to="4" /></keybind>
+    <keybind key="W-S-1"><action name="SendToDesktop" to="1" /></keybind>
+    <keybind key="W-S-2"><action name="SendToDesktop" to="2" /></keybind>
+    <keybind key="W-S-3"><action name="SendToDesktop" to="3" /></keybind>
+    <keybind key="W-S-4"><action name="SendToDesktop" to="4" /></keybind>
+    <keybind key="C-A-Left"><action name="GoToDesktop" to="left" /></keybind>
+    <keybind key="C-A-Right"><action name="GoToDesktop" to="right" /></keybind>
+
+    <!-- The keys for sound and light; they work on the lock screen too -->
+    <keybind key="XF86AudioRaiseVolume" allowWhenLocked="yes">
+      <action name="Execute" command="wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+" />
+    </keybind>
+    <keybind key="XF86AudioLowerVolume" allowWhenLocked="yes">
+      <action name="Execute" command="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-" />
+    </keybind>
+    <keybind key="XF86AudioMute" allowWhenLocked="yes">
+      <action name="Execute" command="wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" />
+    </keybind>
+    <keybind key="XF86AudioMicMute" allowWhenLocked="yes">
+      <action name="Execute" command="wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle" />
+    </keybind>
+    <keybind key="XF86MonBrightnessUp" allowWhenLocked="yes">
+      <action name="Execute" command="brightnessctl set +10%" />
+    </keybind>
+    <keybind key="XF86MonBrightnessDown" allowWhenLocked="yes">
+      <action name="Execute" command="brightnessctl set 10%-" />
+    </keybind>
+  </keyboard>
+
+  <mouse>
+    <default />
+  </mouse>
+
+  <libinput>
+    <device category="touchpad">
+      <tap>yes</tap>
+      <naturalScroll>yes</naturalScroll>
+    </device>
+  </libinput>
+
+</labwc_config>

@@ -1,0 +1,105 @@
+// The boot picture of ULTRA OS: the logo, a red light that runs along a line
+// below it, the question for a disk's password and the messages.
+
+Window.SetBackgroundTopColor(0.12, 0.125, 0.14);
+Window.SetBackgroundBottomColor(0.05, 0.05, 0.06);
+
+screen_width = Window.GetWidth();
+screen_height = Window.GetHeight();
+center_x = Window.GetX() + screen_width / 2;
+
+// ----- the logo -----
+logo.original = Image("logo.png");
+logo.scale = Math.Min(1, Math.Min(screen_width * 0.5 / logo.original.GetWidth(),
+                                  screen_height * 0.35 / logo.original.GetHeight()));
+logo.image = logo.original.Scale(logo.original.GetWidth() * logo.scale, logo.original.GetHeight() * logo.scale);
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(center_x - logo.image.GetWidth() / 2);
+logo.sprite.SetY(Window.GetY() + screen_height * 0.42 - logo.image.GetHeight() / 2);
+
+line_y = Window.GetY() + screen_height * 0.42 + logo.image.GetHeight() / 2 + 48;
+
+// ----- the line -----
+track.image = Image("track.png");
+track.sprite = Sprite(track.image);
+track.sprite.SetX(center_x - track.image.GetWidth() / 2);
+track.sprite.SetY(line_y);
+
+light.image = Image("light.png");
+light.sprite = Sprite(light.image);
+light.sprite.SetY(line_y);
+light.room = track.image.GetWidth() - light.image.GetWidth();
+light.step = 0;
+
+fun ShowLine(opacity) {
+    track.sprite.SetOpacity(opacity);
+    light.sprite.SetOpacity(opacity);
+}
+
+fun Refresh() {
+    light.step++;
+    phase = (1 - Math.Cos(light.step / 32)) / 2;
+    light.sprite.SetX(center_x - track.image.GetWidth() / 2 + light.room * phase);
+}
+Plymouth.SetRefreshFunction(Refresh);
+
+// ----- the password of an encrypted disk -----
+question.text = Sprite();
+question.dots = Sprite();
+
+fun ShowPassword(prompt, bullets) {
+    ShowLine(0);
+    image = Image.Text(prompt, 0.96, 0.96, 0.96);
+    question.text.SetImage(image);
+    question.text.SetX(center_x - image.GetWidth() / 2);
+    question.text.SetY(line_y);
+    question.text.SetOpacity(1);
+    dots = "";
+    for (i = 0; i < bullets; i++) dots += "• ";
+    if (bullets == 0) dots = "…";
+    image = Image.Text(dots, 0.85, 0.12, 0.16);
+    question.dots.SetImage(image);
+    question.dots.SetX(center_x - image.GetWidth() / 2);
+    question.dots.SetY(line_y + 34);
+    question.dots.SetOpacity(1);
+}
+Plymouth.SetDisplayPasswordFunction(ShowPassword);
+
+fun ShowQuestion(prompt, entry) {
+    ShowLine(0);
+    image = Image.Text(prompt, 0.96, 0.96, 0.96);
+    question.text.SetImage(image);
+    question.text.SetX(center_x - image.GetWidth() / 2);
+    question.text.SetY(line_y);
+    question.text.SetOpacity(1);
+    image = Image.Text(entry + "_", 0.85, 0.12, 0.16);
+    question.dots.SetImage(image);
+    question.dots.SetX(center_x - image.GetWidth() / 2);
+    question.dots.SetY(line_y + 34);
+    question.dots.SetOpacity(1);
+}
+Plymouth.SetDisplayQuestionFunction(ShowQuestion);
+
+fun ShowNormal() {
+    question.text.SetOpacity(0);
+    question.dots.SetOpacity(0);
+    ShowLine(1);
+}
+Plymouth.SetDisplayNormalFunction(ShowNormal);
+
+// ----- messages: a disk check, an update -----
+message.sprite = Sprite();
+
+fun ShowMessage(text) {
+    image = Image.Text(text, 0.7, 0.71, 0.73);
+    message.sprite.SetImage(image);
+    message.sprite.SetX(center_x - image.GetWidth() / 2);
+    message.sprite.SetY(Window.GetY() + screen_height * 0.9);
+    message.sprite.SetOpacity(1);
+}
+Plymouth.SetDisplayMessageFunction(ShowMessage);
+
+fun HideMessage(text) {
+    message.sprite.SetOpacity(0);
+}
+Plymouth.SetHideMessageFunction(HideMessage);
