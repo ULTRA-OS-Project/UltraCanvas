@@ -19,6 +19,7 @@
 #include "UltraDatabaseDuckdbApi.h"
 #include "UltraDatabaseInternal.h"
 
+#include "UltraDatabase/UltraDatabaseDuckdb.h"
 #include "UltraDatabase/UltraDatabasePlugins.h"
 
 #include "UltraCanvasPathUtf8.h"
@@ -1387,6 +1388,14 @@ private:
             if (!replaces(last) && !replaces(first)) first.emplace_back(key, value);
         }
         if (config.readOnly) first.emplace_back("access_mode", "READ_ONLY");
+        // DuckDB 1.5 adds a column with a computed default (now(), [1, 2]) in
+        // a transaction by changing a setting of its own for that while, and
+        // the lock would refuse it: this one setting stays open. Other
+        // versions have no such setting, or do not change it.
+        const std::string version = UltraDb_DuckdbVersion();
+        if (version.rfind("v1.5.", 0) == 0 &&
+            std::none_of(first.begin(), first.end(), [](const auto& set) { return set.first == "allowed_configs"; }))
+            first.emplace_back("allowed_configs", "['current_transaction_invalidation_policy']");
         first.insert(first.end(), last.begin(), last.end());
         for (const auto& [name, value] : first)
             if (api.SetConfig(settings, name.c_str(), value.c_str()) != State::Ok)

@@ -18,6 +18,7 @@
   - **A `COMMIT` that saved nothing is an error.** DuckDB answers success to the
     `COMMIT` of a transaction it had given up; here it fails, with the error
     that ended the transaction.
+  - It works behind an UltraDBAdmin relay too.
   - CI fetches DuckDB's own release (`scripts/ci-fetch-duckdb.sh`) and runs the
     driver's tests on Linux, macOS and Windows, on Linux also against 1.4.
     `UltraDatabaseTests <part of a name>` runs only the tests so named.

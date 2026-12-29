@@ -14,6 +14,8 @@
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCrypt/UltraCryptCore.h"
+#include "UltraDatabase/UltraDatabasePlugins.h"
+#include "UltraDatabase/UltraDatabaseRelay.h"
 
 #include <algorithm>
 #include <atomic>
@@ -444,6 +446,18 @@ TEST(duckdb_transactions_commit_and_roll_back) {
     Must(UltraDb_GetSchemaVersion(c, version));
     REQUIRE_EQ(version, 2);
     REQUIRE_EQ(One(c, "SELECT count(*) FROM duckdb_tables() WHERE table_name = 'half'").AsInt64(), (int64_t)0);
+    UltraDb_CloseConnection(c);
+}
+
+// 1.5 does this by changing a setting, which the driver's lock has to let it.
+TEST(duckdb_adds_a_column_with_a_computed_default_in_a_transaction) {
+    if (!DuckdbHere()) return;
+    const std::string c = Memory("computed");
+    Must(UltraDb_Migrate(c, {{1, "table", "CREATE TABLE t(a INTEGER); INSERT INTO t VALUES (1)"},
+                             {2, "made", "ALTER TABLE t ADD COLUMN made TIMESTAMP DEFAULT now()"},
+                             {3, "list", "ALTER TABLE t ADD COLUMN l INTEGER[] DEFAULT [1, 2]"}}));
+    REQUIRE_EQ(One(c, "SELECT l::VARCHAR FROM t WHERE made IS NOT NULL").AsString(), std::string("[1, 2]"));
+    REQUIRE(!UltraDb_Exec(c, "SET threads = 2").success);
     UltraDb_CloseConnection(c);
 }
 
@@ -905,4 +919,53 @@ TEST(duckdb_describes_its_schemas) {
     UltraDbResultSet sessions;
     REQUIRE(UltraDb_ServerSessions(c, sessions).code == Code::Unsupported);
     UltraDb_CloseConnection(c);
+}
+
+// ===== BEHIND A RELAY =====
+
+TEST(duckdb_behind_a_relay) {
+    if (!DuckdbHere()) return;
+    struct Here : IUltraDbRelayTransport {
+        UltraDbRelayServer& server;
+        uint64_t session;
+        explicit Here(UltraDbRelayServer& s) : server(s), session(s.OpenSession("test")) {}
+        ~Here() override { server.CloseSession(session); }
+        UltraDbResult Call(int64_t, const std::string& request, std::string& response) override {
+            response = server.Handle(session, request);
+            return UltraDbResult::Ok();
+        }
+    };
+    UltraDbRelayServer server;
+    server.AddConnection("sums", DuckdbConfig("", ":memory:relay"));
+    UltraDbRelayUser anna;
+    anna.name = "anna";
+    anna.tokenSha256 = UltraDb_RelayTokenHash("anna-token");
+    anna.access["sums"] = UltraDbRelayAccess::Write;
+    server.AddUser(anna);
+    UltraDb_SetRelayConnector([&server](const std::string&, UltraDbResult&) -> std::unique_ptr<IUltraDbRelayTransport> {
+        return std::make_unique<Here>(server);
+    });
+    const std::string c = "duckdb-relay";
+    UltraDbConnectionConfig cfg;
+    cfg.name = c;
+    cfg.driver = "relay";
+    cfg.host = "inproc://duckdb";
+    cfg.database = "sums";
+    cfg.options["relay_token"] = "anna-token";
+    REQUIRE(UltraDb_RegisterConnection(cfg).success);
+    Must(UltraDb_Exec(c, "CREATE TABLE n AS SELECT range AS i FROM range(1000)"));
+    // It has no FOR UPDATE: a query asked to lock its rows runs as it is.
+    REQUIRE(UltraDb_RowLockSuffix(c).empty());
+    UltraDbResult err;
+    const UltraDbHandle tx = UltraDb_Begin(c, &err);
+    Must(err);
+    UltraDbResultSet rs;
+    Must(UltraDb_QueryInTx(tx, "SELECT sum(i)::BIGINT FROM n" + UltraDb_RowLockSuffix(c), {}, rs));
+    REQUIRE_EQ(rs.Row(0)[0].AsInt64(), (int64_t)499500);
+    Must(UltraDb_Commit(tx));
+    std::vector<UltraDbRelayConnection> offered;
+    Must(UltraDb_RelayConnections("inproc://duckdb", "anna-token", offered));
+    REQUIRE(offered.size() == 1 && offered[0].engine == "duckdb");
+    UltraDb_CloseConnection(c);
+    UltraDb_SetRelayConnector(nullptr);
 }

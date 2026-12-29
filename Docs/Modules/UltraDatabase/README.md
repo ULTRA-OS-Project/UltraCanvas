@@ -697,6 +697,10 @@ if (r.code == UltraDbResultCode::DriverNotFound) {
   read as DuckDB writes them. A type with no text of its own is an error naming
   the column: cast it to `VARCHAR`. There is no last insert id: write
   `INSERT ... RETURNING id`.
+- **DuckDB 1.5 alters no table twice around a change to its rows** in one
+  transaction, and a column added with a computed default (`now()`, `[1, 2]`)
+  changes them: the `COMMIT` then fails and nothing is saved. Give such a
+  column a migration of its own. 1.4 and 2.0 have no such limit.
 - **A `COMMIT` that saved nothing is an error.** DuckDB gives a transaction up
   at most failures and then answers `COMMIT` with success, having saved
   nothing. Here that `COMMIT` fails, with the first statement's error. A row
