@@ -1,5 +1,11 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.76 - sounds: someone calling rings and the caller hears the calling tone until the call is
+//                   answered or over, a call that ended and a message sent are heard too (ChatCubeSounds,
+//                   each event's sound chosen in Settings); someone calling brings the window to the front
+//                   and shows a notification with Accept and Decline while ChatCube is not in front
+//                   (AnnounceCall), a missed call leaves one; the microphone, speaker and camera chosen in
+//                   Settings are the calls' (ApplyCallSettings)
 // Version: 0.3.75 - Up in the empty message field edits our last message; a message can be changed while it is
 //                   still being sent, a picture's or a video's caption as well (CanEdit asks UltraIM, SendText and
 //                   SendAttachment announce the message); a change the network refused is taken back and told
@@ -524,8 +530,10 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
       addMembersWindow_(std::make_unique<ChatCubeAddMembersWindow>()),
       userWindow_(std::make_unique<ChatCubeUserWindow>()),
       messageWindow_(std::make_unique<ChatCubeMessageWindow>()),
-      alerts_(std::make_unique<MessageAlerts>(PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache"))) {
+      alerts_(std::make_unique<MessageAlerts>()),
+      sounds_(std::make_unique<Sounds>(PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache"))) {
     SetDateTimeStyle(settings_.clock24, settings_.dateStyle);
+    ApplyCallSettings();
     keptFolder_ = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache" / "kept");
     profileWindow_->onSaved = [this](const std::string& text) { SetStatus(text); };
     messageWindow_->onOpenLink = [this](const std::string& url) { OpenLink(url); };
@@ -543,6 +551,16 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
         window_->RaiseAndFocus();
         window_->RequestAttention(false);
         if (conversations_ && conversations_->Find(conversationId)) OpenConversation(conversationId);
+    };
+    // Accept or Decline on the notification of someone calling.
+    alerts_->onAction = [this](const std::string& key, const std::string& action) {
+        if (callId_.empty() || key != "call:" + callId_) return;
+        if (action == "accept") {
+            ShowWindowForCall();
+            AcceptCall();
+        } else if (action == "decline") {
+            EndCall();
+        }
     };
     // A picture saved or removed in Edit profile shows beside my ID at once.
     profileWindow_->onProfileChanged = [this](const UltraIMAccountProfile&) { RefreshMyPicture(); };
@@ -6329,6 +6347,7 @@ void ChatCubeWindow::SendText(const std::string& text, const std::string& replyT
     lastTypingSentMs_ = 0;
     UltraIM_SetTyping(activeProvider_, activeConversation_, false);
 
+    sounds_->Play(SoundEvent::MessageOut);
     UltraIMSendOptions options;
     options.clientMessageId = message.clientMessageId;
     options.replyToMessageId = replyTo;
@@ -7085,6 +7104,7 @@ void ChatCubeWindow::SendAttachment(const std::string& path, const std::string& 
         messages_->SetTransfer(message.clientMessageId, {0, message.attachment.fileSizeBytes, true});
     FollowNewMessage(messages_->GetRowCount() > rowsBefore);
 
+    sounds_->Play(SoundEvent::MessageOut);
     UltraIMSendOptions options;
     options.clientMessageId = message.clientMessageId;
     options.replyToMessageId = replyTo;
@@ -9400,6 +9420,8 @@ void ChatCubeWindow::StartCall(bool video) {
     callVideo_ = video;
     cameraOn_ = video;
     callState_ = UltraIMCallState::Ringing;
+    // The calling tone, until the other side answers or the call is over.
+    sounds_->Play(SoundEvent::Calling);
     // A voice call too: the other side may share its screen in it.
     ConnectVideo();
     UpdateCallBar();
@@ -9446,7 +9468,52 @@ void ChatCubeWindow::AcceptCall() {
     if (callId_.empty() || !callIncoming_ || callState_ != UltraIMCallState::Ringing) return;
     if (!HaveMediaPermission(callVideo_, [this]() { AcceptCall(); })) return;
     const UltraIMResult r = UltraIM_AcceptCall(providerId_, callId_, callVideo_);
-    if (!r) SetStatus(TrF("Could not answer: {0}", r.message));
+    if (!r) {
+        SetStatus(TrF("Could not answer: {0}", r.message));
+        return;
+    }
+    QuietCall();        // at once: the state's event comes a moment later
+}
+
+void ChatCubeWindow::QuietCall() {
+    sounds_->Stop(SoundEvent::Ring);
+    sounds_->Stop(SoundEvent::Calling);
+    if (callNotice_.empty()) return;
+    alerts_->Withdraw(callNotice_);
+    callNotice_.clear();
+}
+
+void ChatCubeWindow::ShowWindowForCall() {
+    if (!window_) return;
+    const bool inFront = window_->IsWindowFocused();
+    if (window_->IsMinimized()) window_->Restore();
+    window_->Show();
+    window_->RaiseAndFocus();
+    // Where the system lets no window take the front by itself, its taskbar
+    // button asks for it (nothing once the window is the active one).
+    if (!inFront) window_->RequestAttention(true);
+}
+
+void ChatCubeWindow::AnnounceCall(const UltraIMEvent& e) {
+    sounds_->Play(SoundEvent::Ring);
+    if (!window_) return;
+    const bool inFront = window_->IsWindowFocused();
+    if (!inFront && settings_.callNotify) {
+        const UltraIMConversation* chat = conversations_ ? conversations_->Find(e.contactId) : nullptr;
+        const std::string name = ContactName(e.contactId);
+        callNotice_ = "call:" + e.callId;
+        alerts_->NotifyCall(callNotice_, e.contactId, name,
+                            e.isVideo ? TrF("Incoming video call from {0}", name) : TrF("Incoming call from {0}", name),
+                            chat ? chat->avatarPath : std::string());
+    }
+    if (settings_.callToFront) ShowWindowForCall();
+    else if (!inFront && settings_.alertTaskbar) window_->RequestAttention(true);
+}
+
+void ChatCubeWindow::ApplyCallSettings() {
+    ApplyCallDevices(settings_.devices);
+    sounds_->SetChoices(settings_.sounds);
+    sounds_->SetOutputDevice(settings_.devices.ringer.id);
 }
 
 void ChatCubeWindow::EndCall() {
@@ -9706,6 +9773,7 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
         SetVideoFullScreen(false);      // Accept and Decline are under it
         UpdateCallBar();
         UpdateHeader();
+        AnnounceCall(e);
         return;
     }
     if (e.callId != callId_) return;
@@ -9748,6 +9816,8 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
         ShowCallPictures();
     }
     callState_ = e.callState;
+    // Answered, connecting or over: nothing rings any more.
+    if (e.callState != UltraIMCallState::Ringing) QuietCall();
     if (e.callState == UltraIMCallState::Active) {
         // Active comes again with a notice (no camera) - the clock runs on.
         if (becameActive) callActiveSinceMs_ = NowMs();
@@ -9779,6 +9849,16 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
         else if (!e.errorText.empty())       why = TrF("Call ended: {0}", e.errorText);
         else                                 why = Tr("Call ended");
         if (!why.empty()) SetStatus(why);
+        // Heard, unless another of the person's devices took the call.
+        if (e.errorText != "answered elsewhere" && e.errorText != "declined elsewhere")
+            sounds_->Play(SoundEvent::CallEnded);
+        // A call nobody answered here leaves a notification while ChatCube
+        // is not in front, as a message would.
+        if (e.errorText == "missed" && window_ && !window_->IsWindowFocused() && settings_.alertDesktop) {
+            const UltraIMConversation* chat = conversations_ ? conversations_->Find(callContact_) : nullptr;
+            alerts_->Notify(callContact_, name, why, chat ? chat->avatarPath : std::string());
+            if (settings_.alertTaskbar) window_->RequestAttention(true);
+        }
         // The share ends with the call; then no picture reaches the tiles.
         if (screenShare_) screenShare_->Stop();
         sharingScreen_ = false;
@@ -9812,6 +9892,11 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
             return UltraIM_GetProviderInfo(providerId_, info) ? info.localUserId : std::string();
         };
         hooks.copyMyId = [this]() { CopyMyId(); };
+        hooks.sounds = sounds_.get();
+        hooks.inCall = [this]() { return !callId_.empty(); };
+        hooks.mediaPermission = [this](bool camera, std::function<void()> retry) {
+            return HaveMediaPermission(camera, std::move(retry));
+        };
         hooks.signOut = [this](const std::string& providerId) { SignOutOf(providerId); };
         hooks.fetchLastSeen = [this](std::function<void(bool, bool, bool)> onAnswer) {
             UltraIMProviderInfo info;
@@ -9991,6 +10076,8 @@ void ChatCubeWindow::ApplySettings() {
             ApplySidebarPage();
         }
     }
+    // Calls and sounds: the devices and each event's sound, from now on.
+    ApplyCallSettings();
     // Times and dates: the lists written again, the date lines of the open
     // conversation with them.
     SetDateTimeStyle(settings_.clock24, settings_.dateStyle);
@@ -10431,7 +10518,7 @@ void ChatCubeWindow::AlertNewMessage(const UltraIMEvent& e) {
     const bool inFront = window_->IsWindowFocused();
     // In front, in that chat: the person sees it come.
     if (inFront && e.conversationId == activeConversation_) return;
-    if (settings_.alertSound) alerts_->PlayChime();
+    sounds_->Play(SoundEvent::MessageIn);   // nothing when it is set to no sound
     if (inFront) return;
     if (settings_.alertTaskbar) window_->RequestAttention(true);
     if (!settings_.alertDesktop) return;

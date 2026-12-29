@@ -651,9 +651,10 @@ and iPad app too, and neither is shared code that an iOS app happens to link
 labelled for that and turned red on 2026-12-28 only because GitHub twice had
 no Mac for its `ios (device)` job. When a pull request carries the label
 without such a reason, take it off and cancel its waiting iOS run; no check
-of `main` waits for it. So before ChatCube is published for iPhone or iPad,
-start the iOS build by hand: Actions tab -> *Run workflow*, against any
-branch. An app made for iPhone or iPad alone adds its folder to the `paths`
+of `main` waits for it. Publishing ChatCube for iPhone or iPad needs no
+iOS build beforehand: it is this workflow with the *testflight* box ticked,
+which builds the app and uploads it only when that build succeeded. (By
+hand: Actions tab -> *Run workflow*, against any branch.) An app made for iPhone or iPad alone adds its folder to the `paths`
 of `ios-build.yml`; one that is a desktop program too does not.
 The WebAssembly build (`wasm-build.yml`) runs on main and on a pull request
 labelled `ci:wasm` - every variant, on each push; adding the label starts a
@@ -1310,7 +1311,8 @@ and never introduce a new literal copy of one:
    `*Examples.md` docs pass it. CI runs it over every doc under
    `Docs/UltraCanvas/` but the changelog, and over the module docs listed in
    `CHECKED_MODULE_DOCS` in the script (`Docs/Modules/` AudioFX, FileLoader,
-   UltraCrypt, UltraIM, UltraLocalisation, UltraMessage, UltraNet and UltraSite so far)
+   UltraCrypt, UltraIM, UltraLocalisation, UltraMessage, UltraNet, UltraRTC and
+   UltraSite so far)
    (`--all --strict`, `doc-examples.yml`) whenever a doc or a public header
    changes, and fails on any finding a component doc has. A module doc
    joins that list once its examples compile, and is fixed, not baselined. The design documents (a Proposal,
