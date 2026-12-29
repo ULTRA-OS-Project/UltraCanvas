@@ -182,9 +182,9 @@ Section: utils
 Depends: ultracanvas (= ${binary:Version}), ultradesktop (= ${binary:Version}), ${misc:Depends}, ${shlibs:Depends},
 Description: ULTRA OS programs - files, texts and the computer
  UltraFiler (files), Texter (text editor), UltraViewer (pictures, videos,
- documents), UltraCharMap (characters), FontFinder (fonts), UltraCleaner
- (disk space), UltraNetMonitor (network), DeviceExplorer (devices),
- UltraStore (programs) and UltraAccount (the ULTRA OS account).
+ documents), UltraCharMap (characters), FontFinder (fonts), QRreader (QR
+ codes), UltraCleaner (disk space), UltraNetMonitor (network), DeviceExplorer
+ (devices), UltraStore (programs) and UltraAccount (the ULTRA OS account).
 
 Package: ultraos-apps-media
 Architecture: amd64 arm64
