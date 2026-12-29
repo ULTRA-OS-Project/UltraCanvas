@@ -1006,6 +1006,7 @@ viewer->SetVideoPreviewMode(VideoPreviewMode::Still);        // paused first fra
 viewer->SetVideoPreviewClipSeconds(5.0f);                    // PreviewClip length
 viewer->StopPlayback();   // for hosts that hide/detach the viewer
 bool busy = viewer->IsPlayingMedia();   // a video or sound playing right now
+double length = viewer->GetSoundDuration();   // the sound on show, in seconds; 0: none, or not opened
 ```
 
 `IsPlayingMedia()` is true while the shown file is a video or a sound that is

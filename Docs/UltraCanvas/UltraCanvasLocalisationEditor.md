@@ -140,7 +140,7 @@ Rows are grouped - *This application*, *From its base sets*, *From the
 standard set* - and, with *Show the whole sets* on, *Unused entries of the
 shared sets* holds what the bases and Standard carry that the application
 does not use. The search field matches the key, the texts and the compared
-text; the *Show* list filters by status (untranslated, machine drafts,
+text, in capitals or not and with its accents or without; the *Show* list filters by status (untranslated, machine drafts,
 overrides, collisions between bases, changed since the shipped file).
 
 The marks follow the look. In a light one a text from a set that does not

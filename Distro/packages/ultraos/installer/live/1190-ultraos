@@ -1,0 +1,12 @@
+#!/bin/sh
+# Run by live-config when the live medium starts (as its component
+# 1190-ultraos): signs the live user in, and starts the installer when the
+# boot menu's "Install" was chosen (ultraos.install on the kernel's command
+# line). The new system never sees it: the package is removed from it.
+set -eu
+
+user=$(sed -n 's/.*\blive-config\.username=\([^ ]*\).*/\1/p; s/.*\busername=\([^ ]*\).*/\1/p' /proc/cmdline | head -n 1)
+/usr/libexec/ultraos/install-automatic-sign-in "" "${user:-user}"
+if grep -qw ultraos.install /proc/cmdline; then
+    touch /run/ultraos-install
+fi

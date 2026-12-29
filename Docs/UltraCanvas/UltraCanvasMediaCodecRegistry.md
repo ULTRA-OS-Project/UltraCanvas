@@ -37,7 +37,7 @@ if (IsMediaFileOfKind(MediaCodecKind::Audio, path)) {
     if (!CanDecodeMediaFile(MediaCodecKind::Audio, path)) {
         auto codec = FindMediaCodecForFile(MediaCodecKind::Audio, path);
         // codec->description  "MPEG-4 audio (AAC)"
-        // codec->notes        "needs FAAD2, fdk-aac, or the GStreamer plugins"
+        // codec->notes        "needs a GStreamer AAC decoder (gst-libav)"
     }
 }
 ```
@@ -45,7 +45,7 @@ if (IsMediaFileOfKind(MediaCodecKind::Audio, path)) {
 | Call | Returns |
 |---|---|
 | `IsMediaFileOfKind(kind, path)` | the file is that kind, decodable or not |
-| `CanDecodeMediaFile(kind, path)` | a decoder for it exists in this build |
+| `CanDecodeMediaFile(kind, path)` | a decoder for it exists in this build - or, for what the system decodes, on this computer |
 | `CanEncodeMediaExtension(kind, ext)` | an encoder for that extension exists |
 | `FindMediaCodecForFile(kind, path)` | the registration claiming the file, honouring its content probe |
 | `FindMediaCodecByExtension(kind, ext)` | the registration for an extension, ignoring probes — for a file about to be written |
@@ -127,12 +127,21 @@ bare `.ts` lives only in the registry.
 Built-ins register on first query (or explicitly via `RegisterBuiltinMediaCodecs`,
 which an application only needs in order to force them in before replacing one).
 They are compile-gated on what CMake found, so the registry describes *this*
-build:
+build — and, for the formats the operating system decodes, *this computer*:
 
-- **Audio** — WAV/MP3/FLAC from miniaudio; Ogg Vorbis, Opus, FLAC and MP3
+- **Audio** — WAV/MP3/FLAC/AIFF from miniaudio; Ogg Vorbis, Opus, FLAC and MP3
   encoding from the optional system codec libraries; AAC (`m4a`/`m4b`, `aac`)
-  from FAAD2, fdk-aac or the GStreamer plugins; `wma`, `aiff`, `mka` from the
-  platform media plugins. See [UltraCanvasAudio.md](UltraCanvasAudio.md).
+  from FAAD2, fdk-aac or the system's decoder (Media Foundation, AudioToolbox,
+  MediaCodec, GStreamer); `wma` and `mka` from the system's decoder. The system is asked
+  what it decodes once, at the first query that wants to know: on Linux that
+  depends on the installed GStreamer plugins, and `.m4a` used to be offered
+  without them. Asking starts GStreamer, which can take seconds the first time
+  after an installation; other threads wait for it rather than see half a list.
+  So `GetRegisteredMediaCodecs(Audio)` asks, and a lookup or
+  `CanDecodeMediaFile` of one of these four types; `IsMediaFileOfKind`,
+  `CanEncodeMediaExtension`, the video types, and the format inventory for
+  anything but audio do not. See
+  [UltraCanvasAudio.md](UltraCanvasAudio.md).
 - **Video** — the platform backend's demuxer/muxer matrix (GStreamer, Media
   Foundation, AVFoundation). `canEncode` is true only for the containers the
   capture session can actually mux; everything else the backend demuxes is

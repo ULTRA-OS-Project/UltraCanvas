@@ -1,0 +1,8 @@
+#!/bin/sh
+# The last changes to the medium around the image; runs in its top folder.
+set -eu
+
+# What programs that copy or start such media show as its name. live-build
+# writes Debian's; the version in it is ours already, from os-release.
+sed -i 's|^Debian GNU/Linux|ULTRA OS|' .disk/info
+grep -q '^ULTRA OS ' .disk/info

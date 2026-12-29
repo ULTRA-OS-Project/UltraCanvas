@@ -1,5 +1,6 @@
 // core/UltraCanvasListView.cpp
 // Model-View-Delegate ListView widget implementation
+// Version: 1.13.1 - the second of two quick clicks on a column heading counts, as a click and as a border's drag
 // Version: 1.13.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows (ScrollByTravel)
 // Version: 1.12.1 - a finger resting on a cell whose drag is the owner's (claimsTouchDragInCell) asks
 //                   for no context menu, and its drag goes on being the owner's
@@ -1079,9 +1080,12 @@ namespace UltraCanvas {
         // Interactive column resize (multi-column header). Handled before row
         // hit-testing so grabbing a border never selects a row. A drag keeps the
         // mouse captured, so moves/ups arrive even outside the element.
+        // The second of two quick presses arrives as a double-click; on the
+        // header each of them is a press of its own.
         if (columnsResizable) {
             switch (event.type) {
-                case UCEventType::MouseDown: {
+                case UCEventType::MouseDown:
+                case UCEventType::MouseDoubleClick: {
                     int col = Contains(event.pointer)
                                   ? ColumnBoundaryAt(event.pointer.x, event.pointer.y) : -1;
                     if (col >= 0) {
@@ -1124,6 +1128,7 @@ namespace UltraCanvas {
         if (viewStyle.showHeader) {
             switch (event.type) {
                 case UCEventType::MouseDown:
+                case UCEventType::MouseDoubleClick:
                     if (Contains(event.pointer)) {
                         int col = GetHeaderColumnAt(event.pointer.x, event.pointer.y);
                         if (col >= 0) {

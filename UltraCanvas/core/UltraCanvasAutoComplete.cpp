@@ -1,15 +1,15 @@
 // core/UltraCanvasAutoComplete.cpp
 // AutoComplete text input with popup suggestion list (inherits TextInput, uses ListView popup)
+// Version: 4.2.1 - the suggestions ignore capitals in every script; an accent may be left out
 // Version: 4.2.0 - onApplyItem, SetTabCompletes, minPopupWidth
 // Version: 4.1.0 - ForgetDestroyedWindow reaches its suggestion list, which SetWindow reaches too
 // Version: 4.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #include "UltraCanvasAutoComplete.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasApplication.h"
-
-#include <cctype>
+#include "UltraLocalisation/UltraLocalisation.h"
 
 namespace UltraCanvas {
 
@@ -305,17 +305,7 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasAutoComplete::MatchesFilter(const std::string& itemText, const std::string& query) const {
-        if (query.empty()) return true;
-
-        auto toLower = [](const std::string& s) {
-            std::string result = s;
-            for (auto& c : result) {
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            }
-            return result;
-        };
-
-        return toLower(itemText).find(toLower(query)) != std::string::npos;
+        return UltraLocalisation::ContainsText(itemText, query);
     }
 
     // ===== PRIVATE SETUP =====

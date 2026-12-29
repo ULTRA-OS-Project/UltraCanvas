@@ -1,0 +1,8 @@
+
+Package: ultraos-archive-keyring
+Architecture: all
+Section: misc
+Depends: ${misc:Depends},
+Description: ULTRA OS - the key and the address of the package repository
+ The public key ULTRA OS's packages are signed with, and the entry with which
+ apt finds them: packages.ultraos.eu.

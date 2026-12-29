@@ -1,0 +1,84 @@
+#!/usr/bin/make -f
+# The packages of UltraCanvas and the ULTRA OS programs. The source is the
+# whole repository; Distro/scripts/build-packages.sh prepares the build folder
+# (a clean copy, this debian/, a debian/changelog of the commit) and calls
+# dpkg-buildpackage.
+
+# Release has no debugging information; Debian's -g would only make the build
+# several times larger, for the strip below to remove again.
+export DEB_CFLAGS_MAINT_STRIP = -g
+export DEB_CXXFLAGS_MAINT_STRIP = -g
+include /usr/share/dpkg/default.mk
+
+# As the project's own builds: clang, with ccache when there is one.
+export CC ?= clang
+export CXX ?= clang++
+ifeq ($(origin CC),default)
+export CC = clang
+endif
+ifeq ($(origin CXX),default)
+export CXX = clang++
+endif
+CCACHE := $(shell command -v ccache 2>/dev/null)
+ifneq ($(CCACHE),)
+LAUNCHER = -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+export CCACHE_BASEDIR = $(CURDIR)
+endif
+
+BUILD = obj-$(DEB_HOST_GNU_TYPE)
+PACKAGING = Distro/packages/ultracanvas
+PRIVATE = /usr/lib/ultraos
+
+# The administration tools never go into a public package (AGENTS.md), and
+# what cannot run in this session is not built either.
+LEFT_OUT = \
+	-DBUILD_ULTRAFEEDBACKADMIN=OFF \
+	-DBUILD_ULTRANEWSADMIN=OFF \
+	-DBUILD_ULTRASTOREADMIN=OFF \
+	-DBUILD_ULTRAAISERVERADMIN=OFF \
+	-DBUILD_MOBILEPC=OFF \
+	-DBUILD_ULTRAWIN_MANAGER=OFF \
+	-DBUILD_ULTRAWIN_SETUP=OFF \
+	-DBUILD_CSSLAYOUT_TESTS=OFF
+
+%:
+	dh $@ --buildsystem=cmake+ninja --builddirectory=$(BUILD)
+
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DCMAKE_BUILD_TYPE=Release \
+		-DULTRACANVAS_BUILD_SHARED=ON \
+		-DULTRACANVAS_WAYLAND=ON \
+		-DULTRACANVAS_ENABLE_GL=ON \
+		$(LAUNCHER) $(LEFT_OUT)
+
+# The tests need a display and hours; CI runs them on every change.
+override_dh_auto_test:
+
+override_dh_auto_install:
+	$(PACKAGING)/stage-packages.sh . $(BUILD) debian
+
+override_dh_installchangelogs:
+	dh_installchangelogs Docs/UltraCanvas/CHANGELOG.md
+
+# Every package names THIRD_PARTY_LICENSES.md in its copyright file.
+override_dh_installdocs:
+	dh_installdocs
+	install -Dm644 THIRD_PARTY_LICENSES.md debian/ultracanvas-data/usr/share/doc/ultracanvas-data/THIRD_PARTY_LICENSES.md
+
+# TDLib comes stripped, and is not ours to change.
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym --exclude=libtdjson
+
+# Nothing outside links the private libraries, so they get no shlibs file;
+# the packages depend on ultracanvas by name and version instead.
+override_dh_makeshlibs:
+
+override_dh_shlibdeps:
+	dh_shlibdeps --exclude=libtdjson \
+		-l$(CURDIR)/debian/ultracanvas$(PRIVATE)/lib \
+		-- --ignore-missing-info
+
+# The media are compressed already: the fast level saves minutes.
+override_dh_builddeb:
+	dh_builddeb -- -Zxz -z3

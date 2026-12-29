@@ -727,8 +727,9 @@ namespace UltraCanvas {
         same(Tr("QOI images"), "QOI (MIT) (bundled)");
         dep(Tr("Audio playback & capture"), "miniaudio (MIT-0) (bundled)\nvia ALSA (LGPL 2.1)\nvia PulseAudio (LGPL 2.1)", "miniaudio (MIT-0) (bundled)\nvia CoreAudio", "miniaudio (MIT-0) (bundled)\nvia WASAPI");
         same(Tr("Audio encoding and decoding"), "libFLAC (BSD 3), LAME (LGPL 2)\nlibvorbis (BSD 3), libogg (BSD 3)\nlibopusenc (BSD 3)\nopusfile (BSD 3) (all optional)");
-        dep(Tr("AAC decoding"), "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package), else GStreamer",
-            "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package)", "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package)");
+        dep(Tr("AAC decoding"), "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package), else GStreamer\nwith gst-libav (LGPL 2.1)",
+            "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package), else\nAudioToolbox",
+            "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package), else\nMedia Foundation");
         dep(Tr("Video playback & capture"), "GStreamer (LGPL 2.1) (optional)", "AVFoundation (optional)", "Media Foundation (optional)");
         dep(Tr("OpenGL 3D surface"), "OpenGL\nEGL / GLX (optional)", "OpenGL\nCGL (optional)", "OpenGL\nGLEW (BSD 3) / WGL (optional)");
         dep(Tr("QR / barcode decoding"), "zbar (LGPL 2.1) (optional)", "zbar (LGPL 2.1) (optional)", "zbar (LGPL 2.1) (optional)");

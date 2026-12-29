@@ -26,6 +26,7 @@
   - [8. Exporting to Image and SVG](#8-exporting-to-image-and-svg)
   - [9. Generating Without a Widget](#9-generating-without-a-widget)
   - [10. Decoding an Image](#10-decoding-an-image)
+  - [11. Decoding a Picture Somebody Opened, Dropped or Pasted](#11-decoding-a-picture-somebody-opened-dropped-or-pasted)
 - [Best Practices](#best-practices)
 - [See Also](#see-also)
 
@@ -463,6 +464,27 @@ if (QRCodeUtils::IsDecoderAvailable()) {
 }
 ```
 
+### 11. Decoding a Picture Somebody Opened, Dropped or Pasted
+
+`ScanQRCodeFile` and `ScanQRCodeImage` look at a picture once, against one threshold for all of it - right for a camera, which delivers the next frame a moment later. A still picture has no next frame, so `ScanQRCodePicture` tries harder: a small picture is enlarged and a large photo brought down (and read again larger when that found nothing), and each size is read against its *local* brightness, as light on dark, and in the slower ways after that. It finds codes in uneven light, in a pale print, at one pixel per module, small in a large photo, and on a transparent background.
+
+It takes a loaded `UCImage`, finds QR codes only (no barcodes), and gives the corners of each code in the picture's own pixels. A large photo with no code in it takes up to a second or two: call it on a thread of its own, with a `UCImage` nothing else is drawing.
+
+```cpp
+using namespace UltraCanvas;
+
+auto picture = UCImage::Load("poster.jpg");
+if (picture && picture->IsValid()) {
+    std::string err;
+    for (const QRScanResult& code : QRCodeUtils::ScanQRCodePicture(*picture, &err)) {
+        std::cout << code.data << " at " << code.polygon.front().x << ", "
+                  << code.polygon.front().y << "\n";
+    }
+}
+```
+
+QRreader (`Apps/QRreader`) is the application built on it. To outline the codes over the picture, subclass `UltraCanvasZoomPanImage` (`UltraCanvasImageViewer.h`) and place them with `GetShownImageRect()`, which says where the picture lies in the element at the current zoom.
+
 ## Best Practices
 
 - **Match error correction to use case**: use `High` for printed codes, codes embedding a logo, or codes that may be partially obscured; `Low`/`Medium` keep the symbol smaller for clean, on-screen scanning.
@@ -471,6 +493,7 @@ if (QRCodeUtils::IsDecoderAvailable()) {
 - **Verify before relying on output**: check `IsValid()` (and `GetErrorMessage()` on failure) after setting content, especially for long payloads that may exceed the chosen version range.
 - **Maintain contrast**: keep a dark foreground on a light background. Decorative gradients and styled modules are fine, but extreme stylings (very low module scale, low contrast) reduce scan reliability.
 - **Gradients vs solid colours are exclusive**: setting a gradient overrides the foreground colour; call `ClearGradient()` before relying on `SetForegroundColor` again.
+- **Pick the scan for the source**: `ScanQRCodeImage` for camera frames, `ScanQRCodePicture` for a picture a person chose. Whatever a code says comes from a stranger: show a link before opening it, and check its scheme.
 - **Guard decoding**: always call `IsDecoderAvailable()` before `ScanQRCodeFile`, since decoding depends on an optional backend (e.g. libzbar). `ScanQRCodeFile` and `ExportToImage` also need libvips to read and write the image file; without it they return an error instead of a result.
 
 ## See Also
