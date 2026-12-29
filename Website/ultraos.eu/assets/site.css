@@ -144,18 +144,19 @@ dt { font-weight: 700; }
 .rows .state { text-align: right; font-size: 15px; }
 .rows .live { color: #12692f; font-weight: 500; }
 
-/* education: the one red section, because it is the one offer that is free */
-.education { background: var(--red); color: #fff; }
+/* education: light blue, a calm colour of its own; red would read as a warning */
+.education { --edu: #c9e9fb; --edu-soft: #2f4a5a; --edu-button: #0a5a8c; --edu-button-hover: #08466d; background: var(--edu); color: var(--ink); }
 .education h2 { font-weight: 700; max-width: 16em; }
-.education .intro { color: #ffe9e9; }
+.education .intro { color: var(--edu-soft); }
 .edu { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px 48px; margin-top: 56px; }
 .edu > div { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .edu h3 { font-size: 24px; }
 .edu p { flex: 1; margin-bottom: 14px; }
-.edu .button { background: #fff; border-color: #fff; color: var(--red); }
-.edu .button:hover { background: #ffe9e9; }
+.edu .button { background: var(--edu-button); border-color: var(--edu-button); color: #fff; }
+.edu .button:hover { background: var(--edu-button-hover); border-color: var(--edu-button-hover); }
 .education .aside { margin-top: 56px; max-width: 46em; }
-.education :focus-visible, .hardware :focus-visible, .top :focus-visible, footer :focus-visible, .hero :focus-visible { outline-color: #fff; }
+.education :focus-visible { outline-color: var(--ink); }
+.hardware :focus-visible, .top :focus-visible, footer :focus-visible, .hero :focus-visible { outline-color: #fff; }
 
 /* UltraCanvas */
 .canvas-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 40px 56px; margin-top: 52px; align-items: start; }
