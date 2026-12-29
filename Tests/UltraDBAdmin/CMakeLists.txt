@@ -3,6 +3,7 @@
 # formatting, the Browse pager, the SQL runner - without a window. Compiles
 # the engine sources directly, as Tests/UltraFIBU does, so it runs where the
 # UI library cannot be built. Enabled by ULTRACANVAS_BUILD_ULTRADBADMIN_TESTS.
+# Version: 0.8.0 - the DuckDB suite (UltraDBAdminDuckdbTests)
 # Version: 0.7.0 - UltraLocalisation: the engine's messages go through Tr
 # Version: 0.6.0 - the relay's sign-in in UltraDBAdminRelayTests
 # Version: 0.5.0 - the relay program (its listener, UltraNet's WebSocket, the engine through it)

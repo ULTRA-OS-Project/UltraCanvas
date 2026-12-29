@@ -2587,7 +2587,8 @@ jobs:
 
       # Finding and loading a library, locking a file and ending with a
       # database open are each system's own affair, so the DuckDB tests run on
-      # these two as well (Linux has them in its full pass).
+      # these two as well (Linux has them in its full pass); UltraDBAdmin's
+      # among them, whose sessions share one file.
       - name: Run the DuckDB tests (macOS/Windows)
         if: runner.os != 'Linux'
         working-directory: build
@@ -2596,7 +2597,7 @@ jobs:
         run: |
           set -eu
           ./UltraDatabaseTests duckdb
-          ctest --output-on-failure --no-tests=error -R "^UltraDatabaseDuckdbExit(Handler|Beginning)?$"
+          ctest --output-on-failure --no-tests=error -R "^(UltraDatabaseDuckdbExit(Handler|Beginning)?|UltraDBAdminDuckdb)$"
 
       # Trusting a device's self-signed certificate on first use rests on
       # libcurl pinning a public key and handing back the server's
@@ -2944,6 +2945,7 @@ jobs:
           ./UltraDatabaseDuckdbExit
           ./UltraDatabaseDuckdbExit handler
           ./UltraDatabaseDuckdbExit beginning
+          (cd bin && ./UltraDBAdminDuckdbTests) 2>&1 | tee ultradbadmin-duckdb-oldest.log
 
       # The MySQL / MariaDB driver's tests ran above against the runner's
       # MySQL 8; the driver's MariaDB-only paths (sequences, RETURNING, the

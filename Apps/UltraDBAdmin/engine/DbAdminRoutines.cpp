@@ -201,7 +201,14 @@ UltraDbResult ListDuckdbRoutines(const std::string& connection, const std::strin
         std::vector<DuckdbMacro> overloads;
         for (; i < macros.size() && macros[i].name == routine.name; ++i) {
             std::string parameters;
-            for (const auto& parameter : macros[i].parameters) parameters += (parameters.empty() ? "" : ", ") + parameter;
+            for (std::string parameter : macros[i].parameters) {
+                // For the reader: a plain name without its quotes.
+                const size_t end = parameter.find('"', 1);
+                if (end != std::string::npos && end > 1 && parameter.compare(end, 2, "\"\"") != 0 &&
+                    parameter.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_", 1) == end)
+                    parameter = parameter.substr(1, end - 1) + parameter.substr(end + 1);
+                parameters += (parameters.empty() ? "" : ", ") + parameter;
+            }
             routine.arguments += (overloads.empty() ? "" : "; ") + parameters;
             overloads.push_back(macros[i]);
         }

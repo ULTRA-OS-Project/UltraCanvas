@@ -262,7 +262,7 @@ bool DbAdminWindow::Initialize(const std::string& dataDirectory) {
         });
     }
     if (!storeNote_.empty()) SetStatus(storeNote_, true);
-    else if (store_.All().empty()) SetStatus(Tr("No connections yet - Add connection names a SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server."));
+    else if (store_.All().empty()) SetStatus(Tr("No connections yet - Add connection names a SQLite or DuckDB file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server."));
     else SetStatus(TrN("{n} connection. Expand it to see its tables.", "{n} connections. Expand one to see its tables.",
                        static_cast<long long>(store_.All().size())));
     return true;
@@ -320,7 +320,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildToolbar() {
     bar->AddChild(MakeBarDivider("dbaTitleDivider"));
 
     auto add = MakeActionButton("dbaAdd", Tr("Add connection"), "add",
-                                Tr("A SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server"),
+                                Tr("A SQLite or DuckDB file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server"),
                                 ButtonRole::Primary);
     add->SetOnClick([this]() { AddConnection(); });
     bar->AddChild(add);
@@ -1451,8 +1451,9 @@ void DbAdminWindow::OpenObject(const NodeRef& ref) {
         auto rows = std::make_shared<UltraDbResultSet>();
         RunOnSession(
             connection,
-            [connection, schema, name, rows]() {
+            [connection, schema, name, rows, engine = EngineOf(*spec)]() {
                 rows->Clear();
+                if (engine == SqlEngine::DuckDb) return ReadDuckdbSequence(connection, schema, name, *rows);
                 std::string target;
                 UltraDbResult result = UltraDb_QuoteQualifiedName(connection, schema, name, target);
                 if (result) result = UltraDb_Query(connection, "SELECT * FROM " + target, {}, *rows);
@@ -3398,6 +3399,8 @@ void DbAdminWindow::ApplyOutcome(const std::string& connectionId, const RunOutco
     sqlInfo_->SetText(info);
     sqlInfo_->SetTooltip(outcome.result.message);
     MessageInk(sqlInfo_, bad);
+    if (bad && spec && spec->IsDuckdb() && !spec->duckdbFiles && RefusedOtherFiles(outcome.result.message))
+        SetStatus(OtherFilesHint(), true);
 }
 
 void DbAdminWindow::ShowStatementRows(int row) {

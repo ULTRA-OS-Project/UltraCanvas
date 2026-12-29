@@ -64,10 +64,20 @@ bool DuckdbIndexOn(const std::string& sql, const std::string& newIndex, const st
 // Said wherever a change drops the indexes and makes them again.
 std::string RemadeIndexesText();
 
+// Whether DuckDB refused a statement because the connection keeps SQL from
+// other files (read_csv, COPY, ATTACH, an extension); then what allows it.
+bool RefusedOtherFiles(const std::string& message);
+std::string OtherFilesHint();
+
 struct DuckdbSequence {
     std::string name;
     std::string options;    // " INCREMENT BY 1 ... START 8 NO CYCLE": going on from where it is
 };
+// One sequence's state, a row - as SELECT * FROM a PostgreSQL sequence is, which
+// DuckDB refuses.
+UltraDbResult ReadDuckdbSequence(const std::string& connection, const std::string& schema, const std::string& name,
+                                 UltraDbResultSet& out);
+
 UltraDbResult ListDuckdbSequences(const std::string& connection, const std::string& schema,
                                   std::vector<DuckdbSequence>& out);
 

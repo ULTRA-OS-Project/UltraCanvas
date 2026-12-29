@@ -919,10 +919,14 @@ void DbAdminWindow::DumpSchema(const NodeRef& ref) {
                    (engine == SqlEngine::Sqlite ? "PRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n" : "BEGIN;\n") +
                    (chosen.dropFirst ? "DROP ... IF EXISTS ...;   -- " + Tr("every view and table first") + "\n"
                                      : std::string()) +
+                   (chosen.structure && engine == SqlEngine::DuckDb ? "CREATE TYPE / SEQUENCE ...;\n" : "") +
                    (chosen.structure ? "CREATE TABLE ...;          -- " + Tr("each table, then its rows") + "\n"
                                      : std::string()) +
                    (chosen.data ? "INSERT INTO ... VALUES (...);\n" : "") +
-                   (chosen.structure ? "CREATE INDEX / TRIGGER / VIEW ...;\n" : "") + "COMMIT;\n";
+                   (!chosen.structure                ? ""
+                    : engine == SqlEngine::DuckDb ? "CREATE INDEX / MACRO / VIEW / TRIGGER ...;\n"
+                                                  : "CREATE INDEX / TRIGGER / VIEW ...;\n") +
+                   "COMMIT;\n";
             return true;
         },
         [this, options, id, schema, base, engine](const OperationChoice& choice) -> std::string {

@@ -99,6 +99,18 @@ std::string RemadeIndexesText() {
               "or, should the change fail, as they were.");
 }
 
+bool RefusedOtherFiles(const std::string& message) {
+    // "file system operations are disabled by configuration", "Loading
+    // external extensions is disabled through configuration": 1.4 to 2.0.
+    return message.find("Permission Error") != std::string::npos && message.find(" disabled ") != std::string::npos &&
+           message.find(" configuration") != std::string::npos;
+}
+
+std::string OtherFilesHint() {
+    return TrF("This connection keeps SQL from other files. Edit connection lets it: “{0}”.",
+               Tr("SQL may read and write other files (CSV, Parquet)"));
+}
+
 bool WithForeignKeys(const std::string& sql, const std::string& schema,
                      const std::vector<UltraDbForeignKeySchema>& foreignKeys, std::string& out, std::string& error) {
     std::vector<SqlToken> tokens;
@@ -238,6 +250,20 @@ UltraDbResult ReadDuckdbTableSource(const std::string& connection, const std::st
 }
 
 // ===== Sequences and macros =====
+
+UltraDbResult ReadDuckdbSequence(const std::string& connection, const std::string& schema, const std::string& name,
+                                 UltraDbResultSet& out) {
+    out.Clear();
+    UltraDbResult result = UltraDb_Query(connection,
+                                         "SELECT last_value, start_value, min_value, max_value, increment_by, cycle"
+                                         " FROM duckdb_sequences()"
+                                         " WHERE database_name = current_database() AND schema_name = ?"
+                                         " AND sequence_name = ?",
+                                         {UltraDbValue(SchemaOf(schema)), UltraDbValue(name)}, out);
+    if (result && out.Empty())
+        return UltraDbResult::Error(UltraDbResultCode::NotFound, TrF("Could not read: {0}", SchemaOf(schema) + "." + name));
+    return result;
+}
 
 UltraDbResult ListDuckdbSequences(const std::string& connection, const std::string& schema,
                                   std::vector<DuckdbSequence>& out) {

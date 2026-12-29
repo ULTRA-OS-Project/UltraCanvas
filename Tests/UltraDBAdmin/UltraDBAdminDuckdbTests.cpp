@@ -541,7 +541,7 @@ void TestRoutines(const std::string& c) {
     const RoutineInfo *twice = find("twice"), *several = find("several"), *rows = find("some_rows"), *nothing = find("nothing");
     Check(twice && several && rows && nothing, "each once");
     if (!twice || !several || !rows || !nothing) return;
-    Check(twice->arguments == "\"a\", \"b\"", "with its parameters: " + twice->arguments);
+    Check(twice->arguments == "a, b", "with its parameters: " + twice->arguments);
     Check(Has(several->arguments, ";"), "two lists of them: " + several->arguments);
     std::string message;
     for (const RoutineInfo* routine : {twice, several, rows, nothing}) {
@@ -665,6 +665,11 @@ void TestDump(const TempDir& dir) {
         Check(after == before, "and nothing has changed");
         if (after != before) std::printf("--- before\n%.6000s\n--- after\n%.6000s\n", before.c_str(), after.c_str());
         Check(Count(to, "SELECT nextval('\"My Schema\".z_seq')") >= 5, "the sequence goes on");
+        UltraDbResultSet state;
+        const UltraDbResult shown = ReadDuckdbSequence(to, "My Schema", "z_seq", state);
+        Check(shown.success && state.Size() == 1 && state.Row(0)["start_value"].AsInt64() == 5 &&
+                  state.Row(0)["last_value"].AsInt64() >= 5, "its state, a row: " + shown.message);
+        Check(!ReadDuckdbSequence(to, "main", "z_seq", state).success, "and none of another schema's");
         if (!loaded) UltraDb_Exec(to, "ROLLBACK", {});
     }
     UltraDb_CloseConnection("dbadmin-duck-back");
@@ -795,7 +800,10 @@ void TestStore(const TempDir& dir) {
     { std::ofstream out(UltraCanvas::PathFromUtf8(csv)); out << "a\n1\n2\n"; }
     const std::string readCsv = "SELECT count(*) FROM read_csv('" + csv + "')";
     UltraDbResultSet rows;
-    Check(!UltraDb_Query(RegisteredName(spec), readCsv, {}, rows).success, "SQL reads no other file");
+    UltraDbResult refused = UltraDb_Query(RegisteredName(spec), readCsv, {}, rows);
+    Check(!refused.success && RefusedOtherFiles(refused.message), "SQL reads no other file: " + refused.message);
+    refused = UltraDb_Query(RegisteredName(spec), "SELECT nothing FROM t", {}, rows);
+    Check(!refused.success && !RefusedOtherFiles(refused.message), "another failure is another: " + refused.message);
     spec.duckdbFiles = true;
     Check(store.Register(spec).success && Count(RegisteredName(spec), readCsv) == 2 && Count(ConsoleName(spec), readCsv) == 2,
           "unless the connection lets it");

@@ -114,7 +114,7 @@
   "A sequence: its current state.": "A sequence: its current state.",
   "A snippet needs a name.": "A snippet needs a name.",
   "a SQL Server login; empty for Windows / Kerberos sign-in": "a SQL Server login; empty for Windows / Kerberos sign-in",
-  "A SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server": "A SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server",
+  "A SQLite or DuckDB file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server": "A SQLite or DuckDB file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server",
   "A table needs at least one column.": "A table needs at least one column.",
   "A table picked in the tree opens here in a tab of its own.": "A table picked in the tree opens here in a tab of its own.",
   "A trigger or a default that calls it makes the server refuse: CASCADE is never written here.": "A trigger or a default that calls it makes the server refuse: CASCADE is never written here.",
@@ -568,7 +568,7 @@
   "NEW {0}": "NEW {0}",
   "No column named {0}.": "No column named {0}.",
   "No column {0} to index.": "No column {0} to index.",
-  "No connections yet - Add connection names a SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server.": "No connections yet - Add connection names a SQLite file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server.",
+  "No connections yet - Add connection names a SQLite or DuckDB file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server.": "No connections yet - Add connection names a SQLite or DuckDB file, or a PostgreSQL, MySQL / MariaDB, SQL Server or MongoDB server.",
   "No data folder: connections are kept until the app closes.": "No data folder: connections are kept until the app closes.",
   "No document had that _id any more: it was deleted meanwhile.": "No document had that _id any more: it was deleted meanwhile.",
   "No document has that _id any more: it was deleted meanwhile. Nothing was written.": "No document has that _id any more: it was deleted meanwhile. Nothing was written.",
@@ -1004,6 +1004,7 @@
   "These statements make {0} on {1} hold what the compared table holds, as one transaction (InnoDB tables; others keep what ran before a failure).": "These statements make {0} on {1} hold what the compared table holds, as one transaction (InnoDB tables; others keep what ran before a failure).",
   "These statements make {0} on {1} hold what the compared table holds, as one transaction.": "These statements make {0} on {1} hold what the compared table holds, as one transaction.",
   "This column is to be dropped; Drop column again keeps it.": "This column is to be dropped; Drop column again keeps it.",
+  "This connection keeps SQL from other files. Edit connection lets it: “{0}”.": "This connection keeps SQL from other files. Edit connection lets it: “{0}”.",
   "This deletes {n} row.": {
     "one": "This deletes {n} row.",
     "other": "This deletes {n} rows."
