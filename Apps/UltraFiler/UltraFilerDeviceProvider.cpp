@@ -2,8 +2,9 @@
 // See UltraFilerDeviceProvider.h. UltraCloud's provider calls mapped onto
 // UltraCanvasPortableDevices: the account's serverUrl names the device, the
 // provider path is the path on it.
+// Version: 1.0.1 - the drive's kind and its refusals go through Tr (UltraLocalisation)
 // Version: 1.0.0
-// Last Modified: 2026-11-01
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraFilerDeviceProvider.h"
@@ -18,6 +19,7 @@
 
 #ifdef ULTRAFILER_HAS_ULTRACLOUD
 #include <UltraCloud/UltraCloudProvider.h>
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetCore.h"   // the worker thread's abort check
 #endif
 
@@ -87,7 +89,7 @@ PortableDeviceProgress AbortCheck() {
 class PortableDeviceProvider final : public UltraCloud::ICloudProvider {
 public:
     std::string Id() const override { return PortableDeviceProviderId(); }
-    std::string DisplayName() const override { return "Phone or camera"; }
+    std::string DisplayName() const override { return Tr("Phone or camera"); }
 
     UltraCloud::ProviderCapabilities Capabilities() const override {
         UltraCloud::ProviderCapabilities caps;
@@ -103,7 +105,7 @@ public:
     Result Verify(const Account& account, const Credentials&) override {
         for (const PortableDeviceInfo& d : UltraCanvasPortableDevices::List())
             if (d.id == account.serverUrl) return Result::Ok();
-        return Result::Error(ResultCode::NotFound, "the device is not connected");
+        return Result::Error(ResultCode::NotFound, Tr("the device is not connected"));
     }
 
     Result List(const Account& account, const Credentials&,
@@ -167,7 +169,7 @@ public:
 
     Result CreateShareLink(const Account&, const Credentials&, const std::string&,
                            const UltraCloud::ShareLinkOptions&, UltraCloud::ShareLink&) override {
-        return Result::Error(ResultCode::Unsupported, "a phone or camera cannot share a link");
+        return Result::Error(ResultCode::Unsupported, Tr("a phone or camera cannot share a link"));
     }
 };
 

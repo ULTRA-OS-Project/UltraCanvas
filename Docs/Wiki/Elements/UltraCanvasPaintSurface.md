@@ -76,8 +76,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetPanMode` | `void SetPanMode(bool enabled)` | Space-bar / middle-button panning is built in; a tool that wants the drag itself (the Pan tool) can turn it on permanently. |
 | `SetToolCursor` | `void SetToolCursor(UCMouseCursor cursor)` |  |
 | `SetLoupeMode` | `void SetLoupeMode(bool on)` | A second surface on the same document that shows the pixels around a point magnified - a bitmap editor's magnifying glass beside the editing view. In loupe mode the host alone sets the view (SetLoupeView) and nothing else moves it: the view is never clamped or fitted, the pointer, wheel and keyboard are ignored and … |
-| `SetLoupeView` | `void SetLoupeView(double zoom, double imageX, double imageY)` | The zoom and the image point shown at the centre of the element. |
-| `SetLoupeCrosshair` | `void SetLoupeCrosshair(bool show, double gap = 8.0)` | Two diagonals from the corners to the centre, translucent, that stop `gap` pixels short of it so the pixel under the pointer stays clear. On by default in loupe mode; never drawn outside it. |
+| `SetLoupeView` | `void SetLoupeView(double zoom, double imageX, double imageY)` | The zoom and the image point shown at the centre of the element. The middle of a pixel (floor(x) + 0.5) puts that whole pixel there. |
+| `SetLoupeCrosshair` | `void SetLoupeCrosshair(bool show, double gap = 0.0)` | Two translucent diagonals from the element's corners to the corners of the image pixel at its centre, which they never cover; `gap` view pixels short of it, if given. On by default in loupe mode; never drawn outside it. |
 
 ## Queries
 

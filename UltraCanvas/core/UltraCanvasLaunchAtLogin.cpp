@@ -2,10 +2,12 @@
 // The platform-independent half of UltraCanvasLaunchAtLogin: the id check,
 // and the fallback for platforms with no startup list (Android, iOS,
 // WebAssembly). The backends are OS/<Platform>/UltraCanvas*LaunchAtLogin.*.
+// Version: 1.1.0 - programs without a window; LaunchAtLoginArguments
 // Version: 1.0.0
-// Last Modified: 2026-11-26
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasLaunchAtLogin.h"
+#include "UltraCanvasUtils.h"          // RunsInMacAppSandbox
 #include "UltraLocalisation/UltraLocalisation.h"
 
 namespace UltraCanvas {
@@ -30,6 +32,12 @@ bool LaunchAtLoginAvailable() {
     return LaunchAtLoginBackend::Available();
 }
 
+bool LaunchAtLoginAvailable(const LaunchAtLoginEntry& entry) {
+    // The sandbox's login item is the application itself, and nothing else
+    // and without arguments.
+    return LaunchAtLoginBackend::Available() && !(entry.background && RunsInMacAppSandbox());
+}
+
 bool IsLaunchAtLoginEnabled(const std::string& id) {
     if (!ValidId(id) || !LaunchAtLoginBackend::Available()) return false;
     return LaunchAtLoginBackend::IsEnabled(id);
@@ -41,7 +49,7 @@ bool SetLaunchAtLogin(const LaunchAtLoginEntry& entry, bool enabled, std::string
         error = TrF("The startup list could not be changed: {0}", "\"" + entry.id + "\"");
         return false;
     }
-    if (!LaunchAtLoginBackend::Available()) {
+    if (!LaunchAtLoginAvailable(entry)) {
         error = Tr("This computer cannot start programs when you sign in.");
         return false;
     }
@@ -53,6 +61,11 @@ std::string LaunchAtLoginCommand(const LaunchAtLoginEntry& entry) {
     return LaunchAtLoginBackend::Command(entry);
 }
 
+std::vector<std::string> LaunchAtLoginArguments(const LaunchAtLoginEntry& entry) {
+    if (!LaunchAtLoginAvailable(entry)) return {};
+    return LaunchAtLoginBackend::Arguments(entry);
+}
+
 #ifndef ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN
 namespace LaunchAtLoginBackend {
     bool Available() { return false; }
@@ -62,6 +75,7 @@ namespace LaunchAtLoginBackend {
         return false;
     }
     std::string Command(const LaunchAtLoginEntry&) { return {}; }
+    std::vector<std::string> Arguments(const LaunchAtLoginEntry&) { return {}; }
 } // namespace LaunchAtLoginBackend
 #endif
 

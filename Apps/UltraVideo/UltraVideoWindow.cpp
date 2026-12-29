@@ -1,5 +1,6 @@
 // Apps/UltraVideo/UltraVideoWindow.cpp
 // The editor window (UltraVideoWindow.h).
+// Version: 0.16.1 - the zoom slider is reached by Tab; dragging it leaves the keys with the timeline
 // Version: 0.16.0 - the eye opens the Theme choice - System, Light or Dark for UltraVideo alone
 //                  (the application's own look, kept across starts) - where it only flipped light and dark
 // Version: 0.7.0 - the theme under the Own policy: the provider picks the palette (the project's look or the desktop's) and takes the host's fonts; ApplyOwnLooks after the theme
@@ -22,7 +23,7 @@
 // Version: 0.6.0 - OpenFiles: files handed over by a second start
 // Version: 0.5.0 - Import, the overlay and a sound on A2 offer FileLoader's types the engine reads
 // Version: 0.4.0
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #include "UltraVideoWindow.h"
 #include "UltraVideoFormats.h"
@@ -688,6 +689,7 @@ std::shared_ptr<UltraCanvasToolbar> UltraVideoWindow::BuildTimelineToolbar() {
     zoom_->SetRange(0.0f, 1.0f);
     zoom_->SetValue(static_cast<float>(ZoomToSlider(document_.view.pixelsPerSecond)));
     zoom_->SetValueDisplay(SliderValueDisplay::NoDisplay);
+    zoom_->SetFocusOnClick(false);         // the arrow keys go on stepping the playhead
     zoom_->onValueChanged = [this](float v) { if (timeline_) timeline_->SetPixelsPerSecond(SliderToZoom(v)); };
     zoom_->layoutItem.SetFlexShrink(0);
     SliderVisualStyle zoomStyle = zoom_->GetStyle();

@@ -1,14 +1,18 @@
 // UltraCloud/core/UltraCloudOAuth.cpp
+// Version: 0.7.2 - a failure's reason in the person's language too (Result::localMessage)
+// Version: 0.7.1 - a token that cannot be renewed because the service is not reached is no
+//                  refused sign-in
 // Version: 0.7.0 - the ULTRA OS account's own client is built in
 // Version: 0.6.0 - a provider without a client of its own signs in through the
 //                  sign-in service
 // Version: 0.5.0 - the browser sign-in says its steps in the thread's log,
 //                  and can be called off (SetThreadSignInCancel)
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudOAuth.h>
 #include <UltraCloud/UltraCloudLog.h>
 #include <UltraCloud/UltraCloudUltraOs.h>
+#include "core/UltraCloudInternal.h"   // Tr, TrBoth, Failed
 
 #include <ctime>
 
@@ -121,6 +125,33 @@ void OAuthProviderBase::ApplyToken(const UltraNetOAuth2Token& token, Credentials
     credentials.password.clear();
 }
 
+namespace {
+
+// Why a sign-in or a renewal brought no token. The service's own words stay
+// as they came ("invalid_grant - ..."): only what the network says has a
+// translation, and it is not the one for a password that was refused.
+LocalisedText WhyNoToken(const UltraNetResult& r) {
+    if (r.message.empty()) return TrBoth("no token");
+    switch (r.code) {
+        case UltraNetResultCode::HostNotFound:
+        case UltraNetResultCode::ConnectionRefused:
+        case UltraNetResultCode::ConnectionReset:
+        case UltraNetResultCode::ConnectionTimeout:
+        case UltraNetResultCode::SendFailed:
+        case UltraNetResultCode::ReceiveFailed:
+        case UltraNetResultCode::TlsHandshakeFailed:
+        case UltraNetResultCode::TlsCertificateInvalid:
+        case UltraNetResultCode::TlsCertificateExpired:
+            return UltraNet_ResultText(r);
+        case UltraNetResultCode::Timeout:
+            return LocalisedText(r.message, Tr("no answer came in time"));
+        default:
+            return r.message;
+    }
+}
+
+} // namespace
+
 Result OAuthProviderBase::SignIn(const Account& account,
                                  const std::function<void(const std::string& url)>& openUrl,
                                  Credentials& out) {
@@ -129,9 +160,13 @@ Result OAuthProviderBase::SignIn(const Account& account,
     const OAuthApp app = GetOAuthApp(Id());
     if (!viaService && !app.IsConfigured())
         return Result::Error(ResultCode::Unsupported,
-                             "the sign-in service is off and no OAuth client id is configured for "
-                             + DisplayName() + " (set ULTRACLOUD_OAUTH_SERVICE_URL, or ULTRACLOUD_"
-                             + Id() + "_CLIENT_ID or call SetOAuthApp)");
+                             TrBoth("the sign-in service is off and no OAuth client id is "
+                                    "configured for {0}",
+                                    LocalisedText(DisplayName() +
+                                                          " (set ULTRACLOUD_OAUTH_SERVICE_URL, or "
+                                                          "ULTRACLOUD_" + Id() +
+                                                          "_CLIENT_ID or call SetOAuthApp)",
+                                                  DisplayName())));
     // The sign-in page's address goes to the log without its query, which
     // carries the request's one-time state and code challenge.
     auto logOpen = [&openUrl](const std::string& url) {
@@ -155,12 +190,12 @@ Result OAuthProviderBase::SignIn(const Account& account,
     }
     if (SignInCancelled()) {
         LogToThread(LogKind::Step, "The sign-in was cancelled");
-        return Result::Error(ResultCode::Cancelled, "sign-in cancelled");
+        return Result::Error(ResultCode::Cancelled, TrBoth("sign-in cancelled"));
     }
     if (!r || !token.IsValid()) {
-        const std::string why = r.message.empty() ? "no token" : r.message;
-        LogToThread(LogKind::Step, "The browser sign-in did not complete: " + why);
-        return Result::Error(ResultCode::AuthFailed, "sign-in failed: " + why);
+        const LocalisedText why = WhyNoToken(r);
+        LogToThread(LogKind::Step, "The browser sign-in did not complete: " + why.english);
+        return Result::Error(ResultCode::AuthFailed, TrBoth("sign-in failed: {0}", why));
     }
     LogToThread(LogKind::Step, "Signed in - " + DisplayName() + " gave an access token" +
                                (token.refreshToken.empty() ? std::string(" (no refresh token)")
@@ -169,10 +204,38 @@ Result OAuthProviderBase::SignIn(const Account& account,
     return Result::Ok();
 }
 
+namespace {
+
+// A computer without a network, or a service that is down, has not refused the
+// sign-in: the same call works later, and nobody has to sign in again.
+ResultCode WhyNotRenewed(const UltraNetResult& r) {
+    if (r.httpStatus == 429) return ResultCode::RateLimited;
+    if (r.httpStatus >= 500) return ResultCode::Server;
+    if (r.httpStatus > 0 || r.success) return ResultCode::AuthFailed;
+    switch (r.code) {
+        case UltraNetResultCode::HostNotFound:
+        case UltraNetResultCode::ConnectionRefused:
+        case UltraNetResultCode::ConnectionReset:
+        case UltraNetResultCode::ConnectionTimeout:
+        case UltraNetResultCode::SendFailed:
+        case UltraNetResultCode::ReceiveFailed:
+        case UltraNetResultCode::TlsHandshakeFailed:
+        case UltraNetResultCode::Timeout:
+            return ResultCode::Network;
+        case UltraNetResultCode::Cancelled:
+            return ResultCode::Cancelled;
+        default:
+            return ResultCode::AuthFailed;
+    }
+}
+
+} // namespace
+
 Result OAuthProviderBase::RefreshCredentials(const Account& account, Credentials& credentials) {
     (void)account;
     if (credentials.refreshToken.empty())
-        return Result::Error(ResultCode::AuthFailed, "the sign-in has expired; sign in again");
+        return Result::Error(ResultCode::AuthFailed,
+                             TrBoth("the sign-in has expired; sign in again"));
     UltraNetOAuth2Token token;
     UltraNetResult r;
     if (UsesSignInService(Id())) {
@@ -181,13 +244,13 @@ Result OAuthProviderBase::RefreshCredentials(const Account& account, Credentials
         const OAuthApp app = GetOAuthApp(Id());
         if (!app.IsConfigured())
             return Result::Error(ResultCode::Unsupported,
-                                 "the sign-in service is off and no OAuth client id is configured for "
-                                 + DisplayName());
+                                 TrBoth("the sign-in service is off and no OAuth client id is "
+                                        "configured for {0}", DisplayName()));
         r = hooks_.refresh(OAuthConfig(app), credentials.refreshToken, token);
     }
     if (!r || !token.IsValid())
-        return Result::Error(ResultCode::AuthFailed,
-                             "token refresh failed: " + (r.message.empty() ? "no token" : r.message));
+        return Result::Error(WhyNotRenewed(r), TrBoth("token refresh failed: {0}", WhyNoToken(r)),
+                             r.httpStatus);
     ApplyToken(token, credentials);
     return Result::Ok();
 }

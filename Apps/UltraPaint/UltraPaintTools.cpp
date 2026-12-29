@@ -4,6 +4,7 @@
 // airbrush, eraser, clone, smudge, dodge, burn), fill, gradient, the lines
 // (line, polyline, arrow, curve), shapes (rectangle, ellipse), text, zoom
 // and pan.
+// Version: 1.3.4 - a slider of the options is reached by Tab; dragging it leaves the keys with the canvas
 // Version: 1.3.3 - a hint under the controls keeps its quiet grey when the look changes (the theme's faint ink under a dark look)
 // Version: 1.3.2 - every text a person reads goes through Tr / TrF: tool names and hints,
 //                  option labels and their items, status messages and undo labels
@@ -16,7 +17,7 @@
 // Version: 1.1.1 - AddCaption: the hints under a tool's options are quiet grey, not bold
 // Version: 1.1.0 - Polyline, Arrow and Curve
 // Version: 1.0.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraPaintTools.h"
@@ -100,6 +101,7 @@ void AddSliderRow(UltraCanvasContainer& panel, const std::string& id, const std:
     slider->SetStep(step);
     slider->SetValue(value);
     slider->SetValueDisplay(SliderValueDisplay::NoDisplay);
+    slider->SetFocusOnClick(false);   // the canvas keeps the keys: [ and ], Return, Space + drag
     slider->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(slider);
     auto val = CreateLabel(id + "-value", 0, 0, 40, kRowH, FormatValue(value, integer));

@@ -1,3 +1,47 @@
+#### 2026-12-29 *0.4.61*
+- **The Earth card keeps its pictures and looks back at them.** Every picture
+  the card shows is kept on the computer, and under the picture is a slider over
+  the past ones and a play button that shows them as a film. *Pictures ▸ Past
+  pictures* chooses how far back: the last day, the last week (the default) or
+  the last month. The pictures are collected all the time the desktop runs, also
+  while the board is hidden, and the newest one from before is there at once
+  when the desktop starts.
+- **The past pictures as a movie file.** The film button beside the slider
+  writes the chosen time as a WebM - or MP4, MKV, MOV or AVI, by the name given in the
+  dialog - with a line under each picture that says when it was taken and by whom.
+  It is written in the background, with its progress on the card.
+- A satellite's pictures are kept for a week, and one in three hours for a month
+  (`EarthArchive`); that is about 80 MB for a view fetched every half hour.
+- On the first board the Earth card is a little taller, for the slider.
+
+#### 2026-12-28 *0.4.60*
+- **A window for the clock's settings.** A right click on the toolbar's clock
+  opens it instead of a menu of five types: a large live preview, eleven designs
+  as small clocks that run, the seconds on or off, 24 or 12 hours or as the
+  regional format has it, the **name of the day** (*Mo* or *Monday*) and the
+  date in three ways. Changes show on the bar at once; the clock panel has a
+  button to it, and its face takes the bar's design. The type chosen before is
+  taken over.
+- **The dials on every bar.** On a toolbar along the top or the bottom, in the
+  dock layout's strip and in the panel the clock can be a dial too, with the day
+  and the date beside it; before, it was figures there.
+- **The clock card on the widget board** has the new designs and can hide its
+  seconds.
+- **The wallpaper can be one of ULTRA OS's by its name** (`"wallpaper":
+  "ULTRA OS H"`), so the choice still holds after an update moved the files.
+  UOS-Settings offers the three as pictures.
+- *Info bar icons...*, *Battery warnings...* and the Apps window's settings
+  button open the new pages of UOS-Settings.
+- **Sticker board: a category's header is its name alone.** The number of its
+  entries in brackets after the name - *Docs (1)* - is gone, in every design and
+  on the buttons of the dialog that asks for a category when something is
+  pasted.
+- **UltraToDo opens as a board.** Its button on the organiser shows the tasks
+  over the whole space between the bars, as the Sticker board and the widgets,
+  and hides them again; one board shows at a time, and the board follows when
+  the bars move. On a second monitor it opens on the monitor whose button was
+  clicked. It keeps off the taskbar and Alt+Tab, as the other boards do.
+
 #### 2026-12-27 *0.4.59*
 - **News feeds of every country.** *Add widget ▸ News*, the plus and the pencil on
   a news card now open a list of over 850 news feeds instead of an empty address

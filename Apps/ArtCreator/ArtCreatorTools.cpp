@@ -3,6 +3,7 @@
 // line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, crop, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
+// Version: 1.14.1 - a slider of the options is reached by Tab; dragging it leaves the keys with the canvas
 // Version: 1.14.0 - the Selector's arrange, align and distribute buttons are the menus' commands
 // Version: 1.13.0 - the line width field is a list of widths (0 to 36 pt) and a field to type any other in,
 //                  applied as it is typed; with the drawing tools it changes the selected shapes too;
@@ -54,7 +55,7 @@
 // Version: 1.2.2 - the arrow keys nudge by one icon pixel in icon mode
 // Version: 1.2.1 - the Shape Editor button reads "Line / curve", not "Line ⇄ curve"
 // Version: 1.2.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorTools.h"
@@ -281,6 +282,7 @@ void AddSliderRow(UltraCanvasContainer& panel, const std::string& id, const std:
     slider->SetStep(step);
     slider->SetValue(value);
     slider->SetValueDisplay(SliderValueDisplay::NoDisplay);
+    slider->SetFocusOnClick(false);   // the canvas keeps the keys: the arrows nudge, Space pans
     if (inBar) slider->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     else slider->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     row->AddChild(slider);

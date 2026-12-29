@@ -4,9 +4,11 @@
 // table (GetSystemFirmwareTable), the processor topology API, storage IOCTLs,
 // IP Helper, WLAN, SetupAPI and the Bluetooth API. Anything a header may be too
 // old to declare is guarded with __has_include and degrades to a warning.
-// Version: 0.6.0 - the notes on what is missing say which value it is (HardwareWarning)
-// Version: 0.5.0 - the memory modules, slots and chassis are found again (ParseSmbiosTable); the memory
+// Version: 0.7.0 - the notes on what is missing say which value it is (HardwareWarning)
+// Version: 0.6.0 - the memory modules, slots and chassis are found again (ParseSmbiosTable); the memory
 //                  installed (GetPhysicallyInstalledSystemMemory); QueryProcessMemory
+// Version: 0.5.1 - the chassis types "All in one" and "Hand held", which were left empty
+// Version: 0.5.0 - the product family (SystemFamily)
 // Version: 0.4.0 - ReadNetworkTraffic: every adapter's totals, and which of them are hardware
 // Version: 0.3.1 - Network: the bytes each adapter received and sent (they were always 0), read
 //                  again by RefreshSensors with its link
@@ -19,7 +21,7 @@
 //                  case aside (none was found, every adapter read as not joined); joined
 //                  from the enumeration's state when the details are refused
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 // The storage temperature IOCTL and the processor-group topology API are gated
@@ -212,6 +214,8 @@ std::string SmbiosChassisType(uint8_t code) {
         case 0x08: return "Portable";
         case 0x09: return "Laptop";
         case 0x0A: return "Notebook";
+        case 0x0B: return "Hand held";
+        case 0x0D: return "All in one";
         case 0x0E: return "Sub notebook";
         case 0x11: return "Main server chassis";
         case 0x1E: return "Tablet";
@@ -256,6 +260,7 @@ void QuerySystem(SystemInfo& out, std::vector<HardwareWarning>& warnings) {
     const wchar_t* biosKey = L"HARDWARE\\DESCRIPTION\\System\\BIOS";
     out.manufacturer = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"SystemManufacturer");
     out.productName  = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"SystemProductName");
+    out.productFamily = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"SystemFamily");
     out.boardVendor  = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"BaseBoardManufacturer");
     out.boardName    = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"BaseBoardProduct");
     out.biosVendor   = RegReadString(HKEY_LOCAL_MACHINE, biosKey, L"BIOSVendor");

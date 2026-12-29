@@ -524,7 +524,7 @@ it the services and a URL, and it builds the page into a scrolling pane,
 follows links, keeps the history (back / forward with each page's scroll
 position), scrolls to `#fragments`, builds again when its width changes or
 pictures arrive (on a later turn of the UI loop, never inside layout), and
-shows an error page when a page cannot be loaded. `mailto:` and other
+shows an error page, in the user's language, when a page cannot be loaded. `mailto:` and other
 schemes go to `onExternalLink`, and a non-HTML answer to `onNonHtml`.
 A link that asks for another window - `target="_blank"`, a target naming a
 window, or no target under `<base target="_blank">` - goes to
@@ -570,7 +570,9 @@ grid item (a search bar). `disabled`, a disabled `<fieldset>`, `readonly`,
 `maxlength`, `placeholder` and `form="id"` are honoured. Colour and range
 inputs are drawn for display only and not sent.
 
-**File inputs** are a "Choose file…" button and the names chosen. The
+**File inputs** are a "Choose file" button and the names chosen. What a
+control says when the page does not - "Submit", "Reset", "Choose file", "No
+file chosen" - is in the user's language. The
 button asks the host through `BuildOptions::onChooseFiles` (several files
 with `multiple`, the input's `accept` list as written), and stays disabled
 without it. The files are read when the form is sent: in

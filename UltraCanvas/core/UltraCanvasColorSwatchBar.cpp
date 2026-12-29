@@ -1,9 +1,10 @@
 // core/UltraCanvasColorSwatchBar.cpp
 // Platform-independent colour swatch strip implementation.
+// Version: 1.4.1 - the "auto" swatch has the corners of the others
 // Version: 1.4.0 - the "auto" swatch
 // Version: 1.3.0 - onColorHovered; full wrapped lines where they fit
 // Version: 1.2.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasColorSwatchBar.h"
@@ -353,10 +354,18 @@ void UltraCanvasColorSwatchBar::DrawCheckerboard(IRenderContext* ctx,
 // Light on the left, dark on the right: "whichever suits".
 void UltraCanvasColorSwatchBar::DrawAutoSwatch(IRenderContext* ctx,
                                                const Rect2Df& r) const {
+    // Each half is the whole swatch, cut in the middle: so it is as round as
+    // the others are.
     const float half = std::floor(r.width * 0.5f);
-    ctx->DrawFilledRectangle(Rect2Dd(r.x, r.y, half, r.height), style_.autoLight, 0.0f);
-    ctx->DrawFilledRectangle(Rect2Dd(r.x + half, r.y, r.width - half, r.height),
-                             style_.autoDark, 0.0f);
+    const Rect2Dd whole(r.x, r.y, r.width, r.height);
+    ctx->PushState();
+    ctx->ClipRect(Rect2Dd(r.x, r.y, half, r.height));
+    ctx->DrawFilledRectangle(whole, style_.autoLight, 0.0f, Colors::Transparent, style_.cornerRadius);
+    ctx->PopState();
+    ctx->PushState();
+    ctx->ClipRect(Rect2Dd(r.x + half, r.y, r.width - half, r.height));
+    ctx->DrawFilledRectangle(whole, style_.autoDark, 0.0f, Colors::Transparent, style_.cornerRadius);
+    ctx->PopState();
 }
 
 void UltraCanvasColorSwatchBar::Render(IRenderContext* ctx,

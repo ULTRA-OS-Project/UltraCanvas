@@ -1,0 +1,5 @@
+{% if offer %}<div class="col"><div class="part part-publish take-{{ offer.shop }} h-100">
+  <div class="part-head">{% include "take_part/_shop_icon.html" %}<b class="part-title">{{ offer.title }}</b></div>
+  <p>{{ offer.line }}</p>
+  <a class="btn part-btn" href="{{ offer.url }}">{{ offer.button }}</a>
+</div></div>{% endif %}

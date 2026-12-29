@@ -1,7 +1,10 @@
 // core/UltraCanvasVideoPlayer.cpp
 // Non-visual video playback engine; wraps a backend decode session
-// Version: 0.1.4
-// Last Modified: 2026-11-16
+// Version: 0.1.5
+// Last Modified: 2026-12-28
+// V0.1.5: A player destroyed while it plays stops its session first, so a frame
+//   callback that asks the player for its position meanwhile gets an answer
+//   instead of ending the program.
 // V0.1.4: LoadFromFile refuses what is no video file to open - no path, a file
 //   that does not exist, a folder, an empty or unreadable file - with the
 //   reason in GetLastError and onError. The backends accept any path and
@@ -170,7 +173,10 @@ UltraCanvasVideoPlayer::UltraCanvasVideoPlayer(const VideoPlaybackConfig& cfg)
     impl->config = cfg;
 }
 
-UltraCanvasVideoPlayer::~UltraCanvasVideoPlayer() = default;
+// The session goes first, with everything else still in place: until it has
+// stopped, a frame callback on the backend's thread may ask this player for
+// its position or its state.
+UltraCanvasVideoPlayer::~UltraCanvasVideoPlayer() { impl->Reset(); }
 
 bool UltraCanvasVideoPlayer::LoadFromFile(const std::string& filePath) {
     // Settled here, before a backend or a registered codec sees the path:

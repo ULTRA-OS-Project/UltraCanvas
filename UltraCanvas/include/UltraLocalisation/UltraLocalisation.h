@@ -40,6 +40,8 @@
 //
 // Version: 1.6.0 - ContainsText: a list's filter
 // Version: 1.5.0 - CompareText, CompareNatural: the order of names in the person's language
+// Version: 1.4.0 - TrBoth, LocalisedText: a message in English for the log and in the person's
+//                  language for the screen
 // Version: 1.3.0 - TrNC: a plural text with a context
 // Version: 1.2.0 - LocaleFormats from the operating system (Windows, macOS, POSIX, the browser) or CLDR's
 //                  for the language (FormatSource, Language.conf's formats=); FormatInteger, FormatPercent,
@@ -59,6 +61,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace UltraCanvas {
@@ -111,6 +114,44 @@ namespace UltraCanvas {
     template <typename... Args>
     std::string TrF(std::string_view source, const Args&... args) {
         return LocalisationDetail::Substitute(Tr(source), {LocalisationDetail::ArgTextOf(args)...});
+    }
+
+    // A message twice: in English, for what outlives the screen - a log, a
+    // bug report, code and tests that compare it - and in the person's
+    // language, for the screen. What is no text of ours (a file name, a
+    // server's own words) converts as it is and reads the same in both.
+    struct LocalisedText {
+        std::string english;
+        std::string local;
+
+        LocalisedText() = default;
+        LocalisedText(const std::string& text) : english(text), local(text) {}
+        LocalisedText(const char* text) : LocalisedText(std::string(text ? text : "")) {}
+        LocalisedText(std::string englishText, std::string localText)
+                : english(std::move(englishText)), local(std::move(localText)) {}
+    };
+
+    namespace LocalisationDetail {
+        template <typename T>
+        std::string EnglishArg(const T& value) {
+            if constexpr (std::is_same_v<T, LocalisedText>) return value.english;
+            else return ArgTextOf(value);
+        }
+        template <typename T>
+        std::string LocalArg(const T& value) {
+            if constexpr (std::is_same_v<T, LocalisedText>) return value.local;
+            else return ArgTextOf(value);
+        }
+    }
+
+    // TrF, keeping the English beside the translation. An argument may be a
+    // LocalisedText itself, and goes into each in its own language:
+    //   const LocalisedText what = TrBoth("upload {0}", path);
+    //   TrBoth("{0}: cannot write {1}", what, file)
+    template <typename... Args>
+    LocalisedText TrBoth(std::string_view source, const Args&... args) {
+        return LocalisedText(LocalisationDetail::Substitute(source, {LocalisationDetail::EnglishArg(args)...}),
+                             LocalisationDetail::Substitute(Tr(source), {LocalisationDetail::LocalArg(args)...}));
     }
 
     // ===== THE CATALOGUE FILE =====

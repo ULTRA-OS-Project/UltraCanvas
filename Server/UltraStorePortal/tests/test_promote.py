@@ -491,10 +491,19 @@ class OperatorTests(PromoteCase):
         self.post(action="placement", placement=place.pk, floor="0.25", slots="1", state="closed")
         self.assertEqual(self.ads(q="photo"), [])
         self.post(action="placement", placement=place.pk, floor="0.25", slots="1", state="open")
-        # A shop that is not built is not opened from here.
+        # A shop's places are opened here, one by one or together; one no page asks for stays as it is.
         planned = Placement.objects.get(key="market-search")
         self.post(action="placement", placement=planned.pk, floor="0.20", slots="2", state="open")
-        self.assertEqual(Placement.objects.get(pk=planned.pk).state, Placement.PLANNED)
+        planned.refresh_from_db()
+        self.assertEqual((planned.state, planned.floor, planned.slots), (Placement.OPEN, Decimal("0.20"), 2))
+        self.post(action="open_area", area="market")
+        self.assertEqual(set(Placement.objects.filter(area="market").values_list("state", flat=True)), {Placement.OPEN})
+        self.assertEqual(Placement.objects.get(key="market-search").floor, Decimal("0.20"))   # what was set stays set
+        nowhere = Placement.objects.get(key="trade-suppliers")
+        self.post(action="placement", placement=nowhere.pk, floor="0.20", slots="2", state="open")
+        self.post(action="open_area", area="trade")
+        self.assertEqual(Placement.objects.get(pk=nowhere.pk).state, Placement.PLANNED)
+        self.assertEqual(Placement.objects.get(key="trade-home").state, Placement.OPEN)
         self.assertContains(self.client.post("/operator/promote/", {"action": "placement", "placement": place.pk, "floor": "free", "slots": "1"}, follow=True), "A floor is a price")
         # Stopping a campaign needs the reason its publisher reads.
         self.assertContains(self.client.post("/operator/promote/", {"action": "stop", "campaign": campaign.pk}, follow=True), "Say why")
@@ -528,6 +537,9 @@ class ApiTests(PromoteCase):
         self.assertEqual((ad["id"], ad["kind"], ad["label"], ad["payer"]), ("org.acme.editor", "app", "Sponsored", {"id": "acme", "name": "Acme"}))
         self.assertIn("photo", ad["why"][0])
         self.assertEqual(self.decide(placement="store-search", context={"q": "photo"}, seen=[campaign.pk]).json(), {"ads": []})
+        # A short list shows the app already: not again above it.
+        self.assertEqual(self.decide(placement="store-search", context={"q": "photo"}, results=2, skip=["org.acme.editor", 3]).json(), {"ads": []})
+        self.assertEqual(len(self.decide(placement="store-search", context={"q": "photo"}, results=2, skip="org.acme.editor").json()["ads"]), 1)
         self.assertEqual(self.decide(placement="nowhere").json(), {"ads": []})
         self.assertEqual(self.decide().status_code, 400)
         # Asked without saying who asks: a session sent along is refused.

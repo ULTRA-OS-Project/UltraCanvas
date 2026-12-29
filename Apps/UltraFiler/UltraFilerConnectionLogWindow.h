@@ -20,8 +20,8 @@
 //
 // The window keeps a copy of what it shows rather than a pointer into the
 // log, so it never outlives what it reads.
-// Version: 1.0.2
-// Last Modified: 2026-10-09
+// Version: 1.0.3 - SetTabDesign (was SetTabStripStyle)
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -40,7 +40,7 @@
 
 namespace UltraCanvas {
 
-enum class FilerTabStripStyle;   // UltraFilerSettings.h
+enum class TabDesign;   // UltraCanvasTabDesign.h
 
 class UltraFilerConnectionLogWindow : public UltraCanvasWindow {
 public:
@@ -58,7 +58,7 @@ public:
     // Settings > Display > Tab style: the two tabs follow the main window's
     // strip. The owner calls it when the window opens and when the setting
     // changes.
-    void SetTabStripStyle(FilerTabStripStyle style);
+    void SetTabDesign(TabDesign design);
 
     // Clear was pressed: the owner empties the log and calls Update again.
     std::function<void()> onClear;

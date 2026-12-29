@@ -71,23 +71,23 @@ too, in its upgrade request).
 | `POST /v1/login/challenge` | `{user_id}` → `{nonce, expires_in}` |
 | `POST /v1/login` | `{user_id, device, nonce, signature, requests?}` → `{token, expires_at, user_id, device, display_name, requests, devices, device_entries, own_signals, keeps_seconds}` — the device's signature, by its own key (1.11.0); `device_entries`: a group's entry may be signed by a device (1.14.0); `own_signals`: signalling between the ID's own devices is passed on (1.15.0); `keeps_seconds`: how long a message waits here for a device that is away (30 days; 1.15.0) - a device that was away for longer asks the ID's other devices for what it missed. 403 `unknown_device` for one that is not on the ID's list; 403 `device_removed`, with `devices` - the ID's list - for one that was on it and proved its key, and 403 `logged_out` for one its owner had logged out (1.13.0; see *A device that is out*); 426 `upgrade_required` for a ChatCube from before devices, which names none. `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups. `devices: true`: the relay keeps device lists (1.10.0) |
 | `POST /v1/logout` | ends this session |
-| `PUT /v1/profile` | `{display_name?, email?, phone?, share_last_seen?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). ChatCube sends them right after an ID is made, so a new user gets the link at registration |
-| `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, emergency_logout_available, emergency_logout, authenticator_available, recovery_available, phone_codes_available, recovery_enabled, share_last_seen, sent}` — the caller's own |
+| `PUT /v1/profile` | `{display_name?, email?, phone?, share_last_seen?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). The answer waits, 20 seconds at most, until the mail server and the SMS gateway have taken them (1.16.0); what could not be sent is not in `sent`, and `email_link_failed` or `phone_code_failed` is true - the profile is saved all the same. ChatCube sends them right after an ID is made, so a new user gets the link at registration |
+| `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, emergency_logout_available, emergency_logout, authenticator_available, recovery_available, phone_codes_available, email_link_failed, phone_code_failed, recovery_enabled, share_last_seen, sent}` — the caller's own. `email_link_failed`, `phone_code_failed`: the last link for the address, the last code for the number, there now could not be sent (1.16.0) |
 | `GET /confirm-email?token=` | the page the confirmation link opens: the address confirmed (`email_verified`), or 410 when the link expired (a day), was used, was replaced by a newer one, or the address changed since |
 | `POST /v1/profile/verify` | `{channel: "phone", code}` → the profile, the number confirmed. 400 `invalid_code`; 400 `use_the_link` for `"email"` |
-| `POST /v1/profile/verify/resend` | `{channel: "email" \| "phone"}` → a new link (the one before stops working) or code. 429 past five an hour |
+| `POST /v1/profile/verify/resend` | `{channel: "email" \| "phone"}` → a new link (the one before stops working) or code. 503 `not_sent` when the e-mail or the SMS could not be sent (1.16.0), 503 `not_configured` when the relay has no way to send one; 429 past five an hour |
 | `PUT /v1/recovery/escrow` | `{secret_key}` — the caller's own 64-byte Ed25519 key, base64: recovery on (the address confirmed: else 409 `not_verified`; another key: 400 `wrong_key`) |
 | `DELETE /v1/recovery/escrow` | recovery off: the copy is deleted |
-| `POST /v1/recovery/start` | `{address}` (the ID's e-mail address, any capitals), no session → `{recovery_id, poll_token, expires_in}`, the same for an address nobody has; a recovery link to the address only when an ID with recovery on has it confirmed. 429 past five an hour per address and per client |
+| `POST /v1/recovery/start` | `{address}` (the ID's e-mail address, any capitals), no session → `{recovery_id, poll_token, expires_in}`, the same for an address nobody has; a recovery link to the address only when an ID with recovery on has it confirmed. 429 past five an hour per address and per client. With `{user_id, nonce, signature}` as well - from a computer that has the ID's key, the signature by that key over `chatcube-recover-v1\n<nonce>\n<address>`, the nonce from `POST /v1/login/challenge` (1.17.0) - see *With the ID's key*: the answer has `by_key: true` and the link was sent, or says why not: 401 `invalid_challenge` / `invalid_signature`, 403 `other_address`, 409 `not_verified` / `devices_in_use`, 429 past five an hour per ID, 503 `not_configured`, 503 `not_sent` when the e-mail could not be sent |
 | `GET /recover?token=` | the page the recovery link opens: who asked and when, and a button (a form `POST`) to approve - opening the link alone approves nothing. 410 when it expired (30 minutes) or was used |
-| `POST /recover` | form `token=` → the recovery approved, the link spent; the page says to go back to the computer that asked. 403 when the browser says the form came from another site (`Origin` not the relay's own, `null`, or `Sec-Fetch-Site` not `same-origin`) |
-| `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone, main_token, devices}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token). `devices` is the ID's device list and `main_token` what lets the computer that has the key now write itself there as the main device (`POST /v1/devices`), once, within 30 minutes (1.11.0) |
+| `POST /recover` | form `token=` → the recovery approved, the link spent; the page says to go back to the computer that asked. `code=` as well where the page asks for the authenticator's code (*With the ID's key*): a wrong one is 403, and the link still works. 403 when the browser says the form came from another site (`Origin` not the relay's own, `null`, or `Sec-Fetch-Site` not `same-origin`) |
+| `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone, main_token, devices}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token). `devices` is the ID's device list and `main_token` what lets the computer that has the key now write itself there as the main device (`POST /v1/devices`), once, within 30 minutes (1.11.0). A recovery with the ID's key answers `by_key: true` and no `secret_key` (1.17.0) |
 | `GET /v1/users/{id}` | `{user_id, public_key, display_name}` — contact discovery by id |
 | `GET /v1/devices?since=<seq>` | the caller's own device list (1.10.0; see *The devices of an ID*): `{user_id, public_key, seq, head, main, entries, skip, devices}` — where the list stands, and its entries after number `since`. `devices` is for the owner alone (1.12.0): `[{device, name, main, added_at, last_seen, online, logged_out_at, logged_out_by}]`, the main device first, and with it `logout_available` and `logout_address` (1.13.0; see *Logging a device out*), `logout_by` (`email` or `code`) and `logout_code_available` (1.14.0). `skip` names the devices nobody seals for just now: the ones their owner had logged out |
 | `PUT /v1/devices/{device}` | `{name}` (up to 40 characters) — what the owner calls a device ("Phone"). A device names itself; the main device names any. Answers as `GET /v1/devices`; 403 `forbidden` from a linked device for another, 404 `unknown_device`. Nobody but the owner is shown a name (1.12.0) |
-| `POST /v1/devices/{device}/logout` | from any **other** device of the ID → 202 `{status: "pending", expires_in}`: a link is e-mailed to the ID's confirmed address, and the device is logged out when its page is confirmed (1.13.0; see *Logging a device out*). 400 `invalid_request` about the calling device itself, 404 `unknown_device`, 503 `not_configured` without a confirmed address or a relay that sends e-mail, 429 `too_many_links` after 5 an hour from one device. For an ID with an authenticator registered (1.14.0): `{code}` → 200 `{status: "done"}`, logged out at once; 403 `code_required` without it, 403 `wrong_code`, 429 `too_many_tries` after 5 an hour from one device |
+| `POST /v1/devices/{device}/logout` | from any **other** device of the ID → 202 `{status: "pending", expires_in}`: a link is e-mailed to the ID's confirmed address, and the device is logged out when its page is confirmed (1.13.0; see *Logging a device out*). 400 `invalid_request` about the calling device itself, 404 `unknown_device`, 503 `not_configured` without a confirmed address or a relay that sends e-mail, 503 `not_sent` when the mail server did not take the e-mail (1.16.1; see below), 429 `too_many_links` after 5 an hour from one device. For an ID with an authenticator registered (1.14.0): `{code}` → 200 `{status: "done"}`, logged out at once; 403 `code_required` without it, 403 `wrong_code`, 429 `too_many_tries` after 5 an hour from one device |
 | `DELETE /v1/devices/{device}/logout` | from the ID's **main** device: the device is let back in. Answers as `GET /v1/devices`; 403 `not_main`, 404 `unknown_device` when it is not logged out |
-| `POST /v1/devices/back-in` | `{user_id, device, nonce, signature}`, no session - what a sign-in sends - from a **main** device that was logged out → 202: a link is e-mailed, and its page lets the device back in. 409 `conflict` when it is not logged out, 403 `not_main` from a linked device (its main device lets it back in), 401 `invalid_signature`, 503, 429 as above. With an authenticator registered: also `code` → 200 `{status: "done"}`, let back in at once; 403 `code_required`, 403 `wrong_code` |
+| `POST /v1/devices/back-in` | `{user_id, device, nonce, signature}`, no session - what a sign-in sends - from a **main** device that was logged out → 202: a link is e-mailed, and its page lets the device back in. 409 `conflict` when it is not logged out, 403 `not_main` from a linked device (its main device lets it back in), 401 `invalid_signature`, both 503 and 429 as above. With an authenticator registered: also `code` → 200 `{status: "done"}`, let back in at once; 403 `code_required`, 403 `wrong_code` |
 | `PUT /v1/profile/authenticator` | `{secret, code}` from the ID's **main** device (1.14.0): an authenticator whose code confirms a logout from now on, in place of the e-mailed link - `secret` its key (Base32, 80 bits or more), `code` the first code it shows. Answers as `GET /v1/devices`; 403 `not_main`, 403 `wrong_code`, 400 `invalid_request`, 503 `not_configured` on a relay with no recovery key |
 | `DELETE /v1/profile/authenticator` | from the main device: the e-mailed link again. 403 `not_main`, 404 `not_found` |
 | `GET` / `POST /logout-device`, `/let-device-in` | the pages those links open (a page with a button, as recovery's: opening a link does nothing, the button's `POST` does it, once; 410 for a link that expired or was used, 403 for a form from another site) |
@@ -114,7 +114,7 @@ too, in its upgrade request).
 | `POST /v1/groups/{id}/join` | anyone signed in joins a public group, unless its owner blocked them (403 `banned`) or it is full (1.5.0) |
 | `PUT` / `DELETE /v1/groups/{id}/blocked/{user}` | the owner blocks (taken out when in it - with `{entry}`, the signed `remove`, in a group with a signed list; cannot join again or be added by another member) and unblocks (1.5.0) |
 | `GET /v1/groups/{id}/blocked` | the owner's: `{blocked: [{user_id, public_key, display_name}]}` (1.5.0) |
-| `POST /v1/messages` | `{messages: [{to, device, message_id, conversation, envelope}]}` → `{accepted: [{to, device, message_id, id}], devices: {<user id>: seq}}` — a copy for one device of `to` (1.11.0): offline 1:1 copies, or one per device of each group member (sender and recipient must both be members of a `group:` conversation). A `message_id` already queued for that device is not queued twice (`id: null`); a copy for a device that is not on the recipient's list is not kept (`gone: true`). `devices` says how far each recipient's device list is, so a sender whose copy of it is older reads it again. Envelopes up to 64 KiB. To someone who has not accepted you: 403 `not_accepted` or `too_many_requests` past the limits (see *Contact requests and blocks*) |
+| `POST /v1/messages` | `{messages: [{to, device, message_id, conversation, envelope}]}` → `{accepted: [{to, device, message_id, id}], devices: {<user id>: seq}}` — a copy for one device of `to` (1.11.0): offline 1:1 copies, or one per device of each group member (sender and recipient must both be members of a `group:` conversation). A `message_id` already queued for that device is not queued twice (`id: null`); a copy for a device that is not on the recipient's list is not kept (`gone: true`). `devices` says how far each recipient's device list was when the copies were taken, so a sender whose copy of it is older reads it again and sends the message to the devices that came on it meanwhile. Envelopes up to 64 KiB. To someone who has not accepted you: 403 `not_accepted` or `too_many_requests` past the limits (see *Contact requests and blocks*) |
 | `GET /v1/messages?since=<id>` | `{messages: [{id, from, message_id, conversation, envelope, created_at}]}` — what waits for the calling device, and for no other |
 | `POST /v1/messages/ack` | `{ids}` — deletes them: the calling device's own copies |
 | `GET /v1/turn-credentials` | `{ice_servers: [{url, username?, credential?}], ttl}` — coturn `use-auth-secret` |
@@ -202,6 +202,48 @@ words:
   makes a new ID. Whoever controls the mailbox controls a recovery-enabled
   ID, and ChatCube says so where recovery is turned on.
 
+### With the ID's key
+
+A computer can have an ID's key and not be let in: the data folder was copied
+before devices had keys of their own, or the ID was recovered, and another
+computer is the ID's main device. When that one is lost, nobody is left to
+link this one - and an owner who never turned recovery on has no copy at the
+relay. Since 1.17.0 the key that is still there and the mailbox do it
+together, with recovery off:
+
+1. the computer signs a challenge and the ID's address with the ID's key, and
+   asks (`POST /v1/recovery/start`);
+2. the owner opens the link e-mailed to the ID's **confirmed** address and
+   confirms - the same page, the same half hour, the same `POST` from the
+   relay's own page only;
+3. the computer gets the leave to write itself into the device list as the
+   main device (`main_token`), and **no key**: it has it, and the relay does
+   not. The main device until then is out, and the owner is e-mailed a notice.
+
+Neither half is enough. The mailbox alone gives nothing without the key, and
+the key alone still signs nobody in. What is left is somebody who has both,
+and that is what the two rules below are for. They do not hold for an ID with
+recovery on: there the mailbox alone is enough by the owner's own choice.
+
+- **An ID whose main device was replaced before has a former main device,
+  which has the key too** - and may have been replaced because it was stolen.
+  There the way opens only when none of the ID's devices was connected, or
+  added, for seven days (`CHATCUBE_RELAY_KEY_RECOVERY_QUIET`, in seconds):
+  while the owner uses one, it stays closed, and the owner can link the
+  computer from the main device. Before that the answer is 409
+  `devices_in_use`, with the day from which it can work.
+- **An owner who has a logout confirmed by an authenticator** (*Confirmed by
+  an authenticator's code*) chose that because the mailbox is open on their
+  devices. The page then asks for the authenticator's code as well.
+
+Whoever asks here has shown the ID's key, so they are told why it does not
+work, unlike somebody who only knows an address: the address is not the ID's,
+or it was never confirmed (then there is nowhere to send a link, and only the
+main device can link this computer). Five an hour per ID, and the limit per
+client above.
+
+It needs an e-mail sender and no recovery key.
+
 Links and poll tokens are stored as SHA-256 digests, never as themselves.
 At every start and every hour the relay deletes what can no longer be used:
 expired or used links, expired recoveries and codes, send counts older than
@@ -218,15 +260,32 @@ can send e-mail; SMS is only for confirming the phone number:
 | `CHATCUBE_RELAY_RECOVERY_KEY` | 32 random bytes, base64: `openssl rand -base64 32`. Keep it as you keep the database's backups - apart from them; lose it and no copy can be read |
 | `CHATCUBE_RELAY_PUBLIC_URL` | the relay's address as browsers reach it (`https://relay.example.org`): the links in the e-mails start with it. Unset, the links use the address the request came to - right only when nothing (nginx) sits in front |
 | `CHATCUBE_RELAY_SMTP_HOST`, `_PORT` (587), `_SECURITY` (`starttls`, `ssl` or `none`), `_USER`, `_PASSWORD`, `_FROM` | the SMTP server the e-mail goes through, and its sender (`ChatCube <no-reply@example.org>`) |
-| `CHATCUBE_RELAY_SMS` | `twilio` or `webhook` (optional: the phone's confirmation code) |
+| `CHATCUBE_RELAY_SMS` | `budgetsms`, `twilio` or `webhook` (optional: the phone's confirmation code) |
+| `CHATCUBE_RELAY_BUDGETSMS_USERNAME`, `_USERID`, `_HANDLE`, `_FROM` (`ChatCube`) | the [BudgetSMS](https://www.budgetsms.net) account (1.16.0), all three as its control panel shows them, and the sender the SMS comes from: up to 11 letters and digits, or up to 16 digits. Without them, or with another sender, the relay sends no SMS and says so at its start |
 | `CHATCUBE_RELAY_TWILIO_ACCOUNT_SID`, `_AUTH_TOKEN`, `_FROM` | Twilio's Messages API and the sending number |
 | `CHATCUBE_RELAY_SMS_WEBHOOK_URL`, `_TOKEN` | any other gateway: one `POST` of `{"to", "text"}` per SMS, with `Authorization: Bearer <token>` when one is set; a 2xx answer counts as sent |
 | `CHATCUBE_RELAY_RECOVERY_STARTS_PER_CLIENT` | recoveries one network address may start in an hour (30); each e-mail address has its own limit of five |
+| `CHATCUBE_RELAY_KEY_RECOVERY_QUIET` | seconds none of an ID's devices may have been connected before a computer that has the ID's key becomes its main device, once a main device was replaced (604800, seven days) - *With the ID's key* |
 | `CHATCUBE_RELAY_OUTBOX` | development and tests only: every e-mail and SMS is appended to this file as a JSON line instead of being sent |
+
+BudgetSMS answers `OK <id>` or `ERR <code>`; the relay logs either, the id
+because BudgetSMS asks for it when an SMS did not arrive. ChatCube tells the
+owner of the number only that the SMS could not be sent. `ERR 1002` is a
+wrong username, userid or handle, `ERR 1004` a server whose IP address the
+account does not allow (add it to the account), `ERR 1001` an account without
+enough credit. Try the account from the server first: `testsms` answers as
+`sendsms` does, but sends nothing and costs nothing:
+
+```bash
+curl -G "https://api.budgetsms.net/testsms/" \
+  --data-urlencode "username=USERNAME" --data-urlencode "userid=USERID" \
+  --data-urlencode "handle=HANDLE" --data-urlencode "from=ChatCube" \
+  --data-urlencode "to=49612345678" --data-urlencode "msg=Hello from ChatCube"
+```
 
 A relay without a recovery key or an e-mail sender works as before and says
 `recovery_available: false`; ChatCube then tells the user that their ID
-cannot come back without the computer it is on. A failed send is logged with
+cannot come back without a computer it is on. A failed send is logged with
 the address masked (`e***@example.org`, `+49 ••• 89`), never with a link or
 a code.
 
@@ -370,6 +429,10 @@ logged out at once (1.13.0), the main device included:
    button. Opening the link logs nothing out (mail scanners open links);
    the button's `POST` does, once. The link works for 30 minutes
    (`logout_link_ttl_seconds`), and an ID asks for at most 5 an hour.
+   Whoever asks is told when the e-mail did not go out (`503 not_sent`,
+   1.16.1): nothing is logged out then, and they would wait for a link that
+   never comes. A mail server that takes longer than 20 seconds is not
+   waited for; the answer is `pending`, and the relay's log has how it ended.
 3. Confirmed, the device's sign-ins end and its connection is closed; it is
    let in no more (`403 logged_out`). It stays on the ID's list - only the
    ID takes a device off it - but the answers about that list name it under
@@ -543,6 +606,9 @@ relay, or a newer one.
 | 11 | 1.12 | what the owner sees of a device: its `name`, and when it was last connected (`last_seen` on `devices`) |
 | 12 | 1.13 | a device its owner had logged out (`logged_out_at`, `logged_out_by` on `devices`), and what an e-mailed link is about (`detail` on `links`) |
 | 13 | 1.14 | the authenticator whose code confirms a logout (`authenticators`: its key, sealed, and the half minute of the last code taken) |
+| 14 | 1.16 | whether the last code for the phone number could not be sent (`phone_code_failed` on `recovery`) |
+| 15 | 1.16 | whether the last link for the e-mail address could not be sent (`email_link_failed` on `recovery`) |
+| 16 | 1.17 | whether a recovery was started with the ID's key (`by_key` on `recoveries`) |
 | 3 | 1.2 | whether each is confirmed (`email_verified`, `phone_verified`, both starting unconfirmed - also what 1.1 kept), the confirmation and recovery links, the phone's codes, the recovery copies, recoveries under way, and the send counts behind the rate limits |
 
 Relays before 1.2 did not record a version: their databases are recognised
@@ -567,6 +633,10 @@ WebSocket upgrade in front of it), `deploy/turnserver.conf` (coturn, sharing
 
 ### Updating a running relay
 
+Becoming the main device of an ID on a computer that has its key, with
+recovery off, needs relay 1.17.0 (*With the ID's key*; it adds schema version
+14). An older relay takes the same request for a recovery with the address
+alone, and e-mails a link only when the ID has recovery on.
 The history going from one of an owner's devices to another when the two
 are not on one local network needs relay 1.15.0: it passes the signalling
 for their direct link (the history itself never goes through the relay).
@@ -617,7 +687,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.15.0","calls":{"stun":true,"turn":true}}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.17.0","calls":{"stun":true,"turn":true}}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in

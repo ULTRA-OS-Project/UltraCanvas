@@ -3,12 +3,13 @@
 // function (UltraNet_HttpRequest by default, a fake in tests), Basic /
 // Bearer auth from the credentials, the HTTP → Result mapping, and the wait
 // and retry when a service limits requests (RateLimitPolicy).
+// Version: 0.6.2 - what a request was doing is a LocalisedText
 // Version: 0.6.1 - FromHttp: StorageFull
 // Version: 0.6.0 - DownloadToFile hands back the answer's headers (`answered`)
 // Version: 0.5.0 - DownloadToFile: a download goes to disk as it arrives
 // Version: 0.4.0 - a throttled request is sent again after the wait the
 //                  service asks for (RateLimitPolicy, per thread)
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -76,7 +77,7 @@ protected:
     // headers (its body went to the file) - where a provider reads the file's
     // date (Last-Modified, Dropbox-API-Result) to give the local copy.
     Result DownloadToFile(const Credentials& credentials, UltraNetHttpRequest request,
-                          const std::string& localPath, const std::string& what,
+                          const std::string& localPath, const LocalisedText& what,
                           UltraNetResponse* answered = nullptr) const;
     // Map an HTTP outcome onto a Result (2xx → Ok; 429, or a 503 / Google 403
     // that says so → RateLimited; 507, or a Dropbox 409 / Google 403 that says
@@ -86,7 +87,7 @@ protected:
     // (HTTP 404 - path/not_found)"), and its diagnostics the request ID, the
     // wait asked for and what the transport knew about the connection.
     static Result FromHttp(const UltraNetResult& net, const UltraNetResponse& response,
-                           const std::string& what);
+                           const LocalisedText& what);
     // Send, calling `afterAnswer` on each answer before it is looked at - the
     // throttling check reads its body, so a download that streamed the body
     // away puts a refusal's back here.

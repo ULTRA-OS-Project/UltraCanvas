@@ -125,6 +125,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetTransparentColor` | `Color GetTransparentColor() const` |  |
 | `GetAutoBackdropColor` | `Color GetAutoBackdropColor() const` | The colour Auto picked for the file on show (white when nothing shown has transparency, or Auto is not in force). |
 | `GetFitEnlarges` | `bool GetFitEnlarges() const` |  |
+| `IsZoomedToFit` | `bool IsZoomedToFit() const` | True while a picture or drawing is shown fitted, neither enlarged nor reduced by hand. A document or book does not say: false. |
 | `GetTransparencyPaletteVisible` | `bool GetTransparencyPaletteVisible() const` |  |
 | `GetTransparencyPalette` | `UltraCanvasColorSwatchBar* GetTransparencyPalette() const` | The strip itself, for hosts that want their own colours or metrics (SetColors / GetStyle). Null when the viewer has not built it yet. |
 | `IsPDFThumbnailWidthAbsolute` | `bool IsPDFThumbnailWidthAbsolute() const` |  |

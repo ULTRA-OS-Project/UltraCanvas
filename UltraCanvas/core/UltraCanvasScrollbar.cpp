@@ -1,8 +1,9 @@
 // core/UltraCanvasScrollbar.cpp
 // Platform-independent scrollbar component implementation
+// Version: 1.4.0 - ScrollByTravel, OnWheelTravel: a wheel event's measured travel
 // Version: 1.3.0 - FromTheme: a quieter thumb under a dark theme
 // Version: 1.2.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasScrollbar.h"
@@ -181,6 +182,32 @@ namespace UltraCanvas {
         // delta is a signed notch count (±1 per notch from the platform layer).
         int scrollAmount = delta * style.scrollSpeed * std::max(1, style.wheelScrollLines);
         return SmoothScrollBy(-scrollAmount);  // Invert for natural scrolling
+    }
+
+    bool UltraCanvasScrollbar::ScrollByTravel(float notches) {
+        if (notches == 0.0f) return false;
+        const bool wholeNotch = std::fabs(notches) >= 1.0f;
+        // The distance ScrollByWheel gives a notch, and this share of it;
+        // what is less than a pixel waits for the next call.
+        if (wholeNotch) travelResidual = 0.0f;
+        const float distance = -notches * static_cast<float>(style.scrollSpeed * std::max(1, style.wheelScrollLines))
+                               + travelResidual;
+        const int pixels = static_cast<int>(distance);
+        travelResidual = distance - static_cast<float>(pixels);
+        if (pixels == 0) return false;
+        // A notch glides; a touchpad's stream is smooth already and lands at
+        // once - unless a glide is in flight, which it extends.
+        if (wholeNotch || interactionState.isAnimating) return SmoothScrollBy(pixels);
+        return SetScrollPosition(scrollState.position + pixels);
+    }
+
+    bool UltraCanvasScrollbar::OnWheelTravel(const UCEvent& event) {
+        // As OnEvent takes the wheel (HandleMouseWheel): a vertical bar
+        // always, a horizontal one with Shift.
+        if (IsDisabled() || !ShouldBeVisible()) return false;
+        if (!IsVertical() && !event.shift) return false;
+        ScrollByTravel(event.WheelTravel());
+        return true;
     }
 
     bool UltraCanvasScrollbar::SmoothScrollBy(int delta) {

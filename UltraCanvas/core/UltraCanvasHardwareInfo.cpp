@@ -3,16 +3,18 @@
 // snapshot caching, identifier masking, the display report and its text/JSON
 // renderings. Every value shown here is read by a platform backend under
 // OS/<Platform>/ - this file never touches the machine directly.
-// Version: 0.6.0 - the report in the interface's language, sizes and numbers as it writes them; ids for its
+// Version: 0.8.0 - the report in the interface's language, sizes and numbers as it writes them; ids for its
 //                  rows; a kind of core and a USB controller is a group of its own
-// Version: 0.5.0 - the memory installed and what of it is reserved for hardware, in the report and the
+// Version: 0.7.0 - the memory installed and what of it is reserved for hardware, in the report and the
 //                  JSON; ListProcessMemory, GroupProcessMemory; ParseSmbiosTable
+// Version: 0.6.0 - GetComputerForm
+// Version: 0.5.0 - GetComputerModelName; the product family in the JSON
 // Version: 0.4.0 - ListNetworkTraffic, TotalNetworkTraffic
 // Version: 0.3.0 - what the memory is used for (DivideMemory), in the report and the JSON
 // Version: 0.2.0 - CPU utilisation between a snapshot's readings (CPUUtilization, ReadCPUTimes);
 //                  the report's Utilisation row
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -583,6 +585,49 @@ MemoryInfo UltraCanvasHardwareInfo::GetMemory() {
 }
 SystemInfo UltraCanvasHardwareInfo::GetSystem() {
     return Capture(HardwareQuery::System).system;
+}
+
+std::string UltraCanvasHardwareInfo::GetComputerModelName(const SystemInfo& system) {
+    const auto lowered = [](const std::string& text) {
+        std::string lower;
+        for (const char c : text) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return lower;
+    };
+    // What a board carries where its maker left the field as it came.
+    const auto named = [&lowered](const std::string& text) {
+        const std::string lower = lowered(text);
+        for (const char* placeholder : {"", "system product name", "product name", "to be filled by o.e.m.",
+                                        "o.e.m.", "oem", "default string", "not applicable", "not specified",
+                                        "invalid", "unknown", "none", "n/a", "type1family", "type1productconfigid"}) {
+            if (lower == placeholder) return false;
+        }
+        return true;
+    };
+    const std::string maker = lowered(system.manufacturer);
+    if (maker.rfind("apple", 0) == 0) return "";   // "Mac14,2": no name anybody knows the machine by
+    const std::string product = TrimCopy(system.productName);
+    const std::string family = TrimCopy(system.productFamily);
+    if (maker == "lenovo" && named(family)) return family;   // the product is a type number, "20XW004AGE"
+    return named(product) ? product : std::string();
+}
+
+ComputerForm UltraCanvasHardwareInfo::GetComputerForm(const SystemInfo& system) {
+    // "All In One", "All in one", "All-in-One": the letters alone.
+    std::string type;
+    for (const char c : system.chassisType) {
+        if (std::isalnum(static_cast<unsigned char>(c))) type += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    }
+    const auto isOneOf = [&type](std::initializer_list<const char*> types) {
+        return std::any_of(types.begin(), types.end(), [&type](const char* one) { return type == one; });
+    };
+    if (isOneOf({"laptop", "notebook", "subnotebook", "portable", "convertible", "detachable"})) return ComputerForm::Laptop;
+    if (isOneOf({"tablet", "handheld"})) return ComputerForm::Tablet;
+    if (type == "allinone") return ComputerForm::AllInOne;
+    if (isOneOf({"desktop", "lowprofiledesktop", "pizzabox", "minitower", "tower", "spacesaving", "lunchbox",
+                 "sealedcasepc", "minipc", "stickpc"})) {
+        return ComputerForm::Desktop;
+    }
+    return ComputerForm::Unknown;
 }
 std::vector<GPUInfo> UltraCanvasHardwareInfo::ListGPUs() {
     return Capture(HardwareQuery::GPU | HardwareQuery::Sensors).gpus;
@@ -1546,6 +1591,7 @@ std::string UltraCanvasHardwareInfo::ToJSON(const HardwareSnapshot& snapshot) {
         system.Set("architecture", snapshot.system.architecture);
         system.Set("manufacturer", snapshot.system.manufacturer);
         system.Set("productName", snapshot.system.productName);
+        system.Set("productFamily", snapshot.system.productFamily);
         system.Set("boardVendor", snapshot.system.boardVendor);
         system.Set("boardName", snapshot.system.boardName);
         system.Set("biosVendor", snapshot.system.biosVendor);

@@ -954,7 +954,7 @@ contains `UltraDatabaseSqliteDriver.cpp`, `UltraDatabaseValue.cpp` and
 `UltraDatabaseManager.cpp`, and there is no `Plugins/UltraDatabase/` directory —
 the networked drivers, pooling and async queries are the documented Stage 2/3
 plan. So multi-user UltraFIBU has a **named framework prerequisite**: implement
-the `libpq` driver behind `IDatabaseDriverPlugin`, with TLS on by default and
+the `libpq` driver behind `IUltraDbDriverPlugin`, with TLS on by default and
 credentials resolved through UltraVault, as the module's README already
 specifies. That is bounded, reusable framework work — UltraSocial and
 EmailCleaner would inherit it — but it is not free, and it must be scheduled

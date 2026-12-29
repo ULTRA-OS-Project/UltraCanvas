@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopCategoryBoard.cpp
 // The Sticker board: files sorted into categories. See the header.
+// Version: 0.6.1 - a category's header is its name alone, without the number of its cards
 // Version: 0.6.0 - Paste, the card dialog, KanbanCard::link for a file's path, a note's text on its card
 // Version: 0.5.0 - the board's ground, its bar and its title from the theme in
 //                  force, again when it changes (ApplyLook); a light design on the
@@ -370,6 +371,8 @@ void UltraDesktopCategoryBoard::SetDesign(const std::string& design) {
     KanbanBoardStyle& style = board_->EditStyle();
     style.showTitle = false;
     style.showPriorityLegend = false;
+    // A category's name alone: "Docs", not "Docs (1)".
+    style.showCardCount = false;
     // The start of a note's text under its title, but not on Schematic's
     // small blocks. A file's path is its card's link: the tooltip shows it,
     // the card keeps to the name.

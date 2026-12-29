@@ -1,7 +1,7 @@
 {% extends "operator/base.html" %}
 {% block title %}{{ publisher.name }} - Operator{% endblock %}
 {% block content %}
-<div class="page-head"><h1>{{ publisher.name }}</h1>{% include "_state.html" with state=publisher.state label=publisher.get_state_display %}</div>
+<div class="page-head"><h1>{{ publisher.name }}</h1>{% include "_state.html" with state=publisher.state label=publisher.standing %}</div>
 <div class="panels">
 <div class="card"><div class="card-body">
   <dl class="facts">
@@ -12,6 +12,7 @@
     <dt>People</dt><dd>{% for member in members %}{{ member.user.display_name }} &lt;{{ member.user.email }}&gt; ({{ member.role }}){% if not member.user.email_verified %} - address not confirmed{% endif %}<br>{% endfor %}</dd>
     <dt>Applied</dt><dd>{{ publisher.created|date:"j F Y, H:i" }}</dd>
     <dt>Terms</dt><dd>{% if publisher.terms_version %}Version {{ publisher.terms_version }} accepted {{ publisher.terms_accepted_at|date:"j F Y" }}{% else %}-{% endif %}</dd>
+    {% if publisher.advertiser_only %}<dt>Advertises</dt><dd>Without a shop: every ad of theirs is confirmed one by one (<a href="{% url 'operator:ads' %}">Ads to confirm</a>).{% if publisher.state == "applied" %} Refused, they stay the advertiser they are.{% endif %}</dd>{% endif %}
     {% if publisher.decision_message %}<dt>Last message</dt><dd>{{ publisher.decision_message|linebreaksbr }}</dd>{% endif %}
   </dl>
 </div></div>

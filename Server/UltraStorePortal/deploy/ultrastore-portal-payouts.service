@@ -1,0 +1,26 @@
+# The payouts of last month, publishers' and affiliates', made out for the
+# operator, who pays each and marks it paid: no money moves here. What is in a
+# payout is in no second one, so a run too many does nothing.
+# Started by ultrastore-portal-payouts.timer; by hand:
+#   systemctl start ultrastore-portal-payouts
+#   journalctl -u ultrastore-portal-payouts
+[Unit]
+Description=UltraStore portal, the monthly payouts
+# The day's maintenance goes first and is waited for: both make payouts out,
+# and it approves what is due.
+Wants=network-online.target ultrastore-portal-daily.service
+After=network-online.target mysql.service mariadb.service ultrastore-portal.service ultrastore-portal-daily.service
+
+[Service]
+Type=oneshot
+User=ultrastore
+Group=ultrastore
+EnvironmentFile=/etc/ultrastore-portal.env
+WorkingDirectory=/opt/ultrastore-portal
+ExecStart=/opt/ultrastore-portal/.venv/bin/ultrastore-portal maintain --monthly
+TimeoutStartSec=2h
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/ultrastore-portal

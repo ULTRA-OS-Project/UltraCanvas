@@ -167,7 +167,8 @@ instead.
    confirm it by a link the relay e-mails to your ID's address (give and
    confirm one in *Edit profile*; without it a device can only be removed
    on the main device); nothing is logged out before you open the link and
-   press its button. The device is then let in no more and is sent nothing.
+   press its button. When the relay could not send that e-mail, ChatCube says
+   so (relay 1.16.1). The device is then let in no more and is sent nothing.
    Your main device lets it back in (*Manage > Let it back in*) or removes
    it for good; a main device that was logged out by mistake asks to be let
    back in itself (*Manage > Ask to be let back in*), which you confirm the
@@ -203,7 +204,10 @@ instead.
    **Getting your ID back.** Your relay confirms the e-mail address by the
    link it e-mails there (under the field in Edit profile: *Check* once you
    have opened it, *Send again* for a new one) and, if it can send SMS, the
-   phone number by a code it texts - type it under that field. With the
+   phone number by a code it texts - type it under that field. An e-mail
+   or an SMS the relay could not send is said there, and in the status line
+   after signing in: check the address or the number, or *Send again* later.
+   With the
    address confirmed, *Turn recovery on* (under *Getting this ID back*) lets
    the relay keep a copy of your key. On another computer, *Recover my
    ChatCube ID* under the sign-in card asks for your e-mail address (the
@@ -213,13 +217,30 @@ instead.
    get an e-mail whenever it happens. The window says the price plainly:
    whoever runs the relay can read that copy, and whoever can read your
    e-mail can recover your ID - so turn it on only with a relay you trust,
-   and keep the mailbox safe. Without it, an ID lost with its computer
-   cannot come back (keep the data folder in your backups). The relay must
+   and keep the mailbox safe. Without it, an ID lost with the last computer
+   that has it cannot come back (keep the data folder in your backups). The relay must
    be set up for it - an SMTP server and a recovery key
    ([`Server/ChatCubeRelay`](../../Server/ChatCubeRelay/README.md), *Account
    recovery*); one that is not says so. A recovered ID starts with
    no password and no authenticator on the new computer: those are each
    computer's to choose.
+
+   **Your ID on a computer that is none of its devices.** An ID that was on
+   two computers before devices had keys of their own (a copied data folder,
+   an earlier recovery) has one of them as its main device: the one that
+   started first since. The other one shows its chats and is not let in; the
+   notice over them says so and offers both ways out. *Link this device*
+   shows a pairing code, as on a new device, for *Settings > Networks >
+   Devices* on the main device: then both are in use. *Recover my ChatCube
+   ID* makes this computer the main device, by a link e-mailed to your ID's
+   address, and the other one is out until it is linked. Recovery need not
+   have been turned on for that, because this computer still has your ID's
+   key; the address has to be confirmed (relay 1.17.0). If your ID had
+   another main device before, that one has the key too, so this works once
+   none of your devices was connected for seven days; and if you have a
+   logout confirmed by an authenticator, the page asks for its code. The chats on this computer, its
+   password and authenticator, and the messages that waited to be sent stay;
+   *Back to the chats* leaves it as it was.
 3. **Copy** your ID and send it to the people who should reach you; paste
    theirs into *Contact's ChatCube ID* and press **Add**. People on your
    network are listed under *On this network* - **Add** takes them over
@@ -388,7 +409,8 @@ instead.
    The map and the search need tile.openstreetmap.org and
    nominatim.openstreetmap.org.
 6. Enter sends, Shift+Enter starts a new line (or Ctrl+Enter sends - see
-   *Settings* below). A bubble's ticks:
+   *Settings* below). **Up** in the empty field goes to your last message to
+   change it (*Edit*, below). A bubble's ticks:
    `…` sending, `✓` waiting on the relay, `✓✓` on the other computer,
    blue `✓✓` read, *Not sent* when it could not go (a click on such a
    message shows why, half a second later - a double click there selects a
@@ -413,7 +435,9 @@ instead.
    *Send original*, *Cancel*), or always sends the original file. To Telegram
    the original goes as a file, since Telegram compresses every photo again;
    and should Telegram not take an optimized picture as a photo, it goes as a
-   file by itself, shown with its picture all the same. A photo shows as its picture,
+   file by itself, shown with its picture all the same. In a ChatCube Direct
+   chat a file of up to 64 MB goes as a message does; a larger one, up to
+   2 GB, goes through your ULTRA OS Cloud (*Large files*, below). A photo shows as its picture,
    a video as its preview under a play mark with its length, a file as its
    name and size - an SVG drawing, which goes as a file, with its picture
    over them, as a photo; a click on a picture opens it full size, on a
@@ -436,9 +460,17 @@ instead.
    (The small picture is there as long as the message replied to is among
    those loaded; in a ChatCube chat, whose history is on this computer, for
    older ones too.)
-   **Edit** - or a double click on one of your own messages - puts its words
+   **Edit** - or a double click on one of your own messages, or **Up** in the
+   empty message field for the last one - puts its words
    back in the field to change; Enter keeps the change, Escape gives it up, and the
-   bubble says *edited* on both sides. **Copy text** copies its words. A
+   bubble says *edited* on both sides. It works from the moment the message
+   shows, also while it says *Sending…*: a large picture or file does not
+   have to be uploaded first. The new words go along when the messenger has
+   not taken the old ones yet, and follow as an edit when it has. A picture's
+   and a video's caption can be changed too, and taken away - in XMPP only
+   until it was sent, in Signal while the file is on this computer; IRC has no
+   editing. A change the messenger refuses is taken back, and the status line
+   says why. **Copy text** copies its words. A
    picture, a video or a file has **Open** and **Save as** (a copy where you say, fetched first when it
    is not on this computer yet). A picture also has **Copy picture**, which puts
    the picture itself on the clipboard to paste into another program, and
@@ -628,7 +660,11 @@ instead.
 7. **Call** rings the open contact, **Video** makes it a video call (1:1;
    the buttons are off for groups and while not connected). A bar across
    the top shows the call: *Accept* / *Decline* when it rings here, *Mute*,
-   *Camera off* (video) and *Hang up* during it, with its duration. A video
+   *Camera off* (video) and *Hang up* during it, with its duration. It
+   rings on both sides until it is answered or over: the one called hears
+   the ring and sees ChatCube come to the front, the caller hears the
+   calling tone (*Settings > Calls and sounds*, below: the devices, the
+   sounds, and what an incoming call does). A video
    call shows the other person large and you, mirrored, small; when one of
    you turns the camera off the other sees "camera off" instead of a frozen
    picture. A microphone or speaker that cannot be opened is said in the bar
@@ -643,7 +679,8 @@ instead.
    ring; the one that answers or declines stops the others.
    **Share screen** in the bar - once the call is answered - shows the other
    person your screen: a menu asks what, **The whole screen** (with several
-   monitors, each by its number and size) or **A window or an area…**, which
+   monitors, each by its picture - a laptop, a monitor on its stand - its
+   number, name and size) or **A window or an area…**, which
    hides ChatCube and opens the screenshot's picker (click a window, drag an
    area, Enter for the whole screen, Escape to give up). About ten pictures
    a second go out, at up to 1920 × 1080 and sharper than a camera's, so
@@ -740,12 +777,39 @@ instead.
    "(3) ChatCube" - everywhere). Nothing is announced during a call (one
    ringing too) - the count goes up quietly - nor for a muted chat, whose
    messages are not counted on the taskbar or in the title either.
+   The sound is the one the *Sounds* page below sets for *A message came*:
+   the switch here turns it off and on.
    *Messages > Formatting*: whether messages written in Markdown show
    formatted (on) or as they were written.
    *Messages > Last online*: whether others see when you were last online.
    The relay keeps this choice, not `settings.json`: it is your ChatCube ID's,
    on every device. Off, the relay deletes the time it kept and keeps none;
    being online now is shown either way, and you still see when others were.
+   *Calls and sounds > Devices*: the **microphone**, the **speaker or
+   headphones** and the **camera** a call uses, and the device the ring and
+   ChatCube's other sounds play on - each *The system's choice* (whatever the
+   computer uses by itself) or one of the devices there are. A change
+   applies at once, in a call that is going on too; a device that is
+   unplugged stays chosen (*not connected*), with the system's own in use
+   until it is back. *Calls and sounds > Test*: **Test the microphone**
+   records five seconds and plays them back on the speaker - a bar shows how
+   loud the microphone is while you speak, and ChatCube says when it heard
+   nothing or a device would not open; **Test the speaker** plays the ring
+   on the call's speaker; **Show the camera's picture** shows what the
+   camera sees. Not during a call: the devices are the call's then.
+   *Calls and sounds > Incoming calls*: what happens besides the ring when
+   someone calls - ChatCube **comes to the front** (out of the taskbar too;
+   where the system lets no window do that, its taskbar button flashes), and
+   a **notification on the desktop** says who is calling, with *Accept* and
+   *Decline* on it, while ChatCube is not in front; it goes when the call is
+   answered or over, and a call you missed leaves one of its own. *Calls and
+   sounds > Sounds*: what you hear for **someone calling** (the ring, again
+   and again until the call is answered or over), **your own call** (the
+   calling tone, the same way), **a call that ended**, **a message that
+   came** and **a message sent** - each ChatCube's own sound, no sound, or a
+   sound file of yours, with *Play* to hear it. ChatCube's own sounds are
+   made by the program (nothing to install); a file that cannot be played
+   gives way to them.
    *Handling > Transfer images*: whether a picture is sent as an optimized
    copy without asking (the default), after asking with both sizes shown, or
    always as the original file. *Handling > Video previews*: which videos
@@ -760,10 +824,43 @@ instead.
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are
-   listed in the sidebar. *Extras*: the data folder, to open or copy, and the
+   listed in the sidebar. *Networks > Cloud storage*: signing in to your ULTRA
+   OS Cloud, how much of it is used and how much of that by ChatCube, whether
+   files over 64 MB go through it, and whether what ChatCube stored there is
+   deleted after a time (*Large files*, below). *Extras*: the data folder, to open or copy, and the
    version. A change applies at once and is kept in
    `<settings folder>/ChatCube/settings.json` (`~/.config/UltraCanvas`,
    `%APPDATA%\UltraCanvas`, `~/Library/Application Support/UltraCanvas`).
+
+### Large files
+
+A file over 64 MB to a ChatCube Direct chat goes through **your ULTRA OS
+Cloud**, the storage of your ULTRA OS account. How large it may be is part of
+the storage plan: up to 2 GB with a paid one, unless the store's operator set
+another size. Without one ChatCube sends up to 64 MB, as before.
+
+- **Once:** *Settings > Networks > Cloud storage > Sign in* opens your
+  account's page in the browser. Sending a file that needs it says so too, and
+  leads there; the file waits in the strip meanwhile.
+- **It is encrypted on this computer**, with a key drawn for this one file. The
+  key goes to the chat in the encrypted message and nowhere else: the storage
+  has bytes under a name of chance, and neither it nor ULTRA OS can open them
+  or see the file's name.
+- **Your other devices can fetch it too**, also one you link later and copy
+  your chats to: ChatCube keeps the key with the message, in its encrypted
+  record, until the message is deleted. No other device has to be switched on.
+- **Whoever receives it needs no account.** They see the message at once and
+  the file is fetched when they open it. A download that breaks off goes on
+  where it was; an upload that breaks off is sent again from its beginning, by
+  itself. Both go on after ChatCube was closed.
+- **It stays in your storage, and counts there,** until you delete its message
+  for everyone - or by itself after 30 days, 90 days, half a year or a year,
+  when you choose so on the same page. Then it can no longer be fetched; who
+  has it already keeps it. *Delete for me* leaves it for the others.
+- A plan that ends takes nothing away: what was sent can still be fetched.
+- A ChatCube from before this shows a line of text in the file's place, saying
+  that it needs a newer one. On a phone, ChatCube fetches large files and does
+  not send them yet.
 
 ## The networks at a glance
 
@@ -912,12 +1009,15 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeControls.*` | the elements in ChatCube's look, shared by both windows |
 | `ui/ChatCubeViews.*` | list models and delegates: conversation rows, chat bubbles, date separators |
 | `ui/ChatCubeSettings.*` | the preferences the Settings window sets, in `settings.json` |
-| `ui/ChatCubeAlerts.*` | a new message announced: the chime, the desktop notification over UltraMessage and a click on it |
+| `ui/ChatCubeCloud.*` | large files through the ULTRA OS Cloud (UltraCloud): the sign-in, what the plan has, storing, fetching and deleting them for ChatCube Direct (`IUltraIMFileStore`) |
+| `ui/ChatCubeAlerts.*` | a new message, someone calling and a missed call announced: the desktop notification over UltraMessage, a click on it, Accept and Decline on a call's |
 | `ui/ChatCubeSettingsWindow.*` | the Settings window: the tree of pages, each page, Restore defaults |
 | `ui/ChatCubeFeatures.*` | the feature icons around the message field and where each one is (the field, behind the +, off) |
 | `ui/ChatCubeEmoji.*` | the smiley button's sets and picker: the emoji grids, the sticker grid, the list of sets by example |
 | `ui/ChatCubeLocationWindow.*` | Insert a location: Nominatim search, the map with its pin (UltraCanvasMapView), My position (UltraCanvasGeolocation); the location text and its parsing for the map cards |
 | `ui/ChatCubeTheme.*` | the look: the light and the dark theme, avatars, icons, the colours the views paint with |
+| `ui/ChatCubeSounds.*` | the ring, the calling tone, a call ended, a message in and out: each event's own sound made as a WAV, the choice per event, the thread that plays them |
+| `ui/ChatCubeCallDevices.*` | the microphones, speakers and cameras there are, the ones chosen handed to the calls, the microphone's echo test and the camera's picture |
 | `linked/ChatCubeLinkedProviders.*` | Android and iOS: the providers linked into the app, registered with UltraIM at start |
 | `android/`, `ios/` | the Android library's packaging, and the iOS app's notes |
 | `peer/main.cpp` | `chatcube-peer` |

@@ -22,6 +22,7 @@
 # that cannot verify or cannot remember: -DBUILD_ULTRASTORE=OFF builds the
 # rest of the tree without it.
 #
+# Version: 0.4.0 - core/Promote.cpp, ui/StoreAds.cpp
 # Version: 0.3.2 - the program is UltraStore (UltraStore.exe, UltraStore.com), as every app is named; was ultrastore
 # Version: 0.3.1 - the keys through cmake/UltraStoreKeys.cmake, shared with the web store
 # Version: 0.3.0 - the window; built-in keys and servers (UltraStoreBuiltin.h)
@@ -83,7 +84,9 @@ add_library(UltraStoreCore STATIC
     core/StoreSettings.cpp
     core/Purchase.cpp
     core/Report.cpp
+    core/Parcels.cpp
     core/Account.cpp
+    core/Promote.cpp
 )
 set_target_properties(UltraStoreCore PROPERTIES
     POSITION_INDEPENDENT_CODE ON
@@ -105,9 +108,11 @@ message(STATUS "  [✓] UltraStore core - ENABLED")
 add_executable(UltraStore
     ui/main.cpp
     ui/StoreWindow.cpp
+    ui/StoreParcels.cpp
     ui/StoreJobs.cpp
     ui/StoreSettingsPage.cpp
     ui/StoreAccountPage.cpp
+    ui/StoreAds.cpp
     cli/Commands.cpp
 )
 # One copy per user (UltraCanvasSingleInstance.h).

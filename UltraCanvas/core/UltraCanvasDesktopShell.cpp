@@ -6,7 +6,11 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
-// Version: 1.19.2 - the applications: names are in the order of the interface's language, accents with their letter
+// Version: 1.21.1 - the applications: names are in the order of the interface's language, accents with their letter
+// Version: 1.21.0 - MonitorSizeFromEdid, SetMonitorSize, DesktopScreenInfo::DiagonalInches and Dpi: how
+//                  large a monitor is
+// Version: 1.20.0 - MonitorModelFromEdid, MonitorModelFromMakeAndModel, IsBuiltInConnection: what
+//                  the backends name a monitor by
 // Version: 1.19.1 - the network's totals count each byte once (a VPN's went through its network card)
 // Version: 1.19.0 - a notice's kind ("kind": "own" / "total-of-others" in its file)
 // Version: 1.18.0 - UltraCanvasLauncherCounts: the fallback where programs publish no numbers
@@ -36,7 +40,7 @@
 // Version: 1.4.0 - Microsoft Store applications launch (appUserModelId), ListScreens
 // Version: 1.3.0 - DesktopReplacement::Instead, the tray host's thread, EndSession
 // Version: 1.2.0 - the platform's own application list; shortcut entries launch
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -63,6 +67,7 @@
 #include <atomic>
 #include <cctype>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
 #include <mutex>
 #include <cstdlib>
@@ -473,13 +478,37 @@ bool UltraCanvasDesktopShell::GetScreenSize(int& width, int& height) {
     return DesktopShellBackend::GetScreenSize(width, height);
 }
 
+double DesktopScreenInfo::DiagonalInches() const {
+    constexpr double kMillimetresPerInch = 25.4;
+    if (widthMillimetres <= 0 || heightMillimetres <= 0) return 0.0;
+    return std::hypot(widthMillimetres, heightMillimetres) / kMillimetresPerInch;
+}
+
+double DesktopScreenInfo::Dpi() const {
+    const double inches = DiagonalInches();
+    // Along the diagonal: a size in whole centimetres is off by less there
+    // than along either edge.
+    return inches > 0.0 ? std::hypot(pixelWidth, pixelHeight) / inches : 0.0;
+}
+
 std::vector<DesktopScreenInfo> UltraCanvasDesktopShell::ListScreens() {
     std::vector<DesktopScreenInfo> screens = DesktopShellBackend::ListScreens();
     if (screens.empty()) {
         DesktopScreenInfo only;
         only.primary = true;
-        if (DesktopShellBackend::GetScreenSize(only.width, only.height)) screens.push_back(only);
+        if (DesktopShellBackend::GetScreenSize(only.width, only.height)) {
+            only.pixelWidth = only.width;
+            only.pixelHeight = only.height;
+            screens.push_back(only);
+        }
         return screens;
+    }
+    // A backend that names no resolution of its own lists its screens in
+    // pixels, or in units of `scale` of them.
+    for (DesktopScreenInfo& screen : screens) {
+        if (screen.pixelWidth > 0 && screen.pixelHeight > 0) continue;
+        screen.pixelWidth = static_cast<int>(std::lround(static_cast<double>(screen.width) * screen.scale));
+        screen.pixelHeight = static_cast<int>(std::lround(static_cast<double>(screen.height) * screen.scale));
     }
     // The primary first, the rest left to right, top to bottom.
     std::stable_sort(screens.begin(), screens.end(), [](const DesktopScreenInfo& a, const DesktopScreenInfo& b) {
@@ -1578,6 +1607,122 @@ namespace DesktopShellBackend {
             ++g_embeddedChanges;
         }
         g_embeddedChanged.notify_all();
+    }
+
+    // ===== WHAT A MONITOR IS CALLED, AND HOW LARGE IT IS =====
+
+    namespace {
+        // An EDID's base block: 128 bytes behind a fixed header, whose last
+        // part is four descriptors of 18 bytes at 54.
+        constexpr size_t kFirstDescriptor = 54, kDescriptor = 18;
+
+        bool IsEdid(const unsigned char* edid, size_t size) {
+            constexpr size_t kBlock = 128;
+            constexpr unsigned char kHeader[8] = {0x00, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x00};
+            return edid && size >= kBlock && std::memcmp(edid, kHeader, sizeof(kHeader)) == 0;
+        }
+    }
+
+    std::string MonitorModelFromEdid(const unsigned char* edid, size_t size) {
+        // A descriptor that starts with three zeros is no video mode but says
+        // in its fourth byte what it is.
+        constexpr size_t kText = 5;
+        constexpr unsigned char kMonitorName = 0xFC;
+        if (!IsEdid(edid, size)) return "";
+        for (int i = 0; i < 4; ++i) {
+            const unsigned char* descriptor = edid + kFirstDescriptor + static_cast<size_t>(i) * kDescriptor;
+            if (descriptor[0] != 0 || descriptor[1] != 0 || descriptor[2] != 0 || descriptor[3] != kMonitorName) continue;
+            // Up to 13 characters, a line feed after a shorter one, then spaces.
+            std::string name;
+            for (size_t at = kText; at < kDescriptor && descriptor[at] != '\n' && descriptor[at] != 0; ++at) {
+                if (descriptor[at] >= 0x20 && descriptor[at] < 0x7F) name += static_cast<char>(descriptor[at]);
+            }
+            const size_t first = name.find_first_not_of(' ');
+            if (first == std::string::npos) continue;
+            return name.substr(first, name.find_last_not_of(' ') - first + 1);
+        }
+        return "";
+    }
+
+    bool MonitorSizeFromEdid(const unsigned char* edid, size_t size, int& widthMillimetres, int& heightMillimetres) {
+        widthMillimetres = heightMillimetres = 0;
+        if (!IsEdid(edid, size)) return false;
+        // Twice: in whole centimetres at 21 and 22 - where a single 0 makes
+        // the other an aspect ratio, and two say "none" - and in millimetres
+        // in the first video mode, the monitor's own resolution: 12 bits
+        // each, the upper four of both in one byte.
+        const bool measured = edid[21] != 0 && edid[22] != 0;
+        const int coarseWidth = measured ? edid[21] * 10 : 0;
+        const int coarseHeight = measured ? edid[22] * 10 : 0;
+        const unsigned char* mode = edid + kFirstDescriptor;
+        const bool isMode = mode[0] != 0 || mode[1] != 0;   // its pixel clock
+        const int fineWidth = isMode ? mode[12] | (mode[14] & 0xF0) << 4 : 0;
+        const int fineHeight = isMode ? mode[13] | (mode[14] & 0x0F) << 8 : 0;
+        // Some write centimetres, or another model's size, into the mode:
+        // the millimetres count where they are the centimetres' size.
+        constexpr int kRounding = 10;
+        const bool agree = std::abs(fineWidth - coarseWidth) <= kRounding && std::abs(fineHeight - coarseHeight) <= kRounding;
+        const bool fine = fineWidth > 0 && fineHeight > 0 && (agree || !measured);
+        widthMillimetres = fine ? fineWidth : coarseWidth;
+        heightMillimetres = fine ? fineHeight : coarseHeight;
+        return widthMillimetres > 0 && heightMillimetres > 0;
+    }
+
+    void SetMonitorSize(DesktopScreenInfo& screen, int widthMillimetres, int heightMillimetres, double inventedDpi) {
+        screen.widthMillimetres = screen.heightMillimetres = 0;
+        if (widthMillimetres <= 0 || heightMillimetres <= 0) return;
+        // The monitor tells the size it was built with; a picture turned by
+        // 90 degrees has it turned.
+        if ((widthMillimetres > heightMillimetres) != (screen.width > screen.height)) {
+            std::swap(widthMillimetres, heightMillimetres);
+        }
+        const int longer = std::max(widthMillimetres, heightMillimetres);
+        const int shorter = std::min(widthMillimetres, heightMillimetres);
+        // 16:9 and 16:10 written as a size, in centimetres or millimetres:
+        // what televisions send, and no monitor measures.
+        for (const int unit : {1, 10, 100}) {
+            if (longer == 16 * unit && (shorter == 9 * unit || shorter == 10 * unit)) return;
+        }
+        if (inventedDpi > 0) {
+            // To the millimetre the picture at that resolution, in the
+            // units of the list or in pixels.
+            const auto invented = [&](double scale) {
+                constexpr double kMillimetresPerInch = 25.4, kRounding = 1.0;
+                const auto size = [&](int units) { return units * scale * kMillimetresPerInch / inventedDpi; };
+                return std::abs(size(screen.width) - widthMillimetres) <= kRounding &&
+                       std::abs(size(screen.height) - heightMillimetres) <= kRounding;
+            };
+            if (invented(1.0) || invented(screen.scale)) return;
+        }
+        screen.widthMillimetres = widthMillimetres;
+        screen.heightMillimetres = heightMillimetres;
+    }
+
+    std::string MonitorModelFromMakeAndModel(const std::string& make, const std::string& model) {
+        const auto known = [](const std::string& text) {
+            std::string lower;
+            for (const char c : text) lower += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            return !lower.empty() && lower != "unknown" && lower != "(null)";
+        };
+        // "0x40F5": the product code, where the monitor gave no name.
+        if (known(model) && model.rfind("0x", 0) != 0) return model;
+        return known(make) ? make : std::string();
+    }
+
+    bool IsBuiltInConnection(const std::string& connection) {
+        for (const std::string kind : {"edp", "lvds", "dsi"}) {
+            if (connection.size() < kind.size()) continue;
+            bool same = true;
+            for (size_t i = 0; i < kind.size() && same; ++i) {
+                same = std::tolower(static_cast<unsigned char>(connection[i])) == kind[i];
+            }
+            // "eDP-1", "eDP1", "LVDS" - not a word that only begins like one.
+            if (same && (connection.size() == kind.size() ||
+                         !std::isalpha(static_cast<unsigned char>(connection[kind.size()])))) {
+                return true;
+            }
+        }
+        return false;
     }
 
 } // namespace DesktopShellBackend

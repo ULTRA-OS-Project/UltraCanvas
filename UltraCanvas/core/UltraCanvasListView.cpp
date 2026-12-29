@@ -1,6 +1,7 @@
 // core/UltraCanvasListView.cpp
 // Model-View-Delegate ListView widget implementation
-// Version: 1.12.2 - the second of two quick clicks on a column heading counts, as a click and as a border's drag
+// Version: 1.13.1 - the second of two quick clicks on a column heading counts, as a click and as a border's drag
+// Version: 1.13.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows (ScrollByTravel)
 // Version: 1.12.1 - a finger resting on a cell whose drag is the owner's (claimsTouchDragInCell) asks
 //                   for no context menu, and its drag goes on being the owner's
 // Version: 1.12.0 - a press in a cell the owner keeps (onCellPressed): its moves and release are the
@@ -1430,15 +1431,24 @@ namespace UltraCanvas {
             // Shift+wheel moves the columns, as it does in every desktop's
             // tables; one line step = kHorizontalStep px.
             horizontalScrollbar->GetStyleRef().scrollSpeed = kHorizontalStep;
-            return horizontalScrollbar->ScrollByWheel(event.wheelDelta);
+            return horizontalScrollbar->ScrollByTravel(event.WheelTravel());
         }
         if (verticalScrollbar->IsVisible()) {
             // Route through the scrollbar so wheel scrolling is smoothly
             // animated; one line step = one row, wheelScrollLines rows/notch.
             verticalScrollbar->GetStyleRef().scrollSpeed = std::max(1, viewStyle.rowHeight);
-            return verticalScrollbar->ScrollByWheel(event.wheelDelta);
+            return verticalScrollbar->ScrollByTravel(event.WheelTravel());
         }
         return false;
+    }
+
+    bool UltraCanvasListView::OnWheelTravel(const UCEvent& event) {
+        // The rows follow a touchpad's travel as it comes; a notch of a
+        // wheel is the same distance as ever (HandleMouseWheel).
+        if (IsDisabled() || !IsVisible()) return false;
+        if (!verticalScrollbar->IsVisible() && !(event.shift && horizontalScrollbar->IsVisible())) return false;
+        HandleMouseWheel(event);
+        return true;
     }
 
     bool UltraCanvasListView::HandleKeyDown(const UCEvent& event) {

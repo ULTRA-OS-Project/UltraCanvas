@@ -3,6 +3,8 @@
 // backend. Applications include UltraCanvasDesktopShell.h instead; this
 // header exists so OS/<Platform>/UltraCanvas*DesktopShell.cpp and the shared
 // core agree on one set of entry points.
+// Version: 1.17.0 - MonitorSizeFromEdid, SetMonitorSize
+// Version: 1.16.0 - MonitorModelFromEdid, MonitorModelFromMakeAndModel, IsBuiltInConnection
 // Version: 1.15.0 - ULTRACANVAS_LAUNCHER_COUNTS_NATIVE (UltraCanvasLauncherCounts on Linux/BSD)
 // Version: 1.14.0 - macOS: GetScreenSize, ListScreens and GetPointerPosition native
 //                  (ULTRACANVAS_DESKTOPSHELL_NATIVE_SCREENS)
@@ -23,7 +25,7 @@
 // Version: 1.4.0 - DesktopReplacement::Instead, the tray host, EndSession
 // Version: 1.3.0 - the Windows backend; ListNativeApplications;
 //                  in place of the system's desktop
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASDESKTOPSHELLBACKEND_H
@@ -128,6 +130,28 @@ namespace DesktopShellBackend {
     bool GetScreenSize(int& width, int& height);
     // Every monitor, any order; empty when the platform tells none apart.
     std::vector<DesktopScreenInfo> ListScreens();
+    // For ListScreens' DesktopScreenInfo::model and builtIn, the parts no
+    // platform has to itself (core/UltraCanvasDesktopShell.cpp).
+    // The name in a monitor's EDID - the display descriptor 0xFC of its base
+    // block, "DELL U2720Q"; empty when there is none, or `edid` is none.
+    std::string MonitorModelFromEdid(const unsigned char* edid, size_t size);
+    // How large the picture is, in millimetres, by the same block; false when
+    // the monitor gives no size (a projector), or `edid` is none.
+    bool MonitorSizeFromEdid(const unsigned char* edid, size_t size, int& widthMillimetres, int& heightMillimetres);
+    // Give `screen` that size - every backend's one way to: turned as the
+    // screen's rectangle is, and left at 0 where it is no size a monitor has
+    // (nothing, or an aspect ratio sent in its place). `inventedDpi` is the
+    // resolution the platform makes a size up from when the monitor gave
+    // none - 72 on macOS, 96 on an X server; a size that is exactly that is
+    // not taken either. 0 where the size is the monitor's own for certain.
+    void SetMonitorSize(DesktopScreenInfo& screen, int widthMillimetres, int heightMillimetres, double inventedDpi = 0);
+    // The model from the two texts a Wayland compositor gives: the model, or
+    // the make where the model is only a number ("0x40F5"); empty when it
+    // knows neither ("Unknown").
+    std::string MonitorModelFromMakeAndModel(const std::string& make, const std::string& model);
+    // Whether a connection's name ("eDP-1", "LVDS1", "DSI-1") is that of a
+    // panel inside the computer. X11 and Wayland name them alike.
+    bool IsBuiltInConnection(const std::string& connection);
     // Where the mouse pointer is, in the units of ListScreens; false (with
     // 0,0) where the platform does not say.
     bool GetPointerPosition(int& x, int& y);

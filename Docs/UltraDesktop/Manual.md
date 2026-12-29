@@ -82,7 +82,7 @@ edge for one run, start it with `UltraDesktop --edge top`, `--edge bottom` or
 **The taskbar** (left by default; any other edge in the settings) has three
 groups:
 
-1. **ULTRA OS settings** (⚙) opens UOS-Settings on its *Desktop* page, and
+1. **ULTRA OS settings** (⚙) opens UOS-Settings on its *Desktop* section, and
    **Applications** (⋮⋮) opens the list of installed programs.
 2. **Your open windows** on the current desktop, one button each.
    The program you used last is on top - on the right when the taskbar
@@ -150,8 +150,8 @@ it is showing.
   - **Cards**: a card per category;
   - **Tree**: the categories as a tree beside a list of the chosen one's
     programs.
-  The window remembers the choice; UOS-Settings > Launcher > Display >
-  **Apps window** sets it too. **App icons** on the same page puts each
+  The window remembers the choice; UOS-Settings > Apps > Apps window >
+  **Layout** sets it too. **App icons** on the same page puts each
   icon on a light background plate; without it, the default, the icon
   stands alone.
 - A tap of the **Super key** (the Win key) on its own opens the same window
@@ -179,7 +179,7 @@ highlighted.
 
 The buttons sort themselves: the program you used last moves to the top, or
 to the right when the bar lies along the top or bottom. They stay where they
-are while the pointer is on them. UOS-Settings > **Handling** > **Taskbar**
+are while the pointer is on them. UOS-Settings > **Desktop** > **Taskbar**
 puts the last one at the other end instead, or sets **App order** to
 **Manual**: then the buttons stay where you drag them.
 
@@ -220,8 +220,8 @@ Click one to switch to it. The taskbar then shows that desktop's windows.
 Desktop **1** is the wallpaper's: click it while you are on it and its
 windows are minimised, so the wallpaper shows.
 
-- To change how many there are, use UOS-Settings → Desktop → **Virtual
-  desktops** (section 5). The bar always shows at least that many; where
+- To change how many there are, use UOS-Settings → Desktop → Toolbar →
+  **Virtual desktops** (section 5). The bar always shows at least that many; where
   the window manager has more, it shows those too.
 - To put a window on another desktop, right-click its taskbar button →
   **Move to**.
@@ -346,12 +346,26 @@ The board, its look, how cards are shown and the preview size are kept.
 
 The clock at the top of the right bar shows the time on a small analog face
 and the date under it; rest the pointer on it for the whole date and time.
-Right-click it to show it as an analog or a digital clock, with or without
-the date.
+
 Click it for the clock panel: the time large, on a face and in figures,
 today written out, and this month's calendar with today marked. You can page
 through other months; nothing is chosen there. Escape, or a click anywhere
 else, closes it.
+
+**Right-click the clock** to set it up (**Clock settings...** in the clock
+panel opens the same window). On the left you see the clock as it will be on
+the bar, only larger; every change shows on the bar at once:
+
+- **Design** - eleven clocks to choose from, each running: a classic dial, a
+  station clock, a minimal one, Roman numerals, a pilot's watch, a Bauhaus
+  dial, a sky with the sun by day and the moon by night, three rings, two
+  flaps, a clock radio's red digits, and plain figures.
+- **Seconds** - on or off. The dial with the Roman numerals never shows them.
+- **Hours** - as your region writes the time, or always 24 or 12 hours.
+- **Name of the day** - off, short (*Mo*) or in full (*Monday*).
+- **Date** - off, *28 Dec*, *28/12* or *28/12/2026*, as your region writes it.
+
+**Restore defaults** brings back the classic dial with the date under it.
 
 ### 4.9 The loudspeaker
 
@@ -668,6 +682,25 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   large picture** shows it larger in your browser. The line also names who the
   picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
   its partners. For two pictures side by side, add the card twice.
+
+  The card keeps every picture it fetches, also while the board is hidden, so
+  you can look back:
+  - the **slider** under the picture shows a past one: drag it to the left, or
+    click it and use the arrow keys. At its right end the card shows the newest
+    picture again, and goes on to the next when it comes;
+  - the **play button** beside it shows them one after the other, as a film;
+  - **Pictures ▸ Past pictures** chooses how far back both go: the last day, the
+    last week or the last month. Pictures that come once a day have no last day;
+  - the **film button** saves them as a movie, a WebM file unless you give the
+    name another ending such as `.mp4`. A line under each picture says when it
+    was taken and by whom. The card shows how far it is, and **Open** plays it.
+
+  There is nothing to look back at before the card has fetched its second
+  picture, and it cannot show a time the desktop was not running. From a satellite, every
+  picture is kept for a week, and one in three hours for a month; older ones are
+  deleted by themselves. A view takes up to about 80 MB, in the folder
+  `UltraDesktop/Earth` of your local data (`~/.local/share` on Linux). You can
+  delete that folder at any time.
 - **CO₂ in the air** - how much carbon dioxide the air holds, averaged over the
   whole world, in parts per million (ppm): 430 ppm means 430 of every million
   molecules of dry air. Under it, how much it rose in one and in ten years,
@@ -710,10 +743,18 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **Station clock** - a white dial with bold strokes and a red second hand;
   - **Minimal** - four marks and two hands, with a dot on the rim for the seconds;
   - **Roman numerals** - a cream dial in a brass ring;
+  - **Pilot's watch** - a black dial with glowing numbers and an orange second hand;
+  - **Bauhaus** - a red disc for the hour, a blue bar for the minute, a yellow
+    triangle for the second;
+  - **Day and night** - the sky at that hour, with the sun or the moon crossing it;
+  - **Rings** - the hour, the minute and the second as three rings that fill up,
+    with the time in the middle;
   - **Digital** - the hour and the minute on two flaps, the seconds as a bar under
     them, with 12 or 24 hours as your region writes them;
-  - **Rings** - the hour, the minute and the second as three rings that fill up,
-    with the time in the middle.
+  - **Clock radio** - red digits on black;
+  - **Plain figures** - the time as large as it fits, and nothing else.
+
+  **Show the seconds**, at the end of the list, turns them off.
 - **System monitor** - how busy the processor is, how much of the memory is
   in use and how full the disk with your home folder is, as three rings that
   turn orange above 70 % and red above 90 %; under them the processor's load
@@ -771,31 +812,54 @@ the screen is wide, at the sizes they have. Places and sizes are kept with the b
 
 ## 5. Settings
 
-UltraDesktop's settings are the **Desktop** page of **UOS-Settings**. Click
-the **ULTRA OS settings** button (⚙), or right-click it and choose **ULTRA OS
-settings**.
+UltraDesktop's settings are pages of **UOS-Settings**. Click the **ULTRA OS
+settings** button (⚙), or right-click it and choose **ULTRA OS settings**: it
+opens on **Desktop > Screens and layout**. Whatever can be shown is chosen by
+its picture.
+
+**Desktop > Screens and layout**
 
 | Setting | What it does |
 |---|---|
-| **Screens** | With more than one screen: a picture of them all, each with its bars. Click one, and **Layout**, **Taskbar** and **Toolbar** below are that screen's own. |
+| **Screens** | With more than one screen: a picture of them all, each with its bars, its number and the monitor's own name (a laptop's screen shows the laptop's). Click one, and **Layout**, **Taskbar** and **Toolbar** below are that screen's own. |
 | **Layout** | Three pictures: **Taskbar and toolbar**, **Top strip and dock**, **One panel with labels**. Click one and the desktop changes at once (section 3). |
 | **Taskbar** | The **Left**, **Right**, **Top** or **Bottom** edge, or **Not shown**. The dock is always at the bottom, the panel on the left or the right. |
 | **Toolbar** | The same for the bar with the clock, the desktops, the tools and the info icons. The strip above the dock is always at the top; the panel is one with the taskbar. |
-| **Handling > Taskbar** (a page of its own) | **Apps shown**: **All apps** on every taskbar, or on each **Only apps on the same screen**. **App order**: **Automatic**, the program used last first, or **Manual**, the order you drag the buttons into. **Placing rule**: whether the last one is on top or at the bottom of a vertical bar, and on the right or the left of a horizontal one. |
-| **Theme** | **Dark** or **Light** bars. |
-| **Dropped files** | **Sticker board (Unsorted)** or **Desktop (as icons)**: where files dragged onto the wallpaper go (section 4.13). |
-| **Wallpaper** | A picture file (**Browse...**). Empty: the framework's landscape picture. |
-| **RAM disc** | The folder the RAM disc button opens. Empty: no button. On Linux it is `/dev/shm` unless you change it; on Windows it is empty unless you set one. |
-| **File manager** | The program the folder buttons start (UltraFiler unless you change it). |
-| **Virtual desktops** | 1 to 9. The bar shows at least this many; on Windows a missing one is added when its button is clicked. |
-| **Tool order** | *Most used first* (the default): the tools under the desktop numbers - Sticker board, notes, widgets, clipboard, Snip, UltraToDo - move up as you use them more often. A tool passes the one above it only once you have used it clearly more often, so two tools you use about as often do not keep swapping, and the buttons change places only after the pointer has left them. *Fixed*: they keep their usual order. Also on the wallpaper's right-click menu, as **Tools ordered by use**. |
+
+**Desktop > Taskbar**
+
+| Setting | What it does |
+|---|---|
+| **App order** | **Automatic**, the program used last first, or **Manual**, the order you drag the buttons into. |
+| **Horizontal bar**, **Vertical bar** | Where the one used last goes under **Automatic**: on the right or the left of a horizontal bar, on top or at the bottom of a vertical one. |
+| **Apps shown** | **All apps** on every taskbar, or on each **Only apps on the same screen**. |
 | **Tool applications** | *Only on the tool group* (the default): UltraClipboard, UltraSnip and UltraToDo keep their windows off the taskbar and show only on their buttons under the desktop numbers. *On the taskbar too*: their windows are listed on the taskbar as well. Also on the wallpaper's right-click menu. |
-| **At sign-in** (Windows only) | **The Windows desktop**, **UltraDesktop beside Explorer** or - on Windows 11 - **UltraDesktop instead of Explorer**. See section 6. |
+
+**Desktop > Toolbar**
+
+| Setting | What it does |
+|---|---|
+| **Tool order** | *Most used first* (the default): the tools under the desktop numbers - Sticker board, notes, widgets, clipboard, Snip, UltraToDo - move up as you use them more often. A tool passes the one above it only once you have used it clearly more often, so two tools you use about as often do not keep swapping, and the buttons change places only after the pointer has left them. *Fixed*: they keep their usual order. Also on the wallpaper's right-click menu, as **Tools ordered by use**. |
+| **Battery** | The percentage beside the battery's icon, or the icon only. |
+| **Virtual desktops** | 1 to 9. The bar shows at least this many; on Windows a missing one is added when its button is clicked. |
+| **Info bar** | Which icons are at the foot of the toolbar. |
+
+**The other pages**
+
+| Setting | What it does |
+|---|---|
+| **Appearance > Look** | **Light**, **Dark** or the computer's own look, for the bars and every program. |
+| **Appearance > Wallpaper** | One of ULTRA OS's pictures or your own (**Browse...**), how it fits the screen, or the newest picture of the Earth in its place. |
+| **Desktop > Sticker board** | How its cards and the picture beside them look; **Dropped files**: **Sticker board (Unsorted)** or **Desktop (as icons)**, where files dragged onto the wallpaper go (section 4.13). |
+| **Apps > Apps window** | How the list of installed programs looks. |
+| **Apps > Startup** | The programs that start with the desktop. On Windows also **At sign-in**: **The Windows desktop**, **UltraDesktop beside Explorer** or - on Windows 11 - **UltraDesktop instead of Explorer**. See section 6. |
+| **Files > File manager** | The program the folder buttons start (UltraFiler unless you change it). **RAM disc**: The folder the RAM disc button opens. Empty: no button. On Linux it is `/dev/shm` unless you change it; on Windows it is empty unless you set one. |
+| **Power** | When a low battery is announced; when the screen is dimmed and the computer suspended while nobody is at it. |
 
 Changes are saved at once: a choice when you make it, a text field when you
 leave it or press Return. A running UltraDesktop takes them over within a
-second; there is no need to restart it. The line under the settings names the
-file they were saved to, or says why they were not saved.
+second; there is no need to restart it. The foot of a page names the file they
+are saved in, and a line over it says why, should one not be saved.
 
 The ⚙ button's **right-click menu** also has **Lock screen** (or press
 Super+L), and - on Linux, and on Windows instead of Explorer - **Sign out**,
@@ -830,7 +894,7 @@ working, and UltraDesktop is your desktop at once.
 
 You can switch in any of three places, and each can undo the others:
 
-- **UOS-Settings → Desktop → At sign-in**;
+- **UOS-Settings → Apps → Startup → At sign-in**;
 - the **right-click menu of the ULTRA OS settings button** (⚙) on
   UltraDesktop's taskbar;
 - a command at a prompt: `UltraDesktop --use-as-desktop`,
@@ -929,7 +993,7 @@ UOS-Settings.
 
 Any of these works, whichever mode you are in:
 
-- UOS-Settings → Desktop → At sign-in → **The Windows desktop**;
+- UOS-Settings → Apps → Startup → At sign-in → **The Windows desktop**;
 - ⚙ right-click menu → **Switch back to the Windows desktop**;
 - `UltraDesktop --restore-desktop` at a prompt;
 - **when nothing responds:** press **Ctrl+Shift+Esc**, choose **Run new
@@ -960,7 +1024,7 @@ at sign-in.
 | Any window, Linux | Super+L | locks the screen (on Windows Win+L is Windows' own) |
 | Any window | Super+Shift+S (Win+Shift+S) | UltraSnip snips an area (on Windows only instead of Explorer; Win+Shift+S is Windows' own beside it) |
 | Any window | Alt+Tab / Alt+Shift+Tab | the overview of the open windows: Tab on, Shift+Tab or the arrows back, let go of Alt to switch, Escape to cancel (on Linux; on Windows only instead of Explorer) |
-| Clock | click / right-click | the clock panel / analog or digital, with or without the date |
+| Clock | click / right-click | the clock panel / the clock's settings: design, seconds, name of the day, date |
 | Wallpaper | right-click / drop files | wallpaper, theme, taskbar position, drop files, notes, display settings, desktop settings / onto the Sticker board's Unsorted category, or onto the desktop |
 | Desktop icon | click / Ctrl+click / Shift+click / double-click / drag / right-click | select / add or remove / add / open / move, or onto another program's window to give it the files / Open, Show in the file manager, Delete, Select all, Arrange icons |
 | Wallpaper, with desktop icons | drag / Ctrl+drag | select the icons in the box / add them |
@@ -973,7 +1037,7 @@ at sign-in.
 | Taskbar window button | click / right-click / drag / wheel | activate or minimise / window menu / reorder (with **App order** on **Manual**) / scroll the row |
 | ⚙ button | click / right-click | UOS-Settings / desktop menu (switching, sign out …) |
 | Clipboard button | click / right-click | the panel / pause, open UltraClipboard, clear |
-| UltraToDo button | click | opens UltraToDo, the task list |
+| UltraToDo button | click | shows UltraToDo, the task list, as a board between the bars; again, its cross or Escape hides it |
 | Screenshot button | click / right-click | UltraSnip snips an area / a window, the whole screen, a recording, the plain screenshot, open UltraSnip |
 | Clipboard panel | Up, Down, Enter, Delete, F2, Escape | choose, copy, delete, edit, close |
 | Sticker board | drop files / double-click a card / double-click a category title | add / open / rename |
@@ -1050,7 +1114,7 @@ you give them bars (section 5). Instead
 of Explorer, and on Linux, UltraDesktop covers them with its wallpaper; a
 monitor whose wallpaper was closed is covered again within a few seconds.
 
-**The bars are on the wrong monitor.** UOS-Settings > **Desktop** has a
+**The bars are on the wrong monitor.** UOS-Settings > **Desktop** > **Screens and layout** has a
 picture of your screens: click one and choose which bars it shows (section
 5). At first only the primary monitor has bars: on Linux `xrandr --output <name> --primary` chooses it (your desktop's
 display settings do the same), and UltraDesktop moves there within a few
@@ -1068,8 +1132,8 @@ is on the bar itself once its switch *On the bar* is on in that list.
 manager has to be running.
 
 **A setting does not seem to take effect.** Settings are saved when you leave
-the field or press Return. The status line on the Desktop page says where
-they were saved, or why not. A running UltraDesktop picks them up within a
+the field or press Return. A page of UOS-Settings says so when a
+change could not be saved, and why; its foot names the file. A running UltraDesktop picks them up within a
 second.
 
 **Something else.** `UltraDesktop --windows`, `--apps` and `--devices`

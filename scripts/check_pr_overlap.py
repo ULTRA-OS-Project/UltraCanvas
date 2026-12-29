@@ -34,6 +34,11 @@ nothing in the working tree is touched). It reports
     or keys to one translated catalogue (media/locale/<language>/). Not a
     disagreement between the two changes: whichever branch merges second
     runs `python3 scripts/merge_main.py`, which keeps both sides.
+  * migrations - both branches add Django migrations to the same application
+    (<app>/migrations/0003_*.py). Git merges them without a word and Django
+    then runs neither. Not a disagreement either: whichever branch merges
+    second runs `python3 scripts/merge_main.py`, which puts its own after
+    main's.
   * version collision - an application changelog both branches give the same
     top version (`#### date *x.y.z*`). Git may merge that with no conflict at
     all and ship two releases under one number; renumber one of them.
@@ -282,8 +287,29 @@ def resolved_by_rule(path, base, ours, theirs):
         return not both
     if path.startswith("media/locale/"):
         return False
+    if os.path.basename(path) == "pyproject.toml":
+        # Whose version is above the other's does not matter here: the one
+        # that merges second is the one to be above, or needs a new number.
+        result = rules.merge_package(base, ours, theirs) or rules.merge_package(base, theirs, ours)
+        return result is not None and result[1] == 0
     result = rules.merge_history(base, ours, theirs)
     return result is not None and result[1] == 0
+
+
+def new_migrations(ref, paths):
+    """The Django migrations among a branch's changed files that `ref` does
+    not have: {folder: {names}}."""
+    added = [p for p in paths if p.endswith(".py") and "/migrations/" in f"/{p}"
+             and git("cat-file", "-e", f"{ref}:{p}", check=False).returncode != 0]
+    return {folder: names for folder, (_, names) in merge_main().migrations_in(added).items()}
+
+
+def migrations_on_both(ours, theirs):
+    """The folders both branches add migrations to, as {folder: {names}} of
+    each: which have to be renumbered. The same one on both sides - a branch
+    built on the other - is no second one."""
+    return [folder for folder in sorted(ours.keys() & theirs.keys())
+            if ours[folder] - theirs[folder] and theirs[folder] - ours[folder]]
 
 
 def file_at(ref, path):
@@ -386,6 +412,7 @@ def main():
         return 0
 
     failing = False
+    my_migrations = new_migrations(base_ref, mine)
     for name, number in others:
         ref = f"{args.remote}/{name}"
         label = f"{name}" + (f" (PR #{number})" if number else "")
@@ -399,6 +426,10 @@ def main():
             print(f"  {label}: no merge base with {base_ref} in this clone (shallow) - not compared; "
                   f"fetch more history (git fetch --deepen=200 {args.remote} {args.base} {name}) to include it")
             continue
+        both = migrations_on_both(my_migrations, new_migrations(base_ref, theirs)) if my_migrations else []
+        if both:
+            print(f"  {label}: migrations on both sides, which git merges and Django refuses - {', '.join(both)}; "
+                  f"whichever merges second: python3 scripts/merge_main.py (it puts its own after main's)")
         shared = sorted(mine & theirs)
         if not shared:
             continue

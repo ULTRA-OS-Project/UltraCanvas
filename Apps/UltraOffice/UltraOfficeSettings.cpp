@@ -1,6 +1,7 @@
 // Apps/UltraOffice/UltraOfficeSettings.cpp
 // See the header.
 //
+// Version: 0.8.0 - how the tabs look ("tabDesign")
 // Version: 0.7.0 - spelling in a document ("documentSpellCheck")
 // Version: 0.6.0 - misspelled words corrected as they are entered ("spellAutoCorrect")
 // Version: 0.5.0 - spelling ("sheetSpellCheck", "spellLanguage", "spellDetectLanguage")
@@ -10,7 +11,7 @@
 // Version: 0.3.0 - up to 50 recent files kept, 50 by default (the Start tab's "Show more recent files")
 // Version: 0.2.0 - the recent fonts ("recentFonts")
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeSettings.h"
 
@@ -56,6 +57,7 @@ const char* kSecondScreenKey = "showOnSecondScreen";
 const char* kPresenterKey = "presenterView";
 const char* kToolLayoutKey = "toolLayout";
 const char* kToolRailKey = "toolRail";
+const char* kTabDesignKey = "tabDesign";
 const char* kToolsNoteKey = "toolPanelsNoteDismissed";   // not a setting: kept by RestoreDefaults
 
 // A kind's panels and their width: "documentPanels", "documentPanelWidth" ...
@@ -75,7 +77,7 @@ void OfficeSettings::RestoreDefaults() {
                             kRecoveryKey, kAutosaveMinutesKey, kDocumentFontKey, kDocumentFontSizeKey, kPageSizeKey,
                             kNavigatorKey, kDocumentFitKey, kWidthShareKey, kGridlinesKey, kSheetSpellKey, kDocumentSpellKey,
                             kSpellLanguageKey, kSpellDetectKey, kSpellCorrectKey, kSlideSizeKey,
-                            kSecondScreenKey, kPresenterKey, kToolLayoutKey, kToolRailKey})
+                            kSecondScreenKey, kPresenterKey, kToolLayoutKey, kToolRailKey, kTabDesignKey})
         store_.Remove(key);
 }
 
@@ -163,6 +165,13 @@ int OfficeSettings::GetPanelWidth(OfficeKind kind) const {
 void OfficeSettings::SetPanelWidth(OfficeKind kind, int width) {
     store_.Set(PanelKeyOf(kind, "PanelWidth"), std::clamp(width, kMinPanelWidth, kMaxPanelWidth));
 }
+
+// ===== TAB STYLE =====
+
+TabDesign OfficeSettings::GetTabDesign() const {
+    return TabDesignFromId(store_.GetString(kTabDesignKey), kDefaultTabDesign);
+}
+void OfficeSettings::SetTabDesign(TabDesign design) { store_.Set(kTabDesignKey, TabDesignId(design)); }
 
 // ===== SAVING =====
 

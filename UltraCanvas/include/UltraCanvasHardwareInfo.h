@@ -2,11 +2,14 @@
 // Read-only hardware inventory and sensor readings: CPU (caches, temperature),
 // GPU, NPU, memory, storage (temperature, connector), network (Ethernet/Wi-Fi),
 // USB controllers and attached devices, Bluetooth adapters and connections.
-// Version: 0.6.0 - the report is in the interface's language (UltraLocalisation), its rows have an id that
+// Version: 0.8.0 - the report is in the interface's language (UltraLocalisation), its rows have an id that
 //                  is the same in every one; HardwareSnapshot::warnings says which value is missing
 //                  (HardwareWarning, HardwareNote) beside the technical reason
-// Version: 0.5.0 - MemoryInfo::installedBytes: the memory in the machine, of which the system can use
+// Version: 0.7.0 - MemoryInfo::installedBytes: the memory in the machine, of which the system can use
 //                  totalBytes; ListProcessMemory, GroupProcessMemory: the memory each program holds
+// Version: 0.6.0 - ComputerForm, GetComputerForm: a laptop, a tablet, an all-in-one or a desktop
+// Version: 0.5.0 - SystemInfo::productFamily; GetComputerModelName: the model as its owner knows it
+//                  ("ThinkPad X1 Carbon Gen 9", not "20XW004AGE")
 // Version: 0.4.0 - ListNetworkTraffic, TotalNetworkTraffic: what went over the network, each byte
 //                  once (a VPN's bytes are its network card's too)
 // Version: 0.3.0 - MemoryInfo::usage: what the memory is used for (applications, the system, the
@@ -14,7 +17,7 @@
 // Version: 0.2.0 - CPUInfo::utilizationPercent: the share of time the processors were busy between
 //                  two readings (a snapshot and its RefreshSensors), from the platform's CPU time counters
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASHARDWAREINFO_H
@@ -433,6 +436,7 @@ struct SystemInfo {
     std::string architecture;
     std::string manufacturer;      // system vendor from the firmware tables
     std::string productName;
+    std::string productFamily;     // the line it belongs to, "" where the firmware names none
     std::string boardVendor;
     std::string boardName;
     std::string biosVendor;
@@ -476,6 +480,16 @@ struct HardwareWarning {
     std::string  detail;
 
     auto operator<=>(const HardwareWarning&) const = default;
+};
+
+// What a person would call the computer's build. A laptop is anything with a
+// keyboard of its own, one whose screen folds over or comes off among them.
+enum class ComputerForm {
+    Unknown,     // a virtual machine, a server, a firmware that does not say
+    Desktop,
+    AllInOne,    // a desktop computer in the case of its monitor
+    Laptop,
+    Tablet
 };
 
 // ===== SNAPSHOT =====
@@ -594,6 +608,15 @@ public:
     static CPUInfo                           GetCPU();
     static MemoryInfo                        GetMemory();
     static SystemInfo                        GetSystem();
+    // The computer's model as its owner knows it - "XPS 13 9310", "ThinkPad
+    // X1 Carbon Gen 9": the product's name, the family's where a maker keeps
+    // a type number in the first (Lenovo). Empty when the firmware says
+    // nothing a person would recognise: a board's placeholder ("To Be Filled
+    // By O.E.M."), Apple's identifiers ("Mac14,2").
+    static std::string                       GetComputerModelName(const SystemInfo& system);
+    // `chassisType` as one of a few kinds: every platform has its own words
+    // and its own spelling of the firmware's three dozen.
+    static ComputerForm                      GetComputerForm(const SystemInfo& system);
     static std::vector<GPUInfo>              ListGPUs();
     static std::vector<NPUInfo>              ListNPUs();
     static std::vector<StorageDeviceInfo>    ListStorageDevices();

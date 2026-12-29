@@ -8,7 +8,8 @@
 // relay's queue. This file is the form they travel in - a conversation, and a
 // message as the record keeps it (DirectStore.h: HistoryRecord), with its
 // small preview picture and without its file, which is fetched when it is
-// opened.
+// opened: from that device, or - a large one (DirectCloudFiles.h) - from the
+// storage it is in, for which the message brings the address and the key.
 //
 // What comes this way is the word of one of the owner's own devices: it was
 // let in by the owner, holds the chats, and could show them any text it
@@ -16,9 +17,10 @@
 // it is a message at all - of a known kind, of a size the record takes, in
 // the conversation it was asked for - so that a faulty device cannot spoil
 // the record of another.
+// Version: 0.3.0 - where a large file is stored (HistoryRecord::cloud)
 // Version: 0.2.0 - a page of the history: HistoryCut, HistoryGoesOn, HistoryListGoesOn, HistoryLimit
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -89,7 +91,8 @@ UltraCanvas::JSONValue HistoryRecordToJson(const HistoryRecord& record, const st
 // `ownerId`. False for what is no message (see above). The attachment has no
 // paths - nothing of it is here yet; `preview` is its picture's bytes.
 // Whether it is the owner's own follows from who sent it, not from what the
-// other device says.
+// other device says. Where its large file is stored is left out when that is
+// nothing this ChatCube can open: the message comes all the same.
 bool HistoryRecordFromJson(const UltraCanvas::JSONValue& json, const std::string& conversationId,
                            const std::string& ownerId, HistoryRecord& out, std::string& preview);
 

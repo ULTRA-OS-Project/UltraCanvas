@@ -15,13 +15,15 @@
 // drops), nothing for one's own, the socket dropped and connected again, and
 // a shutdown that does not wait. Skips without python3, unless
 // ULTRAIM_TEST_MATTERMOST_REQUIRED is set.
+// Version: 0.2.2 - a caption changed while the picture goes up, and after it was sent; taken away
 // Version: 0.2.1 - reactions: left and taken back, counted per emoji, a custom one by its :name:
 // Version: 0.2.0 - typing indicators both ways (POST .../typing, the WebSocket)
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "MattermostProvider.h"
+#include "FakeProvider.h"
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraIM/UltraIMCore.h"
@@ -596,7 +598,9 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
     aliceEvents.Clear();
     UltraIMSendOptions photo;
     photo.clientMessageId = "client-photo";
-    CHECK(alice->SendImage(dm, UltraCanvas::PathToUtf8(png), "a photo", photo));
+    // (Its caption was corrected while it went up: Bob only ever sees the new one.)
+    CHECK(ChangeOnTheWay("mattermost", dm, "client-photo", "a foto", "a photo"));
+    CHECK(alice->SendImage(dm, UltraCanvas::PathToUtf8(png), "a foto", photo));
     CHECK(aliceEvents.WaitFor([](const UltraIMEvent& x) {
         return x.type == UltraIMEventType::MessageDelivered && x.message.clientMessageId == "client-photo";
     }, &e));
@@ -627,6 +631,20 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
         return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == photoId && x.message.attachment.isDownloaded;
     }, &e));
     CHECK(ReadBytes(e.message.attachment.localPath) == pngBytes);
+    // The caption changed once it is there, taken away and put back: the picture stays.
+    for (const std::string caption : {"a better photo", "", "a photo"}) {
+        CHECK(alice->EditMessage(dm, "client-photo", caption));
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& x) {
+            return x.type == UltraIMEventType::MessageUpdate && x.message.clientMessageId == "client-photo" &&
+                   x.message.isEdited && x.message.text == caption;
+        }, &e));
+        CHECK(e.message.type == UltraIMMessageType::Image && e.message.attachment.isDownloaded);
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& x) {
+            return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == photoId && x.message.isEdited &&
+                   x.message.text == caption;
+        }, &e));
+        CHECK(e.message.type == UltraIMMessageType::Image && e.message.attachment.fileName == "photo.png");
+    }
 
     const fs::path pdf = base / "paper.pdf";
     const auto pdfBytes = WritePattern(pdf, 50000, 3);

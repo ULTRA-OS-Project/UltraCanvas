@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeSettings.cpp
 // ChatCube's preferences in <settings folder>/ChatCube/settings.json.
+// Version: 0.15.0 - calls.<device>.id / .name, calls.to-front, calls.notify, sounds.<event>; alerts.sound is
+//                   still written (no sound for a message that came) for an older ChatCube
+// Version: 0.14.0 - cloud.large-files, cloud.delete-after-days, cloud.told
 // Version: 0.13.0 - handling.translate.offered, handling.translate.into
 // Version: 0.12.0 - handling.copy-messages.bar, handling.copy-messages.menu
 // Version: 0.11.0 - messages.markdown (words written in Markdown shown formatted)
@@ -14,7 +17,7 @@
 // Version: 0.3.0 - the relay server (networks.relay)
 // Version: 0.2.0 - the look is system, light or dark
 // Version: 0.1.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettings.h"
@@ -72,6 +75,20 @@ VideoPreviews VideoPreviewsFromKey(const std::string& key) {
     return VideoPreviews::UpTo10MB;
 }
 
+// A device chosen, under "calls.<which>.id" and ".name".
+DeviceChoice LoadDevice(UltraCanvas::UltraCanvasAppSettings& file, const char* which) {
+    DeviceChoice choice;
+    choice.id = file.GetString(std::string("calls.") + which + ".id", "");
+    choice.name = file.GetString(std::string("calls.") + which + ".name", "");
+    if (choice.id.empty()) choice.name.clear();
+    return choice;
+}
+
+void SaveDevice(UltraCanvas::UltraCanvasAppSettings& file, const char* which, const DeviceChoice& choice) {
+    file.Set(std::string("calls.") + which + ".id", choice.id);
+    file.Set(std::string("calls.") + which + ".name", choice.id.empty() ? std::string() : choice.name);
+}
+
 DateStyle DateStyleFromKey(const std::string& key) {
     if (key == "ymd") return DateStyle::YearMonthDay;
     if (key == "mdy") return DateStyle::MonthDayYear;
@@ -103,7 +120,18 @@ void Settings::Load() {
     sendTyping = file.GetBool("messages.send-typing", defaults.sendTyping);
     showTyping = file.GetBool("messages.show-typing", defaults.showTyping);
     showMarkdown = file.GetBool("messages.markdown", defaults.showMarkdown);
-    alertSound = file.GetBool("alerts.sound", defaults.alertSound);
+    devices.microphone = LoadDevice(file, "microphone");
+    devices.speaker = LoadDevice(file, "speaker");
+    devices.ringer = LoadDevice(file, "ringer");
+    devices.camera = LoadDevice(file, "camera");
+    callToFront = file.GetBool("calls.to-front", defaults.callToFront);
+    callNotify = file.GetBool("calls.notify", defaults.callNotify);
+    for (SoundEvent event : kAllSoundEvents)
+        sounds.Set(event, SoundChoice::FromSetting(file.GetString(std::string("sounds.") + SoundEventKey(event), "")));
+    // A settings file from before the sounds had a page: its one switch.
+    if (file.GetString(std::string("sounds.") + SoundEventKey(SoundEvent::MessageIn), "").empty() &&
+        !file.GetBool("alerts.sound", true))
+        SetAlertSound(false);
     alertDesktop = file.GetBool("alerts.desktop", defaults.alertDesktop);
     alertTaskbar = file.GetBool("alerts.taskbar", defaults.alertTaskbar);
     pictureTransfer = PictureTransferFromKey(
@@ -116,6 +144,9 @@ void Settings::Load() {
     translateInto = file.GetString("handling.translate.into", defaults.translateInto);
     showNearby = file.GetBool("networks.show-nearby", defaults.showNearby);
     relayServer = file.GetString("networks.relay", defaults.relayServer);
+    cloudFiles = file.GetBool("cloud.large-files", defaults.cloudFiles);
+    cloudDeleteAfterDays = std::clamp(file.GetInt("cloud.delete-after-days", defaults.cloudDeleteAfterDays), 0, 3650);
+    cloudTold = file.GetBool("cloud.told", defaults.cloudTold);
     for (Feature f : kAllFeatures) {
         features.Set(f, PlaceFromKey(file.GetString(std::string("features.") + FeatureKey(f), ""),
                                      defaults.features.Get(f)));
@@ -140,7 +171,15 @@ bool Settings::Save() const {
     file.Set("messages.send-typing", sendTyping);
     file.Set("messages.show-typing", showTyping);
     file.Set("messages.markdown", showMarkdown);
-    file.Set("alerts.sound", alertSound);
+    SaveDevice(file, "microphone", devices.microphone);
+    SaveDevice(file, "speaker", devices.speaker);
+    SaveDevice(file, "ringer", devices.ringer);
+    SaveDevice(file, "camera", devices.camera);
+    file.Set("calls.to-front", callToFront);
+    file.Set("calls.notify", callNotify);
+    for (SoundEvent event : kAllSoundEvents)
+        file.Set(std::string("sounds.") + SoundEventKey(event), sounds.Get(event).ToSetting());
+    file.Set("alerts.sound", AlertSound());
     file.Set("alerts.desktop", alertDesktop);
     file.Set("alerts.taskbar", alertTaskbar);
     file.Set("handling.transfer-images", PictureTransferKey(pictureTransfer));
@@ -151,6 +190,9 @@ bool Settings::Save() const {
     file.Set("handling.translate.into", translateInto);
     file.Set("networks.show-nearby", showNearby);
     file.Set("networks.relay", relayServer);
+    file.Set("cloud.large-files", cloudFiles);
+    file.Set("cloud.delete-after-days", cloudDeleteAfterDays);
+    file.Set("cloud.told", cloudTold);
     for (Feature f : kAllFeatures) file.Set(std::string("features.") + FeatureKey(f), PlaceKey(features.Get(f)));
     file.Set("features.emoji-set", emojiSet);
     file.Set("display.video-share", videoShare);

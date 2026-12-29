@@ -243,6 +243,62 @@ UltraIMResult r = UltraIM_DeleteMessage("direct", message.conversationId, messag
 | Telegram | any message | the sender (Telegram has the last word and may refuse) |
 | Mastodon | not available | the sender, any time |
 
+**Changing a message.** `UltraIM_EditMessage(provider, conversation, message, words)`
+gives one of our own messages new words. It takes a message from the moment
+the application shows it, also one that is still being sent - a picture that
+takes minutes to upload keeps nobody from correcting its caption:
+
+- *before it is handed to its provider* (it waits behind others, or is being
+  prepared): the application says that it exists with
+  `UltraIM_AnnounceMessage(provider, message)` when it shows it, and the
+  provider is given the new words when `UltraIM_Send...` runs;
+- *while its file goes up*: the provider asks for the words when it writes
+  the message (`UltraIM_WordsToSend`), so they go along;
+- *after they have gone, before the network confirmed it*: UltraIM keeps the
+  words and passes them on as an edit once the message is `Sent`, and until
+  then the network's own copies are shown with the new words, not the old.
+
+`UltraIM_CanEditMessage(provider, message)` says whether a message can be
+changed now - ask it for the menu or the button. An edit that is refused
+after `UltraIM_EditMessage` answered `Ok` (it was too late, the message was
+deleted meanwhile) comes as a `MessageEditFailed` event, with the words the
+others still have in `message.text` and the reason in `errorText`. Words
+kept for a message that is never sent, or when the application ends before it
+is, are not sent later - except in ChatCube Direct, which keeps its outbox.
+
+```cpp
+UltraIMMessage message;                 // what the chat shows at once
+message.providerId = "matrix";
+message.conversationId = conversationId;
+message.clientMessageId = message.messageId = UltraIM_NewClientMessageId();
+message.type = UltraIMMessageType::Image;
+message.text = "teh view";
+message.isOwn = true;
+message.deliveryStatus = UltraIMDeliveryStatus::Sending;
+UltraIM_AnnounceMessage("matrix", message);
+
+UltraIMSendOptions options;
+options.clientMessageId = message.clientMessageId;
+UltraIM_SendImage("matrix", conversationId, "/home/me/view.jpg", message.text, options);
+
+if (UltraIM_CanEditMessage("matrix", message))          // at any time from here on
+    UltraIM_EditMessage("matrix", conversationId, message.clientMessageId, "the view");
+```
+
+| Provider | A text | A caption once it was sent | A caption while the file goes up |
+|---|---|---|---|
+| ChatCube Direct | any time | yes, also without words | goes along with a file stored online, else as an edit |
+| Matrix, Mastodon, Mattermost, Zulip | any time | yes, also without words | goes along |
+| Signal | any time | yes: the file goes with the edit, so it has to be on this device | goes along |
+| Telegram | any time | yes, also without words | as an edit, right after the message |
+| XMPP | any time | no | goes along |
+| IRC | no | - | - |
+
+A provider says what it can do besides a sent text with `GetEditSupport()`
+(`UltraIMEditSupport`: `captions`, `beforeSent` for one with an outbox of its
+own, `lateWords` for one that calls `UltraIM_WordsToSend`); it reports a
+refused edit with `MessageEditFailed`.
+
 **Reacting to a message.** A message's `reactions` are the emoji people chose
 and how many each; `ownReactions` are those of this account among them.
 Where a provider has the `Reactions` capability - Telegram, so far; the
@@ -457,12 +513,16 @@ wrong one) with the provider's `authStep` `Password`
 **Confirming the e-mail and phone; account recovery** (the `AccountRecovery`
 capability). `UltraIMAccountProfile` also says what the service says:
 `emailVerified` (the link e-mailed there was opened) / `phoneVerified` (the
-code texted there came back), `recoveryAvailable`, `phoneCodesAvailable`
-and `recoveryEnabled`. A changed address gets a link that confirms it when
+code texted there came back), `recoveryAvailable`, `phoneCodesAvailable`,
+`emailLinkFailed` and `phoneCodeFailed` (the last link for this address, the
+last code for this number, could not be sent: there is none to wait for) and
+`recoveryEnabled`. A changed address gets a link that confirms it when
 opened, a changed number a code: `UltraIM_VerifyContact(provider,
 UltraIMContactChannel::Phone, code, cb)` sends the code back,
 `UltraIM_ResendContactCode(provider, channel, cb)` asks for another link or
-code. `UltraIM_SetRecoveryEnabled(provider, on, cb)` turns recovery on (the
+code, and fails when it could not be sent. After a sign-in, or a changed
+address or number, a `ProfileChange` event says that `emailLinkFailed` or
+`phoneCodeFailed` is set: fetch the profile again. `UltraIM_SetRecoveryEnabled(provider, on, cb)` turns recovery on (the
 address confirmed) or off. On a computer without the account,
 `UltraIM_StartRecovery(provider, server, address, cb)` has a link e-mailed
 to the account's address - the `UltraIMRecoveryChallenge` looks the same for
@@ -472,7 +532,13 @@ the owner opened it and approved: `NeedsInput` while not yet (ask again in a
 few seconds), `AuthFailed` once it expired, `Ok` with the account on this
 computer; an ordinary `UltraIM_SignIn` follows. Only the computer that
 started the recovery can finish it. A computer that has an account refuses
-both.
+both - unless it is none of that account's devices (`isNotListedHere`,
+below). There the account's key, which it has, and the link are enough:
+recovery need not have been on, `UltraIMRecoveryChallenge::linkSent` says
+that the link is on its way, and an address that is not the account's
+confirmed one is refused with the reason (ChatCube Direct with relay 1.17.0;
+an older relay sends a link only to an account with recovery on, and leaves
+`linkSent` false).
 
 **One account on several devices.** A provider whose
 `UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the
@@ -509,8 +575,9 @@ spare key).
 |---|---|---|
 | `UltraIM_RemoveDevice(provider, device, eraseHistory, cb)` | the main device | the device is off the account: sent nothing more, and told so when it connects. `eraseHistory` asks it to delete its chats |
 | `UltraIM_LeaveDevice(provider, eraseHistory, cb)` | a linked device | it signs itself out. The account is then on it no more - an `AccountGone` event, `errorText` saying why |
-| `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent. `UltraIMDevice::isLoggedOut` then. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
+| `UltraIM_LogOutDevice(provider, device, code, cb)` | any device, about another | the service lets that device in no more, at once - once the owner confirmed by the link e-mailed to them; `Ok` says the link was sent, `PluginError` that it could not be (nothing changes then). `UltraIMDevice::isLoggedOut` once confirmed. Where the owner has it confirmed by an authenticator (`logOutByCode`), `code` is what it shows now and `Ok` says the device is logged out; `NeedsInput` asks for the code, `AuthFailed` says it was wrong |
 | `UltraIM_LetDeviceBackIn(provider, device, cb)` | the main device | undoes a logout |
+| `UltraIM_StartDeviceLink`, or `UltraIM_StartRecovery` | a device that has the account and is none of its devices, because another one is its main device (`UltraIMDeviceSafety::isNotListedHere`) | is linked, or recovers the account and becomes the main device - keeping its chats, its password and what waits to be sent |
 | `UltraIM_AskBackIn(provider, code, cb)` | a main device that was logged out | asks to be let back in, confirmed the same way (`UltraIMDeviceSafety::isLoggedOutHere`) - with `code`, at once |
 | `UltraIM_StartLogOutCodeSetup(provider, outOtpAuthUri)` | the main device | a logout is to be confirmed by an authenticator's code instead of the e-mailed link: answers the `otpauth://` link of a new key, to show as a QR code. Nothing changes yet |
 | `UltraIM_FinishLogOutCodeSetup(provider, code, cb)` | the main device | the first code the authenticator shows for it: the service keeps the key from then on and checks the codes |
@@ -591,7 +658,23 @@ public:
                    UltraIMMessagesCallback done) { FetchMessages(conversationId, beforeMessageId, limit, done); },
             search, std::move(onResult));
     }
-    // (the rest of the interface)
+
+    // What every provider has to have:
+    std::string GetProviderId() const override;         // stable: "direct", "matrix", ...
+    std::string GetDisplayName() const override;
+    std::string GetVersion() const override;
+    UltraIMCapabilityFlags GetCapabilities() const override;
+    UltraIMLoginType GetLoginType() const override;
+    UltraIMResult Initialize(const UltraIMConfig& config, UltraIMEventSink sink) override;
+    void Shutdown() override;
+    void SignIn(const UltraIMCredentials& credentials, UltraIMResultCallback onResult) override;
+    void SignOut() override;
+    UltraIMConnectionState GetConnectionState() const override;
+    void FetchConversations(UltraIMConversationsCallback onResult) override;
+    void FetchMessages(const std::string& conversationId, const std::string& beforeMessageId, int limit,
+                       UltraIMMessagesCallback onResult) override;
+    UltraIMResult SendText(const std::string& conversationId, const std::string& text,
+                           const UltraIMSendOptions& options) override;
 };
 ```
 
@@ -807,7 +890,15 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     to send and the person is online; a device a link did not open to, or
     whose link ended, is left alone for `linkRetryMs` (a minute), unless its
     owner comes online meanwhile - so the device of theirs that is switched
-    off is not offered a link for every message. The owner's own devices
+    off is not offered a link for every message. Signalling is not kept for
+    a device that is not connected, and nobody says so to whoever sent it:
+    a person is online with one device, and an offer for another, which
+    connects a moment later, is gone. So when both sides have offered, the
+    smaller address keeps its offer and makes it anew: the other's offer
+    shows that the other is there now to hear it
+    (`LinkManager::HandleSignal`). A link that takes another's place does so
+    in one step, and an attempt that failed ends itself alone, by its
+    session (`LinkManager::Drop`). The owner's own devices
     link to each other when they are on one local network, which carries
     their signalling (the relay carries none to oneself): what the owner
     writes and does on one is then on the other without the relay.
@@ -868,6 +959,37 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     (`IsSkipped`) - the relay's word, and so only ever a reason to send
     less. A device that was logged out keeps everything and goes on asking,
     so that it is connected again by itself once it is let back in.
+  - *A device that is back before everybody knows.* The relay tells the
+    people who write to an ID one after the other that a device was let back
+    in, and until it has told somebody they skip that device. So a message
+    for a skipped device is not left out but held back in the outbox
+    (`HoldBack`, `OutboxEntry::withheld`), and the relay is asked at once
+    who is logged out now (`AskAboutWithheld`: `GET
+    /v1/users/{id}/devices`, whose `skip` every relay since 1.13 sends). A
+    device that is back gets the copy, a file's parts cut from the file
+    again; for one that is still out the copy is dropped, and does not reach
+    it later either (`SettleWithheld`). This holds for the owner's own other
+    devices as for anybody's, for a message that went over a direct link,
+    and over a restart. Receipts and pictures are not held back. A message
+    written with no relay in reach is asked about once there is one, when it
+    leaves: it is for the devices that are let in then.
+  - *A device linked a moment ago.* The same delay, with a new device: until
+    somebody has been told of it, they write for the devices they know. So
+    each message keeps by which state of the list it was written
+    (`OutboxEntry::listSeq`), and what takes it says how far the list is by
+    then - the relay in its answer (`devices`, since 1.11), and over a direct
+    link, which no relay answers, the device at the other end in its
+    confirmation (`"devices"` in the `ack` frame). When that is further
+    (`NoteLeftBy`), a note stays in the outbox, the list is read, and each
+    device that came on it in between (`ListedDevice::sinceSeq`) gets the
+    message as well, a file's parts cut from the file again (`SendLate`).
+    What had left before a device was linked is not sent to it. This holds
+    for a change and a deletion as for a message, in a group, for the
+    owner's own other devices, and over a restart. A message that was still
+    waiting for a device when that left the list - a main device that was
+    replaced - goes to the one that came instead (`PassOnOutbox`). A
+    ChatCube from before says nothing in its `ack`, and then only the
+    relay's answer counts.
   - *A logout confirmed by an authenticator's code* (relay 1.14.0). The
     confirming link goes to the owner's mailbox, which whoever took a device
     may read on it. So the main device can register an authenticator with
@@ -918,7 +1040,12 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     it. The parts are kept and put together as those from a file's sender
     are (`TryAssemble`: the size and the hash the message names). Over the
     direct link only; one file at a time; a device that has it not, gives
-    something else or answers nothing is passed by for the next.
+    something else or answers nothing is passed by for the next. A *large
+    file* (over 64 MiB) does not come this way: its message says where it is
+    stored (`cloud`, as in the message itself), and it is fetched from there
+    (*Large files*, below) - with the other device switched off, too. From a
+    ChatCube that does not say so, the provider answers `CapabilityMissing`
+    at once: the file is opened on the device that has it.
   - *Catching up*: the relay says how long a message waits for a device
     that is away (`keeps_seconds`, relay 1.15). A device that signs in
     after a longer absence (`last_online` in its record) asks the others
@@ -965,7 +1092,10 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   edited (`isEdited`; schema 5); the others are told with an `edit` body on
   the message's path, and take it only from the message's own sender - and
   only when it is newer than the last one, so an old edit sent again changes
-  nothing.
+  nothing. A message can be changed before it has left (`beforeSent`): the
+  `edit` for a device waits in the outbox until the message itself has gone
+  to it, and a large file that is still being stored takes the new words
+  along - nobody sees the old ones.
   `MessageUpdate` follows on both sides.
 - **Replies:** `replyToMessageId` rides in the body as `reply_to`; the
   quote (`replyTo.senderName`, `textSnippet`) is filled in from the record
@@ -1092,8 +1222,59 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   length (`UltraIMSendOptions::durationSeconds`, for a video too) rides
   in the body as `ms`. Only the relay's text queue is involved, so a relay in service
   needs no change.
+- **Large files** (over 64 MiB) go through an online storage of the sender's,
+  which the application gives (*A storage for large files*, below); without
+  one, or without room in it, sending one is `Unsupported` or
+  `PermissionDenied` as before. The file is sealed on the disk first
+  (`DirectFileSeal.h`): segments of 64 KiB, each XChaCha20-Poly1305 under a
+  key drawn for this one file, with the segment's number and whether it is the
+  last as its nonce - none can be left out, exchanged or cut off. Then it is
+  stored, and only then the message leaves, as every message does, with the
+  key and the word the storage gives the file out for:
+
+  ```
+  {"type": "text", "text": "...", "cloud_file":
+     {what a "file" body has, "cloud": {"store", "share", "key", "alg", "size"}}}
+  ```
+
+  It is a text to a ChatCube that does not know large files, which shows it.
+  The receiver fetches the file with `DownloadAttachment`, from a storage the
+  application knows and from no address the message names; nothing of it is
+  handed out before its last segment has opened. Both directions run on
+  threads of their own, tell their progress as `TransferProgress`, go on after a
+  restart (`cloud_files` in the store) and are tried again, later each time,
+  after a failure of the network. Deleting the message for everyone deletes
+  the file in the storage. The key stays in the record, which is encrypted,
+  for as long as the message does: another of the owner's devices that gets
+  the message with the history fetches the file with it. It goes with the
+  message, whoever deletes that, and with the chat.
 - **Not yet:** group calls, several devices per identity, groups without a
   relay, a file asked for later rather than pushed.
+
+### A storage for large files
+
+A network whose own way of sending ends at some size can hand larger files to
+an online storage of the owner's. The application has the storage and the
+account in it; a provider has the interface, `IUltraIMFileStore`
+(`UltraIMTypes.h`), set once before `UltraIM_Initialize`:
+
+```cpp
+UltraIM_SetFileStore(storage);      // std::shared_ptr<IUltraIMFileStore>; null: none
+```
+
+| Call | Is |
+|---|---|
+| `State()` | whether it is ready, and the largest file it takes; answers at once |
+| `Put(localPath, name, watch, stored)` | stores a file and answers with the storage's name and the word somebody else fetches it by |
+| `Fetch(stored, localPath, expectedBytes, watch)` | a file somebody else stored, without an account; goes on with what is at `localPath` |
+| `Remove(name)` | deletes it; asked for whether the storage is ready or not |
+
+All but `State` wait for the network and are called from a thread that may.
+`NetworkError`, `Timeout` and `RateLimited` are worth another try, every other
+failure is not, and its message is for the owner to read. The storage encrypts
+nothing: the provider does, before `Put`. ChatCube's is the ULTRA OS Cloud
+(`Apps/ChatCube/ui/ChatCubeCloud.h`, over
+[UltraCloud](../UltraCloud/README.md)).
 
 Tests: `Tests/UltraIM/DirectProviderTests.cpp` - the envelope and the store,
 then two providers against a relay started from `Server/ChatCubeRelay` (P2P
@@ -1115,21 +1296,36 @@ a relay without prekeys.
 a device (not another ID, not a device, not the relay), a device taken out
 stays out, a list is only ever continued; and against the relay: begun at
 sign-in, read on another computer, a list begun with no relay, two
-beginnings, a relay that lacks entries, a relay that made a device up;
-then several devices of one ID end to end - linking, what the owner's
-devices tell each other, calls and groups from any of them, a device taken
-out, and the history, its files and what a device missed, brought from
-another device. It runs for longer than a test may on a build machine, so
-ctest runs it in four goes (`DirectDeviceTests`, `DirectDeviceLinkTests`,
-`DirectDeviceHistoryTests`, `DirectDeviceFileTests`: the program's
-`go:devices`, `go:links`, `go:history`, `go:files`); with no argument it
-runs everything, with a part's name that part alone.
+beginnings, a relay that lacks entries, a relay that made a device up; then
+several devices of one ID end to end - linking, what the owner's devices tell
+each other, calls and groups from any of them, a device taken out, and the
+history, its files and what a device missed, brought from another device. Part
+`back` has somebody write who still takes a device that is back for logged out
+- words, a change, a file, to a group, over a link, from the owner's own other
+device - and to one that really is out, which gets none of it. Part `late` has
+them write by a list of devices that has moved on, in the same ways, and to a
+device that is not on it any more: a device linked before the message left has
+it once, and nothing from before it was linked. It runs for longer than a test
+may on a build machine, so ctest runs it in four goes (`DirectDeviceTests`,
+`DirectDeviceLinkTests`, `DirectDeviceHistoryTests`, `DirectDeviceFileTests`:
+the program's `go:devices`, `go:links`, `go:history`, `go:files`); with no
+argument it runs everything, with a part's name that part alone.
 Then two providers with no relay at all: reached by address, the nearby
 list, adding each other, a message peer to peer, a call, groups refused, one
 side away and back (the waiting message arrives), a picture over the local
 connection - and two that find each
 other over mDNS alone, which skips without a responder unless
 `ULTRAIM_TEST_MDNS_REQUIRED` is set (CI starts Avahi).
+`Tests/UltraIM/DirectLinkTests.cpp`: how a direct link comes about, with two
+ends in one program and signalling that is lost where the test wants it - an
+offer that reached nobody, two offers at once, an offer that comes in while
+one is being made here, or while something here keeps asking for a link. It
+needs no relay.
+
+A fifth go of `DirectDeviceTests` is about a computer that has the ID and is
+none of its devices, because another one began the ID's list
+(`DirectDeviceTwinTests`, `go:twin`): it is linked, and the ID is recovered
+on it, and its chats and what was written on it meanwhile stay and go out.
 
 ## Provider: Matrix
 
