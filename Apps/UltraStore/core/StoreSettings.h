@@ -12,6 +12,7 @@
 // ULTRASTORE_SERVERS, through the generated UltraStoreBuiltin.h. Until the
 // admin backend publishes the first catalog both are empty, and the window
 // says so on its Discover page.
+// Version: 0.7.1 - no account service of one's own any more
 // Version: 0.7.0 - the advertisements hidden, and the one clicked last per app, for the checkout
 // Version: 0.6.0 - the affiliate links followed (ultrastore://r/), for the checkout
 // Version: 0.5.0 - the account service of one's own
@@ -35,12 +36,11 @@ namespace UltraStore {
 struct StoreSettings {
     std::string channel = "stable";       // "stable" or "beta"
     std::string language;                 // "de"; empty: the system's (SystemLanguage())
-    // Where the buyer is, for the tax in a price: "AT"; empty: the account's
-    // country, else the region of the system's language (Purchase.h, BuyerCountry).
+    // Where the buyer is, for the tax in a price: "AT"; empty: the
+    // region of the system's language (Purchase.h, BuyerCountry).
     std::string country;
     std::vector<std::string> servers;     // base URLs, tried in order; empty: the built-in ones
     std::vector<std::string> extraKeys;   // hex public keys the user added
-    std::string accountUrl;               // the account service to sign in to; empty: the catalog's (account_url)
     bool refreshOnStart = true;
     int windowWidth = 1180;
     int windowHeight = 760;

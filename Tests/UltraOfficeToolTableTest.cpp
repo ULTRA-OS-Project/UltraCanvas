@@ -21,6 +21,8 @@
 //     and its type is changed (one step);
 //   - a document's chart: Insert's Chart selects a sample chart, the Chart
 //     panel applies, and its type, legend and Delete chart reach the document;
+//   - a sheet's picture: the Picture panel applies while one is selected,
+//     and its Delete picture removes it;
 //   - a document's spelling: off at first, switched on from Review with its
 //     dictionary, remembered, on in the next document too; the menu at a
 //     right-click with a misspelled word's corrections;
@@ -56,6 +58,7 @@
 #include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetChart.h"
+#include "UltraCanvasSpreadsheetPicture.h"
 #include "UltraCanvasTableFormatBox.h"
 #include "UltraCanvasToolGroupButton.h"
 #include "UltraCanvasToolbar.h"
@@ -155,7 +158,7 @@ ExpectedBars DocumentBars() {
     return {{{"Home", "doc-cut doc-copy doc-paste | doc-style doc-font doc-size | doc-bold doc-italic doc-underline doc-strike | "
                       "doc-lists doc-align | doc-paragraph doc-styles"},
              {"Insert", "doc-table doc-picture doc-chart doc-link | doc-pagebreak | doc-footnote doc-toc doc-caption doc-crossref"},
-             {"Layout", "doc-pagesetup | doc-tableprops doc-table-format doc-pictureprops | doc-chart-type doc-chart-title doc-chart-legend "
+             {"Layout", "doc-pagesetup | doc-tableprops doc-table-format doc-pictureprops | doc-chart-type doc-chart-data doc-chart-title doc-chart-legend "
                         "doc-chart-delete"},
              {"Review", "doc-spelling | doc-comment doc-prevcomment doc-nextcomment doc-comments doc-showcomments | doc-track doc-prevchange "
                         "doc-nextchange doc-accept doc-reject doc-acceptall doc-rejectall"}},
@@ -168,7 +171,7 @@ ExpectedBars SpreadsheetBars() {
     return {{{"Home", "sheet-cut sheet-copy sheet-paste | sheet-bold sheet-italic | sheet-left sheet-centre sheet-right sheet-wrap | "
                       "sheet-format sheet-currency sheet-percent sheet-moredec sheet-lessdec sheet-negative-red"},
              {"Insert", "sheet-insert-row sheet-insert-column sheet-delete-row sheet-delete-column | sheet-chart sheet-chart-type "
-                        "sheet-chart-properties sheet-chart-delete | sheet-pivot"},
+                        "sheet-chart-properties sheet-chart-delete | sheet-picture sheet-picture-delete | sheet-pivot"},
              {"Data", "sheet-sortup sheet-sortdown sheet-filter | sheet-filldown sheet-fillright | sheet-sum sheet-functions | sheet-conditional "
                       "sheet-validation | sheet-pivot-refresh sheet-pivot-source sheet-pivot-fields sheet-pivot-delete"},
              {"Review", "sheet-comment sheet-comment-delete | sheet-link sheet-link-open sheet-link-remove | sheet-spelling "
@@ -524,6 +527,31 @@ int main() {
         if (const ToolEntry* legend = Entry(*document, "doc-chart-legend")) legend->execute();
         Check(IsOn(*document, "doc-chart-legend") && edit->GetSelectedChart() && edit->GetSelectedChart()->legend,
               "doc-chart-legend turns the chart's legend on");
+        // Chart data: the chart's figures in a small sheet over the window;
+        // a figure changed and OK reach the chart, one undo step.
+        if (const ToolEntry* data = Entry(*document, "doc-chart-data")) data->execute();
+        Pump(app, *window, 50);
+        std::shared_ptr<UltraCanvasModalDialog> dataDialog;
+        for (const auto& open : UltraCanvasDialogManager::GetActiveDialogs())
+            if (open && open->FindChildById("office-chart-data")) dataDialog = open;
+        auto* dataGrid = dataDialog ? dynamic_cast<UltraCanvasSpreadsheet*>(dataDialog->FindChildById("office-chart-data")) : nullptr;
+        Check(dataGrid != nullptr, "doc-chart-data opens the chart data dialog");
+        if (dataDialog && dataGrid) {
+            const double first = edit->GetSelectedChart() && !edit->GetSelectedChart()->series.empty() &&
+                                         !edit->GetSelectedChart()->series[0].values.empty()
+                                     ? edit->GetSelectedChart()->series[0].values[0] : 0.0;
+            Check(dataGrid->GetCellNumber(1, 1) == first, "...the first figure in its first cell");
+            dataGrid->SetCellValue(1, 1, 99.0);
+            dataDialog->CloseDialog(DialogResult::OK);
+            Pump(app, *window, 50);
+            chart = edit->GetSelectedChart();
+            Check(chart && !chart->series.empty() && !chart->series[0].values.empty() && chart->series[0].values[0] == 99.0 &&
+                      chart->legend && edit->GetSelectedChartFrame() == chartFrame,
+                  "OK gives the chart the figure typed, its legend kept, and it stays selected");
+            const RichChart* undone = edit->Undo() ? edit->GetEditor().GetChart(chartFrame) : nullptr;
+            Check(undone && undone->series[0].values[0] == first, "...one undo step");
+            Check(edit->SelectChart(chartFrame), "the chart selected again");
+        }
         if (const ToolEntry* remove = Entry(*document, "doc-chart-delete")) remove->execute();
         Check(edit->GetSelectedChartFrame() < 0 && !edit->SelectChart(chartFrame) && !tools.Applies(ToolContext::ChartSelected),
               "doc-chart-delete removes the chart; the Chart panel goes");
@@ -706,6 +734,26 @@ int main() {
         sheet->SelectCell(1, 1);
         Check(!spreadsheet->GetTools().Applies(ToolContext::ChartSelected), "the Chart panel does not apply with no chart selected");
         Check(!spreadsheet->GetTools().Applies(ToolContext::PivotCell), "the Pivot panel does not apply outside a pivot table");
+        Check(!spreadsheet->GetTools().Applies(ToolContext::PictureSelected), "the Picture panel does not apply with no picture selected");
+        {
+            // A picture of the sheet selected (a 1 x 1 PNG): the Picture panel
+            // applies, and its Delete picture removes it.
+            const ToolEntry* remove = Entry(*spreadsheet, "sheet-picture-delete");
+            Check(remove && remove->isEnabled && !remove->isEnabled(), "sheet-picture-delete: off with no picture selected");
+            SpreadsheetPicture picture = MakeSpreadsheetPicture(
+                {0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00,
+                 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xDE, 0x00,
+                 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41, 0x54, 0x08, 0xD7, 0x63, 0xF8, 0xCF, 0xC0, 0x00, 0x00, 0x03, 0x01,
+                 0x01, 0x00, 0x18, 0xDD, 0x8D, 0xB0, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82},
+                "image/png");
+            PlaceSpreadsheetPicture(*sheet->GetActiveSheet(), picture, 3, 3);
+            const int index = sheet->InsertPicture(picture);
+            Check(index == 0 && spreadsheet->GetTools().Applies(ToolContext::PictureSelected) && remove && remove->isEnabled(),
+                  "a picture inserted and selected: the Picture panel applies, sheet-picture-delete is on");
+            if (remove) remove->execute();
+            Check(sheet->GetPictureCount() == 0 && !spreadsheet->GetTools().Applies(ToolContext::PictureSelected),
+                  "sheet-picture-delete: the picture removed");
+        }
     } else {
         Check(false, "the spreadsheet's grid");
     }

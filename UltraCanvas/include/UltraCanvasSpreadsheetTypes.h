@@ -1,5 +1,6 @@
 // include/UltraCanvasSpreadsheetTypes.h
 // Core type definitions for UltraCanvas Spreadsheet component
+// Version: 1.5.0 - UndoActionType::PictureChange: a picture inserted, changed, moved or removed
 // Version: 1.4.1 - DateTimeValue::FromDate takes months below 1 and above 12 (DATE(2024,14,1))
 // Version: 1.4.0 - NumberFormat::useFormatCode / UsesFormatCode: a format written by its code
 //                  (UltraCanvasSpreadsheetNumberFormat.h); a new sheet's columns are as wide as
@@ -12,7 +13,7 @@
 // Version: 1.1.0 - PrintSettings: the rows and columns repeated on every printed page
 //                  (repeatRowsFirst / Last, repeatColumnsFirst / Last), kept by .xlsx and .ods
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -1097,6 +1098,7 @@ enum class UndoActionType {
     SheetReorder,
     FreezePane,
     ChartChange,    // a sheet's charts (UltraCanvasSpreadsheetChart.h) as they were
+    PictureChange,  // a sheet's pictures (UltraCanvasSpreadsheetPicture.h) as they were
     RulesChange,    // a sheet's conditional formats and validation rules as they were
     Composite       // Multiple actions grouped
 };

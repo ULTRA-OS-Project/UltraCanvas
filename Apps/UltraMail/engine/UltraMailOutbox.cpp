@@ -1,4 +1,5 @@
 // Apps/UltraMail/engine/UltraMailOutbox.cpp
+// Version: 0.9.0 - every text goes through Tr
 // Version: 0.8.0 - signed and encrypted mail (migration 5): made once per send, the
 //                  same bytes to Drafts, out and to Sent
 // Version: 0.7.0 - withdrawn messages (migration 4): a deleted or replaced
@@ -15,6 +16,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailOutbox.h"
 #include "UltraMailSecureMime.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <UltraDatabase/UltraDatabase.h>
 #include <UltraNet/UltraNetMime.h>
@@ -26,6 +28,9 @@
 
 #include <sstream>
 #include <string>
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraMail {
 
@@ -89,7 +94,7 @@ bool BuildSecureMessage(const OutboxItem& item, const SecureKeys& keys, std::str
     for (const auto* list : { &d.to, &d.cc, &d.bcc })
         options.recipients.insert(options.recipients.end(), list->begin(), list->end());
     if (options.method == SecureMethod::Plain) {
-        error = "\"" + d.secureMethod + "\" is not a way to sign or encrypt mail";
+        error = TrF("\"{0}\" is not a way to sign or encrypt mail", d.secureMethod);
         return false;
     }
     return SecureOutgoingMessage(BuildMessageCopy(item, /*waiting=*/false), options, keys, out, error);
@@ -402,7 +407,7 @@ bool Outbox::SaveDraftCopy(OutboxItem& item, const ServerCopies& copies, FlushSt
     ServerFolders where;
     UltraNetResult r = copies.prepare(item.accountId, where);
     if (r && where.draftsFolder.empty())
-        r = UltraNetResult::Error(UltraNetResultCode::InvalidState, "no Drafts folder is known");
+        r = UltraNetResult::Error(UltraNetResultCode::InvalidState, Tr("no Drafts folder is known"));
     if (r) r = copies.MailboxFor(where).AppendMessage(where.serverUrl, where.draftsFolder,
                                           secured ? WaitingCopyOf(*secured) : BuildDraftCopy(item),
                                           UltraNetMailFlags::Draft | UltraNetMailFlags::Seen,
@@ -410,7 +415,7 @@ bool Outbox::SaveDraftCopy(OutboxItem& item, const ServerCopies& copies, FlushSt
     if (r) r = store_.MarkDraftSaved(item.id, where.draftsFolder)
                    ? UltraNetResult::Ok()
                    : UltraNetResult::Error(UltraNetResultCode::InvalidState,
-                                           "the outbox could not record the Drafts copy");
+                                           Tr("the outbox could not record the Drafts copy"));
     if (!r) {
         stats.draftFailures++;
         stats.lastDraftFailure = r;
@@ -550,9 +555,9 @@ Outbox::FlushStats Outbox::Flush(const PluginResolver& pluginFor, const OptionsR
             std::string error;
             if (!BuildSecureMessage(item, secureKeys_, secured, error)) {
                 const UltraNetResult r = UltraNetResult::Error(UltraNetResultCode::InvalidState,
-                    "the message could not be " +
-                    std::string(item.draft.encrypt ? (item.draft.sign ? "signed and encrypted" : "encrypted")
-                                                   : "signed") + ": " + error);
+                    !item.draft.encrypt ? TrF("the message could not be signed: {0}", error)
+                    : item.draft.sign   ? TrF("the message could not be signed and encrypted: {0}", error)
+                                        : TrF("the message could not be encrypted: {0}", error));
                 store_.MarkFailed(item.id, r.message);
                 stats.failed++;
                 stats.lastFailure = r;
@@ -572,7 +577,7 @@ Outbox::FlushStats Outbox::Flush(const PluginResolver& pluginFor, const OptionsR
         IMailProtocolPlugin* plugin = pluginFor ? pluginFor(item.accountId) : nullptr;
         if (r && !plugin)
             r = UltraNetResult::Error(UltraNetResultCode::PluginNotFound,
-                                      "no plug-in is loaded that can send for this account");
+                                      Tr("no plug-in is loaded that can send for this account"));
         if (r) {
             MailSender sender(*plugin);
             r = sender.Send(item.draft, serverUrl, opts, secured);

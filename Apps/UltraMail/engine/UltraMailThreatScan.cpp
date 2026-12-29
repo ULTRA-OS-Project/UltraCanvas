@@ -66,6 +66,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailThreatScan.h"
 
+#include "UltraMailResultText.h"   // Quoted
 #include "UltraMailSenderBrands.h"
 #include "UltraLocalisation/UltraLocalisation.h"   // Tr: the reasons in the reader's language
 #include "UltraCanvasRunsCodeWhenOpened.h"   // which attachments are programs
@@ -2004,7 +2005,7 @@ ThreatReport ScanMessage(const ScanInput& input) {
                 std::vector<std::string> extras;
                 if (deceased) extras.push_back(TrF("a dead relative, an estate or money nobody claimed (\"{0}\")", *deceased));
                 if (fee)      extras.push_back(TrF("taxes or fees to be paid first (\"{0}\")", *fee));
-                if (setting)  extras.push_back("\"" + *setting + "\"");
+                if (setting)  extras.push_back(Quoted(*setting));
                 if (placement) extras.push_back(TrF("money to be moved into the reader's account or invested by them (\"{0}\")", *placement));
                 if (!replyDomain.empty()) extras.push_back(TrF("replies that go to another domain ({0})", replyDomain));
                 if (pretended) extras.push_back(TrF("thanks for an answer the reader never sent (\"{0}\")", *pretended));

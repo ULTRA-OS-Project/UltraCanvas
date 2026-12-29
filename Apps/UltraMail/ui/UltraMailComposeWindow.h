@@ -18,6 +18,7 @@
 // dialog - hold it weakly and find nothing to change.
 // A window closed with something written in it asks first whether to keep the
 // message in the Drafts folder (AllowClose, onSaveDraft).
+// Version: 0.13.0 - the header fields' captions are fitted to the widest
 // Version: 0.12.0 - spell checking (UltraMailSpellCheck) and its button;
 //                   AllowClose: "Save this email into the Draft folder?"
 // Version: 0.11.0 - the Security row: Off | S/MIME | OpenPGP, Sign, Encrypt
@@ -35,7 +36,7 @@
 // Version: 0.6.0 - the full formatting toolbar, and the Plain text | Formatted
 //                  switch
 // Version: 0.5.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -182,6 +183,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> to_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> cc_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> bcc_;
+    std::vector<std::shared_ptr<UltraCanvas::UltraCanvasLabel>> captions_;   // To, Cc, … Security
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> bccRow_;   // shown by the Bcc toggle
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bccToggle_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> subject_;

@@ -2,7 +2,7 @@
 
 # Callback index
 
-Every callback of every element - 903 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
+Every callback of every element - 906 in all - A-Z by name. A callback is a public `std::function` member (assign a lambda) or a method that takes one. Callbacks a class inherits are listed under the class that declares them; [`UltraCanvasUIElement`](Elements/UltraCanvasUIElement.md)'s apply to every element.
 
 | Callback | Element | Signature |
 |---|---|---|
@@ -139,6 +139,7 @@ Every callback of every element - 903 in all - A-Z by name. A callback is a publ
 | `onChanged` | [`UltraCanvasTableFormatBox`](Elements/UltraCanvasTableFormatBox.md) | `std::function<void()> onChanged` |
 | `onChangeRequested` | [`UltraCanvasVideoTimeline`](Elements/UltraCanvasVideoTimeline.md) | `std::function<bool(const TimelineChange&)> onChangeRequested` |
 | `onChapterChanged` | [`UltraCanvasEBookViewer`](Elements/UltraCanvasEBookViewer.md) | `std::function<void(int chapterIndex, const std::string& title)> onChapterChanged` |
+| `onChartActivated` | [`UltraCanvasRichTextEdit`](Elements/UltraCanvasRichTextEdit.md) | `std::function<void(int frameIndex)> onChartActivated` |
 | `onChartDoubleClick` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(int)> onChartDoubleClick` |
 | `onChartsChange` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void()> onChartsChange` |
 | `onChartSelectionChange` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(int)> onChartSelectionChange` |
@@ -502,6 +503,8 @@ Every callback of every element - 903 in all - A-Z by name. A callback is a publ
 | `onPictureChanged` | [`UltraCanvasProfilePictureEditor`](Elements/UltraCanvasProfilePictureEditor.md) | `std::function<void(const std::string& path)> onPictureChanged` |
 | `onPictureError` | [`UltraCanvasProfilePicture`](Elements/UltraCanvasProfilePicture.md) | `std::function<void(const std::string& error)> onPictureError` |
 | `onPictureError` | [`UltraCanvasProfilePictureEditor`](Elements/UltraCanvasProfilePictureEditor.md) | `std::function<void(const std::string& error)> onPictureError` |
+| `onPicturesChange` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void()> onPicturesChange` |
+| `onPictureSelectionChange` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(int)> onPictureSelectionChange` |
 | `onPinMoved` | [`UltraCanvasMapView`](Elements/UltraCanvasMapView.md) | `std::function<void(const GeoPoint&)> onPinMoved` |
 | `onPivotChanged` | [`UltraCanvasSpreadsheetPivotPanel`](Elements/UltraCanvasSpreadsheetPivotPanel.md) | `std::function<void(const SpreadsheetPivotTable&)> onPivotChanged` |
 | `onPivotDrillDown` | [`UltraCanvasSpreadsheet`](Elements/UltraCanvasSpreadsheet.md) | `std::function<void(int, int)> onPivotDrillDown` |

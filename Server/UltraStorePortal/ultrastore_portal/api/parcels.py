@@ -37,7 +37,8 @@ from .feedback import Refused, bearer, body_of, person, route
 SCOPE = "purchases"
 
 
-def _buyer(request):
+def buyer(request):
+    """Who the token speaks for, when its sign-in may see the purchases."""
     user = person(request)
     if provider.person_with_scope(bearer(request), SCOPE) is None:
         raise Refused(403, "insufficient_scope", f"This sign-in was not granted the purchases (scope {SCOPE}): sign in again")
@@ -60,12 +61,12 @@ def _parcel(delivery) -> dict:
 
 def mine(request):
     now = timezone.now()
-    found = progress.newest(_buyer(request))
+    found = progress.newest(buyer(request))
     return {"as_of": now.isoformat(), "unread": sum(1 for d in found if d.has_news), "parcels": [_parcel(d) for d in found]}
 
 
 def seen(request):
-    user = _buyer(request)
+    user = buyer(request)
     try:
         until = parse_datetime(str(body_of(request).get("as_of") or ""))
     except ValueError:
