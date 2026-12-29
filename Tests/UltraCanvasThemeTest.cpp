@@ -3,6 +3,7 @@
 // the current theme, and the styles the timeline and the timecode field
 // take from a theme - shared roles mapped, element roles honoured, the
 // palette's colour where a theme is silent.
+// Version: 1.24.0 - the password checklist and strength meter: readable on the panel in every preset, following by default
 // Version: 1.23.0 - UltraCanvasThemeFollow: a colour set by hand is set again on a theme change, per element and slot
 // Version: 1.22.0 - a dropdown's, a spinner's and a checkbox's size set by hand (SetFontSize) through ApplyTheme
 // Version: 1.21.0 - Accented and the presets that wore the fixed blue follow the accent; the plain tree checked under Light and Dark
@@ -32,7 +33,7 @@
 // Version: 1.2.0 - the slider's and the switch's element roles
 // Version: 1.1.0 - every FromTheme, the change handlers, elements that
 //                  follow the theme through a container
-// Last Modified: 2026-11-11
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasHostAppearance.h"
@@ -62,6 +63,8 @@
 #include "UltraCanvasColorSwatchBar.h"
 #include "UltraCanvasGroupBox.h"
 #include "UltraCanvasPagination.h"
+#include "UltraCanvasPasswordRuleLegend.h"
+#include "UltraCanvasPasswordStrengthMeter.h"
 #include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasCheckbox.h"
 #include "UltraCanvasColumnsTreeView.h"
@@ -354,6 +357,35 @@ int main() {
         UltraCanvasTheme starred = own;
         starred.SetRole("rating.on", Color(7, 8, 9));
         CHECK(Same(RatingStyle::FromTheme(starred).onColor, Color(7, 8, 9)), "the element role rating.on is honoured");
+        PasswordRuleLegendConfig ruleBase;
+        ruleBase.style = LegendStyle::Detailed;
+        ruleBase.itemSpacing = 3;
+        const PasswordRuleLegendConfig rules = PasswordRuleLegendConfig::FromTheme(own, ruleBase);
+        CHECK(Same(rules.textColor, r.ink) && Same(rules.unmetColor, r.danger) && Same(rules.metColor, PasswordRuleLegendConfig().metColor)
+              && rules.style == LegendStyle::Detailed && rules.itemSpacing == 3,
+              "password checklist: ink for the rules, danger for an unmet one, the green of a met one and the base's shape kept");
+        StrengthMeterConfig meterBase;
+        meterBase.height = 11;
+        meterBase.goodColor = Color(1, 2, 3);
+        const StrengthMeterConfig meter = StrengthMeterConfig::FromTheme(own, meterBase);
+        CHECK(Same(meter.textColor, r.ink) && Same(meter.goodColor, Color(1, 2, 3)) && Same(meter.weakColor, StrengthMeterConfig().weakColor) && meter.height == 11,
+              "password strength meter: ink for the text, the level colours and the base's sizes kept");
+        CHECK(Same(StrengthMeterConfig::FromTheme(own, meter).backgroundColor, meter.backgroundColor)
+              && Same(StrengthMeterConfig::FromTheme(light, meter).backgroundColor, StrengthMeterConfig().backgroundColor),
+              "its track taken twice stays, and back under a light theme it is the pale grey again");
+        UltraCanvasTheme guarded = own;
+        guarded.SetRole("password-rule.met", Color(11, 12, 13));
+        guarded.SetRole("password-rule.unmet", Color(14, 15, 16));
+        guarded.SetRole("password-strength.track", Color(17, 18, 19));
+        CHECK(Same(PasswordRuleLegendConfig::FromTheme(guarded).metColor, Color(11, 12, 13)) && Same(PasswordRuleLegendConfig::FromTheme(guarded).unmetColor, Color(14, 15, 16))
+              && Same(StrengthMeterConfig::FromTheme(guarded).backgroundColor, Color(17, 18, 19)), "the password elements' own roles are honoured");
+        for (const UltraCanvasTheme& t : {light, dark, UltraCanvasTheme::LightHighContrast(), UltraCanvasTheme::DarkHighContrast()}) {
+            const PasswordRuleLegendConfig list = PasswordRuleLegendConfig::FromTheme(t);
+            const StrengthMeterConfig bar = StrengthMeterConfig::FromTheme(t);
+            CHECK(Contrast(list.textColor, t.roles.panel) >= 7.0 && Contrast(list.metColor, t.roles.panel) >= 3.0 && Contrast(list.unmetColor, t.roles.panel) >= 4.5
+                  && Contrast(bar.textColor, t.roles.panel) >= 7.0, (t.name + ": the password checklist and the strength in words read on the panel").c_str());
+            CHECK(Contrast(bar.backgroundColor, t.roles.panel) < 1.6, (t.name + ": the meter's empty track stays quiet on the panel").c_str());
+        }
         const CalendarStyle cal = CalendarStyle::FromTheme(own);
         CHECK(Same(cal.backgroundColor, r.raised) && Same(cal.borderColor, r.line) && Same(cal.headerTextColor, r.ink) && Same(cal.navArrowColor, r.inkMuted)
               && Same(cal.weekdayTextColor, r.inkMuted) && Same(cal.cellTextColor, r.ink) && Same(cal.adjacentMonthColor, r.inkFaint) && Same(cal.hoverColor, r.hover),
@@ -802,6 +834,42 @@ int main() {
               "a new columns tree view: its columns and its tree part");
         freshBar->SetStyle(ScrollbarStyle::Modern());
         freshList->SetStyle(ListViewStyle());
+        // the password elements: a config that only shapes them keeps the
+        // theme's colours, one with a colour of its own stops the following
+        auto freshRules = CreateChecklistLegend("fresh-rules", 0, 0, 300, 140);
+        auto freshMeter = CreateBarStrengthMeter("fresh-meter", 0, 0, 300, 20);
+        CHECK(freshRules->GetFollowTheme() && Same(freshRules->GetConfig().textColor, dark.roles.ink) && freshMeter->GetFollowTheme()
+              && Same(freshMeter->GetConfig().textColor, dark.roles.ink) && Same(freshMeter->GetConfig().backgroundColor, StrengthMeterConfig::FromTheme(dark).backgroundColor),
+              "a new password checklist and strength meter are styled from the theme");
+        PasswordRuleLegendConfig shaped;
+        shaped.style = LegendStyle::Detailed;
+        freshRules->SetConfig(shaped);
+        StrengthMeterConfig round;
+        round.style = StrengthMeterStyle::Circular;
+        round.showPercentage = true;
+        round.strongColor = Color(0, 200, 90);
+        freshMeter->SetConfig(round);
+        CHECK(freshRules->GetFollowTheme() && freshRules->GetConfig().style == LegendStyle::Detailed && Same(freshRules->GetConfig().textColor, dark.roles.ink)
+              && freshMeter->GetFollowTheme() && freshMeter->GetConfig().showPercentage && Same(freshMeter->GetConfig().textColor, dark.roles.ink)
+              && Same(freshMeter->GetConfig().strongColor, Color(0, 200, 90)), "a config that sets only their style keeps them following, in the theme's colours");
+        PasswordRuleLegendConfig again = freshRules->GetConfig();
+        again.itemSpacing = 2;
+        freshRules->SetConfig(again);
+        freshRules->OnThemeChanged(light);
+        freshMeter->OnThemeChanged(light);
+        CHECK(freshRules->GetFollowTheme() && freshRules->GetConfig().itemSpacing == 2 && Same(freshRules->GetConfig().textColor, light.roles.ink)
+              && Same(freshMeter->GetConfig().textColor, light.roles.ink) && Same(freshMeter->GetConfig().backgroundColor, StrengthMeterConfig().backgroundColor)
+              && freshMeter->GetConfig().style == StrengthMeterStyle::Circular, "and a change reaches them, their style kept");
+        PasswordRuleLegendConfig ruled;
+        ruled.textColor = Color(9, 9, 90);
+        freshRules->SetConfig(ruled);
+        StrengthMeterConfig tracked;
+        tracked.backgroundColor = Color(9, 90, 9);
+        freshMeter->SetConfig(tracked);
+        freshRules->OnThemeChanged(dark);
+        freshMeter->OnThemeChanged(dark);
+        CHECK(!freshRules->GetFollowTheme() && Same(freshRules->GetConfig().textColor, Color(9, 9, 90)) && Same(freshRules->GetConfig().unmetColor, PasswordRuleLegendConfig().unmetColor)
+              && !freshMeter->GetFollowTheme() && Same(freshMeter->GetConfig().backgroundColor, Color(9, 90, 9)), "a config with a colour of its own stops the following");
         freshCols->SetColumnStyle(TreeColumnStyle());
         CHECK(!freshBar->GetFollowTheme() && !freshList->GetFollowTheme() && !freshCols->GetFollowTheme(), "a hand-set style stops their following");
         freshTree->SetTextColor(Colors::Red);

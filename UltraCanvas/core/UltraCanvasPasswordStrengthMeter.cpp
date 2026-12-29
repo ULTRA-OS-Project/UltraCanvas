@@ -1,8 +1,9 @@
 // core/UltraCanvasPasswordStrengthMeter.cpp
 // Visual password strength indicator component
+// Version: 1.2.0 - the meter follows the theme
 // Version: 1.1.1 - the circle's percentage is centred on its capitals, not its line box
 // Version: 1.1.0
-// Last Modified: 2026-10-24
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPasswordStrengthMeter.h"
@@ -11,14 +12,39 @@
 #include <functional>
 
 namespace UltraCanvas {
+    StrengthMeterConfig StrengthMeterConfig::FromTheme(const UltraCanvasTheme& theme, const StrengthMeterConfig& base) {
+        StrengthMeterConfig c = base;
+        c.textColor = theme.roles.ink;
+        // From the default, not from the base: a base that already took a
+        // dark theme's track would be turned over a second time.
+        c.backgroundColor = theme.Role("password-strength.track", theme.ForThisLook(StrengthMeterConfig().backgroundColor));
+        return c;
+    }
+
     UltraCanvasPasswordStrengthMeter::UltraCanvasPasswordStrengthMeter(const std::string &id, float x, float y,
                                                                        float w, float h)
             : UltraCanvasUIElement(id, x, y, w, h) {
         animationStartTime = std::chrono::steady_clock::now();
+        ApplyThemeIfFollowing();
     }
 
     void UltraCanvasPasswordStrengthMeter::SetConfig(const StrengthMeterConfig &newConfig) {
+        const bool byHand = !IsApplyingTheme();
+        if (byHand) {
+            // Whether a colour the theme sets was chosen: neither the struct's
+            // default (a config made to set the style) nor the one in use (a
+            // config read with GetConfig and changed elsewhere).
+            const StrengthMeterConfig stock;
+            auto chosen = [](const Color& given, const Color& inUse, const Color& byDefault) {
+                return given != inUse && given != byDefault;
+            };
+            if (chosen(newConfig.textColor, config.textColor, stock.textColor) ||
+                chosen(newConfig.backgroundColor, config.backgroundColor, stock.backgroundColor)) {
+                StyleSetByHand();
+            }
+        }
         config = newConfig;
+        if (byHand) ApplyThemeIfFollowing();   // the theme's colours over the new config's defaults
         RequestRedraw();
     }
 

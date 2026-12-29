@@ -1,8 +1,10 @@
 // include/UltraCanvasPasswordStrengthMeter.h
 // Visual password strength indicator component
+// Version: 1.2.0 - StrengthMeterConfig::FromTheme, ApplyTheme: the meter follows the theme (its track was
+//                  near white and its text dark grey under a dark look too)
 // Version: 1.1.1 - the usage notes drop the numeric id the factories do not take
 // Version: 1.1.0
-// Last Modified: 2026-10-07
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -10,6 +12,7 @@
 #include "UltraCanvasUIElement.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasTheme.h"
 #include <string>
 #include <memory>
 #include <functional>
@@ -49,6 +52,15 @@ namespace UltraCanvas {
         Color veryStrongColor = Color(25, 135, 84);  // Dark Green
         Color backgroundColor = Color(240, 240, 240); // Empty segment color
         Color textColor = Color(60, 60, 60);         // Label text color
+
+        // The theme's roles: ink for the text; the empty track the default
+        // pale grey, turned over to a dark grey under a dark theme, unless
+        // the theme names its own ("password-strength.track"). The colours of
+        // the strength levels say something and stay. Style, sizes and
+        // thresholds are the base's.
+        static StrengthMeterConfig FromTheme(const UltraCanvasTheme& theme, const StrengthMeterConfig& base);
+        static StrengthMeterConfig FromTheme(const UltraCanvasTheme& theme) { return FromTheme(theme, StrengthMeterConfig()); }
+        static StrengthMeterConfig FromTheme() { return FromTheme(UltraCanvasTheme::Current()); }
     };
 
 // ===== PASSWORD STRENGTH METER COMPONENT =====
@@ -86,7 +98,12 @@ namespace UltraCanvas {
         virtual ~UltraCanvasPasswordStrengthMeter() = default;
 
         // ===== CONFIGURATION =====
+        // A config that chooses a text or a track colour of its own stops the
+        // meter following the theme; one that sets only the style, the sizes
+        // or the level colours (those two the defaults, or the ones in use)
+        // keeps it following, in the theme's colours.
         void SetConfig(const StrengthMeterConfig& newConfig);
+        void ApplyTheme(const UltraCanvasTheme& theme) override { SetConfig(StrengthMeterConfig::FromTheme(theme, config)); }
 
         StrengthMeterConfig GetConfig() const { return config; }
 
