@@ -3,6 +3,7 @@
 // provider to wait for, a relay of their own on this computer
 // (Server/ChatCubeRelay, started with the python3 it finds), people signed in
 // at it. One test program includes it once.
+// Version: 0.2.2 - PlanPortal, PlanPassFor: the test relay takes the passes of Server/ChatCubeRelay/tests/plan_passes.py
 // Version: 0.2.1 - OutboxLink, MailsTo: a line the relay is still writing is no mail yet; OutboxLinkTo: a mail's
 //                  link by what it leads to
 // Version: 0.2.4 - WaitUntil, Nap: on Windows too (DirectLinkTests.cpp)
@@ -315,6 +316,30 @@ inline std::string WebSocketProblem(int port) {
     return problem;
 }
 
+// What the store's portal is to the test relay (relay 1.18: a phone number is
+// confirmed only for an ID with a paid plan, which a pass of the portal says):
+// Server/ChatCubeRelay/tests/plan_passes.py, with a key of its own kept in the
+// relay's data folder. `what` is "keys" (the key is made; its JWKS document)
+// or "pass" (a pass for the ChatCube ID `userId`). "" when it did not work.
+inline std::string PlanPortal(const fs::path& relayData, const std::string& what, const std::string& userId = "") {
+    const std::string command = std::string("cd '") + ULTRAIM_RELAY_DIR + "' && python3 tests/plan_passes.py " + what +
+                                " '" + UltraCanvas::PathToUtf8(relayData / "plan_key.pem") + "' " + userId +
+                                " 2>/dev/null";
+    std::string out;
+    if (FILE* pipe = popen(command.c_str(), "r")) {
+        char buffer[4096];
+        while (size_t n = std::fread(buffer, 1, sizeof(buffer), pipe)) out.append(buffer, n);
+        pclose(pipe);
+    }
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
+    return out;
+}
+
+// A pass saying that the owner of the ChatCube ID `userId` pays for a plan.
+inline std::string PlanPassFor(const fs::path& relayData, const std::string& userId) {
+    return PlanPortal(relayData, "pass", userId);
+}
+
 struct Relay {
     pid_t pid = -1;
     std::string url;
@@ -323,6 +348,13 @@ struct Relay {
     bool Start(const fs::path& dataDir) {
         if (std::system("python3 -c 'import fastapi, uvicorn, cryptography' >/dev/null 2>&1") != 0) {
             problem = "no python3 with fastapi, uvicorn, cryptography";
+            return false;
+        }
+        std::error_code made;
+        fs::create_directories(dataDir, made);
+        const std::string planKeys = PlanPortal(dataDir, "keys");
+        if (planKeys.empty()) {
+            problem = "the test portal's key could not be made (Server/ChatCubeRelay/tests/plan_passes.py)";
             return false;
         }
         // Three tries: the port is probed free, but another process can
@@ -341,6 +373,12 @@ struct Relay {
                 // Account recovery: its codes go to a file the test reads.
                 setenv("CHATCUBE_RELAY_OUTBOX", UltraCanvas::PathToUtf8(dataDir / "outbox.jsonl").c_str(), 1);
                 setenv("CHATCUBE_RELAY_RECOVERY_KEY", "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=", 1);
+                // What an SMS costs: whose plans count (PlanPortal), and an
+                // ID recovered by its phone number handed over after four
+                // seconds, not a day.
+                setenv("CHATCUBE_RELAY_PLAN_ISSUER", "https://account.example.org", 1);
+                setenv("CHATCUBE_RELAY_PLAN_KEYS", planKeys.c_str(), 1);
+                setenv("CHATCUBE_RELAY_PHONE_RECOVERY_WAIT", "4", 1);
                 // Every test's devices pair from this one address: more in a
                 // run than one client may begin in an hour (30).
                 setenv("CHATCUBE_RELAY_LINK_STARTS_PER_CLIENT", "1000", 1);

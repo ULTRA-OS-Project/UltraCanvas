@@ -1,5 +1,7 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.24 - UltraIM_ShowPlanPass, UltraIM_StopRecovery, UltraIM_GetPendingRecovery: a phone number is
+//                   confirmed only with a paid plan, and an account comes back by a link texted to it
 // Version: 0.1.23 - UltraIM_EditMessage takes a message that is still being sent; UltraIM_CanEditMessage,
 //                   UltraIM_AnnounceMessage; for providers: UltraIM_WordsToSend
 // Version: 0.1.22 - UltraIM_SetFileStore, UltraIM_GetFileStore: a storage for files too large for a network's own way
@@ -406,6 +408,22 @@ void UltraIM_StartRecovery(const std::string& providerId, const std::string& ser
                            UltraIMRecoveryChallengeCallback onResult);
 void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecoveryAnswer& answer,
                             UltraIMResultCallback onResult);
+// What an SMS costs. A service texts the phone's code only for an account
+// whose owner pays for a plan (the profile's paidPlan, paidUntil): the
+// application gets a pass from where the plan is paid (ChatCube: the owner's
+// ULTRA OS account) and UltraIM_ShowPlanPass hands it over - Ok once the
+// service took it, PermissionDenied for a pass it does not take or a plan
+// that has ended, CapabilityMissing for a service that checks none.
+// UltraIM_StartRecovery takes the account's confirmed phone number in place
+// of the address (the challenge says byPhone, and after how many seconds the
+// account is handed over once the texted link was confirmed);
+// UltraIM_FinishRecovery says NeedsInput until then, across restarts, and
+// UltraIM_GetPendingRecovery what the provider kept of it - false for none.
+// On every device signed in to the account the profile says that such a
+// recovery waits (recoveryWaitingUntil), and UltraIM_StopRecovery stops it.
+void UltraIM_ShowPlanPass(const std::string& providerId, const std::string& pass, UltraIMResultCallback onResult);
+void UltraIM_StopRecovery(const std::string& providerId, UltraIMResultCallback onResult);
+bool UltraIM_GetPendingRecovery(const std::string& providerId, UltraIMPendingRecovery& outRecovery);
 
 // ---- The account's devices ----------------------------------------------------
 // For a provider whose UltraIMProviderInfo::deviceLinking is set (ChatCube

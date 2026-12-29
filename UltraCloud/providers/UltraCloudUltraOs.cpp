@@ -1,4 +1,5 @@
 // UltraCloud/providers/UltraCloudUltraOs.cpp
+// Version: 0.3.0 - GetPlanPass
 // Version: 0.2.1 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.2.0 - HandOver, TakeBack, FetchHandedOver
 // Version: 0.1.0
@@ -148,6 +149,30 @@ Result UltraOsProvider::GetUsage(const Account&, const Credentials& credentials,
         return Result::Error(ResultCode::Unsupported, LocalisedText("the store does not say how much is used",
                                            Tr("the server does not say how much is used")));
     return Result::Ok();
+}
+
+Result UltraOsProvider::GetPlanPass(const Account&, const Credentials& credentials,
+                                    const std::string& subject, std::string& pass) {
+    pass.clear();
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("chatcube_id", subject);
+    UltraNetHttpRequest req;
+    req.url = storeUrl_ + "/v1/chatcube/plan-pass";
+    req.method = UltraNetHttpMethod::Post;
+    req.headers.Set("Content-Type", "application/json");
+    req.body = Bytes(ToJson(body));
+    UltraNetResponse resp;
+    UltraNetResult net = Send(credentials, req, resp);
+    // (What the account pays for is the account's to say: "read the account".)
+    Result r = FromHttp(net, resp, TrBoth("read the account"));
+    const JSONValue answered = ParseJson(BodyText(resp));
+    if (!r) {
+        // The account pays for nothing now: the sign-in is a good one.
+        if (answered["error"].GetString() == "plan_required") r.code = ResultCode::NotInPlan;
+        return r;
+    }
+    pass = answered["plan_pass"].GetString();
+    return pass.empty() ? Result::Error(ResultCode::Server, "read the account: no pass in the answer") : Result::Ok();
 }
 
 Result UltraOsProvider::List(const Account&, const Credentials& credentials,

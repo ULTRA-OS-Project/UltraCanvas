@@ -1,6 +1,14 @@
 """What the store's portal is to the relay in the tests: a key, its JWKS
 document, and the passes it signs (chatcube_relay/plans.py says what a pass
-is). `with_plan` is the whole of it: this person's ID has a paid plan."""
+is). `with_plan` is the whole of it: this person's ID has a paid plan.
+
+Run, it is the same portal for a relay started by somebody else - the C++
+tests of ChatCube Direct (Tests/UltraIM/DirectTestSupport.h), whose relay gets
+the keys in CHATCUBE_RELAY_PLAN_KEYS:
+
+    python3 tests/plan_passes.py keys <key.pem>                  makes the key, prints its JWKS document
+    python3 tests/plan_passes.py pass <key.pem> <chatcube id>    prints a pass that key signs for the ID
+"""
 
 from __future__ import annotations
 
@@ -8,9 +16,10 @@ import base64
 import datetime
 import hashlib
 import json
+import sys
 import time
 
-from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
 ISSUER = "https://account.example.org"
@@ -69,3 +78,23 @@ def with_plan(client, person, **how):
     r = show(client, person, **how)
     assert r.status_code == 200 and r.json()["paid_plan"], r.text
     return person
+
+
+def main(arguments: list[str]) -> int:
+    if len(arguments) == 2 and arguments[0] == "keys":
+        with open(arguments[1], "wb") as out:
+            out.write(KEY.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                        serialization.NoEncryption()))
+        print(JWKS)
+        return 0
+    if len(arguments) == 3 and arguments[0] == "pass":
+        with open(arguments[1], "rb") as kept:
+            key = serialization.load_pem_private_key(kept.read(), password=None)
+        print(make_pass(arguments[2], key=key))
+        return 0
+    print(__doc__, file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

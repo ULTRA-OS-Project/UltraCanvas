@@ -24,6 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.20.0 - what an SMS costs (relay 1.18): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by
+//                   the phone number is kept in the start file while it waits (KeepRecovery, ResumeRecovery)
 // Version: 0.19.1 - an edit of a message that has not left yet waits for it, or goes along with its large file
 //                   (LeavesLater); GetEditSupport
 // Version: 0.19.0 - an ID that is on this device, and does not let it in, is recovered or linked here: mainElsewhere_,
@@ -242,6 +244,17 @@ public:
     void StartRecovery(const std::string& server, const std::string& address,
                        UltraIMRecoveryChallengeCallback onResult) override;
     void FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIMResultCallback onResult) override;
+    // What an SMS costs (relay 1.18). The relay texts the phone's code only
+    // for an ID whose owner pays for a plan, and knows that from a pass the
+    // owner's ULTRA OS account signed (PUT /v1/profile/plan). An ID comes back
+    // by a link texted to its confirmed number too: StartRecovery with the
+    // number. The relay hands it over a day after the link was confirmed, so
+    // what proves that this computer asked is kept in the start file
+    // (recovery_*: it is asked for again after a restart), and every device
+    // of the ID can stop it meanwhile (DELETE /v1/recovery/waiting).
+    void ShowPlanPass(const std::string& pass, UltraIMResultCallback onResult) override;
+    void StopRecovery(UltraIMResultCallback onResult) override;
+    bool GetPendingRecovery(UltraIMPendingRecovery& outRecovery) override;
 
     // ---- data ---------------------------------------------------------------
     void FetchConversations(UltraIMConversationsCallback onResult) override;
@@ -554,6 +567,13 @@ private:
     // key only with it.
     std::string recoveryId_;
     std::string recoveryPollToken_;
+    // A recovery by the phone number waits a day: kept in the start file, and
+    // taken up from there (ResumeRecovery) by a ChatCube that was closed
+    // meanwhile. Beside the vault and the key that opens it, so no easier to
+    // read than those.
+    void KeepRecovery(const std::string& relayUrl, const std::string& address, int64_t expiresAt);
+    void ForgetRecovery();
+    bool ResumeRecovery(const std::string& recoveryId);
     // Asks the relay for the link. `nonce`: the challenge the ID's key here
     // signs; "" on a computer without the ID.
     void AskForRecovery(RelayClient* relay, const std::string& address, const std::string& nonce,
