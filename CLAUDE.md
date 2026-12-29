@@ -63,7 +63,7 @@ Quick pointers:
   pull requests - see rule 4 of *Branch and pull-request rules* in `AGENTS.md`
 - Work that comes in steps is one pull request, opened when it is
   complete: the steps are commits, verified where the session runs and
-  pushed with no pull request open - a pull request builds on three
+  pushed with no pull request open - a pull request builds on two or more
   machines at every push to it and cancels the build that was running - see
   rule 11 of *Branch and pull-request rules* in `AGENTS.md`
 - When `main` has overtaken a branch (GitHub says the pull request
@@ -80,13 +80,17 @@ Quick pointers:
 - A pull request whose change is platform-specific (a platform layer,
   packaging, a bundled library, or code that behaves differently on Windows /
   macOS / ARM - file names, paths, `#ifdef _WIN32`) gets the `ci:distro`
-  label (and `ci:macos-intel` when it touches macOS; one row alone is its own
-  label, `ci:linux-arm64`, `ci:windows-arm64`, ...), or Linux arm64, Windows ARM
-  (and macOS Intel) are not built; a left-out row still
+  label, or Linux arm64 and Windows ARM are not built (one row alone is its
+  own label, `ci:linux-arm64`, `ci:windows-arm64`, ...); a left-out row still
   reads green in seconds, so count only the rows that built - see rule 8 of
   *Branch and pull-request rules* in `AGENTS.md`; an Android change also gets
   `ci:emulator` (x86_64 and the emulator jobs, which a pull request
   otherwise skips)
+- macOS is not in the standard build: a pull request builds it only with the
+  `ci:macos` label (Apple silicon and Intel). Add it when the change touches
+  macOS code or behaves differently there, or when the user asks - otherwise
+  leave it off, and say in the report that macOS was not built - see
+  *Building and testing* in `AGENTS.md`
 - iOS is built only for iOS-only code: a pull request gets `ci:ios` only when
   it changes `UltraCanvas/OS/iOS/`, `scripts/ios-*` or `Tests/iOS/`, or when
   the user asks for an iOS build - never because it changes ChatCube or shared
