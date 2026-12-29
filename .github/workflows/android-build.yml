@@ -628,6 +628,9 @@ jobs:
       # Its own manifest, assets and icon, and its own version (line 1 of
       # Docs/QRreader/CHANGELOG.md).
       - name: Package the QRreader APK
+        env:
+          ANDROID_KEYSTORE: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE || '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ github.ref == 'refs/heads/main' && secrets.ANDROID_KEYSTORE_PASSWORD || '' }}
         run: |
           version="$(sed -n '1s/^#### [0-9-]* \*\([0-9.]*\)\*.*/\1/p' Docs/QRreader/CHANGELOG.md)"
           scripts/android-package-apk.sh --abi "$ABI" \
