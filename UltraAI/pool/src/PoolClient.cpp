@@ -1,7 +1,8 @@
 // UltraAI/pool/src/PoolClient.cpp
 // The short calls to an Ultra AI Pool (UltraAIPool.h).
+// Version: 0.1.1 - the pool's own exchanges are no use of AI by the owner (UltraAIOwnUse.h)
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "PoolInternal.h"
@@ -102,7 +103,7 @@ namespace pool_detail {
 
 std::shared_ptr<ITransport> DefaultTransport() {
 #ifdef ULTRAAI_HAS_ULTRANET
-    return std::make_shared<UltraNetTransport>();
+    return std::make_shared<UltraNetTransport>(false);     // the pool's protocol, not a use of AI
 #else
     return nullptr;
 #endif

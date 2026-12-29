@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailPreferences.cpp
+// Version: 0.22.0 - CheckMailEveryLabel; the choices' labels in the reader's language
 // Version: 0.21.0 - spell_auto_correct
 // Version: 0.20.0 - spell_check, spell_language, spell_auto_language (the compose window)
 // Version: 0.19.0 - warn_stranger_replies
@@ -23,12 +24,16 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailPreferences.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <fstream>
 #include <string>
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrN;
 
 namespace UltraMail {
 
@@ -311,10 +316,13 @@ int Preferences::NearestCheckMailChoice(int seconds) {
 }
 
 std::string Preferences::CheckMailLabel(int seconds) {
-    if (seconds < 60) return std::to_string(seconds) + " seconds";
-    const int minutes = seconds / 60;
-    if (seconds % 60 == 0) return minutes == 1 ? "1 minute" : std::to_string(minutes) + " minutes";
-    return std::to_string(seconds) + " seconds";
+    if (seconds >= 60 && seconds % 60 == 0) return TrN("{n} minute", "{n} minutes", seconds / 60);
+    return TrN("{n} second", "{n} seconds", seconds);
+}
+
+std::string Preferences::CheckMailEveryLabel(int seconds) {
+    if (seconds >= 60 && seconds % 60 == 0) return TrN("Every {n} minute", "Every {n} minutes", seconds / 60);
+    return TrN("Every {n} second", "Every {n} seconds", seconds);
 }
 
 const std::vector<int>& Preferences::SwitchOnQuietChoices() {
@@ -336,7 +344,7 @@ int Preferences::NearestSwitchOnQuietChoice(int seconds) {
 }
 
 std::string Preferences::SwitchOnQuietLabel(int seconds) {
-    return seconds <= 0 ? std::string("Off") : CheckMailLabel(seconds);
+    return seconds <= 0 ? Tr("Off") : CheckMailLabel(seconds);
 }
 
 std::string Preferences::NormalizeDomain(const std::string& text) {

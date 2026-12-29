@@ -181,12 +181,6 @@ namespace {
         TimerId timer = InvalidTimerId;
     };
 
-    void SetMinWidth(const std::shared_ptr<UltraCanvasUIElement>& element, float width) {
-        CSSLayout::BoxConstraints limits = element->boxConstraints.value_or(CSSLayout::BoxConstraints{});
-        limits.minWidth = CSSLayout::Dimension::Px(width);
-        element->boxConstraints = limits;
-    }
-
     // The elements whose content follows the dictionary. Owned by the page,
     // whose callbacks hold this: so no owning pointers here.
     struct SampleViews {
@@ -280,10 +274,10 @@ namespace {
             auto row = DemoKit::AddRow(rows, id + "Row", 12.0f);
             row->layout.SetFlexAlignItems(CSSLayout::AlignItems::Center);
             auto example = std::make_shared<UltraCanvasButton>(id, 0, 0, 0, 28, "");
-            SetMinWidth(example, 150);
+            DemoKit::SetMinWidth(example, 150);
             DemoKit::Add(row, example);
             auto meant = DemoKit::AddText(row, id + "Meant", "");
-            SetMinWidth(meant, 190);
+            DemoKit::SetMinWidth(meant, 190);
             DemoKit::AddCaption(row, id + "Name", names[i]);
             example->SetOnClick([typing, views, i]() {
                 UltraCanvasSpellChecker& checker = UltraCanvasSpellChecker::Instance();

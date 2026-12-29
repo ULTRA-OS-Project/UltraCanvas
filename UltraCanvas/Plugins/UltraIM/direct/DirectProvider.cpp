@@ -1,5 +1,10 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.19.2 - the worker leaves the identity alone while a sign-in is writing it (identitySettled_); the
+//                   owner's name is a SharedText
+// Version: 0.19.1 - an edit of a message that has not left yet waits for it: a copy of the edit goes to a device
+//                   once the message's own has (Pump), and a large file still being stored takes the new words
+//                   along (LeavesLater)
 // Version: 0.19.0 - StartRecovery, FinishRecovery on a device that holds the ID and is not on its list: it becomes
 //                   the main device and keeps what it has, also with recovery off (AskForRecovery: the ID's key
 //                   signs what it asks for)
@@ -76,7 +81,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -743,6 +748,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         finish(UltraIMResult::Error(UltraIMResultCode::PluginError, error));
         return;
     }
+    identitySettled_ = true;    // written, both keys: the worker may look at them
     StartCloudFiles();
     LoadOwnDevices();
     // The ID's list of devices: taken from a recovery that brought the ID
@@ -762,9 +768,10 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         Emit(event);
     }
     const std::string nameBefore = displayName_;
-    displayName_ = !credentials.displayName.empty() ? credentials.displayName : start_.Get("display_name");
-    if (displayName_.empty()) displayName_ = "ChatCube user";
-    start_.Set("display_name", displayName_);
+    std::string name = !credentials.displayName.empty() ? credentials.displayName : start_.Get("display_name");
+    if (name.empty()) name = "ChatCube user";
+    displayName_ = name;
+    start_.Set("display_name", name);
     // A link is between two devices: this one's address.
     links_.SetLocalUserId(DeviceAddress(identity_.userId, GetDeviceId()));
     calls_.SetLocalUserId(identity_.userId);
@@ -773,7 +780,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     TendSessions(NowMs());      // the local network's first hello has our prekeys
     // Running from a try before, when the relay was not reached: it stays as
     // it is, with its connections - unless it says another name.
-    const bool lanStays = lan_.IsRunning() && displayName_ == nameBefore;
+    const bool lanStays = lan_.IsRunning() && name == nameBefore;
     if (lanOn_ && !lanStays && !StartLan(error)) {
         // Without a relay that is the end of it; with one, the relay still works.
         if (relayUrl.empty()) {
@@ -1342,7 +1349,7 @@ UltraIMResult DirectProvider::StartAuthenticatorSetup(std::string& outOtpAuthUri
 // of the ID so two identities on one phone differ.
 std::string DirectProvider::AuthenticatorAccount() const {
     std::string account;
-    for (const char c : displayName_)
+    for (const char c : displayName_.Get())
         if (c != ':' && static_cast<unsigned char>(c) >= 0x20) account += c;
     account = Trimmed(account);
     return account + (account.empty() ? "" : " ") + ("(" + identity_.userId.substr(0, 8) + ")");
@@ -3804,8 +3811,15 @@ UltraIMResult DirectProvider::EditMessage(const std::string& conversationId, con
     // Edits are applied in the order they were made, whatever order they
     // arrive in: each has a time of its own, later than the one before.
     const int64_t when = std::max(NowMs(), store_.EditedMs(conversationId, message.clientMessageId) + 1);
-    if (!store_.EditText(conversationId, message.clientMessageId, newText, when))
-        return UltraIMResult::Error(UltraIMResultCode::PluginError, "The message could not be changed");
+    bool leavesLater = false;
+    {
+        // Not while the message is being written (SendStoredFile): it has
+        // either the new words, or left before them.
+        std::lock_guard<std::mutex> lock(storedFileMutex_);
+        if (!store_.EditText(conversationId, message.clientMessageId, newText, when))
+            return UltraIMResult::Error(UltraIMResultCode::PluginError, "The message could not be changed");
+        leavesLater = LeavesLater(message.clientMessageId);
+    }
     store_.FindMessage(conversationId, message.clientMessageId, message);
     FillReply(message);
     UltraIMEvent updated;
@@ -3814,6 +3828,9 @@ UltraIMResult DirectProvider::EditMessage(const std::string& conversationId, con
     updated.conversationId = conversationId;
     updated.message = message;
     Emit(updated);
+    // A large file still on its way to the storage: its message is written
+    // when it is there, with the words as they are then.
+    if (leavesLater) return UltraIMResult::Ok();
 
     std::vector<std::string> recipients;
     if (conversation.isGroup) {
@@ -4203,7 +4220,7 @@ std::shared_ptr<RelayClient> DirectProvider::Relay() const {
 
 void DirectProvider::Pump() {
     std::shared_ptr<RelayClient> relay = Relay();
-    if (!identity_.IsKnown() || (!relay && !lan_.IsRunning())) return;
+    if (!identitySettled_ || (!relay && !lan_.IsRunning())) return;
     const int64_t now = NowMs();
     links_.ExpireStale(now, timings_.linkTimeoutMs);
     calls_.ExpireStale(now);
@@ -4225,7 +4242,23 @@ void DirectProvider::Pump() {
     // Copies of a request the relay refused (PostToRelay): by recipient,
     // or one by one.
     std::map<std::string, std::vector<OutboxEntry>> splitCopies;
-    for (const auto& entry : store_.Outbox()) {
+    const std::vector<OutboxEntry> outbox = store_.Outbox();
+    // An edit goes to a device after the message it changes: one that gets
+    // there first changes nothing, and the old words would stay.
+    const auto isEdit = [](const OutboxEntry& entry) { return entry.clientId.rfind("e-", 0) == 0; };
+    std::set<std::string> stillHere;    // the copies of messages, while there is an edit
+    if (std::any_of(outbox.begin(), outbox.end(), isEdit)) {
+        for (const auto& entry : outbox) {
+            if (entry.clientId.rfind("c-", 0) != 0) stillHere.insert(AttemptKey(entry.clientId, entry.recipient));
+        }
+    }
+    for (const auto& entry : outbox) {
+        if (isEdit(entry)) {
+            UltraCanvas::JSONParseResult parsed;
+            const JSONValue body = UltraCanvas::JSON::Parse(entry.body, &parsed);
+            const JSONValue& edit = body["type"].GetString() == "own" ? body["body"] : body;    // (OwnCopyOf)
+            if (stillHere.count(AttemptKey(edit["id"].GetString(), entry.recipient))) continue;
+        }
         const std::string user = UserOfAddress(entry.recipient);
         if (KeyOf(user).empty()) {
             FetchUser(user, [this](bool known) { if (known) Wake(); });

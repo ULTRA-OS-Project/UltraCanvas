@@ -1,5 +1,7 @@
 // include/UltraCanvasSpellChecker.h
 // Cross-platform spell checking service with runtime language switching and menu integration
+// Version: 1.8.0 - SortByCloseness takes the language: a common word before a rare one as close;
+//                  the same letters in another order are one slip
 // Version: 1.7.1 - a new text's words are not judged by the check of the text it replaced
 // Version: 1.7.0 - a space in the wrong place: "mor eintelligent", "t he", "ofthe" - corrected as
 //                  typed (SpellAutoCorrectOptions::correctSpaces), offered in the menu
@@ -14,7 +16,7 @@
 // Version: 1.3.0 - SpellCheckStyle::FromTheme: the marks from the theme (danger, the accent)
 // Version: 1.2.0 - automatic language detection (DetectLanguage, SpellLanguageDetectionOptions)
 // Version: 1.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -160,6 +162,11 @@ struct SpellLanguageGuess {
 // "No doubt" is decided by SpellCheckText::CorrectionDistance: no other
 // suggestion is as close as the correction, the dictionary puts it first (or
 // it is closer by far), and it is within maximumDistance of what was typed.
+// Are several as close, the one that is far more common is meant ("wierd":
+// "weird", not "wired"), or where none of them is common the only one with the
+// letters that were typed. A rare word is left to the user where a common one is
+// nearly as close ("fiter"). The typed letters in another order over up to four places are one
+// slip: "dymanic" becomes "dynamic".
 // Words of up to four letters, capitalised ones (a name, more often than not)
 // and those that may be two words run together get half a point at most, so
 // "Lenz" does not become "Lens" nor "frontend" "fronted"; and a capitalised
@@ -768,9 +775,12 @@ namespace SpellCheckText {
     // Sorts what a dictionary suggests for `typed` by how close it is to it:
     // CorrectionDistance, with the likelier slip first where that is the same
     // for several - a letter left out, above all a silent "h" ("wich":
-    // "which"), one vowel for another - and two words for one behind the rest.
-    // What is still equal keeps the dictionary's order.
-    void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions);
+    // "which"), one vowel for another, the typed letters in another order - and
+    // two words for one behind the rest. With a language ("en-US") a common word
+    // of it comes before a rare one about as close. What is still equal keeps
+    // the dictionary's order.
+    void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions,
+                         const std::string& languageCode = std::string());
 
 } // namespace SpellCheckText
 

@@ -7,8 +7,13 @@
 // desktop found nothing to start at the next sign-in, while the choice in the
 // settings read as on. Here a copy of this program replaces its own file and
 // then writes its entry: it has to name the path, where the update is.
+//
+// And in a package whose programs a script starts (package-linux.sh,
+// UltraStore) the entry has to start the script, or the program does not find
+// its libraries at sign-in.
+// Version: 1.1.0 - a package's launcher script, a runtime of UltraStore's
 // Version: 1.0.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLaunchAtLogin.h"
@@ -21,6 +26,7 @@
 #include <sstream>
 #include <string>
 #include <system_error>
+#include <vector>
 
 #include <unistd.h>
 
@@ -88,6 +94,7 @@ int main(int argc, char** argv) {
     setenv("XDG_CONFIG_HOME", PathToUtf8(root / "config").c_str(), 1);
     setenv("XDG_CONFIG_DIRS", PathToUtf8(root / "system").c_str(), 1);
     unsetenv("APPIMAGE");
+    unsetenv("ULTRACANVAS_RUNTIME_DIR");
     if (!LaunchAtLoginAvailable()) {
         std::cerr << "SKIP: no startup list here" << std::endl;
         fs::remove_all(root, ec);
@@ -127,6 +134,39 @@ int main(int argc, char** argv) {
          code == 0 && ExecOf(entry) == "\"" + oddName + "\" --background");
     // Such an entry does start its program.
     Test("...and reads as on", IsLaunchAtLoginEnabled(kId));
+
+    // A package: bin/<name>, and the script <name> that starts it.
+    const fs::path package = root / "The package";
+    fs::create_directories(package / "bin", ec);
+    const std::string inside = PathToUtf8(package / "bin" / "Program");
+    const std::string launcher = PathToUtf8(package / "Program");
+    fs::copy_file(copy, package / "bin" / "Program", ec);
+    const auto writeEntry = [&](const std::string& with) {
+        fs::remove(entry, ec);
+        return std::system((with + "'" + inside + "' '" + inside + "' untouched").c_str()) == 0;
+    };
+    Test("no script, no detour: " + ExecOf(entry),
+         writeEntry("") && ExecOf(entry) == "\"" + inside + "\" --background");
+    { std::ofstream out(PathFromUtf8(launcher)); out << "#!/bin/sh\nexec true\n"; }
+    Test("a file that cannot be started is no launcher", writeEntry("") && ExecOf(entry) == "\"" + inside + "\" --background");
+    fs::permissions(PathFromUtf8(launcher), fs::perms::owner_all, ec);
+    const bool written = writeEntry("");
+    Test("a package's script is what starts: " + ExecOf(entry),
+         written && ExecOf(entry) == "\"" + launcher + "\" --background" && IsLaunchAtLoginEnabled(kId));
+    const std::string libraries = std::getenv("LD_LIBRARY_PATH") ? std::getenv("LD_LIBRARY_PATH") : "";
+    const bool onRuntime = writeEntry("ULTRACANVAS_RUNTIME_DIR=/r/1 LD_LIBRARY_PATH='/r/1/lib:" + libraries + "' ");
+    Test("on a runtime of the store's, with it: " + ExecOf(entry),
+         onRuntime && ExecOf(entry).rfind("/usr/bin/env ULTRACANVAS_RUNTIME_DIR=/r/1 LD_LIBRARY_PATH=/r/1/lib:", 0) == 0 &&
+             ExecOf(entry).find("\"" + launcher + "\" --background") != std::string::npos);
+    fs::remove(entry, ec);
+
+    // What to start now is what the entry starts.
+    LaunchAtLoginEntry other = Entry();
+    other.executable = "/opt/Some Program";
+    other.background = true;
+    const std::vector<std::string> starts = LaunchAtLoginArguments(other);
+    Test("as arguments", LaunchAtLoginAvailable(other) && starts.size() == 2 && starts[0] == "/opt/Some Program" &&
+                             starts[1] == "--background");
 
     fs::remove_all(root, ec);
     std::cerr << "\n" << (testCount - failCount) << "/" << testCount << " passed" << std::endl;

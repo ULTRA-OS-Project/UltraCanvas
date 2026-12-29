@@ -409,7 +409,8 @@ instead.
    The map and the search need tile.openstreetmap.org and
    nominatim.openstreetmap.org.
 6. Enter sends, Shift+Enter starts a new line (or Ctrl+Enter sends - see
-   *Settings* below). A bubble's ticks:
+   *Settings* below). **Up** in the empty field goes to your last message to
+   change it (*Edit*, below). A bubble's ticks:
    `…` sending, `✓` waiting on the relay, `✓✓` on the other computer,
    blue `✓✓` read, *Not sent* when it could not go (a click on such a
    message shows why, half a second later - a double click there selects a
@@ -459,9 +460,17 @@ instead.
    (The small picture is there as long as the message replied to is among
    those loaded; in a ChatCube chat, whose history is on this computer, for
    older ones too.)
-   **Edit** - or a double click on one of your own messages - puts its words
+   **Edit** - or a double click on one of your own messages, or **Up** in the
+   empty message field for the last one - puts its words
    back in the field to change; Enter keeps the change, Escape gives it up, and the
-   bubble says *edited* on both sides. **Copy text** copies its words. A
+   bubble says *edited* on both sides. It works from the moment the message
+   shows, also while it says *Sending…*: a large picture or file does not
+   have to be uploaded first. The new words go along when the messenger has
+   not taken the old ones yet, and follow as an edit when it has. A picture's
+   and a video's caption can be changed too, and taken away - in XMPP only
+   until it was sent, in Signal while the file is on this computer; IRC has no
+   editing. A change the messenger refuses is taken back, and the status line
+   says why. **Copy text** copies its words. A
    picture, a video or a file has **Open** and **Save as** (a copy where you say, fetched first when it
    is not on this computer yet). A picture also has **Copy picture**, which puts
    the picture itself on the clipboard to paste into another program, and
@@ -487,6 +496,9 @@ instead.
    A chat opens with its newest messages. **Scrolling up** brings the
    earlier ones, a page at a time and before you reach the top, back to the
    chat's first message; you stay where you are reading while they come.
+   That holds while a linked device copies your earlier chats from another
+   of your devices too: a chat that is open stays where you are reading,
+   and what was copied is above it when you scroll up.
 
    Hovering over a message shows the most used of these as small icons
    standing on its top right corner, over its edge but not its words (under
@@ -651,7 +663,11 @@ instead.
 7. **Call** rings the open contact, **Video** makes it a video call (1:1;
    the buttons are off for groups and while not connected). A bar across
    the top shows the call: *Accept* / *Decline* when it rings here, *Mute*,
-   *Camera off* (video) and *Hang up* during it, with its duration. A video
+   *Camera off* (video) and *Hang up* during it, with its duration. It
+   rings on both sides until it is answered or over: the one called hears
+   the ring and sees ChatCube come to the front, the caller hears the
+   calling tone (*Settings > Calls and sounds*, below: the devices, the
+   sounds, and what an incoming call does). A video
    call shows the other person large and you, mirrored, small; when one of
    you turns the camera off the other sees "camera off" instead of a frozen
    picture. A microphone or speaker that cannot be opened is said in the bar
@@ -764,12 +780,39 @@ instead.
    "(3) ChatCube" - everywhere). Nothing is announced during a call (one
    ringing too) - the count goes up quietly - nor for a muted chat, whose
    messages are not counted on the taskbar or in the title either.
+   The sound is the one the *Sounds* page below sets for *A message came*:
+   the switch here turns it off and on.
    *Messages > Formatting*: whether messages written in Markdown show
    formatted (on) or as they were written.
    *Messages > Last online*: whether others see when you were last online.
    The relay keeps this choice, not `settings.json`: it is your ChatCube ID's,
    on every device. Off, the relay deletes the time it kept and keeps none;
    being online now is shown either way, and you still see when others were.
+   *Calls and sounds > Devices*: the **microphone**, the **speaker or
+   headphones** and the **camera** a call uses, and the device the ring and
+   ChatCube's other sounds play on - each *The system's choice* (whatever the
+   computer uses by itself) or one of the devices there are. A change
+   applies at once, in a call that is going on too; a device that is
+   unplugged stays chosen (*not connected*), with the system's own in use
+   until it is back. *Calls and sounds > Test*: **Test the microphone**
+   records five seconds and plays them back on the speaker - a bar shows how
+   loud the microphone is while you speak, and ChatCube says when it heard
+   nothing or a device would not open; **Test the speaker** plays the ring
+   on the call's speaker; **Show the camera's picture** shows what the
+   camera sees. Not during a call: the devices are the call's then.
+   *Calls and sounds > Incoming calls*: what happens besides the ring when
+   someone calls - ChatCube **comes to the front** (out of the taskbar too;
+   where the system lets no window do that, its taskbar button flashes), and
+   a **notification on the desktop** says who is calling, with *Accept* and
+   *Decline* on it, while ChatCube is not in front; it goes when the call is
+   answered or over, and a call you missed leaves one of its own. *Calls and
+   sounds > Sounds*: what you hear for **someone calling** (the ring, again
+   and again until the call is answered or over), **your own call** (the
+   calling tone, the same way), **a call that ended**, **a message that
+   came** and **a message sent** - each ChatCube's own sound, no sound, or a
+   sound file of yours, with *Play* to hear it. ChatCube's own sounds are
+   made by the program (nothing to install); a file that cannot be played
+   gives way to them.
    *Handling > Transfer images*: whether a picture is sent as an optimized
    copy without asking (the default), after asking with both sizes shown, or
    always as the original file. *Handling > Video previews*: which videos
@@ -970,12 +1013,14 @@ card or the sidebar moves them; the pictures then show where they landed.
 | `ui/ChatCubeViews.*` | list models and delegates: conversation rows, chat bubbles, date separators |
 | `ui/ChatCubeSettings.*` | the preferences the Settings window sets, in `settings.json` |
 | `ui/ChatCubeCloud.*` | large files through the ULTRA OS Cloud (UltraCloud): the sign-in, what the plan has, storing, fetching and deleting them for ChatCube Direct (`IUltraIMFileStore`) |
-| `ui/ChatCubeAlerts.*` | a new message announced: the chime, the desktop notification over UltraMessage and a click on it |
+| `ui/ChatCubeAlerts.*` | a new message, someone calling and a missed call announced: the desktop notification over UltraMessage, a click on it, Accept and Decline on a call's |
 | `ui/ChatCubeSettingsWindow.*` | the Settings window: the tree of pages, each page, Restore defaults |
 | `ui/ChatCubeFeatures.*` | the feature icons around the message field and where each one is (the field, behind the +, off) |
 | `ui/ChatCubeEmoji.*` | the smiley button's sets and picker: the emoji grids, the sticker grid, the list of sets by example |
 | `ui/ChatCubeLocationWindow.*` | Insert a location: Nominatim search, the map with its pin (UltraCanvasMapView), My position (UltraCanvasGeolocation); the location text and its parsing for the map cards |
 | `ui/ChatCubeTheme.*` | the look: the light and the dark theme, avatars, icons, the colours the views paint with |
+| `ui/ChatCubeSounds.*` | the ring, the calling tone, a call ended, a message in and out: each event's own sound made as a WAV, the choice per event, the thread that plays them |
+| `ui/ChatCubeCallDevices.*` | the microphones, speakers and cameras there are, the ones chosen handed to the calls, the microphone's echo test and the camera's picture |
 | `linked/ChatCubeLinkedProviders.*` | Android and iOS: the providers linked into the app, registered with UltraIM at start |
 | `android/`, `ios/` | the Android library's packaging, and the iOS app's notes |
 | `peer/main.cpp` | `chatcube-peer` |

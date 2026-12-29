@@ -19,9 +19,9 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasLayoutExamples](../../UltraCanvas/UltraCanvasLayoutExamples.md)
 - [UltraCanvasTabExamples](../../UltraCanvas/UltraCanvasTabExamples.md)
 - [UltraCanvasCheckbox](../../UltraCanvas/UltraCanvasCheckbox.md)
+- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [UltraCanvasImagePerformanceTest](../../UltraCanvas/UltraCanvasImagePerformanceTest.md)
 - [UltraCanvasToolbarExamples](../../UltraCanvas/UltraCanvasToolbarExamples.md)
-- [UltraCanvasAppLookChoice](../../UltraCanvas/UltraCanvasAppLookChoice.md)
 
 ## Creating it
 
@@ -108,6 +108,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `Render` | `void Render(IRenderContext *ctx, const Rect2Df& dirtyRect) override` |  |
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent &event) override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent &event) override` | A wheel event's measured travel scrolls the container by its scrollbars, a touchpad's fraction as it comes (ScrollByWheelTravel). Only a container itself answers: a class derived from it may count the wheel in steps in its OnEvent - zoom, turn a page - which travel taken here would never reach. Such a class that … |
 | `OnThemeChanged` | `void OnThemeChanged(const UltraCanvasTheme& theme) override` | The theme reaches every child |
 | `ForgetDestroyedWindow` | `void ForgetDestroyedWindow() override` | Its children, and its two scrollbars, which are not among them. |
 | `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |

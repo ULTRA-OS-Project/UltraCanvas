@@ -3,6 +3,9 @@
 // UltraDatabase module (a SQLite connection). Message bodies live as .eml
 // files on disk; this class owns the fast, queryable metadata — including the
 // "needs answer" state and the per-account rollups behind the account bar.
+// Version: 0.16.0 - schema 14: which folders are downloaded unopened (SetAccountFolderDownload)
+// Version: 0.15.2 - MessageSecurity::SameVerdict, for a list that shows a verdict and has to
+//                   see that it changed
 // Version: 0.15.1 - Open repairs an INBOX folder row without the inbox role
 //                   (RepairInboxRole)
 // Version: 0.15.0 - schema 13: the account's mail security defaults (SetAccountSecurity)
@@ -31,7 +34,7 @@
 // Version: 0.4.0 - schema 4: message_security, the per-message verdict of the
 //                  content scan (its own table, so an envelope upsert cannot
 //                  reset a scan that has already run)
-// Last Modified: 2026-09-30
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -84,6 +87,11 @@ struct MessageSecurity {
     std::string findings;
 
     bool Scanned() const { return level != ThreatLevel::Unscanned; }
+    // The same as far as the message list shows it: the badge and its tooltip.
+    bool SameVerdict(const MessageSecurity& o) const {
+        return level == o.level && score == o.score && bulk == o.bulk && reason == o.reason &&
+               verifiedDomain == o.verifiedDomain && verifiedBy == o.verifiedBy && findings == o.findings;
+    }
     bool HasFinding(const std::string& code) const { return HasFindingCode(findings, code); }
 };
 
@@ -100,8 +108,8 @@ public:
     const std::string& Connection() const { return connection_; }
 
     // ---- Accounts ----------------------------------------------------------
-    // Everything but the signature: re-adding an address, or saving its
-    // servers, keeps the signature it has.
+    // Everything but the signature, the mail security and the folders to
+    // download: re-adding an address, or saving its servers, keeps those.
     UltraDbResult UpsertAccount(const Account& account);
     UltraDbResult ListAccounts(std::vector<Account>& out) const;
     // Replaces the account's signature. Succeeds without effect for an
@@ -112,6 +120,9 @@ public:
     // Succeeds without effect for an unknown account id.
     UltraDbResult SetAccountSecurity(const std::string& accountId,
                                      const AccountSecurity& security);
+    // Which of the account's folders are downloaded without being opened.
+    // Succeeds without effect for an unknown account id.
+    UltraDbResult SetAccountFolderDownload(const std::string& accountId, FolderDownload choice);
     UltraDbResult RemoveAccount(const std::string& accountId);
 
     // ---- Folders -----------------------------------------------------------

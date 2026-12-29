@@ -51,6 +51,7 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.76.0 - OnWheelTravel: a wheel event's measured travel scrolls the files, a touchpad's fraction as it comes
 // Version: 1.75.5 - a type that is no format's name is described whole and translated ("C++ Source",
 //                   "Text File", "Installer"); the reason a deletion in an archive failed too
 // Version: 1.75.4 - the hover strip's tips and what a Compress entry stores with each file
@@ -19313,6 +19314,24 @@ namespace UltraCanvas {
         UltraCanvasUIElement* hit = widget.FindElementAtPoint(
                 Point2Df(bounds.x + event.pointer.x, bounds.y + event.pointer.y), true);
         return hit && hit != &widget;
+    }
+
+    bool UltraCanvasFilerWidget::OnWheelTravel(const UCEvent& event) {
+        // The files follow a touchpad's travel as it comes; a notch of a
+        // wheel glides its kWheelStep as in OnEvent. The same axis as there:
+        // sideways in the List view, and with Shift where a Details table is
+        // wider than the view.
+        if (IsDisabled() || !IsVisible() || compressDlg.active) return false;
+        RememberPointer(event);
+        const double travel = static_cast<double>(event.WheelTravel());
+        if (IsHorizontal() || (event.shift && ScrollsHorizontally())) {
+            if (MaxScrollX() <= 0) return false;
+            scrollAnimX.MoveByTravel(-travel, kWheelStep, 0, MaxScrollX());
+        } else {
+            if (MaxScrollY() <= 0) return false;
+            scrollAnimY.MoveByTravel(-travel, kWheelStep, 0, MaxScrollY());
+        }
+        return true;
     }
 
     bool UltraCanvasFilerWidget::OnEvent(const UCEvent& event) {

@@ -1,5 +1,8 @@
 // Plugins/UltraIM/telegram/TelegramProvider.cpp
 // Telegram as an UltraIM provider, on TDLib's JSON interface
+// Version: 0.2.18 - EditMessage takes a caption too (editMessageCaption), and tells when Telegram refused
+//                   (MessageEditFailed); a picture sent again as a file has the caption as it is by then; a
+//                   message still going out keeps the application's client id when the chat is read again
 // Version: 0.2.17 - BlockContact, UnblockContact (setMessageSenderBlockList with the main list or none),
 //                   FetchBlockedContacts (getBlockedMessageSenders)
 // Version: 0.2.16 - Report: reportChat, and what Telegram asks next (an option, a text, the messages)
@@ -55,7 +58,7 @@
 // Version: 0.1.1 - TDLib's connection state reported while signing in; a step TDLib does not
 //                  answer times out instead of hanging; TDLib's own log in the data folder
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "TelegramProvider.h"
@@ -2004,6 +2007,11 @@ bool TelegramProvider::MessageFrom(const TdObject& message, UltraIMMessage& out)
     out.deliveryStatus = sending == "messageSendingStatePending" ? UltraIMDeliveryStatus::Sending
                        : sending == "messageSendingStateFailed"  ? UltraIMDeliveryStatus::Failed
                                                                  : UltraIMDeliveryStatus::Sent;
+    // Still going out: the application knows it by the id it gave it.
+    if (out.deliveryStatus == UltraIMDeliveryStatus::Sending) {
+        auto client = tempToClient_.find(TdInt(message["id"]));
+        if (client != tempToClient_.end()) out.clientMessageId = client->second;
+    }
     auto chat = chats_.find(chatId);
     if (out.isOwn && out.deliveryStatus == UltraIMDeliveryStatus::Sent && chat != chats_.end() &&
         TdInt(message["id"]) <= chat->second.lastReadOutbox)
@@ -2936,8 +2944,9 @@ UltraIMResult TelegramProvider::SendImage(const std::string& conversationId, con
 void TelegramProvider::SendPictureAsFile(const std::string& clientId, const PhotoFallback& fallback) {
     UltraIMSendOptions options;
     options.clientMessageId = clientId;
+    const std::string caption = UltraIM_WordsToSend(providerId_, clientId, fallback.caption);
     SendContent(fallback.conversationId,
-                PictureAsDocument(fallback.chatId, fallback.localPath, fallback.caption, fallback.replyTo), options);
+                PictureAsDocument(fallback.chatId, fallback.localPath, caption, fallback.replyTo), options);
 }
 
 UltraIMResult TelegramProvider::SendVideo(const std::string& conversationId, const std::string& localPath,
@@ -3042,8 +3051,50 @@ UltraIMResult TelegramProvider::EditMessage(const std::string& conversationId, c
     int64_t chatId = 0;
     const UltraIMResult r = Connected(chatId, conversationId);
     if (!r) return r;
+    const int64_t id = ToId(messageId);
+    if (!id) return UltraIMResult::Error(UltraIMResultCode::NotFound, "No such message");
+    UltraIMMessage before;
+    before.messageId = messageId;
+    before.conversationId = conversationId;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        auto chat = chats_.find(chatId);
+        if (chat != chats_.end()) {
+            for (const auto& m : chat->second.recent) {
+                if (m.messageId == messageId) before = m;
+            }
+        }
+    }
+    const bool isKnown = before.isOwn;
     // The edit arrives back as updateMessageContent: a MessageUpdate.
-    Client()->Send(Request::EditText(chatId, ToId(messageId), newText));
+    const auto edit = [this, chatId, id, newText](const UltraIMMessage& message) {
+        Client()->Send(message.type == UltraIMMessageType::Text ? Request::EditText(chatId, id, newText)
+                                                                : Request::EditCaption(chatId, id, newText),
+                       [this, message](const TdObject& answer) {
+            if (!IsError(answer)) return;
+            UltraIMEvent e;
+            e.type = UltraIMEventType::MessageEditFailed;
+            e.providerId = providerId_;
+            e.conversationId = message.conversationId;
+            e.message = message;
+            e.errorText = SendErrorText(answer);
+            Emit(e);
+        });
+    };
+    if (isKnown) {
+        edit(before);
+        return UltraIMResult::Ok();
+    }
+    // One further back than those kept here: what it is decides the request.
+    Client()->Send(Request::ReadMessage(chatId, id), [this, before, edit](const TdObject& message) {
+        UltraIMMessage read;
+        bool isRead = false;
+        if (!IsError(message)) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            isRead = MessageFrom(message, read);
+        }
+        edit(isRead ? read : before);
+    });
     return UltraIMResult::Ok();
 }
 

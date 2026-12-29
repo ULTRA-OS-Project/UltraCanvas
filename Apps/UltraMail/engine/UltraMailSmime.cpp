@@ -7,18 +7,26 @@
 // is UltraMail's here is the wording: what each finding means to the reader.
 // A build whose UltraCrypt has no X.509 (no OpenSSL 3) says S/MIME is not
 // built.
+// Version: 0.3.0 - every text goes through Tr
 // Version: 0.2.0 - on UltraCrypt's X.509 and CMS; UltraMail links no OpenSSL of its own
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSecureBackends.h"
+#include "UltraMailResultText.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraCrypt/UltraCryptX509.h"
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraMail::secure {
 
 namespace {
 
-constexpr const char* kNotBuilt = "S/MIME is not built into this UltraMail (its UltraCrypt has no OpenSSL 3)";
+std::string NotBuiltText() {
+    return Tr("S/MIME is not built into this UltraMail (its UltraCrypt has no OpenSSL 3)");
+}
 
 std::vector<uint8_t> Bytes(const std::string& text) { return std::vector<uint8_t>(text.begin(), text.end()); }
 
@@ -49,31 +57,32 @@ void JudgeSigner(const UltraCryptCmsSignature& signature, SignatureCheck& check)
     UltraCryptTrustCheck trust;
     if (!UltraCrypt_CheckCertificate(signature.signerCertificatePem, signature.certificatesPem, options, trust)) {
         check.verdict = SignatureVerdict::Unchecked;
-        check.detail = "The signature holds, but its certificate cannot be read.";
+        check.detail = Tr("The signature holds, but its certificate cannot be read.");
         return;
     }
     switch (trust.trust) {
         case UltraCryptTrust::Trusted:
             check.verdict = SignatureVerdict::Valid;
-            check.detail = "The signature holds, and the certificate is vouched for by an authority "
-                           "this computer trusts.";
+            check.detail = Tr("The signature holds, and the certificate is vouched for by an authority "
+                              "this computer trusts.");
             break;
         case UltraCryptTrust::Expired:
             check.verdict = SignatureVerdict::Expired;
-            check.detail = "The signature holds, but the certificate has expired.";
+            check.detail = Tr("The signature holds, but the certificate has expired.");
             break;
         case UltraCryptTrust::Revoked:
             check.verdict = SignatureVerdict::Revoked;
-            check.detail = "The certificate was revoked.";
+            check.detail = Tr("The certificate was revoked.");
             break;
         case UltraCryptTrust::WrongPurpose:
             check.verdict = SignatureVerdict::Untrusted;
-            check.detail = "The signature holds, but the certificate is not one for signing mail.";
+            check.detail = Tr("The signature holds, but the certificate is not one for signing mail.");
             break;
         case UltraCryptTrust::NotYetValid:
         case UltraCryptTrust::Untrusted:
             check.verdict = SignatureVerdict::Untrusted;
-            check.detail = "The signature holds, but the certificate is not vouched for here (" + trust.reason + ").";
+            check.detail = TrF("The signature holds, but the certificate is not vouched for here ({0}).",
+                               trust.reason);
             break;
     }
 }
@@ -82,12 +91,12 @@ void JudgeSigner(const UltraCryptCmsSignature& signature, SignatureCheck& check)
 void Judge(const UltraCryptResult& verified, const UltraCryptCmsSignature& signature, SignatureCheck& check) {
     if (verified.code == UltraCryptResultCode::SignatureInvalid) {
         check.verdict = SignatureVerdict::Invalid;
-        check.detail = "The message was changed after it was signed.";
+        check.detail = Tr("The message was changed after it was signed.");
         NameSigner(signature.signerCertificatePem, check);
     } else if (!verified) {
-        check.detail = "The signature cannot be read: " + verified.message;
+        check.detail = TrF("The signature cannot be read: {0}", verified.message);
     } else if (signature.signerCertificatePem.empty()) {
-        check.detail = "The signature names no certificate.";
+        check.detail = Tr("The signature names no certificate.");
     } else {
         JudgeSigner(signature, check);
     }
@@ -101,7 +110,7 @@ SignatureCheck SmimeVerifyDetached(const std::string& content, const std::vector
     SignatureCheck check;
     check.method = SecureMethod::Smime;
     if (!SmimeBuilt()) {
-        check.detail = std::string(kNotBuilt) + ".";
+        check.detail = AsSentence(NotBuiltText());
         return check;
     }
     UltraCryptCmsSignature found;
@@ -118,7 +127,7 @@ bool SmimeVerifyOpaque(const std::vector<uint8_t>& der, std::string& content, Si
     check = SignatureCheck{};
     check.method = SecureMethod::Smime;
     if (!SmimeBuilt()) {
-        check.detail = std::string(kNotBuilt) + ".";
+        check.detail = AsSentence(NotBuiltText());
         return false;
     }
     std::vector<uint8_t> bytes;
@@ -132,15 +141,15 @@ bool SmimeVerifyOpaque(const std::vector<uint8_t>& der, std::string& content, Si
 bool SmimeDecrypt(const std::vector<uint8_t>& der, const std::vector<SmimeIdentity>& identities,
                   std::string& content, std::string& error) {
     if (!SmimeBuilt()) {
-        error = kNotBuilt;
+        error = NotBuiltText();
         return false;
     }
     if (UltraCrypt_CmsTypeOf(der) != UltraCryptCmsType::EnvelopedData) {
-        error = "the encrypted message cannot be read";
+        error = Tr("the encrypted message cannot be read");
         return false;
     }
     if (identities.empty()) {
-        error = "no S/MIME certificate of yours is set up in UltraMail (Account Settings)";
+        error = Tr("no S/MIME certificate of yours is set up in UltraMail (Account Settings)");
         return false;
     }
     for (const SmimeIdentity& identity : identities) {
@@ -150,21 +159,21 @@ bool SmimeDecrypt(const std::vector<uint8_t>& der, const std::vector<SmimeIdenti
             return true;
         }
     }
-    error = "it was encrypted to a certificate that is not set up in UltraMail";
+    error = Tr("it was encrypted to a certificate that is not set up in UltraMail");
     return false;
 }
 
 bool SmimeSignDetached(const std::string& content, const SmimeIdentity& identity,
                        std::vector<uint8_t>& signature, std::string& error) {
     if (!SmimeBuilt()) {
-        error = kNotBuilt;
+        error = NotBuiltText();
         return false;
     }
     const UltraCryptResult signedIt = UltraCrypt_CmsSignDetached(Bytes(content), IdentityOf(identity), signature);
     if (!signedIt) {
         error = signedIt.code == UltraCryptResultCode::InvalidArgument
-                    ? "the S/MIME certificate or its key cannot be read"
-                    : "signing failed: " + signedIt.message;
+                    ? Tr("the S/MIME certificate or its key cannot be read")
+                    : TrF("signing failed: {0}", signedIt.message);
         return false;
     }
     return true;
@@ -173,14 +182,14 @@ bool SmimeSignDetached(const std::string& content, const SmimeIdentity& identity
 bool SmimeEncrypt(const std::string& content, const std::vector<std::string>& certificatesPem,
                   std::vector<uint8_t>& der, std::string& error) {
     if (!SmimeBuilt()) {
-        error = kNotBuilt;
+        error = NotBuiltText();
         return false;
     }
     const UltraCryptResult encrypted = UltraCrypt_CmsEncrypt(Bytes(content), certificatesPem, der);
     if (!encrypted) {
         error = encrypted.code == UltraCryptResultCode::InvalidArgument
-                    ? "a recipient's certificate cannot be read"
-                    : "encrypting failed: " + encrypted.message;
+                    ? Tr("a recipient's certificate cannot be read")
+                    : TrF("encrypting failed: {0}", encrypted.message);
         return false;
     }
     return true;
@@ -189,7 +198,7 @@ bool SmimeEncrypt(const std::string& content, const std::vector<std::string>& ce
 bool SmimeImportPkcs12(const std::vector<uint8_t>& p12, const std::string& password,
                        SmimeIdentity& out, std::string& error) {
     if (!SmimeBuilt()) {
-        error = kNotBuilt;
+        error = NotBuiltText();
         return false;
     }
     UltraCryptX509Identity identity;

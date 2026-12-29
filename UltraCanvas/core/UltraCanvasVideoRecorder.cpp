@@ -1,7 +1,9 @@
 // core/UltraCanvasVideoRecorder.cpp
 // Non-visual video capture engine; wraps a backend capture session
-// Version: 0.1.1
-// Last Modified: 2026-07-22
+// Version: 0.1.2
+// Last Modified: 2026-12-28
+// V0.1.2: the state and the last error may be written from the backend's thread
+//   and the caller's at the same time, as when a camera fails to open.
 // V0.1.1: Start() reopens the capture session when the chosen output path differs
 //   from the one the session was built with, so recording a file after a path-less
 //   preview no longer reuses a stale pipeline (0-byte output / hang on Stop()).
@@ -9,6 +11,7 @@
 
 #include "UltraCanvasVideoRecorder.h"
 #include "../libspecific/Video/IVideoBackend.h"
+#include <atomic>
 #include <mutex>
 
 namespace UltraCanvas {
@@ -33,8 +36,11 @@ VideoCaptureParams ToParams(const VideoCaptureConfig& c) {
 struct UltraCanvasVideoRecorder::Impl {
     VideoCaptureConfig config;
     std::unique_ptr<IVideoCaptureSession> session;
-    VideoRecordingState state = VideoRecordingState::Idle;
-    std::string lastError;
+    // The backend reports on a thread of its own (GStreamer's bus, a capture
+    // queue), also while Open fails on the caller's.
+    std::atomic<VideoRecordingState> state{VideoRecordingState::Idle};
+    mutable std::mutex errorMutex;
+    std::string lastError;                  // under errorMutex
 
     mutable std::mutex frameMutex;
     UCVideoFramePtr previewFrame;
@@ -42,13 +48,20 @@ struct UltraCanvasVideoRecorder::Impl {
     UltraCanvasVideoRecorder* owner = nullptr;
 
     void SetState(VideoRecordingState s) {
-        if (state == s) return;
-        state = s;
+        if (state.exchange(s) == s) return;
         if (owner->onRecordingStateChanged) owner->onRecordingStateChanged(s);
     }
 
+    std::string LastError() const {
+        std::lock_guard<std::mutex> lk(errorMutex);
+        return lastError;
+    }
+
     void Fail(const std::string& msg) {
-        lastError = msg;
+        {
+            std::lock_guard<std::mutex> lk(errorMutex);
+            lastError = msg;
+        }
         SetState(VideoRecordingState::Error);
         if (owner->onError) owner->onError(msg);
     }
@@ -85,7 +98,11 @@ struct UltraCanvasVideoRecorder::Impl {
         };
         s->onError = [this](const std::string& msg) { Fail(msg); };
 
-        if (!session->Open()) { Fail(lastError.empty() ? "Camera open failed" : lastError); return false; }
+        if (!session->Open()) {
+            const std::string reason = LastError();
+            Fail(reason.empty() ? "Camera open failed" : reason);
+            return false;
+        }
         SetState(VideoRecordingState::Ready);
         return true;
     }
@@ -156,7 +173,7 @@ VideoRecordingState UltraCanvasVideoRecorder::GetState() const { return impl->st
 double UltraCanvasVideoRecorder::GetElapsed() const {
     return impl->session ? impl->session->GetElapsed() : 0.0;
 }
-const std::string& UltraCanvasVideoRecorder::GetLastError() const { return impl->lastError; }
+std::string UltraCanvasVideoRecorder::GetLastError() const { return impl->LastError(); }
 const VideoCaptureConfig& UltraCanvasVideoRecorder::GetConfig() const { return impl->config; }
 
 void UltraCanvasVideoRecorder::SetConfig(const VideoCaptureConfig& cfg) { impl->config = cfg; }

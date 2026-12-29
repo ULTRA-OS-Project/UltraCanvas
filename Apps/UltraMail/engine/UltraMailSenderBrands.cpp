@@ -1,4 +1,5 @@
 // Apps/UltraMail/engine/UltraMailSenderBrands.cpp
+// Version: 0.6.0 - every text goes through Tr
 // Version: 0.5.1 - two-level suffixes of East and West Africa (co.tz, co.ke, com.gh ...),
 //                  so "teamtrack.co.tz" is a domain of its own, not "co.tz"
 // Version: 0.5.0 - DomainToUnicode (punycode, RFC 3492); names written in
@@ -18,11 +19,14 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSenderBrands.h"
 #include "UltraMailSenderBrandTable.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
 #include <set>
 #include <unordered_map>
+
+using UltraCanvas::Tr;
 
 namespace UltraMail {
 
@@ -180,26 +184,26 @@ std::string ToString(BrandCategory category) {
 
 std::string DisplayName(BrandCategory category) {
     switch (category) {
-        case BrandCategory::Social:         return "Social network";
-        case BrandCategory::Messaging:      return "Messaging service";
-        case BrandCategory::Crowdfunding:   return "Crowdfunding platform";
-        case BrandCategory::CreatorSupport: return "Creator support platform";
-        case BrandCategory::Shopping:       return "Online shop";
-        case BrandCategory::Payment:        return "Payment service";
-        case BrandCategory::Technology:     return "Online service";
-        case BrandCategory::Media:          return "Media service";
-        case BrandCategory::Travel:         return "Travel service";
-        case BrandCategory::Delivery:       return "Parcel carrier";
-        case BrandCategory::Banking:        return "Bank or broker";
-        case BrandCategory::Crypto:         return "Crypto exchange or wallet";
-        case BrandCategory::CloudHosting:   return "Cloud, hosting or file service";
-        case BrandCategory::DomainRegistrar:return "Domain registrar";
-        case BrandCategory::Government:     return "Government agency";
-        case BrandCategory::Telecom:        return "Telecom provider";
-        case BrandCategory::Gaming:         return "Gaming service";
-        case BrandCategory::Security:       return "Security software";
+        case BrandCategory::Social:         return Tr("Social network");
+        case BrandCategory::Messaging:      return Tr("Messaging service");
+        case BrandCategory::Crowdfunding:   return Tr("Crowdfunding platform");
+        case BrandCategory::CreatorSupport: return Tr("Creator support platform");
+        case BrandCategory::Shopping:       return Tr("Online shop");
+        case BrandCategory::Payment:        return Tr("Payment service");
+        case BrandCategory::Technology:     return Tr("Online service");
+        case BrandCategory::Media:          return Tr("Media service");
+        case BrandCategory::Travel:         return Tr("Travel service");
+        case BrandCategory::Delivery:       return Tr("Parcel carrier");
+        case BrandCategory::Banking:        return Tr("Bank or broker");
+        case BrandCategory::Crypto:         return Tr("Crypto exchange or wallet");
+        case BrandCategory::CloudHosting:   return Tr("Cloud, hosting or file service");
+        case BrandCategory::DomainRegistrar:return Tr("Domain registrar");
+        case BrandCategory::Government:     return Tr("Government agency");
+        case BrandCategory::Telecom:        return Tr("Telecom provider");
+        case BrandCategory::Gaming:         return Tr("Gaming service");
+        case BrandCategory::Security:       return Tr("Security software");
     }
-    return "Online service";
+    return Tr("Online service");
 }
 
 std::string DomainOfAddress(const std::string& address) {

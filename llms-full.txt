@@ -774,9 +774,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
 - **UltraCanvasLaunchAtLogin** (`UltraCanvasLaunchAtLogin.h`) — starting a
   program when the user signs in: `SetLaunchAtLogin(entry, enabled, error)`,
   `IsLaunchAtLoginEnabled(id)`, `LaunchAtLoginAvailable()`,
-  `LaunchAtLoginCommand(entry)`; `LaunchAtLoginEntry` (id, name, comment, icon,
-  executable - empty for this program, the AppImage or the .app bundle -
-  and arguments). The computer's own list is the record, so an entry switched
+  `LaunchAtLoginCommand(entry)`, `LaunchAtLoginArguments(entry)` (to start the
+  same now); `LaunchAtLoginEntry` (id, name, comment, icon,
+  executable - empty for this program, the AppImage, the package's launcher
+  script or the .app bundle -, arguments, `background` for a program without a
+  window). The computer's own list is the record, so an entry switched
   off there reads as off. Backends: `OS/Linux/UltraCanvasLinuxLaunchAtLogin.cpp`
   (an XDG autostart entry in `$XDG_CONFIG_HOME/autostart`, `Hidden=true` over a
   system one), `OS/MSWindows/UltraCanvasWindowsLaunchAtLogin.cpp` (the HKCU
@@ -785,7 +787,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `RunAtLoad`). Not available in a Flatpak, a Snap or an MSIX package; Android,
   iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
   (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
-  General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+  General > Startup*, UltraToDo and UltraAI (sharing with the Ultra AI Pool
+  while it is closed) use it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
 - **UltraCanvasUserFonts** (`UltraCanvasUserFonts.h`) — installing a font
   for the user, without an administrator, and taking it away again:
   `InstallUserFontFile(source, options, result, error)` (`fileName` to install
@@ -2580,7 +2583,10 @@ those catalogues and topics come from is `Server/UltraAIModelServer`
 `UltraAI/pool/`, `UltraAI_Pool`): `PoolClient` (`GetCapacity`, `Join`,
 `GetDonor`, `ChangeDonor`, `Leave`) and `PoolShare`, the worker that answers
 universities' and schools' questions with this computer's models or an AI API
-(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`); the server is
+(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`) and rests while the
+owner uses an AI (`OwnUse`, `UltraAIOwnUse.h`, marked by every adapter);
+UltraAI shares through it while it is open, or with a program without a window
+(`UltraAIApp --pool-background`); the server is
 `Server/UltraAIPool` (FastAPI on SQLite); `Docs/Modules/UltraAI/Pool.md`.
 
 ### **3. FileLoader**
@@ -3841,6 +3847,10 @@ UltraIM elements must comply with the following rules:
   `UltraIM_SendVideo`, `UltraIM_SendSticker`, `UltraIM_SendVoiceNote`,
   `UltraIM_DeleteMessage`, `UltraIM_EditMessage`, `UltraIM_MarkRead`,
   `UltraIM_SetTyping`
+- `UltraIM_CanEditMessage` (whether a message's words can be changed now),
+  `UltraIM_AnnounceMessage` (a message shown and not handed over yet: it can
+  be changed from then on), `UltraIM_WordsToSend` (for providers: the words
+  of a message as they are when its file was uploaded)
 - `UltraIM_DownloadAttachment` (a video, a file or a voice note fetched to
   disk when asked for; pictures the provider fetches by itself)
 - `UltraIM_SetPreviewMaker`, `UltraIM_MakePreview` (the application's way
@@ -3954,7 +3964,10 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 **Phase 2 — audio:** `UltraRtc_AddAudioTrack`, `UltraRtc_SendAudioFrame`,
 `UltraRtc_SetAudioFrameCallback`, `UltraRtc_SetTrackEnabled`,
 `UltraRtc_IsTrackOpen`, `UltraRtc_StartMicrophone` / `UltraRtc_StopMicrophone`,
-`UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`.
+`UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`;
+`UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
+microphone, speaker and camera an application chose: what a Start call
+opens when it names none, moved during a call too).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
 `UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),
@@ -5546,7 +5559,7 @@ bundled file of code and one of data (the last row).
 | Anthropic adapter JSON (`ULTRAAI_ADAPTER_ANTHROPIC`, default ON) | vendored nlohmann/json | vendored nlohmann/json | vendored nlohmann/json |
 | Local llama.cpp adapter (`ULTRAAI_ADAPTER_LLAMACPP`, default OFF) | llama.cpp + ggml (FetchContent, pinned commit) | llama.cpp + ggml (FetchContent, pinned commit) | llama.cpp + ggml (FetchContent, pinned commit) |
 | Local text-to-speech adapter (`ULTRAAI_ADAPTER_MOONSHINE`, default OFF) | Moonshine Voice with ONNX Runtime (prebuilt archive fetched at configure time, SHA-256 checked) | the same | the same |
-| Offline translation adapter (`UltraAI/adapters/marian`), ChatCube's *Translate* | Firefox Translations models (data, MPL 2.0; **downloaded only when the user asks**, from a release of this repository, else from Hugging Face); the engine that runs them is in-tree | the same | the same |
+| Offline translation adapter (`UltraAI/adapters/marian`), ChatCube's *Translate* and the demo app's *Translation* page | Firefox Translations models (data, MPL 2.0; **downloaded only when the user asks**, from a release of this repository, else from Hugging Face); the engine that runs them is in-tree | the same | the same |
 | Local runtime and `local` provider (`ULTRAAI_LOCAL_RUNTIME`, default ON, in-tree only) | llama.cpp `llama-server` (**runtime only** — a release archive downloaded on demand, hash-verified, spawned as a child process; never linked), through UltraNet, UltraCrypt and VirtualFS | same | same |
 
 > The local runtime links nothing new: the engine it runs is a prebuilt
@@ -6937,7 +6950,7 @@ and wraps its open-source engine so that the engine can be replaced.
 | Module | Purpose |
 |---|---|
 | **UltraNet** | HTTP(S), WebSocket, FTP, TCP / UDP, TLS (verification on by default), DNS |
-| **UltraDatabase** | Named connections, parameter binding only (no string-built SQL), transactions, cursors, async queries, migrations. SQLite is bundled; PostgreSQL is implemented; MySQL / MariaDB, MSSQL, Redis, MongoDB and DuckDB are specified as driver plug-ins |
+| **UltraDatabase** | Named connections, parameter binding only (no string-built SQL), transactions, cursors, async queries, migrations. SQLite is bundled; PostgreSQL, MySQL / MariaDB, Microsoft SQL Server and MongoDB are implemented, each built in where its client library is found; Redis / Valkey and DuckDB are planned |
 | **UltraCrypt / UltraVault** | AEAD-only cryptography (XChaCha20-Poly1305 + Argon2id on libsodium) and a credential vault |
 | **VirtualFS** | Virtual filesystem, archives, compression, RAM discs |
 | **UltraAI** | Provider-agnostic AI: text LLMs, embeddings, speech-to-text, text-to-speech, vision, image / video / music generation, translation, code assist. Adapters for Anthropic, OpenAI (and OpenAI-compatible servers), local Qwen / llama.cpp / Ollama / vLLM, and mocks for tests |
@@ -7430,10 +7443,10 @@ page, run the script and commit this file; CI runs it with `--check`.
 | Audio elements | 2 |
 | Video elements | 2 |
 | Documents | 10 |
-| Tools | 6 |
+| Tools | 7 |
 | Widgets | 13 |
 | ULTRA OS modules | 18 |
-| **Total** | **174** |
+| **Total** | **175** |
 
 Diagrams and infographics together are 32 diagram types.
 Many pages show several variants, so the number of distinct looks is far
@@ -7641,6 +7654,7 @@ Codes, recognition and rendering tools.
 4. **Vectorizer**: Raster image to SVG vector tracer.
 5. **Text Rendering**: Configure text antialiasing, hinting style, and hint metrics.
 6. **Spell checker and auto-correction**: Misspelled words are marked, and corrected as you type. A space in the wrong place is put right too (not in the browser build).
+7. **Translation**: Texts translated on this computer: no server, no account, and no text leaves it (not in the browser build).
 
 ## Widgets
 
@@ -9135,9 +9149,10 @@ UltraVault.
 **Capabilities:**
 - Queries (synchronous and asynchronous), prepared statements,
   transactions, cursors, cancellation and versioned migrations.
-- SQLite is bundled, and the PostgreSQL driver is implemented.
-- MySQL / MariaDB, MSSQL, Redis / Valkey, MongoDB and DuckDB are specified
-  as driver plugins.
+- SQLite is bundled. The PostgreSQL, MySQL / MariaDB, Microsoft SQL Server
+  and MongoDB drivers are implemented, each built in where its client library
+  is found.
+- Redis / Valkey and DuckDB drivers and connection pooling are planned.
 
 **Docs:** `Docs/Modules/UltraDatabase/README.md`.
 
@@ -10095,7 +10110,7 @@ backends attach `nativeSurface` differently:
 
 | Backend | `nativeSurface` | Present step |
 |---|---|---|
-| Linux | `cairo_xlib_surface_create` — draws straight into the X window | no-op (server-side) |
+| Linux | `cairo_xlib_surface_create` on a pixmap of the window's size | `XCopyArea` pixmap → window |
 | Windows | `cairo_image_surface_create(RGB24)` | `SetDIBitsToDevice` blit |
 | macOS | `cairo_quartz_surface_create` | view `drawRect` |
 
@@ -15681,6 +15696,35 @@ if (UltraCanvasAudioDevices::GetMicrophonePermission() != MicrophonePermission::
 
 Permission states `Undetermined / Granted / Denied / Restricted` cover the
 macOS/Windows OS-prompt flow; Linux always reports `Granted`.
+
+A device's `id` is `in:` or `out:` followed by what the system's own sound
+API calls the device (a PulseAudio source or sink, a WASAPI endpoint, a Core
+Audio UID, an ALSA device), so it is the same after a restart and whatever
+else is plugged in: keep it in a settings file, with the `name` for showing
+a device that is unplugged. Hand it to the player or the recorder to use
+that device instead of the system's default:
+
+```cpp
+UltraCanvasAudioPlayer player;
+for (const AudioDeviceInfo& device : UltraCanvasAudioDevices::ListOutputDevices())
+    if (device.name == "USB headset") player.SetOutputDevice(device.id);
+player.LoadFromFile("ring.wav");
+if (!player.Play()) {
+    // The device is not there (any more): the system's default instead.
+    player.SetOutputDevice("");
+    player.Play();
+}
+
+AudioCaptureConfig capture;
+capture.deviceId = UltraCanvasAudioDevices::ListInputDevices().front().id;
+UltraCanvasAudioRecorder recorder(capture);
+```
+
+`""` opens the system's default device. A device that is named and is not
+there opens nothing - `Play`, `OpenSink` and the recorder's `Open` answer
+false - so the caller decides what to fall back to. (Before 0.9.785 the id
+was the device's place in the list and no stream read it: every stream
+opened the default.)
 
 ## Visual elements
 
@@ -53031,9 +53075,11 @@ what will really happen at the next sign-in.
 | Call | Meaning |
 |---|---|
 | `LaunchAtLoginAvailable()` | Whether this platform, and this kind of install, can start a program at sign-in. False on Android, iOS and WebAssembly, in a Flatpak or a Snap, and in an MSIX package - leave the choice out, or show it disabled with a word on why. |
+| `LaunchAtLoginAvailable(entry)` | The same for one entry: false also for one with `background` in the Mac App Store's sandbox, where only the application itself can start. |
 | `IsLaunchAtLoginEnabled(id)` | Whether an entry of that name is in the list and switched on. |
 | `SetLaunchAtLogin(entry, enabled, error)` | Adds the entry (replacing one of the same `id`) or takes it out. False with a reason in `error` when it could not; the list is then unchanged. Taking out an entry that is not there succeeds. |
 | `LaunchAtLoginCommand(entry)` | The command line the entry starts, for a settings page to show ("Started as: ..."). Empty where nothing is available. |
+| `LaunchAtLoginArguments(entry)` | The same as separate arguments, the program first: what `LaunchDetachedProcess` (`UltraCanvasUtils.h`) takes, to start now what will start at the next sign-in. |
 
 `LaunchAtLoginEntry`:
 
@@ -53042,8 +53088,9 @@ what will really happen at the next sign-in.
 | `id` | The entry's name: the `.desktop` file's, the registry value's, the LaunchAgent's label. Reverse-DNS by convention; letters, digits, `.`, `-` and `_` only (anything else is refused). |
 | `displayName` | The program's name, where the desktop lists the entries. |
 | `comment`, `iconName` | The Linux entry's `Comment=` and `Icon=` (optional). |
-| `executable` | The program to start (UTF-8). Empty: this program - inside an AppImage the AppImage (`$APPIMAGE`, since the mounted copy is gone once it ends), inside a macOS `.app` bundle the bundle. A program an update replaced while it runs (Linux, BSD) is named by its path, where the update is. |
+| `executable` | The program to start (UTF-8). Empty: this program - inside an AppImage the AppImage (`$APPIMAGE`, since the mounted copy is gone once it ends), inside a macOS `.app` bundle the bundle. A program an update replaced while it runs (Linux, BSD) is named by its path, where the update is. In a Linux package whose programs a script starts - `<package>/<name>` for `<package>/bin/<name>`, as `package-linux.sh` and UltraStore lay them out - the entry starts the script, which puts the package's libraries on the library path; an application on a runtime of UltraStore's is started with that runtime named again. |
 | `arguments` | Its arguments, each passed as one argument whatever it holds (spaces, quotes, `%`). |
+| `background` | It opens no window: a helper that works unseen beside the application (see below). |
 
 ## Backends
 
@@ -53051,7 +53098,7 @@ what will really happen at the next sign-in.
 |---|---|
 | Linux, BSD | An XDG autostart entry, `$XDG_CONFIG_HOME/autostart/<id>.desktop` (`~/.config/autostart`), which GNOME, KDE, Xfce, LXQt, Cinnamon, MATE and UltraDesktop's session start. `Hidden=true` or `X-GNOME-Autostart-enabled=false` reads as off. An entry of the same name the system installs (`$XDG_CONFIG_DIRS/autostart`, `/etc/xdg/autostart`) is switched off with a `Hidden=true` entry in the user's folder. |
 | Windows | A value named `<id>` under `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`, the program's path quoted. The Task Manager's *Startup* tab keeps its own on / off under `Explorer\StartupApproved\Run`: an entry switched off there reads as off, and switching it on here clears that. |
-| macOS | A LaunchAgent, `~/Library/LaunchAgents/<id>.plist`, with `RunAtLoad`. It is not loaded at once (that would start a second copy now), only at the next sign-in. A program inside an `.app` bundle starts through `open -a <bundle>`, so it starts as an application. |
+| macOS | A LaunchAgent, `~/Library/LaunchAgents/<id>.plist`, with `RunAtLoad`. It is not loaded at once (that would start a second copy now), only at the next sign-in. A program inside an `.app` bundle starts through `open -a <bundle>`, so it starts as an application; one with `background` as the bare program, which has no Dock icon. |
 | Android, iOS, WebAssembly | None: `LaunchAtLoginAvailable()` is false and `SetLaunchAtLogin` fails (the fallback in `core/UltraCanvasLaunchAtLogin.cpp`). |
 
 Not available, and so reported: a Flatpak or a Snap, whose config folder is
@@ -53065,6 +53112,26 @@ Start it unseen - minimized, or to the tray - with an argument of its own,
 as ChatCube's `--minimized`: a window opening in the middle of signing in is
 in the way. A single-instance program (`ultracanvas_single_instance`) that
 the user then opens by hand only brings the running copy forward.
+
+### A helper without a window
+
+A program that only works - UltraAI's sharing with an Ultra AI Pool - sets
+`background`, and gives its helper an `id` of its own. On macOS the
+difference is more than the Dock icon: started through `open`, the helper
+would be the application to the system, and the user opening the application
+would find only the one without a window.
+
+```cpp
+LaunchAtLoginEntry helper;
+helper.id = "org.ultraos.UltraAI.pool";
+helper.displayName = "Ultra AI Pool";
+helper.arguments = {"--pool-background"};
+helper.background = true;
+std::string error;
+if (LaunchAtLoginAvailable(helper) && SetLaunchAtLogin(helper, true, error)) {
+    LaunchDetachedProcess(LaunchAtLoginArguments(helper), "", error);   // and now
+}
+```
 
 The entry names the program where it is now. A program that moves (an
 AppImage downloaded again to another folder) is started from the old place
@@ -57580,10 +57647,13 @@ viewer->SetDocumentWheelZoom(false);   // plain wheel scrolls the PDF instead
 
 A **touchpad's** two-finger scroll arrives as a dense stream of wheel events,
 each as large as a notch, so it used to zoom several times further than a
-wheel. On Windows and macOS each event says how far the fingers moved
-(`UCEvent::wheelNotches`) and zooms by exactly that share of a notch; where
-the platform does not measure it, wheel events closer together than a notch's
-interval (60 ms) count for their share of it, a third of a notch at the least
+wheel. On Windows, macOS, Wayland and the web each event says how far the
+fingers moved (`UCEvent::wheelNotches`) and zooms by that share of a notch - a
+third of it where the platform counts a touch surface's travel in its own
+scrolling notches (Wayland); the picture surface and the PDF view take the
+travel through `OnWheelTravel`. Where the platform does not measure it (X11),
+wheel events closer together than a notch's interval (60 ms) count for their
+share of it, a third of a notch at the least
 ([`UltraCanvasWheelZoomStep`](UltraCanvasSmoothScroll.md#a-touchpad-is-not-a-wheel)) -
 for pictures and PDF pages alike.
 
@@ -57887,7 +57957,9 @@ themed: its caption names what is shown (*Image information*, *Document
 information*, *Drawing information* for an SVG, *eBook information* ...) and the **x** at the right end of the
 caption closes it. Inside is an `UltraCanvasTextArea` in `MarkdownHybrid`
 mode at 11 px, so each section is a heading over a two-column *Property /
-Value* table. For a GIF the table has a *Palette* row (the size of the
+Value* table. The text is dark like the frame in either theme, and so is the
+note view: neither follows the application's theme, which under a light one
+used to turn them into a white page inside the dark frame. For a GIF the table has a *Palette* row (the size of the
 colour table, global or the first frame's) and under the text the colour
 table itself is drawn as a block of swatches (`UltraCanvasColorSwatchBar`,
 wrapped, at most half the panel's height); the caption over it names the
@@ -64313,9 +64385,12 @@ To open one file full size in a window of its own, see
   The default is `WheelAction::Scroll`; `UltraCanvasMediaViewer` sets `Zoom`,
   matching its image surface, where the plain wheel has always zoomed. A
   touchpad's dense stream of wheel events zooms by the travel each one
-  measured (`UCEvent::wheelNotches`: Windows, macOS) or, where the platform
-  gives none, by a third of a notch each (`UltraCanvasWheelZoomStep`), and steps that arrive between two frames add
-  up (`GetPendingZoom`).
+  measured (`UCEvent::wheelNotches`: Windows, macOS, Wayland, the web - taken
+  through `OnWheelTravel`) or, where the platform gives none, by a third of a
+  notch each (`UltraCanvasWheelZoomStep`), and steps that arrive between two
+  frames add up (`GetPendingZoom`). Where the wheel scrolls, the page and the
+  thumbnail strip move by the travel's whole steps: a page turns at its edge,
+  which a touchpad's every small move must not do.
 - **Search**: case/whole-word/page-range options, hit overlays, active-hit
   highlight, next/prev stepping (F3 / Shift+F3).
 - **Interaction**: mouse-wheel scroll, click-drag panning.
@@ -79356,6 +79431,10 @@ bool ScrollPageDown();
 // delta is a signed wheel-notch count (+/-1 per notch); scrolls
 // scrollSpeed * wheelScrollLines pixels per notch.
 bool ScrollByWheel(int delta);
+// A wheel event's measured travel (event.WheelTravel(), in notches): the
+// same distance for a notch, that share of it for a fraction. A whole notch
+// glides; a touchpad's fraction lands at once.
+bool ScrollByTravel(float notches);
 // Animated scrolling; successive calls accumulate on the pending target so
 // fast wheel notches chain into one glide. Immediate when smoothScrolling
 // is off. IsScrollAnimating() reports a scroll animation in flight.
@@ -81844,6 +81923,7 @@ FILE: Docs/UltraCanvas/UltraCanvasSliderExamples.md
 - [Event Callbacks](#event-callbacks)
 - [Factory Functions](#factory-functions)
 - [Keyboard Controls](#keyboard-controls)
+  - [Beside a view with keys of its own](#beside-a-view-with-keys-of-its-own)
 - [Usage Examples](#usage-examples)
   - [Basic Horizontal Slider](#basic-horizontal-slider)
   - [Vertical Slider with Percentage](#vertical-slider-with-percentage)
@@ -81886,7 +81966,8 @@ The **UltraCanvasSlider** is a versatile and feature-rich interactive slider con
 - ✅ **Value Display Options**: Number, Percentage, Tooltip, Always Visible, Bubble
 - ✅ **Mouse Interaction**: Click-to-set, drag-to-adjust; knobs and the ruler turn by dragging
   and take the wheel
-- ✅ **Keyboard Navigation**: Arrow keys, Home, End, Page Up/Down
+- ✅ **Keyboard Navigation**: takes the focus on a press and by Tab; arrow keys, Home, End,
+  Page Up/Down
 - ✅ **Visual Feedback**: Hover, pressed, focused, disabled states
 - ✅ **Custom Styling**: Configurable colors, sizes, fonts
 - ✅ **Event Callbacks**: Value changed, changing, press, release
@@ -82048,6 +82129,10 @@ struct SliderVisualStyle {
     Color histogramColor = Color(205, 205, 210);
     Color histogramActiveColor = Color(0, 120, 215, 200);
 
+    // The rim of the handle the keys move, while the slider has the focus;
+    // Transparent: the colour of the active track
+    Color focusRingColor = Colors::Transparent;
+
     // Dimensions
     float trackHeight = 6.0f;
     float handleSize = 16.0f;
@@ -82057,6 +82142,7 @@ struct SliderVisualStyle {
     bool handleShadow = false;          // a soft shadow under the handle
     float handleGap = 0.0f;             // space clear of the track either side of a Bar handle
     bool trackInset = false;            // a sunken, bevelled track
+    bool hasFocusRing = true;           // show the keyboard focus
     float tickLength = 6.0f;            // major ticks; a Ramp grows up to this
     float minorTickLength = 3.0f;
     float tickGap = 3.0f;               // between the handle's band and the ticks
@@ -82068,7 +82154,8 @@ struct SliderVisualStyle {
 
 `SliderVisualStyle::FromTheme` fills the colours from the theme's roles (ticks
 and their labels in muted ink, the bubble in ink with the ground's colour for
-its text, the histogram in the line colour) and keeps every size and flag of
+its text, the histogram in the line colour, the focus rim in the focus role)
+and keeps every size and flag of
 the style it is given, so a slider shaped by hand keeps its shape when the
 theme changes.
 
@@ -82292,9 +82379,10 @@ void SetHandleCollisionMargin(float margin);   // minimum distance between the h
 float GetHandleCollisionMargin() const;
 ```
 
-In range mode the arrow keys move the active handle (both when none is
-active), and Tab switches between the handles. Range changes are reported
-through `onLowerValueChanged`, `onUpperValueChanged` and `onRangeChanged`
+In range mode the keys move the active handle - the one pressed last, or the
+one Tab went to - or both together when none is active, and Tab goes from
+handle to handle (see [Keyboard Controls](#keyboard-controls)).
+`GetActiveHandle()` says which it is. Range changes are reported through `onLowerValueChanged`, `onUpperValueChanged` and `onRangeChanged`
 (see below).
 
 ## Event Callbacks
@@ -82349,7 +82437,9 @@ std::shared_ptr<UltraCanvasSlider> CreateRangeSlider(
 
 ## Keyboard Controls
 
-The slider supports comprehensive keyboard navigation:
+A slider takes the keyboard focus from Tab and from a press, in every style,
+and shows it: a rim on the handle (on the cap of a `Knob`, the outline of a
+`Field`, a frame around a style without a handle). While it has the focus:
 
 | Key | Action |
 |-----|--------|
@@ -82360,9 +82450,32 @@ The slider supports comprehensive keyboard navigation:
 | **Page Up** | Increase by 10 × step |
 | **Page Down** | Decrease by 10 × step |
 
+With a continuous slider (step 0) one key step is 1% of the range. Every key
+press reports its value through `onValueChanged`. The same keys held with
+Ctrl, Alt or the command key are left to the window's shortcuts.
+
+**Two handles** (range mode): Tab reaches the slider with both handles
+active, and the keys move the range as a whole, its width unchanged. Tab
+again goes to the lower handle, then to the upper, then on to the next
+element; Shift+Tab goes the same way back. The handle pressed with the mouse
+is the active one afterwards.
+
 A double-click puts a slider with a reset value (`SetResetValue`) back to it.
 
-With a continuous slider (step 0) one key step is 1% of the range.
+### Beside a view with keys of its own
+
+A press takes the focus from whatever had it. Where the slider sits beside a
+canvas, a timeline or a grid whose own arrow keys have to go on working after
+the slider was dragged, turn that off - Tab still reaches the slider, and its
+keys work then:
+
+```cpp
+auto brushSize = CreateHorizontalSlider("brush-size", 0, 0, 160, 24, 1.0f, 200.0f);
+brushSize->SetFocusOnClick(false);   // the canvas keeps the keyboard
+```
+
+A slider that only shows a level takes no focus at all with
+`SetAcceptsFocus(false)`; Tab passes it by.
 
 ## Usage Examples
 
@@ -83487,12 +83600,138 @@ of the gesture.
 
 ### A touchpad is not a wheel
 
-A wheel notch is one zoom step. A touchpad's two-finger scroll is not notches,
-but every platform delivers it as if it were: a dense stream of wheel events,
-dozens a second, each counted as a whole notch (X11 and Wayland turn a few
-pixels of finger travel into one, Win32 and AppKit send one per frame of the
-gesture). A short swipe therefore zoomed several times further than the wheel
-it was mistaken for.
+A wheel notch is one step. A touchpad's two-finger scroll is not notches, but
+arrives as a dense stream of wheel events, dozens a second. Counted as a notch
+each, a short swipe scrolled a page away and zoomed several times further than
+the wheel it was mistaken for.
+
+Where the platform measures how far the wheel or the fingers moved, the event
+says so in **`UCEvent::wheelNotches`**: `1.0` for a wheel's detent, `0.125`
+for an eighth of one, signed as `wheelDelta`.
+
+| Platform | `wheelNotches` |
+|---|---|
+| Windows | `WM_MOUSEWHEEL` / `WM_MOUSEHWHEEL`'s delta over `WHEEL_DELTA` |
+| macOS | a trackpad's points, 40 to a notch; 0 for a classic wheel, whose accelerated lines are no measure |
+| Wayland | a wheel's discrete step is `1.0`; smooth scrolling is the axis value over 10, and `wheelTouchpad` is set when the compositor names fingers as its source |
+| the web | the wheel event's delta: 100 pixels or 3 lines to a notch |
+| X11, Android, iOS | 0: X11 reports wheel buttons, a whole notch each |
+
+#### Who gets what
+
+The application sorts a measured event out before any element sees it
+(`UltraCanvasApplicationBase::DispatchMeasuredWheel`), so that the two kinds of
+element under the pointer each get what they understand:
+
+- **An element that counts steps** - a spinner, a date picker, a diagram that
+  zooms by the notch, every element written before the travel was measured -
+  gets a `MouseWheel` event through `OnEvent` each time the travel adds up to a
+  whole step, with the steps in `wheelDelta` and `wheelNotches` 0. `OnEvent`
+  never sees a fraction: **code that reads `wheelDelta` there is right as it
+  stands**, and no longer takes a touchpad's every small move for a notch.
+- **An element that moves by an amount** - a scroll view, a zoom - overrides
+  `OnWheelTravel(const UCEvent&)` and takes the travel itself, as smoothly as
+  it comes. `event.WheelTravel()` is the notches the event stands for; true
+  means taken, and no step event follows for that travel.
+
+Both climb from the element under the pointer to the window, as the wheel
+always has, and stop at the first element that takes either. One more rule
+keeps a step-counting element and the scroll view around it from both
+answering the same swipe: once an element has taken a step event, the elements
+around it are no longer offered the travel in between - they get the steps it
+leaves, whole. A sideways wheel (`MouseWheelHorizontal`) goes on as whole
+steps. A window event filter for `MouseWheel` sees both: the travel as it
+comes (`wheelNotches` not 0) and the whole steps (`wheelNotches` 0) - one that
+counts steps acts on the latter, one that only notes activity needs neither
+told apart.
+
+`UltraCanvasContainer` (through its scrollbars), `UltraCanvasListView`,
+`UltraCanvasTreeView`, `UltraCanvasTextArea`, `UltraCanvasFilerWidget`,
+`UltraCanvasAlbum`, `UltraCanvasFontViewer`, `UltraCanvasPDFView` and the media
+viewer's picture take travel. A class derived from `UltraCanvasContainer` does
+not inherit that - it may count the wheel in steps in its own `OnEvent` - and
+opts in with one line:
+
+```cpp
+class MyScrollPanel : public UltraCanvasContainer {
+public:
+    using UltraCanvasContainer::UltraCanvasContainer;
+    bool OnWheelTravel(const UCEvent& event) override { return ScrollByWheelTravel(event); }
+};
+```
+
+#### Scrolling by travel
+
+An element with a scrollbar child hands the travel to it:
+`UltraCanvasScrollbar::ScrollByTravel(event.WheelTravel())` scrolls the
+distance `ScrollByWheel` gives a notch, and that share of it for a fraction. A
+whole notch or more glides; a touchpad's fraction is smooth already and lands
+at once (unless a glide is in flight, which it extends).
+
+An element that owns its offset asks its animator the same way:
+
+```cpp
+class MyScrollingView : public UltraCanvasUIElement {
+    static constexpr double kWheelStep = 64.0;   // px per notch
+    double scrollY = 0.0;
+    UltraCanvasSmoothScroll scrollAnim;
+
+    double MaxScrollY() const { return 2000.0; }
+
+public:
+    MyScrollingView(const std::string& id, float x, float y, float w, float h)
+            : UltraCanvasUIElement(id, x, y, w, h) {
+        scrollAnim.Bind([this] { return scrollY; },
+                        [this](double v) { scrollY = v; RequestRedraw(); });
+    }
+
+    // a measured event: a notch glides, a touchpad's fraction lands at once
+    bool OnWheelTravel(const UCEvent& event) override {
+        scrollAnim.MoveByTravel(-event.WheelTravel(), kWheelStep, 0, MaxScrollY());
+        return true;
+    }
+
+    // whole steps: an unmeasured platform
+    bool OnEvent(const UCEvent& event) override {
+        if (event.type != UCEventType::MouseWheel) return UltraCanvasUIElement::OnEvent(event);
+        scrollAnim.AnimateBy(-event.wheelDelta * kWheelStep, 0, MaxScrollY());
+        return true;
+    }
+};
+```
+
+An override that counts part of what it does in steps - a text view whose
+Ctrl+wheel changes the font size, a page that turns at its edge - keeps an
+`UltraCanvasWheelSteps` for that part and still answers true:
+
+```cpp
+class MyTextView : public UltraCanvasUIElement {
+    UltraCanvasWheelSteps fontSteps;
+    int fontSize = 12;
+    double scrollY = 0.0;
+
+public:
+    using UltraCanvasUIElement::UltraCanvasUIElement;
+
+    bool OnWheelTravel(const UCEvent& event) override {
+        if (!event.ctrl) {
+            scrollY -= event.WheelTravel() * 48.0;
+        } else if (const int steps = fontSteps.Add(event)) {
+            fontSize += steps;          // ten tenths of a notch: one size
+        }
+        RequestRedraw();
+        return true;
+    }
+};
+```
+
+`UltraCanvasWheelSteps::Add` answers the whole steps a piece of travel
+completes and keeps the rest for the next event - unless the wheel turns round
+or rests for a second (`kRestMs`) first: half a notch left over from a swipe a
+while ago does not make the next touch a step. The application keeps one for
+each wheel axis.
+
+#### Zooming by travel
 
 `UltraCanvasWheelZoomStep` gives each wheel event the share of a notch it
 stands for. A zoom keeps one of these and raises its notch factor to that
@@ -83503,11 +83742,7 @@ class MySteppedZoomView : public UltraCanvasUIElement {
     UltraCanvasWheelZoomStep wheelZoomStep;
     double zoomLevel = 1.0;
 
-public:
-    using UltraCanvasUIElement::UltraCanvasUIElement;
-
-    bool OnEvent(const UCEvent& event) override {
-        if (event.type != UCEventType::MouseWheel) return UltraCanvasUIElement::OnEvent(event);
+    bool ZoomByWheel(const UCEvent& event) {
         // 1.1 for a notch, less for a touchpad's small step
         const double factor = wheelZoomStep.Factor(1.1, event);
         zoomLevel = UltraCanvasWheelZoomStep::ZoomsIn(event) ? zoomLevel * factor
@@ -83515,16 +83750,23 @@ public:
         RequestRedraw();
         return true;
     }
+
+public:
+    using UltraCanvasUIElement::UltraCanvasUIElement;
+
+    bool OnWheelTravel(const UCEvent& event) override { return ZoomByWheel(event); }
+    bool OnEvent(const UCEvent& event) override {
+        if (event.type != UCEventType::MouseWheel) return UltraCanvasUIElement::OnEvent(event);
+        return ZoomByWheel(event);
+    }
 };
 ```
 
-Where the weight comes from depends on what the platform says about the
-event:
-
-| The event | Platforms | Weight |
-|---|---|---|
-| measured its travel: `UCEvent::wheelNotches` is not 0 | Windows (`WM_MOUSEWHEEL`'s delta over `WHEEL_DELTA`), macOS (a trackpad's points, 40 to a notch) | exactly that travel: `0.125` for an eighth of a notch, `3` for a wheel spun three notches in one event - whatever the timing |
-| did not: `wheelNotches` is 0 | X11 (wheel buttons), Wayland and the web (they count notches themselves), Android, iOS, a classic wheel on macOS, an event made by hand | by the time since the wheel event before (`UCEvent::timestamp`): a notch's interval apart or more (`kNotchIntervalMs`, 60 ms) is a notch and counts in full; closer together the events are a stream, and each counts for its share of that interval, down to a third of a notch (`kStreamWeight`) |
+| The event | Weight |
+|---|---|
+| measured its travel (`wheelNotches` is not 0) | exactly that travel: `0.125` for an eighth of a notch, `3` for a wheel spun three notches in one event - whatever the timing |
+| ... from a touch surface (`wheelTouchpad`) | a third of it (`kTouchpadShare`): the platform counts its notches for scrolling, and a swipe covers far more of them than a hand turns a wheel |
+| did not (X11's wheel buttons, Android, iOS, a classic wheel on macOS, an event made by hand) | by the time since the wheel event before (`UCEvent::timestamp`): a notch's interval apart or more (`kNotchIntervalMs`, 60 ms) is a notch and counts in full; closer together the events are a stream, and each counts for its share of that interval, down to a third of a notch (`kStreamWeight`) |
 
 `ZoomsIn(event)` is the direction: the measured travel's sign where there is
 one, `wheelDelta`'s otherwise (they agree - `wheelDelta` is the travel rounded
@@ -83534,9 +83776,6 @@ to whole steps, never to 0).
 `Weight(when)` and `Factor(notchFactor, when)` go by the timing only, for a
 caller that has no event. The media viewer's image surface and
 `UltraCanvasPDFView` zoom through `Factor(notchFactor, event)`.
-
-`wheelNotches` is there for any handler that moves by an amount. One that
-moves by steps - a list scrolling three lines a notch - keeps to `wheelDelta`.
 
 ---
 
@@ -83899,14 +84138,22 @@ corrected half back where it stood, corrects several (`corss-platfrom`), and
 leaves one that resembles nothing in the dictionary as typed (`UltraCanvas-baesd`:
 *UltraCanvas-based*).
 
-`SpellCheckText::SortByCloseness(typed, suggestions)` does the sorting, for a
-list from elsewhere too. It weighs the slips as `CorrectionDistance()` does -
+`SpellCheckText::SortByCloseness(typed, suggestions, language)` does the sorting,
+for a list from elsewhere too. It weighs the slips as `CorrectionDistance()` does -
 [the numbers](#correcting-words-as-they-are-typed) - and where that is the same
 for several puts the likelier one first: a letter left out, above all a silent
-*h*, then one vowel typed for another. Two words for one come behind the rest,
-and what is still equal keeps the dictionary's order. On 10 400 known English
-misspellings the word meant is the first one for 95 of 100 (90 in the
-dictionary's order), and for 93 of 100 short, common ones (76).
+*h*, then one vowel typed for another. Two words for one come behind the rest.
+With a language, a common word comes before a rare one about as close (27
+languages have a list of them: `SpellCheckCommonWords.cpp`). What is still equal
+keeps the dictionary's order.
+
+The very letters that were typed, in another order, are one slip, also when they
+are mixed up over up to four places: `fitler` offers *filter* before *fitter*,
+`dymanic` *dynamic*. As *many* letters as were typed is no reason by itself: the
+most frequent slips are a letter left out and one typed twice. On 3754
+misspellings that people had corrected in their own texts (GitHub Typo Corpus,
+English) the word meant is the first one for 71 of 100, and would be for 47 if
+the words of the same length came first.
 
 ## Correcting words as they are typed
 
@@ -83936,9 +84183,18 @@ stays marked, for the user to choose. The correction must be
 - closer to what was typed than any other suggestion, by the way typing goes
   wrong: a missing apostrophe or accent (0.25), two neighbouring letters
   swapped or a doubled letter typed once (0.5), another letter wrong, missing
-  or extra (1; 1.5 for the first one);
+  or extra (1; 1.5 for the first one). Of several as close the one that is far
+  more common is taken - five times as far up the list of common words, or the
+  only one in it - and where none is in it, from five letters on, the only one
+  with the letters that were typed;
+- not a word where a far more common one is nearly as close: `fiter` may be
+  *fitter* or *filter*. The typed letters in another order weigh more than that
+  if they make a common word (`thye`: *they*, not *the*) or the other word has a
+  wrong letter (German `Schritf`: *Schrift*, not *Schritt*);
 - the first suggestion of the dictionary, or closer by far than that one;
-- no further away than `maximumDistance`, and at most 0.5 for a word of up to
+- no further away than `maximumDistance` - unless it has the typed letters in
+  another order over up to four places, in a word of six letters or more, and
+  nothing else is close - and at most 0.5 for a word of up to
   four letters, a capitalised word - a name, more often than not - and one that
   may be two words run together - `itcomes` is not made into *incomes*;
 - or the words that a misplaced space would have made of it:
@@ -83946,11 +84202,13 @@ stays marked, for the user to choose. The correction must be
 
 | Typed | Becomes | |
 |---|---|---|
-| `teh`, `recieve` | `the`, `receive` | letters swapped |
+| `teh`, `recieve`, `fitler`, `fliter` | `the`, `receive`, `filter` | letters swapped |
+| `dymanic`, `envorinment` | `dynamic`, `environment` | the same letters, mixed up |
+| `glas`, `wierd` | `glass`, `weird` | the far more common word, not *gals* or *wired* |
 | `dont`; German `fuer` | `don't`; `für` | apostrophe, accent |
 | `adress`, `begining` | `address`, `beginning` | a doubled letter typed once |
 | `mor eintelligent`, `t he`, `ofthe` | `more intelligent`, `the`, `of the` | the space in the wrong place |
-| `wich` | stays, marked | *which*, *witch*, *wick*, … |
+| `wich`, `fiter` | stays, marked | *which*, *wish*, *with*, …; *fitter*, *filter* |
 | `Lenz`, `frontend` | stays, marked | a name; two words |
 | `HTTP`, `camelCase`, `abc123` | stays | skipped by the check as well |
 
@@ -83992,7 +84250,7 @@ common the words are, and replaced only when the repair is a thousand times
 likelier, and clearly likelier than any other. Two words must become of one that
 is no word itself, both of them common ones.
 
-That takes a list of the 3000 most common words of the language, which 27
+That takes a list of the most common words of the language, which 27
 languages have: Bulgarian, Catalan, Croatian, Czech, Danish, Dutch, English,
 Estonian, French, German, Greek, Hungarian, Italian, Latvian, Lithuanian,
 Norwegian, Polish, Portuguese, Romanian, Russian, Slovak, Slovenian, Spanish,
@@ -84021,9 +84279,10 @@ The menu of a misspelled word offers these as well, whether or not correcting is
 on: *more intelligent* is the first entry at `mor` and at `eintelligent`, and
 replaces both.
 
-The lists are `UltraCanvas/core/SpellCheckCommonWords.cpp` (700 KB), written by
-`scripts/generate_common_words.py` from any large text of the language; the rules
-are `UltraCanvas/core/SpellCheckSpacing.cpp`.
+The lists are `UltraCanvas/core/SpellCheckCommonWords.cpp` (1.2 MB), written by
+`scripts/generate_common_words.py` from any large text of the language. They have
+5000 words each; a misplaced space is weighed by the first 3000, by the rules in
+`UltraCanvas/core/SpellCheckSpacing.cpp`.
 
 ### The replacement list
 
@@ -84448,7 +84707,8 @@ const SpellError* FindErrorNearCaret(const std::vector<SpellError>& errors, size
 const SpellError* FindPreviousError(const std::vector<SpellError>& errors, size_t startByte);
 bool FindCompletedWord(const std::string& text, size_t caretByte, WordSpan& outWord);
 double CorrectionDistance(const std::string& typed, const std::string& correction);
-void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions);
+void SortByCloseness(const std::string& typed, std::vector<std::string>& suggestions,
+                     const std::string& languageCode = std::string());
 }
 ```
 
@@ -89397,10 +89657,13 @@ With `--watch` running, a film in a browser or a player must show as
   screen would dim, `ServeIdleInhibition` sets the X screen saver to a
   timeout of 20 seconds and to show nothing (no blanking, no exposures) - so
   the X server no longer blanks the screen by itself while the caller runs.
-  There is no saver window: while one is up, wherever it is, the server draws
-  nothing of 32-bit windows such as UltraCanvas's, and they stand still until
-  the next input. `StopServingIdleInhibition` puts the user's settings back;
-  they are kept in a property on the root window meanwhile
+  There is no saver window: while one is up, wherever it is, the server does
+  not bring the windows it keeps a copy of itself (32-bit ones, and those with
+  a backing store) to the screen, and they stand still until the next input.
+  `StopServingIdleInhibition` puts the user's settings back - a timeout above
+  32767 seconds, which no request can carry, by asking for the server's
+  default, the only place one that long comes from; they are kept in a
+  property on the root window meanwhile
   (`_ULTRACANVAS_SCREEN_SAVER_BEFORE`), so a caller that dies leaves the next
   one able to. Where another program is the saver already (a locker such as
   xss-lock) nothing is taken, and its timeout is read the same way; one that
@@ -103315,6 +103578,10 @@ Frame access: `GetCurrentFrame()` (thread-safe).
 Callbacks: `onLoaded`, `onPlaybackStateChanged`, `onFrameReady`,
 `onPositionChanged`, `onEnded`, `onError`.
 
+`Unload()`, loading another source and destroying the player wait for a frame
+callback that is running, and none comes after them. So a callback must not
+wait for the thread that closes the player, and must not close it itself.
+
 ### File facts — `UltraCanvasVideoFileInfo.h`
 
 `ReadVideoFileInfo(path, info)` reads a clip's technical facts from its
@@ -105769,7 +106036,20 @@ what a debugger needs to say *where* the crash was and *how it got there*,
 and it is written with `MiniDumpWriteDump` from the `dbghelp.dll` every
 Windows ships (resolved at startup, since a crash handler can load nothing).
 Expect a few to a few tens of megabytes; a full memory dump is deliberately
-not taken. To read one: open it in WinDbg (`File → Open Crash Dump`, then
+not taken.
+
+A second process writes it: the program starts itself once more with
+`--ultracanvas-write-crash-dump ...`, and that process writes the dump while
+it is still loading, before any code of the application runs, and ends. It
+opens no window and writes only dumps of its own program. When it meets the
+crashed program in the middle of loading a library it tries again, up to 20
+times; if that fails too, the report is written without a dump. Up to version
+1.3.0 of the reporter the crashed program wrote the dump itself, which stops
+its other threads; when one of them was just allocating memory or loading a
+library, the program hung with an empty dump instead of ending. It still
+writes it itself where no second process can be started.
+
+To read one: open it in WinDbg (`File → Open Crash Dump`, then
 `!analyze -v`; `.ecxr` and `k` for the faulting stack), or in Visual Studio
 (`File → Open`, *Debug with Native Only*). With the matching `.pdb` or the
 unstripped build beside it the stack has names; without them it still has
@@ -116541,8 +116821,8 @@ FILE: Docs/Modules/UltraAI/LocalRuntime.md
 
 # UltraAI Local Runtime — models on this computer, nothing to install
 
-**Version:** 0.4.0
-**Last Modified:** 2026-11-15
+**Version:** 0.7.0
+**Last Modified:** 2026-12-26
 
 ## Overview
 
@@ -116603,6 +116883,7 @@ recommends and ask.
 | **User models** | A GGUF the user has (`AddModelFile`, used in place) or a Hugging Face file (`AddHuggingFaceModel`, downloaded; with the further parts of a split GGUF and a vision projector when asked); for `"speechtotext"`, a whisper.cpp ggml `.bin`, served by `whisper-server`. | `<root>/user-models.json` |
 | **Installs** | Background jobs on the runtime's worker: download to a `.part` file (resumed when one exists), verify the SHA-256 through UltraCrypt, move into place; an engine bundle is unpacked through VirtualFS and gets a `bundle.json`; a model gets its `model.json` last, so a half-installed model never counts as installed. | `InstallModel`, `InstallEngine`, `Cancel`, `ListJobs` |
 | **Supervision** | `Ensure(modelId)` starts the model's engine on a free loopback port (`llama-server` with `--api-key-file`), waits for `/health`, and records it in `runtime.json` — shared between processes under a lock file — so a second application finds the running engine instead of starting its own. Idle engines are stopped by `StopIdle()` (run by every `Ensure`). A model whose engine died twice in a row is marked and not retried until it is stopped or reinstalled. | `Ensure`, `Touch`, `StopIdle`, `StopModel`, `StopAll`, `ListRunning` |
+| **Lending** | An engine started for others - an [Ultra AI Pool](Pool.md), inside an `OwnUse::LentScope` - is recorded as lent. The owner's own `Ensure` of that model takes it over; for another model it is stopped first, so that its memory is free, and a load for others that is under way gives way (`Cancelled` / `"own-use"`). | `StopLent`, `RunningEngineInfo::lent` |
 | **Hardware fit** | From `UltraCanvasHardwareInfo` (GPUs with the memory they can use, total memory, CPU cores): the accelerator Auto picks (Metal on macOS; Vulkan where a GPU is present on Linux and Windows; CPU otherwise; CUDA and ROCm only when chosen), and each model's fit — *recommended* (fits 70 % of the memory the GPU can use: a card's own; for the GPU inside a processor, the system memory it may borrow - as the system reports it, half the computer's memory where it reports nothing, as on Windows), *runs on CPU* (fits 70 % of system memory) or *too large*; a model whose engine has CPU builds only for this platform (llama-server and whisper-server on an Intel Mac) is at most *runs on CPU*, unless the engine is an override. | `Hardware()`, `Fit()`, `ChooseBundle()`, `Recommend()` |
 
 ### Storage
@@ -117197,11 +117478,12 @@ FILE: Docs/Modules/UltraAI/OfflineTranslation.md
 
 # Offline translation: the `marian` provider
 
-**Status (2026-12-26): used by ChatCube, off by default.** It translates between
+**Status (2026-12-27): used by ChatCube and the demo app, off by default.** It translates between
 German, English, French, Portuguese, Russian and Spanish on the device, with
 small models made for nothing but translation: no chat model, no server, no
 account, and no text leaves the device. In ChatCube it is *Translate* in a
-message's menu, once turned on in *Settings > Handling > Translation*.
+message's menu, once turned on in *Settings > Handling > Translation*. In the
+demo app it is a page to try it on, *Tools > Translation*.
 [What it does well and what not](#what-it-does-well-and-what-not) says how
 good it is.
 
@@ -117214,9 +117496,11 @@ chat, answer or follow instructions.
 
 - [Trying it](#trying-it)
 - [Only on request](#only-on-request)
+  - [Fetching a language](#fetching-a-language)
 - [Which language a message is in](#which-language-a-message-is-in)
 - [Using it from code](#using-it-from-code)
 - [The models](#the-models)
+  - [ULTRA OS's own copy](#ultra-oss-own-copy)
 - [Speed and size](#speed-and-size)
 - [What it does well and what not](#what-it-does-well-and-what-not)
 - [Clock times](#clock-times)
@@ -117261,6 +117545,12 @@ ChatCube does it this way: *Settings > Handling > Translation* has the switch,
 off at first, and the languages with their sizes, each with Download or
 Remove; *Translate* in a message's menu asks before it downloads one. The
 translation stands under the message, never in its place.
+
+The demo app's page *Tools > Translation*
+(`Apps/DemoApp/UltraCanvasTranslationExamples.cpp`) is the short version to
+start from: a text on the left, its translation on the right while you type,
+and a Download button where a language is missing. The browser build has no
+such page.
 
 ### Fetching a language
 
@@ -117573,8 +117863,8 @@ FILE: Docs/Modules/UltraAI/Pool.md
 
 # Ultra AI Pool — lend this computer's AI to universities and schools
 
-**Version:** 0.1.0
-**Last Modified:** 2026-12-25
+**Version:** 0.2.0
+**Last Modified:** 2026-12-26
 
 ## Overview
 
@@ -117589,6 +117879,8 @@ Header: `UltraAIPool.h` (`UltraAI/pool`, target `UltraAI_Pool`).
 ## Contents
 
 - [Sharing a computer with UltraAI](#sharing-a-computer-with-ultraai)
+- [While UltraAI is closed](#while-ultraai-is-closed)
+- [Your own AI comes first](#your-own-ai-comes-first)
 - [Capacity and map](#capacity-and-map)
 - [What reaches this computer](#what-reaches-this-computer)
 - [The library](#the-library)
@@ -117615,17 +117907,55 @@ pool`):
 3. **Start sharing.** By default only while nobody uses the computer (five
    minutes without a key or the mouse, and no program that keeps the screen on)
    and only while it is plugged in. An answer that has begun is finished when
-   you come back.
+   you come back to the computer, but breaks off at once when you use an AI
+   yourself. The first time, UltraAI asks whether to go on sharing while it is
+   closed.
 
-Sharing goes on while UltraAI is open, also with the settings closed, and
-again at its next start. *Leave the pool* makes the pool forget this computer.
+Sharing goes on with the settings closed, and again at UltraAI's next start.
+*Leave the pool* makes the pool forget this computer.
 
 | File in UltraAI's settings folder | |
 |---|---|
 | `pool.json` | the address, what is ticked, when to work |
 | `pool-usage.json` | what each offer has given today |
+| `pool-status.json` | what the program without a window is doing; there while it runs |
+| `pool-share.lock`, `pool-background` | which program shares this computer, and which one is the newest |
 
 The donor's token is in UltraVault (`ai.endpoint.ultra-ai-pool.donor_token`).
+
+## While UltraAI is closed
+
+*Share also while UltraAI is closed* puts UltraAI into the computer's own
+startup list as "Ultra AI Pool". From then on a program without a window
+(`UltraAIApp --pool-background`) shares the computer from when you sign in
+until you sign out, and UltraAI only shows what it does. It runs as you, with
+your rights: no system service, no administrator. It uses about 70 MB of
+memory while it waits, and the model's memory only while it answers.
+
+- It follows what you change in UltraAI within two seconds.
+- It ends when you stop sharing, leave the pool, untick the box, switch the
+  entry off in the computer's startup list, sign out or remove UltraAI.
+- UltraAI starts it again when it has died, and replaces it with its own
+  version after an update.
+- The computer goes to sleep as it always does. Sharing does not keep it awake.
+
+The box is missing where a program cannot put itself into the startup list: in
+a Flatpak, a Snap, an MSIX package and the Mac App Store's version.
+
+## Your own AI comes first
+
+While you use an AI on this computer, and for five minutes after, the pool gets
+nothing: neither the local models nor your AI services. There is no switch for
+it. An answer to the pool that is being written breaks off at once - the pool
+gives the question to another computer if the student has not seen a word yet -
+and the memory of the pool's model is freed.
+
+| You use | Noticed |
+|---|---|
+| UltraAI, ChatCube, Texter or any other program built on UltraAI, with a local model or an AI service; a message ChatCube translates on this computer | at once |
+| Ollama in another program | within two seconds when it loads a model; a question to a model that is loaded already, when its answer ends |
+| LM Studio, ComfyUI started on its own, a game | no; *Only while I am not using the computer* covers them while you sit there |
+| A program in a Flatpak or a Snap | no: it has a data folder of its own |
 
 ## Capacity and map
 
@@ -117694,13 +118024,24 @@ share.Start();
 | `PoolClient::Join(donor, invite, out, outToken)` | Joins; `out.status` is `approved` or `pending`. The token is told once. |
 | `PoolClient::GetDonor` / `ChangeDonor` / `Leave` | The donor's own entry. |
 | `PoolShare::Start` / `Stop` / `Wait` | The worker. `Stop` returns at once and a running answer breaks off; `Wait` until it has left. |
-| `PoolShare::GetStatus()` | Resting, connecting, waiting, answering or in trouble, with the answers and tokens since `Start`. |
+| `PoolShare::GetStatus()` | Resting, connecting, waiting, answering or in trouble, with the answers and tokens since `Start`; `ownUse` when it rests for the owner's own AI. |
 | `PoolShare::TokensToday(offerId)` | What an offer has given today. |
 
 `mayWork` is asked every few seconds and before every question. It returns why
 the offer rests, or an empty string. `PoolOffer::termsConfirmed` must be set
 for `Kind::Api`, and `dailyTokens` limits an offer; `usageFile` keeps the count
-over a restart.
+over a restart. `onRest` is called when the worker has begun to rest: the
+place to stop engines that only the pool needed
+(`LocalRuntime::Instance().StopLent()`).
+
+The owner's own use needs no option. Every request through UltraAI's
+adapters marks it (`UltraAIOwnUse.h`), in every program of the same user:
+
+| Call | What it does |
+|---|---|
+| `OwnUse::Begin()` | The owner uses an AI until the returned guard is gone. An adapter that works without `UltraNetTransport`, in the process itself, calls it. |
+| `OwnUse::LentScope` | What this thread asks meanwhile is for somebody else: no mark. The worker's. |
+| `OwnUse::Look()` / `Blocks()` | Whether the owner uses one now, or how long ago; `Blocks` is now or within `kQuietSeconds` (five minutes). |
 
 The worker answers one question at a time. When the pool cannot be reached it
 tries again after longer and longer waits; when the pool does not know the
@@ -117722,14 +118063,20 @@ endpoint that is the pool itself is never offered back to it.
 - A neural processor (NPU) is reported to the pool but does not answer
   questions: none of the local runtime's engines uses one yet. Answers come
   from the GPU, or from the CPU.
-- The page shares while UltraAI runs; there is no background service.
+- Without the program for the time UltraAI is closed, sharing works while
+  UltraAI runs. With it, it works while you are signed in, not at the sign-in
+  screen.
+- UltraStore puts a new version into a folder of its own. After such an update
+  the startup list still names the old one until UltraAI has been opened once.
 - On a system that does not say when somebody is at the computer, sharing
   rests until *Only while I am not using the computer* is unticked.
 
 ## Testing
 
 `ctest -R ultraai.pool` runs the client and the worker against a pretended
-server. `Server/UltraAIPool/tests/test_share.py` runs the real worker against
+server, and (Linux) `ultraai.pool_background` the program without a window as a
+process of its own. `ultraai.own_use` tests the mark between two processes.
+`Server/UltraAIPool/tests/test_share.py` runs the real worker against
 the real server.
 
 ==============================================================================
@@ -117794,7 +118141,8 @@ gets the same interface over one request at a time. See
 And the **Ultra AI Pool** (`UltraAIPool.h`, `UltraAI_Pool`): a computer lends
 its local models, or an AI API it may use, to universities and schools that
 cannot pay for AI. `PoolClient` joins a pool and reads what is connected and
-where; `PoolShare` answers the questions while the computer is not needed. See
+where; `PoolShare` answers the questions while the computer is not needed, and
+never while its owner uses an AI (`UltraAIOwnUse.h`). See
 [`../Docs/Modules/UltraAI/Pool.md`](Pool.md).
 
 ### Text recognition for UltraCanvas applications
@@ -117937,7 +118285,7 @@ UltraAI/
 ├── pool/                          # UltraAI_Pool: this computer as a donor of an Ultra AI Pool
 ├── ui/                            # UltraAI_UI: the "Get a local model" dialog every application shows, and UltraAI as FileLoader's text recognizer and speech transcriber (in-tree, on the UltraCanvas core)
 ├── adapters/
-│   ├── _shared/                   # Credentials, error mapping, retry, transport seam (HTTP/SSE/byte stream/WebSocket), base64, multipart, job polling, cassettes
+│   ├── _shared/                   # Credentials, error mapping, retry, transport seam (HTTP/SSE/byte stream/WebSocket), base64, multipart, job polling, cassettes, the mark that the owner uses an AI
 │   ├── mock/                      # In-process mocks for every capability
 │   ├── anthropic/                 # Anthropic Messages API (ITextLLM)
 │   ├── openai/                    # OpenAI Chat Completions + embeddings (also self-hosted compatibles)
@@ -118032,8 +118380,8 @@ cmake -S UltraAI -B build \
 | Offline translator (`UltraAIMarianTranslator.h`: small translation models on the module's own engine; German, English, French, Portuguese, Russian, Spanish) | Prototype (opt-in — no language detection, no du / Sie; `OfflineTranslation.md` has what it gets wrong) |
 | Agents (`UltraAIAgent.h`: the model ↔ tool loop over any `ITextLLM`; tools as C++ handlers with `ToolArguments`, permission and after-call hooks, progress events, streaming, turn limits, cancellation, `RunAsync`, conversations, subagents) | Complete (v0.1 — tools run one at a time; no built-in tools) |
 | Batches (`UltraAIBatch.h`: `ITextBatch` submit / get / cancel / results, `RunBatch`; Anthropic Message Batches, OpenAI Batch API, one-at-a-time fallback for every other provider) | Complete (v0.1 — chat requests only) |
-| Ultra AI Pool (`UltraAIPool.h`: joining, capacity and map, the worker that answers with a local model or an AI API; the server is `Server/UltraAIPool`) | Complete (v0.1 — chat in text, one question at a time) |
-| Unit tests | Complete (21 test programs, all passing) |
+| Ultra AI Pool (`UltraAIPool.h`: joining, capacity and map, the worker that answers with a local model or an AI API and gives way to the owner's own use of AI; the server is `Server/UltraAIPool`) | Complete (v0.2 — chat in text, one question at a time) |
+| Unit tests | Complete (24 test programs, all passing) |
 | UltraVault credential lookup | Live — `apiKeyVaultRef` resolves through the UltraVault module (memory + encrypted-file backends; on by default in-tree) |
 
 ---
@@ -121394,6 +121742,62 @@ UltraIMResult r = UltraIM_DeleteMessage("direct", message.conversationId, messag
 | Telegram | any message | the sender (Telegram has the last word and may refuse) |
 | Mastodon | not available | the sender, any time |
 
+**Changing a message.** `UltraIM_EditMessage(provider, conversation, message, words)`
+gives one of our own messages new words. It takes a message from the moment
+the application shows it, also one that is still being sent - a picture that
+takes minutes to upload keeps nobody from correcting its caption:
+
+- *before it is handed to its provider* (it waits behind others, or is being
+  prepared): the application says that it exists with
+  `UltraIM_AnnounceMessage(provider, message)` when it shows it, and the
+  provider is given the new words when `UltraIM_Send...` runs;
+- *while its file goes up*: the provider asks for the words when it writes
+  the message (`UltraIM_WordsToSend`), so they go along;
+- *after they have gone, before the network confirmed it*: UltraIM keeps the
+  words and passes them on as an edit once the message is `Sent`, and until
+  then the network's own copies are shown with the new words, not the old.
+
+`UltraIM_CanEditMessage(provider, message)` says whether a message can be
+changed now - ask it for the menu or the button. An edit that is refused
+after `UltraIM_EditMessage` answered `Ok` (it was too late, the message was
+deleted meanwhile) comes as a `MessageEditFailed` event, with the words the
+others still have in `message.text` and the reason in `errorText`. Words
+kept for a message that is never sent, or when the application ends before it
+is, are not sent later - except in ChatCube Direct, which keeps its outbox.
+
+```cpp
+UltraIMMessage message;                 // what the chat shows at once
+message.providerId = "matrix";
+message.conversationId = conversationId;
+message.clientMessageId = message.messageId = UltraIM_NewClientMessageId();
+message.type = UltraIMMessageType::Image;
+message.text = "teh view";
+message.isOwn = true;
+message.deliveryStatus = UltraIMDeliveryStatus::Sending;
+UltraIM_AnnounceMessage("matrix", message);
+
+UltraIMSendOptions options;
+options.clientMessageId = message.clientMessageId;
+UltraIM_SendImage("matrix", conversationId, "/home/me/view.jpg", message.text, options);
+
+if (UltraIM_CanEditMessage("matrix", message))          // at any time from here on
+    UltraIM_EditMessage("matrix", conversationId, message.clientMessageId, "the view");
+```
+
+| Provider | A text | A caption once it was sent | A caption while the file goes up |
+|---|---|---|---|
+| ChatCube Direct | any time | yes, also without words | goes along with a file stored online, else as an edit |
+| Matrix, Mastodon, Mattermost, Zulip | any time | yes, also without words | goes along |
+| Signal | any time | yes: the file goes with the edit, so it has to be on this device | goes along |
+| Telegram | any time | yes, also without words | as an edit, right after the message |
+| XMPP | any time | no | goes along |
+| IRC | no | - | - |
+
+A provider says what it can do besides a sent text with `GetEditSupport()`
+(`UltraIMEditSupport`: `captions`, `beforeSent` for one with an outbox of its
+own, `lateWords` for one that calls `UltraIM_WordsToSend`); it reports a
+refused edit with `MessageEditFailed`.
+
 **Reacting to a message.** A message's `reactions` are the emoji people chose
 and how many each; `ownReactions` are those of this account among them.
 Where a provider has the `Reactions` capability - Telegram, so far; the
@@ -122187,7 +122591,10 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
   edited (`isEdited`; schema 5); the others are told with an `edit` body on
   the message's path, and take it only from the message's own sender - and
   only when it is newer than the last one, so an old edit sent again changes
-  nothing.
+  nothing. A message can be changed before it has left (`beforeSent`): the
+  `edit` for a device waits in the outbox until the message itself has gone
+  to it, and a large file that is still being stored takes the new words
+  along - nobody sees the old ones.
   `MessageUpdate` follows on both sides.
 - **Replies:** `replyToMessageId` rides in the body as `reply_to`; the
   quote (`replyTo.senderName`, `textSnippet`) is filled in from the record
@@ -125546,8 +125953,9 @@ A Linux build with OpenSSL, libopus and FFmpeg, on a machine with no sound
 card and no camera (a CI runner, a container), takes about eight seconds:
 
 ```
-Lifecycle  [6 working / 6 probed]
-  UltraRtc_GetVersion                    WORKING          "0.1.0"
+Lifecycle  [8 working / 8 probed]
+  UltraRtc_GetVersion                    WORKING          "0.3.0"
+  UltraRtc_SetPreferredDevices           WORKING          the microphone, speaker and camera chosen are kept; no call was running to move
   UltraRtc_GetCapabilities               WORKING          libdatachannel 0.24.6; data channels yes, audio yes, video yes
   UltraRtc_Shutdown                      WORKING          closes the open peers and refuses new ones; the engine starts again afterwards
   ...
@@ -125555,7 +125963,7 @@ Audio  [5 working / 9 probed]
   UltraRtc_SetAudioFrameCallback         WORKING          decoded 20 ms frames at 48 kHz mono: a 660 Hz tone arrived as 660 Hz; nullptr stops the delivery
   UltraRtc_StartMicrophone               IMPLEMENTED      no microphone could be opened on this machine: failed to open input stream
   ...
-TOTAL 41 API entries probed:  34 working, 7 implemented (unverified here), 0 not implemented, 0 broken
+TOTAL 43 API entries probed:  36 working, 7 implemented (unverified here), 0 not implemented, 0 broken
 ```
 
 The seven are the four device functions for audio, the two for the camera,
@@ -125567,8 +125975,9 @@ nothing in the process can hear it.
 
 In a build without OpenSSL the module is the stub: `UltraRtc_GetVersion`,
 `UltraRtc_IsAvailable` and `UltraRtc_GetCapabilities` are `WORKING` (they
-answer truthfully that there is no engine) and the other 38 are
-`NOT IMPLEMENTED`.
+answer truthfully that there is no engine), so are
+`UltraRtc_SetPreferredDevices` and `UltraRtc_GetPreferredDevices` (the
+choice is kept whatever the build), and the other 38 are `NOT IMPLEMENTED`.
 
 ---
 
@@ -125621,6 +126030,16 @@ ULTRARTC_PROBE("DataChannels", UltraRtc_GetDataChannelLabel) {
 }
 ```
 
+<!-- doc-check: namespace ultrartc_apistatus { struct Outcome {}; Outcome Working(std::string detail); struct Side { UltraRtcHandle channel; }; struct Pair { Side a, b; }; Pair& DataPair(); }
+using namespace ultrartc_apistatus;
+#define ULTRARTC_PROBE(areaName, symbol) if (true)
+#define REQUIRE_ENGINE() do {} while (0)
+#define REQUIRE_AUDIO() do {} while (0)
+#define REQUIRE_VIDEO() do {} while (0)
+#define REQUIRE_PAIR(pair) do { (void)(pair); } while (0)
+#define PROBE_EXPECT(condition) do { (void)(condition); } while (0)
+#define PROBE_EXPECT_MSG(condition, message) do { (void)(condition); } while (0)
+-->
 Rules that keep the report trustworthy:
 
 * A failed `PROBE_EXPECT` means the API misbehaved: `BROKEN`, never
@@ -125688,7 +126107,7 @@ engine choice and phases: [`Docs/Research/ChatCubeDirectPlan.md`](../../Research
 ## What this build can do
 
 ```cpp
-std::string version = UltraRtc_GetVersion();        // the API's version, "0.1.0"; engine or not
+std::string version = UltraRtc_GetVersion();        // the API's version, "0.3.0"; engine or not
 UltraRtcCapabilities caps = UltraRtc_GetCapabilities();
 if (!caps.available) { /* no engine in this build: every call answers Unsupported */ }
 // caps.engine "libdatachannel 0.24.6"; caps.dataChannels, caps.audio (Opus), caps.video (VP8)
@@ -125735,6 +126154,11 @@ UltraRtc_ClosePeer(peer);
 UltraRtc_Shutdown();
 ```
 
+<!-- doc-check: void Signal(const char* kind, UltraRtcSdpType type, const std::string& sdp); void Signal(const char* kind, const std::string& candidate, const std::string& mid); std::string Decode(const std::vector<uint8_t>& bytes); void Show(const std::string& text); UltraRtcHandle remoteChannel; -->
+`Signal` stands for the application's own signalling channel - whatever
+carries the offer, the answer and the candidates to the other side - and
+`Decode` and `Show` for what it does with a message.
+
 With `autoNegotiation = false` call `UltraRtc_SetLocalDescription(peer)`
 yourself once the channels are added and after each remote offer.
 
@@ -125754,10 +126178,30 @@ UltraRtc_AddAudioTrack(peer, "audio", UltraRtcDirection::SendRecv, track);
 UltraRtc_SetLocalDescription(peer, UltraRtcSdpType::Offer);   // the caller only
 
 // On the TrackOpen event for `track`: the microphone and the speaker.
-UltraRtc_StartMicrophone(track);       // "" = the default device
+UltraRtc_StartMicrophone(track);       // "" = the preferred device, else the system's default
 UltraRtc_StartPlayback(track);
 UltraRtc_SetTrackEnabled(track, false);   // mute
 ```
+
+Which devices: an application that lets its user choose says so once, for
+the whole program, and every call follows - also one that is going on:
+
+```cpp
+UltraRtcDevices devices;                       // "" = the system's default
+devices.microphone = "in:alsa_input.usb-headset";     // ids as UltraCanvasAudioDevices lists them
+devices.speaker    = "out:alsa_output.usb-headset";
+devices.camera     = "/dev/video2";                   // as UltraCanvasVideoDevices::ListCameras
+UltraRtc_SetPreferredDevices(devices);
+```
+
+A Start call with `deviceId` `""` opens the preferred device, and the
+system's default where none is preferred or the preferred one will not open
+(unplugged since it was chosen). A microphone, playback or camera that was
+started with `""` is closed and opened on the new choice when it changes, so
+a call in progress moves with it. `UltraRtc_GetPreferredDevices` reads the
+choice back; it is kept before `UltraRtc_Initialize`, across
+`UltraRtc_Shutdown` and in a build without an engine. A `deviceId` given
+outright is opened as given, and fails when it is not there.
 
 `UltraRtc_SendAudioFrame` / `UltraRtc_SetAudioFrameCallback` feed and read
 the track directly (tests, an application with its own audio): PCM of any
@@ -130942,18 +131386,6 @@ UltraAuthenticator (the printed recovery code keeps working meanwhile).
   browser has, here too.
 
 ==============================================================================
-FILE: Docs/UltraAccount/changelog.d/affiliate-scope.md
-==============================================================================
-
-- **One sign-in is enough for UltraAffiliates too.** Signing in on this
-  machine asks for the permission the affiliate programme's application
-  needs. Whoever is signed in from before is asked to sign in once more, in
-  UltraAffiliates only; every other application goes on as it is.
-- **It asks for the permission to show what was bought and how far its
-  parcels are**, which UltraStore needs for *Your parcels*. UltraStore asks
-  whoever is signed in from before to sign in once more.
-
-==============================================================================
 FILE: Docs/UltraAffiliates/README.md
 ==============================================================================
 
@@ -134258,6 +134690,25 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   large picture** shows it larger in your browser. The line also names who the
   picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
   its partners. For two pictures side by side, add the card twice.
+
+  The card keeps every picture it fetches, also while the board is hidden, so
+  you can look back:
+  - the **slider** under the picture shows a past one: drag it to the left, or
+    click it and use the arrow keys. At its right end the card shows the newest
+    picture again, and goes on to the next when it comes;
+  - the **play button** beside it shows them one after the other, as a film;
+  - **Pictures ▸ Past pictures** chooses how far back both go: the last day, the
+    last week or the last month. Pictures that come once a day have no last day;
+  - the **film button** saves them as a movie, a WebM file unless you give the
+    name another ending such as `.mp4`. A line under each picture says when it
+    was taken and by whom. The card shows how far it is, and **Open** plays it.
+
+  There is nothing to look back at before the card has fetched its second
+  picture, and it cannot show a time the desktop was not running. From a satellite, every
+  picture is kept for a week, and one in three hours for a month; older ones are
+  deleted by themselves. A view takes up to about 80 MB, in the folder
+  `UltraDesktop/Earth` of your local data (`~/.local/share` on Linux). You can
+  delete that folder at any time.
 - **CO₂ in the air** - how much carbon dioxide the air holds, averaged over the
   whole world, in parts per million (ppm): 430 ppm means 430 of every million
   molecules of dry air. Under it, how much it rose in one and in ten years,
@@ -135548,7 +135999,7 @@ UOS-Settings is followed within a second.
   Europe alone with its coastlines, which show under winter's clouds too, and, by
   daylight, India and the Middle East; Asia and Australia, by daylight, from the
   Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
-  `EarthViews`), the CO2 in
+  `EarthViews`; every one is kept, see *The Earth's past pictures* below), the CO2 in
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
@@ -135653,6 +136104,32 @@ UOS-Settings is followed within a second.
   ×. Notes come back where they were. Between the notes the wallpaper is as
   it is without them: its right-click menu, files dropped on it, the desktop
   icons (`UltraDesktopStickerboard::Contains`).
+
+### The Earth's past pictures
+
+The Earth card keeps every picture it is given (`EarthArchive`): the hub writes
+it on the worker thread that fetched it, in
+`<local data folder>/UltraDesktop/Earth/<view>/2026-12-24T160000Z.jpg` - so also
+while the board is hidden, as long as an Earth card is on it. All of a week's are
+kept, and one in three hours of a month's (`EarthTimesToDrop`; a view with one
+picture a day keeps each). "Now" is the newest picture's own time, so a computer
+with a wrong clock loses nothing. When the desktop starts, the newest kept one is
+shown until the service has answered.
+
+Under the picture (`UltraDesktopEarthPlayer`) are a play button, a slider over
+the pictures of `period` - the card's menu, *Past pictures* - and a film button.
+The slider follows the newest picture while it is at its end; the line under the
+card names the time of the picture shown. Playing takes about a quarter of a
+minute for a week (`EarthMovieRate`: 8 to 24 pictures a second, 3 for a month or
+less of daily ones), and stops when the board is put away. It
+draws the kept pictures themselves, so it needs no video decoder and works on
+every platform.
+
+The film button writes the same pictures as a file (`EarthMovie`) through
+VideoFX's frame recorder: WebM by default, or another type `UltraCanvasFileLoader`
+offers for a video, by the name's ending, with a line under each picture for its time and its
+source. A desktop built without VideoFX has no such button. The file appears
+only when it is complete; one that is cancelled leaves nothing.
 
 ### Notifications
 
@@ -135796,7 +136273,7 @@ earlier versions kept under `~/.config` is moved on the first start):
                           { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
                           { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
                           { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
-                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" },
+                          { "id": "w7", "kind": "earth", "display": "sea", "period": "week" }, { "id": "w8", "kind": "co2", "display": "history" },
                           { "id": "w9", "kind": "currencies", "base": "EUR", "amount": 250, "symbols": [ "USD", "CHF" ], "display": "values" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
@@ -135851,7 +136328,8 @@ Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 converted, the others in `symbols`, all by their three-letter codes, and the same
 `display`),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
-(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
+(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`, and `period`,
+how far back its slider goes, `week`, the default, `day` or `month`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `radio` (the `station` last played, by its stream's address, with its `stationName`
 and `stationId` in the directory; which stations are listed, by `country`, `language`
@@ -136484,7 +136962,15 @@ Companion documents: [`Concept.md`](Concept.md) (the design),
    start, set a **Primary Password** (*Settings > Privacy > Primary Password*).
 5. For Gmail, Outlook and Yahoo the browser opens the provider's sign-in page;
    when it says *Signed in - you can close this tab*, come back to UltraMail.
-6. The inbox is fetched right away. Later, every account is synced every
+6. The inbox is fetched right away: its newest messages first, the older ones
+   in the background, and the account can be used meanwhile. While it comes in,
+   UltraMail asks whether the messages in the other folders should be
+   downloaded in the background too. **Only the inbox** fetches a folder's
+   messages when you open it; **Download all folders** has them all here, to
+   open at once and to read offline, and takes up more space on the computer.
+   Change it later with *Account Settings > Folders > Download all folders in
+   the background*.
+7. Later, every account is synced every
    five minutes - or as often as *Settings > Mail > New mail* says, from every
    20 seconds to every 10 minutes - and **Update** (the download icon) fetches
    the account on screen now.

@@ -221,6 +221,12 @@ TEST(preferences_check_mail_interval_choices) {
 // Settings > Mail > Connection offers off and six periods; a number edited
 // into the file by hand comes back as the nearest of them, and a save keeps
 // the choice.
+TEST(preferences_check_mail_every_label) {
+    REQUIRE_EQ(Preferences::CheckMailEveryLabel(20), std::string("Every 20 seconds"));
+    REQUIRE_EQ(Preferences::CheckMailEveryLabel(60), std::string("Every 1 minute"));
+    REQUIRE_EQ(Preferences::CheckMailEveryLabel(300), std::string("Every 5 minutes"));
+}
+
 TEST(preferences_switch_on_quiet_choices) {
     const std::vector<int> expected = { 0, 30, 60, 120, 180, 300, 600 };
     REQUIRE(Preferences::SwitchOnQuietChoices() == expected);
