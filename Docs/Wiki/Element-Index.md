@@ -215,7 +215,7 @@ All 220 element classes, A-Z, with their group and header.
 | [`UltraCanvasVectorElement`](Elements/UltraCanvasVectorElement.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasVectorElement.h` | 0 own, 5 inherited |
 | [`UltraCanvasVennDiagramElement`](Elements/UltraCanvasVennDiagramElement.md) | [Diagrams](Groups/Diagrams.md) | `UltraCanvas/include/Plugins/Diagrams/UltraCanvasVennDiagram.h` | 4 own, 6 inherited |
 | [`UltraCanvasVideoPlayerElement`](Elements/UltraCanvasVideoPlayerElement.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasVideoPlayerElement.h` | 8 own, 5 inherited |
-| [`UltraCanvasVideoRecorderElement`](Elements/UltraCanvasVideoRecorderElement.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasVideoRecorderElement.h` | 5 own, 5 inherited |
+| [`UltraCanvasVideoRecorderElement`](Elements/UltraCanvasVideoRecorderElement.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasVideoRecorderElement.h` | 6 own, 5 inherited |
 | [`UltraCanvasVideoTile`](Elements/UltraCanvasVideoTile.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasVideoTile.h` | 0 own, 5 inherited |
 | [`UltraCanvasVideoTimeline`](Elements/UltraCanvasVideoTimeline.md) | [Text, images and media](Groups/Text-images-and-media.md) | `UltraCanvas/include/UltraCanvasVideoTimeline.h` | 12 own, 5 inherited |
 | [`UltraCanvasWaterfallChartElement`](Elements/UltraCanvasWaterfallChartElement.md) | [Charts](Groups/Charts.md) | `UltraCanvas/include/Plugins/Charts/UltraCanvasWaterfallChart.h` | 0 own, 6 inherited |

@@ -19,6 +19,7 @@ Starts fit-to-view; the mouse wheel zooms about the cursor, dragging pans (with 
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasPaintSurface](../../UltraCanvas/UltraCanvasPaintSurface.md)
+- [UltraCanvasQRCodeExamples](../../UltraCanvas/UltraCanvasQRCodeExamples.md)
 - [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [SVGRenderingOptimizationPlan](../../UltraCanvas/SVGRenderingOptimizationPlan.md)
 
@@ -57,6 +58,7 @@ Everything that configures the element: appearance, behaviour and content.
 | Member | Signature | Notes |
 |---|---|---|
 | `GetZoom` | `double GetZoom() const` | The zoom now, as a multiple of the starting scale (1.0 == the start) |
+| `GetShownImageRect` | `Rect2Dd GetShownImageRect() const` | Where the picture lies in the element now (element-local, reaching past the view when zoomed): a point (x, y) of a picture of width W is drawn at rect.x + x * rect.width / W. For marks a subclass draws over it in Render, after this class's own. Empty without a picture. |
 | `GetMouseCursor` | `UCMouseCursor GetMouseCursor() const override` |  |
 
 ## Other methods

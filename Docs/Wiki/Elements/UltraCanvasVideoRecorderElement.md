@@ -43,6 +43,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onSaved` | `std::function<void(const std::string& filePath)> onSaved` | _Saved_ |
 | `onPermissionChanged` | `std::function<void(CameraPermission)> onPermissionChanged` | _Permission changed_ |
 | `onError` | `std::function<void(const std::string& message)> onError` | _Error_ |
+| `onZoomChanged` | `std::function<void(double factor)> onZoomChanged` | The person zoomed with two fingers, to this factor; SetZoom of the recorder does not call it. |
 
 **Inherited callbacks:**
 
@@ -106,8 +107,11 @@ Everything that configures the element: appearance, behaviour and content.
 | `showCameraSelect` | `bool showCameraSelect = true` |  |
 | `showRecordButton` | `bool showRecordButton = true` | Preview-only consumers turn the record affordance off. A QR scanner, for instance, opens the camera but must never write a file — leaving a record button on screen would offer the user the one action the feature exists to avoid. Clearing this removes the button from the layout, the drawing and the hit test, not just … |
 | `targetFps` | `int targetFps = 30` |  |
+| `previewFit` | `ImageFitMode previewFit = ImageFitMode::Contain` | How the camera's picture sits in the element: Contain shows all of it, with the stage at its sides; Cover fills the element and cuts off what does not fit - a phone's viewfinder. The frames of GetPreviewFrame are whole either way. |
+| `cornerRadius` | `float cornerRadius = 0.0f` | The element's rounded corners. |
+| `pinchZoomLimit` | `double pinchZoomLimit = 10.0` | Two fingers moved apart on the preview zoom the camera, where it can (UltraCanvasVideoRecorder::GetMaxZoom), as far as this: beyond some ten times a phone's camera only enlarges its pixels. 1.0: they do nothing. |
 
-Methods: `FromTheme`
+Methods: `HasControlBar`, `FromTheme`
 
 ---
 
