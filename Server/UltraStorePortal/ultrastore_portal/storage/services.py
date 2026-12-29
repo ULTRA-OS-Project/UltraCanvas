@@ -24,8 +24,9 @@ more for whoever pays for an offer by the month or the year.
   accounts that pay for storage, one for those that do not.
 
 What an account keeps, and the limit made binding, is files.py; the storage
-behind it objects.py.
+behind it objects.py; what it all earns and costs economics.py.
 
+Version: 0.6.0 - what the payment provider keeps of a payment
 Version: 0.5.0 - the offers have names, and the first ones are there
 Version: 0.4.0 - an amount for one account; an account that is stopped
 Version: 0.3.0 - how large a file ChatCube sends through the cloud
@@ -64,6 +65,10 @@ DEFAULTS = {
     # (decided 2026-12-24); the free amount can bring it too.
     "chatcube_paid_mb": "2048",
     "chatcube_free_mb": "0",
+    # What the payment provider keeps of a payment, for UltraCloud Admin's
+    # figures (economics.py): percent of it, and an amount of `currency`.
+    "payment_percent": "0",
+    "payment_fixed": "0",
 }
 MAX_CHAT_MEGABYTES = 4 * 1024   # an object of the storage has less than 5 GB
 LISTING_ID = "eu.ultraos.cloud-storage"
@@ -93,6 +98,11 @@ def set_setting(name: str, value: str, actor) -> None:
         if not re.fullmatch("[0-9]{1,5}", value) or int(value) > MAX_CHAT_MEGABYTES:
             raise Refused(f"The largest file in ChatCube is a whole number of megabytes from 0 (none) to {MAX_CHAT_MEGABYTES}.")
         value = str(int(value))
+    elif name in ("payment_percent", "payment_fixed"):
+        amount = billing.parse_money(value.replace(",", "."))
+        if amount is None or not 0 <= amount <= 100 or amount != amount.quantize(Decimal("0.001")):
+            raise Refused("What the payment provider keeps is a number from 0 to 100, with at most three digits after the point.")
+        value = f"{amount:f}"
     else:
         raise Refused(f"There is no setting {name}.")
     Setting.objects.update_or_create(key="storage." + name, defaults={"value": value})

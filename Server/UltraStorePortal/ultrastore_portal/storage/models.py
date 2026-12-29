@@ -1,8 +1,11 @@
 """The storage offers, what a person bought of them, and what an account
 keeps: the folders and files as the person sees them (StoredItem), and the
 objects in the storage behind the files (StoredContent), and the files that
-somebody without an account may fetch (SharedFile).
+somebody without an account may fetch (SharedFile). And for what it all
+costs: who keeps the bucket and at which prices (StorageHoster,
+HosterPrice), and how much was in it day by day (StorageDay).
 
+Version: 0.6.0 - StorageHoster, HosterPrice, StorageDay
 Version: 0.5.0 - an offer has a name
 Version: 0.4.0 - AccountStorage
 Version: 0.3.0 - SharedFile
@@ -208,3 +211,75 @@ class SharedFile(models.Model):
 
     def __str__(self) -> str:   # not the word: whoever reads it has the file
         return f"shared file {self.pk}"
+
+
+class StorageHoster(models.Model):
+    """A company the store pays for keeping files. One of them has the
+    bucket the portal uses now: the one whose `address` the endpoint in the
+    settings ends with (economics.in_use). Others are the ones it used
+    before, or one that keeps a copy and costs a fixed amount a month."""
+
+    name = models.CharField(max_length=80, unique=True)
+    address = models.CharField(max_length=120, blank=True, help_text="What its endpoints' names end with, such as r2.cloudflarestorage.com; "
+                                                                     "empty: it has no bucket the portal stores files in.")
+    created = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class HosterPrice(models.Model):
+    """What a hoster takes from a day on, until the next row of the same
+    hoster begins. Every price is without tax, in the hoster's currency;
+    `rate` says what one unit of the store's currency is worth in it."""
+
+    THOUSAND, BINARY = 1000 ** 3, 1024 ** 3
+
+    hoster = models.ForeignKey(StorageHoster, on_delete=models.CASCADE, related_name="prices")
+    valid_from = models.DateField()
+    currency = models.CharField(max_length=3, default="USD")
+    rate = models.DecimalField(max_digits=14, decimal_places=6, default=1, help_text="How much of this currency one of the store's is worth: 1.07 dollars for a euro.")
+    gigabyte = models.BigIntegerField(default=THOUSAND, choices=[(THOUSAND, "1000 x 1000 x 1000 bytes"), (BINARY, "1024 x 1024 x 1024 bytes")],
+                                      help_text="How many bytes a gigabyte of its bill has.")
+    per_gigabyte = models.DecimalField("a gigabyte for a month", max_digits=14, decimal_places=6, default=0)
+    free_gigabytes = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    per_million_writes = models.DecimalField("a million requests that store or list", max_digits=14, decimal_places=6, default=0)
+    free_writes = models.BigIntegerField(default=0, help_text="A month.")
+    per_million_reads = models.DecimalField("a million requests that fetch", max_digits=14, decimal_places=6, default=0)
+    free_reads = models.BigIntegerField(default=0, help_text="A month.")
+    per_gigabyte_out = models.DecimalField("a gigabyte fetched", max_digits=14, decimal_places=6, default=0)
+    free_gigabytes_out = models.DecimalField(max_digits=14, decimal_places=2, default=0, help_text="A month.")
+    monthly = models.DecimalField("a fixed amount a month", max_digits=14, decimal_places=2, default=0)
+
+    class Meta:
+        ordering = ["-valid_from"]
+        constraints = [models.UniqueConstraint(fields=["hoster", "valid_from"], name="one_hoster_price_a_day")]
+
+    def __str__(self) -> str:
+        return f"{self.hoster} from {self.valid_from}"
+
+
+class StorageDay(models.Model):
+    """What a hoster kept for the store on a day, and what was asked of it.
+    The daily timer writes down what is kept (economics.record): once the
+    day is over nobody can say it any more. The requests are counted as the
+    links for them are handed out."""
+
+    hoster = models.ForeignKey(StorageHoster, on_delete=models.PROTECT, related_name="days")
+    day = models.DateField(db_index=True)
+    bytes = models.BigIntegerField(null=True, help_text="Empty: requests were counted, and the timer has not been yet.")
+    files = models.PositiveBigIntegerField(default=0)
+    accounts = models.PositiveIntegerField(default=0, help_text="That keep a file.")
+    writes = models.PositiveBigIntegerField(default=0)
+    reads = models.PositiveBigIntegerField(default=0)
+    bytes_out = models.BigIntegerField(default=0)
+
+    class Meta:
+        ordering = ["day"]
+        constraints = [models.UniqueConstraint(fields=["hoster", "day"], name="one_storage_day_a_hoster")]
+
+    def __str__(self) -> str:
+        return f"{self.hoster} on {self.day}"

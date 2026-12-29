@@ -2,6 +2,7 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.15.0 - v1/storage/admin/: the figures UltraCloud Admin shows, the hosters and their prices
 Version: 0.14.0 - operator products/<id>/, promote/policy/; v1/operators/waiting
 Version: 0.13.0 - v1/storage/share, unshare, shared; operator storage/shared/
 Version: 0.12.0 - the cloud storage's files: v1/storage/list, folder, upload, finish, cancel, download, move, delete
@@ -38,6 +39,7 @@ from .api import parcels as parcels_api
 from .api import promote as ads
 from .api import recovery as recovery_keys
 from .api import storage as storage_api
+from .api import storage_admin
 from .api import views as api
 from .identity import sso
 from .identity import views as oidc
@@ -268,6 +270,13 @@ api_patterns = ([
     path("storage/share", storage_api.share, name="storage_share"),
     path("storage/unshare", storage_api.unshare, name="storage_unshare"),
     path("storage/shared", storage_api.shared, name="storage_shared"),
+    # The team's application UltraCloud Admin (api/storage_admin.py).
+    path("storage/admin/economics", storage_admin.route(GET=storage_admin.figures), name="storage_economics"),
+    path("storage/admin/hosters", storage_admin.route(GET=storage_admin.hosters, POST=storage_admin.hoster_add), name="storage_hosters"),
+    path("storage/admin/hosters/<int:pk>", storage_admin.route(PUT=storage_admin.hoster_put, DELETE=storage_admin.hoster_delete), name="storage_hoster"),
+    path("storage/admin/hosters/<int:pk>/prices", storage_admin.route(POST=storage_admin.price_put), name="storage_hoster_prices"),
+    path("storage/admin/hosters/<int:pk>/prices/<int:price>", storage_admin.route(DELETE=storage_admin.price_delete), name="storage_hoster_price"),
+    path("storage/admin/payments", storage_admin.route(PUT=storage_admin.payments), name="storage_payments"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
     path("affiliates/programme", referrals.programme_route(GET=referrals.programme), name="affiliate_programme"),
     path("affiliates/me", referrals.programme_route(GET=referrals.me, POST=referrals.apply, PUT=referrals.edit), name="affiliate_me"),

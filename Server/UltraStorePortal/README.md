@@ -98,6 +98,10 @@ told*). What the store does by itself every day has its timers (*The timers*).
 0.31.0 gives the operator a say over a single account's cloud storage (*One
 account*), and the storage its first offers, Mini to Business Pro (*The amounts*).
 
+0.32.0 reckons what the cloud storage earns and what it costs, hoster by
+hoster, over any range of days, and answers it to the team's application
+UltraCloud Admin (*What it earns and costs*).
+
 ## Decisions
 
 | Question | Decision |
@@ -167,6 +171,7 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
 | `POST /v1/storage/share`, `unshare` | the word for one of these files, and taking it back (*Cloud storage*, *A file for somebody else*) |
 | `POST /v1/storage/shared` | the link to a file by its word, **without an account** |
+| `GET /v1/storage/admin/economics`, `…/hosters` … | what the cloud storage earns and costs, and the hosters' prices, for the team's application UltraCloud Admin with an operator's session (*Cloud storage*, *What it earns and costs*) |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
 | `POST /v1/reports` | `{target_kind: app\|release\|merchant, target, kind, text, reporter?}` → 201 `{id, secret, state}`: the native store's *Report a problem* (`Apps/UltraStore/core/Report.cpp`; the catalog's `market_url` is the root) |
@@ -2024,8 +2029,9 @@ file was deleted or taken back), `stopped` and `account_closed` (410).
    second one, the bucket without a link. It says what is wrong, or that all
    of it holds.
 5. The daily timer (*The timers*) has `ultrastore-portal storage maintain` in
-   it as soon as the settings are there: it ends uploads nobody finished and
-   deletes what the storage did not answer for.
+   it as soon as the settings are there: it writes down how much the bucket
+   holds (*What it earns and costs*), ends uploads nobody finished and deletes
+   what the storage did not answer for.
 6. A look at the free amount and the offers on `/operator/storage/`: they are
    sold from here on.
 
@@ -2048,6 +2054,57 @@ own library), and the signature against the examples Amazon publishes.
 **Not built:** files of 5 GB and more (in parts), links that open in a
 browser to share a file with others, older versions of a file, a page to see one's files in the browser.
 
+### What it earns and costs
+
+What the storage brings in and what its hosters cost, for any range of days
+(`storage/economics.py`, `storage/hosters.py`, 0.32.0). It is shown by
+**UltraCloud Admin** ([`Apps/UltraCloudAdmin`](../../Docs/UltraCloudAdmin/README.md)),
+an application of the team's, which asks for it with an operator's session:
+
+| | |
+|---|---|
+| `GET /v1/storage/admin/economics?from=&to=&step=` | the figures of a range - income, cost, result, who pays, what is kept -, the same for the range before it, their course by `day`, `week` or `month`, the cost by hoster, the packages, and what there is now. Without `from` and `to` it is this month up to today; without `step` up to 45 days go by the day, up to 200 by the week, more by the month. A range has at most ten years, by the day at most 400 days |
+| `GET /v1/storage/admin/hosters` | the hosters with all their prices, and what the payment provider keeps |
+| `POST …/hosters`, `PUT`, `DELETE …/hosters/<id>` | a hoster: its name, and what its endpoints end with |
+| `POST …/hosters/<id>/prices`, `DELETE …/prices/<id>` | its prices from a day on; the price of a day that has one is corrected |
+| `PUT /v1/storage/admin/payments` | `{percent, fixed}`: what the payment provider keeps of a payment |
+
+Every operator reads all of it; what changes something is an admin's
+(`money.manage`) and stands in the audit log. The shapes are written at the
+top of `api/storage_admin.py`.
+
+- **Income is money that moved**: the payments of the range, refunds and
+  chargebacks taken off, the VAT told apart. A year paid at once is income of
+  the day it was paid. What the subscriptions that go on bring a month stands
+  beside it. Payments in another currency than the storage's are listed and
+  not added.
+- **The cost is an estimate of the hoster's bill, not the bill.** It is
+  reckoned from what the bucket held on every day and the prices of that day:
+  a gigabyte for a day is the month's price divided by the days of the month,
+  after what the hoster gives free. Cloudflare rounds each part of its bill
+  up to the next gigabyte-month and the next million requests; this does not.
+- **What the bucket held is written down once a day**, by `ultrastore-portal
+  storage maintain` (*The timers*). A day the timer left out has what the day
+  before had. Of the days before the first record nothing is known, and the
+  answer says since when it is (`recorded_since`).
+- **Requests are counted as they are made possible**: a file that arrives is
+  one that writes and one that looks, a link to fetch a file is one that
+  reads - also when it is followed twice, or never.
+- **The payment provider's part** is two numbers the operator enters, a share
+  in per cent and an amount a payment. They are 0 until somebody does, and
+  the answer says so (`fees_known`).
+- **A price has the day it begins**, so the past keeps the price it had. The
+  prices of Cloudflare R2's Standard storage come with the database
+  (`migrations/0008_cloudflare_r2.py`): 0.015 USD a gigabyte and month, and
+  0.0185 USD from 2027-01-01, 4.50 USD a million writes, 0.36 USD a million
+  reads, nothing for the traffic; 10 GB, a million writes and ten million
+  reads a month are free. Cloudflare charges an account that was there before
+  2027 the higher price from 2027-03-15 only: who has one moves the day. The
+  rate, 1.0704 USD for a euro, is a number to look at as well.
+- **A bucket somewhere else** is known by the end of its endpoint's host. One
+  that nobody entered is entered by itself under that name, without a price;
+  what it costs is then marked as not complete until a price is there.
+
 ## The operator's staff
 
 An operator is a portal account with `is_staff` - the account a person
@@ -2067,7 +2124,7 @@ operator with none named is an admin, which every operator was before):
 | `auditor` | read everything, change nothing |
 
 Money - refunds, the tax rates, the payouts, cloud storage's free amount,
-its offers and an amount for one account - and the two programmes (the affiliates' admission and
+its offers, its hosters' prices and an amount for one account - and the two programmes (the affiliates' admission and
 sanctions, advertising's prices and stops) are an admin's alone. A page shows an operator the controls of their role and
 no other: a form the role may not send is not drawn, and where a whole
 card would be left empty - the decision on a release, the refund of an
@@ -2333,9 +2390,9 @@ ultrastore_portal/
                    recurring API), dummy.py (the test provider)
   news/            ULTRA OS News: models.py (Post: draft, scheduled, live, ended), services.py (the JSON card,
                    the Atom feed, the ETag, publish and withdraw - audited)
-  storage/         cloud storage: models.py (StoragePlan, StoragePurchase; AccountStorage; StoredItem, StoredContent; SharedFile), services.py (the
+  storage/         cloud storage: models.py (StoragePlan, StoragePurchase; AccountStorage; StoredItem, StoredContent; SharedFile; StorageHoster, HosterPrice, StorageDay), services.py (the
                    variables, an account's limit, buying, what follows a payment), files.py (the tree, uploads, the limit
-                   held, what is deleted), sharing.py (a file for somebody without an account), accounts.py (who keeps how much, one account's amount, a stopped one), objects.py (the bucket: signed links and requests of the S3 API)
+                   held, what is deleted), sharing.py (a file for somebody without an account), accounts.py (who keeps how much, one account's amount, a stopped one), hosters.py (who keeps the files for the store, their prices, what was kept each day), economics.py (what it earns and costs over a range), objects.py (the bucket: signed links and requests of the S3 API)
   feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
                    services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
                    products.json, reply_texts.json, mail_texts.json
@@ -2347,7 +2404,7 @@ ultrastore_portal/
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
                    affiliates.py (the UltraAffiliates application), parcels.py (the buyer's parcels, for the UltraStore application),
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage)
+                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), storage_admin.py (what it earns and costs, for UltraCloud Admin)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)

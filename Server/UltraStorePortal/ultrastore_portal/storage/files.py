@@ -29,6 +29,7 @@ itself with a link for one of them. A file is stored in two steps:
 - **Names** are the person's: they stand in the database and in no log, no
   address and no page of the staff.
 
+Version: 0.3.0 - what is kept is written down once a day, and the requests are counted (hosters.py)
 Version: 0.2.0 - an account the operator stopped stores nothing new
 Version: 0.1.0
 """
@@ -45,7 +46,7 @@ from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from ..accounts.models import User
-from . import objects, services
+from . import hosters, objects, services
 from .models import AccountStorage, StoredContent, StoredItem
 
 log = logging.getLogger(__name__)
@@ -290,6 +291,7 @@ def finish_upload(user, key) -> StoredItem:
         if size != content.size:   # the storage holds a link to its size; this is for one that does not
             _drop([content.key])
             raise Refused(409, "wrong_size", "The file that arrived is not as large as it was said to be")
+        hosters.count(writes=1, reads=1)   # it was stored, and looked at above
     with transaction.atomic():
         user = _lock(user)
         content.refresh_from_db()
@@ -339,6 +341,7 @@ def download(user, path) -> tuple[StoredItem, objects.Link]:
     bucket, item = _bucket(), _find(user, names_of(path))
     if item is None or item.is_folder:
         raise Refused(409, "is_a_folder", "A folder is fetched file by file")
+    hosters.count(reads=1, bytes_out=item.content.size)
     return item, bucket.get_link(item.content.object_key, LINK_SECONDS, item.name)
 
 
@@ -391,7 +394,9 @@ def erase(user) -> None:
 
 
 def maintain() -> dict:
-    """The daily timer: uploads nobody finished ended, and every object that is nobody's deleted."""
+    """The daily timer: uploads nobody finished ended, every object that is
+    nobody's deleted, and what is kept today written down (hosters.py)."""
+    hosters.record(totals())   # first: a storage that does not answer takes nothing from the day
     late = list(StoredContent.objects.filter(state=StoredContent.UPLOADING, created__lt=timezone.now() - UPLOAD_TIME).values_list("key", flat=True))
     for chunk in _chunks(late):
         StoredContent.objects.filter(key__in=chunk).update(state=StoredContent.GONE)
