@@ -267,7 +267,7 @@ address { margin: 18px 0; font-style: normal; }
   .compare thead th { font-size: 20px; }
   .compare tbody th { grid-column: 1 / -1; font-size: 15px; }
   .compare thead td, .compare tfoot td:first-child { display: none; }
-  .compare .button { width: 100%; padding-inline: 10px; }
+  .compare .button { width: 100%; padding-inline: 4px; font-size: 15px; }
   .prices th:nth-child(3):nth-last-child(2), .prices td:nth-child(3):nth-last-child(2) { display: none; }
   .log li { grid-template-columns: 1fr; }
   .field { flex-wrap: wrap; }

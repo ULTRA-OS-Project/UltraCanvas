@@ -46,7 +46,7 @@ Found on the way, all of it on the live site:
 | **UltraStore** | the 14 apps, each linked to its store page; selling, affiliates, news | `store.ultraos.eu` |
 | **Hardware** | devices with target prices, systems for local AI, processors | *new:* `/hardware/`; `/local-ai/` |
 | **Services** | for companies and public bodies; for everyone; each marked available, on request or planned | *new:* `/services/` |
-| **Education** | free for universities, schools and students, one way to apply for each | *new:* `/education/` |
+| **Education** | free for universities, schools, students and pupils, with a way to apply for each | *new:* `/education/` |
 | **UltraCanvas** | what it is, a chart from the demo, code, links | the existing UltraCanvas pages |
 | **Ideas & plans** | six ideas, the plan as a picture, the status with dates | philosophy, plan, status, wish list |
 | **About** | the company, support, questions, contact | *to write:* `/about-us/`; contact, investors, donation |
@@ -75,12 +75,14 @@ sections of the homepage.
 1. **Imprint and privacy policy.** Both pages have to be written and linked in
    the footer, and the privacy policy beside the newsletter's checkbox. The
    imprint needs the register number and the managing director's name.
-2. **The education offer.** Decided on 2026-12-29: universities, schools and
-   students get all ULTRA OS software free, ULTRA OS (€99) and ULTRA OS Desktop
-   (€49) included. The page says they apply by email from their school or
-   university address. Still to confirm: is that address proof enough, may a
+2. **The education offer.** Decided on 2026-12-29: universities, schools,
+   students and pupils (Studenten und Schüler) get all ULTRA OS software free,
+   ULTRA OS (€99) and ULTRA OS Desktop (€49) included. The page says they apply
+   by email from their school or university address, and that a pupil without
+   one asks a teacher to write. Still to confirm: is that proof enough, may a
    university use the software for its administration, how does a free copy of
-   a paid app reach the applicant, and who answers the applications?
+   a paid app reach the applicant, who answers the applications, and what does
+   the privacy policy say about applications from children?
 3. **The release dates.** *About 12/2026* for ULTRA OS Desktop is the current
    site's date and is over now.
 4. **The services.** The site names tailored systems, OEM versions, programming,
