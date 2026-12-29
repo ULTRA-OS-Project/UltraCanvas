@@ -19,6 +19,7 @@
 //   - text / source / markdown
 //   - UltraCanvas Document containers (*.ucd): embedded preview thumbnail +
 //     container details until the UCD v2 engine lands
+// Version: 1.4.0 - ShownSoundLength: the same question for a sound
 // Version: 1.3.0 - ShownImageSize: the picture on show and its size (MobilePC's emulator test
 //                  asks it after handing UltraViewer a picture)
 // Version: 1.2.0 - ShowSettings: the gear in the info bar opens UltraViewer's settings
@@ -64,6 +65,9 @@ public:
     // UltraViewer with a picture asks this until it holds - MobilePC logs the
     // answer, and its emulator test waits for that line.
     bool ShownImageSize(const std::string& path, int& width, int& height) const;
+    // The same for a sound: whether the viewer shows `path` as one it could
+    // open, and its length in seconds.
+    bool ShownSoundLength(const std::string& path, double& seconds) const;
 
     // The settings dialog, over the window: how long the viewer may be left
     // alone before it forgets the passwords Unlock was given. A choice

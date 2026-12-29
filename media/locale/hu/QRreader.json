@@ -1,0 +1,33 @@
+{
+  "@language": "hu",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "Húzza ide egy QR-kód képét",
+  "Flashlight": "Zseblámpa",
+  "From the camera": "A kamerából",
+  "Hold the camera over a QR code": "Tartsa a kamerát egy QR-kód fölé",
+  "Let go to read the code": "Engedje el a kód beolvasásához",
+  "Looking for a QR code…": "QR-kód keresése…",
+  "No QR code found": "Nem található QR-kód",
+  "Open link": "Hivatkozás megnyitása",
+  "Open picture": "Kép megnyitása",
+  "Open settings": "Beállítások megnyitása",
+  "or open a file, or paste a picture you copied": "vagy nyisson meg egy fájlt, vagy illesszen be egy kimásolt képet",
+  "Pasted picture": "Beillesztett kép",
+  "Phone number": "Telefonszám",
+  "QRreader may not use the camera. You can allow it in the settings.": "A QRreader nem használhatja a kamerát. Ezt a beállításokban engedélyezheti.",
+  "Scan a QR code": "QR-kód beolvasása",
+  "Scan code": "Kód beolvasása",
+  "Scan with the camera": "Beolvasás kamerával",
+  "Showing 1 of {0} files.": "{0} fájlból 1 látható.",
+  "The camera could not be opened.": "A kamerát nem sikerült megnyitni.",
+  "There is no picture to paste. Copy one first.": "Nincs beilleszthető kép. Először másoljon ki egyet.",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "Próbálkozzon élesebb képpel, vagy olyannal, amelyen a teljes kód látszik a körülötte lévő fehér szegéllyel.",
+  "Web address": "Webcím",
+  "with the camera or from a picture": "kamerával vagy egy képről",
+  "You see the link before it opens in your browser. Your pictures stay on this device.": "A hivatkozást még azelőtt látja, hogy megnyílna a böngészőben. A képei ezen az eszközön maradnak.",
+  "{0} is not a picture this device can read.": "Ez nem olyan kép, amelyet az eszköz olvasni tud: {0}.",
+  "{n} QR code found": {
+    "one": "{n} QR-kód található",
+    "other": "{n} QR-kód található"
+  }
+}

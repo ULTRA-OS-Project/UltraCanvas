@@ -1,7 +1,8 @@
 // libspecific/Video/IVideoBackend.h
 // Abstract video backend interface (one impl per platform media framework)
+// Version: 0.2.0 - a capture session's light and zoom; SetCameraBackend
 // Version: 0.1.0
-// Last Modified: 2026-06-15
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -92,6 +93,14 @@ public:
     virtual double GetElapsed() const = 0;       // seconds since Start()
     virtual const VideoCaptureParams& GetParams() const = 0;
 
+    // The open camera's light and zoom, in the preview as in a recording. A
+    // session of a camera without them keeps these. The factor given is
+    // within 1.0 .. GetMaxZoom().
+    virtual bool HasTorch() const { return false; }
+    virtual bool SetTorch(bool on) { return !on; }
+    virtual double GetMaxZoom() const { return 1.0; }
+    virtual bool SetZoom(double factor) { return factor == 1.0; }
+
     std::function<void(UCVideoFramePtr)> onPreviewFrame;   // live camera frame
     std::function<void()> onStarted;
     std::function<void()> onStopped;
@@ -139,5 +148,11 @@ public:
 // IsAvailable() == false through UltraCanvasVideoDevices) is returned when
 // ULTRACANVAS_ENABLE_VIDEO is OFF or no platform backend initializes.
 IVideoBackend* GetVideoBackend();
+
+// Where the cameras come from: the backend above, or the one given in its
+// place, such as a test's with a camera of its own. The one given must outlive
+// its use; nullptr takes it away again. (UltraCanvasVideoDevices.cpp)
+IVideoBackend* GetCameraBackend();
+void SetCameraBackend(IVideoBackend* backend);
 
 } // namespace UltraCanvas

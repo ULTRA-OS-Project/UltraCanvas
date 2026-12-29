@@ -35,12 +35,14 @@
 // extension (c:extLst, an element of our own namespace in the chart
 // object), which reading puts back.
 //
+// Version: 1.2.0 - the .xlsx and .ods readers and writers keep a sheet's pictures beside its charts: one drawing
+//                  part (xdr:pic) in .xlsx, one table:shapes (draw:image) in .ods
 // Version: 1.1.0 - every chart of the framework a block of cells can feed: SpreadsheetChartTypes (the gallery's
 //                  types by category, with names and descriptions), SpreadsheetChartFitMessage, sizes ranges,
 //                  ShowSpreadsheetChartGallery; a kind .xlsx / .ods have no form for is kept as an
 //                  UltraCanvas extension beside a column chart of its data
 // Version: 1.0.0 - SpreadsheetChart, its anchor and its ranges; made from a block of cells, read again from them
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -186,11 +188,13 @@ void MoveSpreadsheetChartAnchors(std::vector<SpreadsheetChart>& charts, bool col
 
 // .xlsx: the charts the worksheet part `sheetPart` ("xl/worksheets/sheet1.xml")
 // draws - its drawing's two-cell (and one-cell) anchors and their chart
-// parts, found through the relationships - added to `sheet`.
+// parts, found through the relationships - added to `sheet`; and its
+// pictures (xdr:pic, the bytes their a:blip names) to its pictures.
 void ReadXlsxSheetCharts(const UCZipPackageReader& package, const std::string& sheetPart, SpreadsheetSheet& sheet);
-// .xlsx: the parts of every sheet's charts as (path in the package, XML): a
-// drawing per sheet with charts, its relationships, a chart part per chart,
-// and the worksheet's relationships. `sheetXmls` (one per sheet, in order)
+// .xlsx: the parts of every sheet's charts and pictures as (path in the
+// package, XML or bytes): a drawing per sheet with charts or pictures, its
+// relationships, a chart part per chart, a media part per picture
+// (xl/media/imageN.png), and the worksheet's relationships. `sheetXmls` (one per sheet, in order)
 // gets each such sheet's <drawing>, `contentTypesXml` ([Content_Types].xml)
 // the new parts' types.
 std::vector<std::pair<std::string, std::string>> WriteXlsxCharts(const UltraCanvasSpreadsheet& workbook,
@@ -204,8 +208,12 @@ void ReadOdsCharts(UltraCanvasSpreadsheet& workbook, const std::string& contentX
                    const std::function<std::string(const std::string&)>& readPart);
 // .ods: `sheet`'s charts as its <table:shapes> (empty when it has none);
 // each chart's object is added to `objects` as ("Object N/content.xml",
-// XML), N counting on from the objects already there.
-std::string WriteOdsSheetCharts(const SpreadsheetSheet& sheet, std::vector<std::pair<std::string, std::string>>& objects);
+// XML), N counting on from the objects already there. With `pictureFiles`,
+// the sheet's pictures join them, under the charts
+// (WriteOdsSheetPictureFrames, UltraCanvasSpreadsheetPicture.h), their files
+// added there.
+std::string WriteOdsSheetCharts(const SpreadsheetSheet& sheet, std::vector<std::pair<std::string, std::string>>& objects,
+                                std::vector<std::pair<std::string, std::string>>* pictureFiles = nullptr);
 // .ods: the manifest's entries for `objects`.
 std::string OdsChartManifestEntries(const std::vector<std::pair<std::string, std::string>>& objects);
 

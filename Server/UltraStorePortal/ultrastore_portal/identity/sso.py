@@ -58,10 +58,9 @@ def client() -> Client:
     return row
 
 
-def _next(request) -> str:
+def _next(request, target: str) -> str:
     # A path on this host and nothing else: "foo" would be taken for the
     # name of a page later on, and "//host" for another host.
-    target = request.GET.get("next", "")
     if (target.startswith("/") and not target.startswith("//")
             and url_has_allowed_host_and_scheme(target, allowed_hosts={request.get_host()}, require_https=request.is_secure())):
         return target
@@ -69,16 +68,19 @@ def _next(request) -> str:
 
 
 @never_cache
-def start(request):
-    """Sign in on the store's host: off to the account."""
-    target = _next(request)
-    if request.user.is_authenticated:
+def start(request, target: str = "", choose: bool = False):
+    """Sign in on the store's host: off to the account - with `choose` also
+    for somebody who is signed in, to go on as another of their accounts."""
+    target = _next(request, target or request.GET.get("next", ""))
+    if request.user.is_authenticated and not choose:
         return redirect(target)
     state, verifier, nonce = secrets.token_urlsafe(24), secrets.token_urlsafe(48), secrets.token_urlsafe(24)
     request.session[PENDING] = {"state": state, "verifier": verifier, "nonce": nonce, "next": target}
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     query = {"response_type": "code", "client_id": client().client_id, "redirect_uri": callback_uri(), "scope": "openid profile email",
              "state": state, "nonce": nonce, "code_challenge": challenge, "code_challenge_method": "S256"}
+    if choose:
+        query["prompt"] = "select_account"
     return HttpResponseRedirect(hosts.account_url("oidc:authorize") + "?" + urlencode(query))
 
 

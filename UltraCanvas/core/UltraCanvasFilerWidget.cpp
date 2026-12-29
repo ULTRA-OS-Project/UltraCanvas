@@ -51,8 +51,10 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
-// Version: 1.76.1 - names are in the order of the interface's language, accents with their letter; the second of two quick
+// Version: 1.76.2 - names are in the order of the interface's language, accents with their letter; the second of two quick
 //                  clicks on a column title sorts again (it opened the file scrolled under it)
+// Version: 1.76.1 - an audio file is told by the codec registry's names: listing a folder does not start
+//                   the system's media framework to ask what it decodes
 // Version: 1.76.0 - OnWheelTravel: a wheel event's measured travel scrolls the files, a touchpad's fraction as it comes
 // Version: 1.75.5 - a type that is no format's name is described whole and translated ("C++ Source",
 //                   "Text File", "Installer"); the reason a deletion in an archive failed too
@@ -289,6 +291,7 @@
 #include "UltraCanvasShellLink.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasSupportedFormats.h"
+#include "UltraCanvasMediaCodecRegistry.h"
 #include "UltraCanvasSpreadsheetXls.h"   // the .xls preview
 #include "UltraCanvasCSVImport.h"         // CSVDecodeToUtf8 - an .xls that is UTF-16 text
 #include "UltraCanvasUtils.h"
@@ -861,13 +864,26 @@ namespace UltraCanvas {
             static std::mutex mutex;
             static bool built = false;
             if (ext.empty()) return false;
+            // Audio by name, played here or not. The inventory lists only what
+            // plays, and asks the system for it: GetAll would start GStreamer
+            // for a folder with one unknown extension in it.
+            if (IsMediaFileOfKind(MediaCodecKind::Audio, "file." + ext)) {
+                out = FilerFileCategory::Audio;
+                return true;
+            }
             std::lock_guard<std::mutex> lk(mutex);
             if (!built) {
-                for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAll()) {
-                    const FilerFileCategory c = CategoryFromMediaCategory(f.category);
-                    byExtension.emplace(f.extension, c);
-                    for (const std::string& alias : f.aliases)
-                        byExtension.emplace(alias, c);
+                for (MediaFormatCategory category : {
+                         MediaFormatCategory::Bitmap, MediaFormatCategory::Vector,
+                         MediaFormatCategory::Document, MediaFormatCategory::Spreadsheet,
+                         MediaFormatCategory::Video, MediaFormatCategory::Font,
+                         MediaFormatCategory::LayeredImage, MediaFormatCategory::Model3D }) {
+                    const FilerFileCategory c = CategoryFromMediaCategory(category);
+                    for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetByCategory(category)) {
+                        byExtension.emplace(f.extension, c);
+                        for (const std::string& alias : f.aliases)
+                            byExtension.emplace(alias, c);
+                    }
                 }
                 built = true;
             }
