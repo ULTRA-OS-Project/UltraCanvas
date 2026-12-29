@@ -672,8 +672,7 @@ one MPL file stays under it and its source is published here.
   https://gstreamer.freedesktop.org), as separate shared objects in `lib/` and
   `lib/gstreamer-1.0/`. gst-libav is a binding to FFmpeg, which does the decoding
   and is in the package anyway (its own entry is below: Ubuntu's build is GPL).
-  In the SDK FFmpeg comes with the plugins, in `lib/gstreamer-1.0/`: an
-  application built with the SDK ships it only if it ships that folder.
+  The SDK has an FFmpeg of its own, under the LGPL.
 - **FAAD2** — https://github.com/knik0/faad2, **GPL-2.0-or-later**. Linking it
   makes the resulting binary a GPL work: a distributor who enables it must
   ship under the GPL. That is why it is opt-in-by-presence rather than a
@@ -684,8 +683,8 @@ one MPL file stays under it and its source is published here.
   Used only when FAAD2 is absent.
 - **Patents:** AAC's core patents have expired, but a distributor shipping an
   AAC decoder should still confirm the position for their jurisdiction and
-  product. UltraCanvas has no AAC codec of its own; the Linux package has
-  FFmpeg's, as above.
+  product. UltraCanvas has no AAC codec of its own; the Linux package and the
+  Linux SDK have FFmpeg's, as above.
 
 ---
 
@@ -772,6 +771,12 @@ one MPL file stays under it and its source is published here.
   VideoFX under the LGPL must link an LGPL-only FFmpeg build, which then
   writes H.264 only through a platform encoder (VideoToolbox, Media
   Foundation) or OpenH264.
+- **The Linux SDK carries an LGPL-only build:** FFmpeg 4.4.9, unchanged, built by
+  `scripts/ffmpeg-lgpl.sh` without `--enable-gpl` and without libpostproc, as
+  separate shared libraries in the SDK's `lib/` and `lib/gstreamer-1.0/`. The
+  licence text, the source's address and commit, and the build options are in the
+  SDK's `licenses/FFmpeg/`; whoever ships the libraries ships that folder with
+  them. It links libvpx (BSD), zlib, bzip2 and lzma.
 - **Patents:** H.264, H.265 and AAC encoding may need patent licences in
   some jurisdictions; VP8, VP9, AV1, Opus, Vorbis and FLAC are royalty-free.
 
@@ -882,7 +887,8 @@ Three groups need more than a copy of the notice:
   whole, unless a commercial licence was bought from Artifex.
 - **GPL, through other libraries:** Ubuntu's libvips links FFTW3 (GPL 2 or
   later), Poppler (GPL 2 or 3) and libimagequant (GPL 3 or later); the libvips
-  built for the macOS packages links FFTW3. FFmpeg has its own entry above.
+  built for the macOS packages links FFTW3. The Linux core built on Ubuntu 22.04
+  links Poppler itself, for password-protected PDF files. FFmpeg has its own entry above.
 
 ---
 

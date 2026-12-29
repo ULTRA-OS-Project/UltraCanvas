@@ -1583,6 +1583,28 @@ jobs:
             echo "::error::libheif does not link kvazaar - no HEIC encoder"; exit 1
           fi
 
+      # ===== Linux: the SDK's FFmpeg, under the LGPL =====
+      # Ubuntu's FFmpeg is a GPL build (x264, x265, Xvid), and so is every
+      # application that ships it. The packages keep it, UltraVideo writes
+      # H.264 with it; the SDK, which other people's applications are built
+      # with, gets this one instead. It is not installed: nothing here is
+      # built or tested against it before scripts/sdk-bundle-deps.sh puts it
+      # into the SDK, and the sdk-linux job then opens sound files with it.
+      - name: Restore the SDK's FFmpeg (Linux)
+        if: runner.os == 'Linux'
+        id: ffmpeg-lgpl-cache
+        uses: actions/cache@v5
+        with:
+          path: .ffmpeg-lgpl
+          key: ffmpeg-lgpl-v1-${{ matrix.os }}-${{ hashFiles('scripts/ffmpeg-lgpl.sh') }}
+      - name: Build the SDK's FFmpeg without its GPL parts (Linux)
+        if: runner.os == 'Linux' && steps.ffmpeg-lgpl-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          scripts/ci-apt.sh install nasm libvpx-dev zlib1g-dev libbz2-dev liblzma-dev
+          bash scripts/ffmpeg-lgpl.sh "$PWD/.ffmpeg-lgpl"
+
       # The runner is deliberately NOT moved to ubuntu-24.04, which does ship
       # Clang 16: this leg is pinned to 22.04 for glibc 2.35, which is what
       # makes the portable Linux bundle portable, and 24.04 would raise that
@@ -2066,7 +2088,9 @@ jobs:
           # and .pc files of the libraries the framework uses, so the SDK
           # builds an application on a machine without MSYS2's or
           # Homebrew's packages. Linux: GStreamer's plug-ins, the audio and
-          # video codecs (scripts/sdk-bundle-deps.sh).
+          # video codecs, with the FFmpeg built above
+          # (scripts/sdk-bundle-deps.sh).
+          if [ "${{ runner.os }}" = "Linux" ]; then export UC_SDK_FFMPEG="$PWD/.ffmpeg-lgpl"; fi
           bash scripts/sdk-bundle-deps.sh "$PWD/$SDK"
           cmake -S Tests/PackageConsumer -B build-package-consumer \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \

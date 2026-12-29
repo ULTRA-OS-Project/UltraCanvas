@@ -106,6 +106,7 @@ UltraCanvas-SDK-<platform>-<version>-<arch>/
   lib/cmake/VirtualFS/          VirtualFS, found through its own package
   lib/ultracanvas/              the UltraCanvasAllFormats registrar's objects
   examples/PackageConsumer/     the two-file application that uses all of it
+  licenses/FFmpeg/              Linux: FFmpeg's licence, where its source is and how it was built
   README.md  LICENSE  THIRD_PARTY_LICENSES.md
 ```
 
@@ -221,12 +222,23 @@ glib, tinyxml2 and libvips through pkg-config:
     own version or a newer one. The SDK brings the ones that fit its GStreamer
     in `lib/gstreamer-1.0/`, with the libraries only they need, and the core
     finds that folder beside itself: nothing to install, no variable to set. In
-    your package it stays beside `libUltraCanvas.so`. The folder holds Ubuntu's
-    FFmpeg, whose build is under the GPL (`THIRD_PARTY_LICENSES.md`). An
-    application that cannot ship that, or plays nothing, leaves the folder out:
-    then `.m4a` opens only where the system has fitting plug-ins of its own
+    your package it stays beside `libUltraCanvas.so`. An application that plays
+    nothing leaves the folder out: then `.m4a` opens only where the system has
+    fitting plug-ins of its own
     ([`UltraCanvasAudio.md`](UltraCanvas/UltraCanvasAudio.md), *GStreamer in the
     Linux packages*).
+  - **FFmpeg.** The SDK's FFmpeg is built by `scripts/ffmpeg-lgpl.sh` without its
+    GPL parts, so it is under the LGPL. Ubuntu's build, which the UltraCanvas
+    packages have, is under the GPL. This one reads the same formats; it has no
+    x264, x265 or Xvid, so it writes no H.264 or H.265, which nothing in the core
+    does. `licenses/FFmpeg/` has the licence, the source and the build options:
+    ship that folder with the libraries.
+  - **Other licences to know before you sell an application.** The core also
+    contains MuPDF, for PDF files, under the AGPL 3. It loads Poppler, under the
+    GPL, and Ubuntu's libvips, which links GPL libraries. So FFmpeg alone does not
+    settle it: a program distributed with this core as it is has to meet those
+    terms, or use a core built without them. `THIRD_PARTY_LICENSES.md`, *Libraries
+    the packages carry*, has the list.
   - **How CI decides and tests this.** The `sdk-linux` job of
     `.github/workflows/build.yml` runs `scripts/sdk-linux-clean-consumer.sh`
     in a clean `ubuntu:22.04` container, which has a desktop's libraries and
@@ -236,7 +248,8 @@ glib, tinyxml2 and libvips through pkg-config:
     2. It adds to the SDK what the core still cannot load, from
        UltraCanvasStart's own `lib/`. A library the machine has in a version
        too old for the core counts as missing. Out of `lib/gstreamer-1.0/` it
-       takes the libraries the machine has.
+       takes the libraries the machine has. It stops when a GPL build of FFmpeg
+       is in the SDK.
     3. It builds UltraCanvasStart's skeleton with the Build step's two
        commands, and builds and runs `PackageConsumer`.
     4. It builds `Tests/AudioDecodeTest.cpp` against the SDK, which opens a

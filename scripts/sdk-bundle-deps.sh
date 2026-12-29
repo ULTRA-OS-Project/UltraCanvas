@@ -56,9 +56,14 @@
 #   <sdk>/lib/gstreamer-1.0/libgst*.so           the plug-ins (gstreamer-plugins.sh)
 #   <sdk>/lib/gstreamer-1.0/gst-plugin-scanner   what GStreamer looks at them with
 #   <sdk>/lib/gstreamer-1.0/*.so.*               the libraries they need and the
-#                                                core does not (FFmpeg's, mostly)
+#                                                core does not
 #
 # in one folder, so that an application that does not want them leaves it out.
+# FFmpeg, which gst-libav decodes with and UltraRTC's video goes through, is the
+# one scripts/ffmpeg-lgpl.sh built, when UC_SDK_FFMPEG names its folder: the
+# libraries the core loads itself in lib/, the others with the plug-ins, its
+# licence and source in licenses/FFmpeg/. Without it they are this machine's,
+# Ubuntu's GPL build on a CI runner, and a warning says so.
 # scripts/sdk-linux-clean-consumer.sh then takes away the libraries a machine
 # set up for the SDK has, and gives the rest their run path.
 #
@@ -71,6 +76,7 @@
 # builds Tests/PackageConsumer against the bundled files alone
 # (PKG_CONFIG_LIBDIR pointed at nothing) to prove they are enough.
 #
+# Version: 0.4.0 - Linux: FFmpeg's libraries from an LGPL build (UC_SDK_FFMPEG)
 # Version: 0.3.0 - Linux: GStreamer's plug-ins, with the libraries only they need
 # Version: 0.2.0
 # Author: UltraCanvas Framework / ULTRA OS
@@ -107,11 +113,33 @@ if [ "$PLATFORM" = linux ]; then
     GST="$SDK/lib/gstreamer-1.0"
     echo "GStreamer's plug-ins:"
     bash "$(dirname "$0")/gstreamer-plugins.sh" "$GST"
+    if [ -n "${UC_SDK_FFMPEG:-}" ]; then
+        # In front of the machine's for every ldd below. A core built with
+        # another series of FFmpeg would still load the machine's.
+        UC_SDK_FFMPEG="$(cd "$UC_SDK_FFMPEG" && pwd)"
+        export LD_LIBRARY_PATH="$UC_SDK_FFMPEG/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+        libraries_of "$SDK/lib/libUltraCanvas.so" > "$WORK/core"
+        other=$( (cat "$WORK/core"; libraries_of "$GST"/libgst*.so) | grep -E '^lib(av|sw|postproc)[a-z]*\.so' \
+                 | grep -vF " $UC_SDK_FFMPEG/" | sort -u || true)
+        if [ -n "$other" ]; then
+            echo "Error: UC_SDK_FFMPEG has no library in the place of:" >&2
+            echo "$other" >&2
+            exit 1
+        fi
+        mkdir -p "$SDK/licenses/FFmpeg"
+        cp "$UC_SDK_FFMPEG/COPYING.LGPLv2.1" "$UC_SDK_FFMPEG/README.txt" "$SDK/licenses/FFmpeg/"
+    else
+        echo "  warning: UC_SDK_FFMPEG is not set - FFmpeg is this machine's, most likely a GPL build" >&2
+    fi
     cut -d' ' -f1 "$WORK/core" > "$WORK/core_names"
     libraries_of "$GST"/libgst*.so "$GST"/gst-plugin-scanner > "$WORK/plugins"
     while read -r name file; do
-        if ! grep -qxF "$name" "$WORK/core_names"; then cp -L "$file" "$GST/$name"; fi
-    done < "$WORK/plugins"
+        if ! grep -qxF "$name" "$WORK/core_names"; then
+            cp -L "$file" "$GST/$name"
+        elif [ -n "${UC_SDK_FFMPEG:-}" ] && [ "${file#"$UC_SDK_FFMPEG"/}" != "$file" ]; then
+            cp -L "$file" "$SDK/lib/$name"
+        fi
+    done < <(sort -u "$WORK/core" "$WORK/plugins")
     echo "  $(find "$GST" -name '*.so.*' | wc -l) libraries of theirs, $(du -sh "$GST" | cut -f1) in all"
     exit 0
 fi

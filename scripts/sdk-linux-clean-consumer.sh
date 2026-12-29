@@ -24,7 +24,9 @@
 #      version too old for the core, unless UltraCanvasStart's fits.
 #      GStreamer's plug-ins (lib/gstreamer-1.0, sdk-bundle-deps.sh) are opened
 #      by name, so the core's closure does not show what they need: of the
-#      libraries beside them, those this machine lacks stay.
+#      libraries beside them, those this machine lacks stay. FFmpeg is the SDK's
+#      own build, under the LGPL (scripts/ffmpeg-lgpl.sh): UltraCanvasStart's
+#      lib/ has Ubuntu's, under the GPL, and nothing of that may get in.
 #   4. The project skeleton written by UltraCanvasStart --create and built
 #      with the two commands its Build step runs; PackageConsumer, shipped in
 #      the SDK, built and run; Tests/AudioDecodeTest.cpp built against the SDK
@@ -32,6 +34,7 @@
 #   5. The SDK packed again into <out-dir>, under its own name: that archive,
 #      with the libraries added, is what the release publishes.
 #
+# Version: 0.3.0 - no GPL build of FFmpeg, nor a GPL encoder, in the SDK
 # Version: 0.2.0 - GStreamer's plug-ins, and a sound file of every format; a
 #                  library this machine has, too old for the core, is replaced
 # Version: 0.1.0
@@ -200,6 +203,19 @@ if ldd "$CORE" | grep 'libgstreamer-1.0.so' > /dev/null; then
     # shellcheck disable=SC2016  # the literal $ORIGIN, which the loader expands
     find "$GST" -maxdepth 1 -type f -exec patchelf --set-rpath '$ORIGIN:$ORIGIN/..' {} \;
     echo "$(find "$GST" -name 'libgst*.so' | wc -l) GStreamer plug-ins with $kept libraries of their own, $(du -sh "$GST" | cut -f1)"
+fi
+# FFmpeg's libraries name their licence. One of Ubuntu's GPL build, or an
+# encoder only that build brings, would put every application that ships this
+# SDK's lib/ under the GPL.
+gpl=$(find "$SDK/lib" \( -name 'libx26[45].so*' -o -name 'libxvidcore.so*' -o -name 'libpostproc.so*' \
+                         -o -name 'libvidstab.so*' -o -name 'librubberband.so*' \) -print
+      for f in "$SDK"/lib/lib{av,sw}*.so.* "$GST"/lib{av,sw}*.so.*; do
+          if [ -f "$f" ] && ! grep -aq 'license: LGPL version 2.1 or later' "$f"; then echo "$f"; fi
+      done)
+if [ -n "$gpl" ]; then
+    echo "::error::the SDK has libraries under the GPL (UC_SDK_FFMPEG, scripts/sdk-bundle-deps.sh):"
+    echo "$gpl"
+    exit 1
 fi
 # $ORIGIN on the core and on each library added: the loader looks beside the
 # file that needs a library, so neither the application nor the user sets
