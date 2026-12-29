@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailComposeWindow.cpp
+// Version: 0.18.0 - every text goes through Tr; captions as wide as their widest word
 // Version: 0.17.0 - the subject line is spell checked too
 // Version: 0.16.0 - spell checking: the Spelling button, suggestions on a right
 //                   click; AllowClose asks whether to keep an unsent message
@@ -31,7 +32,7 @@
 //                  a body that takes the remaining height, an attachment row
 //                  shown only while there are attachments, and a bottom
 //                  toolbar (Send primary, Attach…, Cancel on the right).
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailComposeWindow.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8
@@ -135,8 +136,8 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     Theme::FitToLabel(cloudBtn, 120);
     Theme::StyleSecondary(cloudBtn);
     Theme::SetButtonIcon(cloudBtn, "cloud");
-    cloudBtn->SetTooltip(cloud_ ? "Upload a file to cloud storage, or pick one, and put its share link into the message"
-                                : "Cloud storage is not set up in this application");
+    cloudBtn->SetTooltip(cloud_ ? Tr("Upload a file to cloud storage, or pick one, and put its share link into the message")
+                                : Tr("Cloud storage is not set up in this application"));
     cloudBtn->onClick = [this]() { ChooseCloudLink(); };
     toolbar->AddChild(cloudBtn);
 
@@ -161,6 +162,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     root_->AddChild(Theme::MakeDivider("cTopRule"));
 
     // Header fields: a quiet label beside a full-width input.
+    captions_.clear();
     auto addField = [this](const std::string& id, const std::string& caption,
                            const std::shared_ptr<UltraCanvasTextInput>& input)
                            -> std::shared_ptr<UltraCanvasContainer> {
@@ -170,8 +172,8 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         auto label = Theme::MakeLine(id + "Lbl", caption, Theme::kControlHeight,
                                      Theme::SizeBody(), Theme::TextSecondary);
-        label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
         row->AddChild(label);
+        captions_.push_back(label);
         Theme::StyleInput(input);
         row->AddChild(input);
         input->layoutItem.SetFlexGrow(1);
@@ -214,12 +216,12 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     to_ = makeRecipientField("cTo");
     to_->SetText(Join(draft_.to));
     to_->SetPlaceholder(Tr("recipient@example.com, …"));
-    addField("cTo", "To", to_);
+    addField("cTo", Tr("To"), to_);
 
     cc_ = makeRecipientField("cCc");
     cc_->SetText(Join(draft_.cc));
     cc_->SetPlaceholder(Tr("Optional"));
-    auto ccRow = addField("cCc", "Cc", cc_);
+    auto ccRow = addField("cCc", Tr("Cc"), cc_);
 
     // Blind copies: the Bcc toggle at the end of the Cc row shows their row.
     // A draft that has some (a mailto: link's bcc, a reopened draft) opens
@@ -228,7 +230,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     bcc_ = makeRecipientField("cBcc");
     bcc_->SetText(Join(draft_.bcc));
     bcc_->SetPlaceholder(Tr("Hidden from the other recipients"));
-    bccRow_ = addField("cBcc", "Bcc", bcc_);
+    bccRow_ = addField("cBcc", Tr("Bcc"), bcc_);
     const bool showBcc = !draft_.bcc.empty();
     bccRow_->SetVisible(showBcc);
 
@@ -249,7 +251,7 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
     subject_ = CreateTextInput("cSubj", 0, 0, 0, Theme::kControlHeight);
     subject_->SetText(draft_.subject);
     subject_->SetPlaceholder(Tr("Subject"));
-    addField("cSubj", "Subject", subject_);
+    addField("cSubj", Tr("Subject"), subject_);
 
     // Security: off, or a method to sign and/or encrypt with. A reply to
     // encrypted mail comes here encrypted (Composer::Reply).
@@ -262,15 +264,16 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
         row->layout.SetFlexRow()
                    .SetFlexGap(Theme::kInnerGap)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        auto label = Theme::MakeLine("cSecureLbl", "Security", Theme::kControlHeight,
+        auto label = Theme::MakeLine("cSecureLbl", Tr("Security"), Theme::kControlHeight,
                                      Theme::SizeBody(), Theme::TextSecondary);
-        label->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
         row->AddChild(label);
+        captions_.push_back(label);
         secureMethod_ = CreateSegmentedControl("cSecure", 0, 0, 90.0f * (methods.size() + 1),
                                                Theme::kControlHeight);
         Theme::StyleSegmented(secureMethod_);
-        secureMethod_->AddSegment("Off");
+        secureMethod_->AddSegment(Tr("Off"));
         for (const std::string& m : methods) secureMethod_->AddSegment(m);
+        Theme::FitToLabel(secureMethod_, 90.0f * (methods.size() + 1));
         secureMethod_->SetTooltip(Tr("Sign and encrypt the message with S/MIME (a certificate) or "
                                   "OpenPGP (a key in GnuPG)"));
         int chosen = 0;
@@ -283,14 +286,15 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
                               const std::string& tip) {
             auto box = std::make_shared<UltraCanvasCheckbox>(id, 0, 0, 90.0f, Theme::kControlHeight, text);
             box->SetFontSize(Theme::SizeBody());
+            Theme::FitToLabel(box, 90);
             box->SetChecked(checked);
             box->SetTooltip(tip);
             row->AddChild(box);
             return box;
         };
-        signBox_ = makeBox("cSign", "Sign", chosen > 0 ? draft_.sign : true,
+        signBox_ = makeBox("cSign", Tr("Sign"), chosen > 0 ? draft_.sign : true,
                            Tr("Signed: the recipient can check that it is from you and unchanged"));
-        encryptBox_ = makeBox("cEncrypt", "Encrypt", chosen > 0 && draft_.encrypt,
+        encryptBox_ = makeBox("cEncrypt", Tr("Encrypt"), chosen > 0 && draft_.encrypt,
                               Tr("Encrypted: only the recipients (and you) can read it; every "
                                  "recipient needs a certificate or key"));
         auto sync = [this]() {
@@ -356,8 +360,9 @@ std::shared_ptr<UltraCanvasContainer> ComposeView::Build() {
         style.iconSize = Theme::kButtonIcon;
         mode_->SetStyle(style);
     }
-    mode_->AddSegment("Plain text", Theme::MailIcon("plain-text"));
-    mode_->AddSegment("Formatted", Theme::MailIcon("formatted"));
+    mode_->AddSegment(Tr("Plain text"), Theme::MailIcon("plain-text"));
+    mode_->AddSegment(Tr("Formatted"), Theme::MailIcon("formatted"));
+    Theme::FitToLabel(mode_, 200);
     mode_->SetTooltip(Tr("Plain text, or formatted text (sent as HTML with a plain-text version)"));
     mode_->onSegmentSelected = [this](int segment) {
         if (!switchingMode_) SetFormatted(segment == 1);
@@ -464,7 +469,9 @@ void ComposeView::PlaceAttachments() {
 }
 
 void ComposeView::Resize(float width, float height) {
-    if (root_) root_->SetElementSize(Size2Df(width, height));
+    if (!root_) return;
+    root_->SetElementSize(Size2Df(width, height));
+    Theme::FitCaptions(captions_, kLabelWidth);   // in its window now, so its texts can be measured
 }
 
 void ComposeView::RefreshAttachments() {
@@ -568,7 +575,7 @@ void ComposeView::ChooseFileToAttach() {
             auto self = weak.lock();
             if (!self || result != DialogResult::OK || path.empty()) return;
             if (!self->AttachFile(path))
-                UltraCanvasDialogManager::ShowError("Could not read " + path, Tr("Attach file"),
+                UltraCanvasDialogManager::ShowError(TrF("Could not read {0}", path), Tr("Attach file"),
                                                     nullptr, self->parent_);
         });
 }

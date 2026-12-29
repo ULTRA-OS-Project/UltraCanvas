@@ -170,6 +170,9 @@ before adding cross-module code. A one-page summary of the modules is
   `Docs/UltraCanvas/UltraCanvasHTMLReader.md`.
 - **Application bootstrap:** apps are built around `UltraCanvasApplication`
   (see `Apps/Texter/main.cpp` and `Apps/DemoApp/` for canonical structure).
+  A phone starts an application with no command line: files another app
+  opens with it or shares with it come through `SetOpenFilesHandler`
+  (`Apps/QRreader`).
 - **Platform separation:** platform-specific code goes only under
   `UltraCanvas/OS/<Platform>/`; shared logic in `UltraCanvas/core/`;
   library-specific rendering backends in `UltraCanvas/libspecific/`.
@@ -565,7 +568,7 @@ it makes the release first; the website's `SHA256SUMS` keeps every
 platform's line, and its `LATEST` is left to the full build). That is
 how a release made without the Intel row gets its x86_64 macOS archives
 afterwards. A full release also starts `android-build.yml`, which attaches
-UltraAlbum's, ChatCube's and MobilePC's APKs to it, signed with the project's key
+UltraAlbum's, ChatCube's, MobilePC's and QRreader's APKs to it, signed with the project's key
 (`UltraCanvas/OS/Android/packaging/README.md`, *Signing*). Android and iOS are their own workflows
 (android-build.yml, ios-build.yml): Run workflow on either builds that
 platform alone. It is built on the Apple silicon
@@ -1001,6 +1004,7 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraSnip/CHANGELOG.md` | UltraSnip — screenshots and screen recordings |
 | `Docs/FontFinder/CHANGELOG.md` | FontFinder — openly licensed fonts, tried and installed from the ULTRA OS font mirror |
 | `Docs/UltraCharMap/CHANGELOG.md` | UltraCharMap — the character map: every character of any font, inserted into a text or copied |
+| `Docs/QRreader/CHANGELOG.md` | QRreader — reads the QR code in a picture that is opened, dropped or pasted, and opens its link |
 | `Docs/UltraToDo/CHANGELOG.md` | UltraToDo — the task list, with reminders and alarms |
 | `Docs/UltraAlbum/CHANGELOG.md` | UltraAlbum — the phone's photos and videos, by day, month and year |
 | `Docs/UOSSettings/CHANGELOG.md` | UOS-Settings — the ULTRA OS settings |

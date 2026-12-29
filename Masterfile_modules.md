@@ -936,6 +936,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasSpreadsheetChart.cpp`, `core/UltraCanvasSpreadsheetChartIO.cpp`,
   `core/UltraCanvasSpreadsheetChartGallery.cpp`.
   See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#charts`.
+- **UltraCanvasSpreadsheetPicture** (`UltraCanvasSpreadsheetPicture.h`) —
+  pictures on a spreadsheet: `SpreadsheetPicture` (the bytes as their file
+  holds them, the type, a name, the alt text, a two-cell
+  `SpreadsheetChartAnchor`), `MakeSpreadsheetPicture`,
+  `SpreadsheetPictureMimeType` / `SpreadsheetPictureExtension`,
+  `SpreadsheetPictureOwnSize`, `PlaceSpreadsheetPicture` (at a cell at its own
+  size, made smaller to fit), `DrawSpreadsheetPicture` (decoded through
+  `UCImage`, a metafile through the vector formats), and the .ods parts
+  (`ReadOdsPictures`, `WriteOdsSheetPictureFrames`,
+  `OdsPictureManifestEntries`); the .xlsx `xdr:pic` and `xl/media` parts are
+  read and written with the charts' drawing (`ReadXlsxSheetCharts`,
+  `WriteXlsxCharts`). A sheet keeps them (`SpreadsheetSheet::GetPictures`);
+  the grid inserts (`InsertPicture`, `InsertPictureFromData`), draws,
+  selects, moves, resizes, deletes, copies, pastes and undoes them, and
+  prints them. In `core/UltraCanvasSpreadsheetPicture.cpp`,
+  `core/UltraCanvasSpreadsheetChartIO.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#pictures`.
 - **UltraCanvasSpreadsheetPivot** (`UltraCanvasSpreadsheetPivot.h`) — pivot
   tables: `SpreadsheetPivotTable` (a source block, row / column / filter
   fields `PivotField` with order, subtotals, hidden items and `PivotGrouping`,
@@ -1283,6 +1300,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (Dropdown, Slider, Label, Scrollbar) and scrolling eases through
   `UltraCanvasSmoothScroll`.
   See `Docs/UltraCanvas/UltraCanvasFontViewer.md`.
+
+- **UltraCanvasQRCode** (`Plugins/QRCode/UltraCanvasQRCode.h`) — a QR code as
+  an element (module and finder styles, colours, gradient, logo), and
+  `QRCodeUtils` around it: `GenerateQRCode`, `ExportToSVG`, and the reading
+  (zbar; `IsDecoderAvailable`) - `ScanQRCodeImage` for pixels and camera
+  frames, `ScanQRCodeFile` for a file, `ScanQRCodePicture` for a still picture
+  a person chose, read thoroughly. On Android and iOS as well. QRreader
+  (`Apps/QRreader`) is the application built on it: pictures through the last
+  one, and on a phone the camera's frames through the first.
+  See `Docs/UltraCanvas/UltraCanvasQRCodeExamples.md`.
 
 - **UltraCanvasMediaViewerWindow** (`UltraCanvasMediaViewerWindow.h`) — one
   file, full size, in its own window: an `UltraCanvasMediaViewer` filling a

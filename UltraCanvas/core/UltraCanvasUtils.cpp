@@ -1,5 +1,6 @@
 // core/UltraCanvasUtils.h
 // Utils
+// Version: 1.5.0 - OpenAppSettings
 // Version: 1.4.0 - RunsInMacAppSandbox; OpenURL in the macOS App Sandbox through NSWorkspace (OpenURLMacOS)
 // Version: 1.3.0 - OpenURL: the address as xdg-open's / open's own argument (LaunchDetachedProcess), not
 //                  through a shell; an address starting with '-' or holding a control character refused;
@@ -8,7 +9,7 @@
 // Version: 1.1.0 - UltraCanvas_LibraryVersion(): the version, with C linkage
 // Version: 1.0.1 - NormalizePath: a '\' at the end is a separator only on Windows
 // Version: 1.0.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #if defined(_WIN32) || defined(_WIN64)
@@ -557,6 +558,16 @@ namespace UltraCanvas {
         if (!LaunchDetachedProcess({opener, url}, "", error)) {
             debugOutput << "UltraCanvas: OpenURL could not start " << opener << ": " << error << std::endl;
         }
+#endif
+    }
+
+    bool OpenAppSettings() {
+#if defined(ULTRACANVAS_IOS)
+        return OpenAppSettingsiOS();
+#elif defined(__ANDROID__)
+        return OpenAppSettingsAndroid();
+#else
+        return false;
 #endif
     }
 

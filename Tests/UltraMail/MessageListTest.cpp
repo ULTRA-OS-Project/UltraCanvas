@@ -23,6 +23,9 @@
 // The search field finds a word in the text of the downloaded messages, read
 // off the UI thread, as well as in the sender and the subject.
 //
+// While a message is read, the five below it and the two above are made
+// ready: those on this computer read ahead, the others asked for.
+//
 // A deletion shows while the server works on it: the rows red and counted in
 // the title, each one out of the list as the server confirms it.
 //
@@ -31,6 +34,7 @@
 //
 // Builds the mail view on an in-memory store in a real window, so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
+// Version: 1.6.0 - the messages around the one being read are made ready (PrefetchAround)
 // Version: 1.5.0 - the list's title in a narrow list
 // Version: 1.4.0 - the filter panel's date fields in a narrow list
 // Version: 1.3.0 - a deletion shows while it runs (MarkDeleting, MessageDeleted)
@@ -38,7 +42,7 @@
 // Version: 1.2.0 - a filter belongs to its account (Keep filter / Reset filter)
 // Version: 1.1.0 - the search field looks in the messages' text
 // Version: 1.0.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasApplication.h"
@@ -65,6 +69,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -127,6 +132,7 @@ UCEvent Key(UCKeys key, bool shift = false, bool ctrl = false) {
 class TestApplication : public UltraCanvasApplication {
 public:
     using UltraCanvasApplicationBase::ProcessPostedTasks;
+    using UltraCanvasApplicationBase::ProcessTimers;
 };
 
 std::vector<int64_t> Uids(const std::vector<MessageEnvelope>& mail) {
@@ -435,6 +441,88 @@ int main() {
         writeBody(42, "text/plain", "Nothing of interest here.");
     TEST("three message bodies are on disk", written);
     view.SetMailDir(PathToUtf8(mailDir));
+
+    // ----- the messages around the one being read -----
+    {
+        std::vector<std::vector<int64_t>> asked;
+        view.onPrefetchBodies = [&](std::vector<MessageEnvelope> mail) { asked.push_back(Uids(mail)); };
+        auto wait = [&](const std::function<bool()>& done, int forMs) {
+            const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(forMs);
+            while (std::chrono::steady_clock::now() < deadline) {
+                app.ProcessTimers();
+                app.ProcessPostedTasks();
+                window->UpdateAndRender();
+                if (done()) return true;
+                std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            }
+            return done();
+        };
+        const std::vector<MessageEnvelope> shown = view.ShownMessages();
+        auto uid = [&](int row) { return shown[static_cast<std::size_t>(row)].uid; };
+        auto ready = [&](int row) {
+            BodyStamp stamp;
+            const MessageEnvelope& m = shown[static_cast<std::size_t>(row)];
+            return StampOf(CachedBodyPath(PathToUtf8(mailDir), "erika", "INBOX", m.uid), stamp) &&
+                   view.Prepared().Has(MessageKey(m), stamp);
+        };
+        // Row 20 is read; one below and one above are on this computer.
+        const bool there = writeBody(uid(20), "text/plain", "Read now.") &&
+                           writeBody(uid(21), "text/plain", "Next.") &&
+                           writeBody(uid(18), "text/plain", "Two above.");
+        // Rows stepped over quickly ask for nothing; the one stayed on does.
+        selection->Select(10);
+        selection->Select(15);
+        selection->Select(20);
+        TEST("nothing is fetched ahead inside the click", asked.empty());
+        TEST("the messages around it are asked for, once",
+             there && wait([&]() { return !asked.empty(); }, 5000) && asked.size() == 1);
+        TEST("five below and two above, the nearest first, those on this computer left out",
+             asked.size() == 1 && asked[0] == (std::vector<int64_t>{uid(19), uid(22), uid(23), uid(24), uid(25)}));
+        TEST("those on this computer are read ahead",
+             wait([&]() { return ready(21) && ready(18); }, 5000));
+        TEST("none of them is marked read or selected",
+             Uids(view.SelectedMessages()) == std::vector<int64_t>{uid(20)});
+
+        // One of them arrives, as the application downloads it.
+        writeBody(uid(22), "text/plain", "Two below.");
+        view.BodyArrived(shown[22]);
+        TEST("a downloaded one is read ahead as well", wait([&]() { return ready(22); }, 5000));
+
+        // At the ends of the list there are fewer.
+        asked.clear();
+        selection->Select(0);
+        TEST("the first message has none above",
+             wait([&]() { return !asked.empty(); }, 5000) &&
+             asked[0] == (std::vector<int64_t>{uid(1), uid(2), uid(3), uid(4), uid(5)}));
+        asked.clear();
+        selection->Select(static_cast<int>(shown.size()) - 1);
+        const int last = static_cast<int>(shown.size()) - 1;
+        TEST("the last message has none below",
+             wait([&]() { return !asked.empty(); }, 5000) &&
+             asked[0] == (std::vector<int64_t>{uid(last - 1), uid(last - 2)}));
+
+        // Bodies downloaded in the background reach their rows.
+        MessageSecurity security;
+        security.level = ThreatLevel::Clean;
+        security.verifiedDomain = "example.com";
+        security.verifiedBy = "DKIM";
+        security.attachments = 2;
+        auto tooltip = [&](int row) {
+            return GetStringValue(list->GetModel()->GetData(ListIndex{row, 1}, ListDataRole::ToolTipRole));
+        };
+        const std::string before = tooltip(30);
+        store.SetSecurity("erika", "INBOX", uid(30), security);
+        view.BodiesArrived("erika", "INBOX", {uid(30)});
+        TEST("a message downloaded in the background gets its verdict in the list", tooltip(30) != before);
+        const std::string plain = tooltip(31);
+        store.SetSecurity("erika", "INBOX", uid(31), security);
+        view.Reload();
+        TEST("and so does one a mail check brought, at the refresh after it", tooltip(31) != plain);
+        view.onPrefetchBodies = nullptr;
+        selection->Select(0);
+        frames();
+    }
+
     auto* search = dynamic_cast<UltraCanvasTextInput*>(root->FindChildById("messageSearch"));
     TEST("the list has its search field", search != nullptr);
     if (search && written) {

@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailSignatureDialog.cpp
+// Version: 0.6.0 - every text goes through Tr; captions as wide as their widest word
 // Version: 0.5.0 - the HTML editor is the message's white page in either look (Theme::StyleMessagePaper)
 // Version: 0.4.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.3.0 - a header with the signature icon; the HTML editor's tools
@@ -84,12 +85,12 @@ void ShowKind(EditorState& s, int segment) {
     s.htmlPane->SetVisible(segment == kSegmentHtml);
     s.onReplies->SetVisible(segment != kSegmentNone);
     s.hint->SetText(segment == kSegmentHtml
-        ? "An HTML signature makes the messages it is added to formatted (HTML) "
-          "messages, with a plain-text version for programs that show no HTML."
+        ? Tr("An HTML signature makes the messages it is added to formatted (HTML) "
+             "messages, with a plain-text version for programs that show no HTML.")
         : segment == kSegmentText
-        ? "The signature is put below a \"-- \" line, which mail programs "
-          "recognise as the start of a signature."
-        : "");
+        ? Tr("The signature is put below a \"-- \" line, which mail programs "
+             "recognise as the start of a signature.")
+        : std::string());
     // Switching to HTML with nothing designed yet starts from the plain text.
     if (segment == kSegmentHtml && !s.sourceMode
         && SignatureHtmlFrom(*s.rich->GetDocument()).empty()) {
@@ -123,10 +124,10 @@ void SetSourceMode(EditorState& s, bool on) {
     s.source->SetVisible(on);
     s.formatRows->SetVisible(!on);
     s.formatRule->SetVisible(!on);
-    s.sourceBtn->SetText(on ? "Design" : "HTML source");
+    s.sourceBtn->SetText(on ? TrC("signature", "Design") : Tr("HTML source"));
     s.sourceBtn->SetIcon(Theme::MailIcon(on ? "edit" : "code"));
-    s.sourceBtn->SetTooltip(on ? "Back to the editor"
-                               : "Write or paste the signature as HTML");
+    s.sourceBtn->SetTooltip(on ? Tr("Back to the editor")
+                               : Tr("Write or paste the signature as HTML"));
     (on ? static_cast<UltraCanvasUIElement*>(s.source) : s.rich)->SetFocus(true);
 }
 
@@ -173,27 +174,30 @@ void SignatureDialog::Show(UltraCanvasWindowBase* parent, const std::string& ema
 
     auto state = std::make_shared<EditorState>();
 
-    dialog->AddChild(Theme::MakeDialogHeader("sigHeader", "signature", "Signature",
-        "Added below what you write in new messages from " + email + ".", 18.0f));
+    auto header = Theme::MakeDialogHeader("sigHeader", "signature", Tr("Signature"),
+        TrF("Added below what you write in new messages from {0}.", email), 18.0f);
+    dialog->AddChild(header);
+    Theme::FitDialogHeader(header, config.width - 40.0f);   // the editor below gives the room
 
     // ----- Kind: None | Plain text | HTML -----
     auto kindRow = MakeRow("sigKindRow", Theme::kInnerGap);
-    auto kindLabel = Theme::MakeLine("sigKindLbl", "Signature", Theme::kControlHeight,
+    auto kindLabel = Theme::MakeLine("sigKindLbl", Tr("Signature"), Theme::kControlHeight,
                                      Theme::SizeBody(), Theme::TextSecondary);
-    kindLabel->SetElementSize(Size2Df(kLabelWidth, Theme::kControlHeight));
     kindRow->AddChild(kindLabel);
     auto kind = CreateSegmentedControl("sigKind", 0, 0, 270, Theme::kControlHeight);
     Theme::StyleSegmented(kind);
-    kind->AddSegment("None");
-    kind->AddSegment("Plain text");
+    kind->AddSegment(TrC("signature", "None"));
+    kind->AddSegment(Tr("Plain text"));
     kind->AddSegment("HTML");
+    Theme::FitToLabel(kind, 270);
     kindRow->AddChild(kind);
     dialog->AddChild(kindRow);
+    Theme::FitCaptions({ kindLabel }, kLabelWidth);
     state->kind = kind.get();
 
     // ----- The editors: one visible at a time, taking the spare height -----
     auto noneNote = Theme::MakeLine("sigNone",
-        "No signature is added to messages from this account.",
+        Tr("No signature is added to messages from this account."),
         Theme::kControlHeight, Theme::SizeBody(), Theme::TextMuted);
     dialog->AddChild(noneNote);
     state->noneNote = noneNote.get();
@@ -272,6 +276,8 @@ void SignatureDialog::Show(UltraCanvasWindowBase* parent, const std::string& ema
         "sigOnReplies", 0, 0, 400, Theme::kControlHeight,
         Tr("Add the signature to replies and forwards too"));
     onReplies->SetFontSize(Theme::SizeBody());
+    Theme::FitToLabel(onReplies, 400);
+    onReplies->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
     onReplies->SetChecked(current.onReplies);
     dialog->AddChild(onReplies);
     state->onReplies = onReplies.get();

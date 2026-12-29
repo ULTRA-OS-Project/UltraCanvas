@@ -609,7 +609,8 @@ void DirectProvider::FillGroupDetails(UltraIMConversation& conversation) {
     for (const std::string& member : conversation.memberIds) {
         StoredContact contact;
         if (member == identity_.userId) {
-            if (!displayName_.empty()) conversation.memberNames[member] = displayName_;
+            const std::string name = displayName_;
+            if (!name.empty()) conversation.memberNames[member] = name;
         } else if (store_.GetContact(member, contact) && !contact.displayName.empty()) {
             conversation.memberNames[member] = contact.displayName;
         }
