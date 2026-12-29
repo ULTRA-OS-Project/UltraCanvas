@@ -90,9 +90,10 @@ sections of the homepage.
    date yet and reads "when it is released". Neither is in UltraStore today.
    What the page says CoderBox can do follows
    [`Docs/CoderBox/README.md`](../../Docs/CoderBox/README.md): C, C++ and
-   Pascal, not yet Python, Java or the others. To decide for UltraOffice: its
-   price for everybody else, and whether ULTRA OS Desktop and ULTRA OS include
-   it (the comparison table does not name it). It has no page on the site yet.
+   Pascal, not yet Python, Java or the others. UltraOffice is part of ULTRA OS
+   (€99) only, not of ULTRA OS Desktop (decided on 2026-12-29), and the
+   comparison table says so. To decide: is it also sold on its own? It has no
+   page on the site yet.
 3. **The release dates.** *About 12/2026* for ULTRA OS Desktop is the current
    site's date and is over now.
 4. **The services.** The site names tailored systems, OEM versions, programming,
