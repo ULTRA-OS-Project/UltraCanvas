@@ -77,7 +77,7 @@ sections of the homepage.
    imprint needs the register number and the managing director's name.
 2. **The education offer.** Decided on 2026-12-29: universities, schools,
    students and pupils (Studenten und Schüler) get all ULTRA OS software free:
-   ULTRA OS (€99), ULTRA OS Desktop (€49), CoderBox, UltraOffice and the store
+   ULTRA OS PRO (€99), ULTRA OS Desktop (€49), CoderBox, UltraOffice and the store
    apps. The page says they apply by email from their school or university
    address, and that a pupil without one asks a teacher to write. Still to
    confirm: is that proof enough, may a university use the software for its
@@ -91,7 +91,7 @@ sections of the homepage.
    What the page says CoderBox can do follows
    [`Docs/CoderBox/README.md`](../../Docs/CoderBox/README.md): C, C++ and
    Pascal, not yet Python, Java or the others. UltraOffice is part of ULTRA OS
-   (€99) only, not of ULTRA OS Desktop (decided on 2026-12-29), and the
+   PRO (€99) only, not of ULTRA OS Desktop (decided on 2026-12-29), and the
    comparison table says so. To decide: is it also sold on its own? It has no
    page on the site yet.
 3. **The release dates.** *About 12/2026* for ULTRA OS Desktop is the current
@@ -110,6 +110,10 @@ sections of the homepage.
   plugin the site already uses; it was not tested with a real address.
 - **Languages:** the current site translates through the GTranslate plug-in. A
   page outside WordPress does not have it.
+- **Names:** the €99 version is *ULTRA OS PRO* (decided on 2026-12-29). *ULTRA
+  OS* alone means the system and the project. The current site's price table
+  still says *ULTRA OS* for it, and the pre-order shop has to use the new name
+  on the same day.
 - **Changing it later:** the number of apps stands in two places (*Fourteen*),
   the prices and the systems beside each app are UltraStore's, and *Status*
   lists the four latest dates.
