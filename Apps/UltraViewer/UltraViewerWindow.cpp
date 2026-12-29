@@ -184,6 +184,14 @@ bool UltraViewerWindow::ShownImageSize(const std::string& path, int& width, int&
     return true;
 }
 
+bool UltraViewerWindow::ShownSoundLength(const std::string& path, double& seconds) const {
+    if (!viewer || path.empty() || viewer->IsLoading()) return false;
+    const std::string shown = viewer->GetCurrentPath();
+    if (shown.empty() || NormalizePath(shown) != NormalizePath(path)) return false;
+    seconds = viewer->GetSoundDuration();
+    return seconds > 0.0;
+}
+
 void UltraViewerWindow::BringForward() {
     if (!window) return;
     if (window->IsMinimized()) window->Restore();

@@ -1,3 +1,7 @@
+#### 2026-12-29 *0.1.43*
+- **The translator's languages are in the order of the interface's language**: a
+  name that begins with an accent is with its letter and no longer after "Z".
+
 #### 2026-12-28 *0.1.42*
 - **Share with the Ultra AI Pool while UltraAI is closed.** *Settings > Ultra
   AI Pool > Share this computer > Share also while UltraAI is closed* (asked

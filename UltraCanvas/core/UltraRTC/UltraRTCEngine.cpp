@@ -1,12 +1,15 @@
 // core/UltraRTC/UltraRTCEngine.cpp
 // UltraRTC - the UltraRtc_* API over libdatachannel (peers, data channels,
 // audio and video tracks)
+// Version: 0.4.0 - UltraRtc_SetPreferredDevices: a device whose id changed found by its name (OpenChosen),
+//                  what became of the devices in use answered, and a track whose device would not open
+//                  given one at the next choice (it was forgotten, and stayed silent for the rest of the call)
 // Version: 0.3.0 - UltraRtc_SetPreferredDevices: the devices a Start call opens when it names none (the
 //                  system's default when the chosen one will not open), and a device in use moved to
 //                  the new choice
 // Version: 0.2.0 - UltraRtc_SetVideoConfig: the encoder reopened at another size, a key frame first
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraRTC/UltraRTCCore.h"
@@ -69,8 +72,10 @@ struct AudioMedia {
     std::vector<int16_t> decoded;
     UltraRtcAudioFrameCallback onFrame;
     std::unique_ptr<UltraRtcInternal::SpeakerPlayback> speaker;
-    // Playback was started on the preferred device ("" given) and is still
-    // wanted: it moves when the preference changes (UltraRtc_SetPreferredDevices).
+    // Playback was started on the preferred device ("" given) and was not
+    // stopped since: it moves when the preference changes
+    // (UltraRtc_SetPreferredDevices) - or begins then, when no device would
+    // open so far (`speaker` null).
     bool speakerFollows = false;
 
     // ---- devices ----
@@ -106,7 +111,7 @@ struct VideoMedia {
     // ---- camera ----
     std::mutex deviceMutex;
     std::unique_ptr<UltraRtcInternal::CameraCapture> camera;
-    bool cameraFollows = false;             // started on the preferred camera, under deviceMutex
+    bool cameraFollows = false;             // as speakerFollows, under deviceMutex
     std::mutex previewMutex;
     UltraRtcVideoFrameCallback onPreview;
     UltraRtcVideoFrame preview;
@@ -599,34 +604,52 @@ void StopDevices(const std::shared_ptr<AudioMedia>& audio) {
 }
 
 // ---- the devices of a track ------------------------------------------------
-// `deviceId` as the Start call gave it: "" opens the preferred device, and
-// the system's default when that one will not open (unplugged since it was
-// chosen) - a call with the wrong microphone is heard, one with none is not.
+
+// Opens the device a Start call or a changed preference asks for. `deviceId`
+// as the Start call gave it: anything but "" is opened as it is. "" opens the
+// chosen device - by its id, else by its name (the system gave it another id
+// since: `find` answers the one it has now) - and the system's default when
+// that one will not open (unplugged since it was chosen): a call with the
+// wrong microphone is heard, one with none is not. `move`: which of these it
+// came to, Lost for none.
+template <typename Open, typename Find>
+auto OpenChosen(const std::string& deviceId, const std::string& chosenId, const std::string& chosenName,
+                const Open& open, const Find& find, UltraRtcDeviceMove& move, std::string& error)
+    -> decltype(open(deviceId, error)) {
+    move = UltraRtcDeviceMove::Moved;
+    if (auto device = open(deviceId.empty() ? chosenId : deviceId, error)) return device;
+    if (deviceId.empty() && !chosenId.empty()) {
+        const std::string now = find(chosenName);
+        if (!now.empty() && now != chosenId) {
+            error.clear();
+            if (auto device = open(now, error)) return device;
+        }
+        move = UltraRtcDeviceMove::FellBack;
+        error.clear();
+        if (auto device = open(std::string(), error)) return device;
+    }
+    move = UltraRtcDeviceMove::Lost;
+    return nullptr;
+}
 
 std::unique_ptr<UltraRtcInternal::MicrophoneCapture> OpenTrackMicrophone(const std::shared_ptr<AudioMedia>& audio,
                                                                          const std::string& deviceId,
-                                                                         std::string& error) {
+                                                                         const UltraRtcDevices& chosen,
+                                                                         UltraRtcDeviceMove& move, std::string& error) {
     std::weak_ptr<AudioMedia> weak = audio;
     const UltraRtcInternal::PcmCallback onPcm = [weak](const int16_t* samples, size_t count) {
         if (auto media = weak.lock()) SendPcm(*media, samples, count);
     };
-    const std::string id = deviceId.empty() ? PreferredNow().microphone : deviceId;
-    auto microphone = UltraRtcInternal::OpenMicrophone(id, onPcm, error);
-    if (!microphone && deviceId.empty() && !id.empty()) {
-        error.clear();
-        microphone = UltraRtcInternal::OpenMicrophone(std::string(), onPcm, error);
-    }
-    return microphone;
+    return OpenChosen(deviceId, chosen.microphone, chosen.microphoneName,
+        [&onPcm](const std::string& id, std::string& why) { return UltraRtcInternal::OpenMicrophone(id, onPcm, why); },
+        UltraRtcInternal::FindMicrophone, move, error);
 }
 
-std::unique_ptr<UltraRtcInternal::SpeakerPlayback> OpenTrackSpeaker(const std::string& deviceId, std::string& error) {
-    const std::string id = deviceId.empty() ? PreferredNow().speaker : deviceId;
-    auto speaker = UltraRtcInternal::OpenSpeaker(id, error);
-    if (!speaker && deviceId.empty() && !id.empty()) {
-        error.clear();
-        speaker = UltraRtcInternal::OpenSpeaker(std::string(), error);
-    }
-    return speaker;
+std::unique_ptr<UltraRtcInternal::SpeakerPlayback> OpenTrackSpeaker(const std::string& deviceId,
+                                                                    const UltraRtcDevices& chosen,
+                                                                    UltraRtcDeviceMove& move, std::string& error) {
+    return OpenChosen(deviceId, chosen.speaker, chosen.speakerName, UltraRtcInternal::OpenSpeaker,
+                      UltraRtcInternal::FindSpeaker, move, error);
 }
 
 // The camera's pictures: into the track, and to the self view as RGBA.
@@ -663,20 +686,24 @@ UltraRtcInternal::CameraFrameCallback CameraSink(const std::shared_ptr<VideoMedi
 
 // Under the track's deviceMutex.
 std::unique_ptr<UltraRtcInternal::CameraCapture> OpenTrackCamera(const std::shared_ptr<VideoMedia>& video,
-                                                                 const std::string& deviceId, std::string& error) {
+                                                                 const std::string& deviceId,
+                                                                 const UltraRtcDevices& chosen,
+                                                                 UltraRtcDeviceMove& move, std::string& error) {
     UltraRtcVideoConfig config;
     {
         std::lock_guard<std::mutex> sendLock(video->sendMutex);
         config = video->config;
     }
-    const std::string id = deviceId.empty() ? PreferredNow().camera : deviceId;
-    auto camera = UltraRtcInternal::OpenCamera(id, config.width, config.height, config.fps, CameraSink(video), error);
-    if (!camera && deviceId.empty() && !id.empty()) {
-        error.clear();
-        camera = UltraRtcInternal::OpenCamera(std::string(), config.width, config.height, config.fps,
-                                              CameraSink(video), error);
-    }
-    return camera;
+    return OpenChosen(deviceId, chosen.camera, chosen.cameraName,
+        [&video, &config](const std::string& id, std::string& why) {
+            return UltraRtcInternal::OpenCamera(id, config.width, config.height, config.fps, CameraSink(video), why);
+        },
+        UltraRtcInternal::FindCamera, move, error);
+}
+
+// Of several tracks' answers, the one to tell the person.
+void Note(UltraRtcDeviceMove& answer, UltraRtcDeviceMove move) {
+    if (static_cast<int>(move) > static_cast<int>(answer)) answer = move;
 }
 
 } // namespace
@@ -1182,8 +1209,9 @@ UltraRtcResult UltraRtc_StartMicrophone(UltraRtcHandle track, const std::string&
     std::lock_guard<std::mutex> lock(audio->deviceMutex);
     if (audio->microphone) return UltraRtcResult::Ok();
     std::string error;
-    audio->microphone = OpenTrackMicrophone(audio, deviceId, error);
-    audio->microphoneFollows = audio->microphone && deviceId.empty();
+    UltraRtcDeviceMove move;
+    audio->microphone = OpenTrackMicrophone(audio, deviceId, PreferredNow(), move, error);
+    audio->microphoneFollows = deviceId.empty();
     if (!audio->microphone) return UltraRtcResult::Error(UltraRtcResultCode::Unknown, error);
     return UltraRtcResult::Ok();
 }
@@ -1205,9 +1233,14 @@ UltraRtcResult UltraRtc_StartPlayback(UltraRtcHandle track, const std::string& d
     auto audio = FindAudio(track);
     if (!audio) return BadHandle();
     std::string error;
-    auto speaker = OpenTrackSpeaker(deviceId, error);
-    if (!speaker) return UltraRtcResult::Error(UltraRtcResultCode::Unknown, error);
+    UltraRtcDeviceMove move;
+    auto speaker = OpenTrackSpeaker(deviceId, PreferredNow(), move, error);
     std::lock_guard<std::mutex> lock(audio->receiveMutex);
+    if (!speaker) {
+        // Nothing plays yet: the next preference is tried (one that plays goes on as it was).
+        if (!audio->speaker) audio->speakerFollows = deviceId.empty();
+        return UltraRtcResult::Error(UltraRtcResultCode::Unknown, error);
+    }
     audio->speaker = std::move(speaker);
     audio->speakerFollows = deviceId.empty();
     return UltraRtcResult::Ok();
@@ -1226,14 +1259,18 @@ UltraRtcResult UltraRtc_StopPlayback(UltraRtcHandle track) {
     return UltraRtcResult::Ok();
 }
 
-void UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices) {
+UltraRtcDevicesMoved UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices) {
+    UltraRtcDevicesMoved moved;
     UltraRtcDevices before;
     {
         std::lock_guard<std::mutex> lock(Preferred().mutex);
         before = Preferred().devices;
         Preferred().devices = devices;
     }
-    // The devices in use that follow the preference move to the new one.
+    // The devices in use that follow a preference that changed move to the
+    // new one, and a track that wanted one and got none is given it. With the
+    // same preference a track whose device is missing, or went silent when it
+    // was unplugged, is tried again: it may be plugged in by now.
     std::vector<std::shared_ptr<AudioMedia>> audios;
     std::vector<std::shared_ptr<VideoMedia>> videos;
     {
@@ -1243,52 +1280,79 @@ void UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices) {
             if (entry.second.video) videos.push_back(entry.second.video);
         }
     }
-    if (before.microphone != devices.microphone) {
-        for (const auto& audio : audios) {
-            // The old one first: two captures at once would send every sound twice.
-            std::lock_guard<std::mutex> lock(audio->deviceMutex);
-            if (!audio->microphone || !audio->microphoneFollows) continue;
-            audio->microphone->Stop();
-            audio->microphone.reset();
-            std::string error;
-            audio->microphone = OpenTrackMicrophone(audio, std::string(), error);
-            audio->microphoneFollows = audio->microphone != nullptr;
+    for (const auto& audio : audios) {
+        std::lock_guard<std::mutex> lock(audio->deviceMutex);
+        const bool had = audio->microphone != nullptr;
+        if (!audio->microphoneFollows || (had && before.microphone == devices.microphone && audio->microphone->Alive())) continue;
+        // The old one first: two captures at once would send every sound twice.
+        if (had) audio->microphone->Stop();
+        audio->microphone.reset();
+        UltraRtcDeviceMove move;
+        std::string error;
+        audio->microphone = OpenTrackMicrophone(audio, std::string(), devices, move, error);
+        if (!audio->microphone && had) {
+            UltraRtcDeviceMove back;
+            audio->microphone = OpenTrackMicrophone(audio, std::string(), before, back, error);
+            if (audio->microphone) move = UltraRtcDeviceMove::Kept;
         }
+        Note(moved.microphone, move);
     }
-    if (before.speaker != devices.speaker) {
-        for (const auto& audio : audios) {
+    for (const auto& audio : audios) {
+        {
+            std::lock_guard<std::mutex> lock(audio->receiveMutex);
+            if (!audio->speakerFollows || (audio->speaker && before.speaker == devices.speaker && audio->speaker->Alive())) continue;
+        }
+        // Opened outside the lock - the receiving thread plays on meanwhile -
+        // and put in place only if playback is still wanted by then.
+        UltraRtcDeviceMove move;
+        std::string error;
+        std::unique_ptr<UltraRtcInternal::SpeakerPlayback> old;
+        auto fresh = OpenTrackSpeaker(std::string(), devices, move, error);
+        if (!fresh) {
+            // The one before, closed and opened again: one that was
+            // unplugged plays nothing, and does not say so.
             {
                 std::lock_guard<std::mutex> lock(audio->receiveMutex);
-                if (!audio->speaker || !audio->speakerFollows) continue;
+                old = std::move(audio->speaker);
             }
-            // Opened outside the lock - the receiving thread plays on meanwhile -
-            // and put in place only if playback is still wanted by then.
-            std::string error;
-            auto fresh = OpenTrackSpeaker(std::string(), error);
-            if (!fresh) continue;           // the one playing stays
-            std::unique_ptr<UltraRtcInternal::SpeakerPlayback> old;
-            {
-                std::lock_guard<std::mutex> lock(audio->receiveMutex);
-                if (audio->speaker && audio->speakerFollows) {
-                    old = std::move(audio->speaker);
-                    audio->speaker = std::move(fresh);
-                }
+            if (old) {
+                old->Stop();
+                old.reset();
+                UltraRtcDeviceMove back;
+                fresh = OpenTrackSpeaker(std::string(), before, back, error);
+                if (fresh) move = UltraRtcDeviceMove::Kept;
             }
-            if (old) old->Stop();
-            if (fresh) fresh->Stop();       // stopped meanwhile: not wanted any more
         }
-    }
-    if (before.camera != devices.camera) {
-        for (const auto& video : videos) {
-            std::lock_guard<std::mutex> lock(video->deviceMutex);
-            if (!video->camera || !video->cameraFollows) continue;
-            video->camera->Stop();
-            video->camera.reset();
-            std::string error;
-            video->camera = OpenTrackCamera(video, std::string(), error);
-            video->cameraFollows = video->camera != nullptr;
+        {
+            std::lock_guard<std::mutex> lock(audio->receiveMutex);
+            if (!audio->speakerFollows) {
+                move = UltraRtcDeviceMove::NotInUse;        // stopped meanwhile: not wanted any more
+            } else if (fresh) {
+                old = std::move(audio->speaker);
+                audio->speaker = std::move(fresh);
+            }
         }
+        if (old) old->Stop();
+        if (fresh) fresh->Stop();
+        Note(moved.speaker, move);
     }
+    for (const auto& video : videos) {
+        std::lock_guard<std::mutex> lock(video->deviceMutex);
+        const bool had = video->camera != nullptr;
+        if (!video->cameraFollows || (had && before.camera == devices.camera && video->camera->Alive())) continue;
+        if (had) video->camera->Stop();
+        video->camera.reset();
+        UltraRtcDeviceMove move;
+        std::string error;
+        video->camera = OpenTrackCamera(video, std::string(), devices, move, error);
+        if (!video->camera && had) {
+            UltraRtcDeviceMove back;
+            video->camera = OpenTrackCamera(video, std::string(), before, back, error);
+            if (video->camera) move = UltraRtcDeviceMove::Kept;
+        }
+        Note(moved.camera, move);
+    }
+    return moved;
 }
 
 UltraRtcDevices UltraRtc_GetPreferredDevices() {
@@ -1383,8 +1447,9 @@ UltraRtcResult UltraRtc_StartCamera(UltraRtcHandle track, const std::string& dev
     std::lock_guard<std::mutex> lock(video->deviceMutex);
     if (video->camera) return UltraRtcResult::Ok();
     std::string error;
-    video->camera = OpenTrackCamera(video, deviceId, error);
-    video->cameraFollows = video->camera && deviceId.empty();
+    UltraRtcDeviceMove move;
+    video->camera = OpenTrackCamera(video, deviceId, PreferredNow(), move, error);
+    video->cameraFollows = deviceId.empty();
     if (!video->camera) return UltraRtcResult::Error(UltraRtcResultCode::Unknown, error);
     return UltraRtcResult::Ok();
 }

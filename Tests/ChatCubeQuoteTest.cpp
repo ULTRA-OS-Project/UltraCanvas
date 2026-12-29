@@ -380,6 +380,13 @@ static void ChatList() {
     TEST("the words filter too", Ids(model.Conversations()) == std::vector<std::string>({"e"}));
     TEST("a change to one the words keep out: no row", model.Upsert(Chat("b", 1000)) == -1);
     TEST("one they let through: its row", model.Upsert(Chat("e", 1001)) == 0);
+    UltraIMConversation accent = Chat("u", 1002);
+    accent.title = "Übersetzer";
+    model.Upsert(accent);
+    for (const char* typed : {"über", "ÜBER", "uber"}) {
+        model.SetTextFilter(typed);
+        TEST("found in capitals or not, with the accent or without", Ids(model.Conversations()) == std::vector<std::string>({"u"}));
+    }
     model.SetTextFilter("");
 
     // Many changes, one at a time: the order is the one a sort of every chat gives.

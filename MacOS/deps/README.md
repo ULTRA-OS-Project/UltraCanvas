@@ -39,7 +39,7 @@ libassuan and libgpg-error) but no GnuPG, which stays the user's own
 | `triplets/` | `arm64-osx-ultracanvas` and `x64-osx-ultracanvas`: shared libraries, release only, `VCPKG_OSX_DEPLOYMENT_TARGET 14.0` |
 | `ports/libvips` | vcpkg's port with the features it lacks (FITS, MAT, OpenEXR, JPEG 2000, JPEG XL, HEIF / AVIF, RAW, FFTW, highway, dzsave archives, and the built-in GIF/PPM/Radiance/Analyze loaders, which vcpkg's portfile turns off unless named) |
 | `ports/mupdf` | MuPDF, not in vcpkg: a shared libmupdf against vcpkg's freetype, harfbuzz and friends, as Homebrew built it, with its lcms2mt fork's `cms*` symbols kept out of the library's exports. Without libcrypto (PDF signatures, which the apps do not use), and with pkg-config confined to vcpkg's prefix, so it never links a library of the build machine's Homebrew |
-| `ports/zbar` | zbar, not in vcpkg: the library only |
+| `ports/zbar` | zbar, not in vcpkg: the library only. The Android and iOS sysroots build it from here as well |
 | `ports/pango` | vcpkg's port with Objective-C named among the build's languages on macOS: pango's CoreText backend needs the compiler, and in a cross build (the x86_64 libraries on Apple silicon) meson takes it only from what the port names |
 | `ports/librevenge` | librevenge, not in vcpkg: needed by the vendored libcdr (CorelDRAW plug-in) |
 
@@ -104,6 +104,8 @@ which fetches them from GitHub - the same file byte for byte, or it is not
 used, since the port's SHA512 decides - and the GNU archives from other GNU
 mirrors when their own servers fail. vcpkg asks the original address for what
 is still missing.
+The iOS build (`ios-build.yml`) reads the same copy: its libraries come from
+the same vcpkg commit.
 Fetching vcpkg itself (the pinned commit, then the tool its bootstrap
 downloads) is tried up to four times, 15, 30 and 60 seconds apart
 (`UC_NET_ATTEMPTS`, `UC_NET_RETRY_DELAY`), so one moment of a runner's DNS

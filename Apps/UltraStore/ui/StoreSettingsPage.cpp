@@ -2,6 +2,7 @@
 // The Settings page: the channel, the texts' language, the servers, the keys
 // the user trusts beside the compiled-in ones, and what the store knows
 // about this machine, its folder and the catalog it has.
+// Version: 0.4.4 - no account service to name: Sign in is the UltraAccount's
 // Version: 0.4.3 - the account section says that Sign in is the UltraAccount's unless a service is named
 // Version: 0.4.2 - the fields' sizes in the design's unit (StoreTheme.h 0.5.0, Px)
 // Version: 0.4.1 - a dark look: the list fields (servers, keys) take the look in force and follow a change
@@ -116,7 +117,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::BuildSettingsPage() {
     countryInput_->SetPlaceholder(BuyerCountryNow(""));   // what an empty field gives today
     catalog->AddChild(FieldRow("usS.countryRow", Tr("Country"), countryInput_));
     catalog->AddChild(Theme::Caption("usS.countryHint",
-        Tr("Two letters (DE, FR, AT); empty uses your account's country, else the system's. A price includes the VAT of this country, and the invoice names it.")));
+        Tr("Two letters (DE, FR, AT); empty uses the system's country. A price includes the VAT of this country, and the invoice names it.")));
 
     catalog->AddChild(Theme::Text("usS.serversLabel", Tr("Servers"), 12.0f));
     serversArea_ = ListArea("usS.servers", 72.0f);
@@ -152,18 +153,6 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::BuildSettingsPage() {
     buttons->AddChild(proxy);
     catalog->AddChild(buttons);
     scroll->AddChild(catalog);
-
-    // ----- the account -----
-    auto account = Theme::Surface("usS.account", Theme::kGap);
-    account->AddChild(Theme::Text("usS.account.title", Tr("Account"), 14.0f, FontWeight::Bold));
-    accountUrlInput_ = Theme::Pin(CreateTextInput("usS.accountUrl", 0, 0, Theme::Px(360), Theme::Px(Theme::kControlHeight)));
-    accountUrlInput_->SetPlaceholder(Tr("the catalog's account service"));
-    account->AddChild(FieldRow("usS.accountUrlRow", Tr("Account service"), accountUrlInput_));
-    account->AddChild(Theme::Caption("usS.accountUltra",
-        Tr("Sign in uses your UltraAccount, the ULTRA OS account, unless an account service is named here or by the catalog.")));
-    account->AddChild(Theme::Caption("usS.accountHint",
-        Tr("Empty uses the account service the catalog names (account_url). A service of your own is for a test store; the session kept in the store folder belongs to the service it came from.")));
-    scroll->AddChild(account);
 
     // ----- display: the store's own look, whatever the desktop shows -----
     auto display = Theme::Surface("usS.display", Theme::kGap);
@@ -208,7 +197,6 @@ void StoreWindow::LoadSettingsIntoPage() {
     channelDropdown_->SetSelectedIndex(settings_.channel == "beta" ? 1 : 0, false);
     languageInput_->SetText(settings_.language);
     if (countryInput_) countryInput_->SetText(settings_.country);
-    if (accountUrlInput_) accountUrlInput_->SetText(settings_.accountUrl);
     serversArea_->SetText(Joined(settings_.servers), false);
     keysArea_->SetText(Joined(settings_.extraKeys), false);
     refreshOnStartBox_->SetChecked(settings_.refreshOnStart);
@@ -238,11 +226,11 @@ void StoreWindow::SaveSettingsFromPage() {
     if (countryInput_) {
         std::string country = countryInput_->GetText();
         country.erase(std::remove_if(country.begin(), country.end(), [](unsigned char c) { return std::isspace(c); }), country.end());
-        if (!country.empty() && BuyerCountry(country, "", "").empty()) {
+        if (!country.empty() && BuyerCountry(country, "").empty()) {
             Alert(Tr("The country is two letters, such as DE or FR, or empty."));
             return;
         }
-        s.country = BuyerCountry(country, "", "");
+        s.country = BuyerCountry(country, "");
     }
     s.servers = Lines(serversArea_->GetText());
     for (const std::string& url : s.servers) {
@@ -259,12 +247,6 @@ void StoreWindow::SaveSettingsFromPage() {
         }
     }
     s.refreshOnStart = refreshOnStartBox_->IsChecked();
-    s.accountUrl = accountUrlInput_ ? accountUrlInput_->GetText() : s.accountUrl;
-    while (!s.accountUrl.empty() && s.accountUrl.back() == '/') s.accountUrl.pop_back();
-    if (!s.accountUrl.empty() && s.accountUrl.rfind("https://", 0) != 0 && s.accountUrl.rfind("http://", 0) != 0) {
-        Alert(TrF("The account service is a URL starting with https://, not \"{0}\".", s.accountUrl));
-        return;
-    }
     settings_ = s;
     if (!settings_.Save()) {
         Alert(TrF("The settings could not be written to {0}", UltraCanvasAppSettings("UltraStore").File()));

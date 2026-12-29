@@ -27,6 +27,7 @@
 // view tab (kViewGroupTab) and in no panel (ToolPanel::ViewGroup): it stays
 // at the right end of the one top toolbar in both layouts.
 //
+// Version: 0.4.1 - a spreadsheet has the Picture panel too
 // Version: 0.4.0 - ToolKind::TableSize: a button that opens the grid a new table's size is picked on
 //                  (UltraCanvasTableSizePicker), on the bars and in the panels alike; ToolWriter::TableSize
 // Version: 0.3.1 - ToolContext::ChartSelected: a document's chart too
@@ -78,7 +79,7 @@ enum class ToolKind {
 enum class ToolPanel {
     // documents
     Clipboard, Style, Font, Paragraph, Lists, Insert, Page, Review, Table, Picture, Chart,
-    // spreadsheets (and Clipboard, Insert, Page, Chart)
+    // spreadsheets (and Clipboard, Insert, Page, Chart, Picture)
     Cell, Alignment, Number, Data, Pivot,
     // presentations (and Clipboard, Insert, Picture, Table, Chart)
     Slide, Text, Arrange, Shape, Transitions, Show,
@@ -91,7 +92,7 @@ enum class ToolPanel {
 enum class ToolContext {
     AlwaysShown,       // not "Always": X11 defines that
     InTable,           // a document's caret in a table
-    PictureSelected,   // a picture selected (a document's, a slide's)
+    PictureSelected,   // a picture selected (a document's, a sheet's, a slide's)
     ChartSelected,     // a chart selected (a document's, a sheet's, a slide's)
     ShapeSelected,     // one or more shapes of a slide selected
     TextSelected,      // a slide's text being edited, or a shape with text selected

@@ -672,6 +672,11 @@ Windows the process sets its preferred app mode (Windows 10 1903 and later);
 on macOS each panel is given the appearance. It is done before every dialog,
 so a look changed while the program runs is followed.
 
+On iOS the platform's Open dialog asks first where a picture is, when the
+filters name JPEG: *Photo library* or *Files*. A phone's photos are in the
+first, and its picker needs no permission; the application gets copies of the
+chosen ones, HEIC photos as JPEG.
+
 In a browser (an Emscripten build) the loader's Open and Save are the
 browser's whichever is chosen, since neither dialog can reach the visitor's
 disk: Open is the browser's file picker and answers a copy of the picked

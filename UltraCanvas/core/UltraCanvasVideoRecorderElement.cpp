@@ -1,7 +1,10 @@
 // core/UltraCanvasVideoRecorderElement.cpp
 // Composite UI control wrapping UltraCanvasVideoRecorder: camera preview + REC controls
+// Version: 0.3.0 - two fingers on the preview zoom the camera (HandlePinch)
+// Version: 0.2.0 - the preview can fill the element (previewFit) with rounded corners; "Starting camera…"
+//                  and "Camera off" in the person's language, centred; no bar with nothing in it
 // Version: 0.1.5
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-28
 // V0.1.5: the camera list opens anchored to the camera selector: above it when there
 //   is no room below (a recorder at the foot of a window), never over it.
 // V0.1.4: CloseCamera() now clears the last preview frame so the surface shows
@@ -21,6 +24,7 @@
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasUtils.h"        // GetFileExtension
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -260,10 +264,17 @@ void UltraCanvasVideoRecorderElement::UploadPreviewFrame() {
     haveFrame = true;
 }
 
-Rect2Di UltraCanvasVideoRecorderElement::FitContain(const Rect2Di& dst, int srcW, int srcH) {
-    if (srcW <= 0 || srcH <= 0) return dst;
-    double s = std::min(static_cast<double>(dst.width) / srcW,
-                        static_cast<double>(dst.height) / srcH);
+Rect2Di UltraCanvasVideoRecorderElement::FitPreview(const Rect2Di& dst, int srcW, int srcH, ImageFitMode fit) {
+    if (srcW <= 0 || srcH <= 0 || fit == ImageFitMode::Fill) return dst;
+    const double sx = static_cast<double>(dst.width) / srcW;
+    const double sy = static_cast<double>(dst.height) / srcH;
+    double s = 1.0;
+    switch (fit) {
+        case ImageFitMode::Cover:     s = std::max(sx, sy); break;
+        case ImageFitMode::NoScale:   break;
+        case ImageFitMode::ScaleDown: s = std::min({sx, sy, 1.0}); break;
+        default:                      s = std::min(sx, sy); break;
+    }
     int w = static_cast<int>(srcW * s), h = static_cast<int>(srcH * s);
     return Rect2Di(dst.x + (dst.width - w) / 2, dst.y + (dst.height - h) / 2, w, h);
 }
@@ -272,7 +283,7 @@ void UltraCanvasVideoRecorderElement::Relayout() {
     Rect2Df b = GetLocalBounds();
     videoRect = Rect2Di((int)b.x, (int)b.y, (int)b.width, (int)b.height);
 
-    int barH = style.controlBarHeight;
+    int barH = style.HasControlBar() ? style.controlBarHeight : 0;
     controlBarRect = Rect2Di(videoRect.x, videoRect.y + videoRect.height - barH,
                              videoRect.width, barH);
     int cy = controlBarRect.y + barH / 2;
@@ -315,22 +326,35 @@ std::string UltraCanvasVideoRecorderElement::FormatTime(double seconds) {
 void UltraCanvasVideoRecorderElement::Render(IRenderContext* ctx, const Rect2Df& /*dirtyRect*/) {
     if (!ctx) return;
     Relayout();
+    ctx->PushState();
+    if (style.cornerRadius > 0.0f) {
+        ctx->ClipRoundedRectangle(Rect2Dd(videoRect.x, videoRect.y, videoRect.width, videoRect.height),
+                                  style.cornerRadius, style.cornerRadius, style.cornerRadius, style.cornerRadius);
+    }
     DrawVideoSurface(ctx);
-    DrawControlBar(ctx);
+    if (style.HasControlBar()) DrawControlBar(ctx);
+    ctx->PopState();
 }
 
 void UltraCanvasVideoRecorderElement::DrawVideoSurface(IRenderContext* ctx) {
     ctx->DrawFilledRectangle(Rect2Dd(videoRect.x, videoRect.y, videoRect.width, videoRect.height),
                              style.backgroundColor, 0.0f, Color(0, 0, 0, 0), 0);
     if (haveFrame && framePixmap && framePixmap->IsValid()) {
-        Rect2Di fit = FitContain(videoRect, frameW, frameH);
+        Rect2Di fit = FitPreview(videoRect, frameW, frameH, style.previewFit);
+        ctx->PushState();
+        ctx->ClipRect(Rect2Dd(videoRect.x, videoRect.y, videoRect.width, videoRect.height));
         ctx->DrawPixmap(*framePixmap, Rect2Dd(fit.x, fit.y, fit.width, fit.height), ImageFitMode::Fill);
+        ctx->PopState();
     } else {
-        std::string msg = recorder->IsOpen() ? "Starting camera..." : "Camera off";
+        const std::string msg = recorder->IsOpen() ? Tr("Starting camera…") : Tr("Camera off");
         ctx->SetFontSize(14);
         ctx->SetTextPaint(Color(160, 160, 160));
-        ctx->DrawText(msg, Point2Dd(videoRect.x + videoRect.width / 2 - 50,
-                                    videoRect.y + videoRect.height / 2));
+        ctx->SetTextAlignment(TextAlignment::Center);
+        ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
+        ctx->DrawTextInRect(msg, Rect2Dd(videoRect.x, videoRect.y, videoRect.width,
+                                         std::max(0, videoRect.height - controlBarRect.height)));
+        ctx->SetTextAlignment(TextAlignment::Left);
+        ctx->SetTextVerticalAlignment(VerticalAlignment::Top);
     }
 
     // REC indicator (top-left) while recording
@@ -420,6 +444,27 @@ void UltraCanvasVideoRecorderElement::OpenCameraPicker() {
     cameraPopupMenu = menu;
 }
 
+bool UltraCanvasVideoRecorderElement::HandlePinch(const UCEvent& event) {
+    const double most = std::min(recorder->GetMaxZoom(), style.pinchZoomLimit);
+    if (most <= 1.0 || event.scale <= 0.0f) return false;
+    if (!pinching) {
+        // The fingers may have begun elsewhere and moved over the preview:
+        // the pinch counts from here.
+        pinching = true;
+        pinchBaseScale = event.scale;
+        pinchBaseZoom = recorder->GetZoom();
+        return true;
+    }
+    const double before = recorder->GetZoom();
+    const double wanted = std::clamp(pinchBaseZoom * event.scale / pinchBaseScale, 1.0, most);
+    // Each step is a message to the camera: none for what nobody can see, but
+    // always the two ends, where the fingers may stop just short
+    const bool atEnd = wanted == 1.0 || wanted == most;
+    if (wanted == before || (!atEnd && std::abs(wanted - before) < 0.01 * before)) return true;
+    if (recorder->SetZoom(wanted) && onZoomChanged) onZoomChanged(recorder->GetZoom());
+    return true;
+}
+
 bool UltraCanvasVideoRecorderElement::OnEvent(const UCEvent& event) {
     if (!IsVisible() || IsDisabled()) return false;
     Point2Di p = event.pointer;
@@ -439,6 +484,14 @@ bool UltraCanvasVideoRecorderElement::OnEvent(const UCEvent& event) {
             }
             return false;
         }
+        case UCEventType::TouchStart:
+        case UCEventType::TouchEnd:
+            // A finger landing or leaving starts the application's
+            // measurement again at 1.0: what follows is a new pinch.
+            pinching = false;
+            return false;
+        case UCEventType::PinchZoom:
+            return HandlePinch(event);
         default:
             return false;
     }

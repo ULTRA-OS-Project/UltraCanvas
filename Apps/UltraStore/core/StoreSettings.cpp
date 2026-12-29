@@ -1,4 +1,5 @@
 // Apps/UltraStore/core/StoreSettings.cpp
+// Version: 0.7.1 - no account.url
 // Version: 0.3.0 - the open order
 // Version: 0.6.0 - the affiliate links followed
 // Version: 0.2.0 - the code in force
@@ -82,7 +83,6 @@ StoreSettings StoreSettings::From(const UltraCanvas::UltraCanvasAppSettings& fil
     s.country = file.GetString("purchase.country", s.country);
     s.servers = file.GetList("catalog.servers");
     s.extraKeys = file.GetList("catalog.trustedKeys");
-    s.accountUrl = file.GetString("account.url", s.accountUrl);
     s.refreshOnStart = file.GetBool("catalog.refreshOnStart", s.refreshOnStart);
     s.windowWidth = file.GetInt("window.width", s.windowWidth);
     s.windowHeight = file.GetInt("window.height", s.windowHeight);
@@ -145,7 +145,6 @@ void StoreSettings::WriteTo(UltraCanvas::UltraCanvasAppSettings& file) const {
     file.Set("purchase.country", country);
     file.Set("catalog.servers", servers);
     file.Set("catalog.trustedKeys", extraKeys);
-    file.Set("account.url", accountUrl);
     file.Set("catalog.refreshOnStart", refreshOnStart);
     file.Set("window.width", windowWidth);
     file.Set("window.height", windowHeight);

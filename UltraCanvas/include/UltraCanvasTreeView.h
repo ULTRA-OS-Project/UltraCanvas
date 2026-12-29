@@ -292,7 +292,8 @@ public:
         return nullptr;
     }
 
-    // Sort direct children alphabetically (case-insensitive) by data.text.
+    // Sort direct children by data.text as a person reads it, in the interface's
+    // language (UltraLocalisation::CompareText).
     // recursive=true also sorts every descendant level. ascending=false reverses.
     void SortChildNodes(bool recursive = false, bool ascending = true);
 

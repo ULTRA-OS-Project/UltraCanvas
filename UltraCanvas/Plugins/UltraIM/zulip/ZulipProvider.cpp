@@ -1,5 +1,6 @@
 // Plugins/UltraIM/zulip/ZulipProvider.cpp
 // Zulip - the streams and direct messages of a Zulip organization as UltraIM conversations
+// Version: 0.2.4 - the contacts: names are in the order of the interface's language, accents with their letter
 // Version: 0.2.3 - the words with a file as they are when it is up (UltraIM_WordsToSend); an edit the server
 //                  refused is told (MessageEditFailed)
 // Version: 0.2.2 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
@@ -18,6 +19,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCrypt/UltraCryptCore.h"
 #include "UltraIM/UltraIMCore.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetMime.h"
@@ -1644,7 +1646,7 @@ void ZulipProvider::FetchContacts(UltraIMContactsCallback onResult) {
             }
         }
         std::sort(out.begin(), out.end(), [](const UltraIMContact& a, const UltraIMContact& b) {
-            return UltraIM_FoldCase(a.displayName) < UltraIM_FoldCase(b.displayName);
+            return UltraCanvas::UltraLocalisation::CompareText(a.displayName, b.displayName) < 0;
         });
         if (onResult) onResult(UltraIMResult::Ok(), out);
     });

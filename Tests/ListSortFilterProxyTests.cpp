@@ -221,6 +221,15 @@ static void TestSortKinds() {
              "CompareText ignores case when asked to");
     CheckInt(UltraCanvasListSortFilterProxy::CompareText("ABC", "abd", true) < 0, 1,
              "and still orders sensibly when it does not");
+
+    // A name with an accent is with its letter, not after Z.
+    auto names = std::make_shared<UltraCanvasMultiColumnListModel>();
+    names->SetColumns({ ListColumnDef("Name", 100) });
+    for (const char* name : { "Zoom", "Übersetzer", "Uhr", "Élan", "Editor" })
+        names->AddItem(MultiColumnListItem{{ name }});
+    UltraCanvasListSortFilterProxy byName(names);
+    byName.SortByColumn(0, ListSortOrder::Ascending);
+    CheckOrder(byName, { "Editor", "Élan", "Übersetzer", "Uhr", "Zoom" }, "accents are with their letter");
 }
 
 // ---- 4. Numbers ------------------------------------------------------------
@@ -320,6 +329,20 @@ static void TestFiltering() {
 
     proxy.SetFilterText("OLONDA");
     CheckInt(proxy.GetRowCount(), 1, "the text filter ignores case");
+    CheckText(proxy.GetFilterText(), "OLONDA", "and keeps the text as it was typed");
+
+    auto names = std::make_shared<UltraCanvasMultiColumnListModel>();
+    names->SetColumns({ ListColumnDef("Name", 100) });
+    for (const char* name : { "Übersetzer", "Привет", "Zoom" }) names->AddItem(MultiColumnListItem{{ name }});
+    UltraCanvasListSortFilterProxy accents(names);
+    accents.SetFilterText("über");
+    CheckInt(accents.GetRowCount(), 1, "with an accent too");
+    accents.SetFilterText("ÜBER");
+    CheckInt(accents.GetRowCount(), 1, "typed either way");
+    accents.SetFilterText("привет");
+    CheckInt(accents.GetRowCount(), 1, "in another script");
+    accents.SetFilterText("uber");
+    CheckInt(accents.GetRowCount(), 1, "and without the accent");
 
     proxy.SetFilterText("R-2026070");
     CheckInt(proxy.GetRowCount(), 4, "a substring that every row carries keeps all of them");

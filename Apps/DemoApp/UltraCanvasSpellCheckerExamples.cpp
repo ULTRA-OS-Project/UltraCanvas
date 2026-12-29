@@ -4,8 +4,9 @@
 // seen being corrected, and a text area and a formatted text to try it in. All
 // three are the framework's own elements with SetSpellCheckEnabled(true); the
 // checking and the correcting is UltraCanvasSpellChecker's.
+// Version: 1.1.0 - examples of how it chooses between two similar words: "fliter", "wierd"
 // Version: 1.0.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasDemo.h"
@@ -31,12 +32,13 @@ namespace UltraCanvas {
 namespace {
 
     constexpr unsigned int kKeyPressMilliseconds = 110;   // a person's typing speed, so every key is seen
-    constexpr size_t kExampleCount = 5;
-    constexpr size_t kReplacementExample = 4;             // the last one is the replacement list's
+    constexpr size_t kExampleCount = 7;
+    constexpr size_t kReplacementExample = 6;             // the last one is the replacement list's
 
     struct Mistake {
         const char* typed;
         const char* meant;
+        const char* similar = "";   // the word it could have become as well, named beside it
     };
 
     // What the page shows in a language. Not for Tr: the mistakes belong to the
@@ -51,25 +53,29 @@ namespace {
     const std::array<SpellingSamples, 4>& AllSamples() {
         static const std::array<SpellingSamples, 4> samples = {{
             { "en",
-              {{ { "teh", "the" }, { "mor eintelligent", "more intelligent" }, { "t he", "the" },
+              {{ { "teh", "the" }, { "fliter", "filter", "flitter" }, { "wierd", "weird", "wired" },
+                 { "mor eintelligent", "more intelligent" }, { "t he", "the" },
                  { "ofthe", "of the" }, { "asap", "as soon as possible" } }},
               "Every element that holds text can chekc its spelling. Right-click a marked word, or press F7, "
               "and pick what was meant. The space in \"mor eintelligent\" is found as well.",
               "**Formatted text** is checked the same way, wherever a word is *importent* or not." },
             { "de",
-              {{ { "udn", "und" }, { "di eneue", "die neue" }, { "u nd", "und" },
+              {{ { "udn", "und" }, { "Schritf", "Schrift", "Schritt" }, { "sciher", "sicher", "schier" },
+                 { "di eneue", "die neue" }, { "u nd", "und" },
                  { "mitdem", "mit dem" }, { "mfg", "Mit freundlichen Grüßen" } }},
               "Jedes Element mit Text kann seine Rechtschreibung prüfne. Ein Rechtsklick auf ein markiertes "
               "Wort oder F7 zeigt, was gemeint war. Auch das Leerzeichen in „di eneue“ wird gefunden.",
               "**Formatierter Text** wird genauso geprüft, ob ein Wort nun *wichitg* ist oder nicht." },
             { "fr",
-              {{ { "dnas", "dans" }, { "bie nsûr", "bien sûr" }, { "da ns", "dans" },
+              {{ { "dnas", "dans" }, { "contart", "contrat", "contact" }, { "piont", "point", "pinot" },
+                 { "bie nsûr", "bien sûr" }, { "da ns", "dans" },
                  { "avecle", "avec le" }, { "cad", "c'est-à-dire" } }},
               "Chaque élément de texte peut vérifier son orthographe. Un clic droit sur un mot soulinné, ou F7, "
               "montre ce qui était voulu. L'espace de « plu simportant » est trouvé aussi.",
               "**Le texte mis en forme** est vérifié de la même façon, qu'un mot soit *improtant* ou non." },
             { "es",
-              {{ { "qeu", "que" }, { "má simportante", "más importante" }, { "pa ra", "para" },
+              {{ { "qeu", "que" }, { "camnio", "camino", "cambio" }, { "meido", "medio", "miedo" },
+                 { "má simportante", "más importante" }, { "pa ra", "para" },
                  { "conel", "con el" }, { "pq", "porque" } }},
               "Cada elemento con texto puede revisar su ortografía. Un clic derecho en una palabra subryada, o F7, "
               "muestra lo que se quería escribir. También se encuentra el espacio de «má simportante».",
@@ -86,9 +92,10 @@ namespace {
         return nullptr;
     }
 
-    std::array<std::string, kExampleCount> MistakeNames() {
-        return { Tr("Letters swapped"), Tr("Space too early"), Tr("Space inside a word"),
-                 Tr("Space missing"), Tr("Your own replacement list") };
+    std::array<std::string, kExampleCount> MistakeNames(const SpellingSamples& samples) {
+        return { Tr("Letters swapped"), TrF("The same letters, so not \"{0}\"", samples.mistakes[1].similar),
+                 TrF("More common than \"{0}\"", samples.mistakes[2].similar), Tr("Space too early"),
+                 Tr("Space inside a word"), Tr("Space missing"), Tr("Your own replacement list") };
     }
 
     std::vector<SpellLanguageInfo> Dictionaries() {
@@ -189,6 +196,7 @@ namespace {
         std::weak_ptr<UltraCanvasRichTextEdit> formatted;
         std::array<std::weak_ptr<UltraCanvasButton>, kExampleCount> examples;
         std::array<std::weak_ptr<UltraCanvasLabel>, kExampleCount> meant;
+        std::array<std::weak_ptr<UltraCanvasLabel>, kExampleCount> names;
         std::weak_ptr<UltraCanvasContainer> exampleRows;
         std::weak_ptr<UltraCanvasLabel> noExamples;
 
@@ -198,9 +206,12 @@ namespace {
             if (const auto e = formatted.lock()) e->SetMarkdown(samples ? samples->markdown : "");
             if (const auto e = exampleRows.lock()) e->SetVisible(samples != nullptr);
             if (const auto e = noExamples.lock()) e->SetVisible(samples == nullptr);
-            for (size_t i = 0; samples && i < kExampleCount; ++i) {
+            if (!samples) return;
+            const auto mistakeNames = MistakeNames(*samples);
+            for (size_t i = 0; i < kExampleCount; ++i) {
                 if (const auto e = examples[i].lock()) e->SetText(samples->mistakes[i].typed);
                 if (const auto e = meant[i].lock()) e->SetText(std::string("→  ") + samples->mistakes[i].meant);
+                if (const auto e = names[i].lock()) e->SetText(mistakeNames[i]);
             }
         }
         void CheckSpelling(bool check) const {
@@ -268,7 +279,6 @@ namespace {
 
         auto typing = std::make_shared<SelfTyping>();
         auto rows = DemoKit::CreateColumn("SpellCheckerExampleRows");
-        const auto names = MistakeNames();
         for (size_t i = 0; i < kExampleCount; ++i) {
             const std::string id = "SpellCheckerExample" + std::to_string(i);
             auto row = DemoKit::AddRow(rows, id + "Row", 12.0f);
@@ -278,7 +288,7 @@ namespace {
             DemoKit::Add(row, example);
             auto meant = DemoKit::AddText(row, id + "Meant", "");
             DemoKit::SetMinWidth(meant, 190);
-            DemoKit::AddCaption(row, id + "Name", names[i]);
+            views->names[i] = DemoKit::AddCaption(row, id + "Name", "");
             example->SetOnClick([typing, views, i]() {
                 UltraCanvasSpellChecker& checker = UltraCanvasSpellChecker::Instance();
                 const SpellingSamples* samples = SamplesFor(checker.GetLanguage());

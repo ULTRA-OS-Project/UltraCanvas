@@ -1,6 +1,7 @@
 // Apps/UltraOffice/UltraOfficeTools.cpp
 // The tool table's panels and the toolbars built from it.
 //
+// Version: 0.4.0 - a spreadsheet's panels have Picture (a picture selected), after Chart
 // Version: 0.3.0 - ToolWriter::TableSize; a TableSize tool on a bar is a button opening the size grid
 // Version: 0.2.0 - ToolWriter::Custom; ToolBars tells the table's onSynced when it has read the getters
 // Version: 0.1.0 - ToolBars (the command tabs' bars and the view group's), ToolsByPanel, the panels' order
@@ -196,7 +197,8 @@ std::vector<ToolPanel> DefaultPanelOrder(OfficeKind kind) {
     using P = ToolPanel;
     switch (kind) {
         case OfficeKind::Spreadsheet:
-            return {P::Clipboard, P::Cell, P::Alignment, P::Number, P::Data, P::Insert, P::Page, P::Chart, P::Pivot};
+            return {P::Clipboard, P::Cell, P::Alignment, P::Number, P::Data, P::Insert, P::Page, P::Chart, P::Picture,
+                    P::Pivot};
         case OfficeKind::Presentation:
             return {P::Clipboard, P::Slide, P::Insert, P::Text, P::Arrange, P::Shape, P::Picture, P::Table, P::Chart,
                     P::Transitions, P::Show};

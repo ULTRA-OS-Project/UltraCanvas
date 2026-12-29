@@ -3,26 +3,32 @@
 // which the person chose, and trying them before a call.
 //
 //   for (const DeviceEntry& d : ListMicrophones()) ...       // the dropdown
-//   ApplyCallDevices(settings.devices);                       // the calls use them from now on
+//   auto moved = ApplyCallDevices(settings.devices);          // the calls use them from now on
+//   std::string note = DeviceMoveNote(moved);                 // what a call going on made of it, "" when all is well
 //
 //   MicrophoneTest test(onUI);                                // the echo test
 //   test.onProgress = [](const MicrophoneTest::Progress& p) { ... };
-//   test.Start(microphoneId, speakerId);     // records five seconds, then plays them back
+//   test.Start(devices.microphone, devices.speaker);          // records five seconds, then plays them back
 //
 //   CameraPreview preview;                                    // the camera's picture
-//   preview.Start(cameraId, [tile](const uint8_t* rgba, int w, int h) { tile->PushFrame(rgba, w, h); }, error);
+//   preview.Start(devices.camera, [tile](const uint8_t* rgba, int w, int h) { tile->PushFrame(rgba, w, h); }, error);
 //
 // A choice is kept as the device's id and its name. The id is what the
 // system's sound API calls the device, the same after a restart; where the
 // system gives the device another id (ALSA numbers its cards as they come),
-// the name finds it again (ResolveDevice). A device that is not there at all
+// the name finds it again: in the lists (FindDevice), for the tests here
+// (ResolveDevice), and for a call (UltraRTC, given both). A device that is not there at all
 // - unplugged - leaves the choice as it is and the system's default in use:
 // plugged in again, it is the chosen one again.
 //
+// Version: 0.2.0 - ResolveDevice; the calls get the devices' names with their ids, the tests a DeviceChoice;
+//                  ApplyCallDevices answers what became of a call's devices, DeviceMoveNote says it
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
+
+#include "UltraRTC/UltraRTCTypes.h"
 
 #include <atomic>
 #include <cstdint>
@@ -77,9 +83,18 @@ std::vector<DeviceEntry> ListCameras();
 // name (the id changed), else -1 - the default, or a device not there now.
 int FindDevice(const DeviceChoice& choice, const std::vector<DeviceEntry>& list);
 
+// The id to open for a choice: the one its device has in `list`, the kept
+// one when it is not there (it will not open), "" for the default.
+std::string ResolveDevice(const DeviceChoice& choice, const std::vector<DeviceEntry>& list);
+
 // Hands the microphone, speaker and camera to the calls
-// (UltraRtc_SetPreferredDevices): used by the next call, and by one going on.
-void ApplyCallDevices(const CallDevices& devices);
+// (UltraRtc_SetPreferredDevices): used by the next call, and by one going
+// on - the answer says what became of its devices.
+UltraRtcDevicesMoved ApplyCallDevices(const CallDevices& devices);
+
+// What the person is told of it: which device would not open, and what the
+// call uses instead. "" when nothing went wrong.
+std::string DeviceMoveNote(const UltraRtcDevicesMoved& moved);
 
 // The echo test: what the microphone hears for a few seconds, then played
 // back on the speaker - through the same framework classes a call uses, so
@@ -112,7 +127,7 @@ public:
     MicrophoneTest& operator=(const MicrophoneTest&) = delete;
 
     // Starts over when one is running.
-    void Start(const std::string& microphoneId, const std::string& speakerId);
+    void Start(const DeviceChoice& microphone, const DeviceChoice& speaker);
     // Ends it; onProgress gets Idle.
     void Stop();
     bool IsRunning() const { return running_.load(); }
@@ -121,7 +136,7 @@ public:
     std::function<void(const Progress&)> onProgress;
 
 private:
-    void Run(std::string microphoneId, std::string speakerId, std::shared_ptr<std::atomic<bool>> cancel);
+    void Run(DeviceChoice microphone, DeviceChoice speaker, std::shared_ptr<std::atomic<bool>> cancel);
     void Report(const Progress& progress, const std::shared_ptr<std::atomic<bool>>& cancel);
 
     std::function<void(std::function<void()>)> onUI_;
@@ -144,7 +159,7 @@ public:
 
     // False and `error` when the camera will not open (in use by a call, not
     // allowed, none there).
-    bool Start(const std::string& cameraId, FrameCallback onFrame, std::string& error);
+    bool Start(const DeviceChoice& camera, FrameCallback onFrame, std::string& error);
     void Stop();
     bool IsRunning() const { return running_; }
 

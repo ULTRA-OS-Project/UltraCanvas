@@ -167,12 +167,19 @@ engines linked into the binary are reported. RTF is **not** supported.
 | FLAC | `.flac` | ✅ | ✅ * |
 | Ogg Vorbis | `.ogg`, `.oga` | ✅ * | ✅ * |
 | Opus | `.opus` | ✅ * | ✅ * |
+| AIFF | `.aiff`, `.aif`, `.aifc` | ✅ | — |
+| AAC, Apple Lossless | `.m4a`, `.m4b`, `.aac` | ✅ ** | — |
+| Windows Media Audio | `.wma` | ✅ ** (Windows, Linux) | — |
+| Matroska audio | `.mka` | ✅ ** (Windows, Linux, Android) | — |
 
-The bundled miniaudio backend decodes WAV/MP3/FLAC and encodes WAV. The
+The bundled miniaudio backend decodes WAV/MP3/FLAC/AIFF and encodes WAV. The
 cells marked * come from the optional system codec libraries detected at
 configure time: libFLAC (FLAC save), LAME (MP3 save), libvorbis (OGG
-load + save), opusfile + libopusenc (Opus load + save). AAC/M4A and WMA are
-**not** supported — no codec for them is wired into the backend.
+load + save), opusfile + libopusenc (Opus load + save). The cells marked **
+are the operating system's own decoder - Media Foundation, AudioToolbox,
+MediaCodec (Android), or GStreamer with its `gst-libav` plugins, which the
+UltraCanvas package for Linux brings - and are in the inventory only where that
+decoder is on the computer.
 
 ### Video — platform backend §
 
