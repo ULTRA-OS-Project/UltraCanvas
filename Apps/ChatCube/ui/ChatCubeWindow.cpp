@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.78 - the + menu and a message's menu take the registered extensions' entries (ChatCubeExtension.h),
+//                  of which ChatCube has none
 // Version: 0.3.77 - an open chat that gets earlier messages (a history copy, what a device missed) keeps the
 //                  reader's place: its newest page is put in the place of what is shown, not opened anew
 //                  (RefreshMessages)
@@ -214,10 +216,11 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
+#include "ChatCubeExtension.h"
 #include "ChatCubeControls.h"
 #include "ChatCubeFit.h"
 #include "ChatCubeGroupWindow.h"
@@ -6576,7 +6579,7 @@ void ChatCubeWindow::ApplyFeatureIcons() {
         }
         return nullptr;
     };
-    bool anyBehindPlus = false;
+    bool anyBehindPlus = !ExtensionFeatureItems().empty();
     for (Feature f : kAllFeatures) {
         auto b = button(f);
         if (!b) continue;
@@ -6620,6 +6623,13 @@ Rect2Di ChatCubeWindow::WindowRectOf(UltraCanvasUIElement& element) const {
                    static_cast<int>(element.GetHeight()));
 }
 
+std::vector<MenuItemData> ChatCubeWindow::ExtensionFeatureItems() {
+    std::vector<MenuItemData> items;
+    for (const auto& extension : UltraCanvasAppExtensions<ChatCubeExtension>::All())
+        extension->ExtendFeatureMenu(*this, activeProvider_, activeConversation_, items);
+    return items;
+}
+
 void ChatCubeWindow::OpenFeatureMenu() {
     if (!window_ || !plus_) return;
     featureMenu_ = std::make_shared<UltraCanvasMenu>("cc-feature-menu", 0, 0, 260, 0);
@@ -6636,6 +6646,10 @@ void ChatCubeWindow::OpenFeatureMenu() {
             }
         });
         item.enabled = FeatureUsable(f);
+        featureMenu_->AddItem(item);
+        ++items;
+    }
+    for (const MenuItemData& item : ExtensionFeatureItems()) {
         featureMenu_->AddItem(item);
         ++items;
     }
@@ -8668,6 +8682,12 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
                                                    [this, message]() { EditPicture(message); }));
         ++entries;
     }
+    std::vector<MenuItemData> added;
+    for (const auto& extension : UltraCanvasAppExtensions<ChatCubeExtension>::All())
+        extension->ExtendMessageMenu(*this, activeProvider_, message, added);
+    if (entries && !added.empty()) messageMenu_->AddItem(MenuItemData::Separator());
+    for (const MenuItemData& item : added) messageMenu_->AddItem(item);
+    entries += static_cast<int>(added.size());
     // Someone else's message, to the network's moderators.
     UltraIMProviderInfo info;
     const bool report = !message.isOwn && sent && message.type != UltraIMMessageType::SystemEvent &&

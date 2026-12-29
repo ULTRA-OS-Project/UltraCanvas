@@ -658,6 +658,15 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`MakeCard`). Core in `core/UltraCanvasSettingsPageKit.cpp`. See
   `Docs/UltraCanvas/UltraCanvasSettingsPageKit.md`.
 
+- **UltraCanvasAppExtension** (`UltraCanvasAppExtension.h`, header only) —
+  features another edition of an application adds from source files the
+  application does not know: `UltraCanvasAppExtensions<Interface>` keeps the
+  ones registered before `main()`, and the application calls them through its
+  own interface (`UltraPaintExtension`, `ArtCreatorExtension`,
+  `UltraOfficeExtension`, `UltraFilerExtension`, `ChatCubeExtension`). The
+  CMake variable `ULTRACANVAS_EXTRA_DIRS` builds such an edition's folder with
+  this repository. See `Docs/UltraCanvas/UltraCanvasAppExtension.md`.
+
 - **UltraCanvasSingleInstance** (`UltraCanvasSingleInstance.h`) — one running
   copy of an application per user, built on UltraCanvasInstanceLock: a second
   start asks the running copy over UltraMessage (`<appId>.show`) to come
