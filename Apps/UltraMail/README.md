@@ -472,7 +472,10 @@ takes it out of the outbox and No leaves it there as it was, to be sent.
 under the body show what is attached). "Attach cloud link…" goes through the
 **UltraCloud** module (`Docs/Modules/UltraCloud/README.md`): pick a cloud
 account (the default is preselected), browse it or upload the file into the
-current folder, and the share link lands in the body. Run with
+current folder, and the share link lands in the body. A link that ends says
+so in front of its address - *plan.pdf (link works until January 3, 2027
+2:05 PM): https://…* - in the sender's language and time; a link to a file on
+Cloudflare R2 without a public address, for one, works for 7 days. Run with
 `ULTRAMAIL_DEMO_CLOUD=1` for a demo account with files and an open composer.
 An upload keeps running when the compose window closes; closing UltraMail's
 last window while one runs asks *An upload is still running — quit anyway?*

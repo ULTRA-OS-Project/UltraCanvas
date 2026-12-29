@@ -632,7 +632,8 @@ request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`,
 Build dispatch names the app in its `apps` input; then they are ON and the
 app's tests run on every row built. An entry can be a group: `admin` is the
 team's back-office tools (UltraStoreAdmin, UltraFeedback Admin, UltraAI
-ServerAdmin, since 2026-12-16; ULTRA OS News Admin, since 2026-12-25), label
+ServerAdmin, since 2026-12-16; ULTRA OS News Admin, since 2026-12-25;
+UltraCloud Admin, since 2026-12-29), label
 `ci:admin`, and is marked
 `"packaged": false` - it never ships: main leaves it off, the gate refuses a
 release dispatch that names it, and `package-win.sh` skips its programs by
@@ -1007,6 +1008,7 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraFeedback/CHANGELOG.md` | UltraFeedback — error reports, feature wishes, proposals and programming inquiries, with a public board |
 | `Docs/UltraFeedbackAdmin/CHANGELOG.md` | UltraFeedback Admin — the team's triage, answers, merges and product list |
 | `Docs/UltraNewsAdmin/CHANGELOG.md` | ULTRA OS News Admin — the team writes, schedules and publishes the posts of ULTRA OS News |
+| `Docs/UltraCloudAdmin/CHANGELOG.md` | UltraCloud Admin — the team sees what ULTRA OS Cloud earns and costs, and keeps its plans and the storage hosters' prices |
 | `Docs/UltraCleaner/CHANGELOG.md` | UltraCleaner |
 | `Docs/UltraClaude/CHANGELOG.md` | UltraClaude — chat with Claude through the Claude Code CLI |
 | `Docs/UltraClipboard/CHANGELOG.md` | UltraClipboard — the clipboard history |

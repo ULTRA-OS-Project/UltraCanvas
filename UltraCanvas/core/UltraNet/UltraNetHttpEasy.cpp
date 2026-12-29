@@ -1,6 +1,7 @@
 // core/UltraNet/UltraNetHttpEasy.cpp
 // Shared libcurl easy-handle plumbing: callbacks, option-setting,
 // finalisation. Used by both the sync and the async HTTP code paths.
+// Version: 0.5.6 - a PUT, POST or PATCH without a body says "Content-Length: 0"
 // Version: 0.5.5 - a proxy's answer to CONNECT is not taken for the server's (onHeaders fired for it)
 // Version: 0.5.4 - Android: libcurl trusts the platform's roots (CAINFO_BLOB);
 //                  ApplyCaTrust shared with the WebSocket; a failed transfer
@@ -19,7 +20,7 @@
 // Version: 0.4.0 - OpenBodyFile / ApplyBodyFile: a request body read from a file as it is sent
 // Version: 0.3.2 - a synchronous transfer ends when its thread's abort check
 //                  says so (UltraNet_SetThreadAbortCheck)
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNetHttpEasy.h"
@@ -314,6 +315,13 @@ namespace {
             case UltraNetTlsVersion::Auto:
             default:                        return CURL_SSLVERSION_DEFAULT;
         }
+    }
+
+    // Whether the method is one that brings content, so that a request without
+    // any has to say so: with "Content-Length: 0" (RFC 9110, 8.6).
+    bool ExpectsBody(UltraNetHttpMethod m) {
+        return m == UltraNetHttpMethod::Post || m == UltraNetHttpMethod::Put ||
+               m == UltraNetHttpMethod::Patch;
     }
 
     curl_slist* BuildSlist(const UltraNetHttpHeaders& headers) {
@@ -695,6 +703,12 @@ curl_slist* ConfigureEasyHandle(CURL* easy,
     }
     if (sink->resumeOffset > 0) {
         headers.Set("Range", "bytes=" + std::to_string(sink->resumeOffset) + "-");
+    }
+    // libcurl writes the length of a body it is given and says nothing where
+    // there is none, which some servers refuse (411 Length Required).
+    if (ExpectsBody(request.method) && request.body.empty() && request.bodyFilePath.empty() &&
+        !headers.Has("Content-Length") && !headers.Has("Transfer-Encoding")) {
+        headers.Set("Content-Length", "0");
     }
     curl_slist* slist = BuildSlist(headers);
     if (slist) curl_easy_setopt(easy, CURLOPT_HTTPHEADER, slist);

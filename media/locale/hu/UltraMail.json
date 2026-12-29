@@ -1197,6 +1197,7 @@
   "Your Primary Password": "Az elsődleges jelszava",
   "Your {0} sign-in for {1} has expired.": "A(z) {1} fiók {0}-bejelentkezése lejárt.",
   "{0} (\"{1}\")": "{0} („{1}”)",
+  "{0} (link works until {1})": "{0} (a hivatkozás eddig működik: {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} added to {1}": "{0} hozzáadva ide: {1}",

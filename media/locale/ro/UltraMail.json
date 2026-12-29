@@ -1216,6 +1216,7 @@
   "Your Primary Password": "Parola dvs. principală",
   "Your {0} sign-in for {1} has expired.": "Conectarea la {0} pentru {1} a expirat.",
   "{0} (\"{1}\")": "{0} („{1}”)",
+  "{0} (link works until {1})": "{0} (linkul funcționează până la {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} added to {1}": "{0} a fost adăugat în {1}",

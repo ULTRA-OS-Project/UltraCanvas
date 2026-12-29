@@ -1,0 +1,34 @@
+{% extends "operator/base.html" %}
+{% block title %}Accounts - Cloud storage - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Cloud storage: the accounts</h1><span class="text-secondary">{{ page.paginator.count }}</span><a class="btn btn-outline-secondary ms-auto" href="{% url 'operator:storage' %}">The amounts and offers</a></div>
+<nav class="nav nav-pills gap-1 mb-3" aria-label="Accounts by their storage">
+  {% for value, label in shown %}<a class="nav-link{% if show == value and not search %} active{% endif %}" href="?show={{ value }}">{{ label }}</a>{% endfor %}
+</nav>
+<div class="card"><div class="card-body">
+  <form method="get" class="d-flex flex-wrap gap-2 mb-3" role="search">
+    <input class="form-control" style="flex: 0 1 24rem" type="search" name="search" value="{{ search }}" placeholder="Part of the email address" aria-label="Find an account by its email address"><button class="btn btn-outline-secondary">Find</button>
+    {% if search %}<a class="btn btn-link" href="?">Everybody</a>{% endif %}
+  </form>
+  <p class="small text-secondary">Who keeps the most is first. A file on its way counts. Searching finds every account, also one that keeps nothing yet.</p>
+  <div class="table-responsive">
+  <table class="table align-middle">
+    <thead><tr><th>Account</th><th class="text-end">Files</th><th class="text-end">Keeps</th><th class="text-end">May keep</th><th>Because</th><th></th></tr></thead>
+    <tbody>
+    {% for account in page %}
+    <tr><td>{{ account.email }}</td><td class="text-end">{{ account.kept }}</td><td class="text-end">{{ account.used|filesizeformat }}</td><td class="text-end">{{ account.limit|filesizeformat }}</td>
+      <td>{% if account.paid > account.base %}pays for it{% elif account.has_own %}an amount of their own{% if account.own_storage.until %} until {{ account.own_storage.until|date:"j M Y" }}{% endif %}{% else %}what everybody has{% endif %}
+        {% if account.own_storage.stopped %}<span class="badge bg-danger-subtle text-danger-emphasis">Stopped</span>{% endif %}{% if account.used > account.limit %}<span class="badge bg-warning-subtle text-warning-emphasis">Over the limit</span>{% endif %}</td>
+      <td class="text-end"><a class="btn btn-outline-secondary btn-sm" href="{% url 'operator:storage_account' account.pk %}">Open</a></td></tr>
+    {% empty %}<tr><td colspan="6" class="text-secondary">No account here.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+    {% if page.has_previous %}<a class="btn btn-outline-secondary btn-sm" href="?show={{ show }}&amp;search={{ search|urlencode }}&amp;page={{ page.previous_page_number }}">Back</a>{% endif %}
+    {% if page.has_other_pages %}<span class="text-secondary">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>{% endif %}
+    {% if page.has_next %}<a class="btn btn-outline-secondary btn-sm" href="?show={{ show }}&amp;search={{ search|urlencode }}&amp;page={{ page.next_page_number }}">Next</a>{% endif %}
+  </div>
+</div></div>
+{% endblock %}
