@@ -28,7 +28,7 @@ if(NOT TARGET UltraMessage)
     add_library(UltraDatabase STATIC ${_um_db_sources})
     target_include_directories(UltraDatabase PUBLIC ${_um_root}/UltraCanvas/include)
     target_include_directories(UltraDatabase PRIVATE ${SQLITE3_INCLUDE_DIRS})
-    target_link_libraries(UltraDatabase PUBLIC Threads::Threads ${SQLITE3_LIBRARIES})
+    target_link_libraries(UltraDatabase PUBLIC Threads::Threads ${SQLITE3_LIBRARIES} ${CMAKE_DL_LIBS})
     target_link_directories(UltraDatabase PUBLIC ${SQLITE3_LIBRARY_DIRS})
 
     add_library(uc-yyjson STATIC ${_um_root}/UltraCanvas/third_party/yyjson/yyjson.c)
