@@ -27,6 +27,11 @@
 //                  it (CanImagePipelineLoad stays false for every font).
 //   LayeredImage — UCRasterDocument's own files: the UCD 2.1 layered image
 //                  (no libvips needed) and the UltraPaint project (libvips).
+// Version: 1.7.2 - the audio formats are listed only for a question about audio: what the system
+//                  decodes is asked for them, which starts its media framework
+// Version: 1.7.1 - a plugin's save-only extension that the detector does not know (.epsf, .web)
+//                  is of the plugin's family, not a Bitmap one: a build without the EPS and XAR
+//                  readers offered them in UltraPaint's Save as image types
 // Version: 1.7.0 - PowerPoint 97-2003 presentations (.ppt, .pps) and templates (.pot), read only
 // Version: 1.6.0 - templates as types of their own: .ott, .dotx and .dotm (read), .ots, .xltx and .xltm
 //                  (read); .potx / .potm and .otp leave the PowerPoint and OpenDocument presentation
@@ -40,7 +45,7 @@
 //                  HEIC without libheif's encoder); ICO and QOI name the
 //                  framework's own plugins
 // Version: 1.1.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSupportedFormats.h"
@@ -390,6 +395,9 @@ namespace {
         }
     }
 
+    // The codec registry asks the system's decoder what it reads for this
+    // list, and that can start GStreamer: seconds, the first time on a
+    // computer. A question about pictures leaves it out (Inventory).
     void AddAudioFormats(std::vector<MediaFormatInfo>& out) {
         AddCodecFormats(out, MediaCodecKind::Audio, MediaFormatCategory::Audio);
     }
@@ -495,12 +503,17 @@ namespace {
                     if (saveExts.count(ext)) existing->canSave = true;
                     return;
                 }
+                // A save-only extension goes by what the detector makes of
+                // it, and one it does not know (EPS's .epsf, Xara's .web,
+                // where no reader listed them first) by the plugin's family:
+                // an unknown type counts as a Bitmap, and the Vector
+                // plugin's .epsf was offered as an image type to save.
+                GraphicsFormatType kind = canLoad ? type : GraphicsFormatDetector::DetectFromExtension(ext);
+                if (kind == GraphicsFormatType::Unknown) kind = type;
                 MediaFormatInfo f;
                 f.extension   = ext;
                 f.description = ext + " (" + name + ")";
-                f.category    = CategoryFromGraphicsType(
-                        canLoad ? type
-                                : GraphicsFormatDetector::DetectFromExtension(ext));
+                f.category    = CategoryFromGraphicsType(kind);
                 f.canLoad     = canLoad;
                 f.canSave     = saveExts.count(ext) > 0;
                 f.provider    = name;
@@ -517,16 +530,7 @@ namespace {
         }
     }
 
-} // anonymous namespace
-
-    bool MediaFormatInfo::MatchesExtension(const std::string& ext) const {
-        const std::string wanted = ToLowerNoDot(ext);
-        if (wanted.empty()) return false;
-        if (wanted == extension) return true;
-        return std::find(aliases.begin(), aliases.end(), wanted) != aliases.end();
-    }
-
-    std::vector<MediaFormatInfo> UltraCanvasSupportedFormats::GetAll() {
+    std::vector<MediaFormatInfo> Inventory(bool withAudio) {
         // Assembling the inventory probes libvips, the media backends and the
         // engine registries. Callers are no longer all on the UI thread - the
         // filer classifies the entries of a folder it scans in the background
@@ -540,7 +544,7 @@ namespace {
         AddVectorFormats(out);
         AddDocumentFormats(out);
         AddSpreadsheetFormats(out);
-        AddAudioFormats(out);
+        if (withAudio) AddAudioFormats(out);
         AddVideoFormats(out);
         AddFontFormats(out);
         AddLayeredImageFormats(out);
@@ -548,9 +552,22 @@ namespace {
         return out;
     }
 
+} // anonymous namespace
+
+    bool MediaFormatInfo::MatchesExtension(const std::string& ext) const {
+        const std::string wanted = ToLowerNoDot(ext);
+        if (wanted.empty()) return false;
+        if (wanted == extension) return true;
+        return std::find(aliases.begin(), aliases.end(), wanted) != aliases.end();
+    }
+
+    std::vector<MediaFormatInfo> UltraCanvasSupportedFormats::GetAll() {
+        return Inventory(true);
+    }
+
     std::vector<MediaFormatInfo> UltraCanvasSupportedFormats::GetByCategory(MediaFormatCategory category) {
         std::vector<MediaFormatInfo> out;
-        for (auto& f : GetAll()) {
+        for (auto& f : Inventory(category == MediaFormatCategory::Audio)) {
             if (f.category == category) out.push_back(std::move(f));
         }
         return out;
@@ -577,7 +594,8 @@ namespace {
     }
 
     std::optional<MediaFormatInfo> UltraCanvasSupportedFormats::FindByExtension(const std::string& extension) {
-        for (auto& f : GetAll()) {
+        const bool sound = IsMediaFileOfKind(MediaCodecKind::Audio, "file." + ToLowerNoDot(extension));
+        for (auto& f : Inventory(sound)) {
             if (f.MatchesExtension(extension)) return f;
         }
         return std::nullopt;

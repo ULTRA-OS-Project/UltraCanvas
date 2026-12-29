@@ -6,12 +6,14 @@
 // One ArtCreator per user: a second start hands its drawings to the running
 // copy, which opens each in a tab of the window used last (UltraCanvasSingleInstance.h);
 // --help and --version print and quit without asking it.
+// Version: 1.4.0 - the browser build: the window fills the browser window, and follows it
+// Version: 1.3.0 - the browser build: a main() for the page, one window, no single-instance lock
 // Version: 1.2.0 - a second start's drawings open as tabs of the window used last, and the
 //                  command line's drawings as tabs of one window (OpenInRunningWindow)
 // Version: 1.1.0 - one ArtCreator per user: a second start's drawings open in
 //                  the running copy, a start without drawings brings it forward
 // Version: 1.0.0
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -19,6 +21,7 @@
 #include "UltraCanvasSingleInstance.h"
 #include "UltraCanvasUtils.h"
 #include "UltraCanvasDebug.h"
+#include "ArtCreatorScript.h"
 #include "ArtCreatorWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #ifdef ULTRACANVAS_HAS_VECTOR_PLUGIN
@@ -47,6 +50,41 @@
 #endif
 
 using namespace UltraCanvas;
+
+#ifdef __EMSCRIPTEN__
+// The browser build (ArtCreator.html, CMakeLists.txt): a page has no command line
+// and no second copy to hand files to, so there is no single-instance lock;
+// one window with a new document. Static lifetimes: in the browser Run()
+// hands the loop to the page and never returns, so a stack-local application
+// would be destroyed under its own windows (UltraCanvas/OS/WASM/README.md,
+// "Application lifetime rule"); the window list is ArtCreatorWindow's own.
+int main(int, char*[]) {
+    static UltraCanvasApplication app;
+    if (!app.Initialize("ArtCreator")) {
+        debugOutput << "Failed to initialize the UltraCanvas application" << std::endl;
+        return EXIT_FAILURE;
+    }
+    app.SetDefaultWindowIcon(NormalizePath(GetResourcesDir() + "media/appicon/ArtCreator.png"));
+    UltraCanvasDialogManager::SetUseNativeDialogs(true);
+#ifdef ULTRACANVAS_HAS_VECTOR_PLUGIN
+    // The file formats, and the tool icons: SVG, which the browser's
+    // libvips does not read (UltraCanvas/OS/WASM/README.md).
+    RegisterVectorFormatsPlugin();
+#endif
+    if (!ArtCreatorWindow::OpenWindow({})) {
+        debugOutput << "Failed to create the ArtCreator window" << std::endl;
+        return EXIT_FAILURE;
+    }
+    // The page is the application's whole screen: its window fills the
+    // browser window and keeps filling it when that is resized or zoomed
+    // (UltraCanvasWASMWindow::FollowViewport).
+    for (const auto& window : app.GetWindows()) {
+        if (window && window->GetConfig().type == WindowType::Standard) window->Maximize();
+    }
+    app.Run();
+    return EXIT_SUCCESS;
+}
+#else
 
 namespace {
 
@@ -136,6 +174,10 @@ int main(int argc, char* argv[]) {
         RegisterVectorFormatsPlugin();
 #endif
 
+        // What scripts of other applications find here, once listening has
+        // begun and the user has allowed it.
+        ArtCreatorScriptHost::ServeOthers();
+
         // Listening starts before the command line's files are opened: a
         // file that cannot be read shows a native error dialog that holds the
         // start-up, and a start made meanwhile is still answered.
@@ -167,6 +209,8 @@ int main(int argc, char* argv[]) {
     }
     return EXIT_SUCCESS;
 }
+
+#endif // __EMSCRIPTEN__
 
 #ifdef _WIN32
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nCmdShow) {

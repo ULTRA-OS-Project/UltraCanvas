@@ -1,9 +1,11 @@
 // dialogs/UltraCanvasImageExportDialog.h
 // Bitmap file save dialog: name, format, size, depth, transparency, the
 // format's own knobs, and what to do with the metadata.
+// Version: 3.3.0 - follows the theme (ApplyTheme: the ground; muted captions, the
+//                 rules and the primary button by the theme); its texts go through Tr
 // Version: 3.1.0 - opens on the user's save settings per format and stores them
 //                 on Save; the file name picks the format; colour depth applies
-// Last Modified: 2026-10-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 //
 // LAYOUT: every captioned row of the dialog - the common ones and the
@@ -343,6 +345,10 @@ namespace UltraCanvas {
 
         // ===== STYLE =====
         void SetStyle(const ImageExportDialogStyle& dialogStyle);
+        // The theme's ground behind the dialog, under any policy - an
+        // application with its own look is not given it by the framework -
+        // and again on every change of look; the controls follow by themselves
+        void ApplyTheme(const UltraCanvasTheme& theme) override;
 
         // ===== CALLBACKS =====
         std::function<void(const UCImageSave::ImageExportOptions&)> onSave;

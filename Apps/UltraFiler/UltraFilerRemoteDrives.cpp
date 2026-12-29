@@ -1,4 +1,11 @@
 // Apps/UltraFiler/UltraFilerRemoteDrives.cpp
+// Version: 1.17.4 - the reason in a refusal's brackets is in the user's language; the error report
+//                   keeps the English one
+// Version: 1.17.3 - every refusal, the log's operations and its error classes are in the user's
+//                  language; a failed sign-in's too, the service's own words beside it
+// Version: 1.17.2 - ResultCode::NotInPlan is named in the log
+// Version: 1.17.1 - a full cloud storage (ResultCode::StorageFull) is named in the log
+// Version: 1.17.0 - Submit puts a change ahead of the transfers waiting (ChangeQueuePositionLocked)
 // Version: 1.16.0 - onTransferFailed (a failed upload or download, to try again); DropQueuedTransfers;
 //                  a MakeDirectory that may exist looks at the drive first; an upload that went
 //                  through goes into its folder's listing at once (onUploadLanded), and the
@@ -30,7 +37,7 @@
 //                   under a name of its own; CachedListing, Revalidate
 // Version: 1.9.0 - a running preview copy can be called off (CancelActivePreviewLocked)
 // Version: 1.8.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "UltraFilerRemoteDrives.h"
 #include "UltraFilerRemoteCache.h"
@@ -44,6 +51,7 @@
 #include "UltraNet/UltraNetFtp.h"    // the FTP session log a job records
 
 #include <algorithm>
+#include <iterator>
 #include <filesystem>
 #include <functional>
 #include <optional>
@@ -57,6 +65,7 @@
 #ifdef ULTRAFILER_HAS_ULTRACLOUD
 #include <UltraCloud/UltraCloud.h>
 #include "UltraCloudResultText.h"      // DescribeResult (UltraCloudUI)
+#include <UltraVault/UltraVaultText.h>   // UnlockStatusText
 #include <UltraCloud/UltraCloudAccounts.h>
 #include <UltraCloud/UltraCloudHttp.h>   // RateLimitPolicy
 #include <UltraCloud/UltraCloudLog.h>
@@ -186,7 +195,7 @@ struct UltraFilerRemoteDrives::Impl {
 
         const std::string dir = UltraFilerSettings::GetConfigDirectory();
         if (dir.empty()) {
-            error = "no configuration directory to keep the drive list in";
+            error = Tr("no configuration directory to keep the drive list in");
             return false;
         }
         // On a fresh profile nothing has written UltraFiler's folder yet at
@@ -200,13 +209,13 @@ struct UltraFilerRemoteDrives::Impl {
         std::error_code ec;
         fs::create_directories(PathFromUtf8(dir), ec);
         if (ec) {
-            error = "cannot create the configuration folder " + dir + ": " + ec.message();
+            error = TrF("cannot create the configuration folder {0}: {1}", dir, ec.message());
             return false;
         }
         const UltraCloud::Result r =
                 accounts->Open("ultrafiler-cloud", dir + "/remote-drives.db");
         if (!r.IsOk()) {
-            error = "cannot open the drive list: " + r.message;
+            error = TrF("cannot open the drive list: {0}", r.ShownMessage());
             return false;
         }
         vault = UltraVault::DeviceKeyVault(dir + "/vault",
@@ -214,9 +223,8 @@ struct UltraFilerRemoteDrives::Impl {
         if (!vault.TryAutoUnlock()) {
             // Why, not only that: "this build has no encryption library" is
             // a different fix from a folder that cannot be written.
-            error = "cannot open the credential vault in " + dir + "/vault: " +
-                    UltraVault::DeviceKeyVault::DescribeUnlockStatus(
-                            vault.GetLastUnlockStatus());
+            error = TrF("cannot open the credential vault in {0}: {1}", dir + "/vault",
+                        UltraVault::UnlockStatusText(vault.GetLastUnlockStatus()));
             return false;
         }
         secrets = std::make_shared<UltraCloud::VaultSecretStore>();
@@ -232,6 +240,11 @@ struct UltraFilerRemoteDrives::Impl {
 
 namespace {
 
+// Refusals several calls give.
+std::string NoCloudSupportText() { return Tr("this build of UltraFiler carries no cloud support"); }
+std::string DriveGoneText() { return Tr("this drive is no longer configured"); }
+std::string NotRemoteText(const std::string& path) { return TrF("not a remote drive: {0}", path); }
+
 // The name an upload gets on the drive: the one it was given, or the local
 // file's own.
 std::string UploadedName(const std::string& localFile, const std::string& remoteName) {
@@ -242,12 +255,19 @@ std::string UploadedName(const std::string& localFile, const std::string& remote
 // UltraCloud's class of a failure, in the words the connection log shows,
 // with the number it has in the module - the error code a bug report quotes.
 // What a person reads about a failed cloud call: a sentence in their language
-// by the result's code, and the provider's own words in brackets where it
-// gave any - "550 Permission denied" tells the user what to change, so it
-// stays, as it came.
+// by the result's code, and in brackets what was being done and why it
+// failed. A server's own words in it stay as they came - "550 Permission
+// denied" tells the user what to change.
 std::string CloudFailureText(const UltraCloud::Result& r) {
     const std::string sentence = UltraCloud::DescribeResult(r);
-    return r.message.empty() ? sentence : sentence + " (" + r.message + ")";
+    return r.message.empty() ? sentence : sentence + " (" + r.ShownMessage() + ")";
+}
+
+// What the connection log's error report adds to that: the English message,
+// which is what a bug report is searched by, over the transport's lines.
+std::string CloudFailureDetail(const UltraCloud::Result& r) {
+    if (r.IsOk() || r.ShownMessage() == r.message) return r.diagnostics;
+    return "Message: " + r.message + "\n" + r.diagnostics;
 }
 
 // What kind of failure a result is, for whether the window says it in a
@@ -266,6 +286,8 @@ RemoteFailure FailureOf(const UltraCloud::Result& r) {
         case UltraCloud::ResultCode::Server:
         case UltraCloud::ResultCode::InvalidArgument:
         case UltraCloud::ResultCode::IoError:
+        case UltraCloud::ResultCode::StorageFull:
+        case UltraCloud::ResultCode::NotInPlan:
         case UltraCloud::ResultCode::Unknown:     return RemoteFailure::Lasting;
     }
     return RemoteFailure::Lasting;
@@ -274,25 +296,29 @@ RemoteFailure FailureOf(const UltraCloud::Result& r) {
 std::string DescribeResultCode(UltraCloud::ResultCode code) {
     std::string words;
     switch (code) {
-        case UltraCloud::ResultCode::Ok:              words = "No error"; break;
-        case UltraCloud::ResultCode::NotFound:        words = "Not found"; break;
+        case UltraCloud::ResultCode::Ok:              words = Tr("No error"); break;
+        case UltraCloud::ResultCode::NotFound:        words = Tr("Not found"); break;
         case UltraCloud::ResultCode::AuthFailed:
-            words = "Sign-in refused - the server did not accept the credentials"; break;
-        case UltraCloud::ResultCode::Unsupported:     words = "Not supported by this drive"; break;
+            words = Tr("Sign-in refused - the server did not accept the credentials"); break;
+        case UltraCloud::ResultCode::Unsupported:     words = Tr("Not supported by this drive"); break;
         case UltraCloud::ResultCode::Network:
-            words = "Network - the server could not be reached, or stopped answering"; break;
+            words = Tr("Network - the server could not be reached, or stopped answering"); break;
         case UltraCloud::ResultCode::Server:
-            words = "Server - the server answered with a refusal"; break;
+            words = Tr("Server - the server answered with a refusal"); break;
         case UltraCloud::ResultCode::InvalidArgument:
-            words = "Invalid request - an address, path or name it cannot use"; break;
-        case UltraCloud::ResultCode::IoError:         words = "Local file error"; break;
-        case UltraCloud::ResultCode::Unknown:         words = "Unknown"; break;
+            words = Tr("Invalid request - an address, path or name it cannot use"); break;
+        case UltraCloud::ResultCode::IoError:         words = Tr("Local file error"); break;
+        case UltraCloud::ResultCode::Unknown:         words = Tr("Unknown"); break;
         case UltraCloud::ResultCode::RateLimited:
-            words = "Rate limited - the service asks to wait before more requests"; break;
+            words = Tr("Rate limited - the service asks to wait before more requests"); break;
         case UltraCloud::ResultCode::Cancelled:
-            words = "Cancelled"; break;
+            words = Tr("Cancelled"); break;
+        case UltraCloud::ResultCode::StorageFull:
+            words = Tr("Storage full - the account has no room for the file"); break;
+        case UltraCloud::ResultCode::NotInPlan:
+            words = Tr("Not in the plan - the account's plan does not have this"); break;
     }
-    return words + " (UltraCloud code " + std::to_string(static_cast<int>(code)) + ")";
+    return TrF("{0} (UltraCloud code {1})", words, static_cast<int>(code));
 }
 #endif
 
@@ -344,9 +370,11 @@ std::string StepText(const RemoteLogLine& line, bool http) {
         // A request's URL is long; the status line gets its host and the end
         // of its path, the connection log the whole of it.
         case RemoteLogLine::Kind::Command:
-            return http ? "Request: " + ShortHttpRequestText(line.text) : "Command: " + line.text;
-        case RemoteLogLine::Kind::Response: return "Response: " + line.text;
-        case RemoteLogLine::Kind::Error:    return "Error: " + line.text;
+            return RemoteLogKindName(line.kind, http) + " " +
+                   (http ? ShortHttpRequestText(line.text) : line.text);
+        case RemoteLogLine::Kind::Response:
+        case RemoteLogLine::Kind::Error:
+            return RemoteLogKindName(line.kind) + " " + line.text;
     }
     return line.text;
 }
@@ -396,7 +424,7 @@ bool UltraFilerRemoteDrives::Reload(std::string& error) {
     std::vector<UltraCloud::Account> accounts;
     const UltraCloud::Result r = impl_->accounts->List(accounts);
     if (!r.IsOk()) {
-        error = "cannot read the drive list: " + r.message;
+        error = TrF("cannot read the drive list: {0}", r.ShownMessage());
         return false;
     }
 
@@ -520,11 +548,11 @@ bool UltraFilerRemoteDrives::List(const std::string& path,
                                   std::string& error) {
     std::string accountId, remotePath;
     if (!SplitRemoteFilerPath(path, accountId, remotePath)) {
-        error = "not a remote drive: " + path;
+        error = NotRemoteText(path);
         return false;
     }
     if (!Available()) {
-        error = "this build of UltraFiler carries no cloud support";
+        error = NoCloudSupportText();
         return false;
     }
 
@@ -538,7 +566,7 @@ bool UltraFilerRemoteDrives::List(const std::string& path,
     }
     if (!known) {
         lk.unlock();
-        error = "this drive is no longer configured";
+        error = DriveGoneText();
         return false;
     }
 
@@ -636,7 +664,7 @@ std::string UltraFilerRemoteDrives::ListingStatus(const std::string& path) const
     if (folder.empty()) folder = "/";
 
     // Fetched beside the transfer the worker is in the middle of.
-    if (sideListingPaths_.count(path)) return "Reading " + folder + " from " + server;
+    if (sideListingPaths_.count(path)) return TrF("Reading {0} from {1}", folder, server);
 
     // The worker reading this folder - not an upload into it, whose job has
     // the same path and whose steps are the transfer's.
@@ -647,8 +675,8 @@ std::string UltraFilerRemoteDrives::ListingStatus(const std::string& path) const
         // stalled connection stalls ("Command: MLSD" - 25 s) is the thing
         // the user needs to read off this notice.
         std::string line = activeJobStep_.empty()
-                ? "Connecting to " + server + " and reading " + folder
-                : "Reading " + folder + " from " + server + " - " + activeJobStep_;
+                ? TrF("Connecting to {0} and reading {1}", server, folder)
+                : TrF("Reading {0} from {1}", folder, server) + " - " + activeJobStep_;
         // A server that answers within a moment needs no clock; one that
         // does not gets a count, so a stalled connection looks stalled and
         // not frozen.
@@ -663,9 +691,9 @@ std::string UltraFilerRemoteDrives::ListingStatus(const std::string& path) const
         if (j.path == path && j.isListing) break;
         ++ahead;
     }
-    if (ahead == 0) return "Waiting for " + server;
-    return "Waiting for " + server + " - " + std::to_string(ahead) +
-           (ahead == 1 ? " request ahead" : " requests ahead");
+    if (ahead == 0) return TrF("Waiting for {0}", server);
+    return TrF("Waiting for {0}", server) + " - " +
+           TrN("{n} request ahead", "{n} requests ahead", static_cast<long long>(ahead));
 }
 
 bool UltraFilerRemoteDrives::CachedListing(const std::string& path,
@@ -823,7 +851,7 @@ void UltraFilerRemoteDrives::SideListingMain(const std::string& path) {
         FetchListing(path, /*isPrefetch=*/false, outcome, /*recordFailure=*/false);
     } catch (const std::exception& e) {
         outcome.failed = true;
-        outcome.message = std::string("listing failed: ") + e.what();
+        outcome.message = TrF("listing failed: {0}", e.what());
     } catch (...) {
         outcome.failed = true;
         outcome.message = Tr("listing failed");
@@ -854,8 +882,10 @@ void UltraFilerRemoteDrives::SideListingMain(const std::string& path) {
     // Queued again, or - fetched - with its subfolders queued to be read
     // ahead (QueuePrefetchLocked) for a worker that may be idle by now.
     cond_.notify_one();
-    if (queued) outcome.message += " - asked again once the transfer under way ends";
-    if (again) outcome.message += " - the folder changed meanwhile: read again";
+    if (queued)
+        outcome.message = TrF("{0} - asked again once the transfer under way ends", outcome.message);
+    if (again)
+        outcome.message = TrF("{0} - the folder changed meanwhile: read again", outcome.message);
     log_.Finish(logId, outcome.failed, outcome.message, outcome.category, outcome.diagnostics);
     NotifyLogChanged();
     if (again) {
@@ -887,11 +917,11 @@ bool UltraFilerRemoteDrives::Submit(RemoteOperation operation,
                                     std::string& error, bool mayExist) {
     std::string accountId, remotePath;
     if (!SplitRemoteFilerPath(path, accountId, remotePath)) {
-        error = "not a remote drive: " + path;
+        error = NotRemoteText(path);
         return false;
     }
     if (!Available()) {
-        error = "this build of UltraFiler carries no cloud support";
+        error = NoCloudSupportText();
         return false;
     }
 
@@ -903,37 +933,37 @@ bool UltraFilerRemoteDrives::Submit(RemoteOperation operation,
     if (operation == RemoteOperation::Upload) {
         std::error_code ec;
         if (argument.empty()) {
-            error = "no file given";
+            error = Tr("no file given");
             return false;
         }
         // Only a regular file. A folder dropped on a drive is a recursive
         // copy, which this queue cannot report the progress of; saying so is
         // better than uploading the first file and going quiet.
         if (std::filesystem::is_directory(UltraCanvas::PathFromUtf8(argument), ec) && !ec) {
-            error = "a folder cannot be uploaded from here, only files: " +
-                    PathToUtf8(PathFromUtf8(argument).filename());
+            error = TrF("a folder cannot be uploaded from here, only files: {0}",
+                        PathToUtf8(PathFromUtf8(argument).filename()));
             return false;
         }
         ec.clear();
         if (!std::filesystem::is_regular_file(UltraCanvas::PathFromUtf8(argument), ec) || ec) {
-            error = "not a file: " + argument;
+            error = TrF("not a file: {0}", argument);
             return false;
         }
     } else if (operation == RemoteOperation::Download) {
         // The full local path to write, chosen by Download() while it still
         // had the local filesystem in front of it.
         if (argument.empty()) {
-            error = "no local file given";
+            error = Tr("no local file given");
             return false;
         }
     } else if (operation != RemoteOperation::Delete) {
         if (argument.empty()) {
-            error = "no name given";
+            error = Tr("no name given");
             return false;
         }
         if (argument.find('/') != std::string::npos ||
             argument.find('\\') != std::string::npos) {
-            error = "a name cannot contain a path separator";
+            error = Tr("a name cannot contain a path separator");
             return false;
         }
     }
@@ -941,7 +971,7 @@ bool UltraFilerRemoteDrives::Submit(RemoteOperation operation,
     // - or uploading into it - is fine.
     if (operation != RemoteOperation::MakeDirectory &&
         operation != RemoteOperation::Upload && remotePath == "/") {
-        error = "this is the drive itself, not something on it";
+        error = Tr("this is the drive itself, not something on it");
         return false;
     }
 
@@ -952,7 +982,7 @@ bool UltraFilerRemoteDrives::Submit(RemoteOperation operation,
             if (d.accountId == accountId) { drive = &d; break; }
         }
         if (!drive) {
-            error = "this drive is no longer configured";
+            error = DriveGoneText();
             return false;
         }
         // Asked before the request is queued rather than after the server has
@@ -962,14 +992,14 @@ bool UltraFilerRemoteDrives::Submit(RemoteOperation operation,
         // that refuses a rename still takes a file dropped onto it.
         if (operation == RemoteOperation::Upload) {
             if (!drive->canUpload) {
-                error = "this drive does not take uploads";
+                error = Tr("this drive does not take uploads");
                 return false;
             }
         } else if (operation == RemoteOperation::Download) {
             // Reading is what a drive is for: every provider implements
             // Download, and a drive that can be browsed can be copied from.
         } else if (!drive->canModify) {
-            error = "this kind of drive cannot be changed from here";
+            error = Tr("this kind of drive cannot be changed from here");
             return false;
         }
 
@@ -980,12 +1010,74 @@ bool UltraFilerRemoteDrives::Submit(RemoteOperation operation,
         job.argument = argument;
         job.isDirectory = isDirectory;
         job.mayExist = mayExist && operation == RemoteOperation::MakeDirectory;
-        queue_.push_back(std::move(job));
+        queue_.insert(ChangeQueuePositionLocked(job), std::move(job));
         CancelActivePreviewLocked(PreviewYield);   // the user's request first
         EnsureWorker();
     }
     cond_.notify_one();
     return true;
+}
+
+namespace {
+
+// Whether one drive path is the other or inside it, either way round: a
+// change to one of them can change what happens to the other.
+bool RemotePathsTouch(const std::string& a, const std::string& b) {
+    const auto inside = [](const std::string& inner, const std::string& outer) {
+        if (inner.size() <= outer.size()) return inner == outer;
+        if (inner.compare(0, outer.size(), outer) != 0) return false;
+        return outer.back() == '/' || inner[outer.size()] == '/';
+    };
+    return !a.empty() && !b.empty() && (inside(a, b) || inside(b, a));
+}
+
+}   // namespace
+
+// Where a change (a rename, a delete, a new folder) goes in the queue: ahead
+// of the uploads and downloads waiting behind the last change. A name typed
+// while a large copy is on its way is carried out once the file being sent
+// is in, not after the last of hundreds - and a copy's own folders are made
+// first, with the files after them. It never passes another change, so the
+// changes keep the order they were asked in (a folder before what is made
+// or renamed in it), nor a listing, nor a transfer whose file it touches: a
+// folder deleted or renamed while files are still going into it, or the
+// file a download is still to fetch, waits for them as before.
+std::deque<UltraFilerRemoteDrives::Job>::iterator
+UltraFilerRemoteDrives::ChangeQueuePositionLocked(const Job& change) {
+    std::vector<std::string> changed;
+    switch (change.operation) {
+        case RemoteOperation::Rename:
+            changed = {change.path,
+                       RemoteFilerChild(RemoteFilerParent(change.path), change.argument)};
+            break;
+        case RemoteOperation::Delete:
+            changed = {change.path};
+            break;
+        case RemoteOperation::MakeDirectory:
+            changed = {RemoteFilerChild(change.path, change.argument)};
+            break;
+        case RemoteOperation::Upload:
+        case RemoteOperation::Download:
+            return queue_.end();   // transfers keep their order
+    }
+    auto at = queue_.end();
+    while (at != queue_.begin()) {
+        const Job& before = *std::prev(at);
+        if (before.isListing) break;
+        std::string moved;
+        if (before.operation == RemoteOperation::Upload)
+            moved = RemoteFilerChild(before.path, UploadedName(before.argument, before.remoteName));
+        else if (before.operation == RemoteOperation::Download)
+            moved = before.path;
+        else
+            break;   // a change
+        if (std::any_of(changed.begin(), changed.end(), [&](const std::string& c) {
+                return RemotePathsTouch(c, moved);
+            }))
+            break;
+        --at;
+    }
+    return at;
 }
 
 bool UltraFilerRemoteDrives::CanUpload(const std::string& path) const {
@@ -1007,31 +1099,31 @@ bool UltraFilerRemoteDrives::Upload(const std::string& remoteFolder,
     if (!remoteName.empty() &&
         (remoteName.find_first_of("/\\") != std::string::npos || remoteName == "." ||
          remoteName == "..")) {
-        error = "not a file name: " + remoteName;
+        error = TrF("not a file name: {0}", remoteName);
         return false;
     }
     std::string accountId, remotePath;
     if (!SplitRemoteFilerPath(remoteFolder, accountId, remotePath)) {
-        error = "not a remote drive: " + remoteFolder;
+        error = NotRemoteText(remoteFolder);
         return false;
     }
     if (!Available()) {
-        error = "this build of UltraFiler carries no cloud support";
+        error = NoCloudSupportText();
         return false;
     }
     // A local path on a server is meaningless, and a folder is not one
     // transfer: the provider verb takes one file.
     if (localFile.empty() || IsRemoteFilerPath(localFile)) {
-        error = "only local files can be uploaded";
+        error = Tr("only local files can be uploaded");
         return false;
     }
     std::error_code ec;
     if (fs::is_directory(UltraCanvas::PathFromUtf8(localFile), ec)) {
-        error = "folders cannot be uploaded - drop the files inside it";
+        error = Tr("folders cannot be uploaded - drop the files inside them");
         return false;
     }
     if (!fs::is_regular_file(UltraCanvas::PathFromUtf8(localFile), ec) || ec) {
-        error = "cannot read " + localFile;
+        error = TrF("cannot read {0}", localFile);
         return false;
     }
 
@@ -1042,11 +1134,11 @@ bool UltraFilerRemoteDrives::Upload(const std::string& remoteFolder,
             if (d.accountId == accountId) { drive = &d; break; }
         }
         if (!drive) {
-            error = "this drive is no longer configured";
+            error = DriveGoneText();
             return false;
         }
         if (!drive->canUpload) {
-            error = "this kind of drive cannot take uploads from here";
+            error = Tr("this kind of drive cannot take uploads from here");
             return false;
         }
         Job job;
@@ -1071,16 +1163,16 @@ bool UltraFilerRemoteDrives::Download(const std::string& remoteFile,
     savedAs.clear();
     std::string accountId, remotePath;
     if (!SplitRemoteFilerPath(remoteFile, accountId, remotePath)) {
-        error = "not a file on a drive: " + remoteFile;
+        error = TrF("not a file on a drive: {0}", remoteFile);
         return false;
     }
     if (!Available()) {
-        error = "this build of UltraFiler carries no cloud support";
+        error = NoCloudSupportText();
         return false;
     }
     const std::string name = RemoteFilerName(remoteFile);
     if (name.empty() || remotePath == "/") {
-        error = "this is the drive itself, not a file on it";
+        error = Tr("this is the drive itself, not a file on it");
         return false;
     }
     // Where it is going has to be a folder on this computer: a drive is not a
@@ -1088,12 +1180,12 @@ bool UltraFilerRemoteDrives::Download(const std::string& remoteFile,
     // a folder that is not there is a failure the user should hear about now
     // rather than after the round trip.
     if (localFolder.empty() || IsRemoteFilerPath(localFolder)) {
-        error = "a file from a drive has to be saved somewhere on this computer";
+        error = Tr("a file from a drive has to be saved somewhere on this computer");
         return false;
     }
     std::error_code ec;
     if (!fs::is_directory(UltraCanvas::PathFromUtf8(localFolder), ec) || ec) {
-        error = "not a folder on this computer: " + localFolder;
+        error = TrF("not a folder on this computer: {0}", localFolder);
         return false;
     }
 
@@ -1104,7 +1196,7 @@ bool UltraFilerRemoteDrives::Download(const std::string& remoteFile,
             if (d.accountId == accountId) { drive = &d; break; }
         }
         if (!drive) {
-            error = "this drive is no longer configured";
+            error = DriveGoneText();
             return false;
         }
         // A folder is not one transfer, the same way it is not one upload.
@@ -1119,8 +1211,8 @@ bool UltraFilerRemoteDrives::Download(const std::string& remoteFile,
             for (const FilerEntry& e : it->second.entries) {
                 if (e.path != remoteFile) continue;
                 if (e.isDirectory) {
-                    error = "folders cannot be downloaded - open it and take "
-                            "the files inside";
+                    error = Tr("folders cannot be downloaded - open the folder and "
+                            "take the files inside");
                     return false;
                 }
                 break;
@@ -1258,15 +1350,15 @@ UltraFilerRemoteDrives::PreviewCopy UltraFilerRemoteDrives::RequestPreviewCopy(
     std::string accountId, remotePath;
     if (!SplitRemoteFilerPath(entry.path, accountId, remotePath) ||
         entry.isDirectory || remotePath == "/") {
-        error = "not a file on a drive";
+        error = Tr("not a file on a drive");
         return PreviewCopy::Failed;
     }
     if (!Available()) {
-        error = "this build of UltraFiler carries no cloud support";
+        error = NoCloudSupportText();
         return PreviewCopy::Failed;
     }
     if (entry.size > kRemotePreviewMaxBytes) {
-        error = "too large to fetch for a preview";
+        error = Tr("too large to fetch for a preview");
         kind = RemoteFailure::NoFailure;
         return PreviewCopy::TooLarge;
     }
@@ -1275,7 +1367,7 @@ UltraFilerRemoteDrives::PreviewCopy UltraFilerRemoteDrives::RequestPreviewCopy(
         // This computer's business, not the file's: no dialog at every
         // picture selected.
         kind = RemoteFailure::Passing;
-        error = "there is no cache folder to fetch a preview into";
+        error = Tr("there is no cache folder to fetch a preview into");
         return PreviewCopy::Failed;
     }
     if (!previewCacheSwept_) {
@@ -1306,7 +1398,7 @@ UltraFilerRemoteDrives::PreviewCopy UltraFilerRemoteDrives::RequestPreviewCopy(
             if (d.accountId == accountId) { known = true; break; }
         }
         if (!known) {
-            error = "this drive is no longer configured";
+            error = DriveGoneText();
             return PreviewCopy::Failed;
         }
 
@@ -1357,7 +1449,7 @@ void UltraFilerRemoteDrives::RunOperation(const Job& job, JobOutcome& outcome) {
 #ifndef ULTRAFILER_HAS_ULTRACLOUD
     (void)job;
     std::lock_guard<std::mutex> lk(mutex_);
-    lastOperationError_ = "this build of UltraFiler carries no cloud support";
+    lastOperationError_ = NoCloudSupportText();
     lastOperationFailure_ = RemoteFailure::Lasting;
     outcome.failed = true;
     outcome.message = lastOperationError_;
@@ -1439,7 +1531,7 @@ void UltraFilerRemoteDrives::RunOperation(const Job& job, JobOutcome& outcome) {
     outcome.message = lastOperationError_;
     if (outcome.failed) {
         outcome.category = DescribeResultCode(r.code);
-        outcome.diagnostics = r.diagnostics;
+        outcome.diagnostics = CloudFailureDetail(r);
     }
 #endif
 }
@@ -1530,15 +1622,15 @@ void UltraFilerRemoteDrives::InvalidateDrive(const std::string& accountId) {
 bool UltraFilerRemoteDrives::RemoveDrive(const std::string& accountId, std::string& error) {
 #ifndef ULTRAFILER_HAS_ULTRACLOUD
     (void)accountId;
-    error = "this build of UltraFiler carries no cloud support";
+    error = NoCloudSupportText();
     return false;
 #else
     if (accountId.empty()) {
-        error = "no drive was named";
+        error = Tr("no drive was named");
         return false;
     }
     if (impl_->IsDeviceAccount(accountId)) {
-        error = "a connected device is not a configured drive - it goes when it is unplugged";
+        error = Tr("a connected device is not a configured drive - it goes when it is unplugged");
         return false;
     }
     if (!impl_->Open(error)) return false;
@@ -2115,12 +2207,12 @@ void UltraFilerRemoteDrives::WorkerMain() {
         } catch (const std::exception& e) {
             outcome.failed = true;
             if (job.isListing) {
-                outcome.message = std::string("listing failed: ") + e.what();
+                outcome.message = TrF("listing failed: {0}", e.what());
                 std::lock_guard<std::mutex> lk(mutex_);
                 notifyListing = RecordListingFailureLocked(job.path, job.isPrefetch,
                                                            outcome.message);
             } else {
-                operationError = std::string("the operation failed: ") + e.what();
+                operationError = TrF("the operation failed: {0}", e.what());
                 outcome.message = operationError;
             }
         } catch (...) {
@@ -2131,7 +2223,7 @@ void UltraFilerRemoteDrives::WorkerMain() {
                 notifyListing = RecordListingFailureLocked(job.path, job.isPrefetch,
                                                            outcome.message);
             } else {
-                operationError = "the operation failed";
+                operationError = Tr("the operation failed");
                 outcome.message = operationError;
             }
         }
@@ -2150,8 +2242,8 @@ void UltraFilerRemoteDrives::WorkerMain() {
         if (calledOff != PreviewKeep) {
             outcome.failed = false;
             outcome.message = calledOff == PreviewYield
-                    ? "called off for a request of yours; fetched again after it"
-                    : "called off";
+                    ? Tr("called off for a request of yours; fetched again after it")
+                    : Tr("called off");
             outcome.category.clear();
             outcome.diagnostics.clear();
         }
@@ -2221,7 +2313,7 @@ void UltraFilerRemoteDrives::WorkerMain() {
                 fs::rename(UltraCanvas::PathFromUtf8(job.argument), PathFromUtf8(job.previewTarget), ec);
                 // This disk's problem, not the drive's.
                 if (ec) previewFailure = RemoteFailure::Passing;
-                if (ec) previewError = "cannot store the preview: " + ec.message();
+                if (ec) previewError = TrF("cannot store the preview: {0}", ec.message());
                 // Stamped now, whatever time the transfer gave the file, so
                 // the sweep counts its age from this look.
                 else DiskCache::Touch(job.previewTarget, std::chrono::seconds(0));
@@ -2432,23 +2524,24 @@ uint64_t UltraFilerRemoteDrives::BeginLogSession(const Job& job) {
     } else {
         switch (job.operation) {
             case RemoteOperation::Delete:
-                header.operation = job.isDirectory ? Tr("Delete folder") : "Delete";
+                header.operation = job.isDirectory ? Tr("Delete folder") : Tr("Delete");
                 header.target = remotePath;
                 break;
             case RemoteOperation::Rename:
-                header.operation = "Rename";
-                header.target = remotePath + " to \"" + job.argument + "\"";
+                header.operation = Tr("Rename");
+                header.target = LocalisationDetail::Substitute(
+                        TrC("rename", "{0} to \"{1}\""), {remotePath, job.argument});
                 break;
             case RemoteOperation::MakeDirectory:
-                header.operation = "Create folder";
+                header.operation = Tr("Create folder");
                 header.target = inFolder(job.argument);
                 break;
             case RemoteOperation::Upload:
-                header.operation = "Upload";
+                header.operation = Tr("Upload");
                 header.target = inFolder(UploadedName(job.argument, job.remoteName));
                 break;
             case RemoteOperation::Download:
-                header.operation = job.isPreview ? Tr("Fetch for preview") : "Download";
+                header.operation = job.isPreview ? Tr("Fetch for preview") : Tr("Download");
                 header.target = remotePath;
                 break;
         }
@@ -2505,7 +2598,7 @@ std::shared_ptr<RemoteSignInLog> UltraFilerRemoteDrives::MakeSignInLog(
     auto log = std::make_shared<RemoteSignInLog>();
     log->state_ = std::make_shared<RemoteSignInLog::State>();
     log->state_->tracker = signIns_;
-    log->state_->operation = operation.empty() ? std::string("Add drive") : operation;
+    log->state_->operation = operation.empty() ? Tr("Add drive") : operation;
     auto alive = alive_;
     log->state_->onDrives = [this, alive](std::function<void(UltraFilerRemoteDrives&)> work) {
         UltraCanvasApplicationBase* app = UltraCanvasApplicationBase::GetCurrent();
@@ -2576,9 +2669,11 @@ void RemoteSignInLog::End(const UltraCloud::Result& result) {
     // failure for the log button to count; its last line says so.
     failed = !result && result.code != UltraCloud::ResultCode::Cancelled;
     if (failed) {
-        message = result.message;
+        // As a failed job's: a sentence in the reader's language, the
+        // service's own words beside it.
+        message = CloudFailureText(result);
         category = DescribeResultCode(result.code);
-        diagnostics = result.diagnostics;
+        diagnostics = CloudFailureDetail(result);
     }
 #else
     (void)result;
@@ -2625,10 +2720,10 @@ bool UltraFilerRemoteDrives::FetchListing(const std::string& path, bool isPrefet
     (void)isPrefetch;
     (void)recordFailure;
     outcome.failed = true;
-    outcome.message = Tr("this build of UltraFiler carries no cloud support");
+    outcome.message = NoCloudSupportText();
     std::lock_guard<std::mutex> lk(mutex_);
     cache_[path] = CacheEntry{CacheState::Failed, {},
-                              "this build of UltraFiler carries no cloud support"};
+                              NoCloudSupportText()};
     return true;
 #else
     std::string accountId, remotePath;
@@ -2652,7 +2747,7 @@ bool UltraFilerRemoteDrives::FetchListing(const std::string& path, bool isPrefet
         outcome.failed = true;
         outcome.message = CloudFailureText(r);
         outcome.category = DescribeResultCode(r.code);
-        outcome.diagnostics = r.diagnostics;
+        outcome.diagnostics = CloudFailureDetail(r);
         if (!recordFailure) return false;
         std::lock_guard<std::mutex> lk(mutex_);
         return RecordListingFailureLocked(path, isPrefetch, outcome.message);

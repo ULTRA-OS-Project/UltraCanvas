@@ -17,6 +17,10 @@ The rules:
   address, and goes after a month. An order names its click only through
   the token its buyer's store kept and sent with the checkout.
 
+Version: 0.9.0 - put_policy_in_force; a product's campaign waits (listing_ads.py)
+Version: 0.8.0 - a shop's places opened by the operator (set_placement,
+                 open_area); direct ads in the library
+Version: 0.7.0 - a top-up through any payment provider (topup_reported)
 Version: 0.6.0 - search words and what was searched, an offer per place,
                  the policy, who of a publisher may do what, suggestions,
                  the public library, a report as CSV
@@ -41,7 +45,7 @@ from django.utils import timezone
 from ..store import constants as store_constants
 from ..store.models import Publisher, PublisherMember, Setting
 from ..store.services import audit
-from .models import AREA_NAMES, area_of
+from .models import AREA_NAMES, area_of, areas_of
 from .models import (Attribution, Balance, Campaign, Click, DayCount, Keyword, LedgerEntry, Placement, PlacementBid, PolicyAcceptance,
                      PolicyVersion, TermCount, TopUp)
 
@@ -187,18 +191,21 @@ def check_campaign(publisher: Publisher, placements: list[Placement], daily_budg
 
 @transaction.atomic
 def save_campaign(campaign: Campaign, placements: list[Placement], actor) -> Campaign:
+    from . import listing_ads   # which reads the rules here
     made = campaign.pk is None
+    if campaign.app is None:
+        raise Refused("A direct ad is saved with its picture and its text (direct.py).")
     if campaign.app.publisher_id != campaign.publisher_id:
         raise Refused("A publisher promotes its own listings.")
     if campaign.app.kind not in store_constants.SELLABLE_KINDS:
         raise Refused("Only an app is promoted, not a runtime or a library.")
-    area = area_of(campaign.app)
-    elsewhere = [p for p in placements if p.area != area]
+    elsewhere = [p for p in placements if p.area not in areas_of(campaign.app)]
     if elsewhere:
-        raise Refused(f"{campaign.app.name} is sold in the {AREA_NAMES[area].lower()}: its advertisements stay there, not in \"{elsewhere[0]}\".")
+        raise Refused(f"{campaign.app.name} is sold in the {AREA_NAMES[area_of(campaign.app)].lower()}: its advertisements stay there, not in \"{elsewhere[0]}\".")
     check_campaign(campaign.publisher, placements, campaign.daily_budget, campaign.max_click)
     campaign.save()
     campaign.placements.set(placements)
+    listing_ads.sent(campaign)
     audit(actor, "promote.campaign.add" if made else "promote.campaign.change", "campaign", str(campaign.pk), app=campaign.app.app_id,
           places=[p.key for p in placements], daily=money(campaign.daily_budget), max_click=money(campaign.max_click) if campaign.max_click else "")
     return campaign
@@ -279,6 +286,23 @@ def policy_due(publisher: Publisher) -> PolicyVersion | None:
     return current
 
 
+@transaction.atomic
+def put_policy_in_force(text: str, changes: str, actor) -> PolicyVersion:
+    """The operator's: a version of the advertising policy, in force from
+    today. Every campaign waits until its advertiser has accepted it."""
+    text, changes, current = text.strip(), changes.strip(), PolicyVersion.current()
+    if len(text) < 200:
+        raise Refused("That is no policy yet: it says what may be advertised and what may not.")
+    if current is not None and text == current.text.strip():
+        raise Refused(f"That is version {current.version}, which is in force.")
+    if current is not None and not changes:
+        raise Refused("Say what changed: every advertiser reads it before they accept.")
+    newest = PolicyVersion.objects.order_by("-version").first()
+    row = PolicyVersion.objects.create(version=newest.version + 1 if newest else 1, text=text, changes=changes)
+    audit(actor, "promote.policy", "promote", f"policy {row.version}", changes=changes)
+    return row
+
+
 def accept_policy(publisher: Publisher, user) -> None:
     current = PolicyVersion.current()
     if current is None:
@@ -287,6 +311,37 @@ def accept_policy(publisher: Publisher, user) -> None:
                                                      defaults={"accepted_by": user if getattr(user, "pk", None) else None})
     if made:
         audit(user, "promote.policy.accept", "publisher", publisher.slug, version=current.version)
+
+
+def set_placement(placement: Placement, floor: Decimal | None, slots: str, state: str, actor) -> Placement:
+    """The operator's: what a place costs at the least, how many
+    advertisements it holds, and whether it is open. A place that was never
+    open stays *not open yet* until it is opened here; one that no page
+    shows is not opened at all."""
+    if floor is None or floor < CENT or not slots.isdigit() or not 1 <= int(slots) <= 12:
+        raise Refused("A floor is a price of a cent or more, and a placement holds one to twelve advertisements.")
+    if state not in dict(Placement.STATES) or (state == Placement.PLANNED and placement.state != Placement.PLANNED):
+        state = placement.state
+    if state == Placement.OPEN and not placement.has_page:
+        raise Refused(f"No page of the store shows \"{placement}\" yet: there is nothing to open.")
+    placement.floor, placement.slots, placement.state = floor, int(slots), state
+    placement.save()
+    audit(actor, "promote.placement", "placement", placement.key, floor=money(floor), slots=int(slots), state=state)
+    return placement
+
+
+@transaction.atomic
+def open_area(area: str, actor) -> list[Placement]:
+    """The operator's: every place of a shop that waits to be opened, at
+    the prices it has. What was switched off by hand stays off."""
+    if area not in AREA_NAMES:
+        raise Refused("There is no such shop.")
+    opened = [p for p in Placement.objects.filter(area=area, state=Placement.PLANNED) if p.has_page]
+    if not opened:
+        raise Refused(f"Nothing in \"{AREA_NAMES[area]}\" waits to be opened.")
+    for placement in opened:
+        set_placement(placement, placement.floor, str(placement.slots), Placement.OPEN, actor)
+    return opened
 
 
 def standing(campaign: Campaign, balance: Decimal | None = None) -> tuple[str, str]:
@@ -331,7 +386,7 @@ def _parts(token: str, max_age: int = 24 * 3600):
     data = read_token(token, max_age)
     if data is None:
         return None
-    campaign = Campaign.objects.select_related("publisher", "app").filter(pk=data["c"]).first()
+    campaign = Campaign.objects.select_related("publisher", "app", "direct").filter(pk=data["c"]).first()
     placement = Placement.objects.filter(key=data["p"]).first()
     if campaign is None or placement is None:
         return None
@@ -541,8 +596,9 @@ def suggestions(campaign: Campaign, balance: Decimal) -> list[str]:
         found.append(f"The budget ran out on {spent_out} of the last 7 days. A higher budget per day would have shown it longer on those days.")
     total = report([campaign])["total"]
     if total["shown"] >= 500 and total["rate"] is not None and total["rate"] < Decimal("0.5"):
-        found.append("It is seen and seldom clicked. What people see is the icon, the name and the one-line summary: those are worth a second look.")
-    if total["clicks"] >= 30 and total["installs"] + total["orders"] == 0:
+        what = "the picture, the headline and the line under it" if campaign.is_direct else "the icon, the name and the one-line summary"
+        found.append(f"It is seen and seldom clicked. What people see is {what}: those are worth a second look.")
+    if not campaign.is_direct and total["clicks"] >= 30 and total["installs"] + total["orders"] == 0:
         found.append("People click and do not install. The listing's page - its screenshots, its description, its price - is where they turn back.")
     if campaign.state == Campaign.ACTIVE and Decimal(0) < balance < campaign.daily_budget * 3:
         found.append("The balance covers less than three days of this campaign's budget.")
@@ -554,19 +610,32 @@ def suggestions(campaign: Campaign, balance: Decimal) -> list[str]:
 def library(days: int = 365) -> list[dict]:
     """Every advertisement that ran in the last year or runs now: what was
     promoted, who paid, from when to when, where, and for which searches.
-    Public: anyone can see who advertises what in the store."""
+    Public: anyone can see who advertises what in the store. A direct ad's
+    words are here as the operator confirmed them: while a changed one
+    waits, only that there was one."""
     since = timezone.localdate() - dt.timedelta(days=days)
     shown = dict(DayCount.objects.filter(day__gte=since, shown__gt=0).values("campaign").annotate(first=Min("day"), last=Max("day")).values_list("campaign", "first"))
     last = dict(DayCount.objects.filter(day__gte=since, shown__gt=0).values("campaign").annotate(last=Max("day")).values_list("campaign", "last"))
     rows = []
-    for campaign in Campaign.objects.filter(pk__in=shown).select_related("app", "publisher").prefetch_related("placements", "keywords"):
+    for campaign in Campaign.objects.filter(pk__in=shown).select_related("app", "publisher", "direct").prefetch_related("placements", "keywords"):
         words = [k.text for k in campaign.keywords.all() if not k.negative]
+        direct = campaign.direct if campaign.is_direct else None
         rows.append({
-            "campaign": campaign, "app": campaign.app, "publisher": campaign.publisher, "first": shown[campaign.pk], "last": last[campaign.pk],
+            "campaign": campaign, "app": campaign.app, "direct": direct, "name": campaign.title if direct is None or direct.confirmed else "A direct ad", "publisher": campaign.publisher, "first": shown[campaign.pk], "last": last[campaign.pk],
             "running": campaign.standing()[0] == "running", "places": list(campaign.placements.all()),
-            "shown_for": ", ".join(words) if words else "Searches, categories and apps its listing fits"})
-    rows.sort(key=lambda row: (not row["running"], -row["last"].toordinal(), row["app"].name))
+            "shown_for": ", ".join(words) if words else "Searches, categories and apps its listing fits" if direct is None else lists_of(direct)})
+    rows.sort(key=lambda row: (not row["running"], -row["last"].toordinal(), row["name"]))
     return rows
+
+
+def lists_of(direct) -> str:
+    """The lists a direct ad is shown in, in words."""
+    from .decide import list_names
+    out = "The front pages and the lists of its shops"
+    for area in direct.shops:
+        if chosen := [name for key, name in list_names(area).items() if key in (direct.lists.get(area) or [])]:
+            out += f"; {AREA_NAMES[area]}: only {', '.join(chosen)}"
+    return out
 
 
 def csv_cell(value) -> str:
@@ -628,48 +697,64 @@ def open_topup(publisher: Publisher, amount: Decimal, user) -> TopUp:
     return made
 
 
-@transaction.atomic
-def topup_report(fields: dict[str, str]) -> TopUp:
-    """The payment provider's signed report on a top-up - the same report,
-    signed the same way, that pays an order (billing/services.py). Only it
-    puts money into a balance; the browser coming back proves nothing."""
+def topup_purchase(made: TopUp):
+    """What the payment provider is asked to take for a top-up."""
     from ..billing import services as billing
-    from ..billing import skrill
-    merchant_id, secret_word = billing.merchant()
-    if not secret_word or not skrill.verify_status(fields, merchant_id, secret_word):
-        raise billing.BillingError(403, "bad_signature", "The status report's signature is not the payment provider's")
-    made = TopUp.objects.select_for_update().select_related("publisher").filter(public_id=fields.get("transaction_id", "")).first()
+    return billing.purchase(made.public_id, amount=made.amount, currency=made.currency, name="Advertising balance", detail=made.publisher.name,
+                            path=f"/promote/topup/{made.public_id}/", email=made.created_by.email if made.created_by else "",
+                            tried=made.provider_transaction if made.status == TopUp.FAILED else "")
+
+
+def topup_reported(report) -> tuple[TopUp | None, Exception | None]:
+    """What the payment provider reported, when it is about a top-up
+    (billing/services.py, apply - which locks, commits and raises the
+    refusal). Only it puts money into a balance; the browser coming back
+    proves nothing."""
+    from ..billing import providers
+    from ..billing import services as billing
+    from ..billing.providers import Report
+    rows = TopUp.objects.select_for_update().select_related("publisher")
+    if report.reference:
+        made = rows.filter(public_id=report.reference).first()
+    else:
+        made = rows.filter(provider=report.provider, provider_transaction=report.payment).first() if report.payment else None
     if made is None:
-        raise billing.BillingError(404, "no_such_order", "The status report names no top-up of ours")
-    status = fields.get("status", "")
+        return None, None
     if made.status == TopUp.PAID:
-        return made   # the provider repeats a report it got no answer to
-    if status != skrill.STATUS_PROCESSED:
-        made.status = {skrill.STATUS_CANCELLED: TopUp.CANCELLED, skrill.STATUS_FAILED: TopUp.FAILED}.get(status, made.status)
-        made.note = f"status {status}"
-        made.save(update_fields=["status", "note"])
-        return made
-    amount = billing.parse_money(fields.get("amount") or fields.get("mb_amount", ""))
-    currency = (fields.get("currency") or fields.get("mb_currency", "")).upper()
-    if amount != made.amount or currency != made.currency:
-        raise billing.BillingError(400, "amount_mismatch", "The amount paid is not the top-up's")
-    made.status, made.paid_at = TopUp.PAID, timezone.now()
-    made.provider_transaction = fields.get("mb_transaction_id", "")
+        if report.kind == Report.PAID and report.payment != made.provider_transaction:
+            words = f"paid a second time, payment {report.payment}"
+            if words not in made.note:
+                try:
+                    providers.get(report.provider).refund(report.payment, amount=report.amount, currency=report.currency, whole=True,
+                                                          reference=made.public_id, note="paid a second time", once=f"not-owed-{report.payment}")
+                    words += ": given back"
+                except providers.ProviderError as refused:
+                    words += f": give it back by hand - {refused}"
+                made.note = "; ".join(filter(None, (made.note, words)))[:300]
+                made.save(update_fields=["note"])
+        elif report.kind in (Report.DISPUTED, Report.CHARGEBACK, Report.REFUNDED) and (words := f"{report.kind} {report.money}") not in made.note:
+            # What was paid in may be spent already: the operator settles it with the publisher.
+            made.note = "; ".join(filter(None, (made.note, words + report.because)))[:300]
+            made.save(update_fields=["note"])
+            audit(None, "promote.topup." + report.kind, "topup", made.public_id, publisher=made.publisher.slug, amount=report.money)
+            log.warning("Top-up %s of %s: %s", made.public_id, made.publisher.slug, words)
+        return made, None   # else the provider repeats a report it got no answer to
+    if report.kind != Report.PAID:
+        made.status = {Report.CANCELLED: TopUp.CANCELLED, Report.FAILED: TopUp.FAILED}.get(report.kind, made.status)
+        made.provider_transaction = report.payment
+        made.note = f"{report.kind}{report.because}"[:300]
+        made.save(update_fields=["status", "provider_transaction", "note"])
+        return made, None
+    if report.amount != made.amount or report.currency != made.currency:
+        made.note = f"amount mismatch: the provider reports {report.money}"[:300]
+        made.save(update_fields=["note"])
+        return made, billing.BillingError(400, "amount_mismatch", "The amount paid is not the top-up's")
+    made.status, made.paid_at, made.note = TopUp.PAID, timezone.now(), ""
+    made.provider, made.provider_transaction = report.provider, report.payment
     made.receipt_no = billing.next_receipt_no()
     made.save()
     credit(made.publisher, LedgerEntry.TOPUP, made.amount, f"Top-up, receipt no. {made.receipt_no}", made.created_by)
-    return made
-
-
-def test_topup_report(made: TopUp, status: str) -> dict[str, str]:
-    """The report the test provider's button sends, signed as Skrill signs."""
-    from ..billing import services as billing
-    from ..billing import skrill
-    merchant_id, secret_word = billing.merchant()
-    amount = money(made.amount)
-    return {"transaction_id": made.public_id, "mb_transaction_id": "test-" + secrets.token_hex(6), "mb_amount": amount, "mb_currency": made.currency,
-            "amount": amount, "currency": made.currency, "status": status, "merchant_id": merchant_id,
-            "md5sig": skrill.status_signature(merchant_id, made.public_id, secret_word, amount, made.currency, status)}
+    return made, None
 
 
 # ------------------------------------------------------------------ cleanup

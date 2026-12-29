@@ -1,5 +1,74 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.19.2 - the worker leaves the identity alone while a sign-in is writing it (identitySettled_); the
+//                   owner's name is a SharedText
+// Version: 0.19.1 - an edit of a message that has not left yet waits for it: a copy of the edit goes to a device
+//                   once the message's own has (Pump), and a large file still being stored takes the new words
+//                   along (LeavesLater)
+// Version: 0.19.0 - StartRecovery, FinishRecovery on a device that holds the ID and is not on its list: it becomes
+//                   the main device and keeps what it has, also with recovery off (AskForRecovery: the ID's key
+//                   signs what it asks for)
+// Version: 0.18.3 - an e-mail address's link and a phone number's code the relay could not send (relay 1.16): in
+//                   the profile, and told by a ProfileChange event when the profile was sent (SendProfileToRelay)
+// Version: 0.18.2 - each copy knows by which list of devices it was written, and what takes it says how far the
+//                  list is (NoteLeftBy): the relay's answer to a post, "devices" in a link's "ack"
+// Version: 0.18.1 - a copy for a device that is logged out as far as is known is held back, not left out (HoldBack:
+//                  QueueBody, QueueForOwnDevices, Pump); OwnCopyOf
+// Version: 0.18.0 - SendMedia looks at a file's size before it reads it, and gives one over 64 MiB to a storage
+//                  (DirectLargeFiles.cpp); FileArrived, ArrivedPath, TakeMediaWaiters: what TryAssemble shares with it
+// Version: 0.17.3 - MayLinkTo (tests)
+// Version: 0.17.2 - a signal from a device of the owner's that is not on the list here yet: the own list is read
+//                   first (ReadOwnDevicesThen), not dropped
+// Version: 0.17.1 - TryOwnLinksAfresh
+// Version: 0.17.0 - a file of an earlier message is fetched from another of the owner's devices when it is asked
+//                   for (DirectOwnFiles.cpp): DownloadAttachment, "file-request" / "file-part"; a device that
+//                   was away for long catches up (NoteOnline at sign-in, sign-out and now and then)
+// Version: 0.16.0 - the history from another of the owner's devices (DirectOwnHistory.cpp): its bodies, TendHistory;
+//                   ReadHistoryPreview, KeepHistoryPreview
+// Version: 0.15.0 - LinkWithOwnDevice: two devices of the owner link through the relay too (relay 1.15)
+// Version: 0.10.1 - signing in again after the relay was not reached leaves the local network as it is and goes on
+//                   with the same relay client; what one that is replaced had under way is sent again
+// Version: 0.10.0 - a call rings on every device of the person called: a signal to a person names no device
+//                   ("*", for calls alone), a call is taken from any device of theirs, and a linked device
+//                   calls (SendSignal, TakeSignal, CanCall)
+// Version: 0.9.0 - the local network is between devices (DirectLan 0.2.0): peers by address, a linked device
+//                  takes part, the owner's own devices link to each other at home (StartLan, OnLanPeerUp,
+//                  OnLanFrame, AcceptsLanDevice; Pump and TakeSignal know the owner's own devices)
+// Version: 0.8.0 - a direct link is between two devices (LinkManager by address): a copy goes over the link
+//                  to the device it is for; signalling is signed by the device that sends it and names
+//                  both (SendSignal, TakeSignal); a linked device links directly, too
+// Version: 0.7.1 - a chat read here, and a message deleted for oneself, are told to the owner's other devices
+//                  (MarkRead, DeleteMessage); what they did comes back as "state" (HandleOwnBody)
+// Version: 0.7.0 - a device that is out: asked for when the connection ends (CheckSession), not sealed for when
+//                  its owner had it logged out (IsSkipped); the record knows whose chats it holds (OpenContent);
+//                  the spare key read from the vault
+// Version: 0.6.0 - a linked device: opened from the vault's "linked", signed in without registering, and with
+//                  no local network, links or calls; what the owner writes goes to their other devices (own
+//                  copies: QueueOwnCopies, HandleOwnBody); a confirmation that comes before its message
+// Version: 0.5.0 - the device signs in, not the ID; copies are kept and sealed by device (an outbox row's
+//                  recipient is an address); an envelope is for this device, from a device on its sender's
+//                  list; what was sealed before devices is asked for again
+// Version: 0.4.0 - this device's own key, made at the first sign-in and kept in the vault (EnsureDeviceKey); the
+//                  owner's device list read and tended at sign-in (DirectOwnDevices.cpp)
+// Version: 0.3.1 - sharing the screen in a call: CanShareScreen, SetCallScreenShare, SendCallScreenFrame
+// Version: 0.3.0 - messages sealed in sessions with forward secrecy (DirectSessions.h, DirectKeys.cpp); what the
+//                  relay took kept until its arrival is confirmed; PartBody
+// Version: 0.2.0 - whoever is no contact asks first: a few words, and nothing goes back until the owner accepts
+//                  (requests, blocking: DirectPeople.cpp); a group's members are those its signed list names
+//                  (DirectGroups.cpp); a file's parts count only from who sent it; an old edit changes nothing;
+//                  the database encrypted with a key from the vault, opened at the sign-in
+// Version: 0.1.14 - last online: the relay's last_seen on contacts and presence, SetLastSeenShared; a presence
+//                   that changed while the relay's socket was closed is told when the contacts are read again
+// Version: 0.1.13 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
+// Version: 0.1.12 - MediaPath with the data, MoveMediaOutOfCache: the files that arrived are no cache
+// Version: 0.1.11 - RefreshContacts: the contacts (and the groups) read again whenever the relay's socket
+//                  opens, so an add pushed while it was closed is not missed; PicturePath,
+//                  MovePicturesOutOfCache: the profile pictures kept with the data; PlausiblePhone as the
+//                  relay's rule (at most 25 characters)
+// Version: 0.1.10 - the profile picture checked for: a copy counts as sent once it has left (NotePictureLeft),
+//                  "pv" on what is written and "picture-request" for a newer or lost one (CheckContactPicture,
+//                  HandlePictureRequest); a conversation handed back by AddContact has its picture; a request
+//                  the relay refuses is split (Attempt::relaySplit), one bad copy no longer drops the rest
 // Version: 0.1.9 - SignOut sets Disconnected before it answers the pending contact adds, outside the lock
 // Version: 0.1.8 - the profile picture: SetOwnPicture, SharePicture, HandlePictureBody; the contacts' pictures
 //                  filled in on every conversation and message the host is given
@@ -12,14 +81,17 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
+#include "DirectHistory.h"
+#include "DirectShared.h"
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCrypt/OtpAuthUri.h"
 #include "UltraCrypt/UltraOtp.h"
+#include "UltraDatabase/UltraDatabaseEncryption.h"
 #include "UltraIM/UltraIMCore.h"
 #include "UltraNet/UltraNetUrl.h"
 #include "UltraRTC/UltraRTCCore.h"
@@ -40,48 +112,16 @@ using UltraCanvas::JSONValue;
 
 namespace {
 
-const char* const kDirectConversation = "dm";   // the envelope's conversation for 1:1
-const char* const kGroupPrefix = "group:";
-
-int64_t NowMs() {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(
-               std::chrono::system_clock::now().time_since_epoch()).count();
-}
-
-bool IsGroupId(const std::string& id) {
-    return id.rfind(kGroupPrefix, 0) == 0;
-}
-
-std::string AttemptKey(const std::string& clientId, const std::string& recipient) {
-    return clientId + "|" + recipient;
-}
-
-UltraIMPresence PresenceFrom(const std::string& text) {
-    if (text == "online") return UltraIMPresence::Online;
-    if (text == "offline") return UltraIMPresence::Offline;
-    return UltraIMPresence::Unknown;
-}
-
-
-// A user id typed or pasted by a person: spaces and case do not matter.
-std::string NormalizeUserId(const std::string& address) {
-    std::string id;
-    for (char c : address) {
-        if (std::isspace(static_cast<unsigned char>(c)) || c == '-') continue;
-        id += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    }
-    if (id.size() != 32) return std::string();
-    for (char c : id) {
-        if (!std::isxdigit(static_cast<unsigned char>(c))) return std::string();
-    }
-    return id;
-}
+constexpr size_t kMostEarlyReceipts = 512;      // confirmations that came before their message (ApplyEarlyReceipt)
 
 // ---- the account's sign-in -------------------------------------------------------
 constexpr size_t kMinPasswordLength = 8;
 constexpr int    kFreeCodeAttempts = 5;         // wrong codes before the first pause
 constexpr int64_t kCodePauseSeconds = 30;       // doubled with each further wrong one
 constexpr int64_t kMaxCodePauseSeconds = 15 * 60;
+
+// How long parts of a file wait for its message (OpenContent clears them).
+constexpr int64_t kOrphanPartsKeptMs = 7 * 24 * 3600 * 1000LL;
 
 int64_t NowSeconds() {
     return std::chrono::duration_cast<std::chrono::seconds>(
@@ -112,9 +152,13 @@ bool PlausibleEmail(const std::string& email) {
 }
 
 // International form: "+" and 7 to 15 digits, spaces, dashes and brackets
-// as people write them.
+// as people write them - 24 characters after the "+" at most, which is the
+// relay's rule (chatcube_relay/app.py, PHONE_PATTERN): a longer one passed
+// here and was refused there, after the rest of the profile was stored.
+constexpr size_t kMaxPhoneCharacters = 25;
+
 bool PlausiblePhone(const std::string& phone) {
-    if (phone.empty() || phone[0] != '+' || phone.size() > 32) return false;
+    if (phone.empty() || phone[0] != '+' || phone.size() > kMaxPhoneCharacters) return false;
     int digits = 0;
     for (size_t i = 1; i < phone.size(); ++i) {
         const char c = phone[i];
@@ -142,16 +186,6 @@ UltraCryptSecureBuffer SecretFromText(const std::string& text) {
     UltraCryptSecureBuffer secret(bytes.data(), bytes.size());
     if (!bytes.empty()) UltraCrypt_SecureZero(bytes.data(), bytes.size());
     return secret;
-}
-
-UltraIMResult RelayError(const RelayResponse& r, UltraIMResultCode fallback) {
-    UltraIMResultCode code = fallback;
-    if (r.status == 0) code = UltraIMResultCode::NetworkError;
-    else if (r.status == 401) code = UltraIMResultCode::NotAuthenticated;
-    else if (r.status == 404) code = UltraIMResultCode::NotFound;
-    else if (r.status == 403) code = UltraIMResultCode::PermissionDenied;
-    else if (r.status == 429) code = UltraIMResultCode::RateLimited;
-    return UltraIMResult::Error(code, r.error.empty() ? "The relay refused the request" : r.error);
 }
 
 } // namespace
@@ -186,10 +220,21 @@ UltraIMResult DirectProvider::Initialize(const UltraIMConfig& config, UltraIMEve
     std::error_code ec;
     const fs::path dir = UltraCanvas::PathFromUtf8(config.dataDirectory) / UltraCanvas::PathFromUtf8(providerId_);
     fs::create_directories(dir, ec);
-    std::string error;
-    if (!store_.Open(UltraCanvas::PathToUtf8(dir / "direct.sqlite3"), providerId_, error))
-        return UltraIMResult::Error(UltraIMResultCode::PluginError, "Cannot open the message store: " + error);
-    storeOpen_ = true;
+    MakePrivate(UltraCanvas::PathToUtf8(dir));
+    // What is needed before the vault is open. Until 0.2.0 it was among the
+    // database's settings, which nobody reads now without the vault's key.
+    const std::string startPath = UltraCanvas::PathToUtf8(dir / "direct.json");
+    databasePath_ = UltraCanvas::PathToUtf8(dir / "direct.sqlite3");
+    start_.Open(startPath);
+    if (!start_.Exists()) {
+        const std::map<std::string, std::string> before = Store::SettingsOfPlainFile(databasePath_);
+        for (const char* key : {"relay_url", "local_network", "signin_code", "display_name", "totp_last_step",
+                                "code_failures", "code_paused_until"}) {
+            const auto it = before.find(key);
+            if (it != before.end() && !it->second.empty()) start_.Set(key, it->second);
+        }
+    }
+    initialized_ = true;
     vault_ = UltraVault::DeviceKeyVault(UltraCanvas::PathToUtf8(dir),
                                         {"direct.vault", "com.cloverleaf.chatcube." + providerId_ + "."});
 
@@ -199,24 +244,52 @@ UltraIMResult DirectProvider::Initialize(const UltraIMConfig& config, UltraIMEve
     calls_.sendSignal = sendSignal;
     calls_.emit = [this](const UltraIMEvent& event) { Emit(event); };
     calls_.SetProviderId(providerId_);
-    lan_.onPeerUp = [this](const std::string& peer, const std::vector<uint8_t>& key, const std::string& name) {
-        OnLanPeerUp(peer, key, name);
+    lan_.onPeerUp = [this](const std::string& address, const std::vector<uint8_t>& idKey,
+                           const std::vector<uint8_t>&, const std::string& name) { OnLanPeerUp(address, idKey, name); };
+    lan_.onPeerDown = [this](const std::string& address) {
+        const std::string user = UserOfAddress(address);
+        if (user != identity_.userId) EmitPresence(user);
     };
-    lan_.onPeerDown = [this](const std::string& peer) { EmitPresence(peer); };
-    lan_.onFrame = [this](const std::string& peer, const JSONValue& frame) { OnLanFrame(peer, frame); };
+    lan_.onFrame = [this](const std::string& address, const JSONValue& frame) { OnLanFrame(address, frame); };
+    lan_.acceptPeer = [this](const std::string& user, const std::vector<uint8_t>&, const std::vector<uint8_t>& deviceKey) {
+        return AcceptsLanDevice(user, deviceKey);
+    };
     lan_.onNearbyChanged = [this]() {
         UltraIMEvent event;
         event.type = UltraIMEventType::NearbyChange;
         event.providerId = providerId_;
         Emit(event);
     };
-    links_.onOpen = [this](const std::string&) { Wake(); };
+    links_.onOpen = [this](const std::string& address) {
+        // Reachable directly: a picture the relay would not take for them
+        // (someone on the local network only) can go now.
+        const std::string peer = UserOfAddress(address);
+        bool refused = false;
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            const std::string theirs = peer + "|";
+            for (auto it = pictureRefused_.begin(); it != pictureRefused_.end();) {
+                if (it->compare(0, theirs.size(), theirs) == 0) {
+                    it = pictureRefused_.erase(it);
+                    refused = true;
+                } else {
+                    ++it;
+                }
+            }
+        }
+        if (refused) SharePictureWith(peer);
+        Wake();
+    };
     links_.onMessage = [this](const std::string& peer, const std::string& text) { OnLinkMessage(peer, text); };
-    links_.onClosed = [this](const std::string& peer) {
+    links_.onClosed = [this](const std::string& address) {
         std::lock_guard<std::mutex> lock(mutex_);
+        // It did not open, or it ended: not tried again at once (MayTryLink).
+        linkFailedMs_[address] = NowMs();
+        // (A copy is kept by "<message>|<user>/<device>".)
+        const std::string theirs = "|" + address;
         for (auto& entry : attempts_) {
-            if (entry.first.size() > peer.size() &&
-                entry.first.compare(entry.first.size() - peer.size(), peer.size(), peer) == 0)
+            if (entry.first.size() >= theirs.size() &&
+                entry.first.compare(entry.first.size() - theirs.size(), theirs.size(), theirs) == 0)
                 entry.second.linkSentMs = 0;
         }
     };
@@ -226,31 +299,57 @@ UltraIMResult DirectProvider::Initialize(const UltraIMConfig& config, UltraIMEve
     return UltraIMResult::Ok();
 }
 
+// A signal for every device of a person names none of them: "*".
+static const char* const kEveryDevice = "*";
+
 bool DirectProvider::SendSignal(const std::string& to, const std::string& kind, const std::string& session,
                                 const std::string& data) {
-    const std::string signature = Sign(identity_, SignalMessage(identity_.userId, to, session, kind, data));
-    // The local network when they are on it: no server in between.
-    if (lan_.IsConnected(to)) {
-        JSONValue frame = JSONValue::MakeObject();
-        frame.Set("t", JSONValue("signal"));
-        frame.Set("kind", JSONValue(kind));
-        frame.Set("session", JSONValue(session));
-        frame.Set("d", JSONValue(data));
-        frame.Set("s", JSONValue(signature));
-        if (lan_.Send(to, frame)) return true;
+    // Signalling is a device's: signed with its own key, which every device
+    // holds, and saying whom it is for - one device of theirs (a link, and
+    // what follows in a call once it is with one), or every device of the
+    // person ("*": a call rings on all of them). The relay hands it to all
+    // of that person's devices; those it is for take it (TakeSignal).
+    const std::string user = UserOfAddress(to);
+    const std::string named = DeviceOfAddress(to);
+    const std::string device = named.empty() ? std::string(kEveryDevice) : named;
+    const std::string mine = GetDeviceId();
+    if (!identity_.IsKnown() || !device_.IsValid() || mine.empty() || user.empty()) return false;
+    const std::string signature = Sign(device_, SignalMessage(identity_.userId, mine, user, device, session, kind, data));
+    // The local network for whichever of those devices is on it: no server
+    // in between.
+    JSONValue lanFrame = JSONValue::MakeObject();
+    lanFrame.Set("t", JSONValue("signal"));
+    lanFrame.Set("kind", JSONValue(kind));
+    lanFrame.Set("session", JSONValue(session));
+    lanFrame.Set("d", JSONValue(data));
+    lanFrame.Set("s", JSONValue(signature));
+    lanFrame.Set("fd", JSONValue(mine));
+    lanFrame.Set("td", JSONValue(device));
+    bool sent = false;
+    if (named.empty()) {
+        // Every device: those nearby this way, and all of them through the
+        // relay as well - one that hears it twice knows the call already.
+        for (const std::string& address : lan_.ConnectedOf(user)) sent = lan_.Send(address, lanFrame) || sent;
+    } else if (lan_.IsConnected(to) && lan_.Send(to, lanFrame)) {
+        return true;
     }
+    // (To another device of the owner's: a relay from 1.15 passes it on to
+    // the ID's other devices; an older one says it went nowhere, and the
+    // local network is the only way.)
     std::shared_ptr<RelayClient> relay = Relay();
-    if (!relay) return false;
+    if (!relay) return sent;
     JSONValue payload = JSONValue::MakeObject();
     payload.Set("d", JSONValue(data));
     payload.Set("s", JSONValue(signature));
+    payload.Set("fd", JSONValue(mine));
+    payload.Set("td", JSONValue(device));
     JSONValue frame = JSONValue::MakeObject();
     frame.Set("type", JSONValue("signal"));
-    frame.Set("to", JSONValue(to));
+    frame.Set("to", JSONValue(user));
     frame.Set("kind", JSONValue(kind));
     frame.Set("session", JSONValue(session));
     frame.Set("payload", payload);
-    return relay->SendFrame(frame);
+    return relay->SendFrame(frame) || sent;
 }
 
 void DirectProvider::Shutdown() {
@@ -265,11 +364,17 @@ void DirectProvider::Shutdown() {
         recoveryRelay_->Stop();
         recoveryRelay_.reset();
     }
-    SignOut();
-    if (storeOpen_) {
-        store_.Close();
-        storeOpen_ = false;
+    if (linkRelay_) {
+        linkRelay_->Stop();
+        linkRelay_.reset();
     }
+    {
+        std::lock_guard<std::mutex> lock(linkMutex_);
+        linking_ = Linking();
+    }
+    SignOut();
+    store_.Close();
+    initialized_ = false;
     sink_ = nullptr;
 }
 
@@ -294,11 +399,15 @@ bool DirectProvider::WithVault(const std::function<void(UltraVault::DeviceKeyVau
 }
 
 DirectProvider::VaultOpen DirectProvider::OpenVault(const std::string& password, std::string& error) {
-    std::string secret, totp, profile;
+    std::string secret, totp, profile, storeKey, deviceSecret, linked, spare;
     auto read = [&](UltraVault::DeviceKeyVault& v) {
+        v.Retrieve("spare", spare);
         v.Retrieve("identity", secret);
+        v.Retrieve("linked", linked);
+        v.Retrieve("device", deviceSecret);
         v.Retrieve("totp", totp);
         v.Retrieve("profile", profile);
+        v.Retrieve("store-key", storeKey);
     };
     bool behindPassword = vault_.NeedsPassphrase();
     if (behindPassword && password.empty()) return VaultOpen::NeedsPassword;
@@ -318,18 +427,46 @@ DirectProvider::VaultOpen DirectProvider::OpenVault(const std::string& password,
         error = "The key vault cannot be opened: " + UltraVault::DeviceKeyVault::DescribeUnlockStatus(status);
         return VaultOpen::Failed;
     }
-    if (secret.empty()) {
+    if (secret.empty() && linked.empty()) {
         error.clear();
         return VaultOpen::Empty;
     }
-    UltraCryptSecureBuffer buffer = SecretFromText(secret);
-    Wipe(secret);
-    if (!IdentityFromSecret(buffer, identity_, error)) return VaultOpen::Failed;
+    if (secret.empty()) {
+        // A linked device (DirectLinkDevices.cpp): whose it is - the ID's
+        // public key. The ID's secret key was never here.
+        UltraCanvas::JSONParseResult parsed;
+        const JSONValue whose = UltraCanvas::JSON::Parse(linked, &parsed);
+        Identity id;
+        id.signPublic = FromBase64(whose["key"].GetString());
+        id.userId = whose["user"].GetString();
+        if (!parsed.success || id.signPublic.size() != 32 || id.userId != UserIdFor(id.signPublic)) {
+            error = "What this device kept of the ChatCube ID it is linked to cannot be read";
+            return VaultOpen::Failed;
+        }
+        identity_ = std::move(id);
+    } else {
+        UltraCryptSecureBuffer buffer = SecretFromText(secret);
+        Wipe(secret);
+        if (!IdentityFromSecret(buffer, identity_, error)) return VaultOpen::Failed;
+    }
+    // This device's own key; none yet in a vault from before there was one
+    // (EnsureDeviceKey makes it).
+    device_ = Identity();
+    if (!deviceSecret.empty()) {
+        std::string ignored;
+        UltraCryptSecureBuffer deviceBuffer = SecretFromText(deviceSecret);
+        Wipe(deviceSecret);
+        if (!IdentityFromSecret(deviceBuffer, device_, ignored)) device_ = Identity();
+    }
     std::lock_guard<std::mutex> lock(accountMutex_);
+    spareCopy_ = spare;
     vaultPassword_ = behindPassword ? password : std::string();
     totpSecret_ = totp.empty() ? UltraCryptSecureBuffer() : SecretFromText(totp);
     Wipe(totp);
     codeAccepted_ = totpSecret_.IsEmpty();
+    storeKey_ = storeKey.empty() ? nullptr
+                                 : std::make_shared<const UltraCryptSecureBuffer>(SecretFromText(storeKey));
+    Wipe(storeKey);
     if (!profile.empty()) {
         UltraCanvas::JSONParseResult parsed;
         const JSONValue json = UltraCanvas::JSON::Parse(profile, &parsed);
@@ -350,6 +487,95 @@ bool DirectProvider::SaveIdentity() {
     return stored;
 }
 
+// Made once and kept: a key that was not kept would be another device at the
+// next start. The vault gives it back before it is used.
+bool DirectProvider::EnsureDeviceKey(std::string& error) {
+    if (device_.IsValid()) return true;
+    Identity made;
+    if (!CreateIdentity(made, error)) return false;
+    std::string text = SecretToText(made.signSecret), kept;
+    WithVault([&](UltraVault::DeviceKeyVault& v) { v.Store("device", text); });
+    WithVault([&](UltraVault::DeviceKeyVault& v) { v.Retrieve("device", kept); });
+    const bool same = kept == text;
+    Wipe(text);
+    Wipe(kept);
+    if (!same) {
+        error = "This device's key could not be stored in the key vault";
+        return false;
+    }
+    device_ = std::move(made);
+    return true;
+}
+
+// The database's key: 32 random bytes in the vault, made once - the first
+// time, or when the vault is a new one. The file is encrypted only after the
+// vault has given the key back: a key that was not kept would lose the chats.
+bool DirectProvider::OpenContent(std::string& error) {
+    if (store_.IsOpen()) return true;
+    if (!UltraDb_SqliteEncryptionAvailable()) {
+        error = "The chats cannot be kept encrypted on this computer";
+        return false;
+    }
+    StoreKey key;
+    {
+        std::lock_guard<std::mutex> lock(accountMutex_);
+        key = storeKey_;
+    }
+    if (!key || key->GetSize() != 32) {
+        std::vector<uint8_t> bytes;
+        if (!UltraCrypt_RandomBytes(bytes, 32)) {
+            error = "No key for the chats could be made";
+            return false;
+        }
+        std::string text = Base64(bytes), kept;
+        WithVault([&](UltraVault::DeviceKeyVault& v) { v.Store("store-key", text); });
+        WithVault([&](UltraVault::DeviceKeyVault& v) { v.Retrieve("store-key", kept); });
+        const bool same = kept == text;
+        if (same) key = std::make_shared<const UltraCryptSecureBuffer>(bytes.data(), bytes.size());
+        UltraCrypt_SecureZero(bytes.data(), bytes.size());
+        Wipe(text);
+        Wipe(kept);
+        if (!same) {
+            error = "The key of the chats could not be stored in the key vault";
+            return false;
+        }
+        std::lock_guard<std::mutex> lock(accountMutex_);
+        storeKey_ = key;
+    }
+    if (!store_.Open(databasePath_, providerId_, error, key)) {
+        error = "Cannot open the message store: " + error;
+        return false;
+    }
+    // Whose chats these are. A device that left its ID keeps them, should
+    // the ID come back to it (DirectDevicesOut.cpp) - another ID that comes
+    // instead begins with none: they are not its to read.
+    const std::string owner = store_.GetSetting("owner");
+    if (!owner.empty() && owner != identity_.userId) {
+        EraseContent();
+        return OpenContent(error);
+    }
+    if (owner.empty()) store_.SetSetting("owner", identity_.userId);
+    // Sessions are between devices now (DirectSessions.h): those this record
+    // has from before were between two IDs, and open nothing any more.
+    if (store_.GetSetting("sessions") != "devices") {
+        store_.DropSessions();
+        store_.SetSetting("sessions", "devices");
+    }
+    // Parts of files whose message never came.
+    store_.RemoveOrphanParts(NowMs() - kOrphanPartsKeptMs);
+    // Copies held back when ChatCube was closed: asked about now.
+    {
+        const std::vector<std::string> users = store_.WithheldUsers();
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        withheldAsks_.clear();
+        for (const std::string& user : users) withheldAsks_[user].wanted = true;
+    }
+    // The pictures first: they leave the media folder for one of their own.
+    MovePicturesOutOfCache();
+    MoveMediaOutOfCache();
+    return true;
+}
+
 bool DirectProvider::SaveProfile() {
     JSONValue json = JSONValue::MakeObject();
     {
@@ -364,16 +590,14 @@ bool DirectProvider::SaveProfile() {
 }
 
 bool DirectProvider::HasStoredSession() const {
-    auto* self = const_cast<DirectProvider*>(this);
     // An identity is a session: with a relay remembered, or for the local
     // network alone.
-    if (!storeOpen_) return false;
-    if (self->store_.GetSetting("relay_url").empty() && self->store_.GetSetting("local_network") != "1") return false;
+    if (!initialized_) return false;
+    if (start_.Get("relay_url").empty() && start_.Get("local_network") != "1") return false;
     // Behind a password: the identity is there, SignIn asks for the password.
     if (vault_.NeedsPassphrase()) return true;
-    bool has = false;
-    self->vault_.Use([&](UltraVault::DeviceKeyVault& v) { has = v.Has("identity"); });
-    return has;
+    return const_cast<DirectProvider*>(this)->vault_.Holds("identity") ||
+           const_cast<DirectProvider*>(this)->vault_.Holds("linked");
 }
 
 std::string DirectProvider::GetAuthHint() const {
@@ -407,7 +631,7 @@ void DirectProvider::Emit(const UltraIMEvent& event) {
 void DirectProvider::SignIn(const UltraIMCredentials& credentials, UltraIMResultCallback onResult) {
     // A typed password is stretched (Argon2id) before the vault opens: that
     // takes a moment, so it is done on the worker thread.
-    if (!identity_.IsValid() && !credentials.password.empty()) {
+    if (!identity_.IsKnown() && !credentials.password.empty()) {
         Enqueue([this, credentials, onResult]() { SignInNow(credentials, onResult); });
         return;
     }
@@ -436,13 +660,13 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         finish(UltraIMResult::Error(code, text));
     };
     // No relay at all: the local network only.
-    const std::string relayUrl = credentials.server.empty() ? store_.GetSetting("relay_url") : credentials.server;
-    if (credentials.localNetwork) store_.SetSetting("local_network", "1");
-    lanOn_ = relayUrl.empty() || store_.GetSetting("local_network") == "1";
-    if (relayUrl.empty()) store_.SetSetting("local_network", "1");
+    const std::string relayUrl = credentials.server.empty() ? start_.Get("relay_url") : credentials.server;
+    if (credentials.localNetwork) start_.Set("local_network", "1");
+    lanOn_ = relayUrl.empty() || start_.Get("local_network") == "1";
+    if (relayUrl.empty()) start_.Set("local_network", "1");
 
     std::string error;
-    if (!identity_.IsValid()) {
+    if (!identity_.IsKnown()) {
         switch (OpenVault(credentials.password, error)) {
             case VaultOpen::Opened:
                 break;
@@ -471,7 +695,8 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
                 }
                 if (!phone.empty() && !PlausiblePhone(phone)) {
                     finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
-                                                "Type the phone number with + and the country code (+49 151 ...)"));
+                                                "Type the phone number with + and the country code (+49 151 ...), "
+                                                "24 characters at most"));
                     return;
                 }
                 if (!CreateIdentity(identity_, error) || !SaveIdentity()) {
@@ -487,7 +712,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
                     codeAccepted_ = true;
                 }
                 if (!email.empty() || !phone.empty()) SaveProfile();
-                store_.SetSetting("signin_code", "0");
+                start_.Set("signin_code", "0");
                 break;
             }
         }
@@ -509,15 +734,27 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         {
             std::lock_guard<std::mutex> lock(accountMutex_);
             right = CheckCode(totpSecret_, credentials.otpCode,
-                              static_cast<uint64_t>(SettingNumber(store_.GetSetting("totp_last_step"))), step, error);
+                              static_cast<uint64_t>(SettingNumber(start_.Get("totp_last_step"))), step, error);
             if (right) codeAccepted_ = true;
         }
         if (!right) {
             ask(UltraIMAuthStep::Code, UltraIMResultCode::AuthFailed, error);
             return;
         }
-        store_.SetSetting("totp_last_step", std::to_string(step));
+        start_.Set("totp_last_step", std::to_string(step));
     }
+    // The password was right, and the code: the chats open.
+    if (!OpenContent(error) || !EnsureDeviceKey(error)) {
+        finish(UltraIMResult::Error(UltraIMResultCode::PluginError, error));
+        return;
+    }
+    identitySettled_ = true;    // written, both keys: the worker may look at them
+    StartCloudFiles();
+    LoadOwnDevices();
+    // The ID's list of devices: taken from a recovery that brought the ID
+    // here, or begun with this device when the ID has none.
+    AdoptRecoveredDevices();
+    BeginOwnDevices();
     if (authStep_ != UltraIMAuthStep::Idle) {
         {
             std::lock_guard<std::mutex> lock(accountMutex_);
@@ -530,13 +767,21 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         event.authStep = UltraIMAuthStep::Idle;
         Emit(event);
     }
-    displayName_ = !credentials.displayName.empty() ? credentials.displayName : store_.GetSetting("display_name");
-    if (displayName_.empty()) displayName_ = "ChatCube user";
-    store_.SetSetting("display_name", displayName_);
-    links_.SetLocalUserId(identity_.userId);
+    const std::string nameBefore = displayName_;
+    std::string name = !credentials.displayName.empty() ? credentials.displayName : start_.Get("display_name");
+    if (name.empty()) name = "ChatCube user";
+    displayName_ = name;
+    start_.Set("display_name", name);
+    // A link is between two devices: this one's address.
+    links_.SetLocalUserId(DeviceAddress(identity_.userId, GetDeviceId()));
     calls_.SetLocalUserId(identity_.userId);
 
-    if (lanOn_ && !StartLan(error)) {
+    relayKnowsPrekeys_ = true;
+    TendSessions(NowMs());      // the local network's first hello has our prekeys
+    // Running from a try before, when the relay was not reached: it stays as
+    // it is, with its connections - unless it says another name.
+    const bool lanStays = lan_.IsRunning() && name == nameBefore;
+    if (lanOn_ && !lanStays && !StartLan(error)) {
         // Without a relay that is the end of it; with one, the relay still works.
         if (relayUrl.empty()) {
             SetState(UltraIMConnectionState::Error, error);
@@ -552,27 +797,55 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     }
 
     auto relayOwner = std::make_shared<RelayClient>();
-    {
-        std::lock_guard<std::mutex> lock(relayMutex_);
-        relay_ = relayOwner;
+    relayOwner->SetBaseUrl(relayUrl);
+    std::shared_ptr<RelayClient> previous = Relay();
+    if (previous && !previous->HasToken() && !loggedOutHere_ && previous->GetBaseUrl() == relayOwner->GetBaseUrl()) {
+        // The same relay, which let nobody in so far: tried again with the
+        // same client, and what it has under way is answered.
+        relayOwner = previous;
+    } else {
+        {
+            std::lock_guard<std::mutex> lock(relayMutex_);
+            relay_ = relayOwner;
+        }
+        // The client before ends here, its callbacks done - not in one of
+        // them, should that hold it last (as SignOut does). What it had asked
+        // is not answered any more.
+        if (previous) {
+            previous->Stop();
+            checkingSession_ = false;
+        }
     }
     // The sign-in chain below runs inside this client's own callbacks, which
     // Stop() waits for, so a raw pointer is valid wherever it is used.
     RelayClient* relay = relayOwner.get();
-    relay->SetBaseUrl(relayUrl);
     relay->onFrame = [this](const JSONValue& frame) { OnFrame(frame); };
     relay->onSocketOpen = [this]() {
         // Reported even when already Connected: what the socket carries
         // (calls, presence) is available from now, and a UI re-checks.
         SetState(UltraIMConnectionState::Connected, std::string(), true);
         FetchQueue();
+        // What the relay pushes is not kept for a socket that is closed: who
+        // added us, a group we were put in. Read again now that it is open -
+        // at the start too, where the lists were fetched before it was.
+        RefreshContacts();
+        RefreshGroups();
         Wake();
     };
     relay->onSocketClose = [this]() {
         if (state_ == UltraIMConnectionState::Connected) SetState(UltraIMConnectionState::Reconnecting);
+        // The relay ends the connection of a device that is out - taken off
+        // its ID's list, or logged out: asked, so that it is known at once.
+        CheckSession();
     };
     SetState(UltraIMConnectionState::Connecting);
 
+    // A linked device's ID is registered already - by its main device, with
+    // the key that device holds. This one only signs in.
+    if (IsLinkedDevice()) {
+        LoginToRelay(relay, finish, false);
+        return;
+    }
     const std::string publicKey = Base64(identity_.signPublic);
     JSONValue reg = JSONValue::MakeObject();
     reg.Set("public_key", JSONValue(publicKey));
@@ -584,55 +857,21 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         SetState(UltraIMConnectionState::Error, result.message);
         finish(result);
     };
+    // The ID is registered with its own key; who signs in is this device,
+    // with the device's (LoginToRelay, DirectOwnDevices.cpp).
     relay->Request("POST", "/v1/register", &reg, [this, relay, finish, fail](const RelayResponse& r) {
         if (!r.Ok()) return fail(r);
-        JSONValue challenge = JSONValue::MakeObject();
-        challenge.Set("user_id", JSONValue(identity_.userId));
-        relay->Request("POST", "/v1/login/challenge", &challenge,
-                       [this, relay, finish, fail](const RelayResponse& c) {
-            if (!c.Ok()) return fail(c);
-            const std::string nonce = c.body["nonce"].GetString();
-            JSONValue login = JSONValue::MakeObject();
-            login.Set("user_id", JSONValue(identity_.userId));
-            login.Set("nonce", JSONValue(nonce));
-            login.Set("signature", JSONValue(Sign(identity_, LoginMessage(nonce))));
-            relay->Request("POST", "/v1/login", &login, [this, relay, finish, fail](const RelayResponse& l) {
-                if (!l.Ok()) return fail(l);
-                relay->SetToken(l.body["token"].GetString());
-                // Where the relay settled: https:// for a bare host, the
-                // target of a redirect - so the next start goes straight there.
-                store_.SetSetting("relay_url", relay->GetBaseUrl());
-                SetState(UltraIMConnectionState::Connected);
-                finish(UltraIMResult::Ok());
-                AfterLogin();
-            });
-        });
+        LoginToRelay(relay, finish, false);
     });
 }
 
 void DirectProvider::AfterLogin() {
     std::shared_ptr<RelayClient> relay = Relay();
     if (!relay) return;
-    relay->Request("GET", "/v1/contacts", nullptr, [this](const RelayResponse& r) {
-        if (!r.Ok()) return;
-        for (const auto& c : r.body["contacts"].GetElements()) {
-            StoredContact contact;
-            contact.userId = c["user_id"].GetString();
-            contact.displayName = c["display_name"].GetString();
-            contact.publicKey = c["public_key"].GetString();
-            contact.presence = PresenceFrom(c["presence"].GetString());
-            if (UserIdFor(FromBase64(contact.publicKey)) != contact.userId) continue;
-            store_.UpsertContact(contact);
-            {
-                std::lock_guard<std::mutex> lock(mutex_);
-                presence_[contact.userId] = contact.presence;
-            }
-            EnsureDirectConversation(contact.userId);
-        }
-        // Contacts from before a picture was set, or before pictures were sent.
-        SharePicture();
-        Wake();
-    });
+    PublishPrekeys();
+    TendOwnDevices();
+    SendDeviceName();
+    RefreshContacts();
     RefreshGroups();
     relay->Request("GET", "/v1/turn-credentials", nullptr, [this](const RelayResponse& r) {
         if (!r.Ok()) return;
@@ -684,15 +923,25 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
         body.Set("email", JSONValue(email_));
         body.Set("phone", JSONValue(phone_));
     }
-    relay->Request("PUT", "/v1/profile", &body, [onDone](const RelayResponse& r) {
-        if (!onDone) return;
-        onDone(r.Ok() ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
+    relay->Request("PUT", "/v1/profile", &body, [this, onDone](const RelayResponse& r) {
+        // Out of reach (no answer at all) is no refusal: the profile is
+        // stored here, and the next sign-in sends it - as with no session.
+        if (onDone)
+            onDone(r.Ok() || r.status == 0 ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::InvalidArgument));
+        // Saved, but the address's link or the number's code did not go out:
+        // the owner would wait for it - after a sign-in, which nobody else
+        // tells them of.
+        if (!r.Ok() || !(r.body["email_link_failed"].GetBoolean() || r.body["phone_code_failed"].GetBoolean())) return;
+        UltraIMEvent event;
+        event.type = UltraIMEventType::ProfileChange;
+        event.providerId = providerId_;
+        Emit(event);
     });
 }
 
 void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult) {
     if (!onResult) return;
-    if (!identity_.IsValid()) {
+    if (!identity_.IsKnown()) {
         onResult(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"), UltraIMAccountProfile());
         return;
     }
@@ -717,7 +966,13 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
             profile.phoneVerified = r.body["phone_verified"].GetBoolean();
             profile.recoveryAvailable = r.body["recovery_available"].GetBoolean();
             profile.phoneCodesAvailable = r.body["phone_codes_available"].GetBoolean();
+            // (Both false from a relay before 1.16, which does not say.)
+            profile.emailLinkFailed = r.body["email_link_failed"].GetBoolean();
+            profile.phoneCodeFailed = r.body["phone_code_failed"].GetBoolean();
             profile.recoveryEnabled = r.body["recovery_enabled"].GetBoolean();
+            // A relay before 1.7 says nothing of it: it has no such switch.
+            profile.lastSeenSupported = r.body.Contains("share_last_seen");
+            profile.lastSeenShared = r.body["share_last_seen"].GetBoolean(true);
         }
         onResult(UltraIMResult::Ok(), profile);
     });
@@ -766,8 +1021,15 @@ void DirectProvider::ResendContactCode(UltraIMContactChannel channel, UltraIMRes
 void DirectProvider::SetRecoveryEnabled(bool enabled, UltraIMResultCallback onResult) {
     auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
     std::shared_ptr<RelayClient> relay = Relay();
-    if (!identity_.IsValid() || !relay || !HasRelaySession()) {
+    if (!identity_.IsKnown() || !relay || !HasRelaySession()) {
         finish(UltraIMResult::Error(UltraIMResultCode::NotConnected, "The relay is not connected"));
+        return;
+    }
+    // The copy the relay keeps is of the ID's key: only the device that
+    // holds it turns recovery on or off.
+    if (IsLinkedDevice()) {
+        finish(UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
+                                    "Recovery is turned on and off on your main device"));
         return;
     }
     if (!enabled) {
@@ -787,6 +1049,27 @@ void DirectProvider::SetRecoveryEnabled(bool enabled, UltraIMResultCallback onRe
     });
 }
 
+void DirectProvider::SetLastSeenShared(bool shared, UltraIMResultCallback onResult) {
+    auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
+    std::shared_ptr<RelayClient> relay = Relay();
+    if (!identity_.IsKnown() || !relay || !HasRelaySession()) {
+        finish(UltraIMResult::Error(UltraIMResultCode::NotConnected, "The relay is not connected"));
+        return;
+    }
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("share_last_seen", JSONValue(shared));
+    relay->Request("PUT", "/v1/profile", &body, [finish, shared](const RelayResponse& r) {
+        if (!r.Ok()) return finish(RelayError(r, UltraIMResultCode::InvalidArgument));
+        // An older relay takes the request and ignores the field: only its
+        // answer says that it is done.
+        if (!r.body.Contains("share_last_seen") || r.body["share_last_seen"].GetBoolean(!shared) != shared)
+            return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                               "This relay cannot hide when you were last online yet - it needs "
+                                               "ChatCube relay 1.7.0 or later"));
+        finish(UltraIMResult::Ok());
+    });
+}
+
 // Signed in to the relay: a session token, whether or not the socket is up
 // right now (it reconnects by itself; REST calls do not need it).
 bool DirectProvider::HasRelaySession() const {
@@ -795,10 +1078,7 @@ bool DirectProvider::HasRelaySession() const {
 }
 
 bool DirectProvider::HasIdentityHere() {
-    if (identity_.IsValid() || vault_.NeedsPassphrase()) return true;
-    bool has = false;
-    vault_.Use([&](UltraVault::DeviceKeyVault& v) { has = v.Has("identity"); });
-    return has;
+    return identity_.IsKnown() || vault_.NeedsPassphrase() || vault_.Holds("identity") || vault_.Holds("linked");
 }
 
 void DirectProvider::StartRecovery(const std::string& server, const std::string& address,
@@ -806,13 +1086,13 @@ void DirectProvider::StartRecovery(const std::string& server, const std::string&
     auto finish = [onResult](const UltraIMResult& r, const UltraIMRecoveryChallenge& c) {
         if (onResult) onResult(r, c);
     };
-    if (HasIdentityHere()) {
+    if (!TakesAnIdentity()) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
                                     "This computer has a ChatCube ID already - recovery puts one on a computer "
                                     "without one"), {});
         return;
     }
-    const std::string url = Trimmed(server).empty() ? store_.GetSetting("relay_url") : Trimmed(server);
+    const std::string url = Trimmed(server).empty() ? start_.Get("relay_url") : Trimmed(server);
     if (url.empty()) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
                                     "Recovery goes through your relay - type its address"), {});
@@ -828,12 +1108,39 @@ void DirectProvider::StartRecovery(const std::string& server, const std::string&
     if (recoveryRelay_) recoveryRelay_->Stop();
     recoveryRelay_ = std::make_shared<RelayClient>();
     recoveryRelay_->SetBaseUrl(url);
-    JSONValue body = JSONValue::MakeObject();
-    body.Set("address", JSONValue(Trimmed(address)));
     recoveryId_.clear();
     Wipe(recoveryPollToken_);
-    recoveryRelay_->Request("POST", "/v1/recovery/start", &body, [this, finish](const RelayResponse& r) {
+    RelayClient* relay = recoveryRelay_.get();      // its callbacks run before Stop() returns
+    const std::string to = Trimmed(address);
+    if (!identity_.IsKnown()) return AskForRecovery(relay, to, std::string(), finish);
+    // The ID's key is here, and says so: the relay needs no recovery copy
+    // then, and only the owner's word (relay 1.17; an older one takes it for
+    // a computer without the ID).
+    JSONValue whose = JSONValue::MakeObject();
+    whose.Set("user_id", JSONValue(identity_.userId));
+    relay->Request("POST", "/v1/login/challenge", &whose, [this, relay, to, finish](const RelayResponse& c) {
+        const std::string nonce = c.body["nonce"].GetString();
+        if (!c.Ok() || nonce.empty() || !identity_.IsKnown())
+            return finish(RelayError(c, UltraIMResultCode::NetworkError), {});
+        AskForRecovery(relay, to, nonce, finish);
+    });
+}
+
+void DirectProvider::AskForRecovery(RelayClient* relay, const std::string& address, const std::string& nonce,
+                                    UltraIMRecoveryChallengeCallback finish) {
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("address", JSONValue(address));
+    if (!nonce.empty()) {
+        body.Set("user_id", JSONValue(identity_.userId));
+        body.Set("nonce", JSONValue(nonce));
+        body.Set("signature", JSONValue(Sign(identity_, RecoverMessage(nonce, address))));
+    }
+    relay->Request("POST", "/v1/recovery/start", &body, [this, finish](const RelayResponse& r) {
         if (!r.Ok()) {
+            // (Said to a computer that has the ID's key alone.)
+            if (r.body["error"].GetString() == "not_sent")
+                return finish(UltraIMResult::Error(UltraIMResultCode::PluginError,
+                                                   "The e-mail with the link could not be sent - try again later"), {});
             if (r.status == 503)
                 return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
                                                    "This relay offers no account recovery"), {});
@@ -842,6 +1149,7 @@ void DirectProvider::StartRecovery(const std::string& server, const std::string&
         UltraIMRecoveryChallenge challenge;
         challenge.recoveryId = r.body["recovery_id"].GetString();
         challenge.expiresInSeconds = static_cast<int>(r.body["expires_in"].GetInteger());
+        challenge.linkSent = r.body["by_key"].GetBoolean();
         recoveryId_ = challenge.recoveryId;
         recoveryPollToken_ = r.body["poll_token"].GetString();
         finish(UltraIMResult::Ok(), challenge);
@@ -850,7 +1158,7 @@ void DirectProvider::StartRecovery(const std::string& server, const std::string&
 
 void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIMResultCallback onResult) {
     auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
-    if (HasIdentityHere()) {
+    if (!TakesAnIdentity()) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "This computer has a ChatCube ID already"));
         return;
     }
@@ -879,46 +1187,77 @@ void DirectProvider::FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIM
         }
         recoveryId_.clear();
         Wipe(recoveryPollToken_);
-        std::string secret = r.body["secret_key"].GetString();
-        UltraCryptSecureBuffer buffer = SecretFromText(secret);
-        Wipe(secret);
+        // To a computer that showed that it has the key none comes back: the
+        // leave alone.
+        const bool byKey = r.body["by_key"].GetBoolean() && identity_.IsKnown();
+        const std::string recoveredId = r.body["user_id"].GetString();
         Identity recovered;
-        std::string error;
-        if (buffer.GetSize() != 64 || !IdentityFromSecret(buffer, recovered, error) ||
-            recovered.userId != r.body["user_id"].GetString()) {
-            return finish(UltraIMResult::Error(UltraIMResultCode::PluginError,
-                                               "The relay gave back a key that is not this ID's"));
+        if (!byKey) {
+            std::string secret = r.body["secret_key"].GetString();
+            UltraCryptSecureBuffer buffer = SecretFromText(secret);
+            Wipe(secret);
+            std::string error;
+            if (buffer.GetSize() != 64 || !IdentityFromSecret(buffer, recovered, error) ||
+                recovered.userId != recoveredId) {
+                return finish(UltraIMResult::Error(UltraIMResultCode::PluginError,
+                                                   "The relay gave back a key that is not this ID's"));
+            }
         }
-        if (HasIdentityHere())
+        if (!TakesAnIdentity())
             return finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
                                                "This computer has a ChatCube ID already"));
-        // Stored as if it had been made here: the device key opens the vault,
-        // no password and no code yet - those are this computer's to choose.
-        identity_ = std::move(recovered);
-        if (!SaveIdentity()) {
-            identity_ = Identity();
-            return finish(UltraIMResult::Error(UltraIMResultCode::PluginError, "The ID could not be stored"));
+        // The ID that is here, and was not let in: what came back is the
+        // leave to become its main device. Another one does not take its
+        // place - the chats here are not that one's.
+        const bool here = HasIdentityHere();
+        if (here && recoveredId != identity_.userId)
+            return finish(UltraIMResult::Error(UltraIMResultCode::AuthFailed,
+                                               "That e-mail address belongs to another ChatCube ID than the one on "
+                                               "this device - nothing was changed here"));
+        if (!here) {
+            // Stored as if it had been made here: the device key opens the
+            // vault, no password and no code yet - those are this computer's
+            // to choose.
+            identity_ = std::move(recovered);
+            if (!SaveIdentity()) {
+                identity_ = Identity();
+                return finish(UltraIMResult::Error(UltraIMResultCode::PluginError, "The ID could not be stored"));
+            }
         }
         {
             std::lock_guard<std::mutex> lock(accountMutex_);
             email_ = r.body["email"].GetString();
             phone_ = r.body["phone"].GetString();
-            vaultPassword_.clear();
-            codeAccepted_ = true;
+            if (!here) {
+                vaultPassword_.clear();
+                codeAccepted_ = true;
+            }
         }
         SaveProfile();
+        // The ID's list of devices as it stands, and what lets this computer
+        // write itself there as the main device at its sign-in (EnrollDevice).
+        {
+            std::lock_guard<std::mutex> lock(devicesMutex_);
+            mainToken_ = r.body["main_token"].GetString();
+            recoveredEntries_.clear();
+            for (const auto& entry : r.body["devices"]["entries"].GetElements())
+                recoveredEntries_.push_back(DeviceEntry::FromJson(entry));
+        }
+        mainElsewhere_ = false;     // it may be the main device now: its sign-in says whether it is
         displayName_ = r.body["display_name"].GetString();
-        store_.SetSetting("display_name", displayName_);
-        store_.SetSetting("relay_url", relay->GetBaseUrl());
-        store_.SetSetting("signin_code", "0");
-        store_.SetSetting("totp_last_step", "0");
+        start_.Set("display_name", displayName_);
+        start_.Set("relay_url", relay->GetBaseUrl());
+        if (!here) {
+            start_.Set("signin_code", "0");
+            start_.Set("totp_last_step", "0");
+        }
         finish(UltraIMResult::Ok());
     });
 }
 
 void DirectProvider::UpdateAccountProfile(const UltraIMAccountProfile& profile, UltraIMResultCallback onResult) {
     auto finish = [onResult](const UltraIMResult& r) { if (onResult) onResult(r); };
-    if (!identity_.IsValid()) {
+    if (!identity_.IsKnown()) {
         finish(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"));
         return;
     }
@@ -929,13 +1268,23 @@ void DirectProvider::UpdateAccountProfile(const UltraIMAccountProfile& profile, 
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "The name must be 1 to 64 characters"));
         return;
     }
-    if (!email.empty() && !PlausibleEmail(email)) {
+    // What the account already has is not judged again: a save that only
+    // changes the picture or the name must not fail on a number stored
+    // under an older rule.
+    std::string emailNow, phoneNow;
+    {
+        std::lock_guard<std::mutex> lock(accountMutex_);
+        emailNow = email_;
+        phoneNow = phone_;
+    }
+    if (!email.empty() && email != emailNow && !PlausibleEmail(email)) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "That does not look like an e-mail address"));
         return;
     }
-    if (!phone.empty() && !PlausiblePhone(phone)) {
+    if (!phone.empty() && phone != phoneNow && !PlausiblePhone(phone)) {
         finish(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
-                                    "Type the phone number with + and the country code (+49 151 ...)"));
+                                    "Type the phone number with + and the country code (+49 151 ...), "
+                                    "24 characters at most"));
         return;
     }
     // The picture first: one that cannot be taken changes nothing else.
@@ -948,7 +1297,7 @@ void DirectProvider::UpdateAccountProfile(const UltraIMAccountProfile& profile, 
         SharePicture();
     }
     displayName_ = name;
-    store_.SetSetting("display_name", name);
+    start_.Set("display_name", name);
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
         email_ = email;
@@ -964,13 +1313,13 @@ void DirectProvider::UpdateAccountProfile(const UltraIMAccountProfile& profile, 
 UltraIMSignInProtection DirectProvider::GetSignInProtection() const {
     const bool password = vault_.NeedsPassphrase();
     bool code = false;
-    if (identity_.IsValid()) {
+    if (identity_.IsKnown()) {
         std::lock_guard<std::mutex> lock(accountMutex_);
         code = !totpSecret_.IsEmpty();
     } else {
         // Before the vault is open: what the last change said (the vault
         // itself decides - a code is asked for whenever it holds a secret).
-        code = const_cast<DirectProvider*>(this)->store_.GetSetting("signin_code") == "1";
+        code = start_.Get("signin_code") == "1";
     }
     if (password && code) return UltraIMSignInProtection::PasswordAndAuthenticatorCode;
     if (password) return UltraIMSignInProtection::Password;
@@ -980,7 +1329,7 @@ UltraIMSignInProtection DirectProvider::GetSignInProtection() const {
 
 UltraIMResult DirectProvider::StartAuthenticatorSetup(std::string& outOtpAuthUri) {
     outOtpAuthUri.clear();
-    if (!identity_.IsValid())
+    if (!identity_.IsKnown())
         return UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in");
     namespace Otp = UltraCanvas::Otp;
     UltraCryptSecureBuffer secret;
@@ -988,14 +1337,7 @@ UltraIMResult DirectProvider::StartAuthenticatorSetup(std::string& outOtpAuthUri
     if (!made) return UltraIMResult::Error(UltraIMResultCode::PluginError, "No authenticator secret: " + made.message);
     Otp::Parameters params;                 // TOTP, SHA-1, 6 digits, 30 s: what every authenticator reads
     params.issuer = "ChatCube";
-    // The name the authenticator lists it under: the person's, and the
-    // start of the ID so two identities on one phone differ.
-    std::string account;
-    for (const char c : displayName_)
-        if (c != ':' && static_cast<unsigned char>(c) >= 0x20) account += c;
-    account = Trimmed(account);
-    account += (account.empty() ? "" : " ") + ("(" + identity_.userId.substr(0, 8) + ")");
-    params.accountName = account;
+    params.accountName = AuthenticatorAccount();
     const Otp::Result built = Otp::BuildOtpAuthUri(params, secret, outOtpAuthUri);
     if (!built) return UltraIMResult::Error(UltraIMResultCode::PluginError, built.message);
     std::lock_guard<std::mutex> lock(accountMutex_);
@@ -1003,10 +1345,20 @@ UltraIMResult DirectProvider::StartAuthenticatorSetup(std::string& outOtpAuthUri
     return UltraIMResult::Ok();
 }
 
+// The name an authenticator lists the ID under: the person's, and the start
+// of the ID so two identities on one phone differ.
+std::string DirectProvider::AuthenticatorAccount() const {
+    std::string account;
+    for (const char c : displayName_.Get())
+        if (c != ':' && static_cast<unsigned char>(c) >= 0x20) account += c;
+    account = Trimmed(account);
+    return account + (account.empty() ? "" : " ") + ("(" + identity_.userId.substr(0, 8) + ")");
+}
+
 bool DirectProvider::CheckCode(const UltraCryptSecureBuffer& secret, const std::string& code, uint64_t lastStep,
                                uint64_t& outStep, std::string& error) {
     const int64_t now = NowSeconds();
-    const int64_t pausedUntil = SettingNumber(store_.GetSetting("code_paused_until"));
+    const int64_t pausedUntil = SettingNumber(start_.Get("code_paused_until"));
     if (now < pausedUntil) {
         error = "Too many wrong codes - try again in " + std::to_string(pausedUntil - now) + " seconds";
         return false;
@@ -1014,15 +1366,15 @@ bool DirectProvider::CheckCode(const UltraCryptSecureBuffer& secret, const std::
     UltraCanvas::Otp::Parameters params;
     const UltraCanvas::Otp::Result r = UltraCanvas::Otp::VerifyTotp(secret, params, now, code, 1, lastStep, outStep);
     if (r) {
-        store_.SetSetting("code_failures", "0");
+        start_.Set("code_failures", "0");
         return true;
     }
-    const long long failures = SettingNumber(store_.GetSetting("code_failures")) + 1;
-    store_.SetSetting("code_failures", std::to_string(failures));
+    const long long failures = SettingNumber(start_.Get("code_failures")) + 1;
+    start_.Set("code_failures", std::to_string(failures));
     if (failures >= kFreeCodeAttempts) {
         const long long extra = std::min<long long>(failures - kFreeCodeAttempts, 10);
         const int64_t pause = std::min<int64_t>(kCodePauseSeconds << extra, kMaxCodePauseSeconds);
-        store_.SetSetting("code_paused_until", std::to_string(now + pause));
+        start_.Set("code_paused_until", std::to_string(now + pause));
         error = "That is not the code - try again in " + std::to_string(pause) + " seconds";
     } else {
         error = "That is not the code your authenticator shows for ChatCube - type the one it shows now";
@@ -1031,7 +1383,7 @@ bool DirectProvider::CheckCode(const UltraCryptSecureBuffer& secret, const std::
 }
 
 void DirectProvider::SetSignInProtection(const UltraIMProtectionChange& change, UltraIMResultCallback onResult) {
-    if (!identity_.IsValid()) {
+    if (!identity_.IsKnown()) {
         if (onResult) onResult(UltraIMResult::Error(UltraIMResultCode::NotAuthenticated, "Not signed in"));
         return;
     }
@@ -1070,9 +1422,9 @@ void DirectProvider::ChangeProtection(const UltraIMProtectionChange& change, Ult
                 error = "Type the code your authenticator shows now";
             } else {
                 uint64_t step = 0;
-                const uint64_t last = static_cast<uint64_t>(SettingNumber(store_.GetSetting("totp_last_step")));
+                const uint64_t last = static_cast<uint64_t>(SettingNumber(start_.Get("totp_last_step")));
                 if (CheckCode(totpSecret_, change.currentCode, last, step, error))
-                    store_.SetSetting("totp_last_step", std::to_string(step));
+                    start_.Set("totp_last_step", std::to_string(step));
                 else if (error.empty())
                     error = "That is not the code";
                 else
@@ -1147,13 +1499,18 @@ void DirectProvider::ChangeProtection(const UltraIMProtectionChange& change, Ult
         if (newAuthenticator) pendingTotp_.Clear();
         codeAccepted_ = true;
     }
-    store_.SetSetting("signin_code", hasCode ? "1" : "0");
-    if (newAuthenticator) store_.SetSetting("totp_last_step", std::to_string(newStep));
-    if (!hasCode) store_.SetSetting("totp_last_step", "0");
+    start_.Set("signin_code", hasCode ? "1" : "0");
+    if (newAuthenticator) start_.Set("totp_last_step", std::to_string(newStep));
+    if (!hasCode) start_.Set("totp_last_step", "0");
     finish(UltraIMResult::Ok());
 }
 
 void DirectProvider::SignOut() {
+    if (HasRelaySession()) {        // (from when it is away is counted from here)
+        lastOnlineNotedMs_ = 0;
+        NoteOnline(NowMs(), false);
+    }
+    cloudFiles_.Stop();
     calls_.EndAll("signed out");      // while the relay and the local network can still carry the hang-ups
     links_.CloseAll();
     lan_.Stop();
@@ -1168,10 +1525,28 @@ void DirectProvider::SignOut() {
         std::lock_guard<std::mutex> lock(mutex_);
         attempts_.clear();
         presence_.clear();
+        lastSeen_.clear();
         lanKeys_.clear();
+        pictureRefused_.clear();
+        pictureAsked_.clear();
+        pictureRequestedMs_.clear();
+        earlyReceipts_.clear();
+        ownPrekeys_ = JSONValue();
+        publishedPrekeys_.clear();
+        prekeyAsks_.clear();
+        unreadable_.clear();
+        partsAgain_.clear();
+        tendedMs_ = 0;
         unanswered.swap(pendingAdds_);
     }
-    keyRing_.Clear();
+    sessions_.Forget();
+    loggedOutHere_ = false;
+    checkingSession_ = false;
+    {
+        std::lock_guard<std::mutex> lock(devicesMutex_);
+        peerDevices_.clear();
+        devicesAsks_.clear();
+    }
     // The state first, then the answers, outside the lock: a caller told
     // "Signed out" reads Disconnected, and may call back into the provider.
     SetState(UltraIMConnectionState::Disconnected);
@@ -1194,11 +1569,30 @@ std::vector<uint8_t> DirectProvider::KeyOf(const std::string& userId) {
 }
 
 UltraIMPresence DirectProvider::EffectivePresence(const std::string& userId) {
-    if (lan_.IsConnected(userId)) return UltraIMPresence::Online;
+    if (lan_.IsUserConnected(userId)) return UltraIMPresence::Online;
     std::lock_guard<std::mutex> lock(mutex_);
     auto it = presence_.find(userId);
     if (it != presence_.end()) return it->second;
     return Relay() ? UltraIMPresence::Unknown : UltraIMPresence::Offline;
+}
+
+int64_t DirectProvider::EffectiveLastSeen(const std::string& userId) {
+    if (EffectivePresence(userId) == UltraIMPresence::Online) return 0;
+    std::lock_guard<std::mutex> lock(mutex_);
+    auto it = lastSeen_.find(userId);
+    return it == lastSeen_.end() ? 0 : it->second;
+}
+
+bool DirectProvider::NotePresence(const std::string& userId, const std::string& status, const JSONValue& record) {
+    const UltraIMPresence presence = PresenceFrom(status);
+    const int64_t lastSeen = std::max<int64_t>(0, record["last_seen"].GetInteger(0)) * 1000;
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraIMPresence& known = presence_[userId];
+    int64_t& seen = lastSeen_[userId];
+    const bool changed = known != presence || seen != lastSeen;
+    known = presence;
+    seen = lastSeen;
+    return changed;
 }
 
 void DirectProvider::EmitPresence(const std::string& userId) {
@@ -1208,6 +1602,7 @@ void DirectProvider::EmitPresence(const std::string& userId) {
     event.contactId = userId;
     event.conversationId = userId;
     event.presence = EffectivePresence(userId);
+    event.lastSeenMs = EffectiveLastSeen(userId);
     Emit(event);
     if (event.presence == UltraIMPresence::Online) Wake();
 }
@@ -1217,14 +1612,45 @@ void DirectProvider::EmitPresence(const std::string& userId) {
 // ============================================================================
 
 bool DirectProvider::StartLan(std::string& error) {
-    if (!lan_.Start(&identity_, displayName_, true, timings_.lanDiscoveryMs, error)) return false;
-    std::set<std::string> wanted;
-    for (const auto& c : store_.ListContacts()) wanted.insert(c.userId);
+    // A connection there is between two devices: this one proves its own
+    // key and shows the ID's certificate for it - which a linked device has
+    // from its ID's list, and the main device can write itself.
+    LanSelf self;
+    self.userId = identity_.userId;
+    self.idKey = identity_.signPublic;
+    self.device = &device_;
+    self.cert = OwnCert();
+    if (self.cert.empty() && identity_.IsValid()) self.cert = MakeDeviceCert(identity_, device_.signPublic);
+    self.displayName = displayName_;
+    if (!lan_.Start(self, true, timings_.lanDiscoveryMs, error)) return false;
+    // Whom to connect to when they are seen: the contacts - and the owner,
+    // for their other devices.
+    std::set<std::string> wanted = {identity_.userId};
+    for (const auto& c : store_.ListContacts(ContactState::Accepted)) wanted.insert(c.userId);
     lan_.SetWanted(wanted);
     return true;
 }
 
-void DirectProvider::OnLanPeerUp(const std::string& peerId, const std::vector<uint8_t>& key, const std::string& name) {
+bool DirectProvider::AcceptsLanDevice(const std::string& userId, const std::vector<uint8_t>& deviceKey) {
+    // The certificate it showed says the ID signed for the device once. A
+    // list that was followed says more: a device it took out stays out,
+    // whatever it shows. (Nobody's list is followed for a stranger nearby.)
+    const DeviceListState list = DevicesOf(userId);
+    if (list.seq == 0 || list.Has(DeviceIdFor(deviceKey))) return true;
+    // Linked a moment ago, perhaps: their list is read again for the next try.
+    RefreshDevices(userId);
+    return false;
+}
+
+void DirectProvider::OnLanPeerUp(const std::string& address, const std::vector<uint8_t>& key, const std::string& name) {
+    const std::string peerId = UserOfAddress(address);
+    if (peerId == identity_.userId) {
+        // Another device of the owner's: a link with it can be set up now.
+        // (Nobody is told that the owner is nearby.)
+        RetryLinksOf(peerId);
+        Wake();
+        return;
+    }
     {
         std::lock_guard<std::mutex> lock(mutex_);
         lanKeys_[peerId] = {key, name};
@@ -1235,6 +1661,8 @@ void DirectProvider::OnLanPeerUp(const std::string& peerId, const std::vector<ui
         contact.displayName = name;
         store_.UpsertContact(contact);
     }
+    SendPrekeysNearby(address);
+    RetryLinksOf(peerId);
     EmitPresence(peerId);
     UltraIMEvent event;
     event.type = UltraIMEventType::NearbyChange;
@@ -1242,27 +1670,129 @@ void DirectProvider::OnLanPeerUp(const std::string& peerId, const std::vector<ui
     Emit(event);
 }
 
-void DirectProvider::OnLanFrame(const std::string& peerId, const JSONValue& frame) {
+void DirectProvider::OnLanFrame(const std::string& address, const JSONValue& frame) {
+    // The connection is with one device of theirs - or with another of the owner's own.
+    const std::string peerId = UserOfAddress(address);
+    const bool own = peerId == identity_.userId;
     // A ChatCube nearby added us (TellLanContactAdded): the connection proved
-    // its key, so it becomes a contact, with its chat.
+    // its key, so it is known, with its chat
     if (frame["t"].GetString() == "contact") {
-        UltraIMConversation existing;
-        if (!store_.GetConversation(peerId, existing)) StoreLanContact(peerId);
+        if (own) return;
+        // - as one who asks, unless the owner had let them in.
+        const ContactState state = store_.GetContactState(peerId);
+        if (state == ContactState::Blocked) return;
+        if (state != ContactState::Accepted) StoreLanContact(peerId, false);
+        store_.SetTheyAccepted(peerId, true);
+        if (state == ContactState::Accepted) SharePictureWith(peerId);
         return;
     }
-    if (frame["t"].GetString() != "signal") return;
-    const std::string kind = frame["kind"].GetString();
-    const std::string session = frame["session"].GetString();
-    const std::string data = frame["d"].GetString();
-    // Signed like the relay's signals: the connection proved who it is, the
-    // signature proves this message.
-    if (!Verify(KeyOf(peerId), SignalMessage(peerId, identity_.userId, session, kind, data), frame["s"].GetString()))
+    if (frame["t"].GetString() == "prekeys") {
+        // The device at the other end, by its certificate - the connection
+        // proved the ID's key, the certificate is that key's word for the
+        // device's - and the keys to begin a session with it.
+        const std::vector<uint8_t> deviceKey = FromBase64(frame["dk"].GetString());
+        if (LearnDevice(peerId, deviceKey, frame["cert"].GetString()))
+            sessions_.TakePrekeys(DeviceAddress(peerId, DeviceIdFor(deviceKey)), deviceKey, frame["b"]);
+        Wake();
         return;
-    if (CallManager::IsCallSession(session)) calls_.HandleSignal(peerId, kind, session, data);
-    else links_.HandleSignal(peerId, kind, session, data);
+    }
+    // A call, or a direct link, which tells our address: contacts only.
+    // Signed like the relay's signals: the connection proved who it is, the
+    // signature proves this message - and which device of theirs sent it.
+    if (frame["t"].GetString() != "signal") return;
+    TakeSignal(peerId, frame["fd"].GetString(), frame["td"].GetString(), frame["kind"].GetString(),
+               frame["session"].GetString(), frame["d"].GetString(), frame["s"].GetString());
 }
 
-UltraIMConversation DirectProvider::StoreLanContact(const std::string& userId) {
+void DirectProvider::TakeSignal(const std::string& from, const std::string& fromDevice, const std::string& toDevice,
+                                const std::string& kind, const std::string& session, const std::string& data,
+                                const std::string& signature) {
+    // From contacts alone - and the owner's own other devices: answering
+    // anybody else would tell them our address. And for this device: the
+    // relay hands a signal to every device of the person it is for.
+    const bool own = from == identity_.userId;
+    // Every device of a person is meant by a call's signals alone - the
+    // invite, and that it is over or taken: a link is with the device named.
+    const bool forMe = toDevice == GetDeviceId() ||
+                       (toDevice == kEveryDevice && CallManager::IsCallSession(session));
+    if ((!own && !IsAccepted(from)) || fromDevice.empty() || !forMe) return;
+    const std::string address = DeviceAddress(from, fromDevice);
+    const auto take = [this, from, fromDevice, toDevice, address, kind, session, data, signature]() {
+        // Only a device on their list - one that was taken out is not, and
+        // has no key here (nothing verifies with none; said outright all
+        // the same) - and only with its own key.
+        const std::vector<uint8_t> key = DeviceKeyOf(address);
+        if (key.empty()) return;
+        if (!Verify(key, SignalMessage(from, fromDevice, identity_.userId, toDevice, session, kind, data), signature))
+            return;
+        if (CallManager::IsCallSession(session)) {
+            // A call is with the device that invites, or the first to answer.
+            calls_.HandleSignal(from, kind, session, data, fromDevice);
+            return;
+        }
+        links_.HandleSignal(address, kind, session, data);
+    };
+    FetchUser(from, [this, from, address, take](bool known) {
+        if (!known) return;
+        // A device not heard of yet - linked a moment ago: their list is
+        // read again first. The owner's own list is another question than
+        // a contact's (RefreshDevices answers at once for it): without it,
+        // what a device of the owner's that is new here says - through a
+        // relay that passes such signals (1.15) - would be dropped unheard.
+        if (!DeviceKeyOf(address).empty()) take();
+        else if (from == identity_.userId) ReadOwnDevicesThen(take);
+        else RefreshDevices(from, take, true);
+    });
+}
+
+void DirectProvider::RetryLinksOf(const std::string& userId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const std::string theirs = userId + "/";
+    for (auto it = linkFailedMs_.begin(); it != linkFailedMs_.end();)
+        it = it->first.compare(0, theirs.size(), theirs) == 0 ? linkFailedMs_.erase(it) : std::next(it);
+}
+
+bool DirectProvider::MayTryLink(const std::string& address, int64_t nowMs, int64_t retryAfterMs) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = linkFailedMs_.find(address);
+    return it == linkFailedMs_.end() || nowMs - it->second >= (retryAfterMs >= 0 ? retryAfterMs : timings_.linkRetryMs);
+}
+
+bool DirectProvider::MayLinkTo(const std::string& address) { return MayTryLink(address, NowMs()); }
+
+void DirectProvider::TryOwnLinksAfresh() {
+    const std::string own = identity_.userId + "/";
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto it = linkFailedMs_.begin(); it != linkFailedMs_.end();) {
+        if (it->first.compare(0, own.size(), own) == 0) it = linkFailedMs_.erase(it);
+        else ++it;
+    }
+}
+
+bool DirectProvider::LinkWithOwnDevice(const std::string& address, int64_t nowMs, int64_t retryAfterMs) {
+    if (DeviceOfAddress(address) == GetDeviceId()) return false;        // not with itself
+    if (links_.Has(address)) return true;
+    // Only a device on the owner's list: nothing is offered to one that was taken out.
+    if (DeviceKeyOf(address).empty()) return false;
+    const bool reachable = lan_.IsConnected(address) || (relayPassesOwnSignals_ && HasRelaySession());
+    if (!reachable || !MayTryLink(address, nowMs, retryAfterMs)) return false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        ++linkAttempts_[address];
+    }
+    links_.Ensure(address);
+    return true;
+}
+
+bool DirectProvider::AskLinkWithOwnDevice(const std::string& deviceId) {
+    return LinkWithOwnDevice(DeviceAddress(identity_.userId, deviceId), NowMs());
+}
+
+void DirectProvider::CloseLinksOf(const std::string& userId) {
+    for (const ListedDevice& device : DevicesOf(userId).devices) links_.Close(DeviceAddress(userId, device.id));
+}
+
+UltraIMConversation DirectProvider::StoreLanContact(const std::string& userId, bool accepted) {
     StoredContact contact;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -1276,6 +1806,9 @@ UltraIMConversation DirectProvider::StoreLanContact(const std::string& userId) {
     if (store_.GetContact(userId, existing) && !existing.displayName.empty()) contact.displayName = existing.displayName;
     contact.presence = UltraIMPresence::Online;
     store_.UpsertContact(contact);
+    ForgetNames();
+    if (!accepted) return MakeRequest(userId);
+    AcceptLocally(userId);
     lan_.AddWanted(userId);
     return EnsureDirectConversation(userId);
 }
@@ -1283,7 +1816,7 @@ UltraIMConversation DirectProvider::StoreLanContact(const std::string& userId) {
 void DirectProvider::TellLanContactAdded(const std::string& userId) {
     JSONValue frame = JSONValue::MakeObject();
     frame.Set("t", JSONValue("contact"));
-    lan_.Send(userId, frame);
+    for (const std::string& address : lan_.ConnectedOf(userId)) lan_.Send(address, frame);
 }
 
 void DirectProvider::CompletePendingAdds(int64_t nowMs) {
@@ -1303,7 +1836,7 @@ void DirectProvider::CompletePendingAdds(int64_t nowMs) {
         }
     }
     for (auto& p : done) {
-        p.onResult(UltraIMResult::Ok(), StoreLanContact(p.userId));
+        p.onResult(UltraIMResult::Ok(), StoreLanContact(p.userId, true));
         TellLanContactAdded(p.userId);
     }
     for (auto& p : expired)
@@ -1314,8 +1847,10 @@ void DirectProvider::FetchNearbyContacts(UltraIMContactsCallback onResult) {
     std::vector<UltraIMContact> out;
     std::set<std::string> seen;
     auto add = [&](const std::string& id, const std::string& name) {
-        StoredContact existing;
-        if (id == identity_.userId || seen.count(id) || store_.GetContact(id, existing)) return;
+        const ContactState state = store_.GetContactState(id);
+        if (id == identity_.userId || seen.count(id) || state == ContactState::Accepted ||
+            state == ContactState::Blocked)
+            return;
         seen.insert(id);
         UltraIMContact contact;
         contact.contactId = id;
@@ -1330,7 +1865,7 @@ void DirectProvider::FetchNearbyContacts(UltraIMContactsCallback onResult) {
         for (const auto& entry : lanKeys_) proven.push_back({entry.first, entry.second.second});
     }
     for (const auto& p : proven) {
-        if (lan_.IsConnected(p.first)) add(p.first, p.second);
+        if (lan_.IsUserConnected(p.first)) add(p.first, p.second);
     }
     for (const LanPeer& peer : lan_.Nearby()) add(peer.userId, peer.displayName);
     onResult(UltraIMResult::Ok(), out);
@@ -1357,139 +1892,48 @@ void DirectProvider::FetchUser(const std::string& userId, std::function<void(boo
         StoredContact existing;
         if (store_.GetContact(userId, existing)) contact.presence = existing.presence;
         store_.UpsertContact(contact);
+        ForgetNames();
         onDone(true);
     });
 }
 
-UltraIMConversation DirectProvider::EnsureDirectConversation(const std::string& userId) {
-    // A contact (added by us, or who added us) has the owner's picture once;
-    // someone who only wrote to us does not.
+UltraIMConversation DirectProvider::EnsureDirectConversation(const std::string& userId, bool request) {
+    // A contact has the owner's picture once; someone who asks has not.
     SharePictureWith(userId);
     UltraIMConversation conversation;
-    if (store_.GetConversation(userId, conversation)) return conversation;
-    StoredContact contact;
-    store_.GetContact(userId, contact);
+    if (store_.GetConversation(userId, conversation)) {
+        // Handed back to whoever asked (AddContact), not through Emit: with
+        // the contact's picture, or the host's row for it loses its own.
+        FillPictures(conversation);
+        return conversation;
+    }
     conversation.conversationId = userId;
     conversation.providerId = providerId_;
-    conversation.title = contact.displayName.empty() ? userId.substr(0, 8) : contact.displayName;
+    conversation.title = NameFor(userId);
+    conversation.isRequest = request;
     conversation.directContactId = userId;
     conversation.memberIds = {identity_.userId, userId};
     store_.UpsertConversation(conversation);
     store_.GetConversation(userId, conversation);
     conversation.presence = EffectivePresence(userId);
+    conversation.lastSeenMs = EffectiveLastSeen(userId);
     UltraIMEvent event;
     event.type = UltraIMEventType::ConversationUpdate;
     event.providerId = providerId_;
     event.conversationId = userId;
     event.conversation = conversation;
     Emit(event);
+    FillPictures(conversation);
     return conversation;
-}
-
-UltraIMConversation DirectProvider::UpsertGroup(const JSONValue& group) {
-    const std::string id = group["conversation"].GetString();
-    if (!IsGroupId(id)) return {};
-    const bool removed = group["removed"].GetBoolean(false);
-    // The relay's pushes (the socket's thread) and its replies to our own
-    // requests (UltraNet's request thread) arrive in no set order. From
-    // relay 1.6 each record carries the group's revision, one more with
-    // every change: one older than the newest we applied is dropped, and so
-    // is a record at the revision of our removal from the group, which the
-    // others' record of that same change would otherwise undo. A relay
-    // before 1.6 sends none (0), and every record is applied as it comes.
-    // The check and the write are one step under groupOrderMutex_, or two
-    // records could both pass the check and the older be written last.
-    std::unique_lock<std::mutex> order(groupOrderMutex_);
-    const int64_t revision = group["revision"].GetInteger(0);
-    if (revision > 0) {
-        GroupRevision& newest = groupRevisions_[id];
-        const bool stale = revision < newest.revision ||
-                           (revision == newest.revision && newest.removed && !removed);
-        if (stale) {
-            order.unlock();
-            // What we hold is newer: the caller is told that.
-            UltraIMConversation current;
-            if (!store_.GetConversation(id, current)) return {};
-            FillGroupDetails(current);
-            return current;
-        }
-        newest.revision = revision;
-        newest.removed = removed;
-    }
-    if (removed) {
-        store_.RemoveConversation(id);
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            groupOwners_.erase(id);
-            publicGroups_.erase(id);
-            groupDescriptions_.erase(id);
-        }
-        order.unlock();
-        EmitRemoved(id);
-        return {};
-    }
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        groupOwners_[id] = group["owner"].GetString();
-        if (group["public"].GetBoolean(false)) publicGroups_.insert(id);
-        else publicGroups_.erase(id);
-        groupDescriptions_[id] = group["description"].GetString();
-    }
-    UltraIMConversation conversation;
-    store_.GetConversation(id, conversation);
-    conversation.conversationId = id;
-    conversation.providerId = providerId_;
-    conversation.title = group["title"].GetString();
-    conversation.isGroup = true;
-    conversation.memberIds.clear();
-    for (const auto& m : group["members"].GetElements()) conversation.memberIds.push_back(m.GetString());
-    store_.UpsertConversation(conversation);
-    store_.GetConversation(id, conversation);
-    order.unlock();
-    // What this record says wins over the re-read: with a relay before 1.6
-    // nothing orders the records, and an older one applied after our write
-    // would otherwise be read back - a rename's caller then told the old
-    // title. (The store ends right either way: the relay pushes the new
-    // state too, in order on the socket.)
-    conversation.title = group["title"].GetString();
-    conversation.isGroup = true;
-    conversation.memberIds.clear();
-    for (const auto& m : group["members"].GetElements()) conversation.memberIds.push_back(m.GetString());
-    FillGroupDetails(conversation);
-    conversation.ownerId = group["owner"].GetString();
-    conversation.isPublic = group["public"].GetBoolean(false);
-    conversation.description = group["description"].GetString();
-    // A member we have no key for yet: fetched, and the group told again
-    // with their name once it is here.
-    for (const auto& member : conversation.memberIds) {
-        if (member == identity_.userId || !KeyOf(member).empty()) continue;
-        FetchUser(member, [this, id](bool known) {
-            if (known) EmitGroup(id);
-        });
-    }
-    UltraIMEvent event;
-    event.type = UltraIMEventType::ConversationUpdate;
-    event.providerId = providerId_;
-    event.conversationId = id;
-    event.conversation = conversation;
-    Emit(event);
-    return conversation;
-}
-
-void DirectProvider::RefreshGroups() {
-    std::shared_ptr<RelayClient> relay = Relay();
-    if (!relay) return;
-    relay->Request("GET", "/v1/groups", nullptr, [this](const RelayResponse& r) {
-        if (!r.Ok()) return;
-        for (const auto& g : r.body["groups"].GetElements()) UpsertGroup(g);
-        Wake();
-    });
 }
 
 void DirectProvider::FetchConversations(UltraIMConversationsCallback onResult) {
     std::vector<UltraIMConversation> list = store_.ListConversations();
     for (auto& c : list) {
-        if (!c.isGroup && !c.directContactId.empty()) c.presence = EffectivePresence(c.directContactId);
+        if (!c.isGroup && !c.directContactId.empty()) {
+            c.presence = EffectivePresence(c.directContactId);
+            c.lastSeenMs = EffectiveLastSeen(c.directContactId);
+        }
         if (c.isGroup) FillGroupDetails(c);
         FillPictures(c);
     }
@@ -1523,12 +1967,13 @@ void DirectProvider::SearchMessages(const UltraIMMessageSearch& search, UltraIMS
 
 void DirectProvider::FetchContacts(UltraIMContactsCallback onResult) {
     std::vector<UltraIMContact> out;
-    for (const auto& c : store_.ListContacts()) {
+    for (const auto& c : store_.ListContacts(ContactState::Accepted)) {
         UltraIMContact contact;
         contact.contactId = c.userId;
         contact.providerId = providerId_;
-        contact.displayName = c.displayName;
+        contact.displayName = NameFor(c.userId);
         contact.presence = EffectivePresence(c.userId);
+        contact.lastSeenMs = EffectiveLastSeen(c.userId);
         contact.avatarPath = PictureOf(c.userId);
         out.push_back(contact);
     }
@@ -1586,7 +2031,7 @@ void DirectProvider::AddContact(const std::string& address, UltraIMConversationC
     }
     if (proven) {
         if (relay) relay->Request("PUT", "/v1/contacts/" + userId, nullptr, [](const RelayResponse&) {});
-        onResult(UltraIMResult::Ok(), StoreLanContact(userId));
+        onResult(UltraIMResult::Ok(), StoreLanContact(userId, true));
         TellLanContactAdded(userId);
         return;
     }
@@ -1618,355 +2063,13 @@ void DirectProvider::AddContact(const std::string& address, UltraIMConversationC
             return onResult(UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
                                                  "The relay returned a key that does not match the id"), {});
         store_.UpsertContact(contact);
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            presence_[userId] = contact.presence;
-        }
+        ForgetNames();
+        store_.SetTheyAccepted(userId, r.body["accepted_you"].GetBoolean(true));    // a relay before 1.8 does not say
+        AcceptLocally(userId);
+        TellOwnDevicesAccepted(userId);
+        NotePresence(userId, r.body["presence"].GetString(), r.body);
         if (lanOn_) lan_.AddWanted(userId);
         onResult(UltraIMResult::Ok(), EnsureDirectConversation(userId));
-    });
-}
-
-void DirectProvider::CreateGroup(const std::string& title, const std::vector<std::string>& memberIds,
-                                 UltraIMConversationCallback onResult) {
-    std::shared_ptr<RelayClient> relay = Relay();
-    if (state_ != UltraIMConnectionState::Connected) {
-        onResult(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in"), {});
-        return;
-    }
-    if (!relay) {
-        onResult(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
-                                      "Groups need a relay server - this ChatCube uses the local network only"), {});
-        return;
-    }
-    JSONValue body = JSONValue::MakeObject();
-    body.Set("title", JSONValue(title));
-    JSONValue members = JSONValue::MakeArray();
-    for (const auto& m : memberIds) members.Append(JSONValue(m));
-    body.Set("members", members);
-    relay->Request("POST", "/v1/groups", &body, [this, onResult](const RelayResponse& r) {
-        if (!r.Ok()) return onResult(RelayError(r, UltraIMResultCode::Unknown), {});
-        onResult(UltraIMResult::Ok(), UpsertGroup(r.body));
-    });
-}
-
-void DirectProvider::FillGroupDetails(UltraIMConversation& conversation) {
-    if (!conversation.isGroup) return;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        const auto found = groupOwners_.find(conversation.conversationId);
-        if (found != groupOwners_.end()) conversation.ownerId = found->second;
-        conversation.isPublic = publicGroups_.count(conversation.conversationId) > 0;
-        const auto described = groupDescriptions_.find(conversation.conversationId);
-        if (described != groupDescriptions_.end()) conversation.description = described->second;
-    }
-    for (const std::string& member : conversation.memberIds) {
-        StoredContact contact;
-        if (member == identity_.userId) {
-            if (!displayName_.empty()) conversation.memberNames[member] = displayName_;
-        } else if (store_.GetContact(member, contact) && !contact.displayName.empty()) {
-            conversation.memberNames[member] = contact.displayName;
-        }
-    }
-}
-
-void DirectProvider::EmitGroup(const std::string& conversationId) {
-    UltraIMEvent event;
-    event.type = UltraIMEventType::ConversationUpdate;
-    event.providerId = providerId_;
-    event.conversationId = conversationId;
-    if (!store_.GetConversation(conversationId, event.conversation)) return;
-    FillGroupDetails(event.conversation);
-    Emit(event);
-}
-
-void DirectProvider::EmitRemoved(const std::string& conversationId) {
-    UltraIMEvent event;
-    event.type = UltraIMEventType::ConversationRemove;
-    event.providerId = providerId_;
-    event.conversationId = conversationId;
-    Emit(event);
-}
-
-UltraIMResult DirectProvider::GroupRequestTarget(const std::string& conversationId,
-                                                 std::shared_ptr<RelayClient>& relay, std::string& groupId) const {
-    if (!IsGroupId(conversationId))
-        return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Not a group");
-    if (state_ != UltraIMConnectionState::Connected)
-        return UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in");
-    relay = Relay();
-    if (!relay)
-        return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
-                                    "Groups need a relay server - this ChatCube uses the local network only");
-    groupId = conversationId.substr(std::string(kGroupPrefix).size());
-    return UltraIMResult::Ok();
-}
-
-void DirectProvider::RenameGroup(const std::string& conversationId, const std::string& title,
-                                 UltraIMConversationCallback onResult) {
-    std::shared_ptr<RelayClient> relay;
-    std::string groupId;
-    const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
-    if (!target) return onResult(target, {});
-    JSONValue body = JSONValue::MakeObject();
-    body.Set("title", JSONValue(title));
-    relay->Request("PATCH", "/v1/groups/" + groupId, &body, [this, onResult](const RelayResponse& r) {
-        // A relay before 1.3.0 has the group's address for GET alone.
-        if (r.status == 405)
-            return onResult(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
-                                                 "This relay cannot rename groups yet - it needs ChatCube relay 1.3.0 "
-                                                 "or later (its operator updates it)"), {});
-        if (!r.Ok()) return onResult(RelayError(r, UltraIMResultCode::Unknown), {});
-        onResult(UltraIMResult::Ok(), UpsertGroup(r.body));
-    });
-}
-
-void DirectProvider::AddGroupMembers(const std::string& conversationId, const std::vector<std::string>& memberIds,
-                                     UltraIMConversationCallback onResult) {
-    std::shared_ptr<RelayClient> relay;
-    std::string groupId;
-    const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
-    if (!target) return onResult(target, {});
-    std::vector<std::string> ids;
-    for (const std::string& address : memberIds) {
-        const std::string id = NormalizeUserId(address);
-        if (id.empty())
-            return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
-                                                 address + " is not a ChatCube ID (32 hexadecimal characters)"), {});
-        ids.push_back(id);
-    }
-    AddMembersFrom(relay, groupId, conversationId, ids, 0, onResult);
-}
-
-void DirectProvider::AddMembersFrom(std::shared_ptr<RelayClient> relay, std::string groupId,
-                                    std::string conversationId, std::vector<std::string> ids, size_t index,
-                                    UltraIMConversationCallback onResult) {
-    if (index >= ids.size()) {
-        UltraIMConversation conversation;
-        store_.GetConversation(conversationId, conversation);
-        FillGroupDetails(conversation);
-        onResult(UltraIMResult::Ok(), conversation);
-        return;
-    }
-    JSONValue body = JSONValue::MakeObject();
-    body.Set("user_id", JSONValue(ids[index]));
-    relay->Request("POST", "/v1/groups/" + groupId + "/members", &body,
-                   [this, relay, groupId, conversationId, ids, index, onResult](const RelayResponse& r) {
-        if (!r.Ok()) return onResult(RelayError(r, UltraIMResultCode::Unknown), {});
-        const UltraIMConversation conversation = UpsertGroup(r.body);
-        // The last member's reply is the group as it now is: reported as
-        // the relay gave it, not read back from the store (see UpsertGroup).
-        if (index + 1 >= ids.size()) return onResult(UltraIMResult::Ok(), conversation);
-        AddMembersFrom(relay, groupId, conversationId, ids, index + 1, onResult);
-    });
-}
-
-void DirectProvider::RemoveGroupMember(const std::string& conversationId, const std::string& memberId,
-                                       UltraIMResultCallback onResult) {
-    std::shared_ptr<RelayClient> relay;
-    std::string groupId;
-    const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
-    if (!target) return onResult(target);
-    const std::string id = NormalizeUserId(memberId);
-    if (id.empty())
-        return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Not a ChatCube ID"));
-    if (id == identity_.userId) return LeaveConversation(conversationId, onResult);
-    // The relay tells every member, this device too (group.update).
-    relay->Request("DELETE", "/v1/groups/" + groupId + "/members/" + id, nullptr, [onResult](const RelayResponse& r) {
-        onResult(r.Ok() ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::Unknown));
-    });
-}
-
-void DirectProvider::LeaveConversation(const std::string& conversationId, UltraIMResultCallback onResult) {
-    if (!IsGroupId(conversationId)) {
-        // A 1:1 conversation is this device's alone: deleted here, the
-        // contact kept (a new message from them starts it again).
-        if (!store_.RemoveConversation(conversationId))
-            return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "No such conversation"));
-        EmitRemoved(conversationId);
-        return onResult(UltraIMResult::Ok());
-    }
-    std::shared_ptr<RelayClient> relay;
-    std::string groupId;
-    const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
-    if (!target) return onResult(target);
-    relay->Request("DELETE", "/v1/groups/" + groupId + "/members/" + identity_.userId, nullptr,
-                   [this, conversationId, onResult](const RelayResponse& r) {
-        // Gone already (the last member left, or we were taken out) is gone.
-        if (!r.Ok() && r.status != 404) return onResult(RelayError(r, UltraIMResultCode::Unknown));
-        store_.RemoveConversation(conversationId);
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            groupOwners_.erase(conversationId);
-            publicGroups_.erase(conversationId);
-            groupDescriptions_.erase(conversationId);
-        }
-        EmitRemoved(conversationId);
-        onResult(UltraIMResult::Ok());
-    });
-}
-
-// ---- public groups -------------------------------------------------------------
-
-namespace {
-// A relay before 1.5 has no public groups: it does not know the address.
-// An address the relay does not have answers 404 with the generic "error"
-// (405 when it has the address for another method); its own refusals name theirs.
-bool RelayLacksIt(const RelayResponse& r) {
-    return r.status == 405 || (r.status == 404 && r.body["error"].GetString() == "error");
-}
-
-UltraIMResult NoPublicGroupsYet() {
-    return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
-                                "This relay has no public groups yet - it needs ChatCube relay 1.5 or later "
-                                "(its operator updates it)");
-}
-} // namespace
-
-void DirectProvider::FetchPublicGroups(const std::string& query, UltraIMPublicGroupsCallback onResult) {
-    if (state_ != UltraIMConnectionState::Connected)
-        return onResult(UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in"), {});
-    std::shared_ptr<RelayClient> relay = Relay();
-    if (!relay)
-        return onResult(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
-                                             "Groups need a relay server - this ChatCube uses the local network only"),
-                        {});
-    relay->Request("GET", "/v1/public-groups?q=" + UltraNet_UrlEncode(query), nullptr,
-                   [onResult](const RelayResponse& r) {
-        if (r.status == 404 || r.status == 405) return onResult(NoPublicGroupsYet(), {});
-        if (!r.Ok()) return onResult(RelayError(r, UltraIMResultCode::Unknown), {});
-        std::vector<UltraIMPublicGroup> groups;
-        for (const auto& g : r.body["groups"].GetElements()) {
-            UltraIMPublicGroup group;
-            group.conversationId = g["conversation"].GetString();
-            if (!IsGroupId(group.conversationId)) continue;
-            group.title = g["title"].GetString();
-            group.description = g["description"].GetString();
-            group.ownerId = g["owner"].GetString();
-            group.memberCount = static_cast<int>(g["member_count"].GetInteger(0));
-            group.joined = g["joined"].GetBoolean(false);
-            groups.push_back(group);
-        }
-        onResult(UltraIMResult::Ok(), groups);
-    });
-}
-
-void DirectProvider::JoinGroup(const std::string& conversationId, UltraIMConversationCallback onResult) {
-    std::shared_ptr<RelayClient> relay;
-    std::string groupId;
-    const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
-    if (!target) return onResult(target, {});
-    relay->Request("POST", "/v1/groups/" + groupId + "/join", nullptr,
-                   [this, onResult](const RelayResponse& r) {
-        if (r.status == 405) return onResult(NoPublicGroupsYet(), {});
-        if (r.status == 403)
-            return onResult(UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
-                                                 "The group's owner took you out of this group"), {});
-        if (r.status == 404)
-            return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "The group is not public any more"), {});
-        if (!r.Ok()) return onResult(RelayError(r, UltraIMResultCode::Unknown), {});
-        // The members' keys come with UpsertGroup (fetched when missing):
-        // what we send there is sealed for each of them.
-        onResult(UltraIMResult::Ok(), UpsertGroup(r.body));
-    });
-}
-
-void DirectProvider::SetGroupDescription(const std::string& conversationId, const std::string& description,
-                                         UltraIMConversationCallback onResult) {
-    std::shared_ptr<RelayClient> relay;
-    std::string groupId;
-    const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
-    if (!target) return onResult(target, {});
-    if (description.size() > 500)
-        return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
-                                             "A description holds at most 500 characters"), {});
-    JSONValue body = JSONValue::MakeObject();
-    body.Set("description", JSONValue(description));
-    relay->Request("PATCH", "/v1/groups/" + groupId, &body, [this, onResult](const RelayResponse& r) {
-        if (r.status == 405 || r.status == 422)
-            return onResult(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
-                                                 "This relay keeps no group descriptions yet - it needs ChatCube "
-                                                 "relay 1.5 or later (its operator updates it)"), {});
-        if (r.status == 403)
-            return onResult(UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
-                                                 "Only the owner changes a public group's description"), {});
-        if (!r.Ok()) return onResult(RelayError(r, UltraIMResultCode::Unknown), {});
-        onResult(UltraIMResult::Ok(), UpsertGroup(r.body));
-    });
-}
-
-void DirectProvider::BlockGroupMember(const std::string& conversationId, const std::string& memberId,
-                                      UltraIMResultCallback onResult) {
-    std::shared_ptr<RelayClient> relay;
-    std::string groupId;
-    const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
-    if (!target) return onResult(target);
-    const std::string id = NormalizeUserId(memberId);
-    if (id.empty()) return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Not a ChatCube ID"));
-    // The relay takes them out and tells every member (group.update).
-    relay->Request("PUT", "/v1/groups/" + groupId + "/blocked/" + id, nullptr, [onResult](const RelayResponse& r) {
-        if (RelayLacksIt(r)) return onResult(NoPublicGroupsYet());
-        if (r.status == 403)
-            return onResult(UltraIMResult::Error(UltraIMResultCode::PermissionDenied, "Only the group's owner blocks"));
-        onResult(r.Ok() ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::Unknown));
-    });
-}
-
-void DirectProvider::UnblockGroupMember(const std::string& conversationId, const std::string& memberId,
-                                        UltraIMResultCallback onResult) {
-    std::shared_ptr<RelayClient> relay;
-    std::string groupId;
-    const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
-    if (!target) return onResult(target);
-    const std::string id = NormalizeUserId(memberId);
-    if (id.empty()) return onResult(UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Not a ChatCube ID"));
-    relay->Request("DELETE", "/v1/groups/" + groupId + "/blocked/" + id, nullptr, [onResult](const RelayResponse& r) {
-        if (RelayLacksIt(r)) return onResult(NoPublicGroupsYet());
-        if (r.status == 403)
-            return onResult(UltraIMResult::Error(UltraIMResultCode::PermissionDenied, "Only the group's owner unblocks"));
-        onResult(r.Ok() ? UltraIMResult::Ok() : RelayError(r, UltraIMResultCode::Unknown));
-    });
-}
-
-void DirectProvider::FetchBlockedMembers(const std::string& conversationId, UltraIMContactsCallback onResult) {
-    std::shared_ptr<RelayClient> relay;
-    std::string groupId;
-    const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
-    if (!target) return onResult(target, {});
-    relay->Request("GET", "/v1/groups/" + groupId + "/blocked", nullptr, [this, onResult](const RelayResponse& r) {
-        if (RelayLacksIt(r)) return onResult(NoPublicGroupsYet(), {});
-        if (r.status == 403)
-            return onResult(UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
-                                                 "Only the group's owner sees whom it blocked"), {});
-        if (!r.Ok()) return onResult(RelayError(r, UltraIMResultCode::Unknown), {});
-        std::vector<UltraIMContact> list;
-        for (const auto& u : r.body["blocked"].GetElements()) {
-            UltraIMContact c;
-            c.contactId = u["user_id"].GetString();
-            c.providerId = providerId_;
-            c.displayName = u["display_name"].GetString();
-            list.push_back(c);
-        }
-        onResult(UltraIMResult::Ok(), list);
-    });
-}
-
-void DirectProvider::SetGroupPublic(const std::string& conversationId, bool isPublic,
-                                    UltraIMConversationCallback onResult) {
-    std::shared_ptr<RelayClient> relay;
-    std::string groupId;
-    const UltraIMResult target = GroupRequestTarget(conversationId, relay, groupId);
-    if (!target) return onResult(target, {});
-    JSONValue body = JSONValue::MakeObject();
-    body.Set("public", JSONValue(isPublic));
-    relay->Request("PUT", "/v1/groups/" + groupId + "/public", &body,
-                   [this, onResult](const RelayResponse& r) {
-        if (r.status == 405) return onResult(NoPublicGroupsYet(), {});
-        if (r.status == 403)
-            return onResult(UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
-                                                 "Only the group's owner makes it public or private"), {});
-        if (!r.Ok()) return onResult(RelayError(r, UltraIMResultCode::Unknown), {});
-        onResult(UltraIMResult::Ok(), UpsertGroup(r.body));
     });
 }
 
@@ -1992,37 +2095,41 @@ void DirectProvider::OnFrame(const JSONValue& frame) {
     } else if (type == "presence") {
         const std::string from = frame["from"].GetString();
         const UltraIMPresence presence = PresenceFrom(frame["status"].GetString());
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            presence_[from] = presence;
-        }
+        NotePresence(from, frame["status"].GetString(), frame);
         UltraIMEvent event;
         event.type = UltraIMEventType::PresenceChange;
         event.providerId = providerId_;
         event.contactId = from;
         event.conversationId = from;
         event.presence = presence;
+        event.lastSeenMs = EffectiveLastSeen(from);
         Emit(event);
-        if (presence == UltraIMPresence::Online) Wake();
+        if (presence == UltraIMPresence::Online) {
+            // Back online: what waits for keys of theirs asks for them anew -
+            // a device publishes its own when it signs in.
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                prekeyAsks_.erase(from);
+            }
+            RetryLinksOf(from);
+            Wake();
+        }
     } else if (type == "signal") {
-        const std::string from = frame["from"].GetString();
-        const std::string kind = frame["kind"].GetString();
-        const std::string session = frame["session"].GetString();
-        const std::string data = frame["payload"]["d"].GetString();
-        const std::string signature = frame["payload"]["s"].GetString();
-        FetchUser(from, [this, from, kind, session, data, signature](bool known) {
-            if (!known) return;
-            // Only the contact's own key may set up a link with us.
-            if (!Verify(KeyOf(from), SignalMessage(from, identity_.userId, session, kind, data), signature)) return;
-            if (CallManager::IsCallSession(session)) calls_.HandleSignal(from, kind, session, data);
-            else links_.HandleSignal(from, kind, session, data);
-        });
+        const JSONValue& payload = frame["payload"];
+        TakeSignal(frame["from"].GetString(), payload["fd"].GetString(), payload["td"].GetString(),
+                   frame["kind"].GetString(), frame["session"].GetString(), payload["d"].GetString(),
+                   payload["s"].GetString());
     } else if (type == "signal.undeliverable") {
         const std::string session = frame["session"].GetString();
         if (CallManager::IsCallSession(session)) calls_.HandleUndeliverable(frame["to"].GetString(), session);
+        // A link with another of the owner's devices, and none of them is
+        // connected: given up now, so that what waits for it (the history)
+        // says so, or turns to another way, at once.
+        else if (frame["to"].GetString() == identity_.userId) links_.GiveUp(session);
     } else if (type == "typing") {
         const std::string from = frame["from"].GetString();
         const std::string conversation = frame["conversation"].GetString();
+        if (IsGroupId(conversation) ? !IsMemberOf(conversation, from) : !IsAccepted(from)) return;
         UltraIMEvent event;
         event.type = UltraIMEventType::TypingChange;
         event.providerId = providerId_;
@@ -2032,52 +2139,62 @@ void DirectProvider::OnFrame(const JSONValue& frame) {
         Emit(event);
     } else if (type == "group.update") {
         UpsertGroup(frame["group"]);
+    } else if (type == "devices.update") {
+        // Somebody's list of devices changed: the owner's own, or one this
+        // device seals for.
+        const std::string user = frame["user_id"].GetString();
+        if (notTold_) return;
+        // Who of them is skipped just now - logged out by their owner - is
+        // in the frame itself (relay 1.13): that changes without the list.
+        NoteSkipped(user, frame["skip"]);
+        if (user == identity_.userId) TendOwnDevices();
+        else if (frame["seq"].GetInteger(0) > DevicesOf(user).seq) RefreshDevices(user, nullptr, true);
+    } else if (type == "device.logged_out") {
+        // One of the owner's devices was logged out from another: said on
+        // every device that is left (the list that follows says which).
+        TellDevices();
     } else if (type == "contact.added") {
-        // Someone added us: their chat now, not at their first message.
-        const JSONValue& c = frame["contact"];
-        StoredContact contact;
-        contact.userId = c["user_id"].GetString();
-        contact.displayName = c["display_name"].GetString();
-        contact.publicKey = c["public_key"].GetString();
-        contact.presence = PresenceFrom(c["presence"].GetString());
-        if (contact.userId.empty() || contact.userId == identity_.userId ||
-            UserIdFor(FromBase64(contact.publicKey)) != contact.userId)
-            return;                                         // the key must be the id's
-        StoredContact known;
-        if (store_.GetContact(contact.userId, known) && contact.displayName.empty())
-            contact.displayName = known.displayName;
-        store_.UpsertContact(contact);
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            presence_[contact.userId] = contact.presence;
-        }
-        if (lanOn_) lan_.AddWanted(contact.userId);
-        EnsureDirectConversation(contact.userId);
-        EmitPresence(contact.userId);
+        OnContactAdded(frame["contact"]);
+    } else if (type == "contact.accepted") {
+        OnContactAccepted(frame["contact"]);
     }
 }
 
-void DirectProvider::OnLinkMessage(const std::string& peerId, const std::string& text) {
+void DirectProvider::OnLinkMessage(const std::string& peerAddress, const std::string& text) {
     UltraCanvas::JSONParseResult parsed;
     JSONValue frame = UltraCanvas::JSON::Parse(text, &parsed);
     if (!parsed.success) return;
+    // The link is with one device of theirs.
+    const std::string peerId = UserOfAddress(peerAddress), peerDevice = DeviceOfAddress(peerAddress);
+    const bool own = peerId == identity_.userId;        // another device of the owner's
+    if (!own && !IsAccepted(peerId)) return;
     const std::string t = frame["t"].GetString();
     if (t == "env") {
         const JSONValue& env = frame["env"];
-        if (env["from"].GetString() != peerId) return;      // a channel speaks only for its peer
-        ProcessEnvelope(UltraCanvas::JSON::Serialize(env), 0, true);
+        // A channel speaks only for its peer - the person, and that device of theirs.
+        if (env["from"].GetString() != peerId || env["fd"].GetString() != peerDevice) return;
+        // Not read: not acknowledged - it is sent again, in the session we
+        // ask for it in.
+        if (!ProcessEnvelope(UltraCanvas::JSON::Serialize(env), 0, true)) return;
         JSONValue ack = JSONValue::MakeObject();
         ack.Set("t", JSONValue("ack"));
         ack.Set("id", JSONValue(env["id"].GetString()));
-        links_.Send(peerId, UltraCanvas::JSON::Serialize(ack));
+        // How far the list of the owner's devices is: whoever wrote by an
+        // older one sends it to those they did not know of (NoteLeftBy).
+        ack.Set("devices", JSONValue(static_cast<int64_t>(GetOwnDevices().seq)));
+        links_.Send(peerAddress, UltraCanvas::JSON::Serialize(ack));
     } else if (t == "ack") {
+        // From the device the link reaches: its copy has arrived.
         const std::string id = frame["id"].GetString();
-        store_.RemoveOutbox(id, peerId);
+        NoteLeftBy(id, peerId, frame["devices"].GetInteger(-1), DevicesOf(peerId).mainDevice == peerDevice);
+        store_.RemoveOutbox(id, peerAddress);
         {
             std::lock_guard<std::mutex> lock(mutex_);
-            attempts_.erase(AttemptKey(id, peerId));
+            attempts_.erase(AttemptKey(id, peerAddress));
         }
         NotePartLeft(id);
+        NotePictureLeft(id, peerId);
+        // (From the owner's own device this marks nothing: there is no chat with oneself.)
         MarkDelivered(peerId, id, UltraIMDeliveryStatus::Delivered);
     } else if (t == "typing") {
         UltraIMEvent event;
@@ -2090,7 +2207,8 @@ void DirectProvider::OnLinkMessage(const std::string& peerId, const std::string&
     }
 }
 
-void DirectProvider::ProcessEnvelope(const std::string& envelopeJson, int64_t relayId, bool overLink) {
+bool DirectProvider::ProcessEnvelope(const std::string& envelopeJson, int64_t relayId, bool overLink,
+                                     bool groupRead, bool devicesRead) {
     auto acknowledge = [this, relayId]() {
         std::shared_ptr<RelayClient> relay = Relay();
         if (relayId <= 0 || !relay) return;
@@ -2104,38 +2222,165 @@ void DirectProvider::ProcessEnvelope(const std::string& envelopeJson, int64_t re
     Envelope envelope;
     if (!Envelope::FromJson(envelopeJson, envelope) || envelope.to != identity_.userId) {
         acknowledge();          // not for us or not an envelope: drop it from the queue
-        return;
+        return true;
     }
-    const std::vector<uint8_t> key = KeyOf(envelope.from);
+    // From another device of the owner's: what they wrote there (HandleOwnBody).
+    const bool own = envelope.from == identity_.userId;
+    if (!own && store_.GetContactState(envelope.from) == ContactState::Blocked) {
+        // Someone blocked - in a group they share with us they are still heard.
+        if (!IsGroupId(envelope.conversation)) {
+            acknowledge();
+            return true;
+        }
+    }
+    const std::vector<uint8_t> key = own ? identity_.signPublic : KeyOf(envelope.from);
     if (key.empty()) {
-        FetchUser(envelope.from, [this, envelopeJson, relayId, overLink, acknowledge](bool known) {
-            if (known) ProcessEnvelope(envelopeJson, relayId, overLink);
+        FetchUser(envelope.from, [this, envelopeJson, relayId, overLink, groupRead, devicesRead,
+                                  acknowledge](bool known) {
+            if (known) ProcessEnvelope(envelopeJson, relayId, overLink, groupRead, devicesRead);
             else acknowledge();
         });
-        return;
+        return true;
     }
-    std::string bodyText, error;
-    if (!keyRing_.Open(identity_, key, envelope, bodyText, error)) {
+    // Sealed before there were devices (or with the two IDs' one key, before
+    // there were sessions): nothing here opens that any more. Somebody we
+    // answer is asked for it again, and seals it for this device then.
+    if (envelope.version != 2 || envelope.toDevice.empty() || envelope.fromDevice.empty()) {
+        if (!own && IsHeard(envelope.from)) {
+            NoteUnreadable(envelope, relayId);
+            return false;
+        }
         acknowledge();
-        return;
+        return true;
+    }
+    // For another device of the owner's: not this one's to read.
+    if (envelope.toDevice != GetDeviceId()) {
+        acknowledge();
+        return true;
+    }
+    // The device it comes from has to be one of its sender's - by their
+    // list, read again once when it does not name it: the message may have
+    // been faster than the news of a new device.
+    const std::vector<uint8_t> deviceKey = DeviceKeyOf(DeviceAddress(envelope.from, envelope.fromDevice));
+    if (deviceKey.empty() && own) {
+        // A device of the owner's that the list here does not name - yet:
+        // the copy stays at the relay, and is fetched again once the list
+        // was read. A device the ID did not sign for is not on it then either.
+        if (devicesRead || !Relay()) {
+            acknowledge();
+            return true;
+        }
+        queueAfterDevices_ = true;
+        TendOwnDevices();
+        return false;
+    }
+    if (deviceKey.empty()) {
+        if (devicesRead || !Relay()) {
+            acknowledge();
+            return true;
+        }
+        RefreshDevices(envelope.from, [this, envelopeJson, relayId, overLink, groupRead]() {
+            ProcessEnvelope(envelopeJson, relayId, overLink, groupRead, true);
+        }, true);
+        return true;
+    }
+    // A group not here yet, or a member who is not on our list of it: the
+    // message was faster than the news of it. The group is read again, once;
+    // whoever is not in it then is not heard.
+    if (IsGroupId(envelope.conversation) && !IsMemberOf(envelope.conversation, envelope.from)) {
+        if (groupRead) {
+            acknowledge();
+            return true;
+        }
+        RefreshGroup(envelope.conversation, [this, envelopeJson, relayId, overLink, devicesRead](bool answered) {
+            // Out of reach: the relay keeps the message for the next time.
+            if (answered) ProcessEnvelope(envelopeJson, relayId, overLink, true, devicesRead);
+        });
+        return true;
+    }
+    std::string bodyText;
+    const Sessions::Opened opened =
+        sessions_.Open(device_, identity_.userId, deviceKey, envelope, NowMs(), bodyText);
+    if (opened == Sessions::Opened::No && (own || IsHeard(envelope.from))) {
+        NoteUnreadable(envelope, relayId);
+        return false;
+    }
+    if (opened != Sessions::Opened::Yes) {
+        acknowledge();
+        return true;
     }
     UltraCanvas::JSONParseResult parsed;
     JSONValue body = UltraCanvas::JSON::Parse(bodyText, &parsed);
     if (parsed.success && body.IsObject()) HandleBody(envelope, body);
+    sessions_.Done(envelope);
     acknowledge();
+    return true;
 }
 
 void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body) {
     const std::string type = body["type"].GetString();
+    const bool inGroup = IsGroupId(envelope.conversation);
+    // Between the two ChatCubes; a group's members need not be contacts.
+    if (type == "resend") {
+        HandleResend(envelope, body);
+        return;
+    }
+    // From another device of the owner's: unwrapped, and back here as what
+    // the owner wrote (envelope.ownCopy).
+    const bool own = envelope.ownCopy;
+    if (envelope.from == identity_.userId && !own) {
+        HandleOwnBody(envelope, body);
+        return;
+    }
+    // Someone the owner has not let in, or a group they were put into by one.
+    if (!own && IsRequest(envelope)) {
+        HandleRequestBody(envelope, body);
+        return;
+    }
+    // What they write says which picture of theirs is current ("pv").
+    if (!own && IsAccepted(envelope.from)) CheckContactPicture(envelope.from, body["pv"].GetString());
+    if (inGroup && !own) CheckRosterOf(envelope, body);
+    // Whom the owner let in on that device is let in on this one.
+    if (own && type == "accept") {
+        if (inGroup) return;
+        const std::string peer = ChatOf(envelope);
+        FetchUser(peer, [this, peer](bool known) {
+            if (!known) return;
+            AcceptLocally(peer);
+            EnsureDirectConversation(peer);
+            EmitConversation(peer);
+        });
+        return;
+    }
+    // Of what the owner wrote elsewhere: the words, the files, and what was
+    // changed or taken back.
+    if (own && type != "text" && type != "file" && type != "chunk" && type != "edit" && type != "delete") return;
     if (type == "receipt") {
+        if (inGroup) return;
         const UltraIMDeliveryStatus status = body["status"].GetString() == "read"
                                                  ? UltraIMDeliveryStatus::Read
                                                  : UltraIMDeliveryStatus::Delivered;
-        for (const auto& id : body["ids"].GetElements()) MarkDelivered(envelope.from, id.GetString(), status);
+        for (const auto& id : body["ids"].GetElements()) {
+            // Kept until now, should this device of theirs need it again.
+            store_.ConfirmOutbox(id.GetString(), DeviceAddress(envelope.from, envelope.fromDevice));
+            // What the owner wrote on another device can be confirmed here
+            // before its copy has arrived: remembered until it does.
+            UltraIMMessage known;
+            if (!store_.FindMessage(envelope.from, id.GetString(), known)) {
+                std::lock_guard<std::mutex> lock(mutex_);
+                if (earlyReceipts_.size() >= kMostEarlyReceipts) earlyReceipts_.clear();
+                UltraIMDeliveryStatus& kept = earlyReceipts_[AttemptKey(id.GetString(), envelope.from)];
+                if (status == UltraIMDeliveryStatus::Read || kept != UltraIMDeliveryStatus::Read) kept = status;
+                continue;
+            }
+            MarkDelivered(envelope.from, id.GetString(), status);
+        }
         return;
     }
+    // A file in a storage comes as a text that ChatCubes from before 0.9.0 can show.
+    if (type == "text" && body["cloud_file"].IsObject() && HandleStoredFileBody(envelope, body["cloud_file"])) return;
     if (type == "chunk") {
-        HandleChunkBody(body);
+        HandleChunkBody(envelope, body);
         return;
     }
     if (type == "file") {
@@ -2151,49 +2396,41 @@ void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body)
         return;
     }
     if (type == "picture") {
-        HandlePictureBody(envelope, body);
+        if (!inGroup) HandlePictureBody(envelope, body);
+        return;
+    }
+    if (type == "picture-request") {
+        if (!inGroup) HandlePictureRequest(envelope);
         return;
     }
     if (type != "text") return;
 
-    const bool group = IsGroupId(envelope.conversation);
+    // Deleted before: a copy that comes once more opens no chat again.
+    if (IsDeletedBeforeArrival(envelope)) return;
+    const bool group = inGroup;
     UltraIMConversation conversation;
     if (group) {
-        if (!store_.GetConversation(envelope.conversation, conversation)) {
-            conversation.conversationId = envelope.conversation;
-            conversation.providerId = providerId_;
-            conversation.title = body["group_title"].GetString("Group");
-            conversation.isGroup = true;
-            store_.UpsertConversation(conversation);
-            RefreshGroups();
-        }
         if (!store_.GetConversation(envelope.conversation, conversation)) return;
-        // A member list we know must contain the sender.
-        if (!conversation.memberIds.empty() &&
-            std::find(conversation.memberIds.begin(), conversation.memberIds.end(), envelope.from) ==
-                conversation.memberIds.end())
-            return;
     } else {
-        conversation = EnsureDirectConversation(envelope.from);
+        conversation = EnsureDirectConversation(ChatOf(envelope));
     }
 
-    StoredContact sender;
-    store_.GetContact(envelope.from, sender);
     UltraIMMessage message;
     message.providerId = providerId_;
     message.conversationId = conversation.conversationId;
     message.clientMessageId = envelope.id;
     message.messageId = envelope.id;
     message.senderId = envelope.from;
-    message.senderName = sender.displayName.empty() ? body["sender_name"].GetString() : sender.displayName;
+    message.senderName = own ? displayName_ : NameFor(envelope.from, body["sender_name"].GetString());
     message.timestampMs = envelope.timestampMs;
     message.type = UltraIMMessageType::Text;
     message.text = body["text"].GetString();
     message.replyTo.messageId = body["reply_to"].GetString();
-    message.deliveryStatus = UltraIMDeliveryStatus::Delivered;
-    message.isOwn = false;
-    if (IsDeletedBeforeArrival(message)) return;
+    // The owner's own, written on another device: it left there.
+    message.deliveryStatus = own ? UltraIMDeliveryStatus::Sent : UltraIMDeliveryStatus::Delivered;
+    message.isOwn = own;
     if (!store_.AddMessage(message)) return;    // seen already (it came by two paths)
+    if (own) ApplyEarlyReceipt(message);
     FillReply(message);
 
     UltraIMEvent received;
@@ -2212,7 +2449,177 @@ void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body)
     FillGroupDetails(updated.conversation);   // a group's owner and names, which the store does not keep
     Emit(updated);
 
-    if (!group) SendReceipt(envelope.from, {envelope.id}, "delivered");
+    if (!group && !own) SendReceipt(envelope.from, {envelope.id}, "delivered");
+}
+
+// ============================================================================
+// THE OWNER'S OTHER DEVICES
+// What the owner writes on one device is theirs on all of them. Each message
+// goes to the owner's other devices as it goes to everybody else - sealed,
+// one copy for each device - with its body wrapped: who it was for is not
+// what the envelope says (that names the owner, on both ends), so the
+// wrapping does.
+// ============================================================================
+
+std::vector<std::string> DirectProvider::OwnOtherDevices() {
+    std::vector<std::string> out;
+    const std::string mine = GetDeviceId();
+    for (const ListedDevice& device : GetOwnDevices().devices) {
+        if (device.id != mine && !IsSkipped(identity_.userId, device.id))
+            out.push_back(DeviceAddress(identity_.userId, device.id));
+    }
+    return out;
+}
+
+bool DirectProvider::HasOwnOthers() {
+    return addingDevice_ || !SkippedAddressesOf(identity_.userId).empty() || !OwnOtherDevices().empty();
+}
+
+std::string DirectProvider::OwnCopyOf(const std::string& peer, const std::string& bodyJson) {
+    UltraCanvas::JSONParseResult parsed;
+    JSONValue wrapped = JSONValue::MakeObject();
+    wrapped.Set("type", JSONValue("own"));
+    wrapped.Set("peer", JSONValue(peer));
+    wrapped.Set("body", UltraCanvas::JSON::Parse(bodyJson, &parsed));
+    return parsed.success ? UltraCanvas::JSON::Serialize(wrapped) : std::string();
+}
+
+void DirectProvider::QueueOwnCopies(const std::string& conversation, const std::string& peer,
+                                    const std::string& clientId, const std::string& bodyJson, int64_t timestampMs) {
+    if (!HasOwnOthers()) return;
+    const std::string wrapped = OwnCopyOf(peer, bodyJson);
+    if (!wrapped.empty()) QueueForOwnDevices(conversation, clientId, wrapped, timestampMs);
+}
+
+void DirectProvider::QueueForOwnDevices(const std::string& conversation, const std::string& clientId,
+                                        const std::string& bodyJson, int64_t timestampMs) {
+    // (First who is skipped, then who is not: one the relay says is back in
+    // between is among both - and gets the second copy, which takes the
+    // first one's place - never among neither. How far the list is even
+    // before that: a device that comes on it in between gets a second copy
+    // rather than none.)
+    const bool adding = addingDevice_;
+    const int64_t listSeq = GetOwnDevices().seq;
+    HoldBack(conversation, SkippedAddressesOf(identity_.userId), clientId, bodyJson, timestampMs, listSeq);
+    const std::vector<std::string> others = OwnOtherDevices();
+    if (adding && others.empty()) {
+        // The first other device is being linked here right now, and may be
+        // on the list at the relay already: it gets this too, once the list
+        // here says so. (With others there is a copy to say it: NoteLeftBy.)
+        OutboxEntry note;
+        note.clientId = clientId;
+        note.conversation = conversation;
+        note.recipient = identity_.userId;
+        note.body = bodyJson;
+        note.timestampMs = timestampMs;
+        note.withheld = true;
+        note.listSeq = listSeq;
+        note.listUpTo = listSeq + 1;
+        if (IsKeptUntilArrived(note)) {
+            store_.AddOutbox(note);
+            std::lock_guard<std::mutex> lock(devicesMutex_);
+            withheldAsks_[identity_.userId].wanted = true;
+        }
+    }
+    if (!others.empty()) QueueBody(conversation, others, clientId, bodyJson, timestampMs, true, listSeq);
+    else Wake();
+}
+
+// The owner's own message, just here from another of their devices: the
+// other person's ChatCube may have confirmed it to this device already.
+void DirectProvider::ApplyEarlyReceipt(UltraIMMessage& message) {
+    UltraIMDeliveryStatus status = UltraIMDeliveryStatus::Sent;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const auto it = earlyReceipts_.find(AttemptKey(message.clientMessageId, message.conversationId));
+        if (it == earlyReceipts_.end()) return;
+        status = it->second;
+        earlyReceipts_.erase(it);
+    }
+    if (store_.UpdateStatus(message.conversationId, message.clientMessageId, status)) message.deliveryStatus = status;
+}
+
+std::string DirectProvider::ChatOf(const Envelope& envelope) const {
+    if (IsGroupId(envelope.conversation)) return envelope.conversation;
+    return envelope.ownCopy ? envelope.ownPeer : envelope.from;
+}
+
+void DirectProvider::HandleOwnBody(const Envelope& envelope, const JSONValue& body) {
+    const std::string type = body["type"].GetString();
+    const std::string sender = DeviceAddress(envelope.from, envelope.fromDevice);
+    if (type == "own-receipt") {
+        // That device has what was kept for it, should it have needed it again.
+        for (const auto& id : body["ids"].GetElements()) store_.ConfirmOutbox(id.GetString(), sender);
+        return;
+    }
+    // The spare key, between the main device and the one that keeps it.
+    if (HandleSpareBody(envelope, body)) return;
+    // The history, asked for and given (DirectOwnHistory.cpp). Nothing of it
+    // is confirmed or kept to be sent again: what got lost is asked for again.
+    if (type == "history-request") {
+        HandleHistoryRequest(envelope, body);
+        return;
+    }
+    if (type == "history") {
+        HandleHistoryAnswer(envelope, body);
+        return;
+    }
+    // A file of an earlier message, asked for and given (DirectOwnFiles.cpp).
+    if (type == "file-request") {
+        HandleFileRequest(envelope, body);
+        return;
+    }
+    if (type == "file-part") {
+        HandleFilePart(envelope, body);
+        return;
+    }
+    // What the owner did there: read a chat, deleted something for
+    // themselves, blocked somebody (DirectOwnState.cpp).
+    if (type == "state") {
+        HandleStateBody(envelope, body);
+        ConfirmOwnBody(envelope);
+        return;
+    }
+    if (type != "own" || !body["body"].IsObject()) return;
+    Envelope inner = envelope;
+    inner.ownCopy = true;
+    inner.ownPeer = NormalizeUserId(body["peer"].GetString());
+    const bool group = IsGroupId(envelope.conversation);
+    // A chat with somebody: not with nobody, and not with oneself.
+    if (!group && (inner.ownPeer.empty() || inner.ownPeer == identity_.userId)) return;
+    if (body["via"].GetString() == "main") {
+        // What somebody who is not let in yet wrote: it reached the main
+        // device alone, which passes it on (HandleRequestBody). From the
+        // main device, a text, of one person - and then it is theirs, not
+        // the owner's: handled as if it had come from them.
+        const std::string peer = inner.ownPeer;
+        if (group || body["body"]["type"].GetString() != "text" ||
+            envelope.fromDevice != GetOwnDevices().mainDevice)
+            return;
+        Envelope theirs = envelope;
+        theirs.from = peer;
+        const JSONValue said = body["body"];
+        FetchUser(peer, [this, theirs, said](bool known) {
+            if (known) HandleBody(theirs, said);
+        });
+    } else {
+        // Somebody this device has not heard of yet - added on the other one
+        // a moment ago: the relay's list of contacts has them.
+        if (!group && !IsAccepted(inner.ownPeer)) RefreshContacts();
+        HandleBody(inner, body["body"]);
+    }
+    // Confirmed, as a message is - a file's parts are not (they are cut again).
+    if (envelope.id.rfind("c-", 0) != 0) ConfirmOwnBody(envelope);
+}
+
+void DirectProvider::ConfirmOwnBody(const Envelope& envelope) {
+    JSONValue receipt = JSONValue::MakeObject();
+    receipt.Set("type", JSONValue("own-receipt"));
+    JSONValue ids = JSONValue::MakeArray();
+    ids.Append(JSONValue(envelope.id));
+    receipt.Set("ids", ids);
+    QueueBody(kDirectConversation, {DeviceAddress(envelope.from, envelope.fromDevice)},
+              "o-" + UltraIM_NewClientMessageId(), UltraCanvas::JSON::Serialize(receipt), NowMs());
 }
 
 // ============================================================================
@@ -2226,14 +2633,36 @@ void DirectProvider::HandleBody(const Envelope& envelope, const JSONValue& body)
 
 namespace {
 
-constexpr size_t kChunkBytes = 32 * 1024;          // raw bytes per part: base64 and sealed, under the relay's 64 KiB
-constexpr int64_t kMaxFileBytes = 64 * 1024 * 1024;
+constexpr size_t kChunkBytes = kFilePartBytes;     // raw bytes per part: base64 and sealed, under the relay's 64 KiB
+constexpr int64_t kMaxFileBytes = kMaxFileInPartsBytes;
 constexpr size_t kMaxPreviewBytes = 24 * 1024;     // a preview picture that still fits the file body
 constexpr int kPreviewSide = 320;
+constexpr int kMaxParts = static_cast<int>(kMaxFileBytes / static_cast<int64_t>(kChunkBytes));
+constexpr int kMaxOrphanParts = kMaxParts;         // from one person, for files whose message is not here
 
-int ChunkCount(int64_t size) {
-    return size <= 0 ? 0 : static_cast<int>((size + static_cast<int64_t>(kChunkBytes) - 1) / static_cast<int64_t>(kChunkBytes));
+// A file is its sender's: the same id from someone else is another file.
+std::string FileKey(const std::string& sender, const std::string& fileId) {
+    return sender + "/" + fileId;
 }
+
+std::string Sha256Of(const std::vector<uint8_t>& bytes) {
+    std::vector<uint8_t> digest;
+    if (!UltraCrypt_Hash(UltraCryptHashAlgorithm::SHA256, bytes.data(), bytes.size(), digest)) return std::string();
+    return UltraCrypt_ToHex(digest);
+}
+
+// One part's body.
+std::string ChunkBody(const std::string& fileId, int seq, int parts, const std::vector<uint8_t>& bytes) {
+    JSONValue chunk = JSONValue::MakeObject();
+    chunk.Set("type", JSONValue("chunk"));
+    chunk.Set("file", JSONValue(fileId));
+    chunk.Set("seq", JSONValue(static_cast<int64_t>(seq)));
+    chunk.Set("parts", JSONValue(static_cast<int64_t>(parts)));
+    chunk.Set("data", JSONValue(Base64(bytes)));
+    return UltraCanvas::JSON::Serialize(chunk);
+}
+
+int ChunkCount(int64_t size) { return FilePartCount(size); }
 
 bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& out) {
     std::FILE* f = UltraCanvas::OpenFileUtf8(path, "rb");
@@ -2250,6 +2679,7 @@ bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& out) {
 bool WriteWholeFile(const std::string& path, const std::vector<uint8_t>& bytes) {
     std::FILE* f = UltraCanvas::OpenFileUtf8(path, "wb");
     if (!f) return false;
+    MakePrivate(path);
     const bool ok = bytes.empty() || std::fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size();
     return (std::fclose(f) == 0) && ok;
 }
@@ -2297,12 +2727,32 @@ UltraIMMessageType TypeOfKind(const std::string& kind) {
 
 } // namespace
 
+// The preview pictures of the messages that come from another of the
+// owner's devices (DirectOwnHistory.cpp): where a file's preview is kept.
+std::string DirectProvider::ReadHistoryPreview(const std::string& path) const {
+    if (path.empty()) return std::string();
+    std::error_code ec;
+    const auto size = std::filesystem::file_size(UltraCanvas::PathFromUtf8(path), ec);
+    if (ec || size == 0 || size > kHistoryPreviewLimit) return std::string();
+    std::vector<uint8_t> bytes;
+    if (!ReadWholeFile(path, bytes)) return std::string();
+    return std::string(bytes.begin(), bytes.end());
+}
+
+std::string DirectProvider::KeepHistoryPreview(const std::string& sender, const std::string& fileId,
+                                               const std::string& bytes) const {
+    // (Who sent it and the file's id are what DirectHistory.h takes for one: no path is made of anything else.)
+    if (bytes.empty() || fileId.empty()) return std::string();
+    const std::string path = MediaPath(sender + "-" + fileId, ".preview.jpg");
+    return WriteWholeFile(path, std::vector<uint8_t>(bytes.begin(), bytes.end())) ? path : std::string();
+}
+
 std::string DirectProvider::MediaPath(const std::string& fileId, const std::string& suffix) const {
     namespace fs = std::filesystem;
-    const std::string base = config_.cacheDirectory.empty() ? config_.dataDirectory : config_.cacheDirectory;
-    const fs::path dir = UltraCanvas::PathFromUtf8(base) / UltraCanvas::PathFromUtf8(providerId_) / "media";
+    const fs::path dir = UltraCanvas::PathFromUtf8(config_.dataDirectory) / UltraCanvas::PathFromUtf8(providerId_) /
+                         "media";
     std::error_code ec;
-    fs::create_directories(dir, ec);
+    if (fs::create_directories(dir, ec)) MakePrivate(UltraCanvas::PathToUtf8(dir));
     std::string name;
     for (char c : fileId) {
         if (std::isalnum(static_cast<unsigned char>(c)) || c == '-') name += c;
@@ -2318,6 +2768,12 @@ std::string DirectProvider::MediaPath(const std::string& fileId, const std::stri
 // sealed until the contact is back - the relay never has it in the clear and
 // keeps nothing once it is delivered. A contact keeps the newest version it
 // was sent; one that only wrote to us is sent none.
+//
+// A copy counts as sent once it has left - the relay took it, or the
+// contact's link acknowledged it - not when it is queued: one the relay
+// refuses is queued again the next session. And every message says which
+// version its sender has ("pv"), so a contact that missed one, or whose file
+// of it is gone, asks ("picture-request") and is sent it again.
 
 namespace {
 
@@ -2350,6 +2806,24 @@ void RemoveMediaFile(const std::string& path) {
     std::filesystem::remove(UltraCanvas::PathFromUtf8(path), ec);
 }
 
+// A picture's copy in the outbox: "p-<version>-<unique>", so what happens to
+// it (left, refused) can be told for that version. ("p-<unique>", from
+// before the version was in it, names none.)
+std::string PictureOutboxPrefix(const std::string& version) {
+    return "p-" + version + "-";
+}
+
+std::string PictureVersionOfOutboxId(const std::string& outboxId) {
+    if (outboxId.rfind("p-", 0) != 0) return std::string();
+    const size_t dash = outboxId.find('-', 2);
+    if (dash == std::string::npos || dash == 2) return std::string();
+    const std::string version = outboxId.substr(2, dash - 2);
+    return VersionNumber(version) > 0 ? version : std::string();
+}
+
+// A contact that asks for the picture again is answered this often at most.
+constexpr int64_t kPictureRequestGapMs = 60 * 1000;
+
 } // namespace
 
 bool DirectProvider::SetOwnPicture(const std::string& path, UltraIMResult& error) {
@@ -2374,7 +2848,7 @@ bool DirectProvider::SetOwnPicture(const std::string& path, UltraIMResult& error
                                          "The picture must be a JPEG, PNG or WebP file");
             return false;
         }
-        kept = MediaPath("own-picture-" + version, suffix);
+        kept = PicturePath("own-picture-" + version, suffix);
         if (!WriteWholeFile(kept, bytes)) {
             error = UltraIMResult::Error(UltraIMResultCode::PluginError, "The picture could not be stored");
             return false;
@@ -2383,18 +2857,27 @@ bool DirectProvider::SetOwnPicture(const std::string& path, UltraIMResult& error
     const std::string before = store_.GetSetting("picture_path");
     store_.SetSetting("picture_path", kept);
     store_.SetSetting("picture_version", version);
-    if (before != kept && IsMediaFile(before)) RemoveMediaFile(before);
+    if (before != kept && (IsPictureFile(before) || IsMediaFile(before))) RemoveMediaFile(before);
     return true;
 }
 
-void DirectProvider::SharePictureWith(const std::string& userId) {
-    if (userId.empty() || userId == identity_.userId || !identity_.IsValid()) return;
+void DirectProvider::SharePictureWith(const std::string& userId, bool wake) {
+    if (userId.empty() || userId == identity_.userId || !identity_.IsKnown()) return;
     const std::string version = store_.GetSetting("picture_version");
     if (version.empty()) return;                        // never set: nothing to tell
+    // Once per version, to contacts who have let us in too (anybody else's
+    // ChatCube takes no picture yet): one that has left, one waiting in the
+    // outbox, and
+    // one the relay would not take this session are not queued again.
+    if (store_.GetSetting("picture_sent/" + userId) == version) return;
     StoredContact contact;
-    if (!store_.GetContact(userId, contact)) return;    // contacts only
-    const std::string sentKey = "picture_sent/" + userId;
-    if (store_.GetSetting(sentKey) == version) return;
+    if (!store_.GetContact(userId, contact) || contact.state != ContactState::Accepted || !contact.theyAccepted)
+        return;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (pictureRefused_.count(userId + "|" + version) > 0) return;
+    }
+    if (store_.HasOutbox(PictureOutboxPrefix(version), userId)) return;
     JSONValue body = JSONValue::MakeObject();
     body.Set("type", JSONValue("picture"));
     body.Set("version", JSONValue(version));
@@ -2405,24 +2888,89 @@ void DirectProvider::SharePictureWith(const std::string& userId) {
         body.Set("data", JSONValue(Base64(bytes)));
     }
     // Into the outbox: delivered like a message, the relay's queue holding
-    // it for someone away.
-    QueueBody(kDirectConversation, {userId}, "p-" + UltraIM_NewClientMessageId(), UltraCanvas::JSON::Serialize(body),
-              NowMs());
-    store_.SetSetting(sentKey, version);
+    // it for someone away. It counts as sent when it has left (NotePictureLeft).
+    QueueBody(kDirectConversation, {userId}, PictureOutboxPrefix(version) + UltraIM_NewClientMessageId(),
+              UltraCanvas::JSON::Serialize(body), NowMs(), wake);
+}
+
+void DirectProvider::NotePictureLeft(const std::string& outboxId, const std::string& recipient) {
+    const std::string version = PictureVersionOfOutboxId(outboxId);
+    if (version.empty() || recipient.empty()) return;
+    // Forward only: an older copy leaving late does not undo a newer one.
+    const std::string sentKey = "picture_sent/" + recipient;
+    if (VersionNumber(version) > VersionNumber(store_.GetSetting(sentKey))) store_.SetSetting(sentKey, version);
+}
+
+void DirectProvider::NotePictureRefused(const std::string& outboxId, const std::string& recipient) {
+    const std::string version = PictureVersionOfOutboxId(outboxId);
+    if (version.empty() || recipient.empty()) return;
+    std::lock_guard<std::mutex> lock(mutex_);
+    pictureRefused_.insert(recipient + "|" + version);
 }
 
 void DirectProvider::SharePicture() {
-    for (const auto& c : store_.ListContacts()) SharePictureWith(c.userId);
+    // All of them queued, then one pass: the copies for those away go to
+    // the relay in one request, not one each.
+    for (const auto& c : store_.ListContacts(ContactState::Accepted)) SharePictureWith(c.userId, false);
+    Wake();
+}
+
+bool DirectProvider::ContactPictureMissing(const std::string& userId) {
+    const std::string path = store_.GetSetting("contact_picture/" + userId);
+    if (path.empty()) return false;
+    std::error_code ec;
+    return !std::filesystem::exists(UltraCanvas::PathFromUtf8(path), ec);
+}
+
+void DirectProvider::CheckContactPicture(const std::string& from, const std::string& theirVersion) {
+    const int64_t theirs = VersionNumber(theirVersion);
+    if (theirs <= 0 || from.empty() || from == identity_.userId) return;
+    const int64_t ours = VersionNumber(store_.GetSetting("contact_picture_version/" + from));
+    // Theirs is newer than what we were sent, or it is the one we were sent
+    // and its file is no longer here (a cache emptied, a disk restored).
+    if (theirs < ours || (theirs == ours && !ContactPictureMissing(from))) return;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!pictureAsked_.insert(from + "|" + theirVersion).second) return;    // once a session
+    }
+    JSONValue body = JSONValue::MakeObject();
+    body.Set("type", JSONValue("picture-request"));
+    QueueBody(kDirectConversation, {from}, "q-" + UltraIM_NewClientMessageId(), UltraCanvas::JSON::Serialize(body),
+              NowMs());
+}
+
+void DirectProvider::HandlePictureRequest(const Envelope& envelope) {
+    const std::string& from = envelope.from;
+    StoredContact contact;
+    if (from.empty() || from == identity_.userId || !store_.GetContact(from, contact)) return;
+    const int64_t now = NowMs();
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        int64_t& last = pictureRequestedMs_[from];
+        if (last != 0 && now - last < kPictureRequestGapMs) return;
+        last = now;
+        const std::string theirs = from + "|";
+        for (auto it = pictureRefused_.begin(); it != pictureRefused_.end();) {
+            if (it->compare(0, theirs.size(), theirs) == 0) it = pictureRefused_.erase(it);
+            else ++it;
+        }
+    }
+    // They do not have what was sent: sent again (unless a copy still waits).
+    store_.SetSetting("picture_sent/" + from, std::string());
+    SharePictureWith(from);
 }
 
 void DirectProvider::HandlePictureBody(const Envelope& envelope, const JSONValue& body) {
     const std::string& from = envelope.from;
     StoredContact contact;
     if (from.empty() || from == identity_.userId || !store_.GetContact(from, contact)) return;
-    // Only a newer one: two versions can arrive in either order.
+    // Only a newer one: two versions can arrive in either order. The one we
+    // have is taken again when its file is gone (asked for: CheckContactPicture).
     const int64_t version = VersionNumber(body["version"].GetString());
     const std::string versionKey = "contact_picture_version/" + from;
-    if (version <= 0 || version <= VersionNumber(store_.GetSetting(versionKey))) return;
+    const int64_t known = VersionNumber(store_.GetSetting(versionKey));
+    if (version <= 0 || version < known) return;
+    if (version == known && !ContactPictureMissing(from)) return;
     const std::string pathKey = "contact_picture/" + from;
     const std::string before = store_.GetSetting(pathKey);
     std::string kept;
@@ -2433,16 +2981,17 @@ void DirectProvider::HandlePictureBody(const Envelope& envelope, const JSONValue
         if (bytes.empty() || bytes.size() > kMaxPictureBytes || suffix.empty()) return;
         // A new name for each version: a picture cached under the old name is
         // never shown in its place.
-        kept = MediaPath("picture-" + from + "-" + std::to_string(version), suffix);
+        kept = PicturePath("picture-" + from + "-" + std::to_string(version), suffix);
         if (!WriteWholeFile(kept, bytes)) return;
     }
     store_.SetSetting(pathKey, kept);
     store_.SetSetting(versionKey, std::to_string(version));
-    if (before != kept && IsMediaFile(before)) RemoveMediaFile(before);
+    if (before != kept && (IsPictureFile(before) || IsMediaFile(before))) RemoveMediaFile(before);
     // Their chat with the new picture (Emit fills it in).
     UltraIMConversation conversation;
     if (store_.GetConversation(from, conversation)) {
         conversation.presence = EffectivePresence(from);
+        conversation.lastSeenMs = EffectiveLastSeen(from);
         UltraIMEvent updated;
         updated.type = UltraIMEventType::ConversationUpdate;
         updated.providerId = providerId_;
@@ -2486,10 +3035,27 @@ UltraIMResult DirectProvider::SendVoiceNote(const std::string& conversationId, c
     return SendMedia(conversationId, localPath, std::string(), UltraIMMessageType::Audio, options);
 }
 
+std::string DirectProvider::PartBody(const std::string& localPath, int64_t fileSize, const std::string& fileId,
+                                     int seq) {
+    const int parts = ChunkCount(fileSize);
+    std::error_code ec;
+    if (seq < 0 || seq >= parts ||
+        static_cast<int64_t>(std::filesystem::file_size(UltraCanvas::PathFromUtf8(localPath), ec)) != fileSize || ec)
+        return std::string();
+    const int64_t at = static_cast<int64_t>(seq) * static_cast<int64_t>(kChunkBytes);
+    std::vector<uint8_t> bytes(static_cast<size_t>(std::min<int64_t>(static_cast<int64_t>(kChunkBytes), fileSize - at)));
+    std::FILE* f = UltraCanvas::OpenFileUtf8(localPath, "rb");
+    if (!f) return std::string();
+    const bool ok = std::fseek(f, static_cast<long>(at), SEEK_SET) == 0 &&
+                    std::fread(bytes.data(), 1, bytes.size(), f) == bytes.size();
+    std::fclose(f);
+    return ok ? ChunkBody(fileId, seq, parts, bytes) : std::string();
+}
+
 UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const std::string& localPath,
                                         const std::string& caption, UltraIMMessageType type,
                                         const UltraIMSendOptions& options) {
-    if (!identity_.IsValid() || state_ == UltraIMConnectionState::Disconnected)
+    if (!identity_.IsKnown() || state_ == UltraIMConnectionState::Disconnected)
         return UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in");
     UltraIMConversation conversation;
     if (!store_.GetConversation(conversationId, conversation))
@@ -2504,18 +3070,32 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     } else {
         recipients.push_back(conversationId);
     }
+    const UltraIMResult allowed = MayWrite(conversation, true);
+    if (!allowed) return allowed;
+    // How large it is comes first: one too large for the relay is never read
+    // into memory, it goes through a storage (DirectCloudFiles.h) or not at all.
+    std::error_code sizeError;
+    int64_t size = localPath.empty()
+                       ? 0
+                       : static_cast<int64_t>(std::filesystem::file_size(UltraCanvas::PathFromUtf8(localPath), sizeError));
+    const bool large = !sizeError && size > kMaxFileBytes;
     std::vector<uint8_t> bytes;
-    if (localPath.empty() || !ReadWholeFile(localPath, bytes))
-        return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "There is no file " + localPath);
-    if (static_cast<int64_t>(bytes.size()) > kMaxFileBytes)
-        return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "ChatCube sends files up to 64 MiB");
+    if (large) {
+        const UltraIMResult taken = StorageTakes(size);
+        if (!taken) return taken;
+        if (type == UltraIMMessageType::Image) type = UltraIMMessageType::File;     // a picture comes by itself, this does not
+    } else {
+        if (localPath.empty() || !ReadWholeFile(localPath, bytes))
+            return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "There is no file " + localPath);
+        size = static_cast<int64_t>(bytes.size());
+    }
 
     const int64_t now = NowMs();
     const std::string clientId = options.clientMessageId.empty() ? UltraIM_NewClientMessageId() : options.clientMessageId;
     const std::string fileId = UltraIM_NewClientMessageId();
     const std::string name = UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(localPath).filename());
     const std::string mime = MimeFor(localPath);
-    const int parts = ChunkCount(static_cast<int64_t>(bytes.size()));
+    const int parts = ChunkCount(size);
 
     // The preview picture, when the application makes one and it is small
     // enough to ride in the file body.
@@ -2525,7 +3105,7 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     message.attachment.remoteUrl = fileId;
     message.attachment.fileName = name;
     message.attachment.mimeType = mime;
-    message.attachment.fileSizeBytes = static_cast<int64_t>(bytes.size());
+    message.attachment.fileSizeBytes = size;
     message.attachment.durationSeconds = options.durationSeconds > 0 ? options.durationSeconds : 0.0;
     // A file that is a picture (an SVG drawing goes as a file) gets one too,
     // so the other side sees the drawing before the file is here.
@@ -2547,21 +3127,28 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
 
     JSONValue body = JSONValue::MakeObject();
     body.Set("type", JSONValue("file"));
+    const std::string pictureVersion = store_.GetSetting("picture_version");
+    if (!pictureVersion.empty()) body.Set("pv", JSONValue(pictureVersion));
     body.Set("kind", JSONValue(KindOf(type)));
     body.Set("file", JSONValue(fileId));
     body.Set("name", JSONValue(name));
     body.Set("mime", JSONValue(mime));
-    body.Set("size", JSONValue(static_cast<int64_t>(bytes.size())));
-    body.Set("parts", JSONValue(static_cast<int64_t>(parts)));
+    body.Set("size", JSONValue(size));
+    if (!large) body.Set("parts", JSONValue(static_cast<int64_t>(parts)));
     body.Set("text", JSONValue(caption));
     body.Set("w", JSONValue(static_cast<int64_t>(message.attachment.width)));
     body.Set("h", JSONValue(static_cast<int64_t>(message.attachment.height)));
+    // What the parts must come to at the other end.
+    if (!large) body.Set("sha256", JSONValue(Sha256Of(bytes)));
     if (!previewBase64.empty()) body.Set("preview", JSONValue(previewBase64));
     if (message.attachment.durationSeconds > 0)
         body.Set("ms", JSONValue(static_cast<int64_t>(message.attachment.durationSeconds * 1000.0 + 0.5)));
     body.Set("sender_name", JSONValue(displayName_));
     if (!options.replyToMessageId.empty()) body.Set("reply_to", JSONValue(options.replyToMessageId));
-    if (conversation.isGroup) body.Set("group_title", JSONValue(conversation.title));
+    if (conversation.isGroup) {
+        body.Set("group_title", JSONValue(conversation.title));
+        SetRosterOf(conversationId, body);
+    }
 
     message.providerId = providerId_;
     message.conversationId = conversationId;
@@ -2578,29 +3165,38 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     if (!store_.AddMessage(message))
         return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "This client message id was already sent");
 
+    if (large) {
+        // Its message leaves once the file is stored (SendStoredFile).
+        StoreForSending(message, body);
+        EmitConversation(conversationId);
+        return UltraIMResult::Ok();
+    }
+
     const std::string wire = conversation.isGroup ? conversationId : kDirectConversation;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         Upload& upload = uploads_[fileId];
         upload.conversationId = conversationId;
         upload.clientId = clientId;
-        upload.bytes = static_cast<int64_t>(bytes.size());
+        upload.bytes = size;
         upload.copies = parts * static_cast<int>(recipients.size());
     }
-    QueueBody(wire, recipients, clientId, UltraCanvas::JSON::Serialize(body), now);
+    // (To the owner's other devices too, the file and its parts: there the
+    // message is theirs as it is here.)
+    const std::string ownPeer = conversation.isGroup ? std::string() : conversationId;
+    const std::string fileBody = UltraCanvas::JSON::Serialize(body);
+    QueueBody(wire, recipients, clientId, fileBody, now);
+    QueueOwnCopies(wire, ownPeer, clientId, fileBody, now);
     // The parts, in order, each under an id of its own (their delivery is
     // nobody's business but the outbox's).
     for (int seq = 0; seq < parts; ++seq) {
         const size_t at = static_cast<size_t>(seq) * kChunkBytes;
         const size_t n = std::min(kChunkBytes, bytes.size() - at);
-        JSONValue chunk = JSONValue::MakeObject();
-        chunk.Set("type", JSONValue("chunk"));
-        chunk.Set("file", JSONValue(fileId));
-        chunk.Set("seq", JSONValue(static_cast<int64_t>(seq)));
-        chunk.Set("parts", JSONValue(static_cast<int64_t>(parts)));
-        chunk.Set("data", JSONValue(Base64(std::vector<uint8_t>(bytes.begin() + static_cast<std::ptrdiff_t>(at),
-                                                                bytes.begin() + static_cast<std::ptrdiff_t>(at + n)))));
-        QueueBody(wire, recipients, "c-" + fileId + "-" + std::to_string(seq), UltraCanvas::JSON::Serialize(chunk), now);
+        const std::string part = ChunkBody(fileId, seq, parts,
+                                           std::vector<uint8_t>(bytes.begin() + static_cast<std::ptrdiff_t>(at),
+                                                                bytes.begin() + static_cast<std::ptrdiff_t>(at + n)));
+        QueueBody(wire, recipients, "c-" + fileId + "-" + std::to_string(seq), part, now);
+        QueueOwnCopies(wire, ownPeer, "c-" + fileId + "-" + std::to_string(seq), part, now);
     }
 
     UltraIMEvent updated;
@@ -2613,63 +3209,85 @@ UltraIMResult DirectProvider::SendMedia(const std::string& conversationId, const
     return UltraIMResult::Ok();
 }
 
-void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& body) {
+void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& body, StoredCloudFile* stored) {
     const bool group = IsGroupId(envelope.conversation);
+    const std::string fileId = body["file"].GetString();
+    const int64_t size = body["size"].GetInteger(0);
+    if (!IsFileId(fileId) || size < 0 || (!stored && size > kMaxFileBytes)) return;
+    if (IsDeletedBeforeArrival(envelope)) {
+        // Its parts, here already or still to come, are not wanted either.
+        store_.NoteDeleted(Store::DeletedFileKey(envelope.from, fileId), NowMs());
+        store_.RemoveParts(envelope.from, fileId);
+        return;
+    }
+    // One file, one message: a second one naming it would change what the
+    // first is waiting for.
+    const auto where = [&](const std::string& conversationId) {
+        stored->sender = envelope.from;
+        stored->fileId = fileId;
+        stored->conversationId = conversationId;
+        stored->clientId = envelope.id;
+        stored->state = CloudFileState::ThereForUs;
+        stored->createdMs = NowMs();
+    };
+    UltraIMMessage other;
+    if (store_.FindMessageByFile(envelope.from, fileId, other)) {
+        // This very message may have come from another of the owner's devices
+        // before (DirectOwnHistory.cpp), which did not know yet where its
+        // file is stored: this does.
+        if (stored && other.clientMessageId == envelope.id && other.attachment.fileSizeBytes == size &&
+            !other.attachment.isDownloaded) {
+            where(other.conversationId);
+            cloudFiles_.Add(*stored);
+        }
+        return;
+    }
+    const bool own = envelope.ownCopy;      // the owner's, sent from another of their devices
     UltraIMConversation conversation;
     if (group) {
-        if (!store_.GetConversation(envelope.conversation, conversation)) {
-            conversation.conversationId = envelope.conversation;
-            conversation.providerId = providerId_;
-            conversation.title = body["group_title"].GetString("Group");
-            conversation.isGroup = true;
-            store_.UpsertConversation(conversation);
-            RefreshGroups();
-        }
         if (!store_.GetConversation(envelope.conversation, conversation)) return;
-        if (!conversation.memberIds.empty() &&
-            std::find(conversation.memberIds.begin(), conversation.memberIds.end(), envelope.from) ==
-                conversation.memberIds.end())
-            return;
     } else {
-        conversation = EnsureDirectConversation(envelope.from);
+        conversation = EnsureDirectConversation(ChatOf(envelope));
     }
-    const std::string fileId = body["file"].GetString();
-    if (fileId.empty()) return;
 
-    StoredContact sender;
-    store_.GetContact(envelope.from, sender);
     UltraIMMessage message;
     message.providerId = providerId_;
     message.conversationId = conversation.conversationId;
     message.clientMessageId = envelope.id;
     message.messageId = envelope.id;
     message.senderId = envelope.from;
-    message.senderName = sender.displayName.empty() ? body["sender_name"].GetString() : sender.displayName;
+    message.senderName = own ? displayName_ : NameFor(envelope.from, body["sender_name"].GetString());
     message.timestampMs = envelope.timestampMs;
     message.type = TypeOfKind(body["kind"].GetString());
     message.text = body["text"].GetString();
     message.replyTo.messageId = body["reply_to"].GetString();
-    message.deliveryStatus = UltraIMDeliveryStatus::Delivered;
-    message.isOwn = false;
+    message.deliveryStatus = own ? UltraIMDeliveryStatus::Sent : UltraIMDeliveryStatus::Delivered;
+    message.isOwn = own;
     message.attachment.remoteUrl = fileId;
     message.attachment.fileName = body["name"].GetString();
     message.attachment.mimeType = body["mime"].GetString();
-    message.attachment.fileSizeBytes = body["size"].GetInteger(0);
+    message.attachment.fileSizeBytes = size;
     message.attachment.width = static_cast<int>(body["w"].GetInteger(0));
     message.attachment.height = static_cast<int>(body["h"].GetInteger(0));
     message.attachment.durationSeconds = static_cast<double>(body["ms"].GetInteger(0)) / 1000.0;
-    if (IsDeletedBeforeArrival(message)) {
-        // Its parts, here already or still to come, are not wanted either.
-        store_.NoteDeleted(Store::DeletedFileKey(fileId), NowMs());
-        store_.RemoveParts(fileId);
+    const std::vector<uint8_t> preview = FromBase64(body["preview"].GetString());
+    if (!preview.empty() && preview.size() <= kMaxPreviewBytes) {
+        const std::string path = MediaPath(envelope.from + "-" + fileId, ".preview.jpg");
+        if (WriteWholeFile(path, preview)) message.attachment.thumbnailPath = path;
+    }
+    // How it is fetched comes into the record before the message does: a
+    // message without it would be one nobody can open.
+    bool added = false;
+    if (stored) {
+        where(conversation.conversationId);
+        added = cloudFiles_.Add(*stored);
+    }
+    if (!store_.AddMessage(message)) {          // seen already
+        if (added) cloudFiles_.MessageGone(envelope.from, fileId, false);
         return;
     }
-    const std::string preview = body["preview"].GetString();
-    if (!preview.empty()) {
-        const std::string path = MediaPath(fileId, ".preview.jpg");
-        if (WriteWholeFile(path, FromBase64(preview))) message.attachment.thumbnailPath = path;
-    }
-    if (!store_.AddMessage(message)) return;    // seen already
+    if (own) ApplyEarlyReceipt(message);
+    if (!stored) store_.SetFileHash(conversation.conversationId, envelope.id, body["sha256"].GetString());
     FillReply(message);
 
     UltraIMEvent received;
@@ -2686,47 +3304,56 @@ void DirectProvider::HandleFileBody(const Envelope& envelope, const JSONValue& b
     store_.GetConversation(conversation.conversationId, updated.conversation);
     FillGroupDetails(updated.conversation);   // a group's owner and names, which the store does not keep
     Emit(updated);
-    if (!group) SendReceipt(envelope.from, {envelope.id}, "delivered");
-    TryAssemble(fileId);        // the parts may have come first
+    if (!group && !own) SendReceipt(envelope.from, {envelope.id}, "delivered");
+    if (!stored) TryAssemble(envelope.from, fileId);        // the parts may have come first
 }
 
-void DirectProvider::HandleChunkBody(const JSONValue& body) {
+void DirectProvider::HandleChunkBody(const Envelope& envelope, const JSONValue& body) {
+    const std::string& from = envelope.from;
     const std::string fileId = body["file"].GetString();
     const int64_t seq = body["seq"].GetInteger(-1);
-    const std::string data = body["data"].GetString();
-    if (fileId.empty() || seq < 0 || seq >= 1000000 || data.empty()) return;
-    if (store_.IsDeleted(Store::DeletedFileKey(fileId))) return;      // deleted while it was arriving
-    store_.AddPart(fileId, static_cast<int>(seq), data);
-    // How far the file is: TransferProgress at each percent.
+    if (!IsFileId(fileId) || seq < 0 || seq >= kMaxParts) return;
+    const std::vector<uint8_t> data = FromBase64(body["data"].GetString());
+    if (data.empty() || data.size() > kChunkBytes) return;
+    if (store_.IsDeleted(Store::DeletedFileKey(from, fileId))) return;      // deleted while it was arriving
+    // A part goes into the file of whoever sent it, and of nobody else.
     UltraIMMessage message;
-    if (store_.FindMessageByFile(fileId, message) && !message.attachment.isDownloaded &&
-        message.attachment.fileSizeBytes > 0) {
-        const int64_t total = message.attachment.fileSizeBytes;
-        const int64_t here = std::min<int64_t>(total, static_cast<int64_t>(store_.CountParts(fileId)) *
-                                                          static_cast<int64_t>(kChunkBytes));
-        const int percent = static_cast<int>(here * 100 / total);
-        bool report = false;
-        {
-            std::lock_guard<std::mutex> lock(mutex_);
-            int& last = downloadPercent_[fileId];
-            report = percent > last || here == total;
-            if (report) last = percent;
-            if (here == total) downloadPercent_.erase(fileId);
-        }
-        if (report) {
-            UltraIMEvent progress;
-            progress.type = UltraIMEventType::TransferProgress;
-            progress.providerId = providerId_;
-            progress.conversationId = message.conversationId;
-            progress.contactId = message.senderId;
-            progress.message = message;
-            progress.transferredBytes = here;
-            progress.totalBytes = total;
-            progress.isUpload = false;
-            Emit(progress);
-        }
+    const bool known = store_.FindMessageByFile(from, fileId, message);
+    if (known ? (message.attachment.isDownloaded || seq >= ChunkCount(message.attachment.fileSizeBytes) ||
+                 cloudFiles_.Knows(from, fileId))
+              : store_.CountOrphanParts(from) >= kMaxOrphanParts)
+        return;
+    store_.AddPart(from, fileId, static_cast<int>(seq), data, NowMs());
+    if (known) ReportDownload(message, from, fileId);
+    if (known) TryAssemble(from, fileId);
+}
+
+void DirectProvider::ReportDownload(const UltraIMMessage& message, const std::string& sender,
+                                    const std::string& fileId) {
+    const int64_t total = message.attachment.fileSizeBytes;
+    if (total <= 0) return;
+    const int64_t here = std::min<int64_t>(total, static_cast<int64_t>(store_.CountParts(sender, fileId)) *
+                                                      static_cast<int64_t>(kChunkBytes));
+    const int percent = static_cast<int>(here * 100 / total);
+    bool report = false;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        int& last = downloadPercent_[FileKey(sender, fileId)];
+        report = percent > last || here == total;
+        if (report) last = percent;
+        if (here == total) downloadPercent_.erase(FileKey(sender, fileId));
     }
-    TryAssemble(fileId);
+    if (!report) return;
+    UltraIMEvent progress;
+    progress.type = UltraIMEventType::TransferProgress;
+    progress.providerId = providerId_;
+    progress.conversationId = message.conversationId;
+    progress.contactId = message.senderId;
+    progress.message = message;
+    progress.transferredBytes = here;
+    progress.totalBytes = total;
+    progress.isUpload = false;
+    Emit(progress);
 }
 
 void DirectProvider::NotePartLeft(const std::string& outboxId) {
@@ -2760,37 +3387,49 @@ void DirectProvider::NotePartLeft(const std::string& outboxId) {
     Emit(progress);
 }
 
-void DirectProvider::TryAssemble(const std::string& fileId) {
+void DirectProvider::TryAssemble(const std::string& sender, const std::string& fileId) {
     UltraIMMessage message;
-    if (!store_.FindMessageByFile(fileId, message) || message.attachment.isDownloaded) return;
+    // (A file sent from here is here - "downloaded" from the start. One the
+    // owner sent from another device arrives in parts like anybody's.)
+    if (!store_.FindMessageByFile(sender, fileId, message) || message.attachment.isDownloaded) return;
     const int parts = ChunkCount(message.attachment.fileSizeBytes);
-    if (store_.CountParts(fileId) < parts) return;
+    if (store_.CountParts(sender, fileId) < parts) return;
     std::vector<uint8_t> bytes;
-    for (const std::string& part : store_.Parts(fileId)) {
-        const std::vector<uint8_t> raw = FromBase64(part);
-        bytes.insert(bytes.end(), raw.begin(), raw.end());
-    }
-    if (static_cast<int64_t>(bytes.size()) != message.attachment.fileSizeBytes) {
-        // Parts of another size than said: not this file. Start over.
-        store_.RemoveParts(fileId);
+    for (const std::vector<uint8_t>& part : store_.Parts(sender, fileId)) bytes.insert(bytes.end(), part.begin(), part.end());
+    // The file its message announced, to the byte (a ChatCube before 0.2.0
+    // gives no hash, only the size).
+    const std::string hash = store_.FileHash(message.conversationId, message.clientMessageId);
+    if (static_cast<int64_t>(bytes.size()) != message.attachment.fileSizeBytes ||
+        (!hash.empty() && hash != Sha256Of(bytes))) {
+        // Not this file. Start over.
+        store_.RemoveParts(sender, fileId);
         return;
     }
-    const std::string path = MediaPath(fileId, LowerExtension(message.attachment.fileName));
+    const std::string path = ArrivedPath(message);
     if (!WriteWholeFile(path, bytes)) return;
-    store_.RemoveParts(fileId);
+    store_.RemoveParts(sender, fileId);
+    FileArrived(message, path);
+}
+
+std::string DirectProvider::ArrivedPath(const UltraIMMessage& message) const {
+    return MediaPath(message.senderId + "-" + message.attachment.remoteUrl, LowerExtension(message.attachment.fileName));
+}
+
+std::vector<UltraIMAttachmentCallback> DirectProvider::TakeMediaWaiters(const UltraIMMessage& message) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto it = mediaWaiters_.find(FileKey(message.senderId, message.attachment.remoteUrl));
+    if (it == mediaWaiters_.end()) return {};
+    std::vector<UltraIMAttachmentCallback> waiters = std::move(it->second);
+    mediaWaiters_.erase(it);
+    return waiters;
+}
+
+void DirectProvider::FileArrived(UltraIMMessage message, const std::string& path) {
     message.attachment.localPath = path;
     message.attachment.isDownloaded = true;
     store_.UpdateAttachment(message.conversationId, message.clientMessageId, message.attachment);
 
-    std::vector<UltraIMAttachmentCallback> waiters;
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        auto it = mediaWaiters_.find(fileId);
-        if (it != mediaWaiters_.end()) {
-            waiters = std::move(it->second);
-            mediaWaiters_.erase(it);
-        }
-    }
+    const std::vector<UltraIMAttachmentCallback> waiters = TakeMediaWaiters(message);
     UltraIMEvent updated;
     updated.type = UltraIMEventType::MessageUpdate;
     updated.providerId = providerId_;
@@ -2820,9 +3459,25 @@ void DirectProvider::DownloadAttachment(const std::string& conversationId, const
     // On its way: the sender pushes the parts; told when the last is here.
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        mediaWaiters_[message.attachment.remoteUrl].push_back(finish);
+        mediaWaiters_[FileKey(message.senderId, message.attachment.remoteUrl)].push_back(finish);
     }
-    TryAssemble(message.attachment.remoteUrl);
+    // In a storage: fetched from there, now that it is asked for.
+    if (cloudFiles_.Fetch(message.senderId, message.attachment.remoteUrl)) return;
+    // Too large to come in parts, and it is not known here where it is
+    // stored: its message was brought from another of the owner's devices,
+    // which did not say (a ChatCube that kept no key to what it had).
+    if (message.attachment.fileSizeBytes > kMaxFileBytes) {
+        const UltraIMResult why =
+            UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                 "This file is too large to come from another device of this ChatCube ID - open it on "
+                                 "the device that has it");
+        for (const auto& waiter : TakeMediaWaiters(message)) waiter(why, message.attachment);
+        return;
+    }
+    TryAssemble(message.senderId, message.attachment.remoteUrl);
+    // A message brought from another of the owner's devices came without
+    // its file: fetched from there, now that it is asked for (DirectOwnFiles.cpp).
+    if (store_.FindMessage(conversationId, messageId, message) && !message.attachment.isDownloaded) WantFile(message);
 }
 
 // ============================================================================
@@ -2831,7 +3486,7 @@ void DirectProvider::DownloadAttachment(const std::string& conversationId, const
 
 UltraIMResult DirectProvider::SendText(const std::string& conversationId, const std::string& text,
                                        const UltraIMSendOptions& options) {
-    if (!identity_.IsValid() || state_ == UltraIMConnectionState::Disconnected)
+    if (!identity_.IsKnown() || state_ == UltraIMConnectionState::Disconnected)
         return UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in");
     UltraIMConversation conversation;
     if (!store_.GetConversation(conversationId, conversation))
@@ -2848,13 +3503,21 @@ UltraIMResult DirectProvider::SendText(const std::string& conversationId, const 
         recipients.push_back(conversationId);
     }
 
+    const UltraIMResult allowed = MayWrite(conversation, false);
+    if (!allowed) return allowed;
+
     const int64_t now = NowMs();
     JSONValue body = JSONValue::MakeObject();
     body.Set("type", JSONValue("text"));
     body.Set("text", JSONValue(text));
     body.Set("sender_name", JSONValue(displayName_));
+    const std::string pictureVersion = store_.GetSetting("picture_version");
+    if (!pictureVersion.empty()) body.Set("pv", JSONValue(pictureVersion));
     if (!options.replyToMessageId.empty()) body.Set("reply_to", JSONValue(options.replyToMessageId));
-    if (conversation.isGroup) body.Set("group_title", JSONValue(conversation.title));
+    if (conversation.isGroup) {
+        body.Set("group_title", JSONValue(conversation.title));
+        SetRosterOf(conversationId, body);
+    }
 
     UltraIMMessage message;
     message.providerId = providerId_;
@@ -2871,8 +3534,11 @@ UltraIMResult DirectProvider::SendText(const std::string& conversationId, const 
     if (!store_.AddMessage(message))
         return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "This client message id was already sent");
 
-    QueueBody(conversation.isGroup ? conversationId : kDirectConversation, recipients, options.clientMessageId,
-              UltraCanvas::JSON::Serialize(body), now);
+    const std::string wire = conversation.isGroup ? conversationId : std::string(kDirectConversation);
+    const std::string sealedBody = UltraCanvas::JSON::Serialize(body);
+    QueueBody(wire, recipients, options.clientMessageId, sealedBody, now);
+    QueueOwnCopies(wire, conversation.isGroup ? std::string() : conversationId, options.clientMessageId, sealedBody,
+                   now);
 
     UltraIMEvent updated;
     updated.type = UltraIMEventType::ConversationUpdate;
@@ -2892,12 +3558,6 @@ namespace {
 
 // A message that is, or carries, a file: a picture, a video, a document, a
 // voice note, a sticker.
-// A message its sender deleted before it got here (the "delete" came by
-// another path first): the key it is noted under.
-std::string DeletedMessageKey(const std::string& conversationId, const std::string& senderId, const std::string& id) {
-    return "m/" + conversationId + "/" + senderId + "/" + id;
-}
-
 bool HasFile(const UltraIMMessage& m) {
     return m.type != UltraIMMessageType::Text && m.type != UltraIMMessageType::SystemEvent;
 }
@@ -2919,26 +3579,125 @@ UltraIMDeleteChoices DirectProvider::GetDeleteChoices(const std::string& convers
     return ChoicesFor(message, IsGroupId(conversationId));
 }
 
-bool DirectProvider::IsDeletedBeforeArrival(const UltraIMMessage& message) {
-    return store_.IsDeleted(DeletedMessageKey(message.conversationId, message.senderId, message.clientMessageId));
+bool DirectProvider::IsDeletedBeforeArrival(const Envelope& envelope) {
+    const std::string conversationId = ChatOf(envelope);
+    return store_.IsDeleted(Store::DeletedMessageKey(conversationId, envelope.from, envelope.id));
 }
 
 bool DirectProvider::IsMediaFile(const std::string& path) const {
     if (path.empty()) return false;
     namespace fs = std::filesystem;
     const fs::path media = UltraCanvas::PathFromUtf8(MediaPath("x", "")).parent_path();
-    return UltraCanvas::PathFromUtf8(path).parent_path().lexically_normal() == media.lexically_normal();
+    const fs::path parent = UltraCanvas::PathFromUtf8(path).parent_path().lexically_normal();
+    if (parent == media.lexically_normal()) return true;
+    const fs::path legacy = LegacyMediaDir();
+    return !legacy.empty() && parent == legacy.lexically_normal();
 }
 
-bool DirectProvider::RemoveLocally(const std::string& conversationId, const std::string& clientId) {
+std::filesystem::path DirectProvider::LegacyMediaDir() const {
+    namespace fs = std::filesystem;
+    if (config_.cacheDirectory.empty()) return fs::path();
+    const fs::path legacy = UltraCanvas::PathFromUtf8(config_.cacheDirectory) / UltraCanvas::PathFromUtf8(providerId_) /
+                            "media";
+    const fs::path media = UltraCanvas::PathFromUtf8(MediaPath("x", "")).parent_path();
+    return legacy.lexically_normal() == media.lexically_normal() ? fs::path() : legacy;
+}
+
+void DirectProvider::MoveMediaOutOfCache() {
+    namespace fs = std::filesystem;
+    if (store_.GetSetting("media_with_data") == "1") return;
+    const fs::path legacy = LegacyMediaDir();
+    std::error_code ec;
+    if (!legacy.empty() && fs::is_directory(legacy, ec)) {
+        const fs::path media = UltraCanvas::PathFromUtf8(MediaPath("x", "")).parent_path();
+        for (fs::directory_iterator it(legacy, ec), end; !ec && it != end; it.increment(ec)) {
+            std::error_code step;
+            if (!it->is_regular_file(step)) continue;
+            const fs::path target = media / it->path().filename();
+            fs::rename(it->path(), target, step);
+            if (step) {
+                // Another volume: a copy, then the original goes. One that
+                // cannot be copied stays where it is, and its message with it.
+                step.clear();
+                fs::copy_file(it->path(), target, fs::copy_options::overwrite_existing, step);
+                if (step) continue;
+                fs::remove(it->path(), step);
+            }
+        }
+        // The messages that name a file moved: told where it is now.
+        const fs::path from = legacy.lexically_normal();
+        store_.RewriteAttachmentPaths([&from, &media](const std::string& path) {
+            const fs::path was = UltraCanvas::PathFromUtf8(path);
+            if (was.parent_path().lexically_normal() != from) return std::string();
+            const fs::path now = media / was.filename();
+            std::error_code there;
+            return fs::is_regular_file(now, there) ? UltraCanvas::PathToUtf8(now) : std::string();
+        });
+        ec.clear();
+        fs::remove(legacy, ec);     // when empty
+    }
+    store_.SetSetting("media_with_data", "1");
+}
+
+std::string DirectProvider::PicturePath(const std::string& name, const std::string& suffix) const {
+    namespace fs = std::filesystem;
+    const fs::path dir = UltraCanvas::PathFromUtf8(config_.dataDirectory) / UltraCanvas::PathFromUtf8(providerId_) /
+                         "pictures";
+    std::error_code ec;
+    if (fs::create_directories(dir, ec)) MakePrivate(UltraCanvas::PathToUtf8(dir));
+    std::string safe;
+    for (char c : name) {
+        if (std::isalnum(static_cast<unsigned char>(c)) || c == '-') safe += c;
+    }
+    return UltraCanvas::PathToUtf8(dir / UltraCanvas::PathFromUtf8(safe + suffix));
+}
+
+bool DirectProvider::IsPictureFile(const std::string& path) const {
+    if (path.empty()) return false;
+    namespace fs = std::filesystem;
+    const fs::path pictures = UltraCanvas::PathFromUtf8(PicturePath("x", "")).parent_path();
+    return UltraCanvas::PathFromUtf8(path).parent_path().lexically_normal() == pictures.lexically_normal();
+}
+
+void DirectProvider::MovePicturesOutOfCache() {
+    namespace fs = std::filesystem;
+    if (store_.GetSetting("pictures_with_data") == "1") return;
+    const auto move = [this](const std::string& key) {
+        const std::string path = store_.GetSetting(key);
+        if (!IsMediaFile(path)) return;
+        const fs::path from = UltraCanvas::PathFromUtf8(path);
+        std::error_code ec;
+        // Gone with a cache that was emptied: a contact's is asked for again
+        // with their next message; the record stays so that it is.
+        if (!fs::is_regular_file(from, ec)) return;
+        const std::string to = PicturePath(UltraCanvas::PathToUtf8(from.stem()), UltraCanvas::PathToUtf8(from.extension()));
+        const fs::path target = UltraCanvas::PathFromUtf8(to);
+        fs::rename(from, target, ec);
+        if (ec) {
+            // Another volume: a copy, then the original goes.
+            ec.clear();
+            fs::copy_file(from, target, fs::copy_options::overwrite_existing, ec);
+            if (ec) return;
+            fs::remove(from, ec);
+        }
+        store_.SetSetting(key, to);
+    };
+    move("picture_path");
+    for (const auto& c : store_.ListContacts()) move("contact_picture/" + c.userId);
+    store_.SetSetting("pictures_with_data", "1");
+}
+
+bool DirectProvider::RemoveLocally(const std::string& conversationId, const std::string& clientId, bool everywhere) {
     UltraIMMessage removed;
     if (!store_.RemoveMessage(conversationId, clientId, removed)) return false;
     {
         // A file still going out or coming in reports no more progress.
         std::lock_guard<std::mutex> lock(mutex_);
-        uploads_.erase(removed.attachment.remoteUrl);
-        downloadPercent_.erase(removed.attachment.remoteUrl);
+        if (removed.isOwn) uploads_.erase(removed.attachment.remoteUrl);
+        else downloadPercent_.erase(FileKey(removed.senderId, removed.attachment.remoteUrl));
     }
+    if (!removed.attachment.remoteUrl.empty())
+        cloudFiles_.MessageGone(removed.senderId, removed.attachment.remoteUrl, everywhere && removed.isOwn);
     // The file it brought here goes with it. A file that was sent lies
     // where its owner keeps it and is none of ours to remove.
     std::error_code ec;
@@ -2972,10 +3731,12 @@ UltraIMResult DirectProvider::DeleteMessage(const std::string& conversationId, c
     if (!store_.GetConversation(conversationId, conversation) || !store_.FindMessage(conversationId, messageId, message))
         return UltraIMResult::Error(UltraIMResultCode::NotFound, "No such message");
     if (scope == UltraIMDeleteScope::ForMe) {
-        RemoveLocally(conversationId, messageId);
+        // For the owner, so on all their devices - and nobody else hears of it.
+        if (RemoveLocally(conversationId, messageId))
+            TellOwnDevicesDeleted(conversationId, messageId, message.senderId);
         return UltraIMResult::Ok();
     }
-    if (!identity_.IsValid() || state_ == UltraIMConnectionState::Disconnected)
+    if (!identity_.IsKnown() || state_ == UltraIMConnectionState::Disconnected)
         return UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in");
     if (!ChoicesFor(message, conversation.isGroup).forEveryone) {
         return UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
@@ -2990,7 +3751,7 @@ UltraIMResult DirectProvider::DeleteMessage(const std::string& conversationId, c
     } else {
         recipients.push_back(conversationId);
     }
-    RemoveLocally(conversationId, messageId);
+    RemoveLocally(conversationId, messageId, true);
     // The others are told like a message is sent: over the link, else
     // through the relay's queue, so someone away hears of it when back.
     JSONValue body = JSONValue::MakeObject();
@@ -2998,28 +3759,35 @@ UltraIMResult DirectProvider::DeleteMessage(const std::string& conversationId, c
     JSONValue ids = JSONValue::MakeArray();
     ids.Append(JSONValue(messageId));
     body.Set("ids", ids);
-    if (!recipients.empty())
-        QueueBody(conversation.isGroup ? conversationId : kDirectConversation, recipients,
-                  "d-" + UltraIM_NewClientMessageId(), UltraCanvas::JSON::Serialize(body), NowMs());
+    if (!recipients.empty()) {
+        const std::string wire = conversation.isGroup ? conversationId : std::string(kDirectConversation);
+        const std::string id = "d-" + UltraIM_NewClientMessageId();
+        const std::string sealedBody = UltraCanvas::JSON::Serialize(body);
+        const int64_t now = NowMs();
+        QueueBody(wire, recipients, id, sealedBody, now);
+        QueueOwnCopies(wire, conversation.isGroup ? std::string() : conversationId, id, sealedBody, now);
+    }
     return UltraIMResult::Ok();
 }
 
 void DirectProvider::HandleDeleteBody(const Envelope& envelope, const JSONValue& body) {
     const bool group = IsGroupId(envelope.conversation);
-    const std::string conversationId = group ? envelope.conversation : envelope.from;
+    const bool own = envelope.ownCopy;      // the owner took it back, on another of their devices
+    const std::string conversationId = ChatOf(envelope);
     for (const auto& id : body["ids"].GetElements()) {
         UltraIMMessage message;
         if (!store_.FindMessage(conversationId, id.GetString(), message)) {
             // Not here yet: it is not to appear when it comes.
             if (!id.GetString().empty())
-                store_.NoteDeleted(DeletedMessageKey(conversationId, envelope.from, id.GetString()), NowMs());
+                store_.NoteDeleted(Store::DeletedMessageKey(conversationId, envelope.from, id.GetString()), NowMs());
             continue;
         }
         // Only what the asker sent, and by the same rules they were held to:
         // a text read here stays here, whatever the other side says.
-        if (message.isOwn || message.senderId != envelope.from) continue;
-        if (!group && !HasFile(message) && store_.IsReadReported(conversationId, message.clientMessageId)) continue;
-        RemoveLocally(conversationId, message.clientMessageId);
+        if (message.isOwn != own || message.senderId != envelope.from) continue;
+        if (!own && !group && !HasFile(message) && store_.IsReadReported(conversationId, message.clientMessageId))
+            continue;
+        RemoveLocally(conversationId, message.clientMessageId, true);
     }
 }
 
@@ -3037,10 +3805,21 @@ UltraIMResult DirectProvider::EditMessage(const std::string& conversationId, con
         return UltraIMResult::Error(UltraIMResultCode::PermissionDenied, "Only its sender can change a message");
     if (message.type == UltraIMMessageType::Text && newText.empty())
         return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "A text cannot be empty - delete it instead");
-    if (!identity_.IsValid() || state_ == UltraIMConnectionState::Disconnected)
+    if (!identity_.IsKnown() || state_ == UltraIMConnectionState::Disconnected)
         return UltraIMResult::Error(UltraIMResultCode::NotConnected, "Not signed in");
     if (message.text == newText) return UltraIMResult::Ok();
-    store_.EditText(conversationId, message.clientMessageId, newText);
+    // Edits are applied in the order they were made, whatever order they
+    // arrive in: each has a time of its own, later than the one before.
+    const int64_t when = std::max(NowMs(), store_.EditedMs(conversationId, message.clientMessageId) + 1);
+    bool leavesLater = false;
+    {
+        // Not while the message is being written (SendStoredFile): it has
+        // either the new words, or left before them.
+        std::lock_guard<std::mutex> lock(storedFileMutex_);
+        if (!store_.EditText(conversationId, message.clientMessageId, newText, when))
+            return UltraIMResult::Error(UltraIMResultCode::PluginError, "The message could not be changed");
+        leavesLater = LeavesLater(message.clientMessageId);
+    }
     store_.FindMessage(conversationId, message.clientMessageId, message);
     FillReply(message);
     UltraIMEvent updated;
@@ -3049,6 +3828,9 @@ UltraIMResult DirectProvider::EditMessage(const std::string& conversationId, con
     updated.conversationId = conversationId;
     updated.message = message;
     Emit(updated);
+    // A large file still on its way to the storage: its message is written
+    // when it is there, with the words as they are then.
+    if (leavesLater) return UltraIMResult::Ok();
 
     std::vector<std::string> recipients;
     if (conversation.isGroup) {
@@ -3063,22 +3845,30 @@ UltraIMResult DirectProvider::EditMessage(const std::string& conversationId, con
     body.Set("type", JSONValue("edit"));
     body.Set("id", JSONValue(message.clientMessageId));
     body.Set("text", JSONValue(newText));
-    if (!recipients.empty())
-        QueueBody(conversation.isGroup ? conversationId : kDirectConversation, recipients,
-                  "e-" + UltraIM_NewClientMessageId(), UltraCanvas::JSON::Serialize(body), NowMs());
+    if (!recipients.empty()) {
+        const std::string wire = conversation.isGroup ? conversationId : std::string(kDirectConversation);
+        const std::string id = "e-" + UltraIM_NewClientMessageId();
+        const std::string sealedBody = UltraCanvas::JSON::Serialize(body);
+        QueueBody(wire, recipients, id, sealedBody, when);
+        QueueOwnCopies(wire, conversation.isGroup ? std::string() : conversationId, id, sealedBody, when);
+    }
     return UltraIMResult::Ok();
 }
 
 void DirectProvider::HandleEditBody(const Envelope& envelope, const JSONValue& body) {
-    const bool group = IsGroupId(envelope.conversation);
-    const std::string conversationId = group ? envelope.conversation : envelope.from;
+    const std::string conversationId = ChatOf(envelope);
     UltraIMMessage message;
     if (!store_.FindMessage(conversationId, body["id"].GetString(), message)) return;
-    // Only what the asker sent themselves.
-    if (message.isOwn || message.senderId != envelope.from || message.type == UltraIMMessageType::SystemEvent) return;
+    // Only what the asker sent themselves - the owner's own from the owner's
+    // other device, and nobody else's.
+    if (message.isOwn != envelope.ownCopy || message.senderId != envelope.from ||
+        message.type == UltraIMMessageType::SystemEvent)
+        return;
     const std::string text = body["text"].GetString();
     if (message.type == UltraIMMessageType::Text && text.empty()) return;
-    if (!store_.EditText(conversationId, message.clientMessageId, text)) return;
+    // The time is sealed with the edit: one sent to us once more (whoever
+    // kept it) does not bring an older text back.
+    if (!store_.EditText(conversationId, message.clientMessageId, text, envelope.timestampMs)) return;
     store_.FindMessage(conversationId, message.clientMessageId, message);
     FillReply(message);
     UltraIMEvent updated;
@@ -3120,9 +3910,15 @@ UltraIMResult DirectProvider::MarkRead(const std::string& conversationId, const 
     UltraIMConversation conversation;
     if (!store_.GetConversation(conversationId, conversation))
         return UltraIMResult::Error(UltraIMResultCode::NotFound, "No such conversation");
-    const std::vector<std::string> ids = store_.UnreadIncoming(conversationId);
+    // Someone who asks is not told that they were read; once let in, they are.
+    const std::vector<std::string> ids =
+        conversation.isRequest ? std::vector<std::string>() : store_.UnreadIncoming(conversationId);
     store_.ClearUnread(conversationId);
     if (!conversation.isGroup && !ids.empty()) SendReceipt(conversationId, ids, "read");
+    // Read here is read on the owner's other devices - told when there was
+    // something to read, not at every look at the chat.
+    if (!conversation.isRequest && (!ids.empty() || conversation.unreadCount > 0))
+        TellOwnDevicesRead(conversationId);
     UltraIMEvent updated;
     updated.type = UltraIMEventType::ConversationUpdate;
     updated.providerId = providerId_;
@@ -3137,11 +3933,14 @@ UltraIMResult DirectProvider::SetTyping(const std::string& conversationId, bool 
     UltraIMConversation conversation;
     if (!store_.GetConversation(conversationId, conversation))
         return UltraIMResult::Error(UltraIMResultCode::NotFound, "No such conversation");
-    if (!conversation.isGroup && links_.IsOpen(conversationId)) {
+    if (conversation.isRequest) return UltraIMResult::Ok();
+    if (!conversation.isGroup && IsLinkOpen(conversationId)) {
+        // To each device of theirs a link reaches.
         JSONValue frame = JSONValue::MakeObject();
         frame.Set("t", JSONValue("typing"));
         frame.Set("on", JSONValue(isTyping));
-        links_.Send(conversationId, UltraCanvas::JSON::Serialize(frame));
+        const std::string text = UltraCanvas::JSON::Serialize(frame);
+        for (const std::string& address : AddressesOf(conversationId)) links_.Send(address, text);
         return UltraIMResult::Ok();
     }
     std::shared_ptr<RelayClient> relay = Relay();
@@ -3171,7 +3970,12 @@ bool DirectProvider::CanCall(const std::string& conversationId, bool video) cons
     if (conversationId.empty() || IsGroupId(conversationId)) return false;
     const UltraRtcCapabilities caps = UltraRtc_GetCapabilities();
     if (state_.load() != UltraIMConnectionState::Connected || !caps.audio || (video && !caps.video)) return false;
-    if (lan_.IsConnected(conversationId)) return true;
+    // Both have let each other in.
+    StoredContact contact;
+    if (!store_.GetContact(conversationId, contact) || contact.state != ContactState::Accepted ||
+        !contact.theyAccepted)
+        return false;
+    if (lan_.IsUserConnected(conversationId)) return true;
     std::shared_ptr<RelayClient> relay = Relay();
     return relay && relay->IsSocketOpen();
 }
@@ -3196,6 +4000,19 @@ UltraIMResult DirectProvider::SetCallVideoSinks(const std::string& callId, Ultra
     return calls_.SetVideoSinks(callId, std::move(remote), std::move(local));
 }
 
+bool DirectProvider::CanShareScreen(const std::string& callId) {
+    return calls_.CanShareScreen(callId);
+}
+
+UltraIMResult DirectProvider::SetCallScreenShare(const std::string& callId, bool on, int width, int height) {
+    return calls_.SetScreenShare(callId, on, width, height);
+}
+
+UltraIMResult DirectProvider::SendCallScreenFrame(const std::string& callId, const uint8_t* rgba, int width,
+                                                  int height) {
+    return calls_.SendScreenFrame(callId, rgba, width, height);
+}
+
 UltraIMResult DirectProvider::EndCall(const std::string& callId) {
     return calls_.End(callId);
 }
@@ -3205,24 +4022,47 @@ UltraIMResult DirectProvider::SetCallMuted(const std::string& callId, bool muted
 }
 
 bool DirectProvider::IsLinkOpen(const std::string& userId) {
-    return links_.IsOpen(userId);
+    for (const std::string& address : AddressesOf(userId)) {
+        if (links_.IsOpen(address)) return true;
+    }
+    return false;
 }
 
 void DirectProvider::QueueBody(const std::string& conversation, const std::vector<std::string>& recipients,
-                               const std::string& clientId, const std::string& bodyJson, int64_t timestampMs) {
+                               const std::string& clientId, const std::string& bodyJson, int64_t timestampMs,
+                               bool wake, int64_t listSeq) {
+    OutboxEntry entry;
+    entry.clientId = clientId;
+    entry.conversation = conversation;
+    entry.body = bodyJson;
+    entry.timestampMs = timestampMs;
+    const bool counts = IsKeptUntilArrived(entry);      // a message, or what changes one: NoteLeftBy
+    // A copy for each device of each recipient (an address names one device
+    // already). Somebody whose devices are not known yet gets one row under
+    // their user id, which the pump turns into their devices' once it knows.
     for (const auto& recipient : recipients) {
-        OutboxEntry entry;
-        entry.clientId = clientId;
-        entry.conversation = conversation;
-        entry.recipient = recipient;
-        entry.body = bodyJson;
-        entry.timestampMs = timestampMs;
-        store_.AddOutbox(entry);
+        std::vector<std::string> addresses, skipped;
+        int64_t by = listSeq;
+        if (DeviceOfAddress(recipient).empty()) {
+            by = DevicesOf(recipient).seq;
+            skipped = SkippedAddressesOf(recipient);        // first: QueueForOwnDevices
+            addresses = AddressesOf(recipient);
+        }
+        // (All of them logged out: the row under their id waits for one that
+        // is not, and is turned into copies then.)
+        if (addresses.empty()) addresses.push_back(recipient);
+        else HoldBack(conversation, skipped, clientId, bodyJson, timestampMs, by);
+        entry.listSeq = counts ? by : -1;
+        for (const std::string& address : addresses) {
+            entry.recipient = address;
+            store_.AddOutbox(entry);
+        }
     }
-    Wake();
+    if (wake) Wake();
 }
 
 void DirectProvider::SendReceipt(const std::string& to, const std::vector<std::string>& ids, const char* status) {
+    if (!IsAccepted(to)) return;
     JSONValue body = JSONValue::MakeObject();
     body.Set("type", JSONValue("receipt"));
     body.Set("status", JSONValue(status));
@@ -3234,7 +4074,7 @@ void DirectProvider::SendReceipt(const std::string& to, const std::vector<std::s
 }
 
 void DirectProvider::MarkDelivered(const std::string& conversation, const std::string& clientId,
-                                   UltraIMDeliveryStatus status) {
+                                   UltraIMDeliveryStatus status, const std::string& why) {
     if (!store_.UpdateStatus(conversation, clientId, status)) return;
     UltraIMEvent event;
     event.type = UltraIMEventType::MessageDelivered;
@@ -3246,6 +4086,7 @@ void DirectProvider::MarkDelivered(const std::string& conversation, const std::s
     event.message.messageId = clientId;
     event.deliveryStatus = status;
     event.message.deliveryStatus = status;
+    event.errorText = why;
     Emit(event);
 }
 
@@ -3254,48 +4095,120 @@ void DirectProvider::PostToRelay(const std::vector<OutboxEntry>& copies) {
     if (!relay || copies.empty()) return;
     JSONValue list = JSONValue::MakeArray();
     std::vector<OutboxEntry> sealed;
+    std::vector<bool> kept;         // until its arrival is confirmed
     for (const auto& copy : copies) {
         Envelope envelope;
-        std::string error;
-        if (!keyRing_.Seal(identity_, KeyOf(copy.recipient), copy.recipient, copy.conversation, copy.clientId,
-                           copy.timestampMs, copy.body, envelope, error))
-            continue;
+        if (!SealCopy(copy, envelope)) continue;
         JSONValue m = JSONValue::MakeObject();
-        m.Set("to", JSONValue(copy.recipient));
+        m.Set("to", JSONValue(UserOfAddress(copy.recipient)));
+        m.Set("device", JSONValue(DeviceOfAddress(copy.recipient)));
         m.Set("message_id", JSONValue(copy.clientId));
         m.Set("conversation", JSONValue(copy.conversation));
         m.Set("envelope", JSONValue(envelope.ToJson()));
         list.Append(m);
         sealed.push_back(copy);
+        kept.push_back(IsKeptUntilArrived(copy));
     }
     if (sealed.empty()) return;
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        for (const auto& copy : sealed) attempts_[AttemptKey(copy.clientId, copy.recipient)].relayInFlight = true;
+        for (const auto& copy : sealed) attempts_[AttemptKey(copy.clientId, copy.recipient)].postedBy = relay;
     }
     JSONValue body = JSONValue::MakeObject();
     body.Set("messages", list);
-    relay->Request("POST", "/v1/messages", &body, [this, sealed](const RelayResponse& r) {
+    relay->Request("POST", "/v1/messages", &body, [this, sealed, kept](const RelayResponse& r) {
         const bool retry = r.status == 0 || r.status >= 500 || r.status == 401 || r.status == 429;
+        // The relay refuses a request as a whole - for one recipient it does
+        // not know (someone met on the local network, an ID of another
+        // relay), or one envelope too large - which says nothing about the
+        // other copies in it: they are posted again in smaller requests
+        // (Pump), each recipient's on their own, then each copy alone.
+        // (A group's copies are one message: they stand or fall together.)
+        int splitTo = 0;
+        if (!r.Ok() && !retry && sealed.size() > 1 && !IsGroupId(sealed.front().conversation)) {
+            bool oneRecipient = true;
+            for (const auto& copy : sealed)
+                oneRecipient = oneRecipient && UserOfAddress(copy.recipient) == UserOfAddress(sealed.front().recipient);
+            if (!oneRecipient) splitTo = 1;
+            else if (r.status == 413) splitTo = 2;
+        }
         {
             std::lock_guard<std::mutex> lock(mutex_);
             for (const auto& copy : sealed) {
-                if (r.Ok() || !retry) attempts_.erase(AttemptKey(copy.clientId, copy.recipient));
-                else attempts_[AttemptKey(copy.clientId, copy.recipient)].relayInFlight = false;
+                const std::string key = AttemptKey(copy.clientId, copy.recipient);
+                if (splitTo != 0) {
+                    Attempt& attempt = attempts_[key];
+                    attempt.postedBy.reset();
+                    attempt.relaySplit = std::max(attempt.relaySplit, splitTo);
+                } else if (r.Ok() || !retry) {
+                    attempts_.erase(key);
+                } else {
+                    attempts_[key].postedBy.reset();
+                }
             }
         }
+        if (splitTo != 0) {
+            Wake();
+            return;
+        }
         if (!r.Ok() && retry) return;      // stays in the outbox for the next pass
-        for (const auto& copy : sealed) store_.RemoveOutbox(copy.clientId, copy.recipient);
+        // A device that left its owner's list meanwhile: the relay kept
+        // nothing for it, and nothing is kept for it here.
+        std::set<std::string> gone;
+        for (const auto& taken : r.body["accepted"].GetElements()) {
+            if (taken["gone"].GetBoolean(false))
+                gone.insert(DeviceAddress(taken["to"].GetString(), taken["device"].GetString()));
+        }
+        // How far the list of each recipient's devices was when the relay
+        // took their copies: who was linked by then, and not known here yet,
+        // gets the message too - and one whose copy came too late for the
+        // device it was for goes to the device that took its place.
+        // (While the copies' rows are still here.)
+        std::set<std::string> behind;
+        if (r.Ok()) {
+            std::set<std::string> noted;
+            for (const auto& copy : sealed) {
+                const std::string user = UserOfAddress(copy.recipient);
+                const int64_t listSeq = r.body["devices"][user].GetInteger(-1);
+                if (copy.listSeq < 0 || !noted.insert(AttemptKey(copy.clientId, user)).second) continue;
+                if (NoteLeftBy(copy.clientId, user, listSeq, true)) behind.insert(user);
+            }
+        }
+        for (size_t i = 0; i < sealed.size(); ++i) {
+            if (r.Ok() && kept[i] && gone.count(sealed[i].recipient) == 0)
+                store_.SettleOutbox(sealed[i].clientId, sealed[i].recipient, NowMs());
+            else store_.RemoveOutbox(sealed[i].clientId, sealed[i].recipient);
+        }
         if (r.Ok()) sentOverRelay_ += static_cast<int>(sealed.size());
-        if (r.Ok())
-            for (const auto& copy : sealed) NotePartLeft(copy.clientId);
+        // Somebody's list of devices is further than the one their copies
+        // were sealed by: it is read again. (For a message it is on the way
+        // to devices of theirs: AskAboutWithheld asks.)
+        std::set<std::string> asked = behind;
+        for (const auto& copy : sealed) {
+            const std::string user = UserOfAddress(copy.recipient);
+            if (r.Ok() && asked.insert(user).second &&
+                (gone.count(copy.recipient) != 0 || r.body["devices"][user].GetInteger(0) > DevicesOf(user).seq))
+                RefreshDevices(user, nullptr, true);
+        }
+        for (const auto& copy : sealed) {
+            if (r.Ok()) {
+                NotePartLeft(copy.clientId);
+                NotePictureLeft(copy.clientId, UserOfAddress(copy.recipient));
+            } else {
+                NotePictureRefused(copy.clientId, UserOfAddress(copy.recipient));
+            }
+        }
         // One mark per message (a group's copies share the client id; a
         // file's parts have ids of their own, which no message carries).
         std::set<std::string> marked;
         for (const auto& copy : sealed) {
+            // (A copy for the owner's own device says nothing of whether the
+            // message left for the person it was written to.)
+            if (UserOfAddress(copy.recipient) == identity_.userId) continue;
             if (!marked.insert(copy.clientId).second) continue;
-            const std::string local = IsGroupId(copy.conversation) ? copy.conversation : copy.recipient;
-            MarkDelivered(local, copy.clientId, r.Ok() ? UltraIMDeliveryStatus::Sent : UltraIMDeliveryStatus::Failed);
+            const std::string local = IsGroupId(copy.conversation) ? copy.conversation : UserOfAddress(copy.recipient);
+            MarkDelivered(local, copy.clientId, r.Ok() ? UltraIMDeliveryStatus::Sent : UltraIMDeliveryStatus::Failed,
+                          r.Ok() ? std::string() : r.error);
         }
     });
 }
@@ -3307,17 +4220,69 @@ std::shared_ptr<RelayClient> DirectProvider::Relay() const {
 
 void DirectProvider::Pump() {
     std::shared_ptr<RelayClient> relay = Relay();
-    if (!identity_.IsValid() || (!relay && !lan_.IsRunning())) return;
+    if (!identitySettled_ || (!relay && !lan_.IsRunning())) return;
     const int64_t now = NowMs();
     links_.ExpireStale(now, timings_.linkTimeoutMs);
     calls_.ExpireStale(now);
     CompletePendingAdds(now);
+    TendSessions(now);
+    AskAgain(now);
+    AskAboutWithheld(now);
 
+    // Whom a copy can be sealed for now, and whose prekeys the relay is to be
+    // asked for first; a group's copies wait for all of theirs.
+    std::map<std::string, Sealing> sealing;
+    std::set<std::string> ask, waitingGroups;
+    const auto sealingFor = [&](const std::string& to) {
+        const auto it = sealing.find(to);
+        return it != sealing.end() ? it->second : sealing[to] = SealingFor(to, now, ask);
+    };
     std::map<std::string, std::vector<OutboxEntry>> groupCopies;   // client id -> copies
     std::vector<OutboxEntry> relayCopies;                          // 1:1 copies for the relay, one request
-    for (const auto& entry : store_.Outbox()) {
-        if (KeyOf(entry.recipient).empty()) {
-            FetchUser(entry.recipient, [this](bool known) { if (known) Wake(); });
+    // Copies of a request the relay refused (PostToRelay): by recipient,
+    // or one by one.
+    std::map<std::string, std::vector<OutboxEntry>> splitCopies;
+    const std::vector<OutboxEntry> outbox = store_.Outbox();
+    // An edit goes to a device after the message it changes: one that gets
+    // there first changes nothing, and the old words would stay.
+    const auto isEdit = [](const OutboxEntry& entry) { return entry.clientId.rfind("e-", 0) == 0; };
+    std::set<std::string> stillHere;    // the copies of messages, while there is an edit
+    if (std::any_of(outbox.begin(), outbox.end(), isEdit)) {
+        for (const auto& entry : outbox) {
+            if (entry.clientId.rfind("c-", 0) != 0) stillHere.insert(AttemptKey(entry.clientId, entry.recipient));
+        }
+    }
+    for (const auto& entry : outbox) {
+        if (isEdit(entry)) {
+            UltraCanvas::JSONParseResult parsed;
+            const JSONValue body = UltraCanvas::JSON::Parse(entry.body, &parsed);
+            const JSONValue& edit = body["type"].GetString() == "own" ? body["body"] : body;    // (OwnCopyOf)
+            if (stillHere.count(AttemptKey(edit["id"].GetString(), entry.recipient))) continue;
+        }
+        const std::string user = UserOfAddress(entry.recipient);
+        if (KeyOf(user).empty()) {
+            FetchUser(user, [this](bool known) { if (known) Wake(); });
+            continue;
+        }
+        // For somebody whose devices were not known when it was written: a
+        // copy for each of them now, or their list is asked for.
+        if (DeviceOfAddress(entry.recipient).empty()) {
+            const int64_t by = DevicesOf(user).seq;         // in this order: QueueForOwnDevices
+            const std::vector<std::string> skipped = SkippedAddressesOf(user);
+            const std::vector<std::string> addresses = AddressesOf(user);
+            if (addresses.empty()) {
+                RefreshDevices(user);
+                continue;
+            }
+            store_.RemoveOutbox(entry.clientId, entry.recipient);
+            HoldBack(entry.conversation, skipped, entry.clientId, entry.body, entry.timestampMs, by);
+            for (const std::string& address : addresses) {
+                OutboxEntry copy = entry;
+                copy.recipient = address;
+                copy.listSeq = IsKeptUntilArrived(entry) ? by : -1;
+                store_.AddOutbox(copy);
+            }
+            Wake();
             continue;
         }
         Attempt attempt;
@@ -3325,19 +4290,23 @@ void DirectProvider::Pump() {
             std::lock_guard<std::mutex> lock(mutex_);
             attempt = attempts_[AttemptKey(entry.clientId, entry.recipient)];
         }
-        if (attempt.relayInFlight) continue;
+        if (relay && attempt.postedBy.lock() == relay) continue;
 
         if (IsGroupId(entry.conversation)) {
-            groupCopies[entry.clientId].push_back(entry);
+            const Sealing how = relay ? sealingFor(entry.recipient) : Sealing::Held;
+            if (how == Sealing::Now) groupCopies[entry.clientId].push_back(entry);
+            else if (how == Sealing::Asking) waitingGroups.insert(entry.clientId);
             continue;
         }
 
+        // A direct link is between two devices: a copy goes over the link
+        // to the device it is for, and through the relay while there is
+        // none.
         if (links_.IsOpen(entry.recipient)) {
-            if (attempt.linkSentMs == 0 || now - attempt.linkSentMs > timings_.linkAckTimeoutMs) {
+            if ((attempt.linkSentMs == 0 || now - attempt.linkSentMs > timings_.linkAckTimeoutMs) &&
+                sealingFor(entry.recipient) == Sealing::Now) {
                 Envelope envelope;
-                std::string error;
-                if (keyRing_.Seal(identity_, KeyOf(entry.recipient), entry.recipient, entry.conversation,
-                                  entry.clientId, entry.timestampMs, entry.body, envelope, error)) {
+                if (SealCopy(entry, envelope)) {
                     UltraCanvas::JSONParseResult parsed;
                     JSONValue frame = JSONValue::MakeObject();
                     frame.Set("t", JSONValue("env"));
@@ -3352,19 +4321,45 @@ void DirectProvider::Pump() {
             continue;
         }
 
-        const bool online = EffectivePresence(entry.recipient) == UltraIMPresence::Online;
-        if (online) links_.Ensure(entry.recipient);
+        // Their being online says that one of their devices is: a link to
+        // a device that does not answer is given up, and not tried again
+        // for every message (MayTryLink).
+        // (The owner's own device: when it is on the local network, which
+        // carries the signalling the relay does not.)
+        const bool online = (user == identity_.userId
+                                 ? lan_.IsConnected(entry.recipient)
+                                 : EffectivePresence(user) == UltraIMPresence::Online && IsAccepted(user)) &&
+                            MayTryLink(entry.recipient, now);
+        if (online) {
+            if (!links_.Has(entry.recipient)) {
+                std::lock_guard<std::mutex> lock(mutex_);
+                ++linkAttempts_[entry.recipient];
+            }
+            links_.Ensure(entry.recipient);
+        }
         // Without a relay a message waits in the outbox until the link is up.
-        if (relay && (!online || now - entry.timestampMs > timings_.relayFallbackMs)) relayCopies.push_back(entry);
+        if (relay && (!online || now - entry.timestampMs > timings_.relayFallbackMs) &&
+            sealingFor(entry.recipient) == Sealing::Now) {
+            if (attempt.relaySplit == 0) relayCopies.push_back(entry);
+            else if (attempt.relaySplit == 1) splitCopies[user].push_back(entry);
+            else splitCopies[AttemptKey(entry.clientId, entry.recipient)].push_back(entry);
+        }
     }
     if (relay) {
         // A file's parts go in a few requests, not one each.
         constexpr size_t kBatch = 64;
-        for (size_t at = 0; at < relayCopies.size(); at += kBatch) {
-            PostToRelay(std::vector<OutboxEntry>(relayCopies.begin() + static_cast<std::ptrdiff_t>(at),
-                                                 relayCopies.begin() + static_cast<std::ptrdiff_t>(std::min(relayCopies.size(), at + kBatch))));
+        const auto post = [this](const std::vector<OutboxEntry>& copies) {
+            for (size_t at = 0; at < copies.size(); at += kBatch) {
+                PostToRelay(std::vector<OutboxEntry>(copies.begin() + static_cast<std::ptrdiff_t>(at),
+                                                     copies.begin() + static_cast<std::ptrdiff_t>(std::min(copies.size(), at + kBatch))));
+            }
+        };
+        post(relayCopies);
+        for (const auto& part : splitCopies) post(part.second);
+        for (const auto& group : groupCopies) {
+            if (waitingGroups.count(group.first) == 0) PostToRelay(group.second);
         }
-        for (const auto& group : groupCopies) PostToRelay(group.second);
+        AskForPrekeys(ask);
     }
 }
 
@@ -3386,6 +4381,11 @@ void DirectProvider::WorkerLoop() {
         }
         for (auto& job : jobs) job();
         jobs.clear();
+        TendLinking(NowMs());
+        TendSession(NowMs());
+        if (HasRelaySession()) NoteOnline(NowMs(), false);
+        TendHistory(NowMs());
+        TendFiles(NowMs());
         Pump();
     }
 }

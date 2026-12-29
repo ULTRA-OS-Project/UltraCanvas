@@ -2,6 +2,15 @@
 // See the header. The window, the page skeleton and the controls come from
 // the framework's UltraCanvasSettingsPageKit, which UltraFiler's settings
 // window is built on too, so the two read as one family.
+// Version: 0.8.1 - the checkboxes and choices wrap a long text onto more lines and grow with it:
+//                  "Starts a snip while UltraSnip runs, instead of the system's screenshot tool" was
+//                  cut off at the page's width (a translation, longer still); a page longer than
+//                  the window scrolls instead of cutting its notes off at the foot
+// Version: 0.8.0 - After a snip: a red line under the Print Screen key's box when another program
+//                  holds the key (the desktop's or the window manager's own screenshot shortcut),
+//                  what to do about it, and Try again
+// Version: 0.7.0 - Display > Mouse pointer magnification glass: shown or not, 2x to 6x, its size;
+//                  the tree wide enough for that page's name
 // Version: 0.6.0 - Display > Theme: System, Light or Dark for UltraSnip alone (MakeAppLookPage)
 // Version: 0.5.0 - the buttons and the unwritable-type line in the theme's colours; the window
 //                  built again, on the page it showed, when the theme changes while it is open
@@ -27,6 +36,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasLocalisationEditor.h"
 #include "UltraCanvasRadio.h"
+#include "UltraCanvasScreenAreaPicker.h"   // the glass's limits
 #include "UltraCanvasSettingsPageKit.h"
 #include "UltraCanvasSlider.h"
 #include "UltraCanvasTheme.h"
@@ -62,6 +72,7 @@ constexpr const char* kPageBehaviour = "behaviour";
 constexpr const char* kPageAfterSnip = "behaviour/after";
 constexpr const char* kPageDisplay = "display";
 constexpr const char* kPageTheme = "display/theme";
+constexpr const char* kPageMagnifier = "display/magnifier";
 constexpr const char* kPageStart = "start";
 
 // The one open settings window: the kit's shell with this window's controls
@@ -95,19 +106,49 @@ struct DialogState : public UltraCanvasSettingsWindow {
     std::shared_ptr<UltraCanvasRadio> stayHiddenRadio;
     UltraCanvasRadioGroup afterGroup;
     std::shared_ptr<UltraCanvasCheckbox> printKeyBox;
+    std::shared_ptr<UltraCanvasLabel> printKeyWarning;   // the key is another program's: shown only then
+    std::shared_ptr<UltraCanvasButton> printKeyRetry;
+
+    // Display > Mouse pointer magnification glass
+    std::shared_ptr<UltraCanvasCheckbox> magnifierBox;
+    std::vector<std::pair<int, std::shared_ptr<UltraCanvasRadio>>> magnifierFactorRadios;
+    UltraCanvasRadioGroup magnifierFactorGroup;
+    std::shared_ptr<UltraCanvasSlider> magnifierSizeSlider;
+    std::shared_ptr<UltraCanvasLabel> magnifierSizeValue;
 
     UltraSnipSettings* settings = nullptr;
     std::function<void()> onChanged;
+    std::function<std::string()> printKeyProblem;
 };
 
 std::shared_ptr<DialogState> g_dialog;
 int g_themeHandler = 0;                      // builds the open window again in the new theme
 UltraCanvasWindowBase* g_parent = nullptr;   // the window it was opened over
 
+// The Print Screen key's box with what keeps the key from UltraSnip, when
+// something does: after every change, which may have taken it or let it go
+void UpdatePrintKeyWarning(DialogState* d) {
+    const std::string problem = d->printKeyProblem ? d->printKeyProblem() : std::string();
+    const bool show = !problem.empty() && d->settings && d->settings->takePrintKey;
+    if (d->printKeyWarning) {
+        if (show) {
+            d->printKeyWarning->SetText(
+                Tr("Another program holds the Print Screen key, so it still does what that program says - "
+                   "usually the desktop's or the window manager's own screenshot shortcut. Remove Print from "
+                   "that program's keyboard shortcuts, then click Try again."));
+            d->printKeyWarning->SetTooltip(problem);
+        }
+        d->printKeyWarning->SetVisible(show);
+    }
+    if (d->printKeyRetry) d->printKeyRetry->SetVisible(show);
+    if (d->window) d->window->RequestRedraw();
+}
+
 void ApplyAndSave(DialogState* d) {
     if (d->syncing) return;
     if (d->onChanged) d->onChanged();
     if (d->settings) d->settings->Save();
+    UpdatePrintKeyWarning(d);
 }
 
 // ===== TEXT =====
@@ -155,6 +196,14 @@ PageParts MakePage(const std::string& id, const std::string& title, const std::s
     parts.page = std::make_shared<UltraCanvasContainer>(id);
     parts.page->layout.SetFlexColumn().SetFlexGap(0).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     parts.page->SetPadding(kPagePadding, kPagePadding, kPagePadding, kPagePadding);
+    // A page longer than the window scrolls - a long translation, the
+    // Print Screen key's warning - rather than losing its notes off the
+    // foot. Vertically only, on the theme's scroll bar (the page's own
+    // style, as the kit's scrolling page keeps it).
+    ContainerStyle scrolling = parts.page->GetContainerStyle();
+    scrolling.autoShowScrollbars = true;
+    scrolling.autoShowHorizontalScrollbar = false;
+    parts.page->SetContainerStyle(scrolling);
 
     auto titleLabel = MakeLabel(id + "-title", title, TitleFontSize());
     titleLabel->SetFontWeight(FontWeight::Bold);
@@ -237,8 +286,13 @@ std::shared_ptr<UltraCanvasRadio> MakeChoice(const std::string& id, const std::s
     style.base.textColor = TextColor();
     style.base.textHoverColor = TextColor();
     radio->SetVisualStyle(style);
+    // A text longer than the page is wide goes on to a second line, the
+    // choice as tall as its lines - at least one control's height
+    radio->SetLabelWrap(true);
     radio->size.width = CSSLayout::Dimension::Px(width);
-    radio->size.height = CSSLayout::Dimension::Px(kControlHeight);
+    radio->size.height = CSSLayout::Dimension::Auto();
+    radio->boxConstraints = CSSLayout::BoxConstraints{};
+    radio->boxConstraints->minHeight = CSSLayout::Dimension::Px(kControlHeight);
     radio->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     return radio;
 }
@@ -253,8 +307,13 @@ std::shared_ptr<UltraCanvasCheckbox> MakeCheckbox(const std::string& id, const s
     style.base.textHoverColor = TextColor();
     box->SetVisualStyle(style);
     box->SetChecked(checked);
+    // As a choice: wrapped onto more lines where the text is longer than
+    // the page is wide, never cut off
+    box->SetLabelWrap(true);
     box->size.width = CSSLayout::Dimension::Px(width);
-    box->size.height = CSSLayout::Dimension::Px(kControlHeight);
+    box->size.height = CSSLayout::Dimension::Auto();
+    box->boxConstraints = CSSLayout::BoxConstraints{};
+    box->boxConstraints->minHeight = CSSLayout::Dimension::Px(kControlHeight);
     box->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     box->onStateChanged = [onChange](CheckedState, CheckedState now) {
         if (onChange) onChange(now == CheckedState::Checked);
@@ -671,6 +730,17 @@ std::shared_ptr<UltraCanvasContainer> BuildAfterSnipPage(DialogState* d) {
         ApplyAndSave(d);
     });
     parts.body->AddChild(d->printKeyBox);
+    d->printKeyWarning = MakeText("snip-set-printkey-warning", "", kTextWidth, TextFontSize(),
+                                  UltraCanvasTheme::Current().roles.danger);
+    parts.body->AddChild(d->printKeyWarning);
+    // Asked again once the other program has let it go (ApplyPrintKey
+    // tries whenever the key is wanted and not held)
+    d->printKeyRetry = MakeButton("snip-set-printkey-retry", Tr("Try again"), 160, [d]() {
+        if (d->onChanged) d->onChanged();
+        UpdatePrintKeyWarning(d);
+    });
+    parts.body->AddChild(d->printKeyRetry);
+    UpdatePrintKeyWarning(d);
     d->resets[kPageAfterSnip] = PageReset{Tr("Restore defaults"), 170, [d]() {
         if (!d->settings) return;
         d->settings->ResetBehaviour();
@@ -688,6 +758,87 @@ std::shared_ptr<UltraCanvasContainer> BuildAfterSnipPage(DialogState* d) {
             Tr("The Print Screen key takes the shape, kind and delay chosen on the bar, as Start does. It is "
                "UltraSnip's only while UltraSnip runs; on Windows it no longer opens the Snipping Tool then, "
                "and Alt+Print Screen and Win+Print Screen stay the system's."));
+    return parts.page;
+}
+
+// ===== DISPLAY > MOUSE POINTER MAGNIFICATION GLASS =====
+
+void UpdateMagnifierSizeLabel(DialogState* d) {
+    if (!d->settings || !d->magnifierSizeValue) return;
+    d->magnifierSizeValue->SetText(std::to_string(d->settings->magnifierSize) + " px");
+    d->magnifierSizeValue->RequestRedraw();
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildMagnifierPage(DialogState* d) {
+    PageParts parts = MakePage("snip-set-page-magnifier", Tr("Mouse pointer magnification glass"),
+                               Tr("While you choose an area of the screen, a small view in a corner shows the "
+                                  "pixels around the pointer enlarged, with a crosshair on the pointer's own pixel:"));
+    d->magnifierBox = MakeCheckbox("snip-set-magnifier", Tr("Show the magnification glass"), kTextWidth,
+                                   d->settings->magnifierEnabled, [d](bool on) {
+        if (!d->settings) return;
+        d->settings->magnifierEnabled = on;
+        ApplyAndSave(d);
+    });
+    parts.body->AddChild(d->magnifierBox);
+
+    AddBodyCaption(parts, "snip-set-magnifier-factor-caption", Tr("Magnification:"));
+    // One choice for every factor the picker takes
+    const std::vector<std::string> factorTexts = {Tr("2x - twice the size"), Tr("3x - three times the size"),
+                                                  Tr("4x - four times the size"), Tr("5x - five times the size"),
+                                                  Tr("6x - six times the size")};
+    d->magnifierFactorRadios.clear();
+    for (int factor = ScreenArea::kMinMagnifierFactor; factor <= ScreenArea::kMaxMagnifierFactor; ++factor) {
+        const size_t index = static_cast<size_t>(factor - ScreenArea::kMinMagnifierFactor);
+        if (index >= factorTexts.size()) break;
+        auto radio = MakeChoice("snip-set-magnifier-factor-" + std::to_string(factor), factorTexts[index],
+                                d->settings->magnifierFactor == factor);
+        d->magnifierFactorGroup.AddRadioButton(radio);
+        d->magnifierFactorRadios.emplace_back(factor, radio);
+        parts.body->AddChild(radio);
+    }
+    d->magnifierFactorGroup.onSelectionChanged = [d](std::shared_ptr<UltraCanvasRadio> selected) {
+        if (!selected || !d->settings) return;
+        for (const auto& [factor, radio] : d->magnifierFactorRadios) {
+            if (radio != selected) continue;
+            d->settings->magnifierFactor = factor;
+            ApplyAndSave(d);
+            return;
+        }
+    };
+
+    d->magnifierSizeValue = MakeSliderValueLabel("snip-set-magnifier-size-value");
+    d->magnifierSizeSlider = MakeIntSlider("snip-set-magnifier-size", ScreenArea::kMinMagnifierSize,
+                                           ScreenArea::kMaxMagnifierSize, d->settings->magnifierSize, [d](int size) {
+        if (!d->settings) return;
+        d->settings->magnifierSize = size;
+        UpdateMagnifierSizeLabel(d);
+        ApplyAndSave(d);
+    });
+    d->magnifierSizeSlider->SetStep(10.0f);
+    auto sizeRow = MakeSliderRow("snip-set-magnifier-size-row", Tr("Window size:"), d->magnifierSizeSlider,
+                                 d->magnifierSizeValue);
+    sizeRow->SetMargin(10, 0, 0, 0);
+    parts.body->AddChild(sizeRow);
+    UpdateMagnifierSizeLabel(d);
+
+    d->resets[kPageMagnifier] = PageReset{Tr("Restore defaults"), 170, [d]() {
+        if (!d->settings) return;
+        d->settings->ResetMagnifier();
+        d->syncing = true;
+        if (d->magnifierBox) d->magnifierBox->SetChecked(d->settings->magnifierEnabled);
+        for (const auto& [factor, radio] : d->magnifierFactorRadios)
+            if (factor == d->settings->magnifierFactor) radio->SetChecked(true);
+        if (d->magnifierSizeSlider) d->magnifierSizeSlider->SetValue(static_cast<float>(d->settings->magnifierSize));
+        d->syncing = false;
+        UpdateMagnifierSizeLabel(d);
+        ApplyAndSave(d);
+    }};
+    AddNote(parts, "snip-set-magnifier-note1",
+            Tr("The glass shows while a rectangle is chosen, and while you drag an area with Window as the "
+               "shape. The rectangle being dragged is drawn in it too, so you see which pixels it takes."));
+    AddNote(parts, "snip-set-magnifier-note2",
+            Tr("It keeps out of the pointer's way: when the pointer comes near, the glass moves to another "
+               "corner of the screen. A drag passes beneath it."));
     return parts.page;
 }
 
@@ -722,7 +873,16 @@ std::shared_ptr<UltraCanvasContainer> BuildStartPage(DialogState* d) {
 // ===== THE WINDOW =====
 
 void BuildDialog(DialogState* d, UltraCanvasWindowBase* parent) {
-    if (!d->Create(parent, Tr("UltraSnip - Settings"))) return;
+    // The tree wide enough for "Mouse pointer magnification glass", a
+    // page's name under Display, and the window that much wider for it;
+    // taller too, for that page's five factors above its notes
+    constexpr int kSnipTreeWidth = 280;
+    SettingsWindowOptions options;
+    options.treeWidth = kSnipTreeWidth;
+    options.width = kWindowWidth + (kSnipTreeWidth - kTreeWidth);
+    options.height = kWindowHeight + 40;
+    options.closeLabel = Tr("Close");
+    if (!d->Create(parent, Tr("UltraSnip - Settings"), options)) return;
     d->AddSection(kPagePictures, Tr("Pictures"));
     d->AddTreeNode(kPagePictures, kPagePictureType, Tr("File type"));
     // "Saving" as the page's name, not the standard set's "Saving..." in progress
@@ -735,12 +895,14 @@ void BuildDialog(DialogState* d, UltraCanvasWindowBase* parent) {
     // application's own look, which the framework keeps and applies.
     d->AddSection(kPageDisplay, Tr("Display"));
     d->AddTreeNode(kPageDisplay, kPageTheme, AppLookCaption());
+    d->AddTreeNode(kPageDisplay, kPageMagnifier, Tr("Mouse pointer magnification glass"));
 
     d->AddPage(kPagePictureType, BuildPictureTypePage(d));
     d->AddPage(kPagePictureSaving, BuildPictureSavingPage(d));
     d->AddPage(kPageRecording, BuildRecordingPage(d));
     d->AddPage(kPageAfterSnip, BuildAfterSnipPage(d));
     d->AddPage(kPageTheme, MakeAppLookPage("snip-set-theme"));
+    d->AddPage(kPageMagnifier, BuildMagnifierPage(d));
     d->AddPage(kPageStart, BuildStartPage(d));
     d->Finish(kPageStart);
 }
@@ -748,10 +910,12 @@ void BuildDialog(DialogState* d, UltraCanvasWindowBase* parent) {
 } // namespace
 
 void UltraSnipSettingsDialog::Show(UltraCanvasWindowBase* parent, UltraSnipSettings* settings,
-                                   std::function<void()> onChanged) {
+                                   std::function<void()> onChanged, std::function<std::string()> printKeyProblem) {
     if (g_dialog && g_dialog->window && !g_dialog->closed) {
         g_dialog->settings = settings;
         g_dialog->onChanged = std::move(onChanged);
+        g_dialog->printKeyProblem = std::move(printKeyProblem);
+        UpdatePrintKeyWarning(g_dialog.get());
         g_dialog->window->Show();
         g_dialog->window->RaiseAndFocus();
         return;
@@ -759,6 +923,7 @@ void UltraSnipSettingsDialog::Show(UltraCanvasWindowBase* parent, UltraSnipSetti
     auto d = std::make_shared<DialogState>();
     d->settings = settings;
     d->onChanged = std::move(onChanged);
+    d->printKeyProblem = std::move(printKeyProblem);
     g_dialog = d;
     g_parent = parent;
     BuildDialog(d.get(), parent);

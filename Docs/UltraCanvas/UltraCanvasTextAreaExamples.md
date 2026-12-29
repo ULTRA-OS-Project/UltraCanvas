@@ -36,14 +36,20 @@
   - [Single Selection](#single-selection)
   - [Performance Optimization](#performance-optimization)
 - [Integration with Other Components](#integration-with-other-components)
+- [Error and Warning Markers](#error-and-warning-markers)
 - [Spell Checking](#spell-checking)
   - [Options](#options)
+  - [Correcting as you type](#correcting-as-you-type)
+  - [Suggestions by keyboard](#suggestions-by-keyboard)
   - [Supplying your own context menu](#supplying-your-own-context-menu)
   - [Reading and applying results](#reading-and-applying-results)
   - [API](#api)
 - [Character Range Geometry](#character-range-geometry)
 - [Links in Markdown mode](#links-in-markdown-mode)
 - [The caret's line in Markdown mode](#the-carets-line-in-markdown-mode)
+- [List, quote and heading buttons](#list-quote-and-heading-buttons)
+- [Bold, italic, code and link buttons](#bold-italic-code-and-link-buttons)
+- [Task lists](#task-lists)
 - [Math in Markdown mode](#math-in-markdown-mode)
 - [Accessibility](#accessibility)
 - [Notes and Best Practices](#notes-and-best-practices)
@@ -56,8 +62,8 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.24.0 - every syntax colour set by both presets (dark punctuation showed black)  
-**Last Modified:** 2026-12-05  
+**Version:** 3.27.0 - misspelled words corrected as they are typed; the suggestions by keyboard  
+**Last Modified:** 2026-12-23  
 **Author:** UltraCanvas Framework  
 
 <!-- doc-check: void SendChatText(); void SaveNote(const std::string& text); std::vector<std::pair<size_t, size_t>> FindNoSpellRanges(const std::string& text); bool RangesOverlap(const std::vector<std::pair<size_t, size_t>>& ranges, size_t startByte, size_t byteLength); std::vector<std::string> lines; std::vector<size_t> matchOffsets; std::string term; -->
@@ -380,6 +386,20 @@ Cuts selected text to clipboard.
 void PasteClipboard();
 ```
 Pastes clipboard content at cursor position.
+
+#### The edit menu
+```cpp
+bool ShowEditContextMenu(const UCEvent& event);
+void SetEditContextMenu(bool enabled);
+bool GetEditContextMenu() const;
+```
+A right-click on an editable area, or a finger resting on it, opens a menu with
+**Cut**, **Copy**, **Paste** and **Select All** - on iOS Apple's own. It opens
+only when neither `onContextMenu` nor the spell checker took the click, so a
+host with a menu of its own keeps it. Each entry reaches the area as the key it
+stands for, so `onBeforeKeyDown` sees the menu's Paste as it sees Ctrl+V.
+`SetEditContextMenu(false)` turns it off. A read-only area has the Copy / Select
+All menu instead (`SetReadOnlyContextMenu`).
 
 ### Undo and Redo
 
@@ -798,12 +818,16 @@ The text area handles the following events:
 - **Ctrl+Y**: Redo
 - **Backspace/Delete**: Character deletion
 - **Tab**: Tab insertion or indentation
+- **F7**: the suggestions of the misspelled word at or before the caret (see [Spell Checking](#spell-checking))
+- **Context-menu key, Shift+F10**: the context menu at the caret, its first entry highlighted
 
 ### Mouse Events
 - **Click**: Position cursor
 - **Double-click**: Select word
 - **Triple-click**: Select line
 - **Drag**: Text selection
+- **Right-click, or a finger resting on the text**: the edit menu
+- **Tap on the selection**: Drops it and puts the caret there, when the finger lifts
 - **Wheel**: Vertical scrolling (3 lines per notch)
 
 ### Input Method Composition
@@ -1071,6 +1095,32 @@ textArea->layoutItem.SetFlexGrow(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 previewPane->AddChild(previewPanel);
 ```
 
+## Error and Warning Markers
+
+What a compiler, a linter or a script says about a line (drawn since 3.28.0;
+before, a marker was only kept):
+
+```cpp
+textArea->ClearMarkers();                                  // those of the last run
+textArea->AddErrorMarker(11, "lgo is not defined. Did you mean log?");
+textArea->AddWarningMarker(3, "total is never used");      // the first line is 0
+```
+
+The line's text gets a wavy line under it, and with line numbers on a bar
+beside its number, in `TextAreaStyle::errorMarkerColor` or
+`warningMarkerColor`. The message shows as a tooltip while the pointer is on
+the line or its number; `GetMarkerMessageAt(x, y)` returns it for a point of the
+element. Of several markers on one line an error is the one drawn, and all
+their messages are told. An empty line gets a short mark where its text would
+begin.
+
+A marker stays at its line number whatever is typed, so clear them once the
+text they speak of changes:
+
+```cpp
+textArea->SetOnTextChanged([textArea](const std::string&) { textArea->ClearMarkers(); });
+```
+
 ## Spell Checking
 
 Backed by the shared [UltraCanvasSpellChecker](UltraCanvasSpellChecker.md)
@@ -1085,7 +1135,9 @@ textArea->SetSpellCheckEnabled(true);
 
 That is the whole integration. Misspellings get a red squiggle, and
 right-clicking one opens a menu of suggestions plus **Add to Dictionary** and
-**Ignore**.
+**Ignore**. **F7** opens the same menu without the mouse, and with
+`SetAutoCorrectEnabled(true)` on the service a word is corrected once it has
+been typed (both below).
 
 ### Options
 
@@ -1127,19 +1179,48 @@ textArea->onPrepareSpellCheck = [](SpellCheckOptions& options, const std::string
 };
 ```
 
+### Correcting as you type
+
+Switched on for the whole application, off by default:
+
+```cpp
+UltraCanvasSpellChecker::Instance().SetAutoCorrectEnabled(true);
+textArea->SetAutoCorrectEnabled(false);      // except here: this area holds code, not prose
+```
+
+`teh ` becomes `the ` while the typing goes on; the caret and the view stay
+where they are. Only a word where there is no doubt what was meant is replaced -
+[which ones](UltraCanvasSpellChecker.md#correcting-words-as-they-are-typed) -
+and only one typed here, never pasted or loaded text. Ctrl+Z right after it
+brings back the word as typed, which is then left alone.
+
+### Suggestions by keyboard
+
+**F7** opens the context menu at the misspelled word the caret is in or behind,
+else at the last one before the caret, else at the first one after it. The first
+suggestion is highlighted: arrow keys, Enter, Escape. F7 again goes to the one
+before that. The word is scrolled into view, the caret does not move, and your
+own menu (`onContextMenu`, below) opens in the same way. The key is
+`UltraCanvasSpellChecker::SetSuggestionShortcut`; `OpenSpellSuggestions()` does
+the same from a menu entry or a button and returns false when no word is marked.
+
+The **context-menu key** and **Shift+F10** open the context menu at the caret
+(`OpenContextMenuAtCaret()`), spell check or not.
+
 ### Supplying your own context menu
 
 An application with its own editor context menu sets `onContextMenu` and
 splices the suggestions into it, instead of getting two menus. It is called on
-right-click before the built-in popup; return `true` when handled, `false` to
-fall through to it:
+right-click - and for the keys above, with an event that stands for one at the
+word - before the built-in popup; return `true` when handled, `false` to fall
+through to it:
 
 ```cpp
 UltraCanvasTextArea* area = textArea.get();   // the area owns the hook: no shared_ptr cycle
 textArea->onContextMenu = [area](const UCEvent& event) -> bool {
     const SpellError* hit = area->GetSpellErrorAtPosition(event.pointer.x,
                                                           event.pointer.y);
-    // ... build one menu: UltraCanvasSpellChecker::BuildSuggestionMenuItems(*hit, ...)
+    // ... build one menu: UltraCanvasSpellChecker::BuildCorrectionMenuItems(*hit, ...)
     //     first when hit is non-null, then Cut / Copy / Paste ...
     return true;
 };
@@ -1179,6 +1260,10 @@ const std::vector<SpellError>& GetSpellErrors() const;
 const SpellError* GetSpellErrorAtPosition(int x, int y);
 bool ApplySpellSuggestion(const SpellError& error, const std::string& replacement);
 bool ShowSpellSuggestionMenu(const UCEvent& event);
+bool OpenSpellSuggestions();            // what F7 does
+bool OpenContextMenuAtCaret();          // what the context-menu key and Shift+F10 do
+void SetAutoCorrectEnabled(bool enabled);   // on by default; needs the service's switch
+bool IsAutoCorrectEnabled() const;
 
 // Hooks for a host application
 std::function<bool(const UCEvent&)> onContextMenu;
@@ -1255,7 +1340,120 @@ md.styleCaretLine = true;                // false: the caret's line is plain sou
 ```
 
 A selection covers the rendered lines too: inside a table's cells, and as a
-tint across a rule, a picture or a display formula.
+tint across a rule, a picture or a display formula. While it covers more than
+one line, the caret's line is shown rendered like the others - except a line
+with no text of its own to put the caret in, such as a table row - and as its
+source again once the selection is gone.
+
+## List, quote and heading buttons
+
+`ToggleMarkdownLineFormat` is what a toolbar button for a list, a quote or a
+heading calls. It works on the lines the selection touches, or on the caret's
+line: the first call makes all of them list items, the next makes them plain
+lines again. Another format replaces the marker instead of being put in front
+of it, so *Numbered list* on a bullet list renumbers it and *Heading 2* on a
+list item gives a heading. `HasMarkdownLineFormat` is the button's pressed
+state: true when a click would take the format away.
+
+```cpp
+auto bullets = CreateButton("Bullets", 0, 0, 32, 32, "");
+bullets->SetOnClick([area, bullets]() {
+    area->ToggleMarkdownLineFormat(MarkdownLineFormat::BulletList, "list item");
+    bullets->SetPressed(area->HasMarkdownLineFormat(MarkdownLineFormat::BulletList));
+});
+area->SetOnCursorPositionChanged([area, bullets](const LineColumnIndex&) {
+    bullets->SetPressed(area->HasMarkdownLineFormat(MarkdownLineFormat::BulletList));
+});
+```
+
+- The formats are `BulletList`, `NumberedList`, `Checklist`, `Quote` and
+  `Heading1` to `Heading6`. A quote goes around the others: a quoted list
+  stays a list.
+- The second argument is a sample for an **empty** line, selected so that
+  typing replaces it. A line that has text never gets it.
+- Numbers go on from the list right above, each indent counting for itself.
+- Ticks, indents, blank lines, the caret and the selection stay as they are;
+  the call is one undo step.
+- Markers piled up in front of a line (`1. 1. - - text`) are taken for one,
+  and a checkbox typed as `- [ x]` is written as `- [x]`.
+
+The same without a text area, on lines of text, is `ToggleMarkdownLines` in
+`UltraCanvasMarkdownLineFormat.h`.
+
+## Bold, italic, code and link buttons
+
+`ToggleMarkdownInlineFormat` is the same for a format inside a line: `Bold`,
+`Italic`, `Strikethrough`, `Superscript` and `Subscript` of
+`MarkdownInlineFormat`. The first call gives the format to the selection, or
+to the word the caret is in; the next takes it away.
+`HasMarkdownInlineFormat` is the button's pressed state.
+
+```cpp
+auto bold = CreateButton("Bold", 0, 0, 32, 32, "B");
+bold->SetOnClick([area, bold]() {
+    area->ToggleMarkdownInlineFormat(MarkdownInlineFormat::Bold, "bold text");
+    bold->SetPressed(area->HasMarkdownInlineFormat(MarkdownInlineFormat::Bold));
+});
+auto code = CreateButton("Code", 40, 0, 32, 32, "{ }");
+code->SetOnClick([area]() { area->ToggleMarkdownCodeBlock("code"); });
+auto link = CreateButton("Link", 80, 0, 32, 32, "Link");
+link->SetOnClick([area]() {
+    area->InsertTextAroundSelection("[", "](https://www.example.com/)", "title", /*wordAtCaret=*/true);
+});
+```
+
+- The second argument is a sample for an **empty** line, selected so that
+  typing replaces it. In a line that has text and with the caret between two
+  words, the markers go around the caret, to type between them.
+- A selection of several lines is formatted line by line, behind the list and
+  heading markers. Part of a bold stretch can be made plain, and a selection
+  that is partly bold becomes bold as a whole. Code, links and the other
+  formats are never cut by a marker: they are taken in whole.
+- Superscript and subscript have no spaces inside (`x^2^`), so each selected
+  word gets its own.
+- `ToggleMarkdownCodeBlock` puts the selected lines between two ` ``` ` lines,
+  and takes them away when the caret is in a block already.
+- `InsertTextAroundSelection` is for everything else that goes around a text:
+  the selection, the word at the caret or the sample stays selected.
+- Each call is one undo step, and the caret and the selection stay on their
+  text.
+
+The same for a single line of text, without a text area, is
+`UltraCanvasMarkdownInlineFormat.h`. The renderer reads the formats with it
+too, so formats inside one another are shown (`***both***`,
+`**bold *and italic***`), while the underscores of `my_file_name` and the
+stars of `2 * 3 * 4` stay text.
+
+## Task lists
+
+A list item that begins with `[ ]` or `[x]` shows a checkbox in Markdown mode,
+whatever its marker:
+
+```markdown
+- [ ] open
+- [x] done
+1. [ ] a numbered step
+```
+
+A click on the box writes the `x` into the text, or takes it out again: one
+undo step, raising `onTextChanged` like typing. The caret, the selection and
+the scroll position stay where they are. In the caret's line, which is shown as
+source, the click goes on the `[ ]` itself. A press that is dragged off the box
+ticks nothing, and in a read-only area the boxes are shown but not ticked.
+
+Enter in a task goes on with an open one. Brackets typed another way (`[]`,
+`[ x]`) are text; the *Checklist* format above puts them right.
+
+```cpp
+area->ToggleMarkdownCheckbox(3);          // the fourth line, false when it has no box
+auto& md = area->GetMarkdownStyleMutable();
+md.checkboxSize = 14;                     // beside 12-point text; follows the font size
+md.checkboxCheckedColor = Color(40, 167, 69);
+md.checkboxCheckmarkColor = Colors::White;
+md.checkboxBorderColor = Color(130, 130, 130);
+```
+
+A list inside a quote is not rendered as a list, so its tasks have no box.
 
 ## Math in Markdown mode
 
@@ -1359,6 +1557,9 @@ if (IAccessibleText* text = notes->GetAccessibleTextInterface()) {
 - **macOS**: Cocoa clipboard integration
 
 ## Version History
+- **3.31.0** (2026-12-26): Task lists show checkboxes that a click ticks (`ToggleMarkdownCheckbox()`); `ToggleMarkdownInlineFormat()`, `HasMarkdownInlineFormat()`, `ToggleMarkdownCodeBlock()` and `InsertTextAroundSelection()`; formats inside one another are shown, and underscores in a name and stars between spaces stay text
+- **3.30.0** (2026-12-25): `ToggleMarkdownLineFormat()` and `HasMarkdownLineFormat()` - list, quote and heading markers of the selected lines switched on, off or for one another; a selection over several lines shows the caret's line rendered in Markdown mode
+- **3.27.0** (2026-12-23): A misspelled word is corrected once it has been typed (`SetAutoCorrectEnabled()`, with the spell checker's `SetAutoCorrectEnabled()`); F7 opens the suggestions of a misspelled word (`OpenSpellSuggestions()`), the context-menu key and Shift+F10 the context menu at the caret (`OpenContextMenuAtCaret()`); applying a suggestion leaves the caret and the view where they were
 - **3.25.0** (2026-12-07): One action is one undo step (typing over a selection, Replace and a spelling correction were two or three); typing joins into a step per word, a run of Backspace / Delete into one; `TextEditStep` / `TextEditKind`, `GetUndoSteps()`, `GetRedoSteps()`, `Undo(n)`, `Redo(n)`
 - **3.24.0** (2026-12-05): `ApplyDarkTheme` sets the punctuation, assembly and register colours (they stayed black, unreadable on the dark ground); `ApplyTheme` draws punctuation in the ink; `ApplyLightTheme` puts them and the default colour back after the dark preset
 - **3.23.0** (2026-12-02): Accessibility in Markdown mode - the text as shown, mapped back to the source; headings and list items as attributes; words the spell checker flagged as `misspelled` runs; the text change told at the end of the frame

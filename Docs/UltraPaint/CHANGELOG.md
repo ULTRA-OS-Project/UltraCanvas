@@ -1,3 +1,170 @@
+#### 2026-12-28 *0.2.58*
+- **The magnification glass enlarges five times by default,** two more than
+  before. Settings that still hold the old default of three move to five; any
+  other factor stays as it was chosen (*Edit > Settings > Display > Mouse pointer
+  magnification glass*).
+- **Its diagonals run up to the pixel under the pointer.** They stopped a fixed
+  distance from the centre, several pixels short of it. Now that whole pixel is at
+  the centre of the glass, the four lines end at its corners at every zoom, and
+  none of them covers it.
+- **The + beside the tabs shows the start page.** It asked for the size of a new
+  image at once. It now opens a *New Image* tab with the start page's buttons -
+  *Create new bitmap*, *Paste image*, *Clipboard history* - and the image made,
+  pasted or opened there takes that tab. Clicking another tab, or the tab's X,
+  leaves it with nothing made.
+- **Adjustments not applied yet stay out of an image whose tab is left.** Going
+  to another tab with the *Adjust* panel's preview on the picture kept the
+  previewed colours in it, with no undo. The image now gets its own colours
+  back, and the preview goes on with the image shown next.
+- **You can see which image is open.** The tabs were all drawn on the same white,
+  the open one black where the others were grey. The open image's tab is now a
+  filled capsule in the accent colour.
+- **Settings > Display > Tab style:** six looks for the image tabs, each shown
+  by an example - filled capsule, outlined capsule, boxes, a line below or above
+  the open tab, rounded tabs. A pick shows at once in every UltraPaint window
+  and is kept. The settings window is a little taller, so that all six are in
+  view.
+- **The dot for unsaved changes is brighter in a dark look.**
+- **The toolbar shows the commands that go with the tool in use.** With a
+  selection tool: *Crop to Selection*, mirror horizontally and vertically, cut,
+  copy, delete, fill, select all / none / inverse, feather, grow and shrink. The
+  Crop tool brings mirror, rotate, *Scale Image* and *Canvas Size*, Move the
+  layer commands, and the painting, fill, retouching, shading and text tools
+  theirs. What has nothing to work on is greyed, and in a narrow window the last
+  ones move into the menu of an arrow.
+- **The zoom buttons moved from the toolbar to the right end of the status bar,**
+  with the zoom in percent between them. A click there leaves the keys with the
+  canvas, so Space+drag pans at once instead of pressing the button again.
+- **A selection can be mirrored in place.** The toolbar's mirror buttons turn
+  the selected pixels, and the selection with them, when something is selected,
+  and the whole image otherwise. One undo step takes it back.
+- **Enter and Escape answer UltraPaint's windows.** *New Image*, *Scale Image*,
+  *Canvas Size*, *Layer Properties*, *Password Protection*, the window for a
+  dropped image and every filter's settings ignored both keys, or all but one of
+  their fields did. Enter now accepts, with the number still being typed, and
+  Escape cancels.
+- **The Adjust panel scrolls to the section asked for.** `Ctrl+M` unfolded
+  *Curves* below the visible part of the panel, which looked as if nothing had
+  happened.
+
+#### 2026-12-26 *0.2.57*
+- ***Export with Options* writes a copy.** The exported file became the open
+  image's own: the next *Save* wrote over the export instead of the original,
+  and unsaved changes no longer counted as unsaved, so closing the image did
+  not ask. The image now keeps its file, its layers and its unsaved changes.
+  - A layered image's export is proposed as `work.png`, not as `work.ucd.png`.
+
+#### 2026-12-24 *0.2.56*
+- **Export and Save as show the settings and a preview after the system's save
+  window.** *Export with Options* had an export window of its own, without a
+  preview; it now opens the same window as every other program - quality,
+  compression, transparency, size, and what the file will look like - and *Save
+  as* opens it too when a picture type is chosen. Cancel there writes nothing.
+  - The old window's *Preserve metadata*, *Multi-page* and colour depth for TIFF
+    and TGA are gone: none of them changed the file.
+
+#### 2026-12-23 *0.2.55*
+- **Save as shows what the file will look like.** The dialog's *Settings* have a
+  preview: a square part of the picture, enlarged, as the file will show it;
+  left of it a small picture of the whole with a frame that chooses the part,
+  and a *Zoom* list from 1 to 5 times; and about how large the file will be.
+
+#### 2026-12-17 *0.2.54*
+- **The browser build fills the browser window.** UltraPaint's page opened
+  a 1280 x 840 window in the corner of the page. Its window is now
+  maximized to the browser window, and it follows when that is resized or
+  zoomed.
+
+#### 2026-12-16 *0.2.53*
+- **Adjust is a panel beside the picture, not a menu of fourteen windows.**
+  Choosing *Adjust* in the menu bar puts every adjustment in the place of the
+  colour, tool option and layer cards; choosing it again, or *Back to Tools*,
+  brings the cards back.
+  - **One column, everything in reach:** one-click buttons for Auto
+    Contrast, Equalize, Desaturate, Sepia and Invert, then foldable sections
+    - *Light* (Brightness, Contrast, Gamma), *Colour* (Hue, Saturation,
+    Lightness), *Levels*, *Curves* (the curve editor, RGB or one channel),
+    *Effects* (Posterize, Threshold, Solarize, each with its switch) and
+    *Colour to Alpha*.
+  - **The picture follows the controls**, while a slider is dragged too, and
+    several adjustments are shown together. *Apply* makes them one step to
+    undo; *Reset* drops them, and each section has a Reset of its own.
+  - **A histogram of all channels above the controls:** red, green and blue
+    over the overall lightness - or one of the four alone - counted from the
+    picture as it is shown, so it moves with the sliders.
+  - A changed value is written in the accent colour, its section says
+    *changed*, and the foot of the panel counts the adjustments. Leaving the
+    panel with adjustments not applied asks first; saving applies them.
+  - The sliders' tracks show what they do where that can be drawn: dark to
+    light, round the colour circle, grey to colour.
+  - The panel opens the way it was left: the sections that were unfolded
+    are unfolded again at the next start (`adjust.sections` in the settings
+    file; *Light* and *Colour* the first time).
+  - Its texts come in all thirty languages.
+  - The one-click buttons are half the panel each, and *Reset* and *Apply*
+    the same width, in every language; a word that needs more than half
+    ("Automatisch") keeps its width.
+  - The Adjust submenu and the separate Curves and Colour to Alpha windows
+    are gone; `Ctrl+M` opens the panel at Curves. Colour to Alpha keys out
+    white, black, the foreground or the background colour.
+  - The adjustments are applied in one fixed order whatever order they were
+    set in (README, *The Adjust panel*). The stack behind the panel is
+    tested without a window (`UltraPaintAdjustStackTest`, 33 checks).
+
+#### 2026-12-16 *0.2.52*
+- **UltraPaint on the threaded browser runtime has its filters and bitmap
+  types.** On the UltraCanvas runtime built threaded, with libvips, Filters,
+  Curves, Colour to Alpha, Export with Options and Save to PNG, JPEG and the
+  other bitmap types work as on UltraPaint's own page. On the
+  single-threaded runtime they still say they need libvips.
+- **Save As proposes a name in a type the build writes.** It proposed the
+  picture's own name, or `untitled.png`, whatever the build could write, and
+  where it could not the dialog added a type it could to it
+  (`untitled.png.ucd` in a browser without libvips). A name in a type not
+  written (an imported drawing's `.svg`) now takes `.png`, or `.ucd` where
+  PNG is not written either; layered `.ucd` and bitmap names stay.
+
+#### 2026-12-16 *0.2.51*
+- **The two texts that were English in every language are translated.**
+
+#### 2026-12-15 *0.2.50*
+- **A pasted picture is sharp at 100 %**: depending on the window's size a
+  picture - a pasted screenshot most visibly - was drawn half a pixel off and
+  looked soft at 100 %, though every pixel of it was there. It is drawn on
+  whole pixels now (the framework's paint surface, see
+  `Docs/UltraCanvas/CHANGELOG.md`: "A picture in the paint surface was soft
+  at 100 %").
+
+#### 2026-12-15 *0.2.49*
+- UltraPaint builds as a web page: `UltraPaint.html` from an Emscripten build with `-DBUILD_ULTRAPAINT_APP=ON` (README, *In the browser*). One window with a new image, the tool icons through the Vector plugin, no single-instance lock. Open is the browser's file picker; Save asks the file name and the browser downloads the file.
+- UltraPaint also runs on the UltraCanvas runtime for browsers, as a side module of its own code with the icons as its file package: `UltraPaint.html` on the runtime's site (README, *In the browser*). There it is single-threaded and without libvips: Filters, Curves, Colour to Alpha and Export say they need libvips, 3D models do not import (the runtime has no Models plugin), and Save writes UltraPaint's own `.ucd` only, since the bitmap writers are libvips's.
+
+#### 2026-12-14 *0.2.48*
+- The image picker (templates, stickers and the like) keeps its rows of
+  tiles together at the top when its window is taller than they are; the
+  rows used to spread apart over the window.
+
+#### 2026-12-13 *0.2.47*
+- **The magnification glass enlarges up to six times.** *Settings > Display
+  > Mouse pointer magnification glass* stopped at 4x; it now offers 5x and
+  6x as well, as UltraSnip's glass does. The settings window is taller for
+  the two choices, which are in all 31 languages.
+- **The note on the pixel grid fits every magnification.** It gave the
+  view's zoom at which the grid appears in the glass for 4x only. It now
+  says the rule - the magnification times the view's zoom, from 8x - with
+  2x, 4x and 6x as examples. The settings window is taller again, so the
+  note is not cut off in a longer language.
+
+#### 2026-12-12 *0.2.46*
+- **A dark look.** Under a dark desktop, or with Edit > Settings > Display >
+  Theme set to Dark, UltraPaint was half dark and half light: the toolbar,
+  the tool palette's slots, the desk behind the image, the status line, the
+  colour picker, the start page's buttons and the settings window kept their
+  light colours next to dark menus and cards. They now take the theme's
+  colours under a dark look - the start page's buttons the same hues as dark
+  tiles, their icons in light ink - and the whole window changes at once
+  when the look does, without a restart. The light look is unchanged.
+
 #### 2026-12-12 *0.2.45*
 - **A theme of its own: System, Light or Dark.** Edit > Settings > Display > Theme; Restore defaults on that page goes back to System. System follows the desktop, Light and Dark hold for UltraPaint alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

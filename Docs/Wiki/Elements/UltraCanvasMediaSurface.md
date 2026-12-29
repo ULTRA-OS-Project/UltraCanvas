@@ -36,6 +36,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 |---|---|---|
 | `onNavigate` | `std::function<void(int)> onNavigate` | Called when the user navigates by click / arrow (delta -1 == previous, +1 == next) and when the view geometry changes (to refresh the info bar). |
 | `onViewChanged` | `std::function<void()> onViewChanged` | _View changed_ |
+| `onTap` | `std::function<void()> onTap` | A finger's tap on the picture; a double tap (which fits it again) reports a second one. |
 | `onFilesDropped` | `std::function<void(const std::vector<std::string>&)> onFilesDropped` | Called when files are dropped onto the surface (so the host viewer can load them). Lets the drop work whether the event lands on the surface or bubbles up to the viewer. |
 | `onDecodeFailed` | `std::function<void()> onDecodeFailed` | Called once per shown image when drawing finds its pixels do not decode (the header read, so it was shown; the reason is in the image's errorMessage). Runs after the frame, not inside Render, so the handler may relabel and re-lay out freely. |
 
@@ -55,6 +56,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetZoomPercent` | `void SetZoomPercent(double percent)` | 100 == native pixels |
 | `SetRotationQuarters` | `void SetRotationQuarters(int q)` |  |
 | `SetCanvasColor` | `void SetCanvasColor(const Color& c)` |  |
+| `SetSlide` | `void SetSlide(double offset, std::shared_ptr<UCImage> neighbour = nullptr, std::shared_ptr<UCPixmap> neighbourPixmap = nullptr)` | The picture drawn `offset` points aside, and in the space it leaves its neighbour, fitted to the surface: the next one for a negative offset, the previous one for a positive. Null while the neighbour is not ready. 0 puts the picture back; showing another one does too. |
 | `SetFitEnlarges` | `void SetFitEnlarges(bool enlarges)` | Whether fit-to-window enlarges a picture smaller than the surface (the default: the picture fills the pane) or shows it at its own size, centred, and only shrinks what does not fit. A hover preview turns it off, so an icon stays an icon instead of a blur the size of the pane; the wheel still zooms in from there. |
 | `SetTransparentBackground` | `void SetTransparentBackground(TransparentImageBackground mode)` | Drawn under the image (matching its displayed rectangle) so transparent pixels read against a defined background instead of the canvas colour. |
 | `SetTransparentColor` | `void SetTransparentColor(const Color& c)` | The preset colour used by TransparentImageBackground::SolidColor. |
@@ -72,7 +74,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetRotationQuarters` | `int GetRotationQuarters() const` |  |
 | `HasGeometryEdits` | `bool HasGeometryEdits() const` | Turned or mirrored: what is shown is no longer the file as it is. |
 | `GetSavePicture` | `FileSavePicture GetSavePicture() const` | What Save writes, as the Save dialog is told it (FileDialogOptions:: SetImageSize / SetDrawingSize): the picture turned as shown - a quarter turn swaps its sides - and whether it is a drawing, an SVG, which has no pixels of its own and is drawn sharp at any size. No size without an image. |
-| `GetProcessedPixels` | `bool GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height, std::string& error, int maxEdge = 0) const` | The same picture in memory - what Print puts on paper: 8-bit RGBA, not premultiplied, top-down, width * 4 bytes per row; shrunk to `maxEdge` pixels on its long side when that is given and it is larger. False, with `error`, without an image (or without libvips). |
+| `GetProcessedPixels` | `bool GetProcessedPixels(std::vector<uint8_t>& rgba, int& width, int& height, std::string& error, int maxEdge = 0, const FileSaveImageSize& size = FileSaveImageSize()) const` | The same picture in memory - what Print puts on paper: 8-bit RGBA, not premultiplied, top-down, width * 4 bytes per row; shrunk to `maxEdge` pixels on its long side when that is given and it is larger. False, with `error`, without an image (or without libvips). `size`: a drawing is drawn again for that size, as … |
+| `GetSlideOffset` | `double GetSlideOffset() const` |  |
 | `GetFitEnlarges` | `bool GetFitEnlarges() const` |  |
 | `GetTransparentBackground` | `TransparentImageBackground GetTransparentBackground() const` |  |
 | `GetTransparentColor` | `const Color& GetTransparentColor() const` |  |
@@ -92,9 +95,19 @@ Everything that configures the element: appearance, behaviour and content.
 | `ResetTransforms` | `void ResetTransforms()` | rotation + mirror only |
 | `SaveProcessed` | `bool SaveProcessed(const std::string& path, const FileSaveImageSize& size, std::string& error)` | Bake the current adjustments + geometry into a file (PixelFX), with the format's save settings once the user has stored any, at `size` (IsOriginal: as GetSavePicture says). A drawing is drawn again at that size rather than its picture stretched. Returns false and fills `error` on failure. |
 | `SaveProcessed` | `bool SaveProcessed(const std::string& path, std::string& error)` |  |
+| `FittedPixels` | `static Point2Di FittedPixels(int imageWidth, int imageHeight, const Size2Df& bounds, bool enlarges)` | The size a picture is drawn at when fitted, as DrawImage asks for it. Any thread: `bounds` is the surface's size. |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel zooms the picture by its share of a notch (UltraCanvasUIElement) |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
+
+## Public fields
+
+Fields set directly (often the element's style or state struct).
+
+| Member | Signature | Notes |
+|---|---|---|
+| `kSlideGap` | `static constexpr double kSlideGap = 16.0` | between the two pictures |
 
 ## Option types in this header
 
@@ -158,14 +171,14 @@ Methods: `IsIdentity`
 
 ### struct `MediaViewerTools`
 
-The view / edit groups of the toolbar that mean something for the file on show. The viewer offers only these, so a video, a PDF or a 3D model is not given colour sliders it cannot apply. Details (in the info bar) is always available. bitmap image zoom, transform, colour, save SVG / vector drawing zoom, transform, save - on the image surface; the vector view zooms and saves. Save writes the drawing in any vector or bitmap type, or, turned or mirrored here, the picture *.ucd preview zoom (it is a picture of a document, not an image) PDF, e-book zoom audio save (in any audio type this build encodes) video save (in any type FileLoader's ConvertVideoFile writes - none unless a converter is registered, VideoFX's: VideoFX_RegisterWithFileLoader); repair, for a damaged MP4 / MOV that can be put right (UltraCanvasFileLoader::CanRepairVideoFile) everything else nothing: text, spreadsheet, font and 3D model views bring their own controls Print is the one tool that stays on the toolbar for every file, greyed where it does not apply: a bitmap or a drawing, a PDF, a word-processing document and a deck shown as its slides print (not while one waits for Unlock) - not a video, a sound, a 3D model, or anything else yet.
+The view / edit groups of the toolbar that mean something for the file on show. The viewer offers only these, so a video, a PDF or a 3D model is not given colour sliders it cannot apply. Details (in the info bar) is always available. bitmap image zoom, transform, colour, save (with its edits, in any bitmap type) SVG / vector drawing zoom, transform, save - on the image surface; the vector view zooms and saves. Save writes the drawing in any vector or bitmap type, or, turned or mirrored here, the picture *.ucd preview zoom (it is a picture of a document, not an image), save PDF, e-book zoom, save audio save (in any audio type this build encodes) video save (in any type FileLoader's ConvertVideoFile writes - none unless a converter is registered, VideoFX's: VideoFX_RegisterWithFileLoader); repair, for a damaged MP4 / MOV that can be put right (UltraCanvasFileLoader::CanRepairVideoFile) everything else save: text, spreadsheet, font and 3D model views bring their own controls Save as and Print stay on the toolbar for every file, greyed where they do not apply. Save as is there for every file that opened (not while it waits for Unlock): where nothing above says otherwise, as itself - a copy - or as a similar type (UltraCanvasFileLoader::AddConversionSaveTypes): a document, page, text or e-book as .odt, .docx, .pdf, .html, .md or .txt, a deck, a spreadsheet, a 3D model or a layered image as another of its kind. Print is for a bitmap or a drawing, a PDF, a word-processing document and a deck shown as its slides - not a video, a sound, a 3D model, or anything else yet.
 
 | Field | Declaration | Notes |
 |---|---|---|
 | `zoom` | `bool zoom = false` | zoom out / zoom level / zoom in / fit |
 | `transform` | `bool transform = false` | rotate left / right, mirror horizontally / vertically |
 | `colour` | `bool colour = false` | adjustments panel and Curves (with its histogram) |
-| `save` | `bool save = false` | Save as... (a picture with its edits, a drawing, a recording, a video) |
+| `save` | `bool save = false` | Save as... (what is on show, as its own or a similar type) |
 | `unlock` | `bool unlock = false` | Unlock... (a password-protected file not unlocked yet) |
 | `repair` | `bool repair = false` | Repair... (a damaged video whose damage leaves something to repair) |
 | `print` | `bool print = false` | Print... (a picture as shown, a drawing, a PDF, a word-processing document, a deck) |

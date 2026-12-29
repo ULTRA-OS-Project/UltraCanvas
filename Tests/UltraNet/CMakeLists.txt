@@ -45,6 +45,7 @@ endfunction()
 set(ULTRANET_TEST_SOURCES
     test_main.cpp
     test_url.cpp
+    test_site_icon.cpp
     test_mime.cpp
     test_headers.cpp
     test_result.cpp

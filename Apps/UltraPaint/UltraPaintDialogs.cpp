@@ -1,6 +1,10 @@
 // Apps/UltraPaint/UltraPaintDialogs.cpp
 // New Image, Scale Image / Canvas Size, Layer Properties, Import, Colour to
 // Alpha and Password Protection windows.
+// Version: 1.9.0 - Enter and Escape answer every window here (AnswerKeys): both did nothing
+// Version: 1.8.0 - the Colour to Alpha window is gone (the Adjust panel)
+// Version: 1.7.1 - the image picker keeps its rows of tiles together at the top when the window is
+//                  taller than they are
 // Version: 1.7.0 - every text in the person's language (Tr); Colour to Alpha's buttons size to their text
 // Version: 1.6.0 - Scale Image: Resampling (Lanczos 3 ... Nearest) and Sharpen after scaling
 // Version: 1.5.0 - "Open in new tab" in place of "Open new window"
@@ -8,7 +12,7 @@
 // Version: 1.3.0 - the Text window is gone: text is typed on the canvas
 // Version: 1.2.1 - Colour to Alpha: the picker in the framework's light style, as the panel's
 // Version: 1.2.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraPaintDialogs.h"
@@ -16,6 +20,7 @@
 #include "UltraPaintTools.h"   // PaintOptionWidgets
 #include "UltraCanvasRasterLayer.h"
 #include "UltraCanvasFormLayout.h"
+#include "UltraCanvasThemeFollow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -58,6 +63,28 @@ void SizeButtonToText(const std::shared_ptr<UltraCanvasButton>& button) {
     button->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
 }
 
+void AnswerKeys(UltraCanvasWindow* win, const std::function<void()>& onEnter, const std::function<void()>& onEscape) {
+    // A filter, before the element with the keyboard: a spinner takes every
+    // Enter for itself, so the window would never see one.
+    win->InstallEventFilter("up-answer-keys", [win, onEnter, onEscape](const UCEvent& e) -> bool {
+        if (e.ctrl || e.alt || e.meta) return false;
+        const bool enter = e.virtualKey == UCKeys::Return || e.virtualKey == UCKeys::NumPadEnter;
+        if (!enter && e.virtualKey != UCKeys::Escape) return false;
+        if (win->GetActivePopupElement()) return false;   // an open list's keys
+        UltraCanvasUIElement* focused = win->GetFocusedElement();
+        auto* spinner = dynamic_cast<UltraCanvasSpinner*>(focused);
+        if (enter) {
+            if (!onEnter || dynamic_cast<UltraCanvasButton*>(focused)) return false;
+            if (spinner && spinner->IsEditing()) spinner->OnEvent(e);   // takes the number typed
+            onEnter();
+            return true;
+        }
+        if (spinner && spinner->IsEditing()) return false;   // drops the number typed
+        if (onEscape) onEscape(); else win->Close();
+        return true;
+    }, { UCEventType::KeyDown });
+}
+
 std::shared_ptr<UltraCanvasContainer> ButtonRow(const std::string& id, UltraCanvasWindow* win,
                                                 const std::function<void()>& onOk, const std::string& okLabel) {
     auto row = std::make_shared<UltraCanvasContainer>(id, 0, 0, 0, 34);
@@ -69,11 +96,13 @@ std::shared_ptr<UltraCanvasContainer> ButtonRow(const std::string& id, UltraCanv
     SizeButtonToText(cancel);
     row->AddChild(cancel);
     auto ok = std::make_shared<UltraCanvasButton>(id + "-ok", 0, 0, 84, 28, okLabel.empty() ? Tr("OK") : okLabel);
-    ok->onClick = [win, onOk]() { if (onOk) onOk(); win->Close(); };
+    const auto accept = [win, onOk]() { if (onOk) onOk(); win->Close(); };
+    ok->onClick = accept;
     // The action the dialog exists for reads as the default.
     ok->SetStyle(ButtonStyles::PrimaryStyle());
     SizeButtonToText(ok);
     row->AddChild(ok);
+    AnswerKeys(win, accept);
     return row;
 }
 
@@ -382,11 +411,11 @@ UltraPaintPasswordDialog::UltraPaintPasswordDialog(bool protectedNow, bool hideP
                                                            Tr("Hide the preview too (no thumbnail in file managers)"));
     hidePreviewBox->SetChecked(hidePreview);
     FormWideRow(form, hidePreviewBox);
-    // Enter in the second field is OK.
-    confirmInput->onEnterPressed = [this](const std::string&) { Accept(); return true; };
 
     message = CreateLabel("upw-message", 0, 0, 0, 20, "");
-    message->SetTextColor(Color(176, 32, 32, 255));
+    UltraCanvasThemeFollow::Style(message, "ink", [](UltraCanvasLabel& l, const UltraCanvasTheme&) {
+        l.SetTextColor(LookColor(Color(176, 32, 32, 255), &ThemeRoles::danger));
+    });
     message->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     AddChild(message);
     if (!available) {
@@ -422,6 +451,7 @@ UltraPaintPasswordDialog::UltraPaintPasswordDialog(bool protectedNow, bool hideP
     SizeButtonToText(ok);
     row->AddChild(ok);
     AddChild(row);
+    AnswerKeys(this, [this]() { Accept(); });
 }
 
 void UltraPaintPasswordDialog::Accept() {
@@ -478,7 +508,9 @@ UltraPaintImportDialog::UltraPaintImportDialog(const UltraPaintImportRequest& re
         if (text.empty()) return;
         auto sub = CreateLabel(id, 0, 0, 0, 18, text);
         sub->SetFontSize(11);
-        sub->SetTextColor(Color(90, 90, 100, 255));
+        UltraCanvasThemeFollow::Style(sub, "ink", [](UltraCanvasLabel& l, const UltraCanvasTheme&) {
+            l.SetTextColor(LookColor(Color(90, 90, 100, 255), &ThemeRoles::inkMuted));
+        });
         sub->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         AddChild(sub);
     };
@@ -559,6 +591,10 @@ UltraPaintImportDialog::UltraPaintImportDialog(const UltraPaintImportRequest& re
         addButton("upi-open", Tr("Open"), 96, UltraPaintImportResult::Action::Open);
     }
     AddChild(row);
+    // Enter is the button that reads as the default.
+    const auto answer = req.offerMerge ? UltraPaintImportResult::Action::NewTab : UltraPaintImportResult::Action::Open;
+    AnswerKeys(this, [this, answer]() { Finish(answer); },
+               [this]() { Finish(UltraPaintImportResult::Action::Cancel); });
 }
 
 void UltraPaintImportDialog::SyncFromWidth() {
@@ -597,99 +633,6 @@ void UltraPaintImportDialog::Finish(UltraPaintImportResult::Action action) {
 }
 
 // ===========================================================================
-// COLOUR TO ALPHA
-// ===========================================================================
-
-UltraPaintColourToAlphaDialog::UltraPaintColourToAlphaDialog(const UltraPaintColourToAlphaParams& initial)
-    : UltraCanvasWindow(), params(initial) {
-    config_.title = Tr("Colour to Alpha");
-    config_.width = 380; config_.height = 560;
-    config_.minWidth = 340; config_.minHeight = 500;
-    // Resizable: a longer caption in another language widens the caption
-    // column, and the user can give the controls their room back.
-    config_.resizable = true;
-    config_.deleteOnClose = true;
-    SetPadding(12);
-    layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-
-    // Two labels rather than one string with a newline in it: UltraCanvasLabel
-    // draws a single line.
-    const std::string hintLines[] = { Tr("Pick the colour to make transparent."),
-                                      Tr("The eyedropper samples it off the canvas.") };
-    for (int i = 0; i < 2; ++i) {
-        auto hint = CreateLabel("upc-hint" + std::to_string(i), 0, 0, 0, 17, hintLines[i]);
-        hint->SetFontSize(11);
-        hint->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-        AddChild(hint);
-    }
-
-    // The colour itself: the framework picker, whose built-in eyedropper lets
-    // the user take the colour straight off the image behind this window.
-    // Same proportions the right-hand panel's picker uses, so it reads as the
-    // same control.
-    picker = CreateColorPicker("upc-colour", params.colour, 0, 0, 290, 300);
-    // The panel's light style, on the dialog's own grey rather than as a
-    // white block on it.
-    ColorPickerStyle pickerStyle = ColorPickerStyle::Light();
-    pickerStyle.backgroundColor = config_.backgroundColor;
-    picker->SetStyle(pickerStyle);
-    picker->SetUIScale(0.78f);
-    picker->SetShowAlpha(false);
-    picker->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    picker->onColorChanged = [this](const Color& c) { params.colour = c; EmitPreview(); };
-    picker->onColorChanging = [this](const Color& c) { params.colour = c; EmitPreview(); };
-    AddChild(picker);
-
-    sliders = std::make_shared<UltraCanvasContainer>("upc-sliders", 0, 0, 0, 124);
-    sliders->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    sliders->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-    constexpr float kLabelW = 132.0f;   // wide enough for "Transparency %"
-    PaintOptionWidgets::AddSliderRow(*sliders, "upc-tol", Tr("Tolerance"), 0, 255, static_cast<float>(params.tolerance), 1, true,
-                                     [this](float v) { params.tolerance = static_cast<int>(v); EmitPreview(); }, kLabelW);
-    PaintOptionWidgets::AddSliderRow(*sliders, "upc-soft", Tr("Softness"), 0, 255, static_cast<float>(params.softness), 1, true,
-                                     [this](float v) { params.softness = static_cast<int>(v); EmitPreview(); }, kLabelW);
-    PaintOptionWidgets::AddSliderRow(*sliders, "upc-amount", Tr("Transparency %"), 0, 100, static_cast<float>(params.transparency), 1, true,
-                                     [this](float v) { params.transparency = static_cast<int>(v); EmitPreview(); }, kLabelW);
-    PaintOptionWidgets::AddCheckbox(*sliders, "upc-despill", Tr("Remove colour fringe from soft edges"), params.despill,
-                                    [this](bool v) { params.despill = v; EmitPreview(); });
-    AddChild(sliders);
-
-    auto row = std::make_shared<UltraCanvasContainer>("upc-buttons", 0, 0, 0, 32);
-    row->layout.SetFlexRow().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Center);
-    row->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-
-    previewBox = std::make_shared<UltraCanvasCheckbox>("upc-preview", 0, 0, 90, 24, Tr("Preview"));
-    previewBox->SetChecked(true);
-    previewBox->onStateChanged = [this](CheckedState, CheckedState n) {
-        previewEnabled = n == CheckedState::Checked;
-        if (onPreview) onPreview(params, previewEnabled);
-    };
-    previewBox->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
-    row->AddChild(previewBox);
-
-    auto cancel = std::make_shared<UltraCanvasButton>("upc-cancel", 0, 0, 80, 28, Tr("Cancel"));
-    cancel->onClick = [this]() { Close(); };
-    SizeButtonToText(cancel);
-    row->AddChild(cancel);
-
-    auto ok = std::make_shared<UltraCanvasButton>("upc-ok", 0, 0, 80, 28, Tr("OK"));
-    ok->onClick = [this]() {
-        accepted = true;
-        if (onAccept) onAccept(params);
-        Close();
-    };
-    SizeButtonToText(ok);
-    row->AddChild(ok);
-    AddChild(row);
-
-    onWindowClosed = [this]() { if (!accepted && onCancel) onCancel(); };
-}
-
-void UltraPaintColourToAlphaDialog::EmitPreview() {
-    if (previewEnabled && onPreview) onPreview(params, true);
-}
-
-// ===========================================================================
 // IMAGE PICKER
 // ===========================================================================
 
@@ -710,8 +653,11 @@ UltraPaintImagePickerDialog::UltraPaintImagePickerDialog(const std::string& titl
     layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
     auto grid = std::make_shared<UltraCanvasContainer>("upk-grid", 0, 0, 0, 0);
+    // Rows at the top: align-content's default (stretch) shares a taller
+    // window's free height among the rows, opening gaps between them.
     grid->layout.SetFlexRow().SetFlexWrap(CSSLayout::FlexWrap::Wrap).SetFlexGap(kGap)
-                .SetFlexAlignItems(CSSLayout::AlignItems::Start);
+                .SetFlexAlignItems(CSSLayout::AlignItems::Start)
+                .SetFlexAlignContent(CSSLayout::AlignContent::Start);
     grid->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     AddChild(grid);
 
@@ -741,6 +687,7 @@ UltraPaintImagePickerDialog::UltraPaintImagePickerDialog(const std::string& titl
     SizeButtonToText(cancel);
     row->AddChild(cancel);
     AddChild(row);
+    AnswerKeys(this, nullptr);   // no default answer: Enter is the picture's that has the keyboard
 }
 
 } // namespace UltraCanvas

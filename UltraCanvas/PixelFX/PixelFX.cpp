@@ -1,5 +1,7 @@
 // PixelFX/core/PixelFX.cpp
 // Comprehensive bitmap processing module for UltraCanvas powered by libvips
+// Version: 1.5.3 - ReleaseCachedFiles may be called from several threads
+// Version: 1.5.2 - MetadataToText: its table heads and "No metadata." through Tr
 // Version: 1.5.1 - LoadPdf: on a libvips older than 8.13, which has no pdfload
 //                  "password", a protected PDF opens through poppler-glib
 // Version: 1.5.0 - LoadPdf: a protected PDF's password (pdfload "password")
@@ -9,7 +11,7 @@
 // Version: 1.3.1 - Generate::CopyBlank passes its 0.0 without braces (-Wbraced-scalar-init;
 //                 the same new_from_image(double) call)
 // Version: 1.3.0
-// Last Modified: 2026-10-20
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "PixelFX/PixelFX.h"
@@ -17,12 +19,14 @@
 #include "UltraCanvasFileError.h"
 #include "UltraCanvasFileLoader.h"              // the types Load and Save offer
 #include "UltraCanvasImage.h"                   // VipsCanDecode
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "../libspecific/Cairo/VipsQoiLoader.h"
 #include "../libspecific/Cairo/VipsGifPlugin.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <iomanip>
+#include <mutex>
 #include <set>
 #include <sstream>
 #include <vector>
@@ -1465,10 +1469,11 @@ namespace PixelFX {
         }
 
         std::string MetadataToText(const std::vector<MetadataEntry>& entries, MetadataTextFormat format) {
+            using UltraCanvas::Tr;
             if (entries.empty()) {
                 return format == MetadataTextFormat::Markdown
-                        ? std::string("_No metadata._\n")
-                        : std::string("No metadata.\n");
+                        ? "_" + Tr("No metadata.") + "_\n"
+                        : Tr("No metadata.") + "\n";
             }
 
             std::ostringstream out;
@@ -1481,7 +1486,7 @@ namespace PixelFX {
                     if (i > 0) out << "\n";
                     if (format == MetadataTextFormat::Markdown) {
                         out << "## " << group << "\n\n"
-                            << "| Tag | Value |\n| --- | --- |\n";
+                            << "| " << Tr("Tag") << " | " << Tr("Value") << " |\n| --- | --- |\n";
                     } else {
                         out << group << "\n" << std::string(group.size(), '-') << "\n";
                         // Pad the keys of this group so the values line up in
@@ -1606,7 +1611,13 @@ namespace PixelFX {
         // not: it frees the cache table itself rather than emptying it, and
         // the next libvips operation dereferences the freed table and
         // crashes. (Reproduced on libvips 8.15.)
-        const int max = vips_cache_get_max();
+        // From one thread at a time, and never the 0 another caller
+        // (UCImageRaster's) has just set: restored to that, the cache would
+        // stay empty for good.
+        static std::mutex oneAtATime;
+        static int max = 0;
+        std::lock_guard<std::mutex> lock(oneAtATime);
+        if (const int now = vips_cache_get_max(); now > 0) max = now;
         vips_cache_set_max(0);
         vips_cache_set_max(max);
     }

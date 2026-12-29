@@ -10,13 +10,20 @@
 // be moved to the current desktop first (_NET_WM_DESKTOP), with the window it
 // belongs to, and IsOnCurrentDesktop says where it is.
 //
+// A window hidden while it lies on another virtual desktop is gone from there:
+// the manager has unmapped it already, so unmapping it told the manager
+// nothing, and the window came back, unpainted, with its desktop
+// (UltraDesktop's widget board, put away by opening the Sticker board on
+// another desktop). Hide withdraws it, which the manager is told of.
+//
 // The test plays the manager's part on a display without one, as Xvfb is in
 // CI: it sets _NET_CURRENT_DESKTOP on the root and _NET_WM_DESKTOP on the
 // windows, and a second connection reads the requests a manager would get
 // (the client messages sent to the root). With a window manager on the
 // display those properties are the manager's, so the test does not run there.
+// Version: 1.1.0 - a window hidden on another desktop is withdrawn
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -51,7 +58,7 @@ constexpr long kEveryDesktop = 0xFFFFFFFFL;
 
 // One request a window manager would have received.
 struct Request {
-    std::string what;   // "_NET_WM_DESKTOP" or "_NET_ACTIVE_WINDOW"
+    std::string what;   // "_NET_WM_DESKTOP", "_NET_ACTIVE_WINDOW" or "withdrawn"
     Window window = 0;
     long first = 0;     // the desktop asked for / the source indication
     long second = 0;    // the source indication / the timestamp
@@ -100,6 +107,12 @@ public:
         XSync(display, False);
     }
 
+    // What a manager does to the windows of a desktop that is left.
+    void Unmap(Window window) {
+        XUnmapWindow(display, window);
+        XSync(display, False);
+    }
+
     // What the application asked for since the last call, in order. `app`
     // is the application's connection: its requests reach the server first.
     std::vector<Request> Take(Display* app) {
@@ -109,8 +122,16 @@ public:
         while (XPending(display) > 0) {
             XEvent event;
             XNextEvent(display, &event);
-            if (event.type != ClientMessage) continue;
             Request request;
+            // Sent by the client, and not by the server for the unmapping:
+            // the ICCCM's way to say a window is withdrawn (section 4.1.4).
+            if (event.type == UnmapNotify && event.xunmap.send_event) {
+                request.what = "withdrawn";
+                request.window = event.xunmap.window;
+                requests.push_back(request);
+                continue;
+            }
+            if (event.type != ClientMessage) continue;
             if (event.xclient.message_type == wmDesktop) request.what = "_NET_WM_DESKTOP";
             else if (event.xclient.message_type == activeWindow) request.what = "_NET_ACTIVE_WINDOW";
             else continue;
@@ -278,6 +299,25 @@ int main() {
 
             dialog->Close();
         }
+    }
+
+    std::cerr << "\n--- A window hidden ---" << std::endl;
+    {
+        manager.SetWindowDesktop(mainX, 1);
+        manager.Take(display);
+        mainWindow->Hide();
+        std::vector<Request> requests = manager.Take(display);
+        TEST("Hidden where the person is, it is withdrawn",
+             requests.size() == 1 && Is(requests[0], "withdrawn", mainX));
+
+        mainWindow->Show();
+        manager.SetWindowDesktop(mainX, 0);
+        manager.Unmap(mainX);
+        manager.Take(display);
+        mainWindow->Hide();
+        requests = manager.Take(display);
+        TEST("Hidden on another desktop, unmapped already, it is withdrawn too",
+             requests.size() == 1 && Is(requests[0], "withdrawn", mainX));
     }
 
     mainWindow->Close();

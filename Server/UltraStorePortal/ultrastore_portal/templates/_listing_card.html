@@ -1,0 +1,9 @@
+{% load portal_pictures %}{# A listing's own card inside an advertisement; with `href` it is a link. #}
+<{% if href %}a href="{{ href }}" rel="nofollow sponsored"{% else %}div{% endif %} class="card app-card">
+    {% if app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 %}{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
+    <span class="min-w-0">
+      <span class="name d-block">{{ app.name }}</span>
+      <span class="line">{{ app.summary }}</span>
+      <span class="d-flex flex-wrap gap-2 align-items-center small text-secondary"><span>{{ app.publisher.name }}</span><span class="price">{{ app.price_label }}</span></span>
+    </span>
+</{% if href %}a{% else %}div{% endif %}>

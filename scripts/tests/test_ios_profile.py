@@ -39,9 +39,13 @@ CERT_B = b"certificate-b"
 
 def make_profile(folder, file_name, pattern, *, devices=None, debuggable=False,
                  all_devices=False, expires_in_days=200, certificates=(CERT_A,),
-                 extra_entitlements=None, name=None):
+                 extra_entitlements=None, name=None, platforms=None):
+    # A macOS profile (Platform OSX) names the app in
+    # com.apple.application-identifier, as Apple writes it.
+    macos = platforms is not None and "OSX" in platforms
     entitlements = {
-        "application-identifier": f"{TEAM}.{pattern}",
+        ("com.apple.application-identifier" if macos else "application-identifier"):
+            f"{TEAM}.{pattern}",
         "com.apple.developer.team-identifier": TEAM,
         "get-task-allow": debuggable,
         "keychain-access-groups": [f"{TEAM}.*"],
@@ -60,6 +64,8 @@ def make_profile(folder, file_name, pattern, *, devices=None, debuggable=False,
     }
     if devices is not None:
         plist["ProvisionedDevices"] = list(devices)
+    if platforms is not None:
+        plist["Platform"] = list(platforms)
     if all_devices:
         plist["ProvisionsAllDevices"] = True
     path = Path(folder) / file_name
@@ -176,6 +182,44 @@ class IosProfileTest(unittest.TestCase):
         self.assertEqual(status, 1)
         self.assertIn("the profile is for 'com.example.Demo'", err)
         self.assertFalse(Path(out_path).exists())
+
+    def test_a_macos_profile_is_read_and_kept_apart_from_the_ios_ones(self):
+        # The Mac App Store profile of package-macos.sh --mas-app: the app in
+        # com.apple.application-identifier, Platform OSX, no devices.
+        mac = make_profile(self.folder, "mac.provisionprofile", "eu.example.chatcube",
+                           platforms=["OSX"])
+        ios = make_profile(self.folder, "ios.mobileprovision", "eu.example.*", platforms=["iOS"])
+        profile = ios_profile.Profile(mac)
+        self.assertEqual((profile.kind, profile.prefix, profile.pattern, profile.team),
+                         ("appstore", TEAM, "eu.example.chatcube", TEAM))
+        self.assertEqual(run("field", mac, "platforms")[1].strip(), "OSX")
+        self.assertEqual(run("field", ios, "platforms")[1].strip(), "iOS")
+        # The exact macOS profile would beat the iOS wildcard; --platform
+        # keeps each to its own.
+        self.assertEqual(run("pick", "--bundle-id", "eu.example.chatcube", "--kind", "appstore",
+                             "--platform", "macos", self.folder)[1].strip(), mac)
+        self.assertEqual(run("pick", "--bundle-id", "eu.example.chatcube", "--kind", "appstore",
+                             "--platform", "ios", self.folder)[1].strip(), ios)
+        status, out, err = run("pick", "--bundle-id", "eu.example.other", "--platform", "macos",
+                               self.folder)
+        self.assertEqual((status, out), (1, ""))
+        self.assertIn("no macos profile", err)
+        status, out, _ = run("kinds", "--bundle-id", "eu.example.chatcube", "--platform", "macos",
+                             self.folder)
+        self.assertEqual(out.splitlines(), [f"appstore\t{mac}"])
+        # A profile that names no platform is an iOS one, as the older ones are.
+        bare = make_profile(self.folder, "bare.mobileprovision", "org.example.App")
+        self.assertTrue(ios_profile.Profile(bare).for_platform("ios"))
+        self.assertFalse(ios_profile.Profile(bare).for_platform("macos"))
+
+    def test_a_macos_profiles_entitlements_name_the_app(self):
+        mac = make_profile(self.folder, "mac.provisionprofile", "eu.example.*", platforms=["OSX"])
+        out_path = str(Path(self.folder) / "entitlements.plist")
+        status, _, _ = run("entitlements", "--bundle-id", "eu.example.chatcube", mac, out_path)
+        self.assertEqual(status, 0)
+        with open(out_path, "rb") as handle:
+            result = plistlib.load(handle)
+        self.assertEqual(result["com.apple.application-identifier"], f"{TEAM}.eu.example.chatcube")
 
     def test_a_file_that_is_no_profile_is_skipped_not_fatal(self):
         (Path(self.folder) / "notes.mobileprovision").write_bytes(b"not a profile at all")

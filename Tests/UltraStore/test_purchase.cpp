@@ -94,14 +94,13 @@ TEST(checkout_poll_licence_and_download_through_the_service) {
     REQUIRE(StartCheckout("https://pay.example/", "org.ultraos.ultravideo", "", s.Call(), "AT"));
     REQUIRE(s.calls.back().find(R"("country":"AT")") != std::string::npos);
     REQUIRE(s.calls.back().find("code") == std::string::npos);
-    // Which country: the settings', else the account's, else the system's - and nothing that is not one.
-    REQUIRE_EQ(BuyerCountry("fr", "DE", "AT"), std::string("FR"));
-    REQUIRE_EQ(BuyerCountry("", "de", "AT"), std::string("DE"));
-    REQUIRE_EQ(BuyerCountry("", "", "AT"), std::string("AT"));
-    REQUIRE_EQ(BuyerCountry(" at ", "", ""), std::string("AT"));
-    REQUIRE_EQ(BuyerCountry("Germany", "D3", "AT"), std::string("AT"));   // neither is a country: the next one
-    REQUIRE(BuyerCountry("", "", "").empty());
-    REQUIRE(BuyerCountry("DEU", "1", "-").empty());
+    // Which country: the settings', else the system's - and nothing that is not one.
+    REQUIRE_EQ(BuyerCountry("fr", "AT"), std::string("FR"));
+    REQUIRE_EQ(BuyerCountry("", "at"), std::string("AT"));
+    REQUIRE_EQ(BuyerCountry(" at ", ""), std::string("AT"));
+    REQUIRE_EQ(BuyerCountry("Germany", "AT"), std::string("AT"));   // not a country: the next one
+    REQUIRE(BuyerCountry("", "").empty());
+    REQUIRE(BuyerCountry("DEU", "1").empty());
 
     // Open, then paid.
     s.answers["GET https://pay.example/v1/orders/ord1?secret=sec1"] = R"({"order_id":"ord1","app":"org.ultraos.ultravideo","status":"open","amount":"23.92","currency":"EUR"})";
@@ -394,4 +393,25 @@ TEST(an_affiliates_link_is_reported_and_its_token_goes_with_the_checkout) {
     REQUIRE(s.calls.back().find(R"("via":"tok-shop")") != std::string::npos);
     REQUIRE(StartCheckout("https://pay.example/", "org.ultraos.ultravideo", "", s.Call()));
     REQUIRE(s.calls.back().find("ref") == std::string::npos);                            // none followed: none sent
+}
+
+TEST(the_account_token_goes_to_the_accounts_own_payment_service_only) {
+    // The portal on two hosts, and with the account under its root.
+    REQUIRE(PaymentServiceIsTheAccounts("https://store.ultraos.eu", "https://account.ultraos.eu"));
+    REQUIRE(PaymentServiceIsTheAccounts("https://Store.UltraOS.eu/", "https://account.ultraos.eu/"));
+    REQUIRE(PaymentServiceIsTheAccounts("https://store.example.org/v1", "https://store.example.org"));
+    REQUIRE(PaymentServiceIsTheAccounts("http://localhost:8000", "http://localhost:8000"));
+    REQUIRE(PaymentServiceIsTheAccounts("http://127.0.0.1:8000", "http://127.0.0.1:8000"));
+    // Another operator's payment service gets no token of this account's.
+    REQUIRE(!PaymentServiceIsTheAccounts("https://store.example.org", "https://account.ultraos.eu"));
+    REQUIRE(!PaymentServiceIsTheAccounts("https://pay.ultraos.eu", "https://account.ultraos.eu"));
+    REQUIRE(!PaymentServiceIsTheAccounts("https://store.ultraos.eu.example.org", "https://account.ultraos.eu"));
+    REQUIRE(!PaymentServiceIsTheAccounts("https://account.ultraos.eu@store.example.org", "https://account.ultraos.eu"));
+    REQUIRE(!PaymentServiceIsTheAccounts("https://store.eu", "https://account.eu"));          // no domain of one label
+    // Never in the clear to another machine, nor to another port of one.
+    REQUIRE(!PaymentServiceIsTheAccounts("http://store.ultraos.eu", "https://account.ultraos.eu"));
+    REQUIRE(!PaymentServiceIsTheAccounts("http://store.example.org", "http://store.example.org"));
+    REQUIRE(!PaymentServiceIsTheAccounts("https://store.example.org:8443", "https://store.example.org"));
+    REQUIRE(!PaymentServiceIsTheAccounts("", "https://account.ultraos.eu"));
+    REQUIRE(!PaymentServiceIsTheAccounts("https://store.ultraos.eu", ""));
 }

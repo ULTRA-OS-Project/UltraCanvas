@@ -29,7 +29,15 @@ account without an SMTP server sends through JMAP.
 > brings up the UltraNet plug-in registry: the SMTP/IMAP DSOs are looked for in
 > `Plugins/UltraNet` next to the executable (or up to two levels above it, then
 > the working directory); `ULTRAMAIL_PLUGIN_DIR` overrides. A new account fetches
-> its inbox as soon as its password is in the vault; a **background-sync
+> its inbox as soon as its password is in the vault, and can be used while its
+> mail comes in: the folders first, then the list of messages and the text of
+> the newest 100, and the **older messages in the background** beside the
+> checks for new mail (`SyncEngine::DownloadHistory`). Once its inbox is coming
+> in, UltraMail asks whether the **other folders** are to be downloaded in the
+> background too (*Only the inbox* / *Download all folders*); it can be changed
+> in Account Settings, and the folders then follow the inbox one at a time
+> (`FoldersToDownload`: Sent, Drafts, the account's own, Trash, Junk, All Mail).
+> A folder that is not downloaded is fetched when it is opened. A **background-sync
 > scheduler** (per-account intervals) then drives the SyncService on a UI timer
 > once the IMAP plug-in is present, and the address book **auto-collects** the
 > people you correspond with. When mail cannot be fetched — no IMAP plug-in, no
@@ -102,16 +110,30 @@ Apps/UltraMail/
                                   .eml body cache, two-sided flag changes;
                                   RefreshFolder also reconciles with the
                                   server's list and fetches what an earlier
-                                  sync missed (by UID, blank rows, bodies);
+                                  sync missed (by UID, blank rows, bodies),
+                                  the bodies of the newest 100 only;
+                                  DownloadHistory brings the other bodies,
+                                  newest first, beside the checks;
                                   CreateFolder / DeleteFolder (IMAP CREATE /
                                   DELETE, then the folder list again)
+    UltraMailPrefetch.{h,cpp}     messages made ready before they are opened:
+                                  PrefetchRows (5 below the one being read, 2
+                                  above), MessagePreparer (reads, decrypts and
+                                  parses them on a thread), PreparedMessages
+                                  (the last 16, at most 48 MB), PrefetchQueue
+                                  (downloads those not here, one at a time)
+    UltraMailWorkers.{h,cpp}      StartWorker: a thread for what must not hold
+                                  the window, counted; WaitForWorkers lets them
+                                  end before the program lets go of the stores
     UltraMailMessageSort.{h,cpp}  the message list's order (sender, kind of
                                   sender, subject without Re:/Fwd:, date)
     UltraMailFolderNames.{h,cpp}  how a folder name reads: its levels by the
                                   server's separator ("INBOX.Drafts" -> Drafts),
                                   decoded from modified UTF-7; NewFolderName
                                   (a typed name placed and encoded, or why
-                                  not) and CanDeleteFolder
+                                  not), CanDeleteFolder, and
+                                  FoldersToDownload (which folders the
+                                  background download takes, in which order)
     UltraMailDiscovery.{h,cpp}    account auto-discovery: provider presets +
                                   Mozilla-autoconfig XML (over UltraNet HTTP);
                                   ForAccount (stored settings, else presets)
@@ -141,6 +163,9 @@ Apps/UltraMail/
                                   table, the sign-in service, app registration
                                   (env / oauth.ini), sign-in +
                                   token refresh, credentials for IMAP/SMTP
+    UltraMailDraftStore.{h,cpp}   the messages kept instead of sent (drafts.db,
+                                  encrypted): Save / Load / List / Remove, and
+                                  how one stands in the message list
     UltraMailComposer.{h,cpp}     Draft model + Reply/Forward/New builders
                                   (Re:/Fwd:, quoting, threading headers)
     UltraMailSignature.{h,cpp}    the account signature in a draft: plain text
@@ -177,6 +202,9 @@ Apps/UltraMail/
                                   sentence per result code, naming what was talked
                                   to (the mail server unless the caller says), and
                                   the details line (FriendlyMessage, DetailLine)
+    UltraMailDateText.{h,cpp}     when a message was sent, as the message list and
+                                  the reading pane say it: in the region's date and
+                                  time formats, with the language's month names
     UltraMailOneTimeCode.{h,cpp}  the one-time codes in a message (a sign-in
                                   code), in any language: by their shape, and
                                   the word for "code" beside them or in the
@@ -197,7 +225,8 @@ Apps/UltraMail/
                                   sorted by the header clicked) | "Message"
                                   group box with the preview; the folder
                                   tree's right-click menu (Add folder…,
-                                  Delete folder…)
+                                  Delete folder…) and the Add folder button
+                                  under it; the kept drafts in the Drafts folder
     UltraMailMessagePreview.{h,cpp} message details: headers, Reply, body (HTML via
                                   HTMLReader/CSSLayout, text in a read-only area),
                                   attachment strip; the text selectable and
@@ -217,7 +246,11 @@ Apps/UltraMail/
                                   toolbar with Plain text | Formatted, the body
                                   (text area or RichTextEdit), attachment strip,
                                   Send / Attach file / Attach cloud link
-                                  (UltraCloud picker → share link into the body)
+                                  (UltraCloud picker → share link into the body);
+                                  asks about an unsent message when it closes
+    UltraMailSpellCheck.{h,cpp}   spell checking in the compose window's two
+                                  editors: the marks, the right-click menu, the
+                                  Spelling button and its menu
     UltraMailFormatBar.{h,cpp}    the formatting toolbar for a RichTextEdit, shared
                                   by the compose window and the signature editor
                                   (the compose window's adds Quote + / Quote −)
@@ -292,12 +325,13 @@ each page, *Restore default* in the bottom bar). Changes apply and are saved
 
 An account's servers and sign-in stay in its own *Account Settings*.
 
-**Folders and accounts:** a right-click on a row of the folder tree offers
+**Folders and accounts:** *Add folder* under the folder tree makes a folder at
+the top of the account on screen, and a right-click on a row of the tree offers
 *Add folder…* and *Delete folder…*. On a folder, *Add folder…* makes one
 inside it; on the account row or its inbox, at the top of the account - below
 `INBOX` on a server that keeps every folder there (Courier-style
 `INBOX.Drafts`). The name may hold any letter (it goes to the server in
-IMAP's modified UTF-7) but not the server's separator, `*`, `%` or a control
+IMAP's modified UTF-7, or as typed for a JMAP account) but not the server's separator, `*`, `%` or a control
 character, and not the name of a folder already there. *Delete folder…* asks
 first, then removes the folder and all the mail in it from the server; it is
 greyed, with the reason, for the inbox, a folder with a role (Sent, Drafts,
@@ -343,9 +377,13 @@ new mail shows.
 panel under it: *Sender or recipient address* (every word must occur in the
 sender's name or address or in a recipient's address - `anna`,
 `@example.com`), *Subject contains*, and a *From date* and a *To date* (both
-days included, either may be left open). The conditions apply together, and
-together with the search field and the *Show emails ▸* kind; **Clear** takes them all off. They stay when the
-folder or account changes, as the search does; the funnel stays lit and the
+days included, either may be left open). Capitals make no difference and accents
+may be left out. The conditions apply together, and
+together with the search field and the *Show emails ▸* kind; **Clear** takes them all off (in a
+narrow list it stands under the two dates, which keep the room for a whole
+date). They stay when the folder changes, as the search does. Both belong to the account they were set
+in: another account starts without them, and coming back puts them on again
+and asks whether to keep them (*Keep filter* / *Reset filter*). The funnel stays lit and the
 list's title says "filtered" for as long as one is set, also with the panel
 closed (`MessageCriteria` / `CriteriaMatch` in `UltraMailMessageFilter.h`,
 `MailView::SetCriteria`).
@@ -363,6 +401,15 @@ others as the text arrives, and the title says "searching the message text…"
 until it is all read. The text is kept in memory for that folder only and is
 never written anywhere - the stored bodies stay sealed. An encrypted message
 (S/MIME, OpenPGP) has no readable text to search.
+
+While a message is read, the ones most likely to be opened next - the five
+below it in the list and the two above - are made ready
+(`MailView::PrefetchAround`): downloaded when they are not here yet, and read,
+decrypted and parsed off the UI thread. Stepping quickly through the list
+starts nothing; the message stayed on for a moment does. A message made ready
+is not marked read, here or on the server, no pictures on the web are loaded
+for it (that would tell the sender it was opened), and encrypted mail is not
+opened (that may ask for a passphrase). Files over 8 MB are read when opened.
 
 The list's dates and the reading pane's are in the computer's local time.
 
@@ -394,6 +441,32 @@ It is a global (account-independent) store, so it can be promoted to a shared
 The GUI executable target `UltraMail` (root CMake, `-DBUILD_ULTRAMAIL_APP=ON`)
 links the full UltraCanvas UI library. The engine and its tests build without a
 display; the GUI needs the UI toolkit.
+
+**Spelling:** misspelled words are marked while a message is written, plain or
+formatted; a right-click on one offers the suggestions, *Add to Dictionary* and
+*Ignore*. The *Spelling: English* button in the compose window opens the menu
+UltraTexter has: *Check Spelling*, *Correct Spelling as You Type*, *Replacement
+List...*, *Dictionary* (the installed ones), *Detect Language Automatically* and
+*Recheck Document*. Checking is on until it is switched off there, correcting is
+off until it is switched on: then "teh" becomes "the" at the space after it, and
+a pair of the replacement list ("mfg" → "Mit freundlichen Grüßen") is applied
+the same way; Ctrl+Z brings back what was typed. F7 opens the suggestions of the
+misspelled word at or before the caret. The choices hold for every compose
+window and are kept in `preferences.ini` (`spell_check`, `spell_language`,
+`spell_auto_language`, `spell_auto_correct`); the replacement list is the one of
+all UltraCanvas applications. The text a reply quotes is neither checked nor
+corrected, and the subject line is not checked. On Linux the dictionaries are
+the Hunspell ones the system has (`hunspell-en-us`, `hunspell-de-de`, …).
+
+**Drafts:** closing the compose window with something written in it asks *Save
+this email into the Draft folder?* **Yes** keeps the message, attachments
+included, in `drafts.db` on this computer; **No** discards it; Escape goes back
+to writing. Kept messages are listed in the account's Drafts folder beside the
+server's own - for an account whose server has none, the tree shows a Drafts
+folder as long as there are any. A double-click, or *Edit*, opens one to go on
+writing; keeping it again replaces it, sending it removes it. They are not
+copied to the server. For a message opened from the outbox with *Edit…*, Yes
+takes it out of the outbox and No leaves it there as it was, to be sent.
 
 **Attaching:** "Attach file…" reads a local file into the draft (the chips
 under the body show what is attached). "Attach cloud link…" goes through the

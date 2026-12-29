@@ -1,9 +1,10 @@
 // UltraAI/src/Routing.cpp
 // Implementation of the default-provider routing policy.
+// Version: 0.5.0 - "colibri" (a colibri server the user runs) for textllm and translator
 // Version: 0.4.0 - "local" first for speechtotext too (whisper-server)
 // Version: 0.3.0 - "local" ranks first among the local providers
 // Version: 0.2.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAIRouting.h"
@@ -32,13 +33,14 @@ bool Contains(const std::vector<std::string>& registered,
 // Known local providers per capability, in preference order. "Local" means
 // the model runs on this machine: an engine the local runtime downloads and
 // supervises (local), in-process (llama-cpp) or behind a server the user
-// runs (qwen against Ollama/vLLM, comfyui). The runtime ranks first — it
-// needs nothing installed or started beforehand; the in-process adapter
-// next, as it needs nothing started.
+// runs (colibri, qwen against Ollama/vLLM, comfyui). The runtime ranks
+// first — it needs nothing installed or started beforehand; the in-process
+// adapter next, as it needs nothing started; then colibri, which knows its
+// own server (setup.json, its Server header), before qwen's guess at a port.
 std::vector<std::string> KnownLocalProviders(const std::string& capability) {
-    if (capability == "textllm")      return {"local", "llama-cpp", "qwen"};
+    if (capability == "textllm")      return {"local", "llama-cpp", "colibri", "qwen"};
     if (capability == "embeddings")   return {"local", "llama-cpp", "qwen"};
-    if (capability == "translator")   return {"local", "llama-cpp", "qwen"};   // text-LLM translator
+    if (capability == "translator")   return {"local", "llama-cpp", "colibri", "qwen"};   // text-LLM translator
     if (capability == "speechtotext") return {"local", "whisper-cpp"};
     if (capability == "texttospeech") return {"piper"};
     if (capability == "imagegen")     return {"comfyui", "stable-diffusion-cpp"};
@@ -81,8 +83,8 @@ bool IsCloudFallbackAllowed() {
 }
 
 bool IsLocalProvider(const std::string& providerId) {
-    static const char* kLocal[] = {"local", "llama-cpp", "qwen", "whisper-cpp", "piper",
-                                   "comfyui", "stable-diffusion-cpp"};
+    static const char* kLocal[] = {"local", "llama-cpp", "colibri", "qwen", "whisper-cpp",
+                                   "piper", "comfyui", "stable-diffusion-cpp"};
     for (const char* id : kLocal) {
         if (providerId == id) return true;
     }

@@ -14,7 +14,7 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
 | Path bar | `UltraCanvasBreadcrumb` via the shared `BuildFolderBreadcrumb` helper |
 | Split view (two displays side by side) | a second `UltraCanvasFilerWidget` in a pane of the same `UltraCanvasSplitPane`, each display under a header row of a folder-tree `UltraCanvasButton` and its own `UltraCanvasBreadcrumb`; the one folder tree docks into whichever pane's button was pressed |
 | Search field | a container holding an `UltraCanvasTextInput` — driving `UltraCanvasFilerWidget::SetNameFilter()` as-you-type — and the in-field **Scan sub folder** `UltraCanvasButton`, which starts the background sub-folder scan whose matches arrive through `ShowFileList()` / `AppendToFileList()` |
-| History view | `UltraCanvasTabbedContainer` (Files / Folders / Apps) hosting one small-thumbnail `UltraCanvasFilerWidget` per tab, fed with `ShowFileList()` from `UltraFilerHistory` |
+| History view | `UltraCanvasTabbedContainer` (Files / Folders / Apps) hosting one small-thumbnail `UltraCanvasFilerWidget` per tab, fed with `ShowFileList()` from `UltraFilerHistory` - what UltraFiler recorded, merged with the system's own recent files (`UltraCanvasFileLoader::ListSystemRecentFiles`, sorted by `UltraFilerSystemRecents.h` on a worker thread) |
 | Favorites view | the same tabbed layout, fed with `ShowFileList()` from `UltraFilerFavorites` (the pinned paths) |
 | Panes | `UltraCanvasSplitPane` with draggable splitters |
 
@@ -43,9 +43,15 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   replaces the folder display, so clicking a tab returns to browsing it.
 - **Navigation:** the row starts with two flat buttons, **Home** (the home
   folder) and **Computer** (the Computer page: the main folders and a card
-  per drive). Then come Back / Forward history (per tab), Up, Refresh, the Split
+  per drive). A right-click on a drive's card opens its menu: Open, Open in
+  new tab, Open prompt, Copy path, Pin, then **Safely remove** for a USB
+  stick, a memory card or an external disk (its volumes unmounted and the
+  drive powered off, so it can be pulled out; the tree's row of such a drive
+  offers it too), Eject RAM disc for a RAM disc, Configure / Remove drive for
+  an FTP server or cloud account, and Refresh drives. Then come Back / Forward history (per tab), Up, Refresh, the Split
   view toggle (see below), clickable breadcrumb path (each segment's dropdown
-  lists sibling folders), folder tree with lazy expansion, and the History
+  lists sibling folders; a right-click offers Open folder, Open in new tab and
+  Copy path, beside the segments for the folder shown), folder tree with lazy expansion, and the History
   toggle (see below).
 - **The desktop's look.** The window is light or dark as the desktop is -
   Windows' and macOS' light or dark mode, the desktop's theme on Linux - or
@@ -101,7 +107,10 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   and like the centered **Scan sub folder** button the folder display shows
   when nothing in the folder matches — scans the current folder and everything
   under it for names containing the text (case-insensitive, up to 20 000
-  matches).
+  matches). What was typed comes before the button: its words are shown only
+  while they and the whole text fit the field, and turn into an icon where
+  they do not - in a narrow window, with a long text, or in a language with
+  longer words.
   The scan runs on a worker thread and its matches appear **while it walks**,
   in batches, so the window stays usable and results can be opened before it
   finishes; the status bar counts matches and scanned folders as they come in.
@@ -127,7 +136,23 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   done in it** — a file opened there, or something created, pasted, dropped in
   or out, renamed, duplicated, deleted, packed or extracted; browsing through
   a folder does not put it in the list. An entry whose file has meanwhile been
-  deleted drops out of the list. Activating a tile leaves the History view
+  deleted drops out of the list. One whose drive is not connected - a USB stick
+  pulled out, a network drive switched off - is only left out, and is back in
+  its place when the drive is.
+  **What other programs used is listed too.** A document saved from a word
+  processor, a download, a picture a messenger wrote were never opened
+  through UltraFiler, so its own record cannot hold them - the system's list
+  of recent files does: the Recent folder that Explorer's *Home > Recent*
+  shows on Windows, the freedesktop recent-files list (`recently-used.xbel`)
+  on Linux, Spotlight's "last used" (Finder's *Recents*) on macOS. The History
+  view reads that list in the background at start-up and again each time it
+  opens or is refreshed, and shows both as one: newest first, a file both
+  know listed once. Files go to **Files**, programs to **Apps**, and the
+  folder each of those files lives in to **Folders** - a file used there is
+  work done there - while a folder the system merely saw opened stays out,
+  as it does when browsed in UltraFiler. Entries whose file is gone are left
+  out, and a drive or share that does not answer is asked once, off the UI
+  thread. Nothing of the system's list is copied into `history.txt`. Activating a tile leaves the History view
   and shows the entry in the folder display — a folder is opened, a file is
   selected inside the folder it lives in (so the preview picks it up when it is
   media); the context menu's **Open path (in new tab)** opens its folder in a
@@ -138,7 +163,11 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   so nothing is lost if UltraFiler is killed rather than closed. Each list keeps
   the number of entries *Settings > Extras > History & Favorites > Limit of
   entries* is set to (10–1000, 300 by default), counted per section, with the
-  oldest dropping off the end; *Settings ▸ Clear History* empties them.
+  oldest dropping off the end; *Settings ▸ Clear History* empties them. The
+  system's list is not UltraFiler's to empty - other programs read it - so
+  clearing notes the moment instead (a `cleared` line in `history.txt`) and
+  the view shows nothing the system saw used before it; what is used
+  afterwards is listed again.
 - **Edit in UltraPaint / Edit in ArtCreator:** the file context menu has
   **Edit in UltraPaint** right after *Open with* when every selected entry is
   a picture, and **Edit in ArtCreator** when every one is a drawing a vector
@@ -160,7 +189,13 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   bookmark on click. The entries are check items whose flag shows whether the
   selection is pinned there right now; Pin is enabled while something is
   still unpinned, Unpin while something is pinned. Entries keep the order
-  they were pinned in and drop out when their path disappears from disk.
+  they were pinned in, and drop out when what they lead to is deleted. An
+  entry whose drive is not connected - a USB stick pulled out, a network
+  drive switched off - stays, greyed out, in the view and in the tree's
+  **Pinned** section, and is back the moment the drive is; until then a
+  double-click says why it does not open, and its context menu has **Copy
+  path** and **Unpin**. The same goes for a file that was deleted while
+  UltraFiler was not running: it cannot be told from one whose drive is away.
   Right-clicking the folder tree opens its context menu: **Copy** /
   **Delete** (with confirmation) / **Paste** act on the folder under the
   cursor — Paste only when a folder is under the cursor and the clipboard
@@ -390,7 +425,9 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
     reply, or a cloud service's HTTP status), the likely cause, the last
     steps and the diagnostics chain; its *Message log* tab lists every step
     of every connection the way an FTP client does
-    (`12:03:04  Response: 227 Entering Passive Mode (...)`). *Copy* takes
+    (`12:03:04  Response: 227 Entering Passive Mode (...)`). Both are in
+    the user's language; what a server or service sent, the commands and
+    libcurl's words stay as they came. *Copy* takes
     the tab on show for a mail to whoever runs the server; passwords never
     appear (`PASS ********`). A folder that could not be listed keeps its
     error on the status line. The log is in memory only (the last 200
@@ -547,6 +584,18 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   would cut it off.
   The viewer provides zoom, rotation, color adjustments, slideshow, and
   per-kind views for documents, spreadsheets, models, audio and video.
+  **Zooming the previewed file** - a PDF or another document shown as pages,
+  a picture, a drawing: the **mouse wheel** over it zooms about the pointer,
+  and so does **Ctrl+wheel**; over a PDF, **Shift+wheel** scrolls the page
+  and turns pages at its edges. A touchpad's two-finger scroll zooms by
+  how far the fingers moved on Windows, macOS, Wayland and the web, and on
+  X11 in steps down to a third the size of a wheel notch's. The zoom reached stands at
+  the right of the bar under the preview, beside Details. From the keyboard, **Ctrl++**
+  and **Ctrl+-** step in and out and **Ctrl+0** goes back to the fit (Cmd on
+  a Mac), wherever the focus is - it stays in the file display after the
+  click that selected the file. Once the preview has been clicked into, the
+  bare **+** / **-** / **0** / **1** (actual size) work as well, and are not
+  taken for the file display's type-ahead.
   A file with real transparency - an alpha channel that is used, or a vector
   document (SVG) - shows a strip of backdrop colours right under the picture:
   greys and colours to click, and the checkered swatch to go back to the
@@ -570,6 +619,16 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   it is not there - or the file is inside an archive or on a remote drive -
   the file opens the way any other file does, and the status bar says why.
   *Settings > Handling > Opening files* switches it off.
+  **A drawing program's own document is not a picture.** A Xara, CorelDRAW,
+  Illustrator or CAD drawing (`.xar`, `.cdr`, `.ai`, `.dwg`, `.dxf`, `.odg`,
+  ...) and a layered image (`.ucd`, `.psd`, `.xcf`, ...) are worked on, in
+  the program they belong to: with *Start the registered program* chosen (the
+  default on Windows) a double-click starts the program this system has
+  registered for the file, as Explorer does, and UltraViewer shows it only
+  when nothing is registered. The vector formats that are pictures - SVG,
+  the Windows metafiles, EPS / PostScript - stay with UltraViewer. With
+  *Show it in the preview* chosen, UltraViewer takes drawings as before
+  (`UltraFilerOpenRules.h`).
 - **Open files:** double-click / Enter either starts the program this system
   has registered for the file, exactly as a double-click in Explorer or the
   Finder does, or shows the file in the preview pane —
@@ -661,7 +720,9 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   order mark, so Excel opens non-ASCII names correctly. The semicolon is
   what a spreadsheet set up for a decimal comma expects (German Excel opens
   the file with a double-click); one set up for `,` asks for the separator
-  in its import dialog.
+  in its import dialog. All of these texts are in the user's language - the
+  column names, *Type*'s words, the counts, the proposed file names - while
+  the dates keep the form shown here in every language.
 - **Extras > Open prompt** (in the file context menu's Extras submenu):
   starts the operating system's command line program
   in the folder of the active tab, detached from UltraFiler (closing the file
@@ -669,9 +730,10 @@ This app versions itself: [`Docs/UltraFiler/CHANGELOG.md`](../../Docs/UltraFiler
   platform default — `%COMSPEC%` (cmd.exe) on Windows, Terminal.app on macOS,
   `$TERMINAL` or the first installed terminal emulator on Linux.
 - **Extras > Open location** (in the file context menu's Extras submenu):
-  opens, in the active tab, the folders a user is sent to and cannot easily
-  find. The list is built per platform (`UltraFilerLocations.h`), in two
-  blocks:
+  opens the folders a user is sent to and cannot easily find. Every entry -
+  a folder of the list, a typed location, a *Recent* one - opens in a new
+  tab, so the active tab stays on its folder. The list is built per platform
+  (`UltraFilerLocations.h`), in two blocks:
   - *UltraCanvas*: **Crash dumps** (`%LOCALAPPDATA%\UltraCanvas\CrashDumps`,
     or `ULTRACANVAS_CRASH_DUMP_DIR`; Windows only, where the crash reporter
     writes minidumps), **Settings**, **UltraFiler settings** and **Cache**.
@@ -724,7 +786,7 @@ the first time the new version runs.
 |---|---|
 | Display > Display mode | Whether UltraFiler is light or dark: **As the system says** (the default) follows the desktop - and UOS-Settings' Look page - and switches with it while UltraFiler runs; **Light mode** and **Dark mode** keep it in that look whatever the desktop says, with the desktop's accent colour, fonts and high contrast still applied. The change shows at once, in the main window and in an open settings window. Stored as `display.mode` (`system` / `light` / `dark`) |
 | Display > Treeview | The folder tree's colours: the row background of the drive entries and the highlight of the selected folder, each picked with `UltraCanvasColorPicker`. And its width: **Auto** (the default) fits the tree to the rows it shows, 10 px wider than the longest, and fits it again as branches open and close and drives come and go - up to 600 px, never squeezing the file display below its minimum, and following the window as it is resized; **Fixed width** keeps it at the pixels set beside it (100–600, 280 to start with). Dragging the divider still resizes the tree for the moment |
-| Display > Tab style | How the window's tab strip draws its tabs: **Modern** (the default since 1.71.0), each tab a capsule floating in a blue-grey strip, the open one white with a blue outline and the others plain text until the pointer is over them; **Simple modern**, flat tabs with a blue line under the open one; or **Classic**, the rounded tabs joined to the page that every release before 1.71.0 drew. The choice dresses every tab strip UltraFiler shows - the window's own, the History and Favorites views' and the Connection log window's - and shows at once on the open window; the tabs behave the same under all three |
+| Display > Tab style | How the window's tab strip draws its tabs, picked from the framework's designs (`UltraCanvasTabDesign`), each shown by an example strip: **Filled capsule**, the open tab a capsule in the accent colour; **Outlined capsule** (the default; "Modern" until 1.107.59), the open one white with an accent outline and the others plain text until the pointer is over them; **Boxes**, every tab outlined and the open one tinted; **Line below** (was "Simple modern"), flat tabs with an accent line under the open one; **Line above**, the same with the line over it; or **Rounded tabs** (was "Classic"), joined to the page. A settings file with one of the three old names keeps its look. The choice dresses every tab strip UltraFiler shows - the window's own, the History and Favorites views' and the Connection log window's - and shows at once on the open window; the tabs behave the same under all of them |
 | Display > New tab | **Display options** — what the **"+"** at the end of the tab strip opens: **Show current folder** (the default), **Show Home folder**, or **Show Computer** (the Computer page, with the Home folder behind it in the tab). Only the "+" follows this; a tab opened on a named folder — the containing folder of a search result, an entry of the History or Favorites view — still opens on that folder |
 | Display > Home folder | What the Home folder shows, in the folder tree and the file display alike: **Show all content**, or **Show only predefined folders** (Desktop, Documents, Downloads, Music, Pictures, Videos, resolved through the platform). Defaults: curated on Windows — a profile there carries a dozen system folders — show all on Linux and macOS |
 | Display > Files | **Show hidden files** — whether the file displays list what the platform calls hidden: a dot name everywhere, the hidden attribute on Windows (`NTUSER.DAT`, the profile junctions), the hidden flag on macOS. Off by default, as every file manager ships. It is what each folder display *starts* with: one display can still be switched on its own (its **Display > Hidden files** context-menu entry, or the Home folder's **Show hidden files** button) without changing the setting. Showing hidden files also shows the Home folder whole, whatever *Display > Home folder* says; the folder tree leaves hidden folders out either way |
@@ -732,10 +794,10 @@ the first time the new version runs.
 | Display > File icons | Whose icons the file display draws for a file that shows no picture of its own: **Host OS icons**, what this desktop draws for the type (the shell's icons on Windows, Finder's on macOS, the installed icon theme's on Linux and BSD), so a folder listing looks like the rest of the desktop — the default since 1.67.0 — or **UltraFiler simple**, the drawn folder shape and the coloured sheet with the extension on it, the same on every platform and what releases before 1.67.0 drew. A system with no desktop to ask (WebAssembly, Android) draws the simple icons either way. Either way a file that shows a thumbnail of its own content keeps showing it, and a program or shortcut keeps the icon it carries inside itself. A type this system has no icon for keeps the simple one, and so does every icon until its lookup lands — the display never waits for the host. With host icons on, a folder is drawn with the system's folder icon, so the pictures inside it no longer peek out of it |
 | Display > PDF Inventory | **PDF-Inventory thumbnails width** — how wide the page thumbnails beside a PDF shown in the preview are: a fixed width in pixels (a slider from 32 to 120 px, 56 px by default) or a share of the preview's own width (5–40 %, 25 % by default), so the inventory grows with the window. Moving either slider selects its mode |
 | Handling > Drag & Drop | **Drop on folder** — whether dragging files onto a folder of the file display moves them (the default) or copies them. Ctrl at the drop always copies, Shift always moves. **Confirmation** — whether the drop asks before it is carried out: **Always**, **Only when files are moved** (the default) or **None**. The question names how many entries are about to be moved or copied and into which folder; files dragged in from another program are copies, so only *Always* asks about those |
-| Handling > Opening files | **Double-click (or Enter) on a file** — **Start the registered program**, the way Explorer and the Finder do (the default on Windows), or **Show it in the preview**, keeping the file inside UltraFiler (the default on Linux and macOS). A file type this system has no program for is previewed either way, so the setting never turns a double-click into nothing happening; a file that cannot be previewed always goes to the system, and the context menu's *Open with* starts a program whichever is set |
+| Handling > Opening files | **Double-click (or Enter) on a file** — **Start the registered program**, the way Explorer and the Finder do (the default on Windows), or **Show it in the preview**, keeping the file inside UltraFiler (the default on Linux and macOS). A file type this system has no program for is previewed either way, so the setting never turns a double-click into nothing happening; a file that cannot be previewed always goes to the system, and the context menu's *Open with* starts a program whichever is set. Above the two, **Open pictures, audio and video in UltraViewer** (on by default) sends those to UltraViewer first; a drawing program's own document - a `.xar`, a `.cdr`, a CAD drawing, a layered image - is not among them when *Start the registered program* is chosen and a program is registered for it: that program starts |
 | Handling > Protected files | **Forget passwords after** — how long UltraFiler may go without a key press, click or mouse movement before the preview forgets the passwords its **Unlock** was given and shows a file it unlocked locked again: a slider from *Never* to 120 minutes, 10 by default. Locking the screen forgets them at once whatever is set; *Never* leaves only that |
 | Extras > Open prompt | The command line application started by **Extras > Open prompt** |
-| Extras > History & Favorites | **Limit of entries** — how many entries each of the History view's three lists keeps: a slider from 10 to 1000, 300 by default. The limit counts *per section*, so Files, Folders and Apps each keep that many and a day of opening documents cannot push the remembered applications out. Lowering it takes effect at once — the oldest entries past the new limit are dropped and `history.txt` rewritten, not left on disk until some later restart. Also clears the recently-used lists, the pinned entries, and the per-folder view settings |
+| Extras > History & Favorites | **Limit of entries** — how many entries each of the History view's three lists keeps: a slider from 10 to 1000, 300 by default. The limit counts *per section*, so Files, Folders and Apps each keep that many and a day of opening documents cannot push the remembered applications out. Lowering it takes effect at once — the oldest entries past the new limit are dropped and `history.txt` rewritten, not left on disk until some later restart. The limit is the view's, so it also bounds what is shown of the system's own recent files. Also clears the recently-used lists (and hides what the system's list held until then - that list itself is left alone), the pinned entries, and the per-folder view settings |
 
 On the *Open prompt* page the folder button next to the path field opens the
 file dialog filtered to applications (`*.exe`, `*.com`, `*.bat`, `*.cmd` on
@@ -749,6 +811,7 @@ program in the field right away to check the path.
 ```bash
 UltraFiler                  # opens the home folder
 UltraFiler /path/to/folder  # opens a specific folder
+UltraFiler Docs Pictures    # opens each folder in a tab
 ```
 
 One UltraFiler runs per user. Starting it again while it is running opens the
@@ -780,4 +843,18 @@ Built by the top-level CMake project when `BUILD_ULTRAFILER_APP` is `ON`
 
 ```bash
 mkdir build && cd build && cmake .. && make UltraFiler
+```
+
+On Linux, `make install` also places `UltraFiler.desktop` in
+`share/applications` and the app icon in the `hicolor` icon theme. That puts
+UltraFiler in the application menu and registers it as a file manager
+(`Categories=...FileManager`, `MimeType=inode/directory`): a desktop without
+another one opens folders in it, and so does *Open folder* in the other
+UltraCanvas applications, with the file you were viewing selected. The
+portable package registers it with `./add-to-menu.sh`. Where another file
+manager is the default, it stays
+so until you change it:
+
+```bash
+xdg-mime default UltraFiler.desktop inode/directory
 ```

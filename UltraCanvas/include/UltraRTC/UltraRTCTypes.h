@@ -1,7 +1,8 @@
 // include/UltraRTC/UltraRTCTypes.h
 // UltraRTC - types of the real-time communication API (WebRTC peers, data channels)
+// Version: 0.2.0 - UltraRtcDevices: the microphone, speaker and camera an application chose for its calls
 // Version: 0.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -130,6 +131,15 @@ struct UltraRtcVideoConfig {
     int height = 480;
     int fps = 24;
     int bitrateKbps = 700;
+};
+
+// The devices an application chose for its calls (UltraRtc_SetPreferredDevices):
+// ids as UltraCanvasAudioDevices::ListInputDevices / ListOutputDevices and
+// UltraCanvasVideoDevices::ListCameras give them. "" = the system's default.
+struct UltraRtcDevices {
+    std::string microphone;
+    std::string speaker;
+    std::string camera;
 };
 
 // ============================================================================

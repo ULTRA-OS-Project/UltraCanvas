@@ -37,17 +37,40 @@ add_test(NAME UltraIMTests COMMAND UltraIMTests)
 # starts the relay from Server/ChatCubeRelay with the python3 it finds and
 # skips when that python has no fastapi / uvicorn / cryptography.
 if(TARGET UltraIMDirectCore)
-    add_executable(DirectProviderTests DirectProviderTests.cpp)
-    target_compile_features(DirectProviderTests PRIVATE cxx_std_20)
-    target_link_libraries(DirectProviderTests PRIVATE UltraIMDirectCore)
-    target_compile_definitions(DirectProviderTests PRIVATE
-        ULTRAIM_RELAY_DIR="${CMAKE_SOURCE_DIR}/Server/ChatCubeRelay"
-        ULTRAIM_NET_PLUGIN_DIR="${CMAKE_BINARY_DIR}/Plugins/UltraNet")
+    # DirectSecurityTests: against a stranger, a member of a group, the relay's
+    # operator and whoever reads the disk. DirectSessionTests: every message's
+    # own key - what stays closed once a device or a key is taken.
+    # DirectDeviceTests: the devices of an ID, in a list only the ID signs.
+    # DirectLargeFileTests: files too large for the relay, by way of a storage.
+    # DirectLinkTests: how a direct link between two devices comes about.
+    foreach(_direct_test DirectProviderTests DirectSecurityTests DirectSessionTests DirectDeviceTests
+                         DirectLargeFileTests DirectLinkTests)
+        add_executable(${_direct_test} ${_direct_test}.cpp)
+        target_compile_features(${_direct_test} PRIVATE cxx_std_20)
+        target_link_libraries(${_direct_test} PRIVATE UltraIMDirectCore)
+        target_compile_definitions(${_direct_test} PRIVATE
+            ULTRAIM_RELAY_DIR="${CMAKE_SOURCE_DIR}/Server/ChatCubeRelay"
+            ULTRAIM_NET_PLUGIN_DIR="${CMAKE_BINARY_DIR}/Plugins/UltraNet")
+        if(NOT _direct_test STREQUAL "DirectDeviceTests")
+            add_test(NAME ${_direct_test} COMMAND ${_direct_test})
+            set_tests_properties(${_direct_test} PROPERTIES TIMEOUT 300)
+        endif()
+    endforeach()
+    # DirectDeviceTests end to end takes longer than a test may (five minutes
+    # on a build machine): it runs in five goes, a test each. The program
+    # says which parts a go holds, and refuses a part that is in none.
+    # "DirectDeviceTests" itself is the first, with the units Windows runs.
+    foreach(_go devices:DirectDeviceTests links:DirectDeviceLinkTests history:DirectDeviceHistoryTests
+                files:DirectDeviceFileTests twin:DirectDeviceTwinTests)
+        string(REPLACE ":" ";" _go "${_go}")
+        list(GET _go 0 _go_name)
+        list(GET _go 1 _go_test)
+        add_test(NAME ${_go_test} COMMAND DirectDeviceTests go:${_go_name})
+        set_tests_properties(${_go_test} PROPERTIES TIMEOUT 300)
+    endforeach()
     if(TARGET UltraNetMdnsPlugin)
         add_dependencies(DirectProviderTests UltraNetMdnsPlugin)
     endif()
-    add_test(NAME DirectProviderTests COMMAND DirectProviderTests)
-    set_tests_properties(DirectProviderTests PROPERTIES TIMEOUT 300)
 endif()
 
 # Matrix: against a real homeserver, Synapse, which matrix_test_server.py
@@ -169,6 +192,20 @@ if(TARGET UltraIMTelegramCore)
     target_link_libraries(TelegramProviderTests PRIVATE UltraIMTelegramCore)
     target_compile_definitions(TelegramProviderTests PRIVATE ULTRAIM_TEST_FAKE_TDJSON="$<TARGET_FILE:FakeTdJson>")
     add_dependencies(TelegramProviderTests FakeTdJson)
+    # Under a static core (BUILD_DEMO_APP=OFF, say) libfaketdjson holds no
+    # copy of the core's JSON it is written with: it resolves those symbols
+    # against the executable that loads it, so the executable exports them -
+    # the ENABLE_EXPORTS every other module host sets. Without it the library
+    # did not load ("undefined symbol: UltraCanvas::JSONValue::Set") and every
+    # check of the suite failed. (macOS needs the undefined symbols allowed
+    # at the library's own link too; a shared core is linked and needs
+    # neither.)
+    if(NOT ULTRACANVAS_BUILD_SHARED)
+        set_target_properties(TelegramProviderTests PROPERTIES ENABLE_EXPORTS ON)
+        if(APPLE)
+            set_target_properties(FakeTdJson PROPERTIES LINK_FLAGS "-undefined dynamic_lookup")
+        endif()
+    endif()
     add_test(NAME TelegramProviderTests COMMAND TelegramProviderTests)
     # (300 as the other providers' suites: it runs on the macOS Intel row too,
     # whose runner is several times slower than the rest.)

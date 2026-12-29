@@ -10,9 +10,10 @@
 // its own has its parent's. Written back, an element says xmlns="..." only
 // where its namespace differs from its parent's - never a prefix.
 //
+// Version: 0.1.2 - Ns::Reactions (XEP-0444)
 // Version: 0.1.1 - Ns::Tls (STARTTLS)
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -50,6 +51,7 @@ inline constexpr const char* Fasten = "urn:xmpp:fasten:0";
 inline constexpr const char* Reply = "urn:xmpp:reply:0";
 inline constexpr const char* Fallback = "urn:xmpp:fallback:0";
 inline constexpr const char* Hints = "urn:xmpp:hints";
+inline constexpr const char* Reactions = "urn:xmpp:reactions:0";
 inline constexpr const char* Mam = "urn:xmpp:mam:2";
 inline constexpr const char* Rsm = "http://jabber.org/protocol/rsm";
 inline constexpr const char* Data = "jabber:x:data";

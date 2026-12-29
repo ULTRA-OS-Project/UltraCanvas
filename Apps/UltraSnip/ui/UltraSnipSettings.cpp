@@ -1,5 +1,6 @@
 // Apps/UltraSnip/ui/UltraSnipSettings.cpp
 // See the header.
+// Version: 0.4.0 - the magnification glass (display.magnifier.*)
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -9,6 +10,7 @@
 
 #include "UltraCanvasAppSettings.h"
 #include "UltraCanvasDesktopShell.h"
+#include "UltraCanvasScreenAreaPicker.h"
 
 #include <algorithm>
 
@@ -54,6 +56,11 @@ void UltraSnipSettings::Load() {
     frameRate = std::clamp(file.GetInt("video.frameRate", frameRate), 5, 60);
     showWindowAfterSnip = file.GetBool("snip.showWindowAfter", showWindowAfterSnip);
     takePrintKey = file.GetBool("snip.printKey", takePrintKey);
+    magnifierEnabled = file.GetBool("display.magnifier.enabled", magnifierEnabled);
+    magnifierFactor = std::clamp(file.GetInt("display.magnifier.factor", magnifierFactor),
+                                 ScreenArea::kMinMagnifierFactor, ScreenArea::kMaxMagnifierFactor);
+    magnifierSize = std::clamp(file.GetInt("display.magnifier.size", magnifierSize), ScreenArea::kMinMagnifierSize,
+                               ScreenArea::kMaxMagnifierSize);
     saveFolder = file.GetString("save.folder", saveFolder);
 }
 
@@ -72,6 +79,9 @@ void UltraSnipSettings::Save() const {
     file.Set("video.frameRate", frameRate);
     file.Set("snip.showWindowAfter", showWindowAfterSnip);
     file.Set("snip.printKey", takePrintKey);
+    file.Set("display.magnifier.enabled", magnifierEnabled);
+    file.Set("display.magnifier.factor", magnifierFactor);
+    file.Set("display.magnifier.size", magnifierSize);
     file.Set("save.folder", saveFolder);
     file.Save();
 }
@@ -95,6 +105,13 @@ void UltraSnipSettings::ResetBehaviour() {
     const UltraSnipSettings defaults;
     showWindowAfterSnip = defaults.showWindowAfterSnip;
     takePrintKey = defaults.takePrintKey;
+}
+
+void UltraSnipSettings::ResetMagnifier() {
+    const UltraSnipSettings defaults;
+    magnifierEnabled = defaults.magnifierEnabled;
+    magnifierFactor = defaults.magnifierFactor;
+    magnifierSize = defaults.magnifierSize;
 }
 
 std::string UltraSnipSettings::NewPicturePath() const {

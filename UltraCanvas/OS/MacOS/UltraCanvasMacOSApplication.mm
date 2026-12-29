@@ -1,5 +1,7 @@
 // OS/MacOS/UltraCanvasMacOSApplication.mm
 // Complete macOS application implementation with Cocoa/Cairo support
+// Version: 2.12.0 - a trackpad's wheel event carries the travel it measured (UCEvent::wheelNotches:
+//                   its points over kTrackpadPointsPerNotch)
 // Version: 2.11.0 - the destructor destroys the windows first, while the native application still stands
 // Version: 2.10.1 - pointerGlobal flipped about the primary screen, as the windows' top-left positions are
 // Version: 2.10.0 - the host appearance observers installed at start and removed at shutdown
@@ -16,7 +18,7 @@
 // Version: 2.3.0 - RunInEventLoop() commits the CoreAnimation transaction each
 //   main-loop iteration, so frames rendered without a Cocoa event reach the
 //   screen (previously they waited for the next mouse move)
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMacOSAccessibility.h"
@@ -51,6 +53,11 @@ namespace UltraCanvas {
 
 // Strong reference to the delegate; NSApplication holds a weak delegate ref.
 static UltraCanvasAppDelegate* g_appDelegate = nil;
+
+// The points of a trackpad's scroll that count as one notch of a wheel
+// (UCEvent::wheelNotches): the figure the browsers take for a wheel tick
+// here, so a two-finger swipe zooms about as far as it does in them.
+static constexpr CGFloat kTrackpadPointsPerNotch = 40.0;
 
 // ===== STATIC INSTANCE =====
     UltraCanvasMacOSApplication* UltraCanvasMacOSApplication::instance = nullptr;
@@ -516,6 +523,10 @@ static UltraCanvasAppDelegate* g_appDelegate = nil;
                 // lands in the down branch (in the 3D charts, a zoom out).
                 const CGFloat dy = [nsEvent scrollingDeltaY];
                 int notches;
+                // The travel a trackpad measured, in notches (wheelNotches);
+                // 0 for a classic wheel, whose accelerated lines are no
+                // measure of it.
+                float travel = 0.0f;
                 if ([nsEvent hasPreciseScrollingDeltas]) {
                     // Trackpad / Magic Mouse: points, tens of them per gesture
                     // spread over many events. Keep that scale as it was, and
@@ -524,6 +535,7 @@ static UltraCanvasAppDelegate* g_appDelegate = nil;
                     // gesture and momentum phase changes.
                     notches = static_cast<int>(dy);
                     if (notches == 0) break;   // NoneEvent: nothing is pushed
+                    travel = static_cast<float>(dy / kTrackpadPointsPerNotch);
                 } else {
                     // Classic mouse wheel: lines. macOS applies scroll
                     // acceleration here, so a single slow notch arrives as a
@@ -542,6 +554,7 @@ static UltraCanvasAppDelegate* g_appDelegate = nil;
                 }
                 event.type = UCEventType::MouseWheel;
                 event.wheelDelta = notches;
+                event.wheelNotches = travel;
                 setMouseFields(nsEvent);
                 break;
             }

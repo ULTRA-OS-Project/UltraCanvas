@@ -21,6 +21,9 @@
 // a UI timer reads those devices back four times a second and updates their
 // tiles in place, so a slider being dragged is never rebuilt under the
 // pointer and a burst of changes costs one refresh.
+// Version: 0.4.1 - FitToScreen: the window no larger than its screen
+// Version: 0.4.0 - type sizes from the theme (Type), its words through Tr; a note to the log carries
+//                  whether it is an alert, not a prefix to recognise
 // Version: 0.2.0 - Rooms, a page per device, Scenes, Settings, first run
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -39,6 +42,7 @@
 #include "UltraCanvasSwitch.h"
 #include "UltraCanvasWindow.h"
 
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -46,6 +50,7 @@
 #include <mutex>
 #include <set>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace UltraCanvas {
@@ -117,6 +122,8 @@ private:
     };
 
     // ===== CONSTRUCTION =====
+    // The window no larger than the screen it opened on; `config` gets the size it took.
+    void FitToScreen(UltraCanvas::WindowConfig& config);
     void LayoutForSize(float width, float height);
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildSidebar();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildDemoPanel();
@@ -142,6 +149,8 @@ private:
     void UpdateSummary();
     void UpdateDevicesTable();
     void UpdateEnergy();
+    void MeasureRadioLinks();                        // asks the routers again, off the UI thread
+    void UpdateNetworkFoot();                        // subtitle and the Measure button, as the reading stands
     void NoteEvent(const DeviceView& view, bool initial);
     void Log(const std::string& device, const std::string& room, const std::string& text, bool alert);
 
@@ -153,6 +162,12 @@ private:
     // ===== ACTIONS =====
     void ToggleDevice(const std::string& id, bool on);
     void ActivateScene(const std::string& sceneId, const std::string& name);
+    // Add device: a radio search, or a Matter device from its setup code.
+    void SearchWithRadios();
+    void CommissionMatter(const std::string& code);
+    // A device joining asks for something only the person has: a Z-Wave S2
+    // lock's PIN.
+    void AskPairingInput(const UltraCanvas::SmartHome::SmartHomePairingInput& request);
     void ShowAbout();
 
     // ===== SHELL =====
@@ -211,11 +226,14 @@ private:
 
     // ===== NETWORK =====
     // The module's own map of the radios (SmartHomeNetworkTopology): a card
-    // per device, linked to a router of its radio. Reloaded when the page is
-    // shown, and while shown when devices come or go.
+    // per device, under the router the routers' own tables say it hangs off,
+    // with how well they hear each other - or, for a radio without such
+    // tables, linked to a router of its radio as a guess. Reloaded when the
+    // page is shown, and while shown when devices come or go.
     std::shared_ptr<UltraCanvas::SmartHome::SmartHomeNetworkTopology> topology_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> networkHint_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> networkOpen_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton> networkMeasure_;
     std::shared_ptr<UltraCanvas::UltraCanvasListView> activityList_;
     std::deque<ActivityEntry> activity_;          // newest first
 
@@ -234,8 +252,19 @@ private:
     std::set<std::string> pendingIds_;   // guarded by pendingMutex_
     bool pendingAll_ = true;             // guarded: the device set changed
     bool pendingHome_ = false;           // guarded: the rooms changed
-    std::vector<std::string> pendingNotes_;   // guarded: pairing and errors, for the log
+    std::vector<std::pair<std::string, bool>> pendingNotes_;   // guarded: pairing and errors (alert), for the log
     std::vector<UltraCanvas::SmartHome::SmartHomeEvent> pendingEvents_;   // guarded: the engine's log
+    std::vector<UltraCanvas::SmartHome::SmartHomePairingInput> pendingInputs_;   // guarded: a backend waits for an answer
+
+    // ===== ADDING A MATTER DEVICE (its own thread: it takes seconds) =====
+    std::thread commissionThread_;
+    std::atomic<bool> commissioning_{false};
+
+    // ===== READING THE MESH (its own thread: each router is asked in turn) =====
+    std::thread radioLinksThread_;
+    std::atomic<bool> measuringLinks_{false};
+    std::atomic<bool> linksMeasured_{false};   // set by the thread when done, taken by OnTimer
+    int64_t linksReadAt_ = 0;                  // steady seconds of the last reading asked for; 0 never
 };
 
 } // namespace SmartHomeCenter

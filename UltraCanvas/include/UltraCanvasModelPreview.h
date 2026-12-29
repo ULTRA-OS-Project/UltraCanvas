@@ -20,8 +20,15 @@
 // plugin side of the line - see `Plugins/Models/UltraCanvasModelMesh3D.h`,
 // which is where the lossy flattening is defined and documented.
 //
+// The same seam saves a model in another format (ConvertModelFile): there the
+// provider goes from file to file, so a scene keeps the materials, names and
+// hierarchy both formats can hold; without it, or for STL, the flat mesh is
+// what is written.
+//
+// Version: 1.1.0 - ConvertModelFile, WritableModelExtensions; ModelPreviewProvider::SaveExtensions
+//                  and Convert
 // Version: 1.0.0
-// Last Modified: 2026-09-11
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -52,6 +59,14 @@ struct ModelPreviewProvider {
     // rather than an error.
     std::function<bool(const std::string& path, Mesh3D& out)> Load;
 
+    // Optional, both or neither. Every extension the provider writes
+    // (lowercase, no dot), and one file read and written as the type
+    // `target` ends in - `source` may be an .stl too. False, with a reason
+    // in `error`, when it cannot be read or written.
+    std::function<std::vector<std::string>()> SaveExtensions;
+    std::function<bool(const std::string& source, const std::string& target, std::string& error)> Convert;
+
+    bool CanConvert() const { return SaveExtensions && Convert; }
     bool Valid() const { return Extensions && Load; }
 };
 
@@ -80,6 +95,16 @@ std::vector<std::string> PreviewableModelExtensions();
 // extension and through core's STL loader otherwise. False when nothing in
 // this build reads it, or when what it read holds no triangles.
 bool LoadModelPreviewMesh(const std::string& path, Mesh3D& out);
+
+// Every extension ConvertModelFile writes: STL, and what the provider adds.
+// Sorted, lowercase, without a dot.
+std::vector<std::string> WritableModelExtensions();
+
+// Reads the model at `source` and writes it to `target` as the format its
+// name ends in: through the provider, or, for an .stl, as the flat mesh every
+// previewable model has. False, with a reason in `error`, when this build does
+// not write that format, or the model cannot be read or written.
+bool ConvertModelFile(const std::string& source, const std::string& target, std::string& error);
 
 } // namespace UltraCanvas
 

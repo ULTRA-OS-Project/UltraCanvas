@@ -3,11 +3,18 @@
 // sysfs - no daemon, no helper process, no extra library - so the probe works on
 // a minimal system and inside a container, and degrades to a warning wherever
 // the kernel keeps a value behind root (SMBIOS tables, SMART, ATA IDENTIFY).
+// Version: 0.7.0 - the memory installed, its slots and modules without root, from the device manager's
+//                  database (ReadUdevMemory); the notes on what is missing say which value it is
+//                  (HardwareWarning)
+// Version: 0.6.0 - QueryProcessMemory: the anonymous memory of each process
+// Version: 0.5.0 - the product family (DMI)
+// Version: 0.4.0 - ReadNetworkTraffic: the adapters' totals, hardware being what has a device
+// Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, from /proc/meminfo
 // Version: 0.2.0 - ReadCPUTimes: the busy and all time of /proc/stat's "cpu" line
 // Version: 0.1.1 - pci.ids / usb.ids ids parsed from a named string: the end
 //                  pointer strtoul returned read a destroyed temporary
 // Version: 0.1.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -336,7 +343,7 @@ bool IsAvailable() { return PathExists("/sys/devices/system/cpu") || PathExists(
 
 // ===== SYSTEM =====
 
-void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings) {
+void QuerySystem(SystemInfo& out, std::vector<HardwareWarning>& warnings) {
     char hostName[256] = {0};
     if (::gethostname(hostName, sizeof(hostName) - 1) == 0) out.hostName = hostName;
 
@@ -363,6 +370,7 @@ void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings) {
     const std::string dmi = "/sys/class/dmi/id";
     out.manufacturer = ReadTextFile(dmi + "/sys_vendor");
     out.productName  = ReadTextFile(dmi + "/product_name");
+    out.productFamily = ReadTextFile(dmi + "/product_family");
     out.boardVendor  = ReadTextFile(dmi + "/board_vendor");
     out.boardName    = ReadTextFile(dmi + "/board_name");
     out.biosVendor   = ReadTextFile(dmi + "/bios_vendor");
@@ -392,8 +400,9 @@ void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings) {
     if (!uptime.empty()) out.uptimeSeconds = static_cast<uint64_t>(std::strtod(uptime.c_str(), nullptr));
 
     if (out.manufacturer.empty() && out.productName.empty())
-        warnings.push_back("System identity (vendor, model, firmware) is unavailable: this kernel "
-                           "exposes no DMI tables under /sys/class/dmi/id.");
+        warnings.push_back({HardwareNote::ComputerIdentity,
+            "System identity (vendor, model, firmware) is unavailable: this kernel exposes no DMI tables "
+            "under /sys/class/dmi/id."});
 }
 
 // ===== CPU =====
@@ -607,7 +616,7 @@ double ReadLoadPercent(int logicalCores) {
 
 } // namespace
 
-void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warnings) {
+void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<HardwareWarning>& warnings) {
     const CpuInfoFields fields = ReadProcCpuInfo();
     const auto& first = fields.firstBlock;
     auto field = [&first](const char* key) -> std::string {
@@ -681,22 +690,24 @@ void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warni
     if (includeSensors) {
         double celsius = 0.0;
         if (ReadCPUTemperature(celsius)) out.temperatureC = celsius;
-        else warnings.push_back("CPU temperature is unavailable: no coretemp/k10temp hwmon node and "
-                                "no CPU thermal zone is exported by this kernel.");
+        else warnings.push_back({HardwareNote::ProcessorTemperature,
+            "CPU temperature is unavailable: no coretemp/k10temp hwmon node and no CPU thermal zone is "
+            "exported by this kernel."});
         const double load = ReadLoadPercent(out.logicalCores);
         if (load > 0.0) out.loadPercent = load;
     }
     if (out.caches.empty())
-        warnings.push_back("CPU cache sizes are unavailable: this kernel exports no "
-                           "/sys/devices/system/cpu/cpu0/cache entries (common under virtualisation).");
+        warnings.push_back({HardwareNote::ProcessorCaches,
+            "CPU cache sizes are unavailable: this kernel exports no /sys/devices/system/cpu/cpu0/cache "
+            "entries (common under virtualisation)."});
 }
 
 // ===== MEMORY =====
 namespace {
 
 // One SMBIOS "Memory Device" (type 17) record, as the kernel hands it out under
-// /sys/firmware/dmi/entries. Root-only on every distribution, which is why the
-// totals above never depend on it.
+// /sys/firmware/dmi/entries. Root-only on every distribution: for everybody
+// else ReadUdevMemory has what the device manager kept of the same records.
 struct SmbiosRecord {
     std::vector<uint8_t> data;
     std::vector<std::string> strings;
@@ -782,19 +793,15 @@ std::string SmbiosFormFactor(uint8_t code) {
     }
 }
 
-void ReadMemoryModules(MemoryInfo& out, std::vector<std::string>& warnings) {
+// From the firmware's records themselves. False when none could be read;
+// `present` says whether there are any.
+bool ReadFirmwareMemory(MemoryInfo& out, bool& present) {
     const std::string root = "/sys/firmware/dmi/entries";
     const std::vector<std::string> entries = ListDirectory(root);
-    if (entries.empty()) {
-        warnings.push_back("Per-module memory detail (type, speed, part number) is unavailable: "
-                           "the SMBIOS tables under /sys/firmware/dmi/entries are not exported.");
-        return;
-    }
-    bool sawType17 = false;
+    present = !entries.empty();
     bool readAny = false;
     for (const auto& entry : entries) {
         if (!StartsWith(entry, "17-")) continue;
-        sawType17 = true;
         SmbiosRecord record;
         if (!ReadSmbiosRecord(root + "/" + entry + "/raw", record)) continue;
         readAny = true;
@@ -837,37 +844,194 @@ void ReadMemoryModules(MemoryInfo& out, std::vector<std::string>& warnings) {
         if (module.speedMTs == 0) module.speedMTs = module.ratedSpeedMTs;
         out.modules.push_back(std::move(module));
     }
-    if (sawType17 && !readAny)
-        warnings.push_back("Per-module memory detail (type, speed, part number) needs read access "
-                           "to /sys/firmware/dmi/entries, which is restricted to root.");
+    return readAny;
+}
+
+// udev's database entry of the machine's DMI device. The device manager reads
+// the firmware's table as root when the system starts (systemd 248 and later,
+// its dmi_memory_id) and keeps the memory in it where everybody can read it.
+const char* kUdevMemoryEntry = "/run/udev/data/+dmi:id";
+
+void ReadMemoryModules(MemoryInfo& out, std::vector<HardwareWarning>& warnings) {
+    bool present = false;
+    if (ReadFirmwareMemory(out, present)) return;
+    std::ifstream stream(kUdevMemoryEntry, std::ios::binary);
+    if (stream) {
+        const std::string entry((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+        if (ReadUdevMemory(entry, out)) return;
+    }
+    if (present)
+        warnings.push_back({HardwareNote::InstalledMemory,
+            "The amount of memory installed and its modules (type, speed, part number) need read access "
+            "to /sys/firmware/dmi/entries, which is restricted to root, or a device manager that keeps "
+            "them in /run/udev/data/+dmi:id (systemd 248 or later)."});
+    else
+        warnings.push_back({HardwareNote::MemoryModules,
+            "Per-module memory detail (type, speed, part number) is unavailable: the SMBIOS tables under "
+            "/sys/firmware/dmi/entries are not exported."});
+}
+
+// The totals and what the memory is used for, from one reading of
+// /proc/meminfo. False, with `out` untouched, where it cannot be read.
+bool ReadMemoryCounters(MemoryInfo& out) {
+    // The figures as written: kilobytes, but for the HugePages_* page counts.
+    std::unordered_map<std::string, uint64_t> figures;
+    for (const auto& line : ReadLines("/proc/meminfo")) {
+        const size_t colon = line.find(':');
+        if (colon == std::string::npos) continue;
+        figures[line.substr(0, colon)] =
+            std::strtoull(Trim(line.substr(colon + 1)).c_str(), nullptr, 10);
+    }
+    auto bytes = [&figures](const char* key) {
+        const auto found = figures.find(key);
+        return found != figures.end() ? found->second * 1024ull : 0ull;
+    };
+    if (bytes("MemTotal") == 0) return false;
+    out.totalBytes = bytes("MemTotal");
+    out.availableBytes = bytes("MemAvailable");
+    out.swapTotalBytes = bytes("SwapTotal");
+    out.swapFreeBytes = bytes("SwapFree");
+    out.usedBytes = out.totalBytes >= out.availableBytes ? out.totalBytes - out.availableBytes : 0;
+
+    out.usage.reset();
+    if (figures.count("MemFree") && figures.count("AnonPages")) {
+        // "Cached" counts shared memory and tmpfs too, which cannot be given
+        // back: that is the applications', as `free` has it. SReclaimable is
+        // the kernel's cache of names and inodes, given back like the files.
+        const uint64_t shared = bytes("Shmem");
+        const uint64_t files = bytes("Buffers") + bytes("Cached") + bytes("SReclaimable");
+        // Huge pages set aside for databases and virtual machines are in none
+        // of the other figures; the ones in use are an application's.
+        const uint64_t hugePages = figures["HugePages_Total"] > figures["HugePages_Free"]
+                                       ? figures["HugePages_Total"] - figures["HugePages_Free"] : 0;
+        out.usage = UltraCanvasHardwareInfo::DivideMemory(
+            out.totalBytes, bytes("AnonPages") + shared + hugePages * bytes("Hugepagesize"),
+            files > shared ? files - shared : 0, bytes("MemFree"));
+    }
+    return true;
 }
 
 } // namespace
 
-void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
-    for (const auto& line : ReadLines("/proc/meminfo")) {
-        const size_t colon = line.find(':');
-        if (colon == std::string::npos) continue;
-        const std::string key = line.substr(0, colon);
-        const uint64_t kilobytes = std::strtoull(Trim(line.substr(colon + 1)).c_str(), nullptr, 10);
-        const uint64_t bytes = kilobytes * 1024ull;
-        if (key == "MemTotal") out.totalBytes = bytes;
-        else if (key == "MemAvailable") out.availableBytes = bytes;
-        else if (key == "SwapTotal") out.swapTotalBytes = bytes;
-        else if (key == "SwapFree") out.swapFreeBytes = bytes;
+bool ReadUdevMemory(const std::string& databaseEntry, MemoryInfo& memory) {
+    // MEMORY_DEVICE_<slot>_<field>=<value>, a slot without a module with
+    // PRESENT=0 and no SIZE. By slot, which are numbered from 0.
+    const std::string prefix = "E:MEMORY_DEVICE_";
+    std::map<int, std::map<std::string, std::string>> slots;
+    std::istringstream lines(databaseEntry);
+    for (std::string line; std::getline(lines, line);) {
+        if (!StartsWith(line, prefix)) continue;
+        const size_t equals = line.find('=');
+        const size_t digits = line.find_first_not_of("0123456789", prefix.size());
+        if (equals == std::string::npos || digits == prefix.size() || digits >= equals ||
+            digits - prefix.size() > 4 || line[digits] != '_')
+            continue;
+        slots[std::atoi(line.c_str() + prefix.size())][line.substr(digits + 1, equals - digits - 1)] =
+            Trim(line.substr(equals + 1));
     }
-    if (out.totalBytes == 0) {
+
+    std::vector<MemoryModuleInfo> modules;
+    for (const auto& slot : slots) {
+        // The words the program writes for a field the firmware left empty.
+        const auto text = [&slot](const char* field) {
+            const auto found = slot.second.find(field);
+            if (found == slot.second.end() || found->second == "Not Specified" || found->second == "Unknown" ||
+                found->second == "Other" || found->second == "<OUT OF SPEC>")
+                return std::string();
+            return found->second;
+        };
+        const auto number = [&text](const char* field) {
+            return static_cast<uint64_t>(std::strtoull(text(field).c_str(), nullptr, 10));
+        };
+        // 0xFFFF: the figure is in a longer field, which the program leaves out.
+        const auto speed = [&number](const char* field) {
+            const uint64_t value = number(field);
+            return value < 0xFFFF ? static_cast<int>(value) : 0;
+        };
+        MemoryModuleInfo module;
+        module.sizeBytes = number("SIZE");
+        if (module.sizeBytes == 0) continue;   // empty slot: counted, not listed
+        module.totalWidthBits = static_cast<int>(number("TOTAL_WIDTH"));
+        module.dataWidthBits  = static_cast<int>(number("DATA_WIDTH"));
+        module.formFactor     = text("FORM_FACTOR");
+        module.locator        = text("LOCATOR");
+        module.bankLocator    = text("BANK_LOCATOR");
+        module.type           = text("TYPE");
+        module.manufacturer   = text("MANUFACTURER");
+        module.serialNumber   = text("SERIAL_NUMBER");
+        module.partNumber     = text("PART_NUMBER");
+        module.ratedSpeedMTs  = speed("SPEED_MTS");
+        module.speedMTs       = speed("CONFIGURED_SPEED_MTS");
+        if (module.speedMTs == 0) module.speedMTs = module.ratedSpeedMTs;
+        // The voltage is there too, but rounded to whole volts: 1.2 V as 1.
+        modules.push_back(std::move(module));
+    }
+    if (modules.empty()) return false;
+    memory.slotsTotal = static_cast<int>(slots.size());
+    memory.slotsUsed = static_cast<int>(modules.size());
+    memory.modules = std::move(modules);
+    return true;
+}
+
+void QueryMemory(MemoryInfo& out, std::vector<HardwareWarning>& warnings) {
+    if (!ReadMemoryCounters(out)) {
         struct sysinfo info {};
         if (::sysinfo(&info) == 0) {
             out.totalBytes = static_cast<uint64_t>(info.totalram) * info.mem_unit;
             out.availableBytes = static_cast<uint64_t>(info.freeram) * info.mem_unit;
+            if (out.totalBytes >= out.availableBytes) out.usedBytes = out.totalBytes - out.availableBytes;
         }
     }
-    if (out.totalBytes >= out.availableBytes) out.usedBytes = out.totalBytes - out.availableBytes;
     const long pageSize = ::sysconf(_SC_PAGESIZE);
     if (pageSize > 0) out.pageSizeBytes = static_cast<uint64_t>(pageSize);
 
     ReadMemoryModules(out, warnings);
+}
+
+// ===== MEMORY BY PROCESS =====
+
+void QueryProcessMemory(std::vector<ProcessMemory>& out) {
+    for (const std::string& entry : ListDirectory("/proc")) {
+        if (entry.find_first_not_of("0123456789") != std::string::npos) continue;
+        const std::string directory = "/proc/" + entry;
+        ProcessMemory process;
+        process.processId = std::atoi(entry.c_str());
+        std::optional<uint64_t> anonymous, resident;
+        for (const std::string& line : ReadLines(directory + "/status")) {
+            auto kilobytes = [&line](size_t from) {
+                return std::strtoull(line.c_str() + from, nullptr, 10) * 1024ull;
+            };
+            if (StartsWith(line, "Name:")) process.name = Trim(line.substr(5));
+            else if (StartsWith(line, "VmRSS:")) resident = kilobytes(6);
+            else if (StartsWith(line, "RssAnon:")) anonymous = kilobytes(8);
+        }
+        // A thread of the kernel has no memory of its own; a process that
+        // ended meanwhile has no status file.
+        if (!resident) continue;
+        // The kernel divides it since 4.5; before, the shared part is in it.
+        process.memoryBytes = anonymous ? anonymous : resident;
+
+        // The link is readable for the person's own processes only, the
+        // command line for all: a service is started by its full path.
+        char target[PATH_MAX];
+        const ssize_t length = ::readlink((directory + "/exe").c_str(), target, sizeof(target));
+        if (length > 0) {
+            process.program.assign(target, static_cast<size_t>(length));
+            // A program replaced by an update while it runs.
+            const std::string deleted = " (deleted)";
+            if (process.program.size() > deleted.size() &&
+                process.program.compare(process.program.size() - deleted.size(), deleted.size(), deleted) == 0)
+                process.program.resize(process.program.size() - deleted.size());
+        } else {
+            std::ifstream stream(directory + "/cmdline", std::ios::binary);
+            std::string first;
+            std::getline(stream, first, '\0');
+            if (StartsWith(first, "/") && PathExists(first)) process.program = first;
+        }
+        // The status file cuts the name off after 15 characters.
+        if (!process.program.empty()) process.name = BaseName(process.program);
+        out.push_back(std::move(process));
+    }
 }
 
 // ===== GRAPHICS AND ACCELERATORS =====
@@ -930,7 +1094,7 @@ GPUKind ClassifyGPU(const std::string& driver, const std::string& busId, uint16_
 
 } // namespace
 
-void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<std::string>& warnings) {
+void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<HardwareWarning>& warnings) {
     std::set<std::string> seenDevicePaths;
 
     for (const auto& cardName : ListDirectory("/sys/class/drm")) {
@@ -977,11 +1141,12 @@ void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<std::
     }
 
     if (out.empty())
-        warnings.push_back("No graphics adapter was found: neither /sys/class/drm nor the PCI bus "
-                           "lists a display controller (headless or fully paravirtualised system).");
+        warnings.push_back({HardwareNote::NoGraphicsAdapter,
+            "No graphics adapter was found: neither /sys/class/drm nor the PCI bus lists a display "
+            "controller (headless or fully paravirtualised system)."});
 }
 
-void QueryNPUs(std::vector<NPUInfo>& out, bool includeSensors, std::vector<std::string>& warnings) {
+void QueryNPUs(std::vector<NPUInfo>& out, bool includeSensors, std::vector<HardwareWarning>& warnings) {
     (void)warnings;
     // Which userspace stack drives the part, so an application knows what to
     // load. Deliberately no TOPS table: a number nobody can verify from the
@@ -1185,7 +1350,7 @@ void FillVolumes(StorageDeviceInfo& device, const std::string& blockName) {
 } // namespace
 
 void QueryStorage(std::vector<StorageDeviceInfo>& out, bool includeSensors,
-                  std::vector<std::string>& warnings) {
+                  std::vector<HardwareWarning>& warnings) {
     static const char* kSkippedPrefixes[] = { "loop", "ram", "zram", "dm-", "md", "fd", "zd" };
     bool cachePermissionDenied = false;
     bool sawTemperature = false;
@@ -1298,14 +1463,17 @@ void QueryStorage(std::vector<StorageDeviceInfo>& out, bool includeSensors,
     }
 
     if (cachePermissionDenied)
-        warnings.push_back("Drive cache size is unavailable: reading it needs ATA IDENTIFY on the "
-                           "block device, which requires root (try the disk group or run as root).");
+        warnings.push_back({HardwareNote::DriveCaches,
+            "Drive cache size is unavailable: reading it needs ATA IDENTIFY on the block device, which "
+            "requires root (try the disk group or run as root)."});
     if (includeSensors && !out.empty() && !sawTemperature)
-        warnings.push_back("Drive temperatures are unavailable: no nvme or drivetemp hwmon node is "
-                           "present (for SATA drives, load the drivetemp module).");
+        warnings.push_back({HardwareNote::DriveTemperatures,
+            "Drive temperatures are unavailable: no nvme or drivetemp hwmon node is present (for SATA "
+            "drives, load the drivetemp module)."});
     if (includeSensors && !out.empty())
-        warnings.push_back("Drive health and power-on hours come from SMART, which needs privileged "
-                           "access to the device and is not read by this backend.");
+        warnings.push_back({HardwareNote::DriveHealth,
+            "Drive health and power-on hours come from SMART, which needs privileged access to the device "
+            "and is not read by this backend."});
 }
 
 // ===== NETWORK =====
@@ -1434,7 +1602,7 @@ bool ReadWiFiDetails(const std::string& name, WiFiInfo& out) {
 
 } // namespace
 
-void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::string>& warnings) {
+void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<HardwareWarning>& warnings) {
     std::map<std::string, std::pair<std::vector<std::string>, std::vector<std::string>>> addresses;
     ifaddrs* interfaceList = nullptr;
     if (::getifaddrs(&interfaceList) == 0) {
@@ -1505,11 +1673,13 @@ void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::strin
     }
 
     if (wirelessDetailMissing)
-        warnings.push_back("Wi-Fi network details (SSID, access point, rate) are unavailable: this "
-                           "kernel exposes no wireless-extension compatibility layer, and reading "
-                           "them over nl80211 is not implemented by this backend.");
+        warnings.push_back({HardwareNote::WiFiDetails,
+            "Wi-Fi network details (SSID, access point, rate) are unavailable: this kernel exposes no "
+            "wireless-extension compatibility layer, and reading them over nl80211 is not implemented by "
+            "this backend."});
     if (out.empty())
-        warnings.push_back("No network interface was found under /sys/class/net.");
+        warnings.push_back({HardwareNote::NoNetworkAdapter,
+            "No network interface was found under /sys/class/net."});
 }
 
 // ===== USB =====
@@ -1562,12 +1732,13 @@ bool IsUsbDeviceDirectory(const std::string& name) {
 } // namespace
 
 void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDeviceInfo>& devices,
-              bool includeHubs, std::vector<std::string>& warnings) {
+              bool includeHubs, std::vector<HardwareWarning>& warnings) {
     const std::string root = "/sys/bus/usb/devices";
     const std::vector<std::string> entries = ListDirectory(root);
     if (entries.empty()) {
-        warnings.push_back("USB is unavailable: no devices are exported under /sys/bus/usb/devices "
-                           "(no USB support in this kernel, or none in this container).");
+        warnings.push_back({HardwareNote::USBDevices,
+            "USB is unavailable: no devices are exported under /sys/bus/usb/devices (no USB support in "
+            "this kernel, or none in this container)."});
         return;
     }
 
@@ -1576,7 +1747,6 @@ void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDevice
         const std::string path = root + "/" + name;
         USBControllerInfo controller;
         controller.name = ReadTextFile(path + "/product");
-        if (controller.name.empty()) controller.name = "USB host controller " + name.substr(3);
         controller.version = UsbVersionName(ReadTextFile(path + "/version"));
         controller.busNumber = static_cast<int>(ReadUnsigned(path + "/busnum", 0));
         controller.portCount = static_cast<int>(ReadUnsigned(path + "/maxchild", 0));
@@ -1645,12 +1815,12 @@ void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDevice
 
 // ===== BLUETOOTH =====
 
-void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::string>& warnings) {
+void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<HardwareWarning>& warnings) {
     const std::string root = "/sys/class/bluetooth";
     const std::vector<std::string> entries = ListDirectory(root);
     if (entries.empty()) {
-        warnings.push_back("No Bluetooth adapter is present (nothing is registered under "
-                           "/sys/class/bluetooth).");
+        warnings.push_back({HardwareNote::NoBluetoothAdapter,
+            "No Bluetooth adapter is present (nothing is registered under /sys/class/bluetooth)."});
         return;
     }
 
@@ -1691,8 +1861,9 @@ void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::str
         out.push_back(std::move(adapter));
     }
 
-    warnings.push_back("Bluetooth pairing state, device names and battery level come from BlueZ over "
-                       "D-Bus; sysfs reports only the adapters and their live connections.");
+    warnings.push_back({HardwareNote::BluetoothDevices,
+        "Bluetooth pairing state, device names and battery level come from BlueZ over D-Bus; sysfs reports"
+        " only the adapters and their live connections."});
 }
 
 // ===== SENSOR REFRESH =====
@@ -1717,6 +1888,21 @@ bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
     return false;
 }
 
+void ReadNetworkTraffic(std::vector<NetworkAdapterTraffic>& out) {
+    for (const auto& name : ListDirectory("/sys/class/net")) {
+        const std::string sysPath = "/sys/class/net/" + name;
+        if (ClassifyInterface(name, sysPath) == NetworkLinkType::Loopback) continue;
+        NetworkAdapterTraffic adapter;
+        adapter.name = name;
+        // The PCI, USB or virtio device behind it; a tunnel, a bridge, a VLAN
+        // and a container's network have none.
+        adapter.hardware = PathExists(sysPath + "/device");
+        adapter.bytesReceived = ReadUnsigned(sysPath + "/statistics/rx_bytes", 0);
+        adapter.bytesSent = ReadUnsigned(sysPath + "/statistics/tx_bytes", 0);
+        out.push_back(std::move(adapter));
+    }
+}
+
 void RefreshSensors(HardwareSnapshot& snapshot) {
     if (snapshot.Has(HardwareQuery::CPU)) {
         double celsius = 0.0;
@@ -1727,22 +1913,7 @@ void RefreshSensors(HardwareSnapshot& snapshot) {
         if (load > 0.0) snapshot.cpu.loadPercent = load;
     }
 
-    if (snapshot.Has(HardwareQuery::Memory)) {
-        MemoryInfo refreshed;
-        std::vector<std::string> ignored;
-        for (const auto& line : ReadLines("/proc/meminfo")) {
-            const size_t colon = line.find(':');
-            if (colon == std::string::npos) continue;
-            const std::string key = line.substr(0, colon);
-            const uint64_t bytes =
-                std::strtoull(Trim(line.substr(colon + 1)).c_str(), nullptr, 10) * 1024ull;
-            if (key == "MemAvailable") snapshot.memory.availableBytes = bytes;
-            else if (key == "SwapFree") snapshot.memory.swapFreeBytes = bytes;
-        }
-        if (snapshot.memory.totalBytes >= snapshot.memory.availableBytes)
-            snapshot.memory.usedBytes = snapshot.memory.totalBytes - snapshot.memory.availableBytes;
-        (void)refreshed; (void)ignored;
-    }
+    if (snapshot.Has(HardwareQuery::Memory)) ReadMemoryCounters(snapshot.memory);
 
     for (auto& gpu : snapshot.gpus) {
         if (gpu.busId.empty()) continue;

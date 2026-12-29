@@ -5,8 +5,8 @@
 // location: %VAR% on Windows, $VAR / ${VAR} elsewhere, a leading ~, quotes,
 // a relative path, the recent list. A menu entry that opens the wrong folder,
 // or a typed %LOCALAPPDATA% that is not expanded, is the feature not working.
-// Version: 1.0.0
-// Last Modified: 2026-10-27
+// Version: 1.1.0 - every entry's name goes through the translation
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraFilerLocations.h"
 
@@ -166,6 +166,40 @@ void TestLinuxList() {
     CheckPath(Find(list, kSystem, "User fonts"), "/srv/data/fonts", "XDG_DATA_HOME: fonts");
 }
 
+// Every name in the menu is translated, on each platform: an entry added
+// without Tr would show in English in every language.
+void TestNamesAreTranslated() {
+    std::printf("names\n");
+    FilerLocationEnvironment in;
+    in.env = Env({{"HOME", "/home/erika"},
+                  {"USERPROFILE", "C:/Users/erika"},
+                  {"APPDATA", "C:/Users/erika/AppData/Roaming"},
+                  {"LOCALAPPDATA", "C:/Users/erika/AppData/Local"},
+                  {"ProgramData", "C:/ProgramData"},
+                  {"ProgramFiles", "C:/Program Files"},
+                  {"ProgramFiles(x86)", "C:/Program Files (x86)"},
+                  {"SystemRoot", "C:/Windows"}});
+    in.cacheRoot = "/cache";
+    in.tempDir = "/tmp";
+    in.filerSettingsDir = "/settings";
+    const struct { DataFolderPlatform platform; const char* name; } platforms[] = {
+        {DataFolderPlatform::Windows, "Windows"},
+        {DataFolderPlatform::MacOS, "macOS"},
+        {DataFolderPlatform::Unix, "Linux"}};
+    for (const auto& p : platforms) {
+        in.platform = p.platform;
+        in.translate = nullptr;
+        const std::vector<FilerLocation> english = FilerOsLocationsFor(in);
+        in.translate = [](const char* text) { return "<" + std::string(text) + ">"; };
+        const std::vector<FilerLocation> translated = FilerOsLocationsFor(in);
+        bool same = !english.empty() && english.size() == translated.size();
+        for (size_t i = 0; same && i < english.size(); ++i)
+            same = translated[i].label == "<" + english[i].label + ">" &&
+                   translated[i].path == english[i].path;
+        Check(same, std::string("every name is translated: ") + p.name);
+    }
+}
+
 void TestExpand() {
     std::printf("expand\n");
     const FilerEnvLookup windowsEnv = Env({{"LOCALAPPDATA", "C:\\Users\\erika\\AppData\\Local"},
@@ -239,6 +273,7 @@ int main() {
     TestWindowsList();
     TestMacList();
     TestLinuxList();
+    TestNamesAreTranslated();
     TestExpand();
     TestResolve();
     TestRecent();

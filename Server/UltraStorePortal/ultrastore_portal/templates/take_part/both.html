@@ -1,0 +1,16 @@
+<section class="take-part" aria-label="Take part">
+  <div class="part part-publish part-panel take-{{ offer.shop }}">
+    <div class="part-head">{% include "take_part/_shop_icon.html" %}<h2>{{ offer.title }}</h2></div>
+    <p>{{ offer.text }}</p>
+    <ul>{% for fact in offer.facts %}<li>{{ fact }}</li>{% endfor %}</ul>
+    <div class="part-do"><a class="btn btn-lg part-btn" href="{{ offer.url }}">{{ offer.button }}</a><a class="fw-semibold" href="{% url 'store:terms' %}">Publisher terms</a></div>
+  </div>
+  {% if advertise %}
+  <div class="part part-advertise part-panel">
+    <div class="part-head">{% include "take_part/_ad_icon.html" %}<h2>Only want to advertise?</h2></div>
+    <p>Place an ad with UltraAds in {% if shop_name %}{{ shop_name }}, or in any other ULTRA OS shop{% else %}the ULTRA OS shops{% endif %}. You do not have to sell anything here.</p>
+    <ul><li>Your own picture, text and link</li><li>We confirm it, then it appears by itself</li><li>You pay per click and set the budget for a day</li></ul>
+    <div class="part-do"><a class="btn btn-lg part-btn" href="{{ url }}">Advertise with UltraAds</a><a class="fw-semibold" href="{% url 'promote:places' %}">Places and prices</a></div>
+  </div>
+  {% endif %}
+</section>

@@ -16,7 +16,7 @@ The interface icons of `Apps/UltraDBAdmin`, loaded by name through
   `node-foreign-table`, `node-sequence`): in colour, drawn as they are,
   one colour per kind.
 - **Tabs and headings** (`tab-browse`, `tab-structure`, `tab-sql`,
-  `tab-search`, `tab-relations`, `tab-routines`, `tab-server`, `log`): one
+  `tab-search`, `tab-relations`, `tab-routines`, `tab-server`, `tab-documents`, `log`): one
   muted grey, drawn as they are.
 
 The packaged app icon is `media/appicon/UltraDBAdmin.{png,svg}`, not here.

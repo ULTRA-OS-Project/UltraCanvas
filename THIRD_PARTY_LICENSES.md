@@ -2,7 +2,13 @@
 
 UltraCanvas itself is distributed under the MIT License (see `LICENSE`).
 It additionally bundles the third-party components listed below. Each retains
-its own license; the full license texts ship alongside the respective files.
+its own license; the full license texts are alongside the respective files.
+This file comes with the finished packages too: the paths and links in it are
+those of the source repository, https://github.com/ULTRA-OS-Project/UltraCanvas.
+Every library the project uses - the ones it links from the system too - is in
+[`Docs/Dependencies.md`](Docs/Dependencies.md), with its homepage, source and
+licence; what the finished packages carry of those is under *Libraries the
+packages carry* below.
 
 ---
 
@@ -17,6 +23,38 @@ its own license; the full license texts ship alongside the respective files.
   `mingw-w64-x86_64-libsodium`). No libsodium source is carried in this
   repository, and no libsodium type appears in any UltraCanvas public header.
 - **License:** ISC License — Copyright (c) 2013-2025 Frank Denis.
+
+---
+
+## EFF Large Wordlist for Passphrases (the words of a spare key)
+
+- **Used by:** ChatCube Direct
+  (`UltraCanvas/Plugins/UltraIM/direct/DirectWordList.cpp`): the 7776 words
+  the passphrase of a spare key is drawn from (`DirectSpareKey.h`).
+- **Upstream:** https://www.eff.org/dice - "EFF's New Wordlists for Random
+  Passphrases", Electronic Frontier Foundation, 2016 (the long list,
+  `eff_large_wordlist.txt`).
+- **Vendored:** the words alone, in the list's order, as a table in that
+  source file; the dice numbers beside them are left out.
+- **License:** Creative Commons Attribution 3.0 United States (CC BY 3.0 US)
+  - https://creativecommons.org/licenses/by/3.0/us/ - Copyright Electronic
+  Frontier Foundation.
+
+---
+
+## FineWeb and FineWeb-2 (the most common words of 27 languages)
+
+- **Used by:** the spell checker (`UltraCanvas/core/SpellCheckCommonWords.cpp`),
+  which weighs a misplaced space with them: "mor eintelligent".
+- **Upstream:** https://huggingface.co/datasets/HuggingFaceFW/fineweb-2 and,
+  for English, https://huggingface.co/datasets/HuggingFaceFW/fineweb - text of
+  public web pages collected by Hugging Face from Common Crawl.
+- **Vendored:** none of the text. The 3000 words that stand most often in some
+  8000 pages of each language, in that order, as
+  `scripts/generate_common_words.py` counted them.
+- **License:** Open Data Commons Attribution License (ODC-BY) v1.0 -
+  https://opendatacommons.org/licenses/by/1-0/ ; the use of Common Crawl's data
+  is also subject to its terms of use, https://commoncrawl.org/terms-of-use .
 
 ---
 
@@ -51,6 +89,21 @@ its own license; the full license texts ship alongside the respective files.
   public header.
 - **License:** Apache License 2.0 (OpenSSL 3.0 and later). A binary
   distribution that carries the library carries its licence text.
+
+---
+
+## mlkem-native (UltraCrypt's ML-KEM)
+
+- **Used by:** UltraCrypt's key encapsulation
+  (`UltraCanvas/core/UltraCrypt/UltraCryptKem.cpp`), which wraps it
+  completely, and through it ChatCube Direct's messages.
+- **Upstream:** https://github.com/pq-code-package/mlkem-native (version
+  2.1.0), a fork of the public domain Kyber reference implementation.
+- **Vendored at:** `UltraCanvas/third_party/mlkem-native`: the portable C of
+  its `mlkem/` folder, unmodified, without the assembler backends.
+- **License:** Apache-2.0 OR ISC OR MIT, used under the MIT License -
+  Copyright (c) The mlkem-native project authors.
+- **Full text:** `UltraCanvas/third_party/mlkem-native/LICENSE`
 
 ---
 
@@ -110,47 +163,6 @@ its own license; the full license texts ship alongside the respective files.
 
 ---
 
-## mbedTLS (crypto backend for the Smart Home protocol SDKs)
-
-- **Used by:** the Smart Home module's Matter and Thread backends (both
-  deferred; see `SmartHome/STATUS.md`)
-  (`SmartHome/protocols/`), and by the connectedhomeip and OpenThread SDKs
-  themselves, which both default to it. Chosen over OpenSSL so those two SDKs
-  share one stack, for its smaller static footprint (~1 MB against ~4-5 MB), and
-  because OpenSSL is linked only on Linux and Android today — Windows uses
-  Schannel and macOS SecureTransport — so it would be a new dependency on two of
-  the three desktop platforms.
-- **Not UltraCrypt's backend:** framework cryptography remains libsodium. mbedTLS
-  is here only for the X.509 and P-256 that Matter's device attestation and
-  OpenThread's commissioner require, which libsodium cannot provide at all.
-- **Upstream:** https://github.com/Mbed-TLS/mbedtls
-- **Linked, not vendored:** the system package is used
-  (`libmbedtls-dev` / `brew install mbedtls` / `mingw-w64-x86_64-mbedtls`). No
-  mbedTLS source is carried in this repository, and no mbedTLS type appears in
-  any UltraCanvas public header.
-- **Only when enabled:** both backends are OFF by default, so a default build
-  links no mbedTLS.
-- **License:** Apache License 2.0.
-
----
-
-## OpenZWave (Z-Wave protocol stack)
-
-- **Used by:** the Smart Home module's Z-Wave backend
-  (`SmartHome/protocols/ZWave/`), which is OFF by default.
-- **Upstream:** https://github.com/OpenZWave/open-zwave
-- **Linked, not vendored, and dynamically:** the system package is used
-  (`libopenzwave1.6-dev`). It ships `libopenzwave.a` alongside
-  `libopenzwave.so`, so CMake asks for the shared object by name rather than
-  passing `-lopenzwave` and letting the linker choose. Configuration fails if
-  only the static library is found.
-- **License:** **LGPL 2.1**. A static
-  link would carry the LGPL's relinking obligation into the resulting binary;
-  `SmartHome/tests/ZWaveLinkTest.cpp` documents the two commands that verify it
-  did not happen.
-
----
-
 ## Hunspell (portable spell checking engine)
 
 - **Used by:** the spell check service
@@ -197,6 +209,24 @@ its own license; the full license texts ship alongside the respective files.
   Inter Project Authors.
 - **Full text:** `media/fonts/Manrope-OFL.txt`, `media/fonts/Inter-OFL.txt`
 
+## Ubuntu font family (the framework's default fonts)
+
+- **Used by:** every application: the Ubuntu and Ubuntu Mono fonts are
+  registered at start and are the default text and code fonts.
+- **Upstream:** https://design.ubuntu.com/font,
+  https://launchpad.net/ubuntu-font-family (0.83; Ubuntu Thin is the 2015
+  version, Ubuntu Mono 0.80).
+- **Vendored at:** `media/fonts/Ubuntu*.ttf`, `media/fonts/UbuntuMono*.ttf`,
+  unmodified.
+- **License:** Ubuntu Font Licence 1.0 — free to use, embed, bundle and
+  redistribute with any software, as long as the copyright and the licence come
+  along; a changed version must not keep the name "Ubuntu". Copyright 2010,
+  2011, 2015 Canonical Ltd. Ubuntu and Canonical are registered trademarks of
+  Canonical Ltd.
+- **Full text:** `media/fonts/Ubuntu-LICENCE.txt`
+
+---
+
 ## MicroTeX (LaTeX math engine)
 
 - **Used by:** the LaTeX math plugin (`ULTRACANVAS_PLUGIN_LATEX`).
@@ -236,6 +266,52 @@ The engine is built in **Uni-math** mode with glyphs rendered as vector paths
 
 The header is vendored verbatim from the upstream v3.12.0 release with no
 local modifications.
+
+---
+
+## Moonshine Voice (+ ONNX Runtime)
+
+- **Used by:** the UltraAI local text-to-speech adapter
+  (`ULTRAAI_ADAPTER_MOONSHINE`, off by default).
+- **Website:** https://github.com/moonshine-ai/moonshine
+- **Upstream:** the prebuilt library archive of release v0.1.6, fetched at
+  configure time and checked against the SHA-256 recorded in
+  `UltraAI/adapters/moonshine/CMakeLists.txt`; not vendored in this
+  repository.
+- **License:** MIT License - Copyright (c) 2025 Useful Sensors, Inc. (dba
+  Moonshine AI) - for the code. The archive carries ONNX Runtime (MIT
+  License - Copyright (c) Microsoft Corporation).
+- **Full text:** `LICENSE` in the Moonshine repository.
+
+Linked into `UltraAI_AdapterMoonshine` only when the adapter option is
+enabled. Moonshine's speech-to-text models for some languages are under its
+own Community License; the adapter uses none of them. The voices it speaks
+with are not in the archive: they are fetched by the user's machine and
+have their own terms - Kokoro-82M's weights are Apache-2.0, and a Piper
+voice carries the licence of its training data, which is why the adapter
+speaks only the reviewed ones (`Docs/Modules/UltraAI/Adapters.md`,
+"Which voices").
+
+---
+
+## Firefox Translations models
+
+- **Used by:** the UltraAI offline translator
+  (`ULTRAAI_ADAPTER_MARIAN`, off by default), as data it reads; and by
+  ChatCube and the demo app, which are built with it and download a language
+  when their user asks for that.
+- **Website:** https://github.com/mozilla/translations
+- **Upstream:** Mozilla's published model files, fetched by the application
+  or by `scripts/fetch_translation_models.py` and checked against the SHA-256
+  in `UltraAI/adapters/marian/src/MarianModels.cpp`; not vendored in this
+  repository and not in any package. A release of this repository
+  (`translation-models-r1`) carries them unchanged, with the licence and the
+  address of their sources.
+- **License:** Mozilla Public License 2.0.
+
+The engine that reads them (`UltraAI/adapters/marian/`) is this project's own
+code. An application that ships or mirrors the models passes the licence on
+with them.
 
 ---
 
@@ -332,6 +408,108 @@ The vendored copy is unmodified upstream source (`yyjson.h` / `yyjson.c`).
 
 ---
 
+## miniz (ZIP and Deflate)
+
+- **Used by:** the core's ZIP reader and writer (ODS, XLSX, DOCX, EPUB, UCD).
+- **Upstream:** https://github.com/richgel999/miniz (3.0.2).
+- **Vendored at:** `UltraCanvas/third_party/miniz`
+- **License:** MIT License — Copyright 2013-2014 RAD Game Tools and Valve
+  Software; copyright 2010-2014 Rich Geldreich and Tenacious Software LLC.
+- **Full text:** `UltraCanvas/third_party/miniz/LICENSE`
+
+---
+
+## qrcodegen (QR code generator)
+
+- **Used by:** the QR code element and everything that shows a QR code.
+- **Upstream:** https://github.com/nayuki/QR-Code-generator
+  (https://www.nayuki.io/page/qr-code-generator-library).
+- **Vendored at:** `UltraCanvas/Plugins/QRCode/third_party`
+- **License:** MIT License — Copyright (c) Project Nayuki.
+- **Full text:** `UltraCanvas/Plugins/QRCode/third_party/LICENSE`
+
+---
+
+## KissFFT (fast Fourier transform)
+
+- **Used by:** the waveform and spectrogram elements, and AudioFX for its noise
+  reduction and time stretch.
+- **Upstream:** https://github.com/mborgerding/kissfft
+- **Vendored at:** `UltraCanvas/libspecific/FFT`
+- **License:** BSD 3-Clause — Copyright (c) 2003-2010 Mark Borgerding.
+- **Full text:** `UltraCanvas/libspecific/FFT/COPYING`
+
+---
+
+## miniaudio (audio playback and capture)
+
+- **Used by:** the core's audio backend on every platform; it also reads WAV,
+  MP3 and FLAC and writes WAV.
+- **Upstream:** https://miniaud.io, https://github.com/mackron/miniaudio
+  (0.11.25).
+- **Vendored at:** `UltraCanvas/libspecific/Audio/miniaudio.h`
+- **License:** a choice of public domain (Unlicense) or MIT No Attribution
+  (MIT-0) — Copyright 2026 David Reid. Used under MIT-0.
+- **Full text:** at the end of `miniaudio.h`
+
+---
+
+## QOI (the "Quite OK Image" format)
+
+- **Used by:** the core's QOI reader and writer
+  (`UltraCanvas/libspecific/Cairo/qoi.cpp`, `VipsQOILoader.cpp`).
+- **Upstream:** https://qoiformat.org, https://github.com/phoboslab/qoi
+- **Vendored at:** `UltraCanvas/libspecific/Cairo/qoi.h`
+- **License:** MIT License — Copyright (c) 2021 Dominic Szablewski.
+- **Full text:** at the start of `qoi.h`
+
+---
+
+## stb_image (picture decoder)
+
+- **Used by:** the core's BMP loader (`VipsBmpPlugin.cpp`) on every platform,
+  and JPEG, BMP and GIF in the browser build that has no libvips
+  (`StbRasterDecode.cpp`).
+- **Upstream:** https://github.com/nothings/stb (stb_image 2.30).
+- **Vendored at:** `UltraCanvas/third_party/stb`
+- **License:** a choice of MIT License — Copyright (c) 2017 Sean Barrett — or
+  public domain (Unlicense). Used under MIT.
+- **Full text:** at the end of `stb_image.h`
+
+---
+
+## curl (libcurl, for systems whose own has no WebSocket support)
+
+- **Used by:** UltraNet, where the system's libcurl was built without
+  WebSockets (Ubuntu 22.04's, for one); everywhere else the system's is linked.
+- **Upstream:** https://curl.se, https://github.com/curl/curl (8.21.0).
+- **Vendored at:** `UltraCanvas/third_party/curl`
+- **License:** the curl license (MIT style) — Copyright (c) 1996 - 2026, Daniel
+  Stenberg and many contributors.
+- **Full text:** `UltraCanvas/third_party/curl/COPYING`
+
+---
+
+## Rust crates: vodozemac, VTracer and visioncortex
+
+- **Used by:** the Matrix provider's end-to-end encryption (vodozemac 0.11.1,
+  `UltraCanvas/Plugins/UltraIM/matrix/olm-c`) and the Vectorizer plugin
+  (VTracer 0.6.5 and visioncortex 0.8.10,
+  `UltraCanvas/Plugins/Vectorizer/vtracer-c`).
+- **Upstream:** https://github.com/matrix-org/vodozemac,
+  https://github.com/visioncortex/vtracer,
+  https://github.com/visioncortex/visioncortex. Built with Cargo through
+  Corrosion (https://github.com/corrosion-rs/corrosion, MIT; a build tool, in
+  no package).
+- **Not vendored:** Cargo downloads them from crates.io at build time, at the
+  versions the `Cargo.lock` next to each names; the lock files also name the
+  crates these bring along. All are linked statically into the plug-in.
+- **License:** vodozemac — Apache License 2.0; VTracer and visioncortex — a
+  choice of MIT License or Apache License 2.0, Copyright (c) 2023-2026 TSANG,
+  Hao Fung. Used under MIT.
+
+---
+
 ## libdatachannel (WebRTC engine) with libjuice, usrsctp, libsrtp and plog
 
 - **Used by:** the UltraRTC module (`UltraCanvas/core/UltraRTC/`), which wraps
@@ -356,6 +534,35 @@ The vendored copy is unmodified upstream source (`yyjson.h` / `yyjson.c`).
 
 MPL-2.0 is file-level copyleft: the vendored files stay under MPL-2.0 and
 their source is published here; UltraCanvas's own files are unaffected.
+
+---
+
+## rlottie (Lottie animation renderer)
+
+- **Used by:** ChatCube (`Apps/ChatCube/ui/ChatCubeLottie.cpp`), to play
+  Telegram's animated stickers and animated emoji; no rlottie type appears in
+  a header of its own. Built from the vendored copy only where the system has
+  no rlottie package (Windows / MSYS2, macOS).
+- **Upstream:** https://github.com/Samsung/rlottie (commit `e3026b1`).
+- **Vendored at:** `UltraCanvas/third_party/rlottie`; what was removed and the
+  two build files added are in `VENDORED.md` there. Sources are unmodified.
+- **Licenses:**
+  - rlottie — MIT License, Copyright 2020 (see `AUTHORS`). Full text:
+    `UltraCanvas/third_party/rlottie/licenses/COPYING.MIT`.
+  - `src/vector` (parts from Skia) — BSD 3-Clause, Copyright (c) 2011 Google
+    Inc. Full text: `.../licenses/COPYING.SKIA`.
+  - `src/vector/freetype` — The FreeType Project License (FTL). Full text:
+    `.../licenses/COPYING.FTL`.
+  - `src/vector/stb` (stb_image) — MIT License, Copyright (c) 2017 Sean
+    Barrett. Full text: `.../licenses/COPYING.STB`.
+  - `src/lottie/rapidjson` — MIT License, Copyright (C) 2015 THL A29 Limited,
+    a Tencent company, and Milo Yip. Full text: `.../licenses/COPYING.RPD`.
+  - `src/vector/vinterpolator.cpp` — Mozilla Public License 2.0. Full text:
+    `.../licenses/COPYING.MPL`.
+
+The FTL asks that documentation of a product built with it credit The
+FreeType Project; this entry does that. MPL-2.0 is file-level copyleft: the
+one MPL file stays under it and its source is published here.
 
 ---
 
@@ -456,9 +663,15 @@ their source is published here; UltraCanvas's own files are unaffected.
 - **Neither is vendored, and neither is required.** CMake looks for them on
   the build host and compiles the binding only when one is present:
   FAAD2 via `find_library(faad)`, fdk-aac via `pkg_check_modules(fdk-aac)`.
-  A build with neither still plays M4A wherever the GStreamer plugins are
-  installed, because the audio decoder falls back to the same media framework
-  the video backend already uses (LGPL 2.1, and already a dependency there).
+  A build with neither - every UltraCanvas package - still plays M4A through
+  a decoder of the operating system's: Media Foundation on Windows, AudioToolbox
+  on macOS and iOS, MediaCodec on Android, none of them shipped with
+  UltraCanvas; and on Linux GStreamer's gst-libav plugin.
+- **The Linux package carries that one:** GStreamer and its plugins, gst-libav
+  among them (all LGPL-2.1-or-later, https://gstreamer.freedesktop.org), as
+  separate shared objects in `lib/` and `lib/gstreamer-1.0/`. gst-libav is a
+  binding to FFmpeg, which does the decoding and is in the package anyway (its
+  own entry is below: Ubuntu's build is GPL).
 - **FAAD2** — https://github.com/knik0/faad2, **GPL-2.0-or-later**. Linking it
   makes the resulting binary a GPL work: a distributor who enables it must
   ship under the GPL. That is why it is opt-in-by-presence rather than a
@@ -469,7 +682,8 @@ their source is published here; UltraCanvas's own files are unaffected.
   Used only when FAAD2 is absent.
 - **Patents:** AAC's core patents have expired, but a distributor shipping an
   AAC decoder should still confirm the position for their jurisdiction and
-  product. UltraCanvas ships no AAC codec of its own.
+  product. UltraCanvas has no AAC codec of its own; the Linux package has
+  FFmpeg's, as above.
 
 ---
 
@@ -499,6 +713,20 @@ their source is published here; UltraCanvas's own files are unaffected.
 
 ---
 
+## The other database clients: SQLite, libpq, ODBC, libmongoc
+
+- **Used by:** UltraDatabase's drivers (`UltraCanvas/core/UltraDatabase/`).
+- **Linked, not vendored:** the system's packages. Every one but SQLite is
+  optional; without it that one driver reports that it is missing.
+- **Licenses:** SQLite — public domain (https://www.sqlite.org/copyright.html);
+  libpq — PostgreSQL License, Copyright (c) 1996-2026 The PostgreSQL Global
+  Development Group; unixODBC — LGPL 2.1 or later (Windows' ODBC is part of the
+  system); libmongoc and libbson — Apache License 2.0, Copyright MongoDB, Inc.
+- The ODBC driver of the database itself (Microsoft's for SQL Server, or
+  FreeTDS) is installed by the user under its own terms.
+
+---
+
 ## GPGME (GnuPG Made Easy — UltraMail's OpenPGP)
 
 - **Used by:** UltraMail's OpenPGP support
@@ -524,7 +752,8 @@ their source is published here; UltraCanvas's own files are unaffected.
 ## FFmpeg (optional — VideoFX's engine; LGPL or GPL depending on the build)
 
 - **Used by:** the VideoFX module (`VideoFX/core/`), for probing, decoding,
-  filtering, encoding and muxing. Nothing else in the framework links it.
+  filtering, encoding and muxing, and the UltraRTC module, for the VP8 video of
+  a call (libavcodec with libvpx, libswscale).
 - **Linked, not vendored:** the system libraries are used (libavformat,
   libavcodec, libavfilter, libavutil, libswscale — `libav*-dev` /
   `brew install ffmpeg` / `mingw-w64-x86_64-ffmpeg`), found by pkg-config.
@@ -570,6 +799,206 @@ their source is published here; UltraCanvas's own files are unaffected.
   renderer — the platform's native driver is used instead, with no error and
   no missing symbol.
 - **Upstream:** http://gutenprint.sourceforge.net/ — GPL-2.0-or-later.
+
+---
+
+## Matter root certificates (connectedhomeip `credentials/`)
+
+- **Used by:** the SmartHome Matter backend's device attestation
+  (`SmartHome/protocols/Matter/stack/MatterAttestation.*`), which checks a
+  device's maker against the official Matter roots: 72 production and 3
+  development product attestation authorities (PAAs), and 5 production and 1
+  development certification-declaration signers.
+- **Upstream:** https://github.com/project-chip/connectedhomeip,
+  `credentials/` (its mirror of the Connectivity Standards Alliance's
+  Distributed Compliance Ledger) at commit `750d4e6`. The SmartHome tests
+  also carry the SDK's published `Chip-Test-*` credentials
+  (`SmartHome/tests/MatterTestCredentials.h`).
+- **What is included:** certificates only, as PEM text in
+  `SmartHome/protocols/Matter/stack/MatterTrustStoreData.cpp`, generated by
+  `scripts/generate_matter_trust_store.py`. No code of the Matter SDK.
+- **License:** Apache License 2.0, with the Matter SDK's NOTICE.
+- **Full text:** `UltraCanvas/third_party/connectedhomeip_credentials/LICENSE`
+  and `NOTICE`.
+
+---
+
+## TweetNaCl (Z-Wave S2's X25519)
+
+- **Used by:** the SmartHome Z-Wave backend's S2 key exchange
+  (`SmartHome/protocols/ZWave/security/ZWaveSecurityCrypto.cpp`): its X25519
+  is adapted from TweetNaCl's `crypto_scalarmult` (the sixteen-limb field
+  arithmetic and the Montgomery ladder), rewritten in C++ and checked
+  against RFC 7748.
+- **Upstream:** https://tweetnacl.cr.yp.to/ — Daniel J. Bernstein, Bernard van
+  Gastel, Wesley Janssen, Tanja Lange, Peter Schwabe and Sjaak Smetsers.
+- **License:** public domain; nothing to reproduce. Listed so the source of
+  the design is on the record.
+
+---
+
+## Sample music in the Demo application
+
+- **File:** `media/audios/the_mountain-cinematic-489998.mp3` — "The Mountain"
+  by Dmitrii Kolesnikov, from Pixabay.
+- **License:** Pixabay Content License
+  (https://pixabay.com/service/license-summary/). The Demo names the artist on
+  the player.
+
+---
+
+## Bootstrap, Popper and Dropzone (the UltraStore portal's pages)
+
+- **Used by:** the UltraStore portal (`Server/UltraStorePortal`), a web server;
+  in no UltraCanvas package.
+- **Upstream:** https://github.com/twbs/bootstrap (5.3.9, its bundle contains
+  Popper, https://github.com/floating-ui/floating-ui),
+  https://github.com/dropzone/dropzone (6.3.5).
+- **Vendored at:**
+  `Server/UltraStorePortal/ultrastore_portal/static/portal/vendor`, unmodified;
+  versions in the `README.md` there.
+- **License:** MIT License, all three — Copyright (c) 2011-2026 The Bootstrap
+  Authors; Copyright (c) 2026 Matias Simon (Dropzone).
+- **Full text:** the `LICENSE` in each folder.
+
+---
+
+## Libraries the packages carry
+
+The Linux, Windows and macOS packages contain the libraries the applications
+link, taken from Ubuntu, MSYS2 and vcpkg, so each package passes them on under
+their own licences. Unlike the entries above no source of them is in this
+repository; names, homepages, sources and licences are in
+[`Docs/Dependencies.md`](Docs/Dependencies.md#library-links--websites--source-code).
+Three groups need more than a copy of the notice:
+
+- **LGPL** (Cairo, Pango, GLib, GTK, libvips, libheif, libde265, librsvg,
+  GStreamer, LAME, GPGME, ...) — shipped as separate shared libraries, so a user
+  can replace them.
+- **AGPL 3: MuPDF** (with jbig2dec), the engine of the PDF plugin —
+  https://mupdf.com. A program that links it is distributed under the AGPL as a
+  whole, unless a commercial licence was bought from Artifex.
+- **GPL, through other libraries:** Ubuntu's libvips links FFTW3 (GPL 2 or
+  later), Poppler (GPL 2 or 3) and libimagequant (GPL 3 or later); the libvips
+  built for the macOS packages links FFTW3. FFmpeg has its own entry above.
+
+---
+
+## Maps, weather, share prices and other online data (fetched, not bundled)
+
+Asked for over the network when the user opens the feature; nothing of it is in
+the repository or a package. The full list, with who uses what, is in
+[`Docs/Dependencies.md`](Docs/Dependencies.md#online-data-sources).
+
+- **OpenStreetMap** (`UltraCanvasMapView`, ChatCube's *Location*) — map data
+  under the Open Database License 1.0, credited as "© OpenStreetMap
+  contributors" on the map (https://www.openstreetmap.org/copyright). The tile
+  server and the Nominatim search have usage policies of their own: no bulk
+  download, a named client, at most one search a second.
+- **Open-Meteo** (UltraDesktop's weather and air quality) — data under
+  CC BY 4.0, air quality from the Copernicus Atmosphere Monitoring Service.
+  **The free service is for non-commercial use only**; a commercial product
+  needs a paid plan (https://open-meteo.com/en/terms).
+- **Yahoo Finance and Finnhub** (UltraDesktop's stocks widget) — Yahoo's
+  address is not an official interface and comes without a licence for it;
+  Finnhub is asked with the user's own key, under the user's own account.
+- **BBC News** (the news widget's preset feed) — headlines and links only, under
+  the BBC's terms; the user can enter any other feed.
+- **Google Fonts** (FontFinder, directly or through the ULTRA OS font mirror) —
+  each font under its own open licence, installed with it.
+- **VIES and BZSt** (UltraFIBU's VAT number check), **Thunderbird ISPDB**
+  (UltraMail's search for a provider's mail servers) — public services.
+
+---
+
+## Pictures of the Earth on UltraDesktop's Earth card (fetched, not bundled)
+
+The card shows the pictures as the services give them - but for the space around
+a round Earth, whose very dark gray is made black - and names the service and
+the time under each; the tooltip has the fuller wording. As the desktop's
+background (*Live Earth*) a picture has the same line in its corner, and the
+fuller wording under *About the picture...* on the wallpaper's menu.
+
+The card keeps the pictures it has shown on the user's computer, for up to a
+month, and can save them as a movie: there each picture has a line under it with
+its time and the fuller wording, so the source goes wherever the file does.
+
+- **NASA** (sea temperature, rain and snow, the whole Earth, the Americas):
+  Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and
+  Information System (ESDIS). Open data, with the request to name the source.
+- **EUMETSAT** (Europe and Africa, also as a globe, Europe, India and the Middle East): Geo Colour
+  picture of the Meteosat satellite at 0 degrees and Natural Colour Enhanced
+  picture of the one over the Indian Ocean, from EUMETView, which draws the
+  coastlines on two of them (Natural Earth, public domain). "Core" data under EUMETSAT's Data Policy
+  (articles 4 to 6,
+  https://www-cdn.eumetsat.int/files/2026-01/45173%20-%20Data_Policy.pdf):
+  Creative Commons Attribution 4.0, with the attribution "EUMETSAT Meteosat
+  product" and the year.
+- **Japan Meteorological Agency** (Asia and Australia): True Color Reproduction
+  picture of the Himawari satellite, from the Meteorological Satellite Center of
+  JMA website, https://www.data.jma.go.jp/mscweb/data/himawari/. Its terms of use
+  (https://www.data.jma.go.jp/mscweb/en/general/note.html) are compatible with
+  Creative Commons Attribution 4.0 and allow commercial use. For these pictures
+  JMA asks for the following to be given, and at least for the names JMA,
+  NOAA/NESDIS and CSU/CIRA, which the card shows:
+  - *The pictures:* True Color Reproduction (TCR) technology enables the display
+    of earth images taken from space in a way that is familiar to the human eye.
+    The imagery consists of data from three visible bands (Band 1, 2 and 3), one
+    near-infrared band (Band 4) and one infrared band (Band 13). To reproduce
+    colors as seen by the human eye, RGB signals observed by AHI are converted
+    into CIE XYZ values and reconverted into RGB signals for output devices
+    compliant with sRGB (an international standard for RGB color space) (Murata
+    et al., 2018). In this process, as an alternative to the bi-spectral hybrid
+    green method outlined by Miller et al. (2016), the green band is optimally
+    adjusted using Band 2, 3 and 4. To make the imagery more vivid, atmospheric
+    correction (Rayleigh correction, Miller et al., 2016) is also applied to AHI
+    Bands 1-4. Software for this purpose was provided by the Cooperative
+    Institute for Research in the Atmosphere (CIRA) established by NOAA/NESDIS
+    and Colorado State University in United States of America.
+  - *Acknowledgement:* The imagery was developed on the basis of collaboration
+    between the JMA Meteorological Satellite Center and the NOAA/NESDIS/STAR
+    GOES-R Algorithm Working Group imagery team. We would like to acknowledge
+    them for the collaboration and their permission to use the software.
+  - *Reference:* Murata, H., K. Saitoh, Y. Sumida, 2018: True color imagery
+    rendering for Himawari-8 with a color reproduction approach based on the CIE
+    XYZ color system. J. Meteor. Soc. Japan. doi: 10.2151/jmsj.2018-049.
+    Miller, S., T. Schmit, C. Seaman, D. Lindsey, M. Gunshor, R. Kohrs, Y.
+    Sumida, and D. Hillger, 2016: A Sight for Sore Eyes - The Return of True
+    Color to Geostationary Satellites. Bull. Amer. Meteor. Soc. doi:
+    10.1175/BAMS-D-15-00154.1
+
+---
+
+## Yearly CO2 levels since 1880 (data of UltraDesktop's CO2 card)
+
+- **Used by:** UltraDesktop (`Co2History` in
+  `Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp`), 146 numbers.
+- **1880 to 1958:** M. Meinshausen et al., *Historical greenhouse gas
+  concentrations for climate modelling (CMIP6)*, Geosci. Model Dev. 10,
+  2057-2116, 2017, https://doi.org/10.5194/gmd-10-2057-2017 - the worldwide
+  yearly means, rounded to 0.1 ppm, as RCMIP 5.1.0 gives them.
+- **1959 to 2025:** X. Lan, P. Tans and K. W. Thoning, *Trends in
+  globally-averaged CO2 determined from NOAA Global Monitoring Laboratory
+  measurements*, https://doi.org/10.15138/9N0H-ZH07, and *Trends in Atmospheric
+  Carbon Dioxide* (Mauna Loa, 1959 to 1978; to April 1974 C. D. Keeling, Scripps
+  Institution of Oceanography).
+- **License:** the article Creative Commons Attribution 3.0; NOAA's data are
+  made freely available to the public, with the request to name the source. The
+  card names both.
+
+---
+
+## The world map of the Ultra AI Pool's page (Natural Earth, world-atlas)
+
+- **Used by:** the Ultra AI Pool server (`Server/UltraAIPool/ultraai_pool/web/world.svg`),
+  the land its map of offers and users draws. `tools/make_world.py` made it
+  once; nothing is fetched when the server runs.
+- **Upstream:** Natural Earth, 1:110m land, https://www.naturalearthdata.com/,
+  as packaged by world-atlas 2.0.2, https://github.com/topojson/world-atlas -
+  Copyright 2013-2019 Michael Bostock.
+- **License:** Natural Earth's data is in the public domain; world-atlas is
+  under the ISC license. No file of world-atlas is redistributed, only the
+  outline computed from its data. Listed so the source is on the record.
 
 ---
 

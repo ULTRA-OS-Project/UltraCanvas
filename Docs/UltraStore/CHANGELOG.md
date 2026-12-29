@@ -1,3 +1,328 @@
+#### 2026-12-28 *0.1.55*
+- **Affiliates earn 30 % on ULTRA OS software and 10 % on ULTRA OS hardware**
+  (portal 0.30.0), on every sale; everything else stays at 5 % and whatever
+  its publisher adds. The 5 % come out of the store's fee as before, the rest
+  out of the ULTRA OS Project's own proceeds. The rates and the publishers
+  they are for are settings.
+- **Hardware can be advertised.** The affiliates' product list has the paid
+  products of every shop now, not the apps alone, and a purchase through the
+  marketplace's basket earns the affiliate whose link led to it: the basket
+  dropped the link until now. Delivery charges are not part of a commission.
+- **The affiliate programme has an application of its own**, UltraAffiliates,
+  signed in with the UltraAccount. The portal answers it under
+  `/v1/affiliates/` with the new scope `affiliate`.
+- **Whoever changes where their money goes is mailed, and payouts wait**: a
+  publisher's owner and an affiliate alike, for the bank details and the
+  Skrill address, wherever they were changed. The mail goes to the account's
+  own address, shows the old and the new details with all but the last four
+  digits hidden, and says what to do if it was somebody else. For seven days
+  (`ULTRASTORE_PORTAL_PAYOUT_DETAILS_HOLD_DAYS`) no payout is made to the new
+  details; one that was due in them is made up by the daily maintenance. The
+  operator's payout pages list who waits, and
+  a payout that was made without details is not marked paid before the days
+  are over. The change is in the audit log.
+- **Erasing an account takes the affiliate's Skrill address with it.** The
+  bank details went already, the address stayed in the emptied profile.
+- **Timers, ready to be switched on** (`Server/UltraStorePortal/deploy/`):
+  `ultrastore-portal-daily.timer` starts the new `ultrastore-portal maintain`,
+  every module's daily work in one run - commissions approved, payouts that
+  waited made up, recurring payments ended, accounts erased, uploads and old
+  rows tidied up - and `ultrastore-portal-payouts.timer` makes last month's
+  payouts out on the first (`maintain --monthly`). A part that fails keeps no
+  other from running. The operator's first page says when nothing has run for
+  two days, and what failed. Timers of one's own for the single commands are
+  to be switched off for these.
+- **A commission on hardware is approved 30 days after its delivery**, no
+  longer after the payment: a parcel that comes late can still be sent back
+  when the old 30 days were over. The affiliate reads *waiting for delivery*
+  until the seller marks it delivered; one that was sent and is never marked
+  delivered counts as delivered 30 days after it was sent
+  (`ULTRASTORE_PORTAL_DELIVERY_ASSUMED_DAYS`), and a return that is asked
+  for has 30 days before the commission is approved. Software counts from the
+  payment as before.
+- **A seller's share of goods is paid out by the same rule**: 30 days after
+  the delivery, no longer after the payment, so nobody is paid for a parcel
+  that is still under way. *Sales* in the developer console says which share
+  waits for a delivery, and *Deliveries* what marking a parcel starts. What is
+  given back of goods whose share was not paid out yet waits with that share
+  and no longer comes off what other sales brought. Apps, media and trade
+  offers count from the payment as before.
+- **What was never marked sent is never paid out**, neither the seller's
+  share nor an affiliate's commission: nobody is paid for goods they did not
+  ship. *Sales* says *not marked sent* beside such a share, *Deliveries* that
+  it is not paid out, and a seller who forgot is paid once they mark it.
+  Goods refunded before they were sent are settled with the refund.
+- **A seller can give a tracking link** with the carrier and the number, when
+  they mark a parcel sent or later, and change or remove it while the parcel
+  is on its way. The buyer's order page has *Follow the parcel* and says which
+  site the link leads to; only https addresses are taken.
+- **The buyer is told how far the parcel is**: a mail when it is sent, when a
+  tracking link comes or changes, when it was delivered and when a return is
+  refunded, each with the link and the page of the purchase.
+- **The UltraStore application shows it too.** Signed in, *Your parcels* on
+  the account's page lists what was bought and how far it is, with *Follow
+  the parcel* and *Your purchase*; what is new is marked, and the number of
+  news stands beside the name in the header. Whoever is signed in from before
+  signs in once more to allow it.
+- **Sellers get a mail when goods are sold**: what was bought, for how much and
+  the page to send it from, one mail for everything of theirs in a basket. It
+  goes to the shop's support address, its owner and its developers.
+- **Sellers are reminded of parcels they did not mark as sent**, three days
+  after the payment and then every week, in one mail for all of them. A
+  product that promises a longer delivery gets that time first; the store sets
+  the days or switches the reminder off.
+- **Goods can be bought again**: whoever had bought one while signed in read
+  *You own this. The file is on your order page* and could not buy another.
+- **Deliveries lists first what waits for the seller**: goods asked to be
+  taken back, then parcels to send, then those on their way.
+- **Signing in once more in UltraStore goes to the account the person is
+  signed in at**, no longer always to the built-in address.
+- **Goods bought without the basket are on the Deliveries page** as well,
+  so they can be marked sent; those sold before the update are added.
+- **A parcel whose money went back before it was sent cannot be marked sent**
+  any more; the seller reads *Refunded: do not send it*.
+- **A parcel is marked sent and delivered once.** A second *Delivered* moved
+  the day, and with it the buyer's days to send the goods back.
+
+#### 2026-12-28 *0.1.54*
+- **The store portal texts an affiliate's code through BudgetSMS** (portal
+  0.29.0). The operator sets the account in
+  `ULTRASTORE_PORTAL_BUDGETSMS_USERNAME`, `_USERID` and `_HANDLE`; `_FROM` is
+  the sender the text shows (`UltraStore`). They take the place of
+  `ULTRASTORE_PORTAL_TEXT_GATEWAY_URL` and `_TOKEN`, which are not read any
+  more. A text BudgetSMS refused says so on the affiliate's page, and the
+  reason is in the portal's log.
+
+#### 2026-12-28 *0.1.53*
+- **UltraStore shows advertisements.** *Sponsored* tiles on Discover, in a
+  search's results, in a category's list and at the foot of an app's page: an
+  app by its own card, a direct ad by a picture, a headline and the website it
+  leads to. Each is marked, *Why this ad?* says who pays and why it is there,
+  and *Hide this ad* puts it away for good - remembered on your machine, the
+  store is not told. What is shown is chosen from the page alone, asked
+  without saying who asks. An app you have already is not advertised to you.
+- **The portal's `POST /v1/promote/decide` takes `skip`**, the apps a short
+  list on the page shows already, so that the place goes to another one.
+- **Every shop invites to publish in it, and to advertise in it** (portal
+  0.26.0). Two offers, kept apart. *Publish or sell here* is a dashed card in
+  the shop's colour and in its own words - *Publish your app*, *Sell your
+  products*, *Release your music* - at the end of a list and at the foot of the
+  front page. *Advertise with UltraAds* is there while advertising is switched
+  on: *Your ad here* where a place in a front page's Sponsored row is not
+  taken, a line under a list with the least a click costs, and a panel at the
+  foot of the front page.
+- **Direct ads: somebody without a shop advertises.** An own picture, headline,
+  text and link - to any website - for the front pages and the lists of the
+  shops one ticks, never among search results. The operator looks at each one
+  under *Ads to confirm* and confirms it, asks for a change or refuses it;
+  confirmed, it appears by itself from its first day while there is a balance.
+  A new picture, text or address waits again.
+- **The operator opens the shops' places for advertisements** on the
+  Advertising page, a whole shop at once or one by one; until now the pages
+  offered no way to. A game's advertisement appears in the games shop as well.
+- An advertisement's *Not this one again* reads *Hide this ad*, and an app's
+  icon no longer stands away from the edge of its card.
+- **A new product is looked at once** (portal 0.27.0). A merchant sends a new
+  product to the store; the operator sees on the review queue what a buyer
+  would see and releases it, or asks for a change with a reason. Released, it
+  is its merchant's: edits, *Take down* and *Publish* need no second look. The
+  switch *Look at new products first* on the review queue turns this off. What
+  is in a shop today stays there.
+- **The advertisement of a product waits for the operator too**, under *Ads to
+  confirm* beside the direct ads. A new name, summary, cover or maker waits
+  again; the price does not. An app's advertisement needs no second look, its
+  releases are reviewed.
+- **An advertising policy is prepared**, and the operator reads, changes and
+  puts it in force at *Advertising*, *Policy*. Until then the review queue says
+  that none is in force. From then on nobody advertises without accepting it.
+- **The portal tells the team's applications what waits**
+  (`GET /v1/operators/waiting`): ads, releases of apps, products, publishers,
+  affiliates and reports. UltraStoreAdmin warns from it.
+
+#### 2026-12-28 *0.1.52*
+- **The cloud storage hands a file to somebody without an account** (portal
+  0.25.0), for ChatCube's large files. ChatCube encrypts the file before it
+  stores it; the receiver's ChatCube fetches it with a word from the message.
+  It is a request between programs, not a link for a browser, and it ends when
+  the file or the account is deleted.
+- **How large such a file may be is the operator's to set**, on
+  `/operator/storage/`: 2 GB with a paid storage plan, none without one, until
+  it is changed. The storage page names it with the offers.
+- **A file that was reported can be stopped** by administrators and support:
+  nobody fetches it any more, and its account cannot share it again.
+
+#### 2026-12-25 *0.1.51*
+- **On Linux an installed app is in the application menu**, with its icon, and is
+  offered under *Open with* for the files it reads. Apps installed before get
+  their entry when the store next refreshes its catalog. Removing an app takes
+  its entry out; an entry you changed or deleted yourself is left that way.
+
+#### 2026-12-24 *0.1.50*
+- **The cloud storage keeps files** (portal 0.24.0). An account's folders and
+  files are held in an object storage behind the store - Cloudflare R2 first,
+  or any other with the S3 API, by changing the settings - and an application
+  stores and fetches them through links for one file each. The storage's own
+  key never leaves the server.
+- **The amount an account has is binding**: a file that does not fit is refused
+  before it is sent, uploads on their way count, and nothing is deleted when an
+  amount runs out. The storage page and the account's page say how much is
+  used, and the page for closing an account says that its files go with it.
+- **Nothing is sold before there is a storage**: the offers show once one is
+  connected and `ultrastore-portal storage check` can be asked whether it does
+  what it must.
+
+#### 2026-12-24 *0.1.49*
+- **The store can change its payment service.** It sells through Stripe now;
+  Skrill stays available, and a subscription bought through the one before
+  goes on where it began. Buyers see the same steps: the payment page opens in
+  the browser, and the app is yours as soon as the payment is confirmed.
+- **Whoever gets a subscription refunded is not charged again.** A full refund
+  took the licence back and left the recurring payment running at the payment
+  service. Now both end together; if the payment service does not answer, it
+  is asked again every day until it has ended the payment. Subscriptions
+  refunded before this update are ended too.
+- **Money the store is not owed goes back by itself:** an order paid twice, or
+  a renewal charged after the subscription was refunded.
+- **Disputing a payment at your bank stops further charges**, and a refund
+  made on the payment service's own pages shows up in the order.
+
+#### 2026-12-24 *0.1.48*
+- **The store portal sells cloud storage** (portal 0.22.0). The operator sets
+  how much every account has free and offers larger amounts for a price a
+  month, a price a year, or both (`/operator/storage/`); an account buys one on
+  `/storage/` as a subscription, with the receipt, the tax invoice and the
+  renewals of any other purchase. A running subscription keeps its amount and
+  its price; buying another amount ends the renewal of the one before; an
+  account cannot be closed while its storage is renewed. No page and no offer
+  is shown until the operator adds the first one.
+- `GET /v1/storage` tells an application how much the signed-in account may
+  keep, `GET /v1/storage/plans` what is free and what can be bought. The
+  service that keeps the files is not connected yet
+  (`Server/UltraStorePortal/README.md`, *Cloud storage*).
+
+#### 2026-12-18 *0.1.47*
+- **A way back.** The header starts with a back arrow, as a browser's: it
+  shows the page before - the section, the app page, the screenshot - and
+  is greyed out when there is none. Alt+Left and the mouse's back button do
+  the same. Before, an app page had only its breadcrumb, and nothing led
+  back from one section to the last.
+- **The tiles fill a wide window with more columns, not wider tiles.** The
+  rows of *New and updated* were two columns at any width, each stretched
+  across half the window; they now wrap like the cards, as many to a line
+  as fit, and grow only up to a reading width. The cards grow with the
+  room up to a most as well, so a line of them ends at the window's edge.
+- **Screenshots at full size.** A screenshot on the app page opens in the
+  window at its size: the wheel zooms, a drag pans, a double-click fits it
+  again; the arrows (and the Left and Right keys) step to the previous and
+  the next, and *Back to the app* or Escape returns.
+- **The featured app says what it is.** The hero on Discover has its
+  description in the middle now, on a white card between the text and the
+  screenshot: *About this app*, the first three lines or so (cut at a
+  word), and *Read more* for the app page. In a window too narrow for three
+  columns the card goes under the text and the screenshot, full width.
+- **The program is `UltraStore`, as every ULTRA OS app is named after
+  itself.** It was `ultrastore` (`ultrastore.exe`, `ultrastore.com`); now
+  `UltraStore`, `UltraStore.exe` and `UltraStore.com` beside it for a
+  prompt. The shortcut starts `UltraStore`, the help and `--version` say
+  `UltraStore`, and the commands are `UltraStore install …`,
+  `UltraStore installed` and so on. The `ultrastore://` links keep their
+  lower-case scheme. A script that called `ultrastore` on Linux calls
+  `UltraStore` now; on Windows and macOS either spelling finds it.
+
+#### 2026-12-16 *0.1.46*
+- **The texts of signing in with the ULTRA OS account are translated.** The
+  30 texts that came with the browser sign-in (the sign-in and sign-up
+  notes, "Manage your account", what the account does in the store) showed
+  in English in every other language; they are translated in all 30.
+
+#### 2026-12-16 *0.1.45*
+- **Sign in is back, with the ULTRA OS account.** The header had no *Sign
+  in*: the pill showed only when the catalog named an account service, and
+  the service it meant was removed on 2026-12-02, so the store's catalog
+  names none. The pill is now always there and signs in with the
+  UltraAccount - the UltraStore portal's account, the one UltraAccount and
+  UltraFeedback use. *Sign in with the browser* or *Create an account*
+  opens the account's own page in the browser; the password is typed there
+  and never into the store, and the store goes on by itself once the person
+  has allowed it (*Open the page again* and *Cancel* while it waits). The
+  sign-in is the machine's: a person signed in with UltraAccount is signed
+  in to the store too, and *Sign out* signs every ULTRA OS application on
+  the machine out. Signed in, the pill shows the initials and the name and
+  opens the account page: the name, the address, *Manage your account*
+  (the account's page in the browser) and *Sign out*.
+- **An app bought while signed in is recorded on the account**: the
+  checkout carries the account's access token, which the portal reads to
+  know the buyer. The token goes only to a payment service that is the
+  account's own installation - the same host, or `store.<domain>` beside
+  `account.<domain>`, over https - because it signs in as the person; a
+  store on another operator's catalog gets none. The licence stays on the
+  machine it was bought on, as before: the account does not bring it to
+  another machine yet, and the store does not list a person's purchases -
+  the portal has no service for either.
+- The sign-in and account pages of the earlier account service are shown
+  instead when the settings or the catalog name such a service.
+- The new texts are in English in every language until the next
+  translation pass.
+- **The text was a third too large, and followed no font setting.** The shop
+  design is drawn in CSS pixels - a 14 px body, 13 px captions, a 36 px
+  title - and those numbers were handed to the text engine as points, so
+  every text came out a third larger than drawn (14 pt is 18.7 px), half as
+  large again as the fields, the dropdowns and the downloads strip in the
+  same window, which take their size from the theme. The desktop's font
+  size, its text scale and `Appearance.conf`'s `fontsize` and `scale`
+  changed nothing. The design's body is now the theme's `Body` - the size
+  of every field and menu on the machine - and each other size keeps its
+  proportion to it (`Theme::Pt`, `StoreTheme.h`), so the store's text is
+  the size of the text around it (9 pt on a stock Windows, where it was
+  14) and grows with the text scale. The body text is in the theme's
+  interface font, as the fields beside it always were (it was Inter,
+  whatever the desktop's font); headings, app names and the wordmark stay
+  in Manrope.
+- **The window keeps the design's proportions at any text size.** Its
+  lengths were fixed pixels - 40 px pills, 300 px cards, a 240 px filter
+  column - whatever the size of the text in them, so a large text scale
+  clipped the filter checkboxes and the sort dropdown and a small desktop
+  font left the page loose. Every length is now the design's pixels at the
+  same unit as the text (`Theme::Unit`, `Theme::Px`): pills, cards, icons,
+  pictures, paddings and gaps grow and shrink with the text. The first
+  window opens at the design's size at that unit, never larger than the
+  screen; the header has one more level for a narrow window at a large
+  text (the section pills as wide as their texts), and the featured app's
+  picture moves under its text when the two no longer fit side by side.
+- A change of the desktop's font, its size or the text scale reaches the
+  open window at once: the texts are set again and the window is built
+  again at the new size, on the page that was open. A form's typed,
+  unsaved text does not survive that rebuild.
+- Web store: its texts are the design's sizes (they were a third larger
+  too), and its search field is in Inter like the rest of the page - it
+  named the theme's font, which the browser runtime does not carry. The
+  page is the design pixel for pixel: a browser has no desktop text size,
+  its zoom is the reader's scale.
+
+#### 2026-12-16 *0.1.44*
+- **45 texts that were English in every language are translated** - game
+  genres, controller and player details, system requirements, the PEGI
+  descriptors, the affiliate link's notes - in all 30 languages, each read
+  a second time by an independent reader.
+
+#### 2026-12-14 *0.1.43*
+- Web store: the rows under *New and updated* get their number and their id from the same count. The number was raised and read in one call, so in what order was up to the compiler, and a row's id could be one off from its number.
+- The web store (`Apps/UltraStore/web`) builds again: it named the colour constants (`Theme::kSurface`, `kAccent`, `kTextBody` ...) that the dark look turned into functions, so the WebAssembly runtime build (the `dynamic` variant) stopped compiling. A colour is now called where one is set and handed over uncalled where an element keeps it - texts, surfaces, the eyebrow and the badges, which take their fill and ink as functions.
+
+#### 2026-12-13 *0.1.42*
+- **A dark look.** Under a dark desktop, or with Settings > Display > Theme
+  set to Dark, the store stayed light: a white window with white cards and
+  dark text, next to a dark downloads panel and dark scrollbars. Its header,
+  pages, the featured app, the cards and rows of apps, the app page, the
+  category chips, the price filter, the search and code fields, the sign-in
+  and account pages, the queued downloads and the status line now take the
+  theme's colours under a dark look, the Refresh, Settings and link icons
+  show in the text's colour, and the whole window changes at once when the
+  look does. The light look is unchanged.
+- The colours of the texts ("Free" in green, the grey captions) no longer
+  turn to plain black after the Theme is changed in Settings, and "Nothing
+  queued" on the downloads panel keeps its grey.
+
 #### 2026-12-12 *0.1.41*
 - **A theme of its own: System, Light or Dark.** Settings > Display > Theme. System follows the desktop, Light and Dark hold for UltraStore alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

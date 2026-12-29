@@ -22,11 +22,10 @@
 # merge that brings another doc's rewritten block from main stays valid.
 Docs/UltraCanvas/AndroidPortInvestigation.md::prose names `ALooper_pollOnce(`, which no header declares
 # signature Docs/UltraCanvas/AndroidPortInvestigation.md: 49cfc05388a378b1abe44237c39f43a9f4d6d3b0ebf205bb003a068250b33b3a
-Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md::prose names `ConvertFile(`, which no header declares
 Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md::prose names `ListEntries(`, which no header declares
 Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md::prose names `OpenRead(`, which no header declares
 Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md::prose names `OpenWrite(`, which no header declares
-# signature Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md: c051d253f360b4aa47a7bc75667bd5be803db4b42684722be66587c68d00740c
+# signature Docs/UltraCanvas/ODT-DOCX-Support-Proposal.md: 9ce73f7277e54bcac5397b8e7bca76f9cd86cf10377d6dc696b2de6bad556d64
 Docs/UltraCanvas/SVGRenderingOptimizationPlan.md::prose names `RenderRegion(`, which no header declares
 # signature Docs/UltraCanvas/SVGRenderingOptimizationPlan.md: 9d19a1511271d35c613db99246da79596240f54721289e81e2a6b22cb7a76bc3
 Docs/UltraCanvas/UltraCanvasAdjacencyMatrixViewProposal.md::'AdjacencyPriority::Avoid' does not exist (no member named 'Avoid' in 'AdjacencyPriority')
@@ -89,7 +88,6 @@ Docs/UltraCanvas/UltraCanvasChartEngineProposal.md::expected expression
 Docs/UltraCanvas/UltraCanvasChartEngineProposal.md::expected expression
 Docs/UltraCanvas/UltraCanvasChartEngineProposal.md::expected expression
 Docs/UltraCanvas/UltraCanvasChartEngineProposal.md::expected expression
-Docs/UltraCanvas/UltraCanvasChartEngineProposal.md::expected unqualified-id
 Docs/UltraCanvas/UltraCanvasChartEngineProposal.md::prose names `AvailableChartTypes(`, which no header declares
 Docs/UltraCanvas/UltraCanvasChartEngineProposal.md::prose names `CreateChart(`, which no header declares
 Docs/UltraCanvas/UltraCanvasChartEngineProposal.md::prose names `CreateChart(`, which no header declares
@@ -129,7 +127,7 @@ Docs/UltraCanvas/UltraCanvasChartEngineProposal.md::use of undeclared identifier
 Docs/UltraCanvas/UltraCanvasChartEngineProposal.md::use of undeclared identifier 'SelectionMode'
 Docs/UltraCanvas/UltraCanvasChartEngineProposal.md::use of undeclared identifier 'SizeLegend'
 Docs/UltraCanvas/UltraCanvasChartEngineProposal.md::use of undeclared identifier 'Top'
-# signature Docs/UltraCanvas/UltraCanvasChartEngineProposal.md: 6fe6f4ee4df617d43712c4919659124e0ed3a0b849ab28fc1a3b91a47af5a010
+# signature Docs/UltraCanvas/UltraCanvasChartEngineProposal.md: 3c93fecb8e4d5a5d52305ac9c3166bcaa5c005c15d0078ceb72a5344d3dc3559
 Docs/UltraCanvas/UltraCanvasCircularChartProposal.md::too few arguments to function call, expected at least 7, have 5
 # signature Docs/UltraCanvas/UltraCanvasCircularChartProposal.md: 46c0dc48c73fd57eed9df5c6d3ebf67d6ad0e72a494b0429cf6f50522dd56702
 Docs/UltraCanvas/UltraCanvasClassDiagramProposal.md::'UMLMember::isOperation' does not exist (no member named 'isOperation' in 'UMLMember')
@@ -170,7 +168,6 @@ Docs/UltraCanvas/UltraCanvasERDiagramProposal.md::use of undeclared identifier '
 Docs/UltraCanvas/UltraCanvasERDiagramProposal.md::use of undeclared identifier 'SqlDialect'
 Docs/UltraCanvas/UltraCanvasERDiagramProposal.md::use of undeclared identifier 'SqlDialect'
 # signature Docs/UltraCanvas/UltraCanvasERDiagramProposal.md: 12e8e74619690dc6a4d9b81a0afc060a183073ed1eb7fbde835647a53b6d64b6
-Docs/UltraCanvas/UltraCanvasElementPluginSystemProposal.md::expected unqualified-id
 Docs/UltraCanvas/UltraCanvasElementPluginSystemProposal.md::no member named 'SetLevelStep' in 'UltraCanvasUIElement'
 Docs/UltraCanvas/UltraCanvasElementPluginSystemProposal.md::prose names `CreateElement(`, which no header declares
 Docs/UltraCanvas/UltraCanvasElementPluginSystemProposal.md::prose names `GetLastPluginError(`, which no header declares
@@ -182,7 +179,7 @@ Docs/UltraCanvas/UltraCanvasElementPluginSystemProposal.md::prose names `Registe
 Docs/UltraCanvas/UltraCanvasElementPluginSystemProposal.md::prose names `RenderDiagramText(`, which no header declares
 Docs/UltraCanvas/UltraCanvasElementPluginSystemProposal.md::prose names `RenderDiagramText(`, which no header declares
 Docs/UltraCanvas/UltraCanvasElementPluginSystemProposal.md::prose names `UltraCanvas_RegisterBundledElements(`, which no header declares
-# signature Docs/UltraCanvas/UltraCanvasElementPluginSystemProposal.md: b80df4457f3508d923d51dfe297f8a98152abc62ffdfcadb5f70931db834caa4
+# signature Docs/UltraCanvas/UltraCanvasElementPluginSystemProposal.md: 0d99a575930d62cb2f2639668f799a826f77fb22812a3a5673c60ff34bec8911
 Docs/UltraCanvas/UltraCanvasErrorBarsProposal.md::'BuildErrorBars' is not a member of UltraCanvasEngineBarChart, UltraCanvasEngineLineChart, UltraCanvasEngineDumbbellChart, IChartProjection, nor a free function
 Docs/UltraCanvas/UltraCanvasErrorBarsProposal.md::'ComputeErrorRange' is not a member of UltraCanvasEngineBarChart, UltraCanvasEngineLineChart, UltraCanvasEngineDumbbellChart, IChartProjection, nor a free function
 Docs/UltraCanvas/UltraCanvasErrorBarsProposal.md::'DrawChartErrorBars' is not a member of UltraCanvasEngineBarChart, UltraCanvasEngineLineChart, UltraCanvasEngineDumbbellChart, IChartProjection, nor a free function

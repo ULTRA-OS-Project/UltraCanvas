@@ -1,5 +1,8 @@
 // UltraCanvasVectorRenderer.cpp
 // Vector Graphics Rendering for UltraCanvas
+// Version: 2.7.0 - RenderImage: a picture is drawn from pixels made for the size it has on the
+//                  device (DrawPicture) - a halving of its own - not from a copy the size of its
+//                  box in the drawing's units, which a zoom stretched
 // Version: 2.6.0 - ApplyStroke: in artwork with fills a stroke thinner than the hairline keeps
 //                  the ink of its own width (VectorRenderOptions::MinStrokeOpacity); line art
 //                  keeps solid hairlines; a moulded element's gradient or picture fill follows
@@ -14,7 +17,7 @@
 //                  its own starts one - a line of a text set over several) on its own start,
 //                  and draws underline, strikethrough and letter spacing
 // Version: 2.1.2
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 //
 // Draws a VectorStorage::VectorDocument into any IRenderContext. Every
@@ -547,19 +550,90 @@ namespace UltraCanvas {
             const InlineImageKey key{image.Source.data(), image.Source.size()};
             auto it = inlineImageCache.find(key);
             if (it == inlineImageCache.end()) {
-                std::shared_ptr<UCImage> decoded;
+                InlineImage decoded;
                 const size_t comma = image.Source.find(',');
                 const std::string header = image.Source.substr(0, comma == std::string::npos ? 0 : comma);
                 if (comma != std::string::npos && header.find(";base64") != std::string::npos) {
                     const std::vector<uint8_t> bytes = Base64Decode(image.Source.substr(comma + 1));
-                    if (!bytes.empty()) decoded = UCImage::LoadFromMemory(bytes);
+                    if (!bytes.empty()) decoded.image = UCImage::LoadFromMemory(bytes);
                 }
-                it = inlineImageCache.emplace(key, decoded).first;   // a failure is cached too
+                it = inlineImageCache.emplace(key, std::move(decoded)).first;   // a failure is cached too
             }
-            if (it->second) ctx->DrawImage(*it->second, box, ImageFitMode::Fill);
+            if (it->second.image) DrawPicture(*it->second.image, it->second.level, box);
             return;
         }
-        ctx->DrawImage(image.Source, box, ImageFitMode::Contain);
+        // A picture named by its path keeps its proportions inside the box.
+        const std::shared_ptr<UCImage> picture = UCImage::Get(image.Source);
+        if (!picture || picture->GetWidth() <= 0 || picture->GetHeight() <= 0) return;
+        const double fit = std::min(box.width / picture->GetWidth(), box.height / picture->GetHeight());
+        const double fw = picture->GetWidth() * fit, fh = picture->GetHeight() * fit;
+        DrawPicture(*picture, fileImageLevels[image.Source],
+                    Rect2Dd(box.x + (box.width - fw) / 2, box.y + (box.height - fh) / 2, fw, fh));
+    }
+
+    // The picture stretched over `box`, from pixels made for the size the box
+    // has on the device. IRenderContext::DrawImage asks for a pixmap the size
+    // of the rectangle it is given, which is in the drawing's units: a 4000
+    // pixel photograph placed 400 units wide was a 400 pixel copy, and
+    // zoomed in - or on a page it had been fitted to - that copy was
+    // stretched, soft where the original is sharp. The pixmap is the picture
+    // halved as often as leaves a pixel for every device pixel of the box,
+    // so a zoom makes a new one only where it crosses a factor of two, the
+    // screen never scales down by more than that, and past the picture's own
+    // resolution its own pixels are what is drawn.
+    void VectorRenderer::DrawPicture(UCImage& picture, PictureLevel& level, const Rect2Dd& box) {
+        const int naturalW = picture.GetWidth(), naturalH = picture.GetHeight();
+        if (naturalW <= 0 || naturalH <= 0 || !(box.width > 0) || !(box.height > 0)) return;
+        // The box's edges on the device (it may be turned or sheared), in
+        // the pixels of the surface behind it.
+        const Point2Dd o = ctx->UserToDevice(Point2Dd(box.x, box.y));
+        const Point2Dd ex = ctx->UserToDevice(Point2Dd(box.x + box.width, box.y));
+        const Point2Dd ey = ctx->UserToDevice(Point2Dd(box.x, box.y + box.height));
+        const double deviceScale = std::max(1.0, static_cast<double>(ctx->GetDeviceScale()));
+        const double wantW = std::hypot(ex.x - o.x, ex.y - o.y) * deviceScale;
+        const double wantH = std::hypot(ey.x - o.x, ey.y - o.y) * deviceScale;
+        if (!std::isfinite(wantW) || !std::isfinite(wantH)) return;
+        // No more than this is decoded for one picture, however large the
+        // file says it is.
+        constexpr double kMaxPicturePixels = 64.0 * 1024.0 * 1024.0;
+        int w = naturalW, h = naturalH;
+        while (w > 1 && h > 1 &&
+               (static_cast<double>(w) * h > kMaxPicturePixels || ((w + 1) / 2 >= wantW && (h + 1) / 2 >= wantH))) {
+            w = (w + 1) / 2;
+            h = (h + 1) / 2;
+        }
+        level.lastDrawn = ++pictureTick;
+        if (!level.pixmap || level.width != w || level.height != h) {
+            level.pixmap = picture.GetPixmap(w, h, ImageFitMode::Fill, 1.0f);
+            level.width = w;
+            level.height = h;
+            TrimPictureLevels(&level);
+        }
+        if (level.pixmap) ctx->DrawPixmap(*level.pixmap, box, ImageFitMode::Fill);
+    }
+
+    // A renderer lives as long as its canvas, and a picture scrolled out of
+    // view keeps the pixels it was last drawn from. Past the budget the ones
+    // drawn longest ago are let go; drawn again, they are made again.
+    void VectorRenderer::TrimPictureLevels(const PictureLevel* keep) {
+        constexpr size_t kBudgetBytes = static_cast<size_t>(256) * 1024 * 1024;
+        std::vector<PictureLevel*> held;
+        size_t bytes = 0;
+        auto count = [&](PictureLevel& l) {
+            if (!l.pixmap) return;
+            bytes += static_cast<size_t>(l.pixmap->GetRawWidth()) * l.pixmap->GetRawHeight() * 4;
+            if (&l != keep) held.push_back(&l);
+        };
+        for (auto& entry : inlineImageCache) count(entry.second.level);
+        for (auto& entry : fileImageLevels) count(entry.second);
+        if (bytes <= kBudgetBytes) return;
+        std::sort(held.begin(), held.end(),
+                  [](const PictureLevel* a, const PictureLevel* b) { return a->lastDrawn < b->lastDrawn; });
+        for (PictureLevel* l : held) {
+            if (bytes <= kBudgetBytes) break;
+            bytes -= static_cast<size_t>(l->pixmap->GetRawWidth()) * l->pixmap->GetRawHeight() * 4;
+            *l = PictureLevel();
+        }
     }
 
     void VectorRenderer::RenderGroup(const VectorGroup &group) {
@@ -2121,7 +2195,7 @@ namespace UltraCanvas {
         ctx->PopState();
     }
 
-    void VectorRenderer::ClearCaches() { effectCache.clear(); bevelCache.clear(); contourCache.clear(); inlineImageCache.clear(); patternCache.clear(); maskCache.clear(); }
+    void VectorRenderer::ClearCaches() { effectCache.clear(); bevelCache.clear(); contourCache.clear(); inlineImageCache.clear(); fileImageLevels.clear(); patternCache.clear(); maskCache.clear(); }
 
     bool BuildVectorElementOutline(IRenderContext *context, const VectorElement &element) {
         if (!context) return false;

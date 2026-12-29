@@ -22,6 +22,15 @@
 // methods and every dialog falls back to its "cancelled" stub, so an app that
 // never opens a native dialog needs no Java at all.
 //
+// Version: 1.8.0 - files another app opens with this one or shares with it (ACTION_VIEW, ACTION_SEND):
+//                  copied into the cache and reported (nativeOnOpenFiles); openAppSettings; a
+//                  picked document without an extension gets its type's
+// Version: 1.7.0 - the answer to the gallery's question (PhotoLibrary.perform)
+// Version: 1.6.0 - getPhotoLibrary: the phone's gallery (PhotoLibrary.java), for UltraCanvasPhotoLibrary
+// Version: 1.5.0 - openUrl: an address in the app the system has for it (ACTION_VIEW), for
+//                  UltraCanvas::OpenURL
+// Version: 1.4.0 - the soft keyboard's height is measured and reported (nativeOnKeyboardHeight):
+//                  the native side lays its windows out above the keyboard
 // Version: 1.3.0 - shared storage: hasAllFilesAccess, openAllFilesAccessSettings,
 //                  getSharedStoragePath (a file manager's access to every file)
 // Version: 1.2.0 - immersive: the system bars no longer cover the app's top and bottom
@@ -39,6 +48,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
+import android.graphics.Rect;
 import android.hardware.display.DisplayManager;
 import android.os.Bundle;
 import android.view.Display;
@@ -60,6 +70,8 @@ import android.view.inputmethod.BaseInputConnection;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 import android.view.inputmethod.InputMethodManager;
+import android.view.ViewTreeObserver;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -342,6 +354,7 @@ public class UltraCanvasActivity extends NativeActivity {
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (photoLibrary != null && photoLibrary.onActivityResult(requestCode, resultCode)) return;
         if (requestCode != pendingPickRequestId || pendingPickRequestId == 0) {
             super.onActivityResult(requestCode, resultCode, data);
             return;
@@ -487,14 +500,17 @@ public class UltraCanvasActivity extends NativeActivity {
         }
     }
 
-    private String copyToCache(Uri uri) {
+    // Synchronized: the files another app hands over are copied on a thread
+    // of their own (takeFilesOf), and a name is chosen by looking which are
+    // there.
+    private synchronized String copyToCache(Uri uri) {
         InputStream in = null;
         OutputStream out = null;
         try {
             File dir = new File(getCacheDir(), "ultracanvas-picked");
             if (!dir.isDirectory() && !dir.mkdirs()) return null;
 
-            File target = new File(dir, uniqueName(dir, displayNameOf(uri)));
+            File target = new File(dir, uniqueName(dir, withExtension(displayNameOf(uri), uri)));
             in = getContentResolver().openInputStream(uri);
             if (in == null) return null;
             out = new FileOutputStream(target);
@@ -566,6 +582,22 @@ public class UltraCanvasActivity extends NativeActivity {
                    .replace('\n', '_').replace('\r', '_');
     }
 
+    /**
+     * A provider may call a picture "1000000033": the extension its type has
+     * goes behind a name without one, as the native side tells formats by it.
+     */
+    private String withExtension(String name, Uri uri) {
+        if (name.lastIndexOf('.') > 0) return name;
+        try {
+            String type = getContentResolver().getType(uri);
+            String extension = type == null ? null
+                    : android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(type);
+            return extension == null ? name : name + "." + extension;
+        } catch (Throwable t) {
+            return name;
+        }
+    }
+
     /** "notes.txt" -> "notes-2.txt" when the cache already holds that name. */
     private String uniqueName(File dir, String name) {
         if (!new File(dir, name).exists()) return name;
@@ -600,6 +632,113 @@ public class UltraCanvasActivity extends NativeActivity {
     private int nextPermissionCode;
 
     /**
+     * Open an address in the app the system has for it - the browser for a
+     * web page (UltraCanvas::OpenURL, OpenURLAndroid on the native side).
+     * Called from the native glue thread; the activity is started on the UI
+     * thread. No app for it, or an address Android will not take, opens
+     * nothing.
+     */
+    public void openUrl(final String url) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                    intent.addCategory(Intent.CATEGORY_BROWSABLE);
+                    startActivity(intent);
+                } catch (android.content.ActivityNotFoundException e) {
+                    android.util.Log.w("UltraCanvas", "no app opens " + url);
+                } catch (RuntimeException e) {
+                    android.util.Log.w("UltraCanvas", "openUrl: " + e);
+                }
+            }
+        });
+    }
+
+    /**
+     * This app's page in Android's settings, where its permissions are
+     * (UltraCanvas::OpenAppSettings). Any thread.
+     */
+    public boolean openAppSettings() {
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                     Uri.fromParts("package", getPackageName(), null)));
+            return true;
+        } catch (RuntimeException e) {
+            android.util.Log.w("UltraCanvas", "openAppSettings: " + e);
+            return false;
+        }
+    }
+
+    // ===== FILES FROM ANOTHER APP =====
+    //
+    // An app whose manifest has an intent filter for them (ACTION_VIEW,
+    // ACTION_SEND, ACTION_SEND_MULTIPLE with a data type) is offered in the
+    // "Open with" and share sheets. The content:// addresses it is started
+    // with mean nothing to the native side, and the right to read them ends
+    // with this activity: each is copied into the cache, as a picked document
+    // is, and the copies' paths go to
+    // UltraCanvasApplicationBase::DeliverOpenFiles.
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        takeFilesOf(intent);
+    }
+
+    @SuppressWarnings("deprecation")   // getParcelableExtra without a class: up to API 32 the only one
+    private void takeFilesOf(Intent intent) {
+        if (intent == null) return;
+        // Brought back from the list of recent apps with the intent of its
+        // first start: those files were seen to then.
+        if ((intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        final ArrayList<Uri> files = new ArrayList<Uri>();
+        try {
+            String action = intent.getAction();
+            if (Intent.ACTION_VIEW.equals(action)) {
+                files.add(intent.getData());
+            } else if (Intent.ACTION_SEND.equals(action)) {
+                files.add((Uri) intent.getParcelableExtra(Intent.EXTRA_STREAM));
+            } else if (Intent.ACTION_SEND_MULTIPLE.equals(action)) {
+                ArrayList<Uri> several = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+                if (several != null) files.addAll(several);
+            }
+        } catch (RuntimeException e) {
+            android.util.Log.w("UltraCanvas", "the files of " + intent.getAction() + ": " + e);
+        }
+        // Another app's content only. A file:// path would be opened with
+        // this app's rights, which the app that names it does not have.
+        for (int i = files.size() - 1; i >= 0; i--) {
+            Uri file = files.get(i);
+            if (file == null || !"content".equals(file.getScheme())) files.remove(i);
+        }
+        if (files.isEmpty()) return;
+        // Off the UI thread: the provider may have to fetch a photo first.
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                StringBuilder paths = new StringBuilder();
+                for (Uri file : files) {
+                    String path = copyToCache(file);
+                    if (path == null) {
+                        android.util.Log.w("UltraCanvas", "cannot read " + file);
+                        continue;
+                    }
+                    if (paths.length() > 0) paths.append('\n');
+                    paths.append(path);
+                }
+                if (paths.length() == 0) return;
+                try {
+                    nativeOnOpenFiles(paths.toString());
+                } catch (UnsatisfiedLinkError e) {
+                    // A library without the entry point: nothing to tell.
+                }
+            }
+        }, "UltraCanvasOpenFiles").start();
+    }
+
+    /**
      * Ask for one runtime permission (CAMERA, RECORD_AUDIO, ...). Called from
      * the native glue thread; the answer goes back through
      * nativeOnPermissionResult with the same request id. Implemented by
@@ -623,6 +762,7 @@ public class UltraCanvasActivity extends NativeActivity {
     @Override
     public void onRequestPermissionsResult(int requestCode, String[] permissions,
                                            int[] grantResults) {
+        if (photoLibrary != null && photoLibrary.onPermissionsResult(requestCode)) return;
         int index = permissionRequests.indexOfKey(requestCode);
         if (index < 0) {
             super.onRequestPermissionsResult(requestCode, permissions, grantResults);
@@ -635,6 +775,18 @@ public class UltraCanvasActivity extends NativeActivity {
         boolean granted = grantResults != null && grantResults.length > 0
                 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
         nativeOnPermissionResult(requestId, granted);
+    }
+
+    // The phone's gallery, made the first time it is asked for.
+    private PhotoLibrary photoLibrary;
+
+    /**
+     * The phone's photos and videos. Called from the native glue thread by
+     * UltraCanvasAndroidPhotoLibrary.cpp.
+     */
+    public synchronized PhotoLibrary getPhotoLibrary() {
+        if (photoLibrary == null) photoLibrary = new PhotoLibrary(this);
+        return photoLibrary;
     }
 
     /**
@@ -723,7 +875,10 @@ public class UltraCanvasActivity extends NativeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         loadLibraryForJni();
         super.onCreate(savedInstanceState);   // starts android_main
+        // Not again when Android builds the activity a second time
+        if (savedInstanceState == null) takeFilesOf(getIntent());
         hideSystemBars();
+        watchKeyboardHeight();
         reportDisplayRotation();
         DisplayManager displays = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
         if (displays == null) return;
@@ -775,6 +930,69 @@ public class UltraCanvasActivity extends NativeActivity {
         if (hasFocus) hideSystemBars();
         // A focus loss ends a pointer capture; it is asked for again.
         if (hasFocus && pointerCaptureWanted) applyPointerCapture();
+    }
+
+    // ===== THE SOFT KEYBOARD'S HEIGHT =====
+    //
+    // The window is immersive (above), and the system does not shrink a
+    // window laid out under the system bars when the keyboard comes up: it
+    // draws the keyboard over the window's bottom, and a field there - a
+    // messenger's composer - disappeared under it while it was typed in.
+    // The keyboard is measured instead, each time the window's insets or
+    // layout change, and its height reported to the native side, which lays
+    // its windows out in the part of the screen above it
+    // (UltraCanvasAndroidApplication::SetKeyboardHeightFromJava).
+
+    // UI thread only. -1 until the first report.
+    private int reportedKeyboardHeight = -1;
+
+    private void watchKeyboardHeight() {
+        final View decor = getWindow().getDecorView();
+        // Insets change as the keyboard comes and goes, with no layout pass
+        // when nothing in the window resizes - which is the case here.
+        decor.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View view, WindowInsets insets) {
+                WindowInsets result = view.onApplyWindowInsets(insets);   // the default handling
+                reportKeyboardHeight(keyboardHeightOf(view, insets));
+                return result;
+            }
+        });
+        // And after every layout pass (before API 30 the visible frame is
+        // the only measure, and it is settled only then).
+        decor.getViewTreeObserver().addOnGlobalLayoutListener(
+                new ViewTreeObserver.OnGlobalLayoutListener() {
+                    @Override
+                    public void onGlobalLayout() {
+                        reportKeyboardHeight(keyboardHeightOf(decor, decor.getRootWindowInsets()));
+                    }
+                });
+    }
+
+    /** How many pixels of the window's bottom the keyboard covers; 0 while it is down. */
+    private static int keyboardHeightOf(View decor, WindowInsets insets) {
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            if (insets == null) return 0;
+            return Math.max(0, insets.getInsets(WindowInsets.Type.ime()).bottom);
+        }
+        // Before API 30: the window's part the user can see ends where the
+        // keyboard begins. A navigation bar the system shows for a moment
+        // (a swipe from the edge) is not a keyboard: so little is ignored.
+        Rect visible = new Rect();
+        decor.getWindowVisibleDisplayFrame(visible);
+        int height = decor.getHeight() - visible.bottom;
+        return height < decor.getHeight() / 8 ? 0 : height;
+    }
+
+    private void reportKeyboardHeight(int height) {
+        if (height == reportedKeyboardHeight) return;
+        reportedKeyboardHeight = height;
+        try {
+            nativeOnKeyboardHeight(height);
+        } catch (UnsatisfiedLinkError e) {
+            // A library without the entry point: the keyboard covers the
+            // window's bottom, as before.
+        }
     }
 
     // ===== DESKTOP MODE: AN EXTERNAL DISPLAY, AND THE MOUSE CAPTURED =====
@@ -973,6 +1191,7 @@ public class UltraCanvasActivity extends NativeActivity {
     @Override
     protected void onDestroy() {
         dismissPresentation();
+        if (photoLibrary != null) photoLibrary.close();
         if (displayListener != null) {
             DisplayManager displays = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
             if (displays != null) displays.unregisterDisplayListener(displayListener);
@@ -1253,6 +1472,10 @@ public class UltraCanvasActivity extends NativeActivity {
     // Implemented in UltraCanvasAndroidPermissions.cpp.
     private static native void nativeOnPermissionResult(int requestId, boolean granted);
     private static native void nativeOnDisplayRotationChanged(int degrees);
+    private static native void nativeOnKeyboardHeight(int heightPx);
+
+    // Implemented in UltraCanvasAndroidApplication.cpp: paths, one a line.
+    private static native void nativeOnOpenFiles(String paths);
 
     // Implemented in UltraCanvasAndroidJni.cpp: returns its argument.
     private static native int nativeBridgeEcho(int value);

@@ -7,15 +7,18 @@
 - [Key Functionality](#key-functionality)
   - [Generic File Loading](#generic-file-loading)
   - [Typed Object Loaders](#typed-object-loaders)
+  - [Pictures Read Upright](#pictures-read-upright)
   - [Text From Any File](#text-from-any-file)
   - [Editable Vector Documents](#editable-vector-documents)
   - [Save Settings](#save-settings)
   - [A Drawing Saved as a Bitmap](#a-drawing-saved-as-a-bitmap)
+  - [A File of Any Kind Saved as a Similar Type](#a-file-of-any-kind-saved-as-a-similar-type)
   - [A Video Saved in Another Type](#a-video-saved-in-another-type)
   - [A Damaged Video Repaired](#a-damaged-video-repaired)
   - [Transparent Decompression](#transparent-decompression)
   - [Runtime Format Inventory](#runtime-format-inventory)
   - [A Dialog's File Types](#a-dialogs-file-types)
+  - [The System's Recent Files](#the-systems-recent-files)
   - [Extensible Plugin Architecture](#extensible-plugin-architecture)
 - [Supported Formats](#supported-formats)
 - [Why FileLoader?](#why-fileloader)
@@ -132,6 +135,44 @@ and `SaveTextDocument(document, path, error, password)`,
 `SavePresentation(deck, path, error, password)` or a spreadsheet's
 `SaveToFile(path, password)` writes the file encrypted. See
 [UltraCanvasOfficeEncryption](../../UltraCanvas/UltraCanvasOfficeEncryption.md).
+
+### Pictures Read Upright
+
+A camera or phone stores a photo as its sensor read it, and the EXIF
+orientation in the file (2 to 8) says how to turn it to look right. FileLoader
+reads every picture upright by default, as a viewer shows it:
+
+- a `UCImage`: its size (`GetWidth` / `GetHeight`), its pixmaps and its pixels
+  (`GetVImage`, and so `Save` and the media viewer's adjustments);
+- a picture opened as a raster document (`UCRasterDocument::LoadFromFile`, how
+  UltraPaint opens one);
+- the readers that recognise or trace what a picture shows: OCR, the QR code
+  reader and the vectorizer.
+
+The tag goes with the turn, so a picture saved again is upright and carries no
+turn of its own; the rest of its metadata stays. What a file says about itself
+is read as stored: `PixelFX::PFXImage::FromFile` (the media viewer's metadata,
+Orientation row included) and `PixelFX::ExtractImageInfo`.
+
+A program that shows or applies the tag itself reads pictures as stored. That
+holds for the pictures read after the call; a `UCImage` already read keeps its
+orientation until it is read again.
+
+<!-- doc-check: std::string path; void ShowPicture(std::shared_ptr<UCImage> image); -->
+```cpp
+UltraCanvasFileLoader::SetReadImagesUpright(false);   // as stored, from now on
+UCImage::RemoveFromCache(path);                       // read again, not the cached one
+ShowPicture(UCImage::Get(path));                      // the sensor's size and pixels
+UltraCanvasFileLoader::SetReadImagesUpright(true);    // the default again
+```
+
+A reader that decodes a picture file with libvips itself (`vips::VImage`,
+`PixelFX::PFXImage`) passes what it decoded through
+`UltraCanvasFileLoader::OrientDecodedImage(image)`, which turns it as the
+setting says. The turn is lazy, so a reader that only wants the size decodes
+nothing. A picture opened for sequential access is passed as
+`OrientDecodedImage(image, true)`: a turn reads it out of order, so it is
+decoded into memory first.
 
 ### Text From Any File
 
@@ -257,7 +298,13 @@ a bitmap type's settings, for that save only: the size comes back through the
 `GetImageExportOptions(path, size, options)` writes at it. A drawing (SVG,
 a page of shapes) has no pixel size of its own: `SetDrawingSize` gives the
 size it is drawn at, offers the same row, and the caller draws it again at the
-size chosen. See *Save settings*
+size chosen. With the picture's pixels too (`SetPicturePixels`, made by
+`PicturePixels(image)` or `DrawingPixels(document)`) those settings show a
+preview of the file. The system's save window and the browser's have no
+Settings button, so `SaveFileDialog` asks for a bitmap type's settings after
+them, once the file has a name; Cancel there cancels the save. A program that
+asks for the name its own way has the same step in `AskSaveSettings(opts, path,
+onDone)`. See *Save settings*
 in [the file dialog's documentation](../../UltraCanvas/UltraCanvasFileDialog.md#save-settings).
 
 ### A Drawing Saved as a Bitmap
@@ -299,6 +346,57 @@ it: libvips' HEIF loader takes both file endings wherever libheif is, but
 libheif decodes a HEIC only with its HEVC plug-in (libde265) and an AVIF only
 with an AV1 one (aomdec, dav1d). The build asks libheif when its headers are
 installed; without them, the inventory goes by the loader's file endings.
+
+### A File of Any Kind Saved as a Similar Type
+
+*Save as* for a file whatever it is: `AddConversionSaveTypes(opts, source)`
+gives the Save dialog the types this file can be saved as, its own first, and
+`ConvertFile(source, target, error, password)` reads the file and writes the
+one its new name ends in. A program that shows files of every kind - the media
+viewer does it this way - needs no list of its own:
+
+<!-- doc-check: void ShowError(const std::string& message); -->
+```cpp
+const std::string source = "report.docx";
+FileDialogOptions save;
+save.SetDefaultFileName("report.docx").SetDefaultExtension("docx").SetSaveSettingsButton(false);
+UltraCanvasFileLoader::AddConversionSaveTypes(save, source);   // DOCX, ODT, PDF, HTML, Markdown, text
+UltraCanvasFileLoader::SaveFileDialog(save, [source](DialogResult r, const std::string& target) {
+    std::string error;
+    if (r == DialogResult::OK && !UltraCanvasFileLoader::ConvertFile(source, target, error))
+        ShowError(error);
+});
+```
+
+| Source | Similar types |
+|---|---|
+| Word-processing document, web page, plain text, Markdown, source code, e-book | `.odt`, `.docx`, `.pdf`, `.html`, `.md`, `.txt` |
+| Presentation | `.pptx`, `.odp`, `.pdf`; its outline as `.html`, `.md`, `.txt` |
+| PDF | `.txt` - the words in it (`ExtractText`) |
+| Spreadsheet | `.ods`, `.xlsx`, `.csv`, `.tsv`, `.pdf` (the last three: the active sheet) |
+| 3D model | every type `WritableModelExtensions()` lists: `.stl`, with the Models plugin `.obj`, `.ply`, `.3ds`, `.step`, `.dae`, … |
+| Picture | every bitmap type (`AddImageSaveTypes`) |
+| Layered image (`.ucd`, `.ucraster`) | the layered types; every bitmap type, flattened |
+| Drawing | every vector and bitmap type (`SaveVectorDocument`) |
+| Sound, video | what `ConvertAudioFile` / `ConvertVideoFile` write |
+| Anything else (a font, an e-mail) | none: only the copy |
+
+- The file's own type is always there, even one that is only read (`.doc`,
+  `.xls`): it is the file copied byte for byte, never written again.
+- Source code, a log or JSON goes into a document as a listing, its lines and
+  columns kept, and as `.txt` it is the same text; a `.txt` is taken as it
+  is, not as Markdown. A web page takes the pictures beside it along, but
+  fetches nothing from the network, and only a file that is a picture goes in.
+- `password` opens a protected source. A type that can carry a password
+  (`CanSaveWithPassword`: `.docx`, `.xlsx`, `.pptx` and kin, `.ucd`) is
+  written with the same one; any other is written open, so ask first.
+- `GetConversionExtensions(source)` is the list itself and
+  `CanConvertFile(source, "pdf")` one question of it.
+- A workbook that is open, with changes its file does not have, goes through
+  `SaveSpreadsheet(workbook, path, error, password)`: the same types.
+
+It runs on the UI thread. For a long video call `ConvertVideoFile` on a thread
+of its own, which reports how far it has got.
 
 ### A Video Saved in Another Type
 
@@ -495,6 +593,62 @@ hands its engine the framework's image reader (`UCImageRaster`, through
 `VideoFX_SetPictureReader`) for the picture types FileLoader reads and FFmpeg
 does not open whole, so a phone's HEIC comes in as the whole photo.
 
+### The System's Recent Files
+Every desktop keeps a list of the files its user worked with lately, whatever
+the program: Explorer's *Recent* on Windows, the *Recent* view of a Linux
+file manager, Finder's *Recents*. FileLoader writes to it and reads it.
+
+`NotifyRecentFile(path)` tells the system a file was used - the Open and Save
+dialogs do it for what they return, unless the options say
+`SetRegisterAsRecent(false)`. `ListSystemRecentFiles(maxItems)` is the other
+direction: what the list holds, newest first, as `SystemRecentFile` entries
+(`path`, `lastUsed` in seconds since the epoch, `isDirectory`). That is what
+an application's own history cannot know - a document saved from a word
+processor, a download, a picture a messenger wrote:
+
+| Platform | Where the list comes from |
+|---|---|
+| Windows | the shortcuts of the Recent folder (`FOLDERID_Recent`), which Explorer's *Home > Recent* is drawn from; the folders opened in Explorer are among them, with `isDirectory` set |
+| Linux | the freedesktop list, `recently-used.xbel` under `$XDG_DATA_HOME`, which GTK, Qt / KDE and the file managers write; entries a program marked private are left out |
+| macOS | Spotlight's "last used" date of the last 90 days, the query behind Finder's *Recents*; applications are listed as they were started |
+| Android, iOS, the browser | no such list: the answer is empty |
+
+The call reads a folder of shortcuts, parses a file or asks Spotlight, so it
+blocks: make it on a worker thread and hand the answer to the UI thread. An
+entry is what the list says, not what the disk holds - its file may have been
+moved or deleted, or sit on a share that is gone - so check it before showing
+it, on that same worker: a share that is gone answers slowly.
+
+On Windows the first call opens every shortcut, a later one in the same
+program only those written since. A program that shows the list keeps it
+ready by asking at start-up and again when its window comes to the front
+(`onWindowFocus`), rather than when the user opens the view: UltraFiler's
+History does.
+
+<!-- doc-check: void ShowRecent(const std::vector<std::string>& paths); -->
+```cpp
+#include "UltraCanvasFileLoader.h"
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasPathUtf8.h"
+#include <filesystem>
+#include <thread>
+
+std::thread([]() {
+    std::vector<std::string> paths;
+    for (const SystemRecentFile& entry : UltraCanvasFileLoader::ListSystemRecentFiles(50)) {
+        std::error_code ec;
+        if (entry.isDirectory) continue;                               // files only
+        if (!std::filesystem::exists(PathFromUtf8(entry.path), ec) || ec) continue;
+        paths.push_back(entry.path);
+    }
+    if (auto* app = UltraCanvasApplicationBase::GetCurrent())
+        app->PostToUIThread([paths]() { ShowRecent(paths); });
+}).detach();
+```
+
+UltraFiler's History view is filled this way: its own record of what was
+opened through it, merged with this list (`Apps/UltraFiler/UltraFilerSystemRecents.h`).
+
 ### Extensible Plugin Architecture
 Add support for proprietary or specialized graphics formats without modifying
 core code. Register an `IGraphicsPlugin` with the graphics plugin registry and
@@ -522,7 +676,7 @@ build is reported by `UltraCanvasSupportedFormats::GetAll()`. See
 **Images** (libvips, build-dependent): PNG, JPEG, WebP, AVIF, HEIC/HEIF, GIF, BMP, TIFF, TGA, HDR, EXR, JPEG XL, JPEG 2000, Netpbm, QOI, PSD, ICO, FITS
 **Vector:** SVG/SVGZ (load); CorelDRAW, Xara (via plugins)
 **3D Models** (via plugins): STL, STEP, IGES, OBJ, PLY, 3DS, COLLADA, X3D/VRML (load + save); FBX, Alembic, DirectX `.x`, MilkShape 3D, Blender (load)
-**Audio** (miniaudio + optional codec libs): WAV (load + save); MP3, FLAC (load always, save with LAME / libFLAC); OGG Vorbis, Opus (load + save with libvorbis / opusfile + libopusenc)
+**Audio** (miniaudio + optional codec libs): WAV (load + save); MP3, FLAC (load always, save with LAME / libFLAC); OGG Vorbis, Opus (load + save with libvorbis / opusfile + libopusenc); AIFF (load); AAC and Apple Lossless in M4A, WMA, MKA (load, where the operating system decodes them)
 **Video** (platform backend): MP4, MOV, MKV, WebM, AVI — playback codec- and recording backend-dependent
 **Documents:** PDF (load + save), DOCX/ODT (load + save), DOC (load), PPTX/ODP presentations (load + save, as their slides or an outline), PPT presentations - PowerPoint 97-2003 (load), Markdown, TXT, HTML, EPUB, FB2, MOBI/PRC/AZW/AZW3
 **Spreadsheets:** ODS, XLSX, CSV, TSV (load + save), XLS — Excel 97-2003 and 5.0/95 (load)

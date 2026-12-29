@@ -22,6 +22,7 @@
   - [Event Callbacks](#event-callbacks)
 - [Styles](#styles)
 - [Icons drawn in the text colour](#icons-drawn-in-the-text-colour)
+- [A list of pictures: each choice shown as itself](#a-list-of-pictures-each-choice-shown-as-itself)
 - [A font list: each font shown in itself](#a-font-list-each-font-shown-in-itself)
 - [Factory Functions](#factory-functions)
   - [CreateDropdown](#createdropdown)
@@ -55,8 +56,8 @@
 
 The UltraCanvasDropDown is an interactive dropdown/combobox component that provides a user-friendly way to select from a list of options. It's part of the UltraCanvas Framework and offers styling, item icons, single or multiple selection, keyboard navigation, scrolling support, and event handling capabilities.
 
-**Version:** 1.4.0  
-**Last Modified:** 2026-11-14  
+**Version:** 1.5.0  
+**Last Modified:** 2026-12-22  
 **Author:** UltraCanvas Framework
 
 ## File Structure
@@ -96,6 +97,7 @@ struct DropdownItem {
     std::string text;          // Display text
     std::string value;         // Associated value
     std::string iconPath;      // Optional icon path
+    std::shared_ptr<UCImage> picture;   // Or a picture made in memory, drawn where the icon is
     std::string tooltip;       // Shown over the item in the open list (optional)
     std::string fontFamily;    // The row drawn in this font in the open list (optional)
     bool iconAsMask = false;   // The icon's shape in the item's text colour (a black line icon in the ink)
@@ -150,6 +152,8 @@ struct DropdownStyle {
     // Icon dimensions
     float iconSize = 16.0f;
     float iconPadding = 4.0f;
+    // The icon box's width; 0 for a square of iconSize
+    float iconWidth = 0.0f;
     // Every item's icon drawn as a mask in the item's text colour
     // (SetIconsAsMask sets it without a SetStyle)
     bool iconsAsMask = false;
@@ -157,6 +161,8 @@ struct DropdownStyle {
     // false: the button shows the selected item's icon alone (the list
     // still shows icon and text) - a compact, icon-only selector
     bool buttonShowsText = true;
+    // false: a row of the open list is its icon (or picture) alone
+    bool listShowsText = true;
 
     // Checkbox dimensions (for multi-select)
     float checkboxSize = 14.0f;
@@ -327,6 +333,35 @@ DropdownItem colourful("Treemap", "Treemap", "media/icons/view-treemap.svg");
 colourful.iconAsMask = true;                         // or per item
 view->AddItem(colourful);
 bool masked = view->GetIconsAsMask();
+```
+
+## A list of pictures: each choice shown as itself
+
+A choice that is better seen than named - a line with its arrowhead, a dash
+pattern, a colour run - can be an item's **picture**: an image made in
+memory (`UCImage::FromRgba` of a rendered sample) drawn where the icon is.
+`DropdownStyle::iconWidth` makes the icon box as wide as the sample needs
+(its height stays `iconSize`), `buttonShowsText = false` shows the picture
+alone on the button and `listShowsText = false` in the rows. The item's text
+still names it to a screen reader and to type-ahead, and its `tooltip` can
+say it to the pointer. A black-on-nothing picture drawn as a mask
+(`iconsAsMask`) follows the theme's ink.
+
+<!-- doc-check: std::vector<uint8_t> rgba; -->
+```cpp
+auto styles = CreateDropdown("line-style", 0, 0, 90, 24);
+DropdownStyle look = styles->GetStyle();
+look.iconWidth = 56;            // a 56 x 16 sample
+look.iconsAsMask = true;        // black samples, in the ink
+look.buttonShowsText = false;
+look.listShowsText = false;
+styles->SetStyle(look);
+styles->SetFollowTheme(true);   // the shape set by hand, the colours the theme's
+
+DropdownItem dashed("Dashed");
+dashed.picture = UCImage::FromRgba(rgba.data(), 112, 32);   // rendered at twice the box: sharp on a HiDPI screen
+dashed.tooltip = "Dashed";
+styles->AddItem(dashed);
 ```
 
 ## A font list: each font shown in itself
@@ -594,6 +629,10 @@ flex row - a toolbar, a form line - where an automatic width is the
 content's. In block flow an automatic width fills the line, as any block's
 does.
 
+In a row that can run out of room, let the button give way down to a least
+width: it ends its text in "…" there, and the list it opens still shows every
+item whole. A caption beside it is better left at its full width.
+
 ```cpp
 auto row = std::make_shared<UltraCanvasContainer>("toolbar", 0, 0, 600, 32);
 row->layout.SetFlexRow().SetFlexGap(4);
@@ -604,7 +643,9 @@ video->AddItem("5 s clip");
 video->AddItem("Still image");
 video->SetSelectedIndex(0, false);
 video->SetFitWidthToItems(true);   // 104 px, or what a translation needs
-video->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+video->layoutItem.SetFlexGrow(0).SetFlexShrink(1);
+video->boxConstraints = CSSLayout::BoxConstraints{};
+video->boxConstraints->minWidth = CSSLayout::Dimension::Px(84);   // "Automati…", never less
 row->AddChild(video);
 ```
 
@@ -661,6 +702,7 @@ Planned features for future versions:
 
 ## Version History
 
+- **1.5.0** (2026-12-22): A button narrower than its text ends it in "…"
 - **1.4.0** (2026-11-14): Icons drawn as masks in the item's text colour: `DropdownItem::iconAsMask`, `DropdownStyle::iconsAsMask`, `SetIconsAsMask()`
 - **1.2.5** (2026-10-07): Match the header: real `DropdownStyle` fields, `float` constructors and `CreateDropdown()`, multi-selection and icon API, list-view popup; removed the nonexistent DropdownStyles presets, DropdownBuilder, CreateAutoDropdown and shadow fields
 - **1.2.4** (2025-01-17): Popup rendering support

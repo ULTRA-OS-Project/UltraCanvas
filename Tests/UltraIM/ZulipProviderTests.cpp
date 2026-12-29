@@ -13,18 +13,22 @@
 // new start sent), stopped by their expiry, by their message (just before
 // it), by their stop, and by signing out.
 // Skips without python3, unless ULTRAIM_TEST_ZULIP_REQUIRED is set.
+// Version: 0.2.2 - a caption changed while the picture goes up, and after it was sent; taken away
+// Version: 0.2.1 - reactions: left and taken back, counted per emoji, the organization's own by :name:
 // Version: 0.2.0 - typing indicators both ways; the typist's start told again until stop, message or expiry
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "ZulipProvider.h"
+#include "FakeProvider.h"
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraIM/UltraIMCore.h"
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetMime.h"
+#include "UltraNet/UltraNetUrl.h"
 
 #include <chrono>
 #include <condition_variable>
@@ -284,6 +288,27 @@ std::string Call(const std::string& url, const std::string& method, const std::s
     UltraNetHttpRequest request;
     request.url = url + path;
     request.method = method == "POST" ? UltraNetHttpMethod::Post : UltraNetHttpMethod::Get;
+    UltraNetResponse response;
+    UltraNet_HttpRequest(request, response);
+    return response.GetBodyAsString();
+}
+
+// A reaction left (or, `remove`, taken back) by `user` on a message, as
+// their own Zulip app would: the server's answer.
+std::string React(const std::string& url, const std::string& user, const std::string& messageId,
+                  const std::string& name, const std::string& type = "unicode_emoji", bool remove = false) {
+    UltraNetHttpRequest request;
+    const std::string params = "emoji_name=" + UltraNet_UrlEncode(name) + "&reaction_type=" + type +
+                               (type == "realm_emoji" ? "&emoji_code=" + std::to_string(7) : std::string());
+    request.url = url + "/api/v1/messages/" + messageId + "/reactions" + (remove ? "?" + params : std::string());
+    request.method = remove ? UltraNetHttpMethod::Delete : UltraNetHttpMethod::Post;
+    const std::string login = user + "@example.org:" + user + "-key";
+    request.headers.Set("Authorization",
+                        "Basic " + UltraNet_Base64Encode(std::vector<uint8_t>(login.begin(), login.end()), false));
+    if (!remove) {
+        request.headers.Set("Content-Type", "application/x-www-form-urlencoded");
+        request.body.assign(params.begin(), params.end());
+    }
     UltraNetResponse response;
     UltraNet_HttpRequest(request, response);
     return response.GetBodyAsString();
@@ -579,6 +604,32 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
     }, &e));
     CHECK(e.message.text == "Hello Bob!");
 
+    // ---- reactions: counted per emoji, the character from its code (a
+    // flag's two), the organization's own by :name:; taken back -----------
+    {
+        const std::string thumbs = "\xF0\x9F\x91\x8D", flag = "\xF0\x9F\x87\xBA\xF0\x9F\x87\xB8";
+        CHECK(React(url, "bob", helloId, "flag_us").find("success") != std::string::npos);
+        CHECK(React(url, "bob", helloId, "thumbs_up").find("success") != std::string::npos);
+        CHECK(React(url, "alice", helloId, "thumbs_up").find("success") != std::string::npos);
+        CHECK(React(url, "alice", helloId, "partyparrot", "realm_emoji").find("success") != std::string::npos);
+        const std::vector<std::pair<std::string, int>> all = {{thumbs, 2}, {flag, 1}, {":partyparrot:", 1}};
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& x) {
+            return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == helloId &&
+                   x.message.reactions == all && x.message.text == "Hello Bob!";
+        }, &e));
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& x) {
+            return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == helloId &&
+                   x.message.reactions == all;
+        }, &e));
+        CHECK(React(url, "bob", helloId, "thumbs_up", "unicode_emoji", true).find("success") != std::string::npos);
+        CHECK(React(url, "alice", helloId, "partyparrot", "realm_emoji", true).find("success") != std::string::npos);
+        const std::vector<std::pair<std::string, int>> left = {{flag, 1}, {thumbs, 1}};
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& x) {
+            return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == helloId &&
+                   x.message.reactions == left;
+        }, &e));
+    }
+
     // ---- delete: one's own, for everyone only ----------------------------------
     UltraIMSendOptions oops;
     oops.clientMessageId = "client-oops";
@@ -612,7 +663,9 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
     aliceEvents.Clear();
     UltraIMSendOptions photo;
     photo.clientMessageId = "client-photo";
-    CHECK(alice->SendImage("dm:11", UltraCanvas::PathToUtf8(png), "a photo", photo));
+    // (Its caption was corrected while it went up: Bob only ever sees the new one.)
+    CHECK(ChangeOnTheWay("zulip", "dm:11", "client-photo", "a foto", "a photo"));
+    CHECK(alice->SendImage("dm:11", UltraCanvas::PathToUtf8(png), "a foto", photo));
     CHECK(aliceEvents.WaitFor([](const UltraIMEvent& x) {
         return x.type == UltraIMEventType::MessageDelivered && x.message.clientMessageId == "client-photo";
     }, &e));
@@ -641,6 +694,20 @@ void TestEndToEnd(const std::string& url, const fs::path& base) {
         return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == photoId && x.message.attachment.isDownloaded;
     }, &e));
     CHECK(ReadBytes(e.message.attachment.localPath) == pngBytes);
+    // The caption changed once it is there, taken away and put back: the picture stays.
+    for (const std::string caption : {"a better photo", "", "a photo"}) {
+        CHECK(alice->EditMessage("dm:11", "client-photo", caption));
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& x) {
+            return x.type == UltraIMEventType::MessageUpdate && x.message.clientMessageId == "client-photo" &&
+                   x.message.isEdited && x.message.text == caption;
+        }, &e));
+        CHECK(e.message.type == UltraIMMessageType::Image && e.message.attachment.isDownloaded);
+        CHECK(bobEvents.WaitFor([&](const UltraIMEvent& x) {
+            return x.type == UltraIMEventType::MessageUpdate && x.message.messageId == photoId && x.message.isEdited &&
+                   x.message.text == caption;
+        }, &e));
+        CHECK(e.message.type == UltraIMMessageType::Image && e.message.attachment.fileName == "photo.png");
+    }
 
     // Any file: a document with a name of another script.
     const fs::path pdf = base / UltraCanvas::PathFromUtf8("r\xC3\xA9sum\xC3\xA9 \xE0\xB8\x97\xE0\xB8\x94.pdf");

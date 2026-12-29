@@ -1,7 +1,10 @@
 // Apps/UltraSocial/ui/UltraSocialSettingsDialog.cpp
+// Version: 0.3.0 - a dark look: the headings, the captions, the fields and
+//                  the hint box take their colours from the look in force,
+//                  and again when Theme is changed here
 // Version: 0.2.0 - Display > Theme: System, Light or Dark for UltraSocial alone
 // Version: 0.1.0 - sign-in settings set as standard, editable here
-// Last Modified: 2026-12-11
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialSettingsDialog.h"
 #include "UltraSocialTheme.h"
@@ -46,13 +49,13 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent,
         "stIntro",
         "Used for every account you add. They come set as standard - change "
         "them only to use a different server or your own app registration.",
-        Theme::kSizeBody, Theme::kTextSecondary));
+        Theme::kSizeBody, Theme::TextSecondary));
 
     auto form = CreateFormGrid("stForm", 8.0f, 8.0f);
 
     auto heading = [&form](const std::string& id, const std::string& text) {
         AddFormWideRow(form, Theme::MakeText(id, text, Theme::kSizeBody,
-                                             Theme::kTextPrimary, FontWeight::Bold));
+                                             Theme::TextPrimary, FontWeight::Bold));
     };
     auto field = [&form](const std::string& id, const std::string& caption,
                          const std::string& value, const std::string& placeholder,
@@ -64,7 +67,7 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent,
         input->SetPlaceholder(placeholder);
         auto label = CreateFormCaption(id + "Label", caption);
         label->SetFontSize(Theme::kSizeBody);
-        label->SetTextColor(Theme::kTextSecondary);
+        Theme::Ink(label, Theme::TextSecondary);
         AddFormRow(form, label, input);
         return input;
     };
@@ -93,7 +96,7 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent,
     Theme::StyleDropdown(look);
     auto lookLabel = CreateFormCaption("stThemeLabel", AppLookCaption());
     lookLabel->SetFontSize(Theme::kSizeBody);
-    lookLabel->SetTextColor(Theme::kTextSecondary);
+    Theme::Ink(lookLabel, Theme::TextSecondary);
     AddFormRow(form, lookLabel, look);
     dialog->AddChild(form);
 
@@ -103,9 +106,9 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent,
         "Own app registration: use the redirect http://127.0.0.1:17995/callback "
         "for Reddit, :17996 for X and :17997 for LinkedIn. A field left empty "
         "goes back to its standard value.",
-        Theme::kSizeSecondary, Theme::kTextSecondary);
+        Theme::kSizeSecondary, Theme::TextSecondary);
     auto hintBox = CreateContainer("stHintBox", 0, 0, 0, 0);
-    hintBox->SetBackgroundColor(Theme::kAccentSoft);
+    Theme::Fill(hintBox, Theme::AccentSoft);
     hintBox->SetBorders(0.0f, Colors::Transparent, Theme::kControlRadius);
     hintBox->SetPadding(10, 12);
     hintBox->layout.SetFlexColumn()

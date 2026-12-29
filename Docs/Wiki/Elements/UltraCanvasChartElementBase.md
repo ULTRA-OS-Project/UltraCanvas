@@ -60,6 +60,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetBackgroundColor` | `void SetBackgroundColor(const Color& color)` | The element's background: the same colour UltraCanvasUIElement's SetBackgroundColor / GetBackgroundColor set and read. This overload only adds the repaint. |
 | `SetPlotAreaColor` | `void SetPlotAreaColor(const Color& color)` |  |
 | `SetGridColor` | `void SetGridColor(const Color& color)` |  |
+| `SetAxisColor` | `void SetAxisColor(const Color& color)` | The axes, their labels and the chart's title (black by default): the ink of the surface the chart sits on, for a dark one. |
+| `SetPlotBorderColor` | `void SetPlotBorderColor(const Color& color)` | The outline of the plot rectangle (a mid grey by default). |
 | `SetMinimumValueSpan` | `void SetMinimumValueSpan(double span)` | The value axis spans at least `span` (in the data's units), centred on the data: a room holding 20.6-20.7 °C reads as steady on a 2-degree axis instead of as a sawtooth filling the plot. 0 (the default) fits the axis to the data. Line, area and scatter charts (the base's bounds); a bar chart keeps its zero line and … |
 | `SetEmptyMessage` | `void SetEmptyMessage(const std::string& message, const std::string& detail = "")` | What the chart says while it has no data ("No data to display" unless set), with an optional smaller line under it - "Connect a meter to see readings". An empty message (and no icon) draws the background alone. |
 | `SetEmptyMessageColor` | `void SetEmptyMessageColor(const Color& color)` |  |
@@ -68,6 +70,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetShowGrid` | `void SetShowGrid(bool show)` |  |
 | `SetShowAxes` | `void SetShowAxes(bool show)` |  |
 | `SetShowValueLabels` | `void SetShowValueLabels(bool show)` |  |
+| `SetValueLabelColor` | `void SetValueLabelColor(const Color& color)` | The numbers drawn at the points or over the bars (black by default). |
 | `SetPointRadius` | `void SetPointRadius(float radius)` |  |
 | `SetEnableZoom` | `void SetEnableZoom(bool enable)` | Wheel zoom of the x axis around the pointer (wheel up zooms in, down out, up to 50x). The line, area and scatter charts implement it; on other charts the flag is kept but the wheel goes to the parent. Off by default. Even when on, a wheel turn that changes nothing - outside the plot, or zooming out of the whole range … |
 | `SetEnablePan` | `void SetEnablePan(bool enable)` | Dragging a zoomed x axis sideways with the left button. Off by default; only does something while a chart that zooms is zoomed in. A left press that starts no pan, and its release, are left to the parent, so a chart inside a scrolling or draggable container does not swallow its clicks. |
@@ -86,6 +89,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetXAxisLabelRotation` | `float GetXAxisLabelRotation() const` |  |
 | `GetSeriesName` | `const std::string& GetSeriesName() const` |  |
 | `GetEnableTooltips` | `bool GetEnableTooltips() const` |  |
+| `GetAxisColor` | `const Color& GetAxisColor() const` |  |
 | `GetMinimumValueSpan` | `double GetMinimumValueSpan() const` |  |
 | `GetEmptyMessage` | `const std::string& GetEmptyMessage() const` |  |
 | `GetEmptyDetail` | `const std::string& GetEmptyDetail() const` |  |

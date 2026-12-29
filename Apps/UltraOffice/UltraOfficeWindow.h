@@ -17,8 +17,11 @@
 // the next start offers them back. A template opens as a new, untitled
 // document (UltraOfficeTemplates.h). The Settings window
 // (UltraOfficeSettingsDialog.h, File > Settings, Ctrl+,) sets what
-// UltraOfficeSettings.h names.
+// UltraOfficeSettings.h names. Files dropped on the window open in tabs of
+// their kind; pictures dropped on a document or a slide go into it.
 //
+// Version: 0.12.0 - StyleTabStrip: the tab strip in the design chosen
+// Version: 0.11.0 - HandleDroppedFiles: files dropped on the window open in tabs
 // Version: 0.10.0 - ShowAllRecentFiles, RecentFilesExpanded
 // Version: 0.9.0 - recentExpanded_: "Show more recent files" on the Start tab
 // Version: 0.8.0 - startLayout_: the Start tab's columns follow the window's width
@@ -35,7 +38,7 @@
 // Version: 0.3.0 - recovered documents offered on the Start tab, not in a dialog
 // Version: 0.2.0 - autosave and crash recovery
 // Version: 0.1.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -71,6 +74,10 @@ public:
     void Initialize(const std::vector<std::string>& paths);
     // Opens files in tabs of their kind; a file already open comes forward.
     void OpenPaths(const std::vector<std::string>& paths);
+    // Files dropped on the window (UTF-8 paths): those that are no pictures
+    // open as OpenPaths opens them, and the drop is used up (true). A drop
+    // of pictures alone is left to the document or slide under it (false).
+    bool HandleDroppedFiles(const std::vector<std::string>& paths);
 
     // New, empty documents.
     void NewDocument(OfficeKind kind);
@@ -199,6 +206,9 @@ private:
     // The files open now, for "reopen at the next start".
     void RememberOpenFiles();
     void ApplyTheme();
+    // The tab strip in the design of Settings > Tab style, now and after
+    // every change of look.
+    void StyleTabStrip();
     SaveFormat GetSaveFormat() const;
     void SetSaveFormat(SaveFormat format);
     void ShowError(const std::string& title, const std::string& message);

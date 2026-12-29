@@ -347,14 +347,13 @@ if(EMSCRIPTEN)
     # one main module that apps load as side modules, from a browser extension
     # or the site. Emscripten's dynamic linking needs every object in the main
     # module position-independent - this whole build, and a sysroot built with
-    # WASM_PIC=1 (UltraCanvas/OS/WASM/build-wasm-sysroot.sh). Single-threaded
-    # only (ULTRACANVAS_WASM_THREADS=OFF): see Docs/UltraCanvas/UltraCanvasWasmRuntime.md.
+    # WASM_PIC=1 (UltraCanvas/OS/WASM/build-wasm-sysroot.sh). With
+    # ULTRACANVAS_WASM_THREADS=OFF the runtime any host can serve, without
+    # libvips; with it ON (a sysroot built WASM_THREADS=1 WASM_PIC=1) the
+    # runtime with libvips, for a cross-origin-isolated site - see
+    # Docs/UltraCanvas/UltraCanvasWasmRuntime.md.
     option(ULTRACANVAS_WASM_DYNAMIC "WebAssembly: build -fPIC, and the UltraCanvas runtime that loads apps as side modules" OFF)
     if(ULTRACANVAS_WASM_DYNAMIC)
-        if(ULTRACANVAS_WASM_THREADS)
-            message(FATAL_ERROR "ULTRACANVAS_WASM_DYNAMIC needs ULTRACANVAS_WASM_THREADS=OFF: "
-                                "dynamic linking in a browser is single-threaded")
-        endif()
         add_compile_options(-fPIC)
     endif()
     set(BUILD_TEXTER_APP OFF CACHE BOOL "Build the texter application")
@@ -389,7 +388,10 @@ if(EMSCRIPTEN)
     set(BUILD_ULTRANOTIFICATIONS OFF CACHE BOOL "Build the UltraNotifications application")
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
+    set(BUILD_ULTRAALBUM OFF CACHE BOOL "Build the UltraAlbum application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
+    set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
+    set(BUILD_QRREADER OFF CACHE BOOL "Build the QRreader application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -467,6 +469,29 @@ if(IOS)
     # build lacks - the SDK and Xcode that built it, its platform, the oldest
     # iOS it runs on - after each link (scripts/ios-bundle-keys.sh): App
     # Store Connect refuses an upload without them.
+    # A release build's program without its symbol table, as an Xcode
+    # archive ships it (STRIP_STYLE all): ChatCube's falls from 70.8 to 54.6
+    # MB. On iOS everything is linked into the app and no module is loaded
+    # that binds to its symbols, so all of them go - unlike the macOS
+    # packager's `strip -S -x` (package-macos.sh), which keeps the globals its
+    # LaTeX module binds to. The unstripped program is kept first, beside the
+    # build, as <build>/ios-symbols/<target>, which `atos` and a crash report
+    # are read against. Debug builds keep their symbols.
+    function(ultracanvas_ios_strip target)
+        if(NOT CMAKE_BUILD_TYPE MATCHES "^(Release|MinSizeRel)$")
+            return()
+        endif()
+        set(_strip "${CMAKE_STRIP}")
+        if(NOT _strip)
+            set(_strip strip)
+        endif()
+        add_custom_command(TARGET ${target} POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/ios-symbols"
+            COMMAND ${CMAKE_COMMAND} -E copy "$<TARGET_FILE:${target}>"
+                "${CMAKE_BINARY_DIR}/ios-symbols/${target}"
+            COMMAND "${_strip}" "$<TARGET_FILE:${target}>"
+            VERBATIM)
+    endfunction()
     function(ultracanvas_ios_bundle_keys target)
         if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
             set(_platform iphonesimulator)
@@ -482,8 +507,21 @@ if(IOS)
                 "$<TARGET_BUNDLE_DIR:${target}>" "${_platform}" "${_minimum}"
                 "${ULTRACANVAS_IOS_BUILD_NUMBER}"
             VERBATIM)
+        # Every app gets these keys, and so every app is stripped as Xcode
+        # would strip it.
+        ultracanvas_ios_strip(${target})
     endfunction()
+    # ChatCube for iPhone and iPad (ChatCube.app; Apps/ChatCube/ios/README.md)
+    # when asked for: -DBUILD_CHATCUBE=ON against the sysroot's chatcube
+    # feature (scripts/ios-bootstrap-sysroot.sh --with-chatcube: SQLite,
+    # libsodium, Opus, and UltraNet's libraries). It switches on what it is
+    # built on - UltraDatabase, UltraRTC and UltraIM, below - and needs
+    # -DULTRACANVAS_ENABLE_NET=ON. Its providers are linked into the app, as
+    # on Android; Telegram's TDLib and Matrix's end-to-end encryption (a Rust
+    # crate) have no iOS build, and Signal is a program ChatCube would start.
     set(BUILD_CHATCUBE OFF CACHE BOOL "Build the ChatCube messenger")
+    set(ULTRAIM_FETCH_TDLIB OFF CACHE BOOL "Telegram provider: download TDLib's prebuilt libtdjson (the tdjson wheel) at configure time")
+    set(ULTRAIM_MATRIX_E2EE OFF CACHE BOOL "Matrix provider: end-to-end encryption through vodozemac (requires cargo)")
     set(BUILD_ULTRAPRESS OFF CACHE BOOL "Build the UltraPress engine and command line")
     set(BUILD_ULTRASITE OFF CACHE BOOL "Build the UltraSite module")
     set(BUILD_ULTRAWEB_RUNTIME OFF CACHE BOOL "Build the UltraWeb runtime, extension and sample site for browsers")
@@ -521,7 +559,12 @@ if(IOS)
     set(BUILD_ULTRANOTIFICATIONS OFF CACHE BOOL "Build the UltraNotifications application")
     set(BUILD_ULTRASNIP OFF CACHE BOOL "Build the UltraSnip application")
     set(BUILD_ULTRATODO OFF CACHE BOOL "Build the UltraToDo application")
+    set(BUILD_ULTRAALBUM OFF CACHE BOOL "Build the UltraAlbum application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
+    set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
+    # QRreader is one too (QRreader.app, Apps/QRreader/ios/README.md): the
+    # camera, the photo library and what other apps hand it.
+    set(BUILD_QRREADER ON CACHE BOOL "Build the QRreader application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -533,12 +576,13 @@ if(IOS)
     set(BUILD_ULTRAMSG_CLI OFF CACHE BOOL "Build the ultramsg command-line tool")
     set(ULTRACANVAS_USE_VIDEOFX OFF CACHE BOOL "Build the VideoFX video editing / conversion module")
     set(ULTRACANVAS_USE_VIRTUALFS OFF CACHE BOOL "Build the VirtualFS module and the UltraCanvas bridge to it")
-    set(ULTRACANVAS_ENABLE_DATABASE OFF CACHE BOOL "Build the UltraDatabase data-access library")
+    set(ULTRACANVAS_ENABLE_DATABASE ${BUILD_CHATCUBE} CACHE BOOL "Build the UltraDatabase data-access library")
     set(ULTRACANVAS_ENABLE_ULTRAWIN OFF CACHE BOOL "Build the UltraWin Windows-app compatibility library")
     set(ULTRACANVAS_ENABLE_WASM_HOST OFF CACHE BOOL "Run WebAssembly modules through wasmtime (WasmHost, UltraWeb)")
     set(ULTRACANVAS_ENABLE_ULTRAMESSAGE OFF CACHE BOOL "Build the UltraMessage message-channel library")
-    set(ULTRACANVAS_ENABLE_ULTRARTC OFF CACHE BOOL "Build the UltraRTC real-time communication library")
-    set(ULTRACANVAS_ENABLE_ULTRAIM OFF CACHE BOOL "Build the UltraIM instant-messaging library")
+    # On with ChatCube (BUILD_CHATCUBE above), which is built on them.
+    set(ULTRACANVAS_ENABLE_ULTRARTC ${BUILD_CHATCUBE} CACHE BOOL "Build the UltraRTC real-time communication library")
+    set(ULTRACANVAS_ENABLE_ULTRAIM ${BUILD_CHATCUBE} CACHE BOOL "Build the UltraIM instant-messaging library")
     # OpenSSL, c-ares and curl come with the sysroot's net feature only.
     set(ULTRACANVAS_ENABLE_NET OFF CACHE BOOL "Build the UltraNet networking library")
     # GL surfaces need ANGLE, the sysroot's gl feature (--with-gl).
@@ -593,6 +637,7 @@ include(cmake/UltraCanvasAppIcon.cmake)
 include(cmake/UltraCanvasWinManifest.cmake)
 include(cmake/UltraCanvasWindowsGuiApp.cmake)
 include(cmake/UltraCanvasSingleInstance.cmake)
+include(cmake/UltraCanvasLocale.cmake)
 
 # ===== FIND REQUIRED PACKAGES =====
 find_package(PkgConfig REQUIRED)
@@ -879,7 +924,11 @@ endif()
 # A chat window for Claude on a Claude Pro / Max subscription: it runs the
 # official Claude Code CLI as a child process and shows its streamed output,
 # with a sign-in page that hands login to the CLI (claude auth login).
-option(BUILD_ULTRACLAUDE "Build the UltraClaude application" ON)
+# Off: UltraClaude is not built by default and not in the distribution
+# packages. -DBUILD_ULTRACLAUDE=ON builds it again (with its
+# UltraClaudeProxyEnvironmentTest); CI builds it on a pull request labelled
+# ci:UltraClaude (.github/ci-apps.json).
+option(BUILD_ULTRACLAUDE "Build the UltraClaude application" OFF)
 if(BUILD_ULTRACLAUDE)
     message(STATUS "")
     message(STATUS "── Building UltraClaude ──")
@@ -999,6 +1048,18 @@ if(BUILD_ULTRATODO)
     add_subdirectory(Apps/UltraToDo)
 endif()
 
+# ===== ULTRAALBUM =====
+# The photos and videos of a phone by day, month and year: libUltraAlbum.so
+# for its APK on Android (Apps/UltraAlbum/android), an executable that reads
+# folders on a desktop. iOS and the browser have no photo library backend yet
+# (UltraCanvasPhotoLibrary.h), so it is off there.
+option(BUILD_ULTRAALBUM "Build the UltraAlbum application" ON)
+# UltraAlbum builds the album and the media viewer by their classes.
+ultracanvas_require_widgets(BUILD_ULTRAALBUM UltraAlbum Album MediaViewer)
+if(BUILD_ULTRAALBUM)
+    add_subdirectory(Apps/UltraAlbum)
+endif()
+
 # ===== FONTFINDER =====
 # Openly licensed fonts not yet on this computer, from our own signed font
 # mirror (Server/FontMirror): previewed, and installed for the user without
@@ -1006,6 +1067,24 @@ endif()
 option(BUILD_FONTFINDER "Build the FontFinder application" ON)
 if(BUILD_FONTFINDER)
     add_subdirectory(Apps/FontFinder)
+endif()
+
+# ===== ULTRACHARMAP =====
+# Every character of any font - an installed family or a font file - in a
+# grid (UltraCanvasFontViewer), to insert into a text set in that font or to
+# copy.
+option(BUILD_ULTRACHARMAP "Build the UltraCharMap application" ON)
+if(BUILD_ULTRACHARMAP)
+    add_subdirectory(Apps/UltraCharMap)
+endif()
+
+# ===== QRREADER =====
+# The QR codes of a picture - a file, a dropped or a pasted one, on a phone
+# the camera's - read, and the link in them shown and opened. Needs the QR
+# decoder (zbar).
+option(BUILD_QRREADER "Build the QRreader application" ON)
+if(BUILD_QRREADER)
+    add_subdirectory(Apps/QRreader)
 endif()
 
 # ===== ULTRASNIP =====
@@ -1062,6 +1141,13 @@ if(TARGET VideoFX AND ULTRACANVAS_LIBRARY AND TARGET ${ULTRACANVAS_LIBRARY})
     target_link_libraries(VideoFXUltraCanvasFormats PUBLIC ${ULTRACANVAS_LIBRARY} VideoFX::VideoFX)
     target_compile_features(VideoFXUltraCanvasFormats PUBLIC cxx_std_20)
     message(STATUS "  [✓] VideoFX as FileLoader's video converter (a video's Save as)")
+    # UltraDesktop, added above, saves the pictures its Earth card has kept as
+    # a movie (UltraDesktopEarthMovie); without this its button is not there.
+    if(TARGET UltraDesktop)
+        target_link_libraries(UltraDesktop PRIVATE VideoFXUltraCanvasFormats)
+        target_compile_definitions(UltraDesktop PRIVATE ULTRADESKTOP_HAVE_VIDEOFX=1)
+        message(STATUS "  UltraDesktop: the Earth card saves movies (VideoFX)")
+    endif()
 endif()
 
 # ===== ULTRAVIDEO =====
@@ -1131,6 +1217,16 @@ if(BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraFeedback)
 endif()
 
+# ===== ULTRAAFFILIATES =====
+# The affiliate programme of the ULTRA OS store, for the people who take part
+# in it: applying, links and QR codes, the numbers, the payouts. A person signs
+# in with their UltraAccount, so it comes after it; the service is the
+# UltraStore portal's (Server/UltraStorePortal, under /v1/affiliates).
+option(BUILD_ULTRAAFFILIATES "Build the UltraAffiliates application" ON)
+if(BUILD_ULTRAAFFILIATES AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraAffiliates)
+endif()
+
 # ===== ULTRAFEEDBACK ADMIN =====
 # The team's side of UltraFeedback: the inbox, an item's triage and its
 # conversation, duplicates merged, the numbers, the list of apps and
@@ -1138,6 +1234,15 @@ endif()
 option(BUILD_ULTRAFEEDBACKADMIN "Build the UltraFeedback Admin application" ON)
 if(BUILD_ULTRAFEEDBACKADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraFeedbackAdmin)
+endif()
+
+# ===== ULTRA OS NEWS ADMIN =====
+# Where the team writes the posts of ULTRA OS News (the desktop's widget):
+# through the UltraStore portal's /news/v1/admin/, signed in as UltraFeedback
+# Admin is. On UltraFeedback's core, so it is built where that is.
+option(BUILD_ULTRANEWSADMIN "Build the ULTRA OS News Admin application" ON)
+if(BUILD_ULTRANEWSADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraNewsAdmin)
 endif()
 
 # ===== ULTRAAUTHENTICATOR =====
@@ -1182,10 +1287,16 @@ endif()
 
 # The UltraStore web store (Apps/UltraStore/web, Docs/UltraStore/WebstoreBrief.md):
 # under emcmake a side module for that runtime and the site folder the admin
-# backend publishes; natively a desktop program over a publish folder, when
-# the store's core is built. With the demos, since it is looked at the same
-# way.
-if(BUILD_WASM_DEMOS AND ((EMSCRIPTEN AND ULTRACANVAS_WASM_DYNAMIC) OR (NOT EMSCRIPTEN AND TARGET UltraStoreCore)))
+# backend publishes, with the demos, since it is looked at the same way;
+# natively a desktop program over a publish folder, whenever the store's core
+# is built. Natively always, not only with the demos: the WebAssembly build
+# runs on main alone, so this program is the one build of the web store's
+# pages a pull request makes - without it a change to the store's look
+# (StoreTheme.h) broke them unseen until main. On the single-threaded
+# runtime alone: the store's pages are published to hosts that send no
+# cross-origin isolation headers, which the threaded one needs.
+if((BUILD_WASM_DEMOS AND EMSCRIPTEN AND ULTRACANVAS_WASM_DYNAMIC AND NOT ULTRACANVAS_WASM_THREADS)
+   OR (NOT EMSCRIPTEN AND TARGET UltraStoreCore))
     add_subdirectory(Apps/UltraStore/web)
 endif()
 
@@ -1346,6 +1457,7 @@ if(BUILD_DEMO_APP)
             Apps/DemoApp/UltraCanvasToolbarExamples.cpp
             Apps/DemoApp/UltraCanvasTabExamples.cpp
             Apps/DemoApp/UltraCanvasTextRenderingExamples.cpp
+            Apps/DemoApp/UltraCanvasSpellCheckerExamples.cpp
             Apps/DemoApp/UltraCanvasPieChartExamples.cpp
             Apps/DemoApp/UltraCanvasSunburstChartExamples.cpp
             Apps/DemoApp/UltraCanvasChordChartExamples.cpp
@@ -1585,6 +1697,21 @@ if(BUILD_DEMO_APP)
         target_compile_definitions(UltraCanvasDemo PRIVATE ULTRACANVAS_DEMO_HAS_SMARTHOME=1)
     endif()
 
+    # Tools > Translation (Apps/DemoApp/UltraCanvasTranslationExamples.cpp)
+    # runs UltraAI's offline translator, that one adapter alone, as ChatCube
+    # does; ULTRAAI_ADAPTER_MARIAN need not be on for it. It brings no
+    # language along; UltraNet and UltraCrypt fetch one when its button is
+    # pressed. Without them the entry shows the translator's documentation.
+    if(NOT EMSCRIPTEN AND TARGET UltraAI AND TARGET UltraNet AND TARGET UltraCrypt)
+        if(NOT TARGET UltraAI_AdapterMarian)
+            add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/UltraAI/adapters/marian"
+                             "${CMAKE_CURRENT_BINARY_DIR}/demo-translator" EXCLUDE_FROM_ALL)
+        endif()
+        target_sources(UltraCanvasDemo PRIVATE Apps/DemoApp/UltraCanvasTranslationExamples.cpp)
+        target_link_libraries(UltraCanvasDemo PRIVATE UltraAI_AdapterMarian)
+        target_compile_definitions(UltraCanvasDemo PRIVATE ULTRACANVAS_DEMO_HAS_TRANSLATION=1)
+    endif()
+
     # The IODeviceManager entry is DeviceExplorer itself: the application's
     # panel (Apps/DeviceExplorer/ui), compiled in from the same files, so the
     # page and the application cannot drift apart. Its version is named in
@@ -1648,7 +1775,7 @@ if(BUILD_DEMO_APP)
             XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED "NO")
         set(_uc_ios_demo_resources
             media/fonts media/icons media/appicon media/images media/vector
-            media/flags media/textsamples media/diagrams media/docs media/locale)
+            media/flags media/textsamples media/diagrams media/docs)
         ultracanvas_ios_privacy_manifest(UltraCanvasDemo)
         ultracanvas_ios_bundle_keys(UltraCanvasDemo)
         ultracanvas_ios_app_icon(UltraCanvasDemo "${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/Demo.png")
@@ -1663,6 +1790,9 @@ if(BUILD_DEMO_APP)
         endforeach()
         unset(_uc_dir)
         unset(_uc_ios_demo_resources)
+        # Its own translations, not every application's (cmake/UltraCanvasLocale.cmake).
+        ultracanvas_bundle_locale(UltraCanvasDemo
+            DESTINATION "$<TARGET_BUNDLE_DIR:UltraCanvasDemo>/share/media/locale")
     endif()
 
     # ===== The demo as a web page (emcmake; UltraCanvas/OS/WASM/README.md) =====
@@ -1789,6 +1919,17 @@ option(ULTRACANVAS_BUILD_HEIF_TESTS "Build ImageHeifTest without BUILD_TESTS" OF
 if(ULTRACANVAS_BUILD_HEIF_TESTS AND NOT BUILD_TESTS)
     enable_testing()
     include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/ImageHeifTests.cmake)
+endif()
+
+# ===== AUDIO FORMAT TESTS WITHOUT THE FULL SUITE =====
+# AudioDecodeTest and AudioCodecTests alone, for builds that leave BUILD_TESTS
+# off (the macOS and Windows CI rows): what the framework says it opens and
+# saves, on each system's own decoder - Media Foundation, AudioToolbox - and
+# on the codec libraries each package ships.
+option(ULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS "Build AudioDecodeTest and AudioCodecTests without BUILD_TESTS" OFF)
+if(ULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS AND NOT BUILD_TESTS)
+    enable_testing()
+    include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/AudioDecodeTests.cmake)
 endif()
 
 # ===== START PAGE AND APP SETTINGS TESTS WITHOUT THE FULL SUITE =====
@@ -1937,6 +2078,14 @@ if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
         COMMAND ${CMAKE_COMMAND} -E copy
             "${CMAKE_CURRENT_SOURCE_DIR}/media/audios/the_mountain-cinematic-489998.mp3"
             "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios/sample.mp3"
+        COMMAND ${CMAKE_COMMAND} -E copy
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.m4a"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone-alac.m4a"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.aac"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.aiff"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.ogg"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.opus"
+            "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios"
         VERBATIM)
     ultracanvas_ios_privacy_manifest(UltraCanvasIosCheck)
     ultracanvas_ios_bundle_keys(UltraCanvasIosCheck)
@@ -2290,6 +2439,15 @@ endif()
 #            OUTPUT_NAME "Texter"
 #            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/..
 #    )
+
+    # The desktop entry, with the binary its Exec= / TryExec= name.
+    if(UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+        install(TARGETS Texter RUNTIME DESTINATION bin)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/Apps/Texter/Texter.desktop
+                DESTINATION share/applications)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/Texter.png
+                DESTINATION share/icons/hicolor/256x256/apps)
+    endif()
 endif()
 
 # ===== ULTRAFILER APPLICATION =====
@@ -2462,7 +2620,7 @@ if (BUILD_ULTRAFILER_APP)
                 VERBATIM)
         endforeach()
         unset(_uc_key)
-        foreach(_uc_dir IN ITEMS media/fonts media/icons media/appicon media/locale)
+        foreach(_uc_dir IN ITEMS media/fonts media/icons media/appicon)
             if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${_uc_dir}")
                 add_custom_command(TARGET UltraFiler POST_BUILD
                     COMMAND ${CMAKE_COMMAND} -E copy_directory
@@ -2472,6 +2630,25 @@ if (BUILD_ULTRAFILER_APP)
             endif()
         endforeach()
         unset(_uc_dir)
+        # Its own translations, not every application's (cmake/UltraCanvasLocale.cmake).
+        ultracanvas_bundle_locale(UltraFiler
+            DESTINATION "$<TARGET_BUNDLE_DIR:UltraFiler>/share/media/locale")
+    endif()
+
+    # The freedesktop shortcut: the application menu entry, and what registers
+    # UltraFiler as a file manager, so that a desktop - and the "Open folder"
+    # of the other applications - can open folders in it.
+    if(UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+        # Exec= / TryExec=UltraFiler are resolved against PATH, so the entry is
+        # only true if the binary is installed with it.
+        install(TARGETS UltraFiler RUNTIME DESTINATION bin)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraFiler/UltraFiler.desktop
+                DESTINATION share/applications)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/UltraFiler.png
+                DESTINATION share/icons/hicolor/256x256/apps)
+        install(FILES ${CMAKE_CURRENT_SOURCE_DIR}/media/appicon/UltraFiler.svg
+                DESTINATION share/icons/hicolor/scalable/apps)
+        message(STATUS "  UltraFiler desktop entry: share/applications/UltraFiler.desktop")
     endif()
 
     message(STATUS "  UltraFiler executable: UltraFiler")
@@ -2570,6 +2747,11 @@ endif()
 if (BUILD_ULTRAPAINT_APP)
     message(STATUS "")
     message(STATUS "── Building UltraPaint Application ──")
+    # The Adjust panel's histogram is the chart engine's UltraCanvasHistogramChart.
+    if(NOT ULTRACANVAS_ENABLE_CHARTS)
+        message(FATAL_ERROR "UltraPaint needs the chart engine (the Adjust panel's histogram): configure with "
+            "-DULTRACANVAS_ENABLE_CHARTS=ON, or with -DBUILD_ULTRAPAINT_APP=OFF")
+    endif()
 
     add_executable(UltraPaint
             Apps/UltraPaint/main.cpp
@@ -2577,13 +2759,18 @@ if (BUILD_ULTRAPAINT_APP)
             Apps/UltraPaint/UltraPaintTools.cpp
             Apps/UltraPaint/UltraPaintFilters.cpp
             Apps/UltraPaint/UltraPaintDialogs.cpp
+            Apps/UltraPaint/UltraPaintAdjustments.cpp
+            Apps/UltraPaint/UltraPaintAdjustPanel.cpp
             Apps/UltraPaint/UltraPaintSettingsDialog.cpp
     )
-    # One copy per user; a second start's files open here (UltraCanvasSingleInstance.h).
-    ultracanvas_single_instance(UltraPaint)
-    # Export dynamic symbols so on-demand plugin modules can resolve core
-    # symbols when the core is linked statically (see UltraCanvasDemo).
-    set_target_properties(UltraPaint PROPERTIES ENABLE_EXPORTS ON)
+    if(NOT EMSCRIPTEN)
+        # One copy per user; a second start's files open here (UltraCanvasSingleInstance.h).
+        # A page has no second copy to hand files to.
+        ultracanvas_single_instance(UltraPaint)
+        # Export dynamic symbols so on-demand plugin modules can resolve core
+        # symbols when the core is linked statically (see UltraCanvasDemo).
+        set_target_properties(UltraPaint PROPERTIES ENABLE_EXPORTS ON)
+    endif()
 
     target_include_directories(UltraPaint PRIVATE
             ${ULTRACANVAS_INCLUDE_DIRS}
@@ -2610,6 +2797,33 @@ if (BUILD_ULTRAPAINT_APP)
     endif()
 
     target_compile_features(UltraPaint PRIVATE cxx_std_20)
+
+    # ===== UltraPaint as a web page (emcmake; UltraCanvas/OS/WASM/README.md) =====
+    # UltraPaint.html with its .js, .wasm and .data: the fonts, the icons and the
+    # app icon preloaded at /share/ (GetResourcesDir() in the browser), and a
+    # shell page of its own. Built when asked for (the root's
+    # WebAssembly defaults switch the app off): -DBUILD_ULTRAPAINT_APP=ON, as the
+    # baseline variant of .github/workflows/wasm-build.yml does. Open and
+    # Save are the browser's file picker and downloads, through the file
+    # loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md).
+    if(EMSCRIPTEN)
+        # The tool icons are SVG, which the browser's libvips does not read:
+        # the Vector plugin does. Linking it defines
+        # ULTRACANVAS_HAS_VECTOR_PLUGIN, and main.cpp registers it.
+        if(TARGET UltraCanvasVectorPlugin)
+            target_link_libraries(UltraPaint PRIVATE UltraCanvasVectorPlugin)
+        endif()
+        set_target_properties(UltraPaint PROPERTIES SUFFIX ".html")
+        foreach(_web_preload media/fonts media/icons media/appicon/UltraPaint.png)
+            target_link_options(UltraPaint PRIVATE
+                "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/${_web_preload}@/share/${_web_preload}")
+        endforeach()
+        unset(_web_preload)
+        target_link_options(UltraPaint PRIVATE
+            "SHELL:--shell-file ${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraPaint/web/shell.html")
+        set_property(TARGET UltraPaint APPEND PROPERTY LINK_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraPaint/web/shell.html")
+    endif()
 
     target_compile_definitions(UltraPaint PRIVATE
             # UltraPaint versions itself: Docs/UltraPaint/CHANGELOG.md is the
@@ -2665,14 +2879,21 @@ if (BUILD_ARTCREATOR_APP)
             Apps/ArtCreator/main.cpp
             Apps/ArtCreator/ArtCreatorWindow.cpp
             Apps/ArtCreator/ArtCreatorCommands.cpp
+            Apps/ArtCreator/ArtCreatorScript.cpp
+            Apps/ArtCreator/ArtCreatorScriptRecorder.cpp
+            Apps/ArtCreator/ArtCreatorScriptWindow.cpp
+            Apps/ArtCreator/ArtCreatorPages.cpp
             Apps/ArtCreator/ArtCreatorTools.cpp
             Apps/ArtCreator/ArtCreatorDialogs.cpp
             Apps/ArtCreator/ArtCreatorIcon.cpp
             Apps/ArtCreator/ArtCreatorPictureEffects.cpp
     )
-    # One copy per user; a second start's files open here (UltraCanvasSingleInstance.h).
-    ultracanvas_single_instance(ArtCreator)
-    set_target_properties(ArtCreator PROPERTIES ENABLE_EXPORTS ON)
+    if(NOT EMSCRIPTEN)
+        # One copy per user; a second start's files open here (UltraCanvasSingleInstance.h).
+        # A page has no second copy to hand files to.
+        ultracanvas_single_instance(ArtCreator)
+        set_target_properties(ArtCreator PROPERTIES ENABLE_EXPORTS ON)
+    endif()
 
     target_include_directories(ArtCreator PRIVATE
             ${ULTRACANVAS_INCLUDE_DIRS}
@@ -2703,6 +2924,27 @@ if (BUILD_ARTCREATOR_APP)
     endif()
 
     target_compile_features(ArtCreator PRIVATE cxx_std_20)
+
+    # ===== ArtCreator as a web page (emcmake; UltraCanvas/OS/WASM/README.md) =====
+    # ArtCreator.html with its .js, .wasm and .data: the fonts, the icons and the
+    # app icon preloaded at /share/ (GetResourcesDir() in the browser), and a
+    # shell page of its own. Built when asked for (the root's
+    # WebAssembly defaults switch the app off): -DBUILD_ARTCREATOR_APP=ON, as the
+    # baseline variant of .github/workflows/wasm-build.yml does. Open and
+    # Save are the browser's file picker and downloads, through the file
+    # loader (Docs/UltraCanvas/UltraCanvasWebAssembly.md).
+    if(EMSCRIPTEN)
+        set_target_properties(ArtCreator PROPERTIES SUFFIX ".html")
+        foreach(_web_preload media/fonts media/icons media/appicon/ArtCreator.png)
+            target_link_options(ArtCreator PRIVATE
+                "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/${_web_preload}@/share/${_web_preload}")
+        endforeach()
+        unset(_web_preload)
+        target_link_options(ArtCreator PRIVATE
+            "SHELL:--shell-file ${CMAKE_CURRENT_SOURCE_DIR}/Apps/ArtCreator/web/shell.html")
+        set_property(TARGET ArtCreator APPEND PROPERTY LINK_DEPENDS
+            "${CMAKE_CURRENT_SOURCE_DIR}/Apps/ArtCreator/web/shell.html")
+    endif()
 
     target_compile_definitions(ArtCreator PRIVATE
             # ArtCreator versions itself: Docs/ArtCreator/CHANGELOG.md is the
@@ -2752,6 +2994,11 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
         Apps/UltraAIApp/UltraAITopicsPage.cpp
         Apps/UltraAIApp/UltraAISettingsWidgets.cpp
         Apps/UltraAIApp/UltraAILocalModelsPage.cpp
+        Apps/UltraAIApp/UltraAIColibriPage.cpp
+        Apps/UltraAIApp/UltraAIPoolWorker.cpp
+        Apps/UltraAIApp/UltraAIPoolBackground.cpp
+        Apps/UltraAIApp/UltraAIPoolSharing.cpp
+        Apps/UltraAIApp/UltraAIPoolPages.cpp
         Apps/UltraAIApp/UltraAILocalModelText.cpp
         Apps/UltraAIApp/UltraAIHuggingFaceDialog.cpp
         Apps/UltraAIApp/UltraAICatalogueSourcesDialog.cpp
@@ -2771,6 +3018,7 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
     target_link_libraries(UltraAIApp PRIVATE
         ${ULTRACANVAS_LIBRARY}
         UltraAI_Core
+        UltraAI_Pool
     )
     if(TARGET UltraAI_UI)
         target_link_libraries(UltraAIApp PRIVATE UltraAI_UI)
@@ -2816,6 +3064,29 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
     endif()
 
     message(STATUS "  UltraAI executable: UltraAIApp")
+
+    # Sharing with an Ultra AI Pool while UltraAI is closed, as the process it
+    # is. Linux only: elsewhere the startup list it is in is the account's own.
+    if(ULTRAAI_BUILD_TESTS AND TARGET UltraVault AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+        add_executable(ultraai_test_pool_background
+            UltraAI/tests/test_pool_background.cpp
+            Apps/UltraAIApp/UltraAIPoolWorker.cpp
+            Apps/UltraAIApp/UltraAIPoolBackground.cpp
+            Apps/UltraAIApp/UltraAIEndpoints.cpp
+            Apps/UltraAIApp/UltraAIAppSettings.cpp
+        )
+        target_include_directories(ultraai_test_pool_background PRIVATE
+            ${ULTRACANVAS_INCLUDE_DIRS}
+            ${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraAIApp
+        )
+        target_link_libraries(ultraai_test_pool_background PRIVATE
+            ${ULTRACANVAS_LIBRARY} UltraAI_Core UltraAI_Pool)
+        target_compile_features(ultraai_test_pool_background PRIVATE cxx_std_20)
+        target_compile_definitions(ultraai_test_pool_background PRIVATE
+            ULTRAAI_APP_VERSION="${ULTRAAI_VERSION}")
+        add_test(NAME ultraai.pool_background COMMAND ultraai_test_pool_background)
+        set_tests_properties(ultraai.pool_background PROPERTIES TIMEOUT 300)
+    endif()
 endif()
 
 if (BUILD_CSSLAYOUT_TESTS)
@@ -2920,6 +3191,7 @@ if (BUILD_TESTS)
     add_executable(HTMLFormsTest Tests/HTMLFormsTest.cpp)
     target_include_directories(HTMLFormsTest PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
     target_link_libraries(HTMLFormsTest PRIVATE ${ULTRACANVAS_LIBRARY})
+    target_compile_definitions(HTMLFormsTest PRIVATE UC_MEDIA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media")
     target_compile_features(HTMLFormsTest PRIVATE cxx_std_20)
     set_target_properties(HTMLFormsTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
@@ -3058,6 +3330,10 @@ if (BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/third_party/yyjson
     )
     target_compile_features(HardwareInfoTests PRIVATE cxx_std_20)
+    # The report's texts go through Tr; UltraLocalisation is UI-free.
+    target_link_libraries(HardwareInfoTests PRIVATE UltraLocalisation)
+    target_compile_definitions(HardwareInfoTests PRIVATE
+        HARDWAREINFO_LOCALE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media/locale")
     if(WIN32)
         target_link_libraries(HardwareInfoTests PRIVATE
             iphlpapi wlanapi setupapi bthprops ole32 advapi32 ws2_32)
@@ -3087,6 +3363,18 @@ if (BUILD_TESTS)
     add_test(NAME NetworkMonitorTests COMMAND NetworkMonitorTests
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
+    # AudioFX unit tests: every effect on sounds whose answer is known (tones,
+    # impulses, constant levels, silence), refused parameters, the effect chain
+    # and the waveform envelope. Links only AudioFX, so it runs headless.
+    add_executable(AudioFXTests Tests/AudioFXTests.cpp)
+    target_link_libraries(AudioFXTests PRIVATE AudioFX)
+    target_compile_features(AudioFXTests PRIVATE cxx_std_20)
+    set_target_properties(AudioFXTests PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME AudioFXTests COMMAND AudioFXTests
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+
     # UltraCrypt unit tests (Tests/CryptTests.cmake, shared with
     # the ULTRACANVAS_BUILD_CRYPT_TESTS option).
     include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/CryptTests.cmake)
@@ -3104,6 +3392,32 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # UltraAlbum's dates and thumbnails, and the photo library beneath them:
+    # Android's listing read, EXIF dates, folders listed with their pictures.
+    # Headless.
+    if(TARGET UltraAlbumCore)
+        add_executable(UltraAlbumTests Tests/UltraAlbumTests.cpp)
+        target_link_libraries(UltraAlbumTests PRIVATE UltraAlbumCore)
+        set_target_properties(UltraAlbumTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraAlbumTests COMMAND UltraAlbumTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+    # UltraAlbum's window over a gallery the test plays: what each answer to
+    # the permission question shows, limited access, changes of the gallery.
+    # Opens a real window, so it runs under Xvfb and skips itself without a
+    # DISPLAY.
+    if(TARGET UltraAlbumUi)
+        add_executable(UltraAlbumWindowTest Tests/UltraAlbumWindowTest.cpp)
+        target_link_libraries(UltraAlbumWindowTest PRIVATE UltraAlbumUi)
+        set_target_properties(UltraAlbumWindowTest PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraAlbumWindowTest COMMAND UltraAlbumWindowTest
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # FontFinder's core: the catalogue's checks, its signature, a mirror in a
     # folder (downloads checked against their hashes, a damaged one refused),
     # the filters, and - on Linux, in a font folder of its own - a family
@@ -3117,6 +3431,46 @@ if (BUILD_TESTS)
             RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
         )
         add_test(NAME FontFinderTests COMMAND FontFinderTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
+    # UltraCharMap's text half: a code point written as UTF-8, UTF-16 and
+    # HTML, and the Find box's forms (a character, U+20AC, &#8364; ...) read
+    # back. Headless.
+    if(TARGET UltraCharMapCore)
+        add_executable(UltraCharMapTests Tests/UltraCharMapTests.cpp)
+        target_link_libraries(UltraCharMapTests PRIVATE UltraCharMapCore)
+        set_target_properties(UltraCharMapTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraCharMapTests COMMAND UltraCharMapTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
+    # What QRreader makes of a code's content: which site a link really goes
+    # to, what may be opened at all, and what stays text. Headless.
+    if(TARGET QRreaderCore)
+        add_executable(QRreaderTests Tests/QRreaderTests.cpp)
+        target_link_libraries(QRreaderTests PRIVATE QRreaderCore)
+        set_target_properties(QRreaderTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME QRreaderTests COMMAND QRreaderTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+    # QRreader's window in both its forms: a desktop's start page, a phone's
+    # upright, sideways and on a small screen, a picture another app hands
+    # over, the back key. Opens a real window, so it runs under Xvfb and skips
+    # itself without a DISPLAY.
+    if(TARGET QRreaderUi)
+        add_executable(QRreaderWindowTest Tests/QRreaderWindowTest.cpp)
+        target_link_libraries(QRreaderWindowTest PRIVATE QRreaderUi)
+        target_compile_definitions(QRreaderWindowTest PRIVATE
+            QRREADER_TEST_POSTER="${CMAKE_CURRENT_SOURCE_DIR}/Tests/QRreader/poster.jpg")
+        set_target_properties(QRreaderWindowTest PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME QRreaderWindowTest COMMAND QRreaderWindowTest
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
@@ -3153,9 +3507,24 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # The affiliate programme's client (Apps/UltraAffiliates/core): what it
+    # asks the store, what it makes of the answers and of a refusal, a link
+    # with its campaign and the address of its QR code. Headless, no network.
+    if(TARGET UltraAffiliatesCore)
+        add_executable(UltraAffiliatesClientTests Tests/UltraAffiliatesClientTests.cpp)
+        target_include_directories(UltraAffiliatesClientTests PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
+        target_link_libraries(UltraAffiliatesClientTests PRIVATE UltraAffiliatesCore)
+        target_compile_features(UltraAffiliatesClientTests PRIVATE cxx_std_20)
+        set_target_properties(UltraAffiliatesClientTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraAffiliatesClientTests COMMAND UltraAffiliatesClientTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Password vault core: model, encrypted vault file / export round trips,
     # wrong-password refusal, tamper detection, CSV exchange and the
-    # generator. Links only UltraCrypt, so it runs headless.
+    # generator. Links only UltraCrypt and UltraLocalisation, so it runs headless.
     if(TARGET UltraPasswordCore)
         add_executable(UltraPasswordTests Tests/UltraPasswordTests.cpp)
         target_link_libraries(UltraPasswordTests PRIVATE UltraPasswordCore)
@@ -3320,17 +3689,10 @@ if (BUILD_TESTS)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
     # Audio encode/decode roundtrip across every save-capable format the
-    # build reports (WAV always; FLAC/OGG/Opus/MP3 with their codec libs).
-    # Links the full library but runs headless - no window or device needed.
-    add_executable(AudioCodecTests Tests/AudioCodecTests.cpp)
-    target_include_directories(AudioCodecTests PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
-    target_link_libraries(AudioCodecTests PRIVATE ${ULTRACANVAS_LIBRARY})
-    target_compile_features(AudioCodecTests PRIVATE cxx_std_20)
-    set_target_properties(AudioCodecTests PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-    )
-    add_test(NAME AudioCodecTests COMMAND AudioCodecTests
-             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    # build reports (WAV always; FLAC/OGG/Opus/MP3 with their codec libs), and
+    # every format it says it opens on a sample file. Both link the full
+    # library but run headless - no window or device needed.
+    include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/AudioDecodeTests.cmake)
 
     # ISO-BMFF audio demuxer (the M4A half of the AAC decode path). Builds the
     # MP4 buffers it parses in memory, so it needs neither media assets nor the
@@ -3470,7 +3832,8 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin FontFinder)
+            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraFeedback UltraFeedbackAdmin
+            UltraAccount UltraAffiliates UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
         endif()
@@ -3546,6 +3909,20 @@ if(TARGET UltraCanvasLaTeX)
             add_dependencies(${_uc_app} UltraCanvasLaTeX)
         endif()
     endforeach()
+endif()
+
+# "Report a problem" starts UltraFeedback by name (UltraCanvasDesktopShell::
+# LaunchProgram, which looks beside the running executable and then in the
+# build tree's other output folders). Another build-order dependency, not a
+# link: building and debugging one of these apps alone in an IDE builds the
+# report window with it, so the menu entry has something to start.
+if(TARGET UltraFeedback)
+    foreach(_uc_app Texter UltraTexter UltraPaint ArtCreator UltraOffice UltraClipboard)
+        if(TARGET ${_uc_app})
+            add_dependencies(${_uc_app} UltraFeedback)
+        endif()
+    endforeach()
+    unset(_uc_app)
 endif()
 
 # ===== PACKAGE CONFIGURATION =====

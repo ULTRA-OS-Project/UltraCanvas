@@ -55,6 +55,12 @@
 #ifdef ULTRAAI_HAS_COMFYUI_ADAPTER
 #include "UltraAIComfyUI.h"
 #endif
+#ifdef ULTRAAI_HAS_MOONSHINE_ADAPTER
+#include "UltraAIMoonshine.h"
+#endif
+#ifdef ULTRAAI_HAS_MARIAN_ADAPTER
+#include "UltraAIMarianTranslator.h"
+#endif
 
 #include <cmath>
 #include <map>
@@ -258,6 +264,14 @@ Registry<ITextToSpeech, TextToSpeechConfig>& TtsReg() {
                 };
             }
 #endif
+#ifdef ULTRAAI_HAS_MOONSHINE_ADAPTER
+            if (!r.providers.count("moonshine")) {
+                r.providers["moonshine"] = [](const TextToSpeechConfig& cfg,
+                                              Error* err) {
+                    return CreateMoonshineTextToSpeech(cfg, err);
+                };
+            }
+#endif
         };
     });
     return r;
@@ -333,6 +347,15 @@ Registry<ITranslator, TranslatorConfig>& TrReg() {
             if (!r.providers.count("mock")) {
                 r.providers["mock"] = [](const TranslatorConfig&, Error*) {
                     return CreateMockTranslator();
+                };
+            }
+#endif
+#ifdef ULTRAAI_HAS_MARIAN_ADAPTER
+            // Asked for by its id only: Routing.cpp does not pick it, as it
+            // answers for no language whose model was not fetched.
+            if (!r.providers.count("marian")) {
+                r.providers["marian"] = [](const TranslatorConfig& cfg, Error* err) {
+                    return CreateMarianTranslator(cfg, err);
                 };
             }
 #endif

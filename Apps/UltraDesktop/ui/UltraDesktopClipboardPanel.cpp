@@ -123,6 +123,10 @@ int UltraDesktopClipboardPanel::Width() {
     return static_cast<int>(kPanelWidth);
 }
 
+int UltraDesktopClipboardPanel::Height() {
+    return static_cast<int>(kPanelHeight);
+}
+
 void UltraDesktopClipboardPanel::SetScreenArea(int x, int y, int width, int height) {
     areaX_ = x;
     areaY_ = y;

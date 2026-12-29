@@ -835,6 +835,63 @@ TEST(request_to_instance_id_and_target_disconnect) {
 // Journal
 // ===========================================================================
 
+TEST(permissions_are_granted_by_the_target_and_taken_back) {
+    Scoped caller{Connect("org.example.editor.instance", "Editor")};
+    Scoped target{Connect("org.example.painter.instance", "Painter")};
+    UltraMsgEndpointInfo callerInfo;
+    REQUIRE(UltraMsg_GetEndpointInfo(caller.handle, callerInfo));
+
+    bool allowed = true;
+    UltraMsgPermission asked;
+    REQUIRE(UltraMsg_CheckPermission(target.handle, callerInfo.instanceId, allowed, asked));
+    REQUIRE(!allowed);
+    REQUIRE(asked.caller == std::string("org.example.editor"));       // the endpoint's ".instance" is not part of it
+    REQUIRE(asked.callerName == std::string("Editor"));
+    REQUIRE(asked.target == std::string("org.example.painter"));
+#if defined(__linux__) || defined(_WIN32) || defined(__APPLE__)
+    REQUIRE(asked.callerProgram.find("UltraMessageTests") != std::string::npos);
+#endif
+
+    REQUIRE(UltraMsg_GrantPermission(target.handle, callerInfo.instanceId));
+    REQUIRE(UltraMsg_CheckPermission(target.handle, callerInfo.instanceId, allowed, asked));
+    REQUIRE(allowed);
+    // One way only, and for this caller only.
+    UltraMsgEndpointInfo targetInfo;
+    REQUIRE(UltraMsg_GetEndpointInfo(target.handle, targetInfo));
+    REQUIRE(UltraMsg_CheckPermission(caller.handle, targetInfo.instanceId, allowed, asked));
+    REQUIRE(!allowed);
+    {
+        Scoped other{Connect("org.example.other", "Other")};
+        UltraMsgEndpointInfo otherInfo;
+        REQUIRE(UltraMsg_GetEndpointInfo(other.handle, otherInfo));
+        REQUIRE(UltraMsg_CheckPermission(target.handle, otherInfo.instanceId, allowed, asked));
+        REQUIRE(!allowed);
+        // Another endpoint of the same program is the same application.
+        Scoped second{Connect("org.example.editor", "Editor")};
+        UltraMsgEndpointInfo secondInfo;
+        REQUIRE(UltraMsg_GetEndpointInfo(second.handle, secondInfo));
+        REQUIRE(UltraMsg_CheckPermission(target.handle, secondInfo.instanceId, allowed, asked));
+        REQUIRE(allowed);
+    }
+
+    std::vector<UltraMsgPermission> all;
+    REQUIRE(UltraMsg_ListPermissions(caller.handle, all));
+    REQUIRE(all.size() == size_t{1});
+    REQUIRE(all[0].target == std::string("org.example.painter"));
+    REQUIRE(all[0].callerName == std::string("Editor"));
+    REQUIRE(all[0].targetName == std::string("Painter"));              // also when it does not run any more
+    REQUIRE(all[0].grantedAtMs > 0);
+    REQUIRE(UltraMsg_RevokePermission(caller.handle, "org.example.editor", "org.example.painter"));
+    REQUIRE(UltraMsg_CheckPermission(target.handle, callerInfo.instanceId, allowed, asked));
+    REQUIRE(!allowed);
+    REQUIRE(UltraMsg_ListPermissions(caller.handle, all));
+    REQUIRE(all.empty());
+
+    const UltraMsgResult nobody = UltraMsg_CheckPermission(target.handle, "i-nobody", allowed, asked);
+    REQUIRE(!nobody);
+    REQUIRE(nobody.code == UltraMsgResultCode::NoSuchTarget);
+}
+
 TEST(journal_stores_persistent_topics_and_queries) {
     // The in-process broker and its journal live for the whole test run, so
     // this test filters everything on its own sender.

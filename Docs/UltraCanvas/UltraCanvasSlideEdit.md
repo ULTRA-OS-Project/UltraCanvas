@@ -11,6 +11,7 @@
 - [Pictures and charts](#pictures-and-charts)
 - [The slide sorter and the notes](#the-slide-sorter-and-the-notes)
 - [Copy and paste](#copy-and-paste)
+  - [Pictures from files](#pictures-from-files)
 - [Accessibility](#accessibility)
 - [Drawing and print](#drawing-and-print)
 - [Text and tables in place](#text-and-tables-in-place)
@@ -72,7 +73,7 @@ a step: `change` edits a copy of the slide.
 | Shapes | `MoveSelection`, `NudgeSelection`, `SetShapeBox`, `SetSelectionBox`, `SetShapeRotation`, `DeleteSelection`, `DuplicateSelection`, `BringToFront`, `SendToBack`, `BringForward`, `SendBackward`, `SetShapeText` |
 | Pictures | `SetPictureCropBox`, `SetPictureCrop`, `ResetPictureCrop`, `PictureFullBox` |
 | Charts | `SetShapeChart`, `ChartDataRows`, `ChartWithDataRows` |
-| Inserting | `InsertTextBox`, `InsertGeometry` (a preset outline), `InsertPicture` (bytes, kept in `deck.pictures`), `InsertShape`, `InsertTable` |
+| Inserting | `InsertTextBox`, `InsertGeometry` (a preset outline), `InsertPicture` (bytes, kept in `deck.pictures`; in the middle of the slide) and `InsertPictureAt` (its middle on a point, kept on the slide), `InsertShape`, `InsertTable` |
 | Text | `SetShapeText` (plain lines), `FormatSelectedText` (every run and paragraph of the selected shapes, table cells too), `AllSelectedText` (a toggle's state) |
 | Tables | `TableCellBox`, `TableCellAt`, `InsertTableRow`, `DeleteTableRow`, `InsertTableColumn`, `DeleteTableColumn` |
 | Clipboard | `CopySelection`, `CutSelection`, `Paste` (in place, or offset on the slide the shapes came from) |
@@ -210,10 +211,41 @@ came from. Anything copied since pastes through
 | a chart copied from a spreadsheet (the office clipboard) | a chart shape holding its data, as large as it was (`InsertChart`) |
 | cells: an HTML table that is the whole fragment, or tab-separated text | a table in the banded look holding the cells' text, a bold, italic or right-aligned cell kept (`InsertTable(box, cells)`) |
 | a document's selection (HTML) | a text box keeping bold, italic, underline, colour, size, alignment and list items (`InsertFormattedTextBox`) |
+| picture files copied in a file manager | a picture each - the files, not their paths - a quarter of an inch apart, all selected, the file's name the alternative text (`GetClipboardPictures`, `InsertPictureAt`) |
 | a picture (an image flavour and no text) | a picture, its proportions kept (`InsertPicture`) |
 | plain text | a text box, a paragraph a line, in the deck's body font |
 
 Each is one undo step and lands in the middle of the slide.
+
+### Pictures from files
+
+Picture files dropped on the element from another program become pictures
+on the slide being edited, their middle where they were let go (in the
+middle of the slide when they were let go beside it - on the strip, on the
+desk round the slide), several a quarter of an inch apart and all selected.
+`onFilesDropped(paths)` asks the host first; returning `true` takes the drop.
+A drop that holds no picture, and any drop on the slide sorter, is not
+handled, so it reaches the element's parents and the window (UltraOffice
+opens a dropped document in a tab).
+
+A picture comes in through `OfficePicture` (`UltraCanvasOfficeClipboard.h`)
+whichever way it arrives - a drop, a paste, a host's Insert picture:
+
+```cpp
+#include "UltraCanvasOfficeClipboard.h"
+OfficePicture picture;
+if (IsOfficePictureFile(path) && LoadOfficePicture(path, OfficePictureUse::Slide, picture))
+    edit->Editor().InsertPictureAt(picture.bytes, UCRichDocument::FileExtensionForMimeType(picture.mimeType),
+                                   picture.widthPx, picture.heightPx,
+                                   edit->Editor().SlideWidth() / 2, edit->Editor().SlideHeight() / 2, picture.title);
+```
+
+| Function | What it does |
+|---|---|
+| `IsOfficePictureFile(path)` | whether the name is a picture's: the types kept as they are, and every bitmap type `UltraCanvasFileLoader` reads |
+| `MakeOfficePicture(bytes, hint, use, picture)` | the bytes as a picture: PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF kept as they are (WebP too in a document; a deck gets it as PNG, which PowerPoint reads), anything else this build decodes stored as PNG, no larger than `kOfficePictureMaxSide` (4096) pixels; `false` for bytes that are no picture. `hint` is a file name (its stem becomes `title`) or a clipboard format |
+| `LoadOfficePicture(path, use, picture)` | the same from a file (a UTF-8 path) |
+| `GetClipboardPictures(use, pictures)` | what a paste takes as pictures: copied picture files, else the clipboard's image when no text is beside it |
 
 ```cpp
 #include "UltraCanvasOfficeClipboard.h"
@@ -308,6 +340,12 @@ row inserted under the header takes the body rows' look.
   with Ctrl+Shift+G; crop mode's left handle cropping half a picture (one
   step, drawn so); the sorter's click, Ctrl+click, Shift+click, a drag of two
   slides, Ctrl+D, Delete, a right-click and a double-click; a double-click on
-  a chart asking for its data.
+  a chart asking for its data; picture files dropped on the slide (where
+  they were let go, one undo step), beside it, among other files, with the
+  host asked first, and on the sorter.
+- `Tests/OfficeClipboardTest.cpp` - what pastes as what, and the pictures:
+  which files are pictures, a picture kept in its type or stored as PNG, a
+  file that is none refused, a clipboard image and copied picture files
+  pasted into a document and onto a slide, `InsertPictureAt`.
 - `Tests/PresentationPrintTest.cpp` - a slide drawn into a rectangle and
   nothing around it, prompt text, pages and the PDF.

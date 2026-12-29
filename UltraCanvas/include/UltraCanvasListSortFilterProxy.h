@@ -38,8 +38,10 @@
 //     source gave them, and sorting by one column then another leaves a
 //     predictable result instead of an arbitrary one.
 //
+// Version: 1.2.0 - the text filter ignores capitals in every script; GetFilterText is the text as it was set
+// Version: 1.1.0 - CompareText and CompareNatural in the order of the interface's language
 // Version: 1.0.0
-// Last Modified: 2026-09-19
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -117,8 +119,9 @@ public:
     void SetColumnComparator(int column, ListRowComparator comparator);
 
     // ===== FILTERING =====
-    // Case-insensitive substring over the filter columns (all of them by
-    // default). An empty string clears it.
+    // The rows with this text in one of the filter columns (all of them by
+    // default), capitals or not in any script: "über" and "uber" find "Übersetzer"
+    // (UltraLocalisation::ContainsText). An empty string clears it.
     void SetFilterText(const std::string& text);
     const std::string& GetFilterText() const { return filterText_; }
 
@@ -155,7 +158,10 @@ public:
 
     // ===== COMPARATOR BUILDING BLOCKS =====
     // The default comparisons, exposed because a custom comparator usually
-    // wants one of them for its tie-breaks. Both return <0 / 0 / >0.
+    // wants one of them for its tie-breaks. All return <0 / 0 / >0.
+    // Text is compared as a person reads it, in the interface's language:
+    // "Übersetzer" is with the names in U (UltraLocalisation::CompareText);
+    // `caseSensitive` compares the bytes instead.
     static int CompareValues(const ListDataValue& left, const ListDataValue& right,
                              ListSortKind kind);
     static int CompareText(const std::string& left, const std::string& right,

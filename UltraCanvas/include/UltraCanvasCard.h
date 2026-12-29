@@ -16,6 +16,7 @@
 // buttons, laid out as a flex column; this class adds the structure, the
 // states and the surface.
 //
+// Version: 1.2.0 - CardStyle::iconBackgroundColor, iconPadding, iconCornerRadius: a tile behind the icon
 // Version: 1.1.0 - CardStyle::FromTheme, ApplyTheme: the card follows the theme; a SetStyle by hand stops the following
 // Version: 1.0.0
 // Author: UltraCanvas Framework
@@ -43,6 +44,12 @@ namespace UltraCanvas {
         float gap                  = 8.0f;        // between header, content and actions
         float iconSize             = 32.0f;
         float iconGap              = 10.0f;
+        // A rounded tile behind the icon, which is drawn iconPadding inside
+        // it: an icon made for white paper - a website's - can be read on a
+        // dark card then. Transparent: no tile.
+        Color iconBackgroundColor  = Colors::Transparent;
+        float iconPadding          = 0.0f;
+        float iconCornerRadius     = 5.0f;
         FontStyle titleFont;                       // bold 14 by default
         FontStyle subtitleFont;                    // 12 by default
         Color titleColor           = Color(30, 30, 36, 255);

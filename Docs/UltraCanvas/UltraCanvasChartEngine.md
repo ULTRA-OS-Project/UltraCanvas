@@ -110,6 +110,16 @@ reimplemented:
 `Normalize(value)` maps into `[0,1]`; out-of-range values map outside rather
 than clamping.
 
+**Numbers are written in the person's regional format**: `100.00` is `100,00`
+where the decimal mark is a comma, on the axes, the value labels, the legends
+and the tooltips of every chart, the older ones included. They are not
+grouped (`10000`, or `10K` with `compactNumbers`). A `formatter` of your own
+says the same with `ChartNumber(value, decimals)`, or
+`ChartNumberShort(value, digits)` for significant digits without trailing
+zeros (`Plugins/Charts/UltraCanvasChartNumber.h`); a printf format handed to a
+chart (`SetValueFormat("%.1f")` of the pyramid, funnel and dumbbell charts)
+gets the decimal mark put in for it.
+
 Fields that cover what the ported charts each did by hand:
 
 | Field | Effect |

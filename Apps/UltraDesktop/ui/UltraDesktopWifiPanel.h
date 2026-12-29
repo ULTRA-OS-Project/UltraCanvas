@@ -1,11 +1,21 @@
 // Apps/UltraDesktop/ui/UltraDesktopWifiPanel.h
 // The Wi-Fi panel: what a click on the info panel's Wi-Fi icon opens. The
 // radio on a switch, the network joined, and the networks in reach - each
-// with Connect (asking for the password when the network needs one and has
-// none saved), Disconnect and Forget - through UltraCanvasWireless
+// with Connect, Disconnect and Forget, and under its name and buttons a line
+// of its own for its signal, security and state ("connecting..." while it
+// is being joined) - through UltraCanvasWireless
 // (NetworkManager on Linux, the Native Wifi API on Windows, CoreWLAN on
-// macOS). Every call runs off the UI thread (UltraDesktopPanelWork); the
-// list is read again every few seconds while the panel is open.
+// macOS). Connect on a network that needs a password and has none saved
+// opens the password field in the list, directly under that network's name;
+// the list stands still while it is open. A change that fails - a wrong
+// password, a network out of reach, a switch that does not move - says why
+// in a warning dialog over the panel (or over the desktop, when the panel
+// has closed meanwhile), and a failed password is asked for again. Every
+// call runs off the UI thread (UltraDesktopPanelWork); the list is read
+// again every few seconds while the panel is open.
+// Version: 0.4.0 - The status line grows with its text (two lines to five); the rows and the warning dialog shared with the Bluetooth panel
+// Version: 0.3.0 - A network's signal and state on a line of its own, under its name and buttons; "connecting..." in the row
+// Version: 0.2.0 - The password field under the network's name; a failure in a warning dialog
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -45,13 +55,22 @@ private:
     void Refresh(bool scan);
     void Apply(const UltraCanvas::WirelessWifiStatus& status);
     void RebuildList();
-    // A change: `busyText` while it runs, then its error (or nothing) and a
-    // fresh read.
-    void Act(const std::string& busyText, std::function<std::string()> action);
+    // A change: `busyText` while it runs, then a fresh read and, when it
+    // failed, its error in a warning dialog. `passwordFor`: the network
+    // whose typed password the change used - asked for again after a failure.
+    void Act(const std::string& busyText, std::function<std::string()> action,
+             const std::string& passwordFor = std::string());
     void Connect(const UltraCanvas::WirelessNetwork& network);
+    // Open the password field under `ssid`'s row (nothing when the network
+    // has left the list).
     void AskPassword(const std::string& ssid);
     void HidePassword();
     void SubmitPassword();
+    // The password field with Join and Cancel, for `ssid`'s row `id`.
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildPasswordEntry(const std::string& id,
+                                                                          const std::string& ssid);
+    // Bring the password field, the `index`th row's, into the list's view.
+    void ShowPasswordRow(int index);
     void SetMessage(const std::string& text, bool error);
     // After the click that asked for it has finished: a row's own button
     // must not be destroyed while its handler runs.
@@ -66,14 +85,16 @@ private:
     bool reading_ = false;
     bool loading_ = false;
     std::string passwordFor_;
+    // The network being joined, while it is: its row says "connecting...".
+    std::string joining_;
     std::string listSignature_;
     UltraCanvas::TimerId timer_ = 0;
+    UltraCanvas::TimerId scrollTimer_ = 0;
 
     std::shared_ptr<UltraCanvas::UltraCanvasSwitch> power_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> state_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> list_;
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> passwordRow_;
-    std::shared_ptr<UltraCanvas::UltraCanvasLabel> passwordLabel_;
+    // The password field: in the list, while a password is asked for.
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> password_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> message_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> scan_;

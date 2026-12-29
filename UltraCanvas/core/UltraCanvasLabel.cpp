@@ -17,6 +17,9 @@
 //      key and it rebuilds when one changed, so no setter resets it - only
 //      the inline images, which are not in the key, do (Reset()).
 //
+// Version: 2.23.0 - a text is measured once per width, not at every question of a layout pass (TextMeasures):
+//                  a long table in a message took a third of a second to lay out
+// Version: 2.22.0 - style.minFontSize: a single line too wide for its box is drawn smaller (FitFontSize)
 // Version: 2.21.0 - a one-character text, centred both ways, is centred on its ink (DrawTextCentredOnInk)
 // Version: 2.20.0 - ApplyTheme keeps a font size or family set by hand
 // Version: 2.19.0 - the layout is an UltraCanvasTextLayoutCache keyed on its inputs
@@ -42,7 +45,7 @@
 // Version: 2.5.0 - inline images fitted and placed by their fit / position
 // Version: 2.4.0 - min-content width is the widest unbreakable run
 // Version: 2.3.0 - inline images at U+FFFC placeholders (LabelInlineImage)
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include <vector>
@@ -179,6 +182,18 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    void UltraCanvasLabel::SetInsertHyphens(bool insert) {
+        style.insertHyphens = insert;
+        InvalidateLayout();
+        RequestRedraw();
+    }
+
+    void UltraCanvasLabel::SetMinFontSize(float fontSize) {
+        style.minFontSize = fontSize;
+        InvalidateLayout();
+        RequestRedraw();
+    }
+
     void UltraCanvasLabel::SetTextIsMarkup(bool markup) {
         if (markup != isMarkup) {
             // The rendered text, which the selection counts, is another one.
@@ -204,10 +219,12 @@ namespace UltraCanvas {
         key.text = text;
         key.markup = isMarkup;
         key.font = style.fontStyle;
+        key.font.fontSize = GetShownFontSize();
         key.wrap = style.wrap;
         key.align = style.horizontalAlign;
         key.valign = style.verticalAlign;
         key.lineHeightPx = style.lineHeightPx;
+        key.insertHyphens = style.insertHyphens;
         // The context we are about to draw into first, the element's window
         // second: a label rendered into an offscreen surface has no window,
         // and asking one it does not have is what left the layout null.
@@ -215,6 +232,7 @@ namespace UltraCanvas {
         bool rebuilt = false;
         if (!textLayout.Get(ctx, key, &rebuilt)) return false;
         if (!rebuilt) return true;
+        measured = {};
         // CSS line-height: each run of text that tall. The inline images'
         // placeholders are left out, so a taller picture still grows its line.
         if (style.lineHeightPx > 0.f) {
@@ -244,7 +262,7 @@ namespace UltraCanvas {
             // the ascent, which holds for common text faces.
             float fontAscent = 0.f, fontDescent = 0.f;
             if (auto probe = ctx->CreateTextLayout("Hxg", false)) {
-                probe->SetFontStyle(style.fontStyle);
+                probe->SetFontStyle(key.font);
                 fontAscent  = static_cast<float>(probe->GetBaseline());
                 fontDescent = std::max(0.f, static_cast<float>(probe->GetLayoutHeight()) - fontAscent);
             }
@@ -465,26 +483,61 @@ namespace UltraCanvas {
         return w;
     }
 
+    // The measuring sets the shared layout's width. The next Render() has to
+    // set the arranged box's again (UpdateInternalLayout), or it would draw
+    // the text unwrapped, or wrapped at the width last asked about.
+    Size2Df UltraCanvasLabel::NaturalTextSize() {
+        if (measured.naturalWidth < 0.f) {
+            internalLayoutValid = false;
+            ++textMeasurements;
+            measured.naturalWidth = std::max(0.f, NaturalTextWidth());
+            measured.naturalHeight = static_cast<float>(textLayout->GetLayoutHeight());
+        }
+        return Size2Df(measured.naturalWidth, measured.naturalHeight);
+    }
+
+    float UltraCanvasLabel::NarrowestTextWidth() {
+        const float natural = NaturalTextSize().width;
+        if (style.wrap == TextWrap::WrapNone || natural <= 1.f) return natural;
+        if (measured.narrowestWidth < 0.f) {
+            // At one pixel every break opportunity is taken.
+            internalLayoutValid = false;
+            ++textMeasurements;
+            textLayout->SetExplicitWidth(1);
+            measured.narrowestWidth = std::min(natural, static_cast<float>(textLayout->GetLayoutWidth()));
+            textLayout->SetExplicitWidth(-1);
+        }
+        return measured.narrowestWidth;
+    }
+
+    float UltraCanvasLabel::WrappedTextHeight(float width) {
+        for (const TextMeasures::Wrapped& known : measured.wrapped)
+            if (known.width == width) return known.height;
+        internalLayoutValid = false;
+        ++textMeasurements;
+        textLayout->SetExplicitWidth(width);
+        const float height = static_cast<float>(textLayout->GetLayoutHeight());
+        measured.wrapped[measured.nextWrapped] = {width, height};
+        measured.nextWrapped = (measured.nextWrapped + 1) % measured.wrapped.size();
+        return height;
+    }
+
     void UltraCanvasLabel::ComputeIntrinsicSizes(const CSSLayout::LayoutContext& /*ctx*/) {
         FitInlineImages(-1.f);   // max-content: images at their own size
+        fittedFontSize = 0.f;    // the room asked for is the full size's
         if (!EnsureTextLayout()) {
             intrinsic.minContentWidth = intrinsic.maxContentWidth = 0;
             intrinsic.minContentHeight = intrinsic.maxContentHeight = 0;
             return;
         }
         // max-content: unbounded width → single-line natural width.
-        const float maxW = NaturalTextWidth();
-        const float maxH = (float)textLayout->GetLayoutHeight();
+        const Size2Df natural = NaturalTextSize();
+        const float maxW = natural.width;
+        const float maxH = natural.height;
 
-        // min-content: the widest unbreakable run - the layout at a one-pixel
-        // width, where every break opportunity is taken (a table sizes its
-        // columns from it). Text that does not wrap is as wide as its line.
-        float minW = maxW;
-        if (style.wrap != TextWrap::WrapNone && maxW > 1.f) {
-            textLayout->SetExplicitWidth(1);
-            minW = std::min(maxW, (float)textLayout->GetLayoutWidth());
-            textLayout->SetExplicitWidth(-1);
-        }
+        // min-content: the widest unbreakable run (a table sizes its columns
+        // from it). Text that does not wrap is as wide as its line.
+        const float minW = NarrowestTextWidth();
         const float minH = maxH;
 
         const float padH = (float)(GetTotalPaddingHorizontal() + GetTotalBorderHorizontal());
@@ -497,50 +550,34 @@ namespace UltraCanvas {
         intrinsic.maxContentHeight = maxH + padV;
         intrinsic.minContentWidth  = minW + padH;
         intrinsic.minContentHeight = minH + padV;
-
-        // The max-content probe above left the shared text layout at wrap width
-        // -1 (no wrap). Force the next Render() to re-sync the real box width via
-        // UpdateInternalLayout(); otherwise a paint that follows this measure
-        // pass would draw the text unwrapped. (See MeasureOwnContent — same
-        // shared-state hazard; this is what made wrapping intermittent.)
-        internalLayoutValid = false;
     }
 
     float UltraCanvasLabel::GetNaturalTextWidth() {
         if (text.empty()) return 0.f;
         FitInlineImages(-1.f);
+        fittedFontSize = 0.f;
         if (!EnsureTextLayout()) return 0.f;
-        // NaturalTextWidth leaves the shared layout at max-content; the next
-        // Render re-syncs it to the box, as after a MeasureOwnContent pass.
-        internalLayoutValid = false;
-        return NaturalTextWidth();
+        return NaturalTextSize().width;
     }
 
     Size2Df UltraCanvasLabel::MeasureOwnContent(std::optional<float> definiteContentWidth,
                                                 const CSSLayout::LayoutContext& /*ctx*/) {
         FitInlineImages(definiteContentWidth ? *definiteContentWidth : -1.f);
+        fittedFontSize = 0.f;
         if (!EnsureTextLayout()) {
             // No render context — report no own content; the block path then
             // sizes from size.*/constraints (matching the old base fallback).
             return Size2Df(0.f, 0.f);
         }
 
-        // Both branches below set the shared text layout's explicit width as a
-        // measurement side effect. Force the next Render() to re-sync the
-        // arranged box width via UpdateInternalLayout(); otherwise a stray
-        // max-content measure pass could leave the label painting unwrapped.
-        internalLayoutValid = false;
-
         if (definiteContentWidth.has_value()) {
             // Height at the resolved content width (reflects any wrapping).
-            float w = std::max(0.f, *definiteContentWidth);
-            textLayout->SetExplicitWidth(w);
-            return Size2Df(w, (float)textLayout->GetLayoutHeight());
+            const float w = std::max(0.f, *definiteContentWidth);
+            return Size2Df(w, WrappedTextHeight(w));
         }
 
         // Max-content: natural (unwrapped) width and its height.
-        float w = NaturalTextWidth();
-        return Size2Df(w, (float)textLayout->GetLayoutHeight());
+        return NaturalTextSize();
     }
 
     // ===== TEXT LINK HIT TESTING =====
@@ -959,6 +996,11 @@ namespace UltraCanvas {
         internalLayoutValid = false;
     }
 
+    void UltraCanvasLabel::SetBounds(const Rect2Df& b) {
+        if (b.width != finalBounds.width || b.height != finalBounds.height) internalLayoutValid = false;
+        UltraCanvasUIElement::SetBounds(b);
+    }
+
     void UltraCanvasLabel::Arrange(const Rect2Df& finalRect,
                                    const CSSLayout::LayoutContext& ctx) {
         // Capture BEFORE the base call overwrites finalBounds.
@@ -972,10 +1014,38 @@ namespace UltraCanvas {
         if (sizeChanged) internalLayoutValid = false;
     }
 
+    void UltraCanvasLabel::FitFontSize(IRenderContext* ctx, float width) {
+        fittedFontSize = 0.f;
+        const float full = style.fontStyle.fontSize;
+        if (style.minFontSize <= 0.f || style.minFontSize >= full || style.wrap != TextWrap::WrapNone ||
+            width <= 0.f || text.empty()) {
+            return;
+        }
+        // The text's width at `size`; 0 without a context.
+        auto widthAt = [&](float size) {
+            fittedFontSize = size;
+            if (!EnsureTextLayout(ctx)) return 0.f;
+            textLayout->SetExplicitWidth(-1);
+            return static_cast<float>(textLayout->GetLayoutWidth());
+        };
+        const float needed = widthAt(full);
+        if (needed <= width) {
+            fittedFontSize = 0.f;
+            return;
+        }
+        // In proportion first, then by half sizes: a hinted font is not
+        // exactly in proportion.
+        float size = std::max(style.minFontSize, std::floor(full * width / needed * 2.f) / 2.f);
+        while (widthAt(size) > width && size > style.minFontSize) {
+            size = std::max(style.minFontSize, size - 0.5f);
+        }
+    }
+
     void UltraCanvasLabel::UpdateInternalLayout(IRenderContext *ctx) {
         // finalBounds is owned by the engine (set during Arrange).
         auto crect = GetLocalContentRect();
         FitInlineImages(crect.width);
+        FitFontSize(ctx, crect.width);
         if (!EnsureTextLayout(ctx)) return;
 
         // When a non-zero content area exists, point the text layout at it.

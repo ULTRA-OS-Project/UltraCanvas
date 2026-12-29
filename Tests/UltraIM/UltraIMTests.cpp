@@ -1,9 +1,12 @@
 // Tests/UltraIM/UltraIMTests.cpp
 // UltraIM manager: registry, dispatcher, merge, sending, calls, modules
+// Version: 0.1.4 - TestEditWhileSending...: a message changed before it is handed over, while its file goes up,
+//                  after its words have gone, with a provider that has its own outbox, and one refused
+// Version: 0.1.3 - TestChatsWhileOutOfReach: a PeerToPeer network that cannot connect still lists its chats
 // Version: 0.1.2 - providers on demand: one module by its name, the networks in use kept and loaded
 // Version: 0.1.1 - searching: the shared matcher, links, case folding, a search by reading history
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "FakeProvider.h"
@@ -178,6 +181,39 @@ void TestFetchConversationsMerges() {
     });
     queue.Drain();
     CHECK(history.size() == 1 && history[0].conversationId == "a1");
+    UltraIM_Shutdown();
+}
+
+// A network whose chats are on this device lists them while it cannot
+// connect, beside the others' - and not before it signed in. One with a
+// server for them does not.
+void TestChatsWhileOutOfReach() {
+    QueueDispatcher queue;
+    UltraIM_Initialize();
+    UltraIM_SetEventDispatcher(queue.Make());
+    auto own = std::make_shared<FakeProvider>("own", false);
+    auto online = std::make_shared<FakeProvider>("online");
+    auto server = std::make_shared<FakeProvider>("server", false);
+    own->peerToPeer = true;
+    own->conversations = {Conversation("o1", "own", 30)};
+    online->conversations = {Conversation("n1", "online", 20)};
+    server->conversations = {Conversation("s1", "server", 10)};
+    UltraIM_RegisterProvider(own);
+    UltraIM_RegisterProvider(online);
+    UltraIM_RegisterProvider(server);
+
+    const auto listed = [&]() {
+        std::vector<std::string> ids;
+        UltraIM_FetchConversations([&](const UltraIMResult& r, const std::vector<UltraIMConversation>& list) {
+            CHECK(r);
+            for (const auto& c : list) ids.push_back(c.conversationId);
+        });
+        queue.Drain();
+        return ids;
+    };
+    CHECK(listed() == std::vector<std::string>({"n1"}));            // neither signed in
+    own->outOfReach = server->outOfReach = true;
+    CHECK(listed() == std::vector<std::string>({"o1", "n1"}));
     UltraIM_Shutdown();
 }
 
@@ -578,6 +614,239 @@ void TestSearchThroughManager() {
     UltraIM_Shutdown();
 }
 
+// ---- a message changed while it is being sent --------------------------------------
+
+UltraIMMessage OwnMessage(const std::string& clientId, UltraIMMessageType type, const std::string& text) {
+    UltraIMMessage m;
+    m.providerId = "a";
+    m.conversationId = "c1";
+    m.clientMessageId = m.messageId = clientId;
+    m.type = type;
+    m.text = text;
+    m.isOwn = true;
+    m.deliveryStatus = UltraIMDeliveryStatus::Sending;
+    return m;
+}
+
+UltraIMEvent MessageEvent(UltraIMEventType type, const UltraIMMessage& message, const std::string& networkId,
+                          UltraIMDeliveryStatus status = UltraIMDeliveryStatus::Sent) {
+    UltraIMEvent e;
+    e.type = type;
+    e.providerId = "a";
+    e.conversationId = message.conversationId;
+    e.message = message;
+    e.message.messageId = networkId;
+    e.message.deliveryStatus = status;
+    e.deliveryStatus = status;
+    return e;
+}
+
+// A manager with one provider that takes edits, and the events it raised.
+struct EditStage {
+    QueueDispatcher queue;
+    std::shared_ptr<FakeProvider> provider = std::make_shared<FakeProvider>("a");
+    std::vector<UltraIMEvent> events;
+
+    explicit EditStage(const UltraIMEditSupport& support) {
+        UltraIM_Initialize();
+        UltraIM_SetEventDispatcher(queue.Make());
+        provider->editable = true;
+        provider->support = support;
+        UltraIM_RegisterProvider(provider);
+        UltraIM_Subscribe([this](const UltraIMEvent& e) { events.push_back(e); });
+    }
+    ~EditStage() { UltraIM_Shutdown(); }
+
+    UltraIMResult Send(const UltraIMMessage& m) {
+        UltraIMSendOptions options;
+        options.clientMessageId = m.clientMessageId;
+        return m.type == UltraIMMessageType::Text ? UltraIM_SendText("a", "c1", m.text, options)
+                                                  : UltraIM_SendImage("a", "c1", "/tmp/x.png", m.text, options);
+    }
+    void Raise(const UltraIMEvent& e) {
+        provider->Raise(e);
+        queue.Drain();
+    }
+};
+
+UltraIMEditSupport Support(bool captions, bool beforeSent, bool lateWords) {
+    UltraIMEditSupport s;
+    s.captions = captions;
+    s.beforeSent = beforeSent;
+    s.lateWords = lateWords;
+    return s;
+}
+
+// Announced and waiting behind others: the provider is only ever told the
+// new words.
+void TestEditBeforeHandedOver() {
+    EditStage stage(Support(true, false, false));
+    const UltraIMMessage photo = OwnMessage("p1", UltraIMMessageType::Image, "tset");
+    CHECK(!UltraIM_CanEditMessage("a", photo));         // not known yet: nowhere to keep its words
+    UltraIM_AnnounceMessage("a", photo);
+    CHECK(UltraIM_CanEditMessage("a", photo));
+    CHECK(UltraIM_EditMessage("a", "c1", "p1", "test"));
+    CHECK(stage.Send(photo));
+    CHECK(stage.provider->lastText == "test" && stage.provider->lastClientId == "p1");
+    stage.Raise(MessageEvent(UltraIMEventType::MessageDelivered, photo, "net-1"));
+    CHECK(stage.provider->edits.empty());               // nothing is left to change
+
+    // A text is never empty, a caption may be.
+    const UltraIMMessage text = OwnMessage("t1", UltraIMMessageType::Text, "words");
+    UltraIM_AnnounceMessage("a", text);
+    CHECK(UltraIM_EditMessage("a", "c1", "t1", " ").code == UltraIMResultCode::InvalidArgument);
+    const UltraIMMessage bare = OwnMessage("p2", UltraIMMessageType::Image, "words");
+    UltraIM_AnnounceMessage("a", bare);
+    CHECK(UltraIM_EditMessage("a", "c1", "p2", ""));
+    CHECK(stage.Send(bare) && stage.provider->lastText.empty());
+}
+
+// The provider has the message: the new words follow as an edit, by the
+// network's id, once it was sent - and the old ones, which the network's
+// copies still carry, are not shown again.
+void TestEditWhileSending() {
+    EditStage stage(Support(true, false, false));
+    UltraIMMessage photo = OwnMessage("p1", UltraIMMessageType::Image, "first");
+    CHECK(stage.Send(photo));
+    CHECK(UltraIM_CanEditMessage("a", photo));
+    CHECK(UltraIM_EditMessage("a", "c1", "p1", "second"));
+    CHECK(UltraIM_EditMessage("a", "c1", "p1", "third"));
+    CHECK(stage.provider->edits.empty());
+    // A copy on the way (its size, its preview) keeps the newest words.
+    stage.Raise(MessageEvent(UltraIMEventType::MessageUpdate, photo, "p1", UltraIMDeliveryStatus::Sending));
+    CHECK(stage.events.back().message.text == "third" && !stage.events.back().message.isEdited);
+
+    stage.Raise(MessageEvent(UltraIMEventType::MessageDelivered, photo, "net-1"));
+    CHECK(stage.provider->edits.size() == 1 && stage.provider->edits.front().first == "net-1" &&
+          stage.provider->edits.front().second == "third");
+    // The echo of the message as it was sent.
+    stage.Raise(MessageEvent(UltraIMEventType::MessageReceive, photo, "net-1"));
+    CHECK(stage.events.back().message.text == "third" && stage.events.back().message.isEdited);
+    // Delivered and read later on: not changed again.
+    stage.Raise(MessageEvent(UltraIMEventType::MessageDelivered, photo, "net-1", UltraIMDeliveryStatus::Read));
+    CHECK(stage.provider->edits.size() == 1);
+    // An edit now goes straight there, by the network's id, whichever id the window still has.
+    CHECK(UltraIM_EditMessage("a", "c1", "p1", "fourth"));
+    CHECK(stage.provider->edits.size() == 2 && stage.provider->edits.back().first == "net-1");
+    // What somebody wrote elsewhere since is shown as it comes.
+    UltraIMMessage elsewhere = photo;
+    elsewhere.text = "from the phone";
+    stage.Raise(MessageEvent(UltraIMEventType::MessageUpdate, elsewhere, "net-1"));
+    CHECK(stage.events.back().message.text == "from the phone");
+
+    // A text that waits for its confirmation, the same.
+    const UltraIMMessage text = OwnMessage("t1", UltraIMMessageType::Text, "helo");
+    CHECK(stage.Send(text) && UltraIM_CanEditMessage("a", text));
+    CHECK(UltraIM_EditMessage("a", "c1", "t1", "hello"));
+    stage.Raise(MessageEvent(UltraIMEventType::MessageDelivered, text, "net-2"));
+    CHECK(stage.provider->edits.back() == std::make_pair(std::string("net-2"), std::string("hello")));
+    // Changed and changed back: nothing to tell.
+    const UltraIMMessage back = OwnMessage("t2", UltraIMMessageType::Text, "same");
+    CHECK(stage.Send(back) && UltraIM_EditMessage("a", "c1", "t2", "other") && UltraIM_EditMessage("a", "c1", "t2", "same"));
+    stage.Raise(MessageEvent(UltraIMEventType::MessageDelivered, back, "net-3"));
+    CHECK(stage.provider->edits.size() == 3);
+}
+
+// The provider asks for the words when the file is up.
+void TestEditWhileUploading() {
+    EditStage stage(Support(false, false, true));       // (a caption cannot be changed afterwards)
+    UltraIMMessage photo = OwnMessage("p1", UltraIMMessageType::Image, "first");
+    CHECK(stage.Send(photo));
+    CHECK(UltraIM_CanEditMessage("a", photo));
+    CHECK(UltraIM_EditMessage("a", "c1", "p1", "second"));
+    CHECK(UltraIM_WordsToSend("a", "p1", "first") == "second");
+    CHECK(UltraIM_WordsToSend("a", "nobody", "first") == "first");
+    // They have gone: too late on a network that changes no captions.
+    CHECK(!UltraIM_CanEditMessage("a", photo));
+    CHECK(UltraIM_EditMessage("a", "c1", "p1", "third").code == UltraIMResultCode::PermissionDenied);
+    stage.Raise(MessageEvent(UltraIMEventType::MessageDelivered, photo, "net-1"));
+    CHECK(stage.provider->edits.empty());
+    photo.deliveryStatus = UltraIMDeliveryStatus::Sent;
+    CHECK(!UltraIM_CanEditMessage("a", photo));
+
+    // One that does, and is asked in between: the later words as an edit.
+    stage.provider->support = Support(true, false, true);
+    CHECK(UltraIM_CanEditMessage("a", photo));
+    const UltraIMMessage other = OwnMessage("p2", UltraIMMessageType::Image, "one");
+    CHECK(stage.Send(other) && UltraIM_EditMessage("a", "c1", "p2", "two"));
+    CHECK(UltraIM_WordsToSend("a", "p2", "one") == "two");
+    CHECK(UltraIM_EditMessage("a", "c1", "p2", "three"));
+    stage.Raise(MessageEvent(UltraIMEventType::MessageDelivered, other, "net-2"));
+    CHECK(stage.provider->edits.size() == 1 && stage.provider->edits.back().second == "three");
+}
+
+// A provider with an outbox of its own takes the edit itself, at once.
+void TestEditInTheProvidersOutbox() {
+    EditStage stage(Support(true, true, false));
+    const UltraIMMessage photo = OwnMessage("p1", UltraIMMessageType::Image, "first");
+    // Changed while SendImage runs (it reads the file): right after it.
+    stage.provider->whileSending = []() { CHECK(UltraIM_EditMessage("a", "c1", "p1", "second")); };
+    CHECK(stage.Send(photo));
+    CHECK(stage.provider->edits.size() == 1 && stage.provider->edits.back() ==
+          std::make_pair(std::string("p1"), std::string("second")));
+    CHECK(UltraIM_EditMessage("a", "c1", "p1", "third"));
+    CHECK(stage.provider->edits.size() == 2 && stage.provider->edits.back().second == "third");
+    // Also one from before this start, still waiting there.
+    CHECK(UltraIM_CanEditMessage("a", OwnMessage("old", UltraIMMessageType::Text, "waiting")));
+    CHECK(UltraIM_EditMessage("a", "c1", "old", "waiting still"));
+    CHECK(stage.provider->edits.back().first == "old");
+}
+
+// Words that did not get there are told, with those that stand.
+void TestEditRefused() {
+    EditStage stage(Support(true, false, false));
+    const UltraIMMessage text = OwnMessage("t1", UltraIMMessageType::Text, "first");
+    CHECK(stage.Send(text) && UltraIM_EditMessage("a", "c1", "t1", "second"));
+    stage.provider->editAnswer = UltraIMResult::Error(UltraIMResultCode::PermissionDenied, "too late");
+    stage.Raise(MessageEvent(UltraIMEventType::MessageDelivered, text, "net-1"));
+    const UltraIMEvent& refused = stage.events.back();
+    CHECK(refused.type == UltraIMEventType::MessageEditFailed && refused.errorText == "too late");
+    CHECK(refused.message.clientMessageId == "t1" && refused.message.messageId == "net-1" &&
+          refused.message.text == "first" && refused.conversationId == "c1");
+    // A copy with the old words is right again.
+    stage.Raise(MessageEvent(UltraIMEventType::MessageUpdate, text, "net-1"));
+    CHECK(stage.events.back().message.text == "first");
+
+    // Never sent: nothing to change any more, and nobody is asked to.
+    stage.provider->editAnswer = UltraIMResult::Ok();
+    stage.provider->edits.clear();
+    UltraIMMessage lost = OwnMessage("t2", UltraIMMessageType::Text, "lost");
+    CHECK(stage.Send(lost) && UltraIM_EditMessage("a", "c1", "t2", "found"));
+    stage.Raise(MessageEvent(UltraIMEventType::MessageDelivered, lost, "t2", UltraIMDeliveryStatus::Failed));
+    CHECK(stage.provider->edits.empty());
+    CHECK(!UltraIM_CanEditMessage("a", lost));
+    lost.deliveryStatus = UltraIMDeliveryStatus::Failed;
+    CHECK(!UltraIM_CanEditMessage("a", lost));
+}
+
+void TestWhatCanBeEdited() {
+    EditStage stage(Support(true, false, false));
+    UltraIMMessage m = OwnMessage("m1", UltraIMMessageType::Text, "words");
+    m.deliveryStatus = UltraIMDeliveryStatus::Read;
+    CHECK(UltraIM_CanEditMessage("a", m));
+    m.isOwn = false;
+    CHECK(!UltraIM_CanEditMessage("a", m));
+    m.isOwn = true;
+    for (const auto type : {UltraIMMessageType::Sticker, UltraIMMessageType::SystemEvent}) {
+        m.type = type;
+        CHECK(!UltraIM_CanEditMessage("a", m));
+    }
+    // A file with words, as another program of the network sends it; one without has nothing to change.
+    m.type = UltraIMMessageType::File;
+    CHECK(UltraIM_CanEditMessage("a", m));
+    m.text.clear();
+    CHECK(!UltraIM_CanEditMessage("a", m));
+    m.type = UltraIMMessageType::Image;
+    CHECK(UltraIM_CanEditMessage("a", m));              // (a caption it did not have)
+    stage.provider->support = UltraIMEditSupport();
+    CHECK(!UltraIM_CanEditMessage("a", m));
+    stage.provider->editable = false;
+    m.type = UltraIMMessageType::Text;
+    m.text = "words";
+    CHECK(!UltraIM_CanEditMessage("a", m));
+    CHECK(UltraIM_EditMessage("a", "c1", "m1", "x").code == UltraIMResultCode::CapabilityMissing);
+}
+
 } // namespace
 
 int main() {
@@ -585,12 +854,19 @@ int main() {
     TestRegistry();
     TestEventsGoThroughDispatcher();
     TestFetchConversationsMerges();
+    TestChatsWhileOutOfReach();
     TestSendingAndCalls();
     TestModuleLoading();
     TestProvidersOnDemand();
     TestSearchMatching();
     TestSearchByFetching();
     TestSearchThroughManager();
+    TestEditBeforeHandedOver();
+    TestEditWhileSending();
+    TestEditWhileUploading();
+    TestEditInTheProvidersOutbox();
+    TestEditRefused();
+    TestWhatCanBeEdited();
     std::printf("UltraIMTests: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
 }

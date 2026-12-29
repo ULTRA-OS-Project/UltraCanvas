@@ -182,12 +182,202 @@ def _v5_group_revisions(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE groups ADD COLUMN revision INTEGER NOT NULL DEFAULT 1")
 
 
+def _v6_last_seen(db: sqlite3.Connection) -> None:
+    # When each user was last online (relay 1.7; 0 = not known yet: every
+    # existing user, until their next connection), and whether the others
+    # are told - which the user may turn off, and then none is kept.
+    present = _columns(db, "users")
+    if "last_seen" not in present:
+        db.execute("ALTER TABLE users ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0")
+    if "share_last_seen" not in present:
+        db.execute("ALTER TABLE users ADD COLUMN share_last_seen INTEGER NOT NULL DEFAULT 1")
+
+
+def _v7_requests_blocks_and_signed_groups(db: sqlite3.Connection) -> None:
+    # Whoever is on someone's list now stays an accepted contact. `requests`
+    # is set at the login of a client that asks its owner first; for the
+    # others an add works both ways, as it did.
+    if "requests" not in _columns(db, "users"):
+        db.execute("ALTER TABLE users ADD COLUMN requests INTEGER NOT NULL DEFAULT 0")
+    if "accepted" not in _columns(db, "contacts"):
+        db.execute("ALTER TABLE contacts ADD COLUMN accepted INTEGER NOT NULL DEFAULT 1")
+    # A group's log of signed changes: how far it is, the last entry's hash
+    # and the members it names. 0: a group from before there were logs.
+    columns = _columns(db, "groups")
+    if "log_seq" not in columns:
+        db.execute("ALTER TABLE groups ADD COLUMN log_seq INTEGER NOT NULL DEFAULT 0")
+    if "log_head" not in columns:
+        db.execute("ALTER TABLE groups ADD COLUMN log_head TEXT NOT NULL DEFAULT ''")
+    if "log_members" not in columns:
+        db.execute("ALTER TABLE groups ADD COLUMN log_members TEXT NOT NULL DEFAULT ''")
+    _run(db, """
+CREATE TABLE IF NOT EXISTS blocks (
+    owner      TEXT NOT NULL,
+    blocked    TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY (owner, blocked)
+);
+CREATE TABLE IF NOT EXISTS group_log (
+    group_id TEXT NOT NULL,
+    seq      INTEGER NOT NULL,
+    entry    TEXT NOT NULL,
+    PRIMARY KEY (group_id, seq)
+)""")
+
+
+def _v8_prekeys(db: sqlite3.Connection) -> None:
+    # The public keys others begin a session with (DirectRatchet.h), signed
+    # by their owner; the JSON as it was sent. One row a user: the newest.
+    _run(db, """
+CREATE TABLE IF NOT EXISTS prekeys (
+    user_id    TEXT PRIMARY KEY REFERENCES users(user_id),
+    prekeys    TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+)""")
+
+
+def _v9_device_lists(db: sqlite3.Connection) -> None:
+    # The devices of an ID (devices.py): the log its entries are kept in, how
+    # far it is and its last entry's hash, and each device it ever named -
+    # its key, whether it is the main one, since when, and until when.
+    columns = _columns(db, "users")
+    if "device_seq" not in columns:
+        db.execute("ALTER TABLE users ADD COLUMN device_seq INTEGER NOT NULL DEFAULT 0")
+    if "device_head" not in columns:
+        db.execute("ALTER TABLE users ADD COLUMN device_head TEXT NOT NULL DEFAULT ''")
+    _run(db, """
+CREATE TABLE IF NOT EXISTS device_log (
+    user_id TEXT NOT NULL,
+    seq     INTEGER NOT NULL,
+    entry   TEXT NOT NULL,
+    PRIMARY KEY (user_id, seq)
+);
+CREATE TABLE IF NOT EXISTS devices (
+    user_id    TEXT NOT NULL,
+    device     TEXT NOT NULL,
+    public_key TEXT NOT NULL,
+    main       INTEGER NOT NULL DEFAULT 0,
+    added_at   INTEGER NOT NULL,
+    removed_at INTEGER,
+    PRIMARY KEY (user_id, device)
+)""")
+
+
+def _v10_per_device(db: sqlite3.Connection) -> None:
+    # Signing in, the queue and the keys for new sessions belong to a device
+    # of an ID, not to the ID (devices.py). Nothing from before carries over
+    # but the queue: who was signed in signs in again as a device, and the
+    # keys others begin a session with are published again, signed by one.
+    db.execute("DELETE FROM sessions")
+    if "device" not in _columns(db, "sessions"):
+        db.execute("ALTER TABLE sessions ADD COLUMN device TEXT NOT NULL DEFAULT ''")
+    _run(db, """
+DROP TABLE IF EXISTS prekeys;
+CREATE TABLE prekeys (
+    user_id    TEXT NOT NULL REFERENCES users(user_id),
+    device     TEXT NOT NULL,
+    prekeys    TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (user_id, device)
+)""")
+    # A copy waits for one device. What waited before ('' as its device) is
+    # the main device's, whichever that is when it asks.
+    if "device" not in _columns(db, "messages"):
+        _run(db, """
+CREATE TABLE messages_by_device (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    recipient    TEXT NOT NULL,
+    device       TEXT NOT NULL DEFAULT '',
+    sender       TEXT NOT NULL,
+    message_id   TEXT NOT NULL,
+    conversation TEXT NOT NULL,
+    envelope     TEXT NOT NULL,
+    created_at   INTEGER NOT NULL,
+    UNIQUE (recipient, device, message_id)
+);
+INSERT INTO messages_by_device(id, recipient, sender, message_id, conversation, envelope, created_at)
+    SELECT id, recipient, sender, message_id, conversation, envelope, created_at FROM messages;
+DROP TABLE messages;
+ALTER TABLE messages_by_device RENAME TO messages;
+CREATE INDEX IF NOT EXISTS messages_by_recipient ON messages(recipient, device, id)""")
+
+
+def _v11_device_names(db: sqlite3.Connection) -> None:
+    # What the owner sees of each device (GET /v1/devices): the name they
+    # gave it, and when it was last connected. Nobody else is shown either.
+    columns = _columns(db, "devices")
+    if "name" not in columns:
+        db.execute("ALTER TABLE devices ADD COLUMN name TEXT NOT NULL DEFAULT ''")
+    if "last_seen" not in columns:
+        db.execute("ALTER TABLE devices ADD COLUMN last_seen INTEGER NOT NULL DEFAULT 0")
+
+
+def _v12_logouts(db: sqlite3.Connection) -> None:
+    # The emergency logout: a device the relay lets in no more, since when and
+    # asked by which other device. And what a link e-mailed for it is about -
+    # which device, asked by which - beside the links recovery already has.
+    columns = _columns(db, "devices")
+    if "logged_out_at" not in columns:
+        db.execute("ALTER TABLE devices ADD COLUMN logged_out_at INTEGER")
+    if "logged_out_by" not in columns:
+        db.execute("ALTER TABLE devices ADD COLUMN logged_out_by TEXT NOT NULL DEFAULT ''")
+    if "detail" not in _columns(db, "links"):
+        db.execute("ALTER TABLE links ADD COLUMN detail TEXT NOT NULL DEFAULT ''")
+
+
+def _v13_logout_authenticators(db: sqlite3.Connection) -> None:
+    # The authenticator whose code confirms an emergency logout, for an owner
+    # who chose that over the e-mailed link: its secret, sealed with the
+    # relay's recovery key as the recovery copy is, and the half minute of
+    # the last code taken - a code is good once.
+    db.execute("""
+CREATE TABLE IF NOT EXISTS authenticators (
+    user_id    TEXT PRIMARY KEY,
+    nonce      BLOB NOT NULL,
+    sealed     BLOB NOT NULL,
+    last_step  INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+)""")
+
+
+def _v14_phone_code_failed(db: sqlite3.Connection) -> None:
+    # Whether the last code for the phone number could not be sent. Kept, so
+    # that the owner is told whenever they look, not only at the moment.
+    if "phone_code_failed" not in _columns(db, "recovery"):
+        db.execute("ALTER TABLE recovery ADD COLUMN phone_code_failed INTEGER NOT NULL DEFAULT 0")
+
+
+def _v15_email_link_failed(db: sqlite3.Connection) -> None:
+    # The same for the link that confirms the e-mail address.
+    if "email_link_failed" not in _columns(db, "recovery"):
+        db.execute("ALTER TABLE recovery ADD COLUMN email_link_failed INTEGER NOT NULL DEFAULT 0")
+
+
+def _v16_recovery_with_the_key(db: sqlite3.Connection) -> None:
+    # A recovery asked for by a computer that has the ID's key and showed it:
+    # it is given leave to be the main device, and no key.
+    if "by_key" not in _columns(db, "recoveries"):
+        db.execute("ALTER TABLE recoveries ADD COLUMN by_key INTEGER NOT NULL DEFAULT 0")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "accounts, contacts, groups and the offline queue (relay 1.0)", _v1_accounts_and_messages),
     Migration(2, "the owner's e-mail address and phone number (relay 1.1)", _v2_recovery_contacts),
     Migration(3, "confirming them, account recovery by e-mail link (relay 1.2)", _v3_confirmation_and_recovery),
     Migration(4, "public groups, a group's description, the owner's blocks (relay 1.5)", _v4_public_groups),
     Migration(5, "a revision on every group, one more with each change (relay 1.6)", _v5_group_revisions),
+    Migration(6, "when a user was last online, and whether others are told (relay 1.7)", _v6_last_seen),
+    Migration(7, "contact requests, blocks, groups' signed member lists (relay 1.8)",
+              _v7_requests_blocks_and_signed_groups),
+    Migration(8, "the keys others begin a session with (relay 1.9)", _v8_prekeys),
+    Migration(9, "the devices of an ID, in a list the ID signs (relay 1.10)", _v9_device_lists),
+    Migration(10, "sign-ins, the queue and the keys for new sessions per device (relay 1.11)", _v10_per_device),
+    Migration(11, "a device's name and when it was last online, for its owner (relay 1.12)", _v11_device_names),
+    Migration(12, "a device logged out by its owner; what an e-mailed link is about (relay 1.13)", _v12_logouts),
+    Migration(13, "the authenticator whose code confirms a logout (relay 1.14)", _v13_logout_authenticators),
+    Migration(14, "whether the phone number's code could not be sent (relay 1.16)", _v14_phone_code_failed),
+    Migration(15, "whether the e-mail address's link could not be sent (relay 1.16)", _v15_email_link_failed),
+    Migration(16, "a recovery by a computer that has the ID's key (relay 1.17)", _v16_recovery_with_the_key),
 ]
 LATEST = MIGRATIONS[-1].version
 

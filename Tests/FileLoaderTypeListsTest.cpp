@@ -7,6 +7,10 @@
 //   - AddSaveTypes: one filter per type it writes, under its name, the one
 //     the proposed file name ends in first;
 //   - a codec an application registers (RegisterMediaCodec) joins both;
+//   - a graphics plugin's save-only type that the format detector does not
+//     know is of the plugin's family: a drawing plugin's is no image type to
+//     save (the Vector plugin's .epsf and .web were, where no EPS or XAR
+//     reader had listed them);
 //   - AddTextDocumentLoadTypes / AddTextDocumentSaveTypes: what
 //     LoadTextDocument reads and SaveTextDocument writes - no PDF or e-book
 //     the text reader cannot open;
@@ -20,6 +24,7 @@
 //     size of test_small.png, and not black).
 //
 // Headless.
+// Version: 1.5.0 - a drawing plugin's unknown save-only type is not offered as an image type
 // Version: 1.4.0 - ... and OpenDocument presentations
 // Version: 1.3.0 - the document Save types end with PowerPoint (SaveTextDocument lays a document out as a deck)
 // Version: 1.2.0 - PixelFX's format lists are FileLoader's
@@ -29,6 +34,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasGraphicsPluginSystem.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasMediaCodecRegistry.h"
 #include "UltraCanvasPathUtf8.h"
@@ -87,6 +93,24 @@ double MeanLevel(const std::string& path, int& width, int& height) {
         sum += ((argb[i] >> 16) & 0xFF) + ((argb[i] >> 8) & 0xFF) + (argb[i] & 0xFF);
     return width > 0 && height > 0 ? sum / (3.0 * width * height) : -1.0;
 }
+
+// A drawing format's plugin as the Vector plugin is one: it reads a type the
+// format detector files as Vector and writes one more it does not know.
+class SaveOnlyDrawingPlugin : public IGraphicsPlugin {
+public:
+    std::string GetPluginName() const override { return "FileLoaderTypeListsTest drawing"; }
+    std::string GetPluginVersion() const override { return "1"; }
+    std::vector<std::string> GetSupportedExtensions() const override { return {"cmx"}; }
+    std::vector<std::string> GetSaveExtensions() const override { return {"cmx", "uctestdraw"}; }
+    bool CanHandle(const std::string&) const override { return false; }
+    bool CanHandle(const GraphicsFileInfo&) const override { return false; }
+    std::shared_ptr<UltraCanvasUIElement> LoadGraphics(const std::string&) override { return nullptr; }
+    std::shared_ptr<UltraCanvasUIElement> LoadGraphics(const GraphicsFileInfo&) override { return nullptr; }
+    std::shared_ptr<UltraCanvasUIElement> CreateGraphics(int, int, GraphicsFormatType) override { return nullptr; }
+    GraphicsManipulation GetSupportedManipulations() const override { return GraphicsManipulation::NoManupulation; }
+    GraphicsFileInfo GetFileInfo(const std::string& path) override { return GraphicsFileInfo(path); }
+    bool ValidateFile(const std::string&) override { return false; }
+};
 
 } // namespace
 
@@ -154,6 +178,18 @@ int main() {
     Check(written && written->description == "Test container" && Holds(*written, "uvt"),
           "... and the Save types, under its name");
     UnregisterMediaCodec(MediaCodecKind::Video, "uvtest");
+
+    // ----- a drawing plugin's save-only type is no image type -----
+    UltraCanvasGraphicsPluginRegistry::RegisterPlugin(std::make_shared<SaveOnlyDrawingPlugin>());
+    FileDialogOptions imageSave;
+    UltraCanvasFileLoader::AddImageSaveTypes(imageSave);
+    Check(!AnyHolds(imageSave, "uctestdraw") && !UltraCanvasFileLoader::CanSaveImage("x.uctestdraw"),
+          "a drawing plugin's save-only type the detector does not know is not an image type to save");
+    bool drawing = false;
+    for (const MediaFormatInfo& format : UltraCanvasFileLoader::GetSupportedFormats(MediaFormatCategory::Vector))
+        if (format.MatchesExtension("uctestdraw") && format.canSave && !format.canLoad) drawing = true;
+    Check(drawing, "... it is a Vector type, written and not read");
+    UltraCanvasGraphicsPluginRegistry::UnregisterPlugin("FileLoaderTypeListsTest drawing");
 
     // ----- text documents -----
     FileDialogOptions docOpen;

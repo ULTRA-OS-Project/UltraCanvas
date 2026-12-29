@@ -17,7 +17,9 @@ attaches the same archives to a GitHub release. Linux x86_64 and arm64,
 Windows x86_64 and macOS arm64 are in every release; Windows arm64 in a
 release dispatched by the changelog fold (nearly all of them - not one made
 by a plain push to `main`); macOS x86_64 (Intel) only when a release is
-dispatched with the Build workflow's `intel` input, so most releases do not
+dispatched with the Build workflow's `intel` input, or added to a release
+afterwards by a Build dispatch with `release` and `macos-intel` set (that
+row alone, its archives put beside the others), so most releases do not
 carry it:
 
 | Artifact | Contents |
@@ -60,13 +62,16 @@ input, it sets `LATEST` to that version instead, after checking that the
 version's `SHA256SUMS` is there. Each version of `main` also has a GitHub release tagged
 `v<version>` (the `publish-sdk` job of `.github/workflows/build.yml` creates
 it from the release build that `changelog-fold.yml` dispatches, with the
-version's changelog section as its notes), and the archives are its assets at
-a fixed address:
+version's changelog section as its notes), and the archives are its assets:
 
 ```
 https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v<version>/<archive>
-https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v0.9.211/UltraCanvas-SDK-Windows-0.9.211-x86_64.zip
 ```
+
+Only the newest five versions, and the newest two that begin a series
+(`x.y.0`), keep their release there; `.github/workflows/release-prune.yml`
+deletes the others every six hours. For an address that has to last, use the
+website's.
 
 UltraCanvasStart's Framework step names the archive for the platform and
 architecture it runs on and the version it was built from. *Download* fetches

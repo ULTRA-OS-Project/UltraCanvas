@@ -1,8 +1,12 @@
 // core/UltraRTC/UltraRTCEngine.cpp
 // UltraRTC - the UltraRtc_* API over libdatachannel (peers, data channels,
 // audio and video tracks)
+// Version: 0.3.0 - UltraRtc_SetPreferredDevices: the devices a Start call opens when it names none (the
+//                  system's default when the chosen one will not open), and a device in use moved to
+//                  the new choice
+// Version: 0.2.0 - UltraRtc_SetVideoConfig: the encoder reopened at another size, a key frame first
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraRTC/UltraRTCCore.h"
@@ -27,6 +31,7 @@
 #include <set>
 #include <thread>
 #include <variant>
+#include <vector>
 
 namespace {
 
@@ -64,10 +69,14 @@ struct AudioMedia {
     std::vector<int16_t> decoded;
     UltraRtcAudioFrameCallback onFrame;
     std::unique_ptr<UltraRtcInternal::SpeakerPlayback> speaker;
+    // Playback was started on the preferred device ("" given) and is still
+    // wanted: it moves when the preference changes (UltraRtc_SetPreferredDevices).
+    bool speakerFollows = false;
 
     // ---- devices ----
     std::mutex deviceMutex;
     std::unique_ptr<UltraRtcInternal::MicrophoneCapture> microphone;
+    bool microphoneFollows = false;         // as speakerFollows, under deviceMutex
 };
 
 // What a video track's callbacks share; owned like AudioMedia.
@@ -97,6 +106,7 @@ struct VideoMedia {
     // ---- camera ----
     std::mutex deviceMutex;
     std::unique_ptr<UltraRtcInternal::CameraCapture> camera;
+    bool cameraFollows = false;             // started on the preferred camera, under deviceMutex
     std::mutex previewMutex;
     UltraRtcVideoFrameCallback onPreview;
     UltraRtcVideoFrame preview;
@@ -129,6 +139,23 @@ struct EngineState {
 EngineState& State() {
     static EngineState* state = new EngineState();   // never destroyed: engine threads may outlive main()
     return *state;
+}
+
+// The devices the application chose for its calls. Apart from the engine's
+// state: set before UltraRtc_Initialize, kept across UltraRtc_Shutdown.
+struct PreferredDevices {
+    std::mutex mutex;
+    UltraRtcDevices devices;
+};
+
+PreferredDevices& Preferred() {
+    static PreferredDevices* preferred = new PreferredDevices();
+    return *preferred;
+}
+
+UltraRtcDevices PreferredNow() {
+    std::lock_guard<std::mutex> lock(Preferred().mutex);
+    return Preferred().devices;
 }
 
 UltraRtcResult NotInitialized() {
@@ -533,6 +560,7 @@ void StopCamera(const std::shared_ptr<VideoMedia>& video) {
     {
         std::lock_guard<std::mutex> lock(video->deviceMutex);
         camera = std::move(video->camera);
+        video->cameraFollows = false;
     }
     if (camera) camera->Stop();
     {
@@ -557,15 +585,98 @@ void StopDevices(const std::shared_ptr<AudioMedia>& audio) {
     {
         std::lock_guard<std::mutex> lock(audio->deviceMutex);
         microphone = std::move(audio->microphone);
+        audio->microphoneFollows = false;
     }
     if (microphone) microphone->Stop();
     std::unique_ptr<UltraRtcInternal::SpeakerPlayback> speaker;
     {
         std::lock_guard<std::mutex> lock(audio->receiveMutex);
         speaker = std::move(audio->speaker);
+        audio->speakerFollows = false;
         audio->onFrame = nullptr;
     }
     if (speaker) speaker->Stop();
+}
+
+// ---- the devices of a track ------------------------------------------------
+// `deviceId` as the Start call gave it: "" opens the preferred device, and
+// the system's default when that one will not open (unplugged since it was
+// chosen) - a call with the wrong microphone is heard, one with none is not.
+
+std::unique_ptr<UltraRtcInternal::MicrophoneCapture> OpenTrackMicrophone(const std::shared_ptr<AudioMedia>& audio,
+                                                                         const std::string& deviceId,
+                                                                         std::string& error) {
+    std::weak_ptr<AudioMedia> weak = audio;
+    const UltraRtcInternal::PcmCallback onPcm = [weak](const int16_t* samples, size_t count) {
+        if (auto media = weak.lock()) SendPcm(*media, samples, count);
+    };
+    const std::string id = deviceId.empty() ? PreferredNow().microphone : deviceId;
+    auto microphone = UltraRtcInternal::OpenMicrophone(id, onPcm, error);
+    if (!microphone && deviceId.empty() && !id.empty()) {
+        error.clear();
+        microphone = UltraRtcInternal::OpenMicrophone(std::string(), onPcm, error);
+    }
+    return microphone;
+}
+
+std::unique_ptr<UltraRtcInternal::SpeakerPlayback> OpenTrackSpeaker(const std::string& deviceId, std::string& error) {
+    const std::string id = deviceId.empty() ? PreferredNow().speaker : deviceId;
+    auto speaker = UltraRtcInternal::OpenSpeaker(id, error);
+    if (!speaker && deviceId.empty() && !id.empty()) {
+        error.clear();
+        speaker = UltraRtcInternal::OpenSpeaker(std::string(), error);
+    }
+    return speaker;
+}
+
+// The camera's pictures: into the track, and to the self view as RGBA.
+UltraRtcInternal::CameraFrameCallback CameraSink(const std::shared_ptr<VideoMedia>& video) {
+    std::weak_ptr<VideoMedia> weak = video;
+    return [weak](const uint8_t* pixels, int width, int height, int stride, bool bgra) {
+        auto media = weak.lock();
+        if (!media) return;
+        SendPicture(*media, pixels, width, height, stride, bgra);
+        std::lock_guard<std::mutex> previewLock(media->previewMutex);
+        if (!media->onPreview) return;
+        // The self view gets RGBA like every other picture.
+        UltraRtcVideoFrame& p = media->preview;
+        p.width = width;
+        p.height = height;
+        p.rgba.resize(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
+        for (int row = 0; row < height; ++row) {
+            const uint8_t* src = pixels + static_cast<size_t>(row) * static_cast<size_t>(stride);
+            uint8_t* dst = p.rgba.data() + static_cast<size_t>(row) * static_cast<size_t>(width) * 4;
+            if (!bgra) {
+                std::memcpy(dst, src, static_cast<size_t>(width) * 4);
+                continue;
+            }
+            for (int col = 0; col < width; ++col) {
+                dst[col * 4 + 0] = src[col * 4 + 2];
+                dst[col * 4 + 1] = src[col * 4 + 1];
+                dst[col * 4 + 2] = src[col * 4 + 0];
+                dst[col * 4 + 3] = src[col * 4 + 3];
+            }
+        }
+        media->onPreview(p);
+    };
+}
+
+// Under the track's deviceMutex.
+std::unique_ptr<UltraRtcInternal::CameraCapture> OpenTrackCamera(const std::shared_ptr<VideoMedia>& video,
+                                                                 const std::string& deviceId, std::string& error) {
+    UltraRtcVideoConfig config;
+    {
+        std::lock_guard<std::mutex> sendLock(video->sendMutex);
+        config = video->config;
+    }
+    const std::string id = deviceId.empty() ? PreferredNow().camera : deviceId;
+    auto camera = UltraRtcInternal::OpenCamera(id, config.width, config.height, config.fps, CameraSink(video), error);
+    if (!camera && deviceId.empty() && !id.empty()) {
+        error.clear();
+        camera = UltraRtcInternal::OpenCamera(std::string(), config.width, config.height, config.fps,
+                                              CameraSink(video), error);
+    }
+    return camera;
 }
 
 } // namespace
@@ -1071,10 +1182,8 @@ UltraRtcResult UltraRtc_StartMicrophone(UltraRtcHandle track, const std::string&
     std::lock_guard<std::mutex> lock(audio->deviceMutex);
     if (audio->microphone) return UltraRtcResult::Ok();
     std::string error;
-    std::weak_ptr<AudioMedia> weak = audio;
-    audio->microphone = UltraRtcInternal::OpenMicrophone(deviceId, [weak](const int16_t* samples, size_t count) {
-        if (auto media = weak.lock()) SendPcm(*media, samples, count);
-    }, error);
+    audio->microphone = OpenTrackMicrophone(audio, deviceId, error);
+    audio->microphoneFollows = audio->microphone && deviceId.empty();
     if (!audio->microphone) return UltraRtcResult::Error(UltraRtcResultCode::Unknown, error);
     return UltraRtcResult::Ok();
 }
@@ -1086,6 +1195,7 @@ UltraRtcResult UltraRtc_StopMicrophone(UltraRtcHandle track) {
     {
         std::lock_guard<std::mutex> lock(audio->deviceMutex);
         microphone = std::move(audio->microphone);
+        audio->microphoneFollows = false;
     }
     if (microphone) microphone->Stop();
     return UltraRtcResult::Ok();
@@ -1095,10 +1205,11 @@ UltraRtcResult UltraRtc_StartPlayback(UltraRtcHandle track, const std::string& d
     auto audio = FindAudio(track);
     if (!audio) return BadHandle();
     std::string error;
-    auto speaker = UltraRtcInternal::OpenSpeaker(deviceId, error);
+    auto speaker = OpenTrackSpeaker(deviceId, error);
     if (!speaker) return UltraRtcResult::Error(UltraRtcResultCode::Unknown, error);
     std::lock_guard<std::mutex> lock(audio->receiveMutex);
     audio->speaker = std::move(speaker);
+    audio->speakerFollows = deviceId.empty();
     return UltraRtcResult::Ok();
 }
 
@@ -1109,9 +1220,79 @@ UltraRtcResult UltraRtc_StopPlayback(UltraRtcHandle track) {
     {
         std::lock_guard<std::mutex> lock(audio->receiveMutex);
         speaker = std::move(audio->speaker);
+        audio->speakerFollows = false;
     }
     if (speaker) speaker->Stop();
     return UltraRtcResult::Ok();
+}
+
+void UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices) {
+    UltraRtcDevices before;
+    {
+        std::lock_guard<std::mutex> lock(Preferred().mutex);
+        before = Preferred().devices;
+        Preferred().devices = devices;
+    }
+    // The devices in use that follow the preference move to the new one.
+    std::vector<std::shared_ptr<AudioMedia>> audios;
+    std::vector<std::shared_ptr<VideoMedia>> videos;
+    {
+        std::lock_guard<std::mutex> lock(State().mutex);
+        for (const auto& entry : State().tracks) {
+            if (entry.second.audio) audios.push_back(entry.second.audio);
+            if (entry.second.video) videos.push_back(entry.second.video);
+        }
+    }
+    if (before.microphone != devices.microphone) {
+        for (const auto& audio : audios) {
+            // The old one first: two captures at once would send every sound twice.
+            std::lock_guard<std::mutex> lock(audio->deviceMutex);
+            if (!audio->microphone || !audio->microphoneFollows) continue;
+            audio->microphone->Stop();
+            audio->microphone.reset();
+            std::string error;
+            audio->microphone = OpenTrackMicrophone(audio, std::string(), error);
+            audio->microphoneFollows = audio->microphone != nullptr;
+        }
+    }
+    if (before.speaker != devices.speaker) {
+        for (const auto& audio : audios) {
+            {
+                std::lock_guard<std::mutex> lock(audio->receiveMutex);
+                if (!audio->speaker || !audio->speakerFollows) continue;
+            }
+            // Opened outside the lock - the receiving thread plays on meanwhile -
+            // and put in place only if playback is still wanted by then.
+            std::string error;
+            auto fresh = OpenTrackSpeaker(std::string(), error);
+            if (!fresh) continue;           // the one playing stays
+            std::unique_ptr<UltraRtcInternal::SpeakerPlayback> old;
+            {
+                std::lock_guard<std::mutex> lock(audio->receiveMutex);
+                if (audio->speaker && audio->speakerFollows) {
+                    old = std::move(audio->speaker);
+                    audio->speaker = std::move(fresh);
+                }
+            }
+            if (old) old->Stop();
+            if (fresh) fresh->Stop();       // stopped meanwhile: not wanted any more
+        }
+    }
+    if (before.camera != devices.camera) {
+        for (const auto& video : videos) {
+            std::lock_guard<std::mutex> lock(video->deviceMutex);
+            if (!video->camera || !video->cameraFollows) continue;
+            video->camera->Stop();
+            video->camera.reset();
+            std::string error;
+            video->camera = OpenTrackCamera(video, std::string(), error);
+            video->cameraFollows = video->camera != nullptr;
+        }
+    }
+}
+
+UltraRtcDevices UltraRtc_GetPreferredDevices() {
+    return PreferredNow();
 }
 
 // ============================================================================
@@ -1162,6 +1343,20 @@ UltraRtcResult UltraRtc_SendVideoFrame(UltraRtcHandle track, const UltraRtcVideo
     return UltraRtcResult::Ok();
 }
 
+UltraRtcResult UltraRtc_SetVideoConfig(UltraRtcHandle track, const UltraRtcVideoConfig& config) {
+    if (config.width < 16 || config.height < 16 || config.fps < 1 || config.bitrateKbps < 50)
+        return UltraRtcResult::Error(UltraRtcResultCode::InvalidArgument, "Not a usable video size, rate or bit rate");
+    auto video = FindVideo(track);
+    if (!video) return BadHandle();
+    std::lock_guard<std::mutex> lock(video->sendMutex);
+    video->config = config;
+    video->encoder.Close();             // reopened at the new size by the next picture
+    // The next picture is a key frame: the receiver's decoder starts over at
+    // the new size. (The clock runs on: RTP timestamps never go back.)
+    video->keyWanted = true;
+    return UltraRtcResult::Ok();
+}
+
 UltraRtcResult UltraRtc_SetVideoFrameCallback(UltraRtcHandle track, UltraRtcVideoFrameCallback onFrame) {
     auto video = FindVideo(track);
     if (!video) return BadHandle();
@@ -1187,41 +1382,9 @@ UltraRtcResult UltraRtc_StartCamera(UltraRtcHandle track, const std::string& dev
     }
     std::lock_guard<std::mutex> lock(video->deviceMutex);
     if (video->camera) return UltraRtcResult::Ok();
-    std::weak_ptr<VideoMedia> weak = video;
     std::string error;
-    UltraRtcVideoConfig config;
-    {
-        std::lock_guard<std::mutex> sendLock(video->sendMutex);
-        config = video->config;
-    }
-    video->camera = UltraRtcInternal::OpenCamera(deviceId, config.width, config.height, config.fps,
-        [weak](const uint8_t* pixels, int width, int height, int stride, bool bgra) {
-            auto media = weak.lock();
-            if (!media) return;
-            SendPicture(*media, pixels, width, height, stride, bgra);
-            std::lock_guard<std::mutex> previewLock(media->previewMutex);
-            if (!media->onPreview) return;
-            // The self view gets RGBA like every other picture.
-            UltraRtcVideoFrame& p = media->preview;
-            p.width = width;
-            p.height = height;
-            p.rgba.resize(static_cast<size_t>(width) * static_cast<size_t>(height) * 4);
-            for (int row = 0; row < height; ++row) {
-                const uint8_t* src = pixels + static_cast<size_t>(row) * static_cast<size_t>(stride);
-                uint8_t* dst = p.rgba.data() + static_cast<size_t>(row) * static_cast<size_t>(width) * 4;
-                if (!bgra) {
-                    std::memcpy(dst, src, static_cast<size_t>(width) * 4);
-                    continue;
-                }
-                for (int col = 0; col < width; ++col) {
-                    dst[col * 4 + 0] = src[col * 4 + 2];
-                    dst[col * 4 + 1] = src[col * 4 + 1];
-                    dst[col * 4 + 2] = src[col * 4 + 0];
-                    dst[col * 4 + 3] = src[col * 4 + 3];
-                }
-            }
-            media->onPreview(p);
-        }, error);
+    video->camera = OpenTrackCamera(video, deviceId, error);
+    video->cameraFollows = video->camera && deviceId.empty();
     if (!video->camera) return UltraRtcResult::Error(UltraRtcResultCode::Unknown, error);
     return UltraRtcResult::Ok();
 }
@@ -1233,6 +1396,7 @@ UltraRtcResult UltraRtc_StopCamera(UltraRtcHandle track) {
     {
         std::lock_guard<std::mutex> lock(video->deviceMutex);
         camera = std::move(video->camera);
+        video->cameraFollows = false;
     }
     if (camera) camera->Stop();
     std::lock_guard<std::mutex> lock(video->previewMutex);

@@ -4,9 +4,14 @@
 // Apple keeps thermal sensors behind private frameworks (SMC on Intel,
 // IOHIDEventSystem on Apple Silicon) and Wi-Fi association behind CoreWLAN, so
 // those values are reported as warnings rather than guessed at.
+// Version: 0.6.0 - the notes on what is missing say which value it is (HardwareWarning); no made-up names
+//                  for USB and Bluetooth controllers, the report has them in the person's language
+// Version: 0.5.0 - the memory installed; QueryProcessMemory: each process's footprint
+// Version: 0.4.0 - ReadNetworkTraffic: the adapters' totals, hardware being the "en" ones
+// Version: 0.3.0 - ReadMemoryCounters: what the memory is used for, as Activity Monitor divides it
 // Version: 0.2.0 - ReadCPUTimes: the host's CPU load ticks (HOST_CPU_LOAD_INFO)
 // Version: 0.1.0
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasHardwareInfoBackend.h"
@@ -25,10 +30,12 @@
 
 #include <arpa/inet.h>
 #include <ifaddrs.h>
+#include <libproc.h>
 #include <net/if.h>
 #include <net/if_dl.h>
 #include <net/if_types.h>
 #include <sys/mount.h>
+#include <sys/resource.h>
 #include <sys/sysctl.h>
 #include <sys/time.h>
 #include <sys/types.h>
@@ -242,7 +249,7 @@ bool IsAvailable() { return true; }
 
 // ===== SYSTEM =====
 
-void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings) {
+void QuerySystem(SystemInfo& out, std::vector<HardwareWarning>& warnings) {
     out.hostName = SysctlString("kern.hostname");
     out.osName = "macOS";
     out.osVersion = SysctlString("kern.osproductversion");
@@ -289,12 +296,13 @@ void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings) {
         if (now > bootTime.tv_sec) out.uptimeSeconds = static_cast<uint64_t>(now - bootTime.tv_sec);
     }
     if (out.productName.empty())
-        warnings.push_back("System model is unavailable: hw.model returned nothing.");
+        warnings.push_back({HardwareNote::ComputerIdentity,
+            "System model is unavailable: hw.model returned nothing."});
 }
 
 // ===== CPU =====
 
-void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warnings) {
+void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<HardwareWarning>& warnings) {
     out.model = SysctlString("machdep.cpu.brand_string");
     out.vendor = SysctlString("machdep.cpu.vendor");
     if (out.vendor.empty()) out.vendor = "Apple";
@@ -378,16 +386,17 @@ void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warni
     // the model and core counts below describe the silicon, while the feature
     // list is what the translator permits (no AVX at all under Rosetta).
     if (SysctlUnsigned("sysctl.proc_translated", 0) != 0) {
-        out.emulation = "x86_64 image translated by Rosetta on Apple Silicon";
-        warnings.push_back("This process is not running natively (" + out.emulation + "): the model "
-                           "and core counts describe the machine, but the instruction sets are the "
-                           "ones the translator permits, which are a subset (Rosetta implements no "
-                           "AVX).");
+        out.emulation = "x86_64 \xE2\x86\x92 ARM64 (Rosetta)";
+        warnings.push_back({HardwareNote::TranslatedProgram,
+            "This process is not running natively (" + out.emulation + "): the model and core counts "
+            "describe the machine, but the instruction sets are the ones the translator permits, "
+            "which are a subset (Rosetta implements no AVX)."});
     }
 
     if (includeSensors)
-        warnings.push_back("CPU temperature is unavailable on macOS: Apple exposes it only through "
-                           "private interfaces (the SMC on Intel, IOHIDEventSystem on Apple Silicon).");
+        warnings.push_back({HardwareNote::ProcessorTemperature,
+            "CPU temperature is unavailable on macOS: Apple exposes it only through private interfaces "
+            "(the SMC on Intel, IOHIDEventSystem on Apple Silicon)."});
 
     double loadAverage[3] = {0, 0, 0};
     if (::getloadavg(loadAverage, 3) > 0 && out.logicalCores > 0)
@@ -396,23 +405,42 @@ void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warni
 
 // ===== MEMORY =====
 
-void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
-    out.totalBytes = SysctlUnsigned("hw.memsize", 0);
-    out.pageSizeBytes = SysctlUnsigned("hw.pagesize", 0);
+namespace {
 
+// What is available and what the memory is used for, once the total and the
+// page size are known.
+void ReadMemoryCounters(MemoryInfo& out) {
     vm_statistics64_data_t stats{};
     mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
-    if (host_statistics64(mach_host_self(), HOST_VM_INFO64,
-                          reinterpret_cast<host_info64_t>(&stats), &count) == KERN_SUCCESS &&
-        out.pageSizeBytes > 0) {
+    // One send right for the process: mach_host_self() hands out a new one each call.
+    static const host_t host = ::mach_host_self();
+    if (out.pageSizeBytes > 0 &&
+        ::host_statistics64(host, HOST_VM_INFO64, reinterpret_cast<host_info64_t>(&stats), &count) ==
+            KERN_SUCCESS) {
+        auto bytes = [&out](uint64_t pages) { return pages * out.pageSizeBytes; };
         // "Available" on macOS is free plus what the compressor and the file
         // cache would give back under pressure - the number Activity Monitor
         // works from, rather than the much smaller free-page count.
-        const uint64_t reclaimable = static_cast<uint64_t>(stats.free_count) +
-                                     static_cast<uint64_t>(stats.inactive_count) +
-                                     static_cast<uint64_t>(stats.purgeable_count);
-        out.availableBytes = reclaimable * out.pageSizeBytes;
+        out.availableBytes = bytes(static_cast<uint64_t>(stats.free_count) +
+                                   static_cast<uint64_t>(stats.inactive_count) +
+                                   static_cast<uint64_t>(stats.purgeable_count));
         if (out.totalBytes >= out.availableBytes) out.usedBytes = out.totalBytes - out.availableBytes;
+
+        // Activity Monitor's division: app memory is the processes' own pages
+        // less the ones they marked as purgeable, and what the compressor
+        // holds is theirs too; cached files are the pages backed by a file
+        // and the purgeable ones. Wired memory, and what the firmware keeps
+        // from hw.memsize, is left for the system. Pages read ahead of need
+        // (speculative) are counted as free and are file pages.
+        const uint64_t internalPages = stats.internal_page_count;
+        const uint64_t purgeable = stats.purgeable_count;
+        const uint64_t freePages = stats.free_count;
+        const uint64_t speculative = stats.speculative_count;
+        out.usage = UltraCanvasHardwareInfo::DivideMemory(
+            out.totalBytes,
+            bytes((internalPages > purgeable ? internalPages - purgeable : 0) + stats.compressor_page_count),
+            bytes(stats.external_page_count + purgeable),
+            bytes(freePages > speculative ? freePages - speculative : 0));
     }
 
     xsw_usage swap{};
@@ -421,15 +449,60 @@ void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
         out.swapTotalBytes = swap.xsu_total;
         out.swapFreeBytes = swap.xsu_avail;
     }
+}
 
-    warnings.push_back("Per-module memory detail is unavailable on macOS: the memory is soldered on "
-                       "Apple Silicon, and the SMBIOS tables Intel Macs carry are not exported to "
-                       "unprivileged processes.");
+} // namespace
+
+void QueryMemory(MemoryInfo& out, std::vector<HardwareWarning>& warnings) {
+    out.totalBytes = SysctlUnsigned("hw.memsize", 0);
+    out.installedBytes = out.totalBytes;   // all of it: what the firmware keeps is counted as the system's
+    out.pageSizeBytes = SysctlUnsigned("hw.pagesize", 0);
+    ReadMemoryCounters(out);
+
+    warnings.push_back({HardwareNote::MemoryModules,
+        "Per-module memory detail is unavailable on macOS: the memory is soldered on Apple Silicon, and "
+        "the SMBIOS tables Intel Macs carry are not exported to unprivileged processes."});
+}
+
+// ===== MEMORY BY PROCESS =====
+
+void QueryProcessMemory(std::vector<ProcessMemory>& out) {
+    // Asked without a buffer it answers with how many there are; some more
+    // may have started by the time they are read.
+    const int count = ::proc_listallpids(nullptr, 0);
+    if (count <= 0) return;
+    std::vector<pid_t> ids(static_cast<size_t>(count) + 64);
+    const int filled = ::proc_listallpids(ids.data(), static_cast<int>(ids.size() * sizeof(pid_t)));
+    if (filled <= 0) return;
+    ids.resize(std::min(ids.size(), static_cast<size_t>(filled)));
+    for (const pid_t id : ids) {
+        if (id <= 0) continue;   // 0 is the kernel
+        ProcessMemory process;
+        process.processId = static_cast<int>(id);
+        char path[PROC_PIDPATHINFO_MAXSIZE];
+        const int pathLength = ::proc_pidpath(id, path, sizeof(path));
+        if (pathLength > 0) process.program.assign(path, static_cast<size_t>(pathLength));
+        const size_t slash = process.program.find_last_of('/');
+        if (slash != std::string::npos) {
+            process.name = process.program.substr(slash + 1);
+        } else {
+            char name[256];
+            const int nameLength = ::proc_name(id, name, sizeof(name));
+            if (nameLength > 0) process.name.assign(name, static_cast<size_t>(nameLength));
+        }
+        if (process.name.empty()) continue;   // ended meanwhile
+        // Activity Monitor's "Memory". macOS answers for the person's own
+        // processes only.
+        rusage_info_v2 usage{};
+        if (::proc_pid_rusage(id, RUSAGE_INFO_V2, reinterpret_cast<rusage_info_t*>(&usage)) == 0)
+            process.memoryBytes = usage.ri_phys_footprint;
+        out.push_back(std::move(process));
+    }
 }
 
 // ===== GRAPHICS AND ACCELERATORS =====
 
-void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<std::string>& warnings) {
+void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<HardwareWarning>& warnings) {
     // Intel Macs and eGPUs present the adapter as a PCI display device; Apple
     // Silicon has no PCI GPU and is read from the accelerator service instead.
     ForEachService("IOPCIDevice", [&out](io_object_t service) {
@@ -471,13 +544,15 @@ void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<std::
     });
 
     if (includeSensors)
-        warnings.push_back("GPU temperature and utilisation are unavailable on macOS: Apple exposes "
-                           "them only through private interfaces.");
+        warnings.push_back({HardwareNote::GraphicsSensors,
+            "GPU temperature and utilisation are unavailable on macOS: Apple exposes them only through "
+            "private interfaces."});
     if (out.empty())
-        warnings.push_back("No graphics adapter was found in the IOKit registry.");
+        warnings.push_back({HardwareNote::NoGraphicsAdapter,
+            "No graphics adapter was found in the IOKit registry."});
 }
 
-void QueryNPUs(std::vector<NPUInfo>& out, bool includeSensors, std::vector<std::string>& warnings) {
+void QueryNPUs(std::vector<NPUInfo>& out, bool includeSensors, std::vector<HardwareWarning>& warnings) {
     (void)includeSensors; (void)warnings;
     // The Neural Engine's driver class has changed name across generations, so
     // try each; the part is only reported when IOKit actually shows it.
@@ -504,7 +579,7 @@ void QueryNPUs(std::vector<NPUInfo>& out, bool includeSensors, std::vector<std::
 // ===== STORAGE =====
 
 void QueryStorage(std::vector<StorageDeviceInfo>& out, bool includeSensors,
-                  std::vector<std::string>& warnings) {
+                  std::vector<HardwareWarning>& warnings) {
     // Volumes first, so each drive can list the ones carved out of it.
     std::map<std::string, std::vector<StorageVolumeInfo>> volumesByDevice;
     struct statfs* mounts = nullptr;
@@ -580,9 +655,12 @@ void QueryStorage(std::vector<StorageDeviceInfo>& out, bool includeSensors,
         out.push_back(std::move(device));
     });
 
-    if (includeSensors && !out.empty())
-        warnings.push_back("Drive temperature and health are unavailable on macOS: SMART data is "
-                           "reachable only through a privileged driver interface.");
+    if (includeSensors && !out.empty()) {
+        const char* detail = "Drive temperature and health are unavailable on macOS: SMART data is "
+                             "reachable only through a privileged driver interface.";
+        warnings.push_back({HardwareNote::DriveTemperatures, detail});
+        warnings.push_back({HardwareNote::DriveHealth, detail});
+    }
 }
 
 // ===== NETWORK =====
@@ -607,12 +685,13 @@ std::vector<std::string> WirelessInterfaceNames() {
 
 } // namespace
 
-void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::string>& warnings) {
+void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<HardwareWarning>& warnings) {
     const std::vector<std::string> wirelessNames = WirelessInterfaceNames();
 
     ifaddrs* interfaceList = nullptr;
     if (::getifaddrs(&interfaceList) != 0) {
-        warnings.push_back("Network interfaces are unavailable: getifaddrs failed.");
+        warnings.push_back({HardwareNote::NetworkAdapters,
+            "Network interfaces are unavailable: getifaddrs failed."});
         return;
     }
 
@@ -679,14 +758,15 @@ void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::strin
         if (adapter.type == NetworkLinkType::WiFi && !adapter.wifi) adapter.wifi = WiFiInfo{};
 
     if (!wirelessNames.empty())
-        warnings.push_back("Wi-Fi network details (SSID, access point, rate) need the CoreWLAN "
-                           "framework, which this backend does not link.");
+        warnings.push_back({HardwareNote::WiFiDetails,
+            "Wi-Fi network details (SSID, access point, rate) need the CoreWLAN framework, which this "
+            "backend does not link."});
 }
 
 // ===== USB =====
 
 void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDeviceInfo>& devices,
-              bool includeHubs, std::vector<std::string>& warnings) {
+              bool includeHubs, std::vector<HardwareWarning>& warnings) {
     (void)warnings;
     auto SpeedName = [](uint64_t code) -> std::string {
         switch (code) {
@@ -730,7 +810,6 @@ void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDevice
     ForEachService("IOUSBHostController", [&controllers](io_object_t service) {
         USBControllerInfo controller;
         controller.name = EntryString(service, "IOClass");
-        if (controller.name.empty()) controller.name = "USB host controller";
         controller.portCount = static_cast<int>(EntryUnsigned(service, "PortCount"));
         controllers.push_back(std::move(controller));
     });
@@ -738,11 +817,10 @@ void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDevice
 
 // ===== BLUETOOTH =====
 
-void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::string>& warnings) {
+void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<HardwareWarning>& warnings) {
     ForEachService("IOBluetoothHCIController", [&out](io_object_t service) {
         BluetoothAdapterInfo adapter;
         adapter.name = EntryString(service, "HCIControllerName");
-        if (adapter.name.empty()) adapter.name = "Bluetooth controller";
         adapter.manufacturer = EntryString(service, "ControllerVendor");
         adapter.powered = EntryUnsigned(service, "HCIControllerPowerState") != 0;
 
@@ -765,10 +843,12 @@ void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::str
     });
 
     if (out.empty())
-        warnings.push_back("No Bluetooth controller is present.");
+        warnings.push_back({HardwareNote::NoBluetoothAdapter,
+            "No Bluetooth controller is present."});
     else
-        warnings.push_back("Paired and connected Bluetooth devices need the IOBluetooth framework, "
-                           "which this backend does not link.");
+        warnings.push_back({HardwareNote::BluetoothDevices,
+            "Paired and connected Bluetooth devices need the IOBluetooth framework, which this backend "
+            "does not link."});
 }
 
 // ===== SENSOR REFRESH =====
@@ -789,21 +869,30 @@ bool ReadCPUTimes(uint64_t& busy, uint64_t& total) {
     return total > 0;
 }
 
-void RefreshSensors(HardwareSnapshot& snapshot) {
-    if (snapshot.Has(HardwareQuery::Memory) && snapshot.memory.pageSizeBytes > 0) {
-        vm_statistics64_data_t stats{};
-        mach_msg_type_number_t count = HOST_VM_INFO64_COUNT;
-        if (host_statistics64(mach_host_self(), HOST_VM_INFO64,
-                              reinterpret_cast<host_info64_t>(&stats), &count) == KERN_SUCCESS) {
-            const uint64_t reclaimable = static_cast<uint64_t>(stats.free_count) +
-                                         static_cast<uint64_t>(stats.inactive_count) +
-                                         static_cast<uint64_t>(stats.purgeable_count);
-            snapshot.memory.availableBytes = reclaimable * snapshot.memory.pageSizeBytes;
-            if (snapshot.memory.totalBytes >= snapshot.memory.availableBytes)
-                snapshot.memory.usedBytes =
-                    snapshot.memory.totalBytes - snapshot.memory.availableBytes;
-        }
+void ReadNetworkTraffic(std::vector<NetworkAdapterTraffic>& out) {
+    ifaddrs* interfaceList = nullptr;
+    if (::getifaddrs(&interfaceList) != 0) return;
+    for (ifaddrs* entry = interfaceList; entry; entry = entry->ifa_next) {
+        if (!entry->ifa_name || !entry->ifa_addr || entry->ifa_addr->sa_family != AF_LINK) continue;
+        if (!entry->ifa_data || (entry->ifa_flags & IFF_LOOPBACK) != 0) continue;
+        const auto* data = static_cast<const if_data*>(entry->ifa_data);
+        NetworkAdapterTraffic adapter;
+        adapter.name = entry->ifa_name;
+        // The driver family names every network card, Wi-Fi and USB adapter
+        // "en0", "en1", ...; a VPN is "utun0", a bridge "bridge0", a virtual
+        // machine's network "vmenet0" - and some of those say they are
+        // Ethernet, so the link type does not tell.
+        adapter.hardware = adapter.name.size() > 2 && adapter.name.compare(0, 2, "en") == 0 &&
+                           adapter.name.find_first_not_of("0123456789", 2) == std::string::npos;
+        adapter.bytesReceived = data->ifi_ibytes;
+        adapter.bytesSent = data->ifi_obytes;
+        out.push_back(std::move(adapter));
     }
+    ::freeifaddrs(interfaceList);
+}
+
+void RefreshSensors(HardwareSnapshot& snapshot) {
+    if (snapshot.Has(HardwareQuery::Memory)) ReadMemoryCounters(snapshot.memory);
 
     if (snapshot.Has(HardwareQuery::CPU) && snapshot.cpu.logicalCores > 0) {
         double loadAverage[3] = {0, 0, 0};

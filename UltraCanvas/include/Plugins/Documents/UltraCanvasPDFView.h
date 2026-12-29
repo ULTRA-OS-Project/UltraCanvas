@@ -4,10 +4,15 @@
 // wheel (about the pointer) and with the keyboard (+ / - / 0 / 1 / W), and the
 // thumbnail strip sizes its pages either relative to the view's width or at a
 // fixed pixel width (SetThumbnailWidthMode).
+// Version: 1.13.0 - OnWheelTravel: takes a wheel event's measured travel
+// Version: 1.12.0 - the wheel zooms by the travel the event measured (UCEvent::wheelNotches)
+// Version: 1.11.0 - Ctrl+wheel always zooms; with WheelAction::Zoom, Shift+wheel scrolls;
+//                   a touchpad's stream of wheel events zooms by a third of a notch each;
+//                   GetPendingZoom
 // Version: 1.10.0 - GetLastOpenError: LoadFromPath says when a document needs its
 //                   password, or the one given is not right
 // Version: 1.9.0
-// Last Modified: 2026-10-17
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVAS_PDF_VIEW_H
@@ -115,6 +120,11 @@ public:
 
     void     SetZoom(float scale);            // absolute scale; switches to Custom
     float    GetZoom() const { return effectiveZoom_; }
+    // The scale the view is on its way to: the one asked for last, which the
+    // next frame applies (GetZoom() follows then), or the fit on show. A zoom
+    // step starts from it, so steps that arrive between two frames - a key
+    // held down, a touchpad's wheel events - add up.
+    float    GetPendingZoom() const;
     void     SetZoomMode(ZoomMode mode);
     ZoomMode GetZoomMode() const { return zoomMode_; }
     void     ZoomIn();
@@ -129,12 +139,13 @@ public:
     void     ZoomInAt(const Point2Di& local);
     void     ZoomOutAt(const Point2Di& local);
 
-    // What the plain (unmodified) mouse wheel does over the page area. The
-    // other action is always on the same wheel with Ctrl held, so both stay
-    // reachable either way:
+    // What the plain (unmodified) mouse wheel does over the page area.
+    // Ctrl+wheel (Cmd+wheel) zooms either way - the gesture a document viewer
+    // or a browser zooms with - and both actions stay reachable:
     //   Scroll - scroll the page, continuing into the next/previous page at
     //            its edges (the default); Ctrl+wheel zooms.
-    //   Zoom   - zoom about the pointer; Ctrl+wheel scrolls.
+    //   Zoom   - zoom about the pointer, as Ctrl+wheel does; Shift+wheel
+    //            scrolls.
     // Over the thumbnail strip the wheel always scrolls the strip.
     enum class WheelAction { Scroll, Zoom };
     void        SetWheelAction(WheelAction a) { wheelAction_ = a; }
@@ -269,6 +280,9 @@ public:
     // ----- UltraCanvasUIElement overrides -----
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
+    // A wheel event's measured travel: the zoom by its share of a notch, the
+    // page and the thumbnail strip by its whole steps (UltraCanvasUIElement)
+    bool OnWheelTravel(const UCEvent& event) override;
     void SetBounds(const Rect2Df& b) override;
     // The view takes the keyboard when it is clicked, so its page, zoom and
     // selection keys work in a host that places the focus elsewhere (a preview
@@ -382,6 +396,11 @@ private:
     ThumbnailNumberStyle thumbNumberStyle_ = ThumbnailNumberStyle::Caption;
     ThumbnailWidthMode   thumbWidthMode_   = ThumbnailWidthMode::Relative;
     WheelAction          wheelAction_      = WheelAction::Scroll;
+    // A touchpad's stream of wheel events zooms by a share of a notch each.
+    UltraCanvasWheelZoomStep wheelZoomStep_;
+    // The whole steps in the travel that scrolls the page or the strip
+    UltraCanvasWheelSteps wheelScrollSteps_;
+    void ZoomByWheel(const UCEvent& event);
 
     std::string                                            query_;
     std::vector<PDFTextRun>                                hits_;

@@ -155,6 +155,13 @@ font at the body size. Under the theme policy a new chip or tag input
 follows the theme by itself (`ApplyTheme`); a `SetStyle` by hand stops
 that, `SetFollowTheme(true)` after it keeps both.
 
+A chip is as tall as its text needs: `ChipStyle::height` is the least, and
+`ChipStyle::RowHeight()` - a line of the chip's font and 3 px over and under
+it - is what a chip and a row of a tag input are drawn at. At the default
+font that is `height`; under a larger desktop font or text scale, which the
+theme puts into the font, the chip grows with its label, and a pill stays a
+pill (`CornerRadiusFor`).
+
 ```cpp
 auto tags = std::make_shared<UltraCanvasTagInput>("tags", 300, 32);
 TagInputStyle roomy = tags->GetStyle();

@@ -1,5 +1,6 @@
 // Apps/UltraAIServerAdmin/ui/ServerAdminWindow.cpp
 // UltraAI ServerAdmin's window (ServerAdminWindow.h).
+// Version: 0.3.0 - a dark look: the shell and the status line take the theme's colours and follow a change of look
 // Version: 0.2.0 - Connection > Display > Theme: System, Light or Dark for this program alone
 // Version: 0.1.0
 // Author: UltraAI Module
@@ -152,7 +153,7 @@ bool ServerAdminWindow::Create() {
     config.height = 780;
     config.minWidth = kMinWidth;
     config.minHeight = kMinHeight;
-    config.backgroundColor = Theme::kPageBackground;
+    config.backgroundColor = Theme::PageBackground();
     window_ = CreateWindow(config);
     if (!window_) return false;
 
@@ -176,13 +177,14 @@ void ServerAdminWindow::Show() {
 // ===========================================================================
 void ServerAdminWindow::BuildShell() {
     root_ = Theme::Column("saRoot", 0);
-    root_->SetBackgroundColor(Theme::kPageBackground);
+    UltraCanvasThemeFollow::Fill(root_, Theme::PageBackground);
     auto body = Theme::Row("saBody", 0);
     body->layout.SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     body->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
 
     sidebar_ = Theme::Pin(CreateSidebarNavigation("saSidebar", 0, 0, 220, 0));
     sidebar_->SetElementSize(CSSLayout::Dimension::Px(220), CSSLayout::Dimension::Auto());
+    sidebar_->SetIconsAsMask(true);   // black line icons: in the item's ink, so they show on a dark look
     const int server = sidebar_->AddSection(Tr("Model server"));
     sidebar_->AddItem(server, kConnection, Tr("Connection"), Theme::Icon("settings.svg"));
     sidebar_->AddItem(server, kModels, Tr("Models"), Theme::Icon("list-check.svg"));
@@ -190,6 +192,7 @@ void ServerAdminWindow::BuildShell() {
     const int admin = sidebar_->AddSection(Tr("Administration"));
     sidebar_->AddItem(admin, kEngines, Tr("Engines"), Theme::Icon("settings.svg"));
     sidebar_->AddItem(admin, kUploads, Tr("Uploads"), Theme::Icon("folder-download.svg"));
+    sidebar_->SetItemIconInOwnColors(kUploads, true);   // a coloured folder among line icons
     sidebar_->AddItem(admin, kAdmins, Tr("Administrators"), Theme::Icon("user-plus.svg"));
     sidebar_->AddItem(admin, kAudit, Tr("Audit log"), Theme::Icon("list-check.svg"));
     sidebar_->onSelectionChanged = [this](const std::string& id) {
@@ -212,8 +215,7 @@ void ServerAdminWindow::BuildShell() {
     auto statusRow = Theme::Row("saStatusRow", 0);
     statusRow->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(Theme::kStatusHeight));
     statusRow->SetPadding(0, Theme::kPagePadding);
-    statusRow->SetBackgroundColor(Theme::kSurface);
-    statusRow->SetBorders(0.0f, Theme::kBorder, 0.0f);
+    UltraCanvasThemeFollow::Fill(statusRow, Theme::Panel);
     statusLabel_ = Theme::Caption("saStatus", Tr("Not connected."));
     statusLabel_->SetWrap(TextWrap::WrapNone);
     statusLabel_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
@@ -268,7 +270,7 @@ void ServerAdminWindow::LayoutForSize(float width, float height) {
 void ServerAdminWindow::SetStatus(const std::string& text, bool isError) {
     if (!statusLabel_) return;
     statusLabel_->SetText(text);
-    statusLabel_->SetTextColor(isError ? Theme::kDanger : Theme::kTextSecondary);
+    UltraCanvasThemeFollow::Ink(statusLabel_, isError ? Theme::Danger : Theme::TextSecondary);
     statusLabel_->RequestRedraw();
 }
 

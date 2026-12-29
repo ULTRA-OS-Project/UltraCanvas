@@ -1,5 +1,6 @@
 // Apps/UltraStore/core/StoreEngine.cpp
 // Install, update, remove, collect (StoreEngine.h).
+// Version: 0.5.0 - the installed apps in the application menu
 // Version: 0.4.0 - SyncLicences
 // Version: 0.3.1 - the messages a person reads through Tr, as whole sentences
 // Version: 0.3.0 - the update terms of a purchase, the licence file
@@ -25,7 +26,7 @@ namespace fs = std::filesystem;
 using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
 
-StoreEngine::StoreEngine(std::string rootUtf8) : root_(std::move(rootUtf8)) {}
+StoreEngine::StoreEngine(std::string rootUtf8) : root_(std::move(rootUtf8)), menu_(root_) {}
 StoreEngine::~StoreEngine() = default;
 
 void StoreEngine::SetUrlSigner(UrlSigner signer) {
@@ -104,7 +105,22 @@ Result<InstallOutcome> StoreEngine::Run(const Catalog& catalog, const Component&
     // A bought app gets its licence beside its versions; a failure to write
     // it is not a failed install (the registry still has the licence).
     if (registry_.GetLicence(app.id)) WriteLicenceFile(app.id);
+    // Nor is an app the menu does not get: the store starts it all the same.
+    const auto current = registry_.Current(app.id);
+    const auto rows = registry_.All();
+    if (current && rows) {
+        if (const auto put = menu_.Put(current.Value(), rows.Value(), &app); !put) outcome.menuError = put.error.message;
+    }
     return R::Succeed(std::move(outcome));
+}
+
+void StoreEngine::AddMissingMenuEntries(const Catalog& catalog) {
+    if (!menu_.Available() || !registry_.IsOpen()) return;
+    const auto rows = registry_.All();
+    if (!rows) return;
+    for (const InstalledRecord& r : rows.Value()) {
+        if (r.kind == ComponentKind::App && r.current && menu_.EntryName(r.id).empty()) menu_.Put(r, rows.Value(), catalog.FindApp(r.id));
+    }
 }
 
 bool StoreEngine::PurchaseCovers(std::string_view appId, const Release& release) const {
@@ -201,11 +217,13 @@ Result<std::vector<InstalledRecord>> StoreEngine::Remove(std::string_view appId)
     const auto rows = registry_.Of(appId);
     if (!rows) return R::Failure(rows.error.code, rows.error.message, rows.error.detail);
     if (rows.Value().empty()) return R::Failure(ErrorCode::NotFound, TrF("{0} is not installed", std::string(appId)));
+    const std::string menuEntry = menu_.EntryName(appId);   // kept in the folder that goes
     std::vector<InstalledRecord> removed;
     for (const InstalledRecord& r : rows.Value()) {
         if (const auto res = installer_->Remove(r.id, r.version); !res) return R::Failure(res.error.code, res.error.message, res.error.detail);
         removed.push_back(r);
     }
+    menu_.Remove(appId, menuEntry);
     const auto collected = installer_->CollectGarbage();
     if (!collected) return collected;
     for (const InstalledRecord& r : collected.Value()) removed.push_back(r);

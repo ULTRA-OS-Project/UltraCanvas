@@ -72,6 +72,7 @@ class App:
     description: str          # its desktop entry's Comment=; "" without one
     file_types: List[FileTypes] = field(default_factory=list)
     notification_id: str = ""   # its UltraMessage application ID, when it has a toast activator
+    hidden: bool = False        # no Start menu entry: a companion in the package of one application
 
     @property
     def app_id(self) -> str:
@@ -123,6 +124,8 @@ NOTIFICATION_ACTIVATORS = {
     "UltraMail": "org.ultraos.ultramail",
     "UltraToDo": "org.ultraos.ultratodo",
     "UltraFeedback": "org.ultraos.ultrafeedback",
+    "ChatCube": "org.ultraos.chatcube",
+    "ultrastoreadmin": "org.ultraos.ultrastoreadmin",   # never in the public package; the check pairs it with its folder
 }
 # The argument Windows starts the program with for a click; the program sees
 # it (UltraCanvas::IsNotificationActivationArgument) and opens no file for it.
@@ -156,8 +159,7 @@ def notification_activator_class_id(app_id: str) -> str:
 #   - a program with a desktop entry (Apps/*/*.desktop, which the Linux menus
 #     read too), named as the entry names it, described by its Comment= and
 #     drawn with its Icon= from media/appicon/;
-#   - a GUI-subsystem program without one (Texter, UltraCanvasDemo,
-#     UltraFiler), under its own name;
+#   - a GUI-subsystem program without one, under its own name;
 #   - never a console program without one (ultramsg, videofx): that is a
 #     command-line tool. Nor a console companion (<App>.com): the entry
 #     starts the .exe.
@@ -339,9 +341,9 @@ def render_pngs(magick: List[str], source: str,
     """Render `source` centred on transparent squares, one per output.
 
     Each output is (path, size, fill): `fill` is the share of the square the
-    icon may take. The icons are not all square (Demo.png is 847x917), so they
-    are fitted, not stretched. One ImageMagick run per icon, not per file:
-    process start-up is what costs on Windows.
+    icon may take. The icons are not all square (UltraCanvas.png is
+    945x1024), so they are fitted, not stretched. One ImageMagick run per
+    icon, not per file: process start-up is what costs on Windows.
     """
     cmd = magick + [source, "-strip", "-background", "none"]
     for path, size, fill in outputs:
@@ -408,8 +410,25 @@ def copy_dist(dist: str, layout: str) -> None:
 #     table names - the LaTeX module, libvips' loaders, libheif's codecs,
 #     ImageMagick's coders and their configuration - with theirs;
 #   - the media the framework and the application read (APP_MEDIA), not the
-#     demo's samples, videos and 3D scenes;
+#     demo's samples, videos and 3D scenes - but for the demo itself, which
+#     shows them, with its documentation and source pages (APP_RESOURCES);
 #   - cacert.pem (HTTPS) and UltraCanvas-Package.ini (which build this is).
+#   - the companions (scripts/companion_programs.txt): the programs of the
+#     suite every application starts by name, beside its .exe where
+#     LaunchProgram looks first - UltraFeedback, behind "Report a problem",
+#     which the package left out, so the entry answered "UltraFeedback could
+#     not be started". Each that is an application of the suite is one of the
+#     package's too, hidden from the Start menu (AppListEntry="none"): an
+#     application of its own, LaunchProgram starts it as that application
+#     (UltraCanvasDesktopShell, LaunchPackageProgram), under its own
+#     AppUserModelID, and its toast activator is declared with it - started
+#     as a plain process it ran under the application that started it, its
+#     toasts headed with that one's name, and a click on one after it quit
+#     reached no activator. Not in the package for the Microsoft Store
+#     (--store): Partner Center refuses any <Application> with
+#     AppListEntry="none", beside a visible one too ("specifies a headless
+#     app"), unless Microsoft gave the product the HeadlessAppBypass waiver.
+#     There a companion is only a file, and starts as that plain process.
 # Not the other programs: an application that starts another one of the suite
 # (UltraDesktop its applications, UOS-Settings the tools) does not find it in
 # a package of its own.
@@ -421,28 +440,62 @@ def copy_dist(dist: str, layout: str) -> None:
 # windows show).
 APP_MEDIA = ["fonts", "icons", "appicon", "lib", "locale", "emoji", "microtex", "docs"]
 
+# What an application reads under Resources/ beyond APP_MEDIA, by the
+# program's name: folders, copied whole. The demo's pages show the samples
+# under media/, the documentation under Docs/ and the page's own source
+# ("View Source"); without these its package opened to empty pages.
+# test_make_msix_layout.py holds this list against the paths the demo's
+# sources name.
+APP_RESOURCES = {
+    "UltraCanvasDemo": ["media", "Docs", "DemoApp"],
+}
+
 # A plug-in family only its own application loads, by the program's name:
 # ChatCube's network providers and TDLib, some tens of megabytes.
 PLUGIN_FAMILY_OWNER = {"UltraIM": "ChatCube"}
 
 APP_FILES = ["cacert.pem", "UltraCanvas-Package.ini"]
+
+# The notices of the bundled libraries and fonts, which go with every copy: a
+# dist/ without them is not packaged.
+NOTICES = "THIRD_PARTY_LICENSES.md"
 APP_MODULE_FOLDERS = ["lib", "etc"]
 
+COMPANION_LIST = os.path.join(REPO_ROOT, "scripts", "companion_programs.txt")
 
-def copy_app(dist: str, layout: str, exe: str) -> int:
-    """The package layout of one application: `exe` and what it loads, out of
-    dist/. Returns how many DLLs the import tables brought along."""
+
+def companion_programs(exe: str) -> List[str]:
+    """scripts/companion_programs.txt: the programs carried beside `exe`."""
+    names = []
+    with open(COMPANION_LIST, encoding="utf-8") as f:
+        for line in f:
+            words = line.split("#", 1)[0].split()
+            if words and words[0] != exe:
+                names.append(words[0])
+    return names
+
+
+def copy_app(dist: str, layout: str, exe: str, companions: List[str]) -> int:
+    """The package layout of one application: `exe`, the `companions` beside
+    it, and what they load, out of dist/. Returns how many DLLs the import
+    tables brought along."""
     if os.path.exists(layout):
         shutil.rmtree(layout)
     os.makedirs(layout)
+    for companion in companions:
+        if not os.path.isfile(os.path.join(dist, companion + ".exe")):
+            fail(f"{dist}/ has no {companion}.exe, which a package of one application carries "
+                 f"beside it (scripts/companion_programs.txt: the applications start it by name) - "
+                 f"build {companion} and run package-win.sh again")
 
     # The program, and its console companion where it has one
-    # (cmake/UltraCanvasWindowsGuiApp.cmake).
+    # (cmake/UltraCanvasWindowsGuiApp.cmake); then the companions, likewise.
     roots = []
-    for name in (exe + ".exe", exe + ".com"):
-        if os.path.isfile(os.path.join(dist, name)):
-            shutil.copy2(os.path.join(dist, name), os.path.join(layout, name))
-            roots.append(os.path.join(layout, name))
+    for program in [exe] + companions:
+        for name in (program + ".exe", program + ".com"):
+            if os.path.isfile(os.path.join(dist, name)):
+                shutil.copy2(os.path.join(dist, name), os.path.join(layout, name))
+                roots.append(os.path.join(layout, name))
 
     plugins = os.path.join(dist, "Plugins")
     if os.path.isdir(plugins):
@@ -457,7 +510,18 @@ def copy_app(dist: str, layout: str, exe: str) -> int:
     for name in APP_FILES:
         if os.path.isfile(os.path.join(dist, name)):
             shutil.copy2(os.path.join(dist, name), os.path.join(layout, name))
+    if not os.path.isfile(os.path.join(dist, NOTICES)):
+        fail(f"{dist}/ has no {NOTICES}, which every package carries - run package-win.sh again")
+    shutil.copy2(os.path.join(dist, NOTICES), os.path.join(layout, NOTICES))
+    resources = APP_RESOURCES.get(exe, [])
+    for name in resources:
+        source = os.path.join(dist, "Resources", name)
+        if not os.path.isdir(source):
+            fail(f"{source} is not there, which {exe} shows - run package-win.sh again")
+        shutil.copytree(source, os.path.join(layout, "Resources", name))
     for name in APP_MEDIA:
+        if "media" in resources:
+            break   # copied whole above
         source = os.path.join(dist, "Resources", "media", name)
         if os.path.isdir(source):
             shutil.copytree(source, os.path.join(layout, "Resources", "media", name))
@@ -490,6 +554,16 @@ def copy_app(dist: str, layout: str, exe: str) -> int:
     if not copied:
         fail(f"no DLL of {exe}.exe found in {dist}/ - the import tables were not read")
     return len(copied)
+
+
+def add_companions(apps: List[App], everything: List[App], companions: List[str]) -> None:
+    """With --app: each companion that is an application of the suite joins
+    `apps` hidden from the Start menu, with its toast activator."""
+    for companion in companions:
+        found = next((app for app in everything if app.exe == companion), None)
+        if found is not None:
+            found.hidden = True
+            apps.append(found)
 
 
 def build_manifest(apps: List[App], identity_name: str, publisher: str,
@@ -541,13 +615,17 @@ def build_manifest(apps: List[App], identity_name: str, publisher: str,
             "Executable": f"{app.exe}.exe",
             "EntryPoint": "Windows.FullTrustApplication",
         })
-        ET.SubElement(application, q("uap:VisualElements"), {
+        visual = {
             "DisplayName": app.display_name,
             "Description": app.description,
             "BackgroundColor": "transparent",
             "Square150x150Logo": f"Assets\\{app.app_id}\\Square150x150Logo.png",
             "Square44x44Logo": f"Assets\\{app.app_id}\\Square44x44Logo.png",
-        })
+        }
+        if app.hidden:
+            # In the package, started by its application, not from Start.
+            visual["AppListEntry"] = "none"
+        ET.SubElement(application, q("uap:VisualElements"), visual)
         extensions = None
         if app.file_types or app.notification_id:
             extensions = ET.SubElement(application, q("Extensions"))
@@ -654,6 +732,10 @@ def main() -> None:
                         help="declare the restricted capability allowElevation, so UltraFiler's "
                              "'Delete as administrator' works from the package (the Store grants "
                              "it only on request)")
+    parser.add_argument("--store", action="store_true",
+                        help="the package goes to the Microsoft Store, which refuses an "
+                             "application hidden from the Start menu: with --app, a companion "
+                             "(UltraFeedback) is only a file of the package, not an application")
     parser.add_argument("--unsigned-test", action="store_true",
                         help=f"add {UNSIGNED_PUBLISHER_OID} to the Publisher, so Windows 11 "
                              "installs the unsigned package with Add-AppxPackage -AllowUnsigned")
@@ -683,12 +765,15 @@ def main() -> None:
     if not apps:
         fail(f"no application in {args.dist}/ - nothing for the Start menu")
     if args.app:
-        apps = [app for app in apps if app.exe == args.app]
+        everything = apps
+        apps = [app for app in everything if app.exe == args.app]
         if not apps:
             fail(f"{args.app}.exe is not an application in {args.dist}/ "
                  "(a GUI program, or one with a desktop entry)")
         if args.app_display_name:
             apps[0].display_name = args.app_display_name
+        if not args.store:
+            add_companions(apps, everything, companion_programs(args.app))
     elif args.app_display_name:
         fail("--app-display-name names the application of --app")
     for app in apps:
@@ -704,7 +789,10 @@ def main() -> None:
         package_icon = (os.path.join(appicon_dir, args.package_icon) if args.package_icon
                         else apps[0].icon)
         print(f"Copying {args.app} and what it loads from {args.dist}/ to {args.layout}/")
-        count = copy_app(args.dist, args.layout, args.app)
+        companions = companion_programs(args.app)
+        count = copy_app(args.dist, args.layout, args.app, companions)
+        for companion in companions:
+            print(f"  Beside it: {companion}.exe")
         print(f"  {count} DLLs by the import tables")
     else:
         display_name = args.display_name or "UltraCanvas"
@@ -722,7 +810,9 @@ def main() -> None:
     for app in apps:
         render_app_assets(magick, app.icon, os.path.join(assets, app.app_id))
         print(f"  {app.display_name}: {app.exe}.exe, Id {app.app_id}, "
-              f"icon {os.path.basename(app.icon)}")
+              f"icon {os.path.basename(app.icon)}"
+              + (", not in the Start menu" if app.hidden else "")
+              + (f", toast activator {app.notification_id}" if app.notification_id else ""))
 
     manifest = build_manifest(
         apps, args.identity_name, publisher, args.publisher_display_name,

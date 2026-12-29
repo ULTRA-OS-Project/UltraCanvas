@@ -2,6 +2,7 @@
 the affiliate, the merchant's boost, a click on an affiliate's link, the
 commission a sale earns, what was paid, and the record of a block or a ban.
 
+Version: 0.30.0 - Commission.awaits_delivery
 Version: 0.13.0 - the rest of phase 3: a ban's settlement (Commission.FORFEITED,
                   Sanction.settled_*); the self-billed credit note of a payout
                   (AffiliatePayout.document_*); paying through Skrill
@@ -27,9 +28,10 @@ from django.core.validators import MaxValueValidator, MinValueValidator, RegexVa
 from django.db import models
 from django.utils import timezone
 
+from ..billing import parcels
 from ..billing.models import Order, Payment
 from ..store import constants
-from ..store.models import App, Publisher
+from ..store.models import App, PaidTo, Publisher
 
 HANDLE_VALIDATOR = RegexValidator(r"^[A-Za-z0-9._]{3,32}$", "3 to 32 letters, digits, dots or underscores.")
 
@@ -38,7 +40,7 @@ def _token() -> str:
     return secrets.token_urlsafe(18)
 
 
-class AffiliateProfile(models.Model):
+class AffiliateProfile(PaidTo):
     """A person as an affiliate: one profile per account, and per person."""
 
     APPLIED, ACTIVE, PAUSED, BLOCKED, BANNED, CLOSED = "applied", "active", "paused", "blocked", "banned", "closed"
@@ -55,7 +57,7 @@ class AffiliateProfile(models.Model):
     channels = models.TextField(blank=True, max_length=1000, help_text="Where and how you will advertise: a blog, a channel, a newsletter ...")
     legal_name = models.CharField(max_length=200, blank=True, help_text="The name your payouts go to: yours, or your company's.")
     vat_id = models.CharField("VAT id", max_length=32, blank=True, help_text="If you have one.")
-    payout_details = models.TextField(blank=True, max_length=500, help_text="Where your commission is paid: the account holder and IBAN, or a Skrill address.")
+    payout_details = models.TextField(blank=True, max_length=500, help_text="Where your commission is paid: the account holder and IBAN (with the BIC outside the SEPA area).")
     skrill_email = models.EmailField("Skrill address", blank=True, help_text="The address of your Skrill account, if you want to be paid through Skrill rather than by transfer.")
     terms_accepted_at = models.DateTimeField(null=True, blank=True)
     # The phone number, proven by a texted code (texts.py) or confirmed by
@@ -317,6 +319,12 @@ class Commission(models.Model):
     @property
     def percent_text(self) -> str:
         return format((self.base_percent + self.boost_percent).normalize(), "f")
+
+    @property
+    def awaits_delivery(self) -> bool:
+        """Pending on hardware that is not there yet: the days until it is
+        approved have not begun."""
+        return self.state == self.PENDING and bool(parcels.waits_for(self.order))
 
     @property
     def held(self) -> Decimal:

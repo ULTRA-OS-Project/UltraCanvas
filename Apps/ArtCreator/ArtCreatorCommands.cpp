@@ -7,15 +7,26 @@
 // whose shortcut a key press is; and the menus and toolbars read each
 // command's state - Undo with its step, what needs a selection, the active
 // tool - from the command itself (RefreshCommandStates).
+// Version: 1.8.1 - the display quality slider is reached by Tab; dragging it leaves the keys with the canvas
+// Version: 1.8.0 - Edit > Settings
+// Version: 1.7.0 - the zoom buttons are in the status bar: the toolbar's Zoom group is offered, off by default
+// Version: 1.6.0 - Script: Record Script, Stop Recording; a recording is told of every command
+// Version: 1.5.1 - Undo / Redo walk the drawing's undo list: page changes are undone with the edits
+// Version: 1.5.0 - the Script menu: Script Editor, Run Script
+// Version: 1.4.1 - Page Up / Page Down: Previous / Next Page (KeyName names the two keys)
+// Version: 1.4.0 - the Page menu (New, Duplicate, Delete, Rename, Move, Previous / Next Page, About
+//                  Pages) and View > Page Manager
 // Version: 1.3.0 - File > Close Tab (Ctrl+W): a window holds several drawings, one per tab
 // Version: 1.2.0 - a command (but a View one) finishes the text being typed on the page first
 // Version: 1.1.0 - the menus are saved with ArtCreator's and merged with a newer version's
 //                  (a command it adds appears); the toolbar's commands have their own 24 px icons
 // Version: 1.0.0
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
+#include "ArtCreatorScript.h"
+#include "ArtCreatorScriptRecorder.h"
 #include "ArtCreatorSettings.h"
 #include "UltraCanvasCommandConfigWidget.h"
 #include "UltraCanvasConfig.h"
@@ -108,7 +119,7 @@ namespace {
     // English - a saved arrangement finds its menus by them - and the menu
     // shows it through Tr as it is built (MaterializeLayout).
     [[maybe_unused]] std::vector<std::string> MenuTitlesForCatalogue() {
-        return { Tr("File"), Tr("Edit"), Tr("Arrange"), Tr("Object"), Tr("Bitmap"), Tr("Layer"), Tr("View"), Tr("Help") };
+        return { Tr("File"), Tr("Edit"), Tr("Arrange"), Tr("Object"), Tr("Bitmap"), Tr("Layer"), Tr("Page"), Tr("View"), Tr("Script"), Tr("Help") };
     }
 
     MenuLayoutNode Submenu(const char* label, std::vector<MenuLayoutNode> children) {
@@ -130,6 +141,9 @@ namespace {
         if (k >= UCKeys::A && k <= UCKeys::Z) return std::string(1, static_cast<char>(k));
         if (k >= UCKeys::Key0 && k <= UCKeys::Key9)
             return std::string(1, static_cast<char>('0' + (static_cast<int>(k) - static_cast<int>(UCKeys::Key0))));
+        // "Page Up" in a shortcut: the registry compares without spaces.
+        if (k == UCKeys::PageUp || k == UCKeys::NumPadPageUp) return "PageUp";
+        if (k == UCKeys::PageDown || k == UCKeys::NumPadPageDown) return "PageDown";
         return std::string();
     }
 
@@ -162,7 +176,13 @@ void ArtCreatorWindow::RegisterCommands() {
                 if (IsEditingText() && textEditor) textEditor->SetFocus(true);
             };
         } else {
-            c.onClick = [this, run = std::move(run)]() { CommitTextEdit(); if (run) run(); };
+            c.onClick = [this, name = std::string(id), run = std::move(run)]() {
+                CommitTextEdit();
+                // A recording says a command as one, whatever it does inside.
+                if (recorder) recorder->BeginCommand(name);
+                if (run) run();
+                if (recorder) recorder->EndCommand();
+            };
         }
         c.isEnabled = std::move(enabled);
         commands.Register(c);
@@ -209,15 +229,21 @@ void ArtCreatorWindow::RegisterCommands() {
         undo.iconName = "undo.svg";
         undo.shortcut = "Ctrl+Z";
         undo.onClick = [this]() { CmdUndo(); };
-        undo.isEnabled = [this]() { return history->CanUndo(); };
-        undo.dynamicLabel = [this]() { return history->CanUndo() ? TrF("Undo {0}", history->UndoLabel()) : Tr("Undo"); };
+        undo.isEnabled = [this]() { return CanUndoStep(); };
+        undo.dynamicLabel = [this]() {
+            ArtPageStep* step = NextUndoStep();
+            return step ? TrF("Undo {0}", StepLabel(*step, true)) : Tr("Undo");
+        };
         commands.Register(undo);
         MenuCommand redo("edit.redo", Tr("Edit"), Tr("Redo"));
         redo.iconName = "redo.svg";
         redo.shortcut = "Ctrl+Y";
         redo.onClick = [this]() { CmdRedo(); };
-        redo.isEnabled = [this]() { return history->CanRedo(); };
-        redo.dynamicLabel = [this]() { return history->CanRedo() ? TrF("Redo {0}", history->RedoLabel()) : Tr("Redo"); };
+        redo.isEnabled = [this]() { return CanRedoStep(); };
+        redo.dynamicLabel = [this]() {
+            ArtPageStep* step = NextRedoStep();
+            return step ? TrF("Redo {0}", StepLabel(*step, false)) : Tr("Redo");
+        };
         commands.Register(redo);
     }
     action("edit.cut", Tr("Edit"), Tr("Cut"), "cut.svg", "Ctrl+X", [this]() { CmdCut(); }, hasSelection);
@@ -227,6 +253,7 @@ void ArtCreatorWindow::RegisterCommands() {
     action("edit.delete", Tr("Edit"), Tr("Delete"), "delete.svg", "Del", [this]() { CmdDelete(); }, hasSelection);
     action("edit.select-all", Tr("Edit"), Tr("Select All"), "select-all.svg", "Ctrl+A", [this]() { CmdSelectAll(); });
     action("edit.select-none", Tr("Edit"), Tr("Select None"), "select-none.svg", "Ctrl+Shift+A", [this]() { CmdSelectNone(); }, hasSelection);
+    action("edit.settings", Tr("Edit"), Tr("Settings..."), "settings.svg", "", [this]() { CmdSettings(); });
 
     // ----- Arrange -----
     action("arrange.to-front", Tr("Arrange"), Tr("Bring to Front"), "to-front.svg", "Ctrl+F", [this]() { CmdReorder(ZOrderMove::ToFront); }, hasSelection);
@@ -238,17 +265,14 @@ void ArtCreatorWindow::RegisterCommands() {
     action("arrange.mirror-h", Tr("Arrange"), Tr("Mirror Horizontally"), "mirror-h.svg", "", [this]() { CmdMirror(true); }, hasSelection);
     action("arrange.mirror-v", Tr("Arrange"), Tr("Mirror Vertically"), "mirror-v.svg", "", [this]() { CmdMirror(false); }, hasSelection);
     commands.Register(Heading("heading.align-selection", Tr("Align to selection")));
-    action("align.left", Tr("Align"), Tr("Left Edges"), "align-left.svg", "", [this]() { CmdAlign(AlignMode::Left, false); }, hasSelection);
-    action("align.hcentre", Tr("Align"), Tr("Horizontal Centres"), "align-hcentre.svg", "", [this]() { CmdAlign(AlignMode::HorizontalCenter, false); }, hasSelection);
-    action("align.right", Tr("Align"), Tr("Right Edges"), "align-right.svg", "", [this]() { CmdAlign(AlignMode::Right, false); }, hasSelection);
-    action("align.top", Tr("Align"), Tr("Top Edges"), "align-top.svg", "", [this]() { CmdAlign(AlignMode::Top, false); }, hasSelection);
-    action("align.vcentre", Tr("Align"), Tr("Vertical Centres"), "align-vcentre.svg", "", [this]() { CmdAlign(AlignMode::VerticalCenter, false); }, hasSelection);
-    action("align.bottom", Tr("Align"), Tr("Bottom Edges"), "align-bottom.svg", "", [this]() { CmdAlign(AlignMode::Bottom, false); }, hasSelection);
+    action("align.left", Tr("Align"), Tr("Left Edges"), "align-left.svg", "", [this]() { CmdAlign(AlignMode::Left); }, hasSelection);
+    action("align.hcentre", Tr("Align"), Tr("Horizontal Centres"), "align-hcentre.svg", "", [this]() { CmdAlign(AlignMode::HorizontalCenter); }, hasSelection);
+    action("align.right", Tr("Align"), Tr("Right Edges"), "align-right.svg", "", [this]() { CmdAlign(AlignMode::Right); }, hasSelection);
+    action("align.top", Tr("Align"), Tr("Top Edges"), "align-top.svg", "", [this]() { CmdAlign(AlignMode::Top); }, hasSelection);
+    action("align.vcentre", Tr("Align"), Tr("Vertical Centres"), "align-vcentre.svg", "", [this]() { CmdAlign(AlignMode::VerticalCenter); }, hasSelection);
+    action("align.bottom", Tr("Align"), Tr("Bottom Edges"), "align-bottom.svg", "", [this]() { CmdAlign(AlignMode::Bottom); }, hasSelection);
     commands.Register(Heading("heading.align-page", Tr("Align to page")));
-    action("align.page", Tr("Align"), Tr("Centre on Page"), "align-page.svg", "", [this]() {
-        CmdAlign(AlignMode::HorizontalCenter, true);
-        CmdAlign(AlignMode::VerticalCenter, true);
-    }, hasSelection);
+    action("align.page", Tr("Align"), Tr("Centre on Page"), "align-page.svg", "", [this]() { CmdCentreOnPage(); }, hasSelection);
     commands.Register(Heading("heading.distribute", Tr("Distribute")));
     action("distribute.hcentres", Tr("Distribute"), Tr("Horizontal Centres Evenly"), "distribute-h.svg", "", [this]() { CmdDistribute(DistributeMode::HorizontalCenters); }, hasSelection);
     action("distribute.vcentres", Tr("Distribute"), Tr("Vertical Centres Evenly"), "distribute-v.svg", "", [this]() { CmdDistribute(DistributeMode::VerticalCenters); }, hasSelection);
@@ -302,6 +326,22 @@ void ArtCreatorWindow::RegisterCommands() {
     action("layer.show", Tr("Layer"), Tr("Show Layer"), "layer-show.svg", "", [this]() { CmdLayerToggle(true); });
     action("layer.hide", Tr("Layer"), Tr("Hide Layer"), "layer-hide.svg", "", [this]() { CmdLayerToggle(false); });
 
+    // ----- Page: the active drawing's pages (the page manager) -----
+    action("page.new", Tr("Page"), Tr("New Page"), nullptr, "", [this]() { CmdPageNew(); });
+    action("page.duplicate", Tr("Page"), Tr("Duplicate Page"), nullptr, "", [this]() { CmdPageDuplicate(); });
+    action("page.delete", Tr("Page"), Tr("Delete Page..."), nullptr, "", [this]() { CmdPageDelete(); },
+           [this]() { return PageCount() > 1; });
+    action("page.rename", Tr("Page"), Tr("Rename Page..."), nullptr, "", [this]() { CmdPageRename(ActivePageIndex()); });
+    action("page.move-up", Tr("Page"), Tr("Move Page Up"), nullptr, "", [this]() { CmdPageMove(-1); },
+           [this]() { return ActivePageIndex() > 0; });
+    action("page.move-down", Tr("Page"), Tr("Move Page Down"), nullptr, "", [this]() { CmdPageMove(1); },
+           [this]() { return ActivePageIndex() + 1 < PageCount(); });
+    action("page.previous", Tr("Page"), Tr("Previous Page"), nullptr, "Page Up", [this]() { CmdPageStep(-1); },
+           [this]() { return ActivePageIndex() > 0; });
+    action("page.next", Tr("Page"), Tr("Next Page"), nullptr, "Page Down", [this]() { CmdPageStep(1); },
+           [this]() { return ActivePageIndex() + 1 < PageCount(); });
+    action("page.help", Tr("Page"), Tr("About Pages..."), nullptr, "", [this]() { CmdPagesHelp(); });
+
     // ----- View -----
     action("view.zoom-in", Tr("View"), Tr("Zoom In"), "zoom-in.svg", "+", [this]() { if (canvas) canvas->ZoomIn(); });
     action("view.zoom-out", Tr("View"), Tr("Zoom Out"), "zoom-out.svg", "-", [this]() { if (canvas) canvas->ZoomOut(); });
@@ -316,6 +356,9 @@ void ArtCreatorWindow::RegisterCommands() {
     check("view.grid", Tr("View"), Tr("Grid"), "grid.svg",
           [this]() { return canvas && canvas->GetGrid().visible; },
           [this](bool on) { if (!canvas) return; VectorGridSpec g = canvas->GetGrid(); g.visible = on; canvas->SetGrid(g); RefreshCommandStates(); });
+    check("view.pages", Tr("View"), Tr("Page Manager"), nullptr,
+          [this]() { return settings.showPageManager; },
+          [this](bool) { CmdTogglePageManager(); });
     check("view.guides", Tr("View"), Tr("Guides"), "guides.svg",
           [this]() { return !canvas || canvas->GetShowGuides(); },
           [this](bool on) { if (canvas) canvas->SetShowGuides(on); RefreshCommandStates(); });
@@ -383,6 +426,7 @@ void ArtCreatorWindow::RegisterCommands() {
             const VectorDisplayQuality now = canvas ? canvas->GetDisplayQuality() : VectorDisplayQuality::Normal;
             qualitySlider->SetValue(static_cast<float>(now));
             qualitySlider->SetValueDisplay(SliderValueDisplay::NoDisplay);
+            qualitySlider->SetFocusOnClick(false);   // the canvas keeps the keys
             qualitySlider->SetTooltip(Tr("Display quality: outlines / fills and lines / antialiased"));
             qualitySlider->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
             qualitySlider->onValueChanging = [this](float v) { SetDisplayQuality(static_cast<int>(std::lround(v))); };
@@ -418,6 +462,14 @@ void ArtCreatorWindow::RegisterCommands() {
         commands.Register(bars);
     }
     action("view.customise", Tr("View"), Tr("Customise Menus and Toolbars..."), "settings.svg", "", [this]() { OpenCustomise(); });
+
+    // ----- Script -----
+    action("script.editor", Tr("Script"), Tr("Script Editor"), "", "", [this]() { CmdScriptEditor(); });
+    action("script.run-file", Tr("Script"), Tr("Run Script..."), "", "", [this]() { CmdRunScriptFile(); });
+    action("script.record", Tr("Script"), Tr("Record Script"), "", "", [this]() { StartRecording(); }, [this]() { return !IsRecording(); });
+    action("script.stop-recording", Tr("Script"), Tr("Stop Recording"), "", "", [this]() { CmdStopRecording(); }, [this]() { return IsRecording(); });
+
+    action("script.permissions", Tr("Script"), Tr("Script Permissions..."), "", "", [this]() { CmdScriptPermissions(); }, []() { return UltraScriptApplications::CanReach(); });
 
     // ----- Help -----
     // UltraFeedback's form, with this application and its version filled in.
@@ -462,7 +514,8 @@ MenuLayoutSet ArtCreatorWindow::DefaultMenuLayout() {
                        Item("file.document-setup"), Sep(), Item("file.quit") }),
         Submenu("Edit", { Item("edit.undo"), Item("edit.redo"), Sep(),
                        Item("edit.cut"), Item("edit.copy"), Item("edit.paste"), Item("edit.duplicate"), Item("edit.delete"), Sep(),
-                       Item("edit.select-all"), Item("edit.select-none") }),
+                       Item("edit.select-all"), Item("edit.select-none"), Sep(),
+                       Item("edit.settings") }),
         Submenu("Arrange", { Item("arrange.to-front"), Item("arrange.forward"), Item("arrange.backward"), Item("arrange.to-back"), Sep(),
                           Item("arrange.group"), Item("arrange.ungroup"), Sep(),
                           Item("arrange.mirror-h"), Item("arrange.mirror-v"), Sep(),
@@ -486,14 +539,18 @@ MenuLayoutSet ArtCreatorWindow::DefaultMenuLayout() {
                          Item("bitmap.convert"), Item("bitmap.convert-300") }),
         Submenu("Layer", { Item("layer.new"), Item("layer.delete"), Sep(), Item("layer.up"), Item("layer.down"), Sep(),
                         Item("layer.show"), Item("layer.hide") }),
+        Submenu("Page", { Item("page.new"), Item("page.duplicate"), Item("page.delete"), Sep(),
+                       Item("page.rename"), Item("page.move-up"), Item("page.move-down"), Sep(),
+                       Item("page.previous"), Item("page.next"), Sep(), Item("page.help") }),
         Submenu("View", { Item("view.zoom-in"), Item("view.zoom-out"), Item("view.fit-page"), Item("view.fit-width"),
                        Item("view.fit-drawing"),
                        Item("view.fit-selection"), Item("view.actual"), Sep(),
-                       Item("view.rulers"), Item("view.grid"), Item("view.guides"), Sep(),
+                       Item("view.rulers"), Item("view.grid"), Item("view.guides"), Item("view.pages"), Sep(),
                        Item("snap.grid"), Item("snap.guides"), Item("snap.objects"), Item("snap.page"), Item("view.clear-guides"), Sep(),
                        Item("view.icon-size"), Sep(),
                        Item("heading.look"), Item("view.look-desktop"), Item("view.look-light"), Item("view.look-dark"), Sep(),
                        Item("view.toolbars"), Item("view.customise") }),
+        Submenu("Script", { Item("script.editor"), Item("script.run-file"), Sep(), Item("script.record"), Item("script.stop-recording"), Sep(), Item("script.permissions") }),
         Submenu("Help", { Item("help.report-problem"), Sep(), Item("help.about") }),
     };
     return set;
@@ -506,15 +563,16 @@ ToolbarLayout ArtCreatorWindow::DefaultToolbarLayout() {
         Group("file", Tr("File"), { "file.new", "file.open", "file.save", "file.save-as", "file.export" },
               { "file.save-as", "file.export" }),
         Group("history", Tr("History"), { "edit.undo", "edit.redo" }),
-        Group("zoom", Tr("Zoom"), { "view.zoom-out", "view.zoom-in", "view.fit-page", "view.fit-width", "view.actual",
-                                "view.fit-drawing", "view.fit-selection" },
-              { "view.fit-drawing", "view.fit-selection" }),
         Group("arrange", Tr("Arrange"), { "arrange.group", "arrange.ungroup", "arrange.to-front", "arrange.to-back",
                                       "arrange.forward", "arrange.backward" },
               { "arrange.forward", "arrange.backward" }),
         Group("mirror", Tr("Mirror"), { "arrange.mirror-h", "arrange.mirror-v" }),
         Group("quality", Tr("Quality"), { "view.quality" }),
-        // Offered, off until the user turns them on.
+        // Offered, off until the user turns them on. The zoom buttons are in
+        // the status bar.
+        Group("zoom", Tr("Zoom"), { "view.zoom-out", "view.zoom-in", "view.fit-page", "view.fit-width", "view.actual",
+                                "view.fit-drawing", "view.fit-selection" },
+              { "view.fit-drawing", "view.fit-selection" }, false),
         Group("edit", Tr("Edit"), { "edit.cut", "edit.copy", "edit.paste", "edit.duplicate", "edit.delete" }, {}, false),
         Group("align", Tr("Align"), { "align.left", "align.hcentre", "align.right", "align.top", "align.vcentre",
                                   "align.bottom", "align.page" }, {}, false),
@@ -627,8 +685,12 @@ void ArtCreatorWindow::ApplyMenuLayout() {
 void ArtCreatorWindow::ApplyToolbarLayout() {
     if (!toolbar || !toolbarLayout) return;
     MaterializeToolbar(*toolbar, *toolbarLayout, commands);
-    // Flat buttons with rounded corners, as the panels' icon bars.
-    for (const auto& item : toolbar->GetItems()) {
+    StyleBarButtons(*toolbar);
+}
+
+// Flat buttons with rounded corners, as the panels' icon bars.
+void ArtCreatorWindow::StyleBarButtons(UltraCanvasToolbar& bar) {
+    for (const auto& item : bar.GetItems()) {
         if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(item)) {
             const UltraCanvasTheme& look = UltraCanvasTheme::Current();
             ButtonStyle flat = b->GetStyle();
@@ -711,6 +773,11 @@ void ArtCreatorWindow::OpenCustomise(const std::string& selectNode) {
 // ===========================================================================
 // THE KEYBOARD
 // ===========================================================================
+
+void ArtCreatorWindow::RunCommand(const std::string& id) {
+    const MenuCommand* cmd = commands.Find(id);
+    if (cmd && cmd->IsEnabledNow() && cmd->onClick) cmd->onClick();
+}
 
 bool ArtCreatorWindow::RunShortcut(const UCEvent& e) {
     const std::string key = KeyName(e.virtualKey);

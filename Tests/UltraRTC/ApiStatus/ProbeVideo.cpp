@@ -1,8 +1,9 @@
 // Tests/UltraRTC/ApiStatus/ProbeVideo.cpp
 // UltraRtcApiStatus: video - the VP8 track, pictures in and decoded
 // pictures out, key-frame requests, and the camera.
+// Version: 0.2.0 - UltraRtc_SetVideoConfig: the track resized mid-call, the other side's pictures with it
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraRtcApiStatus.h"
@@ -58,6 +59,43 @@ ULTRARTC_PROBE("Video", UltraRtc_SendVideoFrame) {
     PROBE_EXPECT(UltraRtc_SendVideoFrame(UltraRtcInvalidHandle, cut).code == UltraRtcResultCode::InvalidHandle);
     return Working(std::to_string(sent.count) + " of 20 pictures sent at 25 a second reached the other side; a "
                    "picture with too few bytes is refused");
+}
+
+ULTRARTC_PROBE("Video", UltraRtc_SetVideoConfig) {
+    REQUIRE_VIDEO();
+    Pair& pair = VideoPair();
+    REQUIRE_PAIR(pair);
+    UltraRtcVideoConfig wide;
+    wide.width = 480;
+    wide.height = 270;
+    wide.fps = 25;
+    wide.bitrateKbps = 600;
+    const UltraRtcResult set = UltraRtc_SetVideoConfig(pair.a.track, wide);
+    PROBE_EXPECT_MSG(set, set.message);
+    const PictureResult after = SendPictures(15, 200, 60, 160);
+    // Back to the pair's 320 x 240 before anything can fail: the probes
+    // after this one count on it.
+    UltraRtcVideoConfig usual;
+    usual.width = 320;
+    usual.height = 240;
+    usual.fps = 25;
+    usual.bitrateKbps = 400;
+    const UltraRtcResult back = UltraRtc_SetVideoConfig(pair.a.track, usual);
+    const PictureResult again = SendPictures(10, 200, 60, 160);
+    PROBE_EXPECT_MSG(back, back.message);
+    PROBE_EXPECT_MSG(after.count >= 5, "only " + std::to_string(after.count) + " pictures arrived after the change");
+    PROBE_EXPECT_MSG(after.width == 480 && after.height == 270,
+                     "pictures arrived at " + std::to_string(after.width) + " x " + std::to_string(after.height) +
+                         ", not the new 480 x 270");
+    PROBE_EXPECT_MSG(again.width == 320 && again.height == 240,
+                     "back at 320 x 240, pictures arrived at " + std::to_string(again.width) + " x " +
+                         std::to_string(again.height));
+    UltraRtcVideoConfig tiny;
+    tiny.width = 4;
+    PROBE_EXPECT_MSG(!UltraRtc_SetVideoConfig(pair.a.track, tiny), "a 4 pixel wide size was accepted");
+    PROBE_EXPECT(UltraRtc_SetVideoConfig(UltraRtcInvalidHandle, usual).code == UltraRtcResultCode::InvalidHandle);
+    return Working("the track changed to 480 x 270 mid-call and the other side's pictures with it, then back to "
+                   "320 x 240; a size no encoder takes is refused");
 }
 
 ULTRARTC_PROBE("Video", UltraRtc_SetVideoFrameCallback) {

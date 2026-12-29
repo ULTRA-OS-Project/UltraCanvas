@@ -1,5 +1,8 @@
 // core/UltraCanvasSegmentedControl.cpp
 // Implementation of segmented control component
+// Version: 1.9.0 - style.minFontSize: captions too wide for the control are drawn smaller
+//                 before they are shortened; a control laid out before it has a window
+//                 no longer crashes in FitContent mode
 // Version: 1.8.0 - a one-character caption alone in its segment is centred on its ink (DrawTextCentredOnInk)
 // Version: 1.8.0 - SetSegmentBadge: a count chip after the caption; in Equal mode the
 //                 control measures as wide as its widest segment times their number
@@ -13,7 +16,7 @@
 // Version: 1.4.0 - SetSegmentTextColor: a segment's own text colour while unselected
 // Version: 1.3.1 - the key switch says the keys it ignores (default; -Wswitch)
 // Version: 1.3.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSegmentedControl.h"
@@ -41,6 +44,28 @@ namespace UltraCanvas {
 
         // Account for overall border
         //availableWidth -= static_cast<int>(style.borderWidth * 2);
+
+        // The captions at their full size, or - style.minFontSize - at the
+        // largest one at which they fit side by side.
+        ShowFontSize(style.fontSize);
+        if (style.minFontSize > 0.0f && widthMode != SegmentWidthMode::Custom) {
+            const int count = static_cast<int>(segments.size());
+            // A pixel spared per segment: the widths are whole pixels.
+            const int room = availableWidth - style.segmentSpacing * (count - 1) - count;
+            auto needed = [&]() {
+                int sum = 0, widest = 0;
+                for (auto& segment : segments) {
+                    const int content = CalculateSegmentContentWidth(ctx, segment);
+                    sum += content;
+                    widest = std::max(widest, content);
+                }
+                return widthMode == SegmentWidthMode::Equal ? widest * count : sum;
+            };
+            for (float size = style.fontSize; size > style.minFontSize && needed() > room;) {
+                size = std::max(style.minFontSize, size - 0.5f);
+                ShowFontSize(size);
+            }
+        }
 
         // Calculate segment widths
         std::vector<int> segmentWidths;
@@ -109,8 +134,11 @@ namespace UltraCanvas {
     int UltraCanvasSegmentedControl::CalculateSegmentContentWidth(IRenderContext* ctx, SegmentData& segment) {
         int width = style.paddingHorizontal * 2;
 
+        // The icon above its caption: as wide as the wider of the two.
+        const bool stacked = style.iconAbove && segment.HasIcon() && segment.HasText();
+
         // Add icon width
-        if (segment.HasIcon()) {
+        if (segment.HasIcon() && !stacked) {
             width += style.iconSize;
             if (segment.HasText()) {
                 width += style.iconSpacing;
@@ -124,7 +152,7 @@ namespace UltraCanvas {
             // (which would shorten it to what fitted then).
             if (textLayout->GetExplicitWidth() >= 0) textLayout->SetExplicitWidth(-1);
             Size2Di textSize = textLayout->GetLayoutSize();
-            width += textSize.width;
+            width += stacked ? std::max(textSize.width, style.iconSize) : textSize.width;
         }
 
         const Size2Dd badge = BadgeSize(ctx, segment);
@@ -168,11 +196,22 @@ namespace UltraCanvas {
         ctx->PopState();
     }
 
+    void UltraCanvasSegmentedControl::ShowFontSize(float size) {
+        if (shownFontSize == size) return;
+        shownFontSize = size;
+        for (auto& segment : segments) segment.textLayout.reset();
+    }
+
     Size2Df UltraCanvasSegmentedControl::MeasureContentSize(IRenderContext* rc) {
         // Returns the preferred BORDER-BOX size: segment content widths (each
         // already includes its horizontal padding) + inter-segment spacing +
         // the control's outer border; height = tallest segment content +
         // vertical padding + outer border.
+        // At the captions' full size: that is what the control asks for.
+        if (shownFontSize != style.fontSize) {
+            ShowFontSize(style.fontSize);
+            layoutDirty = true;
+        }
         const float frame = 2.0f * (float)style.borderWidth;
         if (segments.empty()) {
             return Size2Df(frame, style.fontSize + style.paddingVertical * 2 + frame);
@@ -190,7 +229,10 @@ namespace UltraCanvas {
             if (segment.HasIcon()) segH = std::max(segH, (float)style.iconSize);
             if (segment.HasText()) {
                 if (ITextLayout* tl = GetOrCreateTextLayout(rc, segment)) {
-                    segH = std::max(segH, (float)tl->GetLayoutSize().height);
+                    const float textH = (float)tl->GetLayoutSize().height;
+                    // The icon above the caption: one over the other.
+                    if (style.iconAbove && segment.HasIcon()) segH = (float)(style.iconSize + style.iconSpacing) + textH;
+                    else segH = std::max(segH, textH);
                 }
             }
             maxContentH = std::max(maxContentH, segH);
@@ -244,7 +286,10 @@ namespace UltraCanvas {
         // The engine sizes/places us (finalBounds) from the measure pass; we then lay
         // out the per-segment rects in local coordinates against the final size.
         UltraCanvasUIElement::Arrange(finalRect, ctx);
-        CalculateLayout(GetRenderContext());
+        // Without a window there is nothing to measure the captions against
+        // yet: Render lays the segments out then.
+        if (IRenderContext* rc = GetRenderContext()) CalculateLayout(rc);
+        else layoutDirty = true;
     }
 // ===== RENDERING IMPLEMENTATION =====
 
@@ -446,6 +491,29 @@ namespace UltraCanvas {
             return;
         }
 
+        // The icon above its caption (iconAbove): the two as one group in the
+        // middle of the segment, each centred across it; the caption
+        // shortened when the segment is narrower than it.
+        if (style.iconAbove && segment.HasIcon() && segment.HasText()) {
+            ITextLayout* text = GetOrCreateTextLayout(ctx, segment);
+            if (text->GetExplicitWidth() >= 0) text->SetExplicitWidth(-1);
+            const Size2Di natural = text->GetLayoutSize();
+            const int room = std::max(0, rect.width - 2 * style.paddingHorizontal);
+            const int textW = std::min(natural.width, room);
+            if (natural.width > room) text->SetExplicitWidth(room);
+            const double groupH = style.iconSize + style.iconSpacing + natural.height;
+            const double top = std::round(rect.y + (rect.height - groupH) / 2.0);
+            const Rect2Dd iconRect(std::round(rect.x + (rect.width - style.iconSize) / 2.0), top,
+                                   style.iconSize, style.iconSize);
+            if (style.iconAsMask) ctx->DrawMask(textColor, segment.iconPath, iconRect, ImageFitMode::Contain);
+            else ctx->DrawImage(segment.iconPath, iconRect, ImageFitMode::Contain);
+            text->ChangeAttribute(TextAttributeFactory::CreateForeground(textColor));
+            if (text->GetExplicitHeight() != natural.height) text->SetExplicitHeight(natural.height);
+            ctx->DrawTextLayout(*text, Point2Dd(std::round(rect.x + (rect.width - textW) / 2.0),
+                                                top + style.iconSize + style.iconSpacing));
+            return;
+        }
+
         // Render icon if present. Alone in its segment it sits in the middle:
         // the segment is seldom exactly icon + padding wide (equal widths share
         // out the control), so the left padding would push it off centre.
@@ -516,7 +584,7 @@ namespace UltraCanvas {
             if (!segment.textLayout) {
                 FontStyle fstyle = {
                         .fontFamily = style.fontFamily,
-                        .fontSize = style.fontSize,
+                        .fontSize = shownFontSize > 0.0f ? shownFontSize : style.fontSize,
                         .fontWeight = style.fontWeight,
                         .fontSlant = FontSlant::Normal
                 };

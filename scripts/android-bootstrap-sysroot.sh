@@ -115,7 +115,9 @@ seed_args=(--vcpkg-root "$vcpkg_root" --manifest "$manifest_dir"
 [ "$with_chatcube" -eq 1 ] && seed_args+=(--feature chatcube)
 python3 "$repo/scripts/vcpkg_seed_gnu_sources.py" "${seed_args[@]}" || true
 
-"$vcpkg_root/vcpkg" "${install_args[@]}"
+# Started again when only downloads failed.
+. "$repo/scripts/vcpkg-install.sh"
+vcpkg_install android-bootstrap-sysroot "$vcpkg_root" "${install_args[@]}"
 
 installed="$sysroot/$triplet"
 if [ ! -d "$installed/lib/pkgconfig" ]; then

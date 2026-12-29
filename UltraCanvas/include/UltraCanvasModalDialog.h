@@ -1,6 +1,9 @@
 // include/UltraCanvasModalDialog.h
 // Cross-platform modal dialog system - Window-based implementation with layout managers
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.17.0 - FileDialogConfig::picturePixels: the Settings of a picture type show what the file
+//                  will look like
+// Version: 3.16.2 - AutoSizeToContent: the widened width sticks and maxWidth caps it.
 // Version: 3.16.1 - The file dialog has a minimize button too.
 // Version: 3.16.0 - The file dialog: Home and Computer buttons before Up (ShowDrivesMenu), the home
 //                  folder when nothing is given or remembered, resizable and maximizable.
@@ -29,7 +32,7 @@
 // Version: 3.9.0 - ModalDialogStyle::FromTheme; ApplyTheme colours the dialog's surface, message
 //                  and footer buttons (by role) from the theme, so a dialog can follow it
 // Version: 3.8.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -315,6 +318,9 @@ namespace UltraCanvas {
         // its own, imageWidth x imageHeight is the size it is drawn at unless
         // another is chosen, and the Size row says it is drawn sharp at any.
         bool imageIsDrawing = false;
+        // ... and the picture itself: with it, those Settings show what the
+        // file will look like (UltraCanvasExportPreview).
+        FileSavePixelSource picturePixels;
 
         FileDialogConfig();
 
@@ -572,8 +578,10 @@ namespace UltraCanvas {
         std::string ComposeMessageMarkdown() const;
         // Grow/shrink the window height so the message fits, clamped to the
         // monitor, after widening it when the footer row (the checkbox and
-        // the buttons) needs more than the configured width. Called from
-        // ShowModal() before the dialog is positioned.
+        // the buttons) needs more than the configured width - up to 90 % of
+        // the screen and maxWidth when set; the message wraps at the new
+        // width. One SetWindowSize() for both. Called from ShowModal()
+        // before the dialog is positioned.
         void AutoSizeToContent();
         // The width the footer's row asks for at the current layout: its
         // padding, every visible element and button, and the gaps between.
@@ -733,7 +741,9 @@ namespace UltraCanvas {
         // Native dialogs are BLOCKING - callbacks are invoked immediately before return.
         // UltraCanvasFileLoader's file dialogs (open, open multiple, save,
         // select folder) follow the same setting: native when it is on, the
-        // UltraCanvasFileDialog below when it is off.
+        // UltraCanvasFileDialog below when it is off - and native in the
+        // macOS App Sandbox either way (RunsInMacAppSandbox), where only the
+        // system's panels reach the person's files.
         static void SetUseNativeDialogs(bool useNative);
         static bool GetUseNativeDialogs();
 

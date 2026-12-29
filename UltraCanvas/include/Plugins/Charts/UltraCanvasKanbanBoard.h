@@ -3,6 +3,10 @@
 // with priorities/due dates/assignees/tags, drag & drop, a built-in card
 // editor, move history for flow metrics, text-definition (Mermaid kanban)
 // and JSON loading, and a preset-based design/palette system.
+// Version: 1.5.0 - KanbanCard::link (the file or page a card stands for); onAddCard and onEditCard:
+//                  the application's own dialog in place of the built-in editor; the clipboard's
+//                  text pasted into the editor and a category's name; GetColumnButtonStyle,
+//                  GetColumnCaption: a column as a button that looks like its header
 // Version: 1.4.0 - onCardPointerMoved: every pointer move over a card, so a
 //                  host can tell when the pointer comes to rest on one
 // Version: 1.3.0 - onDeleteKey: the application decides what the Delete key does to a card
@@ -13,7 +17,7 @@
 //                  cardImageHeight (a file's thumbnail, a photo of a note)
 // Version: 1.0.1 - default bodies mark unused parameters (void): no -Wunused-parameter
 // Version: 1.0.0
-// Last Modified: 2026-10-08
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -27,6 +31,8 @@
 #include <vector>
 
 namespace UltraCanvas {
+
+    struct ButtonStyle;                  // UltraCanvasButton.h
 
 // =============================================================================
 // CARD & COLUMN MODEL
@@ -60,6 +66,10 @@ namespace UltraCanvas {
         int laneId = -1;              // -1 = no lane / default lane
         std::string title;
         std::string description;
+        // What the card stands for outside the board: a file's path, a web
+        // address. Kept and saved with the card and named in its tooltip;
+        // opening it is the application's.
+        std::string link;
         std::string assignee;
         std::vector<std::string> tags;
         KanbanPriority priority = KanbanPriority::NoPriority;
@@ -138,6 +148,7 @@ namespace UltraCanvas {
 
         bool SetCardTitle(int cardId, const std::string& title);
         bool SetCardDescription(int cardId, const std::string& text);
+        bool SetCardLink(int cardId, const std::string& link);
         bool SetCardAssignee(int cardId, const std::string& assignee);
         bool SetCardPriority(int cardId, KanbanPriority priority);
         bool SetCardDueDate(int cardId, const GanttDate& date);
@@ -521,6 +532,19 @@ namespace UltraCanvas {
         // (the gap between two columns belongs to the nearer one); -1 = none.
         int ColumnIdAt(const Point2Di& pos) const;
 
+        // ===== A COLUMN AS A BUTTON =====
+        // For a dialog that lets the person pick a column: the title as the
+        // column's header writes it (capitals, "(4)" for its cards), and a
+        // style that makes an UltraCanvasButton look like that header - the
+        // column's colour, the text's colour, size and weight, the corners.
+        // An unknown column gives "" and a plain button's style.
+        std::string GetColumnCaption(int columnId) const;
+        ButtonStyle GetColumnButtonStyle(int columnId) const;
+        // A column's title is open for typing (BeginColumnRename, a double
+        // click on its header), or the built-in card editor is: what the
+        // keyboard sends is theirs.
+        bool IsTyping() const { return renamingColumnId >= 0 || editor.open; }
+
         // ===== CALLBACKS =====
         std::function<void(int cardId, int fromColumnId, int toColumnId)> onCardMoved;
         std::function<void(int cardId)> onCardAdded;      // Via the editor UI
@@ -548,6 +572,15 @@ namespace UltraCanvas {
         // application asks first, say, or deletes what the card stands
         // for); false = the board removes the card as when unset.
         std::function<bool(int cardId)> onDeleteKey;
+
+        // "+ Add card" was pressed. Set, it decides: true = the application
+        // adds the card itself (its own dialog, say) and the board makes
+        // none; false = the board's empty card and its editor, as when unset.
+        std::function<bool(int columnId)> onAddCard;
+        // A card of an editable board was double-clicked, before the built-in
+        // editor opens for it: true = the application edits or opens the card
+        // itself, and neither the editor nor onCardDoubleClick follows.
+        std::function<bool(int cardId)> onEditCard;
 
         // Editable boards can veto a drop (e.g. strict WIP enforcement).
         std::function<bool(int cardId, int toColumnId)> canDropCard;
@@ -684,6 +717,9 @@ namespace UltraCanvas {
 
         // ----- Color helpers -----
         Color ColumnColor(size_t columnIndex, const KanbanColumn& col) const;
+        // The ink of a header drawn over `accent`.
+        Color HeaderInk(const Color& accent) const;
+        std::string HeaderCaption(const KanbanColumn& col) const;
         Color CardFaceColor(const KanbanCard& card, size_t cardOrdinal,
                             size_t columnIndex) const;
         Color CardTitleColor(const KanbanCard& card, size_t columnIndex) const;
@@ -714,6 +750,9 @@ namespace UltraCanvas {
         bool HandleDoubleClick(const UCEvent& event);
         bool HandleKeyDown(const UCEvent& event);
         bool HandleTextInput(const UCEvent& event);
+        // The clipboard's text into the column name or the editor field that
+        // is open for typing.
+        void PasteText();
         bool EditorMouseDown(const UCEvent& event);
         void CommitRename(bool save);
         void StartAddCard(int columnId);

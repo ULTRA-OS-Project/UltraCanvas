@@ -17,6 +17,9 @@
 // The reverse direction (native AST -> ODF) is emitted by the ODS saver, which
 // has the parsed AST available and can bracket each reference precisely.
 //
+// Version: 1.2.0 - $Sheet1.A1 is Sheet1.A1; a reference to deleted cells is #REF!; OpenDocument's CEILING
+//                  and FLOOR are CEILING.MATH and FLOOR.MATH; RANK.EQ, STDEV.S and their like stored in
+//                  Excel's namespace, without which LibreOffice does not know them
 // Version: 1.1.0 - inline arrays ({1;2|3;4} <-> {1,2;3,4}), Excel's functions in their ODF namespace
 //                  (COM.MICROSOFT.SEQUENCE, NativeFunctionToOds), _xlpm. names; text in quotes is
 //                  copied as it is (a '[' or '.' in it was dropped)
@@ -52,7 +55,11 @@ inline std::string NativeFunctionToOds(const std::string& name) {
     for (char& c : upper) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
     static const char* const kExcelNamespace[] = {
         "IFS", "SWITCH", "CONCAT", "TEXTJOIN", "MAXIFS", "MINIFS", "XLOOKUP", "XMATCH", "FILTER",
-        "SORT", "SORTBY", "UNIQUE", "SEQUENCE", "RANDARRAY", "LET"};
+        "SORT", "SORTBY", "UNIQUE", "SEQUENCE", "RANDARRAY", "LET", "RANK.EQ", "MODE.SNGL", "STDEV.S",
+        "STDEV.P", "VAR.S", "VAR.P",
+        // OpenDocument has a CEILING and a FLOOR of its own, which treat
+        // negative numbers as Excel's .MATH ones do.
+        "CEILING", "FLOOR", "CEILING.MATH", "FLOOR.MATH"};
     for (const char* n : kExcelNamespace) {
         if (upper == n) return "COM.MICROSOFT." + upper;
     }
@@ -103,11 +110,23 @@ inline std::string OdsFormulaToNative(const std::string& odsFormula) {
         // The functions LibreOffice stores with Excel's namespace
         // (COM.MICROSOFT.SEQUENCE) and the names of LET (_xlpm.x).
         if (!inRef && (i == 0 || !(std::isalnum(static_cast<unsigned char>(s[i - 1])) || s[i - 1] == '_' || s[i - 1] == '.'))) {
-            if (OdsDetail::StartsWithNoCase(s, i, "COM.MICROSOFT.")) { i += 13; continue; }
+            if (OdsDetail::StartsWithNoCase(s, i, "COM.MICROSOFT.")) {
+                i += 14;
+                while (i < s.size() && (std::isalnum(static_cast<unsigned char>(s[i])) || s[i] == '_' || s[i] == '.')) out += s[i++];
+                --i;
+                continue;
+            }
+            if (OdsDetail::StartsWithNoCase(s, i, "CEILING(")) { out += "CEILING.MATH"; i += 6; continue; }
+            if (OdsDetail::StartsWithNoCase(s, i, "FLOOR(")) { out += "FLOOR.MATH"; i += 4; continue; }
             if (OdsDetail::StartsWithNoCase(s, i, "_xlpm.")) { i += 5; continue; }
         }
         if (c == '[') { inRef = true; refStart = out.size(); continue; }
-        if (c == ']') { inRef = false; continue; }
+        if (c == ']') {
+            inRef = false;
+            // A reference to deleted cells: [.#REF!], [Sheet1.A#REF!].
+            if (out.find("#REF!", refStart) != std::string::npos) out.replace(refStart, std::string::npos, "#REF!");
+            continue;
+        }
         if (inRef && c == '.') {
             // The '.' separates an optional sheet name from the cell. If nothing
             // has been emitted for the sheet in this reference segment it means
@@ -116,6 +135,7 @@ inline std::string OdsFormulaToNative(const std::string& odsFormula) {
             std::string::size_type colon = out.rfind(':');
             if (colon != std::string::npos && colon >= refStart) segStart = colon + 1;
             if (out.size() == segStart) continue;   // current sheet -> drop '.'
+            if (out[segStart] == '$') out.erase(segStart, 1);   // $Sheet1.A1: always that sheet, here too
             out += '.';                             // real Sheet.cell separator
             continue;
         }

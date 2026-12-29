@@ -4,6 +4,8 @@
 // (kept above everything, on every virtual desktop, never taking the
 // keyboard), placed outside the recorded area where there is room, so it
 // stays out of the recording.
+// Version: 0.1.1 - Open takes the capture's scale: the bar is placed in the units a window is
+//                  placed in (points on macOS), beside an area on any display
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -25,8 +27,11 @@ public:
     UltraSnipRecordingBar();
     ~UltraSnipRecordingBar();
 
-    // Opens the bar beside `area` (screen pixels), on `screen`
-    bool Open(const UltraCanvas::Rect2Di& area, const UltraCanvas::Rect2Di& screen);
+    // Opens the bar beside `area` (screen pixels), on `screen` (the capture
+    // the area was chosen from, in the same pixels); `pixelsPerUnit` is that
+    // capture's scale (DesktopScreenImage::scale), which turns both into
+    // the units the bar's window is placed in
+    bool Open(const UltraCanvas::Rect2Di& area, const UltraCanvas::Rect2Di& screen, float pixelsPerUnit = 1.0f);
     void Close();
     bool IsOpen() const { return window_ != nullptr; }
 

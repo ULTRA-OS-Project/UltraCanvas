@@ -292,44 +292,25 @@ namespace UltraCanvas {
 #ifdef ULTRACANVAS_QRCODE_HAS_DECODER
     namespace {
 
-    // Binarize an 8-bit grayscale buffer in place and hand it to zbar.
-    //
-    // Shared by every scan entry point so the file path and the in-memory path
-    // cannot drift into decoding the same image differently — a camera frame
-    // that scans in one and not the other would be a miserable bug to chase.
-    std::vector<QRScanResult> DecodeGrayscale(std::vector<std::uint8_t>& grayData,
-                                              int width, int height,
-                                              std::string* errorMessage) {
+    // Hands an 8-bit grayscale picture to zbar as it is. The buffer is only
+    // read; it is not const because zbar's C API takes no const pointer.
+    std::vector<QRScanResult> ScanGrey(std::vector<std::uint8_t>& grayData,
+                                       int width, int height, bool qrCodesOnly,
+                                       std::string* errorMessage) {
         using namespace zbar;
         std::vector<QRScanResult> results;
         auto setErr = [&](const std::string& s) {
             if (errorMessage) *errorMessage = s;
         };
 
-        const size_t dataSize = grayData.size();
-        if (dataSize == 0 || width <= 0 || height <= 0) {
-            setErr("Empty image");
-            return results;
-        }
-
-        // Adaptive threshold: use average of all pixel values. QR codes are
-        // roughly 50/50 black/white so the average should be ~128. We then
-        // binarize so zbar gets clean black/white pixels.
-        {
-            unsigned long long sum = 0;
-            for (size_t i = 0; i < dataSize; ++i) sum += grayData[i];
-            int threshold = static_cast<int>(sum / dataSize);
-            if (threshold < 64)  threshold = 128;
-            if (threshold > 192) threshold = 128;
-            for (size_t i = 0; i < dataSize; ++i)
-                grayData[i] = (grayData[i] < threshold) ? 0 : 255;
-        }
-
         zbar_image_scanner_t* scanner = zbar_image_scanner_create();
         if (!scanner) {
             setErr("Failed to create zbar scanner");
             return results;
         }
+        // Only QR codes, or everything zbar reads (it looks for barcodes too
+        // unless told not to, and finds them in the noise of a photo).
+        if (qrCodesOnly) zbar_image_scanner_set_config(scanner, ZBAR_NONE, ZBAR_CFG_ENABLE, 0);
         zbar_image_scanner_set_config(scanner, ZBAR_QRCODE, ZBAR_CFG_ENABLE, 1);
 
         zbar_image_t* zimg = zbar_image_create();
@@ -374,6 +355,42 @@ namespace UltraCanvas {
 
         zbar_image_destroy(zimg);
         zbar_image_scanner_destroy(scanner);
+        return results;
+    }
+
+    // Binarize an 8-bit grayscale buffer in place and hand it to zbar.
+    //
+    // Shared by every scan entry point so the file path and the in-memory path
+    // cannot drift into decoding the same image differently — a camera frame
+    // that scans in one and not the other would be a miserable bug to chase.
+    std::vector<QRScanResult> DecodeGrayscale(std::vector<std::uint8_t>& grayData,
+                                              int width, int height,
+                                              std::string* errorMessage) {
+        std::vector<QRScanResult> results;
+        auto setErr = [&](const std::string& s) {
+            if (errorMessage) *errorMessage = s;
+        };
+
+        const size_t dataSize = grayData.size();
+        if (dataSize == 0 || width <= 0 || height <= 0) {
+            setErr("Empty image");
+            return results;
+        }
+
+        // Adaptive threshold: use average of all pixel values. QR codes are
+        // roughly 50/50 black/white so the average should be ~128. We then
+        // binarize so zbar gets clean black/white pixels.
+        {
+            unsigned long long sum = 0;
+            for (size_t i = 0; i < dataSize; ++i) sum += grayData[i];
+            int threshold = static_cast<int>(sum / dataSize);
+            if (threshold < 64)  threshold = 128;
+            if (threshold > 192) threshold = 128;
+            for (size_t i = 0; i < dataSize; ++i)
+                grayData[i] = (grayData[i] < threshold) ? 0 : 255;
+        }
+
+        results = ScanGrey(grayData, width, height, false, errorMessage);
 
         // An image with no code in it is an answer, not a failure: the result
         // is empty and the error stays empty. A caller that wants to say
@@ -383,8 +400,150 @@ namespace UltraCanvas {
         return results;
     }
 
+    // ===== A STILL PICTURE =====
+
+    // The sizes a still picture is scanned at, by its longer edge: a small
+    // one enlarged to at least the first (a code whose modules are one pixel
+    // wide has none zbar can measure), a larger one brought down to the
+    // second (a photo's noise averages out, and it is quick), and once more
+    // at up to the third when that found nothing (a small code in a large
+    // photo).
+    constexpr int kSmallPictureEdge = 800;
+    constexpr int kScanEdge         = 1600;
+    constexpr int kLargeScanEdge    = 3200;
+
+    struct GreyPicture {
+        std::vector<std::uint8_t> pixels;
+        int  width = 0, height = 0;
+        bool seeThrough = false;      // something behind it shows
+    };
+
+    // The picture in grey at this size, over `backdrop` (0 black, 255 white)
+    // where it is transparent. Empty when it cannot be drawn.
+    GreyPicture GreyOf(UCImage& picture, int width, int height, int backdrop) {
+        GreyPicture grey;
+        auto pixmap = picture.CreatePixmap(width, height, ImageFitMode::Fill);
+        if (!pixmap || !pixmap->IsValid()) return grey;
+        pixmap->Flush();
+        const std::uint32_t* pixels = pixmap->GetPixelData();
+        grey.width  = pixmap->GetWidth();
+        grey.height = pixmap->GetHeight();
+        if (!pixels || grey.width <= 0 || grey.height <= 0) return GreyPicture{};
+        const size_t count = static_cast<size_t>(grey.width) * static_cast<size_t>(grey.height);
+        grey.pixels.resize(count);
+        for (size_t i = 0; i < count; ++i) {
+            // Premultiplied, so the backdrop only fills what the picture
+            // leaves open. BT.601 luminance, as the scans above.
+            const std::uint32_t p = pixels[i];
+            const int alpha = static_cast<int>(p >> 24);
+            const int luminance = static_cast<int>((((p >> 16) & 0xFF) * 77 + ((p >> 8) & 0xFF) * 150 +
+                                                    (p & 0xFF) * 29) >> 8);
+            if (alpha < 255) grey.seeThrough = true;
+            grey.pixels[i] = static_cast<std::uint8_t>(std::min(255, luminance + (255 - alpha) * backdrop / 255));
+        }
+        return grey;
+    }
+
+    // Black and white against each pixel's own surroundings instead of one
+    // threshold for the whole picture: a photo lit from one side, a grey
+    // print, a code on a dark page. A pixel is dark when it is under
+    // `percent` of the mean of the square around it, whose half side is the
+    // picture's shorter edge over `divisor`.
+    std::vector<std::uint8_t> LocalThreshold(const GreyPicture& grey, int divisor, int percent) {
+        const int w = grey.width, h = grey.height;
+        const int reach = std::max(8, std::min(w, h) / divisor);
+        const size_t row = static_cast<size_t>(w) + 1;
+        std::vector<std::uint64_t> sums(row * (static_cast<size_t>(h) + 1), 0);
+        for (int y = 0; y < h; ++y) {
+            std::uint64_t line = 0;
+            for (int x = 0; x < w; ++x) {
+                line += grey.pixels[static_cast<size_t>(y) * w + x];
+                sums[(static_cast<size_t>(y) + 1) * row + x + 1] = sums[static_cast<size_t>(y) * row + x + 1] + line;
+            }
+        }
+        std::vector<std::uint8_t> out(grey.pixels.size());
+        for (int y = 0; y < h; ++y) {
+            const size_t top = static_cast<size_t>(std::max(0, y - reach)) * row;
+            const size_t bottom = static_cast<size_t>(std::min(h, y + reach + 1)) * row;
+            const std::uint64_t rows = (bottom - top) / row;
+            for (int x = 0; x < w; ++x) {
+                const int left = std::max(0, x - reach), right = std::min(w, x + reach + 1);
+                const std::uint64_t sum = sums[bottom + right] - sums[top + right] - sums[bottom + left] + sums[top + left];
+                const std::uint64_t count = rows * static_cast<std::uint64_t>(right - left);
+                const std::uint64_t value = grey.pixels[static_cast<size_t>(y) * w + x];
+                out[static_cast<size_t>(y) * w + x] = value * count * 100 < sum * static_cast<std::uint64_t>(percent) ? 0 : 255;
+            }
+        }
+        return out;
+    }
+
+    std::vector<std::uint8_t> Inverted(std::vector<std::uint8_t> pixels) {
+        for (std::uint8_t& value : pixels) value = static_cast<std::uint8_t>(255 - value);
+        return pixels;
+    }
+
+    // One size of the picture, every way of reading it until one finds a
+    // code, the likeliest first.
+    std::vector<QRScanResult> ScanGreyThoroughly(UCImage& picture, int width, int height, std::string* errorMessage) {
+        GreyPicture grey = GreyOf(picture, width, height, 255);
+        if (grey.pixels.empty()) {
+            if (errorMessage) *errorMessage = "The picture could not be drawn";
+            return {};
+        }
+        const auto scan = [&](std::vector<std::uint8_t> pixels, const GreyPicture& of) {
+            return ScanGrey(pixels, of.width, of.height, true, errorMessage);
+        };
+        std::vector<std::uint8_t> blackAndWhite = LocalThreshold(grey, 16, 93);
+        auto results = scan(blackAndWhite, grey);
+        if (results.empty()) results = scan(Inverted(std::move(blackAndWhite)), grey);   // light on dark
+        if (results.empty()) results = scan(grey.pixels, grey);                          // zbar's own threshold
+        if (results.empty()) results = scan(LocalThreshold(grey, 48, 85), grey);         // a shadow's edge across it
+        // White modules on nothing are white on white above.
+        if (results.empty() && grey.seeThrough) {
+            const GreyPicture onBlack = GreyOf(picture, width, height, 0);
+            if (!onBlack.pixels.empty()) results = scan(Inverted(onBlack.pixels), onBlack);
+        }
+        return results;
+    }
+
     } // namespace
 #endif // ULTRACANVAS_QRCODE_HAS_DECODER
+
+    std::vector<QRScanResult> QRCodeUtils::ScanQRCodePicture(UCImage& picture, std::string* errorMessage) {
+#ifndef ULTRACANVAS_QRCODE_HAS_DECODER
+        (void)picture;
+        if (errorMessage) *errorMessage = "QR decoder support not built in (compile with libzbar)";
+        return {};
+#else
+        if (!picture.IsValid() || picture.GetHeight() <= 0) {
+            if (errorMessage) *errorMessage = picture.errorMessage.empty() ? "Empty image" : picture.errorMessage;
+            return {};
+        }
+        const int width = picture.GetWidth(), height = picture.GetHeight();
+        const int longest = std::max(width, height);
+        std::vector<double> scales;
+        if (longest < kSmallPictureEdge) scales.push_back(std::ceil(static_cast<double>(kSmallPictureEdge) / longest));
+        else scales.push_back(std::min(1.0, static_cast<double>(kScanEdge) / longest));
+        if (longest > kScanEdge) scales.push_back(std::min(1.0, static_cast<double>(kLargeScanEdge) / longest));
+
+        std::vector<QRScanResult> results;
+        for (double scale : scales) {
+            const int scanWidth  = std::max(1, static_cast<int>(std::lround(width * scale)));
+            const int scanHeight = std::max(1, static_cast<int>(std::lround(height * scale)));
+            results = ScanGreyThoroughly(picture, scanWidth, scanHeight, errorMessage);
+            if (results.empty()) continue;
+            // The corners in the picture's own pixels, whatever size it was read at.
+            for (QRScanResult& result : results) {
+                for (Point2Df& corner : result.polygon) {
+                    corner.x = static_cast<float>(corner.x * static_cast<double>(width) / scanWidth);
+                    corner.y = static_cast<float>(corner.y * static_cast<double>(height) / scanHeight);
+                }
+            }
+            break;
+        }
+        return results;
+#endif
+    }
 
     std::vector<QRScanResult> QRCodeUtils::ScanQRCodeFile(const std::string& imagePath,
                                                           std::string* errorMessage) {
@@ -406,7 +565,8 @@ namespace UltraCanvas {
         // Load image with libvips
         vips::VImage img;
         try {
-            img = vips::VImage::new_from_file(imagePath.c_str());
+            // Upright by its EXIF orientation, as the file loader reads pictures.
+            img = UltraCanvasFileLoader::OrientDecodedImage(vips::VImage::new_from_file(imagePath.c_str()));
         } catch (const vips::VError& e) {
             setErr(std::string("Failed to open image: ") + e.what());
             return results;

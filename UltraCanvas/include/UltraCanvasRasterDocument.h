@@ -23,6 +23,8 @@
 // and rotating. Rendering the text is not the document's job: a host renders
 // a text layer with RenderTextLayer (UltraCanvasRasterText.h) and puts it in
 // with AddLayer or ReplaceLayer.
+// Version: 1.9.0 - FlipSelection: the selected pixels mirrored in place, the selection with them
+// Version: 1.8.0 - ExportToFile: a copy in another file, the document staying with its own
 // Version: 1.7.0 - the default layer names (Background, Layer N, Flattened) and the load / save
 //                  errors in the person's language (Tr)
 // Version: 1.6.0 - the undo entries are named in the person's language (Tr); an empty label
@@ -36,7 +38,7 @@
 // Version: 1.2.0 - text layers: RasterizeLayer, public ReplaceLayer,
 //                  SetInPlaceEditLayer; .ucraster keeps the text
 // Version: 1.1.0 - AddListener / RemoveListener: several observers of one document
-// Last Modified: 2026-10-16
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -240,6 +242,12 @@ public:
     void DeleteSelection();
     // Fill the selection on the active layer with a colour.
     void FillSelection(const RasterPixel& colour);
+    // Mirror the selected pixels of the active layer inside the selection's
+    // bounds - left to right, or top to bottom - over what is there, and the
+    // selection with them: one undo step. FlipHorizontal / FlipVertical turn
+    // the whole image over. False, and nothing changed, without a selection
+    // or on a locked layer.
+    bool FlipSelection(bool horizontal);
 
     // ===== UNDO / REDO =====
     bool CanUndo() const { return !undoStack.empty(); }
@@ -277,8 +285,14 @@ public:
     // (UltraCanvasFileLoader::GetImageExportOptions - the Save dialog's
     // Settings button) once they have set any; until then the writer's own
     // defaults.
+    // The file becomes the document's own (GetFilePath) and the changes are
+    // saved (IsModified is false).
     bool SaveToFile(const std::string& path, std::string& error,
                     const UCImageSave::ImageExportOptions* options = nullptr);
+    // The same file as a copy: the document keeps the file it has and its
+    // unsaved changes, so the next save writes there and not over the copy.
+    bool ExportToFile(const std::string& path, std::string& error,
+                      const UCImageSave::ImageExportOptions* options = nullptr) const;
     // Layered project file (*.ucraster): a ZIP holding document.json and one
     // PNG per layer. Keeps layers, names, opacity, blend modes - and a text
     // layer's text (its box and default font in document.json, the rich
@@ -399,6 +413,12 @@ private:
     std::vector<Rect2Di> compositeDirty;
     bool compositeAllDirty = true;
     std::weak_ptr<UCRasterLayer> inPlaceEditLayer;
+
+    // What SaveProject and SaveUCD write, the document unchanged.
+    bool WriteProject(const std::string& path, std::string& error) const;
+    bool WriteUCD(const std::string& path, std::string& error) const;
+    // `path` is the document's file from now on, holding all its changes.
+    bool TakeFile(const std::string& path);
 
     std::string filePath;
     // The *.ucd password (SetUCDPassword); shared, so a copied document keeps it.

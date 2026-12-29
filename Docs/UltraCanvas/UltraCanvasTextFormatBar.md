@@ -155,5 +155,8 @@ other control stays in reach; the list it opens stays as wide as a name needs.
 
 The bar takes its ground, ink and controls from a theme
 (`ApplyTheme(UltraCanvasTheme)`; the current theme when it is built): in a dark
-program it is dark, and its icons (`media/icons/textformat/`) take the ink. A
-host may still set its own ground with `SetBackgroundColor`.
+program it is dark, and its icons (`media/icons/textformat/`) take the ink -
+the buttons' as a mask in their text colour, the two spacing icons as a mask
+in the muted ink under a dark theme (a tint, which they have under a light
+one, cannot lighten dark line art). A host may still set its own ground with
+`SetBackgroundColor`.

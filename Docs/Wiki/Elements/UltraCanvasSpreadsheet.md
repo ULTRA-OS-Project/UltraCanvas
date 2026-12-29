@@ -21,9 +21,9 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasSpreadsheetExamples](../../UltraCanvas/UltraCanvasSpreadsheetExamples.md)
 - [UltraCanvasSpreadsheetXls](../../UltraCanvas/UltraCanvasSpreadsheetXls.md)
 - [UltraCanvasOfficeEncryption](../../UltraCanvas/UltraCanvasOfficeEncryption.md)
+- [UltraCanvasSpellChecker](../../UltraCanvas/UltraCanvasSpellChecker.md)
 - [UltraCanvasAccessibility](../../UltraCanvas/UltraCanvasAccessibility.md)
 - [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
-- [UltraCanvasOdfEncryption](../../UltraCanvas/UltraCanvasOdfEncryption.md)
 
 ## Creating it
 
@@ -71,10 +71,14 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onChartSelectionChange` | `std::function<void(int)> onChartSelectionChange` | The selected chart changed: its index on the active sheet, -1 for none. |
 | `onChartsChange` | `std::function<void()> onChartsChange` | A chart was inserted, changed, moved, resized or removed (an undo or redo of one too). |
 | `onChartDoubleClick` | `std::function<void(int)> onChartDoubleClick` | A chart was double-clicked: (index). Unset, the chart's properties dialog opens (ShowChartPropertiesDialog). |
+| `onPictureSelectionChange` | `std::function<void(int)> onPictureSelectionChange` | The selected picture changed: its index on the active sheet, -1 for none. |
+| `onPicturesChange` | `std::function<void()> onPicturesChange` | A picture was inserted, changed, moved, resized or removed (an undo or redo of one too). |
 | `onPivotTablesChange` | `std::function<void()> onPivotTablesChange` | A pivot table was inserted, changed, refreshed or removed. |
 | `onPivotDrillDown` | `std::function<void(int, int)> onPivotDrillDown` | A value or total of a pivot was double-clicked: (row, col). Unset, a new sheet shows the source rows behind it (DrillDownPivotCell); any other cell of a pivot opens its field list (ShowPivotTableDialog). |
 | `onValidationFailed` | `std::function<void(const ValidationFailure&, std::function<void(ValidationAnswer)> answer)> onValidationFailed` | Asked instead of the grid's own dialog when it is set; call `answer` once, now or later. Accept on a Stop rule counts as Cancel. |
 | `onOpenHyperlink` | `std::function<void(const CellHyperlink& link)> onOpenHyperlink` | _Open hyperlink_ |
+| `onSpellCheckChange` | `std::function<void(bool)> onSpellCheckChange` | Turned on or off from the grid's own menu, or automatic detection or correcting as you type switched there: for an application that remembers them. |
+| `onSpellLanguageSuggested` | `std::function<void(const std::string&)> onSpellLanguageSuggested` | The checker found the text to be in another language (automatic detection, off until the menu or SetLanguageDetectionOptions turns it on). Unset, the grid changes the dictionary to it. |
 
 **Inherited callbacks:**
 
@@ -101,6 +105,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ClearCell` | `void ClearCell(int row, int col)` |  |
 | `ClearSelection` | `void ClearSelection()` |  |
 | `ClearRange` | `void ClearRange(const CellRange& range)` |  |
+| `ClearSelectionContents` | `void ClearSelectionContents()` | What the Delete key does: every selected cell loses its value, formula and link and keeps its format. One undo step. |
 | `SetActiveCell` | `void SetActiveCell(int row, int col)` |  |
 | `SetActiveCell` | `void SetActiveCell(const CellAddress& addr)` |  |
 | `AddToSelection` | `void AddToSelection(const CellRange& range)` |  |
@@ -133,19 +138,30 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetSelectionAlignment` | `void SetSelectionAlignment(HorizontalAlignment h, VerticalAlignment v)` |  |
 | `SetSelectionNumberFormat` | `void SetSelectionNumberFormat(const NumberFormat& format)` |  |
 | `SetSelectionWrapText` | `void SetSelectionWrapText(bool wrap)` |  |
+| `SetSelectionNegativeRed` | `void SetSelectionNegativeRed(bool red)` | Negative numbers of the selection in red, whatever its number format; and whether the active cell's are. |
+| `ShowNumberFormatDialog` | `void ShowNumberFormatDialog()` | The selection's number format as a code ("0.0 \"kg\"", "#,##0;\[Red\]-#,##0", see UltraCanvasSpreadsheetNumberFormat.h): the dialog, over the window, with a preview of the active cell's value. |
 | `ShowFormatMenuAt` | `void ShowFormatMenuAt(int windowX, int windowY)` | The cell-formatting menu (alignment, number format presets, font style, column width) that the grid opens on a right-click. Defined in UltraCanvasSpreadsheetFormatMenu.h/.cpp. |
 | `SetFormatMenuEnabled` | `void SetFormatMenuEnabled(bool enabled)` |  |
 | `ShowSheetTabMenuAt` | `void ShowSheetTabMenuAt(int sheetIndex, int windowX, int windowY)` | Right-click on a sheet tab opens a menu to insert a sheet before or after it, duplicate, rename, move it left, right, to the start or the end, and delete it (not the last one); a right-click beside the tabs offers inserting one. Double-clicking a tab renames it. Defined in UltraCanvasSpreadsheetFormatMenu.h/.cpp. On … |
 | `SetSheetTabMenuEnabled` | `void SetSheetTabMenuEnabled(bool enabled)` |  |
+| `ShowHeaderMenuAt` | `void ShowHeaderMenuAt(bool columns, int windowX, int windowY)` | The menu of the column headers (`columns`) or the row headers, for the columns or rows selected: format, width or height, insert, delete, clear, hide and show, cut, copy and paste. A right-click on a header opens it unless onCellContextMenu is set. |
+| `InsertSelectedRows` | `void InsertSelectedRows(bool after = false)` | As many rows (columns) as are selected, before them or `after` them; and the selected ones away. A selection of whole columns inserts and deletes no rows, and the other way round. Each is one undo step. |
+| `InsertSelectedColumns` | `void InsertSelectedColumns(bool after = false)` |  |
+| `SetSelectedColumnsHidden` | `void SetSelectedColumnsHidden(bool hidden)` | Hides the selected columns (rows), or shows the hidden ones among and directly beside them. |
+| `SetSelectedRowsHidden` | `void SetSelectedRowsHidden(bool hidden)` |  |
+| `SetSpellCheckEnabled` | `bool SetSpellCheckEnabled(bool enabled)` | Misspelled words of the text cells in view - not of formulas or numbers - are underlined, and those of the text being typed, by the shared checker (UltraCanvasSpellChecker.h) in the language chosen there; a right-click on one offers corrections, adding it to the dictionary and ignoring it. Off by default. False when … |
+| `SetAutoCorrectEnabled` | `void SetAutoCorrectEnabled(bool enabled)` | Whether a misspelled word entered here is corrected, once UltraCanvasSpellChecker::SetAutoCorrectOptions has switched that on (on by default): when the character after it is typed, the last one when the entry ends. A formula, and a cell with a validation rule, are left as entered. Each correction is an undo step, and … |
 | `ShowFunctionMenuAt` | `void ShowFunctionMenuAt(int windowX, int windowY)` | The "fx" button at the right end of the formula bar opens a menu of every function the formula engine knows, by category and A to Z; the name and description of each is shown. Picking one inserts it (see InsertFunction). Defined in UltraCanvasSpreadsheetFormatMenu.h/.cpp. |
 | `SetFunctionMenuEnabled` | `void SetFunctionMenuEnabled(bool enabled)` |  |
 | `InsertFunction` | `void InsertFunction(const std::string& name)` |  |
+| `SetFormulaHelpEnabled` | `void SetFormulaHelpEnabled(bool enabled)` |  |
 | `SetColumnWidth` | `void SetColumnWidth(int col, int width)` |  |
 | `SetColumnHidden` | `void SetColumnHidden(int col, bool hidden)` |  |
 | `InsertColumns` | `void InsertColumns(int count = 1)` |  |
 | `InsertColumnsAt` | `void InsertColumnsAt(int col, int count = 1)` |  |
 | `SetRowHeight` | `void SetRowHeight(int row, int height)` |  |
 | `SetRowHidden` | `void SetRowHidden(int row, bool hidden)` |  |
+| `SetRowsHidden` | `void SetRowsHidden(int first, int last, bool hidden)` |  |
 | `InsertRows` | `void InsertRows(int count = 1)` |  |
 | `InsertRowsAt` | `void InsertRowsAt(int row, int count = 1)` |  |
 | `ClearClipboard` | `void ClearClipboard()` |  |
@@ -157,6 +173,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `InsertChartOfTypeFromSelection` | `int InsertChartOfTypeFromSelection(size_t type, std::string* problem = nullptr)` | A chart of type `type` (SpreadsheetChartTypes) over the selection: -1, and why in `problem` (in the reader's language), when the selection does not fit the type - "A bubble chart needs three columns of numbers ...". |
 | `ShowInsertChartDialog` | `void ShowInsertChartDialog()` | The chart gallery (ShowSpreadsheetChartGallery) over the selection; the type picked is inserted, or a message says why it cannot be. |
 | `ShowChartTypeDialog` | `void ShowChartTypeDialog(int index)` | The chart gallery for chart `index`, its own type chosen; the type picked becomes its type (one undo step). |
+| `InsertPicture` | `int InsertPicture(const SpreadsheetPicture& picture)` | On the active sheet, above the cells and under the charts. `picture` placed as its anchor says (PlaceSpreadsheetPicture), named "Picture N" when it has no name, selected; its index. One undo step; -1 without bytes. |
+| `InsertPictureFromData` | `int InsertPictureFromData(std::vector<uint8_t> bytes, const std::string& mimeType = std::string(), const std::string& description = std::string())` | A picture of `bytes` (MakeSpreadsheetPicture) at the active cell, at its own size but no larger than 640 x 480: its index, -1 when the bytes are no picture. `description` is its alt text. |
+| `SetPicture` | `bool SetPicture(int index, const SpreadsheetPicture& picture)` | Picture `index` becomes `picture` (its anchor, name, description ...). One undo step; false for no such picture. |
+| `RemovePicture` | `bool RemovePicture(int index)` | one undo step |
 | `InsertPivotTable` | `int InsertPivotTable(const SpreadsheetPivotTable& pivot, int sheetIndex, std::string* problem = nullptr)` | `pivot` written onto sheet `sheetIndex` - or, with -1, onto a new sheet after the active one, at A1 - computed from its source; its index on that sheet, or -1 and why in `problem`. Its cells are the pivot's: typing, pasting or clearing them is refused. |
 | `SetPivotTable` | `bool SetPivotTable(int sheetIndex, int index, const SpreadsheetPivotTable& pivot, std::string* problem = nullptr)` | Pivot `index` of sheet `sheetIndex` becomes `pivot`, its cells written again (cleared where it stood before). |
 | `RemovePivotTable` | `bool RemovePivotTable(int sheetIndex, int index)` | Removes the pivot and clears its cells. |
@@ -167,7 +187,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ClearUndoHistory` | `void ClearUndoHistory()` |  |
 | `SetHeaderSortEnabled` | `void SetHeaderSortEnabled(bool enabled)` |  |
 | `SetSortFormulaWarningEnabled` | `void SetSortFormulaWarningEnabled(bool enabled)` |  |
-| `SetAutoFilter` | `void SetAutoFilter()` |  |
+| `SetAutoFilter` | `void SetAutoFilter()` | Over the selected block (its first row the headers), or all the sheet holds when a single row or cell is selected. |
 | `RemoveAutoFilter` | `void RemoveAutoFilter()` |  |
 | `ClearAllFilters` | `void ClearAllFilters()` |  |
 | `AddNamedRange` | `void AddNamedRange(const std::string& name, const CellRange& range, const std::string& sheetScope = "")` | A workbook name is visible from every sheet (sheetScope "") or only from the sheet it is scoped to; the same name may stand once for the workbook and once per sheet ("Total" on each month's sheet). Names are matched without regard to case. The range says which sheet it covers (range.start.sheetName); a scoped name … |
@@ -222,6 +242,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetEditBuffer` | `std::string GetEditBuffer() const` |  |
 | `GetValidationListItems` | `std::vector<std::string> GetValidationListItems(int row, int col) const` | The items the arrow offers for a cell; empty when it has no List rule with a dropdown. |
 | `GetFormattingRange` | `CellRange GetFormattingRange() const` | The range the SetSelection* / AdjustSelection* calls actually write to. Identical to GetSelection() for an ordinary range; a whole-column or whole-row selection (from a header click, or SelectAll) is clipped to the cells that exist, because walking its full 1,048,576 rows would allocate a cell for every empty one. |
+| `GetActiveCellNegativeRed` | `bool GetActiveCellNegativeRed() const` |  |
 | `GetActiveCellFont` | `CellFont GetActiveCellFont() const` |  |
 | `GetActiveCellBackgroundColor` | `Color GetActiveCellBackgroundColor() const` |  |
 | `GetActiveCellHAlign` | `HorizontalAlignment GetActiveCellHAlign() const` |  |
@@ -230,7 +251,11 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetActiveCellWrapText` | `bool GetActiveCellWrapText() const` |  |
 | `IsFormatMenuEnabled` | `bool IsFormatMenuEnabled() const` |  |
 | `IsSheetTabMenuEnabled` | `bool IsSheetTabMenuEnabled() const` |  |
+| `IsSpellCheckEnabled` | `bool IsSpellCheckEnabled() const` |  |
+| `GetCellSpellErrors` | `std::vector<SpellError> GetCellSpellErrors(int row, int col) const` | The misspelled words of a cell, as far as they have been checked. |
+| `IsAutoCorrectEnabled` | `bool IsAutoCorrectEnabled() const` |  |
 | `IsFunctionMenuEnabled` | `bool IsFunctionMenuEnabled() const` |  |
+| `IsFormulaHelpEnabled` | `bool IsFormulaHelpEnabled() const` | Help while a formula is typed: the functions that start with what was typed (Tab picks), the arguments still missing greyed behind the text, the argument at the caret explained. On by default. A bracket left open is closed when the entry ends, with or without it. |
 | `IsCellMerged` | `bool IsCellMerged(int row, int col) const` |  |
 | `HasFrozenPanes` | `bool HasFrozenPanes() const` |  |
 | `GetFrozenRowCount` | `int GetFrozenRowCount() const` |  |
@@ -239,11 +264,16 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsColumnHidden` | `bool IsColumnHidden(int col) const` |  |
 | `GetRowHeight` | `int GetRowHeight(int row) const` |  |
 | `IsRowHidden` | `bool IsRowHidden(int row) const` |  |
+| `GetCellTextOverflow` | `static CellTextOverflow GetCellTextOverflow(IRenderContext* ctx, const SpreadsheetSheet& sheet, int row, int col, int width)` |  |
 | `HasClipboardData` | `bool HasClipboardData() const` |  |
 | `GetChartCount` | `int GetChartCount() const` |  |
 | `GetChart` | `const SpreadsheetChart* GetChart(int index) const` |  |
 | `GetSelectedChart` | `int GetSelectedChart() const` | 1: none |
 | `GetChartBounds` | `Rect2Di GetChartBounds(int index) const` | Chart `index`'s box in the element's coordinates (it may lie outside the cells shown). |
+| `GetPictureCount` | `int GetPictureCount() const` |  |
+| `GetPicture` | `const SpreadsheetPicture* GetPicture(int index) const` |  |
+| `GetSelectedPicture` | `int GetSelectedPicture() const` | 1: none |
+| `GetPictureBounds` | `Rect2Di GetPictureBounds(int index) const` | Picture `index`'s box in the element's coordinates (it may lie outside the cells shown). |
 | `GetActivePivotTable` | `int GetActivePivotTable() const` | The pivot whose cells hold the active cell of the active sheet: its index there, -1 for none. |
 | `CanUndo` | `bool CanUndo() const` |  |
 | `CanRedo` | `bool CanRedo() const` |  |
@@ -255,7 +285,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsHeaderSortEnabled` | `bool IsHeaderSortEnabled() const` | Header sort buttons: while a block of two or more rows is selected, the header of every column in it shows a small up/down button. Clicking it sorts the block by that column (see SortSelectionByColumn); clicking the same button again reverses the order. On by default. |
 | `GetHeaderSortColumn` | `int GetHeaderSortColumn() const` | The column the current selection was last sorted by through its header button, or -1 when the selection has not been sorted that way. |
 | `GetHeaderSortAscending` | `bool GetHeaderSortAscending() const` |  |
-| `IsSortFormulaWarningEnabled` | `bool IsSortFormulaWarningEnabled() const` | A header sort of a block that holds formulas first asks, in an OK/Cancel warning, whether to go ahead: the formulas move with their rows but keep their references. On by default. |
+| `IsSortFormulaWarningEnabled` | `bool IsSortFormulaWarningEnabled() const` | A header sort of a block with formulas that read other rows (=E2+D3) first asks, in an OK/Cancel warning, whether to go ahead: formulas move with their rows, so those read other data after it. On by default. |
 | `HasNamedRange` | `bool HasNamedRange(const std::string& name) const` |  |
 | `HasNamedRange` | `bool HasNamedRange(const std::string& name, const std::string& sheetScope) const` |  |
 | `GetNamedRange` | `CellRange GetNamedRange(const std::string& name, const std::string& sheetScope = "") const` | The range of the name under exactly that scope, its sheet filled in as above; an invalid range when there is none. |
@@ -313,8 +343,22 @@ Everything that configures the element: appearance, behaviour and content.
 | `ChooseValidationListItem` | `bool ChooseValidationListItem(int row, int col, const std::string& item)` | Enters `item` into the cell as typed, as picking it from the list does. False (nothing changes) when it is not one of the cell's items. |
 | `OpenHyperlink` | `bool OpenHyperlink(int row, int col)` | Opens the cell's link: an address through the system (OpenURL), or `onOpenHyperlink` when set; a place in the workbook by selecting it. False when the cell has no link. |
 | `AdjustSelectionDecimalPlaces` | `void AdjustSelectionDecimalPlaces(int delta)` | Add `delta` to the decimal places of every selected cell's number format (the "increase/decrease decimals" commands). A General cell becomes a plain Number format first, as in Excel and LibreOffice. |
+| `ConvertSelectionTextToNumbers` | `int ConvertSelectionTextToNumbers()` | Numbers kept as text in the selection - "1,234.50 €" from an older version or another program - become numbers. Returns how many did. |
 | `PromptRenameSheet` | `void PromptRenameSheet(int index)` | Asks for the sheet's new name in a dialog (filled with the current one) and renames it; a name ValidateSheetName rejects is explained and asked for again. |
+| `PromptColumnWidth` | `void PromptColumnWidth()` | Asks for the selected columns' width, or the rows' height, in pixels. |
+| `PromptRowHeight` | `void PromptRowHeight()` |  |
+| `DeleteSelectedRows` | `void DeleteSelectedRows()` |  |
+| `DeleteSelectedColumns` | `void DeleteSelectedColumns()` |  |
+| `RunSpellCheck` | `void RunSpellCheck()` | checks everything in view again |
+| `RequestSpellCheck` | `void RequestSpellCheck(bool enabled)` | SetSpellCheckEnabled as a menu or a toolbar button runs it: a message says why when it cannot be turned on. |
+| `ApplySpellSuggestion` | `bool ApplySpellSuggestion(int row, int col, const SpellError& error, const std::string& replacement)` | Puts `replacement` where `error` is in the cell's text: one undo step. |
+| `BuildSpellingMenuItems` | `std::vector<MenuItemData> BuildSpellingMenuItems()` | Check spelling, the dictionaries, automatic detection and a recheck: the Spelling entry of the cell menu, for an application's own menu too. |
+| `BuildSpellSuggestionItems` | `std::vector<MenuItemData> BuildSpellSuggestionItems(int row, int col, const Point2Di& at)` | The corrections for the misspelled word at a point of the grid (element-local) in cell (row, col), or for the cell's first one. |
+| `OpenSpellSuggestions` | `bool OpenSpellSuggestions()` | Opens the menu with the corrections of a misspelled word, the first one highlighted, so the arrow keys and Enter choose it: what the key set with UltraCanvasSpellChecker::SetSuggestionShortcut (F7) does. While a text is typed, the word is the one the caret is in or behind; otherwise the active cell's, else that of the … |
+| `OpenContextMenuAtActiveCell` | `bool OpenContextMenuAtActiveCell()` | The menu of the active cell - the editor's while a text is typed - with its first entry highlighted, as the context-menu key and Shift+F10 open it. |
 | `RequestRemoveSheet` | `void RequestRemoveSheet(int index)` | Deletes the sheet - after an OK/Cancel question when it holds any cells. Never the last sheet. |
+| `OpenFunctionMenu` | `void OpenFunctionMenu()` | The function menu below the "fx" button (or the active cell, without a formula bar): for a toolbar button of the application. |
+| `ProposeFunctionRange` | `CellRange ProposeFunctionRange(const std::string& functionName, int row, int col) const` | The values beside (row, col) a new `functionName` would take - what InsertFunction("SUM") puts between the brackets: the run of numbers above the cell, or the one at its left when that is nearer. One blank cell is bridged; a heading or an earlier total ends the run. start is invalid when there is none, or the function … |
 | `MergeSelection` | `bool MergeSelection()` |  |
 | `UnmergeSelection` | `void UnmergeSelection()` |  |
 | `MergeCells` | `void MergeCells(const CellRange& range)` |  |
@@ -343,8 +387,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `PasteHtml` | `bool PasteHtml(const std::string& html)` | Another program's cells, pasted at the active cell; false when there is nothing to paste (no table, no text). |
 | `PasteText` | `bool PasteText(const std::string& text)` |  |
 | `PaintCell` | `static void PaintCell(IRenderContext* ctx, const SpreadsheetSheet& sheet, int row, int col, const Rect2Di& bounds)` | One cell of `sheet` in `bounds` - its fill, its value as its format shows it, its borders - as the grid draws it; printing draws its pages with it (UltraCanvasSpreadsheetPrint.h). |
+| `PaintCell` | `static void PaintCell(IRenderContext* ctx, const SpreadsheetSheet& sheet, int row, int col, const Rect2Di& bounds, const CellPaintOptions& options)` |  |
 | `SelectChart` | `void SelectChart(int index)` | 1 selects none |
 | `RefreshCharts` | `bool RefreshCharts()` | Reads every sheet's charts from their cells again; true when any changed. The grid does it before drawing and saving, after its cells changed. |
+| `SelectPicture` | `void SelectPicture(int index)` | 1 selects none; selecting a picture lets go of a selected chart, and selecting a chart of a selected picture. |
 | `RefreshPivotTable` | `bool RefreshPivotTable(int sheetIndex, int index, std::string* problem = nullptr)` | Computes the pivot from its source again ("Refresh"). |
 | `RefreshPivotTables` | `int RefreshPivotTables()` | Every pivot of the workbook; how many were written. A pivot read from a file that the model cannot represent keeps its cells. |
 | `RefreshChangedPivotTables` | `bool RefreshChangedPivotTables()` | Refreshes the pivots whose source cells changed since they were last written; true when any was. The grid does it before drawing, the writers before saving. |
@@ -406,9 +452,11 @@ Everything that configures the element: appearance, behaviour and content.
 | `rewrittenFormulas` | `std::vector<FormulaText> rewrittenFormulas` |  |
 | `workbookNames` | `std::map<std::string, NamedRange> workbookNames` | SheetDelete (and SheetInsert undone): workbookNames holds the names removing the sheet took away or turned to #REF!, as they were. RowInsert / RowDelete / ColumnInsert / ColumnDelete: the sheet as it was on the other side of the step (removedSheet, same id), the other sheets' formulas it rewrote (rewrittenFormulas) … |
 | `chartData` | `std::vector<SpreadsheetChart> chartData` | ChartChange: the sheet's charts on the other side of the step; undo and redo each swap them with what is there now. |
+| `pictureData` | `std::vector<SpreadsheetPicture> pictureData` | PictureChange: the sheet's pictures on the other side of the step; undo and redo each swap them with what is there now. |
 | `conditionalFormatData` | `std::vector<ConditionalFormat> conditionalFormatData` |  |
 | `validationData` | `std::vector<std::pair<CellRange, DataValidation>> validationData` |  |
 | `cellRuleData` | `std::vector<CellRule> cellRuleData` |  |
+| `correctedWord` | `std::string correctedWord` | CellValueChange by the spell checker: the word it corrected, which undo tells it to leave alone. |
 
 ### enum `SpreadsheetEditMode`
 
@@ -420,6 +468,18 @@ Everything that configures the element: appearance, behaviour and content.
 | `Selecting` |  |
 | `Resizing` |  |
 | `AutoFilling` |  |
+
+### struct `OverflowingText`
+
+The texts of the visible rows that reach over other cells, as RenderCells laid them out: RenderSelection paints the active cell again, and with it what a neighbour's text shows there.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `row` | `int row = 0` |  |
+| `col` | `int col = 0` |  |
+| `firstCol` | `int firstCol = 0` |  |
+| `lastCol` | `int lastCol = 0` |  |
+| `bounds` | `Rect2Di bounds` |  |
 
 ### enum `ValidationAnswer`
 
@@ -440,6 +500,32 @@ A rule is set on the sheet (GetActiveSheet()->SetValidation(range, rule)) or on 
 | `enteredText` | `std::string enteredText` | what was typed |
 | `rule` | `DataValidation rule` |  |
 | `message` | `std::string message` | the rule's errorMessage, or a default one |
+
+### struct `CellPaintOptions`
+
+What PaintCell draws of a cell, and how. The grid and the print pages draw the fills of a row first and its values over them, so that a text can run over the empty cells beside its own.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `background` | `bool background = true` | the fill and a data bar |
+| `content` | `bool content = true` | the value, the borders, the comment corner |
+| `overflowLeft` | `int overflowLeft = 0` | pixels the text may reach beyond the cell |
+| `overflowRight` | `int overflowRight = 0` |  |
+| `faded` | `bool faded = false` | cut, not pasted yet: the value in a pale tone |
+| `text` | `std::optional<std::string> text` | in place of the value: what is being typed |
+| `misspelled` | `std::vector<std::pair<size_t, size_t>> misspelled` | byte offset and length of words to underline |
+| `misspelledAt` | `std::vector<Rect2Df>* misspelledAt = nullptr` | takes where each of them was drawn |
+
+### struct `CellTextOverflow`
+
+How far a text too long for its cell reaches over the empty cells beside it: to the right, to the left when it is aligned right, both ways when centred. Nothing for a number, a wrapped or merged cell, a text of several lines, or a neighbour that holds something. `width` is the cell's.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `left` | `int left = 0, right = 0` | pixels beyond the cell |
+| `firstCol` | `int firstCol = 0, lastCol = 0` | the columns the text covers |
+
+Methods: `Any`
 
 ### struct `SheetTabLayout`
 

@@ -1,5 +1,10 @@
 // Apps/UltraDesktop/ui/UltraDesktopDevicePanel.cpp
 // The device panel. See the header.
+// Version: 0.4.0 - a row with a button keeps its detail on a line of its own,
+//   under the name and the button (beside the button it was cut off where
+//   the button began); the status line grows with its text; an entry's
+//   action that failed says so in a warning dialog, also after the panel
+//   has closed
 // Version: 0.3.1 - the buttons grow to their text (the width guessed from bytes was too wide)
 // Version: 0.3.0 - SetLiveRefresh
 // Version: 0.2.0 - an entry's own button, headings, the message line
@@ -7,6 +12,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopDevicePanel.h"
+#include "UltraDesktopPanelRow.h"
 #include "UltraDesktopPanelTheme.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -109,15 +115,11 @@ void UltraDesktopDevicePanel::Build(UltraCanvasWindow& window) {
     window.AddChild(summary_);
 
     list_ = CreateScrollableContainer("dev.list", 0, 0, kInnerWidth, 200, true, false);
-    list_->layout.SetFlexColumn().SetFlexGap(4).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    list_->layout.SetFlexColumn().SetFlexGap(kPanelRowGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     list_->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
     window.AddChild(list_);
 
-    message_ = CreateLabel("dev.message", 0, 0, kInnerWidth, 34, "");
-    message_->SetFontSize(9.0f);
-    message_->SetTextColor(PanelColors().muted);
-    message_->SetWrap(TextWrap::WrapWord);
-    message_->layoutItem.SetFlexShrink(0.0f);
+    message_ = MakePanelMessage("dev.message", kInnerWidth);
     window.AddChild(message_);
 
     if (!actions_.empty()) {
@@ -173,14 +175,16 @@ void UltraDesktopDevicePanel::Read() {
 
 void UltraDesktopDevicePanel::SetMessage(const std::string& text, bool error) {
     if (!message_) return;
-    message_->SetText(text);
-    message_->SetTextColor(error ? PanelColors().error : PanelColors().muted);
+    SetPanelMessage(*message_, text, error);
 }
 
 void UltraDesktopDevicePanel::RunEntryAction(const DevicePanelEntry& entry) {
     if (busy_ || !entry.action) return;
     busy_ = true;
     SetMessage(entry.busyText, false);
+    // No second action while this one runs: the rows' buttons go grey.
+    shown_.clear();
+    Apply(content_);
     std::function<std::string()> action = entry.action;
     std::function<DevicePanelContent()> read = read_;
     const std::string doneText = entry.doneText;
@@ -191,9 +195,17 @@ void UltraDesktopDevicePanel::RunEntryAction(const DevicePanelEntry& entry) {
         },
         [this, doneText](std::pair<std::string, DevicePanelContent> result) {
             busy_ = false;
-            if (!IsOpen()) return;
-            Apply(result.second);
-            SetMessage(result.first.empty() ? doneText : result.first, !result.first.empty());
+            const std::string& error = result.first;
+            if (IsOpen()) {
+                // The buttons were built disabled for the run: rebuild them.
+                shown_.clear();
+                Apply(result.second);
+                SetMessage(error.empty() ? doneText : error, !error.empty());
+            }
+            // What failed, in a warning dialog - also when the panel has
+            // closed meanwhile: a drive that could not be unmounted must
+            // not be pulled out, and the status line is gone with the panel.
+            if (!error.empty()) Warn(error);
         });
 }
 
@@ -201,9 +213,10 @@ void UltraDesktopDevicePanel::Apply(const DevicePanelContent& content) {
     if (!summary_ || !list_) return;
     // The rows are buttons the person may be about to click: rebuilt only
     // when something shown changed.
-    const std::string signature = Signature(content);
+    const std::string signature = Signature(content) + (busy_ ? "busy" : "");
     if (signature == shown_) return;
     shown_ = signature;
+    content_ = content;
     summary_->SetText(content.summary);
     list_->ClearChildren();
     int index = 0;
@@ -219,29 +232,41 @@ void UltraDesktopDevicePanel::Apply(const DevicePanelContent& content) {
             continue;
         }
         const bool twoLines = !entry.detail.empty();
-        const int height = twoLines ? 42 : 28;
-        auto row = CreateContainer(id, 0, 0, 0, height);
-        row->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
-        row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
-        row->layoutItem.SetFlexShrink(0.0f);
-        row->SetBackgroundColor(entry.highlighted ? PanelColors().rowHighlighted : PanelColors().row);
-        row->SetBorders(0, Colors::Transparent, 6);
-        row->SetPadding(4, 8);
-        auto texts = std::make_shared<UltraCanvasContainer>(id + ".texts");
-        texts->layout.SetFlexColumn().SetFlexGap(1).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-        texts->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
-        auto name = CreateLabel(id + ".title", 0, 0, kInnerWidth - 36, 18, entry.title);
-        name->SetTextColor(PanelColors().text);
-        name->SetFontSize(10.0f);
-        texts->AddChild(name);
-        if (twoLines) {
-            auto detail = CreateLabel(id + ".detail", 0, 0, kInnerWidth - 36, 16, entry.detail);
-            detail->SetTextColor(PanelColors().muted);
-            detail->SetFontSize(8.5f);
-            texts->AddChild(detail);
+        const bool hasButton = entry.action && !entry.actionLabel.empty();
+        std::shared_ptr<UltraCanvasContainer> row;
+        // Where the button goes: the row itself, or the name's line of a
+        // row whose detail has a line of its own under name and button.
+        std::shared_ptr<UltraCanvasContainer> buttonHost;
+        if (twoLines && hasButton) {
+            const PanelRow made = MakePanelRow(id, entry.title, entry.detail, entry.highlighted);
+            row = made.row;
+            buttonHost = made.line;
+        } else {
+            const int height = twoLines ? 42 : 28;
+            row = CreateContainer(id, 0, 0, 0, height);
+            row->layout.SetFlexRow().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Center);
+            row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
+            row->layoutItem.SetFlexShrink(0.0f);
+            row->SetBackgroundColor(entry.highlighted ? PanelColors().rowHighlighted : PanelColors().row);
+            row->SetBorders(0, Colors::Transparent, 6);
+            row->SetPadding(4, 8);
+            auto texts = std::make_shared<UltraCanvasContainer>(id + ".texts");
+            texts->layout.SetFlexColumn().SetFlexGap(1).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+            texts->layoutItem.SetFlexGrow(1.0f).SetFlexShrink(1.0f).SetFlexBasis(CSSLayout::Dimension::Px(0));
+            auto name = CreateLabel(id + ".title", 0, 0, kInnerWidth - 36, 18, entry.title);
+            name->SetTextColor(PanelColors().text);
+            name->SetFontSize(10.0f);
+            texts->AddChild(name);
+            if (twoLines) {
+                auto detail = CreateLabel(id + ".detail", 0, 0, kInnerWidth - 36, 16, entry.detail);
+                detail->SetTextColor(PanelColors().muted);
+                detail->SetFontSize(8.5f);
+                texts->AddChild(detail);
+            }
+            row->AddChild(texts);
+            buttonHost = row;
         }
-        row->AddChild(texts);
-        if (entry.action && !entry.actionLabel.empty()) {
+        if (hasButton) {
             auto button = CreateButton(id + ".action", 0, 0, kButtonMinWidth, 26, entry.actionLabel);
             button->layoutItem.SetFlexShrink(0.0f);
             button->SetDisabled(busy_);
@@ -252,7 +277,7 @@ void UltraDesktopDevicePanel::Apply(const DevicePanelContent& content) {
                     app->PostToUIThread([this, copy]() { RunEntryAction(copy); });
                 }
             };
-            row->AddChild(button);
+            buttonHost->AddChild(button);
         }
         list_->AddChild(row);
     }

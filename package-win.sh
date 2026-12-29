@@ -52,7 +52,7 @@ ARCH="${MSYSTEM_CARCH:-x86_64}"
 [ "$ARCH" = "aarch64" ] && ARCH="arm64"
 
 if [ -z "$PACKAGE_ZIP" ]; then
-  PACKAGE_ZIP="UCDemo-Windows-$VERSION-$ARCH.zip"
+  PACKAGE_ZIP="UltraCanvas-Windows-$VERSION-$ARCH.zip"
 fi
 
 # Create output directory
@@ -63,7 +63,10 @@ mkdir -p "$DIST_DIR"
 # output to the build root (CMAKE_RUNTIME_OUTPUT_DIRECTORY), not build/bin.
 #
 # Test and diagnostic binaries (UltraNetTests, UltraNetApiStatus, *Test(s),
-# ultraai_test_*, ConsoleCompanionTest's probe and its .com) must NOT ship: they are unsigned dev tools that open sockets
+# ultraai_test_*, ConsoleCompanionTest's probe and its .com, and the test
+# programs not named *Test - UltraRtcApiStatus, SystemPowerProbe,
+# UltraDatabaseExitClose, VectorExportFixtures, ultraai_fake_engine, all
+# in the 0.9.711 package) must NOT ship: they are unsigned dev tools that open sockets
 # and load plug-in DLLs, which behaviour-based AV heuristics flag — AVG's
 # Verhaltensschutz quarantined UltraNetApiStatus.exe from the 0.3.50 package
 # as IDP.Generic. End users have no use for them anyway.
@@ -78,7 +81,9 @@ for exe in ./build/*.exe ./build/bin/*.exe ./build/*.com ./build/bin/*.com; do
     [ -e "$exe" ] || continue
     case "$(basename "$exe")" in
         *Test.exe|*Tests.exe|*Test.com|*Tests.com|ultraai_test_*.exe|UltraNetApiStatus.exe|\
-        ConsoleCompanionProbe.exe|ConsoleCompanionProbe.com)
+        ConsoleCompanionProbe.exe|ConsoleCompanionProbe.com|\
+        UltraRtcApiStatus.exe|SystemPowerProbe.exe|UltraDatabaseExitClose.exe|\
+        VectorExportFixtures.exe|ultraai_fake_engine.exe)
             echo "  Skipping test/diagnostic binary: $(basename "$exe")"
             continue ;;
         # UltraFIBU is out of the package for the moment (BUILD_ULTRAFIBU is
@@ -86,6 +91,27 @@ for exe in ./build/*.exe ./build/bin/*.exe ./build/*.com ./build/bin/*.com; do
         # put it back in.
         UltraFIBU.exe|UltraFIBU.com)
             echo "  Skipping (not distributed for now): $(basename "$exe")"
+            continue ;;
+        # The team's back-office tools (the `admin` group of
+        # .github/ci-apps.json, built on a pull request labelled ci:admin)
+        # are never in a public package, whatever the build tree holds.
+        # A new admin app adds its program here too.
+        ultrastoreadmin.exe|ultrastoreadmin.com|UltraFeedbackAdmin.exe|UltraFeedbackAdmin.com|\
+        UltraNewsAdmin.exe|UltraNewsAdmin.com|ultraai-serveradmin.exe|ultraai-serveradmin.com)
+            echo "  Skipping (admin tool, never distributed): $(basename "$exe")"
+            continue ;;
+        # The team's working tools, built with the standard build (CI
+        # compiles them) but of no use to a user:
+        #   ultrastore-web           the web store's pages over a publish
+        #                            folder, to look at a publish before it
+        #                            goes out - the store team's
+        #   ultralocalisation-draft  drafts a translation catalogue with
+        #                            UltraAI (scripts/translate_catalogue.py)
+        #   chatcube-peer            a second ChatCube Direct identity, for
+        #                            trying the app without a second person
+        ultrastore-web.exe|ultrastore-web.com|ultralocalisation-draft.exe|\
+        ultralocalisation-draft.com|chatcube-peer.exe|chatcube-peer.com)
+            echo "  Skipping (team tool, never distributed): $(basename "$exe")"
             continue ;;
     esac
     cp "$exe" "$DIST_DIR/"
@@ -508,6 +534,12 @@ cp -r media Docs $DIST_DIR/Resources
 # Demo "View Source" loads files from Resources/DemoApp/ (see GetResourcesDir()
 # + the "DemoApp/..." paths registered in UltraCanvasDemo.cpp).
 cp -r Apps/DemoApp/*.cpp $DIST_DIR/Resources/DemoApp/
+
+# The third-party notices, beside the programs: the licences of the bundled
+# code and fonts ask for them with every copy. The ZIP, the installer and the
+# MSIX packages are all made of this folder.
+cp "$SCRIPT_DIR/THIRD_PARTY_LICENSES.md" "$DIST_DIR/THIRD_PARTY_LICENSES.md"
+echo "  Added THIRD_PARTY_LICENSES.md (the notices of what the package carries)"
 
 # Startup troubleshooting launcher. The shipped EXEs are GUI-subsystem
 # binaries, so a failure to start produces no console output — and through a

@@ -1,10 +1,11 @@
 // Apps/UltraAIApp/UltraAITopicsPage.cpp
 // The settings window's "Model topics" page (UltraAITopicsPage.h).
+// Version: 0.1.3 - the dark look: the theme's colours, followed on a theme change
 // Version: 0.1.2 - the topic table's columns fit beside its scrollbar (State was cut off)
 // Version: 0.1.1 - no default gallery address: Refresh needs a model server; a catalogue
 //                  source's models are offered for a topic once installed
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-13
 // Author: UltraAI Module
 
 #include "UltraAITopicsPage.h"
@@ -105,6 +106,9 @@ std::shared_ptr<UltraCanvasListView> MakeTable(const std::string& id, int rows,
     auto delegate = std::make_shared<UltraCanvasDefaultListDelegate>();
     delegate->SetFontSize(kTextFontSize);
     table->SetDelegate(delegate);
+    // The style above is set by hand, which stops the list's own following:
+    // the theme's roles go over it now and on every theme change (dark look).
+    table->SetFollowTheme(true);
     table->SetSelection(std::make_shared<UltraCanvasSingleSelection>());
     table->size.width  = CSSLayout::Dimension::Px(kTextWidth);
     table->size.height = CSSLayout::Dimension::Px(TableHeight(rows));
@@ -135,7 +139,7 @@ std::shared_ptr<UltraCanvasContainer> UltraAITopicsPage::Build(UltraCanvasWindow
     BuildTopicControls(*parts.body);
     BuildNewModels(*parts.body);
 
-    statusLabel_ = MakeText("uai-tp-status", "", kTextWidth, kNoteFontSize, kNoteTextColor);
+    statusLabel_ = MakeText("uai-tp-status", "", kTextWidth, kNoteFontSize, NoteTextColor());
     parts.body->AddChild(statusLabel_);
 
     AddNote(parts, "uai-tp-note1",
@@ -173,7 +177,7 @@ void UltraAITopicsPage::BuildServerRow(UltraCanvasContainer& body) {
     row->AddChild(refreshButton_);
     body.AddChild(row);
 
-    serverLabel_ = MakeText("uai-tp-server-info", "", kTextWidth, kNoteFontSize, kNoteTextColor);
+    serverLabel_ = MakeText("uai-tp-server-info", "", kTextWidth, kNoteFontSize, NoteTextColor());
     body.AddChild(serverLabel_);
 }
 
@@ -194,7 +198,7 @@ void UltraAITopicsPage::BuildTopicTable(UltraCanvasContainer& body) {
 }
 
 void UltraAITopicsPage::BuildTopicControls(UltraCanvasContainer& body) {
-    topicDescription_ = MakeText("uai-tp-desc", "", kTextWidth, kNoteFontSize, kNoteTextColor);
+    topicDescription_ = MakeText("uai-tp-desc", "", kTextWidth, kNoteFontSize, NoteTextColor());
     body.AddChild(topicDescription_);
 
     auto row = MakeRow("uai-tp-model-row", 30);

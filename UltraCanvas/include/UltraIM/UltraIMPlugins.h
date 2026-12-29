@@ -1,5 +1,29 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.30 - ABI 27: GetEditSupport (UltraIMEditSupport), the MessageEditFailed event: changing a message
+//                   while it is still being sent
+// Version: 0.1.29 - UltraIMDeviceSafety::isNotListedHere, UltraIMRecoveryChallenge::linkSent (plug-in interface 26)
+// Version: 0.1.28 - ABI 25: UltraIMAccountProfile::emailLinkFailed and phoneCodeFailed, the ProfileChange event
+// Version: 0.1.27 - ABI 23: a storage of the application's for large files (IUltraIMFileStore)
+// Version: 0.1.13 - the history from another device of the account: RequestHistory, GetHistoryState (plug-in
+//                   interface 23)
+// Version: 0.1.12 - a logout confirmed by an authenticator's code: LogOutDevice and AskBackIn take the code;
+//                   StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode (plug-in interface 22)
+// Version: 0.1.26 - ABI 21: a device removed, signed out or logged out, and the spare key (RemoveDevice,
+//                   LeaveDevice, LogOutDevice, LetDeviceBackIn, AskBackIn, GetDeviceSafety, MakeSpareKey,
+//                   GiveSpareKey, BecomeMainDevice, DeleteSpareKey)
+// Version: 0.1.25 - ABI 20: an account on several devices (HasDeviceLinking, FetchDevices, RenameDevice,
+//                   StartDeviceLink, JoinDeviceLink, ConfirmDeviceLink, CancelDeviceLink, GetDeviceLink)
+// Version: 0.1.24 - ABI 19: FetchSecurityCode, SetContactVerified (the security code two people compare)
+// Version: 0.1.23 - ABI 18 also: sharing the screen in a call (CanShareScreen, SetCallScreenShare,
+//                   SendCallScreenFrame; UltraIMEvent::isScreenShare)
+// Version: 0.1.22 - ABI 18: reporting to the network's moderators (CanReport, Report,
+//                   UltraIMProviderInfo::reporting)
+// Version: 0.1.21 - ABI 17: contact requests (HasContactRequests, AcceptRequest) and blocking people
+//                   (BlockContact, UnblockContact, FetchBlockedContacts); UltraIMNotice
+// Version: 0.1.20 - ABI 16: lastSeenMs (when someone was last online), SetLastSeenShared
+// Version: 0.1.19 - ABI 15: reacting to a message (SetReaction, FetchReactionChoices)
+// Version: 0.1.18 - ABI 14: UltraIMSendOptions::picture (UltraIMPictureHandling)
 // Version: 0.1.17 - ABI 13: the owner's profile picture on UltraIMAccountProfile
 // Version: 0.1.16 - ABI 12: a group's description; blocking members
 // Version: 0.1.15 - ABI 11: public groups (FetchPublicGroups, JoinGroup, SetGroupPublic)
@@ -22,7 +46,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-11-16
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -195,6 +219,39 @@ public:
         (void)conversationId; (void)messageId; (void)newText;
         return Unsupported("editing messages");
     }
+    // Which messages EditMessage takes beyond a text that was sent. With
+    // `lateWords`, SendImage and SendVideo ask for the caption again when the
+    // file is up (UltraIM_WordsToSend), right before the message goes out.
+    // An edit that EditMessage accepted and the network then refused is told
+    // with a MessageEditFailed event.
+    virtual UltraIMEditSupport GetEditSupport() const { return UltraIMEditSupport(); }
+    // The Reactions capability: this account's reaction to a message given
+    // (chosen true) or taken back. The network's own rules hold - one
+    // reaction per person on some, a new one then taking the place of the
+    // last - and a MessageUpdate brings the message as it is afterwards,
+    // its `reactions` and `ownReactions`. PermissionDenied for one that
+    // cannot be given from here (a paid one).
+    virtual void SetReaction(const std::string& conversationId, const std::string& messageId,
+                             const std::string& emoji, bool chosen, UltraIMResultCallback onResult) {
+        (void)conversationId; (void)messageId; (void)emoji; (void)chosen;
+        if (onResult) onResult(Unsupported("reacting to messages"));
+    }
+    // What SetReaction takes for this message now. Empty: the chat allows none.
+    virtual void FetchReactionChoices(const std::string& conversationId, const std::string& messageId,
+                                      UltraIMReactionsCallback onResult) {
+        (void)conversationId; (void)messageId;
+        if (onResult) onResult(Unsupported("reacting to messages"), {});
+    }
+    // Reporting to the network's moderators: true where Report works. A
+    // report is made in steps (UltraIMReportState): first with no option,
+    // then with the option chosen and the words asked for, until Done.
+    // messageIds: the messages reported ({} = the chat as a whole).
+    virtual bool CanReport() const { return false; }
+    virtual void Report(const std::string& conversationId, const std::vector<std::string>& messageIds,
+                        const std::string& optionId, const std::string& text, UltraIMReportCallback onResult) {
+        (void)conversationId; (void)messageIds; (void)optionId; (void)text;
+        if (onResult) onResult(Unsupported("reporting"), {});
+    }
     // upToMessageId "" = everything in the conversation.
     virtual UltraIMResult MarkRead(const std::string& conversationId,
                                    const std::string& upToMessageId) {
@@ -244,6 +301,28 @@ public:
                                             UltraIMVideoFrameCallback local) {
         (void)callId; (void)remote; (void)local;
         return Unsupported("video calls");
+    }
+    // Sharing the screen in a call. CanShareScreen: this call can carry it -
+    // a video call, or a voice call whose other side can show it.
+    // SetCallScreenShare(on): from now on the call's pictures are the ones
+    // the application hands to SendCallScreenFrame - a screen, a window, an
+    // area of width x height pixels, which the provider sends as sharp as
+    // its network allows - and the camera stops meanwhile; off: the camera
+    // again, if it was on. The other side gets CallMediaChange with
+    // isScreenShare. SendCallScreenFrame runs on the caller's thread (a
+    // capture thread), takes a picture of any size and copies what it needs.
+    virtual bool CanShareScreen(const std::string& callId) {
+        (void)callId;
+        return false;
+    }
+    virtual UltraIMResult SetCallScreenShare(const std::string& callId, bool on, int width, int height) {
+        (void)callId; (void)on; (void)width; (void)height;
+        return Unsupported("sharing the screen");
+    }
+    virtual UltraIMResult SendCallScreenFrame(const std::string& callId, const uint8_t* rgba, int width,
+                                              int height) {
+        (void)callId; (void)rgba; (void)width; (void)height;
+        return Unsupported("sharing the screen");
     }
 
     // ---- Credentials kept for another provider ---------------------------------
@@ -334,6 +413,13 @@ public:
         (void)enabled;
         if (onResult) onResult(Unsupported("account recovery"));
     }
+    // Whether the service tells others when the owner was last online
+    // (UltraIMAccountProfile::lastSeenSupported says it can keep it). Ok only
+    // when the service answered that it does as asked.
+    virtual void SetLastSeenShared(bool shared, UltraIMResultCallback onResult) {
+        (void)shared;
+        if (onResult) onResult(Unsupported("hiding when you were last online"));
+    }
     virtual void StartRecovery(const std::string& server, const std::string& address,
                                UltraIMRecoveryChallengeCallback onResult) {
         (void)server; (void)address;
@@ -342,6 +428,120 @@ public:
     virtual void FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIMResultCallback onResult) {
         (void)answer;
         if (onResult) onResult(Unsupported("account recovery"));
+    }
+
+    // ---- The account's devices ----------------------------------------------------
+    // (HasDeviceLinking.) FetchDevices lists the devices the account is on;
+    // RenameDevice says what the owner calls one. A device is linked in a
+    // pairing (UltraIMDeviceLink): StartDeviceLink on the new device, which
+    // has no account yet - `server` as for SignIn, `deviceName` what the
+    // owner may call it; JoinDeviceLink on the account's main device, with
+    // the new device's code. Both answer the pairing as it stands; every
+    // later step is a DeviceLinkChange event and GetDeviceLink, and
+    // ConfirmDeviceLink is the owner's answer where a step asks for one
+    // (false ends the pairing, as CancelDeviceLink does). When the new
+    // device's pairing is Done the account is on it, and SignIn signs in.
+    virtual bool HasDeviceLinking() const { return false; }
+    virtual void FetchDevices(UltraIMDevicesCallback onResult) {
+        if (onResult) onResult(Unsupported("several devices"), {});
+    }
+    virtual void RenameDevice(const std::string& deviceId, const std::string& name, UltraIMResultCallback onResult) {
+        (void)deviceId; (void)name;
+        if (onResult) onResult(Unsupported("several devices"));
+    }
+    virtual void StartDeviceLink(const std::string& server, const std::string& deviceName,
+                                 UltraIMDeviceLinkCallback onResult) {
+        (void)server; (void)deviceName;
+        if (onResult) onResult(Unsupported("linking a device"), UltraIMDeviceLink());
+    }
+    virtual void JoinDeviceLink(const UltraIMDeviceLinkRequest& request, UltraIMDeviceLinkCallback onResult) {
+        (void)request;
+        if (onResult) onResult(Unsupported("linking a device"), UltraIMDeviceLink());
+    }
+    virtual void ConfirmDeviceLink(bool confirmed, UltraIMResultCallback onResult) {
+        (void)confirmed;
+        if (onResult) onResult(Unsupported("linking a device"));
+    }
+    virtual void CancelDeviceLink() {}
+    virtual UltraIMDeviceLink GetDeviceLink() const { return UltraIMDeviceLink(); }
+
+    // Taking a device out (UltraIMCore.h says who may do which). RemoveDevice
+    // on the main device; LeaveDevice on a linked device, which signs itself
+    // out - the account is then on it no more (AccountGone). `eraseHistory`
+    // also deletes the chats kept on that device. LogOutDevice asks the
+    // service to let another device in no more, at once, and answers Ok when
+    // the confirmation was sent to the owner - nothing is logged out before
+    // they confirm; LetDeviceBackIn undoes it, on the main device.
+    virtual UltraIMDeviceSafety GetDeviceSafety() const { return UltraIMDeviceSafety(); }
+    virtual void RemoveDevice(const std::string& deviceId, bool eraseHistory, UltraIMResultCallback onResult) {
+        (void)deviceId; (void)eraseHistory;
+        if (onResult) onResult(Unsupported("several devices"));
+    }
+    virtual void LeaveDevice(bool eraseHistory, UltraIMResultCallback onResult) {
+        (void)eraseHistory;
+        if (onResult) onResult(Unsupported("several devices"));
+    }
+    // `code`: what the owner's authenticator shows, where a logout is
+    // confirmed by one (UltraIMDeviceSafety::logOutByCode) - Ok then says
+    // the device is logged out; "" where a link is e-mailed.
+    virtual void LogOutDevice(const std::string& deviceId, const std::string& code, UltraIMResultCallback onResult) {
+        (void)deviceId; (void)code;
+        if (onResult) onResult(Unsupported("logging a device out"));
+    }
+    virtual void LetDeviceBackIn(const std::string& deviceId, UltraIMResultCallback onResult) {
+        (void)deviceId;
+        if (onResult) onResult(Unsupported("logging a device out"));
+    }
+    // On a main device that was logged out (UltraIMDeviceSafety::
+    // isLoggedOutHere): asks the service to let it back in, which the owner
+    // confirms as they confirmed the logout. Ok: the confirmation was sent.
+    virtual void AskBackIn(const std::string& code, UltraIMResultCallback onResult) {
+        (void)code;
+        if (onResult) onResult(Unsupported("logging a device out"));
+    }
+    // On the main device: a logout confirmed by an authenticator's code
+    // instead of the e-mailed link. StartLogOutCodeSetup answers the
+    // otpauth:// link of a new key; FinishLogOutCodeSetup registers it with
+    // the first code the authenticator shows; RemoveLogOutCode goes back to
+    // the link.
+    virtual UltraIMResult StartLogOutCodeSetup(std::string& outOtpAuthUri) {
+        outOtpAuthUri.clear();
+        return Unsupported("an authenticator's code for logging a device out");
+    }
+    virtual void FinishLogOutCodeSetup(const std::string& code, UltraIMResultCallback onResult) {
+        (void)code;
+        if (onResult) onResult(Unsupported("an authenticator's code for logging a device out"));
+    }
+    virtual void RemoveLogOutCode(UltraIMResultCallback onResult) {
+        if (onResult) onResult(Unsupported("an authenticator's code for logging a device out"));
+    }
+    // The history from another device of the account (UltraIMCore.h says
+    // how it goes): asked for, and where it stands.
+    virtual void RequestHistory(UltraIMHistoryScope scope, UltraIMResultCallback onResult) {
+        (void)scope;
+        if (onResult) onResult(Unsupported("the history from another device"));
+    }
+    virtual UltraIMHistoryState GetHistoryState() const { return UltraIMHistoryState(); }
+    // The spare key. MakeSpareKey, on the main device, draws the passphrase
+    // for a copy that `deviceId` is to keep and answers its words, to show
+    // once; GiveSpareKey takes them typed back - only then is the copy made
+    // and sent (a passphrase nobody wrote down opens nothing). On the device
+    // that keeps it: BecomeMainDevice opens the copy with the passphrase and
+    // makes this device the account's main one; DeleteSpareKey forgets it.
+    virtual void MakeSpareKey(const std::string& deviceId, UltraIMSpareKeyCallback onResult) {
+        (void)deviceId;
+        if (onResult) onResult(Unsupported("a spare key"), {});
+    }
+    virtual void GiveSpareKey(const std::string& typedPassphrase, UltraIMResultCallback onResult) {
+        (void)typedPassphrase;
+        if (onResult) onResult(Unsupported("a spare key"));
+    }
+    virtual void BecomeMainDevice(const std::string& passphrase, UltraIMResultCallback onResult) {
+        (void)passphrase;
+        if (onResult) onResult(Unsupported("a spare key"));
+    }
+    virtual void DeleteSpareKey(UltraIMResultCallback onResult) {
+        if (onResult) onResult(Unsupported("a spare key"));
     }
 
     // ---- Searching the history ---------------------------------------------------
@@ -436,6 +636,44 @@ public:
         if (onResult) onResult(Unsupported("blocking group members"), {});
     }
 
+    // ---- Contact requests; people blocked -----------------------------------------
+    // True when whoever is not a contact waits to be let in: their
+    // conversation (or the group they put the owner in) is a request
+    // (UltraIMConversation::isRequest) until AcceptRequest, and nothing of the
+    // owner's - a receipt, a picture, an address - goes there. Someone blocked
+    // reaches the owner no more, and is not told; their conversation is gone.
+    virtual bool HasContactRequests() const { return false; }
+    virtual void AcceptRequest(const std::string& conversationId, UltraIMResultCallback onResult) {
+        (void)conversationId;
+        if (onResult) onResult(Unsupported("contact requests"));
+    }
+    virtual void BlockContact(const std::string& contactId, UltraIMResultCallback onResult) {
+        (void)contactId;
+        if (onResult) onResult(Unsupported("blocking people"));
+    }
+    virtual void UnblockContact(const std::string& contactId, UltraIMResultCallback onResult) {
+        (void)contactId;
+        if (onResult) onResult(Unsupported("blocking people"));
+    }
+    virtual void FetchBlockedContacts(UltraIMContactsCallback onResult) {
+        if (onResult) onResult(Unsupported("blocking people"), {});
+    }
+
+    // ---- The security code --------------------------------------------------------
+    // FetchSecurityCode answers what the owner and one person compare to know
+    // that they have each other's key (UltraIMSecurityCode); CapabilityMissing
+    // from a network that has none, or does not tell. SetContactVerified keeps
+    // on this device that they matched, or takes it back; the conversation
+    // follows (UltraIMConversation::isVerified, ConversationUpdate).
+    virtual void FetchSecurityCode(const std::string& contactId, UltraIMSecurityCodeCallback onResult) {
+        (void)contactId;
+        if (onResult) onResult(Unsupported("security codes"), {});
+    }
+    virtual void SetContactVerified(const std::string& contactId, bool verified, UltraIMResultCallback onResult) {
+        (void)contactId; (void)verified;
+        if (onResult) onResult(Unsupported("security codes"));
+    }
+
 protected:
     static UltraIMResult Unsupported(const std::string& what) {
         return UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
@@ -487,9 +725,55 @@ protected:
 // blocking members (BlockGroupMember, UnblockGroupMember, FetchBlockedMembers).
 // Version 13 (2026-11): the owner's profile picture (UltraIMAccountProfile::
 // picturePath, pictureSupported, pictureChanged).
+// Version 14 (2026-12): how a picture may be treated on its way
+// (UltraIMSendOptions::picture, UltraIMPictureHandling).
+// Version 15 (2026-12): reacting to a message (SetReaction,
+// FetchReactionChoices, UltraIMMessage::ownReactions).
+// Version 16 (2026-12): when someone was last online (lastSeenMs on
+// UltraIMContact, UltraIMConversation and UltraIMEvent) and whether others
+// are told the owner's (SetLastSeenShared, UltraIMAccountProfile::
+// lastSeenSupported, lastSeenShared).
+// Version 17 (2026-12): contact requests and blocked people
+// (HasContactRequests, AcceptRequest, BlockContact, UnblockContact,
+// FetchBlockedContacts, UltraIMConversation::isRequest,
+// UltraIMProviderInfo::contactRequests); UltraIMNotice on UltraIMMessage.
+// Version 18 (2026-12): reporting to the network's moderators (CanReport,
+// Report, UltraIMReportState, UltraIMProviderInfo::reporting); sharing the
+// screen in a call (CanShareScreen, SetCallScreenShare, SendCallScreenFrame,
+// UltraIMEvent::isScreenShare).
+// Version 19 (2026-12): the security code (FetchSecurityCode,
+// SetContactVerified, UltraIMSecurityCode, UltraIMConversation::isVerified).
+// Version 20 (2026-12): an account on several devices (HasDeviceLinking,
+// FetchDevices, RenameDevice, StartDeviceLink, JoinDeviceLink,
+// ConfirmDeviceLink, CancelDeviceLink, GetDeviceLink; UltraIMDevice,
+// UltraIMDeviceLink, UltraIMDeviceLinkRequest; the DeviceLinkChange and
+// DevicesChange events, UltraIMEvent::deviceLink; the notices about a
+// contact's devices; UltraIMProviderInfo::deviceLinking).
+// Version 21 (2026-12): a device removed, signed out or logged out, and the
+// spare key (GetDeviceSafety, RemoveDevice, LeaveDevice, LogOutDevice,
+// LetDeviceBackIn, AskBackIn, MakeSpareKey, GiveSpareKey, BecomeMainDevice,
+// DeleteSpareKey; UltraIMDeviceSafety; UltraIMDevice::isLoggedOut,
+// loggedOutMs, keepsSpareKey; the AccountGone event).
+// Version 22 (2026-12): a logout confirmed by an authenticator's code
+// (LogOutDevice and AskBackIn take the code; StartLogOutCodeSetup,
+// FinishLogOutCodeSetup, RemoveLogOutCode; UltraIMDeviceSafety::
+// logOutByCode, canSetLogOutCode).
+// Version 23 (2026-12): the history from another device of the account
+// (RequestHistory, GetHistoryState; UltraIMHistoryScope, UltraIMHistoryState;
+// the HistoryChange event).
+// Version 24 (2026-12): a storage of the application's for large files
+// (IUltraIMFileStore, UltraIM_GetFileStore).
+// Version 25 (2026-12): UltraIMAccountProfile::emailLinkFailed and
+// phoneCodeFailed, the ProfileChange event.
+// Version 26 (2026-12): a device that has the account and is not on its list
+// of devices (UltraIMDeviceSafety::isNotListedHere); recovery and the device
+// link are taken there too, the recovery also with recovery off
+// (UltraIMRecoveryChallenge::linkSent).
+// Version 27 (2026-12): changing a message while it is still being sent
+// (GetEditSupport, UltraIMEditSupport, the MessageEditFailed event).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 13;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 27;
 
 struct UltraIMPluginHost {
     int abiVersion;

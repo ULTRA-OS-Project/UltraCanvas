@@ -21,7 +21,23 @@
 //     screen the desktop is up (ShellDesktopSwitchEvent), hides minimized
 //     windows instead of parking them at the screen's corner (ARW_HIDE), and
 //     starts the programs that start with Windows - the Run and RunOnce keys
-//     and the Startup folders, except those switched off in Task Manager.
+//     and the Startup folders, except those switched off in Task Manager;
+//   - starts, before the desktop, the host Windows has for a session
+//     without Explorer - %SystemRoot%\System32\ShellAppRuntime.exe, on
+//     Windows 11 - which takes the session's shell window and is what lets
+//     a Microsoft Store application (Settings, Calculator) show its window:
+//     with no host, activating one fails (0x80040900) or stays at its
+//     splash screen. A Windows without the file (Windows 10) goes without,
+//     and says so in the log. The host starts the programs that start with
+//     Windows itself, as Explorer does, so where it runs the guard leaves
+//     them to it; and it is ended before Explorer is started, which takes
+//     the desktop only while no one holds the shell window.
+//
+// Two values under HKEY_CURRENT_USER\Software\UltraCanvas\DesktopShell
+// (DWORD, read at sign-in) are there for a Windows on which the host
+// misbehaves: StartShellAppRuntime = 0 does not start it, and
+// StartupProgramsByGuard = 1 has the guard start the programs that start
+// with Windows also beside it.
 //
 // It is a program of its own, not a mode of the desktop, so a desktop that
 // cannot even load - a DLL missing after a half-finished update - still gets
@@ -36,10 +52,14 @@
 // Exit codes: 0 the desktop exited normally (or Explorer took over), 1 it
 // could not be started, 2 no program was named, 3 it failed three times in a
 // minute.
+// Version: 1.1.0 - as the session's shell, starts ShellAppRuntime before the
+//                  desktop, so that Microsoft Store applications (Settings)
+//                  open without Explorer; leaves the programs that start
+//                  with Windows to it; ends it before starting Explorer
 // Version: 1.0.1 - the desktop starts with no console window (UltraDesktop is
 //                  a console program)
 // Version: 1.0.0
-// Last Modified: 2026-10-15
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #ifndef UNICODE
@@ -79,6 +99,14 @@ namespace {
     constexpr ULONGLONG kFailureWindowMs = 60 * 1000;
     constexpr DWORD kRestartDelayMs = 1000;
     constexpr DWORD kGraceMs = 5000;
+
+    // The host of the Microsoft Store applications in a session without
+    // Explorer, and the settings that switch its handling.
+    constexpr wchar_t kAppHostProgram[] = L"ShellAppRuntime.exe";
+    constexpr wchar_t kShellStateKey[] = L"Software\\UltraCanvas\\DesktopShell";
+    constexpr wchar_t kStartAppHostValue[] = L"StartShellAppRuntime";
+    constexpr wchar_t kStartupByGuardValue[] = L"StartupProgramsByGuard";
+    constexpr DWORD kAppHostWaitMs = 5000;
 
     // ===== THE LOG =====
 
@@ -153,6 +181,11 @@ namespace {
         return slash == std::wstring::npos ? std::wstring() : path.substr(0, slash);
     }
 
+    std::wstring FileNameOf(const std::wstring& path) {
+        const size_t slash = path.find_last_of(L"\\/");
+        return slash == std::wstring::npos ? path : path.substr(slash + 1);
+    }
+
     // The folder of a program that exists - "" for a first word that is
     // only part of an unquoted path with spaces, which the command still
     // runs from (CreateProcess tries the longer readings itself).
@@ -198,6 +231,15 @@ namespace {
         buffer.resize(wcsnlen(buffer.c_str(), buffer.size()));
         out = buffer;
         return true;
+    }
+
+    // A switch under the user's hive: `fallback` when it is not set.
+    DWORD ReadSwitch(const wchar_t* subKey, const wchar_t* name, DWORD fallback) {
+        DWORD value = 0;
+        DWORD size = sizeof(value);
+        if (RegGetValueW(HKEY_CURRENT_USER, subKey, name, RRF_RT_REG_DWORD, nullptr, &value, &size) != ERROR_SUCCESS)
+            return fallback;
+        return value;
     }
 
     // Whether the account's shell setting starts this very program - the
@@ -411,10 +453,148 @@ namespace {
         SystemParametersInfoW(SPI_SETMINIMIZEDMETRICS, sizeof(metrics), &metrics, 0);
     }
 
+    // ===== THE HOST OF THE MICROSOFT STORE APPLICATIONS =====
+    // A Store application's window is drawn by Windows' "immersive shell",
+    // which Explorer brings up as the session's shell. For a session whose
+    // shell is another program Windows 11 has ShellAppRuntime.exe: started
+    // with nothing, it takes the shell window (GetShellWindow, a "Progman"
+    // of its own) and brings that part up - ApplicationFrameHost and the
+    // brokers follow. Without either, Settings or Calculator is activated
+    // into a window that never shows.
+
+    HANDLE g_appHost = nullptr;   // the host this guard started, while it may run
+
+    // The program that holds the session's shell window: its file name, ""
+    // when no one holds it, "?" when its process does not say.
+    std::wstring ShellWindowProgram(DWORD* processId = nullptr) {
+        const HWND shell = GetShellWindow();
+        if (!shell) return {};
+        DWORD pid = 0;
+        GetWindowThreadProcessId(shell, &pid);
+        if (processId) *processId = pid;
+        std::wstring name = L"?";
+        if (HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+            wchar_t path[MAX_PATH * 4];
+            DWORD size = MAX_PATH * 4;
+            if (QueryFullProcessImageNameW(process, 0, path, &size)) name = FileNameOf(std::wstring(path, size));
+            CloseHandle(process);
+        }
+        return name;
+    }
+
+    bool AppHostHoldsShellWindow(DWORD* processId = nullptr) {
+        return _wcsicmp(ShellWindowProgram(processId).c_str(), kAppHostProgram) == 0;
+    }
+
+    // Starts the host unless someone holds the shell window already - the
+    // host from before a restart of the desktop, or another shell - and
+    // waits, briefly, until it holds it: a desktop that is up first leaves
+    // the applications at their splash screens. True when the host holds
+    // the shell window afterwards. Never an obstacle: a Windows without the
+    // file, or a host that does not come up, costs the Store applications
+    // and nothing else.
+    bool StartAppHost() {
+        const std::wstring holder = ShellWindowProgram();
+        if (!holder.empty()) {
+            const bool ours = _wcsicmp(holder.c_str(), kAppHostProgram) == 0;
+            Log(ours ? "ShellAppRuntime already holds the shell window"
+                     : "the shell window belongs to " + Utf8(holder) + ": ShellAppRuntime is not started");
+            return ours;
+        }
+        // One host: the one started before runs on, without the window.
+        if (g_appHost && WaitForSingleObject(g_appHost, 0) == WAIT_TIMEOUT) return false;
+        if (ReadSwitch(kShellStateKey, kStartAppHostValue, 1) == 0) {
+            Log("ShellAppRuntime is switched off (StartShellAppRuntime = 0): Microsoft Store applications, Settings "
+                "among them, will not open in this session");
+            return false;
+        }
+        wchar_t system[MAX_PATH] = {};
+        const UINT n = GetSystemDirectoryW(system, MAX_PATH);
+        if (n == 0 || n >= MAX_PATH) return false;
+        const std::wstring folder(system, n);
+        const std::wstring host = folder + L"\\" + kAppHostProgram;
+        const DWORD attributes = GetFileAttributesW(host.c_str());
+        if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            Log("this Windows has no ShellAppRuntime.exe (it comes with Windows 11): Microsoft Store applications, "
+                "Settings among them, need Explorer here and will not open in this session");
+            return false;
+        }
+        std::wstring command = L"\"" + host + L"\"";
+        STARTUPINFOW startup = {};
+        startup.cb = sizeof(startup);
+        PROCESS_INFORMATION process = {};
+        if (!CreateProcessW(host.c_str(), command.data(), nullptr, nullptr, FALSE, 0, nullptr, folder.c_str(), &startup,
+                            &process)) {
+            Log("ShellAppRuntime could not be started (error " + std::to_string(GetLastError()) +
+                "): Microsoft Store applications will not open in this session");
+            return false;
+        }
+        CloseHandle(process.hThread);
+        if (g_appHost) CloseHandle(g_appHost);
+        g_appHost = process.hProcess;
+        const ULONGLONG started = GetTickCount64();
+        bool holds = false;
+        bool exited = false;
+        while (!(holds = AppHostHoldsShellWindow()) && GetTickCount64() - started < kAppHostWaitMs) {
+            if (WaitForSingleObject(g_appHost, 50) == WAIT_OBJECT_0) {
+                exited = true;
+                holds = AppHostHoldsShellWindow();
+                break;
+            }
+        }
+        const std::string after = std::to_string(GetTickCount64() - started) + " ms";
+        if (holds) {
+            Log("started ShellAppRuntime, which holds the shell window after " + after +
+                ": Microsoft Store applications can open");
+        } else if (exited) {
+            DWORD code = 0;
+            GetExitCodeProcess(g_appHost, &code);
+            Log("ShellAppRuntime exited after " + after + " (code " + std::to_string(code) +
+                ") without taking the shell window: Microsoft Store applications may not open in this session");
+            CloseHandle(g_appHost);
+            g_appHost = nullptr;
+        } else {
+            Log("started ShellAppRuntime, which does not hold the shell window after " + after +
+                ": the desktop starts all the same");
+        }
+        return holds;
+    }
+
+    // Ends the host: Explorer becomes the session's desktop only while no
+    // one holds the shell window - beside the host it would open a folder.
+    // Ended, not asked: a close sent to a shell window is the request to
+    // shut Windows down.
+    void StopAppHost() {
+        // The one at the shell window, whichever guard started it; else the
+        // one started here, should it run without having taken the window.
+        HANDLE host = nullptr;
+        DWORD pid = 0;
+        if (AppHostHoldsShellWindow(&pid)) {
+            host = OpenProcess(PROCESS_TERMINATE | SYNCHRONIZE, FALSE, pid);
+            if (!host) Log("ShellAppRuntime could not be ended (error " + std::to_string(GetLastError()) + ")");
+        }
+        if (!host && g_appHost && WaitForSingleObject(g_appHost, 0) == WAIT_TIMEOUT) {
+            host = g_appHost;
+            g_appHost = nullptr;
+        }
+        if (g_appHost) {
+            CloseHandle(g_appHost);
+            g_appHost = nullptr;
+        }
+        if (!host) return;
+        TerminateProcess(host, 0);
+        WaitForSingleObject(host, 5000);
+        CloseHandle(host);
+        for (int i = 0; i < 100 && GetShellWindow(); ++i) Sleep(50);
+        Log(GetShellWindow() ? "ended ShellAppRuntime; the shell window is still held"
+                             : "ended ShellAppRuntime: the shell window is free for Explorer");
+    }
+
     // Explorer, as the session's shell: started with nothing to open while
     // no other desktop runs, it brings up its taskbar and desktop.
     void StartExplorer(const std::string& why) {
         Log("starting Explorer: " + why);
+        StopAppHost();
         wchar_t windows[MAX_PATH] = {};
         const UINT n = GetWindowsDirectoryW(windows, MAX_PATH);
         std::wstring explorer = (n > 0 && n < MAX_PATH) ? std::wstring(windows, n) + L"\\explorer.exe"
@@ -551,11 +731,14 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
         }
         return sessionShell ? 0 : 2;
     }
-    if (sessionShell) HideMinimizedWindows();
-
     std::vector<ULONGLONG> failures;
     bool startedOnce = false;
+    bool appHost = false;
     for (;;) {
+        // Before the desktop, every time it starts: a host that went down
+        // with nobody at the shell window is started again here.
+        if (sessionShell && (!startedOnce || !GetShellWindow())) appHost = StartAppHost();
+        if (sessionShell && !startedOnce) HideMinimizedWindows();
         Running running = StartDesktop(program, commandLine);
         if (!running.process) {
             Log("the desktop could not be started (error " + std::to_string(running.error) + ")");
@@ -577,7 +760,14 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int) {
             for (int i = 0; i < 100 && !FindWindowW(L"Shell_TrayWnd", nullptr); ++i) {
                 if (WaitForSingleObject(running.process, 100) == WAIT_OBJECT_0) break;
             }
-            RunStartupPrograms();
+            // The host starts them itself, as Explorer does, a while after
+            // the sign-in: started here as well, each would start twice.
+            if (appHost && ReadSwitch(kShellStateKey, kStartupByGuardValue, 0) == 0) {
+                Log("the programs that start with Windows are left to ShellAppRuntime, which starts them as "
+                    "Explorer does (StartupProgramsByGuard = 1 has the guard start them)");
+            } else {
+                RunStartupPrograms();
+            }
         }
         startedOnce = true;
 

@@ -5,11 +5,18 @@
 // border *visual* properties, render context, window, tooltip) stay on
 // this class; geometry, box model, identifier, parent link, z-index live
 // on the engine base.
+// Version: 4.13.0 - OnWheelTravel: an element that scrolls or zooms takes a wheel event's measured
+//                   travel; every other one keeps getting whole steps through OnEvent
+// Version: 4.12.0 - EndScrollByTouch: a scroll view that settles itself learns when the finger lets go
+// Version: 4.11.0 - ForgetDestroyedWindow: an element whose window is being destroyed forgets it,
+//                   and every element inside it, without SetWindow's work
 // Version: 4.10.0 - finger-drag scrolling: CanScrollByTouch / ScrollByTouch for a scroll view,
 //                   ClaimsTouchDrag for an element that uses a finger's drag itself
 // Version: 4.9.0 - GetAccessiblePartsInterface / GetAccessibleTableInterface: what an element draws itself
 // Version: 4.8.0 - WarnIfIdentifierReadsAsText, for the one-string constructors: one string is an
 //                  element's identifier, on every element
+// Version: 4.7.1 - whether a new element follows the theme is kept in the library, not in a
+//                  header's inline function: on Windows the program had a copy of its own
 // Version: 4.7.0 - SetFollowThemeByDefault: whether a new element follows the theme (the policy sets it);
 //                  ApplyThemeIfFollowing for a constructor's tail; StyleSetByHand: a style set by hand stops the following
 // Version: 4.6.0 - SetFollowTheme / ApplyTheme / OnThemeChanged: an element that follows the current UltraCanvasTheme
@@ -19,7 +26,7 @@
 // Version: 4.3.0 - accessible name/description overrides, toggle state, range value, value text and default action
 // Version: 4.2.0 - ArrangeOwnBox: take a box without laying the children out
 // Version: 4.1.0 - SetBorderRadius: rounded corners without a border
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -637,6 +644,15 @@ namespace UltraCanvas {
 
         virtual void SetWindow(UltraCanvasWindowBase* win);
 
+        // Its window is being destroyed: this element and every element
+        // inside it forget it - the pointer only, none of SetWindow's work
+        // (giving up the focus asks the window, which is past answering).
+        // UltraCanvasWindowBase's destructor calls it on its elements before
+        // it releases them, so nothing they do on their way out - nor
+        // anything an element kept alive elsewhere does later - reaches a
+        // half-destroyed window through GetWindow(): each finds none.
+        virtual void ForgetDestroyedWindow();
+
         // ===== CORE VIRTUAL METHODS =====
         IRenderContext* GetRenderContext() const;
         // dirtyRect is in element-local coordinates (matches the translated ctx).
@@ -650,6 +666,36 @@ namespace UltraCanvas {
         // ===== EVENT HANDLING =====
         virtual bool OnEvent(const UCEvent& event);
         virtual bool OnEventFilter(const UCEvent& event) { (void)event; return false; };
+
+        // ===== MEASURED WHEEL TRAVEL =====
+        // Where the platform measures how far the wheel or the touchpad
+        // moved (UCEvent::wheelNotches: Windows, macOS, Wayland, the web), a
+        // wheel event can be a fraction of a notch - a touchpad sends dozens
+        // a second. OnEvent never sees one: the application gives it a
+        // MouseWheel event with whole steps each time the travel adds up to
+        // one, so code that counts steps is right on every platform.
+        //
+        // An element that moves by an amount - a scroll view, a zoom -
+        // overrides this to take the travel itself, as smoothly as it comes:
+        // `event` is the wheel event (type MouseWheel, the pointer in the
+        // element's coordinates), event.WheelTravel() the notches it stands
+        // for, signed as wheelDelta. Asked before OnEvent, of the element
+        // under the pointer and of each one around it; true means taken, and
+        // no step event follows for this travel. False - the default - and
+        // the element gets its whole steps through OnEvent as ever.
+        //
+        // An override that counts part of what it does in steps (Ctrl+wheel
+        // changes a font size) keeps an UltraCanvasWheelSteps for that and
+        // still answers true. A window event filter for MouseWheel sees
+        // both: the travel as it comes (wheelNotches not 0), then the whole
+        // steps (wheelNotches 0) - one that counts steps acts on the latter.
+        virtual bool OnWheelTravel(const UCEvent& event) { (void)event; return false; }
+        // Set by the application once the element has taken a whole-step
+        // wheel event made from measured travel: from then on the elements
+        // around it are not offered the travel in between, so a chart that
+        // zooms by the notch does not have its page scroll under it.
+        void NoteWheelStepsTaken() { wheelStepsTaken = true; }
+        bool HasTakenWheelSteps() const { return wheelStepsTaken; }
 
         // ===== FINGER-DRAG SCROLLING =====
         // A finger that presses and then drags over a scroll view scrolls it,
@@ -671,6 +717,11 @@ namespace UltraCanvas {
         // UltraCanvasContainer answers for its scrollbars.
         virtual bool CanScrollByTouch(int dx, int dy) const { (void)dx; (void)dy; return false; }
         virtual bool ScrollByTouch(int dx, int dy) { (void)dx; (void)dy; return false; }
+        // The finger that scrolled this element let go, moving at (vx, vy)
+        // points per second - 0, 0 when it had come to rest, or when a second
+        // finger ended the drag. True: the element settles by itself (a page
+        // that turns or springs back) and is not flung on.
+        virtual bool EndScrollByTouch(float vx, float vy) { (void)vx; (void)vy; return false; }
         // An element that uses a finger's drag itself - a slider's thumb, a
         // drawing surface, a scrollbar - keeps a drag that started on it at
         // `pressInWindow` (window coordinates) and set off in the direction
@@ -764,10 +815,13 @@ namespace UltraCanvas {
         }
 
     private:
-        static bool& FollowThemeDefault() {
-            static bool follow = false;
-            return follow;
-        }
+        // Kept in the library (UltraCanvasUIElement.cpp), not in this header:
+        // a static inside an inline function is one per module on Windows,
+        // so the program's own copy stayed false while the application had
+        // set the library's - every element whose constructor is compiled
+        // into the program (a header's: the segmented control, ...) ignored
+        // the theme and kept its light default under a dark look.
+        static bool& FollowThemeDefault();
         void ApplyCurrentTheme(const UltraCanvasTheme& theme) {
             const bool was = applyingTheme;
             applyingTheme = true;
@@ -776,6 +830,7 @@ namespace UltraCanvas {
         }
         bool followTheme = FollowThemeByDefault();
         bool applyingTheme = false;
+        bool wheelStepsTaken = false;
     };
 
 // ===== ONE STRING IS THE IDENTIFIER =====

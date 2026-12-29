@@ -1,0 +1,53 @@
+{% extends "operator/base.html" %}
+{% load portal_pictures %}
+{% block title %}{% if post %}{{ post.title }}{% else %}A new post{% endif %} - ULTRA OS News - Operator{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{% if post %}{{ post.title }}{% else %}A new post{% endif %}</h1>
+  {% if post %}<p class="text-secondary">{{ post.state }}{% if post.is_readable %} · <a href="{{ post.get_absolute_url }}">its page</a>{% endif %}</p>{% endif %}</div>
+<div class="card form-wide"><div class="card-body">
+  <form method="post">
+    {% csrf_token %}{% include "_form.html" %}
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-outline-secondary" name="save">Save</button>
+      {% if not post or not post.is_readable %}<button class="btn btn-primary" name="publish">Save and publish now</button>{% endif %}
+      <a class="btn btn-link" href="{% url 'operator:news' %}">Back to the list</a>
+    </div>
+  </form>
+</div></div>
+{% if post %}
+<div class="card form-wide mt-3"><div class="card-body">
+  <h2 class="h5">Pictures</h2>
+  <p class="small text-secondary">The <b>cover</b> stands on top of the post's page, in the feeds and beside a pinned post in the desktop's widget.
+    Any picture can stand in the text on a line of its own: copy its line into the text where it goes.</p>
+  {% for picture in pictures %}
+  <div class="d-flex flex-wrap align-items-center gap-3 border-top py-2" data-picture="{{ picture.pk }}">
+    <div style="width:120px">{% picture picture.picture "120px" alt=picture.caption %}</div>
+    <div class="flex-grow-1">
+      {% if post.cover_id == picture.pk %}<span class="badge bg-primary">Cover</span>{% endif %}
+      <div class="small">{{ picture.caption|default:"(no caption)" }} · {{ picture.picture.width }} × {{ picture.picture.height }}</div>
+      <input class="form-control form-control-sm font-monospace mt-1" readonly value="{{ picture.markup }}" aria-label="The line that puts it in the text" onfocus="this.select()">
+    </div>
+    <form method="post" action="{% url 'operator:news_picture' post.pk 'cover' %}" class="d-flex gap-2">{% csrf_token %}
+      <input type="hidden" name="picture" value="{{ picture.pk }}">
+      {% if post.cover_id != picture.pk %}<button class="btn btn-sm btn-outline-secondary">Make it the cover</button>{% endif %}
+      <button class="btn btn-sm btn-outline-danger" formaction="{% url 'operator:news_picture' post.pk 'remove' %}">Remove</button>
+    </form>
+  </div>
+  {% endfor %}
+  {% if post.cover %}<form method="post" action="{% url 'operator:news_picture' post.pk 'uncover' %}" class="mb-2">{% csrf_token %}
+    <button class="btn btn-sm btn-link px-0">No cover</button></form>{% endif %}
+  <form method="post" enctype="multipart/form-data" action="{% url 'operator:news_picture' post.pk 'add' %}" class="row g-2 align-items-end border-top pt-3">
+    {% csrf_token %}
+    <div class="col-md-5"><label class="form-label small" for="news-image">A picture (PNG, JPEG or WebP)</label>
+      <input class="form-control" type="file" id="news-image" name="image" accept="image/png,image/jpeg,image/webp" required></div>
+    <div class="col-md-4"><label class="form-label small" for="news-caption">Caption</label>
+      <input class="form-control" id="news-caption" name="caption" maxlength="200"></div>
+    <div class="col-md-3 d-flex gap-2 align-items-center">
+      <label class="form-check small mb-0"><input class="form-check-input" type="checkbox" name="cover"{% if not post.cover %} checked{% endif %}> The cover</label>
+      <button class="btn btn-outline-primary">Add</button></div>
+  </form>
+</div></div>
+{% else %}
+<p class="small text-secondary mt-3">Pictures are added once the post is saved.</p>
+{% endif %}
+{% endblock %}

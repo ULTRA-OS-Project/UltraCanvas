@@ -52,6 +52,12 @@ public:
     UltraMsgResult GetAdapterEnabled(const std::string& name, bool& enabled, bool& found);
     UltraMsgResult SetAdapterEnabled(const std::string& name, bool enabled);
 
+    // Which application may drive which (§10).
+    UltraMsgResult FindPermission(const UltraMsgPermission& asked, bool& found);
+    UltraMsgResult AddPermission(const UltraMsgPermission& permission);
+    UltraMsgResult ListPermissions(std::vector<UltraMsgPermission>& out);
+    UltraMsgResult RemovePermission(const std::string& caller, const std::string& target);
+
 private:
     struct Clause {
         std::string sql;                  // " AND ..." fragments

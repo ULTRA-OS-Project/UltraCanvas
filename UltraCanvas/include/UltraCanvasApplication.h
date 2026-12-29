@@ -1,5 +1,15 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.24.0 - SetOpenFilesHandler / DeliverOpenFiles: the files another app opens with this one or
+//                  shares with it (Android, iOS)
+// Version: 1.23.0 - DispatchMeasuredWheel: a wheel event that measured its travel goes to the
+//                  elements that take travel as it is, to the others as whole steps
+// Version: 1.22.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click;
+//                  IsTouchHeld: a finger's hold that an element took is still down
+// Version: 1.22.0 - ShowEditMenuNative: the platform's own Cut / Copy / Paste menu for a text element
+//                  (iOS); TouchDragSlop: how far a finger moves before its press is a drag
+// Version: 1.21.0 - press and hold: a finger resting on one spot gets what a right click gets there
+//                  (a context menu), and the press it ended clicks nothing (TouchHoldFired)
 // Version: 1.20.0 - finger-drag scrolling: a press a finger made that drags over a scroll view
 //                  scrolls it, and flings on when let go (HandleTouchScroll)
 // Version: 1.19.2 - GetInstalledFontFamilies on the installed fonts' catalogue's enumeration
@@ -26,7 +36,7 @@
 // Version: 1.8.0 - keys aimed at a blocked window go to the modal
 // Version: 1.7.0 - a theme change reaches every window
 // Version: 1.6.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -38,6 +48,7 @@
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasTimer.h"
+#include "UltraCanvasSmoothScroll.h"
 #include "UltraCanvasFocusHistory.h"
 #include "UltraCanvasHostAppearance.h"
 #include <atomic>
@@ -255,6 +266,9 @@ namespace UltraCanvas {
         std::vector<std::function<void()>> postedTasks_;
         std::mutex                         postedTasksMutex_;
 
+        std::function<void(const std::vector<std::string>&)> openFilesHandler_;
+        void HandOverOpenFiles();
+
         // File-descriptor watches (see FdWatchType). Registered via AddFdWatch();
         // the platform event loop folds these fds into its native wait primitive
         // (Linux: the select() in CollectAndProcessNativeEvents) and calls
@@ -331,6 +345,7 @@ namespace UltraCanvas {
             bool swallow = false;     // the press stopped a fling, which is all it does
             UltraCanvasWindowBase* window = nullptr;
             UltraCanvasUIElement* pressed = nullptr;    // what the press landed on
+            Point2Df pressedAt;                         // ... and where it was in the window then
             UltraCanvasUIElement* scroller = nullptr;
             Point2Di start;
             Point2Di last;
@@ -338,6 +353,9 @@ namespace UltraCanvas {
             std::deque<std::pair<std::chrono::steady_clock::time_point, Point2Di>> samples;
         };
         TouchScrollState touchScroll;
+        // The whole steps in the measured wheel travel, one count per axis
+        UltraCanvasWheelSteps wheelStepsVertical;
+        UltraCanvasWheelSteps wheelStepsHorizontal;
         struct TouchFlingState {
             TimerId timer = InvalidTimerId;
             UltraCanvasUIElement* scroller = nullptr;
@@ -348,6 +366,23 @@ namespace UltraCanvas {
         TouchFlingState touchFling;
         bool endingTouchPress = false;   // EndTouchPress's own release is going out
 
+        // ===== PRESS AND HOLD =====
+        // A finger that rests on one spot for a moment asks for what a right
+        // click gives there - a context menu, as on every touch platform. The
+        // element under it gets a right press; when one takes it, the finger's
+        // own press is ended where nothing can be clicked, and the rest of the
+        // gesture (its moves, its release) goes nowhere, so lifting the finger
+        // neither clicks what was held nor picks from the menu that opened.
+        // When nothing takes it, the press goes on and its release clicks. The
+        // hold is the pressed element's wherever it is by then: a field at the
+        // bottom of a phone's screen moves up as its press raises the keyboard.
+        TimerId touchHoldTimer = InvalidTimerId;
+        bool touchHeld = false;              // a hold was taken: the gesture is spent
+        bool touchHoldDispatching = false;   // the hold's own right press is going out
+        void StartTouchHold();
+        void CancelTouchHold();
+        void TouchHoldFired();
+
         // Called by DispatchEvent for every mouse event: true when the
         // gesture took it (a move of a scroll, its release, a press that
         // stopped a fling), which then goes nowhere else.
@@ -356,6 +391,12 @@ namespace UltraCanvas {
         // clicked: a release far outside, to the element holding the mouse
         // or the one pressed; the hover is left.
         void EndTouchPress(UltraCanvasWindowBase* window);
+        // The same, released at `at` with `fingers` down (UCEvent::touchPointCount).
+        void EndTouchPress(UltraCanvasWindowBase* window, const Point2Di& at, int fingers);
+        // A second finger landed: the first one's press ends where nothing
+        // can be clicked - but what a finger drags (ClaimsTouchDrag, or an
+        // element holding the mouse in a drag) is let go where that finger is.
+        void EndTouchPressForGesture(UltraCanvasWindowBase* window, int fingers);
         // The innermost element under `start` that scrolls with a drag of
         // (dx, dy), or none - also when an element on the way claims it.
         UltraCanvasUIElement* FindTouchScroller(UltraCanvasWindowBase* window, const Point2Di& start,
@@ -436,6 +477,23 @@ namespace UltraCanvas {
         // A null `task` is silently ignored.
         void PostToUIThread(std::function<void()> task);
 
+        // ===== FILES FROM ANOTHER APP =====
+        // A phone starts an application with no command line: a file reaches
+        // it when another app opens it with this one or shares it with it
+        // (Android's ACTION_VIEW and ACTION_SEND, iOS's "Open in"), at the
+        // start as well as while it runs. The handler is given the files on
+        // the UI thread: UTF-8 paths of copies in the application's own
+        // storage, which it may read at any time. Files that arrive before
+        // there is a handler wait for it. Which kinds of file an application
+        // is offered for is in its package - the intent filters of its
+        // AndroidManifest.xml, CFBundleDocumentTypes in its Info.plist. On a
+        // desktop the files are on the command line, and nothing calls this.
+        using OpenFilesHandler = std::function<void(const std::vector<std::string>& paths)>;
+        void SetOpenFilesHandler(OpenFilesHandler handler);
+        // For the platform's half: the files that have arrived. Any thread,
+        // also before the application is there.
+        static void DeliverOpenFiles(std::vector<std::string> paths);
+
         void RegisterWindow(const std::shared_ptr<UltraCanvasWindowBase>& window);
         bool IsWindowRegistered(UltraCanvasWindowBase* window);
         void UnregisterWindow(UltraCanvasWindowBase* window);
@@ -474,6 +532,13 @@ namespace UltraCanvas {
         bool DispatchEventToElement(UltraCanvasUIElement* elem, UCEvent event);
 
         bool HandleEventWithBubbling(UltraCanvasUIElement* elem, const UCEvent &event);
+        // A wheel event that measured its travel (UCEvent::wheelNotches), for
+        // the element under the pointer and the ones around it: each is
+        // offered the travel (OnWheelTravel) and, when `steps` - the whole
+        // steps the travel has completed - is not 0, a MouseWheel event with
+        // those steps. See UltraCanvasUIElement::OnWheelTravel.
+        bool DispatchMeasuredWheel(UltraCanvasUIElement* elem, const UCEvent& event, int steps);
+        bool DispatchWheelTravelToElement(UltraCanvasUIElement* elem, UCEvent event);
         void RegisterEventLoopRunCallback(std::function<void()> callback);
 
         // Timer API - timers fire on the main thread
@@ -568,6 +633,10 @@ namespace UltraCanvas {
 
         // ===== MOUSE CAPTURE =====
         void CaptureMouse(UltraCanvasUIElement* element);
+        // Whether a finger that rested on an element, which took the hold, is
+        // still down. Its mouse moves go nowhere; an element that goes on
+        // with it (the album's hold-and-drag selection) follows the touches.
+        bool IsTouchHeld() const { return touchHeld; }
         void ReleaseMouse();
 
         // ===== THE HOST'S LOOK =====
@@ -720,6 +789,19 @@ namespace UltraCanvas {
         //        bool HandleFocusedWindowChange(UltraCanvasWindow* window);
         virtual bool SelectMouseCursorNative(UltraCanvasWindowBase *win, UCMouseCursor ptr) = 0;
         virtual bool SelectMouseCursorNative(UltraCanvasWindowBase *win, UCMouseCursor ptr, const char* filename, int hotspotX, int hotspotY) = 0;
+
+        // Opens the platform's own edit menu (Cut, Copy, Paste, Select All)
+        // for a text element, at a point in its window. False where the
+        // platform has none for it: the framework's menu opens then
+        // (ShowEditMenu, UltraCanvasEditMenu.h).
+        virtual bool ShowEditMenuNative(UltraCanvasUIElement& element, const Point2Di& positionInWindow) {
+            (void)element; (void)positionInWindow;
+            return false;
+        }
+
+        // How far a finger moves before its press is taken for a drag, in
+        // logical pixels: Android's touch slop is 8 dp, iOS's about 10 points.
+        static constexpr int TouchDragSlop = 10;
         
         std::function<bool()> onApplicationExitRequest;
         std::function<void()> onApplicationExit;

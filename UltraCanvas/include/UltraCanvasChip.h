@@ -14,6 +14,8 @@
 // Both are self-rendered (no child widgets) and follow the standard element
 // conventions.
 //
+// Version: 1.1.0 - ChipStyle::RowHeight, CornerRadiusFor: a chip is as tall as its text needs, so it grows with
+//                  the desktop's font size and text scale; `height` is the least
 // Version: 1.1.0 - ChipStyle::FromTheme, TagInputStyle::FromTheme, ApplyTheme: the chip and the tag input follow
 //                  the theme; a SetStyle by hand stops the following
 // Version: 1.0.3 - CreateTagInput: no height given, the field starts as tall as
@@ -62,7 +64,7 @@ namespace UltraCanvas {
         Color closeHoverColor   = Color(210, 60, 60, 255);
         Color closeHoverBg      = Color(0, 0, 0, 30);
 
-        float height        = 28.0f;
+        float height        = 28.0f;     // the least: a chip is as tall as its text needs (RowHeight)
         float cornerRadius  = 14.0f;     // pill; set < height/2 for rounded-rect
         float paddingH      = 10.0f;
         float iconSize      = 18.0f;
@@ -71,6 +73,15 @@ namespace UltraCanvas {
         float borderWidth   = 1.0f;
 
         FontStyle fontStyle;
+
+        // How tall a chip is drawn: `height`, or what its font needs when
+        // that is more - a line of the text and 3 px over and under it. At
+        // the default font that is `height`; under a larger desktop font or
+        // text scale the chip grows with its text instead of clipping it.
+        float RowHeight() const;
+        // The corner of a chip drawn `drawnHeight` tall: a pill stays a
+        // pill when the chip has grown.
+        float CornerRadiusFor(float drawnHeight) const;
 
         // The theme's roles over a base's own shape: the panel for the fill
         // with the control border, the hover and pressed fills, ink; the
@@ -248,7 +259,7 @@ namespace UltraCanvas {
         // The height of the field with one row of chips: the chip height
         // plus the padding above and below. A field made without a height
         // starts at this.
-        float OneRowHeight() const { return style.chipStyle.height + 2 * style.padding; }
+        float OneRowHeight() const { return style.chipStyle.RowHeight() + 2 * style.padding; }
 
         // ===== OVERRIDES =====
         bool AcceptsFocus() const override { return true; }

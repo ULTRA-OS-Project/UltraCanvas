@@ -13,6 +13,9 @@
 // python3), unless ULTRAIM_TEST_MATRIX_REQUIRED is set (CI); the nio part
 // skips without matrix-nio[e2e] in that python, unless
 // ULTRAIM_TEST_MATRIX_NIO_REQUIRED is set.
+// Version: 0.2.9 - a caption changed while the picture goes up, and after it was sent; taken away; read back
+// Version: 0.2.8 - when Bob was last online, once the server says he is not (half a minute after his last sync)
+// Version: 0.2.7 - reactions: m.reaction counted on the message per key, and taken away by a redaction
 // Version: 0.2.6 - Bob's profile picture (avatar_url) as a thumbnail on the chat, the contacts, his messages
 // Version: 0.2.5 - the group renamed, Bob kicked, invited back, and leaving it
 // Version: 0.2.4 - what can be deleted (one's own, for everyone only)
@@ -20,11 +23,12 @@
 // Version: 0.2.2 - the same in a room created unencrypted, so both paths run in one build
 // Version: 0.2.1 - a picture, a video and a file each way
 // Version: 0.2.0
-// Last Modified: 2026-11-12
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "MatrixHttp.h"
 #include "MatrixProvider.h"
+#include "FakeProvider.h"
 
 #include "UltraCanvasPathUtf8.h"
 #include "UltraIM/UltraIMCore.h"
@@ -715,7 +719,9 @@ void TestEndToEnd() {
     oPic.clientMessageId = "alice-pic";
     CHECK(alice->SendImage(dm.conversationId, UltraCanvas::PathToUtf8(base / "missing.png"), "", oPic).code ==
           UltraIMResultCode::InvalidArgument);
-    CHECK(alice->SendImage(dm.conversationId, picture, "look", oPic));
+    // (Its caption was corrected while it went up: Bob only ever sees the new one.)
+    CHECK(ChangeOnTheWay("matrix", dm.conversationId, "alice-pic", "lokk", "look"));
+    CHECK(alice->SendImage(dm.conversationId, picture, "lokk", oPic));
     UltraIMEvent picSent, picEcho, picGot, picHere;
     CHECK(aliceEvents.WaitFor([](const UltraIMEvent& e) {
         return e.type == UltraIMEventType::MessageDelivered && e.message.clientMessageId == "alice-pic" &&
@@ -739,6 +745,19 @@ void TestEndToEnd() {
     }, &picHere));
     CHECK(!picHere.message.attachment.localPath.empty() && ReadBytes(picHere.message.attachment.localPath) == pictureBytes);
     CHECK(picHere.message.attachment.localPath != picture);     // Bob's copy, in his cache
+    // The caption changed once it is there, taken away and put back: the picture stays.
+    for (const std::string caption : {"look here", "", "look"}) {
+        CHECK(alice->EditMessage(dm.conversationId, picSent.message.messageId, caption));
+        for (Events* log : {&aliceEvents, &bobEvents}) {
+            UltraIMEvent changed;
+            CHECK(log->WaitFor([&](const UltraIMEvent& e) {
+                return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == picGot.message.messageId &&
+                       e.message.isEdited && e.message.text == caption;
+            }, &changed));
+            CHECK(changed.message.type == UltraIMMessageType::Image && changed.message.attachment.isDownloaded &&
+                  changed.message.attachment.fileName == "pic.png");
+        }
+    }
 
     CHECK(alice->SendVideo(dm.conversationId, clip, "", UltraIMSendOptions()));
     UltraIMEvent clipGot;
@@ -880,6 +899,48 @@ void TestEndToEnd() {
         return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == helloId &&
                e.message.text == "hello bob!" && e.message.isEdited;
     }));
+    // Reactions (m.reaction, sent here as another client of Bob's would):
+    // counted on the message per key, and gone again when redacted.
+    {
+        MatrixHttp raw;
+        raw.SetBaseUrl(hs.url);
+        UltraCanvas::JSONValue login = UltraCanvas::JSONValue::MakeObject();
+        login.Set("type", UltraCanvas::JSONValue("m.login.password"));
+        login.Set("user", UltraCanvas::JSONValue("bob"));
+        login.Set("password", UltraCanvas::JSONValue("bob-pass"));
+        MatrixResponse in = raw.Await("POST", "/_matrix/client/v3/login", &login, 15000);
+        CHECK(in.Ok());
+        raw.SetToken(in.body["access_token"].GetString());
+        const std::string thumbs = "\xF0\x9F\x91\x8D", heart = "\xE2\x9D\xA4\xEF\xB8\x8F";
+        auto react = [&](const std::string& key, const std::string& txn) {
+            UltraCanvas::JSONValue relates = UltraCanvas::JSONValue::MakeObject();
+            relates.Set("rel_type", UltraCanvas::JSONValue("m.annotation"));
+            relates.Set("event_id", UltraCanvas::JSONValue(helloId));
+            relates.Set("key", UltraCanvas::JSONValue(key));
+            UltraCanvas::JSONValue content = UltraCanvas::JSONValue::MakeObject();
+            content.Set("m.relates_to", relates);
+            MatrixResponse sent = raw.Await("PUT", "/_matrix/client/v3/rooms/" + PathSegment(dm.conversationId) +
+                                                       "/send/m.reaction/" + txn, &content, 15000);
+            CHECK(sent.Ok());
+            return sent.body["event_id"].GetString();
+        };
+        const std::string thumbsId = react(thumbs, "react-1");
+        react(heart, "react-2");
+        const std::vector<std::pair<std::string, int>> both = {{thumbs, 1}, {heart, 1}};
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == helloId &&
+                   e.message.reactions == both && e.message.text == "hello bob!";
+        }, nullptr, 30));
+        UltraCanvas::JSONValue why = UltraCanvas::JSONValue::MakeObject();
+        CHECK(raw.Await("PUT", "/_matrix/client/v3/rooms/" + PathSegment(dm.conversationId) + "/redact/" +
+                                   PathSegment(thumbsId) + "/react-3", &why, 15000).Ok());
+        const std::vector<std::pair<std::string, int>> left = {{heart, 1}};
+        CHECK(aliceEvents.WaitFor([&](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::MessageUpdate && e.message.messageId == helloId &&
+                   e.message.reactions == left;
+        }, nullptr, 30));
+        raw.Await("POST", "/_matrix/client/v3/logout", nullptr, 15000);
+    }
     UltraIMSendOptions o2;
     o2.clientMessageId = "alice-2";
     CHECK(alice->SendText(dm.conversationId, "oops", o2));
@@ -1006,8 +1067,24 @@ void TestEndToEnd() {
     again->FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& l) { list = l; });
     CHECK(list.size() == (e2ee ? 3u : 2u));  // the DM, the Team group and, with E2EE built in, the Plain room
 
-    again->Shutdown();
+    // Bob goes: half a minute after his last sync the server says so, and
+    // since when (last_active_ago).
+    againEvents.Clear();
     bob->Shutdown();
+    UltraIMEvent bobGone;
+    CHECK(againEvents.WaitFor([&](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::PresenceChange && e.contactId == "@bob:localhost" &&
+               e.presence == UltraIMPresence::Offline;
+    }, &bobGone, 90));
+    const int64_t nowMs = std::chrono::duration_cast<std::chrono::milliseconds>(
+                              std::chrono::system_clock::now().time_since_epoch()).count();
+    CHECK(bobGone.lastSeenMs > nowMs - 300000 && bobGone.lastSeenMs <= nowMs);
+    again->FetchConversations([&](const UltraIMResult&, const std::vector<UltraIMConversation>& l) { list = l; });
+    for (const UltraIMConversation& c : list)
+        if (c.conversationId == dm.conversationId) CHECK(c.lastSeenMs == bobGone.lastSeenMs);
+    std::printf("  last online: Bob, %lld s ago\n", static_cast<long long>((nowMs - bobGone.lastSeenMs) / 1000));
+
+    again->Shutdown();
     if (e2ee) TestEncryption(hs.url, base, python);
     hs.Stop();
     fs::remove_all(base, ec);

@@ -7,28 +7,62 @@ Human-oriented docs start at [README.md](README.md).
 ## What this repository is
 
 UltraCanvas is a modular, cross-platform **C++20 UI and rendering framework**
-(Windows, Linux, macOS, WebAssembly, ULTRA OS) plus sibling modules:
+(Windows, Linux, macOS, WebAssembly, ULTRA OS) plus sibling modules. Each
+module gives every application one API for one service; the § is its entry
+in the registry, [`Masterfile_modules.md`](Masterfile_modules.md):
 
-| Module | Purpose | Where |
+| § | Module | Purpose | Where |
+|---|---|---|---|
+| 1 | UltraCanvas | UI widgets, layout, rendering, events, and the framework services and plug-ins below | `UltraCanvas/{include,core,libspecific,OS/<Platform>,Plugins}` |
+| 2 | UltraAI | Provider-agnostic AI capabilities (LLM, STT, TTS, vision, image/video/music gen, translation, agents, batches, local models, the Ultra AI Pool) | `UltraAI/`, `Docs/Modules/UltraAI` |
+| 3 | FileLoader | Universal file load/save/convert facade - every file a user loads or saves | `Docs/Modules/FileLoader` |
+| 4 | UltraNet | Networking (HTTP, WebSocket, FTP, TCP/UDP, TLS, DNS, OAuth2, proxies) and protocol plug-ins | `UltraCanvas/core/UltraNet`, `Docs/Modules/UltraNet` |
+| 5 | UltraDatabase | Named connections over SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, MongoDB | `UltraCanvas/{include,core}/UltraDatabase`, `Docs/Modules/UltraDatabase` |
+| 6 | UltraWin | Windows applications on Linux as native windows (Wine, QEMU/KVM) | `UltraCanvas/{include,core}/UltraWin`, `Docs/Modules/UltraWin` |
+| 7 | UltraCrypt | Hashing, AEAD, signatures, key derivation, random, X.509/CMS, one-time passwords | `UltraCanvas/{include,core}/UltraCrypt`, `Docs/Modules/UltraCrypt` |
+| 8 | UltraVault | Credential and secret storage | `UltraCanvas/{include,core}/UltraVault`, `Docs/Modules/UltraVault` |
+| 9 | VirtualFS | Virtual filesystem: archives as folders, compression, RAM discs | `VirtualFS/` |
+| 10 | UltraCloud | Cloud storage accounts and share links | `UltraCloud/`, `Docs/Modules/UltraCloud` |
+| 11 | UltraAndroid | Android applications on Linux as native windows (specified, not built) | `Docs/Research/UltraAndroidDesignProposal.md` |
+| 12 | UltraMessage | Messages between applications, the notification feed, the message centre | `UltraCanvas/{include,core}/UltraMessage`, `Docs/Modules/UltraMessage` |
+| 13 | UltraScript | Scripting language for automating applications (three syntaxes, recorder) | `UltraCanvas/{include,core}/UltraScript`, `Docs/Modules/UltraScript` |
+| 14 | VideoFX | Video probing, frames, trim / effects / joins / export (on FFmpeg) | `VideoFX/`, `Docs/Modules/VideoFX` |
+| 15 | WasmHost | Sandboxed WebAssembly with memory and time limits | `UltraCanvas/{include,core}/WasmHost` |
+| 16 | UltraIM | Instant messaging, every network a provider plug-in | `UltraCanvas/{include,core}/UltraIM`, `Docs/Modules/UltraIM` |
+| 17 | UltraRTC | WebRTC peers, data channels, audio and video calls | `UltraCanvas/{include,core}/UltraRTC`, `Docs/Modules/UltraRTC` |
+| 18 | UltraLocalisation | Every application's text in the person's language (`Tr`) | `UltraCanvas/{include,core}/UltraLocalisation`, `Docs/Modules/UltraLocalisation` |
+| 19 | UltraSite | Static websites and documentation sites (HTML + JavaScript) | `UltraSite/`, `Docs/Modules/UltraSite` |
+| 20 | AudioFX | Effects on decoded sound: dynamics, loudness, filters, equalisers, noise reduction, echo, reverb, modulation, speed, time stretch | `UltraCanvas/{include,core}/AudioFX`, `Docs/Modules/AudioFX` |
+| 21 | PixelFX | Bitmap processing and analysis (on libvips) | `UltraCanvas/{PixelFX,include/PixelFX}`, `Docs/Modules/PixelFX` |
+| 22 | IODeviceManager | Scanners, cameras and printers, local and on the network | `UltraCanvas/{include,core}/IODeviceManager`, `Docs/Modules/IODeviceManager` |
+| 23 | SmartHome | Smart-home devices (Matter, Thread, Zigbee, Z-Wave, KNX), rooms, scenes, automations, widgets | `SmartHome/`, `Docs/Modules/Smarthome` |
+
+**Inside UltraCanvas (§1), not modules of their own - and just as available
+to an application.** Look here before writing any of it yourself:
+
+| Part | What it gives an application | Where to look |
 |---|---|---|
-| UltraCanvas | UI widgets, layout, rendering, events | `UltraCanvas/{include,core,libspecific,OS/<Platform>,Plugins}` |
-| UltraAI | Provider-agnostic AI capabilities (LLM, STT, TTS, image/video/music gen, …) | `UltraAI/` |
-| UltraNet | Networking (HTTP, WebSocket, FTP, TCP/UDP, TLS, DNS) | `UltraCanvas/core/UltraNet`, `Docs/Modules/UltraNet` |
-| NetworkMonitor | System-wide socket table with the owning process (not UltraNet: observes other processes) | `UltraCanvas/{include,core}/NetworkMonitor`, `Docs/Modules/NetworkMonitor` |
-| FileLoader | Universal file load/save/convert facade | `Docs/Modules/FileLoader` |
-| VirtualFS | Virtual filesystem and compression | `VirtualFS/` |
-| VideoFX | Video probing, frames, trim / effects / joins / export (on FFmpeg) | `VideoFX/`, `Docs/Modules/VideoFX` |
-| File-type plugins | Charts, diagrams, vector, documents, video, … | `UltraCanvas/Plugins/` |
+| Plug-ins | Elements: charts (line, bar, pie, financial, Gantt, ...), diagrams (flow, UML, ER, mind map, Sankey, ...), barcodes, QR codes, LaTeX and maths, Markdown, timeline, PDF view, ready-made widgets (album, slideshow, media viewer, ...). Formats: documents (PDF, DOCX/DOC/ODT, EPUB/FB2/MOBI, LaTeX), vector (SVG, AI, EPS, CDR, XAR, DXF, DWG, EMF/WMF, ODG), 3D models (OBJ, STL, FBX, STEP, ...), WebM; text recognition (OCR); raster-to-vector tracing. Also the providers of UltraNet, UltraIM and UltraMessage | registry §1 *Plug-ins section* (every folder of `UltraCanvas/Plugins/`); elements in `Docs/UltraCanvas/UltraCanvasUIElements.md` (*Charts, diagrams and codes*); formats only through FileLoader (§3) |
+| NetworkMonitor | The system's socket table with the process behind every connection (not UltraNet: observes other processes) | registry §1 *NetworkMonitor section*, `Docs/Modules/NetworkMonitor` |
+| Framework services | DataFormats (JSON, vector documents and geometry), HTMLReader, raster editing, hardware information, spell checking, printing, and the rest of §1 | registry §1, `Docs/UltraCanvas/` |
 
-The authoritative module registry — purpose and public function surface of
-every module — is [`Masterfile_modules.md`](Masterfile_modules.md). Read it
-before adding cross-module code.
+The registry - purpose and public function surface of every module, and in
+§1 of the framework's own services and plug-ins - is authoritative. Read it
+before adding cross-module code. A one-page summary of the modules is
+[`Docs/Modules/ModuleOverview.md`](Docs/Modules/ModuleOverview.md).
 
 ## Documentation map (read before using a component)
 
 - `Docs/UltraCanvas/UltraCanvasUIElements.md` — **the UI element catalogue:
   what exists, and which element to use for what.** Start here when building
   UI; the per-component docs below only help once you know the name.
+- `Docs/UltraCanvasShowcaseCatalogue.md` — every page of the DemoApp's tree
+  (elements, bitmap and vector formats, charts, diagrams, infographics, 3D,
+  audio, video, documents, tools, widgets, modules) by name, with its
+  variants and the counts per category. **Generated** from
+  `Apps/DemoApp/UltraCanvasDemo.cpp`: after adding, renaming or removing a demo
+  page, run `python3 scripts/generate_showcase_catalogue.py` and commit the
+  page; CI runs it with `--check`.
 - `Docs/UltraCanvas/` — ~100 per-component/per-subsystem docs with buildable
   C++ examples. Naming: `UltraCanvas<Component>.md` or
   `UltraCanvas<Component>Examples.md` (e.g. `UltraCanvasButtonExamples.md`,
@@ -136,6 +170,9 @@ before adding cross-module code.
   `Docs/UltraCanvas/UltraCanvasHTMLReader.md`.
 - **Application bootstrap:** apps are built around `UltraCanvasApplication`
   (see `Apps/Texter/main.cpp` and `Apps/DemoApp/` for canonical structure).
+  A phone starts an application with no command line: files another app
+  opens with it or shares with it come through `SetOpenFilesHandler`
+  (`Apps/QRreader`).
 - **Platform separation:** platform-specific code goes only under
   `UltraCanvas/OS/<Platform>/`; shared logic in `UltraCanvas/core/`;
   library-specific rendering backends in `UltraCanvas/libspecific/`.
@@ -164,6 +201,16 @@ before adding cross-module code.
   `FormatFileSize` / `FormatDate` / `FormatTime` and read it with
   `ParseNumber` (the person's regional settings, `Docs/Modules/UltraLocalisation/README.md`),
   or say so at the site with `// locale-ok: <why>`.
+- **A list a person reads is sorted with `UltraLocalisation::CompareText`**, or
+  with `CompareNatural` where names have numbers in them ("Part 2" before
+  "Part 10") - never with `<` or by comparing `std::tolower`ed texts, which put
+  "Übersetzer" after "Zoom". It is the order of the interface's language
+  (`Docs/Modules/UltraLocalisation/README.md`, *The order of names*); a list model
+  gets it from `UltraCanvasListSortFilterProxy`. A key a program looks up is
+  compared by its bytes: its order must not change with the language. A filter
+  or search field asks `UltraLocalisation::ContainsText`, not a `find` in
+  `std::tolower`ed texts, to which "über" is not in "Übersetzer"; "uber" finds
+  it there as well.
 - **Every file the user loads or saves goes through `UltraCanvasFileLoader`.**
   An application built on UltraCanvas opens, saves, imports and exports
   through FileLoader: its dialogs (`OpenFileDialog`, `SaveFileDialog`), its
@@ -313,9 +360,45 @@ before adding cross-module code.
   the name stay. `PublicHeadersUnusedParamTest` (Tests/CMakeLists.txt)
   includes the framework's public headers with `-Werror=unused-parameter`,
   so a new one fails the build there.
-- **Third-party code** is vendored under `UltraCanvas/third_party/` and
-  `3rdparty/` — do not modify it, and record licenses in
-  `THIRD_PARTY_LICENSES.md`.
+- **Windows open over the window they come from.** Every window except an
+  application's first opens on the monitor of the window it was opened
+  from - never where the platform puts a window with no position, which is
+  the primary monitor on Windows (`CW_USEDEFAULT`) and the main screen on
+  macOS, wherever the person is working. A parent alone does not place a
+  window on those platforms; a position does. After `Create()` (or
+  `CreateWindow(config)`) and before `Show()`:
+  - a dialog, tool window or panel that belongs to a window: give it that
+    window as its parent - `config.parentWindow` before `Create()`, or
+    `SetTransientParent(owner)` after it - and call
+    `CenterOnParent(owner)`. `Create()` centres a `Standard` or `Dialog`
+    window made with a `parentWindow` and no `config.x` / `config.y` on its
+    parent by itself; a parent set later with `SetTransientParent` places
+    nothing, so `CenterOnParent` follows it;
+  - an independent window opened from another (a second document window,
+    a compose window, a viewer, a log, the main window a start window hands
+    over to): `CenterOnParent(origin)` with no parent, or
+    `CenterOnActiveWindow()` where the code does not hold the origin - it
+    centres over the focused window, else the first visible one, and leaves
+    the application's first window alone;
+  - a window with a place of its own (a popup at its anchor, a panel at a
+    screen edge, a chooser on the pointer's monitor): `config.x` /
+    `config.y` or `SetWindowPosition`, worked out from that monitor
+    (`GetScreenBounds` of the window it belongs to,
+    `UltraCanvasDesktopShell::ListScreens`), never from the primary's.
+
+  `CenterOnScreen()` centres on the screen the window is on - for a new
+  window, wherever the platform put it - so it is no substitute;
+  `CenterOnScreenOfWindow(origin)` is. Messages and modal dialogs through
+  `UltraCanvasDialogManager` / `UltraCanvasModalDialog::ShowModal` take the
+  parent they are given, else `FindActiveWindow()`, and place themselves:
+  pass the parent where it is at hand. A real case: the MediaViewer's
+  Curves window was made with neither, and opened on the primary monitor
+  while the viewer was on the second.
+- **Third-party code** is vendored under `UltraCanvas/third_party/` — do not
+  modify it, and record licenses in `THIRD_PARTY_LICENSES.md`. A library, font
+  or online source that is added, dropped or swapped is also named in
+  `Docs/Dependencies.md` and on the Demo's *Dependencies & Third Party* page
+  (`Apps/DemoApp/UltraCanvasDependenciesExamples.cpp`), in the same change.
 
 ## Build UI out of UltraCanvas elements
 
@@ -434,6 +517,10 @@ Linux legs, the Wayland row (`wayland-build.yml`) and both rows of
 row's until it has one) also restore the packages the last run on `main` downloaded
 (`ci-apt.sh cache-in` / `cache-out`, saved on `main` only), so a slow mirror
 serves only what changed.
+The Windows rows run `scripts/ci-msys2-keyring.sh` before their first pacman
+call: MSYS2's first start can fail to make the keyring without anyone
+noticing, and without it every download fails its verification, however often
+it is repeated.
 The repository has 10 GB of Actions cache, and GitHub evicts past that.
 `cache-prune.yml` (`scripts/prune_actions_caches.py`) deletes every
 run-numbered entry (a key ending in `${{ github.run_id }}`) but the newest of
@@ -441,9 +528,12 @@ its kind, and closed pull requests' caches, after each build. Two rules for a
 new cache: a key that grows with every run ends in the run id, so the prune
 recognises it; and no leg's `restore-keys` prefix may be the start of another
 leg's key. `vcpkg-macos-15-` once matched `vcpkg-macos-15-intel-...`, and the
-arm64 leg restored x86_64 libraries and rebuilt them all; name a leg by its
+arm64 leg restored x86_64 libraries and rebuilt them all, and
+`apt-debs-ubuntu-22.04-` matched `apt-debs-ubuntu-22.04-arm-...`, so the
+x86_64 leg fetched every package from a slow mirror; name a leg by its
 runner and its architecture (`vcpkg-${{ matrix.os }}-${{ matrix.arch_label }}-`).
-`scripts/check_cache_keys.py` enforces the first rule in CI (`source-checks.yml`):
+`scripts/check_cache_keys.py` enforces both in CI (`source-checks.yml`): a
+`restore-keys` prefix that ends at `${{ matrix.os }}` is a finding;
 a key ending in a commit hash or carrying `github.run_number` is never
 pruned, the combined `actions/cache` with a run-numbered key saves on every
 run of every branch (restore on every run, save on `main` alone), and a
@@ -458,18 +548,48 @@ hours, and until a fold builds, every pull request recompiles what was merged
 since the last one (main's ccache is saved by release builds alone).
 A pull request builds three rows - Linux x86_64, Windows x86_64 and macOS
 on Apple silicon - and main builds Linux arm64 as well, where the release
-is made. Windows ARM is built on a release dispatch (changelog-fold.yml's,
-the run that makes nearly every release - not a plain push to main), with
+is made. A pull request that changes nothing but locale catalogues
+(`media/locale/`) and changelog fragments builds Linux x86_64 and Windows
+x86_64 alone: a catalogue is the same file on every platform, and the macOS
+runners are the scarcest (on 2026-12-15 #1547 waited two hours for one);
+`ci:distro` builds the macOS row too. Windows ARM is built on a release
+dispatch (changelog-fold.yml's, the run that makes nearly every release -
+not a plain push to main), with
 the `ci:distro` label, and on a dispatch with the `windows_arm` input; outside
 a release build it builds and tests but skips its half-hour installer, the
 MSIX and UltraCanvasStart. The sixth, macOS Intel, is not built on main
-either, only when asked for: a pull request labelled `ci:intel`, or a Build dispatch
-with its `intel` input (a release dispatch with it set is the only release
-that carries x86_64 macOS archives). Its runner is five to ten times slower
-than the rest and held the scarce macOS runners for up to three hours a
-run. A scheduled Build run on main (Mondays and Thursdays, 03:17 UTC) builds
+either, only when asked for: a pull request labelled `ci:macos-intel`, or a Build dispatch
+with its `intel` input (a release dispatch with it set builds every row
+with the x86_64 macOS archives). One platform alone is a Build
+dispatch with its one-row input: `macos-arm64`, `macos-intel`,
+`linux-x86_64`, `linux-arm64`, `windows-x86_64`, `windows-arm64` - the rows
+ticked and nothing else (the other inputs' rows do not apply), e.g. an
+x86_64 macOS disk image of a branch or of main, uploaded as the run's
+`UltraCanvas-MacOS-<version>-x86_64-unsigned` artifact. Such a run is named
+"Build - <rows>", has a concurrency group of its own and is left out of a
+commit's "Build result" like the scheduled warm-up; Windows arm64 builds
+and tests there but does not package outside a release. With `release`
+set as well (on main, `sha` the version's commit once main has moved on)
+it is a release of those rows alone - "Build - macos-intel (release)":
+signed and notarized, and their SDK and UltraCanvasStart archives are
+added to that version's GitHub release and website folder beside the
+others (the full release build's notes win over the ones it writes when
+it makes the release first; the website's `SHA256SUMS` keeps every
+platform's line, and its `LATEST` is left to the full build). That is
+how a release made without the Intel row gets its x86_64 macOS archives
+afterwards. A full release also starts `android-build.yml`, which attaches
+UltraAlbum's, ChatCube's, MobilePC's and QRreader's APKs to it, signed with the project's key
+(`UltraCanvas/OS/Android/packaging/README.md`, *Signing*). Android and iOS are their own workflows
+(android-build.yml, ios-build.yml): Run workflow on either builds that
+platform alone. It is built on the Apple silicon
+runner, not on GitHub's Intel one (which ends in 2027, has no Homebrew
+bottles any more, and took up to three hours a run): the row is told its
+architecture (`UC_MACOS_ARCH`, CMake's `CMAKE_APPLE_SILICON_PROCESSOR`),
+Rosetta runs its tests, and a step reads the architecture back from what
+was built. It is still a second whole macOS build on the scarce macOS
+runners, so it stays opt-in. A scheduled Build run on main (Mondays and Thursdays, 03:17 UTC) builds
 that row alone to keep its ccache and vcpkg libraries warm - a pull request
-restores only main's caches, and without it every `ci:intel` run started
+restores only main's caches, and without it every `ci:macos-intel` run started
 cold, about three and a half hours; build-result.yml leaves those runs out
 of a commit's "Build result". The `ci:distro` label asks for Linux arm64 and Windows ARM on a pull
 request (the distribution build); adding either label starts a run with its
@@ -477,11 +597,21 @@ rows. Ask
 for `ci:distro` when a change touches what only those rows would catch - a
 platform layer, the packaging, a bundled library, or code that behaves
 differently by platform (rule 8 of *Branch and pull-request rules*) - with
-`ci:intel` as well where it touches macOS, and add `ci:distro` when the
-user asks for a "distro build" with a pull request. A left-out row reports
+`ci:macos-intel` as well where it touches macOS, and add `ci:distro` when the
+user asks for a "distro build" with a pull request. One row alone is its
+own label, named as the dispatch's one-row inputs: `ci:macos-arm64`,
+`ci:macos-intel`, `ci:linux-x86_64`, `ci:linux-arm64`, `ci:windows-x86_64`,
+`ci:windows-arm64` - each ADDS its row to the pull request's build (Linux
+arm64 without Windows ARM, say, or macOS arm64 on a catalogue-only pull
+request) and never takes a standard row away; the x86_64 Linux and Windows
+ones name rows a pull request always builds. A left-out row reports
 under its own name, so a required check never waits on it - and it reports
 **success** after a few seconds, with a notice that it was not built: a
 green row is not a build unless it ran for minutes.
+A label the Build does not read - `ci:wasm`, `ci:emulator`, `ci:ios`, or one that
+does not start with `ci:` - starts a Build run too (GitHub cannot filter by
+label), but that run skips every job, cancels nothing (a concurrency group
+of its own) and never sets "Build result"; the pull request's build goes on.
 The Android build (`android-build.yml`) builds arm64-v8a alone on a pull
 request; x86_64 and the emulator jobs that run it - the demo at two
 densities, MobilePC on a second display - run on `main`, the weekly run and a
@@ -494,11 +624,21 @@ emulator (MobilePC, second display)*, reported **skipped**.
 **Apps outside the standard build.** Every app built makes every row
 longer, so an app whose code few pull requests touch can be taken out of the
 standard build: it is listed in `.github/ci-apps.json` with the CMake options
-that build it and its tests (UltraFIBU, since 2026-12-05). The Build gate
+that build it and its tests (UltraFIBU, since 2026-12-05; UltraClaude, since
+2026-12-15). The Build gate
 passes those options OFF - on pull requests and on main alike - unless a pull
-request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`) or a
+request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`,
+`ci:UltraClaude`) or a
 Build dispatch names the app in its `apps` input; then they are ON and the
-app's tests run on every row built. Adding the label starts a run. Label a
+app's tests run on every row built. An entry can be a group: `admin` is the
+team's back-office tools (UltraStoreAdmin, UltraFeedback Admin, UltraAI
+ServerAdmin, since 2026-12-16; ULTRA OS News Admin, since 2026-12-25), label
+`ci:admin`, and is marked
+`"packaged": false` - it never ships: main leaves it off, the gate refuses a
+release dispatch that names it, and `package-win.sh` skips its programs by
+name. A new admin app joins that group (its options in the file, its
+program in `package-win.sh`'s skip list), never the standard build.
+UltraDBAdmin is a product for users and stays in the standard build. Adding the label starts a run. Label a
 pull request `ci:<app>` whenever it changes that app, or code the app
 compiles directly from the framework (UltraFIBU compiles the PDF writer and
 VectorStorage itself) - nothing else builds it. To take another app out,
@@ -512,18 +652,45 @@ that cannot have caused it is that, not the change.
 The Android build (`android-build.yml`) builds arm64-v8a alone on a pull
 request; the x86_64 build, ChatCube's two and the three emulator jobs run
 on main (a push, the weekly run, a dispatch).
-The iOS and WebAssembly builds (`ios-build.yml`, `wasm-build.yml`) run on
-main only, not on pull requests: a pull request that changes the iOS or
-WebAssembly backend, its sysroot or the demo's branches for it starts them
-by hand against its branch (Actions tab -> *Run workflow*) and says in the
-pull request that it did.
+**iOS is built only for iOS-only code, or when it is asked for** (since
+2026-12-28), because it takes two macOS runners, the scarcest.
+`ios-build.yml` runs on main when a push changes code only iOS apps are made
+of (`UltraCanvas/OS/iOS/`, `scripts/ios-*`, `Tests/iOS/`), and on a pull
+request labelled `ci:ios` - on each push; adding the label starts a run. Give
+a pull request that label only when it changes that code, or when the user
+asks for an iOS build. **ChatCube is not a reason**, although it is an iPhone
+and iPad app too, and neither is shared code that an iOS app happens to link
+(the core, UltraNet, UltraAI's adapters, a `CMakeLists.txt`): #1689 was
+labelled for that and turned red on 2026-12-28 only because GitHub twice had
+no Mac for its `ios (device)` job. When a pull request carries the label
+without such a reason, take it off and cancel its waiting iOS run; no check
+of `main` waits for it. Publishing ChatCube for iPhone or iPad needs no
+iOS build beforehand: it is this workflow with the *testflight* box ticked,
+which builds the app and uploads it only when that build succeeded. (By
+hand: Actions tab -> *Run workflow*, against any branch.) An app made for iPhone or iPad alone adds its folder to the `paths`
+of `ios-build.yml`; one that is a desktop program too does not.
+The WebAssembly build (`wasm-build.yml`) runs on main and on a pull request
+labelled `ci:wasm` - every variant, on each push; adding the label starts a
+run. Label a pull request `ci:wasm` when it changes the browser build: the
+WebAssembly backend (`UltraCanvas/OS/WASM/`), its sysroot, the `EMSCRIPTEN`
+branches of the CMake files or the code, or an app built as a page or on
+the runtime (UltraPaint, ArtCreator, UltraDBAdmin, the UltraStore web store,
+UltraWeb). On desktop rows those apps are in the standard build; the
+browser builds them only here. Without the label a pull request's run is
+all skipped jobs.
 UltraAI builds standalone: `cmake -S UltraAI -B build -DULTRAAI_BUILD_TESTS=ON`
 then `ctest --test-dir build`. With `-DULTRAAI_ADAPTER_LLAMACPP=ON` the
 llama.cpp adapter is built (the engine is fetched from GitHub, or taken from
 `ULTRAAI_LLAMACPP_SOURCE_DIR`) and its test runs on a model the build
 generates (`UltraAI/tests/make_tiny_llama_gguf.py`, needs Python with
 numpy); `ultraai-llamacpp.yml` runs that in CI, since the build rows never
-compile the adapter. Framework tests live under `Tests/`.
+compile the adapter. With `-DULTRAAI_ADAPTER_MOONSHINE=ON` the Moonshine
+text-to-speech adapter is built on Moonshine's prebuilt library (fetched
+from GitHub, or `ULTRAAI_MOONSHINE_LIBRARY_DIR`), and with
+`-DULTRAAI_MOONSHINE_TEST_ASSETS=ON` its test fetches the German voice
+(47 MB) and speaks; `ultraai-moonshine.yml` runs that in CI, on Linux
+x86_64 only. `scripts/tts_roundtrip.py` measures how well a voice is
+understood (speak, transcribe with whisper.cpp, count the wrong words). Framework tests live under `Tests/`.
 
 **Downloads in CI retry.** Apt installs go through `ci-apt.sh`; every other
 download a CI step makes retries too: a file through
@@ -532,7 +699,14 @@ into `tar`), and a tool with no retry of its own - a `git clone`, a
 submodule update, `emsdk install`, an installer script - through
 `scripts/ci-retry.sh [--clean DIR] -- <command>`, three tries 30 s and 60 s
 apart, `--clean` emptying a clone's folder between them. A bare `wget` of
-`llvm.sh` once failed both Linux legs in under a second.
+`llvm.sh` once failed both Linux legs in under a second. A container image
+comes through `scripts/ci-pull-image.sh --as <local name> <image> [<image>
+...]`: the same image from several registries, the first that answers, then
+`docker run <local name>` - never a job `container:`, a `services:` entry or
+a `docker run` of a bare Docker Hub name, which hang on one registry (Docker
+Hub turned the SDK job away twice in a minute; Amazon's public registry
+limits by address too). `scripts/tests/test_ci_pull_image.py` fails a
+workflow that does.
 
 **Cloud sessions.** The Claude Code cloud image is a general Ubuntu 24.04
 without most of the libraries CI installs, and CMake leaves a missing optional
@@ -646,7 +820,7 @@ The framework is **one shared library per platform** - `libUltraCanvas.so`,
 `libUltraCanvas.dylib`, `libUltraCanvas.dll` (`ULTRACANVAS_BUILD_SHARED`, the
 default and what every CI row passes) - and the UI-free modules are **inside
 it**: UltraNet, UltraWin, UltraCrypt, UltraVault, UltraDatabase, UltraMessage,
-NetworkMonitor and VirtualFS are each built as a static archive that the
+NetworkMonitor, AudioFX and VirtualFS are each built as a static archive that the
 shared core absorbs whole (`$<LINK_LIBRARY:WHOLE_ARCHIVE,…>`, "MODULE HOMES" in
 `UltraCanvas/CMakeLists.txt`), so the core exports their complete API and
 every running application shares one copy of the code and its global state.
@@ -657,7 +831,7 @@ module - two registries, two connection tables. The rules:
 
 - **Link a module by its public name** - `UltraNet`, `UltraWin`,
   `UltraDatabase`, `UltraVault`, `UltraCrypt`, `UltraMessage`,
-  `NetworkMonitor` - never by its archive (`uc-net`, `uc-database`, …). The
+  `NetworkMonitor`, `AudioFX` - never by its archive (`uc-net`, `uc-database`, …). The
   public name is an INTERFACE target that resolves to the shared core, or to
   the archive under a static core, and carries the module's headers and
   switches either way. Only `UltraCanvas/CMakeLists.txt` and the other
@@ -721,7 +895,9 @@ framework on top. The rules:
   `MacOS/entitlements.plist`, which every app is signed with. Every app gets
   the local-network reason and `NSBonjourServices`, because any app that
   prints browses for IPP printers. A new Bonjour service type the framework
-  browses goes into `BONJOUR_SERVICES` there.
+  browses goes into `BONJOUR_SERVICES` there; one an app announces or looks
+  for itself (ChatCube Direct's `_chatcube._tcp`) into
+  `app_bonjour_services`, with its reason in `local_network_usage`.
 - **An app that loads UltraNet's plug-ins (IMAP, SMTP, mDNS, ...) gets a line
   in `ultranet_plugins_of`** in `package-macos.sh`, naming the plug-ins it
   loads (`all`, or names such as `mdns`): its bundle gets them from
@@ -742,6 +918,20 @@ framework on top. The rules:
   `scripts/package-store-app.sh <App>` zips (`Docs/UltraStore/README.md`,
   *Packaging an application for the store*). It is never put back into the
   suite.
+- **An app for the Mac App Store is cut out with `--mas-app <App>`** the
+  same way, then made the store's: the identifier of its App Store Connect
+  record in `mas_record_id` (exactly - App Store Connect compares the case;
+  the suite's bundle is built with it), the App Sandbox with what the app
+  does in `mas_sandbox_of` (the devices come from the usage lines above),
+  what the sandbox cannot run in `mas_left_out_of`, its answer to App
+  Store Connect's export questions in `mas_export_compliance_of` (its
+  maker's declaration - `--mas-app` refuses an app without one), and an installer
+  package in `dist-mas/`, signed for the store when `MAS_PROVISIONING_PROFILE`
+  names its profile. In the code, `RunsInMacAppSandbox()` is that program:
+  the framework's file dialogs are the system's panels there, `OpenURL`
+  goes through `NSWorkspace` and `SetLaunchAtLogin` through `SMAppService`;
+  an app must not start another program there. ChatCube is the one so far
+  (`Apps/ChatCube/macos/README.md`).
 - **A library a new app needs goes into `MacOS/deps/vcpkg.json`**, not into
   a `brew install` in CI: the libraries CI bundles are built with vcpkg for
   that macOS (`MacOS/deps/README.md`), and one taken from Homebrew carries the
@@ -764,19 +954,31 @@ suite package and never in its place (*One application on its own* in
 entry in the MSIX under the installer's rule, read from the same sources:
 its desktop entry (`Apps/<App>/<App>.desktop`: `Name=`, `Comment=`, `Icon=`)
 or, without one, a GUI-subsystem `.exe`. So a new app needs nothing added for
-the MSIX. Inside the package, the app's folder is read-only, it starts in
+the MSIX. The Linux package's `add-to-menu.sh` and UltraStore's menu entries
+come from the same desktop entry: `package-linux.sh` refuses an app without one
+(a command line goes in its `NO_MENU_ENTRY`). Inside the package, the app's folder is read-only, it starts in
 System32 rather than its own folder, and its registry writes stay inside the
 package. Read *What changes inside a package* in
 `Docs/UltraCanvas/UltraCanvasWindowsMSIX.md` before an app writes next to its
 `.exe`, opens a relative path, or registers itself with Windows.
+
+An app offered **as a download of its own** (UltraMail on a website) gets an
+installer of its own the same way: `scripts/package-store-app.sh <App>
+--installer` builds `<App>-Setup-Windows-<v>-<arch>.exe` from the folder it
+cuts out of `dist/` for the store (`Windows/Installer/UltraCanvasAppSetup.nsi`),
+beside the suite's installer and never in its place. Never add an app to
+`UltraCanvasSetup.nsi` or give it a hand-made folder: what the app loads comes
+from the same cut as its store package (*Packaging an application for the
+store* in `Docs/UltraStore/README.md`), and its name and icon from its desktop
+entry.
 
 ## Versioning
 
 The **first line of a changelog is the single source of truth** for a version,
 and **every application keeps its own changelog and versions itself**. The
 framework changelog covers the framework — `UltraCanvas/`, the modules, the
-build system, CI — plus DemoApp, which is the framework's showcase and is named
-`UCDemo-<ULTRACANVAS_VERSION>` by the packaging scripts.
+build system, CI — plus DemoApp, which is the framework's showcase and ships in
+the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 
 | Changelog | Drives |
 |---|---|
@@ -795,15 +997,20 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 | `Docs/UltraAIServerAdmin/CHANGELOG.md` | UltraAI ServerAdmin — the model server's admin tool |
 | `Docs/UltraAuthenticator/CHANGELOG.md` | UltraAuthenticator |
 | `Docs/UltraAccount/CHANGELOG.md` | UltraAccount — the ULTRA OS account: sign-up, email and phone, subscription |
+| `Docs/UltraAffiliates/CHANGELOG.md` | UltraAffiliates — the store's affiliate programme: links and QR codes, the numbers, the payouts |
 | `Docs/UltraFeedback/CHANGELOG.md` | UltraFeedback — error reports, feature wishes, proposals and programming inquiries, with a public board |
 | `Docs/UltraFeedbackAdmin/CHANGELOG.md` | UltraFeedback Admin — the team's triage, answers, merges and product list |
+| `Docs/UltraNewsAdmin/CHANGELOG.md` | ULTRA OS News Admin — the team writes, schedules and publishes the posts of ULTRA OS News |
 | `Docs/UltraCleaner/CHANGELOG.md` | UltraCleaner |
 | `Docs/UltraClaude/CHANGELOG.md` | UltraClaude — chat with Claude through the Claude Code CLI |
 | `Docs/UltraClipboard/CHANGELOG.md` | UltraClipboard — the clipboard history |
 | `Docs/UltraNotifications/CHANGELOG.md` | UltraNotifications — the notifications after their pop-up |
 | `Docs/UltraSnip/CHANGELOG.md` | UltraSnip — screenshots and screen recordings |
 | `Docs/FontFinder/CHANGELOG.md` | FontFinder — openly licensed fonts, tried and installed from the ULTRA OS font mirror |
+| `Docs/UltraCharMap/CHANGELOG.md` | UltraCharMap — the character map: every character of any font, inserted into a text or copied |
+| `Docs/QRreader/CHANGELOG.md` | QRreader — reads the QR code in a picture that is opened, dropped or pasted, and opens its link |
 | `Docs/UltraToDo/CHANGELOG.md` | UltraToDo — the task list, with reminders and alarms |
+| `Docs/UltraAlbum/CHANGELOG.md` | UltraAlbum — the phone's photos and videos, by day, month and year |
 | `Docs/UOSSettings/CHANGELOG.md` | UOS-Settings — the ULTRA OS settings |
 | `Docs/UOSLocalisation/CHANGELOG.md` | UOS-Localisation — the ULTRA OS translation editor |
 | `Docs/UltraOffice/CHANGELOG.md` | UltraOffice — documents, spreadsheets and presentations |
@@ -824,7 +1031,9 @@ build system, CI — plus DemoApp, which is the framework's showcase and is name
 A framework header carries its own history in its head - `// Version: x.y.z -
 what changed` lines, newest first - so a reader sees what moved without the
 changelog; `scripts/check_version_history.py` lists the headers under
-`UltraCanvas/include` that have none.
+`UltraCanvas/include` that have none. Two branches that each add a line there
+conflict when the second one merges - `scripts/merge_main.py` keeps both and
+renumbers the later one (rule 4 of *Branch and pull-request rules*).
 
 Format: `#### YYYY-MM-DD *x.y.z*`. **You do not write that line at all, for
 the framework or for an application**: drop your bullets in a new file in the
@@ -906,6 +1115,14 @@ and never introduce a new literal copy of one:
   `.github/workflows/changelog-fold.yml` folds whatever is pending into each
   product's `CHANGELOG.md` under that product's next version once it lands —
   `scripts/fold_changelog.py` does the same locally if you want to see it.
+  It also tags its commit `v<version>` for the release: hours later, when the
+  build has ended, GitHub may refuse to (403, see *Tag the version* in the
+  workflow). So a tag without a release is a version whose build failed or is
+  still going, or an old one: `release-prune.yml`
+  (`scripts/prune_releases.py`) deletes every release but those of the newest
+  five versions and the newest two `x.y.0`, and leaves the tags. A release
+  whose files something downloads needs a tag that is not a bare
+  `v<x>.<y>.<z>` (`translation-models-r1`), or it is deleted with them.
   The next version keeps each file's own habit: the component that changed
   between its two latest releases is bumped (UltraFiler 1.88.0 → 1.89.0,
   UltraPaint 0.2.28 → 0.2.29, Texter 1.69 → 1.70, the framework a patch).
@@ -939,7 +1156,8 @@ and never introduce a new literal copy of one:
   cache. It is attached to those two sources with
   `set_source_files_properties` now. A version a new consumer needs goes on
   that list, not into the target's interface.
-- The packaging scripts (`build-demoapp-appimage.sh`, `package-win.sh`,
+- The packaging scripts (`package-linux.sh`, which writes the portable
+  `UltraCanvas-Linux-<version>-<arch>.tar.gz`, `package-win.sh`,
   `package-macos.sh`) parse the same line for artefact file names.
 - Only the Windows resource files still hold literals, because windres reads
   them from disk: `Apps/Texter/UltraTexter.{rc,manifest}` and
@@ -1030,16 +1248,53 @@ and never introduce a new literal copy of one:
    `TrF`), never a bare literal in a label, a menu or a dialog — then run
    `python3 scripts/extract_ui_strings.py` so the English catalogues under
    `media/locale/en/` carry the key, and `python3
-   scripts/check_locale_catalogues.py`; CI runs that too. **A text that lands
-   in the standard set (`media/locale/en/Standard.json`) brings its
-   translations with it:** the check fails on a standard entry any language
-   lacks (a regional variant such as `pt-BR` counts its parent's), because
-   that text would show in English to everyone using that language, in
-   every application - draft them with `scripts/translate_catalogue.py`
-   (marked `machine draft … reviewed by -` like the rest). A word every
+   scripts/check_locale_catalogues.py --base origin/main`; CI runs that too.
+   **A text that lands brings its translations with it, in every language:**
+   the check fails on a standard entry (`media/locale/en/Standard.json`) any
+   language lacks, and - with `--base`, as CI runs it on a pull request - on
+   a text the branch adds to any other set, an application's or a base set,
+   that a language can show no translation for (a regional variant such as
+   `pt-BR` counts its parent's; a text a set below translates counts too).
+   Until 2026-12-15 only the standard set was held to this, and sixteen
+   catalogues had grown about 1,350 texts that every language showed in
+   English. **A text that moves into a shared set leaves stale entries
+   behind:** when a second program comes to use a text an application had
+   alone, the extractor lists it under the application's `@inherited` and
+   every translation's entry for it becomes a key nobody reads - which the
+   check fails on `main` even though neither pull request was wrong alone
+   (2026-12-16: "Pinned", 30 catalogues). The finding names the case
+   (`is now a text of the standard set`) and the two repairs: remove the
+   entries, or - where the application means something else by the word -
+   give its text an entry of its own (`TrC("applications", "Pinned")`) and
+   rename the key in every language. **A key a catalogue holds twice is
+   a finding too:** two branches that each add the same text to a catalogue
+   that is not in sorted order merge, without a conflict, into a file with
+   both lines; a JSON parser and the program keep the later one and say
+   nothing, so the earlier is a translation nobody sees (2026-12-16:
+   "Interlaced" and "RLE compression" in 29 standard catalogues, 9 of them
+   with two different translations). `python3 scripts/locale_gaps.py dedupe`
+   removes the earlier entry and prints the pairs that differed, and
+   `scripts/merge_main.py` does the same after merging `main`. A pull request
+   is failed for such a key; on `main`, where it can only come from two clean
+   pull requests meeting, the Source checks run reports it as a note
+   (`--duplicates note`) and `locale-dedupe.yml` removes the earlier entry in
+   a commit of its own - so this case does not turn `main` red.
+   `python3 scripts/locale_gaps.py list` says what is
+   missing, `export <folder>` writes a work list per language, `check` and
+   `merge` put the translations back; `scripts/translate_catalogue.py`
+   drafts through UltraAI where a provider is configured, and where none is,
+   hand each language's list to a translator who reads that language's
+   catalogues first, then to a second reader - a short text with two
+   meanings is where a first draft goes wrong (new catalogues are marked
+   `machine draft … reviewed by -` like the rest). A word every
    application has is in `Standard.json` or a base set already (the
    proposal's appendices): an application's own catalogue holds only what
-   is its own. The demo app is no exception: its pages have gone through
+   is its own. The extractor never removes a standard text, so one the
+   framework stops using stays, translated in every language:
+   `python3 scripts/extract_ui_strings.py --unused` lists them - the left
+   over ones to retire (remove the line from `en/Standard.json` and every
+   translation's), apart from a text a source passes to `Tr` through a
+   variable and the appendix's vocabulary, which stay. The demo app is no exception: its pages have gone through
    `Tr` since 0.9.516, `scripts/extract_ui_strings.py` builds its catalogue
    (`media/locale/en/UltraCanvasDemo.json`, translated in every language
    under `media/locale/`), and `check_locale_catalogues.py` fails a pull
@@ -1051,12 +1306,19 @@ and never introduce a new literal copy of one:
    merge is never merged by hand:** whichever branch merges second merges
    the base and runs `python3 scripts/extract_ui_strings.py` - it rebuilds a
    conflicted catalogue from both sides git keeps (its `@bases` and other
-   metadata) and the merged sources - then `git add`s it.
+   metadata), their merge base (a text one side retired stays retired) and
+   the merged sources - then `git add`s it.
    `check_pr_overlap.py` reports such a file as *rebuilt*, not as a
    conflict. (A hand-merge, or the script before it learned this, can drop
    `@bases`, and the application then stops inheriting its base set without
    any check noticing.) The hand-curated base sets under `base/` are not
-   generated: a conflict there is a real one.
+   generated: a conflict there is a real one. The translated catalogues
+   (`media/locale/<language>/`) conflict in the same merge - two branches'
+   keys sort next to each other in all thirty of them - and are not rebuilt
+   from anything: `python3 scripts/merge_main.py` does the whole merge, the
+   extractor for the English catalogue and then each translation key by key
+   in the English catalogue's order (rule 4 of *Branch and pull-request
+   rules*).
 3. Check `Docs/UltraCanvas/<Component>*.md` (or `llms.txt`) before using a
    component; if you add or change public API, update the matching doc in
    the same change. Then run `python3 scripts/check_doc_examples.py <doc>`:
@@ -1064,8 +1326,9 @@ and never introduce a new literal copy of one:
    field or signature the headers don't have (Linux, clang++). All
    `*Examples.md` docs pass it. CI runs it over every doc under
    `Docs/UltraCanvas/` but the changelog, and over the module docs listed in
-   `CHECKED_MODULE_DOCS` in the script (`Docs/Modules/` FileLoader,
-   UltraCrypt, UltraLocalisation, UltraMessage, UltraNet and UltraSite so far)
+   `CHECKED_MODULE_DOCS` in the script (`Docs/Modules/` AudioFX, FileLoader,
+   UltraCrypt, UltraIM, UltraLocalisation, UltraMessage, UltraNet, UltraRTC and
+   UltraSite so far)
    (`--all --strict`, `doc-examples.yml`) whenever a doc or a public header
    changes, and fails on any finding a component doc has. A module doc
    joins that list once its examples compile, and is fixed, not baselined. The design documents (a Proposal,
@@ -1167,13 +1430,22 @@ now" must find it without reading the report.
    finished and nothing follows, write `None — <what was delivered> is
    complete.` Never leave the block out because the answer is "nothing": an
    explicit "none" is the difference between finished and forgotten.
-2. **`## Other recommendations`** — defects and smells found *outside* the
+3. **`## Other recommendations`** — defects and smells found *outside* the
    change you were asked to make: a bug in another module, a stale document, a
    test asserting something untrue, a dependency that no longer resolves.
    One bullet each, naming the file or module, what is wrong, and why it was
    not fixed here. Write `None.` when a session turned up nothing.
 
-Two rules about the second block, because it is the one that goes wrong:
+**A question or an offer to the user lives inside these blocks, never in a
+paragraph of its own after them.** The user reads the blocks as the list of
+what is open; a suggestion repeated as a loose sentence under them reads as a
+second, separate list. An offer to do something outside the task ("Should I
+fix the Profile window's placement too?") is the bullet in `## Other
+recommendations` that names that defect, ending in the question; a decision
+the next step waits on is the `## Next Task` line. Nothing stands between the
+last block and the closing line.
+
+Two rules about the third block, because it is the one that goes wrong:
 
 - **Finding something is not permission to fix it.** Out-of-scope repairs
   belong in this block, not in the diff — unless the user asks for them, or
@@ -1323,14 +1595,52 @@ For assistants:
    merged into `main` first, this one on top - and reports what would really
    conflict, a version two branches both put at the top of one application
    changelog (git can merge that with no conflict and ship two releases under
-   one number), generated files to regenerate rather than merge, and the files
-   both touch that merge cleanly. Exit 1 means a real conflict or a version
+   one number), generated files to regenerate rather than merge, conflicts
+   that are resolved *by rule* (below), and the files both touch that merge
+   cleanly. Exit 1 means a real conflict or a version
    collision: agree the merge order with the other branch's author (say so in
    the PR description), or reshape the change - additive edits, a change's own
    text in a file of its own (the `changelog.d/` pattern), no reformatting of
    lines another branch is editing - before pushing. A conflict found here
    costs a minute; found on GitHub it costs a merge, a regenerate and the whole
    CI matrix, and on a busy day it is found again an hour later.
+
+   **When `main` has overtaken the branch, take it in with the script, not by
+   hand:**
+
+   ```
+   python3 scripts/merge_main.py                 # merge origin/main, resolve, leave it staged
+   python3 scripts/merge_main.py -m "Merge main into the <purpose> branch, and take <what>"
+   ```
+
+   Most of what conflicts when a pull request is overtaken is two changes
+   written into the same place, not two changes that disagree: both branches
+   put a `// Version:` line on top of one file's history, both added keys
+   that sort side by side in a translated catalogue. The script starts the
+   merge (or goes on with one in progress) and resolves those by rule -
+   both sides' Version entries are kept, this branch's on top and renumbered
+   where main's history went past them (each renumbering is printed: a doc
+   or a test naming the old number has to follow), the later `Last Modified`
+   date; the English catalogues rebuilt by `extract_ui_strings.py`, each
+   translated one merged key by key in their order; main's copy of a
+   generated file; the version in a `pyproject.toml` when the branch's is above
+   main's. **Django migrations that both sides added to one application** (the
+   UltraStore portal's `<app>/migrations/0003_*.py`) do not conflict in git at
+   all - two files, two names - and Django then runs neither: the script puts
+   this branch's after main's newest, with a new number, a new `dependencies`
+   entry and every mention of the old name, and leaves main's alone, because a
+   server may have run them. Where the merge was made without the script, or
+   by one from before this rule, run it once more: it finds nothing to merge
+   and renumbers. Do not write a merge migration for it. What is left is
+   listed and exits 1: two changes to the same lines of code, which a person decides - then the script is run again
+   and finishes what waited on them. It commits only with `-m` (rule 6: the
+   subject is yours) and never pushes: build and run the checks first, as
+   after any merge. `check_pr_overlap.py` reports these conflicts as *by
+   rule*, not as conflicts - no merge order needs agreeing for them, only
+   that whichever branch merges second runs the script. (#1519 was overtaken
+   three times in eight hours - a catalogue in 31 languages, three Version
+   lines, a Version line with one real conflict - each resolved by hand
+   and each for another whole CI run.)
 
 5. **CI needs an open PR.** The Build and llms.txt workflows run on pull
    requests and on pushes to `main` — *not* on pushes to feature branches.
@@ -1376,12 +1686,14 @@ For assistants:
 
 8. **Label a platform-specific change `ci:distro` - and read the rows before
    "green".** A pull request builds Linux x86_64, Windows x86_64 and macOS
-   on Apple silicon; Linux arm64 is built only on `main` or with the
+   on Apple silicon (not macOS when it changes only locale catalogues and
+   changelog fragments); Linux arm64 is built only on `main` or with the
    `ci:distro` label, Windows ARM only on a release dispatch or with
-   `ci:distro`, and macOS Intel only with the `ci:intel`
+   `ci:distro`, and macOS Intel only with the `ci:macos-intel`
    label (or a dispatch with `intel` set) - not on `main` either (*Building
-   and testing*). Add `ci:distro` when you open the PR (or right after -
-   adding it starts a run with those rows), and `ci:intel` as well when the
+   and testing*). Each row also has a label of its own that adds it alone
+   (`ci:linux-arm64`, `ci:windows-arm64`, `ci:macos-arm64`, ...). Add `ci:distro` when you open the PR (or right after -
+   adding it starts a run with those rows), and `ci:macos-intel` as well when the
    change touches macOS, whenever the change:
 
    - touches a platform layer (`UltraCanvas/OS/<Platform>/`), the
@@ -1396,14 +1708,45 @@ For assistants:
    MobilePC carries also gets `ci:emulator`: a pull request otherwise builds
    arm64 alone and runs no emulator (*Building and testing*).
 
+   iOS is the other way round: leave `ci:ios` off unless the pull request
+   changes iOS-only code or the user asks for an iOS build - a change to
+   ChatCube is no reason (*Building and testing*).
+
    And when you report CI or merge "on green", count only the rows that
    built: a row the PR leaves out reports **success** in a few seconds with
    the notice *"... is built on main and on a pull request labelled
    ci:distro"* (or, for macOS Intel, *"... is built only when asked
-   for"*). Say which rows built and which were left out, and treat
+   for"*; for macOS on a locale-only PR, *"... is left out of a pull
+   request that changes only locale catalogues"*). Say which rows built
+   and which were left out, and treat
    "Build result" (the commit status `build-result.yml` keeps) as the
    verdict of the Build run - it is green only when that run succeeded with
-   jobs. Before re-running a cancelled Build run, look for a newer run of the
+   jobs. "Build result" *pending* after the Build run has ended is late, not
+   red: its job needs a runner of its own and waits behind every build leg
+   of the account (`actions/workflows/build-result.yml/runs` shows it
+   queued; on 2026-12-15 nineteen of them waited, the oldest for 35 minutes,
+   and #1558's was still pending 20 minutes after its run had ended green).
+   Do not re-run the Build or push to move it. Read the verdict it will
+   write from the run itself - the newest Build run of the head commit that
+   was not cancelled concluded `success`, and the rows the pull request
+   builds ran for minutes - and say in the report that the status was still
+   pending. *Pending* with "Attempt 2 of 6 got no machine - next try after
+   18:30 UTC: build (macos-15, Release)" is a job GitHub dropped because it
+   had no machine for it: no code ran, so there is nothing to fix, and it is
+   repeated without you - the first drop at once, the later ones after 20,
+   40, 60 and 120 minutes (`RERUN_WAITS` in `build-result.yml`;
+   `scripts/rerun_dropped_builds.py` starts them when a Build run ends, or on
+   an hourly timer). Only the build of a pull request's current head is
+   repeated: a commit a push has replaced is left as it is - its re-run
+   would cancel the new head's build (#1643, 2026-12-24) - so look at the
+   head commit's run, not at the one before it. *Red* with "GitHub never
+   started ... in 6 attempts" is
+   the end of that: re-run the failed jobs by hand, or say that the row was
+   not built. A release build is repeated the same way, without a status on
+   its commit (GitHub sends no event for a run the changelog fold
+   dispatched): the newest one that lost only such jobs, until its version or
+   a newer one is out - see its attempts in the Actions list.
+   Before re-running a cancelled Build run, look for a newer run of the
    same commit still going (`actions/workflows/build.yml/runs?head_sha=`,
    and the pull request's checks): a re-run joins the branch's concurrency
    group and cancels it. (#1243 changed Windows and macOS file naming without the label: its
@@ -1423,3 +1766,44 @@ For maintainers:
 10. **Do not merge a session's PR while the session may still push to it.**
     Merge after the session says it is done — or, if merging early, tell the
     session so it restarts from `main` and opens a fresh PR for the rest.
+
+For assistants again (the number is the next free one, so that the numbers
+above keep their meaning):
+
+11. **One pull request per piece of work, opened when it is complete - not
+    one per step.** A pull request starts a Build - Linux, Windows and
+    macOS - when it opens and again at every push to it, and such a push
+    cancels the Build that was running; its merge starts `main`'s builds on
+    top. The Builds are not charged for (the repository is public), but the
+    account runs only so many jobs at once and few of them on macOS, so
+    every Build makes the other pull requests wait. On 2026-12-25 one
+    pull-request Build took 188 minutes of machines (Linux 68, Windows 76,
+    macOS 44 - #1656); a session that delivered ChatCube on several devices
+    as a pull request per step had started eight Builds from one branch
+    (four green, three cancelled by its own next push, one red); and merging
+    one of its two open pull requests put the other in conflict and built it
+    a second time (#1656, #1658). So:
+    - Work that comes in steps stays on one branch, each step a commit of
+      its own. A step is verified where the session runs - built, its tests
+      run, its checks from `scripts/` run - not by GitHub.
+    - Push after each step with no pull request open. The work is safe on
+      GitHub, and a push to a branch without a pull request starts nothing
+      (rule 5).
+    - Open the pull request when the whole piece is done, and do first what
+      would otherwise cost a second Build: merge `main` in (rule 4), run
+      the checks CI runs, and compile what changed as another platform's
+      compiler sees it (`scripts/check_libcxx_syntax.py`; a block that one
+      platform leaves out - `#if !defined(_WIN32)` - is read with that
+      platform's eyes too: #1656's first Build was red for a test outside
+      such a block).
+    - A red Build is fixed in one push: read every failed row before the
+      first fix goes up.
+    - Push to an open pull request only what it needs to become green or
+      mergeable, and merge `main` into it only when GitHub says it
+      conflicts.
+    - One open pull request per set of files: merge it before the next one
+      that touches them opens.
+
+    An earlier pull request is right when something has to be live first -
+    a relay or server change the applications then need - or when somebody
+    waits for that part.

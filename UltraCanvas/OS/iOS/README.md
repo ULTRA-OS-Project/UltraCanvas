@@ -13,16 +13,18 @@ core library and DemoApp for the simulator, installs `UltraCanvasDemo.app` on
 a booted simulator, launches it, and fails when it is not running 45 s later
 or its screenshot is one colour. It then runs UltraNet's check program in the
 same simulator, and an app that plays a video and an MP3, checks spelling and
-renders through GL there. The workflow runs on a push to `main` and by hand (Actions,
-iOS build, Run workflow, on a branch), not on pull requests: a pull request
-that changes this directory or its sysroot runs it by hand. What it does not
+renders through GL there. The workflow runs on a push to `main` that changes
+iOS-only code (this directory, `scripts/ios-*`, `Tests/iOS/`), on a pull
+request labelled `ci:ios`, and by hand (Actions, iOS build, Run workflow, on a
+branch). Shared code and ChatCube do not start it. What it does not
 drive yet: the keyboards, composition and the document picker.
 
 Every run leaves the apps it built as artifacts - for the simulator, for a
 device unsigned, and signed `.ipa` files when the repository has the signing
 secrets: [The packages a CI run leaves](#the-packages-a-ci-run-leaves) says
 how to run each, [Signed packages from CI](#signed-packages-from-ci) what to
-set. **DemoApp and UltraFiler are the applications built for iOS so far**;
+set. **DemoApp, UltraFiler, ChatCube and QRreader are the applications built
+for iOS so far**;
 UltraFiler is launched on the same simulator after the demo and must be
 running and drawing 30 s later. The others (Texter and the rest) reach
 Android inside MobilePC, which is an Android app, and have no iOS target yet.
@@ -31,7 +33,7 @@ Android inside MobilePC, which is an Android app, and have no iOS target yet.
 
 | File | Role |
 |---|---|
-| `UltraCanvasiOSMain.mm` | `main()`: `UIApplicationMain` with the backend's app delegate, on the scene lifecycle (one scene; its configuration comes from the app delegate, and Info.plist only opts in). On launch the app delegate sets `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME` under the container's `Library/`. When the scene connects, the scene delegate puts the root view controller in its window and, once, schedules the application's `extern "C" int ultracanvas_app_main(int, char**)` with `performSelector:afterDelay:0` — a run-loop timer, so the launch callback returns as iOS requires. The application's existing `main()` is renamed to that, as on Android (`Apps/DemoApp/main.cpp`). The view delivers touches (stable small finger ids) and size changes, the scene delegate the lifecycle. The first finger's mouse events are marked `fromTouch`, so its drag over a scroll view scrolls it and a quick release flings it (the core's `HandleTouchScroll`, as on Android); the trackpad's and the mouse's are not. The view is also the keyboard's editor (`UITextInput`): it is first responder only while a widget holds the caret (`SetiOSKeyboardWanted`). Typed text is committed to the widget at once, as text with no key; Return and backspace arrive as key presses. What an input method is still composing is the view's marked text, which the widget gets as `TextComposition` events when it draws compositions; the candidate window goes at the widget's caret. Lowering the keyboard keeps an open composition as typed. The keyboard's document is the focused widget's text before its caret, in its paragraph (its `IAccessibleText`, else a text field's or text area's own text and caret), then the marked text: what it reads to correct, complete and capitalise. The view keeps its own copy as it sends text and, after each loop turn with input, compares it with the widget's (`RefreshiOSTextContext`), telling the keyboard when they parted. A correction is sent as Backspaces back to the word's start, then the new word and what followed it. The field's kind picks the keyboard - email address, URL, number pad, decimal pad, phone pad, search - and those, like a password field, correct nothing; a password field shows the keyboard no text at all. A hardware keyboard's presses map from their HID usage to `UCKeys`. An iPad's trackpad or mouse presses as indirect-pointer touches (`UIApplicationSupportsIndirectInputEvents`), which become mouse events only, with their button and iPadOS's click count; a hover recognizer moves the pointer with nothing pressed (a Pencil above the screen too), a scroll-only pan recognizer turns two-finger scrolling and the wheel into wheel notches (10 points each, the core's directions), and a `UIPointerInteraction` shows the I-beam over text and hides the pointer for `NoCursor` (`SetiOSPointerCursor`). While a widget edits text, the keys that type, plus Return and backspace, go through the text system, so an input method composes from them too; every other press is a key event. |
+| `UltraCanvasiOSMain.mm` | `main()`: `UIApplicationMain` with the backend's app delegate, on the scene lifecycle (one scene; its configuration comes from the app delegate, and Info.plist only opts in). On launch the app delegate sets `XDG_CONFIG_HOME` / `XDG_DATA_HOME` / `XDG_CACHE_HOME` under the container's `Library/`. When the scene connects, the scene delegate puts the root view controller in its window and, once, schedules the application's `extern "C" int ultracanvas_app_main(int, char**)` with `performSelector:afterDelay:0` — a run-loop timer, so the launch callback returns as iOS requires. The application's existing `main()` is renamed to that, as on Android (`Apps/DemoApp/main.cpp`). The view delivers touches (stable small finger ids) and size changes, the scene delegate the lifecycle. The first finger's mouse events are marked `fromTouch`, so its drag over a scroll view scrolls it and a quick release flings it (the core's `HandleTouchScroll`, as on Android); the trackpad's and the mouse's are not. The view is also the keyboard's editor (`UITextInput`): it is first responder only while a widget holds the caret (`SetiOSKeyboardWanted`). Typed text is committed to the widget at once, as text with no key; Return and backspace arrive as key presses. What an input method is still composing is the view's marked text, which the widget gets as `TextComposition` events when it draws compositions; the candidate window goes at the widget's caret. Lowering the keyboard keeps an open composition as typed. The keyboard's document is the focused widget's text before its caret, in its paragraph (its `IAccessibleText`, else a text field's or text area's own text and caret), then the marked text: what it reads to correct, complete and capitalise. The view keeps its own copy as it sends text and, after each loop turn with input, compares it with the widget's (`RefreshiOSTextContext`), telling the keyboard when they parted. A correction is sent as Backspaces back to the word's start, then the new word and what followed it. The field's kind picks the keyboard - email address, URL, number pad, decimal pad, phone pad, search - and those, like a password field, correct nothing; a password field shows the keyboard no text at all. A hardware keyboard's presses map from their HID usage to `UCKeys`. An iPad's trackpad or mouse presses as indirect-pointer touches (`UIApplicationSupportsIndirectInputEvents`), which become mouse events only, with their button and iPadOS's click count; a hover recognizer moves the pointer with nothing pressed (a Pencil above the screen too), a scroll-only pan recognizer turns two-finger scrolling and the wheel into wheel notches (10 points each, the core's directions), and a `UIPointerInteraction` shows the I-beam over text and hides the pointer for `NoCursor` (`SetiOSPointerCursor`). While a widget edits text, the keys that type, plus Return and backspace, go through the text system, so an input method composes from them too; every other press is a key event. A finger resting on a field, or a secondary click on it, shows Apple's edit menu (`UIEditMenuInteraction`, asked for by `ShowEditMenuNative`), pointing at the selection or the caret; it, and Command with X, C, V or A, run the standard edit actions `cut:`, `copy:`, `paste:` and `selectAll:` on the focused element. `paste:` reads the pasteboard before it returns, which is what spares the user iOS's "Allow Paste" question. A read-only text is not the keyboard's, so it keeps the framework's own menu. |
 | `UltraCanvasiOSApplication.{h,mm}` | The application base's pure virtuals. `CollectAndProcessNativeEvents` runs the main run loop one turn (`CFRunLoopRunInMode`, `returnAfterSourceHandled`) with the next timer as its timeout. UIKit's callbacks fire inside that turn and queue `UCEvent`s. `WakeUpEventLoop` is a `CFRunLoopSource`, the macOS backend's. `RunInEventLoop` flushes the CoreAnimation transaction. Touches become touch events for every finger, and mouse events for the first one, with double-tap synthesis. A second finger ends the mouse interaction for the rest of the gesture: the Android rule. The application's windows are a stack, and the topmost visible one has the screen and the input (see *One view, a stack of windows* below). Fonts are fontconfig + FreeType with the bundled families (Ubuntu / Ubuntu Mono). Host appearance comes from the trait collection: dark mode, contrast or Darken Colors, Reduce Motion, the tint as the accent, and Dynamic Type as the text scale. A trait change refreshes it. The caret drives the software keyboard, and a hide waits a loop turn. Also `OpenURLiOS` (`UIApplication openURL`). |
 | `UltraCanvasiOSWindow.{h,mm}` | The window base's pure virtuals. A Cairo **image** surface at physical pixels, presented as the root view layer's `contents` (`CGBitmapContextCreateImage`, which copies). This is not cairo's Quartz surface, whose header needs ApplicationServices. Points are the logical units, and the scale is `traitCollection.displayScale`. The window covers the view's content area: the view less the safe area (the status bar, the notch or Dynamic Island, the home indicator, all shown) and less a docked keyboard while it is up, so a field near the bottom stays visible. The frames go into that area's layer; touches, the pointer and the caret rectangle are shifted by its origin. The margins take the colour of the frame's top-left pixel, and the status bar's text is light or dark against it. Rotation, split view, the keyboard and the safe area changing arrive as `HandleViewResized`, and backgrounding hides the window so nothing renders unseen. |
 | `UltraCanvasiOSClipboard.{h,mm}` | `UIPasteboard`: text, and images as PNG. Secret text is local-only and expires after two minutes. Changes are seen through `changeCount`, which reads nothing, so iOS shows no "pasted from" notice for it. |
@@ -79,24 +81,29 @@ a dialog was drawn and could not be pressed - the fault found on Android in
 UltraCanvas Demo's About window. `Tests/iOS/UltraCanvasIosUiCheck.mm` opens a
 modal window over the first and requires the taps to follow the screen.
 Written and compiled against stand-in UIKit headers on Linux; **not yet built
-with Xcode or run on a simulator** - the iOS workflow runs on `main` and by
-hand, not on pull requests.
+with Xcode or run on a simulator** - on a pull request the iOS workflow runs
+only with the label `ci:ios`.
 
 ## The packages a CI run leaves
 
 On the run's page (Actions, *iOS build*, the run, *Artifacts*). GitHub wraps
 each artifact in a zip of its own, so a downloaded artifact is unzipped once
 for the files below, and a `.zip` among them once more for the `.app`.
-Each holds two apps, DemoApp (`UltraCanvasDemo`) and UltraFiler
-(`UltraFiler`): the names below are DemoApp's, and UltraFiler's are the same
-with `UltraFiler` in front (`UltraFiler-simulator-arm64.zip`,
-`UltraFiler-development.ipa`, bundle identifier `org.ultraos.UltraFiler`).
+Each holds four apps: DemoApp (`UltraCanvasDemo`), UltraFiler
+(`UltraFiler`), ChatCube (`ChatCube`) and QRreader (`QRreader`). The names
+below are DemoApp's. The other apps' files are named the same way with their own name in front, and
+their bundle identifiers end in their name - ChatCube's in lower case, as
+its App Store Connect record has it (`UltraFiler-simulator-arm64.zip`,
+`UltraFiler-development.ipa`, `org.ultraos.UltraFiler`; `ChatCube-development.ipa`,
+`org.ultraos.chatcube`). ChatCube, too, is for iPhone and iPad, with a phone
+layout on an iPhone: `Apps/ChatCube/ios/README.md`.
 
 | Artifact | Holds | For |
 |---|---|---|
 | `UltraCanvas-ios-simulator-arm64` | `UltraCanvasDemo-simulator-arm64.zip` | the iOS simulator of an Apple-silicon Mac |
 | `UltraCanvas-ios-simulator-x86_64` | `UltraCanvasDemo-simulator-x86_64.zip` | the iOS simulator of an Intel Mac, which is also what a macOS virtual machine on a PC has. Built only when asked for (the *intel_simulator* box of *Run workflow*, or the variable `IOS_INTEL_SIMULATOR` = `true`), and without GL surfaces |
 | `UltraCanvas-ios-device-unsigned` | `UltraCanvasDemo-device-unsigned.zip` | an iPhone or iPad, once signed (`scripts/ios-sign-app.sh`, below) |
+| `UltraCanvas-ios-device-symbols` | `UltraCanvasDemo`, `UltraFiler`, `ChatCube`: each device program before stripping | reading a crash report: `atos -o ChatCube -arch arm64 -l <load address> <address>...`. A release build's app ships without its symbol table, as an Xcode archive does (`ultracanvas_ios_strip` in `CMakeLists.txt`); a Debug build keeps it |
 | `UltraCanvas-ios-ipa` | `UltraCanvasDemo-development.ipa`, `-adhoc.ipa`, `-appstore.ipa` - one per kind of provisioning profile the secrets hold | the devices a development or ad hoc profile lists; App Store Connect and TestFlight for `-appstore` |
 | `UltraCanvasDemo-ios-simulator` | the screenshot and logs of the run's own simulator check | reading, not running |
 
@@ -219,10 +226,11 @@ membership:
 
    Paste as `IOS_CERTIFICATES_P12`; the password is
    `IOS_CERTIFICATES_PASSWORD`.
-2. **Identifier.** Under *Identifiers*, an App ID for
-   `<prefix>.UltraCanvasDemo` and one for `<prefix>.UltraFiler` (explicit -
-   App Store Connect wants one per app; a wildcard `<prefix>.*` development
-   profile signs both for your own devices). Set the variable
+2. **Identifier.** Under *Identifiers*, an App ID for each app:
+   `<prefix>.UltraCanvasDemo`, `<prefix>.UltraFiler`, `<prefix>.chatcube` and
+   `<prefix>.QRreader` (explicit - App Store Connect wants one per app; a
+   wildcard `<prefix>.*` development profile signs them all for your own
+   devices). Set the variable
    `IOS_BUNDLE_PREFIX` to `<prefix>`. An app no profile fits is left
    unsigned and the run says so; the others are signed.
 3. **Devices.** Under *Devices*, each iPhone and iPad a development or ad hoc
@@ -271,6 +279,8 @@ prefix=$(scripts/ios-bootstrap-sysroot.sh --with-net --with-gl simulator | tail 
 ANGLE, for GL surfaces (a cold build of it takes an hour or more). Without
 them, leave `-DULTRACANVAS_ENABLE_NET=ON` and `-DULTRACANVAS_ENABLE_GL=ON` out
 of the configure below: both are off on iOS unless asked for.
+`--with-chatcube` adds SQLite, libsodium and Opus to `--with-net`'s set, for
+ChatCube (configure with `-DBUILD_CHATCUBE=ON`; `Apps/ChatCube/ios/README.md`).
 
 ```bash
 PKG_CONFIG_LIBDIR="$prefix/lib/pkgconfig:$prefix/share/pkgconfig" cmake -G Ninja -B build-ios -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphonesimulator -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=16.0 -DCMAKE_FIND_ROOT_PATH="$prefix;$(xcrun --sdk iphonesimulator --show-sdk-path)" -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY -DPKG_CONFIG_ARGN=--static -DULTRACANVAS_ENABLE_NET=ON -DULTRACANVAS_ENABLE_GL=ON -DCMAKE_BUILD_TYPE=Release
@@ -319,9 +329,30 @@ UltraFiler as `UltraFiler.app` (`--target UltraFiler`). The demo's `share/`
 holds the fonts, icons, images and catalogues the pages read; UltraFiler's
 the fonts, icons, app icons and catalogues. UltraFiler opens the app's
 container; its `Documents` folder is the one the Files app shows under
-*On My iPhone > UltraFiler*, so that is where files reach it. Open prompt and
+*On My iPhone > UltraFiler*, so that is where files reach it. A folder
+anywhere else - iCloud Drive, another app's, a server the Files app knows -
+is added with *+ Drive > Folder from the Files app...* (the document
+picker); it is listed under the tree's *Files app* section and comes back
+at every start (`UltraCanvasFolderAccess`, a security-scoped bookmark). Open prompt and
 Share by e-mail say that an iOS app cannot start another program, and the
-RAM disc is not offered.
+RAM disc is not offered. With `-DBUILD_CHATCUBE=ON`, ChatCube is
+`ChatCube.app` (`--target ChatCube`), for iPhone and iPad, with its networks linked in
+(`Apps/ChatCube/ios/README.md`). QRreader is `QRreader.app` (`--target
+QRreader`, built where the sysroot has zbar): `Apps/QRreader/ios/README.md`.
+
+### Pictures, and files from other apps
+
+A file dialog that names JPEG among what it opens asks first where the
+picture is: *Photo library* or *Files*. The library is the system's picker
+(`PHPickerViewController`), which runs outside the app: no permission, no
+usage string, and the app gets copies of the chosen photos only, a HEIC one
+as JPEG. `Apps/QRreader` opens its pictures with it.
+
+An app whose `Info.plist` has `CFBundleDocumentTypes` is offered by the Files
+app and others (*Open in*). The scene delegate copies the file into the app's
+temporary folder, and `UltraCanvasApplicationBase::SetOpenFilesHandler` gets
+its path. `OpenAppSettings` opens the app's page in the Settings app, for a
+permission that was refused.
 
 ## A device
 
@@ -391,21 +422,24 @@ its own.
 - **Recording:** the microphone and the camera are wired (the permission,
   the session, the usage strings), but no check records on a simulator,
   which has no camera.
-- **The audio codecs beyond miniaudio's own** (FLAC, Vorbis, Opus encode,
-  AAC through FAAD2 / fdk-aac): not in the sysroot, so those formats are not
-  offered. AVFoundation could decode AAC instead.
+- **Saving FLAC and MP3:** libFLAC and LAME are not in the sysroot, so sound is
+  saved as WAV, Ogg Vorbis and Opus only. Both open, and AAC (`.m4a`) through
+  AudioToolbox.
 - **A run on a device:** CI builds for devices and signs with the
   repository's secrets, but cannot run that build; nothing has been seen on
   an iPhone or iPad yet.
-- **The other applications:** DemoApp and UltraFiler have iOS targets.
+- **The other applications:** DemoApp, UltraFiler, ChatCube and QRreader have
+  iOS targets.
   Texter, UltraViewer, UltraPaint and ArtCreator run on Android inside
   MobilePC, which stands on the Android backend's desktop mode; an iOS app
   for any of them is a bundle target and its resources, as UltraFiler's
   (root `CMakeLists.txt`), and `main()` renamed `ultracanvas_app_main`.
-- **UltraFiler beyond its container:** it sees its own container only.
-  Folders elsewhere (iCloud Drive, another app's, a server the Files app
-  knows) need the document picker's security-scoped bookmarks, which it does
-  not ask for yet.
+- **UltraFiler's folders from the Files app, driven:** *+ Drive > Folder
+  from the Files app...* and the bookmarks that bring them back
+  (`UltraCanvasFolderAccess`) are compiled, but no CI step can pick a folder
+  in the simulator's picker, so they have not been seen working yet. Nor has
+  the download of an iCloud file on open (`FolderAccess::Download`): the
+  simulator has no iCloud account in CI.
 - **The App Store:** the export compliance answer
   (`ITSAppUsesNonExemptEncryption`) is the app owner's: what an app encrypts,
   and with what, is theirs to declare. The x86_64 simulator build has only

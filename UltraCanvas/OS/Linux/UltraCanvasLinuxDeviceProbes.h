@@ -4,6 +4,7 @@
 // cards' streams, the camera, the battery - shared by the X11 and the Wayland
 // backends (UltraCanvasLinuxDesktopShell.cpp, Wayland/UltraCanvasWaylandDesktopShell.cpp).
 // Not a public header; applications include UltraCanvasDesktopShell.h.
+// Version: 1.1.0 - ProbeBattery: the time to empty and to full; not a peripheral's battery
 // Version: 1.0.0
 // Last Modified: 2026-10-30
 // Author: UltraCanvas Framework
@@ -29,7 +30,9 @@ namespace LinuxProbes {
     void ProbeAudio(DesktopDeviceActivity& activity);
     // A process of the user's holding a /dev/video* descriptor.
     void ProbeCamera(DesktopDeviceActivity& activity);
-    // /sys/class/power_supply/*: the first battery's level and state.
+    // /sys/class/power_supply/*: the first battery's level and state, and
+    // how long it lasts (or charges) at the rate it reports. A wireless
+    // mouse's or keyboard's battery (scope "Device") is passed over.
     void ProbeBattery(DesktopDeviceActivity& activity);
 
 } // namespace LinuxProbes

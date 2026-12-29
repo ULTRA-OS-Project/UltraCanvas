@@ -9,26 +9,35 @@ Purchase.cpp; the catalog's payment_url is the store's root):
     POST /v1/orders/<id>/subscription/cancel?secret= the buyer ends a subscription
     GET  /v1/licences/<licence id>                   valid, expired or revoked
     GET  /v1/keys                                    the licence key's public half
-    POST /v1/skrill/status, /v1/skrill/recurring     the provider's signed reports (form fields) -> OK
+    POST /v1/stripe/webhook                          Stripe's signed events (JSON) -> OK
+    POST /v1/skrill/status, /v1/skrill/recurring     Skrill's signed reports (form fields) -> OK
 
+A provider's address answers as long as that provider's settings are there,
+whichever one the store sells through: a subscription goes on where it began.
+
+Version: 0.2.0 - the reports of any provider (billing/providers/): Stripe's
 Version: 0.1.0
 """
 
 from __future__ import annotations
 
 import json
+import logging
 
-from django.conf import settings
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET, require_POST
 
 from ..billing import services as billing
+from ..billing import providers
 from ..billing.models import Invoice, Payment
+from ..billing.providers import skrill, stripe
 from ..identity import provider
 from ..web.utils import too_many
 from .views import answer, error
+
+log = logging.getLogger(__name__)
 
 
 def guarded(view):
@@ -64,7 +73,7 @@ def checkout(request):
                                  promote=str(body.get("promote") or ""), country=str(body.get("country") or ""), ref=str(body.get("ref") or ""),
                                  via=str(body.get("via") or ""), buyer=buyer)
     return answer({**billing.order_public(order), "secret": order.secret, "checkout_url": billing.checkout_url(order),
-                   "environment": "sandbox" if settings.PAYMENT_PROVIDER == "test" else "production"})
+                   "environment": billing.environment()})
 
 
 @require_GET
@@ -121,15 +130,20 @@ def keys(request):
     if not billing.selling():
         return error(503, "not_configured", "The store is not set up to sell: " + ", ".join(billing.missing_settings()))
     return answer({"licence_public_key": billing.licence_key().public_hex,
-                   "environment": "sandbox" if settings.PAYMENT_PROVIDER == "test" else "production"})
+                   "environment": billing.environment()})
 
 
-def _report(request, handler):
-    if settings.PAYMENT_PROVIDER != "skrill":
-        return error(404, "not_configured", "Skrill is not the store's payment provider")
-    fields = {key: str(value) for key, value in request.POST.items()}
+def _not_theirs(provider: str):
+    return error(404, "not_configured", f"The store has no {providers.get(provider).name} account")
+
+
+def _skrill(request, *, later: bool):
+    if not providers.get("skrill").configured:
+        return _not_theirs("skrill")
     try:
-        handler(fields)
+        billing.apply(skrill.read({key: str(value) for key, value in request.POST.items()}, later=later))
+    except providers.BadSignature:
+        return error(403, "bad_signature", "The status report's signature is not the payment provider's")
     except billing.BillingError as refused:
         return error(refused.status, refused.code, refused.description)
     return HttpResponse("OK", content_type="text/plain")
@@ -138,10 +152,36 @@ def _report(request, handler):
 @csrf_exempt
 @require_POST
 def skrill_status(request):
-    return _report(request, billing.report_status)
+    """Skrill's report on a payment: an order's, a basket's, a top-up's."""
+    return _skrill(request, later=False)
 
 
 @csrf_exempt
 @require_POST
 def skrill_recurring(request):
-    return _report(request, billing.process_recurring)
+    return _skrill(request, later=True)
+
+
+@csrf_exempt
+@require_POST
+def stripe_webhook(request):
+    """Stripe's events. Everything of the account comes here, so what is not
+    the store's is answered well and left alone; and since Stripe repeats
+    for days what was not, only what a repeat can change is refused: a
+    question to Stripe that got no answer, an order still being paid."""
+    if not providers.get("stripe").configured:
+        return _not_theirs("stripe")
+    try:
+        report = stripe.read(request.body, request.headers.get("Stripe-Signature", ""))
+        if report is not None:
+            billing.apply(report)
+    except providers.BadSignature as wrong:
+        return error(400, "bad_signature", str(wrong))
+    except providers.ProviderError as refused:
+        log.warning("A Stripe event has to come again: %s", refused)
+        return error(503, "provider_refused", "Stripe could not be asked about this event")
+    except billing.BillingError as refused:
+        if refused.status not in (400, 404):
+            return error(refused.status, refused.code, refused.description)
+        log.warning("A Stripe event is not applied: %s (%s)", refused.description, report.reference or report.payment)
+    return HttpResponse("OK", content_type="text/plain")

@@ -13,11 +13,12 @@
 #                                core, which every SDK is - the modules folded
 #                                into it whole: UltraCrypt, UltraVault,
 #                                UltraDatabase, UltraMessage, NetworkMonitor,
-#                                VirtualFS, UltraNet and UltraWin
+#                                AudioFX, VirtualFS, UltraNet and UltraWin
 #   UltraCanvas::UltraCrypt      cryptographic services
 #   UltraCanvas::UltraVault      credential and secret storage
+#   UltraCanvas::AudioFX         effects on decoded sound
 #   UltraCanvas::UltraDatabase   (when built) the data-access module
-#                                These three are the modules' homes: with a
+#                                These four are the modules' homes: with a
 #                                shared core they resolve to the core, which
 #                                exports the module's API; with a static core
 #                                they are the UI-free archives on their own.
@@ -138,6 +139,7 @@ endif()
 foreach(_ultracanvas_target
         UltraCanvas::UltraCanvas UltraCanvas::UltraCanvasTextUtils
         UltraCanvas::UltraCanvasBase32 UltraCanvas::UltraCrypt UltraCanvas::UltraVault
+        UltraCanvas::AudioFX
         UltraCanvas::uc-yyjson UltraCanvas::UltraWin UltraCanvas::UltraDatabase
         UltraCanvas::UltraNet UltraCanvas::UltraCanvasAllFormats
         UltraCanvas::UltraCanvasVectorPlugin UltraCanvas::UltraCanvasModelsPlugin
@@ -168,6 +170,7 @@ if(ULTRACANVAS_DEPS_DIR)
     foreach(_ultracanvas_target
             UltraCanvas::UltraCanvas UltraCanvas::UltraCanvasTextUtils
             UltraCanvas::UltraCanvasBase32 UltraCanvas::UltraCrypt UltraCanvas::UltraVault
+            UltraCanvas::AudioFX
             UltraCanvas::uc-yyjson UltraCanvas::UltraWin UltraCanvas::UltraDatabase
             UltraCanvas::UltraNet UltraCanvas::UltraCanvasAllFormats
             UltraCanvas::UltraCanvasVectorPlugin UltraCanvas::UltraCanvasModelsPlugin

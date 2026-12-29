@@ -1,3 +1,11 @@
+#### 2026-12-12 *0.1.4*
+- **A dark look.** Under a dark desktop, or with Connection > Display > Theme
+  set to Dark, the server admin kept its white cards and black sidebar icons
+  next to dark controls. Its pages, cards, tables, status line, buttons and
+  the sidebar's line icons now take the theme's colours under a dark look,
+  and the whole window changes at once when the look does. The light look is
+  unchanged.
+
 #### 2026-12-12 *0.1.3*
 - **A theme of its own: System, Light or Dark.** Display > Theme on the Connection page. System follows the desktop, Light and Dark hold for UltraAI ServerAdmin alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

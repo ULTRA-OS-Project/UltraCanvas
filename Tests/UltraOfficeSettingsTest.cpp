@@ -62,9 +62,13 @@ int main() {
         Check(!s.GetShowNavigator(), "no navigator");
         Check(s.GetDocumentFit() == DocumentFit::PageWidth && Near(s.GetWidthShare(), 0.6f), "page width; a share of 60 %");
         Check(s.GetShowGridlines(), "gridlines shown");
+        Check(!s.GetSpellAutoCorrect(), "misspelled words left as they are entered");
+        Check(!s.GetSheetSpellCheck() && !s.GetDocumentSpellCheck() && s.GetSpellLanguage().empty() && s.GetSpellDetectLanguage(),
+              "no spelling checked; the desktop's language, detected from the text");
         Check(s.GetSlideSize() == SlideSizeChoice::Widescreen && s.GetShowOnSecondScreen() && s.GetPresenterView(),
               "16:9 slides, the show on the second monitor with the presenter view");
         Check(s.GetToolLayout() == ToolLayout::Panels && !s.GetToolRail(), "the tools in panels at the left, no rail");
+        Check(s.GetTabDesign() == TabDesign::LineBelow, "a line below the open tab");
         Check(s.GetPanelState(OfficeKind::Document).empty() && s.GetPanelWidth(OfficeKind::Spreadsheet) == 286,
               "no panels kept yet; the column 286 px wide");
     }
@@ -90,11 +94,18 @@ int main() {
         s.SetDocumentFit(DocumentFit::WidthShare);
         s.SetWidthShare(0.7f);
         s.SetShowGridlines(false);
+        s.SetSheetSpellCheck(true);
+        Check(!s.GetDocumentSpellCheck(), "the spreadsheets' spelling and the documents' are apart");
+        s.SetDocumentSpellCheck(true);
+        s.SetSpellLanguage("de_DE");
+        s.SetSpellDetectLanguage(false);
+        s.SetSpellAutoCorrect(true);
         s.SetSlideSize(SlideSizeChoice::Standard);
         s.SetShowOnSecondScreen(false);
         s.SetPresenterView(false);
         s.SetToolLayout(ToolLayout::Toolbar);
         s.SetToolRail(true);
+        s.SetTabDesign(TabDesign::Boxes);
         s.SetPanelState(OfficeKind::Document, "order=font,clipboard;open=font;rail=0");
         s.SetPanelState(OfficeKind::Presentation, "order=slide;open=;rail=0");
         s.SetPanelWidth(OfficeKind::Spreadsheet, 330);
@@ -121,10 +132,13 @@ int main() {
         Check(s.GetShowNavigator(), "the navigator");
         Check(s.GetDocumentFit() == DocumentFit::WidthShare && Near(s.GetWidthShare(), 0.7f), "the fit and the share");
         Check(!s.GetShowGridlines(), "the gridlines");
+        Check(s.GetSheetSpellCheck() && s.GetDocumentSpellCheck() && s.GetSpellLanguage() == "de_DE" && !s.GetSpellDetectLanguage() && s.GetSpellAutoCorrect(),
+              "the spelling and its dictionary");
         Check(s.GetSlideSize() == SlideSizeChoice::Standard && !s.GetShowOnSecondScreen() && !s.GetPresenterView(),
               "the slides and the monitors");
         Check(s.GetRecentCount() == 4 && s.GetRecentFiles().size() == 4, "the recent files' count");
         Check(s.GetToolLayout() == ToolLayout::Toolbar && s.GetToolRail(), "the tools: the toolbar, the rail");
+        Check(s.GetTabDesign() == TabDesign::Boxes, "how the tabs look");
         Check(s.GetPanelState(OfficeKind::Document) == "order=font,clipboard;open=font;rail=0" &&
                   s.GetPanelState(OfficeKind::Presentation) == "order=slide;open=;rail=0" &&
                   s.GetPanelState(OfficeKind::Spreadsheet).empty(),
@@ -182,12 +196,15 @@ int main() {
         s.ClearRecentFiles();
         Check(s.GetRecentFiles().empty(), "the recent files cleared");
         s.SetOpenFiles({"/tmp/still.odt"});
+        s.SetTabDesign(TabDesign::Rounded);
         s.RestoreDefaults();
         Check(s.GetAuthorName().empty() && s.GetTheme() == ThemeChoice::System && s.GetSaveFormat() == SaveFormat::OfficeOpenXml &&
-                  s.GetDocumentFit() == DocumentFit::PageWidth && s.GetShowGridlines() && !s.GetAutosave(),
+                  s.GetDocumentFit() == DocumentFit::PageWidth && s.GetShowGridlines() && !s.GetAutosave() &&
+                  !s.GetSheetSpellCheck() && !s.GetDocumentSpellCheck() && s.GetSpellLanguage().empty() && !s.GetSpellAutoCorrect(),
               "every setting back to its default");
         Check(s.GetOpenFiles() == std::vector<std::string>{"/tmp/still.odt"}, "...the files to reopen are no setting");
         Check(s.GetToolLayout() == ToolLayout::Panels && !s.GetToolRail(), "...the tools back in panels");
+        Check(s.GetTabDesign() == OfficeSettings::kDefaultTabDesign, "...the tabs as they looked at first");
         Check(!s.GetPanelState(OfficeKind::Document).empty(), "...the panels' order kept, as the recent files are");
     }
 

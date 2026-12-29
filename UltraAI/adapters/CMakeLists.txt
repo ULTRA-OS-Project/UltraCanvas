@@ -21,6 +21,14 @@ if(ULTRAAI_ADAPTER_LLAMACPP)
     add_subdirectory(llamacpp)
 endif()
 
+if(ULTRAAI_ADAPTER_MOONSHINE)
+    add_subdirectory(moonshine)
+endif()
+
+if(ULTRAAI_ADAPTER_MARIAN)
+    add_subdirectory(marian)
+endif()
+
 if(ULTRAAI_ADAPTER_MINIMAX)
     add_subdirectory(minimax)
 endif()
@@ -31,6 +39,10 @@ endif()
 
 if(ULTRAAI_ADAPTER_QWEN)
     add_subdirectory(qwen)
+endif()
+
+if(ULTRAAI_ADAPTER_COLIBRI)
+    add_subdirectory(colibri)
 endif()
 
 if(ULTRAAI_ADAPTER_COMFYUI)

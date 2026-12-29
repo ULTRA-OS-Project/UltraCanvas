@@ -316,6 +316,7 @@ private:
 
     std::string deviceId;
     uint8_t currentPosition = 0;
+    bool positionKnown = true;   // false while the device has not reported where it is
     uint8_t currentTilt = 50;
     bool syncing = false;
 

@@ -1,7 +1,10 @@
 // UltraCloud/core/UltraCloudRegistry.cpp
+// Version: 0.5.0 - SetThreadCredentialRenewal
+// Version: 0.4.0 - SetThreadTransferProgress
+// Version: 0.3.0 - the ULTRA OS Cloud
 // Version: 0.2.0 - SetThreadDownloadContinues / DownloadContinues
 // Version: 0.1.0
-// Last Modified: 2026-10-20
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudProvider.h>
 #include <UltraCloud/UltraCloudMemory.h>
@@ -12,6 +15,7 @@
 #include <UltraCloud/UltraCloudDropbox.h>
 #include <UltraCloud/UltraCloudGoogleDrive.h>
 #include <UltraCloud/UltraCloudOneDrive.h>
+#include <UltraCloud/UltraCloudUltraOs.h>
 
 #include <UltraCanvasUtils.h>   // GetExecutableDir
 
@@ -35,6 +39,8 @@ namespace UltraCloud {
 
 namespace {
 thread_local bool t_downloadContinues = false;
+thread_local TransferProgressCallback t_transferProgress;
+thread_local CredentialRenewal t_credentialRenewal;
 } // namespace
 
 bool SetThreadDownloadContinues(bool continues) {
@@ -44,6 +50,25 @@ bool SetThreadDownloadContinues(bool continues) {
 }
 
 bool DownloadContinues() { return t_downloadContinues; }
+
+TransferProgressCallback SetThreadTransferProgress(TransferProgressCallback progress) {
+    TransferProgressCallback previous = std::move(t_transferProgress);
+    t_transferProgress = std::move(progress);
+    return previous;
+}
+
+const TransferProgressCallback& ThreadTransferProgress() { return t_transferProgress; }
+
+CredentialRenewal SetThreadCredentialRenewal(CredentialRenewal renew) {
+    CredentialRenewal previous = std::move(t_credentialRenewal);
+    t_credentialRenewal = std::move(renew);
+    return previous;
+}
+
+Result RenewThreadCredentials(Credentials& credentials) {
+    return t_credentialRenewal ? t_credentialRenewal(credentials)
+                               : Result::Error(ResultCode::Unsupported, "nothing renews the sign-in here");
+}
 
 namespace {
 std::mutex& RegistryMutex() { static std::mutex m; return m; }
@@ -74,6 +99,7 @@ std::vector<std::shared_ptr<ICloudProvider>> ListProviders() {
 }
 
 void RegisterBuiltInProviders() {
+    if (!GetProvider("ultraos"))     RegisterProvider(std::make_shared<UltraOsProvider>());
     if (!GetProvider("nextcloud"))   RegisterProvider(std::make_shared<NextcloudProvider>());
     if (!GetProvider("webdav"))      RegisterProvider(std::make_shared<WebDavProvider>());
     if (!GetProvider("ftp"))         RegisterProvider(std::make_shared<FtpProvider>());

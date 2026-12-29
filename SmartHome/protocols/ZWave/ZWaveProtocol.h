@@ -1,8 +1,22 @@
 // ZWaveProtocol.h
 // Z-Wave Protocol Implementation for UltraCanvas SmartHome
-// Version: 1.0.0
-// Last Modified: 2025-12-09
+// Version: 2.3.1 - the S2 sequence number last sent to each secure node is saved
+//                 with the keys at shutdown, and the next start carries on past it
+// Version: 2.3.0 - GetDeviceParameters / SetDeviceParameter / RefreshDeviceParameters,
+//                 IsDeviceFailed / ReplaceFailedDevice for the facade; "settings" capability tag
+// Version: 2.2.0
+// Last Modified: 2026-12-16
 // Author: UltraCanvas Framework
+//
+// 2.1.0: S0 and S2 security (security/). A node that asks for it is handed
+// its keys as it joins - S2 Access Control and Authenticated ask the person
+// for the device's PIN through SetOnPairingInput / ProvidePairingInput - and
+// its secure command classes travel encrypted from then on, so door locks
+// can be controlled. The network keys, and which a node holds, are kept in
+// an owner-only file per network (SetSecurityStoragePath).
+// 2.0.0: talks the Z-Wave Serial API itself (serialapi/) instead of going
+// through OpenZWave, so the backend needs no third-party library and builds
+// on Linux, macOS and Windows.
 
 #pragma once
 
@@ -19,19 +33,18 @@
 #include <atomic>
 #include <queue>
 #include <chrono>
+#include <condition_variable>
+#include <deque>
 
-// Forward declarations for OpenZWave
-#ifdef ULTRACANVAS_WITH_ZWAVE
-namespace OpenZWave {
-    class Manager;
-    class Notification;
-    class ValueID;
-    class Options;
-}
-#endif
+#include "serialapi/ZWaveSerialApi.h"
 
 namespace UltraCanvas {
 namespace SmartHome {
+
+namespace ZWaveSecurity {
+class SecurityManager;
+enum class SecurityClass : uint8_t;
+}  // namespace ZWaveSecurity
 
 // ============================================================================
 // Z-WAVE TYPES AND ENUMERATIONS
@@ -334,6 +347,13 @@ struct ZWaveValue {
     std::vector<uint8_t> RawValue;
     std::vector<std::string> ListItems;
     int ListSelection = 0;
+
+    // A configuration parameter's range and default, when the node said
+    // (Configuration version 3 and later).
+    bool HasRange = false;
+    int64_t MinValue = 0;
+    int64_t MaxValue = 0;
+    int64_t DefaultValue = 0;
     
     // Unique identifier
     uint64_t GetId() const {
@@ -384,6 +404,14 @@ struct ZWaveNode {
     
     std::set<ZWaveCommandClass> CommandClasses;
     std::map<uint64_t, ZWaveValue> Values;
+
+    // Security: the keys the node holds, as bits of a KEX message (0 S2
+    // Unauthenticated, 1 S2 Authenticated, 2 S2 Access Control, 7 S0); the
+    // command classes it takes only encrypted; its S2 device-specific key as
+    // printed on it.
+    uint8_t GrantedKeys = 0;
+    std::set<ZWaveCommandClass> SecureCommandClasses;
+    std::string Dsk;
     
     // Neighbors
     std::vector<uint8_t> Neighbors;
@@ -446,18 +474,19 @@ using ZWaveInclusionCallback = std::function<void(bool success, uint8_t nodeId, 
 // Z-WAVE PROTOCOL CLASS
 // ============================================================================
 
+namespace ZWaveCC { struct Report; }
+
 /**
- * @brief Z-Wave protocol implementation using OpenZWave
- * 
- * Provides complete Z-Wave network management including:
- * - Controller initialization and management
- * - Node inclusion/exclusion
- * - Command class support (switch, dimmer, thermostat, lock, sensors)
- * - Value read/write operations
- * - Network healing
- * - Security (S0/S2)
- * - Association groups
- * - Scenes
+ * @brief Z-Wave protocol implementation over the Serial API
+ *
+ * Talks to a Z-Wave controller stick (any Serial API controller: Aeotec
+ * Z-Stick, Zooz ZST10/ZST39, UZB, RaZberry...) on a serial port:
+ * - finds the stick by asking each serial port for a Serial API version
+ * - reads the network the stick already holds (home id, node list)
+ * - includes and excludes nodes (without S0/S2 security)
+ * - switches, dimmers, covers, colour, sensors, meters, notifications,
+ *   battery, thermostats, door locks; association, wake-up, configuration
+ * - keeps commands for sleeping nodes until they wake up
  */
 class ZWaveProtocol : public SmartHomeProtocolBase {
 public:
@@ -529,16 +558,42 @@ public:
     bool SaveConfig(const std::string& path) override;
     
     /**
-     * @brief Set OpenZWave configuration path
-     * @param path Path to OpenZWave config directory
+     * @brief Kept for callers written against the OpenZWave backend; the
+     * Serial API backend reads no device database and ignores it.
      */
     void SetConfigPath(const std::string& path);
     
     /**
-     * @brief Set user data path for persistence
-     * @param path Path for storing network data
+     * @brief The directory the network's security keys are kept in (the
+     * same as SetSecurityStoragePath with that directory). The network itself
+     * lives in the controller stick, and names and rooms in the home's store.
      */
     void SetUserPath(const std::string& path);
+
+    /**
+     * @brief Where the S0/S2 network keys, and the keys each node holds, are
+     * kept: a directory (one file per network inside it) or empty for the
+     * default (ULTRA/SmartHome in the user's data directory). Set it before
+     * Initialize(). Anyone with the file can read and control the secure
+     * devices of that network, so it is written readable by its owner only.
+     */
+    void SetSecurityStoragePath(const std::string& directory);
+    std::string GetSecurityFilePath() const;
+
+    // An S2 device that wants Authenticated or Access Control keys is added
+    // only with its PIN: asked for through this callback while it joins.
+    void SetOnPairingInput(OnProtocolPairingInput callback) override;
+    bool ProvidePairingInput(const std::string& value) override;
+
+    // The facade's device settings (configuration parameters) and failed
+    // devices: RequestAllConfigParams / RequestConfigParam / SetConfigParam
+    // and IsNodeFailed / ReplaceFailedNode by device id.
+    std::vector<SmartHomeDeviceParameter> GetDeviceParameters(const std::string& deviceId) const override;
+    bool RefreshDeviceParameters(const std::string& deviceId, int number) override;
+    bool SetDeviceParameter(const std::string& deviceId, int number, int64_t value) override;
+    bool IsReadingDeviceParameters(const std::string& deviceId) const override;
+    bool IsDeviceFailed(const std::string& deviceId) const override;
+    bool ReplaceFailedDevice(const std::string& deviceId) override;
     
     /**
      * @brief Get home ID of the Z-Wave network
@@ -620,9 +675,12 @@ public:
     bool RemoveFailedNode(uint8_t nodeId);
     
     /**
-     * @brief Replace a failed node
+     * @brief Replace a failed node: the new device takes its node id, so
+     *        the home and other nodes' associations keep pointing at it.
      * @param nodeId Node ID to replace
-     * @return true if replacement started
+     * @return true once the controller waits for the new device's inclusion
+     *         button; the outcome comes through onControllerState (Completed
+     *         "Device replaced", or Failed) and a fresh interview
      */
     bool ReplaceFailedNode(uint8_t nodeId);
     
@@ -641,9 +699,13 @@ public:
     bool RefreshNodeInfo(uint8_t nodeId);
     
     /**
-     * @brief Request all configuration parameters
+     * @brief Request all configuration parameters. A node with Configuration
+     *        version 3 or later lists them itself, with names, help text,
+     *        range and default; each becomes a Config value. Older nodes
+     *        cannot say which they have: ask one at a time with
+     *        RequestConfigParam. A sleeping node is asked at its next wake-up.
      * @param nodeId Node ID
-     * @return true if request sent
+     * @return true if the node has Configuration and the walk started
      */
     bool RequestAllConfigParams(uint8_t nodeId);
     
@@ -829,7 +891,8 @@ public:
     /**
      * @brief Set thermostat fan mode
      * @param nodeId Node ID
-     * @param mode Fan mode string (Auto Low, On Low, etc.)
+     * @param mode "auto", "low", "medium", "high", "circulation", the other
+     *        names ZWaveCC::ThermostatFanModeName gives, "on" (low) or "off"
      * @return true if command sent
      */
     bool SetThermostatFanMode(uint8_t nodeId, const std::string& mode);
@@ -1047,63 +1110,210 @@ public:
     void SetOnControllerState(ZWaveControllerCallback callback) { onControllerState = callback; }
     void SetOnInclusionResult(ZWaveInclusionCallback callback) { onInclusionResult = callback; }
 
+    // ===== For the device objects (ZWaveDevices.cpp) =====
+
+    /// A copy of a node, taken under the lock; false when there is no such node.
+    bool CopyNode(uint8_t nodeId, ZWaveNode& out) const;
+    /// What the home shows for a node.
+    SmartHomeDeviceInfo GetNodeDeviceInfo(uint8_t nodeId) const;
+    /// The serial port the controller answered on, empty before Initialize().
+    std::string GetOpenPort() const;
+
 private:
-    // ===== OpenZWave Integration =====
-    
-#ifdef ULTRACANVAS_WITH_ZWAVE
-    static void OnNotification(const OpenZWave::Notification* notification, void* context);
-    void ProcessNotification(const OpenZWave::Notification* notification);
-    
-    void HandleValueAdded(const OpenZWave::Notification* notification);
-    void HandleValueRemoved(const OpenZWave::Notification* notification);
-    void HandleValueChanged(const OpenZWave::Notification* notification);
-    void HandleNodeAdded(const OpenZWave::Notification* notification);
-    void HandleNodeRemoved(const OpenZWave::Notification* notification);
-    void HandleNodeEvent(const OpenZWave::Notification* notification);
-    void HandleDriverReady(const OpenZWave::Notification* notification);
-    void HandleDriverFailed(const OpenZWave::Notification* notification);
-    void HandleAllNodesQueried(const OpenZWave::Notification* notification);
-    void HandleControllerCommand(const OpenZWave::Notification* notification);
-    
-    ZWaveValue ConvertValue(const OpenZWave::ValueID& valueId) const;
-    bool FindValueId(uint8_t nodeId, ZWaveCommandClass cc, uint8_t instance,
-                    uint16_t index, OpenZWave::ValueID& outValueId) const;
-#endif
-    
+    // ===== The Serial API conversation =====
+
+    void OnControllerFrame(const ZWaveSerial::Frame& frame);   // receive thread
+    void OnPortLost(const std::string& reason);                // receive thread
+    void HandleApplicationCommand(const std::vector<uint8_t>& payload);
+    void HandleApplicationUpdate(const std::vector<uint8_t>& payload);
+    void HandleAddNode(const std::vector<uint8_t>& payload);
+    void HandleRemoveNode(const std::vector<uint8_t>& payload);
+    void HandleReplaceFailedNode(const std::vector<uint8_t>& payload);
+    // The controller gave a failed node's id to a new device: forget what the
+    // old one was and include the new one as if it had just joined.
+    void FinishReplacement(uint8_t nodeId);
+    // Configuration Properties Get from the first parameter to the last;
+    // blocks the worker while the node answers.
+    void WalkConfigParams(uint8_t nodeId);
+    // Applies one report to the node's values (nodesMutex held); true when
+    // anything the home shows changed.
+    bool ApplyReport(ZWaveNode& node, uint8_t commandClass, uint8_t endpoint, const ZWaveCC::Report& report);
+    void ApplyNodeInformation(ZWaveNode& node, uint8_t basic, uint8_t generic, uint8_t specific,
+                              const uint8_t* classes, size_t count);
+
+    bool OpenController();
+    void ReadProtocolInfo(ZWaveNode& node);
+    void InterviewNode(uint8_t nodeId, bool configure);
+    void ReadValues(uint8_t nodeId);
+    void NodeWokeUp(uint8_t nodeId);
+    // SEND_DATA and the transmit report; endpoint > 1 wraps the command in
+    // Multi Channel. Sleeping nodes get it queued for their next wake-up.
+    bool SendToNode(uint8_t nodeId, const std::vector<uint8_t>& command, uint8_t endpoint = 0);
+    bool Deliver(uint8_t nodeId, const std::vector<uint8_t>& command);
+    bool IsAsleep(uint8_t nodeId) const;
+    bool SetValueOnNode(uint8_t nodeId, ZWaveCommandClass commandClass, uint8_t instance, uint16_t index,
+                        double number, const std::string& text);
+    void ConfirmLater(uint8_t nodeId, std::vector<uint8_t> get, int delayMs);
+
+    // ===== Work off the receive thread =====
+
+    void Post(std::function<void()> task, int delayMs = 0);
+    void WorkerLoop();
+    void Tick();   // once a second on the worker: deadlines, polling, reconnecting
+
     // ===== Helper Methods =====
-    
-    void UpdateNodeInfo(ZWaveNode& node);
+
     SmartHomeDeviceInfo ConvertToDeviceInfo(const ZWaveNode& node) const;
     SmartHomeDeviceCategory DetermineCategory(const ZWaveNode& node) const;
     std::string MakeDeviceId(uint8_t nodeId) const;
     uint8_t ParseNodeId(const std::string& deviceId) const;
-    
+    void EnsureDeviceObject(const ZWaveNode& node);
+
     void NotifyNodeAdded(const ZWaveNode& node);
     void NotifyNodeRemoved(const ZWaveNode& node);
     void NotifyValueChanged(const ZWaveValue& value);
-    
+    void NotifyUpdate(uint8_t nodeId);
+
     // ===== State =====
-    
+
     std::atomic<bool> initialized{false};
     std::atomic<bool> discovering{false};
     std::atomic<bool> networkReady{false};
-    
-    std::string controllerPath = "/dev/ttyUSB0";
-    std::string configPath = "/etc/openzwave";
-    std::string userPath = "/var/lib/openzwave";
-    
-    uint32_t homeId = 0;
-    uint8_t controllerNodeId = 0;
-    
+
+    std::string controllerPath;
+    bool controllerPathChosen = false;   // SetControllerPath/SelectAdapter: ask only that port
+    std::string configPath;
+    std::string userPath;
+
+    std::unique_ptr<ZWaveSerial::Controller> controller;
+    ZWaveSerial::ControllerInfo controllerInfo;
+    std::atomic<bool> portLost{false};
+    std::chrono::steady_clock::time_point lastReconnect;
+
+    std::atomic<uint32_t> homeId{0};
+    std::atomic<uint8_t> controllerNodeId{0};
+
     mutable std::mutex nodesMutex;
     std::map<uint8_t, ZWaveNode> nodes;
-    
+    std::condition_variable nodeInfoArrived;
+    std::map<uint8_t, bool> nodeInfoAnswer;          // REQUEST_NODE_INFO: answered (true) or failed
+    std::vector<ZWaveValue> touchedValues;            // ApplyReport's changes, for onValueChanged
+    std::map<uint8_t, std::vector<std::vector<uint8_t>>> wakeUpQueue;   // commands for sleeping nodes
+    std::map<uint8_t, int> missedReplies;
+    std::map<std::pair<uint8_t, uint8_t>, uint8_t> configSizes;   // (node, parameter) -> bytes
+    // What a node said of a parameter (Configuration version 3 and later).
+    struct ConfigParam {
+        bool Described = false;          // a Properties Report came
+        uint8_t Size = 0;                // 0: the node has no such parameter
+        uint8_t Format = 0;              // 0 signed, 1 unsigned, 2 list, 3 bit field
+        int64_t Min = 0, Max = 0, Default = 0;
+        bool ReadOnly = false, Advanced = false;
+        uint16_t Next = 0;
+        std::string Name, Info;          // as far as their reports have come
+        bool NameDone = false, InfoDone = false;
+        bool ValueRead = false;          // its Configuration Report came
+    };
+    std::map<std::pair<uint8_t, uint16_t>, ConfigParam> configParams;   // (node, parameter)
+    std::condition_variable configEvent;
+    std::set<uint8_t> configWalkOnWake;   // asked while asleep
+    std::set<uint8_t> configWalking;      // a walk asked for or under way
+    std::atomic<uint8_t> replacingNode{0};   // REPLACE_FAILED_NODE under way for this node
+    std::map<uint8_t, std::map<uint8_t, ZWaveAssociationGroup>> associations;
+    std::set<uint64_t> polledValues;
+    int pollIntervalMs = 60000;
+    std::chrono::steady_clock::time_point lastPoll;
+
+    mutable std::mutex devicesMutex;
+    std::map<uint8_t, std::shared_ptr<ISmartHomeDevice>> deviceObjects;
+
     mutable std::mutex discoveredMutex;
     std::vector<SmartHomeDeviceInfo> discoveredDevices;
-    
+
+    // Inclusion and exclusion run until stopped, or until their deadline.
+    std::atomic<bool> including{false};
+    std::atomic<bool> excluding{false};
+    std::chrono::steady_clock::time_point pairingDeadline;
+    std::atomic<uint8_t> pairingNode{0};   // the node being included or excluded (receive thread)
+    void FinishInclusion(uint8_t nodeId, bool includedHere = false);
+    void CompleteInclusion(uint8_t nodeId);
+    void ForgetNode(uint8_t nodeId);
+
+    // ===== Security (ZWaveProtocolSecurity.cpp) =====
+
+    using SecClass = ZWaveSecurity::SecurityClass;
+    // The command, as the node must get it: encrypted when it holds keys and
+    // the command class is one of its secure ones.
+    bool Transmit(uint8_t nodeId, const std::vector<uint8_t>& command);
+    bool SendS0(uint8_t nodeId, const std::vector<uint8_t>& command, const std::vector<uint8_t>* key = nullptr);
+    bool SendS2(uint8_t nodeId, const std::vector<uint8_t>& command, SecClass securityClass);
+    bool RequestS0Nonce(uint8_t nodeId, std::vector<uint8_t>& nonce);
+    bool RequestS2Nonce(uint8_t nodeId);
+    SecClass SendClassFor(uint8_t nodeId, const std::vector<uint8_t>& command) const;
+    // Receive thread: a 0x98 / 0x9F frame from a node.
+    void HandleSecurityFrame(uint8_t nodeId, const std::vector<uint8_t>& command);
+    // Receive thread: a command from a node, decrypted or plain.
+    void HandleNodeCommand(uint8_t nodeId, const std::vector<uint8_t>& command, SecClass receivedWith);
+    void ToSecurityInbox(uint8_t nodeId, const std::vector<uint8_t>& command, SecClass receivedWith);
+    // Nonce replies, on a thread of their own: they cannot wait behind the
+    // worker, which may itself be waiting for that node.
+    void Respond(std::function<void()> task);
+    void ResponderLoop();
+    // The bootstrap: keys for a node that just joined, then its secure classes.
+    void RunSecureBootstrap(uint8_t nodeId);
+    bool BootstrapS2(uint8_t nodeId, uint8_t& granted, std::string& error);
+    bool BootstrapS0(uint8_t nodeId, std::string& error);
+    void QuerySecureClasses(uint8_t nodeId);
+    // The next security message from the node that `match` accepts, within
+    // `ms`; false on time-out or shutdown.
+    bool WaitSecurityMessage(uint8_t nodeId, const std::function<bool(const std::vector<uint8_t>&, SecClass)>& match,
+                             int ms, std::vector<uint8_t>& command, SecClass* receivedWith = nullptr,
+                             const std::function<bool()>& giveUp = nullptr);
+    std::string AskForPin(uint8_t nodeId, const std::string& dskRest, int seconds);
+    void LoadSecurityState();
+    void SaveSecurityState();
+    void ApplySecurityState();   // the loaded node entries onto `nodes`
+
     // Controller state
     std::atomic<ZWaveControllerState> controllerState{ZWaveControllerState::Normal};
-    
+
+    // Security. Lock order: nodesMutex before securityMutex, never the
+    // other way round; secureSendMutex is taken before either.
+    std::unique_ptr<ZWaveSecurity::SecurityManager> security;
+    std::string securityDirectory;
+    uint32_t securityHome = 0;                           // the network whose keys are loaded
+    struct StoredSecurity {
+        uint8_t Granted = 0;
+        std::vector<uint8_t> Secure;
+        std::string Dsk;
+        int Sequence = -1;   // the S2 sequence number last sent to it, -1 when none was saved
+    };
+    std::map<uint8_t, StoredSecurity> storedSecurity;   // from the file, under securityMutex
+    std::mutex secureSendMutex;                          // one encrypted exchange at a time
+    mutable std::mutex securityMutex;
+    std::condition_variable securityEvent;
+    std::map<uint8_t, std::vector<uint8_t>> s0PeerNonces;
+    std::set<uint8_t> s0NonceWaiting;
+    std::set<uint8_t> s2NonceArrived;
+    std::set<uint8_t> s2NonceWaiting;
+    struct InboxEntry { uint8_t Node; std::vector<uint8_t> Command; SecClass ReceivedWith; };
+    std::deque<InboxEntry> securityInbox;
+    struct LastSecure { std::vector<uint8_t> Command; SecClass Class; std::chrono::steady_clock::time_point When; bool Retried; };
+    std::map<uint8_t, LastSecure> lastSecureSend;
+    uint8_t bootstrapNode = 0;                           // under securityMutex
+    std::vector<SecClass> bootstrapClasses;              // keys the bootstrapping node may use
+    int bootstrapDecryptFailures = 0;
+    bool pinWaiting = false;
+    bool pinAnswered = false;
+    std::string pinValue;
+    std::string presetPin;                               // PairDevice's "pin", for the next S2 inclusion
+    OnProtocolPairingInput onPairingInput;
+    std::thread responder;
+    std::mutex responderMutex;
+    std::deque<std::function<void()>> responderWork;
+    std::condition_variable responderReady;
+    std::thread bootstrapThread;
+    std::atomic<bool> bootstrapping{false};
+
     // Callbacks
     ZWaveNodeCallback onNodeAdded;
     ZWaveNodeCallback onNodeRemoved;
@@ -1112,14 +1322,17 @@ private:
     ZWaveNotificationCallback onNotification;
     ZWaveControllerCallback onControllerState;
     ZWaveInclusionCallback onInclusionResult;
-    
-    // Notification queue for thread-safe processing
-    std::queue<std::function<void()>> notificationQueue;
-    std::mutex queueMutex;
-    std::thread processingThread;
-    std::atomic<bool> stopProcessing{false};
-    
-    void ProcessNotificationQueue();
+
+    // The worker: tasks in due order, run one at a time.
+    struct Task {
+        std::chrono::steady_clock::time_point due;
+        std::function<void()> run;
+    };
+    std::mutex workMutex;
+    std::condition_variable workReady;
+    std::deque<Task> work;
+    std::thread worker;
+    std::atomic<bool> stopWorker{false};
 };
 
 // ============================================================================

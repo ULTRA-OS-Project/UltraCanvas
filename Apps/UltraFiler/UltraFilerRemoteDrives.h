@@ -65,6 +65,8 @@
 // from a fresh listing (Revalidate) that goes ahead of the queue, and is
 // fetched beside an upload or download in progress on a thread of its own
 // rather than after it.
+// Version: 1.17.0 - a change (rename, delete, new folder) goes ahead of the
+//                  transfers waiting, unless one of them touches what it changes
 // Version: 1.16.0 - onTransferFailed: an upload or download that failed, for the window's Retry /
 //                  Skip question; DropQueuedTransfers; Submit's mayExist (a folder made only
 //                  when the drive does not list it); an upload that went through is put into
@@ -96,7 +98,7 @@
 //                  after it), when the selection moves on, and when the
 //                  window closes
 // Version: 1.9.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -389,6 +391,12 @@ public:
     // the entry, which is what lets the FTP provider pick DELE over RMD
     // without a probe.
     //
+    // A change goes ahead of the uploads and downloads still waiting, so a
+    // rename typed during a long copy is carried out once the file being
+    // sent is in - but never ahead of another change, nor of a transfer of
+    // the file or folder it changes (a folder renamed while files are still
+    // going into it waits for them).
+    //
     // Returns false with a message for what can be refused outright: a path
     // that is not a remote path, a drive that is gone, a provider that cannot
     // write at all (ProviderCapabilities::modify), a name that is really a
@@ -662,6 +670,10 @@ private:
         std::string diagnostics;
     };
 
+    // Where Submit puts a change in the queue (mutex_ held): ahead of the
+    // transfers waiting behind the last change, unless one of them touches
+    // what it changes. The .cpp says why.
+    std::deque<Job>::iterator ChangeQueuePositionLocked(const Job& change);
     void EnsureWorker();
     void WorkerMain();
     // Starts the connection-log session of `job`, named the way the user

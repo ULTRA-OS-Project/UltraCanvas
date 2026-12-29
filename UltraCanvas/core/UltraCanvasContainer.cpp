@@ -2,6 +2,13 @@
 // Container with scrollbars and child management. Child storage lives on
 // CSSLayout::Element (via UltraCanvasUIElement); we iterate it through
 // Children() and static_pointer_cast each element to UltraCanvasUIElement.
+// Version: 4.12.0 - OnWheelTravel, ScrollByWheelTravel: a wheel event's measured travel scrolls by the
+//                   container's scrollbars
+// Version: 4.11.2 - a child of an unclipped container (clipChildren = false) is found under the pointer
+//                   wherever it is drawn: one in the padding was drawn there and never hovered
+// Version: 4.11.1 - FindElementAtPoint asks a child's Contains, not only its rectangle: a layer that
+//                   answers in places, a separator or a spacer lets the rest through
+// Version: 4.11.0 - ForgetDestroyedWindow: the children and the two scrollbars
 // Version: 4.10.0 - a finger's drag scrolls it (CanScrollByTouch / ScrollByTouch), along the
 //                   axes the wheel scrolls; a drag that starts on its scrollbar is the bar's
 // Version: 4.8.1 - the wheel scrolls a container whose bar autoShowScrollbars showed, not only a forced one
@@ -19,7 +26,7 @@
 //                 scrolled text, slivers below it); FinishArrange
 // Version: 4.3.0 - clipChildren = false draws children unclipped (overflow: visible)
 // Version: 4.2.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -29,6 +36,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <typeinfo>
 
 namespace UltraCanvas {
     namespace {
@@ -52,6 +60,12 @@ namespace UltraCanvas {
         }
         horizontalScrollbar->SetWindow(win);
         verticalScrollbar->SetWindow(win);
+    }
+
+    void UltraCanvasContainer::ForgetDestroyedWindow() {
+        UltraCanvasUIElement::ForgetDestroyedWindow();
+        if (horizontalScrollbar) horizontalScrollbar->ForgetDestroyedWindow();
+        if (verticalScrollbar) verticalScrollbar->ForgetDestroyedWindow();
     }
 
     // if container unfocused then child elements also unfocused
@@ -339,6 +353,18 @@ namespace UltraCanvas {
         return false;
     }
 
+    bool UltraCanvasContainer::OnWheelTravel(const UCEvent& event) {
+        if (typeid(*this) != typeid(UltraCanvasContainer)) return false;
+        return ScrollByWheelTravel(event);
+    }
+
+    bool UltraCanvasContainer::ScrollByWheelTravel(const UCEvent& event) {
+        if (!Contains(event.pointer)) return false;
+        if (verticalScrollbar->IsVisible() && verticalScrollbar->OnWheelTravel(event)) return true;
+        if (horizontalScrollbar->IsVisible() && horizontalScrollbar->OnWheelTravel(event)) return true;
+        return false;
+    }
+
     bool UltraCanvasContainer::HandleScrollbarEvents(const UCEvent& event) {
         if (!Contains(event.pointer) && !verticalScrollbar->IsDragging() && !horizontalScrollbar->IsDragging()) {
             return false;
@@ -559,12 +585,25 @@ namespace UltraCanvas {
             Rect2Di childBounds = child->GetBounds();
 
             if (childBounds.Contains(contentPoint)) {
+                // An element says with Contains, in its own coordinates, where
+                // in its rectangle it answers: a layer over other elements only
+                // where it has something, a decoration nowhere. The rest is
+                // what lies under it.
+                if (!child->Contains(Point2Df(static_cast<float>(contentPoint.x - childBounds.x),
+                                              static_cast<float>(contentPoint.y - childBounds.y)))) {
+                    continue;
+                }
+
                 // The *click point* must fall inside the visible (scrollbar-free)
                 // portion of the child — not merely intersect it. Otherwise clicks
                 // in the scrollbar-overlapped strip would be claimed by the child.
-                Rect2Di visibleChildBounds = GetVisibleChildBounds(childBounds);
-                if (!visibleChildBounds.IsValid() || !visibleChildBounds.Contains(localPos)) {
-                    continue;
+                // A container that does not clip its children draws them in its
+                // padding too, so they answer there as well.
+                if (style.clipChildren) {
+                    Rect2Di visibleChildBounds = GetVisibleChildBounds(childBounds);
+                    if (!visibleChildBounds.IsValid() || !visibleChildBounds.Contains(localPos)) {
+                        continue;
+                    }
                 }
 
                 if (auto* childContainer = dynamic_cast<UltraCanvasContainer*>(child)) {

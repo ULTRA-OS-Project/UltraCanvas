@@ -22,6 +22,8 @@
 #include "DataFormats/UltraCanvasJSON.h"
 
 #include <algorithm>
+#include <cctype>
+#include <sstream>
 
 namespace UltraCanvas {
 namespace SmartHome {
@@ -98,6 +100,10 @@ JSONValue TriggerToJson(const AutomationTrigger& t) {
         case AutomationTriggerType::Sunset:
             o.Set("offsetMinutes", t.SunOffset);
             break;
+        case AutomationTriggerType::Location:
+            if (!t.LocationEvent.empty()) o.Set("event", t.LocationEvent);
+            if (!t.Person.empty()) o.Set("person", t.Person);
+            break;
         default:
             break;
     }
@@ -119,9 +125,88 @@ std::string ConditionToString(const AutomationCondition& c) {
             }
             return out;
         }
+        case AutomationConditionType::Presence: {
+            const bool away = c.Value == "away";
+            if (c.Person.empty()) return away ? "nobody home" : "someone home";
+            return c.Person + (away ? " is away" : " is home");
+        }
         default:
+            // A condition read back that has no structured form is kept whole.
+            if (c.Attribute.empty() && c.Operator.empty() && c.Value.empty()) return c.DeviceId;
             return c.DeviceId + " " + c.Attribute + " " + c.Operator + " " + c.Value;
     }
+}
+
+// The reverse of ConditionToString, so editing an automation keeps its
+// conditions. A form it does not know comes back unchanged on saving.
+AutomationCondition ConditionFromString(const std::string& text) {
+    AutomationCondition c;
+    c.Type = AutomationConditionType::DeviceState;
+    const size_t a = text.find_first_not_of(" \t");
+    const std::string t = a == std::string::npos ? std::string() : text.substr(a, text.find_last_not_of(" \t") - a + 1);
+    std::string lower = t;
+    std::transform(lower.begin(), lower.end(), lower.begin(), [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    const auto endsWith = [&](const char* tail) {
+        const std::string s(tail);
+        return lower.size() > s.size() && lower.compare(lower.size() - s.size(), s.size(), s) == 0;
+    };
+    if (lower.rfind("time between ", 0) == 0) {
+        const size_t and_ = lower.find(" and ", 13);
+        if (and_ != std::string::npos) {
+            c.Type = AutomationConditionType::TimeRange;
+            c.StartTime = t.substr(13, and_ - 13);
+            c.EndTime = t.substr(and_ + 5);
+            return c;
+        }
+    }
+    if (lower.rfind("on ", 0) == 0) {
+        static const char* kDays[] = {"sun", "mon", "tue", "wed", "thu", "fri", "sat"};
+        std::vector<int> days;
+        size_t from = 3;
+        bool ok = true;
+        while (ok && from <= lower.size()) {
+            const size_t comma = std::min(lower.find(',', from), lower.size());
+            std::string day = lower.substr(from, comma - from);
+            day.erase(0, day.find_first_not_of(' '));
+            day = day.substr(0, 3);
+            const auto it = std::find_if(std::begin(kDays), std::end(kDays), [&](const char* d) { return day == d; });
+            if (it == std::end(kDays)) ok = false;
+            else days.push_back(static_cast<int>(it - std::begin(kDays)));
+            from = comma + 1;
+        }
+        if (ok && !days.empty()) {
+            c.Type = AutomationConditionType::DayOfWeek;
+            c.Days = days;
+            return c;
+        }
+    }
+    if (lower == "someone home" || lower == "anyone home" || lower == "nobody home") {
+        c.Type = AutomationConditionType::Presence;
+        c.Value = lower == "nobody home" ? "away" : "home";
+        return c;
+    }
+    std::istringstream words(t);
+    std::string device, attribute, op, value;
+    static const char* kOps[] = {"=", "==", "!=", "<", ">", "<=", ">="};
+    if (words >> device >> attribute >> op &&
+        std::find_if(std::begin(kOps), std::end(kOps), [&](const char* o) { return op == o; }) != std::end(kOps)) {
+        std::getline(words, value);
+        c.DeviceId = device;
+        c.Attribute = attribute;
+        c.Operator = op;
+        const size_t v = value.find_first_not_of(' ');
+        c.Value = v == std::string::npos ? std::string() : value.substr(v);
+        return c;
+    }
+    if (endsWith(" is home") || endsWith(" is away")) {
+        c.Type = AutomationConditionType::Presence;
+        c.Value = endsWith(" is away") ? "away" : "home";
+        c.Person = t.substr(0, t.size() - 8);
+        c.Person.erase(c.Person.find_last_not_of(" \t") + 1);
+        return c;
+    }
+    c.DeviceId = t;   // kept whole
+    return c;
 }
 
 std::string DescribeTrigger(const AutomationTrigger& t) {
@@ -133,7 +218,14 @@ std::string DescribeTrigger(const AutomationTrigger& t) {
             (t.SunOffset ? " " + std::to_string(t.SunOffset) + " min" : "");
         case AutomationTriggerType::Sunset:   return "at sunset" +
             (t.SunOffset ? " " + std::to_string(t.SunOffset) + " min" : "");
-        case AutomationTriggerType::Location: return "on arriving or leaving";
+        case AutomationTriggerType::Location: {
+            const std::string who = t.Person.empty() ? "someone" : t.Person;
+            if (t.LocationEvent == "arrive") return "when " + who + " arrives";
+            if (t.LocationEvent == "leave") return "when " + who + " leaves";
+            if (t.LocationEvent == "firstArrive") return "when " + who + " is the first one home";
+            if (t.LocationEvent == "lastLeave") return "when " + who + " is the last one out";
+            return "when " + who + " arrives or leaves";
+        }
         case AutomationTriggerType::Manual:   return "when run by hand";
     }
     return {};
@@ -367,9 +459,12 @@ void SmartHomeAutomationEditor::EditAutomation(const std::string& automationId) 
             t.Value     = o.Get("value").GetString("");
             t.Time      = o.Get("time").GetString("");
             t.SunOffset = static_cast<int>(o.Get("offsetMinutes").GetInteger(0));
+            t.LocationEvent = o.Get("event").GetString("");
+            t.Person    = o.Get("person").GetString("");
             triggers.push_back(t);
         }
     }
+    for (const std::string& condition : automation.Conditions) conditions.push_back(ConditionFromString(condition));
     nameInput->SetText(automation.Name);
     Refresh();
 }

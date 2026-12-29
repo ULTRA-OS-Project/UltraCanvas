@@ -2,18 +2,26 @@
 // Core data types of the UltraCloud module: results, accounts, credentials,
 // remote entries and share links. Provider-independent; every provider and
 // every app-facing call speaks in these.
+// Version: 0.10.0 - Result::localMessage: the reason of a failure in the person's language
+// Version: 0.9.0 - StorageUsage::handOverBytes, ResultCode::NotInPlan
+// Version: 0.8.0 - StorageUsage::moreUrl
+// Version: 0.7.0 - StorageUsage, ResultCode::StorageFull
 // Version: 0.6.0 - ProviderCapabilities::partialUploadsRemain
 // Version: 0.5.1 - Credentials::privateKeyFile (SFTP with a key)
 // Version: 0.5.0 - ResultCode::Cancelled
-// Last Modified: 2026-10-17
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
+
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <cstdint>
 #include <string>
 #include <vector>
 
 namespace UltraCloud {
+
+using UltraCanvas::LocalisedText;
 
 enum class ResultCode {
     Ok = 0,
@@ -29,13 +37,17 @@ enum class ResultCode {
                      // Google 403 that says so); the message says how long it
                      // asks to wait. After the older codes, so they keep their
                      // numbers.
-    Cancelled        // the caller called it off - a sign-in whose dialog was
+    Cancelled,       // the caller called it off - a sign-in whose dialog was
                      // closed (SetThreadSignInCancel). Not a failure to report.
+    StorageFull,     // the account has no room for the upload: files have to go,
+                     // or its storage has to grow. Trying again changes nothing.
+    NotInPlan        // the account's plan does not have it, or not for a file as
+                     // large as this one (IHandOverProvider)
 };
 
 struct Result {
     ResultCode  code = ResultCode::Ok;
-    std::string message;
+    std::string message;          // in English: for the log, a bug report, code that compares it
     int         httpStatus = 0;   // when a server was involved
     // On a failure, what the transport knew about the connection, one
     // "Name: value" line each - the error with the library's own code, the
@@ -43,13 +55,20 @@ struct Result {
     // (UltraNetResult::diagnostics). For a "Details" view and bug reports;
     // empty when the provider had nothing to add.
     std::string diagnostics;
+    // `message` in the person's language, for the screen: "upload /x: the
+    // storage is full (HTTP 507)". A service's own words in it stay as they
+    // came. Empty when the message was set without one - ShownMessage() then
+    // answers the English.
+    std::string localMessage;
+
+    const std::string& ShownMessage() const { return localMessage.empty() ? message : localMessage; }
 
     bool IsOk() const { return code == ResultCode::Ok; }
     explicit operator bool() const { return IsOk(); }
 
     static Result Ok() { return Result{}; }
-    static Result Error(ResultCode code, const std::string& message, int httpStatus = 0) {
-        return Result{code, message, httpStatus, {}};
+    static Result Error(ResultCode code, const LocalisedText& message, int httpStatus = 0) {
+        return Result{code, message.english, httpStatus, {}, message.local};
     }
 };
 
@@ -90,6 +109,28 @@ struct Entry {
     bool        isDirectory = false;
     int64_t     size = 0;
     std::string modified;     // as reported (RFC 1123 for WebDAV); empty if unknown
+};
+
+// How much an account holds and how much it may (CloudService::GetUsage).
+struct StorageUsage {
+    static constexpr int64_t kUnknown = -1;
+    int64_t usedBytes  = kUnknown;   // kUnknown: the service does not say
+    int64_t limitBytes = kUnknown;   // kUnknown: it does not say, or there is no limit
+    bool    unlimited  = false;      // it says there is no limit
+    // The service's page to get more storage, to open in the browser; empty
+    // when it names none.
+    std::string moreUrl;
+    // The largest file the account may hand over to somebody without an
+    // account (IHandOverProvider); 0: none.
+    int64_t handOverBytes = 0;
+
+    bool HasLimit() const { return !unlimited && limitBytes >= 0; }
+    // What is left; kUnknown without a limit or a used size. 0 for an account
+    // over its limit - one whose limit was lowered under what it holds.
+    int64_t FreeBytes() const {
+        if (!HasLimit() || usedBytes < 0) return kUnknown;
+        return usedBytes >= limitBytes ? 0 : limitBytes - usedBytes;
+    }
 };
 
 struct ShareLinkOptions {

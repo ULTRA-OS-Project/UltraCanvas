@@ -1,3 +1,124 @@
+#### 2026-12-28 *0.17.0*
+- **Settings > Tab style:** six looks for the tabs of the open files, each shown
+  by an example - a line below the open tab (as until now, on a strip that sets
+  it apart more), a line above it, a filled or an outlined capsule, boxes,
+  rounded tabs. A pick shows at once; *Restore defaults* brings the line back.
+- The Settings window is a little taller, so that all of them are in view.
+
+#### 2026-12-27 *0.16.0*
+- **A space in the wrong place is corrected as you type.** "mor eintelligent"
+  becomes "more intelligent", "t he" "the" and "ofthe" "of the", in documents and
+  spreadsheets, with *Correct Spelling as You Type* on; Ctrl+Z takes it back. The
+  suggestions of a marked word (F7, right-click) offer both words put right.
+
+#### 2026-12-23 *0.15.0*
+- **Documents check spelling.** *Check spelling* on the Review tab, or in the
+  Review panel, underlines the misspelled words (off until you switch it on, then
+  remembered). A right-click or F7 has the corrections; *Spelling* in the same
+  menu has the dictionary, the automatic language detection and *Correct Spelling
+  as You Type*. A right-click in a document now opens a menu, with Cut, Copy and
+  Paste.
+- **A replacement list of your own**, for documents and spreadsheets: "mfg"
+  becomes "Mit freundlichen Grüßen" as you type (*Spelling → Replacement
+  List...*).
+- **The closest correction is the first one**: "wich" offers "which" at the top.
+- Switching spelling on uses the dictionary chosen last time, and leaves *Detect
+  Language Automatically* as it was; both were lost before.
+- **Spreadsheets: misspelled words can be corrected as they are entered**
+  (*Spelling → Correct Spelling as You Type* in a cell's menu, off until you
+  switch it on, remembered). Only where there is no doubt what was meant; undo
+  brings the word back.
+- **Spreadsheets: F7 opens the corrections of a misspelled word** in the active
+  cell, or the nearest one: arrow keys and Enter choose one. The context-menu
+  key and Shift+F10 open the cell's menu.
+
+#### 2026-12-22 *0.14.0*
+- **Spreadsheets: every calculation checked.** All functions and operators
+  were compared with LibreOffice, 5,600 formulas in all, and wrong results
+  corrected: numbers in texts, rounding noise in sums, search criteria, dates,
+  errors. Where Excel's rules differ from LibreOffice, Excel's hold. Sorting keeps the formulas of a list right, and
+  Excel files that share a formula between cells or count dates from 1904 open
+  with the right values. See the framework's changelog.
+- **The sum and average in the status line** add as `SUM` does, without
+  rounding noise and with amounts of money.
+- **Spreadsheets: rows and columns, functions, formats and spelling on the
+  tools.** *Insert* has rows above, columns left and deleting them; *Data* has
+  *Functions* beside SUM, which takes the numbers above or left of the cell by
+  itself; *Home* has *Highlight negative numbers*, and the format list ends with
+  *Custom format...*; *Review* has *Check spelling* and its dictionary, both
+  remembered.
+- **Spreadsheets: what the grid learned with it**: amounts with a currency sign
+  count in a sum, Delete empties cells, long texts run over empty cells, cut
+  cells are pale until pasted, function names and missing arguments are
+  suggested while a formula is typed, and columns are wider. See the
+  framework's changelog.
+- **Settings: the *General* page is called so in every language**; Danish,
+  French, German and others showed the word for the number format of that name.
+- **Spreadsheet: the functions `ROW`, `COLUMN`, `OFFSET` and `INDIRECT`**, and
+  ranges with a calculated end, `=SUM(B2:OFFSET(B10,-1,0))`.
+
+#### 2026-12-22 *0.13.0*
+- **A new table is a proper grid.** *Insert table* gave a table whose rows
+  were drawn as separate boxes with gaps, and a header row nobody asked for.
+  It is now one continuous grid of thin black lines, as wide as the text,
+  like a new table in Word or LibreOffice Writer; the lines are the table's
+  own, so they print and are saved.
+- **Column widths by dragging.** The lines between the columns of a table can
+  be dragged, and its right edge: the pointer turns into a left-right arrow
+  over them, the columns follow, Escape takes the drag back, and it is one
+  undo step.
+- **A box for a table's borders, header row and cell background**, in the
+  *Table* panel and under *Borders* on the Layout tab: eight designs to pick
+  from (among them invisible lines, a frame only and a grid with a header
+  row), each line of the selected cells, their rows, their columns or the
+  whole table on or off, the lines' style, width and colour, and the cells'
+  background. It replaces the panel's *Header row*, *Border width*, *Border
+  style*, *Cell shading* and *No shading*.
+- **Lists with letters and roman numerals** have buttons of their own beside
+  *Bullets* and *Numbering*: a, b, c; A, B, C; i, ii, iii; I, II, III.
+
+#### 2026-12-12 *0.12.0*
+- **Pictures can be dropped on and pasted into documents and slides.**
+  Picture files dragged from a file manager land where they are let go - in
+  the line of a document, on the slide of a presentation - and Ctrl+V takes
+  picture files copied in a file manager (they pasted as their paths) and a
+  picture on the clipboard: a screenshot, *Copy image* in a browser, a
+  selection in a drawing program. A document took no pasted picture, and
+  by drop only the types on a fixed list; a slide took no dropped file at
+  all.
+- **Files dropped on the window open.** A document, spreadsheet or
+  presentation dragged from a file manager onto the window - the Start tab,
+  the tabs, a toolbar, an open file - opens in a tab of its kind, a template
+  as a new untitled one. Nothing happened before.
+- **Insert > Picture takes every picture type the build reads** in documents
+  and presentations: what an office file does not keep (HEIC, AVIF, TGA, a
+  camera's raw file; WebP on a slide) is stored as PNG, so Word, PowerPoint
+  and LibreOffice show it. A presentation stored such a file's bytes under
+  its own extension, which no other program read; a document stored any
+  file chosen, a text file included.
+- On X11, pasting while the clipboard held only a picture could fill the
+  document with pages of garbage characters (the picture's bytes as text);
+  it pastes the picture.
+
+#### 2026-12-12 *0.11.0*
+- **The Start tab shows the UltraOffice logo above the name.** The three
+  fanned-out pages of the application icon (`media/appicon/UltraOffice.svg`,
+  72 px) sit above "UltraOffice" in the title's column on a wide window, and
+  above the title on a narrow one. The page's `SetLogo` is the framework's
+  (`UltraCanvasStartPage` 1.5.0).
+- **The Start tab cut a recent file's name off after two lines, the second
+  one in half on Windows.** The name under each picture is now whole at any
+  length, in the theme's font and size like the rest of the interface; a
+  row of tiles is as tall as its longest name needs, and follows a change of
+  the text size while UltraOffice runs. The fix is the framework's
+  (`UltraCanvasStartPage` 1.6.0).
+- **The Start tab's texts are the theme's size.** The title, the overview,
+  the headings, the notes and the three "new" tiles no longer carry sizes of
+  their own: they match the rest of the interface (Segoe UI 9 on Windows,
+  the system's text size) and each part is as tall as its text needs, so a
+  long translation of a tile or of the tools note is not cut. (Framework:
+  `UltraCanvasStartPage` 1.7.1.)
+
 #### 2026-12-05 *0.10.0*
 - **A chart in a document has its Chart panel.** A click on a chart in the
   text selects it, and the Chart panel comes: *Chart type* (the kinds a

@@ -59,34 +59,160 @@ and UltraRTC include no UltraCanvas UI header.
 ## 4. Identity and encryption (D5)
 
 - **One identity key pair per account**, Ed25519, generated on the device
-  with `UltraCrypt_GenerateSignatureKeyPair`. The secret key never leaves the
-  device; it is stored in UltraVault under `com.cloverleaf.chatcube.identity`.
+  with `UltraCrypt_GenerateSignatureKeyPair` and stored in the provider's key
+  vault (UltraVault, `identity`). It leaves that computer in two ways only,
+  both the owner's doing: the data folder copied, and account recovery, which
+  lets the relay keep a copy (*Account recovery* in the relay's README).
+- **A key per device, and a list of the ID's devices** (`DirectDevices.h`;
+  [`ChatCubeMultiDeviceDesignProposal.md`](ChatCubeMultiDeviceDesignProposal.md)):
+  every device makes an Ed25519 key of its own at its first sign-in (the
+  vault's `device`), and which devices belong to an ID is a log the ID signs,
+  each entry chained to the one before: `"chatcube-device-v1\n" user \n seq
+  \n prev \n action \n device \n key \n at \n note`. `main` (the installation
+  that holds the ID's key), `add` and `remove` are signed with the ID's key,
+  `leave` with the device's own; a device taken out is never listed again.
+  The relay keeps the list (1.10) and cannot add to it. Since relay 1.11
+  everything else is a device's: it signs in with its own key
+  (`"chatcube-login-v2\n" nonce \n device`), publishes its own prekeys, and a
+  message is sealed for each device of its recipient, in a session between
+  the two devices - the envelope names both (`fd`, `td`). The ID's key
+  registers the ID and signs the list. Signalling for links is a device's
+  too (`"chatcube-signal-v2"`, naming both devices; a link is between two
+  devices), and so is the local network's handshake (`"chatcube-lan-v2"`:
+  the device's key, the ID's certificate for it). A call rings on every
+  device of the person called, and is the first answering device's. A
+  group's member list takes an entry from a linked device too, signed with
+  that device's key and carrying the ID's certificate for it
+  (`"chatcube-group-v2"`, relay 1.14).
+- **A device that is out, and the spare key** (`DirectDevicesOut.cpp`,
+  `DirectSpareKey.h`; relay 1.13 for the logout): the main device takes a
+  device off the list (`remove`, with `erase` to have it delete its chats),
+  a linked device takes itself off (`leave`). A device that is off the list
+  is told so by the relay and believes the list - which must continue its
+  own under the ID's key - not the relay; then it forgets the ID. Any device
+  has another logged out at the relay at once, confirmed by a link e-mailed
+  to the owner - or, for an owner who registered one for it on the main
+  device, by the code of an authenticator the relay checks (relay 1.14):
+  the relay names it (`skip`) and nobody seals for it; that is
+  the relay's doing and undone by the main device, and made final only by
+  the list. So that a lost main device does not cost the ID, one linked
+  device keeps a copy of the ID's key under a passphrase of six words drawn
+  from the EFF's list of 7776 (Argon2id, XChaCha20-Poly1305, bound to ID and
+  device): with it that device writes a `main` entry naming its own key and
+  is the main device - the one before is out.
+- **Linking a device** (`DirectLinking.h`, relay 1.12): the new device and
+  the ID's main device meet in a pairing the relay carries and cannot read.
+  The new device commits to an X25519 key (`SHA-256("chatcube-link-commit-v1\n"
+  key nonce)`), the main device answers with its key, the new one reveals;
+  the key for the rest is `HKDF-SHA256(X25519, salt = SHA-256("chatcube-link-v1\n"
+  commit keys nonces), "chatcube-link-key-v1")`, one half for each direction,
+  and both show six digits of `SHA-256("chatcube-link-number-v1\n" that
+  salt)`. Somebody in between has to fix both of its keys before it knows
+  either of theirs, so the numbers differ (one chance in a million): the
+  owner compares them, and each device asks. A QR code needs none - it
+  carries sixteen bytes of the commitment and a secret, which the main device
+  proves it read (`HMAC-SHA256(secret, "chatcube-link-qr-v1\n" commit key
+  nonce)`). The new device then says its device key and signs
+  `"chatcube-link-device-v1\n" salt \n key` with it; the main device writes
+  the `add` entry and hands over the ID's public key and list. A linked device
+  never holds the ID's key.
+- **What the owner writes is on all their devices**: a copy for each of the
+  owner's other devices, sealed like any other, its body wrapped
+  (`{"type": "own", "peer", "body"}`). A device takes such a copy from a
+  device on its own ID's list alone, as its owner's words and nobody else's.
 - **User id** = lowercase hex of the first 16 bytes of SHA-256 of the public
   key, shown grouped (`3f2a 9c01 …`) so two people can compare it.
-- **Key agreement** uses the X25519 form of the same key (`UltraCrypt_SignaturePublicKeyToKeyExchange` /
+- **Key agreement** uses the X25519 form of a key (`UltraCrypt_SignaturePublicKeyToKeyExchange` /
   `UltraCrypt_SignatureSecretKeyToKeyExchange`), so one key
-  pair both signs and encrypts.
+  pair both signs and encrypts. The keys that agree are the two **devices'**:
+  the ID's key signs the list of its devices, and seals nothing.
 - **Message envelope** (the same on every path — data channel, LAN, relay):
   ```json
-  { "v": 1, "id": "<uuid, the clientMessageId>", "from": "<userId>",
-    "to": "<userId>", "conv": "<conversationId>", "ts": 1760000000000,
+  { "v": 2, "id": "<uuid, the clientMessageId>", "from": "<userId>", "fd": "<device>",
+    "to": "<userId>", "td": "<device>", "conv": "<conversationId>", "ts": 1760000000000,
+    "h": { "s": "<session>", "d": "<X25519 key>", "n": 4, "p": 7,
+           "k": "<ML-KEM key offered>", "c": "<ML-KEM ciphertext>",
+           "i": { "p": "<prekey id>", "e": "<X25519 key>", "c": "<ML-KEM ciphertext>" } },
     "nonce": "<base64>", "ct": "<base64 ciphertext>" }
   ```
   `ct` is XChaCha20-Poly1305 over the JSON body (`type`, `text`,
-  attachment metadata, reply id), keyed by
-  `HKDF-SHA256(X25519(mySecret, theirPublic), "chatcube-msg-v1")`, with the
-  envelope header (`v id from to conv ts`) as associated data, so nothing
-  in the header can be altered unnoticed.
+  attachment metadata, reply id) under a key of this one message, with
+  everything else in the envelope as associated data, so nothing in it can be
+  altered unnoticed. `k`, `c` and `i` are there only when they are needed.
+- **A key for every message, thrown away after it** (*forward secrecy*,
+  `DirectRatchet.h`): whoever recorded the envelopes and later gets an
+  identity key, or the whole device, does not open what was read before.
+  - *The start*, after Signal's PQXDH: every device leaves a **prekey bundle**
+    at the relay (`PUT /v1/prekeys`) - an X25519 and an ML-KEM-768 key, signed
+    with the device's key ("identity" below is that key), renewed every week.
+    Whoever writes first derives the
+    session's root key from three X25519 agreements and an ML-KEM secret:
+    `HKDF-SHA256(DH(myId, theirPrekey) | DH(e, theirId) | DH(e, theirPrekey) |
+    KEM, salt = SHA-256(both ids and keys, the bundle, e, the ciphertext))`.
+    The other side need not be there.
+  - *The turns*, the Double Ratchet: when the direction changes, the sender
+    makes a new X25519 key and mixes what it agrees on into the root key;
+    at the start and then about once a day an ML-KEM secret as well. So a
+    session somebody looked into closes again behind them.
+  - *The messages*: within a turn, a chain of HMAC-SHA256 that only runs
+    forward. A message that overtakes others leaves their keys behind until
+    they come.
+- **A quantum computer** breaks X25519, not (as far as anybody knows)
+  ML-KEM-768 (FIPS 203, `UltraCrypt_KemEncapsulate`); every session has both,
+  and both would have to fall. Not covered: the *signatures* are Ed25519, so
+  somebody who has such a computer **while** two people talk could pose as
+  one of them. What was recorded before stays shut.
+- **Nothing is sealed any other way.** Until sessions were between devices,
+  a ChatCube or relay from before was written to under one fixed key for the
+  two IDs (envelope `"v": 1`:
+  `HKDF-SHA256(X25519(mySecret, theirPublic), "chatcube-msg-v1")`). That is
+  gone: ChatCube and the relay are updated together (relay 1.11), a message
+  for a device whose prekeys are not known waits for them, and an envelope
+  from before - no `td`, or `"v": 1` - is asked for again and sealed anew.
+- **Nothing gets lost for it** (`DirectSessions.h`, `DirectKeys.cpp`): a
+  message this device has no key for - its record was lost, or restored from
+  an old copy - is not acknowledged but asked for again (`resend`), in a new
+  session. For that, a copy of what the relay took stays in the sender's
+  outbox until its arrival is confirmed.
+- **The limits.** What is still on the device can be read by whoever has the
+  device: the history itself, the prekeys' private halves (up to five weeks
+  after they were made - they open a first message nobody has answered yet),
+  the copies of messages whose arrival is not confirmed (35 days; in a group,
+  where nobody confirms, seven) - and with a stolen identity key these copies
+  can be asked for. Calls are protected by DTLS-SRTP, which has forward secrecy
+  but no ML-KEM.
 - **Groups**: the sender encrypts the body once per member (fine for the
   group sizes v1 targets) and posts all copies in one request; the relay
   fans them out without being able to read any.
+- **Who is in a group** is a log its members sign, each entry chained to the
+  one before: `"chatcube-group-v1\n" group \n seq \n prev \n action \n actor
+  \n subject \n at \n note`, Ed25519. The group's id is the hash of its owner
+  and a nonce. The sender encrypts for the members the log names, so the
+  relay cannot add a reader (`DirectRoster.h`, `chatcube_relay/roster.py`).
+- **Whoever is new asks**: until the owner accepts, nothing goes back to them
+  - no receipt, presence, picture, link or call (*UltraIM README*, *Contacts
+  and requests*).
+- **On the disk** the message store is encrypted with a random key kept in
+  the identity's vault.
+- **The security code** is what two people compare to know that nobody is in
+  between: sixty digits, thirty from each one's identity key, the smaller ID's
+  first, so both screens show the same (`SecurityCode`, `DirectCrypto.h`).
+  Thirty digits are `h = SHA-512(h, key)` taken 5201 times, starting with
+  `"chatcube-code-v1\n" id "\n"`, and six times five bytes of it, big-endian,
+  modulo 100000. An ID is already the hash of its key, so the relay cannot put
+  another key under a known ID; what the code rules out is that the ID itself
+  came from somebody else. That it was compared is kept on the device, with the
+  key it was compared for.
+- **Not yet**: hiding a message's size, signatures a quantum computer cannot
+  forge.
 - **Login to the relay** is challenge–response: the relay sends a random
-  nonce, the client signs it with its identity key, the relay verifies
-  against the registered public key and issues a session token. No password
-  exists.
+  nonce, the device signs it with its own key, the relay verifies against
+  the key the ID's device list names for it and issues a session token for
+  that device. No password exists.
 - **P2P links are bound to the identity.** The DTLS fingerprint in every SDP
-  offer/answer is signed with the identity key inside the signalling message,
-  so the relay cannot sit in the middle of a call or a data channel.
+  offer/answer is signed inside the signalling message - by the key of the
+  device that sends it, which the ID's signed list names - so the relay
+  cannot sit in the middle of a call or a data channel.
 
 ### Framework additions this needs
 
@@ -107,7 +233,7 @@ added to UltraCrypt (not to ChatCube, so the next caller finds it):
 | Both online, data channel open | send on the data channel; nothing reaches the server |
 | Both online, no channel yet | open one (signalling through the relay), queue the message locally until it opens; after 10 s fall back to the relay queue |
 | Recipient offline | `POST /v1/messages` — the relay queues the ciphertext until the recipient acknowledges it |
-| Same local network | found by mDNS (`_chatcube._tcp`, TXT `id=<userId>`); signalling over a direct TCP link to the advertised port; then the same data channel. Works with no relay configured |
+| Same local network | found by mDNS (`_chatcube._tcp`, TXT `id=<userId>`, `dev=<device>`); signalling over a direct TCP link between the two devices to the advertised port; then the same data channel. Works with no relay configured |
 | Group text | always through the relay (store + fan-out) |
 | 1:1 call | WebRTC audio/video between the peers (STUN, TURN only as last resort) |
 | Group call | not in v1 (needs an SFU); `CanCall()` answers no for groups |
@@ -136,13 +262,17 @@ POST   /v1/login/challenge     {userId}                            → {nonce}
 POST   /v1/login               {userId, nonce, signature}          → {token, expires}
 POST   /v1/logout
 GET    /v1/users/{userId}      public key + display name (contact discovery)
-GET|PUT|DELETE /v1/contacts[/{userId}]
+PUT    /v1/prekeys             the keys others begin a session with
+POST   /v1/prekeys/query       {ids}                               → theirs
+GET|PUT|DELETE /v1/contacts[/{userId}]     contacts, and who asks to be one
+GET|PUT|DELETE /v1/blocks[/{userId}]
 POST   /v1/messages            [{to, envelope}]   offline 1:1 or group copies
 GET    /v1/messages?since=     the caller's queue
 POST   /v1/messages/ack        {ids}              deletes acknowledged copies
 POST   /v1/groups              {title, members}   → {groupId}
 GET    /v1/groups              the caller's groups
 POST|DELETE /v1/groups/{id}/members[/{userId}]
+GET|POST /v1/groups/{id}/log   the member list the members sign
 GET    /v1/turn-credentials    short-lived coturn credentials
 WS     /v1/ws?token=           frames: presence, typing, signal.offer,
                                signal.answer, signal.ice, signal.hangup,

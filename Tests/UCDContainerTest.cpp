@@ -94,13 +94,13 @@ static void TestWriterBytes() {
     std::printf("--- the bytes a writer puts down ---\n");
     std::vector<uint8_t> big(5000);
     for (size_t i = 0; i < big.size(); ++i) big[i] = static_cast<uint8_t>(i % 7);
-    const std::vector<uint8_t> small = { 'h', 'e', 'l', 'l', 'o' };
+    const std::vector<uint8_t> smallOne = { 'h', 'e', 'l', 'l', 'o' };
     const std::vector<uint8_t> thumb = { 0x89, 'P', 'N', 'G', 1, 2, 3 };
 
     UCD::Writer w("UCBitmap");
     w.SetThumbnailPng(thumb);
     w.AddSection("BMAP", big);
-    w.AddSection("META", small, UCD::Compression::Uncompressed);
+    w.AddSection("META", smallOne, UCD::Compression::Uncompressed);
     std::vector<uint8_t> file;
     std::string err;
     Check(w.WriteToBuffer(file, err), "a container is written");
@@ -119,7 +119,7 @@ static void TestWriterBytes() {
     const size_t p = indx + 12;
     Check(file[p] == 1 && U32At(file, p + 4) == 2, "INDX record version 1, two entries");
     bool pointsRight = true;
-    const std::vector<uint8_t>* originals[2] = { &big, &small };
+    const std::vector<uint8_t>* originals[2] = { &big, &smallOne };
     for (int e = 0; e < 2; ++e) {
         const size_t entry = p + 8 + static_cast<size_t>(e) * 20;
         const uint64_t at = U64At(file, entry + 4);
@@ -135,10 +135,10 @@ static void TestWriterBytes() {
 
 static void TestRoundTrip() {
     std::printf("--- what is written reads back ---\n");
-    std::vector<uint8_t> big(100000, 7), small = { 1, 2, 3 };
+    std::vector<uint8_t> big(100000, 7), smallOne = { 1, 2, 3 };
     UCD::Writer w("UCVector");
     w.AddSection("VECT", big);
-    w.AddSection("MEDI", small, UCD::Compression::Uncompressed);
+    w.AddSection("MEDI", smallOne, UCD::Compression::Uncompressed);
     w.AddSection("VECT", { 9 });
     std::vector<uint8_t> file;
     std::string err;
@@ -153,7 +153,7 @@ static void TestRoundTrip() {
     Check(vects.size() == 2 && r.Decode(*vects[0], out, err) && out == big, "a deflated section decodes");
     Check(vects.size() == 2 && r.Decode(*vects[1], out, err) && out == std::vector<uint8_t>{ 9 }, "and the next one");
     const auto medi = r.FindSections("MEDI");
-    Check(medi.size() == 1 && r.Decode(*medi[0], out, err) && out == small, "an uncompressed one");
+    Check(medi.size() == 1 && r.Decode(*medi[0], out, err) && out == smallOne, "an uncompressed one");
     Check(medi.size() == 1 && !r.Decode(*vects[0], out, err, 1000) && !err.empty(),
           "a section that would decompress past the limit is refused");
 

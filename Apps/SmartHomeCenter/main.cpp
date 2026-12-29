@@ -11,6 +11,8 @@
 // checked in CI by SmartHomeCenterCliTest through the same functions
 // (ui/SmartHomeCenterCli.h). Otherwise it opens the window. One window per
 // user: a second start brings the first one forward.
+// Version: 0.3.0 - its words through Tr: the usage text and the messages a person reads (option
+//                  names, page names and the log lines for developers stay as they are)
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -28,6 +30,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSingleInstance.h"
 #include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <csignal>
 #include <cstdio>
@@ -56,11 +59,12 @@ void SignalHandler(int) {
 }
 
 void PrintUsage(const char* programName) {
-    std::printf(
+    // One text, so a translation can reflow it; {0} is the program as it was started.
+    std::fputs(UltraCanvas::TrF(
         "SmartHome Center - control the lights, heating, locks and blinds of your home\n"
         "Powered by the UltraCanvas framework (SmartHome module)\n"
         "\n"
-        "Usage: %s [options]\n"
+        "Usage: {0} [options]\n"
         "\n"
         "  (no options)        Open the SmartHome Center window\n"
         "  --demo              Use the simulated demo home even if a radio is available\n"
@@ -85,7 +89,7 @@ void PrintUsage(const char* programName) {
         "                      (\"Under-sink leak sensor\", \"Hallway motion\", ...)\n"
         "  -v, --version       Show version information\n"
         "  -h, --help          Show this message\n",
-        programName);
+        programName).c_str(), stdout);
 }
 
 bool ParsePage(const std::string& text, SmartHomeCenter::Page& page) {
@@ -117,13 +121,13 @@ int main(int argc, char* argv[]) {
     std::vector<std::string> triggers;
     bool forceFirstRun = false;
 
-    auto takeAction = [&](Action a, int args, int& i, const char* what) {
+    auto takeAction = [&](Action a, int args, int& i, const std::string& what) {
         if (action != Action::Window) {
-            std::fprintf(stderr, "Give one action at a time\n");
+            std::fprintf(stderr, "%s\n", UltraCanvas::Tr("Give one action at a time").c_str());
             return false;
         }
         if (i + args >= argc) {
-            std::fprintf(stderr, "%s\n", what);
+            std::fprintf(stderr, "%s\n", what.c_str());
             return false;
         }
         action = a;
@@ -143,18 +147,18 @@ int main(int argc, char* argv[]) {
         } else if (arg == "--list") {
             if (!takeAction(Action::List, 0, i, "")) return EXIT_FAILURE;
         } else if (arg == "--set") {
-            if (!takeAction(Action::Set, 2, i, "--set needs a device and <attribute>=<value>")) return EXIT_FAILURE;
+            if (!takeAction(Action::Set, 2, i, UltraCanvas::Tr("--set needs a device and <attribute>=<value>"))) return EXIT_FAILURE;
         } else if (arg == "--scene") {
-            if (!takeAction(Action::Scene, 1, i, "--scene needs a scene name or id")) return EXIT_FAILURE;
+            if (!takeAction(Action::Scene, 1, i, UltraCanvas::Tr("--scene needs a scene name or id"))) return EXIT_FAILURE;
         } else if (arg == "--history") {
-            if (!takeAction(Action::History, 1, i, "--history needs a device")) return EXIT_FAILURE;
+            if (!takeAction(Action::History, 1, i, UltraCanvas::Tr("--history needs a device"))) return EXIT_FAILURE;
         } else if (arg == "--log") {
             if (!takeAction(Action::Log, 0, i, "")) return EXIT_FAILURE;
         } else if (arg == "--csv") {
             csv = true;
         } else if (arg == "--since") {
             if (i + 1 >= argc) {
-                std::fprintf(stderr, "--since needs a duration, such as 30m, 24h or 7d\n");
+                std::fprintf(stderr, "%s\n", UltraCanvas::Tr("--since needs a duration, such as 30m, 24h or 7d").c_str());
                 return EXIT_FAILURE;
             }
             since = argv[++i];
@@ -164,23 +168,23 @@ int main(int argc, char* argv[]) {
             forceFirstRun = true;
         } else if (arg == "--page") {
             if (i + 1 >= argc || !ParsePage(argv[++i], page)) {
-                std::fprintf(stderr, "--page needs one of: home, rooms, devices, scenes, energy, network, activity, settings, device\n");
+                std::fprintf(stderr, "%s\n", UltraCanvas::Tr("--page needs one of: home, rooms, devices, scenes, energy, network, activity, settings, device").c_str());
                 return EXIT_FAILURE;
             }
         } else if (arg == "--select") {
             if (i + 1 >= argc) {
-                std::fprintf(stderr, "--select needs a device name\n");
+                std::fprintf(stderr, "%s\n", UltraCanvas::Tr("--select needs a device name").c_str());
                 return EXIT_FAILURE;
             }
             select = argv[++i];
         } else if (arg == "--trigger") {
             if (i + 1 >= argc) {
-                std::fprintf(stderr, "--trigger needs a device name\n");
+                std::fprintf(stderr, "%s\n", UltraCanvas::Tr("--trigger needs a device name").c_str());
                 return EXIT_FAILURE;
             }
             triggers.push_back(argv[++i]);
         } else {
-            std::fprintf(stderr, "Unknown argument: %s\nUse --help for usage.\n", arg.c_str());
+            std::fprintf(stderr, "%s\n", UltraCanvas::TrF("Unknown argument: {0}\nUse --help for usage.", arg).c_str());
             return EXIT_FAILURE;
         }
     }
@@ -188,15 +192,15 @@ int main(int argc, char* argv[]) {
     if (action != Action::Window) {
         int64_t sinceSeconds = action == Action::History ? 86400 : 3600;
         if (!since.empty() && !SmartHomeCenter::ParseDuration(since, sinceSeconds)) {
-            std::fprintf(stderr, "--since needs a duration, such as 30m, 24h or 7d\n");
+            std::fprintf(stderr, "%s\n", UltraCanvas::Tr("--since needs a duration, such as 30m, 24h or 7d").c_str());
             return EXIT_FAILURE;
         }
         const bool simulated = SmartHomeCenter::StartHome(demo);
         std::string storeError;
         // The list needs no store; the others read or write the home's own.
         if (action != Action::List && !SmartHomeCenter::OpenHome(simulated, "", &storeError))
-            std::fprintf(stderr, "SmartHome store not opened: %s\n", storeError.c_str());
-        if (simulated) std::fprintf(stderr, "Demo home - simulated devices, no radio\n");
+            std::fprintf(stderr, "%s\n", UltraCanvas::TrF("SmartHome store not opened: {0}", storeError).c_str());
+        if (simulated) std::fprintf(stderr, "%s\n", UltraCanvas::Tr("Demo home - simulated devices, no radio").c_str());
         SmartHomeCenter::CliResult result;
         switch (action) {
             case Action::List: result = SmartHomeCenter::ListHome(csv); break;

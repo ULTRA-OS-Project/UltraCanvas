@@ -37,6 +37,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 
 | Callback | Signature | When it fires |
 |---|---|---|
+| `onMarkerClicked` | `std::function<void(size_t)> onMarkerClicked` | A marker was clicked; the click then puts no pin. Unset, a click on a marker is a click on the map. |
 | `onPinMoved` | `std::function<void(const GeoPoint&)> onPinMoved` | A click put the pin here |
 | `onViewChanged` | `std::function<void()> onViewChanged` | The centre or the zoom changed (a drag, the wheel, Zoom, CentreOn) |
 
@@ -53,6 +54,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetPin` | `void SetPin(const GeoPoint& point)` |  |
 | `ClearPin` | `void ClearPin()` |  |
 | `SetPinOnClick` | `void SetPinOnClick(bool on)` | Whether a click puts the pin where it lands (true by default) |
+| `SetMarkers` | `void SetMarkers(std::vector<MapMarker> markers)` | Many places at once, drawn under the pin, the first at the bottom |
 
 ## Queries
 
@@ -62,6 +64,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetZoom` | `int GetZoom() const` |  |
 | `HasPin` | `bool HasPin() const` |  |
 | `GetPin` | `GeoPoint GetPin() const` |  |
+| `GetMarkers` | `const std::vector<MapMarker>& GetMarkers() const` |  |
 
 ## Other methods
 
@@ -69,6 +72,7 @@ Everything that configures the element: appearance, behaviour and content.
 |---|---|---|
 | `CentreOn` | `void CentreOn(const GeoPoint& point, int zoom)` |  |
 | `Zoom` | `void Zoom(int by)` | By one step (+1 in, -1 out), about the centre |
+| `MarkerAt` | `int MarkerAt(const Point2Di& point) const` | The marker at a point of the element, the topmost where several are; -1 for none. A marker is a little larger to the pointer than drawn. |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
 | `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` | A finger's drag that starts here is this element's own, never a scroll of the view around it (UltraCanvasUIElement). |
@@ -83,6 +87,25 @@ A place on the earth, in degrees
 |---|---|---|
 | `latitude` | `double latitude = 0.0` |  |
 | `longitude` | `double longitude = 0.0` |  |
+
+### enum `MapMarkerShape`
+
+One of many places on a map (UltraCanvasMapView::SetMarkers), beside the one pin. Two kinds of places need two shapes: a colour alone does not tell them apart for everybody.
+
+| Value | Meaning |
+|---|---|
+| `Circle` |  |
+| `Diamond` |  |
+
+### struct `MapMarker`
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `at` | `GeoPoint at` |  |
+| `color` | `Color color = Color(37, 125, 224, 255)` |  |
+| `radius` | `float radius = 6.0f` | of the circle; the diamond is as large |
+| `shape` | `MapMarkerShape shape = MapMarkerShape::Circle` |  |
+| `tooltip` | `std::string tooltip` | shown while the pointer is on it; "" = none |
 
 ---
 

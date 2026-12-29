@@ -3,10 +3,12 @@
 # static archives built for the right Apple platform, and a pkg-config file
 # for every library the core asks pkg-config for.
 #
-# Usage: scripts/ios-check-sysroot.sh <prefix> <simulator|simulator-x86_64|device> [--with-net] [--with-gl]
+# Usage: scripts/ios-check-sysroot.sh <prefix> <simulator|simulator-x86_64|device> [--with-net] [--with-chatcube] [--with-gl]
 #   <prefix> is the last line scripts/ios-bootstrap-sysroot.sh prints.
 #   --with-net: the sysroot was built with the manifest's net feature (the
 #   bootstrap script's --with-net), so OpenSSL, curl and c-ares must be there.
+#   --with-chatcube: the chatcube feature (and net with it), so SQLite,
+#   libsodium and Opus as well.
 #   --with-gl: likewise the gl feature, so ANGLE (EGL and OpenGL ES on Metal).
 #
 # Why: a simulator object and a device object are both arm64 and differ only
@@ -16,13 +18,15 @@
 # This finds it now. Runs on macOS (otool is Xcode's).
 set -euo pipefail
 
-prefix="${1:?usage: ios-check-sysroot.sh <prefix> <simulator|device> [--with-net] [--with-gl]}"
-kind="${2:?usage: ios-check-sysroot.sh <prefix> <simulator|device> [--with-net] [--with-gl]}"
+prefix="${1:?usage: ios-check-sysroot.sh <prefix> <simulator|device> [--with-net] [--with-chatcube] [--with-gl]}"
+kind="${2:?usage: ios-check-sysroot.sh <prefix> <simulator|device> [--with-net] [--with-chatcube] [--with-gl]}"
 with_net=0
+with_chatcube=0
 with_gl=0
 for option in "${@:3}"; do
     case "$option" in
         --with-net) with_net=1 ;;
+        --with-chatcube) with_net=1; with_chatcube=1 ;;
         --with-gl) with_gl=1 ;;
         *) echo "ios-check-sysroot: unknown option '$option'" >&2; exit 2 ;;
     esac
@@ -87,8 +91,10 @@ done
 # The modules UltraCanvas/CMakeLists.txt asks pkg-config for, as the manifest
 # lists them (the Android set); with the net feature, what UltraNet finds
 # (OpenSSL and curl through find_package, c-ares through pkg-config).
-modules="cairo pango pangocairo fontconfig freetype2 harfbuzz glib-2.0 gobject-2.0 tinyxml2 vips vips-cpp librsvg-2.0"
+modules="cairo pango pangocairo fontconfig freetype2 harfbuzz glib-2.0 gobject-2.0 tinyxml2 vips vips-cpp librsvg-2.0 zbar"
 [ "$with_net" -eq 1 ] && modules="$modules openssl libssl libcrypto libcurl libcares"
+[ "$with_chatcube" -eq 1 ] && modules="$modules sqlite3 libsodium"
+modules="$modules vorbisenc vorbisfile vorbis ogg opusfile opus"
 for pc in $modules; do
     if [ -f "$prefix/lib/pkgconfig/$pc.pc" ] || [ -f "$prefix/share/pkgconfig/$pc.pc" ]; then
         echo "ok   $pc.pc"
@@ -108,6 +114,17 @@ if [ "$with_net" -eq 1 ]; then
         status=1
     fi
 fi
+
+# libopusenc (saving .opus) comes without a pkg-config file: CMake finds the
+# archive and its header.
+for f in lib/libopusenc.a include/opus/opusenc.h; do
+    if [ -f "$prefix/$f" ]; then
+        echo "ok   $f"
+    else
+        echo "::error::no $f in $prefix"
+        status=1
+    fi
+done
 
 # ANGLE is found through its CMake package (unofficial-angle), static: its
 # EGL, OpenGL ES and core archives, and the Khronos headers beside them.

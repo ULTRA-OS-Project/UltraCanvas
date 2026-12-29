@@ -1,3 +1,12 @@
+#### 2026-12-16 *0.1.3*
+- **UltraFeedback Admin speaks all 30 languages.** Its 153 texts had no
+  translation in any language. All are translated now, each language drafted
+  against its catalogues' own terms and read a second time by an
+  independent reader.
+- **The product row is captioned for what it is.** *About* took the shared
+  translation *About this program*; it has the form's own entry now, and
+  the text that explains the form's list names it the same way.
+
 #### 2026-12-12 *0.1.2*
 - **A theme of its own: System, Light or Dark.** A Theme button in the top bar opens the choice. System follows the desktop, Light and Dark hold for UltraFeedback Admin alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

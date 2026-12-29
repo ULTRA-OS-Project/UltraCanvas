@@ -1,8 +1,9 @@
 // UltraCanvasSyntaxHighlighter.h
 // Comprehensive syntax highlighting languagesRules for major programming languagesRules
+// Version: 1.2.0 - AppleScript, and with it the Natural and Classic syntaxes of UltraScript
 // Version: 1.1.1 - '??=' is written '?\?=': no trigraph warning
 // Version: 1.1.0
-// Last Modified: 2026-10-08
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -277,6 +278,7 @@ namespace UltraCanvas {
     SyntaxTokenizationRules CreatePythonRules();
 
     SyntaxTokenizationRules CreateJavaScriptRules();
+    SyntaxTokenizationRules CreateAppleScriptRules();
 
     SyntaxTokenizationRules CreateTypeScriptRules();
 
@@ -404,6 +406,7 @@ namespace UltraCanvas {
         RegisterLanguage(CreateMatlabRules());
         RegisterLanguage(CreateVbaRules());
         RegisterLanguage(CreateShellScriptRules());
+        RegisterLanguage(CreateAppleScriptRules());
 
         // Assembly languagesRules
         RegisterLanguage(CreateX86AssemblyRules());
@@ -2670,6 +2673,46 @@ namespace UltraCanvas {
 
         rules.multiLineStringDelimiters = {'`'};          // template literals
         rules.stringLineContinuation = true;
+        return rules;
+    }
+
+// ===== APPLESCRIPT LANGUAGE RULES =====
+    // UltraScript's Natural and Classic syntaxes are written in these words too.
+    inline SyntaxTokenizationRules CreateAppleScriptRules() {
+        SyntaxTokenizationRules rules;
+        rules.name = "AppleScript";
+        rules.fileExtensions = {"applescript"};
+
+        rules.keywords = {
+                "about", "after", "and", "append", "apply", "around", "as", "at", "back", "before",
+                "beginning", "behind", "by", "considering", "contain", "contains", "continue", "copy",
+                "div", "does", "else", "end", "ends", "equal", "equals", "error", "every", "exit",
+                "first", "for", "from", "get", "given", "global", "greater", "if", "ignoring", "in",
+                "into", "is", "isn't", "it", "its", "last", "least", "less", "local", "make", "me",
+                "mod", "most", "my", "new", "next", "not", "of", "on", "onto", "or", "property", "put",
+                "ref", "repeat", "return", "returning", "script", "second", "set", "some", "starts",
+                "tell", "than", "that", "the", "then", "third", "through", "thru", "timeout", "times",
+                "to", "transaction", "try", "until", "using", "where", "while", "whose", "with", "without"
+        };
+        rules.types = {
+                "alias", "application", "boolean", "class", "date", "file", "integer", "list", "number",
+                "real", "record", "string", "text"
+        };
+        rules.builtins = {
+                "activate", "beep", "count", "current", "delay", "delete", "display", "duplicate", "item",
+                "items", "launch", "length", "log", "move", "quit", "result", "reverse", "run", "say"
+        };
+        rules.constants = {"true", "false", "null", "missing", "value", "pi", "quote", "tab", "linefeed", "space"};
+
+        rules.operators = {
+                "+", "-", "*", "/", "^", "=", "/=", "<", ">", "<=", ">=", "&", "(", ")", "{", "}", ",", ":"
+        };
+        rules.singleLineComments = {"--", "#"};
+        rules.multiLineComments = {{"(*", "*)"}};
+        rules.stringDelimiters = {'"'};
+        rules.isCaseSensitive = false;
+        rules.hasHexNumbers = false;
+        rules.hasOctalNumbers = false;
         return rules;
     }
 

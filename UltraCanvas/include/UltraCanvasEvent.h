@@ -1,8 +1,15 @@
 // include/UltraCanvasEvent.h - Enhanced Version
 // Event system for UltraCanvas Framework with Linux optimizations
+// Version: 2.6.0 - UCEvent::heldButtons: the mouse buttons held during a MouseMove, where the
+//                  platform says (Windows, X11) - a press whose release went to another window
+// Version: 2.7.0 - UCEvent::wheelTouchpad, WheelTravel(); wheelNotches is set by Wayland and the web
+//                  too, and the application turns it into whole steps for every element that does
+//                  not take travel (OnWheelTravel)
+// Version: 2.5.0 - UCEvent::wheelNotches: how far the wheel or the touchpad really moved, in notches
+//                  and fractions of one, where the platform measures it (Windows, macOS)
 // Version: 2.4.0 - UCEvent::fromTouch: a mouse event a touch backend made from a finger
 // Version: 2.3.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #ifndef ULTRA_CANVAS_EVENT_H
@@ -311,7 +318,42 @@ namespace UltraCanvas {
         // Mouse/Touch specific
         UCMouseButton button = UCMouseButton::NoneButton;
         int wheelDelta = 0;                       // Wheel or zoom delta
+        // MouseWheel / MouseWheelHorizontal: how far the wheel or the
+        // touchpad really moved, in notches of a wheel and signed as
+        // wheelDelta - 1.0 for one detent, a fraction for a touchpad's or a
+        // free-spinning wheel's small step, which wheelDelta can only round
+        // up to a whole one. Set where the platform measures it (Windows:
+        // WM_MOUSEWHEEL's delta over WHEEL_DELTA; macOS: a trackpad's points;
+        // Wayland: the axis value; the web: the wheel event's delta); 0 where
+        // it reports whole steps only (X11's wheel buttons, Android, iOS) and
+        // on an event made by hand.
+        //
+        // The application sorts a measured event out before any element sees
+        // it (UltraCanvasApplicationBase::DispatchEvent): an element that
+        // takes travel gets it through OnWheelTravel, every other one gets a
+        // MouseWheel event with whole steps in wheelDelta - and wheelNotches
+        // 0 - each time the travel adds up to one. So OnEvent never sees a
+        // fraction: code that reads wheelDelta there is right as it stands.
+        float wheelNotches = 0.0f;
+        // The travel came from fingers on a touch surface, where the platform
+        // says so (Wayland: the axis source finger or continuous). Its
+        // notches are the platform's own count, which scrolling keeps; a zoom
+        // takes a third of them (UltraCanvasWheelZoomStep), as a swipe covers
+        // many more of them than a hand turns a wheel.
+        bool wheelTouchpad = false;
+        // What a wheel handler moves by, in notches: the measured travel
+        // where there is one, the whole steps otherwise.
+        float WheelTravel() const {
+            return wheelNotches != 0.0f ? wheelNotches : static_cast<float>(wheelDelta);
+        }
         float pressure = 1.0f;               // Touch pressure (0.0-1.0)
+        // MouseMove: the mouse buttons held down as it moved, UCMouseButton
+        // values or'ed together (0 = none); -1 where the platform does not
+        // say (any other event, a backend that does not fill it). What tells
+        // a handler that a press it saw ended in another window - its
+        // release went to the window that came up over the pointer - so
+        // that it does not take the next move for a drag.
+        int heldButtons = -1;
 
         // Multi-touch: identifies WHICH finger this event belongs to, stable
         // from the finger's TouchStart to its TouchEnd (a lifted finger's id

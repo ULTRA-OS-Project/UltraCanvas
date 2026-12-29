@@ -114,7 +114,7 @@ backends attach `nativeSurface` differently:
 
 | Backend | `nativeSurface` | Present step |
 |---|---|---|
-| Linux | `cairo_xlib_surface_create` — draws straight into the X window | no-op (server-side) |
+| Linux | `cairo_xlib_surface_create` on a pixmap of the window's size | `XCopyArea` pixmap → window |
 | Windows | `cairo_image_surface_create(RGB24)` | `SetDIBitsToDevice` blit |
 | macOS | `cairo_quartz_surface_create` | view `drawRect` |
 
@@ -319,7 +319,7 @@ left between that and "runs on a device" is the APK (packaging/README.md).
 | miniaudio | **Works on Android out of the box** (AAudio/OpenSL backends already in the vendored header) — audio is nearly free. **Status: on.** It was the one entry in the Android CMake block whose dependency is vendored rather than pending in the sysroot, so it needed no link changes at all (AAudio and OpenSL ES are both reached through `dlopen`). The CI syntax check compiles the backend TU — and with it the whole `MINIAUDIO_IMPLEMENTATION` — for aarch64 |
 | Optional audio codecs (FLAC/vorbis/opus/LAME) | All plain C with known NDK builds; each just unlocks a format |
 | MuPDF (PDF plugin) | Official Android build exists; defer to a later phase |
-| tesseract/leptonica (OCR), zbar, CDR (libcdr/ICU), Vectorizer (Rust) | Defer / off by default for Android |
+| tesseract/leptonica (OCR), zbar (in the sysroot since QRreader), CDR (libcdr/ICU), Vectorizer (Rust) | Defer / off by default for Android |
 
 ### 4.3 Plugin loading (`dlopen`) constraint
 
@@ -394,8 +394,9 @@ and keep all existing path-based code working; `SetResourcesDir()`
 > wholesale in 2026-08 by a real Emscripten backend that reuses the Cairo
 > render context, is wired into `UltraCanvas/CMakeLists.txt`, and runs in a
 > browser - see `UltraCanvas/OS/WASM/README.md` and
-> `Docs/UltraCanvas/UltraCanvasWebAssembly.md`. The BSD paragraph still
-> applies. The process lessons that follow were drawn from the old state
+> `Docs/UltraCanvas/UltraCanvasWebAssembly.md`. `OS/BSD/` was removed in
+> 2026-12, as item 4 below suggests: nothing built it, and CMake picks
+> `OS/Linux/` on a BSD. The process lessons that follow were drawn from the old state
 > and remain valid.
 
 Both in-tree "ports" were non-building code drops at the time; neither was a

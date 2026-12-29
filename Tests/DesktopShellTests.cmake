@@ -13,6 +13,9 @@
 # exist): the .com an application's command line runs through, on real
 # Windows - redirected, and on a console of its own with typed input and
 # Ctrl+C.
+#
+# And CrashReporterTest (Windows): every way a program can crash leaves a
+# dump and a report, those the unhandled-exception filter never hears of too.
 
 set(_DST_DIR "${CMAKE_CURRENT_LIST_DIR}")
 set(_DST_INCLUDE_DIR "${CMAKE_CURRENT_LIST_DIR}/../UltraCanvas/include")
@@ -39,6 +42,11 @@ if(TARGET UltraCanvas)
         ${_DST_DIR}/DesktopShellTest.cpp
     )
     target_include_directories(DesktopShellTest PRIVATE ${_DST_INCLUDE_DIR})
+    if(WIN32)
+        # UltraCanvasWindowsPackage.h, internal and header-only: what kind of
+        # window a package's application shows (KindOfApplication).
+        target_include_directories(DesktopShellTest PRIVATE ${_DST_DIR}/../UltraCanvas/OS/MSWindows)
+    endif()
     target_compile_features(DesktopShellTest PRIVATE cxx_std_20)
     target_link_libraries(DesktopShellTest PRIVATE UltraCanvas)
     set_target_properties(DesktopShellTest PROPERTIES
@@ -52,6 +60,19 @@ if(TARGET UltraCanvas)
     add_test(NAME DesktopShellTest COMMAND DesktopShellTest
              WORKING_DIRECTORY ${_DST_BIN_DIR})
     message(STATUS "    Test registered: DesktopShellTest")
+
+    # ===== SYSTEM POWER PROBE (by hand, on real hardware) =====
+    # What UltraCanvasSystemPower and the battery reading answer on the
+    # computer it is run on, with --dim, --watch and --suspend to try the
+    # backlight, the inhibitors and the suspend there. Not a registered
+    # test: a runner has no backlight and must not be suspended.
+    add_executable(SystemPowerProbe ${_DST_DIR}/SystemPowerProbe.cpp)
+    target_include_directories(SystemPowerProbe PRIVATE ${_DST_INCLUDE_DIR})
+    target_compile_features(SystemPowerProbe PRIVATE cxx_std_20)
+    target_link_libraries(SystemPowerProbe PRIVATE UltraCanvas)
+    set_target_properties(SystemPowerProbe PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${_DST_BIN_DIR}
+    )
 
     # ===== THE NOTIFICATION AREA ON LINUX (DesktopShellTrayTest) =====
     # The StatusNotifierWatcher and host over D-Bus, driven by a fake
@@ -75,6 +96,18 @@ if(TARGET UltraCanvas)
                          WORKING_DIRECTORY ${_DST_BIN_DIR})
                 set_tests_properties(DesktopShellTrayTest PROPERTIES TIMEOUT 120)
                 message(STATUS "    Test registered: DesktopShellTrayTest")
+                # A program's own tray icon (UltraCanvasTrayIcon's
+                # StatusNotifierItem) against the host, both in one process.
+                add_executable(TrayIconTest ${_DST_DIR}/TrayIconTest.cpp)
+                target_include_directories(TrayIconTest PRIVATE ${_DST_INCLUDE_DIR})
+                target_compile_features(TrayIconTest PRIVATE cxx_std_20)
+                target_link_libraries(TrayIconTest PRIVATE UltraCanvas)
+                set_target_properties(TrayIconTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${_DST_BIN_DIR})
+                add_test(NAME TrayIconTest
+                         COMMAND ${_DST_DBUS_RUN_SESSION} -- $<TARGET_FILE:TrayIconTest>
+                         WORKING_DIRECTORY ${_DST_BIN_DIR})
+                set_tests_properties(TrayIconTest PROPERTIES TIMEOUT 120)
+                message(STATUS "    Test registered: TrayIconTest")
                 # The Wayland backend's screenshots and global shortcuts go
                 # through the freedesktop portals: driven against a fake
                 # portal the test exports itself, under a bus of its own.
@@ -91,6 +124,21 @@ if(TARGET UltraCanvas)
         else()
             message(STATUS "    DesktopShellTrayTest skipped (no gio-2.0)")
         endif()
+    endif()
+
+    # ===== CRASH REPORTER TEST (Windows) =====
+    # Crashes copies of itself, one per kind of crash, with the crash reporter
+    # of the core DLL installed (OS/MSWindows/UltraCanvasWindowsDiagnostics.h).
+    if(WIN32)
+        add_executable(CrashReporterTest ${_DST_DIR}/CrashReporterTest.cpp)
+        target_include_directories(CrashReporterTest PRIVATE ${_DST_INCLUDE_DIR}
+            ${_DST_DIR}/../UltraCanvas/OS/MSWindows)
+        target_compile_features(CrashReporterTest PRIVATE cxx_std_20)
+        target_link_libraries(CrashReporterTest PRIVATE UltraCanvas)
+        set_target_properties(CrashReporterTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${_DST_BIN_DIR})
+        add_test(NAME CrashReporterTest COMMAND CrashReporterTest
+                 WORKING_DIRECTORY ${_DST_BIN_DIR})
+        message(STATUS "    Test registered: CrashReporterTest")
     endif()
 
     # ===== CONSOLE COMPANION TEST (Windows Release) =====

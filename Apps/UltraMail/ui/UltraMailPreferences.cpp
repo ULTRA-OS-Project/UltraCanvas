@@ -1,4 +1,7 @@
 // Apps/UltraMail/ui/UltraMailPreferences.cpp
+// Version: 0.22.0 - CheckMailEveryLabel; the choices' labels in the reader's language
+// Version: 0.21.0 - spell_auto_correct
+// Version: 0.20.0 - spell_check, spell_language, spell_auto_language (the compose window)
 // Version: 0.19.0 - warn_stranger_replies
 // Version: 0.18.0 - warn_counterfeits, warn_seo_offers
 // Version: 0.17.0 - strip_* (Settings > Display > Email warnings)
@@ -21,12 +24,16 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailPreferences.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
 #include <fstream>
 #include <string>
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrN;
 
 namespace UltraMail {
 
@@ -146,6 +153,10 @@ bool Preferences::Load(const std::string& path) {
         if (key == "send_notification")
             sendNotification = Trim(value) == "status-bar" ? SendNotification::StatusBar
                                                            : SendNotification::Popup;
+        if (key == "spell_check")         spellCheck        = ParseBool(value);
+        if (key == "spell_language")      spellLanguage     = Trim(value);
+        if (key == "spell_auto_language") spellAutoLanguage = ParseBool(value);
+        if (key == "spell_auto_correct")  spellAutoCorrect  = ParseBool(value);
         if (key == "link_display")
             linkDisplay = Trim(value) == "tooltip" ? LinkDisplay::Tooltip
                                                    : LinkDisplay::StatusBar;
@@ -249,6 +260,10 @@ bool Preferences::Save(const std::string& path) const {
     auto flag = [&file](const char* key, bool on) {
         file << key << " = " << (on ? "true" : "false") << "\n";
     };
+    flag("spell_check", spellCheck);
+    file << "spell_language = " << spellLanguage << "\n";
+    flag("spell_auto_language", spellAutoLanguage);
+    flag("spell_auto_correct", spellAutoCorrect);
     flag("warn_phishing",       scamWarnings.phishing);
     flag("warn_romance",        scamWarnings.romance);
     flag("warn_advance_fee",    scamWarnings.advanceFee);
@@ -301,10 +316,13 @@ int Preferences::NearestCheckMailChoice(int seconds) {
 }
 
 std::string Preferences::CheckMailLabel(int seconds) {
-    if (seconds < 60) return std::to_string(seconds) + " seconds";
-    const int minutes = seconds / 60;
-    if (seconds % 60 == 0) return minutes == 1 ? "1 minute" : std::to_string(minutes) + " minutes";
-    return std::to_string(seconds) + " seconds";
+    if (seconds >= 60 && seconds % 60 == 0) return TrN("{n} minute", "{n} minutes", seconds / 60);
+    return TrN("{n} second", "{n} seconds", seconds);
+}
+
+std::string Preferences::CheckMailEveryLabel(int seconds) {
+    if (seconds >= 60 && seconds % 60 == 0) return TrN("Every {n} minute", "Every {n} minutes", seconds / 60);
+    return TrN("Every {n} second", "Every {n} seconds", seconds);
 }
 
 const std::vector<int>& Preferences::SwitchOnQuietChoices() {
@@ -326,7 +344,7 @@ int Preferences::NearestSwitchOnQuietChoice(int seconds) {
 }
 
 std::string Preferences::SwitchOnQuietLabel(int seconds) {
-    return seconds <= 0 ? std::string("Off") : CheckMailLabel(seconds);
+    return seconds <= 0 ? Tr("Off") : CheckMailLabel(seconds);
 }
 
 std::string Preferences::NormalizeDomain(const std::string& text) {

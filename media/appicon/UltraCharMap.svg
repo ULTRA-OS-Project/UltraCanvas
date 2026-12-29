@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- UltraCharMap's icon: a teal tile with a three-by-three grid of glyph
+       cells, the middle one picked out with an Omega in it - one character
+       chosen from a font's map. Paths only, no text, so it draws the same
+       without any font. -->
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="#D4F1EC" stroke="#4FB3A5" stroke-width="6"/>
+  <!-- The cells. -->
+  <g fill="#FFFFFF" stroke="#8ACFC5" stroke-width="4">
+    <rect x="44" y="44" width="48" height="48" rx="10"/>
+    <rect x="104" y="44" width="48" height="48" rx="10"/>
+    <rect x="164" y="44" width="48" height="48" rx="10"/>
+    <rect x="44" y="104" width="48" height="48" rx="10"/>
+    <rect x="164" y="104" width="48" height="48" rx="10"/>
+    <rect x="44" y="164" width="48" height="48" rx="10"/>
+    <rect x="104" y="164" width="48" height="48" rx="10"/>
+    <rect x="164" y="164" width="48" height="48" rx="10"/>
+  </g>
+  <!-- Small glyphs in the outer cells: a dot, an arrow, a plus, a ring,
+       a bar, a check, a tilde and a diamond. -->
+  <g fill="none" stroke="#2D6E66" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M68 60 L68 76 M60 68 L76 68"/>
+    <path d="M116 68 L140 68 M131 59 L140 68 L131 77"/>
+    <circle cx="188" cy="68" r="10"/>
+    <path d="M58 136 L68 120 L78 136"/>
+    <path d="M178 128 L186 136 L200 120"/>
+    <path d="M58 190 Q63 182 68 188 T78 186"/>
+    <path d="M128 176 L140 188 L128 200 L116 188 Z"/>
+    <path d="M178 188 L198 188"/>
+  </g>
+  <!-- The chosen cell, larger, with an Omega. -->
+  <rect x="94" y="94" width="68" height="68" rx="14" fill="#1F8A7C" stroke="#14635A" stroke-width="4"/>
+  <path d="M110 148 L120 148 L120 141 Q106 133 106 120 Q106 104 128 104 Q150 104 150 120 Q150 133 136 141 L136 148 L146 148"
+        fill="none" stroke="#FFFFFF" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

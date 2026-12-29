@@ -7,11 +7,15 @@
 # Resulting layout:
 #   UltraCanvas-Linux-<ver>-<arch>/            <- arch: x86_64 or arm64
 #     UltraCanvasDemo  Texter  UltraFiler ...   <- wrapper scripts
+#     add-to-menu.sh                            <- the apps in the desktop's menu (scripts/)
+#     THIRD_PARTY_LICENSES.md                   <- the notices of what the package carries
 #     bin/                                                 <- real ELF executables
 #     lib/                                                 <- libUltraCanvas.so + all deps
 #         ImageMagick-<ver>/                               <- ImageMagick coder modules
+#         gstreamer-1.0/                                   <- GStreamer's plug-ins (audio and video codecs)
 #     etc/ImageMagick-6/                                   <- ImageMagick config
 #     share/{media,Docs,DemoApp}/                          <- runtime resources
+#     share/applications/                                  <- desktop entries, for add-to-menu.sh
 #
 # Usage: ./package-linux.sh
 # Env overrides:
@@ -43,8 +47,9 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
     || echo "$(uname -m)-linux-gnu")"
 
 # Apps to include (executable target names, output to the build root).
-# UltraFIBU is left out of the package for the moment (BUILD_ULTRAFIBU is
-# off); add `UltraFIBU` back to APPS when it returns.
+# UltraFIBU and UltraClaude are left out of the package for the moment
+# (BUILD_ULTRAFIBU and BUILD_ULTRACLAUDE are off); add them back to APPS when
+# they return.
 # `ultramsg` is the UltraMessage command line (Apps/UltraMessageCli): post to,
 # follow and query the per-user message channel.
 # UltraAuthenticator and UltraPassword are built only when libsodium is found
@@ -54,9 +59,15 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # UltraNotifications keeps the notifications after their toast has gone and
 # counts the unread for UltraDesktop's bell.
 # UltraToDo is the task list, with reminders and alarms.
+# UltraAlbum shows the photos and videos of a phone; here, of folders.
 # FontFinder offers openly licensed fonts from the ULTRA OS font mirror and
 # installs them for the user; built only with UltraCrypt (libsodium) and UltraNet.
+# UltraCharMap is the character map: every character of any font, inserted
+# into a text or copied.
+# QRreader reads the QR code in a picture and opens its link; built only with
+# the QR decoder (zbar).
 # UltraAccount is the ULTRA OS account: sign-up, email and phone, subscription.
+# UltraAffiliates is the store's affiliate programme: links, numbers, payouts.
 # UltraWeb carries its WebAssembly engine (wasmtime) linked in statically.
 # UltraCanvasStart, the setup application, is in the bundle like every app;
 # scripts/package-ultracanvasstart.sh cuts it out of the bundle on its own.
@@ -65,9 +76,9 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # WordPress import - and, given a site folder, the editor window. Outputs
 # to bin/.
 APPS=(UltraCanvasDemo Texter UltraFiler UltraMail UltraAIApp UltraViewer UltraPaint ArtCreator
-      UltraNetMonitor DeviceExplorer ultramsg UOS-Settings UOS-Localisation UltraClaude
-      UltraAuthenticator UltraAccount UltraPassword UltraClipboard UltraNotifications UltraToDo UltraWeb UltraCanvasStart UltraPress
-      SmartHomeCenter UltraDBAdmin FontFinder)
+      UltraNetMonitor DeviceExplorer ultramsg UOS-Settings UOS-Localisation
+      UltraAuthenticator UltraAccount UltraAffiliates UltraPassword UltraClipboard UltraNotifications UltraToDo UltraAlbum UltraWeb UltraCanvasStart UltraPress
+      SmartHomeCenter UltraDBAdmin FontFinder UltraCharMap QRreader)
 
 # AnchorPoint is peer-to-peer file sharing: the window, and `anchorpoint-cli`,
 # the same transfers from a terminal. Both output to bin/.
@@ -83,14 +94,21 @@ APPS+=(ChatCube)
 # to bin/.
 APPS+=(UltraFeedback)
 
+# Built by every CI run and in the Windows package, which takes every .exe of
+# the build, but in no Linux one up to 0.9.733: this list did not name them.
+# UltraDesktop starts UltraSnip (its screenshot button).
+APPS+=(EmailCleaner UltraCleaner UltraDesktop UltraOffice UltraSnip UltraSocial
+       UltraStore UltraVideo)
+
 # Programs an app starts by name that this package leaves out on purpose,
 # each with its reason; the check after the executables are copied refuses
-# every other one that was built and is not in the package.
-#   UltraDesktop  the desktop is not part of the portable package; the name
-#                 is looked up by UltraDesktop itself and by UOS-Settings,
-#                 where it becomes the system's desktop
-#   UltraSnip     started by UltraDesktop's screenshot button only
-STARTED_BUT_NOT_PACKAGED=(UltraDesktop UltraSnip)
+# every other one that was built and is not in the package. None today.
+STARTED_BUT_NOT_PACKAGED=()
+
+# Packaged programs without a desktop entry (Apps/*/*.desktop): command lines
+# that have no place in a menu. Every other one must have an entry, or
+# add-to-menu.sh would leave it out without a word.
+NO_MENU_ENTRY=(ultramsg)
 
 # Shared libraries that must come from the host, NOT be bundled: the glibc/loader
 # core, and the GPU/GL/driver + display stack that has to match the running system.
@@ -205,6 +223,32 @@ if [ "${#MISSING_COMPANIONS[@]}" -gt 0 ]; then
     exit 1
 fi
 
+# --- desktop entries, for the application menu --------------------------------
+
+# Unpacking an archive runs nothing, so the package cannot put itself into the
+# menu: it carries each program's entry and add-to-menu.sh, which writes them
+# to the user's applications folder with this folder's paths. package-store-app.sh
+# takes the entries from here too.
+mkdir -p "$PKG/share/applications"
+cp "$PROJECTDIR/scripts/add-to-menu.sh" "$PKG/add-to-menu.sh"
+chmod 755 "$PKG/add-to-menu.sh"
+WITHOUT_ENTRY=()
+for app in "${FOUND_APPS[@]}"; do
+    entry="$(grep -lxF "TryExec=$app" "$PROJECTDIR"/Apps/*/*.desktop | head -1 || true)"
+    if [ -n "$entry" ]; then
+        cp "$entry" "$PKG/share/applications/"
+        continue
+    fi
+    case " ${NO_MENU_ENTRY[*]} " in *" $app "*) continue ;; esac
+    WITHOUT_ENTRY+=("$app")
+done
+if [ "${#WITHOUT_ENTRY[@]}" -gt 0 ]; then
+    echo "Error: packaged without a desktop entry (Apps/<App>/<App>.desktop with TryExec=<program>): ${WITHOUT_ENTRY[*]}" >&2
+    echo "       Add one for each, or name it in NO_MENU_ENTRY in package-linux.sh if it is a command line." >&2
+    exit 1
+fi
+log "  menu $(ls -1 "$PKG/share/applications"/*.desktop | wc -l) desktop entries (add-to-menu.sh)"
+
 # --- UltraCanvas + plugin libs ----------------------------------------------
 
 if compgen -G "$BUILDDIR/lib/*.so*" > /dev/null; then
@@ -291,6 +335,67 @@ if [ -d "/usr/lib/$MULTIARCH/libheif/plugins" ]; then
     log "  libheif plug-ins ($(ls -1 "$PKG/lib/libheif/plugins"/*.so 2>/dev/null | wc -l))"
 fi
 
+# --- GStreamer's plug-ins ------------------------------------------------------
+# Also opened at run time. They load only into a GStreamer of their own version
+# or a newer one, so on a distribution newer than the build machine none of the
+# installed ones fitted the GStreamer in lib/: no .m4a and no video played, and
+# installing gst-libav there changed nothing. scripts/gstreamer-env.sh, which
+# the launchers read, points GStreamer at these.
+#
+# By name, so that a build machine with more installed makes the same package:
+# what the players and the recorder's pipelines are built from, then the
+# containers and codecs. libav is FFmpeg (AAC, ALAC, H.264, ...), whose
+# libraries VideoFX brings anyway. Not soup (http): it opens libsoup by itself,
+# the host's, which does not fit the GLib in lib/. "a|b" is one plug-in under
+# the names of different versions: b from GStreamer 1.22 on.
+GST_PLUGINS=(
+    coreelements typefindfunctions playback app pbtypes audioconvert audioresample audiorate
+    volume autodetect pulseaudio alsa videorate videofilter
+    'videoconvert|videoconvertscale' 'videoscale|videoconvertscale'
+    deinterlace overlaycomposition subparse video4linux2
+    isomp4 matroska avi flv ogg wavparse id3demux apetag audioparsers
+    libav vorbis opus theora flac mpg123 vpx jpeg
+)
+# No `ldd | grep -q`: under pipefail that reads the status of an ldd grep cut short.
+CORE_LINKS="$(ldd "$PKG"/lib/libUltraCanvas.so* 2>/dev/null || true)"
+if [[ "$CORE_LINKS" == *libgstreamer-1.0.so* ]]; then
+    log "Bundling GStreamer's plug-ins ..."
+    GST_FROM="$(pkg-config --variable=pluginsdir gstreamer-1.0 2>/dev/null || true)"
+    GST_FROM="${GST_FROM:-/usr/lib/$MULTIARCH/gstreamer-1.0}"
+    GST_SCANNER="$(pkg-config --variable=pluginscannerdir gstreamer-1.0 2>/dev/null || true)/gst-plugin-scanner"
+    # libgstreamer-1.0.so.0.2003.0 is 1.20.3
+    GST_CORE="$(readlink -f "$(awk '$1 == "libgstreamer-1.0.so.0" { print $3; exit }' <<< "$CORE_LINKS")")"
+    GST_MINOR="$(sed -nE 's/.*\.so\.0\.([0-9]+)[0-9]{2}\.[0-9]+$/\1/p' <<< "$GST_CORE")"
+    if [ -z "$GST_MINOR" ]; then
+        echo "Error: no GStreamer version in the name of $GST_CORE" >&2
+        exit 1
+    fi
+    mkdir -p "$PKG/lib/gstreamer-1.0"
+    GST_MISSING=()
+    for plugin in "${GST_PLUGINS[@]}"; do
+        found=false
+        for name in ${plugin//|/ }; do
+            [ -f "$GST_FROM/libgst$name.so" ] || continue
+            cp -L "$GST_FROM/libgst$name.so" "$PKG/lib/gstreamer-1.0/"
+            found=true
+            break
+        done
+        $found || GST_MISSING+=("$plugin")
+    done
+    if [ -x "$GST_SCANNER" ]; then
+        cp -L "$GST_SCANNER" "$PKG/lib/gstreamer-1.0/gst-plugin-scanner"
+    else
+        log "  Warning: no gst-plugin-scanner - a plug-in that crashes takes the application with it"
+    fi
+    sed -e "s|@MULTIARCH@|$MULTIARCH|g" -e "s|@GST_MINOR@|$GST_MINOR|g" \
+        "$PROJECTDIR/scripts/gstreamer-env.sh" > "$PKG/lib/gstreamer-1.0/env.sh"
+    log "  GStreamer 1.$GST_MINOR: $(ls -1 "$PKG/lib/gstreamer-1.0"/*.so 2>/dev/null | wc -l) plug-ins"
+    if [ "${#GST_MISSING[@]}" -gt 0 ]; then
+        log "  Warning: not on this machine, so what they play the package does not: ${GST_MISSING[*]}"
+        log "           (gstreamer1.0-plugins-base, -plugins-good, -pulseaudio, -alsa and -libav have them)"
+    fi
+fi
+
 # --- collect dependent .so (transitive closure) ------------------------------
 
 log "Collecting dependent shared libraries ..."
@@ -354,6 +459,11 @@ fi
 if [ -d "$HERE/lib/libheif/plugins" ]; then
     export LIBHEIF_PLUGIN_PATH="$HERE/lib/libheif/plugins"
 fi
+# GStreamer's codecs: the package's own (scripts/gstreamer-env.sh).
+GST_DIR="$HERE/lib/gstreamer-1.0"
+if [ -f "$GST_DIR/env.sh" ]; then
+    . "$GST_DIR/env.sh"
+fi
 if [ -n "$IM_LIB" ]; then
     export MAGICK_HOME="$HERE"
     export MAGICK_CONFIGURE_PATH="$HERE/etc/ImageMagick-6:$IM_LIB/config-Q16"
@@ -380,6 +490,9 @@ cp -r "$PROJECTDIR/media" "$PKG/share/media"
 cp -r "$PROJECTDIR/Docs"  "$PKG/share/Docs"
 mkdir -p "$PKG/share/DemoApp"
 cp "$PROJECTDIR"/Apps/DemoApp/*.cpp "$PKG/share/DemoApp/" 2>/dev/null || true
+# The third-party notices, at the top where a person sees them: the licences
+# of the bundled code and fonts ask for them beside every copy.
+cp "$PROJECTDIR/THIRD_PARTY_LICENSES.md" "$PKG/THIRD_PARTY_LICENSES.md"
 
 # No UltraFIBU data files in the package: UltraFIBU is not distributed for
 # the moment. When it returns, copy Apps/UltraFIBU/data to
@@ -397,3 +510,4 @@ log "  Apps:     ${FOUND_APPS[*]}"
 log "  Size:     $TOTAL_SIZE"
 log "  Dir:      $PKG"
 log "  Tarball:  $OUTPUTDIR/$PKGNAME.tar.gz"
+log "  Menu:     ./add-to-menu.sh in the unpacked folder"

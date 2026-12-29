@@ -1,5 +1,6 @@
 // core/UltraCanvasLocalisationEditor.cpp
 // See UltraCanvasLocalisationEditor.h.
+// Version: 1.3.1 - the search ignores capitals in every script; an accent may be left out
 // Version: 1.3.0 - two arrangements (LocalisationEditorLayout): Compact, as before,
 //                 for a page or a dialog; Window, for UOS-Localisation - the choices
 //                 on two rows, the grid beside a panel with the selected row whole
@@ -10,7 +11,7 @@
 // Version: 1.1.0 - MarkColors: the grid's marks and the status line in the
 //                 theme's colours in a dark look; ApplyTheme fills the rows again
 // Version: 1.0.0
-// Last Modified: 2026-11-22
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #include "UltraCanvasLocalisationEditor.h"
 #include "UltraCanvasConfig.h"           // GetResourcesDir
@@ -63,10 +64,6 @@ const char* kStandard = "Standard";
 std::string Lower(std::string s) {
     for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return s;
-}
-
-bool ContainsText(const std::string& haystack, const std::string& needle) {
-    return Lower(haystack).find(Lower(needle)) != std::string::npos;
 }
 
 std::string TrimSlash(std::string s) {
@@ -1414,11 +1411,10 @@ void UltraCanvasLocalisationEditor::RebuildColumns() {
 }
 
 bool UltraCanvasLocalisationEditor::RowPasses(const LocalisationRow& row) const {
-    if (!search.empty() && !ContainsText(row.key, search) && !ContainsText(row.shown, search) && !ContainsText(row.compare, search)) {
-        bool inSet = false;
-        for (const auto& t : row.texts) if (ContainsText(t.second, search)) { inSet = true; break; }
-        if (!inSet) return false;
-    }
+    const auto found = [this](const std::string& text) { return UltraLocalisation::ContainsText(text, search); };
+    if (!found(row.key) && !found(row.shown) && !found(row.compare) &&
+        std::none_of(row.texts.begin(), row.texts.end(), [&found](const auto& text) { return found(text.second); }))
+        return false;
     if (statusFilter.empty()) return true;
     if (statusFilter == "untranslated") return row.status == LocalisationRowStatus::Untranslated;
     if (statusFilter == "draft") return row.draft || draftedKeys.count(row.key) > 0;

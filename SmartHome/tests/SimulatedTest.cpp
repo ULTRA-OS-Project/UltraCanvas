@@ -15,7 +15,10 @@
 // Author: UltraCanvas Framework
 #include "UltraCanvasSmartHome.h"
 #include "SimulatedProtocol.h"
+#include "UltraCanvasSmartHomeManager.h"
 
+#include <algorithm>
+#include <map>
 #include <atomic>
 #include <chrono>
 #include <clocale>
@@ -218,6 +221,133 @@ int main() {
                      SMARTHOME_API.GetLockState(door).Locked;
           }),
           "the Away scene turns the living room off and locks the door");
+
+    // ----- A motion sensor bound to a light switches it with no automation.
+    {
+        auto tagged = [](const std::string& id, const char* tag) {
+            const auto caps = SMARTHOME_API.GetDevice(id).Capabilities;
+            return std::find(caps.begin(), caps.end(), tag) != caps.end();
+        };
+        const std::string hallMotion = IdOf("Hallway motion"), hallLight = IdOf("Hall light");
+        Check(tagged(hallMotion, "binding") && !tagged(hallLight, "binding"), "a motion sensor can be bound, a light not");
+        Check(!SMARTHOME_API.BindDevices(hallLight, hallMotion), "a light cannot switch a sensor");
+        Check(!SMARTHOME_API.BindDevices(hallMotion, door), "a sensor cannot unlock the door");
+        Check(SMARTHOME_API.BindDevices(hallMotion, hallLight) && SMARTHOME_API.GetBindings(hallMotion).size() == 1,
+              "Hallway motion bound to the hall light");
+        Check(!SMARTHOME_API.GetLightState(hallLight).On, "the hall light starts off");
+        SMARTHOME_API.SendCommand({hallMotion, "simulateTrigger", {}});
+        Check(WaitFor([&] { return SMARTHOME_API.GetLightState(hallLight).On; }), "motion turns the bound light on");
+        sim->Advance(25.0);
+        Check(WaitFor([&] { return !SMARTHOME_API.GetLightState(hallLight).On; }),
+              "and off again when the motion clears");
+        Check(SMARTHOME_API.UnbindDevices(hallMotion, hallLight) && SMARTHOME_API.GetBindings(hallMotion).empty() &&
+                  !SMARTHOME_API.UnbindDevices(hallMotion, hallLight),
+              "unbound; unbinding twice says so");
+        SMARTHOME_API.SendCommand({hallMotion, "simulateTrigger", {}});
+        SMARTHOME_API.WaitForCommands();
+        Check(!SMARTHOME_API.GetLightState(hallLight).On, "unbound, motion leaves the light alone");
+        sim->Advance(25.0);
+
+        // ----- Shared with another app.
+        auto others = SMARTHOME_API.GetDeviceControllers(door);
+        Check(others.size() == 2 && others[0].IsThisApp && others[1].Name == "Phone home app" && tagged(door, "controllers"),
+              "the front door is shared with a phone's home app too");
+        Check(!SMARTHOME_API.RemoveDeviceController(door, 1), "this app's own place is not removed that way");
+        Check(SMARTHOME_API.RemoveDeviceController(door, 2) && SMARTHOME_API.GetDeviceControllers(door).size() == 1,
+              "the other app removed");
+
+        // ----- Settings: unknown until read, then set within their range.
+        const std::string valve = IdOf("Office heating");
+        Check(tagged(valve, "settings") && !tagged(door, "settings"), "a radiator valve has settings, the lock none");
+        Check(SMARTHOME_API.GetDeviceParameters(valve).empty(), "nothing is known before they are read");
+        Check(SMARTHOME_API.RefreshDeviceParameters(valve) && SMARTHOME_API.IsReadingDeviceParameters(valve),
+              "reading them");
+        sim->Advance(2.0);
+        auto settings = SMARTHOME_API.GetDeviceParameters(valve);
+        Check(!SMARTHOME_API.IsReadingDeviceParameters(valve) && settings.size() == 3 &&
+                  settings[1].Name == "Temperature offset" && settings[1].Min == -50 && settings[1].Value == 0,
+              "three settings, with names and ranges");
+        Check(!SMARTHOME_API.SetDeviceParameter(valve, 2, 80), "a value out of range is refused");
+        Check(SMARTHOME_API.SetDeviceParameter(valve, 2, -15) && SMARTHOME_API.GetDeviceParameters(valve)[1].Value == -15,
+              "the offset set to -1.5 degrees");
+        const std::string tv = IdOf("TV");
+        SMARTHOME_API.RefreshDeviceParameters(tv);
+        sim->Advance(2.0);
+        auto plug = SMARTHOME_API.GetDeviceParameters(tv);
+        Check(plug.size() == 4 && plug[3].ReadOnly && !SMARTHOME_API.SetDeviceParameter(tv, 4, 1000),
+              "a plug's overload limit is read-only");
+
+        // ----- A failed device replaced by a new one under its id.
+        Check(!SMARTHOME_API.IsDeviceFailed(valve) && !SMARTHOME_API.ReplaceFailedDevice(valve),
+              "a working device is not replaced");
+        SMARTHOME_API.SendCommand({valve, "simulateOffline", {}});
+        Check(WaitFor([&] { return SMARTHOME_API.IsDeviceFailed(valve); }), "offline, it counts as failed");
+        Check(SMARTHOME_API.ReplaceFailedDevice(valve) && !SMARTHOME_API.ReplaceFailedDevice(valve),
+              "the replacement waits for the new device; one at a time");
+        sim->Advance(1.0);
+        Check(SMARTHOME_API.IsDeviceFailed(valve), "not yet after a second");
+        sim->Advance(3.0);
+        Check(WaitFor([&] { return !SMARTHOME_API.IsDeviceFailed(valve) && SMARTHOME_API.GetDevice(valve).Reachable; }),
+              "the new device took its place");
+        Check(SMARTHOME_API.GetDevice(valve).Name == "Office heating" && SMARTHOME_API.GetDevices().size() == 30,
+              "under the same id and name, no device added");
+        Check(SMARTHOME_API.GetDeviceParameters(valve).empty(), "its settings are the new device's, not read yet");
+
+        // ----- Until it reports, the new device has no readings: not 0 °C.
+        const SmartHomeThermostatState fresh = SMARTHOME_API.GetThermostatState(valve);
+        Check(!fresh.HasCurrentTemperature && !fresh.HasTargetTemperature && !fresh.HasHumidity &&
+                  !SMARTHOME_API.HasReading(valve, "temperature"),
+              "the new valve has reported no temperature yet");
+        Check(!SmartHomeManager::Instance().ReadDeviceAttribute(valve, "temperature") &&
+                  SmartHomeManager::Instance().ReadDeviceAttribute(valve, "mode"),
+              "a condition on its temperature cannot be read; one on its mode can");
+        sim->Advance(1.0);
+        Check(!SMARTHOME_API.HasReading(valve, "temperature"), "still none after a second");
+        sim->Advance(1.5);
+        Check(WaitFor([&] { return SMARTHOME_API.GetThermostatState(valve).HasCurrentTemperature; }),
+              "it reports two seconds after joining");
+        Check(SMARTHOME_API.GetThermostatState(valve).CurrentTemperature > 5.0f &&
+                  SmartHomeManager::Instance().ReadDeviceAttribute(valve, "temperature"),
+              "with a room's temperature, which a condition can read");
+        Check(SMARTHOME_API.HasReading(IdOf("Patio blinds"), "position") &&
+                  SMARTHOME_API.GetSensorReading(IdOf("Hallway motion")).HasValue,
+              "a blind that has reported has a position; an event sensor at rest has a reading");
+        Check(!SMARTHOME_API.HasReading("no-such-device", "position"), "a device the home does not have has none");
+    }
+
+    // ----- The mesh as the routers report it: every device under one
+    // parent, with how well it is heard; one that stops answering drops out.
+    {
+        Check(SMARTHOME_API.RefreshRadioLinks(), "the simulated routers' tables are read");
+        auto radio = SMARTHOME_API.GetRadioLinks();
+        std::map<std::string, int> parents;
+        bool fromAdapter = false;
+        const SmartHomeRadioLink* gate = nullptr;
+        for (const auto& l : radio) {
+            if (l.Protocol != SmartHomeProtocolType::Simulated || l.LinkQuality < 0 || l.LinkQuality > 255) {
+                Check(false, "every link is the simulator's, with a link quality of 0-255");
+                break;
+            }
+            if (l.Relation != SmartHomeLinkRelation::Child) continue;
+            ++parents[l.ToDeviceId];
+            if (l.FromDeviceId.empty()) fromAdapter = true;
+            if (l.ToDeviceId == IdOf("Garden gate")) gate = &l;
+        }
+        bool once = parents.size() == SMARTHOME_API.GetDevices().size();
+        for (const auto& [id, count] : parents) once = once && count == 1;
+        Check(once, "each of the 30 devices hangs off exactly one parent");
+        Check(fromAdapter, "the routers hang off this computer's adapter (an empty id)");
+        Check(gate && gate->LinkQuality == 64, "the garden gate, at the far end of the garden, is heard at 64");
+        const std::string blinds = IdOf("Patio blinds");
+        SMARTHOME_API.SendCommand({blinds, "simulateOffline", {}});
+        Check(WaitFor([&] { return !SMARTHOME_API.GetDevice(blinds).Reachable; }), "the blinds stop answering");
+        radio = SMARTHOME_API.GetRadioLinks();
+        Check(std::none_of(radio.begin(), radio.end(),
+                           [&](const SmartHomeRadioLink& l) { return l.FromDeviceId == blinds || l.ToDeviceId == blinds; }),
+              "a device that stopped answering is in no table");
+        SMARTHOME_API.SendCommand({blinds, "simulateOnline", {}});
+        Check(WaitFor([&] { return SMARTHOME_API.GetDevice(blinds).Reachable; }), "and answer again");
+    }
 
     // ----- Pairing finds a device after a few seconds.
     Check(SMARTHOME_API.StartPairing(SmartHomeProtocolType::Simulated, 60), "StartPairing(Simulated)");

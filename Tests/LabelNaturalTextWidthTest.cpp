@@ -5,12 +5,14 @@
 // it measures the text rather than the box, grows with the text, ignores
 // padding, agrees with where the label itself says its text ends
 // (TextIndexAtPoint), and answers 0 for empty text and for a label that
-// cannot reach a render context yet.
+// cannot reach a render context yet. And LabelStyle::minFontSize: a line too
+// wide for its box is drawn smaller rather than cut, while the width the label
+// asks for stays the full size's.
 //
 // Opens a real window (the text layout needs a render context), so it runs
 // under Xvfb (xvfb-run -a) and skips itself without a DISPLAY.
-// Version: 1.0.0
-// Last Modified: 2026-10-23
+// Version: 1.1.0 - minFontSize
+// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -104,6 +106,29 @@ int main() {
 
     code->SetText("");
     TEST("an empty text measures 0", code->GetNaturalTextWidth() == 0.0f);
+
+    // A line too wide for its box: cut at its full size, or drawn smaller.
+    auto row = std::make_shared<UltraCanvasLabel>("row", 20, 120, 400, 20, "Since before industry");
+    row->SetPadding(0);
+    row->SetFontSize(12.0f);
+    window->AddChild(row);
+    const float full = row->GetNaturalTextWidth();
+    // The hit test lays the text out for the box, as drawing it does.
+    auto sizeIn = [&](float width) {
+        row->SetSize(width, 20);
+        row->TextIndexAtPoint(Point2Df(1, 10));
+        return row->GetShownFontSize();
+    };
+    TEST("without a least size it keeps its own", sizeIn(full * 0.8f) == 12.0f);
+    row->SetMinFontSize(8.0f);
+    const float fitted = sizeIn(full * 0.8f);
+    std::cerr << "  " << full << " px at 12 pt, drawn at " << fitted << " pt in " << full * 0.8f << " px" << std::endl;
+    TEST("too wide: drawn smaller, no smaller than needed", fitted < 12.0f && fitted >= 8.5f);
+    TEST("it asks for the room of its full size", std::fabs(row->GetNaturalTextWidth() - full) < 0.5f);
+    TEST("far too wide: the least size", sizeIn(full * 0.3f) == 8.0f);
+    TEST("with room again: its own size", sizeIn(full + 4.0f) == 12.0f);
+    row->SetWrap(TextWrap::WrapWord);
+    TEST("a text that wraps is not made smaller", sizeIn(full * 0.8f) == 12.0f);
 
     std::cerr << std::endl << (testCount - failCount) << "/" << testCount << " passed" << std::endl;
     return failCount == 0 ? 0 : 1;

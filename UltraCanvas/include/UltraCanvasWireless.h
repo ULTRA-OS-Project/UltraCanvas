@@ -40,12 +40,14 @@
 //     itself connects headphones.
 //   - Elsewhere every read answers `available` false and every call fails
 //     saying so.
+// Version: 1.2.1 - HasSystemSettings is false on Windows while no Microsoft Store
+//                  application can show its window (a desktop instead of Explorer on Windows 10)
 // Version: 1.2.0 - the default pairing agent on Linux: pairings a device
 //                  starts and untrusted connections (AllowConnection)
 // Version: 1.1.0 - pairing codes: SetPairingHandler (a BlueZ agent on Linux,
 //                  IOBluetoothDevicePair's requests on macOS)
 // Version: 1.0.0
-// Last Modified: 2026-10-31
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASWIRELESS_H
@@ -197,7 +199,9 @@ namespace UltraCanvas {
 
         // Open the system's own settings page for the radio (Windows:
         // ms-settings:network-wifi / ms-settings:bluetooth). False where
-        // there is none to open.
+        // there is none to open - on Windows also while a desktop runs
+        // instead of Explorer and Windows has no host for its Store
+        // applications (Windows 10), which Settings is.
         static bool HasSystemSettings(WirelessRadio radio);
         static bool OpenSystemSettings(WirelessRadio radio, std::string* error = nullptr);
     };

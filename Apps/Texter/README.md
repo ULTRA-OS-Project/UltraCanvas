@@ -61,7 +61,15 @@ This app versions itself: [`Docs/Texter/CHANGELOG.md`](../../Docs/Texter/CHANGEL
   (United States)*, or *Spelling: off*); a click on it opens the Spelling
   menu. A document mostly flagged in that language switches to the installed
   dictionary that fits it (*Detect Language Automatically*), and the status
-  bar follows. Skipped in the hex view and in PDFs.
+  bar follows. **F7** opens the suggestions of the misspelled word at or before
+  the caret - arrow keys and Enter choose one, F7 again goes to the one before
+  (*Spelling Suggestions*); the closest one is the first. *Correct Spelling as You Type* (off until you switch
+  it on) replaces a misspelled word once it has been typed when there is no
+  doubt what was meant; Ctrl+Z right after it brings the word back, which is
+  then left alone. *Replacement List...* holds pairs of your own for it: `mfg`
+  becomes *Mit freundlichen Grüßen* at the space after it; every UltraCanvas
+  application uses the same list. It works in plain text, Markdown and word-processing
+  documents, not in source code. Skipped in the hex view and in PDFs.
 - **Encodings and line ends.** The character encoding and the line ending
   (LF, CRLF, CR) of every file are shown and can be converted, through iconv.
   Binary files open in a **Hex/Binary** view.
@@ -94,7 +102,10 @@ cmake --build build --target Texter
 ```
 
 `Apps/Texter/CMakeLists.txt` builds it standalone as well. Its version comes
-from the first line of the changelog.
+from the first line of the changelog. On Linux, `make install` also places
+`Texter.desktop` in `share/applications` and the icon in the `hicolor` theme:
+UltraTexter is in the application menu, and under *Open with* for the text
+types it names.
 
 ## Layout
 

@@ -247,6 +247,11 @@ plugin — the plugin links against core — so the seam is how the Filer's
 thumbnails and the media viewer reach these readers, and it degrades to
 STL-only when the plugin is not built.
 
+The seam writes too: `ConvertModelFile(source, target, error)` saves a model as
+another format from file to file, so names, materials and hierarchy go across
+as far as the target holds them, and `WritableModelExtensions()` lists the
+types. `UltraCanvasFileLoader::ConvertFile` is built on it.
+
 ## Warnings
 
 Every fallback, approximation and dropped feature is reported through

@@ -1,14 +1,28 @@
 // core/UltraRTC/UltraRTCStub.cpp
 // UltraRTC - the UltraRtc_* API in a build without an engine (no OpenSSL):
 // every call answers Unsupported, so callers can offer the feature or not.
+// Version: 0.3.0 - UltraRtc_SetPreferredDevices, UltraRtc_GetPreferredDevices: the choice kept, nothing opened
+// Version: 0.2.0 - UltraRtc_SetVideoConfig
 // Version: 0.1.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraRTC/UltraRTCCore.h"
 #include "UltraRTCVersion.h"
 
+#include <mutex>
+
 namespace {
+// The chosen devices: kept, so an application reads back what it set.
+struct PreferredDevices {
+    std::mutex mutex;
+    UltraRtcDevices devices;
+};
+PreferredDevices& Preferred() {
+    static PreferredDevices* preferred = new PreferredDevices();
+    return *preferred;
+}
+
 UltraRtcResult NoEngine() {
     return UltraRtcResult::Error(UltraRtcResultCode::Unsupported,
                                  "This build has no WebRTC engine (UltraRTC was built without OpenSSL)");
@@ -58,6 +72,14 @@ UltraRtcResult UltraRtc_SendAudioFrame(UltraRtcHandle, const UltraRtcAudioFrame&
 UltraRtcResult UltraRtc_SetAudioFrameCallback(UltraRtcHandle, UltraRtcAudioFrameCallback) { return NoEngine(); }
 UltraRtcResult UltraRtc_SetTrackEnabled(UltraRtcHandle, bool) { return NoEngine(); }
 bool UltraRtc_IsTrackOpen(UltraRtcHandle) { return false; }
+void UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices) {
+    std::lock_guard<std::mutex> lock(Preferred().mutex);
+    Preferred().devices = devices;
+}
+UltraRtcDevices UltraRtc_GetPreferredDevices() {
+    std::lock_guard<std::mutex> lock(Preferred().mutex);
+    return Preferred().devices;
+}
 UltraRtcResult UltraRtc_StartMicrophone(UltraRtcHandle, const std::string&) { return NoEngine(); }
 UltraRtcResult UltraRtc_StopMicrophone(UltraRtcHandle) { return NoEngine(); }
 UltraRtcResult UltraRtc_StartPlayback(UltraRtcHandle, const std::string&) { return NoEngine(); }
@@ -70,6 +92,7 @@ UltraRtcResult UltraRtc_AddVideoTrack(UltraRtcHandle, const std::string&, UltraR
 }
 UltraRtcResult UltraRtc_SendVideoFrame(UltraRtcHandle, const UltraRtcVideoFrame&) { return NoEngine(); }
 UltraRtcResult UltraRtc_SetVideoFrameCallback(UltraRtcHandle, UltraRtcVideoFrameCallback) { return NoEngine(); }
+UltraRtcResult UltraRtc_SetVideoConfig(UltraRtcHandle, const UltraRtcVideoConfig&) { return NoEngine(); }
 UltraRtcResult UltraRtc_RequestKeyFrame(UltraRtcHandle) { return NoEngine(); }
 UltraRtcResult UltraRtc_StartCamera(UltraRtcHandle, const std::string&, UltraRtcVideoFrameCallback) { return NoEngine(); }
 UltraRtcResult UltraRtc_StopCamera(UltraRtcHandle) { return NoEngine(); }

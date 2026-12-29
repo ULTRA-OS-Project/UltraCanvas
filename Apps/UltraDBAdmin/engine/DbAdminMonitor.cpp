@@ -1,7 +1,10 @@
 // Apps/UltraDBAdmin/engine/DbAdminMonitor.cpp
+// Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminMonitor.h"
+
+#include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
 #include <cmath>
@@ -9,13 +12,17 @@
 #include <cstdlib>
 
 namespace UltraDBAdmin {
+
+using UltraCanvas::Tr;
+
 namespace {
 
 enum class Kind { Gauge, Rate, HitRatio };
 
+// A chart's title comes from ChartTitle, when the chart is made: the table is
+// built before the person's language is loaded.
 struct Spec {
     const char* key;
-    const char* title;
     const char* unit;
     Kind kind;
     const char* source;        // UltraDb_ServerStatus's name
@@ -25,16 +32,30 @@ struct Spec {
 
 // The charts, in the order the tab shows them.
 const Spec kSpecs[] = {
-    { "sessions", "Sessions", "", Kind::Gauge, "connections", nullptr, 1.0 },
-    { "active", "Running now", "", Kind::Gauge, "active", nullptr, 1.0 },
-    { "queries", "Statements", "/s", Kind::Rate, "queries", nullptr, 1.0 },
-    { "transactions", "Transactions", "/s", Kind::Rate, "transactions", nullptr, 1.0 },
-    { "rows_read", "Rows read", "/s", Kind::Rate, "rows_read", nullptr, 1.0 },
-    { "rows_written", "Rows written", "/s", Kind::Rate, "rows_written", nullptr, 1.0 },
-    { "cache_hits", "Cache hits", "%", Kind::HitRatio, "cache_reads", "disk_reads", 1.0 },
-    { "received", "Received", "KB/s", Kind::Rate, "bytes_received", nullptr, 1.0 / 1024.0 },
-    { "sent", "Sent", "KB/s", Kind::Rate, "bytes_sent", nullptr, 1.0 / 1024.0 },
+    { "sessions", "", Kind::Gauge, "connections", nullptr, 1.0 },
+    { "active", "", Kind::Gauge, "active", nullptr, 1.0 },
+    { "queries", "/s", Kind::Rate, "queries", nullptr, 1.0 },
+    { "transactions", "/s", Kind::Rate, "transactions", nullptr, 1.0 },
+    { "rows_read", "/s", Kind::Rate, "rows_read", nullptr, 1.0 },
+    { "rows_written", "/s", Kind::Rate, "rows_written", nullptr, 1.0 },
+    { "cache_hits", "%", Kind::HitRatio, "cache_reads", "disk_reads", 1.0 },
+    { "received", "KB/s", Kind::Rate, "bytes_received", nullptr, 1.0 / 1024.0 },
+    { "sent", "KB/s", Kind::Rate, "bytes_sent", nullptr, 1.0 / 1024.0 },
 };
+
+// The title the tab shows over a chart, in the person's language.
+std::string ChartTitle(const std::string& key) {
+    if (key == "sessions") return Tr("Sessions");
+    if (key == "active") return Tr("Running now");
+    if (key == "queries") return Tr("Statements");
+    if (key == "transactions") return Tr("Transactions");
+    if (key == "rows_read") return Tr("Rows read");
+    if (key == "rows_written") return Tr("Rows written");
+    if (key == "cache_hits") return Tr("Cache hits");
+    if (key == "received") return Tr("Received");
+    if (key == "sent") return Tr("Sent");
+    return key;
+}
 
 const Spec* SpecOf(const std::string& key) {
     for (const Spec& spec : kSpecs)
@@ -71,7 +92,7 @@ void ServerMonitor::Add(double seconds, const UltraDbResultSet& status, std::tim
             int64_t unused = 0;
             if (!Get(now, spec.source, unused)) continue;
             if (spec.kind == Kind::HitRatio && !Get(now, spec.second, unused)) continue;
-            charts_.push_back(MonitorChart{ spec.key, spec.title, spec.unit, {} });
+            charts_.push_back(MonitorChart{ spec.key, ChartTitle(spec.key), spec.unit, {} });
         }
     }
     const double elapsed = seconds - lastSeconds_;

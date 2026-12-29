@@ -61,7 +61,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetChannelColor` | `void SetChannelColor(HistogramChannel channel, const Color& color)` | The channels' colours; alpha 0 = the defaults (red, green, blue, grey). |
 | `SetFillOpacity` | `void SetFillOpacity(float opacity)` | How opaque a channel's fill is, 0..1 (its outline is solid). |
 | `SetAxisTitles` | `void SetAxisTitles(const std::string& levelTitle, const std::string& countTitle)` |  |
-| `ShownChannels` | `std::vector<HistogramChannel> ShownChannels() const` | The channels the current display draws, back to front (in Combined, those the legend has not switched off). |
+| `SetCompact` | `void SetCompact(bool compact)` | The plot alone, for a place too small for a chart's furniture - a tool panel beside the picture: no axes, tick labels, titles or legend, the channels edge to edge. The hover read-out stays. |
+| `SetClipEndPeaks` | `void SetClipEndPeaks(bool clip)` | The count axis ends at the tallest level between the two ends, and the pile-ups on the four levels at each end (0 to 3, 252 to 255) - clipped shadows and highlights, a white page - are cut off at its top instead of flattening everything between them to a line along the bottom. Off by default: the axis then holds every … |
+| `ShownChannels` | `std::vector<HistogramChannel> ShownChannels() const` | The channels the current display draws, back to front (in Combined and All, those the legend has not switched off). |
 
 ## Queries
 
@@ -71,6 +73,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetDisplay` | `HistogramDisplay GetDisplay() const` |  |
 | `GetScale` | `HistogramScale GetScale() const` |  |
 | `GetChannelColor` | `Color GetChannelColor(HistogramChannel channel) const` |  |
+| `IsCompact` | `bool IsCompact() const` |  |
+| `GetClipEndPeaks` | `bool GetClipEndPeaks() const` |  |
 | `GetHoveredLevel` | `int GetHoveredLevel() const` | The level under the pointer, -1 when none. |
 
 ## Other methods
@@ -97,6 +101,7 @@ What the histogram shows.
 | `Green` |  |
 | `Blue` |  |
 | `Luminosity` | the brightness of each pixel (Rec. 601 luma) |
+| `All` | luminosity behind red, green and blue: every channel and the overall one at once |
 
 ### enum `HistogramScale`
 

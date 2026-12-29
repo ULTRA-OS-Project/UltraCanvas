@@ -63,7 +63,8 @@ std::string SqlLiteral(const UltraDbValue& value, SqlEngine engine);
 // A name as `engine` reads it: SQLite and PostgreSQL in double quotes, a
 // quote inside doubled - "order ""items""" - MySQL in backticks, a backtick
 // inside doubled (double quotes name something there only under
-// ANSI_QUOTES, and are a string otherwise).
+// ANSI_QUOTES, and are a string otherwise), SQL Server in brackets, a ]
+// inside doubled.
 std::string QuotedName(SqlEngine engine, const std::string& name);
 
 // Rows as text, the way the file formats write them: CSV (a header line,

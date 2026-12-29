@@ -120,8 +120,16 @@ private:
     void UpdateCounts();
     // The cards' width: as many columns of at least 280 px as the grid has
     // room for, sharing its width; again when the window or the page changes it.
-    float CardWidth() const;
+    float GridRoom() const;   // a guess at the grid's width for cards, before the layout
+    static float CardWidthFor(float room);
     void LayoutCards();
+    bool FitCards(float width);
+    // A preview strip drawn so its letters match text at `size`: the factor,
+    // and the strip's whole width at it.
+    float PreviewScale(const FontFamilyEntry& family, float size) const;
+    float PreviewWidth(const FontFamilyEntry& family, float size) const;     // every card this wide; false when they already are
+    // What a sample shows: the user's text, or the name (cards, by the setting).
+    std::string SampleTextFor(const std::string& id, const FontFamilyEntry& family) const;
     void UpdateSampleText();        // the sample labels in place, as the user types
     void UpdateCardState(const std::string& id);
     void Select(const std::string& id);
@@ -143,6 +151,7 @@ private:
     void Install(const std::string& id);
     void Remove(const std::string& id);
     void ShowLicence(const std::string& id);
+    void ShowInfo(const std::string& id);     // the info button: source, files
     // Installed (on the system or by FontFinder) or tried here: the engine draws it.
     bool CanDraw(const FontFamilyEntry& family) const {
         return drawable_.count(family.id) != 0 || installed_.OnSystem(family);
@@ -168,6 +177,7 @@ private:
 
     InstallState installed_;
     std::set<std::string> drawable_;           // families this program can draw (installed or tried)
+    std::set<std::string> blank_;              // fonts whose preview has no ink: nothing to see
     std::set<std::string> trying_;             // downloading to try
     std::map<std::string, std::string> busy_;  // installing / removing: id -> what the card says
     std::set<std::string> previewAsked_;
@@ -185,6 +195,7 @@ private:
         UltraCanvas::UltraCanvasCard* card = nullptr;
         UltraCanvas::UltraCanvasContainer* sample = nullptr;
         UltraCanvas::UltraCanvasButton* action = nullptr;
+        UltraCanvas::UltraCanvasUIElement* badge = nullptr;   // Installed, beside the button
     };
     std::map<std::string, CardParts> cards_;
     std::vector<UltraCanvas::UltraCanvasLabel*> sampleLabels_;   // in the cards and the page
@@ -202,6 +213,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> script_;
     std::vector<std::string> scriptIds_;       // the dropdown's rows: "" then the subsets
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> sort_;
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> cardText_;
     std::shared_ptr<UltraCanvas::UltraCanvasSwitch> variable_;
     std::shared_ptr<UltraCanvas::UltraCanvasSwitch> hideInstalled_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> notice_;

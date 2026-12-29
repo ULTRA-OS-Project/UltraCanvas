@@ -1,11 +1,60 @@
 # cmake/UltraCanvasRust.cmake
-# Rust crates in the build through Corrosion: the toolchain pick on Windows
-# and Corrosion itself, fetched once. Used by the Vectorizer plugin (VTracer)
+# Rust crates in the build through Corrosion: the toolchain pick on Windows,
+# the target on macOS and Corrosion itself, fetched once. Used by the Vectorizer plugin (VTracer)
 # and the Matrix provider's Olm shim (vodozemac).
-# Version: 0.1.0
-# Last Modified: 2026-10-21
+# Version: 0.2.0
+# Last Modified: 2026-12-12
 # Author: UltraCanvas Framework
 include_guard(GLOBAL)
+
+# macOS: the crates are built for the architecture the rest of the build is.
+#
+# Corrosion builds for rustc's own host unless it is told a target, and on
+# macOS it is told none: an x86_64 build on Apple silicon (CI's Intel row;
+# CMAKE_OSX_ARCHITECTURES=x86_64 or CMAKE_APPLE_SILICON_PROCESSOR=x86_64 on a
+# developer's machine) got arm64 crates, which the linker then refuses in an
+# x86_64 program. When the build is for one architecture and that is not
+# rustc's, Rust_CARGO_TARGET names it - `rustup target add <triple>` installs
+# what cargo needs for it. A universal build, an explicit Rust_CARGO_TARGET
+# and a build for rustc's own architecture are left as they are.
+function(_ultracanvas_rust_macos_target)
+    if(NOT CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR DEFINED Rust_CARGO_TARGET)
+        return()
+    endif()
+    set(_uc_rust_arch "${CMAKE_SYSTEM_PROCESSOR}")
+    if(CMAKE_OSX_ARCHITECTURES)
+        list(LENGTH CMAKE_OSX_ARCHITECTURES _uc_rust_archs)
+        if(NOT _uc_rust_archs EQUAL 1)
+            return()
+        endif()
+        list(GET CMAKE_OSX_ARCHITECTURES 0 _uc_rust_arch)
+    endif()
+    if(_uc_rust_arch STREQUAL "x86_64")
+        set(_uc_rust_triple "x86_64-apple-darwin")
+    elseif(_uc_rust_arch MATCHES "^(arm64|aarch64)$")
+        set(_uc_rust_triple "aarch64-apple-darwin")
+    else()
+        return()
+    endif()
+    if(DEFINED Rust_COMPILER)
+        set(_uc_rustc "${Rust_COMPILER}")
+    else()
+        find_program(_UC_RUSTC_FOR_HOST rustc)
+        set(_uc_rustc "${_UC_RUSTC_FOR_HOST}")
+    endif()
+    if(NOT _uc_rustc)
+        return()
+    endif()
+    execute_process(COMMAND "${_uc_rustc}" --version --verbose
+                    OUTPUT_VARIABLE _uc_rustc_version ERROR_QUIET RESULT_VARIABLE _uc_rustc_result)
+    if(NOT _uc_rustc_result EQUAL 0 OR NOT _uc_rustc_version MATCHES "host: ([a-zA-Z0-9_-]+)")
+        return()
+    endif()
+    if(NOT CMAKE_MATCH_1 STREQUAL _uc_rust_triple)
+        set(Rust_CARGO_TARGET "${_uc_rust_triple}" CACHE STRING "Cargo target of the Rust crates")
+        message(STATUS "  Rust: building for ${_uc_rust_triple} (rustc's host is ${CMAKE_MATCH_1})")
+    endif()
+endfunction()
 
 # ultracanvas_find_rust_toolchain(<ok-var> <why-var>)
 #
@@ -27,6 +76,7 @@ include_guard(GLOBAL)
 function(ultracanvas_find_rust_toolchain ok_var why_var)
     set(${ok_var} TRUE PARENT_SCOPE)
     set(${why_var} "" PARENT_SCOPE)
+    _ultracanvas_rust_macos_target()
     if(NOT WIN32 OR DEFINED Rust_COMPILER)
         return()
     endif()

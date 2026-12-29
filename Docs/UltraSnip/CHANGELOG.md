@@ -1,3 +1,167 @@
+#### 2026-12-28 *0.1.23*
+- **Which screen? shows the screens as they are.** Each panel is the monitor on
+  its stand or the laptop, with what is on it inside, and its number and name
+  under it (*2 - DELL U2720Q*); the tooltip adds size and resolution. *All*
+  shows them where they stand beside each other.
+
+#### 2026-12-26 *0.1.22*
+- **The frame-rate text "{0} fps" is a shared text now.** The media viewer
+  shows the same text, so it moved to the standard catalogue with each
+  language's translation; nothing changes on screen.
+
+#### 2026-12-26 *0.1.21*
+- **A build with `ULTRACANVAS_USE_VIDEOFX=OFF` configures again.** UltraSnip
+  stopped the whole configure step with "UltraSnip needs the VideoFX target";
+  it is now skipped with a status line, as the other applications skip what
+  they cannot build. A default build (VideoFX on, with or without FFmpeg) is
+  unchanged.
+
+#### 2026-12-23 *0.1.20*
+- **Save as shows what the file will look like**: a part of the picture,
+  enlarged 1 to 5 times, and about how large the file will be, in the dialog's
+  *Settings*.
+
+#### 2026-12-16 *0.1.19*
+- **Print Screen always brings up the bar.** With *Full screen* as the shape
+  on the bar, the key skipped the bar and took the screen at once; with two
+  or more monitors that put the monitor chooser up over the dimmed screen,
+  where a drag takes an area - a selection with no UltraSnip window in
+  sight. The key now brings the bar up at the top centre of the screen the
+  mouse pointer is on whatever the shape: *Start* takes the whole screen
+  (asking which monitor where there are several), Enter takes all of it, a
+  drag takes an area, and the shape can be changed on the bar first.
+- **The bar stays above the dimmed screen.** Once the window system has
+  settled, the bar is raised above the dimmed screen once more and put back
+  at the top centre, in case the system placed the selection over it (it
+  can take the foreground late after a key that came through a hook).
+
+#### 2026-12-15 *0.1.18*
+- **An area stays on one monitor.** With several monitors, the rectangle
+  you drag stops at the edges of the monitor you began on, however far the
+  pointer goes on; it could run across onto the next screen. (The
+  framework's `UltraCanvasScreenAreaPicker`, framework changelog.)
+- **The size label stays in sight at a monitor's bottom.** Near the bottom
+  of the monitor it moves over the rectangle, and just inside the
+  rectangle's foot when the rectangle is the monitor's full height. It went
+  by the whole desktop's height, so on a monitor shorter than the one beside
+  it the label was below the monitor's edge.
+- **The hint under the bar, the glass on your monitor.** With several
+  monitors the line "Drag an area · Enter · Esc" lay across the gap between
+  two screens; it is now under the bar, on the bar's screen. The
+  magnification glass sat in a corner of the whole desktop - on another
+  screen, or off every screen; it is now in a corner of the screen the
+  pointer is on.
+- **Settings say when Print Screen is not UltraSnip's.** Where another
+  program already holds the key - on many Linux desktops the window
+  manager's or the desktop's own screenshot shortcut - UltraSnip could not
+  take it and said so only in its log. *Settings > Behaviour > After a snip*
+  now says so in red under the box, with what to do, and *Try again* takes
+  the key once it is free. The text in all 30 other languages UltraSnip
+  ships (machine drafts).
+- **Settings: no text cut off.** A checkbox or choice longer than the page
+  is wide - "Starts a snip while UltraSnip runs, instead of the system's
+  screenshot tool", and more of them in a translation - goes on to a second
+  line instead of being cut off. A page taller than the window - in German
+  *File type* and *After a snip* - scrolls; their notes were cut off at the
+  foot.
+
+#### 2026-12-14 *0.1.17*
+- **Full screen with more than one monitor asks which.** With two or more
+  monitors connected, *Full screen* (the shape on the bar, the Print Screen
+  key with that shape, `UltraSnip --screen`) no longer takes all of them at
+  once: the screen freezes, dimmed, and a small window over it shows a panel
+  for each monitor - its own part of the screen on it, its number under it
+  (1, 2, 3 ...; on Windows the numbers its display settings show) - and
+  *All*. Click one, or press its number; A or Enter takes all of them,
+  Escape cancels, and a drag on the dimmed screen takes an area instead. A
+  video works the same way. With one monitor, and on a Mac (which takes the
+  display the pointer is on), the whole screen is taken at once as before.
+- **Each monitor's number on the monitor too.** While the panels are up,
+  the dimmed screen shows each monitor's number large in its middle, so
+  panel 2 is plainly the screen marked 2 (the framework's
+  `UltraCanvasScreenAreaPicker::SetScreenMarks`).
+- **The choice of monitor in every language.** Its texts have machine
+  drafts in the 29 other languages UltraSnip ships.
+
+#### 2026-12-13 *0.1.16*
+- **A magnification glass while you choose an area.** A small square in a
+  corner of the dimmed screen shows the pixels around the pointer four
+  times enlarged, with a crosshair on the pointer's own pixel, as UltraPaint
+  does for its rectangle selection - so the corners of a snip can be put on
+  a pixel. The rectangle you drag is drawn in it too, and the glass moves
+  to another corner when the pointer comes near.
+- **Settings > Display > Mouse pointer magnification glass.** Whether the
+  glass shows, how much it enlarges - 2x, 3x, 4x, 5x or 6x - and how large
+  it is. The settings window is wider for the page's name.
+- **The glass lies in the very corner.** With the bar open it sat about
+  100 pixels down from the top of the screen. It is now beside the bar, in
+  the corner itself, and goes below the bar only where the bar reaches that
+  far (a narrow screen, a large display scale); it follows when the bar is
+  moved. On Linux the hint line under the bar follows a moved bar too - a
+  move was not told to the bar there (the framework's `onWindowMove`, now
+  told on X11 as well).
+- **The glass's settings page in every language.** Its texts were in
+  English and German only; the other 29 languages have machine drafts, as
+  the rest of their catalogues. Greek and Danish write pixels the way their
+  catalogues do everywhere else.
+- **Print Screen showed the selection behind the window in use.** With
+  UltraSnip resident on the desktop, the key dimmed the screen around the
+  window you were working in: that window stayed bright, a drag began only
+  outside it, and Escape did nothing - it went to that window, which still
+  had the keyboard. The system does not hand the foreground to a program
+  whose key came through a hook, and put the selection under the window in
+  use. The selection is now kept above every window, and Escape and Enter
+  are held for it while it is open, so it answers wherever the keyboard was
+  (the framework's `UltraCanvasScreenAreaPicker`; the same holds for a snip
+  from the desktop's button and Super+Shift+S).
+- **Print Screen brings up the bar.** The key opened the selection with its
+  hint and nothing else; it now gives what starting UltraSnip gives: the bar
+  at the top centre of the screen over the dimmed screen. Drag at once with
+  the shape last chosen, or choose another shape, a video or a delay first.
+  A delay chosen on the bar passes before the screen is frozen; with *Full
+  screen* as the shape the whole screen is taken at once, as before.
+- **Escape puts everything back.** A selection the key opened and Escape (or
+  a right click) cancelled leaves UltraSnip's window as it was: hidden again
+  where it was hidden, a snip that was on show on show again, the bar's line
+  of news saying what it said. A cancelled selection used to leave "Drag an
+  area on the screen now" on the bar.
+- **The selection's hint is under the bar, not behind it.** "Drag an area ·
+  Enter: the whole screen · Esc: cancel" was placed for a bar without a
+  title bar and lay behind the bar the system frames. It is placed below
+  where the bar's content really ends.
+- **On a Mac the bar is over the dimmed screen, at the top centre.** The
+  bar was behind the selection, which lies above the menu bar and the Dock
+  there, and it opened where the system put a new window rather than at the
+  top centre: macOS listed no screens to the desktop module, and the bar was
+  then not placed at all. It is put one level above the selection while the
+  screen is dimmed and placed in points, as is the hint under it. The
+  desktop module lists the Mac's displays and says where the pointer is
+  now, so the bar opens on the display the pointer is on, as on Windows and
+  X11.
+- **A Mac's second display can be snipped.** Only the main display - the
+  one with the menu bar - was ever captured, dimmed and chosen from. The
+  display the mouse pointer is on is taken now: move the pointer to the
+  display you want before you start (or before the delay runs out), and the
+  dimmed picture, the bar and the hint open there. *Full screen* takes that
+  display; a recording records the area on it, with its bar beside the
+  area. One display at a time, as with the system's own selection.
+- **The bar stays with the dimmed screen.** While the screen is dimmed the
+  bar opens on a screen the selection covers, also when the pointer has
+  moved to another display since.
+- **On a Retina Mac the recording bar is beside the area.** It was placed
+  from the capture's pixels where macOS places a window in points - at
+  twice the distance from the corner, usually off the area. It is placed in
+  points there now.
+- **The dimmed screen is no longer magnified at 125 %, 150 % or 200 %.**
+  With the display scaled (Windows' *Scale*, a HiDPI X11 desktop) the frozen
+  screen was shown that much too large and ran off the screen's right and
+  bottom edges, so what you dragged over was not what the snip held. It is
+  shown at its real size now, pixel for pixel.
+- **Recording on a Mac takes less of the processor.** Every frame of a
+  recording was a screenshot of the whole display, cut down to the area. A
+  recording now reads a stream of the area alone; its first frames, and all
+  of them where macOS refuses the stream, are taken as before.
+
 #### 2026-12-12 *0.1.15*
 - **A theme of its own: System, Light or Dark.** Settings > Display > Theme. System follows the desktop, Light and Dark hold for UltraSnip alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

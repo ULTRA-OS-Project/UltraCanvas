@@ -67,7 +67,10 @@ jobs:
       matrix:
         include:
           - { platform: macos-arm64, accel: metal,  runner: macos-15,        smoke: true }
-          - { platform: macos-x64,   accel: cpu,    runner: macos-15-intel,  smoke: true }
+          # The Intel build is made on Apple silicon too (CMAKE_OSX_ARCHITECTURES
+          # below) and its smoke test runs under Rosetta: GitHub's Intel macOS
+          # runners end in 2027, and Homebrew has no bottles for them any more.
+          - { platform: macos-x64,   accel: cpu,    runner: macos-15,        smoke: true }
           - { platform: win-arm64,   accel: cpu,    runner: windows-11-arm,  smoke: true }
           - { platform: win-arm64,   accel: vulkan, runner: windows-11-arm,  smoke: false }
           - { platform: win-x64,     accel: vulkan, runner: windows-2022,    smoke: false }
@@ -168,6 +171,16 @@ jobs:
                                 -DCMAKE_OSX_DEPLOYMENT_TARGET=$MACOS_MIN) ;;
             linux-arm64) args+=(-DGGML_CPU_ARM_ARCH=armv8-a) ;;
           esac
+          if [ "${{ matrix.platform }}" = "macos-x64" ] && [ "$(uname -m)" = arm64 ]; then
+            # An Intel build on Apple silicon: CMake is to see an Intel Mac
+            # throughout (CMAKE_SYSTEM_PROCESSOR, and so ggml's choice of
+            # instruction sets), not only to pass -arch x86_64.
+            export CMAKE_APPLE_SILICON_PROCESSOR=x86_64
+            echo "CMAKE_APPLE_SILICON_PROCESSOR=x86_64" >> "$GITHUB_ENV"
+            # Rosetta runs the smoke test; say so here if it is not there.
+            arch -x86_64 /usr/bin/true \
+              || { echo "::error::this runner cannot run x86_64 programs (no Rosetta)"; exit 1; }
+          fi
           case "${{ matrix.platform }}" in
             win-*)
               # The C runtime linked in, so no Visual C++ redistributable is
@@ -201,6 +214,10 @@ jobs:
           cp "$built" "stage/$NAME/$exe"
           cp whisper.cpp/LICENSE "stage/$NAME/LICENSE"
           if [ "${{ runner.os }}" = "macOS" ]; then
+            # The archive is named for an architecture: it must hold it.
+            want=arm64; [ "${{ matrix.platform }}" = "macos-x64" ] && want=x86_64
+            have=$(lipo -archs "stage/$NAME/$exe")
+            [ "$have" = "$want" ] || { echo "::error::$exe is built for $have, not $want"; exit 1; }
             codesign --force --sign - "stage/$NAME/$exe"     # ad hoc: what Apple silicon requires to run it
           fi
           {

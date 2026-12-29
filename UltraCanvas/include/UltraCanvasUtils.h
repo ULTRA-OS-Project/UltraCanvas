@@ -1,12 +1,17 @@
 // include/UltraCanvasUtils.h
 // Utils
+// Version: 1.7.0 - OpenAppSettings: this app's page in a phone's settings, where its permissions are
+// Version: 1.6.0 - RunsInMacAppSandbox (a Mac App Store program); OpenURLMacOS, OpenURL's half there
+// Version: 1.5.0 - OpenURL: never through a shell; OpenURLAndroid, its Android half
+// Version: 1.4.0 - ShellLaunchProcess (a program or shortcut as administrator, with extra
+//                  variables), CanLaunchElevated
 // Version: 1.3.1 - OpenURLiOS: OpenURL's iOS half
 // Version: 1.3.0 - UltraCanvas_LibraryVersion()
 // Version: 1.2.1 - GetWellKnownUserFolders: its paths are UTF-8 (comment)
 // Version: 1.2.0 - RunProcessCaptured takes an onOutput callback: the output as it comes
 // Version: 1.1.1 - NormalizePath: '\' is a separator only on Windows (comment)
 // Version: 1.1.0
-// Last Modified: 2026-10-21
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -97,11 +102,51 @@ namespace UltraCanvas {
     std::string WideToUtf8(const std::wstring& wide);
 #endif
 
+    // Opens an address (a web page, mailto:...) in the program the system
+    // has for it: the browser, the mail program. The address is that
+    // program's own argument, never part of a shell command, so it may come
+    // from anyone - a link in a message. One that starts with '-' or holds a
+    // control character is refused. Nothing says whether it opened: the
+    // opener runs on by itself. Which kinds of address to hand on (http and
+    // https alone, say) is the caller's choice.
     void OpenURL(const std::string& url);
 #if defined(ULTRACANVAS_IOS)
     // OpenURL's iOS half: UIApplication's openURL (OS/iOS). Not for callers.
     void OpenURLiOS(const std::string& url);
 #endif
+#if defined(__ANDROID__)
+    // OpenURL's Android half: an ACTION_VIEW intent, started by the activity
+    // (OS/Android). Not for callers.
+    void OpenURLAndroid(const std::string& url);
+#endif
+#if defined(__APPLE__) && !defined(ULTRACANVAS_IOS)
+    // OpenURL's half in the macOS App Sandbox: NSWorkspace's openURL
+    // (OS/MacOS/UltraCanvasMacOSOpenURL.mm). Not for callers.
+    void OpenURLMacOS(const std::string& url);
+#endif
+
+    // Opens this application's own page in a phone's settings, where its
+    // permissions are (the camera, the photos): what to offer once a
+    // permission was refused, as the system does not ask again. Android and
+    // iOS; false elsewhere, and where no page opened. There is no answer to
+    // wait for: the person comes back, and the permission says what they
+    // chose.
+    bool OpenAppSettings();
+#if defined(ULTRACANVAS_IOS)
+    bool OpenAppSettingsiOS();       // its iOS half (OS/iOS). Not for callers.
+#endif
+#if defined(__ANDROID__)
+    bool OpenAppSettingsAndroid();   // its Android half (OS/Android). Not for callers.
+#endif
+
+    // Whether this program runs in the macOS App Sandbox - every program
+    // from the Mac App Store does (package-macos.sh --mas-app). There it sees
+    // only its own container and what the person hands it: a file chosen in
+    // the system's open or save panel, a file dropped on it. It starts no
+    // program of its own outside its bundle, and its sign-in item is the
+    // system's (SMAppService). False on every other platform and for a Mac
+    // program from anywhere else.
+    bool RunsInMacAppSandbox();
 
     // Starts argv[0] with the given arguments, fully detached from the
     // calling process: closing this application never takes the launched one
@@ -123,6 +168,32 @@ namespace UltraCanvas {
                                const std::string& workingDirectory,
                                const std::vector<std::pair<std::string, std::string>>& extraEnvironment,
                                std::string& outError);
+
+    // Starts `file` - a program, or on Windows anything the shell opens (a
+    // .lnk shortcut too) - with `arguments`, detached, and with
+    // `extraEnvironment` set for it, as a launcher's "Run as administrator"
+    // and a compatibility mode need it:
+    //   - Windows: through the shell (ShellExecuteEx), with the "runas" verb
+    //     when `asAdministrator` - the user answers the UAC prompt, and
+    //     cancelling it is a failure ("cancelled"). The variables are put in
+    //     this process's environment for the moment of the call, which is how
+    //     the shell hands them on (__COMPAT_LAYER, a compatibility mode).
+    //   - Linux and the BSDs: `asAdministrator` runs it through pkexec, with
+    //     the display's variables passed on so a windowed program can open;
+    //     without it, LaunchDetachedProcess.
+    //   - elsewhere (macOS, Android, the web): `asAdministrator` fails with a
+    //     reason; without it, LaunchDetachedProcess.
+    // CanLaunchElevated says beforehand whether `asAdministrator` can work.
+    bool ShellLaunchProcess(const std::string& file,
+                            const std::vector<std::string>& arguments,
+                            const std::string& workingDirectory,
+                            const std::vector<std::pair<std::string, std::string>>& extraEnvironment,
+                            bool asAdministrator,
+                            std::string& outError);
+    // Whether ShellLaunchProcess can start a program as administrator here:
+    // always on Windows; where pkexec is installed on Linux and the BSDs;
+    // never elsewhere.
+    bool CanLaunchElevated();
 
     // What a captured child process produced.
     struct ProcessOutput {

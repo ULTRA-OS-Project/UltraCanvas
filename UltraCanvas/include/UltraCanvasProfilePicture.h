@@ -11,10 +11,12 @@
 //    is one), "Remove", and a line of hint under them.
 //  - UltraCanvasProfilePictureCropper: the area the picture is placed in - the
 //    whole picture under a round window, dragged to move it, the wheel (or
-//    SetZoom) to zoom; what lies outside the circle is dimmed.
+//    SetZoom) to zoom, TurnClockwise (or R) to turn it a quarter; what lies
+//    outside the circle is dimmed.
 //  - ShowProfilePictureCropDialog: that cropper in a dialog, with a zoom
-//    slider, the picture as it will look at two small sizes, Cancel and
-//    "Use this picture".
+//    slider, a button that turns the picture a quarter clockwise, the
+//    picture as it will look at two small sizes, Cancel and "Use this
+//    picture".
 //
 // Choosing goes: the file dialog (UltraCanvasFileLoader's picture types),
 // then the crop dialog, then CropProfilePicture writes the square that was
@@ -33,10 +35,12 @@
 // ultracanvas-widget-profile-picture runtime module when ULTRACANVAS_WIDGETS
 // leaves ProfilePicture out.
 //
+// Version: 1.2.0 - the picture turned a quarter clockwise in the crop dialog: ProfilePictureFrame::quarterTurns
+//                  (TurnedSize, SourceSquareIn, TurnedClockwise), the cropper's TurnClockwise
 // Version: 1.1.0 - CropProfilePictureWithin, SetMaxOutputBytes: a picture kept under a size in bytes;
 //                  the editor row's GetChooseButton / GetRemoveButton
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -57,21 +61,35 @@ class UltraCanvasWindowBase;
 struct UltraCanvasTheme;
 
 // ===== THE FRAME =====
-// Which square of a picture is shown: its centre as a fraction of the
+// Which square of a picture is shown: the picture turned by quarterTurns
+// (clockwise, 0 to 3), then the square's centre as a fraction of the turned
 // picture's width and height (0.5, 0.5 is the middle), and the zoom - 1 is
 // the largest square that fits the picture (its shorter side), 2 a square
 // half as wide. Clamped so the square never leaves the picture.
+//
+// `width` x `height` below is always the picture's own size, as UCImage
+// reports it; the frame turns it.
 struct ProfilePictureFrame {
     double centerX = 0.5;
     double centerY = 0.5;
     double zoom = 1.0;
+    int quarterTurns = 0;   // 1: a quarter turn clockwise, 2: upside down, 3: a quarter anticlockwise
 
-    // The square in pixels of a `width` x `height` picture, as x, y, side.
+    // The picture's size once turned: its sides swapped by an odd number of turns.
+    Size2Di TurnedSize(int width, int height) const;
+    // The square of a `width` x `height` picture, as x, y, side in the
+    // turned picture's pixels.
     Rect2Dd SquareIn(int width, int height) const;
+    // That square in the picture's own pixels, unturned: what to read of it.
+    Rect2Dd SourceSquareIn(int width, int height) const;
     // This frame moved and zoomed back inside a `width` x `height` picture.
     ProfilePictureFrame Clamped(int width, int height) const;
+    // This frame a further quarter turn clockwise, its centre still on the
+    // same part of the picture.
+    ProfilePictureFrame TurnedClockwise() const;
     bool operator==(const ProfilePictureFrame& o) const {
-        return centerX == o.centerX && centerY == o.centerY && zoom == o.zoom;
+        return centerX == o.centerX && centerY == o.centerY && zoom == o.zoom &&
+               (((quarterTurns % 4) + 4) % 4) == (((o.quarterTurns % 4) + 4) % 4);
     }
 };
 
@@ -260,11 +278,15 @@ public:
     double GetZoom() const { return frame_.zoom; }
     void SetMaxZoom(double zoom) { maxZoom_ = zoom < 1.0 ? 1.0 : zoom; }
     double GetMaxZoom() const { return maxZoom_; }
+    // The picture a quarter turn clockwise (the R key with the focus), the
+    // same part of it still in the circle; four turns are where it started.
+    void TurnClockwise(bool notify = false);
+    int GetQuarterTurns() const { return frame_.quarterTurns; }
 
     // The circle, in the element's own coordinates.
     Rect2Df CircleRect() const;
 
-    // The frame moved or zoomed by the user (or by a notifying SetFrame / SetZoom).
+    // The frame moved, zoomed or turned by the user (or by a notifying SetFrame / SetZoom / TurnClockwise).
     std::function<void(const ProfilePictureFrame&)> onFrameChanged;
 
     void SetStyle(const ProfilePictureStyle& style) { style_ = style; RequestRedraw(); }
@@ -292,8 +314,9 @@ private:
 };
 
 // ===== THE CROP DIALOG =====
-// The cropper (300 x 300) with a zoom slider and the picture at the sizes a
-// list and a message show it, over Cancel and "Use this picture". `done`
+// The cropper (300 x 300) with a zoom slider, "Rotate 90° Clockwise" and the
+// picture at the sizes a list and a message show it, over Cancel and "Use
+// this picture". `done`
 // gets true and the frame chosen, or false when it was cancelled (or the
 // picture could not be read: `done` is then called at once).
 void ShowProfilePictureCropDialog(UltraCanvasWindowBase* parent, const std::string& sourcePath,

@@ -49,6 +49,9 @@ enum FrameId : uint16_t {
     kBroadcastNextNetworkKey = 0x0073,
     kBroadcastNetworkKeySwitch = 0x0074,
     kSetRadioChannel    = 0x009A,
+    kGetNeighbor        = 0x0079,
+    kNeighborCount      = 0x007A,
+    kGetRouteTableEntry = 0x007B,
 };
 
 // EmberStatus values this backend acts on.
@@ -308,6 +311,8 @@ enum Cluster : uint16_t {
     kDeviceAnnce    = 0x0013,
     kBindReq        = 0x0021, kBindRsp        = 0x8021,
     kUnbindReq      = 0x0022, kUnbindRsp      = 0x8022,
+    kMgmtLqiReq     = 0x0031, kMgmtLqiRsp     = 0x8031,
+    kMgmtRtgReq     = 0x0032, kMgmtRtgRsp     = 0x8032,
     kMgmtLeaveReq   = 0x0034, kMgmtLeaveRsp   = 0x8034,
     kMgmtPermitJoiningReq = 0x0036, kMgmtPermitJoiningRsp = 0x8036,
     kMgmtNwkUpdateReq = 0x0038, kMgmtNwkUpdateNotify = 0x8038,
@@ -332,6 +337,10 @@ std::vector<uint8_t> EncodeMgmtPermitJoiningReq(uint8_t tsn, uint8_t duration);
 // stamped with a new network update id so late-comers can tell old from new.
 std::vector<uint8_t> EncodeMgmtNwkUpdateChannelChange(uint8_t tsn, uint32_t channelMask,
                                                       uint8_t nwkUpdateId);
+// Mgmt_Lqi_req and Mgmt_Rtg_req: a router's neighbour and routing tables, a
+// few entries at a time from `startIndex`.
+std::vector<uint8_t> EncodeMgmtLqiReq(uint8_t tsn, uint8_t startIndex);
+std::vector<uint8_t> EncodeMgmtRtgReq(uint8_t tsn, uint8_t startIndex);
 
 // Responses. The status byte follows the TSN in every one; the decoders return
 // nothing when the frame is too short to hold what its cluster promises.
@@ -357,7 +366,51 @@ std::optional<IeeeAddrRsp> DecodeIeeeAddrRsp(const std::vector<uint8_t>& f);
 std::optional<StatusRsp> DecodeStatusRsp(const std::vector<uint8_t>& f);
 std::optional<DeviceAnnce> DecodeDeviceAnnce(const std::vector<uint8_t>& f);
 
+// One neighbour as Mgmt_Lqi_rsp lists it (22 bytes).
+struct NeighborEntry {
+    uint64_t ExtendedPanId = 0;
+    uint64_t Ieee = 0;
+    uint16_t Nwk = 0;
+    uint8_t DeviceType = 3;     // 0 coordinator, 1 router, 2 end device, 3 unknown
+    uint8_t RxOnWhenIdle = 2;   // 0 no, 1 yes, 2 unknown
+    uint8_t Relationship = 3;   // 0 its parent, 1 its child, 2 sibling, 3 none, 4 previous child
+    uint8_t PermitJoining = 2;  // 0 no, 1 yes, 2 unknown
+    uint8_t Depth = 0;
+    uint8_t Lqi = 0;
+};
+// One route as Mgmt_Rtg_rsp lists it (5 bytes).
+struct RouteEntry {
+    uint16_t Destination = 0;
+    uint8_t RouteStatus = 0;    // 0 active, 1 discovery underway, 2 discovery failed, 3 inactive, 4 validation
+    uint16_t NextHop = 0;
+};
+struct MgmtLqiRsp { uint8_t Tsn; uint8_t StatusCode; uint8_t Total; uint8_t Start; std::vector<NeighborEntry> Entries; };
+struct MgmtRtgRsp { uint8_t Tsn; uint8_t StatusCode; uint8_t Total; uint8_t Start; std::vector<RouteEntry> Entries; };
+std::optional<MgmtLqiRsp> DecodeMgmtLqiRsp(const std::vector<uint8_t>& f);
+std::optional<MgmtRtgRsp> DecodeMgmtRtgRsp(const std::vector<uint8_t>& f);
+
 }  // namespace Zdo
+
+// ===== THE NCP'S OWN TABLES =====
+//
+// The coordinator is the NCP itself: its neighbours and routes are read with
+// getNeighbor / getRouteTableEntry rather than with a ZDO request to itself.
+// Both answers are a status byte and then the entry.
+
+struct NcpNeighbor {
+    uint16_t Nwk = 0;
+    uint8_t AverageLqi = 0;
+    uint8_t InCost = 0, OutCost = 0, Age = 0;
+    uint64_t Ieee = 0;
+};
+struct NcpRoute {
+    uint16_t Destination = 0;
+    uint16_t NextHop = 0;
+    uint8_t RouteStatus = 0;     // 0 active, 1 being discovered, 3 unused
+    uint8_t Age = 0;
+};
+std::optional<NcpNeighbor> DecodeGetNeighborResponse(const std::vector<uint8_t>& params);
+std::optional<NcpRoute> DecodeGetRouteTableEntryResponse(const std::vector<uint8_t>& params);
 
 // ===== ZCL =====
 //

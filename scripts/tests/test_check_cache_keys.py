@@ -2,8 +2,9 @@
 """What scripts/check_cache_keys.py reports: a cache key ending in a commit
 hash or carrying github.run_number (the prune never deletes those), the
 combined actions/cache with a run-numbered key (saves on every run of every
-branch), a run-numbered restore without restore-keys (never hits), and a
-workflow that saves run-numbered caches without being on cache-prune.yml's
+branch), a run-numbered restore without restore-keys (never hits), a restore
+prefix that stops at the runner's name (the start of another runner's), and
+a workflow that saves run-numbered caches without being on cache-prune.yml's
 list - and nothing for the shapes build.yml uses. Run with
 
     python3 -m unittest discover -s scripts/tests -v
@@ -148,6 +149,30 @@ class Findings(unittest.TestCase):
         # A restore-only workflow saves nothing and need not be listed.
         restore_only = steps.split("      - name: Save ccache")[0]
         self.assertEqual(messages("Not pruned", restore_only), [])
+
+    def restoring(self, prefix):
+        return messages("Build", f"""
+      - name: Restore the apt package cache
+        uses: actions/cache/restore@v5
+        with:
+          path: apt-debs
+          key: {prefix}
+          restore-keys: |
+            {prefix}
+""")
+
+    def test_restore_prefix_that_ends_at_the_runner_is_reported(self):
+        # ubuntu-22.04- is the start of ubuntu-22.04-arm-...
+        for prefix in ("apt-debs-${{ matrix.os }}-", "apt-debs-${{matrix.os}}"):
+            found = self.restoring(prefix)
+            self.assertEqual(len(found), 1, prefix)
+            self.assertIn("ends at the runner's name", found[0])
+
+    def test_restore_prefix_with_more_after_the_runner_is_clean(self):
+        for prefix in ("apt-debs-${{ matrix.os }}-${{ matrix.arch_label }}-",
+                       "ccache-${{ matrix.os }}-Release-",
+                       "msys2-pkgs-${{ matrix.msystem }}-"):
+            self.assertEqual(self.restoring(prefix), [], prefix)
 
     def test_prune_list_is_read_from_the_real_file(self):
         names = check.pruned_workflow_names()

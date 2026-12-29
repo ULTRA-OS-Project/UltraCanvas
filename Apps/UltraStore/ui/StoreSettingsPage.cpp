@@ -2,6 +2,10 @@
 // The Settings page: the channel, the texts' language, the servers, the keys
 // the user trusts beside the compiled-in ones, and what the store knows
 // about this machine, its folder and the catalog it has.
+// Version: 0.4.4 - no account service to name: Sign in is the UltraAccount's
+// Version: 0.4.3 - the account section says that Sign in is the UltraAccount's unless a service is named
+// Version: 0.4.2 - the fields' sizes in the design's unit (StoreTheme.h 0.5.0, Px)
+// Version: 0.4.1 - a dark look: the list fields (servers, keys) take the look in force and follow a change
 // Version: 0.4.0 - Display > Theme: System, Light or Dark for UltraStore alone
 // Version: 0.3.1 - the last labels through Tr: the title, Catalog, Channel, Stable,
 //                  Servers, Save, Revert, Proxy settings
@@ -44,26 +48,29 @@ std::shared_ptr<UltraCanvasContainer> FieldRow(const std::string& id, const std:
                                                const std::shared_ptr<UltraCanvasUIElement>& control) {
     auto row = Theme::Row(id, Theme::kGap);
     auto text = Theme::Text(id + ".label", label, 12.0f);
-    text->SetElementSize(CSSLayout::Dimension::Px(180), CSSLayout::Dimension::Auto());
+    text->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(180)), CSSLayout::Dimension::Auto());
     row->AddChild(text);
     row->AddChild(Theme::Pin(control));
     return row;
 }
 
 std::shared_ptr<UltraCanvasTextArea> ListArea(const std::string& id, float height) {
+    height = Theme::Px(height);   // the design's pixels
     auto area = Theme::Pin(std::make_shared<UltraCanvasTextArea>(id, 0.0f, height));
     area->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
     area->SetWordWrap(false);
     area->SetShowLineNumbers(false);
     area->SetHighlightSyntax(false);
-    area->SetFontSize(12.0f);
-    area->GetStyle().borderColor = Theme::kBorder;
-    area->GetStyle().backgroundColor = Theme::kPageBackground;
+    Theme::TypeSize(area);
     area->GetStyle().textPadding = 6.0f;
     // The frame is the element's own: the style's colours paint the text and
-    // its gutter, not the box.
-    area->SetBackgroundColor(Theme::kPageBackground);
-    area->SetBorders(1.0f, Theme::kBorder, 4.0f);
+    // its gutter, not the box. In the look in force, and again when it changes.
+    UltraCanvasThemeFollow::Style(area, "look", [](UltraCanvasTextArea& a, const UltraCanvasTheme&) {
+        a.GetStyle().borderColor = Theme::FieldBorder();
+        a.GetStyle().backgroundColor = Theme::Field();
+        a.SetBackgroundColor(Theme::Field());
+        a.SetBorders(1.0f, Theme::FieldBorder(), Theme::Px(4.0f));
+    });
     return area;
 }
 
@@ -71,7 +78,7 @@ std::shared_ptr<UltraCanvasTextArea> ListArea(const std::string& id, float heigh
 
 std::shared_ptr<UltraCanvasContainer> StoreWindow::BuildSettingsPage() {
     auto page = Theme::Column("settings", Theme::kGap);
-    page->SetPadding(Theme::kPagePadding);
+    page->SetPadding(Theme::Px(Theme::kPagePadding));
     page->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     auto header = Theme::Row("usS.header", Theme::kGap);
     header->layoutItem.SetFlexShrink(0);
@@ -85,7 +92,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::BuildSettingsPage() {
     scrollStyle.autoShowScrollbars = true;
     scrollStyle.autoShowHorizontalScrollbar = false;
     scroll->SetContainerStyle(scrollStyle);
-    scroll->layout.SetFlexColumn().SetFlexGap(Theme::kGap).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    scroll->layout.SetFlexColumn().SetFlexGap(Theme::Px(Theme::kGap)).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     scroll->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     scroll->SetPadding(2, 16, 2, 2);
 
@@ -93,24 +100,24 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::BuildSettingsPage() {
     auto catalog = Theme::Surface("usS.catalog", Theme::kGap);
     catalog->AddChild(Theme::Text("usS.catalog.title", Tr("Catalog"), 14.0f, FontWeight::Bold));
 
-    channelDropdown_ = Theme::Pin(CreateDropdown("usS.channel", 0, 0, 160, Theme::kControlHeight));
+    channelDropdown_ = Theme::Pin(CreateDropdown("usS.channel", 0, 0, Theme::Px(160), Theme::Px(Theme::kControlHeight)));
     channelDropdown_->AddItem(Tr("Stable"), "stable");
     channelDropdown_->AddItem(Tr("Beta (and stable)"), "beta");
     catalog->AddChild(FieldRow("usS.channelRow", Tr("Channel"), channelDropdown_));
     catalog->AddChild(Theme::Caption("usS.channelHint",
         Tr("Beta shows pre-releases beside the stable ones; an app installed from beta keeps following beta.")));
 
-    languageInput_ = Theme::Pin(CreateTextInput("usS.language", 0, 0, 80, Theme::kControlHeight));
+    languageInput_ = Theme::Pin(CreateTextInput("usS.language", 0, 0, Theme::Px(80), Theme::Px(Theme::kControlHeight)));
     languageInput_->SetPlaceholder(SystemLanguage());
     catalog->AddChild(FieldRow("usS.languageRow", Tr("Language of the texts"), languageInput_));
     catalog->AddChild(Theme::Caption("usS.languageHint",
         TrF("Two letters (de, fr, th); empty follows the system ({0}). English is the fallback for a text that has no translation.", SystemLanguage())));
 
-    countryInput_ = Theme::Pin(CreateTextInput("usS.country", 0, 0, 80, Theme::kControlHeight));
+    countryInput_ = Theme::Pin(CreateTextInput("usS.country", 0, 0, Theme::Px(80), Theme::Px(Theme::kControlHeight)));
     countryInput_->SetPlaceholder(BuyerCountryNow(""));   // what an empty field gives today
     catalog->AddChild(FieldRow("usS.countryRow", Tr("Country"), countryInput_));
     catalog->AddChild(Theme::Caption("usS.countryHint",
-        Tr("Two letters (DE, FR, AT); empty uses your account's country, else the system's. A price includes the VAT of this country, and the invoice names it.")));
+        Tr("Two letters (DE, FR, AT); empty uses the system's country. A price includes the VAT of this country, and the invoice names it.")));
 
     catalog->AddChild(Theme::Text("usS.serversLabel", Tr("Servers"), 12.0f));
     serversArea_ = ListArea("usS.servers", 72.0f);
@@ -126,7 +133,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::BuildSettingsPage() {
     builtinInfo_ = Theme::Caption("usS.builtin", "");
     catalog->AddChild(builtinInfo_);
 
-    refreshOnStartBox_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("usS.refreshOnStart", 0, 0, 300, Theme::kControlHeight,
+    refreshOnStartBox_ = Theme::Pin(UltraCanvasCheckbox::CreateCheckbox("usS.refreshOnStart", 0, 0, Theme::Px(300), Theme::Px(Theme::kControlHeight),
                                                                         Tr("Fetch the catalog when the store starts"), true));
     catalog->AddChild(refreshOnStartBox_);
 
@@ -147,21 +154,11 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::BuildSettingsPage() {
     catalog->AddChild(buttons);
     scroll->AddChild(catalog);
 
-    // ----- the account -----
-    auto account = Theme::Surface("usS.account", Theme::kGap);
-    account->AddChild(Theme::Text("usS.account.title", Tr("Account"), 14.0f, FontWeight::Bold));
-    accountUrlInput_ = Theme::Pin(CreateTextInput("usS.accountUrl", 0, 0, 360, Theme::kControlHeight));
-    accountUrlInput_->SetPlaceholder(Tr("the catalog's account service"));
-    account->AddChild(FieldRow("usS.accountUrlRow", Tr("Account service"), accountUrlInput_));
-    account->AddChild(Theme::Caption("usS.accountHint",
-        Tr("Empty uses the account service the catalog names (account_url). A service of your own is for a test store; the session kept in the store folder belongs to the service it came from.")));
-    scroll->AddChild(account);
-
     // ----- display: the store's own look, whatever the desktop shows -----
     auto display = Theme::Surface("usS.display", Theme::kGap);
     display->AddChild(Theme::Text("usS.display.title", Tr("Display"), 14.0f, FontWeight::Bold));
     display->AddChild(FieldRow("usS.themeRow", AppLookCaption(),
-                               Theme::Pin(CreateAppLookDropdown("usS.theme", 160, Theme::kControlHeight))));
+                               Theme::Pin(CreateAppLookDropdown("usS.theme", Theme::Px(160), Theme::Px(Theme::kControlHeight)))));
     display->AddChild(Theme::Caption("usS.themeHint", AppLookNote()));
     scroll->AddChild(display);
 
@@ -188,7 +185,7 @@ std::shared_ptr<UltraCanvasContainer> StoreWindow::BuildSettingsPage() {
     auto about = Theme::Surface("usS.about", Theme::kInnerGap);
     about->AddChild(Theme::Text("usS.about.title", TrF("UltraStore {0}", ULTRASTORE_VERSION), 14.0f, FontWeight::Bold));
     about->AddChild(Theme::Caption("usS.about.text",
-        Tr("The ULTRA OS app store: a signed catalog, per-user installs with the shared runtimes the apps need, updates and removal. The same program answers `ultrastore --help` on the command line. Design and decisions: Docs/UltraStore/README.md.")));
+        Tr("The ULTRA OS app store: a signed catalog, per-user installs with the shared runtimes the apps need, updates and removal. The same program answers `UltraStore --help` on the command line. Design and decisions: Docs/UltraStore/README.md.")));
     scroll->AddChild(about);
 
     page->AddChild(scroll);
@@ -200,7 +197,6 @@ void StoreWindow::LoadSettingsIntoPage() {
     channelDropdown_->SetSelectedIndex(settings_.channel == "beta" ? 1 : 0, false);
     languageInput_->SetText(settings_.language);
     if (countryInput_) countryInput_->SetText(settings_.country);
-    if (accountUrlInput_) accountUrlInput_->SetText(settings_.accountUrl);
     serversArea_->SetText(Joined(settings_.servers), false);
     keysArea_->SetText(Joined(settings_.extraKeys), false);
     refreshOnStartBox_->SetChecked(settings_.refreshOnStart);
@@ -230,11 +226,11 @@ void StoreWindow::SaveSettingsFromPage() {
     if (countryInput_) {
         std::string country = countryInput_->GetText();
         country.erase(std::remove_if(country.begin(), country.end(), [](unsigned char c) { return std::isspace(c); }), country.end());
-        if (!country.empty() && BuyerCountry(country, "", "").empty()) {
+        if (!country.empty() && BuyerCountry(country, "").empty()) {
             Alert(Tr("The country is two letters, such as DE or FR, or empty."));
             return;
         }
-        s.country = BuyerCountry(country, "", "");
+        s.country = BuyerCountry(country, "");
     }
     s.servers = Lines(serversArea_->GetText());
     for (const std::string& url : s.servers) {
@@ -246,17 +242,11 @@ void StoreWindow::SaveSettingsFromPage() {
     s.extraKeys = Lines(keysArea_->GetText());
     for (const std::string& key : s.extraKeys) {
         if (!IsPublicKeyHex(key)) {
-            Alert(TrF("A trusted key is 64 hex digits (`ultrastore pubkey <seed>` prints one), not \"{0}\".", key));
+            Alert(TrF("A trusted key is 64 hex digits (`UltraStore pubkey <seed>` prints one), not \"{0}\".", key));
             return;
         }
     }
     s.refreshOnStart = refreshOnStartBox_->IsChecked();
-    s.accountUrl = accountUrlInput_ ? accountUrlInput_->GetText() : s.accountUrl;
-    while (!s.accountUrl.empty() && s.accountUrl.back() == '/') s.accountUrl.pop_back();
-    if (!s.accountUrl.empty() && s.accountUrl.rfind("https://", 0) != 0 && s.accountUrl.rfind("http://", 0) != 0) {
-        Alert(TrF("The account service is a URL starting with https://, not \"{0}\".", s.accountUrl));
-        return;
-    }
     settings_ = s;
     if (!settings_.Save()) {
         Alert(TrF("The settings could not be written to {0}", UltraCanvasAppSettings("UltraStore").File()));

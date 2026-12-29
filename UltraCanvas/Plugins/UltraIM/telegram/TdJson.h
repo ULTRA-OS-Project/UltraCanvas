@@ -5,9 +5,10 @@
 // wherever a libtdjson is found. One thread receives for every client in the
 // process (td_receive serves them all) and hands each its answers and
 // updates.
+// Version: 0.1.2 - Load: the library ULTRAIM_TDJSON_PATH names is the only one tried
 // Version: 0.1.1 - SetLogFile (TDLib's own log); what is sent and received on the debug stream
 // Version: 0.1.0
-// Last Modified: 2026-10-25
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -34,8 +35,10 @@ public:
     static TdJsonLibrary& Instance();
 
     // Tries `candidates` in order (a full path, or a name the system's loader
-    // searches for), then ULTRAIM_TDJSON_PATH, then the platform's usual name
-    // (libtdjson.so / libtdjson.dylib / tdjson.dll). True once loaded.
+    // searches for), then the platform's usual name (libtdjson.so /
+    // libtdjson.dylib / tdjson.dll). With ULTRAIM_TDJSON_PATH set, the
+    // library it names is the only one tried: if it does not load, nothing
+    // is, and `error` says so. True once loaded.
     bool Load(const std::vector<std::string>& candidates, std::string& error);
     bool IsLoaded() const;
     std::string GetPath() const;

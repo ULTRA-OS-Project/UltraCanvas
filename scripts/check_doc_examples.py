@@ -116,6 +116,9 @@ per doc rather than per file, so a merge that brings another doc's
 rewritten block from main stays valid. The entries are a multiset (a
 message a doc repeats is listed as often), which a hand merge loses first.
 """
+# Version: 1.11.3 - `extern "C"` is a definition at file scope, not a statement;
+#                 the UltraIM module doc is checked (CHECKED_MODULE_DOCS)
+# Version: 1.11.1 - the AudioFX module doc is checked (CHECKED_MODULE_DOCS)
 # Version: 1.11.0 - a listed free function may be the global namespace's (the
 #                 modules whose functions carry a prefix, not a namespace:
 #                 all 66 of the UltraCrypt README's were reported as unknown);
@@ -162,7 +165,7 @@ message a doc repeats is listed as often), which a hand merge loses first.
 #                 what the doc's own headers and doc-check comment declare;
 #                 `Name (` with a space is prose, not a call
 # Version: 1.0.1 - a snippet's #include "..." is honoured, not only <...>
-# Last Modified: 2026-11-03
+# Last Modified: 2026-12-27
 # Author: UltraCanvas Framework
 
 import argparse
@@ -734,7 +737,8 @@ def chunk_block(clean):
                 elif c == "{":
                     if depth_brace == 0 and depth_paren == 0 and kind is None:
                         h = (" ".join(head) + " " + seg[:k]).strip()
-                        if re.match(r"^(template\s*<|class\b|struct\b|enum\b|union\b|namespace\b|extern\s+\"C\")", h):
+                        # (`extern ""`: what a string says is blanked in the clean lines.)
+                        if re.match(r"^(template\s*<|class\b|struct\b|enum\b|union\b|namespace\b|extern\s+\"\")", h):
                             kind = "def"
                         elif is_function_head(h):
                             kind = "def"
@@ -754,7 +758,7 @@ def chunk_block(clean):
                 elif c == ";" and depth_brace == 0 and depth_paren == 0:
                     if kind is None:
                         h = (" ".join(head) + " " + seg[:k]).strip()
-                        kind = "def" if re.match(r"^(using\s+namespace|template\s*<|class\s+\w+\s*$|struct\s+\w+\s*$|typedef\b)", h) else "stmt"
+                        kind = "def" if re.match(r"^(using\s+namespace|template\s*<|class\s+\w+\s*$|struct\s+\w+\s*$|typedef\b|extern\s+\"\")", h) else "stmt"
                     done = True
                     break
             if not done:
@@ -1777,8 +1781,13 @@ SIGNATURE_PREFIX = "# signature "
 # UltraCrypt's listed twelve functions and constructors as the headers do
 # not have them - a comparison with one size where there are two, a hasher
 # with options it does not take.
-CHECKED_MODULE_DOCS = ["FileLoader", "UltraCrypt", "UltraLocalisation", "UltraMessage", "UltraNet", "UltraSite"]
+CHECKED_MODULE_DOCS = ["AudioFX", "FileLoader", "UltraCrypt", "UltraIM", "UltraLocalisation", "UltraMessage", "UltraNet", "UltraSite"]
 
+# Checked as well (since 2026-12-27; its README's first example called three
+# functions of the reader's without declaring them). On a line of its own:
+# two pull requests that each add a module to the list above meet on its one
+# line. The docs are sorted before they are checked.
+CHECKED_MODULE_DOCS.append("UltraRTC")
 
 def component_docs():
     """Every doc --all checks: Docs/UltraCanvas/*.md but the changelog, and

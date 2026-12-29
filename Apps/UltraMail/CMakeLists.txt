@@ -3,9 +3,10 @@
 # (account / folder / message store on UltraDatabase) and, on top of it, the
 # UltraMail GUI executable (Toolbox, account wizard, reading view, composer,
 # contacts) linking the UltraCanvas UI library.
+# Version: 0.7.0 - the drafts store and the compose window's spell checking
 # Version: 0.6.0 - the engine links UltraLocalisation (the scan's reasons through Tr)
 # Version: 0.5.0
-# Last Modified: 2026-11-25
+# Last Modified: 2026-12-22
 # Author: UltraCanvas Framework / ULTRA OS
 
 # The engine depends only on UltraDatabase, so it builds and tests headlessly.
@@ -32,6 +33,8 @@ set(ULTRAMAIL_ENGINE_SOURCES
     engine/UltraMailInlineImages.cpp
     engine/UltraMailMessageFilter.cpp
     engine/UltraMailBodyText.cpp
+    engine/UltraMailPrefetch.cpp
+    engine/UltraMailWorkers.cpp
     engine/UltraMailMessageSort.cpp
     engine/UltraMailSyncEngine.cpp
     engine/UltraMailDiscovery.cpp
@@ -42,6 +45,7 @@ set(ULTRAMAIL_ENGINE_SOURCES
     engine/UltraMailSignature.cpp
     engine/UltraMailSender.cpp
     engine/UltraMailOutbox.cpp
+    engine/UltraMailDraftStore.cpp
     engine/UltraMailSyncService.cpp
     engine/UltraMailSyncScheduler.cpp
     engine/UltraMailContactCollector.cpp
@@ -56,6 +60,7 @@ set(ULTRAMAIL_ENGINE_SOURCES
     engine/UltraMailOpenPgp.cpp
     engine/UltraMailSecureKeys.cpp
     engine/UltraMailResultText.cpp
+    engine/UltraMailDateText.cpp
 )
 
 add_library(UltraMailEngine STATIC ${ULTRAMAIL_ENGINE_SOURCES})
@@ -151,6 +156,7 @@ set(ULTRAMAIL_UI_SOURCES
     ui/UltraMailContactsView.cpp
     ui/UltraMailComposeWindow.cpp
     ui/UltraMailFormatBar.cpp
+    ui/UltraMailSpellCheck.cpp
     ui/UltraMailOutboxView.cpp
     ui/UltraMailPassphraseDialog.cpp
     ui/UltraMailWaitDialog.cpp

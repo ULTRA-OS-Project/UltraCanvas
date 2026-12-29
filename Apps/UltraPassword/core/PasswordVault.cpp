@@ -13,15 +13,20 @@
 // A reader skips a field tag it does not know and a record kind it does not
 // know, so a later version can add both without this one refusing the file.
 //
+// Version: 0.2.0 - groups and entries in the order of the interface's language, accents with their letter;
+//                  the search ignores capitals in every script
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "PasswordVault.h"
 
+#include "UltraLocalisation/UltraLocalisation.h"
+
 #include <algorithm>
-#include <cctype>
 #include <chrono>
 #include <cstring>
 #include <functional>
+
+using UltraCanvas::UltraLocalisation;
 
 namespace UltraPassword {
 
@@ -132,14 +137,8 @@ int64_t NowSeconds() {
 
 namespace {
 
-std::string Lower(const std::string& s) {
-    std::string out = s;
-    for (char& c : out) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return out;
-}
-
-bool Contains(const std::string& haystack, const std::string& lowerNeedle) {
-    return Lower(haystack).find(lowerNeedle) != std::string::npos;
+bool ByTitle(const PasswordEntry* a, const PasswordEntry* b) {
+    return UltraLocalisation::CompareText(a->title, b->title) < 0;
 }
 
 } // namespace
@@ -254,7 +253,7 @@ std::vector<const PasswordGroup*> PasswordVault::ChildGroups(const std::string& 
     for (const auto& g : groups_)
         if (g.parentId == parentId) out.push_back(&g);
     std::sort(out.begin(), out.end(), [](const PasswordGroup* a, const PasswordGroup* b) {
-        return Lower(a->name) < Lower(b->name);
+        return UltraLocalisation::CompareText(a->name, b->name) < 0;
     });
     return out;
 }
@@ -329,26 +328,21 @@ std::vector<const PasswordEntry*> PasswordVault::EntriesIn(const std::string& gr
     std::vector<const PasswordEntry*> out;
     for (const auto& e : entries_)
         if (e.groupId == groupId) out.push_back(&e);
-    std::sort(out.begin(), out.end(), [](const PasswordEntry* a, const PasswordEntry* b) {
-        return Lower(a->title) < Lower(b->title);
-    });
+    std::sort(out.begin(), out.end(), ByTitle);
     return out;
 }
 
 std::vector<const PasswordEntry*> PasswordVault::Search(const std::string& text) const {
     std::vector<const PasswordEntry*> out;
-    const std::string needle = Lower(text);
-    if (needle.empty()) return out;
+    if (text.empty()) return out;
     for (const auto& e : entries_) {
-        if (Contains(e.title, needle) || Contains(e.url, needle) ||
-            Contains(e.username, needle) || Contains(e.notes, needle) ||
-            Contains(e.ssoProvider, needle)) {
+        if (UltraLocalisation::ContainsText(e.title, text) || UltraLocalisation::ContainsText(e.url, text) ||
+            UltraLocalisation::ContainsText(e.username, text) || UltraLocalisation::ContainsText(e.notes, text) ||
+            UltraLocalisation::ContainsText(e.ssoProvider, text)) {
             out.push_back(&e);
         }
     }
-    std::sort(out.begin(), out.end(), [](const PasswordEntry* a, const PasswordEntry* b) {
-        return Lower(a->title) < Lower(b->title);
-    });
+    std::sort(out.begin(), out.end(), ByTitle);
     return out;
 }
 

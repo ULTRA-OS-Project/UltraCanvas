@@ -17,6 +17,7 @@ from django.test import override_settings
 from django.utils import timezone
 
 from ultrastore_portal.billing.models import Order
+from ultrastore_portal.billing.providers import skrill
 from ultrastore_portal.promote import decide, services
 from ultrastore_portal.promote.models import Attribution, Balance, Campaign, Click, DayCount, LedgerEntry, Placement, TopUp
 from ultrastore_portal.store.models import AuditEntry, Report, Setting
@@ -254,8 +255,9 @@ class CountingTests(PromoteCase):
         self.assertEqual(DayCount.objects.filter(orders__gt=0).count(), 0)    # an order that is not paid is no order
         from ultrastore_portal.billing import services as billing
         found = Order.objects.get(public_id=order["order_id"])
-        billing.report_status(billing.test_report(found, "2"))
-        billing.report_status(billing.test_report(found, "2"))                # the provider repeats itself
+        report = billing.test_report(found)
+        billing.apply(report)
+        billing.apply(report)                # the provider repeats itself
         count = DayCount.objects.get(campaign__app=paid)
         self.assertEqual((count.orders, count.revenue), (1, Decimal("19.90")))
         total = services.report(Campaign.objects.filter(app=paid))["total"]
@@ -442,14 +444,11 @@ class BalanceTests(PromoteCase):
         # Coming back proves nothing: only the provider's signed report pays in.
         self.client.get(f"/promote/topup/{topup.public_id}/return/")
         self.assertEqual(self.balance(self.acme), Decimal("0.00"))
-        forged = {**services.test_topup_report(topup, "2"), "md5sig": "0" * 32}
-        from ultrastore_portal.billing import services as billing
-        with self.assertRaises(billing.BillingError):
-            services.topup_report(forged)
-        less = services.test_topup_report(topup, "2")
-        less.update(amount="1.00", mb_amount="1.00")
-        with self.assertRaises(billing.BillingError):
-            services.topup_report(less)                                             # signed for another amount than was paid in
+        with self.settings(SKRILL_PAY_TO_EMAIL="shop@ultraos.eu", SKRILL_SECRET_WORD="the secret word", SKRILL_MERCHANT_ID="4711"):
+            for amount, right, status in (("25.00", False, 403), ("1.00", True, 400)):             # not Skrill's; another amount than was to be paid in
+                fields = {"transaction_id": topup.public_id, "mb_transaction_id": "1", "mb_amount": amount, "mb_currency": "EUR", "status": "2"}
+                fields["md5sig"] = skrill.status_signature("4711", topup.public_id, "the secret word", amount, "EUR", "2") if right else "0" * 32
+                self.assertEqual(self.client.post("/v1/skrill/status", fields).status_code, status)
         self.assertEqual(self.balance(self.acme), Decimal("0.00"))
         self.client.post(f"/promote/topup/{topup.public_id}/test/", {"outcome": "paid"})
         self.client.post(f"/promote/topup/{topup.public_id}/test/", {"outcome": "paid"})   # the report again
@@ -492,10 +491,19 @@ class OperatorTests(PromoteCase):
         self.post(action="placement", placement=place.pk, floor="0.25", slots="1", state="closed")
         self.assertEqual(self.ads(q="photo"), [])
         self.post(action="placement", placement=place.pk, floor="0.25", slots="1", state="open")
-        # A shop that is not built is not opened from here.
+        # A shop's places are opened here, one by one or together; one no page asks for stays as it is.
         planned = Placement.objects.get(key="market-search")
         self.post(action="placement", placement=planned.pk, floor="0.20", slots="2", state="open")
-        self.assertEqual(Placement.objects.get(pk=planned.pk).state, Placement.PLANNED)
+        planned.refresh_from_db()
+        self.assertEqual((planned.state, planned.floor, planned.slots), (Placement.OPEN, Decimal("0.20"), 2))
+        self.post(action="open_area", area="market")
+        self.assertEqual(set(Placement.objects.filter(area="market").values_list("state", flat=True)), {Placement.OPEN})
+        self.assertEqual(Placement.objects.get(key="market-search").floor, Decimal("0.20"))   # what was set stays set
+        nowhere = Placement.objects.get(key="trade-suppliers")
+        self.post(action="placement", placement=nowhere.pk, floor="0.20", slots="2", state="open")
+        self.post(action="open_area", area="trade")
+        self.assertEqual(Placement.objects.get(pk=nowhere.pk).state, Placement.PLANNED)
+        self.assertEqual(Placement.objects.get(key="trade-home").state, Placement.OPEN)
         self.assertContains(self.client.post("/operator/promote/", {"action": "placement", "placement": place.pk, "floor": "free", "slots": "1"}, follow=True), "A floor is a price")
         # Stopping a campaign needs the reason its publisher reads.
         self.assertContains(self.client.post("/operator/promote/", {"action": "stop", "campaign": campaign.pk}, follow=True), "Say why")
@@ -529,6 +537,9 @@ class ApiTests(PromoteCase):
         self.assertEqual((ad["id"], ad["kind"], ad["label"], ad["payer"]), ("org.acme.editor", "app", "Sponsored", {"id": "acme", "name": "Acme"}))
         self.assertIn("photo", ad["why"][0])
         self.assertEqual(self.decide(placement="store-search", context={"q": "photo"}, seen=[campaign.pk]).json(), {"ads": []})
+        # A short list shows the app already: not again above it.
+        self.assertEqual(self.decide(placement="store-search", context={"q": "photo"}, results=2, skip=["org.acme.editor", 3]).json(), {"ads": []})
+        self.assertEqual(len(self.decide(placement="store-search", context={"q": "photo"}, results=2, skip="org.acme.editor").json()["ads"]), 1)
         self.assertEqual(self.decide(placement="nowhere").json(), {"ads": []})
         self.assertEqual(self.decide().status_code, 400)
         # Asked without saying who asks: a session sent along is refused.

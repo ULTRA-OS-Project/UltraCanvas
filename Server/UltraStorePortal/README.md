@@ -28,8 +28,9 @@ project that is, in one place, what a store like Google Play is in two:
 - **advertising** (UltraAds, its first phase) - a publisher promotes an app,
   whose own card then appears marked *Sponsored* in the store's search, its
   lists and beside similar apps; paid per click from a prepaid balance,
-  chosen from what is on the page and never from who is looking
-  (*Advertising*). Off until it is switched on;
+  chosen from what is on the page and never from who is looking - and
+  somebody without a shop places a direct ad, which the operator confirms
+  before it runs (*Advertising*). Off until it is switched on;
 - the **feedback board** (UltraFeedback) - error reports, feature wishes,
   proposals and programming inquiries about every ULTRA OS app and
   library, the public board with its votes, and the team's side of it, as
@@ -37,7 +38,15 @@ project that is, in one place, what a store like Google Play is in two:
   `/feedback/` (*Feedback*);
 - the **operator's staff** - an operator is an account with a role
   (admin, reviewer, support, auditor) and a second factor, and the team's
-  desktop applications sign in here (*The operator's staff*).
+  desktop applications sign in here (*The operator's staff*);
+- **ULTRA OS News** - the project's own announcements (a release, an
+  update, a security notice, an event), written by the operator's staff and
+  read on the web, as an Atom feed and by the desktop's *ULTRA OS News*
+  widget (*ULTRA OS News*);
+- **cloud storage** - the files an account keeps online, in an object
+  storage behind the portal (Cloudflare R2 first), and how much of it: a
+  free amount for everybody and larger ones sold by the month or the year,
+  all of them the operator's to set (*Cloud storage*).
 
 It has replaced the store's small services - `Server/UltraStoreAccount`
 (removed from the repository 2026-12-02), `Server/UltraStoreMarket` and
@@ -64,8 +73,27 @@ sign-in for every service*, *Which account*); 0.18.0 is the feedback
 board (*Feedback*); 0.19.0 is the operator's staff - the roles, two-factor
 sign-in and the sign-in of the team's applications (*The operator's
 staff*); 0.20.0 publishes the pictures as WebP and AVIF at the sizes the
-pages show them, with a detail view (*The pictures*); *What comes next*
+pages show them, with a detail view (*The pictures*); 0.21.0 is ULTRA OS
+News, the posts the desktop's widget shows (*ULTRA OS News*); 0.22.0 sells
+cloud storage (*Cloud storage*); 0.23.0 sells through a payment provider
+that can be changed, Stripe first (*Payment providers*); 0.24.0 keeps the
+files of the cloud storage, in Cloudflare R2 or any storage like it
+(*Cloud storage*, *The files*); 0.25.0 lets a file of it go to somebody
+without an account, for ChatCube's large files (*A file for somebody
+else*); 0.26.0 takes direct ads, confirmed by the operator, and invites to
+publish and to advertise on every shop's pages (*Direct ads*, *The two
+invitations*); 0.27.0 lets new products and their advertisements wait for
+the operator, tells the team's applications what waits (*What waits for the
+operator*) and holds an advertising policy prepared; *What comes next*
 names the rest.
+
+For affiliates 0.30.0 has an application of their own, UltraAffiliates, and
+pays more on the project's own software and hardware (*Affiliates*). Of goods
+the days until a seller or an affiliate is paid count from the delivery, and
+what was never sent is never paid out (*Buying*, *When goods are there*); the
+buyer follows the parcel by mail and in the app, and its seller is told of the
+sale and reminded to send it (*The shops*, *The buyer is told*, *The seller is
+told*). What the store does by itself every day has its timers (*The timers*).
 
 ## Decisions
 
@@ -77,9 +105,9 @@ names the rest.
 | Compatibility with the earlier services? | **None kept** - they were not in use (decided 2026-11-20). The portal names no payment, account or marketplace service in the catalog. What is kept is the **catalog's format** (`catalog.json`, schema 2, the Ed25519 signature beside it), because it is the buyer client's, not a service's: the native UltraStore reads the portal's catalog with the parser and the verifier it has. |
 | Which stack? | **Django 5.2 LTS**, with its own accounts, forms, admin site and migrations, and three dependencies in all: Django, `cryptography` (the catalog's Ed25519 signature) and Pillow (checking uploaded pictures). No front-end build: server-rendered pages on **Bootstrap 5.3**, with Dropzone for the upload areas - both copied into `static/portal/vendor/` as published, nothing fetched from another host - a theme stylesheet and one script of the portal's own (*The pages*). The JSON service is plain Django views - ten read-only endpoints do not need a REST framework. |
 | Which database? | **MySQL in production** (decided 2026-11-20; MySQL 8.0 is what the tests run on, MariaDB speaks the same driver), SQLite for tests and development only. PostgreSQL works as well; the tests run on all three in CI. |
-| Who sells? | **The store, through Skrill Quick Checkout** (Paysafe) - the provider the store's design had settled on. The buyer pays on Skrill's page, the store never sees a card, and only Skrill's signed server-to-server report pays an order. The buyer client's protocol is kept like the catalog's format: `POST /v1/checkout`, the order polled with its secret, the `ULIC1` licence, the signed link (`Apps/UltraStore/core/Purchase.cpp`). |
+| Who sells? | **The store, through a payment provider that can be changed** (decided 2026-12-23): Stripe now, Skrill Quick Checkout (Paysafe) kept beside it, each behind one interface (`billing/providers/`, *Payment providers*). The buyer pays on the provider's page, the store never sees a card, and only the provider's signed server-to-server report pays an order. The buyer client's protocol is kept like the catalog's format: `POST /v1/checkout`, the order polled with its secret, the `ULIC1` licence, the signed link (`Apps/UltraStore/core/Purchase.cpp`). |
 | Where do packages live? | **Private until published.** An upload goes into the package store under its SHA-256, which no web server serves; the publish lays the packages of *published* releases out beside the catalog. A build in review is reachable by the reviewer alone. |
-| What is reviewed? | **Every publisher once, every release each time.** A listing edit of an app that is already public is live at once - see *What comes next*. |
+| What is reviewed? | **Every publisher once, every release of an app each time, a new product of the shops once** (decided 2026-12-27; a switch on the review queue turns the products' look off), **every direct ad, and a product's advertisement whenever its card changes.** A listing edit of an app or a product that is already public is live at once - see *What comes next*. |
 
 ## The addresses
 
@@ -99,14 +127,16 @@ names the rest.
 | `/.well-known/openid-configuration`, `/oauth/…` | the OpenID Connect provider, at the account's host (*One sign-in for every service*) |
 | `/v1/me/recovery-keys`, `/v1/recovery-keys/<id>` | the account's own JSON service, at the account's host: the recovery keys the applications leave with an account (*Recovery keys*) |
 | `/sso/callback` | where the account sends a person back to the store, with two hosts |
-| `/promote/…`, `/console/apps/<app id>/promote/`, `/operator/promote/` | advertising: a publisher's campaigns and balance, the *Promote* page of a listing, the operator's prices and stops; `/promote/go/<token>/` a click on an advertisement, `/promote/why/<token>/` who paid for it and why it was shown (*Advertising*) |
+| `/promote/…`, `/console/apps/<app id>/promote/`, `/operator/promote/` | advertising: a publisher's campaigns and balance, the *Promote* page of a listing, the operator's prices and stops; `/promote/go/<token>/` a click on an advertisement, `/promote/why/<token>/` who paid for it and why it was shown (*Advertising*); `/promote/places/` the places and their prices, `/promote/advertise/` a direct ad, `/operator/promote/ads/` *Ads to confirm* (*Direct ads*) |
 | `/console/…` | the developer console |
 | `/account/signin/code/`, `/account/two-factor/` | the second step of a sign-in for an account with two-factor sign-in, and the page that sets it up (*The operator's staff*) |
 | `/operator/…` | the operator's pages (staff only; what one may change there is the role's) |
-| `/admin/` | Django's admin site: every record as it is (staff only); `/admin/login/` is the account's sign-in |
-| `/v1/operators/signin`, `…/signout`, `…/me` | the team's applications signing an operator in (*The operator's staff*) |
+| `/admin/` | Django's admin site: every record as it is (staff only); `/admin/login/` is the account's sign-in, and the account chooser for somebody signed in who is no operator |
+| `/v1/operators/signin`, `…/signout`, `…/me`, `…/waiting` | the team's applications signing an operator in, and what waits for one (*The operator's staff*, *What waits for the operator*) |
 | `/v1/…` | the JSON service (below) |
 | `/feedback/v1/…`, `/feedback/healthz` | the feedback board's JSON service, for the UltraFeedback applications (*Feedback*) |
+| `/news/`, `/news/<slug>/`, `/news/feed.atom`, `/news/v1/posts` | ULTRA OS News: the posts, one post, the Atom feed and the JSON service the desktop's widget reads; `/operator/news/` where the staff write them (*ULTRA OS News*) |
+| `/storage/`, `/storage/<GB>/monthly/`, `.../yearly/` | cloud storage: the free amount, how much of it is used, the offers and what the account pays for; buying one. Not there until a storage is connected. `/operator/storage/` where they are set (*Cloud storage*) |
 | `/v1/packages/<sha256>.<format>` | the packages of published releases, served by nginx |
 | `/v1/restricted/<sha256>.<format>?md5=&expires=` | a paid app's package, served by nginx to a signed link only |
 | `/media/…`, `/static/…` | pictures and the stylesheet, served by nginx |
@@ -126,7 +156,16 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `GET /v1/categories` | the store's fixed list in its order: `[{id, name, apps}]` |
 | `GET /v1/products` | the shops' live products: `shop=` (`market`, `trade`, `video`, `music`, `books`; required), `kind=`, `genre=`, `q=`, `price_min=`, `price_max=`, `rating=`, `sort=` (the shop's sorts), `page=`, `per_page=` → `{count, page, pages, filters, results: [product]}`; a product is `{id, shop, kind, name, summary, creator, genre, publisher, cover, pricing, rating, sold, views, published, featured, url}` plus `deal`, `goods` (stock, condition, delivery, returns, sku), `offer` (unit, min_order, lead_time_days, samples, origin_country, tiers) or `media` (duration, pages, isbn, language, narrator, series, licence, explicit, sample, companion, chapters, tracks) by its kind |
 | `GET /v1/products/<id>` | one product |
+| `GET /v1/parcels` | the parcels of what an account bought, with a token that was granted the scope `purchases` (*The buyer is told*): `{as_of, unread, parcels: [{id, name, quantity, seller, state, carrier, tracking, tracking_url, paid_on, shipped_on, delivered_on, return_requested_on, returned_on, news_at, unread, url}]}`, the newest fifty; `state` is `preparing`, `shipped`, `delivered`, `returned` or `cancelled` (refunded before it was sent), `url` the purchase's own page. Never cached |
+| `POST /v1/parcels/seen` | `{as_of}` of that answer: everything up to then was shown → `{as_of, unread}` |
+| `GET /v1/purchases` | everything an account bought and paid for, with a token that was granted the scope `purchases` (*A person's purchases*): `{purchases: [{order_id, secret, app, name, kind, seller, quantity, amount, currency, status, paid_on, receipt_no, licence_id, licence, cycle, paid_until, valid_until, subscription_status, revoked, revoked_reason, url}], next}`, the newest first, 100 at a time; `before=<next>` is the page after. Never cached |
+| `POST /v1/purchases` | `{order_id, secret}` with such a token: a paid order that is on no account yet becomes this account's → `{purchase}`; `not_paid`, `taken` (409) |
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
+| `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, connected, chatcube: {free_file_bytes, paid_file_bytes}, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
+| `GET /v1/storage` | what one account may keep and keeps, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, used_bytes, free_bytes, url, connected, chatcube: {file_bytes}, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
+| `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
+| `POST /v1/storage/share`, `unshare` | the word for one of these files, and taking it back (*Cloud storage*, *A file for somebody else*) |
+| `POST /v1/storage/shared` | the link to a file by its word, **without an account** |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
 | `POST /v1/reports` | `{target_kind: app\|release\|merchant, target, kind, text, reporter?}` → 201 `{id, secret, state}`: the native store's *Report a problem* (`Apps/UltraStore/core/Report.cpp`; the catalog's `market_url` is the root) |
@@ -137,6 +176,7 @@ the catalog's `payment_url` is the root):
 
 | | |
 |---|---|
+| `GET /v1/affiliates/programme`, `/v1/affiliates/me…` | the affiliate programme for the UltraAffiliates application (*Affiliates*, *The application*) |
 | `POST /v1/affiliates/click` | `{handle, app?, s?}` → `{token, handle, app, days}`: the native store followed `ultrastore://r/<handle>[/<app>]`; the click is recorded as a browser's would be and the token comes back for the checkout's `ref` and `via` (*Affiliates*). 404 for an unknown affiliate or app, or while the programme is off |
 | `POST /v1/checkout` | `{app, code?, language?, country?, ref?, via?}` → the order (with `Authorization: Bearer <access token>` of the account's sign-in it is that account's; without, nobody's): `order_id`, `secret`, `amount`, `currency`, `list_price`, `status`, `cycle`, `checkout_url` (`<root>/pay/<order>/`, opened in the browser). 404 `no_such_app`, 400 `free_app`, 503 `not_configured` |
 | `GET /v1/orders/<order>?secret=` | the order's state; when paid `licence`, `licence_id`, `receipt_no`, `paid_at`, the `payments`; a subscription's `paid_until`, `valid_until`, `subscription_status`; `revoked` with `revoked_reason` after a refund or a chargeback (no `licence` then) |
@@ -145,7 +185,8 @@ the catalog's `payment_url` is the root):
 | `POST /v1/orders/<order>/subscription/cancel?secret=` | the buyer ends a subscription |
 | `GET /v1/licences/<licence id>` | `{licence_id, app, status, cycle, valid_until, revoked_reason}`: `valid`, `expired` or `revoked` |
 | `GET /v1/keys` | `{licence_public_key, environment}` |
-| `POST /v1/skrill/status`, `/v1/skrill/recurring` | Skrill's signed reports (form fields) → `OK` |
+| `POST /v1/stripe/webhook` | Stripe's signed events (JSON) → `OK`; 404 while the store has no Stripe account |
+| `POST /v1/skrill/status`, `/v1/skrill/recurring` | Skrill's signed reports (form fields) → `OK`; 404 while the store has no Skrill account |
 
 ### The catalog
 
@@ -361,14 +402,14 @@ catalog (the native store then sends *Buy* to the publisher's page).
    becomes the account's when its owner opens it signed in with the
    address it was bought under. The order is still reached by its secret,
    and its JSON says nothing of who bought.
-2. The buyer's browser opens `/pay/<order>/`, a form posted at once to
-   Skrill (`pay_to_email`, the order as `transaction_id`, the amount, the
-   return and cancel pages, `status_url`).
-3. Skrill posts its report to `POST /v1/skrill/status`, signed with the
-   secret word (`md5sig`). The signature, the amount and the currency are
-   checked against the order; status 2 pays it: the licence is issued, the
-   receipt numbered, the buyer mailed. A repeat changes nothing, a forgery
-   is a 403, another amount a 400 noted on the order. **The browser coming
+2. The buyer's browser opens `/pay/<order>/` and is sent on to the payment
+   provider's page - a Checkout page of Stripe's, or a form posted at once to
+   Skrill - with the order's reference, the amount, and where to come back to.
+3. The provider reports to the portal, server to server, and signs it. The
+   signature, the amount and the currency are checked against the order; a
+   payment that went through pays it: the licence is issued, the receipt
+   numbered, the buyer mailed. A repeat changes nothing, a forgery is refused,
+   another amount is noted on the order and pays nothing. **The browser coming
    back proves nothing and pays nothing.**
 4. The UltraStore app polls the order with its secret, keeps the licence and
    fetches the package through a signed link. A web buyer lands on
@@ -390,25 +431,43 @@ in `deploy/nginx.conf`), for ten minutes. A paid app *with* a trial keeps
 its package public: the trial installs the same build, and the licence
 gates what the trial lacks.
 
-**A subscription** is an app priced monthly or yearly: Quick Checkout's
+**A subscription** is an app priced monthly or yearly: the provider's
 recurring billing. The first report pays the order and sets the paid
 period; the licence is valid until that plus the grace days
-(`ULTRASTORE_PORTAL_GRACE_DAYS`, 7), in which Skrill retries a failed
-renewal. Each renewal Skrill reports (`POST /v1/skrill/recurring`) starts
-the next period where the paid one ends and re-issues the licence under the
-same id; a failed one marks the subscription `failing`, a cancelled one
-`cancelled`. The buyer cancels from the store's app or the order's page
-(Skrill is told through its API); the licence lasts until the paid period
-ends.
+(`ULTRASTORE_PORTAL_GRACE_DAYS`, 7), in which the provider retries a failed
+renewal. Each renewal it reports starts the next period where the paid one
+ends and re-issues the licence under the same id; a failed one marks the
+subscription `failing`, a cancelled one `cancelled`. The buyer cancels from
+the store's app or the order's page (the provider is told through its API);
+the licence lasts until the paid period ends.
 
 **Refunds and chargebacks.** The operator refunds from the order's page
-(`/operator/orders/<n>/`): the latest payment, whole or in part, through
-Skrill's refund API (`ULTRASTORE_PORTAL_SKRILL_API_PASSWORD`). The licence
-is taken back when everything paid is refunded, or when the operator says
-so; a partial refund leaves it. A chargeback comes as Skrill's report
-(status -3) and takes the licence back at once. A licence taken back is no
-longer handed out, its downloads are refused, and `GET /v1/licences/<id>`
-answers `revoked`.
+(`/operator/orders/<n>/`): the latest payment that has something left, whole
+or in part, through the API of the provider it was paid through. The licence
+is taken back when everything paid is refunded, when the running period of a
+subscription is refunded whole, or when the operator says so; a partial
+refund leaves it. A chargeback takes it back at once. A licence taken back
+is no longer handed out, its downloads are refused, and
+`GET /v1/licences/<id>` answers `revoked`.
+
+**Whoever has no licence any more is not charged any more** (0.23.0). Taking
+a subscription's licence back ends its recurring payment at the provider in
+the same step, whether a refund, a chargeback or the operator took it.
+Does the provider not answer, the refund stands, the order says so
+(*Buyers who may still be charged* on `/operator/`), and it is asked again:
+from the order's page, and in every daily maintenance (*The timers*).
+Until 0.22.0 the recurring payment was left running; the update marks the
+subscriptions that were refunded or charged back before, and the first
+`money maintain` ends them. In the same spirit:
+
+- a renewal that arrives after the licence was taken back, and an order paid
+  a second time (two tabs), is given back at once, by itself;
+- a buyer who disputes a payment at the bank is charged no more; the licence
+  stays until the dispute is lost;
+- a refund made on the provider's own pages is taken into the books, with
+  everything that follows from it;
+- what the provider refuses is written on the order and mailed to nobody: the
+  operator's pages show it.
 
 **The store's fee and the publisher's share** (0.7.0). The store keeps a
 fee of every payment - **15 %** of what the buyer paid
@@ -481,6 +540,10 @@ owes a publisher in one currency:
 - a sale's or a renewal's share is due `ULTRASTORE_PORTAL_PAYOUT_HOLD_DAYS`
   (30) after it was paid - the time in which it is most likely given back;
   a refund's or a chargeback's comes off at once;
+- **of the marketplace's goods the days count from the delivery** (0.30.0,
+  *When goods are there*, below), so nobody is paid for a parcel that is still
+  under way, or that was never marked sent; what is given back of them before the share is paid out waits
+  with it, instead of coming off what other sales brought;
 - a sum under `ULTRASTORE_PORTAL_PAYOUT_MINIMUM` (0.01), or under nothing,
   makes no payout and is carried: what is given back after a payout comes
   off the next one, and nobody is asked for money;
@@ -492,13 +555,59 @@ the last day of last month) writes them; each says what to pay and where -
 the publisher's payout details as they stood. The operator pays it at the
 bank or the provider and marks it paid with the transfer's reference, which
 is refused empty. The publisher's owner says where the share goes on the
-publisher profile (the account holder and IBAN, or a Skrill address, with
+publisher profile (the account holder and IBAN, with
 the legal name and a VAT id) - the owner alone: another member neither sees
 nor changes it. `/console/sales/` shows what is not paid out yet and every
-payout; `/console/payouts/<n>/` is its statement, payment by payment.
+payout, and which share waits because the parcel is not marked sent or not
+delivered; `/console/payouts/<n>/`
+is its statement, payment by payment.
 **Not built:** paying through the provider's own interface, and the tax
 document a payout is to the publisher (a self-billed credit note) - the
 statement says it is not one.
+
+**When goods are there** (0.30.0, `billing/parcels.py`). A buyer sends goods
+back only once they have them, so the days in which a sale is most often given
+back begin with the delivery - for the seller's share and for an affiliate's
+commission alike. The seller marks a parcel sent and delivered on
+`/console/deliveries/`, each once. **What was never marked sent is never paid
+out**, neither the share nor the commission: nobody is paid for goods they
+did not ship, and a seller who forgot to mark a parcel is paid once they do.
+The console says so where it counts - *not marked sent* beside the sale, and
+a line above the deliveries. One that was sent and never marked delivered
+counts as delivered `ULTRASTORE_PORTAL_DELIVERY_ASSUMED_DAYS` (30) after it
+was sent. Goods refunded in full before they were sent are settled with the
+refund: the share and what was given back leave together, and nothing is
+paid. A return the buyer asks for has the
+same days from the request to come back and be refunded. A trade offer has no
+delivery the store knows of and counts from the payment. A share or a
+commission that waited when the update came follows the rule; what is in a
+payout stays in it.
+
+**When the place the money goes to changes** (0.30.0, `billing/paid_to.py`,
+for publishers and affiliates alike). Whoever gets into somebody's account
+wants the money sent elsewhere, so a change of the payout details - or of an
+affiliate's Skrill address - does three things, wherever it was made, the
+admin site included:
+
+- **A mail** to the publisher's owners, or to the affiliate, at the address
+  of their *account*: nobody can change that one from inside the account,
+  as they could the publisher's support address. It shows what it was and
+  what it is, all but the last four digits hidden, and says what to do if it
+  was somebody else. A mail that cannot go out does not undo the change and
+  is in the log.
+- **No payout for `ULTRASTORE_PORTAL_PAYOUT_DETAILS_HOLD_DAYS`** (7; 0: no
+  waiting), the time to read it and put the details back - which waits
+  again. A payout made before keeps the details it was made with and is
+  paid; one that was made without any is not marked paid in these days, as
+  it would go to the new ones. Payouts are monthly, so a run that passes
+  somebody over writes its day down, *Waiting* on the operator's payout page
+  shows who and until when, and the daily maintenance (*The timers*) makes
+  that payout up once the days are over.
+- **A line in the audit log**, `publisher.paid_to` or `affiliate.paid_to`,
+  with what changed but not the details.
+
+Spaces and line ends alone are no change, and what an affiliate gives when
+applying does not wait: nothing is earned yet.
 
 **Who sees what.** The operator sees the orders with the buyer's address;
 a publisher sees what its apps sold (`/console/sales/`: every payment and
@@ -507,15 +616,67 @@ bought.
 
 **The test provider.** `ULTRASTORE_PORTAL_PAYMENT_PROVIDER=test` (refused
 without `ULTRASTORE_PORTAL_DEBUG=1`) puts a page with *Pay*, *Let the
-payment fail* and *Cancel* where Skrill's is; the button sends the same
-signed report through the same code, so a developer's machine sells end to
-end with no money moving.
+payment fail* and *Cancel* where the provider's is; the button sends a
+report through the code every provider's goes through, so a developer's
+machine sells end to end with no money moving.
 
-**Not exercised against Skrill itself.** The integration is written to
-Skrill's Quick Checkout and Automated Payments Interface guides and tested
-against reports signed the documented way and a faked API; its first
-meeting with Skrill is a sandbox run with a merchant account in test mode.
-Until that run, treat the field names and the refund calls as unproven.
+### Payment providers
+
+Every provider is one module of `billing/providers/` behind the same
+interface (`base.py`, `Provider`), and nothing outside that folder knows
+which one the store sells through:
+
+| What the portal needs | `Provider` | Stripe | Skrill |
+|---|---|---|---|
+| the buyer on the page that takes the money | `hand_off(purchase)` | a Checkout Session, the browser sent to its address | a form posted to Quick Checkout |
+| what happened to the money | a `Report` read from the provider's own address: `paid`, `pending`, `cancelled`, `failed`, `renewed`, `renewal_failed`, `ended`, `disputed`, `chargeback`, `refunded`, `refund_failed` | `/v1/stripe/webhook`, signed (`Stripe-Signature`), at most five minutes old | `/v1/skrill/status` and `/v1/skrill/recurring`, signed (`md5sig`) |
+| money given back | `refund(payment, …)` | `POST /v1/refunds` | the refund API |
+| nobody charged any more | `end_recurring(recurring)` | the subscription cancelled at once | the recurring payment cancelled |
+| what is wrong with the set-up | `missing()`, `problems()` | the settings; the webhook endpoint and its events | the settings |
+
+`billing.apply(report)` is the one place a report changes an order, a basket
+or an advertising top-up. **Another provider** is a module with those four
+methods, its entry in `providers/__init__.py`, an address in
+`api/billing.py`, and its name in `settings.py`; the orders, the licences,
+the invoices, the refunds and the pages stay as they are.
+
+**Changing the provider** is `ULTRASTORE_PORTAL_PAYMENT_PROVIDER`. An order
+keeps the provider that has its money: renewals, refunds and the end of a
+subscription go to that one, and its address goes on answering while its
+settings are there. So the settings of the provider before **stay until its
+last subscription is over**; without them those can neither be refunded nor
+ended here. An order that is still open is paid through the new one.
+
+**Setting Stripe up:**
+
+1. In Stripe, make a **restricted key** with these rights and no others:
+   Checkout Sessions, Charges and Refunds, and Subscriptions *write*;
+   Invoices and Webhook Endpoints *read*. (Stripe's answer to a request it
+   refuses names the right that is missing; the log has it.) It is
+   `ULTRASTORE_PORTAL_STRIPE_SECRET_KEY` (`rk_…`; a secret key, `sk_…`, works
+   too and may do everything).
+2. Add a **webhook endpoint** `<BASE_URL>/v1/stripe/webhook` with the API
+   version `2026-12-16.endive` and these events: `checkout.session.completed`,
+   `checkout.session.async_payment_succeeded`,
+   `checkout.session.async_payment_failed`, `checkout.session.expired`,
+   `invoice.paid`, `invoice.payment_failed`, `customer.subscription.deleted`,
+   `charge.dispute.created`, `charge.dispute.closed`, `refund.created`,
+   `refund.failed`. Its signing secret is
+   `ULTRASTORE_PORTAL_STRIPE_WEBHOOK_SECRET` (`whsec_…`).
+3. `ULTRASTORE_PORTAL_PAYMENT_PROVIDER=stripe`, restart, and
+   `ultrastore-portal money provider`: it asks Stripe and names what is
+   missing or wrong.
+4. The daily timer (*The timers*): it asks Stripe again to end what it did
+   not end.
+
+A key with `_test_` in it is Stripe's test mode: no real money moves, and
+the JSON service answers `environment: sandbox`.
+
+**Not exercised against Stripe or Skrill themselves.** Both are written to
+the providers' published interfaces and tested against stand-ins that sign
+and answer the documented way. The first meeting is a run in test mode: one
+purchase, one renewal, one refund, one cancelled subscription. Until that
+run, treat the field names and the calls as unproven.
 
 ## One sign-in for every service
 
@@ -616,7 +777,10 @@ What keeps it honest:
 `name`; `email` adds `email` and `email_verified`; `offline_access` adds a
 refresh token; `recovery_keys` lets the service keep and remove the
 person's recovery keys (*Recovery keys*; a client must be registered for
-it). The identity token carries them too, with `iss`, `aud`,
+it); `cloud_storage` lets it read, store and delete the person's files
+(*Cloud storage*; registered for it likewise); `affiliate` lets it read and
+change the person's affiliate profile (*Affiliates*, *The application*;
+likewise). The identity token carries them too, with `iss`, `aud`,
 `exp`, `iat`, `auth_time`, `nonce`, `sid` (the sign-in) and `at_hash`, signed
 RS256.
 
@@ -693,10 +857,35 @@ through its own endpoints. One independent review of the code was made
 and what it found is fixed, each finding with a test; it is **not yet run
 against the OpenID Foundation's conformance suite and not reviewed from
 outside the project** - both before a service that is not ours is let in.
-In two-host mode the admin site's own sign-in (`/admin/login/` on the
-store's host) still takes a password directly. Also not built: a second
-factor at the sign-in, passkeys, telling a service's server that a person
-signed out (back-channel logout), a service registering itself.
+Also not built: passkeys, telling a service's server that a person signed
+out (back-channel logout), a service registering itself. The admin site
+(`/admin/login/`) signs in here like everything else, in either mode, and a
+second factor is asked for wherever a password is taken (*Two-factor
+sign-in*).
+
+## A person's purchases
+
+What a person bought follows their account to every machine they sign in
+on. `GET /v1/purchases` (`api/purchases.py`) answers the native store with
+the paid orders of the account whose access token it sends, under the scope
+`purchases` that the desktop's client has had since the parcels. The orders
+are those made signed in, and those made signed out with the account's own
+verified address - the rule of the parcels.
+
+- **The licence is the order's**, signed as it was issued; the store checks
+  it with the catalog's `licence_key`. It is empty once it was taken back.
+- **The order's secret comes with it**, so the second machine is worth as
+  much as the first: it asks for the order again (a renewal, a refund),
+  downloads a paid app's packages and ends a subscription as described
+  under *Buying*. That is why the answer goes to a token with the scope
+  alone, never to a browser's session, and is never cached.
+- **An order that is nobody's** - bought signed out, under another address
+  or none - is put on the account with `POST /v1/purchases` and the order's
+  secret, which only the machine that bought it holds. It is written once
+  (`order.claim` in the audit log); an order on another account stays there
+  (`taken`).
+- **Machines are not counted.** A licence works on each machine the person
+  signs in on, and stays on one they sign out of.
 
 ## Recovery keys
 
@@ -713,7 +902,7 @@ the application's file (`identity/recovery.py`, `api/recovery.py`;
 client, `ultraaccount`, made by the migration that brings the tables
 (`identity/migrations/0002_recovery_keys.py`): public, PKCE, the return
 address `http://127.0.0.1/callback`, the scopes `openid profile email
-offline_access recovery_keys`, and ours (`trusted`) - shown the consent page
+offline_access recovery_keys cloud_storage affiliate purchases`, and ours (`trusted`) - shown the consent page
 every time all the same, being on the person's machine. The UltraAccount
 application (`Apps/UltraAccount`) signs in with it in the browser and keeps
 the session the other applications use.
@@ -765,7 +954,7 @@ different things, and one end:
 |---|---|---|---|
 | **Closed** | *Close the account* on `/account/leave/`, with the password | Signed out everywhere, every service's access ended, nothing signs in to it. Kept whole for `ULTRASTORE_PORTAL_ACCOUNT_CLOSED_DAYS` (**365**) | Signing in with the right password in that time shows *This account is closed* with **Reactivate my account**; it is then as it was left, and the services need signing in again. A forgotten password can still be reset |
 | **Deleting** | *Delete the account* on the same page, with the password | It stays usable for `ULTRASTORE_PORTAL_ACCOUNT_DELETION_GRACE_DAYS` (**90**); the account's page says the day it goes | **Keep my account** on the account's page takes the request back |
-| **Erased** | nothing: the end of both, when the days are over | The row stays under its id with the address replaced (`erased-<id>@erased.invalid`, so the address is free again), the name and the password gone, every grant, token, sign-in and consent removed, the memberships removed, and the audit rows it acted in naming `account <id>` in place of the address | None. The same person signing up again is somebody new |
+| **Erased** | nothing: the end of both, when the days are over | The row stays under its id with the address replaced (`erased-<id>@erased.invalid`, so the address is free again), the name and the password gone, every grant, token, sign-in and consent removed, everything it kept in the cloud storage deleted, the memberships removed, and the audit rows it acted in naming `account <id>` in place of the address | None. The same person signing up again is somebody new |
 
 A mail goes out when an account is closed and when a deletion is asked for,
 with the day and the way back - which is also how the owner learns of it if
@@ -774,7 +963,9 @@ always says: only the owner, with the password, is told it is closed.
 
 **Who cannot leave this way:** an operator (another operator removes the
 account) and the owner of a publisher (the publisher is handed over first:
-an app must not be left with nobody behind it). The page says which.
+an app must not be left with nobody behind it), and an account whose cloud
+storage is renewed: its subscription is cancelled first, so that nobody pays
+for what they cannot reach (*Cloud storage*). The page says which.
 
 **What is not the account's:** orders and receipts. A purchase is reached by
 its order's secret, not by the account, and stays as the law asks.
@@ -782,7 +973,7 @@ its order's secret, not by the account, and stays as the law asks.
 **The daily maintenance** erases what is due and is safe to run again:
 
 ```
-ultrastore-portal accounts maintain    # e.g. from a systemd timer, once a day
+ultrastore-portal accounts maintain    # part of the daily run (The timers)
 ultrastore-portal accounts leaving     # who is closed or being deleted, by id, with the day
 ```
 
@@ -821,6 +1012,22 @@ anyone anything.
   comes out of the publisher's proceeds of that sale: the payment's
   `boost_amount`, which *Your share* and the payout leave out. A boost
   changed later does not change a sale already made.
+- **The project's own products pay more** (0.30.0): `AFFILIATE_OWN_SOFTWARE_PERCENT`
+  (**30**) on the software and `AFFILIATE_OWN_HARDWARE_PERCENT` (**10**) on
+  the hardware - the marketplace's goods - that the publishers in
+  `AFFILIATE_OWN_PUBLISHERS` (`ultra-os-project`) sell. It is the whole of
+  what a sale earns, and it is earned **on every sale**: through a link to
+  the product, by a bound customer, at a renewal. The 5 % still come out of
+  the store's fee; the rest comes out of that publisher's proceeds, as a
+  boost does, so nobody else pays for it. A boost the publisher set that
+  comes to more counts instead. What else the project sells (books, music,
+  a trade offer) earns the base.
+- **Without VAT and without delivery** (0.30.0): a commission is reckoned on
+  the price of the goods; what the parcel costs is not in it.
+- **A basket is a sale for each of its lines** (0.30.0). The marketplace's
+  checkout sends each line's link and the last one followed, as the buy
+  page does, so two products reached through two affiliates' links earn
+  each of them their own.
 - **A link to a product wins that product** - `/r/<handle>/<app>/` - for
   `AFFILIATE_LINK_DAYS` (**90**): the last such link the order carries. The
   web buy page keeps the link's token in the session and sends it with the
@@ -835,7 +1042,8 @@ anyone anything.
   when they had the account already or the sign-up did not see the link.
   From then on **every purchase and every renewal of theirs earns that
   affiliate the base** - the 5 %, out of the store's fee - **and no
-  boost**: a boost is for the link that sold the product. One customer has
+  boost**: a boost is for the link that sold the product (the project's own
+  products pay their rate here too). One customer has
   one affiliate; one sale has one commission.
 - **A product link by another affiliate wins that product, and moves
   nothing.** The other affiliate earns base and boost on that sale; the
@@ -890,7 +1098,11 @@ anyone anything.
   commissions, **on top** and at the store's cost - the affiliate's is not
   reduced, and the publisher pays none of it. One level up and no further.
   The operator may set another share, or none, for one affiliate.
-- **Pending, then approved** after `AFFILIATE_APPROVAL_DAYS` (**30**). A
+- **Pending, then approved** after `AFFILIATE_APPROVAL_DAYS` (**30**).
+  **Of hardware - the marketplace's goods, whoever sells them - the days
+  count from the delivery** (0.30.0, *When goods are there*, under *Payouts*
+  in *Buying*) and nothing is paid before the seller marked the parcel sent;
+  the commission is *waiting for delivery* until then. A
   refund or a chargeback takes the commission back in the proportion of the
   money, as a line below zero - the affiliate's, the superaffiliate's and
   the publisher's boost alike - so a sale refunded in parts nets to nothing
@@ -930,9 +1142,10 @@ anyone anything.
   to the design's question T1 may change a note; the mechanics stay.
 - **Skrill pays it** (0.15.0) where the affiliate gave a **Skrill
   address** in their profile and the store's Skrill API is configured
-  (`SKRILL_PAY_TO_EMAIL`, `SKRILL_API_PASSWORD`): *Pay through Skrill* on
+  (`SKRILL_PAY_TO_EMAIL`, `SKRILL_API_PASSWORD`; whichever provider the store
+  sells through, and without them nobody is asked for an address): *Pay through Skrill* on
   the payout's page sends the gross from the store's Skrill account
-  (the Automated Payments Interface's send money, `billing/skrill.py`)
+  (the Automated Payments Interface's send money, `billing/providers/skrill.py`)
   and marks the payout paid with Skrill's transaction id. Skrill is given
   the payout's number as the transfer's reference, so a second try pays
   nothing twice. Everything else is still paid at the bank and marked paid
@@ -1005,7 +1218,7 @@ affiliate), the campaign it belongs to, the code's colour and caption give
 the link, to copy, and its QR code, to save as SVG or PNG;
 `/affiliate/payouts/<no>/` - a payout's statement, `.../csv/` the same as a
 file, `.../document/` its credit note; `/affiliate/products/` - every paid
-app with what a link to it pays. `/console/affiliates/` - what a link to
+app and every paid product of the shops with what a link to it pays. `/console/affiliates/` - what a link to
 each of the publisher's apps earns today, the boosts, what affiliates sold,
 a report of an affiliate and its outcome. `/operator/affiliates/` - the
 reports from merchants, the applications, the review, block and ban with
@@ -1022,17 +1235,41 @@ paid with the transfer's reference, which is refused empty. An affiliate's
 own page makes that one affiliate's payout for what is due today, for the
 one who is leaving.
 
-**A text message** is one POST to `ULTRASTORE_PORTAL_TEXT_GATEWAY_URL`
-(`to`, `text`; the bearer token `TEXT_GATEWAY_TOKEN`). Without it the store
-cannot send one: the affiliate's page says so, and the operator confirms the
-number at the review.
+**When the affiliate changes where the money goes** - the payout details or
+the Skrill address, from the page or the application - they are mailed and
+their payouts wait, as a publisher's do (*When the place the money goes to
+changes*, under the payouts to publishers). It counts for the affiliate who
+is leaving and for the last payout of a ban as well; what the affiliate gave
+when applying does not wait. The affiliate's page and the application say
+until when.
 
-**The timers.** Daily, `ultrastore-portal affiliates maintain` lifts blocks
+**A text message** goes through [BudgetSMS](https://www.budgetsms.net)
+(0.29.0; before, through a gateway of the operator's own, `TEXT_GATEWAY_URL`,
+which is not read any more): one GET with the account - `BUDGETSMS_USERNAME`,
+`BUDGETSMS_USERID` and `BUDGETSMS_HANDLE`, as its control panel shows them -
+and the sender, `BUDGETSMS_FROM`. Without the account the store cannot send
+one: the affiliate's page says so, and the operator confirms the number at
+the review. BudgetSMS answers `OK <id>` or `ERR <code>`; the log has either,
+the id because BudgetSMS asks for it when a text did not arrive. `ERR 1002`
+is a wrong username, userid or handle, `ERR 1004` a server whose IP address
+the account does not allow (add it to the account), `ERR 1001` an account
+without enough credit. Try the account from the server first: `testsms`
+answers as `sendsms` does, but sends nothing and costs nothing:
+
+```bash
+curl -G "https://api.budgetsms.net/testsms/" \
+  --data-urlencode "username=USERNAME" --data-urlencode "userid=USERID" \
+  --data-urlencode "handle=HANDLE" --data-urlencode "from=UltraStore" \
+  --data-urlencode "to=49612345678" --data-urlencode "msg=Hello from UltraStore"
+```
+
+**Daily**, `ultrastore-portal affiliates maintain` lifts blocks
 whose time is over, approves what is due and sets its holdback aside,
 releases the holdbacks whose day has come, counts clicks older than the
-link's days by day before removing them, and writes every affiliate's risk
-score. Monthly, `affiliates payouts`.
-Without the first nothing is ever approved or released; without the second
+link's days by day before removing them, makes up the payouts that waited
+for new payout details, and writes every affiliate's risk score.
+**Monthly**, `affiliates payouts`. Both are in what the two timers start
+(*The timers*). Without the first nothing is ever approved or released; without the second
 nothing is ever to pay. `affiliates owed` and `affiliates cost` say what no
 payout has taken and what is held back, and what the programme cost the
 store's fee and the publishers' boosts.
@@ -1041,19 +1278,41 @@ store's fee and the publishers' boosts.
 written: each is marked paid, up to its day. Commissions approved before
 have no holdback; those approved from now on do.
 
+**The application** (0.30.0). [UltraAffiliates](../../Docs/UltraAffiliates/README.md)
+(`Apps/UltraAffiliates`) does what `/affiliate/` does, in a window on the
+person's machine, signed in with the session every ULTRA OS application
+shares: the desktop's client may ask for the scope `affiliate`
+(`identity/migrations/0004_affiliate_scope.py`). Its service is
+`api/affiliates.py`, on the same functions as the pages:
+
+| | |
+|---|---|
+| `GET /v1/affiliates/programme` | anyone: what is earned (`base_percent`, `own_software_percent`, `own_hardware_percent` - empty where there is no such rate -, `super_percent`), the days, the holdback, the minimum, the terms, the colours of a code |
+| `GET`, `POST`, `PUT /v1/affiliates/me` | the person's profile with its sums, or `null`; applying; changing the details - a change of `payout_details` or `skrill_email` is mailed to the person, and the profile's `payouts_from` is the day payouts are made again |
+| `POST /v1/affiliates/me/phone`, `.../phone/confirm` | a code by text, and `{code}` |
+| `POST /v1/affiliates/me/pause`, `.../resume`, `.../sanctions/<id>/statement` | a pause, its end, `{statement}` to a block or a ban |
+| `GET /v1/affiliates/me/numbers?days=`, `.../commissions?offset=&limit=`, `.../products?q=` | the numbers of a period, the commissions, what can be advertised with the person's link |
+| `GET /v1/affiliates/me/payouts`, `.../payouts/<id>`, `.../payouts/<id>/csv` | the payouts, a statement, the same as a file |
+
+`Authorization: Bearer <access token>` for everything under `me`: 401
+without a good one, 403 `insufficient_scope` for a sign-in from before the
+scope was asked for (the person signs in once more), 404 while the
+programme is switched off. An amount is a string with two decimals and
+stands beside its currency; `invalid` (400) names each wrong field under
+`fields`.
+
 **What the binding does not reach yet.** The native store sends a link's
 token with the checkout since 0.15.0, so a purchase made in the app earns
-the affiliate; but the store does not sign in at the portal yet, so the
-order is nobody's and binds nobody until its owner opens it signed in
-under the same address (*What comes next*, 3). With the account on a host
+the affiliate; an order made in the app signed out is nobody's and binds
+nobody until its owner opens it signed in under the same address, or adds
+it to the account (*A person's purchases*). With the account on a host
 of its own (`ACCOUNT_HOST`), a sign-up there does not see the link the
 store's session holds; the binding is then made at the first order.
 
 **Not built** (what is left of the design's phases 3 and 4): fixed boosts
-for hardware and an approval counted from delivery, which wait for a shop
-that sells goods; baskets with several sellers; affiliate codes; sales
-made outside the portal (the conversions call for UltraPress shops);
-UltraAccount's *Affiliate* section.
+for hardware and an approval counted from delivery (it counts from the
+payment for goods too); affiliate codes; sales
+made outside the portal (the conversions call for UltraPress shops).
 
 ## The shops
 
@@ -1077,11 +1336,21 @@ pages and the basket), `web/shops_console.py` (the merchant's side) and
   store's. The catalog the native store reads carries software only
   (`App.objects.public().software()`); the app pages and `/v1/apps` list
   software only; a product's page is in its shop.
-- **Published by the merchant, not reviewed.** A product is live once its
-  merchant publishes it from the console with what it needs (a summary, a
+- **Looked at once, then the merchant's** (decided 2026-12-27; until
+  0.27.0 nobody looked). A product has what it needs (a summary, a
   description, a cover, its department or genre, a price or free, the
-  file or the tracks, stock above zero); the operator suspends a product
-  as an app. *Take down* leaves its buyers what they bought.
+  file or the tracks, stock above zero) and its merchant presses *Send to
+  the store*: it then waits on the review queue (`/operator/products/<id>/`,
+  for whoever holds `review.decide`), where the operator sees what a buyer
+  would see and releases it or asks for a change with a reason, which is
+  mailed. A decision names the version that was on the operator's page:
+  changed since, it is not decided. Released, it is its merchant's: edits,
+  *Take down* and *Publish* again need no second look, and the operator
+  suspends a product as an app. *Take down* leaves its buyers what they
+  bought. **The switch** *Look at new products first* on the review queue
+  turns the look off (`shops.review`); what waited then goes live when its
+  merchant publishes it. What was in a shop before 0.27.0 counts as
+  released.
 - **The basket** is kept in the session by a key; its lines group by
   seller, each seller's delivery is the dearest line's delivery price,
   waived from the lowest free-delivery threshold among the lines. A trade
@@ -1095,9 +1364,36 @@ pages and the basket), `web/shops_console.py` (the merchant's side) and
   its own payment, receipt, invoice and share. A refund of such an order is
   always for its own amount, never the transaction's whole. On a paid
   goods order a `Delivery` is made from the address; the merchant marks it
-  shipped (carrier, tracking) and delivered; the buyer asks for a return
-  within the product's window from the order page, and *Goods back*
-  refunds the order in full.
+  sent (carrier, tracking number, tracking link) and delivered; the buyer
+  asks for a return within the product's window from the order page, and
+  *Goods back* refunds the order in full. Goods bought without the basket
+  have a `Delivery` too, without an address: the merchant asks the buyer.
+- **The buyer is told** (0.30.0, `shops/progress.py`) of every step: sent,
+  delivered, back and refunded - and when a tracking link comes later or
+  changes. A mail goes to the address of the order at each
+  (`templates/mail/parcel.txt`), with the carrier's page to follow the
+  parcel on, the order's page and the merchant's address. The UltraStore
+  application shows the same to whoever is signed in (`GET /v1/parcels`,
+  `api/parcels.py`): what the account bought, and what was bought signed out
+  with the account's address. A mail that cannot go out does not undo the
+  step, and the buyer's own steps are not news to them. The **tracking link**
+  is an https address with a named host and no sign-in in it, or it is
+  refused; the order's page and the application say where it leads before it
+  is followed, because it is the merchant's word and not the store's. It can
+  be added, changed and taken off while the parcel is on its way.
+- **The seller is told** (0.30.0, `shops/selling.py`) of what was bought, as
+  soon as it is paid: one mail for a basket's goods of one seller, to the
+  publisher's support address and the members who can mark a parcel, the
+  owner and the developers (`templates/mail/sold.txt`). The buyer's address
+  is not in it: it stands on `/console/deliveries/`, which also says when the
+  money went back and nothing is to be sent any more. **A parcel that is not
+  marked sent** `ULTRASTORE_PORTAL_SHIP_REMINDER_DAYS` (3; 0: no reminder)
+  after it was paid brings a reminder, then one a week until it is - one mail
+  that names all of a seller's late parcels (`templates/mail/unsent.txt`),
+  from the daily maintenance (*The timers*). A product that promises a longer
+  delivery is late only when that time is over. Left out are orders whose
+  money went back and shares already paid out. Ebooks, music, films and trade
+  offers have no parcel and bring no mail.
 - **Reviews come from paid orders and nowhere else**: one per order, for
   goods once delivered; the merchant replies in public; the product's
   average and count are kept on it. A review says whether the buyer read,
@@ -1124,7 +1420,7 @@ pages and the basket), `web/shops_console.py` (the merchant's side) and
   `shops/constants.py` (`market-home`, `market-search`,
   `market-department`, `market-product` and their counterparts; seeded
   not open in `promote/migrations/0002` and `0004`); the operator opens
-  them as the store's. An order from the basket counts back to the click
+  them on `/operator/promote/`, one by one or a shop's together. An order from the basket counts back to the click
   on its product's advertisement as an app's order does.
 - **The merchant's console**: *Products in the shops* lists them by shop;
   *List a product* names the kind and the id; the product's page edits the
@@ -1149,7 +1445,10 @@ console** around them (*The console*, below). A publisher promotes one of
 its apps - or, since 0.14.0, a merchant one of its products in the shops
 (*The shops*); the listing's own card then appears, marked *Sponsored*,
 where the page calls for it, in the shop the listing is sold in and in no
-other; the publisher pays when someone clicks.
+other; the publisher pays when someone clicks. Since 0.26.0 somebody who
+lists nothing here advertises too, with **a direct ad** (*Direct ads*,
+below), and every shop's pages say how to publish there and how to
+advertise (*The two invitations*).
 
 **Switched off unless switched on.** `ULTRASTORE_PORTAL_PROMOTE=1` turns
 advertising on. Without it there is no *Promote* button, none of its pages
@@ -1191,7 +1490,7 @@ operator's vouchers.
 - **Counted, not followed.** Shown, clicked, spent, installed and ordered
   are numbers per campaign, place, country and day. A click row holds no
   account and no address and is removed after a month
-  (`ultrastore-portal promote cleanup`, a daily timer). An order counts for
+  (`ultrastore-portal promote cleanup`, in the daily run). An order counts for
   a campaign only through the token the buyer's own store kept from the
   click and sent with the checkout (`POST /v1/checkout`, `promote`); a
   publisher reads "3 orders, 59.70 EUR", never who.
@@ -1243,52 +1542,140 @@ fields of *Promote*:
   not reach the apps, their listings or releases. (There is still no page
   to invite a person: a membership with a role is made in the admin site.)
 - **The advertising policy.** A document with versions, written by the
-  operator in the admin site (*Policy versions*) and shown at
-  `/promote/policy/`. Once one is in force a publisher accepts it where it
-  starts or changes a campaign, and a new version makes every campaign wait
-  until its publisher accepts that one. **None is seeded**: what the store
-  refuses to advertise is the owner's to write, not the code's.
+  operator at `/operator/promote/policy/` and shown at `/promote/policy/`.
+  Once one is in force a publisher accepts it where it starts or changes a
+  campaign, and a new version makes every campaign wait until its publisher
+  accepts that one. **A text is prepared** (`promote/policy_text.py`: what
+  an ad must be, what is not advertised, the page behind it, who looks, how
+  ads are chosen, what is charged, what happens to one that breaks it) and
+  stands in the form until the first version is in force. **It is not in
+  force by itself**: what the store refuses to advertise is the owner's to
+  decide, and no lawyer has read the text. While none is in force, the
+  review queue and the Advertising page say so. The text says what the code
+  does, so a change to one is a change to the other; it does not say
+  whether an unused balance is paid back, which is not decided.
+- **A product's advertisement waits for the operator** (0.27.0,
+  `promote/listing_ads.py`). An app's was reviewed with its releases; a
+  product is its merchant's to change at any time, so its card is looked at
+  under *Ads to confirm*, beside the direct ads, before it is first shown.
+  **What was confirmed is what is shown**: a new name, summary, cover or
+  maker waits again, and the ad is not shown meanwhile. The price, the
+  budget, the days and the places change without another look. The campaigns
+  for products made before 0.27.0 wait as well.
 - **The library** (`/promote/library/`, `GET /v1/promote/library`, linked
   from every page's foot): every advertisement that runs or ran in the last
   twelve months, for anyone - what is promoted, who pays, from when to when,
   where, and for which searches. What a campaign excludes is its own
   business and is not listed.
-- **Not this one again** on every advertisement: remembered in the browser
+- **Hide this ad** on every advertisement: remembered in the browser
   (`localStorage`) and nowhere else. The store is not told, so it cannot
   know who hid what; the page leaves the card out.
 
-**The operator's page** (`/operator/promote/`): the placements with how
-many advertisements each holds, the least a click costs there and open or
-switched off; every campaign with *Stop* (the reason is the publisher's to
+### Direct ads
+
+An advertisement that promotes no listing (0.26.0, `promote/direct.py`):
+the advertiser's own picture (1200 x 440), headline (50 characters), a
+line of text (80) and an address, which may be a website outside the
+store. **The advertiser needs no shop**: whoever has an account gives a
+name and a mail address with the first ad and is an *advertiser*
+(`Publisher.advertiser_only`) - in good standing for advertising and
+nothing else. None of a publisher's pages opens to it, no page of the
+store shows it, and the catalog does not name it. Becoming a publisher
+later is the application every publisher makes, with the same account,
+balance and ads.
+
+- **Somebody looks first.** An app's listing was looked at when it came into
+  the store; a direct ad was not, so it waits. *Ads to confirm*
+  (`/operator/promote/ads/`, for whoever holds `programmes.manage`; the
+  number waiting is in the operator's menu and on the review queue) shows
+  its card, who sends it, where it leads, the shops, the days, the budget,
+  and what the portal could tell: whose website it is, a price in the
+  headline, the picture's shape, the policy, the advertiser's earlier ads.
+  The operator confirms it, asks for a change or refuses it - the last two
+  with a reason, which is mailed.
+- **Then it runs by itself**: from its first day until its last, while
+  there is a balance.
+- **What was confirmed is what is shown.** A new picture, headline, text or
+  address, or one more shop, waits for the operator again, and the ad is
+  not shown meanwhile; the budget, the days and fewer shops change at once.
+  A decision names the version that was on the operator's page: changed
+  since, it is not decided. A link on a page somebody still has open leads
+  nowhere, and is not charged, once the ad waits, is stopped or refused.
+- **Where**: the Sponsored row of a front page and the top of a list, in
+  every shop it is ticked for, in all of a shop's lists or in chosen ones.
+  **Never among a search's results and never beside a listing**: there an
+  advertisement has to answer what the page is about, and this one has no
+  listing to answer with. One of an advertiser's to a page.
+- **What it may not be**: a price or a rating in the headline (the page it
+  leads to changes, the headline does not), an address that is not https,
+  names a number or a port, or hides its host behind an `@`. The card
+  always names the website. **The portal never opens the address itself**:
+  whether a page is what it says is a person's to judge, and a server that
+  fetches what a stranger typed fetches from inside its own network. So
+  the portal does not notice a page that changes after it was confirmed:
+  a report or a look does, and *Stop* takes the ad off at once.
+- **Clicks** are charged as every other. Nothing is handed to the website
+  about who clicked, and no order is counted back.
+- **An advertiser's account closes** once its ads have ended (a
+  publisher's owner hands the publisher over first, as before); erased,
+  its row keeps the receipts and loses the name, the address and the
+  website.
+
+### The two invitations
+
+Two offers, kept apart on every page (`web/take_part.py`):
+
+- **Publish or sell here** - dashed, in the shop's colour, in the words of
+  what that shop takes in: *Publish your app*, *Sell your products*,
+  *Release your music* and so on. The last card of the front page's newest
+  row and of a list of up to two pages, and a panel at the foot of every
+  front page. Not among a search's results. It is the store's own, so it
+  is there with advertising switched off too.
+- **Advertise with UltraAds** - solid and neutral, the same in every shop,
+  for somebody who need not sell anything here: *Your ad here* where a
+  place in a front page's Sponsored row is not taken, a strip under a list
+  (*Be seen in Home and kitchen*) with the least a click costs, and a panel
+  beside the other one. Only with advertising switched on, and the card
+  and the strip only where the operator opened the place.
+
+The design is
+[`UltraAdsDesignProposal.md`](../../Docs/Research/UltraAdsDesignProposal.md)
+§4.3's third kind, with the owner's decisions of 2026-12-27.
+
+**The operator's page** (`/operator/promote/`): the placements by shop,
+with how many advertisements each holds, the least a click costs there and
+open or switched off - a shop that was never open is opened there, all its
+places together or one by one; a place no page shows yet (`games-search`,
+`trade-suppliers`) is not; every campaign with *Stop* (the reason is the publisher's to
 read) and *Let it run*; a voucher into a publisher's balance; the recent
 clicks with *Did not count - credit*; revenue by place and by day; the
-advertising policy in force; and the settings
+advertising policy in force and the page that writes the next; and the settings
 (one advertisement per so many results, the days an order counts back, the
 burst rule, the ceiling for a new publisher, the threshold under which a
 country is folded into "other" in a report). Every action is a row in the
 audit log. **The floors in the table are starting values, not decided
 prices.**
 
-**For a store's client that draws its own pages** (the native store, the
-web store - neither uses it yet):
+**For a store's client that draws its own pages** (the native store, since
+0.27.0; the web store does not use it yet). The catalog names it as
+`promote_url` while advertising is switched on:
 
 | | |
 |---|---|
-| `POST /v1/promote/decide` | `{placement, count?, results?, context: {q, category, listing, os, country}, seen: [campaign ids]}` → `{ads: [{token, kind, id, name, campaign, label, payer: {id, name}, why: [...], why_url}]}`. Asked **without saying who asks**: a request with an `Authorization` header is refused, and nothing reads a session. `seen` is how a device keeps one advertisement from being shown forty times, without the server learning who saw what |
+| `POST /v1/promote/decide` | `{placement, count?, results?, context: {q, category, listing, os, country}, seen: [campaign ids], skip: [app ids]}` → `{ads: [{token, kind, id, name, campaign, label, payer: {id, name}, why: [...], why_url}]}`. With `"direct": true` a direct ad may be among them: `kind` is `direct`, its card is in `card` - `{headline, text, domain, picture: {url, width, height}, open_url}` - and a click opens `open_url`, which counts it; without it a client that cannot draw one never gets one. Asked **without saying who asks**: a request with an `Authorization` header is refused, and nothing reads a session. `seen` is how a device keeps one advertisement from being shown forty times, without the server learning who saw what; `skip` names the apps a short list on the page shows already, which are not advertised above it |
 | `POST /v1/promote/events` | `{events: [{token, type: shown \| clicked \| installed}]}` → `{accepted}` |
 | `GET /v1/promote/why/<token>` | who paid, and what it matched |
 | `POST /v1/checkout` | takes `promote`, the token of the advertisement last clicked, beside `code` |
 
-Placements: `store-search`, `store-category`, `store-home`, `store-detail`.
+Placements: `store-search`, `store-category`, `store-home`, `store-detail`
+for the app store, `games-home` and `games-genre` for the games shop, the
+other shops' in `shops/constants.py`.
 The pages the portal draws itself ask the same function in the same request.
 
-**Not built yet.** The native store and the web store showing
-advertisements (the catalog names no `promote_url` until one of them reads
-it). Of the console: several listings in one campaign (ad groups), brand
-and display banners with their review queue, fixed slots booked from a
+**Not built yet.** The web store showing advertisements. Of the console: several listings in one campaign (ad groups), banners
+in other shapes than a card, fixed slots booked from a
 calendar, invoices (they wait for the store's tax invoices), a monthly
-summary by mail, how full each placement is. Every shop but the app store - their placements are listed
-and cannot be opened; an order refunded later is not taken out of a report;
+summary by mail, how full each placement is. An order refunded later is not taken out of a report;
 the page a browser is on is not kept from showing the same advertisement
 often (only a client that sends `seen` is).
 
@@ -1378,6 +1765,271 @@ is its choice about mail.
 The admin site lists the items read-only and edits the products and the
 standard replies.
 
+## ULTRA OS News
+
+The project's own news - a release, an update, a security notice, an event,
+something from the community - in one place, where everybody reads it: the
+store's web pages (`/news/`, a post at `/news/<slug>/`), an Atom feed for
+any feed reader (`/news/feed.atom`), and the JSON service the desktop's
+**ULTRA OS News** widget reads (`Apps/UltraDesktop`, the widget board;
+`kUltraNewsUrl` in `UltraDesktopWidgetFeeds.h`). The posts are rows of the
+portal's database (`news/models.py`, `Post`), so they live in the same
+MySQL or PostgreSQL database as the store and are backed up with it.
+
+**Writing.** The operator's staff write on *ULTRA OS News* in the
+operator's pages (`/operator/news/`): a title, an address (made from the
+title when left empty, fixed once published), a category, a summary of one
+or two sentences - what the widget and the lists show - the post itself in
+plain text, and a *Read more at* link where the post should lead instead of
+its own page (a release's notes). *Save* keeps a draft; *Save and publish
+now* publishes; a *Published from* time to come schedules it - it appears by
+itself then, with nothing to run. *Off the lists from* ends a post that is
+over (a maintenance window, an event): it leaves the lists and the feed,
+and its page stays. *Pin* keeps a post first in every list while it is
+live; *Withdraw* makes a published post a draft again; *Delete* removes it.
+Every one of these is written to the audit log (`news.create`, `news.edit`,
+`news.publish`, `news.unpublish`, `news.pin`, `news.unpin`, `news.delete`).
+Writing is the role's `news.post` - an admin's and a reviewer's; support
+and an auditor read the list. A draft or a scheduled post can be read
+ahead at its address by the staff only.
+
+**Pictures.** Once a post is saved, its page in the operator's pages takes
+pictures (PNG, JPEG or WebP, at most `MAX_IMAGE_MB`), converted like the
+store's (`store/pictures.py`: a WebP master and WebP / AVIF variants under
+`media/news/`, the upload itself never published). One of them is the
+post's **cover**: on top of its page, beside it in the list, in the JSON
+service (`image`), in the Atom feed (an `enclosure` link) and beside a
+pinned post in the desktop's widget. Any of them stands in the text on a
+line of its own, the line its row shows:
+
+    ![The new desktop](picture:12)
+
+The page draws it there, wide, with the caption under it; a line naming a
+picture of another post draws nothing. Removing the cover leaves the post
+without one (`news.picture.add`, `news.picture.remove`, `news.cover` in the
+audit log).
+
+**Reading.**
+
+| | |
+|---|---|
+| `GET /news/v1/posts` | the live posts, pinned first, then the newest: `?category=` (`announcement`, `release`, `update`, `security`, `event`, `community`), `limit=` (20, at most 50) → `{title, link, updated, posts: [{id, slug, title, summary, category, category_name, pinned, published, expires, updated, url, link, image}]}`; times in UTC (`2026-12-16T10:00:00Z`), `link` where *Read more* leads (the post's `url` when it names none); `image` the cover, `{id, caption, width, height, url, thumb, small, markup}` (`url` the largest WebP, `thumb` 320 px wide, `small` 144 px), or null. 400 for an unknown category |
+| `GET /news/v1/categories` | `[{id, name}]` |
+| `GET /news/feed.atom` | the same posts as Atom, each with its `<category>` |
+
+Both answers carry an `ETag` and `Cache-Control: public, max-age=300` and
+answer `304` to `If-None-Match`: every desktop asks every half hour, and
+most of the time nothing has changed. The tag changes with any edit and
+every minute, so a scheduled post or an ended one shows within the minute
+the time comes. The published posts are in `/sitemap.xml`.
+
+**The desktop editor.** *ULTRA OS News Admin* (`Apps/UltraNewsAdmin`)
+writes the same posts from the desktop. It signs in like the team's other
+applications (`POST /v1/operators/signin`, *The operator's staff*) and
+sends the bearer to the service under `/news/v1/admin/`, which checks the
+same `news.post` permission and writes the same audit log:
+
+| | |
+|---|---|
+| `GET /news/v1/admin/me` | the operator, and `may_write` |
+| `GET /news/v1/admin/posts` | every post, drafts too: `?state=` (`draft`, `scheduled`, `live`, `ended`), `category=`, `q=` |
+| `POST /news/v1/admin/posts` | a new post (`publish: true` publishes it at once) → 201 |
+| `GET`, `PUT`, `DELETE /news/v1/admin/posts/<id>` | one post: read, change, delete |
+| `POST /news/v1/admin/posts/<id>/publish`, `.../unpublish` | publish (now, or `{at}`), withdraw |
+| `POST /news/v1/admin/posts/<id>/pictures` | a picture: `multipart/form-data`, `image` and `caption` → 201, the picture |
+| `PUT`, `DELETE /news/v1/admin/pictures/<id>` | a picture's `{caption}`; removed |
+
+A post comes with its `pictures` and its `cover` (an id, or null); `cover`
+in a `PUT` makes one of its pictures the cover, null none.
+
+A field the form refuses answers 400 `invalid` with the reason; a
+signed-out bearer 401, a role without `news.post` 403.
+
+## Cloud storage
+
+How much an account may keep online and paying for more (0.22.0), and the
+files themselves (0.24.0), `storage/`. The portal decides and sells the
+**amount**, keeps the **tree** - folders, names, sizes - and holds everyone
+to the limit; the **bytes** lie in a bucket of an object storage,
+Cloudflare R2 first, and go between it and the application without passing
+the portal.
+
+### The amounts
+
+**The variables**, on `/operator/storage/` (an admin's to change, every
+change in the audit log):
+
+| | |
+|---|---|
+| Free storage | what every account has without paying, in gigabytes, decimals allowed; **5** until it is set - a starting value, not a decided one |
+| Currency | of every offer; EUR until it is set |
+| Large files in ChatCube | the largest file ChatCube sends through its owner's storage, in megabytes (1024 are a gigabyte): one for the accounts that pay for an offer, **2048** until it is set, and one for those that do not, **0** - none; whoever pays never has less than whoever does not (*A file for somebody else*) |
+| The offers | each a size in gigabytes with a price a month, a price a year, or both, and offered or not. **None is seeded** |
+
+- **Nothing shows before there is a storage** (*Connecting Cloudflare R2*,
+  below): no `/storage/` page, no line on the account's page, and
+  `GET /v1/storage/plans` says `connected: false` and lists no offer - so
+  nobody pays for what is not there. Without a store that can sell
+  (*Buying*) every account has its free amount and no offer is shown; an
+  offer no larger than the free amount is left out.
+- **An offer is the whole amount, not a top-up.** 100 GB are 100 GB, the
+  free ones included. An account's limit is the free amount or the largest
+  amount it has paid for, whichever is more.
+- **Bought for an account, by the month or the year**: whoever buys is
+  signed in. It is an order as any other (*Buying*): the payment provider,
+  the receipt, VAT and the invoice, the renewals, a refund and a chargeback
+  are the same code. The limit is there when the provider's report is in,
+  and it lasts until the paid period and the grace days
+  (`ULTRASTORE_PORTAL_GRACE_DAYS`) are over.
+- **A running subscription keeps its size and its price.** A price changed
+  or an offer switched off is for new buyers.
+- **Another size is another subscription**, paid from today. The one before
+  is cancelled as soon as the new one is paid; nothing of it is refunded,
+  and its amount stays until its period ends. If the provider does not
+  accept the cancellation, the order carries a note, the log a warning, and
+  the buyer's page says that two amounts are being paid for.
+- **Nothing is deleted when a limit shrinks.** What is there can be
+  fetched, moved and deleted; new files are refused until there is room.
+- **The money is the store's**: the whole net, with no publisher's share and
+  no payout, and no affiliate earns on it. Every storage order names one row
+  of the App table, of the kind `storage`, that is made for the first order
+  and is in no list, no catalog and no other checkout.
+
+A discount for the time left on the plan before, and one amount for one
+person decided by the operator, are not there.
+
+### The files
+
+An application asks with the token of a sign-in that was granted the scope
+`cloud_storage` (*One sign-in for every service*); the token of a service a
+person merely signed in to reads how much there is and none of it. A path is
+`/Photos/2026/a.jpg`, `/` the top. All are a `POST` with a JSON body, so that
+no name of a person's file stands in a web server's log:
+
+| | |
+|---|---|
+| `/v1/storage/list` | `{path, after?}` → `{folder: true, items: [{name, folder, size, modified}], next}`: a folder's content, a thousand at a time; `next` is the `after` of the next page, null at the end. Of a file: `folder: false` and the file |
+| `/v1/storage/folder` | `{path}` → `{item, created}`; one that is there already is the answer too |
+| `/v1/storage/upload` | `{path, size, modified?}` → `{upload, method, url, headers, expires_in}`: room for a file of this size, and the link to store it. `modified` is the file's own date (`2026-12-23T10:00:00Z`), which it keeps; without one it is the day it was stored |
+| `/v1/storage/finish` | `{upload}` → `{item}`: the file is there, in the place of one that had the name before. Asked twice it answers the same |
+| `/v1/storage/cancel` | `{upload}` → `{cancelled}`: the room is free again |
+| `/v1/storage/download` | `{path}` → `{method, url, headers, expires_in, size, modified}`: the link to fetch it |
+| `/v1/storage/move` | `{from, to}` → `{item}`: another name, another folder, or both; never over something that is there |
+| `/v1/storage/delete` | `{path}` → `{deleted}`: a file, or a folder with everything in it |
+
+The request the link is for is the application's own, to the storage, with
+the method and exactly the headers named - and **without the account's
+token**, which is not the storage's to see.
+
+What an application acts on: `storage_full` (507, with `used_bytes`,
+`limit_bytes`, `needed_bytes` and `url`, the page to get more),
+`too_large` (413, `most_bytes`), `not_uploaded` (409: the file has not
+arrived), `upload_ended` (409: another upload to the same place took over, or
+a day went by), `not_found`, `exists`, `is_a_folder`, `not_a_folder`,
+`folder_gone`, `bad_name`, `insufficient_scope` (403: sign in again),
+`unverified` (403), `not_connected` (503), `storage_unreachable` (502: try
+again), `too_many_requests` (429).
+
+- **The limit is binding.** Nobody gets a link for more than fits, an upload
+  counts from the moment its link is handed out, and a link is for one
+  object of exactly the size agreed, once, for fifteen minutes to begin
+  with it. What was stored is measured before it becomes a file.
+- **The bucket's key never leaves the server**, and an object's name in the
+  bucket is chance: neither whose it is nor what it is called stands there.
+- **One file has less than 5 GB**, what the storage takes in one request;
+  an account at most 200,000 files and folders.
+- **Deleted is deleted**: the object goes with the file, and with the
+  account when that is erased (*Leaving an account*).
+- **Not encrypted end to end.** The storage encrypts what it keeps, and the
+  way there is TLS; but whoever runs the portal can read a file. An
+  application that promises more encrypts it before storing it - the portal
+  never looks into one. No page of the staff shows a file's name.
+- **An application in a browser** needs the bucket to allow its origin
+  (CORS, set at the storage) beside this service; the desktop's do not.
+
+### A file for somebody else
+
+ChatCube sends a file up to 64 MB through its relay. A larger one goes
+through the sender's storage (`storage/sharing.py`): ChatCube encrypts it,
+stores it, and puts into the message the key - and the file's **word**, by
+which the receiver gets it, who needs no account and no storage.
+
+| | |
+|---|---|
+| `/v1/storage/share` | `{path}` → `{share}`: the word, 43 letters and digits of chance; asked again, the same. A file, not a folder |
+| `/v1/storage/unshare` | `{path}` → `{unshared}`: the word opens nothing any more, the file stays |
+| `/v1/storage/shared` | `{share}` → `{method, url, headers, expires_in, size}`, **without a token**: the link to fetch the file |
+
+What an application acts on beside the errors above: `not_in_plan` (403,
+with `url`: this account sends no file through the cloud), `too_large` (413,
+`most_bytes`: the account's largest), and of a word `not_found` (404: the
+file was deleted or taken back), `stopped` and `account_closed` (410).
+
+- **No address to pass around.** A word is worth something to an
+  application that asks with a `POST`; there is no page, and what it leads
+  to is a download under the name `file` that ends in fifteen minutes. The
+  portal is nobody's web space.
+- **The portal cannot read what ChatCube sends**, nor say to whom: the
+  bytes are encrypted before they arrive, their name is chance, and the key
+  is in the message, which is encrypted end to end. What it knows is how
+  large a file is, since when it is there, how often a link was asked for,
+  and - as any server - the address that asked.
+- **It counts in the sender's storage** and stays until it is deleted: with
+  the message for everybody, by the sender's ChatCube after the time they
+  chose, or with their account.
+- **A plan that ends takes nothing back**: what was sent can still be
+  fetched; a new large file is not sent.
+- **A file that was reported can be stopped**, on `/operator/storage/`, by
+  its word and with a reason for the audit log (administrators and
+  support): nobody fetches it any more, and its account cannot share it
+  again. A closed or suspended account's files are not handed out either.
+
+### Connecting Cloudflare R2
+
+1. In Cloudflare's dashboard, *R2 Object Storage*, make a bucket for the
+   accounts' files and nothing else. Its **jurisdiction** - the European
+   Union - is chosen here and cannot be changed later. No public address, no
+   custom domain: the files are reached through links alone.
+2. Make an **API token** for it: *Object Read & Write*, for this bucket only.
+   It shows an access key ID, a secret access key and the address of the S3
+   API - for a bucket of the European Union the one with `.eu.` in it.
+3. Set them where the portal's other secrets are
+   (`deploy/ultrastore-portal.env.example`), and start it again:
+
+   ```
+   ULTRASTORE_PORTAL_STORAGE_ENDPOINT=https://<account id>.eu.r2.cloudflarestorage.com
+   ULTRASTORE_PORTAL_STORAGE_BUCKET=<the bucket>
+   ULTRASTORE_PORTAL_STORAGE_ACCESS_KEY_ID=
+   ULTRASTORE_PORTAL_STORAGE_SECRET_ACCESS_KEY=
+   ```
+4. **Try it:** `ultrastore-portal storage check` stores, fetches and deletes
+   a small object and attempts what a link must not allow - a longer file, a
+   second one, the bucket without a link. It says what is wrong, or that all
+   of it holds.
+5. The daily timer (*The timers*) has `ultrastore-portal storage maintain` in
+   it as soon as the settings are there: it ends uploads nobody finished and
+   deletes what the storage did not answer for.
+6. The free amount and the offers on `/operator/storage/`.
+
+`ultrastore-portal storage compare` holds the bucket beside the portal's own
+books: files whose object is missing, and objects nobody knows. It deletes
+those only with `--delete-unknown`: a portal set up on another one's bucket
+knows none of them. **The database is what says which object is whose file:**
+back it up, or the bucket's content cannot be told apart.
+
+**Another storage** with the S3 API (AWS, a provider in Europe, MinIO on
+one's own server) is other settings, `ULTRASTORE_PORTAL_STORAGE_REGION` among
+them where it has regions - once the objects have been copied to it under
+the same names. Nothing in the code is Cloudflare's own.
+
+**Verified** against a storage on the same machine (`tests/s3_stand_in.py`,
+which reckons every signature by itself and was itself tried with Amazon's
+own library), and the signature against the examples Amazon publishes.
+**Not yet against Cloudflare**: that is what step 4 is for.
+
+**Not built:** files of 5 GB and more (in parts), links that open in a
+browser to share a file with others, older versions of a file, a page to see one's files in the browser.
+
 ## The operator's staff
 
 An operator is a portal account with `is_staff` - the account a person
@@ -1392,13 +2044,13 @@ operator with none named is an admin, which every operator was before):
 | Role | May |
 |---|---|
 | `admin` | everything |
-| `reviewer` | decide on publishers and releases, choose the editor's picks, publish the catalog, answer the feedback |
+| `reviewer` | decide on publishers and releases, choose the editor's picks, publish the catalog, answer the feedback, write ULTRA OS News |
 | `support` | handle the reports, suspend and reinstate an app, answer the feedback |
 | `auditor` | read everything, change nothing |
 
-Money - refunds, the tax rates, the payouts - and the two programmes (the
-affiliates' admission and sanctions, advertising's prices and stops) are
-an admin's alone. A page shows an operator the controls of their role and
+Money - refunds, the tax rates, the payouts, cloud storage's free amount
+and offers - and the two programmes (the affiliates' admission and
+sanctions, advertising's prices and stops) are an admin's alone. A page shows an operator the controls of their role and
 no other: a form the role may not send is not drawn, and where a whole
 card would be left empty - the decision on a release, the refund of an
 order - a line says that the role reads this and does not change it; the
@@ -1424,7 +2076,9 @@ is used up; nobody is signed in between the two, and a code is taken once.
 That holds wherever a password signs in: a service's sign-in request
 through the provider passes the same page, a closed account coming back is
 asked too, and the admin site has no sign-in of its own (`/admin/login/`
-leads to the account's). New recovery codes and turning it off take the
+leads to the account's). Somebody who is signed in there and is no operator
+is led to the account chooser, to go on as another of their accounts or to
+add one; the account they were signed in with stays. New recovery codes and turning it off take the
 password again. Somebody who lost the phone and the codes asks an
 operator, who - after checking who is asking another way - removes the
 second factor on the account's page in the admin site.
@@ -1439,6 +2093,7 @@ has one:
 | `POST /v1/operators/signin` | `{email, password, totp?, recovery_code?}` → `{token, hours, operator}`. 401 `bad_credentials` (also an address that is not confirmed or an account that is closed); 403 `forbidden` for an account that is not an operator's; 401 `two_factor_required` when the code is missing or wrong; 429 `too_many` after ten tries in a quarter of an hour |
 | `POST /v1/operators/signout` | `Authorization: Bearer <token>` → `{signed_out}`: the session is over on every machine; `false` for a token that is no session or one already over. UltraFeedback Admin's *Sign out* calls it |
 | `GET /v1/operators/me` | `Authorization: Bearer <token>` → `{id, email, name, role, permissions, two_factor}` |
+| `GET /v1/operators/waiting` | `Authorization: Bearer <token>` → `{count, url, groups: [{kind, name, count, oldest, yours, url, items: [{id, title, by, since, url}]}], notices: [{kind, text, url}]}` (*What waits for the operator*) |
 
 The token is 32 random bytes, kept as its hash, and names the account and
 nothing else: it is good for `OPERATOR_SESSION_HOURS` (12), until it is
@@ -1449,6 +2104,31 @@ team calls (*Feedback*). Only an operator signs in this way; everybody
 else signs in to a service through the provider, where no application sees
 a password (*One sign-in for every service*). The daily `accounts
 maintain` removes the sessions a month after they were over.
+
+
+### What waits for the operator
+
+`waiting.py` gathers in one place what somebody of the staff has to look at,
+for the review queue's menu and for an application that warns
+(`GET /v1/operators/waiting`, 0.27.0):
+
+| `kind` | What waits | Whose it is (`yours`) |
+|---|---|---|
+| `ads` | direct ads, and the advertisements of products | `programmes.manage` |
+| `apps` | releases of apps sent for review | `review.decide` |
+| `products` | new products of the shops | `review.decide` |
+| `publishers` | publishers who applied | `review.decide` |
+| `affiliates` | affiliates who applied, with the programme switched on | `programmes.manage` |
+| `reports` | problems somebody reported | `reports.handle` |
+
+Every role reads all of it; `yours` says what the role may decide, so an
+application warns a person of their own. An entry's `id` stays the same
+while it waits and is another when it is sent again: an application that
+remembers the ids it told of tells of each once. `url` is the portal's page
+where it is decided - nothing is decided over the JSON service. `notices`
+are what no entry stands for: advertising switched on with no policy in
+force. **UltraStoreAdmin** (`Apps/UltraStoreAdmin`, its *Waiting* page)
+asks every five minutes.
 
 ## What is where on disk
 
@@ -1481,8 +2161,8 @@ ULTRASTORE_PORTAL_DB=mysql://user:password@127.0.0.1:3306/db .venv/bin/python ma
 `seed_demo` prints its three accounts (operator, publisher, an applicant);
 it refuses to run without `ULTRASTORE_PORTAL_DEBUG=1`.
 
-In production (`deploy/`: the environment file, the systemd unit, the nginx
-server):
+In production (`deploy/`: the environment file, the systemd units with their
+timers, the nginx server):
 
 ```
 python3 -m venv /opt/ultrastore-portal/.venv
@@ -1495,13 +2175,47 @@ set -a; . /etc/ultrastore-portal.env; set +a
 ultrastore-portal migrate
 ultrastore-portal pictures                  # after an upgrade from before 0.20.0: the pictures as WebP and AVIF
 ultrastore-portal createsuperuser           # the first operator, an admin; the others are made operators in /admin/
-systemctl enable --now ultrastore-portal
+cp deploy/*.service deploy/*.timer /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now ultrastore-portal ultrastore-portal-daily.timer ultrastore-portal-payouts.timer
 ```
 
 The first operator makes the others in the admin site (`/admin/`, *Users*:
 *Operator* ticked), writes the first publisher terms there (*Terms
 versions*), and commits the catalog's public key to `Apps/UltraStore/keys/`.
 `ultrastore-portal publish_catalog` publishes from the command line.
+
+### The timers
+
+Much of what the store promises is done by nobody's click: a commission
+approved, a payout made up that waited for new bank details, an account
+erased when its days are over. Two systemd timers do it (0.30.0, `deploy/`):
+
+| | |
+|---|---|
+| `ultrastore-portal-daily.timer` | every day at 02:20 UTC: `ultrastore-portal maintain`. **It has to run** |
+| `ultrastore-portal-payouts.timer` | on the first of a month at 03:20 UTC: `ultrastore-portal maintain --monthly`, last month's payouts to publishers and affiliates, made out for the operator to pay - no money moves. Leave it off to make them on the payout pages instead |
+
+`maintain` is every module's own maintenance in one run, in this order:
+`money maintain`, `affiliates maintain`, `shops remind` (*The seller is
+told*), `accounts maintain`, `storage maintain` (once there is a bucket),
+`oidc cleanup`, `promote cleanup`. Each is still a command of its own, and
+safe to run again. A part that fails keeps
+none of the others from running; the run ends as failed, for `systemctl
+--failed` and whatever watches it. The payouts start the day's maintenance
+first and wait for it. A server that was off at the time runs both when it is
+back.
+
+```
+systemctl list-timers 'ultrastore-portal-*'      # when each runs next
+systemctl start ultrastore-portal-daily          # now
+journalctl -u ultrastore-portal-daily            # what it did
+```
+
+**The operator sees when it does not run**: the first page of `/operator/`
+says so when there was no daily run for two days, and names what failed in
+the last one. A server with timers or cron lines of its own for the single
+commands switches them off for these two (`store/upkeep.py`).
 
 ### Settings
 
@@ -1523,15 +2237,20 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `MAX_PICTURE_WIDTH` (1920), `MAX_PICTURE_HEIGHT` (1440) | the largest picture published - a screenshot's and a shop picture's detail view (*The pictures*) |
 | `SMTP_URL`, `MAIL_FROM` | the mail; without `SMTP_URL` it goes to the log |
 | `SIGNING_SEED`, `TRUSTED_KEYS`, `SEQUENCE_FLOOR` | the catalog's key, keys being rotated in, the sequence to count on from |
-| `PAYMENT_PROVIDER` | `skrill`, `test` (with `DEBUG` only), or empty: nothing is sold |
+| `PAYMENT_PROVIDER` | the provider the store sells through: `stripe`, `skrill`, `test` (with `DEBUG` only), or empty: nothing is sold (*Payment providers*) |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | the Stripe account: a restricted key (`rk_…`) or the secret key (`sk_…`), and the signing secret of the webhook endpoint (`whsec_…`) |
+| `STRIPE_API_URL` | `https://api.stripe.com` |
 | `SKRILL_PAY_TO_EMAIL`, `SKRILL_SECRET_WORD`, `SKRILL_MERCHANT_ID`, `SKRILL_API_PASSWORD` | the Skrill merchant account; the API password for refunds and ending a recurring payment |
 | `SKRILL_PAY_URL`, `SKRILL_API_URL` | `https://pay.skrill.com`, `https://www.skrill.com/app`; another host when Skrill gives a test endpoint |
 | `LICENCE_SEED`, `GRACE_DAYS` (7) | the licence key, a subscription's grace |
 | `SELLER_NAME`, `SELLER_ADDRESS`, `SELLER_VAT_ID`, `SELLER_COUNTRY` | the store as the seller on every invoice: its name, its address (lines separated by `\|`), its VAT id, its country (two letters). Until all four are set no tax is reckoned and no invoice written |
 | `INVOICE_PREFIX` | what stands before an invoice's year and number (`UO-` gives `UO-2026-000001`) |
-| `AFFILIATES`, `AFFILIATE_BASE_PERCENT` (5), `AFFILIATE_SUPER_PERCENT` (10), `AFFILIATE_LINK_DAYS` (90), `AFFILIATE_APPROVAL_DAYS` (30), `AFFILIATE_WINBACK_MONTHS` (6), `AFFILIATE_WINBACK_DAYS` (14), `AFFILIATE_HOLDBACK_PERCENT` (5), `AFFILIATE_HOLDBACK_MONTHS` (6), `AFFILIATE_PAYOUT_MINIMUM` (25.00) | the affiliate programme on (`1`); the base commission in percent of the net price, out of the store's fee (so not above it); the superaffiliate's share of a commission; the days a link counts, for its product and for binding a new customer; the days a commission waits; the months without a payment after which a customer can be won back, and the days after a link in which they must buy; the share of an approved commission held back (0 to 50; 0 holds nothing), for how many months from the sale; the balance from which a currency is paid out, a smaller one being carried |
-| `TEXT_GATEWAY_URL`, `TEXT_GATEWAY_TOKEN` | where a text message is sent (an https address taking `to` and `text`) and its bearer token; unset, the operator confirms an affiliate's phone number |
+| `AFFILIATES`, `AFFILIATE_BASE_PERCENT` (5), `AFFILIATE_OWN_PUBLISHERS` (`ultra-os-project`), `AFFILIATE_OWN_SOFTWARE_PERCENT` (30), `AFFILIATE_OWN_HARDWARE_PERCENT` (10), `AFFILIATE_SUPER_PERCENT` (10), `AFFILIATE_LINK_DAYS` (90), `AFFILIATE_APPROVAL_DAYS` (30), `AFFILIATE_WINBACK_MONTHS` (6), `AFFILIATE_WINBACK_DAYS` (14), `AFFILIATE_HOLDBACK_PERCENT` (5), `AFFILIATE_HOLDBACK_MONTHS` (6), `AFFILIATE_PAYOUT_MINIMUM` (25.00) | the affiliate programme on (`1`); the base commission in percent of the net price, out of the store's fee (so not above it); the project's own publishers, comma-separated (empty: none), and what every sale of their software and of their hardware earns in all (0 to 50); the superaffiliate's share of a commission; the days a link counts, for its product and for binding a new customer; the days a commission waits; the months without a payment after which a customer can be won back, and the days after a link in which they must buy; the share of an approved commission held back (0 to 50; 0 holds nothing), for how many months from the sale; the balance from which a currency is paid out, a smaller one being carried |
+| `BUDGETSMS_USERNAME`, `BUDGETSMS_USERID`, `BUDGETSMS_HANDLE`, `BUDGETSMS_FROM` (`UltraStore`) | the BudgetSMS account a text message goes through, all three or none, and its sender: up to 11 letters and digits, or up to 16 digits; without the account the operator confirms an affiliate's phone number |
 | `PAYOUT_HOLD_DAYS` (30), `PAYOUT_MINIMUM` (0.01) | the days a sale waits before its share can be paid out, and the least a payout is made for |
+| `DELIVERY_ASSUMED_DAYS` (30) | the days after which a parcel that was sent and never marked delivered counts as delivered: the days of a share and of a commission on goods count from the delivery. One that was never marked sent is not paid out at all |
+| `SHIP_REMINDER_DAYS` (3) | the days after which a seller is reminded by mail of a parcel that is not marked sent, and every week from then on; 0: never |
+| `PAYOUT_DETAILS_HOLD_DAYS` (7) | the days no payout is made to a publisher or an affiliate who changed where their money goes, 0 to 60; 0: payouts do not wait, the mail is sent all the same |
 | `STORE_FEE_PERCENT` (15) | the store's fee: the percentage of what a buyer pays that the store keeps, from 0 to under 100 with at most two decimals; the rest is the publisher's share. Written on each payment, so a change applies to later sales |
 | `RESTRICTED_SECRET`, `RESTRICTED_TTL` (600) | a buyer's download link: nginx's secret and its seconds |
 | `STORE_DOWNLOAD_PATH` | a path under the root where the UltraStore app is downloaded |
@@ -1561,12 +2280,16 @@ ultrastore_portal/
     sso.py         the store signing in through the account
     management/commands/oidc.py   clients, keys, cleanup
   affiliates/      UltraAffiliates: models.py (AffiliateProfile, Boost, Click, OrderVisit, Binding, Attribution,
-                   Commission, Holdback, AffiliatePayout, Sanction), services.py (the rules), texts.py (a text message)
+                   Commission, Holdback, AffiliatePayout, Sanction), services.py (the rules), texts.py (a text message),
+                   links.py and forms.py (the links and the forms of the pages and of the application)
   promote/         advertising: UltraAds, phase 1
-    models.py      Placement, Campaign, Balance, LedgerEntry, TopUp, DayCount, Click, Attribution,
+    models.py      Placement, Campaign, CampaignReview, DirectAd, Balance, LedgerEntry, TopUp, DayCount, Click, Attribution,
                    Keyword, PlacementBid, TermCount, PolicyVersion, PolicyAcceptance
     decide.py      which advertisement goes where: from the page, never from the person
     services.py    campaigns, the balance, counting and charging a click, an order counted back, reports
+    direct.py      direct ads: what one may be, who sends it, the operator's decision, what the portal could tell
+    listing_ads.py a product's advertisement: what waits, what was confirmed, the operator's decision
+    policy_text.py the advertising policy as it is prepared
     management/commands/promote.py   cleanup, voucher, placements
   store/           the records and the rules
     models.py      Publisher, PublisherMember, TermsVersion, App, Screenshot, Release, Package,
@@ -1585,29 +2308,44 @@ ultrastore_portal/
     split.py       the store's fee and the publisher's share of a payment, and of what a reversal gives back
     tax.py         VAT by the buyer's country, the rates, invoices and credit notes, a quarter's figures
     payouts.py     what a publisher is owed, the payouts, marking one paid
+    paid_to.py     where a publisher's or an affiliate's money goes was
+                   changed: the mail, the days payouts wait, making them up
     licence.py     the ULIC1 token
-    skrill.py      Quick Checkout's form and signature, the refund and recurring API
+    providers/     who takes the money, behind one interface: base.py (Provider, Purchase, Report), stripe.py (Checkout, the
+                   signed events, refunds, subscriptions), skrill.py (Quick Checkout's form and signature, the refund and
+                   recurring API), dummy.py (the test provider)
+  news/            ULTRA OS News: models.py (Post: draft, scheduled, live, ended), services.py (the JSON card,
+                   the Atom feed, the ETag, publish and withdraw - audited)
+  storage/         cloud storage: models.py (StoragePlan, StoragePurchase; StoredItem, StoredContent; SharedFile), services.py (the
+                   variables, an account's limit, buying, what follows a payment), files.py (the tree, uploads, the limit
+                   held, what is deleted), sharing.py (a file for somebody without an account), objects.py (the bucket: signed links and requests of the S3 API)
   feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
                    services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
                    products.json, reply_texts.json, mail_texts.json
-  web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, forms.py,
+  web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, direct_ads.py (the form of a
+                   direct ad, the places and prices, Ads to confirm), take_part.py (the invitations to publish and to
+                   advertise), news.py, storage.py, forms.py,
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
+  waiting.py       what waits for the operator, for the pages and the team's application
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
+                   affiliates.py (the UltraAffiliates application), parcels.py (the buyer's parcels) and purchases.py (their purchases, with the licences),
+                   both for the UltraStore application,
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in)
+                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
 tests/             the portal end to end, through its pages and its JSON service
-deploy/            the environment file, the systemd unit, the nginx server
+deploy/            the environment file, the systemd units and timers, the nginx server
 ```
 
 ## What comes next
 
 In the order the store needs it:
 
-1. **The Skrill sandbox run** - a merchant account in test mode, one
-   purchase, one renewal, one refund (*Buying*, the last paragraph).
+1. **The run in Stripe's test mode** - one purchase, one renewal, one
+   refund, one cancelled subscription (*Payment providers*, the last
+   paragraph).
 2. **Tax and payouts, what is left of them.** VAT by the buyer's country,
    invoices and credit notes, a quarter's figures and the publishers'
    payouts are built (*Buying*, 0.9.0). Left: a business buyer's VAT id and
@@ -1617,21 +2355,18 @@ In the order the store needs it:
    interface, and the self-billed document a payout is to a publisher -
    both built for the affiliates' payouts (*Affiliates*, 0.15.0), to be
    carried over.
-3. **Buyer accounts** - sign-in from the native store, licences that follow
-   a person across machines, devices. An order knows its buyer's account
-   since 0.11.0 (*Buying*), and the sign-in is there (*One sign-in for
-   every service*) and used by the UltraAccount application since 0.16.0
-   (`UltraAccountCore`, *Recovery keys*); what is missing is the native
-   store using that session - sending the access token with the
-   checkout (an affiliate's link goes with it since 0.15.0) - a page of a
-   person's purchases, and the licences hung on the person. Until then a
-   purchase made in the app is reached by its order's secret alone.
-4. **Review of listing changes.** Today an edit to a public app's listing is
-   live at once; only releases are reviewed.
-5. **Advertising, its next steps**: the native store and the web store
-   showing advertisements (and `promote_url` in the catalog); a daily timer
-   for `promote cleanup`; the rest of the console - ad groups, banners with
-   their review, fixed slots. Paying into a balance and invoices wait for
+3. **Buyer accounts** - built: the sign-in from the native store
+   (2026-12-15), and the purchases with their licences on every machine a
+   person signs in on (*A person's purchases*, 0.31.0). What is left is
+   devices: a licence is not counted by the machines it is on, and a
+   person sees no list of them.
+4. **Review of listing changes.** Today an edit to a public listing, an
+   app's or a product's, is live at once; an app's releases, a product's
+   first appearance and the card of a product's advertisement are looked at.
+5. **Advertising, its next steps**: the web store showing advertisements;
+   whether an unused balance is paid back, and the policy saying so; the
+   policy read by a lawyer; the rest of the console - ad groups, banners in
+   other shapes, fixed slots. Paying into a balance and invoices wait for
    step 2.
 6. **The shops, their next steps** (*The shops*): the native store and
    `UltraAccountCore` reading `/v1/products`; a buyer's library on the
@@ -1640,9 +2375,8 @@ In the order the store needs it:
    offers of one item and questions and answers on the marketplace.
 7. **The provider, proven**: the OpenID Foundation's conformance suite and
    an outside review before a service that is not ours is registered;
-   back-channel logout; a daily timer for `oidc cleanup`. A recovery code
-   by text message, once the account has a verified phone number; a
-   subscription on the account for the paid services.
+   back-channel logout. A recovery code by text message, once the account has a verified phone number; a
+   subscription on the account for the paid services beside cloud storage.
 8. **The operator's staff, what is left** (*The operator's staff*): a rule
    that an operator must have a second factor before the operator's pages
    open; a page for an admin to make operators and set roles without the
@@ -1655,6 +2389,10 @@ In the order the store needs it:
 11. **Translations** of listings (the catalog carries a text per language;
    the portal stores the one the publisher wrote) and of the portal's own
    pages.
-12. Discount and affiliate codes (a `code` sent with a checkout is kept on
+12. **Cloud storage, what is left** (*Cloud storage*): the run against the
+   real bucket (`ultrastore-portal storage check`); files of 5 GB and more,
+   links to share a file in a browser - with a way for whoever opens one to
+   report it - and a page for a person's files.
+13. Discount and affiliate codes (a `code` sent with a checkout is kept on
    the order and takes nothing off), strikes and notices to publishers, a
    hash chain over the audit log, statistics for publishers.

@@ -62,7 +62,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `ClearHeaderActions` | `void ClearHeaderActions()` |  |
 | `SetExpanded` | `void SetExpanded(bool expanded)` |  |
 | `SetExpandedHeight` | `void SetExpandedHeight(float height)` | The panel's height while expanded; 0 (the default) makes it as tall as its body wants. |
-| `SetResizable` | `void SetResizable(bool resizable)` | Whether dragging the top edge changes the expanded height (for a panel docked at the bottom). On by default. |
+| `SetResizable` | `void SetResizable(bool canResize)` | Whether dragging the top edge changes the expanded height (for a panel docked at the bottom). On by default. |
 | `SetCollapsible` | `void SetCollapsible(bool collapsible)` | Whether the header is a toggle at all (off: a fixed panel with a header strip). On by default. |
 | `SetStyle` | `void SetStyle(const CollapsiblePanelStyle& newStyle)` |  |
 

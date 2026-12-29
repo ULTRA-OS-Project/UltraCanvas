@@ -1,3 +1,145 @@
+#### 2026-12-29 *0.10.115*
+- **A new account asks whether to download its other folders too.** While the inbox of an account just added comes in, UltraMail asks whether the messages in its other folders should be downloaded in the background as well. *Download all folders* fetches them after the inbox, one folder at a time (Sent and Drafts first, Gmail's All Mail last), so they open at once and can be read offline; *Only the inbox* leaves them to be fetched when a folder is opened, as before. The account can be used while the question is open, and UltraMail closed without an answer asks again.
+- **Account Settings has a Folders choice.** *Download all folders in the background* turns the same thing on or off for any account, also one added earlier; turned off, a download that is running stops. The status bar names the folder being downloaded and how many messages are to go.
+- **UltraMail closed while it fetches mail no longer ends in a crash.** Threads still talking to the server used the mail database and the plug-ins after the program had let go of them. UltraMail now stops the background downloads, waits up to a second and a half for what is nearly done, and then ends; downloads go on at the next start.
+- **Every text of UltraMail is shown in the chosen language.** Labels such as *New email*, *Contacts* and *Display name*, the dialogs, the address book, the outbox, the alerts, the tooltips and the reasons UltraMail gives when something fails were English in every language. All of them are translated into the 29 languages UltraMail comes in. When mail cannot be fetched, the network's own words are still there, under the connection details.
+- **No text is cut off in a language with longer words.** The captions in front of a dialog's fields are as wide as their widest word, a dialog grows with its title and its explanation, and choices and check boxes take the width their words need. In a narrow reading pane the message buttons go on to a second line, so *More* can always be reached.
+- **Dates and times are written the way your country writes them**, such as 14.01.2025 and 14:02 in German: in the message list, over the message, in the account's status and for a certificate's validity. The months were English and the time always on the 24-hour clock.
+- **An account just added can be used while its mail comes in.** The first
+  download of a large mailbox took every message's text in one go, and until
+  the last one was there the account counted as being checked:
+  - the folder tree showed *Inbox* only; it now shows all folders as soon as
+    the server has named them;
+  - the status line stayed at "Receiving messages…", *Update* at "Updating…",
+    and the counts on the account's tile at what they were at the start. The
+    list of messages and the text of the newest 100 are now fetched first, and
+    the account is up to date after that; the older messages follow in the
+    background, newest first, with "Downloading older messages (11800 to go)"
+    in the status line;
+  - no new mail was looked for the whole time; checks now run beside the
+    download;
+  - clicking the account's tile, or its inbox, while the mail was coming in
+    downloaded the whole mailbox a second time beside the first.
+  - A download cut off (UltraMail closed, the connection lost) goes on after
+    the next check instead of leaving the older messages without their text.
+- **The next message is there when you open it.** While you read a message,
+  the five below it in the list and the two above are fetched and made ready.
+  They are not marked as read, no pictures on the web are loaded for them, and
+  encrypted messages are left closed until you open them.
+- **Messages with tables open three to four times faster** (newsletters,
+  invoices, order lists): a table of 120 rows took a third of a second.
+- **A folder opened before its account had a sign-in stored** was not fetched
+  again when you opened it later in the same session.
+- **The sender badge of a message listed while its account was syncing** stayed
+  that of an unchecked message until the folder was opened anew; it now follows
+  once the message's text is there.
+- Two downloads of the same message at the same time can no longer leave a
+  damaged file behind.
+
+#### 2026-12-27 *0.10.114*
+- **A space in the wrong place is corrected as you write.** "mor eintelligent"
+  becomes "more intelligent", "t he" "the" and "ofthe" "of the", with *Correct
+  Spelling as You Type* on; Ctrl+Z takes it back. The suggestions of a marked
+  word (F7, right-click) offer both words put right.
+- **The subject line is spell checked as well.** With *Check Spelling* on,
+  misspelled words in the subject are marked, corrected as you type if that is
+  switched on, and put right by F7 or a right-click. The subject you are
+  answering ("Re: ...", "Fwd: ...") is left alone, like the quoted text.
+
+#### 2026-12-24 *0.10.113*
+- **The filter panel's date fields show the whole date.** With the message
+  list at its narrowest the end of a date was cut off. The two fields have the
+  row to themselves there, and *Clear* is under them; in a wider list all
+  three stay in one row. The hints that were too long for the fields (Catalan,
+  Dutch, Greek, Indonesian, Portuguese, Spanish, Turkish) are shorter.
+- **The message list's title ends in "…" where it does not fit.** In a narrow
+  list "Inbox — 81 messages, 17 unread" was cut off in the middle of a word,
+  most of all in the longer languages. Pointing at it shows all of it.
+
+#### 2026-12-23 *0.10.112*
+- **Misspelled words can be corrected as you type** (*Spelling → Correct Spelling
+  as You Type* in the compose window, off until you switch it on, then
+  remembered): "teh" becomes "the" at the space after it, in plain and in
+  formatted messages. Only where there is no doubt what was meant; Ctrl+Z right
+  after it brings the word back, which is then left alone. The text a reply
+  quotes is never changed.
+- **A replacement list of your own** (*Spelling → Replacement List...*): "mfg"
+  becomes "Mit freundlichen Grüßen" at the space after it, while *Correct
+  Spelling as You Type* is on. *Add to Replacement List...* below the suggestions
+  of a misspelled word adds that word. The list is shared with the other
+  UltraCanvas applications.
+- **F7 opens the suggestions of a misspelled word**, the one at or before the
+  caret, with the closest one highlighted: Enter takes it.
+
+#### 2026-12-23 *0.10.111*
+- **The search field no longer filters the next account.** What was typed there
+  stayed when another account was chosen, and that account's list showed only
+  the messages matching it. The search belongs to its account now, as the
+  filter does already: the next account starts with an empty field and all of
+  its mail, and coming back fills the search in again and asks *Keep filter* or
+  *Reset filter*.
+- **Spell checking in the compose window**, with the features UltraTexter has.
+  Misspelled words are marked while the message is written, plain or
+  formatted; a right-click offers the suggestions, *Add to Dictionary* and
+  *Ignore*, and now also Undo, Redo, Cut, Copy, Paste and Select All. The
+  *Spelling: English* button opens the menu with *Check Spelling*,
+  *Dictionary*, *Detect Language Automatically* and *Recheck Document*. It is
+  on until switched off, for every compose window, and the text a reply quotes
+  is left alone.
+- **An unsent message can be kept as a draft.** Closing the compose window with
+  something written asks "Save this email into the Draft folder?" Yes keeps the
+  message with its attachments on this computer (`drafts.db`, encrypted like
+  the rest of the mail), No discards it, Escape goes back to writing. Until now
+  the text was gone without a word. The drafts are listed in the account's
+  Drafts folder - one is shown for an account whose server has none - and a
+  double-click or *Edit* opens one to go on writing; once sent, it leaves the
+  folder. For a message corrected from the outbox, Yes takes it out of the
+  outbox.
+- **Folders can be added to a JMAP account, and deleted from it.** Both failed
+  with "not implemented": the JMAP plug-in had never learned to. *Add folder*
+  is also a button under the folder tree now; it was only in the right-click
+  menu, where nothing pointed to it.
+
+#### 2026-12-17 *0.10.110*
+- **The compose, message source, Contacts and Outbox windows open over the
+  window they were opened from**, on its monitor. They opened where the
+  system puts a new window - on Windows and macOS the primary monitor,
+  whichever monitor the mail window was on.
+
+#### 2026-12-17 *0.10.109*
+- **The "fund placement" letter is called a scam.** "A top VIP in one of the African Countries is in dire need of an entrepreneur or fund manager that can confidently receive and manage the sum of US$700M ... to any account you may deem safe" was let through: it names no dead relative, no fee and none of the usual 419 words, and it came through a hijacked mailbox whose DKIM, SPF and DMARC all pass. The advance-fee check now counts three more of its signs beside a sum in the millions: money to be received, managed or invested by the reader ("fund manager", "receive and manage", "deem safe", "modalities", "top VIP"), replies that go to another domain than the sender's (Reply-To `info@teamtrack.co.tz` on mail from `innink.co.uk` - also when the sender passed every check), and thanks for an answer never sent ("Thanks for your quick response" on a mail that answers nothing). Two of them make it a scam. The two header signs count only beside one of the letter's own, so a thank-you or a help-desk Reply-To alone is never one. Messages already stored are checked again.
+
+#### 2026-12-16 *0.10.108*
+- **The privacy declaration says what UltraMail does today** (version 1.2,
+  `Docs/Legal/Privacy/UltraMail.md` and `UltraMail.de.md`). Version 1.1 was
+  written before several features and no longer matched the program:
+  - the stored mail is encrypted (the databases, each message file), the
+    vault opens with the device key or a Primary Password, and an opened
+    attachment's copy is removed at every start - it still described plain
+    `.eml` files, a master password and a week's attachment cache;
+  - new sections: unsubscribing from a mailing list (the one-click request
+    to the sender's address), signed and encrypted mail (S/MIME, OpenPGP:
+    on the device, no online certificate or key lookup), the proxy, and the
+    app stores;
+  - account setup asks for JMAP first (`_jmap._tcp`, `/.well-known/jmap`);
+    the MX lookup it named is not made;
+  - the contacts UltraMail adds by itself, the notifications on every
+    system, FTP and SFTP among the cloud accounts, the crash dump Windows
+    writes, the `last-connected` file;
+  - the sign-in service is named as the one place where data passes through
+    ULTRA OS Development GmbH's servers, also in the summary and in "What we
+    do not do", which said no data reaches us at all;
+  - a statement on Google user data and the Limited Use requirements, which
+    Google asks for when the Gmail sign-in is verified.
+  Still a draft for legal review, with the bracketed items open.
+
+#### 2026-12-14 *0.10.107*
+- **A one-time code's copy button says it has copied.** Pressed, the button turns green with a white check mark (the bar's button also says "Copied") for a moment and then is the copy button again - the same green confirmation as the copy button of UltraFiler's icon menu. Before, only the icon changed, in the button's own grey ink, and was easy to miss. A second copy turns the first button back at once.
+- The tooltip of the copy button beside a one-time code ("Copy the code 473705") is in the interface language; it was English in every language.
+- **Deleting shows at once.** The messages being deleted turn red in the list the moment Delete is pressed, and the list's title says "deleting 3…"; each one leaves the list as soon as the server has taken it, rather than all of them together when the last is done (a group took the server some ten seconds, with nothing on screen to say anything was happening). When the server refuses, the ones it did not get to look as before, beside the error. A message already being deleted is not handed over again by a second Delete.
+- **A filter belongs to its account.** Leaving an account whose list is filtered - a *Show emails* kind such as Unread, or the conditions of the filter panel - no longer carries the panel's conditions into the next account, and does not lose the filter either: the next account's list starts unfiltered, and coming back puts the filter on again and asks: *The account erika@example.com has the filter activated "Unread, Subject: invoice".* **Keep filter** (also Return and Escape) leaves it on, **Reset filter** shows all of the account's mail again. A counter of the account bar, which sets a filter of its own, replaces the one that was kept; opening a message from the new-mail notification shows it unfiltered and keeps the filter for the next visit. A "Show emails" kind comes back in the folder it was set in.
+- **A click on the new-mail notification shows its message, whatever filters the list.** The message was hidden when a filter (a *Show emails* kind, the filter panel's conditions) or the search left it out of the list - in the account on screen, or in the one the click switches to, whose filter comes back with it. Now what hides it comes off: the message is selected and opened, and the filter waits for the account's next visit, which asks whether to keep it. A filter that lets the message through stays on.
+
 #### 2026-12-12 *0.10.106*
 - **A theme of its own: System, Light or Dark.** Settings > Display > Theme, the first page under Display. System follows the desktop, Light and Dark hold for UltraMail alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

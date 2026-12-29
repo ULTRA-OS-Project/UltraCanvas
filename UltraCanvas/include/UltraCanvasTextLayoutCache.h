@@ -24,6 +24,8 @@
 //   UltraCanvas::UltraCanvasTextLayoutCache cache;
 //   if (UltraCanvas::ITextLayout* layout = cache.Get(nullptr, key)) ctx->DrawTextLayout(*layout, UltraCanvas::Point2Dd(0, 0));
 //
+// Version: 1.3.0 - TextLayoutKey::insertHyphens: false, and a word broken across lines gets no hyphen
+//                  the text does not have (a file name)
 // Version: 1.2.0 - IsSingleCharacterText / DrawTextCentredOnInk: a one-character text centred on what
 //                  it draws (the button, the label, the badge, the segmented control)
 // Version: 1.1.1 - a key that names no ellipsize leaves the wrap mode's: a WrapNone label
@@ -36,6 +38,7 @@
 #include "UltraCanvasRenderContext.h"
 
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -58,6 +61,9 @@ namespace UltraCanvas {
         double width = -1;        // the explicit width; -1: none, the caller sets it
         double height = -1;       // the explicit height, for a vertical alignment inside it; -1: none
         float lineHeightPx = 0;   // noted in the key; the element applies it
+        // false: a word broken across lines (WrapChar, WrapWordChar) gets no
+        // hyphen at the break - a file name or a code reads as it is written.
+        bool insertHyphens = true;
         bool operator==(const TextLayoutKey&) const = default;
     };
 
@@ -82,6 +88,12 @@ namespace UltraCanvas {
             if (key.ellipsize) layout_->SetEllipsize(*key.ellipsize);
             if (key.width >= 0) layout_->SetExplicitWidth(key.width);
             if (key.height >= 0) layout_->SetExplicitHeight(key.height);
+            if (!key.insertHyphens) {
+                if (auto plain = TextAttributeFactory::CreateHypenation(false)) {
+                    plain->SetRange(0, std::numeric_limits<int>::max());
+                    layout_->InsertAttribute(std::move(plain));
+                }
+            }
             key_ = key;
             ++builds_;
             if (rebuilt) *rebuilt = true;

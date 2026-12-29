@@ -1,0 +1,6 @@
+<section class="section mt-4">
+  <h2 class="mb-2">Your storage</h2>
+  <p>{% if expired %}The account it was bought for has the free amount again.{% else %}The account it was bought for may keep {{ order.storage.name }} online. The applications signed in to it see that by themselves.{% endif %} <a href="{% url 'storage:home' %}">Your cloud storage</a></p>
+  <a class="btn btn-outline-secondary" href="{% url 'api:receipt' order.public_id %}?secret={{ order.secret }}">Receipt</a>
+  {% include "pay/_subscription.html" with ends="The storage stays until the paid period ends." %}
+</section>

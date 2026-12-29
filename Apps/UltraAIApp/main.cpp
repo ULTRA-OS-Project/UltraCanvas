@@ -3,23 +3,25 @@
 // one per AI capability. Clicking an icon opens a modal dialog
 // driven by the matching in-process mock adapter — no network or
 // external models required.
+// Version: 0.1.7 - --pool-background: sharing without a window, while UltraAI is closed
+// Version: 0.1.6 - Ultra AI Pool: sharing goes on where it was; --settings pool, pool-map
+// Version: 0.1.5 - --settings colibri
 // Version: 0.1.4 - --agents opens the Agents dialog at start
 // Version: 0.1.3 - one UltraAI per user: a second start brings the running
 //                  dashboard forward instead of opening another copy
 // Version: 0.1.2
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "UltraAIDashboard.h"
 #include "UltraAIEndpoints.h"
 #include "UltraAIAppSettings.h"
+#include "UltraAIPoolBackground.h"
+#include "UltraAIPoolSharing.h"
 #include "UltraAISettingsWindow.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasMapView.h"
 #include "UltraCanvasSingleInstance.h"
-#ifdef ULTRAAI_HAS_ULTRAVAULT
-#include <UltraVault/UltraVault.h>
-#include <UltraVault/UltraVaultDeviceKeyVault.h>
-#endif
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasUtils.h"
@@ -61,10 +63,13 @@ void PrintUsage(const char* prog) {
               << "  -h, --help     show this message\n"
               << "  -v, --version  show version\n"
               << "  --settings [page]  open the settings window at start; page is one of\n"
-              << "                 default-providers, local-models, topics, local-and-cloud, endpoints\n"
+              << "                 default-providers, local-models, topics, colibri, local-and-cloud,\n"
+              << "                 endpoints, pool, pool-map\n"
               << "  --get-local-model  open the \"Get a local model\" dialog at start, as\n"
               << "                 Chat does when its model is not installed\n"
-              << "  --agents       open the Agents dialog at start\n";
+              << "  --agents       open the Agents dialog at start\n"
+              << "  --pool-background  no window: share this computer with the Ultra AI Pool it\n"
+              << "                 joined; the settings turn it on (Share this computer)\n";
 }
 
 } // namespace
@@ -83,6 +88,9 @@ int main(int argc, char* argv[]) {
         if (a == "-v" || a == "--version") {
             std::cout << "UltraAI app " << ULTRAAI_APP_VERSION << "\n"; return 0;
         }
+        // Before a window, an application or the one-copy rule: it runs
+        // beside UltraAI.
+        if (a == kPoolBackgroundOption) return RunPoolBackground();
         if (a == "--get-local-model") openGetModel = true;
         if (a == "--agents") openAgents = true;
         if (a == "--settings") {
@@ -92,7 +100,10 @@ int main(int argc, char* argv[]) {
             if (page == "default-providers") { settingsPage = Page::DefaultProviders; ++i; }
             else if (page == "local-models") { settingsPage = Page::LocalModels; ++i; }
             else if (page == "topics") { settingsPage = Page::Topics; ++i; }
+            else if (page == "colibri") { settingsPage = Page::Colibri; ++i; }
             else if (page == "local-and-cloud") { settingsPage = Page::LocalAndCloud; ++i; }
+            else if (page == "pool") { settingsPage = Page::PoolShare; ++i; }
+            else if (page == "pool-map") { settingsPage = Page::PoolMap; ++i; }
             else if (page == "endpoints") { settingsPage = Page::Endpoints; ++i; }
         }
     }
@@ -131,35 +142,9 @@ int main(int argc, char* argv[]) {
 
         UltraCanvasDialogManager::SetUseNativeDialogs(false);
 
-#ifdef ULTRAAI_HAS_ULTRAVAULT
-        // Open the credential vault for the session. ULTRAVAULT_FILE /
-        // ULTRAVAULT_PASSPHRASE still win when both are set; otherwise persist
-        // to an encrypted vault file in the app config dir, unlocked without a
-        // prompt by a random device key beside it — so API keys entered in the
-        // Settings dialog survive a restart. A bare Initialize() with no env
-        // config falls back to an in-memory store that is wiped on exit, which
-        // is why a key set one session failed with "no api key passed in" the
-        // next. DeviceKeyVault::TryAutoUnlock opens the same global UltraVault
-        // the Settings dialog and the adapters Put/Get against.
-        const char* vaultFile = std::getenv("ULTRAVAULT_FILE");
-        const char* vaultPass = std::getenv("ULTRAVAULT_PASSPHRASE");
-        if (vaultFile && *vaultFile && vaultPass && *vaultPass) {
-            UltraVault::Initialize();
-        } else {
-            UltraVault::DeviceKeyVault vault(
-                UltraAIApp::EndpointStore::ConfigDir(),
-                UltraVault::DeviceKeyVaultProfile{"credentials.vault",
-                                                  "ai.endpoint."});
-            if (!vault.TryAutoUnlock()) {
-                std::cerr << "UltraVault: could not open the persistent "
-                             "credential vault ("
-                          << UltraVault::DeviceKeyVault::DescribeUnlockStatus(
-                                 vault.GetLastUnlockStatus())
-                          << "); API keys will not persist this session\n";
-                UltraVault::Initialize();   // session-only in-memory fallback
-            }
-        }
-#endif
+        // Open the credential vault for the session: the API keys and the
+        // pool's token.
+        OpenCredentials();
 
         // Load the configured endpoints (endpoints.json). A missing file is
         // fine — the Settings dialog starts empty and writes it on first save.
@@ -170,6 +155,12 @@ int main(int argc, char* argv[]) {
         // before any service dialog can resolve "(default route)".
         UltraAIApp::UltraAIAppSettings::Instance().Load();
         UltraAIApp::UltraAIAppSettings::Instance().Apply();
+
+        // Ultra AI Pool: a computer that shared when UltraAI was closed goes
+        // on, or has gone on in the background. The map's tiles are asked for under this program's name.
+        MapTiles::SetUserAgent("UltraAI/" ULTRAAI_APP_VERSION " (ULTRA OS)");
+        UltraAIApp::UltraAIPoolSharing::Instance().Load();
+        UltraAIApp::UltraAIPoolSharing::Instance().Resume();
 
         UltraAIDashboard dashboard(app);
         if (!dashboard.Create()) {
@@ -185,6 +176,7 @@ int main(int argc, char* argv[]) {
         app.Run();
         instance.Close();         // no request reaches the window once it starts to go
         UltraAIApp::UltraAISettingsWindow::Shutdown();
+        UltraAIApp::UltraAIPoolSharing::Instance().Shutdown();
     } catch (const std::exception& e) {
         std::cerr << "Fatal: " << e.what() << "\n";
         return EXIT_FAILURE;

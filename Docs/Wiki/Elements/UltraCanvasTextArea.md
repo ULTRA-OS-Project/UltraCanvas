@@ -16,10 +16,10 @@ The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasTextAreaExamples](../../UltraCanvas/UltraCanvasTextAreaExamples.md)
 - [UltraCanvasRichTextEdit](../../UltraCanvas/UltraCanvasRichTextEdit.md)
+- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
+- [UltraCanvasSpellChecker](../../UltraCanvas/UltraCanvasSpellChecker.md)
 - [UltraCanvasTextInputExamples](../../UltraCanvas/UltraCanvasTextInputExamples.md)
 - [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
-- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
-- [UltraCanvasAccessibility](../../UltraCanvas/UltraCanvasAccessibility.md)
 
 ## Creating it
 
@@ -62,6 +62,7 @@ Everything that configures the element: appearance, behaviour and content.
 
 | Member | Signature | Notes |
 |---|---|---|
+| `SetAccessibleValueText` | `bool SetAccessibleValueText(const std::string& text) override` | Replaces the whole text as typing over all of it would: one undo step, and the callbacks fire. |
 | `SetBounds` | `void SetBounds(const Rect2Df& b) override` | Override SetBounds to trigger layout recalculation on resize |
 | `SetText` | `void SetText(const std::string& text, bool runNotifications = true)` | Text manipulation - now UTF-8 aware |
 | `InsertText` | `void InsertText(const std::string& text)` |  |
@@ -69,6 +70,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `InsertNewLine` | `void InsertNewLine()` |  |
 | `InsertTab` | `void InsertTab()` |  |
 | `Clear` | `void Clear()` |  |
+| `InsertTextAroundSelection` | `void InsertTextAroundSelection(const std::string& before, const std::string& after, const std::string& sampleText, bool wordAtCaret = false)` | Puts `before` and `after` around the selection, or the word at the caret when `wordAtCaret`, or else `sampleText`; and selects what is between them - the sample, to be typed over, or the text it was put around. A sample goes behind the word the caret is in. `before` and `after` may have several lines. One undo step; … |
 | `SetCursorPosition` | `void SetCursorPosition(const LineColumnIndex& pos, bool selecting = false)` | Moves the caret to `pos`. With `selecting` the selection runs from its anchor to `pos`, as Shift+arrow extends it: the anchor is the start of the current selection, or the caret's old place when there is none. Without it the selection is left as it is (the selection methods set it and then place the caret through … |
 | `SetSelection` | `void SetSelection(int startGrapheme, int endGrapheme)` |  |
 | `SetSelection` | `void SetSelection(const LineColumnIndex& start, const LineColumnIndex& end)` |  |
@@ -108,14 +110,17 @@ Everything that configures the element: appearance, behaviour and content.
 | `ShowAutoComplete` | `void ShowAutoComplete(const std::vector<std::string>& suggestions)` | Auto-completion: a list of suggestions just under the caret, the first one highlighted. While it is open Up, Down, Page Up and Page Down move in it; Enter or Tab puts the highlighted suggestion in place of the word before the caret (GetAutoCompletePrefix) and closes it, as a click on a suggestion does; Escape closes … |
 | `HideAutoComplete` | `void HideAutoComplete()` |  |
 | `ClearAllBookmarks` | `void ClearAllBookmarks()` |  |
-| `AddErrorMarker` | `void AddErrorMarker(int lineIndex, const std::string& message)` | Error markers |
+| `AddErrorMarker` | `void AddErrorMarker(int lineIndex, const std::string& message)` | Error markers: what a compiler or a script says about a line (the first is 0). The line's text gets a wavy line under it, its number a bar beside it, and the message shows as a tooltip while the pointer is on the line. A marker stays at its line number whatever is typed; clear them when the text they speak of changes. |
 | `AddWarningMarker` | `void AddWarningMarker(int lineIndex, const std::string& message)` |  |
 | `ClearMarkers` | `void ClearMarkers()` |  |
 | `SetSpellCheckEnabled` | `void SetSpellCheckEnabled(bool enabled)` | Checking runs on the shared UltraCanvasSpellChecker worker thread; the element only queues text and drains finished results while rendering. Requires the service to be initialised and enabled as well. |
 | `SetSpellCheckOptions` | `void SetSpellCheckOptions(const SpellCheckOptions& options)` |  |
 | `ShowSpellSuggestionMenu` | `bool ShowSpellSuggestionMenu(const UCEvent& event)` | Opens the suggestion menu if the event lands on a flagged word. Returns false when it does not, so the caller can fall through to its normal handling. Called from HandleMouseDown for right-clicks. |
+| `SetAutoCorrectEnabled` | `void SetAutoCorrectEnabled(bool enabled)` | Whether a misspelled word typed here is corrected, once UltraCanvasSpellChecker::SetAutoCorrectOptions has switched that on (on by default). Off for an area that holds something other than prose. Each correction is an undo step, and a word whose correction was undone is not corrected again. |
 | `ShowReadOnlyContextMenu` | `bool ShowReadOnlyContextMenu(const UCEvent& event)` | Opens the read-only context menu - Copy (Ctrl+C, dimmed without a selection) and Select All (Ctrl+A) - at the click. Called from HandleMouseDown for a right-click on a read-only or display-only area that neither the host (onContextMenu) nor the spell checker took, so text a viewer shows can be copied even though a … |
 | `SetReadOnlyContextMenu` | `void SetReadOnlyContextMenu(bool enabled)` | Whether a right-click on a read-only area opens the Copy / Select All menu above (on by default). Off leaves the right-click to the host's own handling, as before the menu existed. |
+| `ShowEditContextMenu` | `bool ShowEditContextMenu(const UCEvent& event)` | The same for an editable area: Cut, Copy, Paste and Select All (the platform's own menu where it has one, UltraCanvasEditMenu.h), after the host (onContextMenu) and the spell checker. Paste is a Ctrl+V, which onBeforeKeyDown sees. False for a read-only area and in hex mode. |
+| `SetEditContextMenu` | `void SetEditContextMenu(bool enabled)` | on by default |
 | `SetDocumentFilePath` | `void SetDocumentFilePath(const std::string& path)` |  |
 | `SetMarkdownBaseDirectory` | `void SetMarkdownBaseDirectory(const std::string& dir)` | Base directory for resolving relative markdown image paths. When empty, the directory of documentFilePath is used; if that is also empty, GetResourcesDir() is the fallback. |
 | `SetMarkdownImageFullscreenEnabled` | `void SetMarkdownImageFullscreenEnabled(bool enabled)` | When true (default), clicking a rendered markdown image opens it full size in a built-in fullscreen viewer (unless a custom onMarkdownImageClick handler is set). |
@@ -133,6 +138,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `CanScrollByTouch` | `bool CanScrollByTouch(int dx, int dy) const override` | A finger's drag scrolls the text (UltraCanvasUIElement); one that starts on a scrollbar's thumb is the thumb's. Not in hex mode, which scrolls by rows. |
 | `GetText` | `std::string GetText() const` |  |
 | `GetTextForSave` | `std::string GetTextForSave() const` | Text with internal \n converted to the detected lineEndingType sequence (for file save / external export). GetText() itself returns normalized LF. |
+| `HasMarkdownLineFormat` | `bool HasMarkdownLineFormat(MarkdownLineFormat format) const` | All of those lines have the format: a button for it is shown pressed, and ToggleMarkdownLineFormat would take it away. |
+| `HasMarkdownInlineFormat` | `bool HasMarkdownInlineFormat(MarkdownInlineFormat format) const` | All of the selected text has the format, or the caret stands in it: a button for it is shown pressed. |
 | `GetCursorPosition` | `LineColumnIndex GetCursorPosition() const` |  |
 | `HasSelection` | `bool HasSelection() const` |  |
 | `GetSelectedText` | `std::string GetSelectedText() const` |  |
@@ -180,12 +187,15 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetSystemDefaultLineEnding` | `static LineEndingType GetSystemDefaultLineEnding()` |  |
 | `IsAutoCompleteOpen` | `bool IsAutoCompleteOpen() const` |  |
 | `GetAutoCompletePrefix` | `std::string GetAutoCompletePrefix() const` | The word that ends at the caret - letters, digits, '_' and '$' and any character beyond ASCII - which a suggestion replaces. |
+| `GetMarkerMessageAt` | `std::string GetMarkerMessageAt(int x, int y)` | The messages for the line at a point of the element, one under the other; empty where no marked line is. |
 | `GetCharacterRangeBounds` | `std::vector<Rect2Df> GetCharacterRangeBounds(size_t startByte, size_t byteLength)` | Not spell-check specific: search-result highlighting, inline diff marks, comment anchors and collaborative cursors need the same map. |
 | `IsSpellCheckEnabled` | `bool IsSpellCheckEnabled() const` |  |
 | `GetSpellCheckOptions` | `const SpellCheckOptions& GetSpellCheckOptions() const` |  |
 | `GetSpellErrors` | `const std::vector<SpellError>& GetSpellErrors() const` |  |
 | `GetSpellErrorAtPosition` | `const SpellError* GetSpellErrorAtPosition(int x, int y)` | Error under a screen point, or nullptr. Used to open the suggestion menu on right-click. |
+| `IsAutoCorrectEnabled` | `bool IsAutoCorrectEnabled() const` |  |
 | `GetReadOnlyContextMenu` | `bool GetReadOnlyContextMenu() const` |  |
+| `GetEditContextMenu` | `bool GetEditContextMenu() const` |  |
 | `IsMarkdownHybridMode` | `bool IsMarkdownHybridMode() const` | @brief Check if hybrid markdown mode is enabled @return true if hybrid markdown mode is active |
 | `GetDocumentFilePath` | `std::string GetDocumentFilePath() const` |  |
 | `GetMarkdownBaseDirectory` | `std::string GetMarkdownBaseDirectory() const` |  |
@@ -204,6 +214,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `Render` | `virtual void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` | Render method |
 | `Arrange` | `void Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) override` | CSS layout: externally sized (explicit size or parent stretch). The engine sets finalBounds via Arrange; we flag the visible-area cache for recompute on resize. (UpdateLineLayouts/CalculateVisibleArea still run lazily in Render via the flag.) |
 | `OnEvent` | `virtual bool OnEvent(const UCEvent& event) override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel scrolls the text, a touchpad's fraction as it comes (UltraCanvasUIElement) |
 | `ScrollByTouch` | `bool ScrollByTouch(int dx, int dy) override` |  |
 | `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` |  |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` | The theme's roles over the light or dark token colours: the well behind the text, ink, the hover fill for the current line, the accent behind a selection, faint ink for line numbers |
@@ -213,8 +224,12 @@ Everything that configures the element: appearance, behaviour and content.
 | `DeleteCharacterBackward` | `void DeleteCharacterBackward()` | Delete one grapheme cluster backward |
 | `DeleteCharacterForward` | `void DeleteCharacterForward()` | Delete one grapheme cluster forward |
 | `DeleteSelection` | `void DeleteSelection()` |  |
-| `ApplyMarkdownLinePrefix` | `void ApplyMarkdownLinePrefix(const std::string& prefix)` | Prepends `prefix` to every line touched by the current selection (or the cursor's line when no selection exists). Adjusts cursor and selection columns so they remain over the same logical text. Used by the markdown toolbar's list / quote / heading buttons. Pushes undo state. No-op when the area is read-only or … |
-| `TryContinueMarkdownList` | `bool TryContinueMarkdownList()` | Markdown auto-list-continuation. If the cursor is on a line whose visible prefix is a markdown list marker ("- ", "* ", "+ ", "N. ", "N) ", "- \[ \] ", "- \[x\] "), splits the line and prepends the same marker (or the next number for ordered lists) to the new line. If the current item is empty (only marker + … |
+| `ApplyMarkdownLinePrefix` | `void ApplyMarkdownLinePrefix(const std::string& prefix)` | Prepends `prefix` to every line touched by the current selection (or the cursor's line when no selection exists). Adjusts cursor and selection columns so they remain over the same logical text. Always adds, whatever the line starts with already: a list, quote or heading button wants ToggleMarkdownLineFormat. Pushes … |
+| `ToggleMarkdownLineFormat` | `void ToggleMarkdownLineFormat(MarkdownLineFormat format, const std::string& sampleText =` | Makes the lines the selection touches (the caret's line without one) list items, quotes or headings, or plain lines again when all of them are that already. A marker is replaced by another, never put in front of it, numbers go on from the list above, and blank lines in the selection stay blank. The caret and the … |
+| `ToggleMarkdownInlineFormat` | `void ToggleMarkdownInlineFormat(MarkdownInlineFormat format, const std::string& sampleText =` | Gives the selected text a format, or takes it away when all of it has it already; line by line, behind the list and heading markers, since no format of Markdown goes over the end of one. Without a selection the word at the caret is meant, and between words the empty markup is put around the caret to type into. The … |
+| `ToggleMarkdownCodeBlock` | `void ToggleMarkdownCodeBlock(const std::string& sampleText =` | Puts the selected lines (the caret's without a selection) between two "```" lines, or takes the fences of the block they are in away. An empty line gets `sampleText` in the block, selected. One undo step; no-op when the area is read-only. |
+| `ToggleMarkdownCheckbox` | `bool ToggleMarkdownCheckbox(int lineIndex)` | Ticks the task list item ("- \[ \] text") of a line, or takes the tick away, as a click on its box in Markdown mode does. The caret and the selection stay where they are; one undo step. False, changing nothing, when the line has no checkbox or the area is read-only. |
+| `TryContinueMarkdownList` | `bool TryContinueMarkdownList()` | Markdown auto-list-continuation. If the cursor is on a line whose visible prefix is a markdown list marker ("- ", "* ", "+ ", "N. ", "N) ", each with a "\[ \] " or "\[x\] " behind it or not), splits the line and prepends the same marker (or the next number for ordered lists, and an unticked box) to the new line. If … |
 | `MoveCursorLeft` | `void MoveCursorLeft(bool selecting = false)` | Cursor movement - now grapheme-aware |
 | `MoveCursorRight` | `void MoveCursorRight(bool selecting = false)` |  |
 | `MoveCursorWordLeft` | `void MoveCursorWordLeft(bool selecting = false)` |  |
@@ -277,7 +292,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `PreviousBookmark` | `void PreviousBookmark()` |  |
 | `ReplaceTextRange` | `bool ReplaceTextRange(size_t startByte, size_t byteLength, const std::string& replacement)` | Replaces a byte range of the document. Goes through the selection and undo machinery, so the edit is undoable and fires onTextChanged like any other. Returns false on a read-only area or an out-of-range span. |
 | `RunSpellCheck` | `void RunSpellCheck()` | Queues a check of the current text immediately. |
-| `ApplySpellSuggestion` | `bool ApplySpellSuggestion(const SpellError& error, const std::string& replacement)` | Replaces the flagged word with `replacement` and re-queues a check. |
+| `ApplySpellSuggestion` | `bool ApplySpellSuggestion(const SpellError& error, const std::string& replacement)` | Replaces the flagged word with `replacement` and re-queues a check. The caret keeps its place in the text, unless it is in the word: it then goes behind it. |
+| `OpenSpellSuggestions` | `bool OpenSpellSuggestions()` | Opens the context menu at a misspelled word with its first suggestion highlighted, so the arrow keys and Enter choose the correction: what the key set with UltraCanvasSpellChecker::SetSuggestionShortcut (F7) does. The word is the one the caret is in or behind, else the last one before the caret, else the first one … |
+| `OpenContextMenuAtCaret` | `bool OpenContextMenuAtCaret()` | The context menu at the caret, which the context-menu key and Shift+F10 open: a right-click there, with the first entry highlighted. A misspelled word at the caret counts as clicked. |
 | `HandleMarkdownClick` | `bool HandleMarkdownClick(int mouseX, int mouseY)` | @brief Handle click on markdown link or image @param mouseX Mouse X coordinate @param mouseY Mouse Y coordinate @return true if a clickable markdown element was hit |
 | `HandleMarkdownHover` | `bool HandleMarkdownHover(const UCEvent& event)` | @brief Handle hover over markdown elements (updates cursor, shows footnote / abbreviation / anchor tooltips) @param event The mouse move: its pointer (element coordinates) finds the element, its pointerWindow places the tooltip @return true if hovering over a clickable element |
 
@@ -309,6 +326,16 @@ Tracks clickable regions for links and images
 | `isAbbreviation` | `bool isAbbreviation = false` |  |
 | `isFootnote` | `bool isFootnote = false` |  |
 | `isAnchorReturn` | `bool isAnchorReturn = false` | ↩ return icon on {#id} headings — scrolls back to jump source |
+
+### struct `MarkdownCheckboxMark`
+
+The checkbox of a task list item ("- [ ] text"): a drawn box, or in the caret's line, which shows its source, the "[ ]" itself.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `bounds` | `Rect2Df bounds` | in layout coordinates, as MarkdownHitRect's; left of the text |
+| `checked` | `bool checked = false` |  |
+| `drawn` | `bool drawn = true` | false: the "\[ \]" is part of the layout's text |
 
 ### struct `MarkdownInlineMath`
 
@@ -389,10 +416,10 @@ Configurable styling for markdown rendering within TextArea. Mirrors relevant pr
 | `abbreviationUnderlineDashLength` | `float abbreviationUnderlineDashLength = 2.0f` |  |
 | `abbreviationUnderlineGapLength` | `float abbreviationUnderlineGapLength = 2.0f` |  |
 | `footnoteRefColor` | `Color footnoteRefColor = Color(0, 102, 204)` |  |
-| `checkboxBorderColor` | `Color checkboxBorderColor = Color(150, 150, 150)` | Task list checkbox |
+| `checkboxBorderColor` | `Color checkboxBorderColor = Color(130, 130, 130)` | Task list checkbox |
 | `checkboxCheckedColor` | `Color checkboxCheckedColor = Color(0, 120, 215)` |  |
 | `checkboxCheckmarkColor` | `Color checkboxCheckmarkColor = Color(255, 255, 255)` |  |
-| `checkboxSize` | `int checkboxSize = 12` |  |
+| `checkboxSize` | `int checkboxSize = 12` | in pixels beside 12-point text; follows the font size |
 | `imagePlaceholderBackground` | `Color imagePlaceholderBackground = Color(230, 230, 240)` | Image placeholder |
 | `imagePlaceholderBorderColor` | `Color imagePlaceholderBorderColor = Color(180, 180, 200)` |  |
 | `imagePlaceholderTextColor` | `Color imagePlaceholderTextColor = Color(100, 100, 140)` |  |
@@ -419,6 +446,8 @@ Text area style structure
 | `cursorColor` | `Color cursorColor` |  |
 | `searchHighlightColor` | `Color searchHighlightColor = Color(255, 200, 0, 110)` | Background of every search match (HighlightMatches); the current match is the selection, painted over it in selectionColor. |
 | `placeholderColor` | `Color placeholderColor = Color(150, 150, 150, 255)` | Placeholder hint shown when the document is empty |
+| `errorMarkerColor` | `Color errorMarkerColor = Color(220, 38, 38, 255)` | The wavy line and the gutter bar of AddErrorMarker / AddWarningMarker |
+| `warningMarkerColor` | `Color warningMarkerColor = Color(234, 138, 0, 255)` |  |
 | `hiddenCharacterColor` | `Color hiddenCharacterColor = Color(150, 150, 150, 200)` | Marks drawn over spaces, tabs and line ends (SetShowHiddenCharacters) |
 | `showLineNumbers` | `bool showLineNumbers` | Line numbers |
 | `lineNumbersColor` | `Color lineNumbersColor` |  |
@@ -502,6 +531,7 @@ Maps one contiguous visible-text segment back to its source-line position. Each 
 | `bounds` | `Rect2Df bounds = {0,0,0,0}` |  |
 | `hitRects` | `std::vector<MarkdownHitRect> hitRects` | bounds inside layout |
 | `inlineMath` | `std::vector<MarkdownInlineMath> inlineMath` | $...$ formulas placed in `layout` |
+| `checkbox` | `std::optional<MarkdownCheckboxMark> checkbox` | a task list item's |
 | `layout` | `std::unique_ptr<ITextLayout> layout` |  |
 | `layoutShift` | `Point2Df layoutShift = {0, 0}` | for MD mode some elements render text layout shifted to right or bottom |
 | `cpMap` | `std::vector<CpRun> cpMap` | Visible-cp ↔ source-line-cp mapping. See CpRun. Use VisibleCpToSourceCp / SourceCpToVisibleCp helpers for lookups; do not arithmetically subtract any single offset. The first entry's sourceCp is the block-prefix codepoint count. |
@@ -611,6 +641,16 @@ One user action: everything it changes undoes as one step. With join, a Typing o
 |---|---|---|
 | `area` | `UltraCanvasTextArea& area` |  |
 
+### struct `LineRange`
+
+The part of each stored line the selection covers, in bytes; without one the caret's place, start == end.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `line` | `int line = 0` |  |
+| `start` | `size_t start = 0` |  |
+| `end` | `size_t end = 0` |  |
+
 ### struct `InlineRun`
 
 Inline markdown run (produced by ParseInlineMarkdownRuns) — byte offsets are within the *visible* (markup-stripped) text, not the raw line.
@@ -656,6 +696,7 @@ Undo/Redo stacks. Positions are stored as LineColumnIndex (authoritative since S
 | `kind` | `TextEditKind kind = TextEditKind::Edit` | The edit that follows this state (undo) or led to it (redo). |
 | `editText` | `std::string editText` |  |
 | `editReplacement` | `std::string editReplacement` |  |
+| `autoCorrected` | `bool autoCorrected = false` | the edit was the spell checker's, not the user's |
 
 ### struct `Marker`
 

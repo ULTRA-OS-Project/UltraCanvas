@@ -12,8 +12,13 @@
 // cached by (entry, device-pixel cell edge). Scrolling therefore only costs
 // the cells that newly come into view, and changing the size drops the cache
 // rather than showing stale sizes.
+// Version: 1.2.1 - the size slider is reached by Tab; a press on it leaves the focus with the grid
+// Version: 1.2.0 - OnWheelTravel: a wheel event's measured travel scrolls the glyphs
+// Version: 1.1.1 - the range picker lists the ranges by their label, in the person's language
+// Version: 1.1.0 - the information line, the empty state and an unnamed face read in the
+//          person's language (Tr / TrN / TrF): "1194 glyphs" stayed English in every one
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFontViewer.h"
@@ -22,6 +27,7 @@
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasScrollbar.h"
 #include "UltraCanvasRenderContext.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cmath>
@@ -90,6 +96,7 @@ namespace UltraCanvas {
                                             static_cast<float>(kMinCellSize),
                                             static_cast<float>(kMaxCellSize));
         sizeSlider->SetValue(static_cast<float>(cellSize));
+        sizeSlider->SetFocusOnClick(false);   // the arrow keys go on moving the selection
         sizeSlider->onValueChanged = [this](float v) {
             if (syncingControls) return;
             SetCellSize(static_cast<int>(std::lround(v)));
@@ -279,7 +286,7 @@ namespace UltraCanvas {
             if (ReadFontFileInfo(face.Path(), info)) {
                 for (const FontFaceInfo& f : info.faces) {
                     std::string label = f.fullName.empty() ? f.family : f.fullName;
-                    if (label.empty()) label = "Face " + std::to_string(f.index + 1);
+                    if (label.empty()) label = TrF("Face {0}", f.index + 1);
                     facePicker->AddItem(label);
                 }
             }
@@ -296,7 +303,7 @@ namespace UltraCanvas {
         syncingControls = true;
         rangePicker->ClearItems();
         for (const FontCoverageRange& r : face.Ranges()) {
-            rangePicker->AddItem(r.name + "  (" + std::to_string(r.count) + ")");
+            rangePicker->AddItem(r.label + "  (" + std::to_string(r.count) + ")");
         }
         if (!face.Ranges().empty()) rangePicker->SetSelectedIndex(0, false);
         syncingControls = false;
@@ -477,15 +484,15 @@ namespace UltraCanvas {
 
     void UltraCanvasFontViewer::UpdateInfoText() {
         if (!infoLabel) return;
-        if (!face.IsOpen()) { infoLabel->SetText("No font loaded"); return; }
+        if (!face.IsOpen()) { infoLabel->SetText(Tr("No font loaded")); return; }
 
         const FontFaceInfo& info = face.Info();
         std::string text = info.family;
         if (!info.subfamily.empty() && info.subfamily != "Regular")
             text += " " + info.subfamily;
-        text += "  -  " + std::to_string(face.Glyphs().size()) + " glyphs";
+        text += "  -  " + TrN("{n} glyph", "{n} glyphs", static_cast<long long>(face.Glyphs().size()));
         if (!face.GlyphsAreByCodepoint())
-            text += " (no character map: listed by glyph index)";
+            text += " " + Tr("(no character map: listed by glyph index)");
 
         const size_t shown = selectedEntry != NoEntry ? selectedEntry : hoveredEntry;
         if (shown != NoEntry && shown < face.Glyphs().size()) {
@@ -493,7 +500,7 @@ namespace UltraCanvas {
             text += "   |   ";
             text += face.GlyphsAreByCodepoint()
                             ? FormatCodepoint(g.codepoint)
-                            : ("glyph " + std::to_string(g.glyphIndex));
+                            : TrF("glyph {0}", g.glyphIndex);
             const std::string name = face.GlyphName(shown);
             if (!name.empty()) text += "  " + name;
         }
@@ -551,8 +558,8 @@ namespace UltraCanvas {
             ctx->SetTextAlignment(TextAlignment::Center);
             ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
             ctx->SetTextPaint(style.captionColor);
-            ctx->DrawTextInRect(face.IsOpen() ? "This font contains no glyphs"
-                                              : "No font loaded",
+            ctx->DrawTextInRect(face.IsOpen() ? Tr("This font contains no glyphs")
+                                              : Tr("No font loaded"),
                                 Rect2Dd(area.x, area.y, area.width, area.height));
             UltraCanvasContainer::Render(ctx, dirtyRect);
             return;
@@ -618,6 +625,14 @@ namespace UltraCanvas {
 
     // ===== INPUT =====
 
+    bool UltraCanvasFontViewer::OnWheelTravel(const UCEvent& event) {
+        // The glyphs follow a touchpad's travel as it comes; a notch of a
+        // wheel glides its kWheelStep as in OnEvent.
+        if (GetMaxScroll() <= 0) return false;
+        scrollAnim.MoveByTravel(-static_cast<double>(event.WheelTravel()), kWheelStep, 0, GetMaxScroll());
+        return true;
+    }
+
     bool UltraCanvasFontViewer::OnEvent(const UCEvent& event) {
         // Children first: a dropdown that is open owns the pointer.
         if (UltraCanvasContainer::OnEvent(event)) return true;
@@ -646,14 +661,20 @@ namespace UltraCanvas {
                 return false;
             }
             case UCEventType::MouseDown: {
+                // A press in the grid takes the keyboard, as a list's does, so
+                // the arrows and the host's own keys (Return, Ctrl+C) reach the
+                // viewer - between two cells and past the last glyph too.
+                if (!GridArea().Contains(event.pointer.x, event.pointer.y)) return false;
+                if (!IsFocused()) SetFocus(true);
                 const size_t under = EntryAtPoint(event.pointer.x, event.pointer.y);
-                if (under == NoEntry) return false;
-                SetSelectedEntry(under);
+                if (under != NoEntry) SetSelectedEntry(under);
                 return true;
             }
             case UCEventType::MouseDoubleClick: {
+                if (!GridArea().Contains(event.pointer.x, event.pointer.y)) return false;
+                if (!IsFocused()) SetFocus(true);
                 const size_t under = EntryAtPoint(event.pointer.x, event.pointer.y);
-                if (under == NoEntry) return false;
+                if (under == NoEntry) return true;
                 SetSelectedEntry(under);
                 if (onGlyphActivated) onGlyphActivated(under);
                 return true;

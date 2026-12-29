@@ -5,7 +5,13 @@
 `Server/UltraStorePortal`: the one sign-in of §4.6 (0.4.0), **phase 1,
 sponsored listings in the app store** (0.5.0) and **the first half of phase
 2, the console** (0.6.0) - the portal's README, *Advertising*; §10 says
-what of each phase is built and what is left.
+what of each phase is built and what is left. *2026-12-27:* **direct ads**
+- a page outside the ecosystem, confirmed by the operator before it runs -
+and the invitations to publish and to advertise in every shop are built
+(0.26.0), by the owner's decision ahead of their phase (§4.3). 0.27.0: the
+advertisement of a product waits for the operator like a direct ad, an
+advertising policy is prepared, and **the native store shows
+advertisements** (§7's client).
 **Scope:** a new service, **UltraAds**, with which a merchant advertises in
 the shops and services of ULTRA OS - the app store, the games shop, the
 marketplace, B2B trade, the video portal, music and podcasts, e-books and
@@ -227,6 +233,14 @@ Advertising something **outside** - a merchant's own website, an UltraPress
 shop on another host - is a later class of its own (§10, phase 4): the
 address verified as the advertiser's, the page reviewed, the click counted
 and nothing after it.
+
+*Built 2026-12-27 as **direct ads*** (the portal's README, *Direct ads*), by
+the owner's decision that an advertisement may lead to an outside website
+and that a direct ad may run in any shop its advertiser ticks. The operator
+confirms each one; the portal tells them whether the address is on the
+website the advertiser gave, and proves no ownership. What this section
+warns of stays true of them: a page can change after it was confirmed, and
+only a report or a look notices.
 
 ### 4.4 Where: placements and formats
 
@@ -544,7 +558,7 @@ directly. **L** - later.
 | 16 | A schedule by weekday and hour; a voucher or deal attached to a campaign | L |
 | 17 | Two versions of a headline or banner against each other | L |
 | 18 | The programming interface, for agencies and for a merchant's own tools | L |
-| 19 | A campaign for a page outside the ecosystem (§4.3) | L |
+| 19 | A campaign for a page outside the ecosystem (§4.3) - *built 2026-12-27: a direct ad* | L |
 | 20 | Pay from the proceeds instead of in advance | L |
 | 21 | Film and audio spots, with the creators' share (§4.13) | L |
 
@@ -718,9 +732,10 @@ match rules and exclusions and the relevance floor; what was searched,
 named above the threshold; an offer per placement; the roles Marketing,
 Billing and Analyst; the report as CSV; suggestions; the policy with
 versions and acceptances (none seeded: the operator writes it); the public
-library; *Not this one again* kept in the browser. *Left of the phase:* ad
-groups (a campaign is still one listing), brand and display banners with
-the review queue, fixed slots, invoices (they wait for the portal's tax
+library; *Not this one again* kept in the browser (*Hide this ad* since
+0.26.0). *Built since (0.26.0):* the display banner as a **direct ad**, in
+one shape, with its review queue. *Left of the phase:* ad
+groups (a campaign is still one listing), other shapes, fixed slots, invoices (they wait for the portal's tax
 invoices), the monthly summary by mail.
 
 **Phase 3 - each shop as it is built.** The games shop first: the catalog
@@ -732,7 +747,7 @@ to the *Promote* page's list; until the second shop exists the list has one
 group.
 
 **Phase 4 - beyond.** `Apps/UltraAds`. The programming interface. Pages
-outside the ecosystem. Payment from the proceeds. Film and audio with the
+outside the ecosystem (*built 2026-12-27*, §4.3). Payment from the proceeds. Film and audio with the
 creators' share. A block that the owner of an UltraPress site places to
 earn from UltraAds - an advertising network, and a different business; it
 is named here so that nothing earlier is built in its way.

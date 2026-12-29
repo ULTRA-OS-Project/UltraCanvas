@@ -17,11 +17,15 @@
 // one with SetCurrentItem. While the slot is pressed the bar marks the
 // current tool - the one last picked or set.
 //
+// The bar is a raised surface of the current UltraCanvasTheme - light under a
+// light look, dark under a dark one - and its buttons take the slot's style.
+//
 // UltraCanvasToolbar::AddToolGroup adds one to a toolbar with the toolbar's
 // button appearance, as AddToggleButton does for a single tool.
+// Version: 1.2.0 - the fold-out bar follows the current theme (a raised surface, as a menu)
 // Version: 1.1.0 - SelectItem: pick a tool as a click in the bar does (a toolbar's overflow menu)
 // Version: 1.0.0
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 #pragma once
 

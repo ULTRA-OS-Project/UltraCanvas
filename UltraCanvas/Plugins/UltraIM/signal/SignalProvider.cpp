@@ -1,5 +1,10 @@
 // Plugins/UltraIM/signal/SignalProvider.cpp
 // Signal - signal-cli's accounts, contacts and groups as UltraIM conversations
+// Version: 0.2.4 - a caption can be changed: the edit carries the file again; the words of a message that waited
+//                  as they are when it goes (UltraIM_WordsToSend); a refused edit is told (MessageEditFailed)
+// Version: 0.2.3 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
+// Version: 0.2.2 - reactions: a data message's reaction (and one from the phone, its sync copy) counted on
+//                  the message it is on, one per person, taken back by isRemove; a MessageUpdate
 // Version: 0.2.1 - our daemon gone and not to be started again: the state says why (Error, once for one
 //                  reason) instead of "reconnecting" for ever, and each failure in a row doubles the wait
 // Version: 0.2.0 - the provider's own daemon is started for the shared proxy setting (Java's proxy options in
@@ -8,7 +13,7 @@
 //                  than 0.13.13), is not left to connect directly
 // Version: 0.1.1 - a receipt that comes before the send is recorded is kept and applied, not lost
 // Version: 0.1.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "SignalProvider.h"
@@ -107,6 +112,21 @@ bool SplitMessageId(const std::string& id, std::string& author, int64_t& timesta
     }
     return timestamp > 0;
 }
+
+// A message's reactions from who reacted with what: each emoji with how
+// many chose it, the most chosen first, else in the order they came.
+std::vector<std::pair<std::string, int>> CountReactions(const std::vector<std::pair<std::string, std::string>>& who) {
+    std::vector<std::pair<std::string, int>> out;
+    for (const auto& [person, emoji] : who) {
+        auto same = std::find_if(out.begin(), out.end(), [&emoji](const auto& e) { return e.first == emoji; });
+        if (same != out.end()) ++same->second;
+        else out.emplace_back(emoji, 1);
+    }
+    std::stable_sort(out.begin(), out.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    return out;
+}
+
+constexpr size_t kReactedMessagesCap = 5000;    // messages whose reactions are kept
 
 std::string MessageIdOf(const std::string& author, int64_t timestamp) {
     return author + "|" + std::to_string(timestamp);
@@ -662,8 +682,7 @@ bool SignalProvider::LoadSession(std::string& daemon, std::string& number, std::
 }
 
 bool SignalProvider::HasStoredSession() const {
-    std::string daemon, number, aci;
-    return LoadSession(daemon, number, aci);
+    return vaultReady_ && vault_.Holds("session");
 }
 
 void SignalProvider::SignIn(const UltraIMCredentials& credentials, UltraIMResultCallback onResult) {
@@ -1342,6 +1361,8 @@ void SignalProvider::HandleEnvelope(const JSONValue& item, std::vector<UltraIMEv
         };
         const auto received = [&](UltraIMMessage m, bool isGroup, const std::string& other) {
             if (FindMessage(m.messageId)) return;   // (told already)
+            auto early = reactors_.find(m.messageId);
+            if (early != reactors_.end()) m.reactions = CountReactions(early->second);
             Chat& chat = ChatFor(m.conversationId, isGroup, other, events);
             Remember(m);
             RefreshLast(chat);
@@ -1387,10 +1408,35 @@ void SignalProvider::HandleEnvelope(const JSONValue& item, std::vector<UltraIMEv
             touched.insert(old->conversationId);
         };
 
+        // A reaction by `who`: theirs on the message is this one now (or
+        // none, isRemove), and the message, when it is here, counts again.
+        const auto reacted = [&](const JSONValue& r, const std::string& who) {
+            std::string author = KeyOf(r["targetAuthorNumber"].GetString(), r["targetAuthorUuid"].GetString());
+            if (author.empty()) author = r["targetAuthor"].GetString();
+            const std::string messageId = MessageIdOf(author, r["targetSentTimestamp"].GetInteger(0));
+            const std::string emoji = r["emoji"].GetString();
+            auto& list = reactors_[messageId];
+            list.erase(std::remove_if(list.begin(), list.end(), [&who](const auto& x) { return x.first == who; }),
+                       list.end());
+            if (!r["isRemove"].GetBoolean(false) && !emoji.empty()) list.emplace_back(who, emoji);
+            UltraIMMessage* m = FindMessage(messageId);
+            if (m) m->reactions = CountReactions(list);
+            if (list.empty()) reactors_.erase(messageId);
+            if (reactors_.size() > kReactedMessagesCap) reactors_.erase(reactors_.begin());
+            if (!m) return;
+            UltraIMEvent e = EventOf(UltraIMEventType::MessageUpdate, providerId_, m->conversationId);
+            e.message = *m;
+            events.push_back(e);
+            auto chat = chats_.find(m->conversationId);
+            if (chat != chats_.end()) RefreshLast(chat->second);
+        };
+
         if (const JSONValue* dm = env.Find("dataMessage"); dm && dm->IsObject()) {
             bool isGroup = false;
             const std::string conversationId = conversationOf(*dm, source, isGroup);
-            if (const JSONValue* del = dm->Find("remoteDelete"); del && del->IsObject()) {
+            if (const JSONValue* reaction = dm->Find("reaction"); reaction && reaction->IsObject()) {
+                reacted(*reaction, source);
+            } else if (const JSONValue* del = dm->Find("remoteDelete"); del && del->IsObject()) {
                 deleted(MessageIdOf(source, (*del)["targetTimestamp"].GetInteger(0)), conversationId);
             } else if (!(*dm)["message"].GetString().empty() || !(*dm)["attachments"].GetElements().empty()) {
                 const int64_t ts = (*dm)["timestamp"].GetInteger(env["timestamp"].GetInteger(0));
@@ -1410,7 +1456,9 @@ void SignalProvider::HandleEnvelope(const JSONValue& item, std::vector<UltraIMEv
                 bool isGroup = false;
                 const std::string conversationId = conversationOf(*sent, other.empty() ? (*sent)["destination"].GetString() : other, isGroup);
                 if (!conversationId.empty()) {
-                    if (const JSONValue* del = sent->Find("remoteDelete"); del && del->IsObject()) {
+                    if (const JSONValue* reaction = sent->Find("reaction"); reaction && reaction->IsObject()) {
+                        reacted(*reaction, account_);
+                    } else if (const JSONValue* del = sent->Find("remoteDelete"); del && del->IsObject()) {
                         deleted(MessageIdOf(account_, (*del)["targetTimestamp"].GetInteger(0)), conversationId);
                     } else if (!(*sent)["message"].GetString().empty() || !(*sent)["attachments"].GetElements().empty()) {
                         const int64_t ts = (*sent)["timestamp"].GetInteger(env["timestamp"].GetInteger(0));
@@ -1723,7 +1771,9 @@ UltraIMResult SignalProvider::SendSignal(const std::string& conversationId, cons
                 }
             }
         }
-        if (!text.empty()) params.Set("message", JSONValue(text));
+        // As they are now: the message may have waited behind a big file.
+        const std::string words = UltraIM_WordsToSend(providerId_, clientId, text);
+        if (!words.empty()) params.Set("message", JSONValue(words));
         if (!localPath.empty()) {
             // signal-cli reads the file from disk itself.
             params.Set("attachments", StringArray({localPath}));
@@ -1749,7 +1799,7 @@ UltraIMResult SignalProvider::SendSignal(const std::string& conversationId, cons
         {
             std::lock_guard<std::mutex> lock(mutex_);
             JSONValue dm = JSONValue::MakeObject();
-            dm.Set("message", JSONValue(text));
+            dm.Set("message", JSONValue(words));
             const std::string id = MessageIdOf(account_, ts);
             clientOf_[id] = clientId;
             sent = MessageFrom(dm, account_, ts, conversationId, true);
@@ -1815,20 +1865,28 @@ UltraIMResult SignalProvider::SendSignal(const std::string& conversationId, cons
 
 UltraIMResult SignalProvider::EditMessage(const std::string& conversationId, const std::string& messageId,
                                           const std::string& newText) {
-    std::string id;
+    std::string id, file;
     int64_t at = 0;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         const UltraIMMessage* m = FindMessage(messageId);
         if (!m) return UltraIMResult::Error(UltraIMResultCode::NotFound, "No such message");
         if (!m->isOwn) return UltraIMResult::Error(UltraIMResultCode::PermissionDenied, "Only its sender can change a message");
+        if (!m->attachment.remoteUrl.empty() || !m->attachment.localPath.empty()) {
+            // An edit is the whole message anew: without its file, the
+            // others would be left with the words alone.
+            std::error_code ec;
+            file = m->attachment.localPath;
+            if (file.empty() || !std::filesystem::is_regular_file(UltraCanvas::PathFromUtf8(file), ec))
+                return UltraIMResult::Error(UltraIMResultCode::NotFound, "The message's file is not on this device");
+        }
         if (Trim(newText).empty() && m->attachment.remoteUrl.empty() && m->attachment.localPath.empty())
             return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "A text cannot be empty - delete it instead");
         std::string author;
         if (!SplitMessageId(m->messageId, author, at)) return UltraIMResult::Error(UltraIMResultCode::NotFound, "No such message");
         id = m->messageId;
     }
-    Enqueue([this, conversationId, id, at, newText]() {
+    Enqueue([this, conversationId, id, at, newText, file]() {
         JSONValue params = JSONValue::MakeObject();
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -1837,10 +1895,21 @@ UltraIMResult SignalProvider::EditMessage(const std::string& conversationId, con
             Target(chat->second, params);
         }
         params.Set("message", JSONValue(newText));
+        if (!file.empty()) params.Set("attachments", StringArray({file}));
         // Signal names the message edited by its first timestamp, at every edit.
         params.Set("editTimestamp", JSONValue(at));
-        const SignalResponse r = Rpc("send", params, 60000);
-        if (!r.Ok()) return;
+        const SignalResponse r = Rpc("send", params, file.empty() ? 60000 : 900000);
+        if (!r.Ok()) {
+            UltraIMEvent refused = EventOf(UltraIMEventType::MessageEditFailed, providerId_, conversationId);
+            refused.errorText = r.error;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                const UltraIMMessage* kept = FindMessage(id);
+                if (!kept) return;
+                refused.message = *kept;
+            }
+            return Emit(refused);
+        }
         UltraIMMessage m;
         {
             std::lock_guard<std::mutex> lock(mutex_);

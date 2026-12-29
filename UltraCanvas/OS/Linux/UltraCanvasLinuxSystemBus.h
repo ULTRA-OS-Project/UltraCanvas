@@ -4,10 +4,15 @@
 // shared GDBus connection held for the process's life, and synchronous
 // calls with a deadline whose errors come back as sentences. Not a public
 // header.
+// Version: 1.1.0 - "The system bus is not reachable" and "no answer" are
+//   translated (Tr): they end up inside the sentences the wireless and the
+//   removable-drives backends show the person
 // Version: 1.0.0
 // Last Modified: 2026-10-31
 // Author: UltraCanvas Framework
 #pragma once
+
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <gio/gio.h>
 
@@ -36,8 +41,8 @@ namespace LinuxSystemBus {
         GError* gerror = nullptr;
         bus = g_bus_get_sync(G_BUS_TYPE_SYSTEM, nullptr, &gerror);
         if (!bus) {
-            error = std::string("The system bus is not reachable: ") +
-                    (gerror && gerror->message ? gerror->message : "no answer");
+            error = TrF("The system bus is not reachable: {0}",
+                        gerror && gerror->message ? std::string(gerror->message) : Tr("no answer"));
             if (gerror) g_error_free(gerror);
         }
         return bus;
@@ -46,9 +51,9 @@ namespace LinuxSystemBus {
     // GDBus's message without its "GDBus.Error:org.bluez.Error.Failed: "
     // prefix, which means nothing to a person.
     inline std::string Message(GError* gerror) {
-        if (!gerror) return "no answer";
+        if (!gerror) return Tr("no answer");
         g_dbus_error_strip_remote_error(gerror);
-        std::string text = gerror->message ? gerror->message : "no answer";
+        std::string text = gerror->message ? std::string(gerror->message) : Tr("no answer");
         g_error_free(gerror);
         return text;
     }

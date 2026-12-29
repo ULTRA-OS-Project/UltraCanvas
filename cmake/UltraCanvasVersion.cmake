@@ -52,8 +52,8 @@
 # a change to it is described in its own file. 
 #
 # DemoApp is deliberately NOT in this list. It is the framework's own showcase:
-# its artefacts are named UCDemo-<ULTRACANVAS_VERSION> by the packaging scripts
-# and by CI, so it versions with the framework by design, and giving it a second
+# it ships in the suite's packages, UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>
+# from the packaging scripts and CI, so it versions with the framework by design, and giving it a second
 # number would be exactly the duplication this module exists to prevent.
 #
 # Expected first line of a changelog: `#### YYYY-MM-DD *x.y.z*`
@@ -144,15 +144,20 @@ _ultracanvas_declare_product(ULTRACLIPBOARD      "Docs/UltraClipboard/CHANGELOG.
 _ultracanvas_declare_product(ULTRANOTIFICATIONS  "Docs/UltraNotifications/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRASNIP           "Docs/UltraSnip/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRATODO           "Docs/UltraToDo/CHANGELOG.md")
+_ultracanvas_declare_product(ULTRAALBUM          "Docs/UltraAlbum/CHANGELOG.md")
 _ultracanvas_declare_product(FONTFINDER         "Docs/FontFinder/CHANGELOG.md")
+_ultracanvas_declare_product(ULTRACHARMAP        "Docs/UltraCharMap/CHANGELOG.md")
+_ultracanvas_declare_product(QRREADER            "Docs/QRreader/CHANGELOG.md")
 _ultracanvas_declare_product(ANCHORPOINT         "Docs/AnchorPoint/CHANGELOG.md")
 _ultracanvas_declare_product(EMAILCLEANER        "Docs/EmailCleaner/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAAI             "Docs/UltraAI/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAAISERVERADMIN  "Docs/UltraAIServerAdmin/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAAUTHENTICATOR  "Docs/UltraAuthenticator/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAACCOUNT        "Docs/UltraAccount/CHANGELOG.md")
+_ultracanvas_declare_product(ULTRAAFFILIATES     "Docs/UltraAffiliates/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAFEEDBACK       "Docs/UltraFeedback/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAFEEDBACKADMIN  "Docs/UltraFeedbackAdmin/CHANGELOG.md")
+_ultracanvas_declare_product(ULTRANEWSADMIN      "Docs/UltraNewsAdmin/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAPASSWORD       "Docs/UltraPassword/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAFILER          "Docs/UltraFiler/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAFIBU           "Docs/UltraFIBU/CHANGELOG.md")

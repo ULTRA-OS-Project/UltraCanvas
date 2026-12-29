@@ -3,6 +3,30 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.17.1 - the layer opacity slider is reached by Tab; dragging it leaves the keys with the canvas
+// Version: 2.17.0 - the image tabs in a design of the settings (Settings > Display > Tab style), the open
+//                  one a filled capsule by default; every window takes a change at once
+// Version: 2.16.0 - the magnification glass has the pointer's whole pixel at its centre (AimMagnifier)
+// Version: 2.15.0 - the zoom buttons sit at the status bar's right end, the zoom between them (zoomBar)
+// Version: 2.14.0 - the main toolbar ends with the active tool's commands (ToolActionIds): Crop to Selection,
+//                   mirror, Feather and more beside a selection tool; mirroring there turns the selected
+//                   pixels over; what does not fit is in the bar's overflow menu
+// Version: 2.13.0 - the tab strip's "+" shows the start page, in a tab of its own that the image made,
+//                   pasted or opened there takes over, in place of asking for a new image's size; a
+//                   preview (Adjust, a filter) leaves the image with its own pixels when its tab is left
+// Version: 2.12.0 - Export writes a copy: the image keeps its own file and its unsaved changes, so Save
+//                   goes on writing there; a layered image's export is proposed as .png
+// Version: 2.11.0 - Export asks for its settings in FileLoader's window, with the preview, in place of
+//                   an export window of its own; Save as does after the system's save window
+// Version: 2.10.0 - Save as and Export give the picture to the dialog's Settings, which show a preview of
+//                   the file
+// Version: 2.9.0 - the Adjust menu shows the adjustments' panel in the right panel's place (every
+//                  adjustment in one column, previewed live, a histogram of all channels above them);
+//                  the Adjust submenu, the Curves and the Colour to Alpha windows are gone
+// Version: 2.8.1 - Save as proposes a name in a type the build writes: .ucd where no PNG is
+//                  written (a browser page without libvips), not "untitled.png.ucd"
+// Version: 2.8.0 - a dark look: the desk, the bars, the right panel, the colour picker, the start page and the
+//                  layer rows take the look in force, and follow a change of it (ApplyLook)
 // Version: 2.7.0 - ImageSizeOf (a host asks whether a file it handed over was read)
 // Version: 2.6.0 - the text bar's font list (the framework's font picker): the fonts of the image's
 //                  text layers under "In this document", the recent fonts kept in the settings
@@ -84,7 +108,7 @@
 //                  buttons in the palette and the toolbar; every menu entry has an
 //                  icon from the 16 px menu set (media/icons/ultrapaint/16)
 // Version: 1.1.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraPaintWindow.h"
@@ -101,6 +125,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasNativeDialogs.h"
 #include "UltraCanvasSeparator.h"
+#include "UltraCanvasTabDesign.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasUCDContainer.h"
 #include "UltraCrypt/UltraCryptCore.h"   // a drop's password, held zeroed-on-free
@@ -111,10 +136,8 @@
 #include "UltraCanvasModelRaster.h"
 #include "UltraCanvasDebug.h"
 #include "UltraLocalisation/UltraLocalisation.h"
-#include "../dialogs/UltraCanvasCurvesDialog.h"
 #include "../dialogs/UltraCanvasModelViewDialog.h"
 #ifdef HAS_LIBVIPS
-#include "../dialogs/UltraCanvasImageExportDialog.h"
 #include "PixelFX/PixelFX.h"
 #endif
 
@@ -152,7 +175,9 @@ namespace {
     constexpr int   kToolIcon      = 28;
     constexpr int   kRightWidth    = 300;
     constexpr int   kRightInner    = 268;   // what is visible next to the scrollbar, less its gap
-    constexpr int   kStatusHeight  = 24;
+    constexpr int   kStatusHeight  = 28;   // room for the zoom buttons
+    constexpr float kZoomLabelWidth = 66.0f;   // "12800 %"
+    const Size2Df   kZoomButtonSize(28.0f, 24.0f);
     constexpr float kRowH          = 24.0f;
 
     // The right panel is the framework's SectionCard look, as UltraMail's
@@ -181,6 +206,30 @@ namespace {
         if (!e.empty() && e[0] == '.') e.erase(0, 1);
         std::transform(e.begin(), e.end(), e.begin(), [](unsigned char c) { return std::tolower(c); });
         return e;
+    }
+
+    // The name Save as proposes: the image's own, or "untitled.png", in a
+    // type this build writes. A name in another type (an imported drawing's
+    // .svg) takes PNG's extension instead, or .ucd's - which every build
+    // writes - where PNG is not written (a browser page without libvips):
+    // the dialog would otherwise add the type's extension to the old one
+    // ("untitled.png.ucd").
+    std::string SaveAsName(const std::string& path) {
+        std::string name = path.empty() ? std::string("untitled.png") : FileNameOf(path);
+        if (UltraCanvasFileLoader::CanSaveImage(name)) return name;
+        const std::vector<std::string> layered =
+            UltraCanvasFileLoader::GetSupportedSaveExtensions(MediaFormatCategory::LayeredImage);
+        if (std::find(layered.begin(), layered.end(), LowerExtOf(name)) != layered.end()) return name;
+        const char* ext = UltraCanvasFileLoader::CanSaveImage("png") ? ".png" : ".ucd";
+        return PathToUtf8(PathFromUtf8(name).replace_extension(ext));
+    }
+
+    // The name Export proposes: a bitmap type always, so a layered "work.ucd"
+    // is exported as "work.png" (not "work.ucd.png").
+    std::string ExportName(const std::string& path) {
+        const std::string name = path.empty() ? std::string("untitled.png") : FileNameOf(path);
+        if (UltraCanvasFileLoader::CanSaveImage(name)) return name;
+        return PathToUtf8(PathFromUtf8(name).replace_extension(".png"));
     }
 
     // Files the editor will take from a drop: everything the image pipeline
@@ -307,6 +356,57 @@ namespace {
         return card;
     }
 
+    using UltraPaintDialogParts::LookColor;   // the light design's colour, or the theme's role under a dark look
+
+    // The colour picker's look: its light style, the theme's under a dark look.
+    ColorPickerStyle PickerLook() {
+        const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+        return theme.dark ? ColorPickerStyle::FromTheme(theme) : ColorPickerStyle::Light();
+    }
+
+    // A flat bar's buttons: rounded, with `pressed` under a press.
+    void RoundBarButtons(UltraCanvasToolbar& bar, const Color& pressed) {
+        for (auto& c : bar.Children()) {
+            if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(c)) {
+                ButtonStyle flat = b->GetStyle();
+                flat.cornerRadius = 6.0f;
+                flat.pressedColor = pressed;
+                b->SetStyle(flat);
+            }
+        }
+    }
+
+    // A tool's slot in the palette. Flat: no box around a tool; a soft grey
+    // under the pointer and the active tool on the accent as a wash, both
+    // rounded.
+    void StyleToolSlot(UltraCanvasButton& b) {
+        ButtonStyle flat = b.GetStyle();
+        flat.normalColor = Colors::Transparent;
+        flat.borderWidth = 0;
+        flat.cornerRadius = 6.0f;
+        flat.hoverColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
+        flat.pressedColor = UltraCanvasTheme::Current().roles.accent.WithAlpha(46);
+        b.SetStyle(flat);
+    }
+
+    // A start page button: a pastel of its own with dark ink under a light
+    // look, the same hue as a dark tile with light ink under a dark one.
+    void StyleStartButton(UltraCanvasButton& b, const Color& face, const Color& hover) {
+        const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+        b.SetColors(theme.ForThisLook(face), theme.ForThisLook(hover));
+        b.SetTextColors(theme.dark ? theme.roles.ink : Color(40, 44, 52, 255));
+        b.SetBorder(1.0f, theme.dark ? theme.roles.line : Color(0, 0, 0, 30));
+        // its icon is dark line art: under a dark look it is drawn in the
+        // button's ink instead
+        b.SetUseIconAsMask(theme.dark);
+    }
+
+    // The tool palette's outline: the toolbar's own grey, the theme's line
+    // under a dark look (a light grey frame around a dark column otherwise).
+    void StylePaletteFrame(UltraCanvasToolbar& bar) {
+        bar.SetBorders(1, LookColor(Color(180, 180, 180, 255), &ThemeRoles::line));
+    }
+
     // What a card leaves its content: its width, less its border and its
     // padding on each side.
     float CardInnerWidth(const UltraCanvasGroupBox& card) {
@@ -320,7 +420,9 @@ namespace {
 // ===========================================================================
 
 UltraPaintWindow::UltraPaintWindow() = default;
-UltraPaintWindow::~UltraPaintWindow() = default;
+UltraPaintWindow::~UltraPaintWindow() {
+    if (themeHandler) UltraCanvasTheme::RemoveChangeHandler(themeHandler);
+}
 
 std::string UltraPaintWindow::IconPath(const std::string& file) const {
     return NormalizePath(GetResourcesDir() + "media/icons/ultrapaint/" + file);
@@ -351,7 +453,11 @@ bool UltraPaintWindow::Initialize(const std::vector<std::string>& paths) {
     window = CreateWindow(config);
     if (!window || !window->IsCreated()) return false;
     window->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    window->SetBackgroundColor(Color(236, 236, 238, 255));
+    window->SetBackgroundColor(LookColor(Color(236, 236, 238, 255), &ThemeRoles::ground));
+    // The window's own colours again when the look changes (the desktop's,
+    // or Settings > Display > Theme). Added after the application's own
+    // handler, so it runs once the elements that follow the theme have.
+    themeHandler = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
 
     settings.Load();   // no file yet: the defaults stand
     tools = CreatePaintTools();
@@ -536,30 +642,21 @@ void UltraPaintWindow::RetireWindow(UltraPaintWindow* closed) {
 
 void UltraPaintWindow::BuildMenuBar() {
     using M = MenuItemData;
-    std::vector<MenuItemData> adjustItems, filterItems;
+    // The Filter menu from the catalogue, a header per category. The
+    // catalogue's adjustments are not in a menu: the Adjust entry shows them
+    // all in a panel beside the picture (UltraPaintAdjustPanel).
+    std::vector<MenuItemData> filterItems;
     std::string lastCategory;
-    std::vector<MenuItemData>* filterGroup = nullptr;
     for (const auto& f : PaintFilterCatalogue()) {
+        if (f.category == "Adjust") continue;
         const PaintFilter* fp = &f;
-        auto item = M::Action(f.DisplayName(), MenuIconPath(f.id + ".svg"), [this, fp]() { CmdFilter(*fp); });
-        if (f.category == "Adjust") {
-            adjustItems.push_back(item);
-        } else {
-            if (f.category != lastCategory) {
-                lastCategory = f.category;
-                if (!filterItems.empty()) filterItems.push_back(M::Separator());
-                filterItems.push_back(M::Header(f.DisplayCategory()));
-            }
-            filterItems.push_back(item);
+        if (f.category != lastCategory) {
+            lastCategory = f.category;
+            if (!filterItems.empty()) filterItems.push_back(M::Separator());
+            filterItems.push_back(M::Header(f.DisplayCategory()));
         }
-        (void)filterGroup;
+        filterItems.push_back(M::Action(f.DisplayName(), MenuIconPath(f.id + ".svg"), [this, fp]() { CmdFilter(*fp); }));
     }
-    // Curves sits with the adjustments, right after Levels.
-    adjustItems.insert(adjustItems.begin() + std::min<size_t>(4, adjustItems.size()),
-                       M::ActionWithShortcut(Tr("Curves..."), "Ctrl+M", MenuIconPath("curves.svg"), [this]() { CmdCurves(); }));
-    // Colour to Alpha changes transparency rather than tone, so it sits on its own at the end.
-    adjustItems.push_back(M::Separator());
-    adjustItems.push_back(M::Action(Tr("Colour to Alpha..."), MenuIconPath("colour-to-alpha.svg"), [this]() { CmdColourToAlpha(); }));
 
     menuBar = MenuBuilder("up-menubar", 0, 0, 0, kMenuHeight)
         .SetType(MenuType::Menubar)
@@ -604,8 +701,8 @@ void UltraPaintWindow::BuildMenuBar() {
             M::Separator(),
             M::Action(Tr("Flip Horizontal"), MenuIconPath("flip-h.svg"), [this]() { CommitTextEdit(); if (document) document->FlipHorizontal(); }),
             M::Action(Tr("Flip Vertical"), MenuIconPath("flip-v.svg"), [this]() { CommitTextEdit(); if (document) document->FlipVertical(); }),
-            M::Action(Tr("Rotate 90° Clockwise"), MenuIconPath("rotate-cw.svg"), [this]() { CommitTextEdit(); if (document) { document->Rotate90(true); surface->ZoomToFit(); } }),
-            M::Action(Tr("Rotate 90° Counter-clockwise"), MenuIconPath("rotate-ccw.svg"), [this]() { CommitTextEdit(); if (document) { document->Rotate90(false); surface->ZoomToFit(); } }),
+            M::Action(Tr("Rotate 90° Clockwise"), MenuIconPath("rotate-cw.svg"), [this]() { CmdRotate90(true); }),
+            M::Action(Tr("Rotate 90° Counter-clockwise"), MenuIconPath("rotate-ccw.svg"), [this]() { CmdRotate90(false); }),
             M::Action(Tr("Rotate 180°"), MenuIconPath("rotate-180.svg"), [this]() { CommitTextEdit(); if (document) document->Rotate180(); }),
             M::Separator(),
             M::Action(Tr("Flatten Image"), MenuIconPath("flatten.svg"), [this]() { CmdFlatten(); }),
@@ -634,7 +731,9 @@ void UltraPaintWindow::BuildMenuBar() {
             M::Action(Tr("Grow..."), MenuIconPath("select-grow.svg"), [this]() { CmdSelectModify(1); }),
             M::Action(Tr("Shrink..."), MenuIconPath("select-shrink.svg"), [this]() { CmdSelectModify(2); }),
         })
-        .AddSubmenu(Tr("Adjust"), adjustItems)
+        // No list under it: choosing it swaps the right panel for the
+        // adjustments (and back).
+        .AddItem(M::Action(Tr("Adjust"), [this]() { CmdAdjust(); }))
         .AddSubmenu(Tr("Filter"), filterItems)
         .AddSubmenu(Tr("View"), {
             M::ActionWithShortcut(Tr("Zoom In"), "+", MenuIconPath("zoom-in.svg"), [this]() { if (surface) surface->ZoomIn(); }),
@@ -668,7 +767,7 @@ void UltraPaintWindow::BuildToolbar() {
     ToolbarAppearance app = toolbar->GetAppearance();
     app.showIconLabels = false;
     app.style = ToolbarStyle::Flat;
-    app.hoverBackgroundColor = Color(0, 0, 0, 18);
+    app.hoverBackgroundColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
     toolbar->SetAppearance(app);
     toolbar->AddButton("up-tb-new", "", TexterIconPath("add-document.svg"), [this]() { CmdNew(); })->SetTooltip(Tr("New image (Ctrl+N)"));
     toolbar->AddButton("up-tb-open", "", TexterIconPath("folder-open.svg"), [this]() { CmdOpen(); })->SetTooltip(Tr("Open (Ctrl+O)"));
@@ -679,22 +778,157 @@ void UltraPaintWindow::BuildToolbar() {
     redoButton = toolbar->AddButton("up-tb-redo", "", TexterIconPath("redo.svg"), [this]() { CmdRedo(); });
     redoButton->SetTooltip(Tr("Redo (Ctrl+Y)"));
     toolbar->AddSeparator("up-tb-s2");
-    toolbar->AddButton("up-tb-zoomout", "", TexterIconPath("zoom-out.svg"), [this]() { if (surface) surface->ZoomOut(); })->SetTooltip(Tr("Zoom out (-)"));
-    toolbar->AddButton("up-tb-zoomin", "", TexterIconPath("zoom-in.svg"), [this]() { if (surface) surface->ZoomIn(); })->SetTooltip(Tr("Zoom in (+)"));
-    toolbar->AddButton("up-tb-fit", "", IconPath("zoom-fit.svg"), [this]() { if (surface) surface->ZoomToFit(); })->SetTooltip(Tr("Fit to window (Ctrl+0)"));
-    toolbar->AddButton("up-tb-100", "", IconPath("zoom-100.svg"), [this]() { if (surface) surface->ZoomToActual(); })->SetTooltip(Tr("Actual pixels (Ctrl+1)"));
-    toolbar->AddSeparator("up-tb-s3");
     toolbar->AddButton("up-tb-layer", "", IconPath("layer-add.svg"), [this]() { CmdLayerAdd(); })->SetTooltip(Tr("New layer (Ctrl+Shift+N)"));
     toolbar->AddButton("up-tb-export", "", IconPath("export.svg"), [this]() { CmdExport(); })->SetTooltip(Tr("Export with options (Ctrl+E)"));
-    for (auto& c : toolbar->Children()) {
-        if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(c)) {
-            ButtonStyle flat = b->GetStyle();
-            flat.cornerRadius = 6.0f;
-            flat.pressedColor = Color(0, 0, 0, 30);
-            b->SetStyle(flat);
+    // After these come the active tool's commands (RebuildToolActions). A
+    // window too narrow for all of them lists the rest behind a chevron.
+    toolbar->SetOverflowMode(ToolbarOverflowMode::Menu);
+    if (auto more = toolbar->GetOverflowButton()) more->SetTooltip(Tr("More"));
+    RoundBarButtons(*toolbar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
+    window->AddChild(toolbar);
+    BuildToolActions();
+}
+
+namespace {
+    // The commands that go with a tool, in the order the main toolbar shows
+    // them; "|" is a separator. Zoom and Pan have none of their own: the
+    // zoom buttons are always in the status bar.
+    std::vector<std::string> ToolActionIds(PaintToolId tool) {
+        using T = PaintToolId;
+        switch (tool) {
+            case T::RectSelect: case T::EllipseSelect: case T::Lasso: case T::MagicWand:
+                return { "crop-selection", "flip-h", "flip-v", "|",
+                         "cut", "copy", "delete", "fill-fg", "|",
+                         "select-all", "select-none", "select-invert", "|",
+                         "select-feather", "select-grow", "select-shrink" };
+            case T::Move:
+                return { "flip-h", "flip-v", "|",
+                         "layer-duplicate", "layer-up", "layer-down", "layer-merge" };
+            case T::Crop:
+                return { "crop-selection", "|", "flip-h", "flip-v", "rotate-ccw", "rotate-cw", "rotate-180", "|",
+                         "scale", "canvas-size" };
+            case T::Pencil: case T::Brush: case T::Airbrush: case T::Eyedropper:
+            case T::Line: case T::Polyline: case T::Arrow: case T::Curve: case T::Rectangle: case T::Ellipse:
+                return { "swap-colours", "default-colours" };
+            case T::Fill: case T::Gradient:
+                return { "fill-fg", "fill-bg", "|", "swap-colours", "default-colours" };
+            case T::Eraser:
+                return { "delete", "colour-to-alpha" };
+            case T::Clone: case T::Smudge:
+                return { "gaussian-blur", "sharpen", "despeckle" };
+            case T::Dodge: case T::Burn:
+                return { "brightness-contrast", "levels", "curves" };
+            case T::Text:
+                return { "text", "rasterize" };
+            default:
+                return {};
         }
     }
-    window->AddChild(toolbar);
+
+    // A command's toolbar id.
+    std::string ToolActionItemId(const std::string& action) { return "up-ta-" + action; }
+
+    // A tooltip with the key that does the same: "Cut (Ctrl+X)".
+    std::string WithKey(const std::string& text, const char* key) { return text + " (" + key + ")"; }
+}
+
+void UltraPaintWindow::BuildToolActions() {
+    using Needs = ToolAction::Needs;
+    toolActions.clear();
+    auto add = [this](const char* id, const std::string& tooltip, Needs needs, std::function<void()> run,
+                      const std::string& icon = std::string()) {
+        toolActions.push_back({ id, icon.empty() ? IconPath(std::string(id) + ".svg") : icon, tooltip, needs, std::move(run) });
+    };
+    add("crop-selection", WithKey(Tr("Crop to Selection"), "Ctrl+Shift+X"), Needs::Selection, [this]() { CmdCropToSelection(); });
+    add("flip-h", Tr("Flip Horizontal"), Needs::Image, [this]() { CmdFlip(true); });
+    add("flip-v", Tr("Flip Vertical"), Needs::Image, [this]() { CmdFlip(false); });
+    add("rotate-cw", Tr("Rotate 90° Clockwise"), Needs::Image, [this]() { CmdRotate90(true); });
+    add("rotate-ccw", Tr("Rotate 90° Counter-clockwise"), Needs::Image, [this]() { CmdRotate90(false); });
+    add("rotate-180", Tr("Rotate 180°"), Needs::Image, [this]() { CommitTextEdit(); if (document) document->Rotate180(); });
+    add("scale", Tr("Scale Image"), Needs::Image, [this]() { CmdScaleImage(); });
+    add("canvas-size", Tr("Canvas Size"), Needs::Image, [this]() { CmdCanvasSize(); });
+
+    add("cut", WithKey(Tr("Cut"), "Ctrl+X"), Needs::Image, [this]() { CmdCut(); }, TexterIconPath("scissors.svg"));
+    add("copy", WithKey(Tr("Copy"), "Ctrl+C"), Needs::Image, [this]() { CmdCopy(false); }, TexterIconPath("copy.svg"));
+    add("delete", WithKey(Tr("Delete"), "Del"), Needs::Image, [this]() { CmdDelete(); });
+    add("fill-fg", WithKey(Tr("Fill with Foreground"), "Alt+Backspace"), Needs::Image, [this]() { CmdFill(true); });
+    add("fill-bg", WithKey(Tr("Fill with Background"), "Ctrl+Backspace"), Needs::Image, [this]() { CmdFill(false); });
+
+    add("select-all", WithKey(Tr("Select All"), "Ctrl+A"), Needs::Image, [this]() { CmdSelectAll(); });
+    add("select-none", WithKey(Tr("Deselect"), "Ctrl+Shift+A"), Needs::Selection, [this]() { CmdSelectNone(); });
+    add("select-invert", WithKey(Tr("Invert Selection"), "Ctrl+I"), Needs::Image, [this]() { CmdSelectInvert(); });
+    add("select-feather", Tr("Feather Selection"), Needs::Selection, [this]() { CmdSelectModify(0); });
+    add("select-grow", Tr("Grow Selection"), Needs::Selection, [this]() { CmdSelectModify(1); });
+    add("select-shrink", Tr("Shrink Selection"), Needs::Selection, [this]() { CmdSelectModify(2); });
+
+    add("layer-duplicate", WithKey(Tr("Duplicate Layer"), "Ctrl+J"), Needs::Image, [this]() { CmdLayerDuplicate(); });
+    add("layer-up", Tr("Move Layer Up"), Needs::Image, [this]() { CmdLayerMove(1); });
+    add("layer-down", Tr("Move Layer Down"), Needs::Image, [this]() { CmdLayerMove(-1); });
+    add("layer-merge", WithKey(Tr("Merge Down"), "Ctrl+Shift+M"), Needs::Image, [this]() { CmdLayerMergeDown(); });
+    add("text", Tr("Edit Text"), Needs::TextLayer, [this]() { CmdEditText(); });
+    add("rasterize", Tr("Rasterize Layer"), Needs::TextLayer, [this]() { CmdRasterizeLayer(); });
+
+    add("swap-colours", WithKey(Tr("Swap colours"), "X"), Needs::Nothing, [this]() { CmdSwapColours(); });
+    add("default-colours", WithKey(Tr("Default colours"), "Shift+D"), Needs::Nothing, [this]() { CmdDefaultColours(); });
+
+    // The catalogue's, named as its menu and panel name them: a filter opens
+    // its window, an adjustment its section of the Adjust panel.
+    for (const char* id : { "gaussian-blur", "sharpen", "despeckle" }) {
+        if (const PaintFilter* f = FindPaintFilter(id)) add(id, f->DisplayTitle(), Needs::Image, [this, f]() { CmdFilter(*f); });
+    }
+    if (const PaintFilter* f = FindPaintFilter("brightness-contrast"))
+        add("brightness-contrast", f->DisplayTitle(), Needs::Image, [this]() { CmdAdjust("light"); });
+    if (const PaintFilter* f = FindPaintFilter("levels"))
+        add("levels", f->DisplayTitle(), Needs::Image, [this]() { CmdAdjust("levels"); });
+    add("curves", WithKey(Tr("Curves"), "Ctrl+M"), Needs::Image, [this]() { CmdAdjust("curves"); });
+    add("colour-to-alpha", Tr("Colour to Alpha"), Needs::Image, [this]() { CmdAdjust("alpha"); });
+}
+
+void UltraPaintWindow::RebuildToolActions() {
+    if (!toolbar) return;
+    const std::vector<std::string> wanted = ToolActionIds(activeTool);
+    if (wanted == shownToolActions) return;   // another tool of the same kind
+    // None of these commands picks a tool with other commands, so no button
+    // is taken off the bar by its own click.
+    toolbar->RemoveItem("up-ta-start");
+    for (size_t i = 0; i < shownToolActions.size(); ++i) {
+        toolbar->RemoveItem(ToolActionItemId(shownToolActions[i] == "|" ? "sep" + std::to_string(i) : shownToolActions[i]));
+    }
+    shownToolActions = wanted;
+    if (!wanted.empty()) toolbar->AddSeparator("up-ta-start");
+    for (size_t i = 0; i < wanted.size(); ++i) {
+        if (wanted[i] == "|") { toolbar->AddSeparator(ToolActionItemId("sep" + std::to_string(i))); continue; }
+        auto it = std::find_if(toolActions.begin(), toolActions.end(),
+                               [&](const ToolAction& a) { return a.id == wanted[i]; });
+        if (it == toolActions.end()) continue;
+        toolbar->AddButton(ToolActionItemId(it->id), "", it->iconPath, it->run)->SetTooltip(it->tooltip);
+    }
+    RoundBarButtons(*toolbar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
+    UpdateToolActions();
+}
+
+void UltraPaintWindow::UpdateToolActions() {
+    if (!toolbar) return;
+    const bool image = document && surface;
+    const bool selected = image && document->GetSelection().IsActive();
+    const auto layer = image ? document->GetActiveLayer() : nullptr;
+    for (const auto& action : toolActions) {
+        auto button = toolbar->GetWidget(ToolActionItemId(action.id));
+        if (!button) continue;
+        bool on = true;
+        switch (action.needs) {
+            case ToolAction::Needs::Nothing:   break;
+            case ToolAction::Needs::Image:     on = image; break;
+            // Crop to Selection takes the Crop tool's own rectangle as well.
+            case ToolAction::Needs::Selection:
+                on = selected || (image && activeTool == PaintToolId::Crop && action.id == "crop-selection");
+                break;
+            case ToolAction::Needs::TextLayer: on = layer && layer->IsTextLayer(); break;
+        }
+        button->SetDisabled(!on);
+        if (action.id == "flip-h") button->SetTooltip(selected ? Tr("Flip Selection Horizontally") : action.tooltip);
+        if (action.id == "flip-v") button->SetTooltip(selected ? Tr("Flip Selection Vertically") : action.tooltip);
+    }
 }
 
 namespace {
@@ -746,6 +980,7 @@ void UltraPaintWindow::BuildToolPalette() {
     // them the column scrolls (wheel, or the hints at its ends) rather than
     // squeezing every icon into a button too small for it.
     palette->SetOverflowMode(ToolbarOverflowMode::Scroll);
+    StylePaletteFrame(*palette);
     palette->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     auto findTool = [this](PaintToolId id) -> const PaintTool* {
@@ -792,15 +1027,7 @@ void UltraPaintWindow::BuildToolPalette() {
         // take the slot's size, icon size and style.
         b->SetIconSize(kToolIcon, kToolIcon);
         b->SetElementSize(Size2Df(kToolButton, kToolButton));
-        // Flat: no box around a tool; a soft grey under the pointer and the
-        // active tool on a light blue, both rounded.
-        ButtonStyle flat = b->GetStyle();
-        flat.normalColor = Colors::Transparent;
-        flat.borderWidth = 0;
-        flat.cornerRadius = 6.0f;
-        flat.hoverColor = Color(0, 0, 0, 18);
-        flat.pressedColor = UltraCanvasTheme::Current().roles.accent.WithAlpha(46);   // the accent, as a wash
-        b->SetStyle(flat);
+        StyleToolSlot(*b);
         toolSlots.push_back(b);
     }
     body->AddChild(palette);
@@ -820,9 +1047,10 @@ void UltraPaintWindow::BuildRightPanel() {
 
     // ----- colour -----
     auto colourPanel = PanelCard("up-color-card", Tr("Colour"));
+    colourCard = colourPanel;
     const float cardInner = CardInnerWidth(*colourPanel);
     colorPicker = CreateColorPicker("up-color", foreground.ToColor(), 0, 0, cardInner, 300);
-    colorPicker->SetStyle(ColorPickerStyle::Light());
+    colorPicker->SetStyle(PickerLook());
     colorPicker->SetUIScale(0.78f);
     colorPicker->SetBackgroundColor(background.ToColor());
     colorPicker->SetShowAlpha(true);
@@ -856,16 +1084,7 @@ void UltraPaintWindow::BuildRightPanel() {
     // sets one entry. Remembered between starts (picker.palettes).
     palettes = CreateColorPaletteManager("up-palettes", 0, 0, cardInner);
     palettes->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    // Outlined as the picker above them outlines its fields, so a white
-    // swatch still shows its edge on the white card.
-    const ColorPickerStyle& pickerStyle = colorPicker->GetStyle();
-    ColorPaletteManagerStyle paletteStyle = palettes->GetManagerStyle();
-    paletteStyle.swatchBorder         = pickerStyle.fieldBorderColor;
-    paletteStyle.swatchHoverBorder    = pickerStyle.mutedTextColor;
-    paletteStyle.swatchSelectedBorder = pickerStyle.accentColor;
-    paletteStyle.accentColor          = pickerStyle.accentColor;
-    paletteStyle.editorPickerStyle    = pickerStyle;
-    palettes->SetManagerStyle(paletteStyle);
+    StylePaletteRows();
     std::vector<NamedColorPalette> saved;
     if (UltraCanvasColorPaletteManager::ParsePalettes(settings.palettes, saved)) palettes->SetPalettes(saved);
     std::vector<NamedColorPalette> own;
@@ -892,13 +1111,14 @@ void UltraPaintWindow::BuildRightPanel() {
     layersPanel = PanelCard("up-layers", Tr("Layers"));
 
     auto buttons = std::make_shared<UltraCanvasToolbar>("up-layer-buttons", 0, 0, 0, 30);
+    layerButtons = buttons;
     ToolbarAppearance app = buttons->GetAppearance();
     app.showIconLabels = false;
     app.style = ToolbarStyle::Flat;
     app.itemSpacing = 4.0f;
     app.backgroundColor = layersPanel->GetVisualStyle().backgroundColor;
-    app.hoverBackgroundColor = Colors::ListRowHover;
-    app.activeBackgroundColor = Colors::ListRowSelected;
+    app.hoverBackgroundColor = LookColor(Colors::ListRowHover, &ThemeRoles::hover);
+    app.activeBackgroundColor = LookColor(Colors::ListRowSelected, &ThemeRoles::accentSoft);
     buttons->SetAppearance(app);
     buttons->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     buttons->AddButton("up-l-add", "", IconPath("layer-add.svg"), [this]() { CmdLayerAdd(); })->SetTooltip(Tr("New layer"));
@@ -916,12 +1136,9 @@ void UltraPaintWindow::BuildRightPanel() {
             b->SetPadding(3);
             b->SetElementSize(Size2Df(30, 30));
             b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-            ButtonStyle flat = b->GetStyle();
-            flat.cornerRadius = 6.0f;
-            flat.pressedColor = Colors::ListRowSelected;
-            b->SetStyle(flat);
         }
     }
+    RoundBarButtons(*buttons, LookColor(Colors::ListRowSelected, &ThemeRoles::accentSoft));
     layersPanel->AddChild(buttons);
 
     auto opRow = std::make_shared<UltraCanvasContainer>("up-l-oprow", 0, 0, 0, kRowH);
@@ -942,6 +1159,7 @@ void UltraPaintWindow::BuildRightPanel() {
     layerOpacity->SetStep(1);
     layerOpacity->SetValue(100);
     layerOpacity->SetValueDisplay(SliderValueDisplay::NoDisplay);
+    layerOpacity->SetFocusOnClick(false);   // the canvas keeps the keys
     layerOpacity->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
     layerOpacity->onValueChanged = [this](float v) {
         if (document) document->SetLayerOpacity(document->GetActiveLayerIndex(), v / 100.0f);
@@ -981,6 +1199,107 @@ void UltraPaintWindow::BuildRightPanel() {
     rightPanel->AddChild(layersPanel);
 
     body->AddChild(rightPanel);
+    BuildAdjustPanel();
+}
+
+// The adjustments' panel: beside the right panel, in its place while the
+// Adjust menu is chosen.
+void UltraPaintWindow::BuildAdjustPanel() {
+    UltraPaintAdjustPanel::Host host;
+    host.menuIconPath = [this](const std::string& file) { return MenuIconPath(file); };
+    host.foreground = [this]() { return foreground.ToColor(); };
+    host.background = [this]() { return background.ToColor(); };
+    adjustPanel = std::make_shared<UltraPaintAdjustPanel>("up-adjust", static_cast<float>(kRightWidth), host);
+    adjustPanel->onChanged = [this]() { OnAdjustChanged(); };
+    adjustPanel->onApply = [this]() { ApplyAdjustments(); };
+    adjustPanel->onReset = [this]() { DiscardAdjustments(); };
+    adjustPanel->onClose = [this]() { CloseAdjustPanel(); };
+    // The sections open as they were left, and are remembered as they change.
+    adjustPanel->SetOpenSections(settings.adjustSections);
+    adjustPanel->onSectionsChanged = [this]() { RememberAdjustSections(); };
+    adjustPanel->SetVisible(false);
+    body->AddChild(adjustPanel);
+}
+
+// The palette rows outlined as the picker above them outlines its fields, so
+// a white swatch still shows its edge on the white card (and a dark one on
+// the dark card).
+void UltraPaintWindow::StylePaletteRows() {
+    if (!palettes || !colorPicker) return;
+    const ColorPickerStyle& pickerStyle = colorPicker->GetStyle();
+    ColorPaletteManagerStyle paletteStyle = palettes->GetManagerStyle();
+    paletteStyle.swatchBorder         = pickerStyle.fieldBorderColor;
+    paletteStyle.swatchHoverBorder    = pickerStyle.mutedTextColor;
+    paletteStyle.swatchSelectedBorder = pickerStyle.accentColor;
+    paletteStyle.accentColor          = pickerStyle.accentColor;
+    paletteStyle.editorPickerStyle    = pickerStyle;
+    palettes->SetManagerStyle(paletteStyle);
+}
+
+// The look changed (the desktop's, or Settings > Display > Theme): what this
+// window styled by hand - and so no longer follows the theme - takes the new
+// look. The elements left to the framework have followed already.
+void UltraPaintWindow::ApplyLook() {
+    if (!window) return;
+    const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
+
+    // the desk behind the image, the bars above and below it
+    window->SetBackgroundColor(LookColor(Color(236, 236, 238, 255), &ThemeRoles::ground));
+    if (textBar) textBar->SetBackgroundColor(LookColor(Color(236, 236, 238, 255), &ThemeRoles::ground));
+    if (statusBar) statusBar->SetBackgroundColor(LookColor(Color(228, 228, 232, 255), &ThemeRoles::raised));
+
+    // the main toolbar: the theme over it, then its flat look
+    if (toolbar) {
+        toolbar->ApplyTheme(theme);
+        ToolbarAppearance app = toolbar->GetAppearance();
+        app.hoverBackgroundColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
+        toolbar->SetAppearance(app);
+        RoundBarButtons(*toolbar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
+    }
+    StyleTabStrip();
+    // the zoom buttons in the status bar
+    if (zoomBar) {
+        zoomBar->ApplyTheme(theme);
+        StyleZoomBar();
+    }
+    // the tool palette and its slots
+    if (palette) {
+        palette->ApplyTheme(theme);
+        StylePaletteFrame(*palette);
+        for (const auto& slot : toolSlots) if (slot) StyleToolSlot(*slot);
+    }
+
+    // the right panel: its page, its cards, the picker and the palette rows
+    if (rightPanel) rightPanel->SetBackgroundColor(GroupBoxVisualStyle::SectionPageColor());
+    if (adjustPanel) adjustPanel->ApplyLook();
+    for (const auto& card : { colourCard, optionsPanel, layersPanel }) {
+        if (card) card->SetVisualStyle(GroupBoxVisualStyle::SectionCard());
+    }
+    if (colorPicker) {
+        ColorPickerStyle look = PickerLook();
+        look.uiScale = colorPicker->GetUIScale();   // the scale is part of the style: keep the panel's
+        colorPicker->SetStyle(look);
+    }
+    // the palette rows: the theme over them (their small buttons, their
+    // popups), then the picker's borders as when they were built
+    if (palettes) palettes->ApplyTheme(theme);
+    StylePaletteRows();
+    if (layerButtons) {
+        layerButtons->ApplyTheme(theme);
+        ToolbarAppearance app = layerButtons->GetAppearance();
+        if (layersPanel) app.backgroundColor = layersPanel->GetVisualStyle().backgroundColor;
+        app.hoverBackgroundColor = LookColor(Colors::ListRowHover, &ThemeRoles::hover);
+        app.activeBackgroundColor = LookColor(Colors::ListRowSelected, &ThemeRoles::accentSoft);
+        layerButtons->SetAppearance(app);
+        RoundBarButtons(*layerButtons, LookColor(Colors::ListRowSelected, &ThemeRoles::accentSoft));
+    }
+    // the layer rows are built with the look's colours: build them again
+    if (document) ScheduleLayerPanelRebuild();
+
+    for (const auto& start : startButtons) {
+        if (start.button) StyleStartButton(*start.button, start.face, start.hover);
+    }
+    window->RequestRedraw();
 }
 
 void UltraPaintWindow::BuildStatusBar() {
@@ -988,7 +1307,7 @@ void UltraPaintWindow::BuildStatusBar() {
     statusBar->layout.SetFlexRow().SetFlexGap(16).SetFlexAlignItems(CSSLayout::AlignItems::Center);
     statusBar->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     statusBar->SetPadding(0, 8);
-    statusBar->SetBackgroundColor(Color(228, 228, 232, 255));
+    statusBar->SetBackgroundColor(LookColor(Color(228, 228, 232, 255), &ThemeRoles::raised));
     auto mk = [&](const std::string& id, float w, bool grow) {
         auto l = CreateLabel(id, 0, 0, w, kStatusHeight - 2, "");
         l->SetFontSize(11);
@@ -997,7 +1316,6 @@ void UltraPaintWindow::BuildStatusBar() {
         return l;
     };
     statusPos  = mk("up-st-pos", 130, false);
-    statusZoom = mk("up-st-zoom", 80, false);
     statusSize = mk("up-st-size", 160, false);
     // "{0} x {1} px, {n} layers" runs longer in some languages: 160 at least,
     // as wide as the text when it needs more
@@ -1008,7 +1326,44 @@ void UltraPaintWindow::BuildStatusBar() {
         statusSize->boxConstraints = limits;
     }
     statusHint = mk("up-st-hint", 0, true);
+
+    // The zoom, at the right end: out, how much, in; the whole image, 100 %.
+    zoomBar = std::make_shared<UltraCanvasToolbar>("up-zoombar", 0, 0, 0, kStatusHeight);
+    zoomBar->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+    zoomBar->SetPadding(0);
+    ToolbarAppearance app = zoomBar->GetAppearance();
+    app.showIconLabels = false;
+    app.style = ToolbarStyle::Flat;
+    app.iconSize = ToolbarIconSize::Small;
+    app.itemSpacing = 2;
+    zoomBar->SetAppearance(app);
+    const auto add = [this](const char* id, const char* icon, const std::string& tooltip, std::function<void()> run) {
+        auto b = zoomBar->AddButton(id, "", MenuIconPath(icon), std::move(run));
+        b->SetElementSize(kZoomButtonSize);   // a toolbar's own 32 px do not fit here
+        b->SetAcceptsFocus(false);            // the keys stay the canvas's: Space + drag pans
+        b->SetTooltip(tooltip);
+    };
+    add("up-zoom-out", "zoom-out.svg", Tr("Zoom out (-)"), [this]() { if (surface) surface->ZoomOut(); });
+    statusZoom = zoomBar->AddLabel("up-st-zoom", "");
+    statusZoom->SetFontSize(11);
+    statusZoom->SetAlignment(TextAlignment::Center);
+    statusZoom->size.width = CSSLayout::Dimension::Px(kZoomLabelWidth);   // the buttons stay where they are
+    add("up-zoom-in", "zoom-in.svg", Tr("Zoom in (+)"), [this]() { if (surface) surface->ZoomIn(); });
+    zoomBar->AddSeparator("up-zoom-sep");
+    add("up-zoom-fit", "zoom-fit.svg", Tr("Fit to window (Ctrl+0)"), [this]() { if (surface) surface->ZoomToFit(); });
+    add("up-zoom-100", "zoom-100.svg", Tr("Actual pixels (Ctrl+1)"), [this]() { if (surface) surface->ZoomToActual(); });
+    StyleZoomBar();
+    statusBar->AddChild(zoomBar);
     window->AddChild(statusBar);
+}
+
+void UltraPaintWindow::StyleZoomBar() {
+    if (!zoomBar) return;
+    ToolbarAppearance app = zoomBar->GetAppearance();
+    app.backgroundColor = Colors::Transparent;   // the status bar's own shows
+    app.hoverBackgroundColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
+    zoomBar->SetAppearance(app);
+    RoundBarButtons(*zoomBar, LookColor(Color(0, 0, 0, 30), &ThemeRoles::pressed));
 }
 
 void UltraPaintWindow::InstallShortcuts() {
@@ -1067,7 +1422,7 @@ void UltraPaintWindow::InstallShortcuts() {
                 case UCKeys::A: if (e.shift) CmdSelectNone(); else CmdSelectAll(); return true;
                 case UCKeys::I: CmdSelectInvert(); return true;
                 case UCKeys::J: CmdLayerDuplicate(); return true;
-                case UCKeys::M: if (e.shift) CmdLayerMergeDown(); else CmdCurves(); return true;
+                case UCKeys::M: if (e.shift) CmdLayerMergeDown(); else CmdAdjust("curves"); return true;
                 case UCKeys::Backspace: CmdFill(false); return true;
                 case UCKeys::Key0: if (surface) surface->ZoomToFit(); return true;
                 case UCKeys::Key1: if (surface) surface->ZoomToActual(); return true;
@@ -1077,19 +1432,8 @@ void UltraPaintWindow::InstallShortcuts() {
         }
         if (e.alt && k == UCKeys::Backspace) { CmdFill(true); return true; }
         if (k == UCKeys::Delete) { CmdDelete(); return true; }
-        if (k == UCKeys::X && !e.shift) {
-            // swap colours
-            std::swap(foreground, background);
-            colorPicker->SetForegroundColor(foreground.ToColor(), false);
-            colorPicker->SetBackgroundColor(background.ToColor());
-            return true;
-        }
-        if (k == UCKeys::D && e.shift) {
-            foreground = RasterPixel(0, 0, 0, 255); background = RasterPixel(255, 255, 255, 255);
-            colorPicker->SetForegroundColor(foreground.ToColor(), false);
-            colorPicker->SetBackgroundColor(background.ToColor());
-            return true;
-        }
+        if (k == UCKeys::X && !e.shift) { CmdSwapColours(); return true; }
+        if (k == UCKeys::D && e.shift) { CmdDefaultColours(); return true; }
         // Single-letter tool keys, plain or with Shift as the tool says: the
         // Eraser is Shift+X, plain X being the colour swap above. Matching the
         // Shift as well is what makes it reachable - the loop used to skip any
@@ -1122,7 +1466,6 @@ void UltraPaintWindow::BuildDocumentTabs() {
     body->AddChild(canvasColumn);
 
     tabStrip = std::make_shared<UltraCanvasTabbedContainer>("up-tabs");
-    tabStrip->SetTabStyle(TabStyle::Flat);
     tabStrip->SetTabPosition(TabPosition::Top);
     tabStrip->SetCloseMode(TabCloseMode::Closable);
     tabStrip->SetShowNewTabButton(true);
@@ -1132,6 +1475,7 @@ void UltraPaintWindow::BuildDocumentTabs() {
     tabStrip->SetAllowTabReordering(true);
     tabStrip->layoutItem.SetFlexGrow(0).SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     tabStrip->size.height = CSSLayout::Dimension::Px(static_cast<float>(tabStrip->GetTabHeight()));
+    StyleTabStrip();
     canvasColumn->AddChild(tabStrip);
 
     tabPages = std::make_shared<UltraCanvasContainer>("up-tab-pages", 0, 0, 0, 0);
@@ -1150,7 +1494,7 @@ void UltraPaintWindow::BuildDocumentTabs() {
         CloseTab(index);
         return false;                  // CloseTab removes it once it may go
     };
-    tabStrip->onNewTabRequest = [this]() { CmdNew(); };
+    tabStrip->onNewTabRequest = [this]() { ShowStartTab(); };
     tabStrip->onTabReorder = [this](int from, int to) {
         const int count = static_cast<int>(documentTabs.size());
         if (from < 0 || from >= count || to < 0 || to >= count) return;
@@ -1163,25 +1507,27 @@ void UltraPaintWindow::BuildDocumentTabs() {
 
 void UltraPaintWindow::WireSurface(const std::shared_ptr<UltraCanvasPaintSurface>& s) {
     // Only the active tab's surface is on show, so whichever reports is the
-    // one `surface` names.
-    s->onToolPress = [this](const PaintPointerEvent& e) { if (auto* t = ActiveTool()) t->OnPress(toolContext, e); };
-    s->onToolDrag = [this](const PaintPointerEvent& e) {
+    // one `surface` names. While the start page shows there is none, and the
+    // tools, which draw on it, are not asked.
+    auto tool = [this]() { return surface ? ActiveTool() : nullptr; };
+    s->onToolPress = [this, tool](const PaintPointerEvent& e) { if (auto* t = tool()) t->OnPress(toolContext, e); };
+    s->onToolDrag = [this, tool](const PaintPointerEvent& e) {
         pointerX = e.x; pointerY = e.y; pointerInside = e.insideImage;
-        if (auto* t = ActiveTool()) t->OnDrag(toolContext, e);
+        if (auto* t = tool()) t->OnDrag(toolContext, e);
         UpdateStatus();
         UpdateMagnifier(e.x, e.y, e.view);
     };
-    s->onToolRelease = [this](const PaintPointerEvent& e) { if (auto* t = ActiveTool()) t->OnRelease(toolContext, e); };
-    s->onToolHover = [this](const PaintPointerEvent& e) {
+    s->onToolRelease = [this, tool](const PaintPointerEvent& e) { if (auto* t = tool()) t->OnRelease(toolContext, e); };
+    s->onToolHover = [this, tool](const PaintPointerEvent& e) {
         pointerX = e.x; pointerY = e.y; pointerInside = e.insideImage;
-        if (auto* t = ActiveTool()) t->OnHover(toolContext, e);
+        if (auto* t = tool()) t->OnHover(toolContext, e);
         UpdateStatus();
         UpdateMagnifier(e.x, e.y, e.view);
     };
-    s->onToolDoubleClick = [this](const PaintPointerEvent& e) { if (auto* t = ActiveTool()) t->OnDoubleClick(toolContext, e); };
-    s->onToolKey = [this](const UCEvent& ev) { auto* t = ActiveTool(); return t && t->OnKey(toolContext, ev); };
-    s->onDrawOverlay = [this](IRenderContext* ctx, const PaintViewTransform& v) {
-        if (auto* t = ActiveTool()) t->DrawOverlay(toolContext, ctx, v);
+    s->onToolDoubleClick = [this, tool](const PaintPointerEvent& e) { if (auto* t = tool()) t->OnDoubleClick(toolContext, e); };
+    s->onToolKey = [this, tool](const UCEvent& ev) { auto* t = tool(); return t && t->OnKey(toolContext, ev); };
+    s->onDrawOverlay = [this, tool](IRenderContext* ctx, const PaintViewTransform& v) {
+        if (auto* t = tool()) t->DrawOverlay(toolContext, ctx, v);
         DrawTextBoxes(ctx, v);
     };
     s->onViewChanged = [this]() {
@@ -1189,7 +1535,7 @@ void UltraPaintWindow::WireSurface(const std::shared_ptr<UltraCanvasPaintSurface
         PlaceTextEditor();   // the text being typed stays on its box
         // The glass magnifies the view's own zoom, so it follows a zoom change.
         if (magnifier && magnifier->IsVisible() && pointerInside && surface)
-            magnifier->SetLoupeView(surface->GetZoom() * settings.magnifierFactor, pointerX, pointerY);
+            AimMagnifier(pointerX, pointerY);
     };
     s->onFilesDropped = [this](const std::vector<std::string>& files) { HandleDroppedFiles(files); };
 }
@@ -1197,7 +1543,9 @@ void UltraPaintWindow::WireSurface(const std::shared_ptr<UltraCanvasPaintSurface
 void UltraPaintWindow::AddDocumentTab(std::shared_ptr<UCRasterDocument> doc) {
     if (!doc || !tabStrip) return;
     ShowStartPage(false);
-    auto tab = std::make_shared<DocumentTab>();
+    // Begun on the start page's tab, the image takes that tab.
+    const bool takesStartTab = IsStartTab(activeTab);
+    auto tab = takesStartTab ? documentTabs[activeTab] : std::make_shared<DocumentTab>();
     tab->surface = CreatePaintSurface("up-surface-" + std::to_string(++surfaceSerial));
     tab->surface->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
     WireSurface(tab->surface);
@@ -1214,10 +1562,16 @@ void UltraPaintWindow::AddDocumentTab(std::shared_ptr<UCRasterDocument> doc) {
         while (taken(n)) ++n;
         tab->untitledNumber = n;
     }
-    documentTabs.push_back(tab);
-    const int index = tabStrip->AddTab(Tr("Untitled"), tab->surface);
+    int index = activeTab;
+    if (takesStartTab) {
+        tabStrip->SetTabContent(index, tab->surface);
+    } else {
+        documentTabs.push_back(tab);
+        index = tabStrip->AddTab(Tr("Untitled"), tab->surface);
+    }
     // The first tab is made active by AddTab itself, without a change to
-    // report; any later one is switched to here (onTabChange does the rest).
+    // report, and the start page's tab is the active one already; any other
+    // is switched to here (onTabChange does the rest).
     if (tabStrip->GetActiveTab() != index) tabStrip->SetActiveTab(index);
     else SwitchToTab(index);
     SetDocument(std::move(doc), std::string());
@@ -1261,8 +1615,9 @@ void UltraPaintWindow::BuildStartPage() {
         return true;
     }, { UCEventType::Drop });
 
-    // Each a pastel of its own, with dark ink: they read the same under a
-    // light and a dark theme.
+    // Each a pastel of its own with dark ink; under a dark look the same hue
+    // as a dark tile with light ink (StyleStartButton).
+    startButtons.clear();
     auto add = [this](const std::string& id, const std::string& text, const std::string& icon,
                       const Color& face, const Color& hover, const std::string& tooltip,
                       std::function<void()> action) {
@@ -1272,10 +1627,9 @@ void UltraPaintWindow::BuildStartPage() {
         b->SetIconSize(32, 32);
         b->SetIconSpacing(14);
         b->SetFontSize(15.0f);
-        b->SetColors(face, hover);
-        b->SetTextColors(Color(40, 44, 52, 255));
-        b->SetBorder(1.0f, Color(0, 0, 0, 30));
+        StyleStartButton(*b, face, hover);
         b->SetCornerRadius(10.0f);
+        startButtons.push_back({b, face, hover});
         b->SetTooltip(tooltip);
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         b->onClick = std::move(action);
@@ -1297,17 +1651,42 @@ void UltraPaintWindow::BuildStartPage() {
 #endif
 }
 
+bool UltraPaintWindow::IsStartTab(int index) const {
+    return index >= 0 && index < static_cast<int>(documentTabs.size()) && !documentTabs[index]->surface;
+}
+
+void UltraPaintWindow::ShowStartTab() {
+    if (!tabStrip || documentTabs.empty()) return;   // the start page has the window already
+    for (int i = 0; i < static_cast<int>(documentTabs.size()); ++i) {
+        if (!IsStartTab(i)) continue;
+        tabStrip->SetActiveTab(i);   // one is enough
+        return;
+    }
+    documentTabs.push_back(std::make_shared<DocumentTab>());
+    tabStrip->SetActiveTab(tabStrip->AddTab(Tr("New Image"), nullptr));   // SwitchToTab through onTabChange
+}
+
 void UltraPaintWindow::ShowStartPage(bool show) {
-    if (!startPage || startPage->IsVisible() == show) return;
+    if (!startPage) return;
+    // With images open the start page is a tab, and the strip stays over it.
+    const bool strip = !show || !documentTabs.empty();
+    if (startPage->IsVisible() == show && (!tabStrip || tabStrip->IsVisible() == strip)) return;
     startPage->SetVisible(show);
-    if (tabStrip) tabStrip->SetVisible(!show);
+    if (tabStrip) tabStrip->SetVisible(strip);
     if (tabPages) tabPages->SetVisible(!show);
+    // There is nothing to zoom on the start page.
+    if (zoomBar)
+        for (const auto& item : zoomBar->GetItems())
+            if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(item)) b->SetDisabled(show);
     if (show) {
-        // Nothing is open: the panels that show an image are emptied.
+        // The canvas that goes out of sight gives the keyboard back.
+        if (window) window->ClearFocus();
+        // No image is on show: the panels that show one are emptied.
         if (magnifierFrame) magnifierFrame->SetVisible(false);
         if (layerRows) layerRows->ClearChildren();
         if (undoButton) undoButton->SetDisabled(true);
         if (redoButton) redoButton->SetDisabled(true);
+        UpdateToolActions();
         for (const auto& label : {statusPos, statusZoom, statusSize}) if (label) label->SetText("");
         if (window) window->SetWindowTitle("UltraPaint " ULTRAPAINT_VERSION);
     }
@@ -1409,6 +1788,9 @@ void UltraPaintWindow::SwitchToTab(int index) {
     // being typed goes into its layer, the tool lets go of what it holds.
     CommitTextEdit();
     if (auto* t = ActiveTool()) if (surface) t->Deactivate(toolContext);
+#ifdef HAS_LIBVIPS
+    LiftPreview();
+#endif
     renamingLayer = -1;
     activeTab = index;
     const auto& tab = documentTabs[index];
@@ -1417,6 +1799,11 @@ void UltraPaintWindow::SwitchToTab(int index) {
     toolContext.surface = surface.get();
     pointerInside = false;
     if (magnifier) magnifier->SetDocument(document);
+    ShowStartPage(IsStartTab(index));
+    if (!surface) {
+        ScheduleAdjustHistogram();   // of no image: empty
+        return;
+    }
     if (auto* t = ActiveTool()) {
         t->Activate(toolContext);
         surface->SetToolCursor(t->Cursor());
@@ -1427,6 +1814,7 @@ void UltraPaintWindow::SwitchToTab(int index) {
     RebuildLayerPanel();
     RebuildToolOptions();
     UpdateUndoButtons();
+    UpdateToolActions();
     UpdateTitle();
     UpdateStatus();
     UpdateMagnifierVisibility();
@@ -1565,9 +1953,9 @@ void UltraPaintWindow::ReviewUnsavedFrom(std::shared_ptr<std::vector<const UCRas
 void UltraPaintWindow::RemoveTabNow(int index) {
     if (index < 0 || index >= static_cast<int>(documentTabs.size()) || !tabStrip) return;
     auto tab = documentTabs[index];
-    // The image on show stays on show when another tab closes.
-    std::shared_ptr<UCRasterDocument> keep = tab->document == document ? nullptr : document;
-    if (!keep) {
+    // The tab on show stays on show when another one closes.
+    const bool onShow = index == activeTab;
+    if (onShow) {
         CommitTextEdit();
         if (auto* t = ActiveTool()) if (surface) t->Deactivate(toolContext);
         // Nothing points at the closing image while the next is chosen.
@@ -1581,9 +1969,15 @@ void UltraPaintWindow::RemoveTabNow(int index) {
     tab->listener = 0;
     if (tab->surface) tab->surface->SetDocument(nullptr);
     documentTabs.erase(documentTabs.begin() + index);
-    if (keep) activeTab = TabIndexOf(keep.get());
+    if (!onShow && activeTab > index) --activeTab;
     closingTab = true;
     tabStrip->RemoveTab(index);
+    if (documentTabs.size() == 1 && IsStartTab(0)) {
+        // No image is left: the start page needs no tab any more.
+        documentTabs.clear();
+        tabStrip->RemoveTab(0);
+        activeTab = -1;
+    }
     closingTab = false;
     if (documentTabs.empty()) {
         // The window stays, with the start page.
@@ -1593,7 +1987,7 @@ void UltraPaintWindow::RemoveTabNow(int index) {
     // The strip keeps its active index where it was, which after a removal
     // can name another image: it is told which one is on show.
     const int last = static_cast<int>(documentTabs.size()) - 1;
-    const int target = keep ? activeTab : std::clamp(tabStrip->GetActiveTab(), 0, last);
+    const int target = !onShow ? activeTab : std::clamp(tabStrip->GetActiveTab(), 0, last);
     tabStrip->SetActiveTab(target);   // SwitchToTab through onTabChange
 }
 
@@ -1644,17 +2038,29 @@ void UltraPaintWindow::SetDocument(std::shared_ptr<UCRasterDocument> doc, const 
         if (raw != document.get()) return;
         ScheduleLayerPanelRebuild();
         UpdateStatus();
+        UpdateToolActions();   // a text layer has commands of its own
 #ifdef HAS_LIBVIPS
         SchedulePreviewRefresh();
 #endif
+        ScheduleAdjustHistogram();
+    };
+    l.selectionChanged = [this, raw]() {
+        if (raw == document.get()) UpdateToolActions();
+    };
+    // The Adjust panel's histogram counts what is on the picture now: a
+    // stroke, a paste, the preview itself.
+    l.pixelsChanged = [this, raw](const Rect2Di&) {
+        if (raw == document.get()) ScheduleAdjustHistogram();
     };
     tab.listener = tab.document->AddListener(std::move(l));
+    ScheduleAdjustHistogram();
     surface->SetDocument(document);
     if (magnifier) magnifier->SetDocument(document);
     surface->ZoomToFit();
     UpdateTabCaption(activeTab);   // before the title, which shows it
     RebuildLayerPanel();
     UpdateUndoButtons();
+    UpdateToolActions();
     UpdateTitle();
     UpdateStatus();
 #ifdef HAS_LIBVIPS
@@ -2233,6 +2639,10 @@ void UltraPaintWindow::ShowDialog(const std::shared_ptr<UltraCanvasWindow>& dial
 
 bool UltraPaintWindow::SaveToPath(const std::string& path, const FileSaveImageSize& size) {
     if (!document) return false;
+    // What is seen is what is written: adjustments the Adjust panel shows on
+    // the picture become part of it first, as one step to undo - the file
+    // would hold them either way, and the picture must not differ from it.
+    if (adjustPreviewing) ApplyAdjustments();
     std::string error;
     // Another size than the picture's: the image writer's options at that
     // size (and the format's save settings). Without one, SaveToFile takes
@@ -2319,6 +2729,7 @@ void UltraPaintWindow::SelectTool(PaintToolId id) {
     if (!t) return;
     if (statusHint) statusHint->SetText(t->name + ": " + t->hint);
     RebuildToolOptions();
+    RebuildToolActions();
     if (!surface) return;   // the start page: SwitchToTab activates it on the first image
     t->Activate(toolContext);
     surface->SetToolCursor(t->Cursor());
@@ -2383,6 +2794,16 @@ void UltraPaintWindow::RememberColourPicker() {
     settings.SavePicker();
 }
 
+void UltraPaintWindow::RememberAdjustSections() {
+    if (!adjustPanel) return;
+    settings.adjustSections = adjustPanel->OpenSections();
+    // As the picker: the other editors' copies too, so whichever saves its
+    // settings next does not write back the sections it opened with. Their
+    // panels stay as they are.
+    for (const auto& editor : OpenWindows()) editor->settings.adjustSections = settings.adjustSections;
+    settings.SaveAdjustSections();
+}
+
 void UltraPaintWindow::RememberPalettes() {
     settings.palettes = UltraCanvasColorPaletteManager::SerializePalettes(palettes->GetPalettes());
     settings.userPalettes = UltraCanvasColorPaletteManager::SerializePalettes(palettes->GetUserPalettes());
@@ -2397,6 +2818,7 @@ void UltraPaintWindow::RememberPalettes() {
 
 void UltraPaintWindow::ApplySettings() {
     for (const auto& slot : toolSlots) slot->SetSlotShowsLastPicked(settings.paletteAdaptive);
+    StyleTabStrip();
     if (!magnifierFrame) return;
     const float size = static_cast<float>(std::clamp(settings.magnifierSize,
             UltraPaintSettings::kMinMagnifierSize, UltraPaintSettings::kMaxMagnifierSize));
@@ -2405,7 +2827,18 @@ void UltraPaintWindow::ApplySettings() {
     PlaceMagnifier(magnifierCorner);
     UpdateMagnifierVisibility();
     if (magnifier && magnifier->IsVisible() && pointerInside && surface)
-        magnifier->SetLoupeView(surface->GetZoom() * settings.magnifierFactor, pointerX, pointerY);
+        AimMagnifier(pointerX, pointerY);
+}
+
+// Settings > Display > Tab style, in the colours of the look in force.
+void UltraPaintWindow::StyleTabStrip() {
+    if (tabStrip) ApplyTabDesign(*tabStrip, settings.tabDesign);
+}
+
+void UltraPaintWindow::AimMagnifier(double imageX, double imageY) {
+    if (!magnifier || !surface) return;
+    magnifier->SetLoupeView(surface->GetZoom() * settings.magnifierFactor,
+                            std::floor(imageX) + 0.5, std::floor(imageY) + 0.5);
 }
 
 void UltraPaintWindow::UpdateMagnifierVisibility() {
@@ -2419,7 +2852,7 @@ void UltraPaintWindow::UpdateMagnifierVisibility() {
         // or the last place the pointer was.
         const double ix = pointerInside ? pointerX : document->GetWidth() * 0.5;
         const double iy = pointerInside ? pointerY : document->GetHeight() * 0.5;
-        magnifier->SetLoupeView(surface->GetZoom() * settings.magnifierFactor, ix, iy);
+        AimMagnifier(ix, iy);
         PlaceMagnifier(magnifierCorner);
     }
     tabPages->RequestRedraw();
@@ -2446,7 +2879,7 @@ void UltraPaintWindow::PlaceMagnifier(int corner) {
 
 void UltraPaintWindow::UpdateMagnifier(double imageX, double imageY, const Point2Di& view) {
     if (!magnifier || !magnifierFrame || !magnifierFrame->IsVisible() || !surface) return;
-    magnifier->SetLoupeView(surface->GetZoom() * settings.magnifierFactor, imageX, imageY);
+    AimMagnifier(imageX, imageY);
 
     // The canvas may have been resized since the glass was placed (the window
     // or a panel): its corner is where it was placed in, not where it is.
@@ -2590,8 +3023,8 @@ void UltraPaintWindow::RebuildLayerPanel() {
             st.fontSize          = 11.0f;
             st.textAlign         = TextAlignment::Left;
             st.normalColor       = Colors::Transparent;
-            st.hoverColor        = Colors::ListRowHover;
-            st.pressedColor      = Colors::ListRowSelected;
+            st.hoverColor        = LookColor(Colors::ListRowHover, &ThemeRoles::hover);
+            st.pressedColor      = LookColor(Colors::ListRowSelected, &ThemeRoles::accentSoft);
             st.borderWidth       = 0.0f;
             st.cornerRadius      = 5.0f;
             btn->SetStyle(st);
@@ -2944,7 +3377,7 @@ void UltraPaintWindow::BuildTextBar() {
     textBar = CreateTextFormatBar("up-textbar", 44.0f);
     textBar->SetSizeUnit(" px", 1, 2000, 0, 1);
     textBar->SetLetterSpacingUnit(" px", -100, 1000, 1, 0.5);
-    textBar->SetBackgroundColor(Color(236, 236, 238, 255));
+    textBar->SetBackgroundColor(LookColor(Color(236, 236, 238, 255), &ThemeRoles::ground));
     textBar->onFormatChanged = [this](TextFormatAttribute attribute, const TextFormat& f) {
         toolOptions.textFont = f.fontFamily;
         toolOptions.textSize = std::max(1, static_cast<int>(std::lround(f.size)));
@@ -3227,13 +3660,25 @@ void UltraPaintWindow::CmdSave(const std::function<void()>& afterSaved) {
     if (SaveToPath(document->GetFilePath()) && afterSaved) afterSaved();
 }
 
+// The picture as it is saved, its layers put together: what the Save
+// dialog's Settings show a preview of.
+static FileSavePixelSource PixelsOf(const std::shared_ptr<UCRasterDocument>& picture) {
+    return [picture](int, int, FileSavePixels& out) {
+        const auto flat = picture ? picture->Flatten() : nullptr;
+        if (!flat || !flat->IsValid()) return false;
+        out.width = flat->GetWidth();
+        out.height = flat->GetHeight();
+        out.rgba.assign(flat->Data(), flat->Data() + static_cast<size_t>(out.width) * out.height * 4);
+        return true;
+    };
+}
+
 void UltraPaintWindow::CmdSaveAs(const std::function<void()>& afterSaved) {
     CommitTextEdit();
     if (!document) return;
     FileDialogOptions opts;
-    std::string def = document->GetFilePath().empty() ? "untitled.png" : FileNameOf(document->GetFilePath());
     // The name first: the type it ends in is the one the dialog starts on.
-    opts.SetTitle(Tr("Save image as")).SetDefaultFileName(def);
+    opts.SetTitle(Tr("Save image as")).SetDefaultFileName(SaveAsName(document->GetFilePath()));
     // FileLoader's types: every bitmap type this build writes, and the
     // layered images, which keep the layers and the text as text.
     UltraCanvasFileLoader::AddImageSaveTypes(opts);
@@ -3242,6 +3687,7 @@ void UltraPaintWindow::CmdSaveAs(const std::function<void()>& afterSaved) {
         // The picture's size, so the Settings of a bitmap type offer to write
         // it at another size.
         .SetImageSize(document->GetWidth(), document->GetHeight())
+        .SetPicturePixels(PixelsOf(document))
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::SaveFileDialog(opts, [this, afterSaved](DialogResult r, const std::string& path,
                                                                    const FileSaveImageSize& size) {
@@ -3268,31 +3714,22 @@ void UltraPaintWindow::CmdExport() {
     opts.SetTitle(Tr("Export image"));
     UltraCanvasFileLoader::AddImageSaveTypes(opts);   // every bitmap type this build writes
     opts.AddFilter(Tr("All files"), std::vector<std::string>{ "*" })
-        .SetDefaultFileName(document->GetFilePath().empty() ? "untitled.png" : FileNameOf(document->GetFilePath()))
+        .SetDefaultFileName(ExportName(document->GetFilePath()))
         .SetImageSize(document->GetWidth(), document->GetHeight())
+        .SetPicturePixels(PixelsOf(document))
         .SetParentWindow(window.get());
     UltraCanvasFileLoader::SaveFileDialog(opts, [this](DialogResult r, const std::string& path,
                                                        const FileSaveImageSize& size) {
-        if (r != DialogResult::OK || path.empty()) return;
-        try {
-            auto flat = document->Flatten();
-            vips::VImage vimg = flat->ToPixelFX();
-            // The export dialog opens on the format the name has, with that
-            // format's save settings, and on the size chosen in the Save
-            // dialog's Settings, if one was.
-            auto dlg = std::make_shared<UltraCanvasImageExportDialog>(vimg);
-            dlg->SetFileName(path);
-            if (!size.IsOriginal()) dlg->SetTargetSize(size.width, size.height);
-            dlg->onSave = [this, path](const UCImageSave::ImageExportOptions& options) {
-                std::string error;
-                if (!document->SaveToFile(path, error, &options))
-                    UltraCanvasDialogManager::ShowError(TrF("Could not export {0}", path) + "\n" + ShortError(error), Tr("Export"), nullptr, window.get());
-                else if (statusHint) statusHint->SetText(TrF("Exported {0}", FileNameOf(path)));
-            };
-            ShowDialog(dlg);
-        } catch (const std::exception& e) {
-            UltraCanvasDialogManager::ShowError(TrF("Export failed: {0}", e.what()), Tr("Export"), nullptr, window.get());
-        }
+        if (r != DialogResult::OK || path.empty() || !document) return;
+        // A copy, written with the format's save settings, as the dialog left
+        // them, at the size chosen in them: the image stays with its own
+        // file, and what is unsaved there stays unsaved.
+        UCImageSave::ImageExportOptions options;
+        const bool known = UltraCanvasFileLoader::GetImageExportOptions(path, size, options);
+        std::string error;
+        if (!document->ExportToFile(path, error, known ? &options : nullptr))
+            UltraCanvasDialogManager::ShowError(TrF("Could not export {0}", path) + "\n" + ShortError(error), Tr("Export"), nullptr, window.get());
+        else if (statusHint) statusHint->SetText(TrF("Exported {0}", FileNameOf(path)));
     });
 #else
     UltraCanvasDialogManager::ShowError(Tr("Export needs a build with libvips."), Tr("Export"), nullptr, window.get());
@@ -3396,6 +3833,19 @@ void UltraPaintWindow::CmdDelete() {
 void UltraPaintWindow::CmdFill(bool fg) {
     if (StopsAtTextLayer(Tr("Fill"))) return;
     if (document) document->FillSelection(fg ? foreground : background);
+}
+
+void UltraPaintWindow::CmdSwapColours() {
+    std::swap(foreground, background);
+    colorPicker->SetForegroundColor(foreground.ToColor(), false);
+    colorPicker->SetBackgroundColor(background.ToColor());
+}
+
+void UltraPaintWindow::CmdDefaultColours() {
+    foreground = RasterPixel(0, 0, 0, 255);
+    background = RasterPixel(255, 255, 255, 255);
+    colorPicker->SetForegroundColor(foreground.ToColor(), false);
+    colorPicker->SetBackgroundColor(background.ToColor());
 }
 
 namespace {
@@ -3679,6 +4129,24 @@ void UltraPaintWindow::CmdCropToSelection() {
     surface->ZoomToFit();
 }
 
+void UltraPaintWindow::CmdFlip(bool horizontal) {
+    CommitTextEdit();
+    if (!document) return;
+    if (!document->GetSelection().IsActive()) {
+        if (horizontal) document->FlipHorizontal(); else document->FlipVertical();
+        return;
+    }
+    if (StopsAtTextLayer(horizontal ? Tr("Flip Selection Horizontally") : Tr("Flip Selection Vertically"))) return;
+    if (!document->FlipSelection(horizontal) && statusHint) statusHint->SetText(Tr("The active layer is locked"));
+}
+
+void UltraPaintWindow::CmdRotate90(bool clockwise) {
+    CommitTextEdit();
+    if (!document) return;
+    document->Rotate90(clockwise);
+    surface->ZoomToFit();
+}
+
 void UltraPaintWindow::CmdFlatten() { CommitTextEdit(); if (document) document->FlattenImage(); }
 
 // ===========================================================================
@@ -3824,6 +4292,21 @@ std::shared_ptr<UCRasterLayer> UltraPaintWindow::SyncPreviewTarget() {
     return active;
 }
 
+void UltraPaintWindow::LiftPreview() {
+    if (!previewActive) return;
+    auto shownOn = previewLayer.lock();
+    // Unless something else changed the layer since: then its pixels are the
+    // user's (see SyncPreviewTarget).
+    if (document && shownOn && previewOriginal && previewDocument.lock() == document &&
+        PixelHash(*shownOn) == previewShownHash && LayerIndexOf(*document, shownOn) >= 0) {
+        shownOn->CopyFrom(*previewOriginal, 0, 0);
+        document->NotifyChanged(shownOn->GetRect());
+    }
+    previewOriginal.reset();
+    previewLayer.reset();
+    previewDocument.reset();
+}
+
 void UltraPaintWindow::SchedulePreviewRefresh() {
     if (!previewActive || previewRefreshPending) return;
     auto* app = UltraCanvasApplicationBase::GetCurrent();
@@ -3912,7 +4395,11 @@ void UltraPaintWindow::CmdFilter(const PaintFilter& filter) {
     if (!document || !filter.apply) return;
     auto layer = document->GetActiveLayer();
     if (!layer || layer->locked) { if (statusHint) statusHint->SetText(Tr("The active layer is locked")); return; }
-    if (previewActive) { if (statusHint) statusHint->SetText(Tr("Finish the open filter dialog first")); return; }
+    if (previewActive) {
+        if (statusHint) statusHint->SetText(adjustPreviewing ? Tr("Apply or reset the adjustments first")
+                                                              : Tr("Finish the open filter dialog first"));
+        return;
+    }
     auto apply = filter.apply;
     if (!filter.HasParams()) {
         std::vector<float> none;
@@ -3940,80 +4427,168 @@ void UltraPaintWindow::CmdFilter(const PaintFilter& filter) {
 #endif
 }
 
-void UltraPaintWindow::CmdCurves() {
-    if (StopsAtTextLayer(Tr("Curves"))) return;
+// ===========================================================================
+// THE ADJUST PANEL
+// ===========================================================================
+
+void UltraPaintWindow::CmdAdjust(const std::string& section) {
+    if (!adjustPanel) return;
+    if (adjustMode && section.empty()) { CloseAdjustPanel(); return; }
+    if (!adjustMode) SetAdjustMode(true);
+    if (!section.empty()) adjustPanel->ExpandSection(section);
+}
+
+void UltraPaintWindow::SetAdjustMode(bool on) {
+    if (!adjustPanel || !rightPanel || adjustMode == on) return;
+    CommitTextEdit();
+    adjustMode = on;
+    rightPanel->SetVisible(!on);
+    adjustPanel->SetVisible(on);
+    if (body) { body->InvalidateLayout(); body->RequestRedraw(); }
+    if (on) {
+        ScheduleAdjustHistogram();
+        if (statusHint) statusHint->SetText(Tr("Adjust: move a control and the picture follows; Apply keeps it"));
+    }
+}
+
+void UltraPaintWindow::CloseAdjustPanel() {
+    if (!adjustPanel || !adjustMode) return;
+    if (adjustPanel->Stack().IsNeutral()) { DiscardAdjustments(); SetAdjustMode(false); return; }
+    // Adjustments on the picture that are not part of it yet: kept, dropped,
+    // or back to the panel.
+    std::weak_ptr<bool> alive = lifeToken;
+    UltraCanvasDialogManager::ShowMessage(
+        Tr("The adjustments are shown on the picture but not applied yet. Apply them?"), Tr("Adjust"),
+        DialogType::Question, DialogButtons::YesNoCancel,
+        [this, alive](DialogResult result) {
+            if (alive.expired()) return;
+            if (result == DialogResult::Yes) ApplyAdjustments();
+            else if (result == DialogResult::No) DiscardAdjustments();
+            else return;
+            SetAdjustMode(false);
+        }, window.get());
+}
+
+void UltraPaintWindow::OnAdjustChanged() {
+    if (adjustPreviewPending) return;
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) { ShowAdjustPreview(); return; }
+    adjustPreviewPending = true;
+    std::weak_ptr<bool> alive = lifeToken;
+    app->PostToUIThread([this, alive]() {
+        if (alive.expired()) return;
+        adjustPreviewPending = false;
+        ShowAdjustPreview();
+    });
+}
+
+void UltraPaintWindow::ShowAdjustPreview() {
 #ifdef HAS_LIBVIPS
-    if (!document) return;
-    auto layer = document->GetActiveLayer();
-    if (!layer || layer->locked) { if (statusHint) statusHint->SetText(Tr("The active layer is locked")); return; }
-    if (previewActive) { if (statusHint) statusHint->SetText(Tr("Finish the open filter dialog first")); return; }
-    auto dlg = std::make_shared<UltraCanvasCurvesDialog>(ToneCurveSet());
-    // histogram backdrop from the layer - again whenever the layer the
-    // curves work on changes while the dialog is open. The layer is straight
-    // RGBA8 without row padding; transparent pixels have no colour and are
-    // left out, as the image viewer's Curves dialog leaves them out.
-    std::weak_ptr<UltraCanvasCurvesDialog> weakDlg = dlg;
-    previewSourceChanged = [weakDlg](const UCRasterLayer& source) {
-        auto curves = weakDlg.lock();
-        if (!curves) return;
-        curves->SetHistograms(ComputeImageHistogram(source.Data(), source.GetWidth(), source.GetHeight(),
-                                                    source.GetWidth() * 4, HistogramPixelFormat::RGBA8));
-    };
-    BeginPreview();
-    auto opFor = [](const ToneCurveSet& set) {
-        return [set](const PixelFX::PFXImage& img) -> PixelFX::PFXImage {
-            if (set.IsIdentity()) return img;
-            std::array<std::array<uint8_t, 256>, 3> luts = set.BuildChannelLuts();
-            std::vector<std::vector<uint8_t>> tables;
-            for (const auto& l : luts) tables.emplace_back(l.begin(), l.end());
-            return PaintFilterOnRGB(img, [&](const PixelFX::PFXImage& rgb) { return PixelFX::Colour::MapLut(rgb, tables); });
+    if (!adjustPanel || !document) return;
+    const PaintAdjustStack::Op op = adjustPanel->Stack().Compose();
+    if (!op) {
+        // Every control back at neutral: the picture as it was.
+        if (adjustPreviewing) { adjustPreviewing = false; EndPreview(false, Tr("Adjustments"), nullptr); }
+        ScheduleAdjustHistogram();
+        return;
+    }
+    if (!adjustPreviewing) {
+        if (previewActive) {    // a filter's own window is previewing
+            if (statusHint) statusHint->SetText(Tr("Finish the open filter dialog first"));
+            return;
+        }
+        if (StopsAtTextLayer(Tr("Adjust"))) return;
+        // The curve editor's backdrop: the picture before the adjustments,
+        // again whenever the layer they work on changes.
+        std::weak_ptr<bool> alive = lifeToken;
+        previewSourceChanged = [this, alive](const UCRasterLayer& source) {
+            if (alive.expired() || !adjustPanel) return;
+            adjustPanel->SetSourceHistogram(ComputeImageHistogram(source.Data(), source.GetWidth(), source.GetHeight(),
+                                                                  source.GetWidth() * 4, HistogramPixelFormat::RGBA8));
         };
-    };
-    dlg->onCurvesChanged = [this, opFor](const ToneCurveSet& set) { ShowPreview(opFor(set)); };
-    dlg->onAccept = [this, opFor](const ToneCurveSet& set) { EndPreview(!set.IsIdentity(), Tr("Curves"), opFor(set)); };
-    dlg->onCancel = [this]() { EndPreview(false, Tr("Curves"), nullptr); };
-    ShowDialog(dlg);
+        BeginPreview();
+        adjustPreviewing = true;
+    }
+    ShowPreview(op);
+    ScheduleAdjustHistogram();
 #else
-    UltraCanvasDialogManager::ShowError(Tr("Curves needs a build with libvips."), Tr("Curves"), nullptr, window.get());
+    if (statusHint) statusHint->SetText(Tr("Adjustments need a build with libvips."));
 #endif
 }
 
-void UltraPaintWindow::CmdColourToAlpha() {
-    if (StopsAtTextLayer(Tr("Colour to Alpha"))) return;
+void UltraPaintWindow::ApplyAdjustments() {
+    if (!adjustPanel) return;
 #ifdef HAS_LIBVIPS
-    if (!document) return;
-    auto layer = document->GetActiveLayer();
-    if (!layer || layer->locked) { if (statusHint) statusHint->SetText(Tr("The active layer is locked")); return; }
-    if (previewActive) { if (statusHint) statusHint->SetText(Tr("Finish the open filter dialog first")); return; }
-    BeginPreview();
-
-    UltraPaintColourToAlphaParams initial;
-    initial.colour = foreground.ToColor();
-    initial.colour.a = 255;
-
-    auto opFor = [](const UltraPaintColourToAlphaParams& p) {
-        return [p](const PixelFX::PFXImage& img) -> PixelFX::PFXImage {
-            if (p.transparency <= 0) return img;
-            return PixelFX::Colour::ColourToAlpha(img,
-                    { static_cast<double>(p.colour.r), static_cast<double>(p.colour.g), static_cast<double>(p.colour.b) },
-                    p.tolerance, p.softness, p.transparency / 100.0, p.despill);
-        };
-    };
-
-    auto dlg = std::make_shared<UltraPaintColourToAlphaDialog>(initial);
-    dlg->onPreview = [this, opFor](const UltraPaintColourToAlphaParams& p, bool enabled) {
-        // Not a ternary: opFor returns a lambda, so the two arms have no common type.
-        if (enabled) ShowPreview(opFor(p)); else ShowPreview(nullptr);
-    };
-    dlg->onAccept = [this, opFor](const UltraPaintColourToAlphaParams& p) {
-        EndPreview(p.transparency > 0, Tr("Colour to Alpha"), opFor(p));
-    };
-    dlg->onCancel = [this]() { EndPreview(false, Tr("Colour to Alpha"), nullptr); };
-    ShowDialog(dlg);
-    ShowPreview(opFor(initial));
-#else
-    UltraCanvasDialogManager::ShowError(Tr("Colour to Alpha needs a build with libvips."), Tr("Colour to Alpha"), nullptr, window.get());
+    const PaintAdjustStack& stack = adjustPanel->Stack();
+    const PaintAdjustStack::Op op = stack.Compose();
+    // One adjustment is named in the undo list; several are "Adjustments".
+    std::string label = Tr("Adjustments");
+    const std::vector<std::string> changed = stack.ChangedSteps();
+    if (changed.size() == 1) {
+        if (const PaintFilter* filter = stack.FilterOf(changed.front())) label = filter->DisplayTitle();
+        else if (changed.front() == PaintAdjustStack::CurvesId()) label = Tr("Curves");
+        else if (changed.front() == PaintAdjustStack::ColourToAlphaId()) label = Tr("Colour to Alpha");
+    }
+    if (adjustPreviewing) {
+        adjustPreviewing = false;
+        EndPreview(op != nullptr, label, op);
+    } else if (op && statusHint) {
+        statusHint->SetText(TrF("{0} could not be applied", label));
+    }
 #endif
+    adjustPanel->ResetControls();
+    ScheduleAdjustHistogram();
+}
+
+void UltraPaintWindow::DiscardAdjustments() {
+    if (!adjustPanel) return;
+#ifdef HAS_LIBVIPS
+    if (adjustPreviewing) { adjustPreviewing = false; EndPreview(false, Tr("Adjustments"), nullptr); }
+#endif
+    adjustPanel->ResetControls();
+    ScheduleAdjustHistogram();
+}
+
+void UltraPaintWindow::ScheduleAdjustHistogram() {
+    if (!adjustMode || adjustHistogramPending) return;
+    auto* app = UltraCanvasApplicationBase::GetCurrent();
+    if (!app) { UpdateAdjustHistogram(); return; }
+    adjustHistogramPending = true;
+    std::weak_ptr<bool> alive = lifeToken;
+    app->PostToUIThread([this, alive]() {
+        if (alive.expired()) return;
+        adjustHistogramPending = false;
+        UpdateAdjustHistogram();
+    });
+}
+
+void UltraPaintWindow::UpdateAdjustHistogram() {
+    if (!adjustMode || !adjustPanel) return;
+    ImageHistogram shown;
+    auto layer = document ? document->GetActiveLayer() : nullptr;
+    if (layer && layer->GetWidth() > 0 && layer->GetHeight() > 0) {
+        // A sample of a large layer: every k-th pixel of every k-th row, at
+        // most about 600,000 of them. The histogram's shape is the same and
+        // it keeps up with a dragged slider or a brush stroke.
+        const int w = layer->GetWidth(), h = layer->GetHeight();
+        const double pixels = static_cast<double>(w) * h;
+        const int k = std::max(1, static_cast<int>(std::ceil(std::sqrt(pixels / 600000.0))));
+        if (k == 1) {
+            shown = ComputeImageHistogram(layer->Data(), w, h, w * 4, HistogramPixelFormat::RGBA8);
+        } else {
+            const int sw = (w + k - 1) / k, sh = (h + k - 1) / k;
+            std::vector<uint8_t> sample(static_cast<size_t>(sw) * sh * 4);
+            for (int y = 0; y < sh; ++y) {
+                const uint8_t* row = layer->Row(y * k);
+                uint8_t* out = sample.data() + static_cast<size_t>(y) * sw * 4;
+                for (int x = 0; x < sw; ++x) std::copy_n(row + static_cast<size_t>(x) * k * 4, 4, out + static_cast<size_t>(x) * 4);
+            }
+            shown = ComputeImageHistogram(sample.data(), sw, sh, sw * 4, HistogramPixelFormat::RGBA8);
+        }
+    }
+    adjustPanel->SetHistogram(shown);
+    // Nothing previewed: what is shown is what the curves start from.
+    if (!adjustPreviewing) adjustPanel->SetSourceHistogram(shown);
 }
 
 // ===========================================================================
@@ -4028,7 +4603,17 @@ void UltraPaintWindow::CmdSettings() {
     // the editor's own close takes it down (onWindowClosing), and the token
     // guards the callbacks for the turn of the loop in between.
     std::weak_ptr<bool> alive = lifeToken;
-    dlg->onChanged = [this, alive]() { if (!alive.expired()) ApplySettings(); };
+    dlg->onChanged = [this, alive]() {
+        if (alive.expired()) return;
+        ApplySettings();
+        // The windows of one application look alike, and none of them writes
+        // back the design it opened with.
+        for (const auto& editor : OpenWindows()) {
+            if (editor.get() == this) continue;
+            editor->settings.tabDesign = settings.tabDesign;
+            editor->StyleTabStrip();
+        }
+    };
     dlg->onWindowClosed = [this, alive]() { if (!alive.expired()) settingsDialog.reset(); };
     settingsDialog = dlg;
     ShowDialog(dlg);

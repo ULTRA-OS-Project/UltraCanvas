@@ -86,3 +86,31 @@ TEST(result_text_retryable_is_the_transient_network_conditions) {
     REQUIRE(!IsRetryable(Failed(UltraNetResultCode::PluginNotFound)));
     REQUIRE(!IsRetryable(Failed(UltraNetResultCode::TlsCertificateInvalid)));
 }
+
+TEST(result_text_a_reason_becomes_a_sentence) {
+    // A reason starts small ("could not be sent: the vault is locked"); alone
+    // it starts with a capital, in every script that has them.
+    REQUIRE_EQ(UpperFirst("the vault is locked"), std::string("The vault is locked"));
+    REQUIRE_EQ(UpperFirst("\xC3\xBC""ber"), std::string("\xC3\x9C""ber"));                    // über
+    REQUIRE_EQ(UpperFirst("\xC5\xA1""ifra"), std::string("\xC5\xA0""ifra"));                  // šifra
+    REQUIRE_EQ(UpperFirst("\xCE\xAD\xCE\xBD\xCE\xB1"), std::string("\xCE\x88\xCE\xBD\xCE\xB1"));   // ένα
+    REQUIRE_EQ(UpperFirst("\xD1\x81\xD0\xBE"), std::string("\xD0\xA1\xD0\xBE"));                // со
+    REQUIRE_EQ(UpperFirst("\xD1\x94"), std::string("\xD0\x84"));                              // є
+    REQUIRE_EQ(UpperFirst("\xE1\xBB\xA9ng"), std::string("\xE1\xBB\xA8ng"));                  // ứng
+    // Scripts without capitals, capitals and digits stay as they are.
+    REQUIRE_EQ(UpperFirst("\xE9\x82\xAE\xE4\xBB\xB6"), std::string("\xE9\x82\xAE\xE4\xBB\xB6"));
+    REQUIRE_EQ(UpperFirst("\xC3\x9C""ber"), std::string("\xC3\x9C""ber"));
+    REQUIRE_EQ(UpperFirst("5 files"), std::string("5 files"));
+    REQUIRE(UpperFirst("").empty());
+
+    REQUIRE_EQ(AsSentence("the vault is locked"), std::string("The vault is locked."));
+    REQUIRE_EQ(AsSentence("The operation failed."), std::string("The operation failed."));
+    REQUIRE_EQ(AsSentence("try again\xE2\x80\xA6"), std::string("Try again\xE2\x80\xA6"));
+    REQUIRE(AsSentence("").empty());
+
+    REQUIRE_EQ(WithoutFullStop("The mail server did not respond in time."),
+               std::string("The mail server did not respond in time"));
+    REQUIRE_EQ(Quoted("plan.pdf"), std::string("\"plan.pdf\""));
+    REQUIRE_EQ(WithoutFullStop("the server did not send it"), std::string("the server did not send it"));
+    REQUIRE_EQ(WithoutFullStop("\xE9\x82\xAE\xE3\x80\x82"), std::string("\xE9\x82\xAE"));
+}

@@ -3,9 +3,17 @@
 // (SaveSettings.conf) and the image writer's options made from them. See
 // UltraCanvasFileSaveSettings.h. The dialog that edits them is in
 // UltraCanvasFileSaveSettingsDialog.cpp.
+// Version: 1.4.0 - Keep transparency for every format that can hold it: JPEG 2000, BMP (off until it is
+//                  asked for), Windows icon, QOI, TGA, OpenEXR, Photoshop, SGI and Farbfeld too, as the
+//                  image export dialog has it
+// Version: 1.3.0 - settings another one switches off (UnusedWhen: Quality when Lossless is on,
+//                  WebP's Transparency quality without transparency too); the writer's options from
+//                  settings that are not stored yet
+// Version: 1.2.1 - the settings' captions, choices and help are named for the catalogue
+//                  (SettingTextsForCatalogue); the dialog shows them in the reader's language
 // Version: 1.2.0 - SetImageExportOptions: the image writer's options stored back
 // Version: 1.1.0 - bitmap formats, and the image writer's options at a chosen size
-// Last Modified: 2026-10-12
+// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileSaveSettings.h"
@@ -14,6 +22,7 @@
 #include "UltraCanvasSettingsFolder.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasDebug.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
 #include <cctype>
@@ -141,6 +150,18 @@ namespace UltraCanvas {
         return defaultValue;
     }
 
+    FileSaveSettingSpec& FileSaveSettingSpec::UnusedWhen(const std::string& otherKey,
+                                                         const std::string& otherValue) {
+        unusedWhen.push_back({otherKey, otherValue});
+        return *this;
+    }
+
+    bool FileSaveSettingSpec::IsUnused(const FileSaveSettings& settings) const {
+        for (const FileSaveSettingCondition& condition : unusedWhen)
+            if (settings.Get(condition.key) == condition.value) return true;
+        return false;
+    }
+
     const std::string& FileSaveFormat::Key() const {
         static const std::string none;
         return extensions.empty() ? none : extensions.front();
@@ -180,14 +201,16 @@ namespace UltraCanvas {
 // ===== THE BUILT-IN FORMATS =====
 // The bitmap formats the image writer (ExportVImage) takes options for, with
 // only the settings it actually honours: a setting that changes nothing would
-// tell the user something untrue. BMP, ICO, QOI, HDR, FITS and Farbfeld are
-// written without options and so have no settings.
+// tell the user something untrue. HDR and FITS are written without options
+// and so have no settings. Every format that holds an alpha channel has Keep
+// transparency: the writer lays the picture on white without it, whatever the
+// format.
 
     namespace {
         using Spec = FileSaveSettingSpec;
 
-        Spec TransparencySetting() {
-            return Spec::Toggle("transparency", "Keep transparency", true,
+        Spec TransparencySetting(bool keep = true) {
+            return Spec::Toggle("transparency", "Keep transparency", keep,
                                 "Write the alpha channel. Off: transparent areas become opaque.");
         }
 
@@ -220,17 +243,20 @@ namespace UltraCanvas {
 
             formats.push_back({"WebP", {"webp"}, {
                 Spec::Number("quality", "Quality", 0, 100, 80,
-                             "Higher keeps more detail and makes a bigger file. Unused when lossless."),
+                             "Higher keeps more detail and makes a bigger file. Unused when lossless.")
+                        .UnusedWhen("lossless", "true"),
                 Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly."),
                 Spec::Number("effort", "Effort", 0, 6, 4,
                              "How hard the encoder works: higher is slower and smaller."),
                 Spec::Number("alphaQuality", "Transparency quality", 0, 100, 100,
-                             "Quality of the alpha channel; 100 keeps it exact."),
+                             "Quality of the alpha channel; 100 keeps it exact.")
+                        .UnusedWhen("lossless", "true").UnusedWhen("transparency", "false"),
                 TransparencySetting()}});
 
             formats.push_back({"AVIF", {"avif"}, {
                 Spec::Number("quality", "Quality", 0, 100, 65,
-                             "Higher keeps more detail and makes a bigger file. Unused when lossless."),
+                             "Higher keeps more detail and makes a bigger file. Unused when lossless.")
+                        .UnusedWhen("lossless", "true"),
                 Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly."),
                 Spec::Number("speed", "Speed", 0, 9, 6,
                              "0 encodes slowest and smallest, 9 fastest and largest."),
@@ -241,7 +267,8 @@ namespace UltraCanvas {
 
             formats.push_back({"HEIF", {"heif", "heic"}, {
                 Spec::Number("quality", "Quality", 0, 100, 50,
-                             "Higher keeps more detail and makes a bigger file. Unused when lossless."),
+                             "Higher keeps more detail and makes a bigger file. Unused when lossless.")
+                        .UnusedWhen("lossless", "true"),
                 Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly."),
                 Spec::Choice("depth", "Bit depth", {
                         {"8bit", "8 bits a channel"},
@@ -273,7 +300,8 @@ namespace UltraCanvas {
 
             formats.push_back({"JPEG XL", {"jxl"}, {
                 Spec::Number("quality", "Quality", 0, 100, 75,
-                             "Higher keeps more detail and makes a bigger file. Unused when lossless."),
+                             "Higher keeps more detail and makes a bigger file. Unused when lossless.")
+                        .UnusedWhen("lossless", "true"),
                 Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly."),
                 Spec::Number("effort", "Effort", 1, 9, 7,
                              "How hard the encoder works: higher is slower and smaller."),
@@ -281,15 +309,18 @@ namespace UltraCanvas {
 
             formats.push_back({"JPEG 2000", {"jp2", "j2k", "jpf"}, {
                 Spec::Number("quality", "Quality", 0, 100, 75,
-                             "Higher keeps more detail and makes a bigger file. Unused when lossless."),
-                Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly.")}});
+                             "Higher keeps more detail and makes a bigger file. Unused when lossless.")
+                        .UnusedWhen("lossless", "true"),
+                Spec::Toggle("lossless", "Lossless", false, "Keep every pixel exactly."),
+                TransparencySetting()}});
 
             formats.push_back({"Netpbm", {"ppm", "pgm", "pbm", "pfm"}, {
                 Spec::Toggle("binary", "Binary", true,
                              "Off writes the numbers as text: much bigger, but readable.")}});
 
             formats.push_back({"TGA", {"tga"}, {
-                Spec::Toggle("rle", "RLE compression", true, "Run-length encoding, lossless.")}});
+                Spec::Toggle("rle", "RLE compression", true, "Run-length encoding, lossless."),
+                TransparencySetting()}});
 
             formats.push_back({"PCX", {"pcx"}, {
                 Spec::Toggle("rle", "RLE compression", true, "Run-length encoding, lossless.")}});
@@ -301,7 +332,8 @@ namespace UltraCanvas {
                         {"zip", "ZIP"},
                         {"piz", "PIZ"},
                         {"pxr24", "PXR24 (lossy)"},
-                        {"b44", "B44 (lossy)"}}, "zip")}});
+                        {"b44", "B44 (lossy)"}}, "zip"),
+                TransparencySetting()}});
 
             const std::vector<FileSaveChoice> cineonDepths = {
                     {"8", "8 bits"}, {"10", "10 bits"}, {"12", "12 bits"}, {"16", "16 bits"}};
@@ -311,19 +343,24 @@ namespace UltraCanvas {
                 Spec::Choice("bitDepth", "Bit depth", cineonDepths, "10")}});
 
             formats.push_back({"Photoshop", {"psd"}, {
-                Spec::Toggle("compressed", "RLE compression", true, "Run-length encoding, lossless.")}});
+                Spec::Toggle("compressed", "RLE compression", true, "Run-length encoding, lossless."),
+                TransparencySetting()}});
 
             formats.push_back({"SGI", {"sgi"}, {
-                Spec::Toggle("rle", "RLE compression", false, "Run-length encoding, lossless.")}});
+                Spec::Toggle("rle", "RLE compression", false, "Run-length encoding, lossless."),
+                TransparencySetting()}});
+
+            // Off until it is asked for: most programs do not know a BMP with
+            // an alpha channel and show its see-through parts black.
+            formats.push_back({"BMP", {"bmp"}, {TransparencySetting(false)}});
+            formats.push_back({"Windows icon", {"ico"}, {TransparencySetting()}});
+            formats.push_back({"QOI", {"qoi"}, {TransparencySetting()}});
+            formats.push_back({"Farbfeld", {"ff"}, {TransparencySetting()}});
 
             // Written without options, but still pictures: their settings
             // dialog is the Size row alone.
-            formats.push_back({"BMP", {"bmp"}, {}});
-            formats.push_back({"Windows icon", {"ico"}, {}});
-            formats.push_back({"QOI", {"qoi"}, {}});
             formats.push_back({"Radiance HDR", {"hdr"}, {}});
             formats.push_back({"FITS", {"fits", "fit"}, {}});
-            formats.push_back({"Farbfeld", {"ff"}, {}});
 
             for (FileSaveFormat& format : formats) format.bitmap = true;
             return formats;
@@ -433,6 +470,48 @@ namespace UltraCanvas {
             if (value == "pxr24") return C::PXR24;
             if (value == "b44") return C::B44;
             return C::ZIP;
+        }
+
+        // The texts above, named for the catalogue (extract_ui_strings.py
+        // reads Tr sites). The formats keep them in English - they are
+        // described once, whatever language is in force then - and the
+        // settings dialog shows each through Tr. Proper names (LZW, Deflate,
+        // PIZ, WebP ...) are not listed: they read the same everywhere.
+        // SaveSettingsLanguageTest fails when a text above is missing here.
+        [[maybe_unused]] std::vector<std::string> SettingTextsForCatalogue() {
+            return {
+                // captions
+                Tr("Keep transparency"), Tr("Compression"), Tr("Colours"), Tr("Interlaced"), Tr("Quality"),
+                Tr("Progressive"), Tr("Optimise coding"), Tr("Always subsample colour"), Tr("Lossless"),
+                Tr("Effort"), Tr("Transparency quality"), Tr("Speed"), Tr("Bit depth"), Tr("Dither"),
+                Tr("Binary"), Tr("RLE compression"),
+                // choices
+                Tr("Black and white (1 bit)"), Tr("16 colours (4 bit palette)"), Tr("256 colours (8 bit palette)"),
+                Tr("Full colour, 8 bits a channel"), Tr("Full colour, 16 bits a channel"),
+                Tr("8 bits a channel"), Tr("12 bits a channel"),
+                Tr("2 colours"), Tr("16 colours"), Tr("256 colours"),
+                Tr("None"), Tr("JPEG (lossy)"), Tr("PXR24 (lossy)"), Tr("B44 (lossy)"),
+                Tr("8 bits"), Tr("10 bits"), Tr("12 bits"), Tr("16 bits"),
+                // help
+                Tr("Write the alpha channel. Off: transparent areas become opaque."),
+                Tr("0 writes fastest, 9 writes the smallest file. The picture is the same."),
+                Tr("A palette makes a smaller file of a picture with few colours."),
+                Tr("Adam7: a browser shows a rough picture before the file has arrived."),
+                Tr("Higher keeps more detail and makes a bigger file."),
+                Tr("A browser shows a rough picture first and sharpens it as it loads."),
+                Tr("Optimal Huffman tables: a slightly smaller file, the same picture."),
+                Tr("Store colour at half resolution even at high quality: smaller, softer edges."),
+                Tr("Higher keeps more detail and makes a bigger file. Unused when lossless."),
+                Tr("Keep every pixel exactly."),
+                Tr("How hard the encoder works: higher is slower and smaller."),
+                Tr("Quality of the alpha channel; 100 keeps it exact."),
+                Tr("0 encodes slowest and smallest, 9 fastest and largest."),
+                Tr("Mix the palette's colours in patterns to show the ones it lacks."),
+                Tr("A browser shows a rough picture before the file has arrived."),
+                Tr("LZW and Deflate are lossless and read everywhere."),
+                Tr("Off writes the numbers as text: much bigger, but readable."),
+                Tr("Run-length encoding, lossless."),
+            };
         }
 
         // ----- the registry -----
@@ -754,6 +833,19 @@ namespace UltraCanvas {
                 s.format = "sgi";
                 s.SetBool("rle", opts.sgi.rleCompression);
                 break;
+            // Their transparency alone, below.
+            case UCImageSaveFormat::BMP:
+                s.format = "bmp";
+                break;
+            case UCImageSaveFormat::ICO:
+                s.format = "ico";
+                break;
+            case UCImageSaveFormat::QOI:
+                s.format = "qoi";
+                break;
+            case UCImageSaveFormat::FARBFELD:
+                s.format = "ff";
+                break;
             default:
                 return false;   // written without options: nothing to keep
         }
@@ -780,15 +872,19 @@ namespace UltraCanvas {
 
     bool UltraCanvasFileLoader::GetImageExportOptions(const std::string& path,
                                                       UCImageSave::ImageExportOptions& out) {
+        return GetImageExportOptions(path, GetSaveSettings(path), out);
+    }
+
+    bool UltraCanvasFileLoader::GetImageExportOptions(const std::string& path, const FileSaveSettings& s,
+                                                      UCImageSave::ImageExportOptions& out) {
         const std::string ext = ExtensionOf(path);
         const UCImageSaveFormat imageFormat = ImageFormatFor(ext);
         if (imageFormat == UCImageSaveFormat::Autodetect) return false;
 
         UCImageSave::ImageExportOptions opts;
         opts.format = imageFormat;
-        // Every value has a fallback: a format without settings (BMP), or one
+        // Every value has a fallback: a format without settings (HDR), or one
         // re-registered with other keys, keeps the writer's defaults.
-        const FileSaveSettings s = GetSaveSettings(ext);
         opts.preserveTransparency = s.GetBool("transparency", opts.preserveTransparency);
         switch (imageFormat) {
             case UCImageSaveFormat::PNG:

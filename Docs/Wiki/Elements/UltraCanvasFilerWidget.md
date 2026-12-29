@@ -19,9 +19,9 @@ Self-rendered (Album pattern): rows, tiles, treemap cells, the hover icon menu a
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasFilerWidget](../../UltraCanvas/UltraCanvasFilerWidget.md)
+- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [UltraCanvasFileAssociations](../../UltraCanvas/UltraCanvasFileAssociations.md)
 - [UltraCanvasFileDialog](../../UltraCanvas/UltraCanvasFileDialog.md)
-- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [UltraCanvasDesktopEntry](../../UltraCanvas/UltraCanvasDesktopEntry.md)
 - [UltraCanvasFilePreviews](../../UltraCanvas/UltraCanvasFilePreviews.md)
 
@@ -60,6 +60,7 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `UniquePathIn()` | `static std::string UniquePathIn( const std::string& folder, const std::string& baseName, const std::function<bool(const std::string&)>& alsoTaken =` | The name a "Keep both" paste would give `baseName` in `folder`: the name itself when nothing is there, else the first free "name (2)", "name (3)" ... with the extension kept on the end. Public and static because a host that writes into a folder without going through the widget - UltraFiler saving a file it downloaded … |
 | `chooseArchiveRunRoot` | `std::function<std::string(uint64_t bytesNeeded)> chooseArchiveRunRoot` | Where the run folders go. Asked with the size the archive unpacks to, on the UI thread; return a folder, or an empty string for the default (DefaultArchiveRunRoot(): a folder in the system's temporary folder). UltraFiler answers with a RAM disc when one with room is mounted. |
 | `onFileActivated` | `std::function<void(const FilerEntry&)> onFileActivated` | double-click / Enter on a file |
+| `onUnavailableUsed` | `std::function<void(const FilerEntry&)> onUnavailableUsed` | Something was asked of an entry that is not there now (FilerEntry::unavailable) - opening, copying, renaming, deleting it. Nothing was done; the host says why. |
 | `onFolderActivated` | `std::function<bool(const FilerEntry&)> onFolderActivated` | Double-click / Enter on an entry the widget would enter: a folder, or an archive it can browse (entry.isArchive). Return true when the host has done the navigating itself - the widget then stays where it is; false, or no callback, and it enters the entry as it always did (SetPath). For a display that is one part of a … |
 | `onPathChanged` | `std::function<void(const std::string&)> onPathChanged` | after SetPath / folder entered |
 | `onSelectionChanged` | `std::function<void(const std::vector<FilerEntry>&)> onSelectionChanged` | _Selection changed_ |
@@ -287,6 +288,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `Refresh` | `void Refresh()` | Rescans the current folder. When the folder shown is gone - deleted or renamed by another display or another program - it moves up to the nearest folder above it that is still there (SetPath, so onPathChanged reports it). A folder whose volume went with it (a USB stick pulled out, a share dropped) is waited for … |
 | `FinishRename` | `void FinishRename(bool commit)` | Ends the inline rename as Enter (`commit`) or Escape does; nothing when no rename is open. |
 | `AppendToFileList` | `void AppendToFileList(const std::vector<std::string>& paths)` | Adds paths to the file list already on display, stat-ing only the new ones and leaving the scroll position and the selection alone — for a list that is still being produced (UltraFiler's sub-folder search shows its matches while the walk continues). Handing the whole grown list to ShowFileList() instead would re-stat … |
+| `StatEntryForPath` | `static bool StatEntryForPath(const std::string& path, FilerEntry& e)` | Reads what a file list shows of `path` - name, sizes, dates, type - into `e`; false when nothing is there. Uses no widget and is safe on a worker thread, which is where a list from all over the filesystem is best read: a share that is gone can take many seconds to say so. |
+| `UnavailableEntry` | `static FilerEntry UnavailableEntry(const std::string& path, bool isDirectory)` | An entry for a path that is not there now (FilerEntry::unavailable): its name, and the type and icon the name says. Safe on a worker thread too. |
+| `UpdateFileList` | `void UpdateFileList(std::vector<FilerEntry> read, bool fromTop = false)` | The file list on display becomes `read`, in that order: entries the caller has read with StatEntryForPath(). Unlike ShowFileList() it does not look them up on the disk again, and what the user is looking at stays: the scroll position, the selection on the entries still listed, the thumbnails of the files that did not … |
 | `EntryPassesFileTypeFilter` | `bool EntryPassesFileTypeFilter(const FilerEntry& e) const` | Whether `e` is one of the files the filter asks for (true for every folder, and for everything while no filter is set). A dialog's OK button asks this about the selection; a dimmed entry answers false. |
 | `SelectNextEntryStartingWith` | `bool SelectNextEntryStartingWith(char ch)` | Selects the next entry — after the current selection, wrapping around — whose name starts with `ch` (case-insensitive); when the current selection does not start with `ch`, the first such entry. This is what a printable key pressed in the widget does, so pressing "a" repeatedly walks through every entry starting with … |
 | `AreFolderPreviewsEnabled` | `bool AreFolderPreviewsEnabled() const` |  |
@@ -318,6 +322,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `AreNameTooltipsEnabled` | `bool AreNameTooltipsEnabled() const` |  |
 | `SelectAll` | `void SelectAll()` |  |
 | `SelectPath` | `bool SelectPath(const std::string& path)` | Makes `path` the only selected entry and scrolls it into view, as a click on it would (onSelectionChanged fires). False when the path is not among the entries currently displayed. Lets a host point the view at one file after opening its folder. |
+| `ActivateSelectedEntry` | `bool ActivateSelectedEntry()` | Opens the selected entry as a double-click on it or Enter does - for a host that knows what a click meant better than where it landed (the first click of a double-click changed the layout). False when not exactly one entry is selected. |
 | `EnsureSelectionVisible` | `void EnsureSelectionVisible()` | Scroll so the first selected entry is fully in view. The scroll is applied against the next recomputed layout, so a resize still in flight — e.g. the host opening a preview pane that narrows the widget — is taken into account instead of the stale geometry. |
 | `WantsEscapeKey` | `bool WantsEscapeKey() const` | True while an interaction inside the widget claims the Escape key (the inline rename editor, a running item drag, the compress dialog). Hosts with their own window-level Escape shortcut should stand back while this is set so those interactions keep their cancel key. |
 | `CopySelection` | `void CopySelection()` | Copy / Cut mirror the selection to the OS clipboard (file-manager formats: text/uri-list + cut/copy marker) besides the internal filer clipboard, so the files can be pasted in external programs. Paste prefers the OS clipboard, falling back to the internal one. |
@@ -341,6 +346,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `BringOperationToFront` | `void BringOperationToFront()` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel scrolls the files, a touchpad's fraction as it comes (UltraCanvasUIElement) |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 
 ## Public fields
@@ -675,6 +681,8 @@ SetFileTypeFilter() names the file types a host is interested in - the extension
 | `archiveExecutable` | `bool archiveExecutable = false` | An entry inside an archive whose recorded Unix mode carries an execute bit - what makes it a program on a POSIX host (see IsRunnableArchiveEntry). Always false for a file on disk. |
 | `isShortcut` | `bool isShortcut = false` | A Windows shortcut (.lnk) the widget could read: `linkTarget` is the file it points at as THIS host opens it, empty when the target is not on this machine (or is a shell item rather than a file). The entry's category and icon come from that target, so a shortcut to a program is drawn with the program's own icon. |
 | `isBundle` | `bool isBundle = false` | A directory the platform presents as one object rather than as a folder: a macOS ".app" and its relatives. It is still a directory on disk, but it is drawn with the application's icon, named by the application, and activated by launching it. |
+| `notDownloaded` | `bool notDownloaded = false` | A file a cloud provider (iCloud Drive) keeps elsewhere and has not put on this device: listed under its own name and size from the provider's stand-in, and fetched before it is opened (iOS). |
+| `unavailable` | `bool unavailable = false` | An entry of a file list (UpdateFileList) the host keeps although it is not there now - a bookmark into a drive that is not connected. It is drawn greyed out and can be selected, but not opened, copied, dragged, renamed or deleted: those go to onUnavailableUsed. The widget does not look for it on the disk; the host … |
 | `linkTarget` | `std::string linkTarget` |  |
 | `linkDisplayName` | `std::string linkDisplayName` | The name a shortcut calls itself, when that is not its file name: a desktop entry's `Name=` ("Firefox Web Browser" for a file called org.mozilla.firefox.desktop). The file display draws this instead of the file name; renaming, sorting and every file operation still use `name`, which is what is actually on disk. Empty … |
 | `size` | `uint64_t size = 0` | bytes (uncompressed) |
@@ -1157,6 +1165,17 @@ Why the worker handed the queue back: it walked it to the end, the user cancelle
 | `Protected` |  |
 | `Problem` |  |
 
+### enum `FileOperationVerb`
+
+What a file operation's window says it is doing, as one translated sentence: one entry by its name, several by their number
+
+| Value | Meaning |
+|---|---|
+| `Copying` |  |
+| `Moving` |  |
+| `MovingToTrash` |  |
+| `Deleting` |  |
+
 ### struct `SkippedItem`
 
 One paste in flight: the sources not yet processed and the choices the conflict dialog collected so far. An entry a paste or delete left where it was, for the summary at the end and its "… again" button: the entry, why, and (a paste) the folder it was headed for.
@@ -1214,9 +1233,36 @@ The summary's "Copy skipped items again": the skipped entries grouped by destina
 | `stopReason` | `std::string stopReason` |  |
 | `onDone` | `std::function<void(bool changed)> onDone` |  |
 
-### struct `OperationDialogButton`
+### enum `OperationNoteTone`
 
-Every question a copy, move or delete asks is one of these: a question line, the facts under it (from / into / reason, as Markdown), an optional list of entries, a note, and a footer with an optional "Apply to all …" checkbox at the left and the answers as buttons at the right. The answer is the button: Return takes the one with the Default role, Escape the one with the Cancel role, and each button has a mnemonic letter. Every button is as wide as its label.
+Every question a copy, move or delete asks is one of these: a question line, the facts under it (from / into / reason, as Markdown), an optional list of entries, a note, and a footer with an optional "Apply to all …" checkbox at the left and the answers as buttons at the right (the checkbox on a row of its own above them: beside four buttons it pushed the last one out of a German window). The answer is the button: Return takes the one with the Default role, Escape the one with the Cancel role, and each button has a mnemonic letter. Every button is as wide as its label. How an operation dialog shows its note: a quiet line under the list (Plain), or a tinted box with a glyph at its left - the accent's tint and the information glyph (Info), the danger colour's and the warning glyph (Caution) - for a note that says what can be undone and what cannot.
+
+| Value | Meaning |
+|---|---|
+| `Plain` |  |
+| `Info` |  |
+| `Caution` |  |
+
+### struct `OperationPlace`
+
+A line of breadcrumbs in an operation question's head: the caption ("From:", translated) and the path, its last folder or file bold. An empty path reads "several folders".
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `caption` | `std::string caption` |  |
+| `path` | `std::string path` |  |
+
+### struct `OperationFigure`
+
+One cell of the strip of figures under the head: a quiet caption over a bold value. `wrap`: a sentence - the system's reason for a failure - wrapped over up to three lines, in the regular weight, the strip growing to hold it.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `caption` | `std::string caption` |  |
+| `value` | `std::string value` |  |
+| `wrap` | `bool wrap = false` |  |
+
+### struct `OperationDialogButton`
 
 | Field | Declaration | Notes |
 |---|---|---|
@@ -1233,6 +1279,7 @@ Every question a copy, move or delete asks is one of these: a question line, the
 | `question` | `std::string question` | the message line |
 | `facts` | `std::string facts` | Markdown under it, may be empty |
 | `note` | `std::string note` | Markdown under the list, may be empty |
+| `noteTone` | `OperationNoteTone noteTone = OperationNoteTone::Plain` |  |
 | `content` | `std::vector<std::shared_ptr<UltraCanvasUIElement>> content` | Elements under the question and the facts, above the list: each carries its own height. |
 | `messageAsElements` | `bool messageAsElements = false` | `content` says what `question` and `facts` say: the dialog keeps both as its message and details but does not show them. |
 | `listed` | `std::vector<FilerEntry> listed` | Entries listed under the facts (the display's own icons, size, modified) with an optional caption above; `rowNotes`, when given per row, replaces the size / modified columns with one text column (the summary's reason). |

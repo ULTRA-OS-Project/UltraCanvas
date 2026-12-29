@@ -8,6 +8,9 @@
 // presence colours, the avatar palette) and a fallback for each, so a theme
 // that does not name them still looks right.
 //
+// Version: 0.2.6 - MenuIconPath, IconKeepsColour: the icons of the context menus (media/icons/chatcube/menu)
+// Version: 0.2.5 - PaintNetworkMark: a chat's network at its avatar's lower left
+// Version: 0.2.4 - PaintMuted: a muted conversation's mark, a bell crossed out
 // Version: 0.2.3 - PaintNote: a sound file's mark
 // Version: 0.2.2 - Look::readTicks: a message read in a colour of its own (blue), not the bubble's green
 // Version: 0.2.1 - PaintPauseMark: a voice message that is playing
@@ -18,7 +21,7 @@
 // Version: 0.1.2 - PaintTicks: a bubble's ticks drawn as strokes, not as a glyph a font may lack
 // Version: 0.1.1 - an avatar from the person's picture; a picture in a rounded box; a play mark
 // Version: 0.1.0
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-22
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -92,6 +95,14 @@ void SetInk(const std::shared_ptr<UltraCanvas::UltraCanvasLabel>& label, LookRol
 // mask in the button's text colour.
 std::string IconPath(const std::string& name);
 
+// An icon of a context menu (media/icons/chatcube/menu/<name>.svg): a line
+// drawing in one grey, which the menu tints as its words. The ones under
+// "danger/" - what deletes, blocks or leaves - are red and stay red.
+std::string MenuIconPath(const std::string& name);
+// Whether an icon is drawn in its own colours, not as a mask in the text's:
+// the red ones of MenuIconPath.
+bool IconKeepsColour(const std::string& path);
+
 // Up to two letters for a name ("Bob Smith" -> "BS", "alice" -> "A", a group
 // "Team" -> "T"); the first code point of the first two words, so a name in
 // any script gets its first letters.
@@ -130,9 +141,17 @@ int  TicksWidth(int count, double height);
 // A pin - the mark of a conversation pinned to the top of the list - as
 // strokes centred in `area` (the shape of media/icons/clipboard/pin.svg).
 void PaintPin(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Dd& area, const UltraCanvas::Color& color);
+// A bell crossed out - the mark of a muted conversation - centred in `area`.
+void PaintMuted(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Rect2Dd& area, const UltraCanvas::Color& color);
 // A presence dot at the avatar's lower right, ringed in the surface it sits on.
 void PaintPresence(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Point2Dd& avatarCentre, double avatarRadius,
                    const UltraCanvas::Color& presence, const UltraCanvas::Color& ring);
+// A network's mark at the avatar's lower left (the presence has the right):
+// its icon on a small disc, ringed in the surface it sits on - in the ink
+// when `mask` (an outline icon), else as it is (a logo).
+void PaintNetworkMark(UltraCanvas::IRenderContext* ctx, const UltraCanvas::Point2Dd& avatarCentre,
+                      double avatarRadius, const std::string& icon, bool mask, const Look& look,
+                      const UltraCanvas::Color& ring);
 
 // An element coloured by the theme for its part, now and on every change.
 void FollowTheme(const std::shared_ptr<UltraCanvas::UltraCanvasLabel>& label, UltraCanvas::LabelVariant variant);

@@ -9,13 +9,16 @@
 //
 // Distinct from UltraCanvasZoomPanImage (a read-only viewer of a UCImage)
 // and UltraCanvasMediaSurface (the media viewer's display): this one edits.
+// Version: 1.4.0 - SetLoupeCrosshair: the diagonals run up to the pixel at the centre; the gap counts
+//                  from that pixel's corners and is 0 unless asked for
+// Version: 1.3.1 - the image is drawn from a whole device pixel: sharp at 100 % wherever it lies
 // Version: 1.3.0 - a finger's drag on the surface paints; it never scrolls the view around it
 // Version: 1.2.1 - a document change that moves the view reports it (onViewChanged)
 // Version: 1.2.0 - a resized view keeps the image point at its centre and re-centres an
 //                  image smaller than itself at once (FollowResize)
 // Version: 1.1.1 - the surfaces showing one document share one marching-ants clock
 // Version: 1.1.0 - loupe mode: a second surface that shows the pixels around a point magnified
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -118,12 +121,14 @@ public:
     // magnified too.
     void SetLoupeMode(bool on);
     bool IsLoupeMode() const { return loupeMode; }
-    // The zoom and the image point shown at the centre of the element.
+    // The zoom and the image point shown at the centre of the element. The
+    // middle of a pixel (floor(x) + 0.5) puts that whole pixel there.
     void SetLoupeView(double zoom, double imageX, double imageY);
-    // Two diagonals from the corners to the centre, translucent, that stop
-    // `gap` pixels short of it so the pixel under the pointer stays clear.
-    // On by default in loupe mode; never drawn outside it.
-    void SetLoupeCrosshair(bool show, double gap = 8.0) { loupeCrosshair = show; loupeCrosshairGap = gap; RequestRedraw(); }
+    // Two translucent diagonals from the element's corners to the corners of
+    // the image pixel at its centre, which they never cover; `gap` view
+    // pixels short of it, if given. On by default in loupe mode; never drawn
+    // outside it.
+    void SetLoupeCrosshair(bool show, double gap = 0.0) { loupeCrosshair = show; loupeCrosshairGap = gap; RequestRedraw(); }
 
     // ===== TOOL CALLBACKS (image coordinates) =====
     std::function<void(const PaintPointerEvent&)> onToolPress;
@@ -159,6 +164,9 @@ public:
 private:
     PaintPointerEvent MakePointerEvent(const UCEvent& e) const;
     void ClampView();
+    // Puts the image's corner on a whole device pixel, so a picture shown
+    // at 100 % is not resampled.
+    void SnapOrigin();
     // Brings the view to a new element size: shifts the origin by half the
     // change, so the image point at the centre stays there. True when it
     // moved the view (not while a fit is pending: the fit lays the view out
@@ -178,6 +186,7 @@ private:
     UCRasterDocument::ListenerId documentListener = 0;
     PaintViewTransform view;
     bool fitPending = true;
+    double deviceScale = 1.0;   // the screen's, as the last paint saw it
     // The element size `view` was laid out for (FollowResize).
     float viewWidth = 0.0f;
     float viewHeight = 0.0f;
@@ -195,7 +204,7 @@ private:
     // loupe
     bool loupeMode = false;
     bool loupeCrosshair = true;
-    double loupeCrosshairGap = 8.0;
+    double loupeCrosshairGap = 0.0;
 
     // interaction
     bool alwaysPan = false;

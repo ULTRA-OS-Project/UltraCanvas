@@ -134,13 +134,19 @@ the client's - `network`, `parse`, `signed_out`, and for the browser
 sign-in `cancelled`, `timeout` and `denied` - and whose `message` is for the
 person. `UltraAccount::Describe(error)` gives one either way.
 
-An application that signs a person in itself (the UltraAccount app does)
+An application that signs a person in itself (the UltraAccount app and
+UltraAffiliates do)
 calls `Client::SignIn` on a worker thread and saves the session it returns;
 `SignInStart::ChooseAccount` (the default, `prompt=select_account`) or
 `SignInStart::CreateAccount` (`prompt=create`) says which page of the
 account the browser opens on.
 The applications share one OpenID Connect client, `ultraaccount`, which the
-portal registers itself (`identity/migrations/0002_recovery_keys.py`).
+portal registers itself (`identity/migrations/0002_recovery_keys.py`), and
+one set of scopes (`kScopes`), so that one sign-in serves them all: beside
+who the person is, `recovery_keys` for UltraAuthenticator, `affiliate` for
+UltraAffiliates and `purchases` for the parcels UltraStore shows. A session from before a scope was asked for is refused
+by that service with `insufficient_scope`; the application asks the person
+to sign in once more, and the new session carries it for all.
 
 Link `UltraAccountCore` (`Apps/UltraAccount/CMakeLists.txt`); it brings the
 framework and UltraNet. `Tests/UltraAccountClientTests.cpp` runs the client
@@ -160,8 +166,10 @@ UltraAuthenticator (the printed recovery code keeps working meanwhile).
 
 ## What comes next
 
-- A subscription in the portal, and cloud storage and the AI services
-  reading it to decide what a person may use.
+- The account's cloud storage, shown here: how much it may keep and what is
+  paid for it. The portal sells it and tells an application so
+  (`GET /v1/storage`, `Server/UltraStorePortal/README.md`, *Cloud storage*).
+- A subscription for the AI services, read the same way.
 - A code by text message, once the portal has verified phone numbers.
 - The devices signed in and the notices, which the account page in the
   browser has, here too.

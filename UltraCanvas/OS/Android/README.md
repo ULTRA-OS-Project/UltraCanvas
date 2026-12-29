@@ -3,7 +3,8 @@
 The full investigation and phased plan live in
 [`Docs/UltraCanvas/AndroidPortInvestigation.md`](../../../Docs/UltraCanvas/AndroidPortInvestigation.md).
 Implemented here: the window/application backend, lifecycle handling, the
-EGL/GLES context manager, clipboard, soft keyboard and full IME, multi-touch
+EGL/GLES context manager, clipboard, soft keyboard and full IME (the window
+laid out above the keyboard), multi-touch
 with pinch/rotate gestures, message dialogs, SAF file opening and saving, and
 APK asset extraction.
 
@@ -208,7 +209,7 @@ Each command below goes to every phone window, not only the one on screen.
 
   ```xml
   <activity android:name="org.ultraos.ultracanvas.UltraCanvasActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density">
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode|fontScale">
   ```
 
   Without that attribute Android destroys and recreates the NativeActivity on
@@ -227,7 +228,7 @@ and an `InputConnection` for the IME). Declare it in the manifest
 
 ```xml
 <activity android:name="org.ultraos.ultracanvas.UltraCanvasActivity"
-          android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density">
+          android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|density|uiMode|fontScale">
     <meta-data android:name="android.app.lib_name" android:value="YourAppLib"/>
 </activity>
 ```
@@ -320,6 +321,35 @@ documents, not multi-gigabyte exports.
 URI that callers would enumerate and write through, which no single filesystem
 path can stand in for.
 
+### Opening a web address: `OpenURL`
+
+`OpenURL` hands an `http`/`https` address to the browser the user chose: the
+activity's `openUrl` starts an `ACTION_VIEW` intent in the `BROWSABLE`
+category on the Java UI thread. Bytes outside ASCII are percent-encoded on
+the way (`Uri.parse` takes a URI, not an IRI). Without `UltraCanvasActivity`,
+or with no browser installed, nothing opens and the reason is in logcat
+(`UltraCanvas` tag). An address that starts with `-` or holds a control
+character is refused before it gets that far, as on every platform.
+
+### Opening the app's settings: `OpenAppSettings`
+
+After a second refusal Android shows no permission prompt any more.
+`OpenAppSettings` (`UltraCanvasUtils.h`) opens the app's own page in the
+phone's settings, where the permission can be given
+(`ACTION_APPLICATION_DETAILS_SETTINGS`). No answer comes: the person returns
+to the app.
+
+### Files from other apps: `SetOpenFilesHandler`
+
+An app whose manifest has intent filters for `ACTION_VIEW`, `ACTION_SEND` or
+`ACTION_SEND_MULTIPLE` is offered by other apps' *Open with* and *Share*.
+The activity copies what the intent names into the app cache, off the UI
+thread, as it does for a picked document, and the application gets the paths
+through `UltraCanvasApplicationBase::SetOpenFilesHandler` - those it was
+started with once it has a handler, later ones as they come (`onNewIntent`:
+the activity must be `singleTask` or `singleTop`).
+`Apps/QRreader/android/AndroidManifest.xml` is an example.
+
 ## Touch input
 
 Every finger is delivered as `TouchStart` / `TouchMove` / `TouchEnd`, carrying
@@ -379,7 +409,9 @@ it on. The press it began ends with a release far outside, so the button under
 the finger does not click. A slider along its axis, a scrollbar and the
 drawing and panning canvases keep the drag as their own (`ClaimsTouchDrag`).
 The `MouseUp` sent when a second finger lands carries `touchPointCount`, so a
-pinch that starts mid-scroll ends it without a fling. Desktop mode's touchpad
+pinch that starts mid-scroll ends it without a fling, and one that starts on a
+button does not click it: the core ends that press far outside too. What a
+finger drags (`ClaimsTouchDrag`) is let go where the first finger was. Desktop mode's touchpad
 is a mouse, not a finger, and never scrolls this way.
 
 ## Text input (soft keyboard and IME)
@@ -389,7 +421,22 @@ The framework-wide "text editing started/stopped" signal is the caret:
 desktop) fires when a widget claims the caret with no previous owner or the
 last owner releases it. The Android application maps that to
 `ShowSoftKeyboard()` / `HideSoftKeyboard()`, with hides deferred one event-loop
-turn so focus moving between two text widgets does not flicker the keyboard.
+turn so focus moving between two text widgets does not flicker the keyboard,
+and for as long as a finger is down. A button takes the focus when the finger
+lands on it and may hand it to another field when the finger lifts (a form's
+**Next**). Hidden in between and asked for again a moment later, the keyboard
+went and stayed gone; now the tap's release decides, so the keyboard stays up
+for the field the button focused, and goes when it focused none.
+
+A tap on the field that already has the caret asks for the keyboard again
+while it is down (`ShowKeyboardForTapOnCaret`), as an Android text box does.
+Put away with the back button, the keyboard otherwise stayed away for as long
+as that field kept the caret: the caret's owner did not change, so
+`onTextEditingChanged` never fired. The check runs at the next loop turn, once
+the framework has handled the tap; a tap counts when the finger lifts within
+the double-tap distance of where it landed, on the caret's owner or on a part
+of it (`UltraCanvasCaret::GetOwner()`). A tap anywhere else leaves the
+keyboard down.
 
 **With `UltraCanvasActivity`** the keyboard is raised against an invisible,
 focusable input view that supplies a real `InputConnection`. That binding is
@@ -435,6 +482,37 @@ so the keyboard is raised against the decor view and only committed key events
 arrive. Printable keys — soft and physical alike — are still translated through
 the device's `KeyCharacterMap` into `UCEvent::text`, so non-US layouts type
 correctly. Dead-key composition needs the `InputConnection` path.
+
+### Room for the keyboard
+
+The activity runs full screen (immersive), so the system does not resize its
+window when the soft keyboard comes up: without help the keyboard covers the
+bottom of every window, and a phone's message field is hidden while typing in
+it. So the backend makes the room itself:
+
+- `UltraCanvasActivity` measures the keyboard on the Java UI thread - the IME
+  insets on API 30 and later, the visible part of the decor view before that -
+  and passes each new height to `nativeOnKeyboardHeight`.
+- That stores it in an atomic and wakes the glue thread, which (after the IME
+  queue, in `CollectAndProcessNativeEvents`) logs `keyboard: N px` and asks
+  each phone window to lay itself out again
+  (`UltraCanvasAndroidWindow::HandleKeyboardHeightChanged`).
+- The window is laid out in the part of the screen above the keyboard: its
+  logical height is the screen's less the keyboard's, so a bottom bar (a
+  composer) sits just above the keyboard, as on a phone's own apps. A
+  "keyboard" of four fifths of the screen or more is taken as none (a
+  full-screen IME).
+- The buffer handed to the compositor stays the window's own size, so it is
+  never stretched: the strip under the keyboard is filled with the frame's
+  last row, which is what shows while the keyboard slides in or out. The
+  presented-frame line in logcat says so: `resized frame presented:
+  1080x2400, window 1080x2400, scale 2.625, keyboard 790 px, laid out in
+  1080x1610, with content`.
+- Not on the desktop of a phone (`DesktopOnPhone`), which has its own layout.
+
+`scripts/android-emulator-chatcube.sh` checks it on the emulator: with the
+keyboard up, ChatCube's composer must end above it, in a frame that still
+fills the window.
 
 ## Clipboard: pasting works, copying does not
 
@@ -497,6 +575,11 @@ cross-compiled sysroot.
   containers and codecs fail `Start()` with a message: the platform muxer
   writes MP4 and WebM, but Android has no Vorbis encoder and only newer
   releases an Opus one.
+- **Light and zoom.** `SetTorch` and `SetZoom` set the flash mode and the zoom
+  of the running session's request, for the preview and a recording. From
+  Android 11 on the zoom is the camera's ratio, which also takes a phone from
+  one lens to the next; before, the middle of the one sensor. Zooming out to
+  an ultra-wide lens (below 1.0) is not offered.
 - **Permissions.** The camera needs `android.permission.CAMERA` in the manifest
   (see `packaging/AndroidManifest.xml`) and at runtime:
   `UltraCanvasVideoDevices::RequestCameraPermission` shows the system prompt
@@ -518,7 +601,11 @@ Limits to know:
   microphone's timestamps come from different clocks on many devices, so they
   cannot be compared directly. Sync is therefore as good as the two streams'
   start latencies are equal, which is typically within a frame.
-- Like everything here, none of it has run on a device yet.
+- Playback, thumbnails and recording have not run on a device yet. The camera
+  has on the emulator: CI's `emulator-qrreader` job is refused it, is then
+  allowed it, gets the virtual camera's preview, upright and filling
+  QRreader's page, reads the poster on the wall of its room, and opens and
+  closes the camera six times more (Android 14, seen 2026-12-27).
 
 ## Diagnostics: seeing anything at all
 

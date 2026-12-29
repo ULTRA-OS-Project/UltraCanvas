@@ -1,5 +1,12 @@
 // include/UltraCanvasListView.h
 // Model-View-Delegate ListView widget
+// Version: 1.18.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows
+// Version: 1.17.0 - GetFocusedRow
+// Version: 1.16.1 - a finger resting before it drags across text it selects (claimsTouchDragInCell)
+//                   opens no context menu
+// Version: 1.16.0 - onCellPressed / onCellDragged / onCellReleased: a press in a cell the owner keeps
+//                   (text selected in a row); claimsTouchDragInCell: a finger's drag kept from scrolling
+// Version: 1.15.0 - ForgetDestroyedWindow reaches its scrollbars, which SetWindow reaches too
 // Version: 1.14.0 - a multi-selection from the keyboard: Shift with the arrow, Page, Home and
 //                   End keys extends the range, Ctrl+A (Cmd+A) selects every row; a second
 //                   Shift+click moves the range's end, its start stays;
@@ -33,7 +40,7 @@
 //                  subclasses, instead of wrapping those callbacks
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth: what fitting a
 //                  column to its title and its rows' text takes
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-27
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"
@@ -124,6 +131,29 @@ namespace UltraCanvas {
         // it hit, for an owner that edits the cell in place.
         std::function<void(int row, int column, const Point2Di& posInCell)> onCellDoubleClicked;
 
+        // A press in a cell that the owner keeps for itself - selecting the
+        // text in a row, say. Asked at a press of the left button, or of a
+        // finger, on a cell: true keeps it. The row is then not selected and
+        // onItemClicked / onCellClicked are not called; the list holds the
+        // mouse until the release, onCellDragged follows the pointer and
+        // onCellReleased ends the press - both with the point in the pressed
+        // cell's coordinates (outside it once the pointer has left it). A
+        // finger's press that becomes a scroll of the list is released far
+        // outside, where nothing is (the application's EndTouchPress), so a
+        // release on the pressed spot is a tap.
+        std::function<bool(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellPressed;
+        std::function<void(int row, int column, const Point2Di& posInCell)> onCellDragged;
+        std::function<void(int row, int column, const Point2Di& posInCell, const UCEvent& event)> onCellReleased;
+        // A finger's drag that starts on a cell: true keeps it for the owner
+        // (onCellDragged, when onCellPressed kept the press) instead of
+        // scrolling the rows - text being selected with a finger. A finger
+        // that rests there before it drags is still selecting: no context
+        // menu opens under it.
+        std::function<bool(int row, int column, const Point2Di& posInCell)> claimsTouchDragInCell;
+        // A press onCellPressed kept is going on: until its release, the
+        // pointer's moves are the owner's.
+        bool HasOwnedPress() const { return ownedPressRow >= 0; }
+
         // A click (press and release in the same cell) on a column header, when
         // the header is shown. Fires after a press that did not start a column
         // resize. The usual handler re-sorts the model by `column`, toggling the
@@ -174,6 +204,8 @@ namespace UltraCanvas {
         // Clear the selection and reset keyboard focus to "no row" (so the next NavigateDown/Up
         // starts from the first row). Used when the list contents change under an open popup.
         void ResetSelection();
+        // The row the arrow keys are on, -1 for none.
+        int GetFocusedRow() const { return focusedRow; }
 
         void SetStyle(const ListViewStyle& style);
         const ListViewStyle& GetStyle() const;
@@ -368,6 +400,7 @@ namespace UltraCanvas {
         bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override;
         void SetBounds(const Rect2Df& bounds) override;
         void SetWindow(UltraCanvasWindowBase* win) override;
+        void ForgetDestroyedWindow() override;
         // A view takes the keyboard focus (Tab, a click) by default. A list that
         // is part of another element - a dropdown's popup list - turns it off,
         // so the focus stays with that element while the list is open and a
@@ -472,6 +505,10 @@ namespace UltraCanvas {
         bool columnsResizable = true;
         bool userAdjustedColumns = false;
         int  resizeCol = -1;
+        // The cell whose press onCellPressed kept, until the release (-1: none).
+        int  ownedPressRow = -1;
+        int  ownedPressColumn = -1;
+        Point2Di OwnedPressPoint(const Point2Di& pointer) const;
         int  resizeStartX = 0;
         int  resizeStartW = 0;
 
@@ -558,6 +595,10 @@ namespace UltraCanvas {
         bool HandleMouseUp(const UCEvent& event);
         bool HandleMouseDoubleClick(const UCEvent& event);
         bool HandleMouseWheel(const UCEvent& event);
+    public:
+        // A wheel event's measured travel scrolls the rows (UltraCanvasUIElement)
+        bool OnWheelTravel(const UCEvent& event) override;
+    private:
         bool HandleKeyDown(const UCEvent& event);
 
         // Keyboard navigation

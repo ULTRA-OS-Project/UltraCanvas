@@ -38,6 +38,10 @@
 //   std::string progress = UltraCanvas::TrF("Deleted {0} of {1}", done, count);      // "1 von 3 gelöscht"
 //   std::string language = UltraCanvas::UltraLocalisation::CurrentLanguage();        // "de"
 //
+// Version: 1.6.0 - ContainsText, StartsWithText: a list's filter
+// Version: 1.5.0 - CompareText, CompareNatural: the order of names in the person's language
+// Version: 1.4.0 - TrBoth, LocalisedText: a message in English for the log and in the person's
+//                  language for the screen
 // Version: 1.3.0 - TrNC: a plural text with a context
 // Version: 1.2.0 - LocaleFormats from the operating system (Windows, macOS, POSIX, the browser) or CLDR's
 //                  for the language (FormatSource, Language.conf's formats=); FormatInteger, FormatPercent,
@@ -46,7 +50,7 @@
 //                  writes them (CLDR's symbols); TrF's floating point argument with the language's
 //                  decimal separator
 // Version: 1.0.0 - phase L1: the three layers, the fallback walk, plurals, Language.conf
-// Last Modified: 2026-11-28
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -57,6 +61,7 @@
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace UltraCanvas {
@@ -109,6 +114,44 @@ namespace UltraCanvas {
     template <typename... Args>
     std::string TrF(std::string_view source, const Args&... args) {
         return LocalisationDetail::Substitute(Tr(source), {LocalisationDetail::ArgTextOf(args)...});
+    }
+
+    // A message twice: in English, for what outlives the screen - a log, a
+    // bug report, code and tests that compare it - and in the person's
+    // language, for the screen. What is no text of ours (a file name, a
+    // server's own words) converts as it is and reads the same in both.
+    struct LocalisedText {
+        std::string english;
+        std::string local;
+
+        LocalisedText() = default;
+        LocalisedText(const std::string& text) : english(text), local(text) {}
+        LocalisedText(const char* text) : LocalisedText(std::string(text ? text : "")) {}
+        LocalisedText(std::string englishText, std::string localText)
+                : english(std::move(englishText)), local(std::move(localText)) {}
+    };
+
+    namespace LocalisationDetail {
+        template <typename T>
+        std::string EnglishArg(const T& value) {
+            if constexpr (std::is_same_v<T, LocalisedText>) return value.english;
+            else return ArgTextOf(value);
+        }
+        template <typename T>
+        std::string LocalArg(const T& value) {
+            if constexpr (std::is_same_v<T, LocalisedText>) return value.local;
+            else return ArgTextOf(value);
+        }
+    }
+
+    // TrF, keeping the English beside the translation. An argument may be a
+    // LocalisedText itself, and goes into each in its own language:
+    //   const LocalisedText what = TrBoth("upload {0}", path);
+    //   TrBoth("{0}: cannot write {1}", what, file)
+    template <typename... Args>
+    LocalisedText TrBoth(std::string_view source, const Args&... args) {
+        return LocalisedText(LocalisationDetail::Substitute(source, {LocalisationDetail::EnglishArg(args)...}),
+                             LocalisationDetail::Substitute(Tr(source), {LocalisationDetail::LocalArg(args)...}));
     }
 
     // ===== THE CATALOGUE FILE =====
@@ -329,6 +372,34 @@ namespace UltraCanvas {
         // apostrophes of grouping, a leading sign ("-" or U+2212). False,
         // `out` untouched, for anything else.
         static bool ParseNumber(std::string_view text, double& out, std::string_view language = {});
+
+        // ===== THE ORDER OF NAMES =====
+        // For a list a person reads, sorted: <0, 0 or >0 as `left` is before,
+        // like or after `right`. "Übersetzer" is with the names in U, "Élan"
+        // with those in E, small and capital letters alike; the letters the
+        // language has of its own are where it has them - ä after z in
+        // Swedish and Finnish, ł after l in Polish. Of two names that differ
+        // in their accents alone ("resume", "résumé") the plain one is first;
+        // 0 is for those that differ in capitals at most, however their
+        // accents are written (macOS' file names have them as characters of
+        // their own). With a `language`, in that one's order; else in the
+        // interface's. Not for a key a program looks up, whose order must not
+        // change with the language.
+        static int CompareText(std::string_view left, std::string_view right, std::string_view language = {});
+        // The same with a run of digits as the number it is: "Part 2" before
+        // "Part 10".
+        static int CompareNatural(std::string_view left, std::string_view right, std::string_view language = {});
+        // Whether `part`, as typed into a filter or a search field, is in
+        // `text`: "über" in "Übersetzer", "ПРИВЕТ" in "Привет" - capitals make
+        // no difference in any script in use, nor how an accent is written.
+        // An accent may be left out, but one that is typed has to be there:
+        // "uber" is in "Übersetzer" and "strasse" in "Straße", "über" is not
+        // in "Ubersetzer". The same in every language; an empty part is in
+        // every text.
+        static bool ContainsText(std::string_view text, std::string_view part);
+        // The same, at the beginning of `text`: for a suggestion that completes
+        // what is typed.
+        static bool StartsWithText(std::string_view text, std::string_view part);
 
         // Reads one catalogue file as Load does; false when it is not there
         // or not a catalogue.

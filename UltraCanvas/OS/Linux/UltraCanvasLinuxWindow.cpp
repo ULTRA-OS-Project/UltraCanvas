@@ -1,5 +1,28 @@
 // OS/Linux/UltraCanvasLinuxWindow.cpp
 // Complete Linux window implementation with all methods
+// Version: 1.16.0 - the window's picture is a pixmap of its own: frames are put together in it and copied to
+//                   the window (InvalidateWindowNative), and what comes to light is copied from it (Expose).
+//                   No backing store is asked for any more: the X server's own copy did not reach the
+//                   screen while a screen saver window was up, any program's, and the window froze
+// Version: 1.15.2 - a window placed on a monitor of another scale before it is shown has its size in that
+//                   monitor's pixels, WindowType::Desktop (config.desktopArea) too; both were sized with
+//                   the scale of the monitor the window was made on
+// Version: 1.15.1 - Hide withdraws the window (XWithdrawWindow): one hidden on another virtual desktop,
+//                   where the window manager had unmapped it already, came back with that desktop
+// Version: 1.15.0 - SetBadgeCount: the number on the application's icon in the panel or dock
+//                   (com.canonical.Unity.LauncherEntry, UltraCanvasLinuxLauncherEntry.cpp)
+// Version: 1.14.0 - RequestAttention: the ICCCM urgency hint, and _NET_WM_STATE_DEMANDS_ATTENTION
+//                   asked of the window manager while the window is mapped
+// Version: 1.13.0 - GetWindowPosition is the corner of the window manager's frame (_NET_FRAME_EXTENTS
+//                   taken off the content's corner), as on Windows and macOS and as SetWindowPosition
+//                   takes it - a position read and set again no longer moves the window down by its
+//                   title bar; GetContentScreenOrigin answers the content's corner; a move brings
+//                   config_.x / config_.y along (they stayed where the window was made)
+// Version: 1.12.1 - a move is told to onWindowMove (TellMoveWithResize): X11 reports it with
+//                   ConfigureNotify, which was taken as a resize alone, so the callback never ran
+// Version: 1.12.0 - SetAlwaysOnTop: _NET_WM_STATE_ABOVE added or removed while the window lives - asked
+//                   of the window manager when the window is mapped, written to the property it reads
+//                   at the next map when it is not
 // Version: 1.11.0 - RaiseAndFocus brings a window on another virtual desktop to the one in view
 //                   first (MoveToCurrentDesktop, IsOnCurrentDesktop): asked only to activate it,
 //                   a window manager marked it "wants attention" where it lay, or changed the desktop
@@ -20,12 +43,13 @@
 // Version: 1.3.0 - WindowType::Notification: EWMH notification type, above,
 //                  sticky, out of taskbars, input hint off
 // Version: 1.2.0 - per-monitor HiDPI: physical surface/window, hybrid DPI detect
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / ParseFloatClassic - dot-decimal, non-throwing
 #include "UltraCanvasLinuxWindow.h"
+#include "UltraCanvasLinuxLauncherEntry.h"
 #include "UltraCanvasFileDragIcon.h"   // kDragMimeType of a save drag
 #include "UltraCanvasImage.h"
 #include "../libspecific/Cairo/RenderContextCairo.h"
@@ -160,13 +184,20 @@ namespace UltraCanvas {
         // covers the whole of it, from the top-left corner - or the area
         // asked for (config.desktopArea), one monitor of it.
         if (config_.type == WindowType::Desktop) {
-            RefreshDeviceScale();
             const bool area = config_.desktopArea.width > 0 && config_.desktopArea.height > 0;
-            config_.x = area ? config_.desktopArea.x : 0;
-            config_.y = area ? config_.desktopArea.y : 0;
-            config_.width  = std::max(1, PhysicalToLogical(area ? config_.desktopArea.width : DisplayWidth(display, screen)));
-            config_.height = std::max(1, PhysicalToLogical(area ? config_.desktopArea.height
-                                                                : DisplayHeight(display, screen)));
+            const Rect2Di covered = area ? config_.desktopArea
+                                         : Rect2Di(0, 0, DisplayWidth(display, screen), DisplayHeight(display, screen));
+            const auto cover = [this, &covered]() {
+                config_.x = covered.x;
+                config_.y = covered.y;
+                config_.width  = std::max(1, PhysicalToLogical(covered.width));
+                config_.height = std::max(1, PhysicalToLogical(covered.height));
+            };
+            // There first: the scale is that of the monitor under the
+            // window's middle, and the size in its units follows from it.
+            cover();
+            RefreshDeviceScale();
+            cover();
             config_.resizable = false;
         }
 
@@ -183,15 +214,19 @@ namespace UltraCanvas {
 
 //        attrs.background_pixel = BlackPixel(display, screen);
 //        attrs.border_pixel = BlackPixel(display, screen);
-        attrs.backing_store = WhenMapped;
         attrs.colormap = colormap;
         attrs.event_mask = ExposureMask | KeyPressMask | KeyReleaseMask |
                            ButtonPressMask | ButtonReleaseMask | PointerMotionMask |
                            StructureNotifyMask | FocusChangeMask | PropertyChangeMask |
                            EnterWindowMask | LeaveWindowMask;
 
-//        unsigned long valueMask = CWBackPixel | CWBorderPixel | CWColormap | CWEventMask | CWBackingStore;
-        unsigned long valueMask = CWColormap | CWEventMask | CWBackingStore;
+//        unsigned long valueMask = CWBackPixel | CWBorderPixel | CWColormap | CWEventMask;
+        // No backing store is asked for (CWBackingStore): the window's picture
+        // is a pixmap of ours (CreateNativeCairoSurface), and what comes to
+        // light is copied from it. The server's own copy did not reach the
+        // screen while a screen saver window was up, any program's - a
+        // locker's, too - and the window stood still until the next input.
+        unsigned long valueMask = CWColormap | CWEventMask;
 
         // The tooltip's own window: override-redirect, so no window manager
         // frames, places or focuses it - it is put exactly where asked, and
@@ -505,18 +540,39 @@ namespace UltraCanvas {
         Display* display = application->GetDisplay();
         Visual* visual = application->GetVisual();
 
-        // The X window is sized in PHYSICAL px (logical × deviceScale); the xlib
-        // surface must match the drawable.
-        const int physW = LogicalToPhysical(config_.width);
-        const int physH = LogicalToPhysical(config_.height);
+        // The X window is sized in PHYSICAL px (logical × deviceScale); the
+        // picture and its xlib surface must match it.
+        const int physW = std::max(1, LogicalToPhysical(config_.width));
+        const int physH = std::max(1, LogicalToPhysical(config_.height));
+
+        // The window's picture: a pixmap on the X server the frames are put
+        // together in, as the other platforms do in memory. The window itself
+        // would show a frame half done, and could not be read back where
+        // another window covers it (GetPixelColor). Black until something is
+        // drawn: the server hands out a pixmap with whatever was in it.
+        picture = XCreatePixmap(display, xWindow, static_cast<unsigned>(physW), static_cast<unsigned>(physH),
+                                static_cast<unsigned>(application->GetDepth()));
+        pictureWidth = physW;
+        pictureHeight = physH;
+        pictureDrawn = false;
+        if (!pictureGC) {
+            // Without graphics exposures: every copy would send an event back
+            XGCValues values;
+            memset(&values, 0, sizeof(values));
+            values.graphics_exposures = False;
+            values.foreground = BlackPixel(display, application->GetScreen());
+            pictureGC = XCreateGC(display, picture, GCGraphicsExposures | GCForeground, &values);
+        }
+        XFillRectangle(display, picture, pictureGC, 0, 0, static_cast<unsigned>(physW), static_cast<unsigned>(physH));
 
         nativeSurface = cairo_xlib_surface_create(
-                display, xWindow, visual,
+                display, picture, visual,
                 physW, physH
         );
 
         if (!nativeSurface) {
             debugOutput << "UltraCanvas Linux: cairo_xlib_surface_create failed" << std::endl;
+            FreePicture(picture);
             return false;
         }
 
@@ -537,6 +593,7 @@ namespace UltraCanvas {
                       << cairo_status_to_string(status) << std::endl;
             cairo_surface_destroy(static_cast<cairo_surface_t *>(nativeSurface));
             nativeSurface = nullptr;
+            FreePicture(picture);
             return false;
         }
 
@@ -544,14 +601,30 @@ namespace UltraCanvas {
         return true;
     }
 
+    void UltraCanvasLinuxWindow::FreePicture(Pixmap& pixmap) {
+        auto application = UltraCanvasApplication::GetInstance();
+        if (pixmap && application && application->GetDisplay()) XFreePixmap(application->GetDisplay(), pixmap);
+        pixmap = 0;
+    }
+
+    void UltraCanvasLinuxWindow::CopyPictureToWindow(int x, int y, int width, int height) {
+        auto application = UltraCanvasApplication::GetInstance();
+        Display* display = application ? application->GetDisplay() : nullptr;
+        if (!display || !xWindow || !picture || !pictureGC || width <= 0 || height <= 0) return;
+        XCopyArea(display, picture, xWindow, pictureGC, x, y, static_cast<unsigned>(width),
+                  static_cast<unsigned>(height), x, y);
+    }
+
     void UltraCanvasLinuxWindow::GetWindowCenterInRootCoords(Display* display, int& cx, int& cy) const {
         // Determine the window's current position/size in PHYSICAL root coords.
         // Prefer live geometry (robust when the window has moved between monitors);
-        // fall back to config when the window doesn't exist yet.
+        // fall back to config when the window doesn't exist yet, and while it
+        // is hidden after SetWindowPosition: the window manager is asked for a
+        // move, and answers when it likes.
         int wx = config_.x, wy = config_.y;
         int pw = LogicalToPhysical(config_.width);
         int ph = LogicalToPhysical(config_.height);
-        if (xWindow != 0) {
+        if (xWindow != 0 && (_windowVisible || !hasExplicitPosition)) {
             Window child;
             XTranslateCoordinates(display, xWindow, DefaultRootWindow(display),
                                   0, 0, &wx, &wy, &child);
@@ -637,12 +710,19 @@ namespace UltraCanvas {
         std::lock_guard<std::mutex> lock(cairoMutex);
 
         auto old = nativeSurface;
+        Pixmap oldPicture = picture;
         if (!CreateNativeCairoSurface()) {
+            // Failed after the new ones took their place: the old ones go too
+            if (picture != oldPicture) {
+                if (old) cairo_surface_destroy(static_cast<cairo_surface_t *>(old));
+                FreePicture(oldPicture);
+            }
             return false;
         }
         if (old) {
             cairo_surface_destroy(static_cast<cairo_surface_t *>(old));
         }
+        FreePicture(oldPicture);   // after its surface
         debugOutput << "UltraCanvasLinuxWindow::RecreateNativeSurface: rebuilt @ "
                     << deviceScale << "x" << std::endl;
         return true;
@@ -863,6 +943,11 @@ namespace UltraCanvas {
             cairo_surface_destroy(static_cast<cairo_surface_t *>(nativeSurface));
             nativeSurface = nullptr;
         }
+        FreePicture(picture);
+        pictureDrawn = false;
+        auto application = UltraCanvasApplication::GetInstance();
+        if (pictureGC && application && application->GetDisplay()) XFreeGC(application->GetDisplay(), pictureGC);
+        pictureGC = nullptr;
     }
 
     void UltraCanvasLinuxWindow::DestroyNative() {
@@ -1018,6 +1103,13 @@ namespace UltraCanvas {
             // WM honors this position at map time (dialogs are positioned
             // between creation and Show()).
             if (!_windowVisible) {
+                // On a monitor of another scale the size in logical pixels
+                // stays, so the physical one changes with the scale.
+                if (RefreshDeviceScale()) {
+                    XResizeWindow(application->GetDisplay(), xWindow,
+                                  LogicalToPhysical(config_.width), LogicalToPhysical(config_.height));
+                    HandleDeviceScaleChange();
+                }
                 SetWindowHints();
             }
         }
@@ -1078,7 +1170,12 @@ namespace UltraCanvas {
             _windowVisible = false;
             return;
         }
-        XUnmapWindow(application->GetDisplay(), xWindow);
+        // Withdrawn, not only unmapped: the window manager has unmapped a
+        // window on another virtual desktop (or a minimized one) itself, so
+        // unmapping it again tells the manager nothing, and it keeps the
+        // window and maps it again with its desktop. XWithdrawWindow also
+        // sends the UnmapNotify the ICCCM asks for (section 4.1.4).
+        XWithdrawWindow(application->GetDisplay(), xWindow, application->GetScreen());
         XFlush(application->GetDisplay());
 
         _windowVisible = false;
@@ -1345,32 +1442,143 @@ namespace UltraCanvas {
 //        XSetInputFocus(display, xWindow, RevertToParent, CurrentTime);
     }
 
+    void UltraCanvasLinuxWindow::RequestAttention(bool on) {
+        auto application = UltraCanvasApplication::GetInstance();
+        Display* display = application ? application->GetDisplay() : nullptr;
+        if (xWindow == 0 || !display) return;
+        if (on && IsWindowFocused()) return;
+        // The urgency hint (ICCCM): what most panels and docks light up for.
+        XWMHints* hints = XGetWMHints(display, xWindow);
+        XWMHints fresh;
+        std::memset(&fresh, 0, sizeof(fresh));
+        XWMHints* h = hints ? hints : &fresh;
+        if (on) h->flags |= XUrgencyHint;
+        else h->flags &= ~XUrgencyHint;
+        XSetWMHints(display, xWindow, h);
+        if (hints) XFree(hints);
+        // And the EWMH state the rest read, asked of the window manager while
+        // the window is mapped (1 adds, 0 removes).
+        if (_windowVisible) {
+            XEvent event;
+            std::memset(&event, 0, sizeof(event));
+            event.xclient.type = ClientMessage;
+            event.xclient.message_type = XInternAtom(display, "_NET_WM_STATE", False);
+            event.xclient.display = display;
+            event.xclient.window = xWindow;
+            event.xclient.format = 32;
+            event.xclient.data.l[0] = on ? 1 : 0;
+            event.xclient.data.l[1] = static_cast<long>(XInternAtom(display, "_NET_WM_STATE_DEMANDS_ATTENTION", False));
+            event.xclient.data.l[2] = 0;
+            event.xclient.data.l[3] = 1; // source indication: application
+            XSendEvent(display, DefaultRootWindow(display), False,
+                       SubstructureRedirectMask | SubstructureNotifyMask, &event);
+        }
+        XFlush(display);
+    }
+
+    void UltraCanvasLinuxWindow::SetBadgeCount(int count) {
+        auto application = UltraCanvasApplication::GetInstance();
+        LinuxLauncherEntry::SetCount(application ? application->GetAppName() : std::string(), count);
+    }
+
+    void UltraCanvasLinuxWindow::SetAlwaysOnTop(bool onTop) {
+        config_.alwaysOnTop = onTop;
+        auto application = UltraCanvasApplication::GetInstance();
+        Display* display = application ? application->GetDisplay() : nullptr;
+        if (xWindow == 0 || !display) {
+            return;
+        }
+        // A window whose type decides its place keeps it: the desktop below
+        // everything; a notification and a lock screen above it; a tooltip
+        // and a popup are not the window manager's to stack at all.
+        switch (config_.type) {
+            case WindowType::Desktop:
+            case WindowType::Notification:
+            case WindowType::Tooltip:
+            case WindowType::SessionLock:
+            case WindowType::Popup:
+                return;
+            default:
+                break;
+        }
+
+        Atom stateAtom = XInternAtom(display, "_NET_WM_STATE", False);
+        Atom aboveAtom = XInternAtom(display, "_NET_WM_STATE_ABOVE", False);
+        if (_windowVisible) {
+            // Mapped, the property is the window manager's: it is asked to
+            // add or remove the state (EWMH: 1 adds, 0 removes).
+            XEvent event;
+            std::memset(&event, 0, sizeof(event));
+            event.xclient.type = ClientMessage;
+            event.xclient.message_type = stateAtom;
+            event.xclient.display = display;
+            event.xclient.window = xWindow;
+            event.xclient.format = 32;
+            event.xclient.data.l[0] = onTop ? 1 : 0;
+            event.xclient.data.l[1] = static_cast<long>(aboveAtom);
+            event.xclient.data.l[2] = 0;
+            event.xclient.data.l[3] = 1; // source indication: application
+            XSendEvent(display, DefaultRootWindow(display), False,
+                       SubstructureRedirectMask | SubstructureNotifyMask, &event);
+        } else {
+            // Not mapped, the manager reads the property when the window is
+            // mapped next: the state is put there, or taken out, beside
+            // whatever else the property holds.
+            std::vector<Atom> states;
+            Atom actualType = 0;
+            int actualFormat = 0;
+            unsigned long count = 0, remaining = 0;
+            unsigned char* data = nullptr;
+            if (XGetWindowProperty(display, xWindow, stateAtom, 0, 64, False, XA_ATOM, &actualType, &actualFormat,
+                                   &count, &remaining, &data) == 0 && data) {
+                if (actualType == XA_ATOM && actualFormat == 32) {
+                    const Atom* atoms = reinterpret_cast<const Atom*>(data);
+                    for (unsigned long i = 0; i < count; ++i) {
+                        if (atoms[i] != aboveAtom) states.push_back(atoms[i]);
+                    }
+                }
+                XFree(data);
+            }
+            if (onTop) states.push_back(aboveAtom);
+            if (states.empty()) {
+                XDeleteProperty(display, xWindow, stateAtom);
+            } else {
+                XChangeProperty(display, xWindow, stateAtom, XA_ATOM, 32, PropModeReplace,
+                                reinterpret_cast<unsigned char*>(states.data()), static_cast<int>(states.size()));
+            }
+        }
+        XFlush(display);
+    }
+
     void UltraCanvasLinuxWindow::DoResizeNative() {
         // Rebuild the xlib surface at the new physical size (logical × deviceScale)
         // with the device scale re-asserted. RecreateNativeSurface() takes
-        // cairoMutex internally, so do not hold it here.
+        // cairoMutex internally, so do not hold it here. The new picture has
+        // nothing in it yet: the frame that follows a resize shows it.
         RecreateNativeSurface();
 
-        InvalidateWindowNative();
         XFlush(UltraCanvasApplication::GetInstance()->GetDisplay());
 
         debugOutput << "UltraCanvasLinuxWindow::DoResizeNative: Cairo surface updated successfully" << std::endl;
     }
 
     void UltraCanvasLinuxWindow::InvalidateWindowNative() {
-//        cairo_surface_t *ctxSurface = static_cast<cairo_surface_t *>(renderContext->GetSurface());
-//        cairo_surface_flush(stagingSurface);
-//        // Copy staging surface to window surface
-//        cairo_set_source_surface(targetContext, stagingSurface, 0, 0);
-//        cairo_set_operator(targetContext, CAIRO_OPERATOR_SOURCE);
-//        cairo_paint(targetContext);
-//
-//        cairo_surface_flush(cairoSurface);
-//            XFlush(application->GetDisplay());
+        // A frame is put together in the picture: onto the window with it
+        if (!nativeSurface) return;
+        cairo_surface_flush(static_cast<cairo_surface_t *>(nativeSurface));
+        pictureDrawn = true;
+        CopyPictureToWindow(0, 0, pictureWidth, pictureHeight);
     }
 
-// ===== EVENT HANDLING =====
     bool UltraCanvasLinuxWindow::HandleXEvent(const XEvent& event) {
+        // A part of the window came to light: its picture is there to copy it
+        // from, nothing has to be drawn again. Before the first frame, and
+        // between a resize and its frame, there is none: the event goes on and
+        // asks for one (WindowRepaint).
+        if (event.type == Expose && pictureDrawn) {
+            CopyPictureToWindow(event.xexpose.x, event.xexpose.y, event.xexpose.width, event.xexpose.height);
+            return true;
+        }
         // An active outgoing file drag (XDnD source) consumes pointer / key
         // events and the target's XdndStatus / XdndFinished replies.
         if (dragDropHandler.HandleSourceXEvent(event)) {
@@ -1415,10 +1623,81 @@ namespace UltraCanvas {
             outY = config_.y;
             return;
         }
+        // The corner of the frame the window manager put round the window:
+        // what XMoveWindow places (SetWindowPosition), and what Windows and
+        // macOS answer. Without a frame it is the content's own corner
+        GetContentScreenOrigin(outX, outY);
+        int left = 0, top = 0;
+        GetFrameInsets(left, top);
+        outX -= left;
+        outY -= top;
+    }
+
+    void UltraCanvasLinuxWindow::GetContentScreenOrigin(int& x, int& y) const {
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (!_created || !app) {
+            x = config_.x;
+            y = config_.y;
+            return;
+        }
+        // The live place on the screen: inside a window manager's frame the
+        // window's own x and y are its place within that frame
         Window child;
         XTranslateCoordinates(app->GetDisplay(), xWindow,
                               DefaultRootWindow(app->GetDisplay()),
-                              0, 0, &outX, &outY, &child);
+                              0, 0, &x, &y, &child);
+    }
+
+    void UltraCanvasLinuxWindow::GetFrameInsets(int& left, int& top) const {
+        left = 0;
+        top = 0;
+        auto* app = UltraCanvasApplication::GetInstance();
+        if (!_created || !app || !app->GetDisplay()) return;
+        Display* display = app->GetDisplay();
+        // left, right, top, bottom - written by the window manager once it
+        // has framed the window; absent without one, or for a window it
+        // does not manage (a popup, a tooltip)
+        static Atom extentsAtom = XInternAtom(display, "_NET_FRAME_EXTENTS", False);
+        Atom actualType = None;
+        int actualFormat = 0;
+        unsigned long items = 0, remaining = 0;
+        unsigned char* data = nullptr;
+        if (XGetWindowProperty(display, xWindow, extentsAtom, 0, 4, False, XA_CARDINAL,
+                               &actualType, &actualFormat, &items, &remaining, &data) == Success && data) {
+            if (actualType == XA_CARDINAL && actualFormat == 32 && items >= 4) {
+                const long* extents = reinterpret_cast<const long*>(data);
+                left = static_cast<int>(extents[0]);
+                top = static_cast<int>(extents[2]);
+            }
+            XFree(data);
+        }
+    }
+
+    void UltraCanvasLinuxWindow::RefreshConfigPosition() {
+        if (!_created) return;
+        // What a move is measured against (TellMoveWithResize)
+        GetContentScreenOrigin(positionSeen_.x, positionSeen_.y);
+        positionKnown_ = true;
+        // A popup's and a tooltip's own window are placed by
+        // SetWindowPosition, which keeps their config itself
+        if (config_.type == WindowType::Popup || config_.type == WindowType::Tooltip) return;
+        GetWindowPosition(config_.x, config_.y);
+    }
+
+    void UltraCanvasLinuxWindow::TellMoveWithResize() {
+        if (!_created) return;
+        // A move is a change of the content's place on the screen: the
+        // frame's corner changes too when the window manager frames the
+        // window, which is no move
+        Point2Di now;
+        GetContentScreenOrigin(now.x, now.y);
+        // Before the window has appeared (RefreshConfigPosition, at
+        // MapNotify) it has no place to have moved from
+        const bool moved = positionKnown_ && now != positionSeen_;
+        RefreshConfigPosition();
+        if (!moved || !onWindowMove) return;
+        if (config_.type == WindowType::Popup || config_.type == WindowType::Tooltip) return;
+        onWindowMove(config_.x, config_.y);
     }
 
     void UltraCanvasLinuxWindow::GetScreenSize(int& width, int& height) const {

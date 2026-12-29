@@ -1,7 +1,10 @@
 // Plugins/UltraIM/direct/DirectRelayClient.cpp
 // ChatCube Direct - the relay's REST API and its WebSocket, over UltraNet
+// Version: 0.1.4 - StartSocket while another thread is in Stop starts nothing
+// Version: 0.1.3 - HasToken
+// Version: 0.1.2 - ReconnectNow
 // Version: 0.1.1 - an address without a scheme is https://; a redirect is followed with its body
-// Last Modified: 2026-10-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectRelayClient.h"
@@ -28,6 +31,7 @@ struct RelayClient::Shared {
     bool stopping = false;
     std::string baseUrl;
     std::string token;
+    bool retryNow = false;      // the socket's next try is made now (ReconnectNow)
     std::string pin;
     std::set<UltraNetHandle> requests;
     UltraNetHandle socket = UltraNetInvalidHandle;
@@ -195,6 +199,11 @@ void RelayClient::SetToken(const std::string& token) {
     shared_->token = token;
 }
 
+bool RelayClient::HasToken() const {
+    std::lock_guard<std::mutex> lock(shared_->mutex);
+    return !shared_->token.empty();
+}
+
 void RelayClient::SetPinnedPublicKey(const std::string& pin) {
     std::lock_guard<std::mutex> lock(shared_->mutex);
     shared_->pin = pin;
@@ -288,8 +297,12 @@ void RelayClient::Send(const std::string& method, const std::string& path,
 }
 
 void RelayClient::StartSocket() {
-    if (socketThread_.joinable()) return;
     InstallRouter();
+    // Under the lock Stop says `stopping` with: a sign-in may be starting the
+    // socket while another thread signs out, and Stop, which joins this
+    // thread, must find the one there is and none started after it.
+    std::lock_guard<std::mutex> lock(shared_->mutex);
+    if (shared_->stopping || socketThread_.joinable()) return;
     socketThread_ = std::thread([this]() { SocketLoop(); });
 }
 
@@ -336,10 +349,17 @@ void RelayClient::SocketLoop() {
 
         std::unique_lock<std::mutex> lock(shared_->mutex);
         shared_->changed.wait_for(lock, std::chrono::milliseconds(backoffMs),
-                                  [this]() { return shared_->stopping; });
+                                  [this]() { return shared_->stopping || shared_->retryNow; });
         if (shared_->stopping) return;
-        backoffMs = std::min(backoffMs * 2, 30000);
+        backoffMs = shared_->retryNow ? 1000 : std::min(backoffMs * 2, 30000);
+        shared_->retryNow = false;
     }
+}
+
+void RelayClient::ReconnectNow() {
+    std::lock_guard<std::mutex> lock(shared_->mutex);
+    shared_->retryNow = true;
+    shared_->changed.notify_all();
 }
 
 bool RelayClient::SendFrame(const UltraCanvas::JSONValue& frame) {

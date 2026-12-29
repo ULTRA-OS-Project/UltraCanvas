@@ -28,8 +28,8 @@ six phases, is
 
 | Part | What it does |
 |---|---|
-| The tabs | **Start**, then one tab per open file; the icon says its kind, a dot marks unsaved changes, **+** goes to the Start tab (shown only while a file is open beside it) |
-| The Start tab | On a wide window the title and its overview at the left; the six files opened last as pictures with their names, **Open a file...** with **Show more recent files** beside it (all those kept, up to 50, in a box with a scrollbar), the three new kinds as tiles with their signs, the templates. A narrow window puts the title above |
+| The tabs | **Start**, then one tab per open file; the icon says its kind, a dot marks unsaved changes, **+** goes to the Start tab (shown only while a file is open beside it). *Settings > Tab style* has six looks for them |
+| The Start tab | On a wide window the UltraOffice logo, the title and its overview at the left; the six files opened last as pictures with their names (whole, at any length, in the theme's font), **Open a file...** with **Show more recent files** beside it (all those kept, up to 50, in a box with a scrollbar), the three new kinds as tiles with their signs, the templates. A narrow window puts the logo and the title above |
 | The toolbar | One row at the top: **File** (the menu below), **Undo**, **Redo**, **Save**, and last, at its right end, the kind's **view group** (below), which is never a panel |
 | The tool panels | At the left of the document, sheet or slides: the kind's tools in a column of panels (*The tool panels*, below), a splitter between them and the document; the navigator stays at the document's right |
 | The status line | Where the caret is (documents), the cell and the sum, average and count of the selection (spreadsheets), the number of slides (presentations) |
@@ -109,7 +109,11 @@ selected (a click on it, as on a picture): its *Chart type* - the kinds a
 sheet's *Insert chart* offers, by the same names (Columns, Columns stacked,
 Bars, Line, Area, Pie, Doughnut, Scatter, Radar ...) -, *Chart title* (asked
 for in a dialog; empty takes it away), *Legend* on or off and *Delete chart*
-(or Delete); each change is one undo step and the chart is drawn anew. The
+(or Delete); each change is one undo step and the chart is drawn anew. Its
+*Chart data* - also a double-click on the chart, or its right-click menu -
+shows the chart's categories and series in a small spreadsheet, the dialog a
+slide's chart has: OK gives the chart the figures typed, one undo step, its
+type, title and legend kept. The
 Insert panel's (and the Insert tab's) **Chart** puts a column chart of three
 categories of sample data at the caret, selected, for the Chart panel to
 make it the chart wanted; the Layout tab holds the Chart panel's tools in
@@ -170,8 +174,9 @@ the group, so the tab is gone.
 The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in the panels):
 
 - **Documents** - *Home*: cut, copy, paste, paragraph style, font, size,
-  bold, italic, underline, strikethrough, bullets, numbering, indent,
-  alignment, *Paragraph* (indents, space before and after, line spacing,
+  bold, italic, underline, strikethrough, bullets, numbering, lists with
+  letters (a, b, c or A, B, C) and roman numerals (i, ii, iii or I, II, III),
+  indent, alignment, *Paragraph* (indents, space before and after, line spacing,
   alignment, tab stops) and *Styles* (apply a named style, change one, or
   make a new paragraph style from the selection). *Insert*: table, picture,
   chart (a column chart of sample data, selected), link, page break, *Footnote* (a footnote or an endnote, with its text or
@@ -181,13 +186,36 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   *Layout*: *Page setup* (paper, orientation, size, margins, header and
   footer distance), *Table* (width, alignment, indent, header row, fitting
   the contents, borders with their width, colour and line style, cell
-  padding, the cells' vertical alignment), *Picture* (alt text, wrapping,
+  padding, the cells' vertical alignment), *Borders* (the table box, below),
+  *Picture* (alt text, wrapping,
   position, size) and the selected chart's type, title, legend and *Delete
-  chart*. *Review*:
+  chart*. *Review*: *Check spelling*;
   a new comment, the previous and next comment, *All comments* (go to, edit,
   resolve or reopen, delete), show or hide comments (and their pane); track
   changes, the previous and next change, accept, reject, accept all, reject
   all.
+
+  **Spelling.** *Check spelling* (off until you switch it on, then remembered)
+  underlines the misspelled words. A right-click on one, or F7 at or after it,
+  has the corrections, the closest first - arrow keys and Enter choose one - and
+  *Add to Dictionary*, *Ignore* and *Add to Replacement List...*. *Spelling* in
+  the same menu has the dictionary (also a list in the *Review* panel), *Detect
+  Language Automatically*, *Correct Spelling as You Type*, which replaces a word
+  once it is typed when there is no doubt what was meant, and *Replacement
+  List...* for pairs of your own: `mfg` becomes *Mit freundlichen Grüßen*. The
+  dictionary, the correcting and the list are shared with the spreadsheets, the
+  switch is not. The words of a table's cells are not checked
+  ([Spell checking](../UltraCanvas/UltraCanvasRichTextEdit.md#spell-checking)).
+
+  **A table** is inserted as a grid of thin lines, as wide as the text. The
+  lines between its columns are dragged with the mouse to change the widths,
+  the right edge to make the whole table narrower. Its look is in the *Table*
+  panel, and under *Borders* on the Layout tab
+  ([`UltraCanvasTableFormatBox`](../UltraCanvas/UltraCanvasTableFormatBox.md)):
+  eight designs (a grid, invisible lines, a frame, a header row on grey,
+  three lines, shaded rows ...), the header row, and for the selected cells,
+  their rows, their columns or the whole table each line on or off, its
+  style, width and colour, and the background colour.
 
   **The font list** is the framework's
   [`UltraCanvasFontPicker`](../UltraCanvas/UltraCanvasFontPicker.md): 130 px
@@ -243,8 +271,15 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   pauses.
 - **Spreadsheets** - *Home*: cut, copy, paste, bold, italic, alignment,
   wrap, number format, *Currency* and *Percent style* (pressed while the
-  active cell is one; clicked again, the selection is General), decimals.
-  *Insert*: *Chart* opens the chart gallery
+  active cell is one; clicked again, the selection is General), decimals,
+  *Highlight negative numbers* (in red); *Custom format...* at the end of the
+  format list takes a format's code, such as `0.0 "kg"`
+  ([Number formats](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#number-formats)).
+  *Insert*: rows above and columns left of the selection, as many as are
+  selected, and deleting the selected ones - a right-click on a header has the
+  same and more
+  ([Row and column headers](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#row-and-column-headers));
+  *Chart* opens the chart gallery
   over the selected cells - every chart of the framework, 52 types in nine
   categories (column and bar, line and area, pie and circular, scatter and
   bubble, statistical, financial, flow and hierarchy, matrix and maps,
@@ -253,14 +288,23 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
   same gallery; the selected chart's properties (type, title, legend,
   series in rows) and deleting it; *Pivot table* summarises the selected
   cells in a pivot table. *Data*: sort, filter, fill
-  down and right, SUM, conditional formatting (value and formula rules,
+  down and right, SUM (over the numbers above or left of the cell, or the
+  selected ones), *Functions* (every function by category; what a typed formula
+  helps with is under
+  [Typing a formula](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#typing-a-formula)),
+  conditional formatting (value and formula rules,
   text, blanks, errors, top values, averages, duplicates, colour scales,
   data bars) and data validation (numbers, dates, times, text length, a list
   typed or taken from cells, a custom formula; how a wrong entry is
   answered); for the pivot table under the active cell *Refresh* (every
   pivot table when none is), *Change source*, *Field list* and *Delete
   pivot*. *Review*: the active cell's comment (add, change, delete) and
-  link (a web or mail address, or a cell of the workbook; open, remove).
+  link (a web or mail address, or a cell of the workbook; open, remove);
+  *Check spelling* underlines the misspelled words of the cells, corrections on
+  a right-click or with F7 (arrow keys and Enter choose one), and the list
+  beside it has the dictionary; *Spelling* in a cell's menu has *Correct
+  Spelling as You Type* and the *Replacement List...*
+  ([Spell checking](../UltraCanvas/UltraCanvasSpreadsheetExamples.md#spell-checking)).
   *Page*: set and clear the print area, landscape, fit to width, gridlines,
   headings.
 
@@ -347,6 +391,35 @@ The command tabs (Settings, *Tools: Toolbar at the top*; the same tools are in t
 The **Start** tab opens a file, lists the recent ones, starts a new
 document, spreadsheet or presentation, shows the templates (below), and has
 a *Settings...* button with a gear.
+
+## Dropping and pasting files and pictures
+
+| What | Where | What happens |
+|---|---|---|
+| Documents, spreadsheets, presentations dragged from a file manager | anywhere on the window - the Start tab, the tabs, a toolbar, an open file | each opens in a tab of its kind, as from *Open...* (a template as a new untitled one; a file that is none of the three kinds with the reason said) |
+| Picture files dragged from a file manager | a document | pictures in the line where they were let go |
+| | a slide | pictures with their middle where they were let go (beside the slide: in its middle), a quarter of an inch apart, all selected |
+| Picture files copied in a file manager, then Ctrl+V | a document, a slide | the pictures - not their paths - at the caret, or in the middle of the slide |
+| A picture on the clipboard (a screenshot, *Copy image* in a browser, a selection in a drawing program), then Ctrl+V | a document, a slide | the picture |
+| Text with a picture of it beside it (a spreadsheet's cells, a browser's selection) | a document, a slide | the text |
+
+Pictures of every type this build reads are taken, by *Insert > Picture*
+too: PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF are stored as they are (WebP
+too in a document), anything else - HEIC, AVIF, TGA, a camera's raw file, and
+WebP on a slide - as PNG, no larger than 4096 pixels on its longer side, so
+that Word, PowerPoint and LibreOffice show the saved file's pictures. A file
+whose name ends like a picture's and is none adds nothing.
+
+Not yet: a drop that mixes documents and pictures opens the documents and
+leaves the pictures; a spreadsheet takes no pictures (its model has none).
+On macOS files dragged from the Finder are taken as on Linux and Windows,
+and so is a picture dragged out of a program that only promises a file (a
+web page's picture in Safari, a photo in Photos, an attachment in Mail): it
+is written to a temporary folder first and lands a moment after the drop.
+`Tests/OfficeClipboardTest.cpp`, `Tests/SlideEditElementTest.cpp`,
+`Tests/RichTextEditElementTest.cpp` and
+`Tests/UltraOfficeTemplateWindowTest.cpp` (files dropped on the window) hold
+it.
 
 ## New from template
 
@@ -470,6 +543,7 @@ and each page says when it applies.
 | | Reopen the files open at the last close | off by default; a start with files of its own opens those | the next start |
 | | Tools | *Panels at the left* (the default) or *Toolbar at the top*, the command tabs | at once, every tab |
 | | Icon rail | the panels as a strip of icons at any width (they are one anyway below 1100 px) | at once, every tab |
+| Tab style | The tabs' look | a line below the open tab (the default), a line above it, a filled or an outlined capsule, boxes or rounded tabs, each shown by an example ([`UltraCanvasTabDesign`](../UltraCanvas/UltraCanvasTabDesign.md)) | at once |
 | Saving | New files are saved as | Office Open XML or OpenDocument (as the File menu's choice, also *Save as template*'s type) | at once |
 | | Autosave documents into their own files | each document with a file it can write saved into it | at once |
 | | Keep recovery copies of unsaved changes | the copies of *Autosave and recovery* (on by default) | at once |
@@ -505,7 +579,9 @@ folder (`UltraCanvasAppSettings`), read and written through the model in
 | `documentNavigator`, `documentNavigatorWidth` | shown or not; its width in pixels |
 | `documentFit`, `documentWidthShare` | `pageWidth`, `wholePage`, `widthShare` or `actual`; 0.1 to 1 |
 | `sheetGridlines` | shown or not |
+| `sheetSpellCheck`, `documentSpellCheck`, `spellLanguage`, `spellDetectLanguage`, `spellAutoCorrect` | whether the cells' spelling is checked (off); the documents' (off); the dictionary, as `de_DE` (empty: the desktop's language); whether the language is detected from the text (on); whether a misspelled word is corrected once it has been entered (off). Set by *Review*'s tools and the *Spelling* menu, not in the settings window |
 | `slideSize`, `showOnSecondScreen`, `presenterView` | `16:9` or `4:3`; on or off; on or off |
+| `tabDesign` | `line-below` (the default), `line-above`, `filled-capsule`, `outlined-capsule`, `boxes` or `rounded` |
 | `toolLayout`, `toolRail` | `panels` (the default) or `toolbar`; the icon rail chosen or not |
 | `documentPanels`, `spreadsheetPanels`, `presentationPanels` | a kind's panels: their order, the open ones and the rail, as `UltraCanvasToolPanelStack::SaveState` writes them (`order=style,font,paragraph,clipboard,...;open=font,paragraph;rail=0`); empty: the defaults; not reset by *Restore defaults* |
 | `documentPanelWidth`, `spreadsheetPanelWidth`, `presentationPanelWidth` | the column's width in pixels, 160 to 400 (286) |

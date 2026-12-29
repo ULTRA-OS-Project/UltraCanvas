@@ -9,11 +9,21 @@
 // copied into the app's sandbox (asCopy), so the caller gets plain paths it
 // can read, as Android's SAF copies do. Saving is SaveContent through the
 // picker's export mode (the path-returning SaveFile stays a stub, below), and
-// SelectFolder opens a folder with security-scoped access.
+// SelectFolder opens a folder with security-scoped access, and hands the
+// picked URL to FolderAccess, which can keep it past this launch.
+//
+// A phone's pictures are in its photo library, which the document picker
+// does not show. So a dialog that names JPEG among what it opens asks first
+// where the picture is - photo library or Files, as a web page's file field
+// does on iOS - and the library is the system's own picker, which runs
+// outside the app: it needs no permission, and the app gets the chosen
+// photos and no others, converted from HEIC to JPEG by the picker.
+// Version: 1.4.0 - opening a picture asks where from: the photo library (PHPickerViewController) or Files
+// Version: 1.3.0 - SelectFolder notes the picked folder for FolderAccess::Remember
 // Version: 1.2.0 - SaveContent (export) and SelectFolder through the document picker
 // Version: 1.1.0 - OpenFile and OpenMultipleFiles through the document picker
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNativeDialogs.h"
@@ -22,6 +32,7 @@
 #include "UltraCanvasDebug.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#import <PhotosUI/PhotosUI.h>
 #import <UIKit/UIKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
@@ -42,6 +53,26 @@
 }
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController*)controller {
     self.urls = @[];
+    self.done = YES;
+}
+@end
+
+// The photo picker's answer: the chosen photos, none when it was cancelled
+// or swiped away.
+@interface UltraCanvasiOSPhotoPickerDelegate : NSObject <PHPickerViewControllerDelegate,
+                                                         UIAdaptivePresentationControllerDelegate>
+@property (nonatomic) BOOL done;
+@property (nonatomic, strong) NSArray<PHPickerResult*>* results;
+@end
+
+@implementation UltraCanvasiOSPhotoPickerDelegate
+- (void)picker:(PHPickerViewController*)picker didFinishPicking:(NSArray<PHPickerResult*>*)results {
+    self.results = results;
+    // The next dialog is presented from what is on screen then, so the
+    // picker has gone before the call returns
+    [picker dismissViewControllerAnimated:YES completion:^{ self.done = YES; }];
+}
+- (void)presentationControllerDidDismiss:(UIPresentationController*)controller {
     self.done = YES;
 }
 @end
@@ -172,11 +203,131 @@ namespace UltraCanvas {
             return (path && *path) ? std::string(path) : std::string();
         }
 
-        // Show the document picker for opening and wait for its answer: the
-        // copied documents' paths (UTF-8), none when cancelled.
-        std::vector<std::string> PickDocuments(const std::vector<FileFilter>& filters, bool multiple) {
+        // Whether the filters name JPEG: the caller opens pictures.
+        bool OpensPhotos(const std::vector<FileFilter>& filters) {
+            for (const FileFilter& filter : filters) {
+                for (const std::string& ext : filter.extensions) {
+                    if (ext == "jpg" || ext == "jpeg" || ext == "*.jpg" || ext == ".jpg") return true;
+                }
+            }
+            return false;
+        }
+
+        enum class PictureSourceChoice { Cancelled, PhotoLibrary, Files };
+
+        // An alert, not an action sheet: a sheet on an iPad is a popover,
+        // which wants a control to point at, and there is none here.
+        PictureSourceChoice AskWhereFrom(const std::string& title) {
+            UIAlertController* alert = [UIAlertController
+                    alertControllerWithTitle:(title.empty() ? nil : ToNS(title))
+                                     message:nil
+                              preferredStyle:UIAlertControllerStyleAlert];
+            __block bool done = false;
+            __block PictureSourceChoice choice = PictureSourceChoice::Cancelled;
+            [alert addAction:[UIAlertAction actionWithTitle:ToNS(Tr("Photo library"))
+                                                      style:UIAlertActionStyleDefault
+                                                    handler:^(UIAlertAction*) {
+                choice = PictureSourceChoice::PhotoLibrary;
+                done = true;
+            }]];
+            [alert addAction:[UIAlertAction actionWithTitle:ToNS(Tr("Files"))
+                                                      style:UIAlertActionStyleDefault
+                                                    handler:^(UIAlertAction*) {
+                choice = PictureSourceChoice::Files;
+                done = true;
+            }]];
+            [alert addAction:[UIAlertAction actionWithTitle:ToNS(Tr("Cancel"))
+                                                      style:UIAlertActionStyleCancel
+                                                    handler:^(UIAlertAction*) { done = true; }]];
+            if (!RunModal(alert, ^bool { return done; })) return PictureSourceChoice::Cancelled;
+            return choice;
+        }
+
+        // Show the photo library's picker and wait for its answer: the
+        // chosen photos' paths, copied into the app's temporary folder.
+        std::vector<std::string> PickPhotos(bool multiple) {
             std::vector<std::string> paths;
             @autoreleasepool {
+                UIViewController* presenter = PresentingController();
+                if (!presenter) return paths;
+                PHPickerConfiguration* configuration = [[PHPickerConfiguration alloc] init];
+                configuration.filter = [PHPickerFilter imagesFilter];
+                configuration.selectionLimit = multiple ? 0 : 1;
+                // A HEIC photo as JPEG: a build without a HEIC reader opens it too
+                configuration.preferredAssetRepresentationMode =
+                        PHPickerConfigurationAssetRepresentationModeCompatible;
+                PHPickerViewController* picker =
+                        [[PHPickerViewController alloc] initWithConfiguration:configuration];
+                UltraCanvasiOSPhotoPickerDelegate* delegate = [[UltraCanvasiOSPhotoPickerDelegate alloc] init];
+                picker.delegate = delegate;   // weak: `delegate` lives to the end of this scope
+                [presenter presentViewController:picker animated:YES completion:nil];
+                picker.presentationController.delegate = delegate;   // swiped away
+                while (!delegate.done) {
+                    @autoreleasepool {
+                        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true);
+                    }
+                }
+
+                // Each photo's file is there only while the handler runs, on
+                // a thread of the system's; one still in iCloud is fetched
+                // first. The paths stay in the order they were chosen in.
+                NSArray<PHPickerResult*>* results = delegate.results ? delegate.results : @[];
+                if (results.count == 0) return paths;
+                NSString* folder = [NSTemporaryDirectory() stringByAppendingPathComponent:
+                        [NSString stringWithFormat:@"UltraCanvasPhotos-%@", [NSUUID UUID].UUIDString]];
+                [[NSFileManager defaultManager] createDirectoryAtPath:folder
+                                          withIntermediateDirectories:YES attributes:nil error:nil];
+                NSMutableDictionary<NSNumber*, NSString*>* copies = [NSMutableDictionary dictionary];
+                __block NSUInteger answered = 0;   // main thread only
+                NSUInteger index = 0;
+                for (PHPickerResult* result in results) {
+                    NSNumber* place = @(index++);
+                    [result.itemProvider loadFileRepresentationForTypeIdentifier:UTTypeImage.identifier
+                                                               completionHandler:^(NSURL* url, NSError* error) {
+                        NSString* copy = nil;
+                        if (url) {
+                            // By place: two photos may have one name
+                            NSString* own = [folder stringByAppendingPathComponent:place.stringValue];
+                            NSFileManager* files = [NSFileManager defaultManager];
+                            [files createDirectoryAtPath:own withIntermediateDirectories:YES
+                                              attributes:nil error:nil];
+                            copy = [own stringByAppendingPathComponent:url.lastPathComponent];
+                            if (![files copyItemAtPath:url.path toPath:copy error:nil]) copy = nil;
+                        } else {
+                            debugOutput << "UltraCanvas iOS: a photo could not be loaded: "
+                                        << (error ? error.localizedDescription.UTF8String : "") << std::endl;
+                        }
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            if (copy) copies[place] = copy;
+                            ++answered;
+                        });
+                    }];
+                }
+                while (answered < results.count) {
+                    @autoreleasepool {
+                        CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true);
+                    }
+                }
+                for (NSUInteger i = 0; i < results.count; ++i) {
+                    NSString* copy = copies[@(i)];
+                    const char* path = copy ? copy.fileSystemRepresentation : nullptr;
+                    if (path) paths.emplace_back(path);
+                }
+            }
+            return paths;
+        }
+
+        // Show the document picker for opening and wait for its answer: the
+        // copied documents' paths (UTF-8), none when cancelled.
+        std::vector<std::string> PickDocuments(const std::string& title, const std::vector<FileFilter>& filters,
+                                               bool multiple) {
+            std::vector<std::string> paths;
+            @autoreleasepool {
+                if (OpensPhotos(filters)) {
+                    const PictureSourceChoice from = AskWhereFrom(title);
+                    if (from == PictureSourceChoice::Cancelled) return paths;
+                    if (from == PictureSourceChoice::PhotoLibrary) return PickPhotos(multiple);
+                }
                 UIDocumentPickerViewController* picker = [[UIDocumentPickerViewController alloc]
                         initForOpeningContentTypes:ContentTypesFor(filters) asCopy:YES];
                 picker.allowsMultipleSelection = multiple;
@@ -274,25 +425,25 @@ namespace UltraCanvas {
 // ===== FILE DIALOGS =====
 
     std::string UltraCanvasNativeDialogs::OpenFile(
-            const std::string&, const std::vector<FileFilter>& filters,
+            const std::string& title, const std::vector<FileFilter>& filters,
             const std::string&, UltraCanvasWindowBase*) {
-        const std::vector<std::string> paths = PickDocuments(filters, false);
+        const std::vector<std::string> paths = PickDocuments(title, filters, false);
         return paths.empty() ? std::string() : paths.front();
     }
 
     std::string UltraCanvasNativeDialogs::OpenFile(const FileDialogOptions& options) {
-        const std::vector<std::string> paths = PickDocuments(options.filters, false);
+        const std::vector<std::string> paths = PickDocuments(options.title, options.filters, false);
         return paths.empty() ? std::string() : paths.front();
     }
 
     std::vector<std::string> UltraCanvasNativeDialogs::OpenMultipleFiles(
-            const std::string&, const std::vector<FileFilter>& filters,
+            const std::string& title, const std::vector<FileFilter>& filters,
             const std::string&, UltraCanvasWindowBase*) {
-        return PickDocuments(filters, true);
+        return PickDocuments(title, filters, true);
     }
 
     std::vector<std::string> UltraCanvasNativeDialogs::OpenMultipleFiles(const FileDialogOptions& options) {
-        return PickDocuments(options.filters, true);
+        return PickDocuments(options.title, options.filters, true);
     }
 
     std::string UltraCanvasNativeDialogs::SaveFile(
@@ -354,6 +505,8 @@ namespace UltraCanvas {
                 debugOutput << "UltraCanvas iOS: SelectFolder: no access to the folder picked"
                             << std::endl;
             }
+            // FolderAccess::Remember keeps it past this launch from this URL.
+            NoteiOSPickedFolder((__bridge void*)url);
             return PathOf(url);
         }
     }

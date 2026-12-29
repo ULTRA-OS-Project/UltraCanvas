@@ -10,6 +10,8 @@
 // asked of Windows by the poster's process, which the broker saw on the
 // connection - and nothing is written under HKEY_CURRENT_USER, where a
 // packaged program's writes stay in the package anyway.
+// Version: 0.3.2 - the application's icon registered is its own (appIcon), not the picture of the
+//                 first notification - ChatCube's took the portrait of the first person to write
 // Version: 0.3.1 - the apartment is left only on the thread that entered it
 // Version: 0.3.0 - from an MSIX package: under the poster's package
 //                 AppUserModelID, nothing registered
@@ -203,8 +205,12 @@ public:
             } else {
                 appUserModelId = Widen(appId);
                 if (registered_.count(appId) == 0) {
+                    // The application's own icon heads its toasts; the
+                    // notification's picture (a sender's portrait) is the
+                    // toast's logo only.
+                    const std::string& appIcon = content.appIconFile.empty() ? content.iconFile : content.appIconFile;
                     if (!RegisterToastApplication(appUserModelId, content.appName.empty() ? appId : content.appName,
-                                                  content.iconFile))
+                                                  appIcon))
                         return false;
                     registered_.insert(appId);
                 }

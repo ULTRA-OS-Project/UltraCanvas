@@ -1,10 +1,19 @@
 // OS/Linux/UltraCanvasX11Window.h
 // Linux platform implementation for UltraCanvas Framework
+// Version: 1.9.0 - the window's picture is a pixmap of its own, copied to the window (picture,
+//                  CopyPictureToWindow), instead of the X server's backing store
+// Version: 1.8.0 - SetBadgeCount: the number on the application's icon in the panel or dock
+//                  (the Unity launcher API, UltraCanvasLinuxLauncherEntry.h)
+// Version: 1.7.0 - RequestAttention (the urgency hint and _NET_WM_STATE_DEMANDS_ATTENTION)
+// Version: 1.6.0 - GetWindowPosition is the frame's corner, GetContentScreenOrigin the content's;
+//                  RefreshConfigPosition keeps config_.x / config_.y with the window
+// Version: 1.5.1 - TellMoveWithResize: onWindowMove hears a move (ConfigureNotify)
+// Version: 1.5.0 - SetAlwaysOnTop (_NET_WM_STATE_ABOVE while the window lives)
 // Version: 1.4.0 - IsOnCurrentDesktop / MoveToCurrentDesktop (_NET_WM_DESKTOP)
 // Version: 1.3.0 - a destructor, which releases the native half
 // Version: 1.2.0 - SetNativeWindowShape
 // Version: 1.1.0 - per-monitor HiDPI (deviceScale) support
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-25
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -61,6 +70,16 @@ namespace UltraCanvas {
 
         UltraCanvasLinuxDragDrop dragDropHandler;
 
+        // The window's picture, a pixmap on the X server that nativeSurface
+        // draws on. Frames are put together in it; InvalidateWindowNative
+        // copies it to the window, and an Expose the part that came to light.
+        Pixmap picture = 0;
+        int pictureWidth = 0, pictureHeight = 0;   // physical px
+        bool pictureDrawn = false;   // a frame was put in it since it was made
+        GC pictureGC = nullptr;
+        void FreePicture(Pixmap& pixmap);
+        void CopyPictureToWindow(int x, int y, int width, int height);
+
         bool CreateNative() override;
         void DestroyNative() override;
         std::mutex cairoMutex;  // Add this
@@ -79,6 +98,9 @@ namespace UltraCanvas {
         virtual void Show() override;
         virtual void Hide() override;
         virtual void RaiseAndFocus() override;
+        void SetAlwaysOnTop(bool onTop) override;
+        void RequestAttention(bool on) override;
+        void SetBadgeCount(int count) override;
         bool IsOnCurrentDesktop() const override;
         bool MoveToCurrentDesktop() override;
         virtual void SetWindowTitle(const std::string& title) override;
@@ -92,7 +114,16 @@ namespace UltraCanvas {
         virtual void SetFullscreen(bool fullscreen) override;
         virtual void InvalidateWindowNative() override;
         virtual NativeWindowHandle GetNativeHandle() const override;
+        // The corner of the window manager's frame (the title bar's), as
+        // SetWindowPosition takes it; the content's corner is
+        // GetContentScreenOrigin
         virtual void GetWindowPosition(int& x, int& y) const override;
+        void GetContentScreenOrigin(int& x, int& y) const override;
+        // config_.x / config_.y from where the window is now, which is also
+        // the place its next move is measured from. The application calls
+        // it when the window has appeared (MapNotify) and when the window
+        // manager has framed it (_NET_FRAME_EXTENTS): neither is a move
+        void RefreshConfigPosition();
         void SetNativeWindowShape(const std::vector<Rect2Di>& physicalRects) override;
         void GetScreenSize(int& width, int& height) const override;
         // Bounds of the XRandR monitor this window is on (physical px, root
@@ -155,6 +186,14 @@ namespace UltraCanvas {
         // USPosition size hint so it honors the position instead of applying
         // its own placement policy.
         bool hasExplicitPosition = false;
+        // Where the window's content was when it appeared or at the last
+        // ConfigureNotify since: a move is a change of it (TellMoveWithResize)
+        Point2Di positionSeen_;
+        bool positionKnown_ = false;
+        void TellMoveWithResize() override;
+        // The left and top of the frame the window manager put round the
+        // window (_NET_FRAME_EXTENTS); zero without one
+        void GetFrameInsets(int& left, int& top) const;
 //        void SetWindowDecorations();
 
         // ===== STATE MANAGEMENT =====

@@ -4,7 +4,7 @@ the part of signal-cli (multi-account mode, --receive-mode=manual) the UltraIM
 Signal provider uses, with signal-cli's method, parameter and result names and
 its envelope JSON - linking a device (startLink, finishLink), listAccounts,
 receive, send (texts, attachments from local paths, quotes, edits),
-remoteDelete, sendReceipt, sendTyping, listContacts, listGroups, updateGroup,
+sendReaction, remoteDelete, sendReceipt, sendTyping, listContacts, listGroups, updateGroup,
 quitGroup, getUserStatus, getAttachment.
 
 A small Signal in memory: the --accounts are the phone numbers registered on
@@ -40,7 +40,14 @@ Test-only endpoints (POST, JSON):
                                            and a sync copy (syncMessage.
                                            sentMessage) to the sender's linked
                                            device here
+    /_test/phone_react {from, to | groupId, emoji, targetAuthor,
+                        targetTimestamp, remove?}
+                                           a reaction left (or taken back) on
+                                           the phone: to the recipients, and a
+                                           sync copy to the sender's device here
     /_test/state       {}                  the accounts, groups and links
+    /_test/last_edit   {from}              how many attachments the last edit
+                                           "send" was given carried
     /_test/send_delay  {seconds}           "send" answers that much later (the
                                            message delivered at once), so the
                                            recipient's receipt comes first
@@ -256,6 +263,8 @@ def send_from(sender, params, sync_copy=False):
     ts = now_ms()
     msg = data_message(sender, params, ts, gid)
     edit = params.get("editTimestamp")
+    if edit:
+        LAST_EDIT[sender] = len(msg.get("attachments") or [])
     for m in members:
         know(m, sender)
         know(sender, m)
@@ -346,6 +355,7 @@ def m_receive(params):
 
 
 SEND_DELAY = {"seconds": 0.0}     # /_test/send_delay: "send" answers this much later
+LAST_EDIT = {}                      # who sent an edit last -> its attachments (t_last_edit)
 
 
 def m_send(params):
@@ -370,6 +380,40 @@ def m_remoteDelete(params):
         deliver(m, envelope(number, m, ts, dataMessage=msg))
     return {"timestamp": ts, "results": [{"recipientAddress": {"uuid": ACCOUNTS[m]["uuid"], "number": m},
                                           "type": "SUCCESS"} for m in members]}
+
+
+def react_from(sender, params, sync_copy=False):
+    """A reaction (signal-cli's sendReaction): a data message with a
+    "reaction" and no text; one per person on a message - a new one takes
+    the place of the last."""
+    members, gid = targets(sender, params)
+    ts = now_ms()
+    author = resolve(params.get("targetAuthor") or "")
+    if author is None:
+        raise RpcError("Invalid target author")
+    reaction = {"emoji": params.get("emoji"), "targetAuthor": author, "targetAuthorNumber": author,
+                "targetAuthorUuid": ACCOUNTS[author]["uuid"], "targetSentTimestamp": int(params.get("targetTimestamp") or 0),
+                "isRemove": bool(params.get("remove"))}
+    msg = {"timestamp": ts, "message": None, "expiresInSeconds": 0, "viewOnce": False, "reaction": reaction}
+    if gid:
+        msg["groupInfo"] = group_info(gid)
+    for m in members:
+        deliver(m, envelope(sender, m, ts, dataMessage=msg))
+    if sync_copy and ACCOUNTS[sender]["linked"]:
+        sent = dict(msg)
+        if gid is None:
+            dest = members[0]
+            sent.update({"destination": dest, "destinationNumber": dest, "destinationUuid": ACCOUNTS[dest]["uuid"]})
+        else:
+            sent.update({"destination": None, "destinationNumber": None, "destinationUuid": None})
+        deliver(sender, envelope(sender, sender, ts, syncMessage={"sentMessage": sent}))
+    return {"timestamp": ts, "results": [{"recipientAddress": {"uuid": ACCOUNTS[m]["uuid"], "number": m},
+                                          "type": "SUCCESS"} for m in members]}
+
+
+def m_sendReaction(params):
+    number, _ = account_of(params)
+    return react_from(number, params)
 
 
 def m_sendReceipt(params):
@@ -558,6 +602,21 @@ def t_phone_send(body):
         return 400, {"error": str(e)}
 
 
+def t_phone_react(body):
+    sender = resolve(body.get("from") or "")
+    if sender is None:
+        return 404, {"error": "no such account"}
+    params = {k: body.get(k) for k in ("emoji", "targetAuthor", "targetTimestamp", "remove")}
+    if body.get("groupId"):
+        params["groupId"] = body["groupId"]
+    else:
+        params["recipient"] = [body.get("to")]
+    try:
+        return 200, react_from(sender, params, sync_copy=True)
+    except RpcError as e:
+        return 400, {"error": str(e)}
+
+
 def t_send_delay(body):
     SEND_DELAY["seconds"] = float(body.get("seconds") or 0)
     return 200, {}
@@ -572,7 +631,14 @@ def t_state(body):
     }
 
 
-TEST = {"/_test/scan": t_scan, "/_test/expire": t_expire, "/_test/phone_send": t_phone_send,
+def t_last_edit(body):
+    sender = resolve(body.get("from") or "")
+    if sender not in LAST_EDIT:
+        return 404, {"error": "no edit"}
+    return 200, {"attachments": LAST_EDIT[sender]}
+
+
+TEST = {"/_test/last_edit": t_last_edit, "/_test/scan": t_scan, "/_test/expire": t_expire, "/_test/phone_send": t_phone_send, "/_test/phone_react": t_phone_react,
         "/_test/state": t_state, "/_test/send_delay": t_send_delay}
 
 

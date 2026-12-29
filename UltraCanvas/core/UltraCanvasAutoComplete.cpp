@@ -1,13 +1,15 @@
 // core/UltraCanvasAutoComplete.cpp
 // AutoComplete text input with popup suggestion list (inherits TextInput, uses ListView popup)
+// Version: 4.2.1 - the suggestions ignore capitals in every script; an accent may be left out
+// Version: 4.2.0 - onApplyItem, SetTabCompletes, minPopupWidth
+// Version: 4.1.0 - ForgetDestroyedWindow reaches its suggestion list, which SetWindow reaches too
 // Version: 4.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #include "UltraCanvasAutoComplete.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasApplication.h"
-
-#include <cctype>
+#include "UltraLocalisation/UltraLocalisation.h"
 
 namespace UltraCanvas {
 
@@ -79,7 +81,7 @@ namespace UltraCanvas {
             popupOpen = true;
             PopulateListFromFiltered();
 
-            popupListView->SetWidth(GetWidth());
+            popupListView->SetWidth(static_cast<float>(PopupWidth()));
             // Set (or cleared) each time it opens: an unset handler leaves the
             // list's right press acting as a left one.
             if (onItemContextMenu) {
@@ -147,6 +149,11 @@ namespace UltraCanvas {
         if (popupListView) popupListView->SetWindow(win);
     }
 
+    void UltraCanvasAutoComplete::ForgetDestroyedWindow() {
+        UltraCanvasTextInput::ForgetDestroyedWindow();
+        if (popupListView) popupListView->ForgetDestroyedWindow();
+    }
+
     // ===== TEXT CHANGED (VIRTUAL OVERRIDE) =====
 
     void UltraCanvasAutoComplete::TextChanged() {
@@ -156,8 +163,8 @@ namespace UltraCanvas {
         if (static_cast<int>(currentText.length()) >= minCharsToTrigger) {
             if (!filteredItems.empty()) {
                 OpenAutocompletePopup();
-//            } else {
-//                CloseAutocompletePopup();
+            } else if (tabCompletes) {
+                CloseAutocompletePopup();
             }
         } else {
             CloseAutocompletePopup();
@@ -183,6 +190,20 @@ namespace UltraCanvas {
         switch (event.type) {
             case UCEventType::KeyDown:
                 // Handle popup navigation BEFORE base TextInput processes the key
+                if (popupOpen && tabCompletes) {
+                    const int row = popupListView->GetFocusedRow();
+                    if (event.virtualKey == UCKeys::Tab) {
+                        SelectItem(std::max(0, row));
+                        return true;
+                    }
+                    if (event.virtualKey == UCKeys::Return || event.virtualKey == UCKeys::NumPadEnter) {
+                        if (row >= 0) {
+                            SelectItem(row);
+                            return true;
+                        }
+                        CloseAutocompletePopup();
+                    }
+                }
                 if (popupOpen) {
                     switch (event.virtualKey) {
                         case UCKeys::Down:
@@ -239,7 +260,8 @@ namespace UltraCanvas {
         // Set text without triggering re-filtering
         auto prevOnTextChanged = onTextChanged;
         onTextChanged = nullptr;
-        SetText(item.text);
+        const bool applied = onApplyItem && onApplyItem(filteredIndex, item);
+        if (!applied) SetText(item.text);
         onTextChanged = prevOnTextChanged;
 
         if (onItemSelected) {
@@ -283,17 +305,7 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasAutoComplete::MatchesFilter(const std::string& itemText, const std::string& query) const {
-        if (query.empty()) return true;
-
-        auto toLower = [](const std::string& s) {
-            std::string result = s;
-            for (auto& c : result) {
-                c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            }
-            return result;
-        };
-
-        return toLower(itemText).find(toLower(query)) != std::string::npos;
+        return UltraLocalisation::ContainsText(itemText, query);
     }
 
     // ===== PRIVATE SETUP =====
@@ -383,7 +395,7 @@ namespace UltraCanvas {
 
         // Omnibox mode: the list contents just changed, so drop any stale highlight/focus — the inline
         // completion in the text field is the default, and the first Up/Down starts from the top row.
-        if (omniboxMode && popupListView) {
+        if ((omniboxMode || tabCompletes) && popupListView) {
             popupListView->ResetSelection();
             selectedIndex = -1;
         }
@@ -406,10 +418,7 @@ namespace UltraCanvas {
             listHeight = std::max(availableHeight, itemHeight + borders);
         }
 
-        int listWidth = std::max(static_cast<int>(GetBounds().width), 100);
-        if (acStyle.maxPopupWidth > 0) {
-            listWidth = std::min(listWidth, acStyle.maxPopupWidth);
-        }
+        const int listWidth = PopupWidth();
 
         popupListView->SetElementSize(Size2Df(listWidth, listHeight));
 
@@ -430,6 +439,12 @@ namespace UltraCanvas {
                 popupListView->SetElementAbsolutePosition(Point2Df(newPos.x, newPos.y));
             }
         }
+    }
+
+    int UltraCanvasAutoComplete::PopupWidth() const {
+        int width = std::max(static_cast<int>(GetBounds().width), acStyle.minPopupWidth);
+        if (acStyle.maxPopupWidth > 0) width = std::min(width, std::max(acStyle.maxPopupWidth, acStyle.minPopupWidth));
+        return width;
     }
 
     int UltraCanvasAutoComplete::AvailablePopupHeight() const {

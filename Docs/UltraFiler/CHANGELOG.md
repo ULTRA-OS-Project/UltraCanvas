@@ -1,3 +1,425 @@
+#### 2026-12-29 *1.107.63*
+- **A touchpad scrolls the file display, the folder tree and the preview by
+  how far the fingers moved** on Windows, macOS, Wayland and the web - each
+  small move was a whole wheel notch before, where the platform reported it
+  at all. A mouse wheel scrolls as it did.
+- **Preview pane: the Details panel is dark in the light look too.** Its
+  facts stood black on white inside the dark frame.
+- **Zooming the preview with a touchpad goes by how far the fingers moved on
+  Wayland and the web as well**, not by an estimate from how fast the scroll
+  events arrive.
+
+#### 2026-12-28 *1.107.62*
+- **The Attributes and Access windows are translated**, in every language:
+  titles, labels, the file attributes, the permissions of owner, group and
+  others. Sizes and dates are written the way the user's formats do ("1,5 Mo",
+  "27/12/2026 14:05"). The labels and check boxes take the width their words
+  need, so a longer one is not cut off.
+- **So is the folder export**: the window, and the text it writes - the
+  listing's and the CSV table's column names, the entry types, the counts at
+  the end and the proposed file name. The listing's columns are counted in
+  the cells a fixed-width font gives each character, so a Chinese, Japanese,
+  Korean or Thai name no longer pushes them far aside.
+- **So is the connection log**: the labels of the message log, the report's
+  headings, the error class and the likely cause with what to do about it, and
+  the counts below. What a server or a cloud service answered stays as it came,
+  because that is what its support asks for.
+- **Error messages of remote drives, phones and cameras, RAM discs, sharing by
+  e-mail, "Open prompt", folder icons and "Run Windows program" are
+  translated**, among them the refusals ("this drive is no longer configured").
+  A failed sign-in now says what went wrong in the user's language in the
+  connection log, the service's own words beside it.
+- **Connection log:** the error report no longer says "all 0 connections worked"
+  while the first connection is still under way.
+- **The filter text stays visible.** The *Scan sub folder* button in the search
+  field turns into an icon when its words and the typed text do not both fit,
+  the way the toolbar's captions do in a narrow window. In languages with
+  longer words ("Analyser les sous-dossiers") it covered the whole field, and
+  what was typed could not be seen.
+- **The reason behind a failure is translated, not only the sentence around
+  it.** What stood in brackets or after a colon in English - "upload /a.txt:
+  the storage is full (HTTP 507)", "the server's certificate has expired",
+  "it exists already" for a RAM disc, the vault that did not open - is in the
+  user's language, for cloud and FTP drives, archives, RAM discs, phones and
+  cameras. What a server itself answered ("550 Permission denied") stays word
+  for word, and the connection log's error report keeps the English reason as
+  well, because that is what its support asks for.
+- **The names in the *Type* column are translated**: "C++ Source",
+  "Installer", "Shared Library" and others that are no format's own name.
+
+#### 2026-12-28 *1.107.61*
+- **Settings > Display > Tab style shows its looks.** Each one is drawn as an
+  example strip instead of being described, and there are six in place of three:
+  Filled capsule, Boxes and Line above are new. Modern is now called Outlined
+  capsule and stays the default, Simple modern is Line below and Classic is
+  Rounded tabs; a saved choice is kept.
+- **Line below and Rounded tabs have a darker strip**, so the open tab stands out
+  from it more than it did.
+
+#### 2026-12-27 *1.107.60*
+- **Extras > Open location opens in a new tab.** Every entry of the menu - a
+  folder of the list, **Enter location…** (**Ctrl+L**) and the *Recent*
+  locations - replaced the folder in the active tab; now that tab stays where
+  it is and the location opens in a tab beside it.
+- **Extras > Open location is translated**, in every language: the entries
+  ("Crash dumps", "Application data", "User fonts", ...), the *System* heading
+  and the hover of a folder that is not there. They were shown in English
+  whatever the language.
+- **The New folder, Drive and Preview buttons of the toolbar are translated**
+  too, and *New folder* is as wide as its text, so a longer one ("Nouveau
+  dossier") is not cut.
+- **The home folder's name, the status bar and the History and Favorites tabs
+  are translated**, in every language: *Home* in the tree, on the tabs and on
+  the Computer page, the status bar's counts ("12 items", "1 of 404 selected",
+  "3 drives, 57 GB free of 252 GB in total", "filtered by ..."), the *Files*,
+  *Folders* and *Apps* tabs, the *Connection log* button's hover, and the view's
+  name in the window title and the Computer page's path strip. They were shown
+  in English whatever the language.
+- **So are the drive cards, what a remote drive is doing and what a search did
+  not find**: "77% used", "56.9 GB free of 252.0 GB", "Reading /up from ...",
+  "Waiting for ... - 2 requests ahead", "3 items not downloaded", "No match for
+  ... in 12 folders" with the hint on hidden folders, and the titles of the
+  message boxes. The cards write their sizes the way the user's formats do
+  ("56,9 Go").
+- **The drive cards show the whole "free of" line**; the capacity was cut off
+  ("56.9 GB free of 252.0 …").
+
+#### 2026-12-26 *1.107.59*
+- **A favorite on a USB stick or a network drive is no longer lost when the
+  drive is not connected.** Opening the Favorites view threw away every entry
+  it did not find on the disk, and starting UltraFiler did the same to the
+  folders pinned in the tree. Such an entry now stays, greyed out, and is back
+  by itself when the drive is; a double-click on it says why it does not open.
+  - An entry is taken off the list when what it leads to was deleted for
+    certain: its drive is there and it is not. A file deleted while UltraFiler
+    was not running stays greyed out until it is unpinned, which its context
+    menu offers with one click.
+  - Files and folders on a drive of the **Remote Drives** section, and on a
+    connected phone, can be pinned; those pins were gone at once.
+  - Pins are looked up behind the window, so a network drive that is switched
+    off does not hold up the start or the Favorites view.
+- **The Favorites view has the preview pane.** A file selected on its **Files**
+  page is shown beside the list, and so is the content of a folder selected on
+  **Folders** - as in the History view and the folder display, with the same
+  Preview button. Opening or leaving the view takes the pane down first, so a
+  video does not play on behind the other view.
+  - Refresh keeps the view's selection and scroll position, and so does an
+    entry unpinned from it; the list jumped back to its top.
+- **The History keeps what is on a USB stick or a network drive that is not
+  connected.** Opening the History view threw away every entry it did not find
+  on the disk, so a look at it with the stick pulled out cost all entries on
+  the stick. They are now left out while the drive is away and are back in
+  their place with it, also while the view is open. An entry is forgotten when
+  its file was deleted for certain.
+
+#### 2026-12-26 *1.107.58*
+- **A click on a toolbar button leaves the keyboard in the folder listing.**
+  Back, Forward, Up, Home, Refresh, Cut, Copy, Paste, Delete, the view and
+  sort buttons, the round buttons over the listing and the rest each took
+  the keyboard when clicked, so the listing's shortcuts went to the button:
+  clicking Copy and then pressing Ctrl+V pasted nothing, and the arrow keys
+  stopped moving the selection after Back. The buttons now leave the focus
+  where it was, as Explorer's do; Tab still reaches them, and Space / Enter
+  click them then.
+
+#### 2026-12-25 *1.107.57*
+- **UltraFiler has a desktop entry on Linux.** `UltraFiler.desktop`, installed
+  by `make install` with its icon, puts it in the application menu and
+  registers it as a file manager, so a desktop and the *Open folder* of the
+  other UltraCanvas applications can open folders in it. Another default file
+  manager stays the default until it is changed.
+- **A right-click on a path bar opens a menu**: *Open folder*, *Open in new
+  tab* and *Copy path*, for the folder under the pointer or, beside the
+  segments, the one shown. The split view's two path bars and a remote drive's
+  have it too.
+- **A file on the command line opens its folder with the file selected**
+  (`UltraFiler photo.jpg`), in the running UltraFiler too. *Open folder* in the
+  other UltraCanvas applications uses it to show the file you were viewing.
+- **Several folders on the command line open in a tab each**; only the last one
+  was opened.
+
+#### 2026-12-24 *1.107.56*
+- **An upload to a cloud drive that has no room left says so** - "The cloud
+  storage is full - delete files there or get more storage" - instead of a
+  general server error or, on Google Drive, a refused sign-in.
+
+#### 2026-12-22 *1.107.55*
+- **The History view has the preview pane.** A file selected on its **Files**
+  page is shown beside the list, as in the folder display, and so is the
+  content of a folder selected on **Folders**; the pane was tied to the folder
+  display hidden behind the History and never came up.
+  - It follows the page: another page, another selection, a file deleted.
+    Opening or leaving the History takes it down first, so a video no longer
+    goes on playing behind the other view.
+  - A double-click opens the file its first click chose. That click brings the
+    pane up and the files move together beside it, so the second one landed on
+    another file, between two, or on the pane - in the folder display as well.
+  - The pane comes back at the width it had; after the split view was
+    switched off it took more than half of the window.
+- **The History opens at once, and is up to date when it does.** Pressing the
+  clock button looked up every entry of all three lists on the disk while the
+  window waited - up to 900 files, each several questions, and any of them on
+  a network drive that is gone cost seconds. Only after that did it begin to
+  read the system's own list, which on Windows means opening a few hundred
+  shortcuts one by one: what was used in another program turned up seconds
+  later, and the list jumped back to its top when it did.
+  - Everything the three pages show - the system's list, which of the
+    remembered entries still exist, each one's size, date and type - is now
+    read in the background: when UltraFiler starts, whenever its window comes
+    to the front, and again when the view is opened. The view shows what was
+    read, straight from memory.
+  - A list that changed is brought up to date in place: the scroll position,
+    the selection and the thumbnails stay.
+  - A drive that does not answer is asked once per reading, and an entry on
+    it is only left out while it is away - it is forgotten, as before, when
+    the History is opened without it.
+- **A narrow window no longer cuts the toolbar's captions.** *View*, *Order
+  by* and *Video* ("Ansicht", "Sortieren nach") are whole or not there. As
+  the window narrows the search field gives way first, to a width that still
+  holds the text typed and its button; then the texts in the dropdowns end in
+  "…", which the list they open shows in full.
+  - Then the captions turn into icons, all at once: an eye, two arrows - the
+    context menu's *Sort* - and a play sign in a frame, each with its word as
+    a tooltip.
+  - Only after that does the Video setting go, and narrower still the Preview
+    button keeps only its icon and the icons go before the chosen view and
+    order would be down to a letter. The search field and the Preview button
+    stay down to a window of about 630 pixels.
+
+#### 2026-12-18 *1.107.54*
+- **A double-click on a drawing starts its own program, not UltraViewer.**
+  "Open pictures, audio and video in UltraViewer" took every drawing as well,
+  so a Xara file opened in the viewer although the system had Xara's own
+  program registered for it - and so did CorelDRAW, Illustrator and CAD
+  drawings and layered images. A program's own document is worked on, not
+  looked at: with *Start the registered program* chosen (the default on
+  Windows), `.xar`, `.web`, `.cdr`, `.ai`, `.dwg`, `.dxf`, `.odg` and the
+  other drawing formats, and the layered images `.ucd`, `.ucraster`, `.psd`,
+  `.psb`, `.xcf`, `.kra` and `.ora`, now start the program this system has
+  registered for them, as a double-click in Explorer does.
+  - Pictures, audio and video still open in UltraViewer - SVG, the Windows
+    metafiles and EPS / PostScript among the pictures.
+  - A drawing nothing is registered for is shown in UltraViewer as before,
+    and so is every drawing while *Show it in the preview* is chosen, so no
+    double-click opens less than it did.
+  - *Settings > Handling > Opening files* says so, in every language.
+- **The History lists what was used in other programs.** It showed only
+  what had been opened through UltraFiler itself, so a document saved from a
+  word processor, a download or a picture a messenger wrote never appeared in
+  it - while Explorer's *Home > Recent* listed them all. The History view now
+  reads the system's own list of recent files as well and shows both as one
+  list, newest first, a file both know listed once: the Recent folder on
+  Windows (what Explorer's *Recent* is drawn from), the freedesktop
+  recent-files list on Linux, Spotlight's "last used" (Finder's *Recents*) on
+  macOS.
+  - Files go to **Files**, programs to **Apps**, and the folder each listed
+    file lives in to **Folders** - the History's own rule that a folder is
+    remembered once work was done in it. A folder the system merely saw
+    opened stays out, as it does when it is browsed in UltraFiler.
+  - The list is read in the background at start-up and again each time the
+    view opens or is refreshed, so the window never waits for it; entries
+    whose file is gone are left out, and a drive or share that no longer
+    answers is asked once, not once per file.
+  - **Clear History** hides them too. The system's list is not UltraFiler's
+    to empty, so clearing remembers when it was asked (also across a
+    restart) and the view shows nothing the system saw used before that.
+  - *Limit of entries* bounds the merged lists. Nothing of the system's list
+    is written to `history.txt`.
+  - Microsoft's cloud entries in Explorer's *Recent* - files used on another
+    device or in Office on the web - are not in the Recent folder and are
+    not listed.
+
+#### 2026-12-16 *1.107.53*
+- **The keyboard follows the History, Favorites and Computer views.**
+  Showing or leaving the History or Favorites view, picking one of their
+  Files / Folders / Apps pages, and showing or leaving the Computer page
+  each left the keyboard with nothing - the view that went away took the
+  focus with it - or with the toolbar button just clicked, so Ctrl+V,
+  Ctrl+A, Delete and F2 did nothing until the listing was clicked. The
+  listing on screen now takes the keyboard after each of these, as it does
+  after a tab switch; the search box and the folder tree keep it when they
+  have it.
+
+#### 2026-12-16 *1.107.52*
+- **51 texts that were English in every language are translated** - the
+  drive removal messages, the iOS Files app hints and others - in all 30
+  languages, each read a second time by an independent reader.
+
+#### 2026-12-15 *1.107.51*
+- **Paste by keyboard works right after switching tabs.** Copying files in
+  one tab and then picking another left the keyboard with nothing: hiding
+  the first tab's page took the focus from its listing, and a click on a tab
+  does not take it. Ctrl+V - and Ctrl+C, Ctrl+X, Ctrl+A, Delete, F2 - did
+  nothing until the new listing was clicked. A tab switch now hands the
+  keyboard to the new tab's listing, also when it was in the split view's
+  right-hand pane (a paste there would have landed in the wrong folder); a
+  text field such as the search box, or the tab strip reached with F6,
+  keeps it.
+
+#### 2026-12-15 *1.107.50*
+- **Computer page: a drive card has a context menu.** A right-click anywhere
+  on a card - the ring, the symbol, the name, the lines under it - offers
+  **Open**, **Open in new tab**, **Open prompt** (the command line, started
+  on the drive), **Copy path** and **Pin** (to the tree or to Favorites),
+  then what that kind of drive allows: **Safely remove** for a USB stick, a
+  memory card or an external disk, **Eject RAM disc** for a RAM disc,
+  **Configure drive** and **Remove drive** for an FTP server or cloud
+  account - and **Refresh drives**. Safely remove writes out what the
+  system still holds for the drive, unmounts every volume on it and powers
+  it off (Windows' own "Safely Remove Hardware", UDisks2 on Linux, Finder's
+  eject on macOS). The tree's row of such a drive offers Safely remove too.
+- **Safely remove closes everything that keeps the drive.** Every view of
+  the drive in the window goes first - a tab showing it is closed (the last
+  one goes Home), the split view's other side leaves it, a preview of a file
+  on it closes - and no folder watch of UltraFiler's is let back onto it
+  until the removal is over. Explorer's windows showing the drive are closed
+  too. The status line says when the drive can be pulled out.
+- **When the system still refuses, UltraFiler says who holds the drive and
+  what to do.** A dialog names the reason and every program using the drive,
+  with the files it has open there ("Microsoft Word (4312):
+  `D:\Reports\Q4 report.docx`"), a terminal whose current folder is on it,
+  or a program started from it, and offers the steps: **Try again**, **Close
+  programs** (each asked to quit as its Quit command would - it may still ask
+  to save), **End programs** for one that did not go (what it has not saved
+  is lost), **Force remove** on Windows and macOS (after a warning: the
+  drive's files stay whole, what the programs using it have not saved is
+  lost), or Cancel. On Linux and macOS it says that a program running as
+  administrator or a system service may be reading the drive.
+- **Look as administrator (Windows).** Not started as administrator,
+  UltraFiler sees only the person's own programs, and the one that keeps the
+  stick is often another: a program started as administrator, a service.
+  With no program to name, the dialog says so and offers **Look as
+  administrator**: Windows asks for permission once, a second copy of
+  UltraFiler looks into every program and hands the list back - the window,
+  its tabs and its selection stay as they were. Without the helper (an MSIX
+  package without the elevation capability) it says UltraFiler must be
+  started with administrator rights.
+- **What cannot be closed is still named.** A system service, or another
+  user's program, is listed with a **Can't be closed** badge and the reason
+  ("a system service"); **Close programs** and **End programs** are offered
+  only for the programs UltraFiler may close.
+- **Close as administrator (Windows).** A program started as administrator
+  is marked **Needs administrator rights to close**, and the dialog offers
+  **Close as administrator**: Windows asks for permission once, and a
+  second copy of UltraFiler asks the program to quit - **End as
+  administrator** if it did not - then says who still holds the drive. With
+  UltraFiler's own programs to close too, both buttons are offered, the
+  dialog widening to fit them.
+- **No dialog loses a button in a long language.** The Safely remove
+  dialog worked out its own width from its labels; it now gives the width
+  its message reads well at and the dialog widens to its buttons, as the
+  upload-conflict question (four buttons and an "Apply to all" box) and the
+  failed-transfer question (Retry, Skip, Skip All, Stop) now do too - their
+  last buttons ran off the edge in German or Finnish.
+
+#### 2026-12-14 *1.107.49*
+- **The delete question looks like the copy progress window.** Del and
+  Shift+Del ask in the same style now: the item's icon beside the question,
+  the folder it is in as breadcrumbs (no more red monospace path), and a strip
+  of figures - type, size and date for a file; size, files and folders for a
+  folder, filled in while it is counted. The note on what can be undone sits
+  in a tinted box, red where the item cannot go to the Recycle Bin / Trash.
+  A single folder is asked about as one: *Delete folder "Downloads"?*
+  (*Ordner „Downloads" löschen?*). The buttons and what they do are
+  unchanged.
+- **Dates show in full in the delete question's list.** The *Modified*
+  column fits its dates ("12/14/2026 4:05 PM" was cut off at the minutes),
+  and the name column takes the rest of the width.
+- **Deleting from the folder tree lists the entries with their icons and
+  dates**, as Del in the file list does - they were grey and had no date.
+- **On Windows, files with Thai, Chinese, Japanese, Korean or emoji names
+  have their date** in search results, in the delete question's list and
+  in the questions that compare two files when a paste or a rename meets a
+  name already there, and a read-only one is shown as read-only.
+- **Every question about files looks like the delete question.** When a copy,
+  move or delete runs into a problem, a name that is taken, an archive whose
+  folder exists, or a script that can be run or opened, the question shows the
+  file's icon, where it is as a path of folders, the reason
+  in a box of figures and the advice in a tinted box. In German the
+  *Apply to all* checkbox and the last button no longer get cut off, and long
+  notes are shown in full. The *Compress* window shows its whole
+  *Komprimieren* button and its hint on two lines.
+- **Copying or moving several items lists them with their icons and dates.**
+- **Closing UltraFiler while a copy, move or delete is still running no longer
+  crashes it on the way out.** The operation is stopped as its Cancel would
+  stop it, and the program ends normally.
+- **"Run or open" asks in your language.** Opening an executable script asked
+  whether to run it or show its contents in English, whatever language
+  UltraFiler was set to.
+
+#### 2026-12-13 *1.107.48*
+- **A rename on a drive no longer waits for the uploads queued.** Renaming a
+  file, deleting one or making a folder on an FTP or cloud drive while a copy
+  was going up was carried out only after the last file of the copy, which on
+  a slow line could be minutes - and the display went on showing the old
+  name until then. Such a change now goes ahead of the uploads and downloads
+  waiting and is carried out as soon as the file being sent is in. It still
+  waits where it has to: a folder renamed or deleted while files are going
+  into it, or a file a download has still to fetch, keeps its place behind
+  them, and changes are carried out in the order they were asked for. A
+  folder copied onto a drive now has its subfolders made first, then the
+  files.
+- **FilerFtpServerTest** runs the drive layer against a real FTP server
+  (`Tests/ftp_test_server.py`, pyftpdlib): the commands a batch of uploads
+  puts on the wire (one listing of the folder after the last, not one per
+  file), a folder made only when missing, a refused upload reaching the Retry
+  / Skip question, queued uploads dropped, and changes going ahead of the
+  queue. It skips unless `ULTRAFILER_FTP_TEST_URL` names a server.
+
+#### 2026-12-13 *1.107.47*
+- **Preview pane: the info bar under the preview can be read in the light
+  look, and always shows the zoom.** Its text was dark grey on the bar's
+  near-black; it is light now, and the Details button matches the bar. The
+  zoom percentage stands at the right, beside Details, and is no longer the
+  part a narrow pane cuts off.
+- **Zooming the preview with a touchpad on Windows and macOS goes by how far
+  the fingers moved**, not by an estimate from how fast the scroll events
+  arrive (the framework's `UCEvent::wheelNotches`).
+
+#### 2026-12-12 *1.107.46*
+- **The previewed PDF zooms from the keyboard and with Ctrl+wheel.**
+  **Ctrl++** and **Ctrl+-** zoom the file in the preview pane in and out, and
+  **Ctrl+0** goes back to the fit (Cmd on a Mac), wherever the keyboard focus
+  is. Until now only the bare `+` / `-` / `0` did, and only after a click into
+  the page: the focus stays in the file display after the click that selects
+  a file, so the keys never reached the preview. The same keys zoom a
+  previewed picture, drawing, word-processing document or deck.
+  - **Ctrl+wheel** over the page zooms, as the plain wheel does. It used to
+    scroll, which on a page that fits the pane did nothing at all - the
+    gesture every PDF reader zooms with looked dead. **Shift+wheel** now
+    scrolls the page and turns pages at its edges.
+  - Once the preview has been clicked into, `+` / `-` / `0` / `1` are its
+    own: the file display's type-ahead no longer takes a `1` to jump to a
+    file called `1.pdf`.
+- **A touchpad zooms the preview in steps down to a third the size.** A
+  two-finger scroll arrives as dozens of wheel events a second, each of which
+  zoomed as far as a whole wheel notch, so a short swipe threw the page far
+  past what was wanted. Wheel events that follow each other closer than a
+  wheel's notches do (under 60 ms) now count for their share of a notch, a
+  third in the middle of a swipe; a mouse wheel turned notch by notch zooms
+  as before. Pictures and PDF pages alike.
+- **A zoomed PDF page is sharp at every step.** At about every other zoom
+  step the page was drawn half a pixel off and its text came out blurred.
+- The framework side - `UltraCanvasPDFView`'s wheel, `UltraCanvasWheelZoomStep`
+  and the media viewer's `ZoomIn` / `ZoomOut` / `ZoomToFit` - is in the
+  framework changelog.
+
+#### 2026-12-12 *1.107.45*
+- **iOS: folders from the Files app.** *+ Drive > Folder from the Files
+  app...* opens the document picker for a folder outside UltraFiler's own
+  container - iCloud Drive, On My iPhone, another app's documents, a server
+  the Files app knows. The folder opens at once and gets a row under the
+  tree's new *Files app* section, which comes back at every start with its
+  access (`FolderAccess`). *Remove from the list* in a row's context menu
+  forgets it and leaves the folder as it is; Delete stays off on such a row,
+  as on every root. On iOS the *+ Drive* button is enabled for this even
+  without UltraCloud or RAM discs.
+- **iOS: iCloud files not on the device.** In a folder from iCloud Drive a
+  file the iPhone has not downloaded is listed under its own name and size
+  instead of being hidden, and opening it downloads it first, with the busy
+  pointer, then opens it. If it cannot be downloaded the status line says
+  why.
+
 #### 2026-12-12 *1.107.44*
 - **A folder opened in the folder preview takes the whole window with it.**
   The pane on the right shows the content of the folder selected in the

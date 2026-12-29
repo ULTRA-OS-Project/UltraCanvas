@@ -1,6 +1,7 @@
 // Apps/UltraMail/engine/UltraMailStorage.h
 // The mail UltraMail keeps on the computer, encrypted at rest: the mailbox
-// index (mail.db), the address book (contacts.db), the outbox (outbox.db),
+// index (mail.db), the address book (contacts.db), the outbox (outbox.db), the
+// messages kept as drafts instead of sent (drafts.db),
 // the cloud accounts (cloud.db) and every downloaded message (mail/.../*.eml).
 //
 // One random 32-byte storage key, kept in UltraMail's vault
@@ -86,10 +87,13 @@ bool SealBody(const StorageKey& key, const std::string& raw, std::string& out);
 bool OpenBody(const StorageKey& key, const std::string& stored, std::string& out);
 
 // A message file read (and opened with the body key); false, with `error`,
-// when it cannot be read or does not open.
-bool ReadBodyFile(const std::string& path, std::string& out, std::string* error = nullptr);
+// when it cannot be read or does not open - the latter sets `undecryptable`.
+bool ReadBodyFile(const std::string& path, std::string& out, std::string* error = nullptr,
+                  bool* undecryptable = nullptr);
 // A message file written - sealed with the body key when there is one - to
-// `<path>.part` and moved into place, so a reader never sees half of one.
+// a file of its own beside it and moved into place, so a reader never sees
+// half of one - and two writers of the same message (a download of the whole
+// folder, and the reader opening it) leave the one or the other, not a mix.
 bool WriteBodyFile(const std::string& path, const std::string& raw, std::string* error = nullptr);
 
 // Every plain *.eml under `mailDir` sealed in place with the body key,

@@ -19,17 +19,24 @@
 //    step), drawn so; Enter and a change of selection end it;
 //  - the slide sorter: a click, Ctrl+click and Shift+click choose slides, a
 //    drag moves them together (one step), Ctrl+D duplicates and Delete
-//    deletes them, a right-click asks for the menu, a double-click edits.
+//    deletes them, a right-click asks for the menu, a double-click edits;
+//  - files dropped from another program: picture files become pictures
+//    where they were let go (beside the slide: in its middle), the host is
+//    asked first (onFilesDropped), a drop without a picture and a drop on
+//    the sorter are left to the host.
 //
 // Usage: SlideEditElementTest
 // Exit code is the number of failed checks.
 
+#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasPptxSlideRender.h"
 #include "UltraCanvasSlideEdit.h"
 
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <memory>
 #include <string>
@@ -373,6 +380,96 @@ int main() {
         const Point2Dd onChart = view(8.5 * kInch, 5 * kInch);
         edit->OnEvent(Mouse(UCEventType::MouseDoubleClick, onChart.x, onChart.y));
         Check(chartAsked == shape, "a double-click on a chart asks for its data");
+    }
+
+    std::printf("\n-- files dropped from another program --\n");
+    {
+        std::error_code ec;
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() / "slide-edit-drop-test";
+        std::filesystem::remove_all(folder, ec);
+        std::filesystem::create_directories(folder, ec);
+        auto write = [&](const std::string& name, const std::vector<uint8_t>& bytes) {
+            const std::filesystem::path path = folder / PathFromUtf8(name);
+            std::ofstream out(path, std::ios::binary);
+            out.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+            return PathToUtf8(path);
+        };
+        const std::string photo = write("Sommer \xC3\xA4m See.png", TestPng());
+        const std::string second = write("second.png", TestPng());
+        const std::string words = "Just words.";
+        const std::string text = write("notes.txt", std::vector<uint8_t>(words.begin(), words.end()));
+        const std::string fake = write("fake.png", std::vector<uint8_t>(words.begin(), words.end()));
+
+        editor.SetCurrentSlide(0);
+        edit->onFilesDropped = nullptr;
+        auto dropAt = [&](UCEventType type, Point2Dd at, std::vector<std::string> files) {
+            UCEvent e = Mouse(type, at.x, at.y);
+            e.droppedFiles = std::move(files);
+            return edit->OnEvent(e);
+        };
+        const Point2Dd spot = view(3 * kInch, 2 * kInch);
+        Check(dropAt(UCEventType::DragOver, spot, {}), "a drag over the slide is welcome");
+
+        size_t count = editor.CurrentSlide()->shapes.size();
+        Check(dropAt(UCEventType::Drop, spot, {photo}), "a dropped picture file is taken");
+        const PptxShape* dropped = editor.CurrentSlide()->shapes.size() == count + 1 ? &editor.CurrentSlide()->shapes.back() : nullptr;
+        Check(dropped && dropped->kind == PptxShapeKind::Picture && deck->pictures.count(dropped->pictureTarget) == 1,
+              "...as a picture on the slide");
+        if (dropped) {
+            Check(std::llabs(dropped->x + dropped->width / 2 - 3 * kInch) < 30000 &&
+                      std::llabs(dropped->y + dropped->height / 2 - 2 * kInch) < 30000,
+                  "...its middle where it was let go");
+            Check(std::fabs(static_cast<double>(dropped->width) / static_cast<double>(dropped->height) - 40.0 / 30.0) < 0.01,
+                  "...its proportions kept");
+            Check(dropped->altText == "Sommer \xC3\xA4m See", "...the file's name its alternative text [" + dropped->altText + "]");
+            Check(editor.GetSelection() == std::vector<int>{static_cast<int>(count)}, "...selected");
+        }
+        editor.Undo();
+        Check(editor.CurrentSlide()->shapes.size() == count, "one undo takes it away");
+
+        // Two pictures and a file that is none, let go beside the slide.
+        const Rect2Dd slideRect = edit->SlideRect();
+        const Point2Dd beside(slideRect.x + slideRect.width / 2, slideRect.y + slideRect.height + 4);
+        count = editor.CurrentSlide()->shapes.size();
+        Check(dropAt(UCEventType::Drop, beside, {photo, text, second}) && editor.CurrentSlide()->shapes.size() == count + 2,
+              "two pictures among other files: both, the other file left out");
+        if (editor.CurrentSlide()->shapes.size() == count + 2) {
+            const PptxShape& first = editor.CurrentSlide()->shapes[count];
+            const PptxShape& other = editor.CurrentSlide()->shapes[count + 1];
+            Check(std::llabs(first.x + first.width / 2 - editor.SlideWidth() / 2) < 2 &&
+                      std::llabs(first.y + first.height / 2 - editor.SlideHeight() / 2) < 2,
+                  "let go beside the slide: in its middle");
+            Check(other.x > first.x && other.y > first.y, "the second a step from the first");
+            Check(editor.GetSelection().size() == 2, "both selected");
+        }
+
+        count = editor.CurrentSlide()->shapes.size();
+        Check(!dropAt(UCEventType::Drop, spot, {text}) && editor.CurrentSlide()->shapes.size() == count,
+              "a drop without a picture is left to the host");
+        Check(!dropAt(UCEventType::Drop, spot, {fake}) && editor.CurrentSlide()->shapes.size() == count,
+              "a file named .png that is no picture adds nothing");
+        Check(!dropAt(UCEventType::Drop, Point2Dd(-50, -50), {photo}) && editor.CurrentSlide()->shapes.size() == count,
+              "a drop outside the element is not this element's");
+
+        // The host first.
+        std::vector<std::string> offered;
+        edit->onFilesDropped = [&offered](const std::vector<std::string>& paths) { offered = paths; return true; };
+        Check(dropAt(UCEventType::Drop, spot, {photo}) && offered == std::vector<std::string>{photo} &&
+                  editor.CurrentSlide()->shapes.size() == count,
+              "onFilesDropped is asked first and can take the drop");
+        edit->onFilesDropped = [](const std::vector<std::string>&) { return false; };
+        Check(dropAt(UCEventType::Drop, spot, {photo}) && editor.CurrentSlide()->shapes.size() == count + 1,
+              "...or leave it to the editor");
+        edit->onFilesDropped = nullptr;
+
+        // The sorter shows no slide to put a picture on.
+        count = editor.CurrentSlide()->shapes.size();
+        edit->SetView(SlideEditView::Sorter);
+        Check(!dropAt(UCEventType::DragOver, spot, {}) && !dropAt(UCEventType::Drop, spot, {photo}) &&
+                  editor.CurrentSlide()->shapes.size() == count,
+              "the slide sorter takes no pictures");
+        edit->SetView(SlideEditView::Normal);
+        std::filesystem::remove_all(folder, ec);
     }
 
     std::printf("\n%s (%d failed)\n", failures ? "FAILED" : "PASSED", failures);

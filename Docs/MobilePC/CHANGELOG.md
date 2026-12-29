@@ -1,3 +1,18 @@
+#### 2026-12-28 *0.1.8*
+- **MobilePC for Android can be downloaded from the GitHub releases**, without
+  signing in, and a newer version installs over the old one and keeps its
+  data. A test build installed before has to be uninstalled once.
+- **The control pad and the desktop's apps follow the phone's dark mode and text
+  size**, also when they are switched while MobilePC runs.
+
+#### 2026-12-16 *0.1.7*
+- **The emulator test checks UltraViewer and Texter too.** UltraViewer shows a
+  PNG and Texter opens a JSON file from the media MobilePC carries, and the
+  test fails unless UltraViewer reports the picture on show at its size
+  (256 x 256) and Texter its lines - so every application MobilePC carries
+  now has to show it did its job on every run. MobilePC logs the same for
+  anything handed to them with `--open`.
+
 #### 2026-12-06 *0.1.6*
 - **A window's close, minimize and maximize buttons work.** A press on one of
   them was taken for a press on the title: the window began to move and the

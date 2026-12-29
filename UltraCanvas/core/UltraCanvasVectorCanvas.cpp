@@ -2,18 +2,20 @@
 // Editable vector drawing view: pasteboard, page, grid, rulers, guides,
 // snapping, the selection's handles, and pointer events forwarded to the
 // active tool in document coordinates. See the header.
+// Version: 1.3.0 - scrollbars along the bottom and down the right while the page is not all in view
 // Version: 1.2.0 - Make/Register descriptor: "vector-canvas" in the element registry, bundled or as a runtime module
 // Version: 1.1.1 - the frame, the outlines of several objects and object snapping measure
 //                  the lines' width (VectorEdit::PaintBounds)
 // Version: 1.1.0 - the turned frame and the rotation handle of rotate mode
 // Version: 1.0.0
-// Last Modified: 2026-11-09
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorCanvas.h"
 #include "UltraCanvasElementPlugins.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasRenderContext.h"
+#include "UltraCanvasScrollbar.h"
 
 #include <algorithm>
 #include <cmath>
@@ -26,6 +28,9 @@ namespace {
                                   3.0, 4.0, 6.0, 8.0, 12.0, 16.0, 24.0, 32.0, 64.0 };
     constexpr double kMinZoom = 0.01;
     constexpr double kMaxZoom = 256.0;
+    // The pasteboard a scrollbar shows beyond the page at either end: the
+    // margin a fit leaves round the page.
+    constexpr double kScrollMargin = 24.0;
 
     bool EmptyBox(const Rect2Dd& b) { return b.width <= 0 && b.height <= 0 && b.x == 0 && b.y == 0; }
 
@@ -101,6 +106,23 @@ UltraCanvasVectorCanvas::UltraCanvasVectorCanvas(const std::string& elemId,
     SetMouseCursor(UCMouseCursor::Arrow);
     selection = std::make_shared<VectorEdit::VectorSelection>();
     HookSelection();
+    // The bars are the canvas's own, drawn and handed their events by it;
+    // they are no children, so the theme reaches them through ApplyTheme.
+    // The application's scrollbar style where it has set one, else the slim
+    // rounded one the list views have. Shown and hidden by the canvas, by
+    // what is in view.
+    ScrollbarStyle barStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Modern());
+    barStyle.autoHide = false;
+    horizontalScrollbar = std::make_shared<UltraCanvasScrollbar>(
+            elemId + "-hscroll", 0, 0, 100, static_cast<float>(barStyle.trackSize), ScrollbarOrientation::Horizontal);
+    verticalScrollbar = std::make_shared<UltraCanvasScrollbar>(
+            elemId + "-vscroll", 0, 0, static_cast<float>(barStyle.trackSize), 100, ScrollbarOrientation::Vertical);
+    horizontalScrollbar->onScrollChange = [this](int position) { ScrollbarMoved(true, position); };
+    verticalScrollbar->onScrollChange = [this](int position) { ScrollbarMoved(false, position); };
+    for (const auto& bar : { horizontalScrollbar, verticalScrollbar }) {
+        bar->SetStyle(barStyle);
+        bar->SetVisible(false);
+    }
     ApplyThemeIfFollowing();
 }
 
@@ -110,11 +132,16 @@ void UltraCanvasVectorCanvas::ApplyTheme(const UltraCanvasTheme& theme) {
     rulerLine = theme.ForThisLook(Color(150, 150, 155, 255));
     rulerTick = theme.ForThisLook(Color(90, 90, 95, 255));
     rulerText = theme.ForThisLook(Color(60, 60, 65, 255));
+    for (const auto& bar : { horizontalScrollbar, verticalScrollbar }) {
+        if (bar) bar->SetStyle(ScrollbarStyle::FromTheme(theme, bar->GetStyle()));
+    }
     RequestRedraw();
 }
 
 UltraCanvasVectorCanvas::~UltraCanvasVectorCanvas() {
     UnhookSelection();
+    // Their callbacks hold this canvas.
+    for (const auto& bar : { horizontalScrollbar, verticalScrollbar }) if (bar) bar->onScrollChange = nullptr;
 }
 
 // ===========================================================================
@@ -128,6 +155,7 @@ void UltraCanvasVectorCanvas::SetDocument(std::shared_ptr<VectorStorage::VectorD
     rotationCenterIds.clear();
     rotationHandleAngle.reset();
     fitPending = true;
+    SyncScrollbars();
     RequestRedraw();
 }
 
@@ -160,20 +188,34 @@ void UltraCanvasVectorCanvas::SetSelection(std::shared_ptr<VectorEdit::VectorSel
 // VIEW
 // ===========================================================================
 
-Rect2Dd UltraCanvasVectorCanvas::CanvasArea() const {
+Rect2Dd UltraCanvasVectorCanvas::AreaWithoutScrollbars() const {
     const Rect2Df b = GetLocalBounds();
     const double r = showRulers ? rulerSize : 0.0;
     return Rect2Dd(r, r, std::max(0.0, b.width - r), std::max(0.0, b.height - r));
+}
+
+Rect2Dd UltraCanvasVectorCanvas::CanvasArea() const {
+    Rect2Dd area = AreaWithoutScrollbars();
+    if (verticalScrollbar && verticalScrollbar->IsVisible())
+        area.width = std::max(0.0, area.width - verticalScrollbar->GetBounds().width);
+    if (horizontalScrollbar && horizontalScrollbar->IsVisible())
+        area.height = std::max(0.0, area.height - horizontalScrollbar->GetBounds().height);
+    return area;
 }
 
 Rect2Dd UltraCanvasVectorCanvas::VisibleDocRect() const {
     return view.ViewToDoc(CanvasArea());
 }
 
-void UltraCanvasVectorCanvas::ClampView() {
-    // The page (or the drawing) may never leave the canvas entirely.
+Rect2Dd UltraCanvasVectorCanvas::ViewContent() const {
     Rect2Dd content = document ? Rect2Dd(0, 0, document->Size.width, document->Size.height) : Rect2Dd(0, 0, 0, 0);
     if (document && (content.width <= 0 || content.height <= 0)) content = document->GetBoundingBox();
+    return content;
+}
+
+void UltraCanvasVectorCanvas::ClampView() {
+    // The page (or the drawing) may never leave the canvas entirely.
+    const Rect2Dd content = ViewContent();
     if (EmptyBox(content)) return;
     const Rect2Dd area = CanvasArea();
     const double w = content.width * view.zoom, h = content.height * view.zoom;
@@ -186,13 +228,233 @@ void UltraCanvasVectorCanvas::ClampView() {
     view.originY = std::clamp(view.originY, std::min(minY, maxY), std::max(minY, maxY));
 }
 
+void UltraCanvasVectorCanvas::SettleView() {
+    ClampView();
+    if (SyncScrollbars()) {
+        ClampView();
+        SyncScrollbars();
+    }
+}
+
+// ===========================================================================
+// SCROLLBARS
+// ===========================================================================
+
+void UltraCanvasVectorCanvas::SetShowScrollbars(bool show) {
+    if (showScrollbars == show) return;
+    showScrollbars = show;
+    SettleView();
+    RequestRedraw();
+}
+
+std::array<double, 9> UltraCanvasVectorCanvas::ScrollbarInputs() const {
+    const Rect2Df b = GetLocalBounds();
+    return {{ b.width, b.height, view.zoom, view.originX, view.originY,
+              document ? document->Size.width : -1.0, document ? document->Size.height : -1.0,
+              showRulers ? rulerSize : 0.0, showScrollbars ? 1.0 : 0.0 }};
+}
+
+// One bar per axis, shown while the content is not all inside the canvas
+// area on that axis. A bar that shows takes its track off the other axis's
+// area, which can bring the other bar with it - so the two are settled
+// together, each able only to appear along the way. Position 0 of a bar is
+// the content's start less the margin, or the view's own start when the view
+// has been moved further out than that; its end likewise.
+bool UltraCanvasVectorCanvas::SyncScrollbars() {
+    if (!horizontalScrollbar || !verticalScrollbar) return false;
+    // A thumb being dragged runs in the range it started in: setting the
+    // range under it would move the thumb away from the pointer.
+    if (draggedScrollbar) return false;
+    const bool hadHorizontal = horizontalScrollbar->IsVisible();
+    const bool hadVertical = verticalScrollbar->IsVisible();
+    scrollbarsSetFor = ScrollbarInputs();
+
+    const Rect2Dd whole = AreaWithoutScrollbars();
+    const Rect2Dd content = ViewContent();
+    const double track = horizontalScrollbar->GetStyle().trackSize;
+    const double c0x = content.x * view.zoom, c1x = (content.x + content.width) * view.zoom;
+    const double c0y = content.y * view.zoom, c1y = (content.y + content.height) * view.zoom;
+    bool horizontal = false, vertical = false;
+    if (showScrollbars && !EmptyBox(content) && whole.width > 2 * track && whole.height > 2 * track) {
+        // Half a pixel of slack: a page fitted exactly is in view.
+        auto outside = [](double start, double end, double areaStart, double areaLength) {
+            return start < areaStart - 0.5 || end > areaStart + areaLength + 0.5;
+        };
+        auto needsHorizontal = [&]() {
+            return outside(view.originX + c0x, view.originX + c1x, whole.x, whole.width - (vertical ? track : 0.0));
+        };
+        auto needsVertical = [&]() {
+            return outside(view.originY + c0y, view.originY + c1y, whole.y, whole.height - (horizontal ? track : 0.0));
+        };
+        horizontal = needsHorizontal();
+        vertical = needsVertical();
+        if (vertical && !horizontal) horizontal = needsHorizontal();
+        if (horizontal && !vertical) vertical = needsVertical();
+    }
+
+    syncingScrollbars = true;
+    horizontalScrollbar->SetVisible(horizontal);
+    verticalScrollbar->SetVisible(vertical);
+    const double areaWidth = whole.width - (vertical ? track : 0.0);
+    const double areaHeight = whole.height - (horizontal ? track : 0.0);
+    if (horizontal) {
+        horizontalScrollbar->SetBounds(Rect2Df(static_cast<float>(whole.x), static_cast<float>(whole.y + areaHeight),
+                                               static_cast<float>(areaWidth), static_cast<float>(track)));
+        const double viewStart = whole.x - view.originX;
+        scrollStartX = std::min(c0x - kScrollMargin, viewStart);
+        const double end = std::max(c1x + kScrollMargin, viewStart + areaWidth);
+        horizontalScrollbar->SetScrollDimensions(static_cast<int>(std::lround(areaWidth)),
+                                                 static_cast<int>(std::lround(end - scrollStartX)));
+        horizontalScrollbar->SetScrollPosition(static_cast<int>(std::lround(viewStart - scrollStartX)));
+    } else {
+        horizontalScrollbar->SetBounds(Rect2Df(0, 0, 0, 0));
+    }
+    if (vertical) {
+        verticalScrollbar->SetBounds(Rect2Df(static_cast<float>(whole.x + areaWidth), static_cast<float>(whole.y),
+                                             static_cast<float>(track), static_cast<float>(areaHeight)));
+        const double viewStart = whole.y - view.originY;
+        scrollStartY = std::min(c0y - kScrollMargin, viewStart);
+        const double end = std::max(c1y + kScrollMargin, viewStart + areaHeight);
+        verticalScrollbar->SetScrollDimensions(static_cast<int>(std::lround(areaHeight)),
+                                               static_cast<int>(std::lround(end - scrollStartY)));
+        verticalScrollbar->SetScrollPosition(static_cast<int>(std::lround(viewStart - scrollStartY)));
+    } else {
+        verticalScrollbar->SetBounds(Rect2Df(0, 0, 0, 0));
+    }
+    // A glide to a clicked place was heading for a position in the range
+    // that was: it ends where the view now is.
+    for (UltraCanvasScrollbar* bar : { horizontalScrollbar.get(), verticalScrollbar.get() }) {
+        if (bar->IsScrollAnimating()) bar->SmoothScrollTo(bar->GetScrollPosition());
+    }
+    syncingScrollbars = false;
+    return horizontal != hadHorizontal || vertical != hadVertical;
+}
+
+// The user moved a bar: the view follows. The bar keeps its range (and so
+// the thumb its place under the pointer) until it is let go, or its glide
+// to a clicked place has ended: the next paint after that sets the bars for
+// the view as it then is.
+void UltraCanvasVectorCanvas::ScrollbarMoved(bool horizontal, int position) {
+    if (syncingScrollbars) return;
+    const Rect2Dd whole = AreaWithoutScrollbars();
+    if (horizontal) view.originX = whole.x - (scrollStartX + position);
+    else view.originY = whole.y - (scrollStartY + position);
+    fitPending = false;
+    if (onViewChanged) onViewChanged();
+    RequestRedraw();
+}
+
+bool UltraCanvasVectorCanvas::ScrollbarEvent(const UCEvent& event) {
+    if (!horizontalScrollbar || !verticalScrollbar) return false;
+    auto* app = UltraCanvasApplication::GetInstance();
+    auto clearHover = [this]() {
+        UCEvent leave;
+        leave.type = UCEventType::MouseLeave;
+        horizontalScrollbar->OnEvent(leave);
+        verticalScrollbar->OnEvent(leave);
+    };
+    if (event.type == UCEventType::MouseLeave) {
+        if (pointerOnScrollbar && !draggedScrollbar) {
+            pointerOnScrollbar = false;
+            clearHover();
+            SetMouseCursor((alwaysPan || spaceDown) ? UCMouseCursor::Hand : toolCursor);
+            RequestRedraw();
+        }
+        return false;
+    }
+    if (!event.IsMouseEvent() && event.type != UCEventType::MouseWheelHorizontal) return false;
+    // A drag of the canvas's own - a tool's, the view's, a guide's - passes
+    // over the bars and stays the canvas's.
+    if (panning || toolDragging || draggingGuide >= 0) return false;
+
+    UltraCanvasScrollbar* bar = draggedScrollbar;
+    bool onCorner = false;
+    if (!bar) {
+        for (UltraCanvasScrollbar* candidate : { horizontalScrollbar.get(), verticalScrollbar.get() }) {
+            if (candidate->IsVisible() && candidate->GetBounds().Contains(event.pointer)) bar = candidate;
+        }
+        // The square where the two tracks meet belongs to neither bar, and
+        // not to the drawing either.
+        if (!bar && horizontalScrollbar->IsVisible() && verticalScrollbar->IsVisible()) {
+            const Rect2Df h = horizontalScrollbar->GetBounds(), v = verticalScrollbar->GetBounds();
+            onCorner = Rect2Df(v.x, h.y, v.width, h.height).Contains(event.pointer);
+        }
+    }
+    const bool onBars = bar != nullptr || onCorner;
+    if (onBars != pointerOnScrollbar) {
+        pointerOnScrollbar = onBars;
+        if (!onBars) clearHover();
+        // An arrow over the bars, whatever the tool's cursor is.
+        SetMouseCursor(onBars ? UCMouseCursor::Arrow : ((alwaysPan || spaceDown) ? UCMouseCursor::Hand : toolCursor));
+        RequestRedraw();
+    }
+    if (!onBars) return false;
+    if (hasHover) { hasHover = false; RequestRedraw(); }   // no pointer marks on the rulers from here
+    if (!bar) return true;                                 // the corner: nothing happens
+
+    const Rect2Df bounds = bar->GetBounds();
+    UCEvent local = event;
+    local.pointer = event.pointer - bounds.TopLeft();
+    switch (event.type) {
+        case UCEventType::MouseDown:
+        case UCEventType::MouseDoubleClick:
+            if (event.button != UCMouseButton::Left) break;
+            bar->OnEvent(local);
+            if (bar->IsDragging()) {
+                // The moves of the drag come to the canvas, which knows
+                // where its bar is; the bar's own capture would hand them to
+                // an element that is in no window.
+                draggedScrollbar = bar;
+                if (app) app->CaptureMouse(this);
+            }
+            break;
+        case UCEventType::MouseUp:
+            bar->OnEvent(local);
+            if (draggedScrollbar) {
+                draggedScrollbar = nullptr;
+                if (app) app->ReleaseMouse();
+                SettleView();   // the range the drag ran in may have had its day
+            }
+            break;
+        case UCEventType::MouseWheel:
+            // Over a bar the wheel scrolls it, along its own axis.
+            if (event.wheelDelta != 0) bar->ScrollByWheel(event.wheelDelta);
+            break;
+        case UCEventType::MouseWheelHorizontal:
+            if (event.wheelDelta != 0) horizontalScrollbar->ScrollByWheel(-event.wheelDelta);
+            break;
+        default:
+            bar->OnEvent(local);
+            break;
+    }
+    RequestRedraw();
+    return true;
+}
+
+void UltraCanvasVectorCanvas::DrawScrollbars(IRenderContext* ctx, const Rect2Df& dirtyRect) {
+    if (!horizontalScrollbar || !verticalScrollbar) return;
+    for (UltraCanvasScrollbar* bar : { horizontalScrollbar.get(), verticalScrollbar.get() }) {
+        if (!bar->IsVisible()) continue;
+        const Rect2Df bounds = bar->GetBounds();
+        ctx->PushState();
+        ctx->Translate(bounds.x, bounds.y);
+        bar->Render(ctx, dirtyRect);
+        ctx->PopState();
+    }
+    if (horizontalScrollbar->IsVisible() && verticalScrollbar->IsVisible()) {
+        const Rect2Df h = horizontalScrollbar->GetBounds(), v = verticalScrollbar->GetBounds();
+        ctx->SetFillPaint(horizontalScrollbar->GetStyle().trackColor);
+        ctx->FillRectangle(Rect2Dd(v.x, h.y, v.width, h.height));
+    }
+}
+
 void UltraCanvasVectorCanvas::SetZoomAt(double zoom, const Point2Di& at) {
     zoom = std::clamp(zoom, kMinZoom, kMaxZoom);
     const Point2Dd doc = view.ViewToDoc(Point2Dd(at.x, at.y));
     view.zoom = zoom;
     view.originX = at.x - doc.x * zoom;
     view.originY = at.y - doc.y * zoom;
-    ClampView();
+    SettleView();
     fitPending = false;
     if (onViewChanged) onViewChanged();
     RequestRedraw();
@@ -219,13 +481,18 @@ void UltraCanvasVectorCanvas::ZoomStep(int direction) {
 }
 
 void UltraCanvasVectorCanvas::ZoomToRect(const Rect2Dd& docRect, double margin) {
-    const Rect2Dd area = CanvasArea();
+    // The area with no scrollbar off it: a page that fits needs none, and
+    // fitting into what the bars leave would fit it smaller than the space
+    // it then has. A fitted part of a larger page keeps its bars; they take
+    // their track out of the margin.
+    const Rect2Dd area = AreaWithoutScrollbars();
     if (EmptyBox(docRect) || docRect.width <= 0 || docRect.height <= 0 || area.width <= 0 || area.height <= 0) return;
     const double zx = (area.width - 2 * margin) / docRect.width;
     const double zy = (area.height - 2 * margin) / docRect.height;
     view.zoom = std::clamp(std::min(zx, zy), kMinZoom, kMaxZoom);
     view.originX = area.x + (area.width - docRect.width * view.zoom) / 2 - docRect.x * view.zoom;
     view.originY = area.y + (area.height - docRect.height * view.zoom) / 2 - docRect.y * view.zoom;
+    SyncScrollbars();
     fitPending = false;
     if (onViewChanged) onViewChanged();
     RequestRedraw();
@@ -237,14 +504,14 @@ void UltraCanvasVectorCanvas::ZoomToPage() {
 }
 
 void UltraCanvasVectorCanvas::ZoomToPageWidth() {
-    const Rect2Dd area = CanvasArea();
+    const Rect2Dd area = AreaWithoutScrollbars();   // as ZoomToRect
     if (!document || document->Size.width <= 0 || area.width <= 0 || area.height <= 0) return;
     const double margin = 24.0;
     const double middleY = view.ViewToDoc(Point2Dd(0, area.y + area.height * 0.5)).y;
     view.zoom = std::clamp((area.width - 2 * margin) / document->Size.width, kMinZoom, kMaxZoom);
     view.originX = area.x + (area.width - document->Size.width * view.zoom) / 2;
     view.originY = area.y + area.height * 0.5 - middleY * view.zoom;
-    ClampView();
+    SettleView();
     fitPending = false;
     if (onViewChanged) onViewChanged();
     RequestRedraw();
@@ -267,7 +534,7 @@ void UltraCanvasVectorCanvas::CenterOn(const Point2Dd& docPoint) {
     const Rect2Dd area = CanvasArea();
     view.originX = area.x + area.width / 2 - docPoint.x * view.zoom;
     view.originY = area.y + area.height / 2 - docPoint.y * view.zoom;
-    ClampView();
+    SettleView();
     if (onViewChanged) onViewChanged();
     RequestRedraw();
 }
@@ -275,7 +542,7 @@ void UltraCanvasVectorCanvas::CenterOn(const Point2Dd& docPoint) {
 void UltraCanvasVectorCanvas::PanBy(double dx, double dy) {
     view.originX += dx;
     view.originY += dy;
-    ClampView();
+    SettleView();
     fitPending = false;
     if (onViewChanged) onViewChanged();
     RequestRedraw();
@@ -296,7 +563,7 @@ void UltraCanvasVectorCanvas::InvalidateDoc(const Rect2Dd& docRect) {
 void UltraCanvasVectorCanvas::SetShowRulers(bool show) {
     if (showRulers == show) return;
     showRulers = show;
-    ClampView();
+    SettleView();
     RequestRedraw();
 }
 
@@ -885,10 +1152,16 @@ void UltraCanvasVectorCanvas::DrawRulers(IRenderContext* ctx) {
 }
 
 void UltraCanvasVectorCanvas::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
-    (void)dirtyRect;
     if (!IsVisible()) return;
     const Rect2Df b = GetLocalBounds();
     if (fitPending && document && b.width > 0 && b.height > 0) ZoomToPage();
+    // The canvas was resized, the page was, or a bar has finished moving
+    // the view: the bars follow before the area is taken. Not while a bar
+    // is still at it - its range is the one it started in.
+    const bool barMoving = draggedScrollbar ||
+                           (horizontalScrollbar && horizontalScrollbar->IsScrollAnimating()) ||
+                           (verticalScrollbar && verticalScrollbar->IsScrollAnimating());
+    if (!barMoving && ScrollbarInputs() != scrollbarsSetFor) SettleView();
     const Rect2Dd area = CanvasArea();
 
     ctx->PushState();
@@ -909,6 +1182,7 @@ void UltraCanvasVectorCanvas::Render(IRenderContext* ctx, const Rect2Df& dirtyRe
     ctx->PushState();
     DrawRulers(ctx);
     ctx->PopState();
+    DrawScrollbars(ctx, dirtyRect);
 }
 
 // ===========================================================================
@@ -961,6 +1235,7 @@ void UltraCanvasVectorCanvas::SetToolCursor(UCMouseCursor cursor) {
 }
 
 bool UltraCanvasVectorCanvas::OnEvent(const UCEvent& event) {
+    if (ScrollbarEvent(event)) return true;
     switch (event.type) {
         case UCEventType::MouseWheel: {
             if (!Contains(event.pointer)) return false;
@@ -1106,7 +1381,7 @@ bool UltraCanvasVectorCanvas::OnEvent(const UCEvent& event) {
             return false;
 
         case UCEventType::WindowResize:
-            ClampView();
+            SettleView();
             return false;
 
         default:

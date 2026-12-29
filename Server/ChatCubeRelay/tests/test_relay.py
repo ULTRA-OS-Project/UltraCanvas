@@ -3,19 +3,34 @@
 from __future__ import annotations
 
 import base64
+import time
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi.testclient import TestClient
 
+from chatcube_relay import devices, roster
 from chatcube_relay.app import create_app
+import chatcube_relay.app as relay_app
 from chatcube_relay.config import Settings
-from chatcube_relay.identity import login_message, register_message, user_id_for
+from chatcube_relay.identity import login_message, prekey_message, register_message, user_id_for
+from chatcube_relay.notify import Notifier
 from chatcube_relay.store import Store
 
 
+# The main device of everyone who joined: where a test's copy for them goes
+# unless it says otherwise.
+MAIN: dict[str, str] = {}
+
+
+def main_of(user_id: str) -> str:
+    return MAIN.get(user_id, "0" * 16)
+
+
 class Person:
+    """An ID, and the one device it is used on: the main one."""
+
     def __init__(self, client: TestClient, name: str) -> None:
         self.client = client
         self.name = name
@@ -23,31 +38,89 @@ class Person:
         self.public = self.key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
         self.public_b64 = base64.b64encode(self.public).decode()
         self.user_id = user_id_for(self.public)
+        self.device_key = Ed25519PrivateKey.generate()
+        self.device_public = self.device_key.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+        self.device_b64 = base64.b64encode(self.device_public).decode()
+        self.device_id = devices.device_id_for(self.device_public)
+        self.devices = devices.State()          # the ID's device list, as this device follows it
         self.token = ""
 
     def sign(self, data: bytes) -> str:
+        """With the ID's key."""
         return base64.b64encode(self.key.sign(data)).decode()
+
+    def sign_as_device(self, data: bytes) -> str:
+        return base64.b64encode(self.device_key.sign(data)).decode()
 
     def register(self):
         return self.client.post("/v1/register", json={
             "public_key": self.public_b64, "display_name": self.name,
             "signature": self.sign(register_message(self.public_b64, self.name))})
 
-    def login(self) -> None:
+    def device_entry(self, action: str, device: str, key_b64: str = "", note: str = "", sign=None) -> dict:
+        """An entry after the list as it stands, signed by the ID - or by `sign`."""
+        named = action in ("main", "add")
+        e = {"seq": self.devices.seq + 1, "prev": self.devices.head, "action": action, "device": device,
+             "key": key_b64 if named else "", "at": 1_700_000_000_000, "note": note,
+             "cert": self.sign(devices.cert_message(self.user_id, key_b64)) if named else ""}
+        return {**e, "sig": (sign or self.sign)(devices.statement(self.user_id, e))}
+
+    def begin(self):
+        """The ID's list begun with this device as its main one: taken with
+        nobody signed in, because nobody could be."""
+        entry = self.device_entry("main", self.device_id, self.device_b64)
+        r = self.client.post("/v1/devices", json={"user_id": self.user_id, "entry": entry})
+        if r.status_code == 200:
+            self.devices = devices.apply(self.user_id, self.public, devices.clean(entry), self.devices)
+            MAIN[self.user_id] = self.device_id
+        return r
+
+    def login(self, **more) -> None:
         nonce = self.client.post("/v1/login/challenge", json={"user_id": self.user_id}).json()["nonce"]
-        r = self.client.post("/v1/login", json={"user_id": self.user_id, "nonce": nonce,
-                                                "signature": self.sign(login_message(nonce))})
+        r = self.client.post("/v1/login", json={
+            "user_id": self.user_id, "device": self.device_id, "nonce": nonce,
+            "signature": self.sign_as_device(login_message(nonce, self.device_id)), **more})
         assert r.status_code == 200, r.text
+        assert r.json()["requests"] is True         # how a client knows what the relay can do
+        assert r.json()["device"] == self.device_id
         self.token = r.json()["token"]
 
     @property
     def auth(self) -> dict[str, str]:
         return {"Authorization": "Bearer " + self.token}
 
-    def join(self) -> "Person":
+    def join(self, **more) -> "Person":
         assert self.register().status_code == 200
-        self.login()
+        assert self.begin().status_code == 200
+        self.login(**more)
         return self
+
+    def elsewhere(self) -> "Person":
+        """The same ID on another computer: its key, and a device key of that
+        computer's own - what a recovery, or a copied key, leaves there."""
+        other = Person(self.client, self.name)
+        other.key, other.public, other.public_b64, other.user_id = self.key, self.public, self.public_b64, self.user_id
+        other.devices = self.devices
+        return other
+
+    def try_login(self):
+        nonce = self.client.post("/v1/login/challenge", json={"user_id": self.user_id}).json()["nonce"]
+        return self.client.post("/v1/login", json={
+            "user_id": self.user_id, "device": self.device_id, "nonce": nonce,
+            "signature": self.sign_as_device(login_message(nonce, self.device_id))})
+
+    def add(self, other: "Person"):
+        return self.client.put("/v1/contacts/" + other.user_id, headers=self.auth)
+
+    def write(self, other: "Person", *ids: str):
+        return self.client.post("/v1/messages", headers=self.auth, json={"messages": [
+            {"to": other.user_id, "device": main_of(other.user_id), "message_id": i, "conversation": self.user_id, "envelope": "E"} for i in ids]})
+
+    def entry(self, group_id: str, state: roster.State, action: str, subject: str = "", note: str = "") -> dict:
+        """An entry this person signs into a group's log."""
+        e = {"seq": state.seq + 1, "prev": state.head, "action": action, "actor": self.user_id,
+             "subject": subject or self.user_id, "at": 1_700_000_000_000, "note": note, "key": self.public_b64}
+        return {**e, "sig": self.sign(roster.statement(group_id, e))}
 
 
 @pytest.fixture
@@ -76,20 +149,57 @@ def test_register_derives_the_user_id_and_needs_the_key(client):
 def test_login_is_challenge_response_and_single_use(client):
     alice = Person(client, "Alice")
     alice.register()
+    assert alice.begin().status_code == 200
     nonce = client.post("/v1/login/challenge", json={"user_id": alice.user_id}).json()["nonce"]
     other = Person(client, "Other")
-    wrong = client.post("/v1/login", json={"user_id": alice.user_id, "nonce": nonce,
-                                           "signature": other.sign(login_message(nonce))})
+    wrong = client.post("/v1/login", json={"user_id": alice.user_id, "device": alice.device_id, "nonce": nonce,
+                                           "signature": other.sign_as_device(login_message(nonce, alice.device_id))})
     assert wrong.status_code == 401
     # The nonce was spent by the failed attempt.
-    replay = client.post("/v1/login", json={"user_id": alice.user_id, "nonce": nonce,
-                                            "signature": alice.sign(login_message(nonce))})
+    replay = client.post("/v1/login", json={"user_id": alice.user_id, "device": alice.device_id, "nonce": nonce,
+                                            "signature": alice.sign_as_device(login_message(nonce, alice.device_id))})
     assert replay.status_code == 401
     alice.login()
     assert client.get("/v1/contacts", headers=alice.auth).status_code == 200
     assert client.get("/v1/contacts").status_code == 401
     assert client.post("/v1/logout", headers=alice.auth).status_code == 200
     assert client.get("/v1/contacts", headers=alice.auth).status_code == 401
+
+
+def test_a_device_signs_in_not_the_id(client):
+    """Signing in is a device's, with its own key (relay 1.11): the ID's key
+    signs the list of its devices, and opens no session."""
+    alice = Person(client, "Alice")
+    alice.register()
+
+    def attempt(signature_of, **fields):
+        nonce = client.post("/v1/login/challenge", json={"user_id": alice.user_id}).json()["nonce"]
+        return client.post("/v1/login", json={"user_id": alice.user_id, "nonce": nonce,
+                                              "signature": signature_of(nonce), **fields})
+
+    def as_device(nonce):
+        return alice.sign_as_device(login_message(nonce, alice.device_id))
+
+    # An ID with no list yet has no device that could sign in.
+    r = attempt(as_device, device=alice.device_id)
+    assert r.status_code == 403 and r.json()["error"] == "unknown_device"
+    assert alice.begin().status_code == 200
+    # A ChatCube from before devices names none: it is told to update.
+    r = attempt(lambda nonce: alice.sign(b"chatcube-login-v1\n" + nonce.encode()))
+    assert r.status_code == 426 and r.json()["error"] == "upgrade_required"
+    # The ID's key, though it is the ID's own: not for the device's name either.
+    r = attempt(lambda nonce: alice.sign(login_message(nonce, alice.device_id)), device=alice.device_id)
+    assert r.status_code == 401 and r.json()["error"] == "invalid_signature"
+    # A device that is not on the list - its key is nobody's here.
+    stranger = Person(client, "Stranger")
+    r = attempt(lambda nonce: stranger.sign_as_device(login_message(nonce, stranger.device_id)),
+                device=stranger.device_id)
+    assert r.status_code == 403 and r.json()["error"] == "unknown_device"
+    # What is signed names the device: a signature for another name is none.
+    r = attempt(lambda nonce: alice.sign_as_device(login_message(nonce, stranger.device_id)), device=alice.device_id)
+    assert r.status_code == 401
+    r = attempt(as_device, device=alice.device_id)
+    assert r.status_code == 200 and r.json()["device"] == alice.device_id and r.json()["devices"] is True
 
 
 def test_contacts_and_presence(client):
@@ -109,7 +219,91 @@ def test_contacts_and_presence(client):
             assert presence == {"type": "presence", "from": bob.user_id, "status": "online"}
             contacts = client.get("/v1/contacts", headers=alice.auth).json()["contacts"]
             assert contacts[0]["presence"] == "online"
+        gone = a.receive_json()
+        assert abs(gone.pop("last_seen") - time.time()) < 5
+        assert gone == {"type": "presence", "from": bob.user_id, "status": "offline"}
+
+
+def contact_of(client, owner: Person, person: Person) -> dict:
+    contacts = client.get("/v1/contacts", headers=owner.auth).json()["contacts"]
+    return next(c for c in contacts if c["user_id"] == person.user_id)
+
+
+def test_last_seen_is_when_the_last_device_went(client):
+    alice = Person(client, "Alice").join()
+    bob = Person(client, "Bob").join()
+    # Never online: nothing to say, rather than a made-up time.
+    added = client.put("/v1/contacts/" + bob.user_id, headers=alice.auth).json()
+    assert added["presence"] == "offline" and "last_seen" not in added
+    with client.websocket_connect("/v1/ws", headers=alice.auth) as a:
+        assert a.receive_json()["type"] == "hello"
+        with client.websocket_connect("/v1/ws", headers=bob.auth) as desk:
+            assert desk.receive_json()["type"] == "hello"
+            # Online: the time would only be the last connection's, so it is left out.
+            assert a.receive_json() == {"type": "presence", "from": bob.user_id, "status": "online"}
+            assert "last_seen" not in contact_of(client, alice, bob)
+            with client.websocket_connect("/v1/ws", headers=bob.auth) as phone:
+                assert phone.receive_json()["type"] == "hello"
+            # One device of two gone: still online, nobody is told anything.
+            a.send_json({"type": "ping"})
+            assert a.receive_json() == {"type": "pong"}
+        gone = a.receive_json()
+        assert gone["status"] == "offline" and gone["last_seen"] == contact_of(client, alice, bob)["last_seen"]
+    # Looked up by id alone, the time is not told.
+    assert "last_seen" not in client.get("/v1/users/" + bob.user_id, headers=alice.auth).json()
+
+
+def test_last_seen_not_shared_is_neither_told_nor_kept(client):
+    alice = Person(client, "Alice").join()
+    bob = Person(client, "Bob").join()
+    client.put("/v1/contacts/" + bob.user_id, headers=alice.auth)
+    assert client.get("/v1/profile", headers=bob.auth).json()["share_last_seen"] is True
+    with client.websocket_connect("/v1/ws", headers=bob.auth) as b:
+        assert b.receive_json()["type"] == "hello"
+    assert contact_of(client, alice, bob)["last_seen"]
+    store = client.app.state.store
+
+    with client.websocket_connect("/v1/ws", headers=alice.auth) as a:
+        assert a.receive_json()["type"] == "hello"
+        r = client.put("/v1/profile", json={"share_last_seen": False}, headers=bob.auth)
+        assert r.status_code == 200 and r.json()["share_last_seen"] is False
+        assert r.json()["display_name"] == "Bob"            # the rest stays
+        # Whoever is online drops the time they had, now.
         assert a.receive_json() == {"type": "presence", "from": bob.user_id, "status": "offline"}
+        assert "last_seen" not in contact_of(client, alice, bob)
+        assert store.get_user(bob.user_id).last_seen == 0
+        # Online and gone again: nothing kept, nothing told - only the presence.
+        with client.websocket_connect("/v1/ws", headers=bob.auth) as b:
+            assert b.receive_json()["type"] == "hello"
+            assert a.receive_json()["status"] == "online"
+        assert a.receive_json() == {"type": "presence", "from": bob.user_id, "status": "offline"}
+        assert store.get_user(bob.user_id).last_seen == 0
+        # Said again, nothing changed: nobody is told.
+        client.put("/v1/profile", json={"share_last_seen": False}, headers=bob.auth)
+        a.send_json({"type": "ping"})
+        assert a.receive_json() == {"type": "pong"}
+    # The switch is about one's own time: Bob still sees Alice's.
+    assert contact_of(client, bob, alice)["last_seen"]
+
+    # On again: from the next time on, not the time from before.
+    assert client.put("/v1/profile", json={"share_last_seen": True},
+                      headers=bob.auth).json()["share_last_seen"] is True
+    assert "last_seen" not in contact_of(client, alice, bob)
+    with client.websocket_connect("/v1/ws", headers=bob.auth) as b:
+        assert b.receive_json()["type"] == "hello"
+    assert contact_of(client, alice, bob)["last_seen"]
+
+
+def test_last_seen_shared_again_while_online(client):
+    alice = Person(client, "Alice").join()
+    bob = Person(client, "Bob").join()
+    client.put("/v1/contacts/" + bob.user_id, headers=alice.auth)
+    client.put("/v1/profile", json={"share_last_seen": False}, headers=bob.auth)
+    with client.websocket_connect("/v1/ws", headers=bob.auth) as b:
+        assert b.receive_json()["type"] == "hello"
+        client.put("/v1/profile", json={"share_last_seen": True}, headers=bob.auth)
+        assert "last_seen" not in contact_of(client, alice, bob)      # online
+    assert contact_of(client, alice, bob)["last_seen"]
 
 
 def test_the_person_added_is_told_and_keeps_the_contact(client):
@@ -170,7 +364,7 @@ def test_recovery_email_and_phone_are_the_owners_alone(client):
 def test_offline_queue_is_store_and_forward(client):
     alice = Person(client, "Alice").join()
     bob = Person(client, "Bob").join()
-    copy = {"to": bob.user_id, "message_id": "m-1", "conversation": alice.user_id, "envelope": "CIPHERTEXT"}
+    copy = {"to": bob.user_id, "device": main_of(bob.user_id), "message_id": "m-1", "conversation": alice.user_id, "envelope": "CIPHERTEXT"}
     r = client.post("/v1/messages", headers=alice.auth, json={"messages": [copy]})
     assert r.status_code == 200
     first_id = r.json()["accepted"][0]["id"]
@@ -195,7 +389,7 @@ def test_a_message_to_an_online_device_is_pushed(client):
     with client.websocket_connect("/v1/ws", headers=bob.auth) as b:
         b.receive_json()
         client.post("/v1/messages", headers=alice.auth, json={"messages": [
-            {"to": bob.user_id, "message_id": "m-9", "conversation": alice.user_id, "envelope": "E"}]})
+            {"to": bob.user_id, "device": main_of(bob.user_id), "message_id": "m-9", "conversation": alice.user_id, "envelope": "E"}]})
         frame = b.receive_json()
         assert frame["type"] == "message.new"
         assert frame["message"]["message_id"] == "m-9" and frame["message"]["from"] == alice.user_id
@@ -212,16 +406,16 @@ def test_groups_fan_out_only_between_members(client):
     conversation = g["conversation"]
     assert conversation == "group:" + g["group_id"]
 
-    copies = [{"to": m, "message_id": "g-1", "conversation": conversation, "envelope": "E-" + m}
+    copies = [{"to": m, "device": main_of(m), "message_id": "g-1", "conversation": conversation, "envelope": "E-" + m}
               for m in (bob.user_id, carol.user_id)]
     assert client.post("/v1/messages", headers=alice.auth, json={"messages": copies}).status_code == 200
     assert client.get("/v1/messages", headers=carol.auth).json()["messages"][0]["envelope"] == "E-" + carol.user_id
 
     # Not a member: neither sending into the group nor being sent to.
     assert client.post("/v1/messages", headers=eve.auth, json={"messages": [
-        {"to": bob.user_id, "message_id": "x", "conversation": conversation, "envelope": "E"}]}).status_code == 403
+        {"to": bob.user_id, "device": main_of(bob.user_id), "message_id": "x", "conversation": conversation, "envelope": "E"}]}).status_code == 403
     assert client.post("/v1/messages", headers=alice.auth, json={"messages": [
-        {"to": eve.user_id, "message_id": "y", "conversation": conversation, "envelope": "E"}]}).status_code == 403
+        {"to": eve.user_id, "device": main_of(eve.user_id), "message_id": "y", "conversation": conversation, "envelope": "E"}]}).status_code == 403
     assert client.get("/v1/groups/" + g["group_id"], headers=eve.auth).status_code == 404
 
     # Only the owner removes someone else; anyone may leave.
@@ -333,7 +527,7 @@ def test_a_public_group_is_listed_and_joined_by_anyone(client):
         assert frame["type"] == "group.update" and bob.user_id in frame["group"]["members"]
     assert client.post(path + "/join", headers=bob.auth).status_code == 200            # again: the same
     assert client.get("/v1/public-groups", headers=bob.auth).json()["groups"][0]["joined"] is True
-    copy = {"to": alice.user_id, "message_id": "p-1", "conversation": g["conversation"], "envelope": "E"}
+    copy = {"to": alice.user_id, "device": main_of(alice.user_id), "message_id": "p-1", "conversation": g["conversation"], "envelope": "E"}
     assert client.post("/v1/messages", headers=bob.auth, json={"messages": [copy]}).status_code == 200
 
     # Removed by the owner: may join again. Blocked: not back by Join, nor
@@ -415,7 +609,7 @@ def test_a_public_group_holds_more_and_limits_posting(tmp_path):
         assert full.status_code == 400 and full.json()["error"] == "too_many_members"
 
         def post(message_id: str):
-            copies = [{"to": p.user_id, "message_id": message_id, "conversation": g["conversation"],
+            copies = [{"to": p.user_id, "device": main_of(p.user_id), "message_id": message_id, "conversation": g["conversation"],
                        "envelope": "E"} for p in people[:3]]
             return client.post("/v1/messages", headers=owner.auth, json={"messages": copies})
         for i in range(3):
@@ -458,6 +652,15 @@ def test_a_websocket_without_a_session_is_refused(client):
             ws.receive_json()
 
 
+def test_healthz_says_whether_calls_get_stun_and_turn(client, tmp_path):
+    assert client.get("/healthz").json()["calls"] == {"stun": True, "turn": True}
+    bare = Settings(database=str(tmp_path / "bare.sqlite3"))
+    with TestClient(create_app(bare)) as c:
+        body = c.get("/healthz").json()
+    assert body["status"] == "ok" and body["calls"] == {"stun": False, "turn": False}
+    assert "secret" not in str(body) and "turn.example.org" not in str(body)
+
+
 def test_turn_credentials_are_short_lived_hmac(client):
     import hashlib
     import hmac
@@ -496,11 +699,14 @@ def test_telegram_credentials_come_from_the_environment(monkeypatch):
 
 # ---- confirming the e-mail and phone; account recovery ------------------------
 
+import io
 import json
 import os
 import re
+import threading
 import time as _time
 import urllib.parse
+import urllib.request
 
 from cryptography.hazmat.primitives.serialization import NoEncryption, PrivateFormat
 
@@ -518,7 +724,7 @@ def recovering(tmp_path):
 
 def sent(client, channel: str, to: str, count: int = 1, timeout: float = 5.0) -> list[dict]:
     """The messages to `to` on `channel`, once at least `count` are there
-    (they are sent on a worker thread after the answer)."""
+    (most are sent on a worker thread after the answer)."""
     deadline = _time.time() + timeout
     while True:
         found = []
@@ -633,6 +839,159 @@ def test_the_phone_is_confirmed_by_a_code(recovering):
                            json={"channel": "phone", "code": code}).status_code == 400
 
 
+def test_a_code_that_could_not_be_sent_is_said(recovering):
+    erin = Person(recovering, "Erin").join()
+    # Nothing can be written where the SMS go: none goes out.
+    recovering.outbox.mkdir()
+    r = recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+49 151 2345 6789"})
+    assert r.status_code == 200 and r.json()["sent"] == [] and r.json()["phone_code_failed"]
+    assert r.json()["phone"] == "+49 151 2345 6789"             # saved all the same
+    # Said whenever the owner looks, not only then.
+    assert recovering.get("/v1/profile", headers=erin.auth).json()["phone_code_failed"]
+    r = recovering.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "phone"})
+    assert r.status_code == 503 and r.json()["error"] == "not_sent"
+    assert "could not be sent" in r.json()["error_description"]
+    # What else is saved leaves it as it is.
+    assert recovering.put("/v1/profile", headers=erin.auth, json={"display_name": "Erin K."}).json()["phone_code_failed"]
+    # Sent again once it can be: a code to type.
+    recovering.outbox.rmdir()
+    r = recovering.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "phone"})
+    assert r.status_code == 200 and r.json()["sent"] == ["phone"] and not r.json()["phone_code_failed"]
+    code = code_in(sent(recovering, "phone", "+4915123456789")[-1])
+    r = recovering.post("/v1/profile/verify", headers=erin.auth, json={"channel": "phone", "code": code})
+    assert r.json()["phone_verified"] and not r.json()["phone_code_failed"]
+
+
+def test_a_link_that_could_not_be_sent_is_said(recovering):
+    erin = Person(recovering, "Erin").join()
+    recovering.outbox.mkdir()                                   # nothing can be written there: no e-mail goes out
+    r = recovering.put("/v1/profile", headers=erin.auth, json={"email": "erin@example.org"})
+    assert r.status_code == 200 and r.json()["sent"] == [] and r.json()["email_link_failed"]
+    assert r.json()["email"] == "erin@example.org"              # saved all the same
+    assert not r.json()["phone_code_failed"]                    # there is no number
+    assert recovering.get("/v1/profile", headers=erin.auth).json()["email_link_failed"]
+    r = recovering.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "email"})
+    assert r.status_code == 503 and r.json()["error"] == "not_sent"
+    assert "e-mail" in r.json()["error_description"] and "could not be sent" in r.json()["error_description"]
+    # Sent again once it can be: a link to open.
+    recovering.outbox.rmdir()
+    r = recovering.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "email"})
+    assert r.status_code == 200 and r.json()["sent"] == ["email"] and not r.json()["email_link_failed"]
+    link = link_in(sent(recovering, "email", "erin@example.org")[-1])
+    assert recovering.get(link).status_code == 200
+    r = recovering.get("/v1/profile", headers=erin.auth)
+    assert r.json()["email_verified"] and not r.json()["email_link_failed"]
+
+
+def test_link_and_code_are_waited_for_together(recovering, monkeypatch):
+    both = threading.Barrier(2, timeout=5)                      # broken unless the two are under way at once
+
+    def slow(self, to, *text):
+        both.wait()
+        return "@" not in to
+
+    monkeypatch.setattr(Notifier, "send_email", slow)
+    monkeypatch.setattr(Notifier, "send_sms", slow)
+    erin = Person(recovering, "Erin").join()
+    r = recovering.put("/v1/profile", headers=erin.auth, json={"email": "erin@example.org", "phone": "+4915123456789"})
+    assert r.json()["sent"] == ["phone"] and r.json()["email_link_failed"] and not r.json()["phone_code_failed"]
+
+
+def test_a_slow_mail_server_is_no_failure_until_it_is_one(recovering, monkeypatch):
+    # Not answered for longer than the relay waits: on its way, as far as
+    # anyone knows. How it ends is kept - of the newest link alone.
+    monkeypatch.setattr(relay_app, "SEND_WAIT_SECONDS", 0.05)
+    ends = []
+
+    def slow(self, to, subject, text):
+        n = len(ends)
+        ends.append(threading.Event())
+        ends[n].wait(5)
+        return n == 1                                           # the second alone goes out
+
+    monkeypatch.setattr(Notifier, "send_email", slow)
+    erin = Person(recovering, "Erin").join()
+
+    def failed():
+        return recovering.get("/v1/profile", headers=erin.auth).json()["email_link_failed"]
+
+    def again():
+        return recovering.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "email"})
+
+    def settles(to):
+        for _ in range(100):
+            if failed() is to:
+                return True
+            _time.sleep(0.02)
+        return False
+
+    r = recovering.put("/v1/profile", headers=erin.auth, json={"email": "erin@example.org"})
+    assert r.json()["sent"] == ["email"] and not r.json()["email_link_failed"]
+    assert again().status_code == 200                           # a second, while the first is under way
+    ends[1].set()
+    _time.sleep(0.1)
+    ends[0].set()                                               # the first fails after it: nobody waits for that one
+    _time.sleep(0.2)
+    assert not failed()
+    assert again().status_code == 200
+    ends[2].set()
+    assert settles(True)
+
+
+def test_what_is_kept_of_a_code_is_about_the_number_there_now(recovering):
+    erin = Person(recovering, "Erin").join()
+    recovering.outbox.mkdir()
+    assert recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+4915123456789"}).json()["phone_code_failed"]
+    recovering.outbox.rmdir()
+    r = recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+4915100000000"})
+    assert r.json()["sent"] == ["phone"] and not r.json()["phone_code_failed"]
+    # The answer about the number before comes late: it says nothing about this one.
+    store = recovering.app.state.store
+    store.note_confirmation(erin.user_id, "phone", "+4915123456789", sent=False)
+    assert not store.get_contacts(erin.user_id).phone_code_failed
+    # The same for an address: a new one starts anew.
+    store.set_contacts(erin.user_id, "erin@example.org", None)
+    store.note_confirmation(erin.user_id, "email", "erin@example.org", sent=False)
+    assert store.get_contacts(erin.user_id).email_link_failed
+    store.set_contacts(erin.user_id, "erin@example.com", None)
+    store.note_confirmation(erin.user_id, "email", "erin@example.org", sent=False)
+    assert not store.get_contacts(erin.user_id).email_link_failed
+    # No number, nothing that failed.
+    recovering.outbox.unlink()
+    recovering.outbox.mkdir()
+    assert recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+4915111111111"}).json()["phone_code_failed"]
+    assert not recovering.put("/v1/profile", headers=erin.auth, json={"phone": ""}).json()["phone_code_failed"]
+
+
+def test_what_budgetsms_refuses_reaches_the_owner(tmp_path, monkeypatch):
+    waited = []
+
+    def refuses(url, timeout):
+        waited.append(timeout)
+        return io.BytesIO(b"ERR 1001")
+
+    monkeypatch.setattr(urllib.request, "urlopen", refuses)
+    settings = Settings(database=str(tmp_path / "relay.sqlite3"), sms="budgetsms", budgetsms_username="u",
+                        budgetsms_userid="1", budgetsms_handle="h")
+    with TestClient(create_app(settings)) as c:
+        erin = Person(c, "Erin").join()
+        r = c.put("/v1/profile", headers=erin.auth, json={"phone": "+4915123456789"})
+        assert r.json()["phone_codes_available"] and r.json()["phone_code_failed"] and r.json()["sent"] == []
+        # The reason is the operator's, in the log.
+        r = c.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "phone"})
+        assert r.json()["error"] == "not_sent" and "credit" not in r.text and "1001" not in r.text
+    assert waited and max(waited) < 30                          # ChatCube waits 30 seconds for an answer
+
+
+def test_a_relay_without_sms_says_that_and_not_that_one_failed(tmp_path):
+    with TestClient(create_app(Settings(database=str(tmp_path / "relay.sqlite3")))) as c:
+        erin = Person(c, "Erin").join()
+        r = c.put("/v1/profile", headers=erin.auth, json={"phone": "+4915123456789"})
+        assert not r.json()["phone_codes_available"] and not r.json()["phone_code_failed"]
+        r = c.post("/v1/profile/verify/resend", headers=erin.auth, json={"channel": "phone"})
+        assert r.status_code == 503 and r.json()["error"] == "not_configured"
+
+
 def test_recovery_by_the_e_mailed_link_hands_the_key_back(recovering):
     erin = Person(recovering, "Erin").join()
     # Not before the address is confirmed, and only Erin's own key.
@@ -675,6 +1034,42 @@ def test_recovery_by_the_e_mailed_link_hands_the_key_back(recovering):
     body = r.json()
     assert body["user_id"] == erin.user_id and body["secret_key"] == secret_of(erin)
     assert body["email"] == "erin@example.org" and body["display_name"] == "Erin"
+    # The key alone signs nobody in: the computer that has it now is not on
+    # the list of Erin's devices...
+    new = erin.elsewhere()
+    assert new.try_login().json()["error"] == "unknown_device"
+    # ...until it has written itself there as the main device - which, with
+    # nobody signed in, takes the token the recovery gave.
+    entry = new.device_entry("main", new.device_id, new.device_b64)
+    for without in ({}, {"main_token": "x" * 43}, {"main_token": poll}):
+        r = recovering.post("/v1/devices", json={"user_id": erin.user_id, "entry": entry, **without})
+        assert r.status_code == 401, r.text
+    # The token is for a main device, not for any entry the ID's key signs.
+    spy = Person(recovering, "Spy")
+    added = new.device_entry("add", spy.device_id, spy.device_b64)
+    assert recovering.post("/v1/devices", json={"user_id": erin.user_id, "entry": added,
+                                                "main_token": body["main_token"]}).status_code == 401
+    # Nor for somebody else's list.
+    theirs = mallory.elsewhere()
+    assert recovering.post("/v1/devices", json={
+        "user_id": mallory.user_id, "entry": theirs.device_entry("main", theirs.device_id, theirs.device_b64),
+        "main_token": body["main_token"]}).status_code == 401
+    r = recovering.post("/v1/devices", json={"user_id": erin.user_id, "entry": entry,
+                                             "main_token": body["main_token"]})
+    assert r.status_code == 200 and r.json()["main"] == new.device_id, r.text
+    new.devices = devices.apply(erin.user_id, erin.public, devices.clean(entry), new.devices)
+    new.login()
+    assert recovering.get("/v1/contacts", headers=new.auth).status_code == 200
+    # The computer it replaced is out, though it has the ID's key still: its
+    # session ended, and it signs in no more.
+    assert recovering.get("/v1/contacts", headers=erin.auth).status_code == 401
+    assert erin.try_login().json()["error"] == "device_removed"
+    # Once: the token does not write a second main device.
+    again = erin.elsewhere()
+    again.devices = new.devices
+    assert recovering.post("/v1/devices", json={
+        "user_id": erin.user_id, "entry": again.device_entry("main", again.device_id, again.device_b64),
+        "main_token": body["main_token"]}).status_code == 401
     # The owner is told.
     assert any("recovered" in e["subject"] for e in sent(recovering, "email", "erin@example.org", 3))
     # And it is spent: the key once, the link once.
@@ -767,7 +1162,7 @@ def test_what_cannot_be_used_any_more_is_deleted(tmp_path):
     store = Store(path)
     long_ago = int(_time.time()) - 2 * 24 * 3600
     db = store._db
-    db.execute("INSERT INTO users VALUES ('u1', x'00', 'Erin', 1)")
+    db.execute("INSERT INTO users(user_id, public_key, display_name, created_at) VALUES ('u1', x'00', 'Erin', 1)")
     store.put_link("live", "confirm", "u1", "e@example.org", 3600)
     store.put_link("used", "recover", "u1", "e@example.org", 3600, "r-used")
     store.use_link("used")
@@ -780,7 +1175,7 @@ def test_what_cannot_be_used_any_more_is_deleted(tmp_path):
     db.execute("INSERT INTO codes(key, digest, expires_at) VALUES ('old', 'd', ?)", (long_ago,))
     store.note_send("k")
     db.execute("INSERT INTO sends(key, at) VALUES ('k', ?)", (long_ago,))
-    db.execute("INSERT INTO sessions VALUES ('old', 'u1', ?)", (long_ago,))
+    db.execute("INSERT INTO sessions(token_hash, user_id, expires_at) VALUES ('old', 'u1', ?)", (long_ago,))
     store.close()
     # Opening the relay tidies up what expired while it was down.
     settings = Settings(database=path)
@@ -808,3 +1203,300 @@ def test_recovery_turned_off_or_not_offered(recovering, client):
     bob = Person(client, "Bob").join()
     assert client.get("/v1/profile", headers=bob.auth).json()["recovery_available"] is False
     assert client.post("/v1/recovery/start", json={"address": "bob@example.org"}).status_code == 503
+
+
+# ---- contact requests and blocks (relay 1.8) ---------------------------------
+
+def test_an_added_person_decides_who_is_let_in(client):
+    alice = Person(client, "Alice").join(requests=True)
+    bob = Person(client, "Bob").join(requests=True)
+    with client.websocket_connect("/v1/ws", headers=bob.auth) as b, \
+            client.websocket_connect("/v1/ws", headers=alice.auth) as a:
+        b.receive_json(), a.receive_json()
+        added = alice.add(bob).json()
+        assert added["accepted"] is True and added["accepted_you"] is False
+        assert added["presence"] == "unknown"           # Bob is online; Alice is not told
+        frame = b.receive_json()
+        assert frame["type"] == "contact.added" and frame["contact"]["accepted"] is False
+        assert client.get("/v1/contacts", headers=bob.auth).json()["contacts"][0]["accepted"] is False
+        # Neither a call, a direct link nor "is typing" gets through.
+        a.send_json({"type": "signal", "to": bob.user_id, "kind": "offer", "session": "s1", "payload": "P"})
+        assert a.receive_json() == {"type": "signal.undeliverable", "to": bob.user_id, "session": "s1"}
+        a.send_json({"type": "typing", "to": bob.user_id, "conversation": alice.user_id, "typing": True})
+        a.send_json({"type": "ping"})
+        assert a.receive_json() == {"type": "pong"}
+        # Bob lets Alice in: she is told, and hears from now on.
+        assert bob.add(alice).json()["accepted_you"] is True
+        frame = a.receive_json()
+        assert frame["type"] == "contact.accepted" and frame["contact"]["accepted_you"] is True
+        assert frame["contact"]["presence"] == "online"
+        a.send_json({"type": "signal", "to": bob.user_id, "kind": "offer", "session": "s2", "payload": "P"})
+        assert b.receive_json()["session"] == "s2"
+
+
+def test_presence_is_for_accepted_contacts(client):
+    alice = Person(client, "Alice").join(requests=True)
+    bob = Person(client, "Bob").join(requests=True)
+    alice.add(bob)
+    with client.websocket_connect("/v1/ws", headers=alice.auth) as a:
+        a.receive_json()
+        with client.websocket_connect("/v1/ws", headers=bob.auth) as b:
+            b.receive_json()
+        a.send_json({"type": "ping"})
+        assert a.receive_json() == {"type": "pong"}     # nothing about Bob
+        # Nor when he was last online, which the relay knows by now.
+        assert client.app.state.store.get_user(bob.user_id).last_seen
+        for record in (contact_of(client, alice, bob), alice.add(bob).json()):
+            assert record["presence"] == "unknown" and "last_seen" not in record
+        bob.add(alice)
+        accepted = a.receive_json()
+        assert accepted["type"] == "contact.accepted" and accepted["contact"]["last_seen"]
+        assert contact_of(client, alice, bob)["last_seen"]
+        with client.websocket_connect("/v1/ws", headers=bob.auth):
+            assert a.receive_json() == {"type": "presence", "from": bob.user_id, "status": "online"}
+
+
+def test_a_client_that_knows_no_requests_is_added_as_before(client):
+    alice = Person(client, "Alice").join(requests=True)
+    old = Person(client, "Old").join()
+    assert alice.add(old).json()["accepted_you"] is True
+    assert alice.write(old, *["m%d" % i for i in range(40)]).status_code == 200
+    # Its ChatCube is updated: from then on it is asked - who is in stays in.
+    old.login(requests=True)
+    old.login()
+    bob = Person(client, "Bob").join()
+    assert bob.add(old).json()["accepted_you"] is False
+    assert alice.add(old).json()["accepted_you"] is True
+
+
+def test_a_stranger_writes_a_few_messages_not_a_flood(tmp_path):
+    settings = Settings(database=str(tmp_path / "relay.sqlite3"), messages_before_accepted=3, strangers_per_day=2)
+    with TestClient(create_app(settings)) as client:
+        mallory = Person(client, "Mallory").join()
+        people = [Person(client, "P%d" % i).join(requests=True) for i in range(3)]
+        assert mallory.write(people[0], "a", "b", "c").status_code == 200
+        r = mallory.write(people[0], "d")
+        assert r.status_code == 403 and r.json()["error"] == "not_accepted"
+        assert len(client.get("/v1/messages", headers=people[0].auth).json()["messages"]) == 3
+        assert mallory.write(people[1], "e").status_code == 200
+        r = mallory.write(people[2], "f")
+        assert r.status_code == 403 and r.json()["error"] == "too_many_requests"
+        people[0].add(mallory)
+        assert mallory.write(people[0], *["g%d" % i for i in range(20)]).status_code == 200
+
+
+def test_who_is_blocked_reaches_nobody_and_is_not_told(client):
+    alice = Person(client, "Alice").join(requests=True)
+    mallory = Person(client, "Mallory").join(requests=True)
+    alice.add(mallory), mallory.add(alice)
+    mallory.write(alice, "before")
+    assert client.put("/v1/blocks/" + mallory.user_id, headers=alice.auth).status_code == 200
+    assert client.put("/v1/blocks/" + alice.user_id, headers=alice.auth).status_code == 400
+    blocked = client.get("/v1/blocks", headers=alice.auth).json()["blocked"]
+    assert [u["user_id"] for u in blocked] == [mallory.user_id]
+    assert client.get("/v1/messages", headers=alice.auth).json()["messages"] == []
+    r = mallory.write(alice, "after")
+    assert r.status_code == 200 and r.json()["accepted"][0]["id"] is not None
+    assert client.get("/v1/messages", headers=alice.auth).json()["messages"] == []
+    assert mallory.add(alice).status_code == 200
+    assert client.get("/v1/contacts", headers=alice.auth).json()["contacts"] == []
+    r = client.post("/v1/groups", headers=mallory.auth, json={"title": "Come in", "members": [alice.user_id]})
+    assert r.status_code == 403 and r.json()["error"] == "not_a_contact"
+    # Unblocked: Mallory may ask again.
+    assert client.delete("/v1/blocks/" + mallory.user_id, headers=alice.auth).status_code == 200
+    mallory.write(alice, "again")
+    assert len(client.get("/v1/messages", headers=alice.auth).json()["messages"]) == 1
+
+
+def test_who_is_blocked_does_not_see_the_owner_online(client):
+    # Not even in a private group both are in, whose other members do.
+    alice = Person(client, "Alice").join(requests=True)
+    bob = Person(client, "Bob").join(requests=True)
+    mallory = Person(client, "Mallory").join(requests=True)
+    for other in (bob, mallory):
+        alice.add(other), other.add(alice)
+    signed_group(client, alice, bob, mallory)
+    with client.websocket_connect("/v1/ws", headers=mallory.auth) as m, \
+            client.websocket_connect("/v1/ws", headers=bob.auth) as b:
+        m.receive_json(), b.receive_json()
+        assert m.receive_json()["from"] == bob.user_id
+        with client.websocket_connect("/v1/ws", headers=alice.auth) as a:
+            a.receive_json()
+            assert m.receive_json() == b.receive_json() == {
+                "type": "presence", "from": alice.user_id, "status": "online"}
+            client.put("/v1/blocks/" + mallory.user_id, headers=alice.auth)
+            assert m.receive_json() == {"type": "presence", "from": alice.user_id, "status": "offline"}
+        assert b.receive_json()["status"] == "offline"
+        with client.websocket_connect("/v1/ws", headers=alice.auth) as a:
+            a.receive_json()
+            assert b.receive_json()["status"] == "online"
+        m.send_json({"type": "ping"})
+        assert m.receive_json() == {"type": "pong"}
+
+
+def test_a_group_is_no_way_around_a_request(client):
+    alice = Person(client, "Alice").join(requests=True)
+    bob = Person(client, "Bob").join(requests=True)
+    mallory = Person(client, "Mallory").join()
+    for person in (alice, bob):
+        assert client.post("/v1/groups", headers=mallory.auth,
+                           json={"title": "Prize", "members": [person.user_id]}).status_code == 403
+    bob.add(alice)
+    group = client.post("/v1/groups", headers=alice.auth, json={"title": "Team", "members": [bob.user_id]})
+    assert group.status_code == 200
+    r = client.post("/v1/groups/%s/members" % group.json()["group_id"], headers=bob.auth,
+                    json={"user_id": mallory.user_id})
+    assert r.status_code == 200                         # Mallory's client asks nobody
+
+
+# ---- a group's signed member list (relay 1.8) --------------------------------
+
+def signed_group(client, owner: Person, *members: Person) -> dict:
+    nonce = "ab" * 16
+    group_id = roster.signed_group_id(owner.user_id, nonce)
+    ids = ",".join(p.user_id for p in (owner, *members))
+    r = client.post("/v1/groups", headers=owner.auth, json={
+        "title": "Team", "members": [m.user_id for m in members], "group_id": group_id,
+        "entry": owner.entry(group_id, roster.State(), "create", ids, nonce)})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def state_of(client, person: Person, group_id: str) -> roster.State:
+    state = roster.State()
+    log = client.get("/v1/groups/%s/log" % group_id, headers=person.auth).json()["entries"]
+    for entry in log:
+        state = roster.apply(group_id, entry, state)
+    return state
+
+
+def test_a_group_s_members_sign_who_is_in_it(client):
+    alice, bob, carol, dave = (Person(client, n).join() for n in ("Alice", "Bob", "Carol", "Dave"))
+    g = signed_group(client, alice, bob)
+    gid = g["group_id"]
+    assert g["log_seq"] == 1 and len(g["log"]) == 1 and roster.is_signed_group_id(gid)
+
+    def post(person, action, subject="", note="", state=None):
+        entry = person.entry(gid, state or state_of(client, alice, gid), action, subject, note)
+        return client.post("/v1/groups/%s/log" % gid, headers=person.auth, json={"entry": entry})
+
+    # A change without a signature is refused - the members would not take it.
+    r = client.post("/v1/groups/%s/members" % gid, headers=bob.auth, json={"user_id": carol.user_id})
+    assert r.status_code == 409 and r.json()["error"] == "signature_required"
+    assert post(bob, "add", carol.user_id).status_code == 200
+    assert set(client.get("/v1/groups/" + gid, headers=carol.auth).json()["members"]) == {
+        alice.user_id, bob.user_id, carol.user_id}
+    # Only the owner takes someone out or opens the group; nobody signs for another.
+    assert post(bob, "remove", carol.user_id).status_code == 403
+    assert post(bob, "public").status_code == 403
+    forged = bob.entry(gid, state_of(client, alice, gid), "remove", carol.user_id)
+    assert client.post("/v1/groups/%s/log" % gid, headers=alice.auth, json={"entry": forged}).status_code == 403
+    stolen = {**alice.entry(gid, state_of(client, alice, gid), "remove", carol.user_id), "subject": bob.user_id}
+    assert client.post("/v1/groups/%s/log" % gid, headers=alice.auth, json={"entry": stolen}).status_code == 400
+    # Two at once: the second signs again.
+    before = state_of(client, alice, gid)
+    assert post(alice, "remove", carol.user_id, state=before).status_code == 200
+    assert post(alice, "remove", bob.user_id, state=before).status_code == 409
+    assert client.get("/v1/groups/" + gid, headers=carol.auth).status_code == 404
+    # Not in it, not public: no reading of the log, no joining.
+    assert client.get("/v1/groups/%s/log" % gid, headers=dave.auth).status_code == 404
+    assert post(dave, "join").status_code == 404
+    assert post(alice, "public").status_code == 200
+    assert post(dave, "join").status_code == 200
+    # Blocked: out with a signature, and not back in.
+    r = client.put("/v1/groups/%s/blocked/%s" % (gid, dave.user_id), headers=alice.auth)
+    assert r.status_code == 409
+    entry = alice.entry(gid, state_of(client, alice, gid), "remove", dave.user_id)
+    assert client.put("/v1/groups/%s/blocked/%s" % (gid, dave.user_id), headers=alice.auth,
+                      json={"entry": entry}).status_code == 200
+    assert post(dave, "join").status_code == 403
+    # Leaving takes no signature; the list still names who left.
+    assert client.delete("/v1/groups/%s/members/%s" % (gid, bob.user_id), headers=bob.auth).status_code == 200
+    assert client.get("/v1/groups/" + gid, headers=alice.auth).json()["members"] == [alice.user_id]
+    state = state_of(client, alice, gid)
+    assert state.members == [alice.user_id, bob.user_id] and state.public
+
+
+def test_a_group_s_id_belongs_to_who_made_it(client):
+    alice = Person(client, "Alice").join()
+    mallory = Person(client, "Mallory").join()
+    nonce = "cd" * 16
+    gid = roster.signed_group_id(alice.user_id, nonce)
+    entry = mallory.entry(gid, roster.State(), "create", mallory.user_id, nonce)
+    r = client.post("/v1/groups", headers=mallory.auth,
+                    json={"title": "T", "members": [], "group_id": gid, "entry": entry})
+    assert r.status_code == 400 and r.json()["error"] == "invalid_entry"
+
+
+def test_an_older_group_gets_a_list(client):
+    alice, bob, carol = (Person(client, n).join() for n in ("Alice", "Bob", "Carol"))
+    g = client.post("/v1/groups", headers=alice.auth, json={"title": "Old", "members": [bob.user_id]}).json()
+    gid = g["group_id"]
+    assert g["log_seq"] == 0 and g["log"] == []
+
+    def adopt(members, owner):
+        entry = bob.entry(gid, roster.State(), "adopt", ",".join(p.user_id for p in members),
+                          owner.user_id + ":private")
+        return client.post("/v1/groups/%s/log" % gid, headers=bob.auth, json={"entry": entry})
+
+    # As it is, not as Bob would like it.
+    assert adopt([alice, bob, carol], alice).status_code == 409
+    assert adopt([alice, bob], bob).status_code == 409
+    assert adopt([alice, bob], alice).json()["log_seq"] == 1
+    assert adopt([alice, bob], alice).status_code == 409
+    entry = alice.entry(gid, state_of(client, alice, gid), "remove", bob.user_id)
+    assert client.post("/v1/groups/%s/log" % gid, headers=alice.auth, json={"entry": entry}).status_code == 200
+
+
+# ---- the keys others begin a session with (relay 1.9) ------------------------
+
+def prekeys_of(person: Person, number: int = 1, **changed) -> dict:
+    keys = {"id": f"{number:016x}", "created": 1_700_000_000_000 + number,
+            "x": base64.b64encode(bytes([number]) * 32).decode(),
+            "k": base64.b64encode(bytes([number]) * 1184).decode()}
+    keys["sig"] = person.sign_as_device(prekey_message(user_id_for(person.device_public), keys))
+    return {**keys, **changed}
+
+
+def test_prekeys_are_left_for_others(client):
+    alice, bob, carol = (Person(client, name).join() for name in ("Alice", "Bob", "Carol"))
+
+    def ask(*people: Person) -> dict:
+        r = client.post("/v1/prekeys/query", headers=alice.auth, json={"ids": [p.user_id for p in people]})
+        assert r.status_code == 200, r.text
+        return r.json()["prekeys"]
+
+    assert ask(bob, carol) == {}                        # nobody has published any yet
+    first = prekeys_of(bob)
+    assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": first}).status_code == 200
+    # They are a device's: asked for by ID, answered by device.
+    assert ask(bob, carol) == {bob.user_id: {bob.device_id: first}}
+    # New ones - a week later, or with a clock that is behind - replace them.
+    second = prekeys_of(bob, 2, created=5)
+    second["sig"] = bob.sign_as_device(prekey_message(user_id_for(bob.device_public), second))
+    assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": second}).status_code == 200
+    assert ask(bob) == {bob.user_id: {bob.device_id: second}}
+    assert client.post("/v1/prekeys/query", json={"ids": [bob.user_id]}).status_code == 401
+    assert client.post("/v1/prekeys/query", headers=alice.auth, json={"ids": ["x"] * 101}).status_code == 422
+
+
+def test_prekeys_must_be_their_owners(client):
+    bob, mallory = (Person(client, name).join() for name in ("Bob", "Mallory"))
+    good = prekeys_of(bob)
+    wrong = [
+        {**good, "created": good["created"] + 1},       # not what was signed
+        {**good, "sig": mallory.sign_as_device(prekey_message(user_id_for(bob.device_public), good))},
+        prekeys_of(mallory),
+        # Signed with the ID's key: that key signs the device list, not these.
+        {**good, "sig": bob.sign(prekey_message(user_id_for(bob.device_public), good))},
+        {**good, "sig": bob.sign(prekey_message(bob.user_id, good))},
+        {**good, "x": "AAAA"}, {**good, "k": good["x"]}, {**good, "id": "short"}, {**good, "sig": "?"},
+        {k: v for k, v in good.items() if k != "k"},
+    ]
+    for keys in wrong:
+        assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": keys}).status_code in (400, 422)
+    short = {**good, "k": base64.b64encode(bytes(800)).decode()}
+    short["sig"] = bob.sign_as_device(prekey_message(user_id_for(bob.device_public), short))
+    assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": short}).status_code == 400
+    assert client.post("/v1/prekeys/query", headers=bob.auth,
+                       json={"ids": [bob.user_id]}).json()["prekeys"] == {}

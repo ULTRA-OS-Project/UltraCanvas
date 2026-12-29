@@ -8,17 +8,20 @@
 // slot into it, picks a tool on a click and folds back once the pointer
 // leaves both; that the slot then shows the tool last picked (an adaptive
 // toolbar) or always the group's main tool (a static one); and that a group
-// of one tool is a plain button.
+// of one tool is a plain button; and that the bar is a raised surface of
+// the current look, dark under a dark one.
 //
 // Runs headless under Xvfb. Skips - rather than fails - when there is no
 // display, so it stays usable on a bare CI machine.
+// Version: 1.1.0 - the bar wears the current look (dark, light, a change while it is out)
 // Version: 1.0.0
-// Last Modified: 2026-10-12
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasToolGroupButton.h"
 #include "UltraCanvasToolbar.h"
 #include "UltraCanvasWindow.h"
@@ -281,6 +284,43 @@ int main() {
         TEST("a bar with no room on the right folds out", false);
     }
     edgeGroup->CloseFoldOut();
+
+    // ----- the bar wears the current look -----
+    // Its buttons are the slot's twins, and a dark palette's draw their
+    // icons in the light ink: on the fixed light grey the bar used to be,
+    // they could not be seen.
+    const UltraCanvasTheme lookBefore = UltraCanvasTheme::Current();
+    const UltraCanvasTheme darkLook = UltraCanvasTheme::Dark();
+    const UltraCanvasTheme lightLook = UltraCanvasTheme::Light();
+    auto sameColour = [](const Color& a, const Color& b) { return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a; };
+    auto brightness = [](const Color& c) { return (299 * c.r + 587 * c.g + 114 * c.b) / 1000; };
+    UltraCanvasTheme::SetCurrent(darkLook);
+    group->OpenFoldOut();
+    h.Frame();
+    if (auto bar = group->GetFoldOut()) {
+        TEST("under a dark look the bar is the look's raised surface",
+             sameColour(bar->GetBackgroundColor(), darkLook.roles.raised));
+        TEST("which the look's ink stands out on",
+             brightness(darkLook.roles.ink) - brightness(bar->GetBackgroundColor()) > 125);
+    } else {
+        TEST("the bar folds out under a dark look", false);
+    }
+    group->CloseFoldOut();
+    UltraCanvasTheme::SetCurrent(lightLook);
+    group->OpenFoldOut();
+    h.Frame();
+    if (auto bar = group->GetFoldOut()) {
+        TEST("the same bar, folded out again under a light look, is light",
+             sameColour(bar->GetBackgroundColor(), lightLook.roles.raised));
+        UltraCanvasTheme::SetCurrent(darkLook);
+        h.Frame();
+        TEST("a look changed while the bar is out reaches it",
+             sameColour(bar->GetBackgroundColor(), darkLook.roles.raised));
+    } else {
+        TEST("the bar folds out under a light look", false);
+    }
+    group->CloseFoldOut();
+    UltraCanvasTheme::SetCurrent(lookBefore);
 
     std::cerr << "========================================" << std::endl;
     std::cerr << testCount - failCount << "/" << testCount << " passed" << std::endl;

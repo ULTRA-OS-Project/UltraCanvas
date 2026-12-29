@@ -5,6 +5,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasQuadrantChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include "UltraCanvasLabelPlacement.h"
 #include "UltraCanvasTooltipManager.h"
 #include <algorithm>
@@ -813,10 +814,9 @@ namespace UltraCanvas {
         std::replace(quadrantLabel.begin(), quadrantLabel.end(), '\n', ' ');
 
         std::ostringstream oss;
-        oss << std::fixed << std::setprecision(2);
         if (!point.label.empty()) oss << point.label << "\n";
-        oss << "X: " << point.xValue << "\n";
-        oss << "Y: " << point.yValue << "\n";
+        oss << "X: " << ChartNumber(point.xValue, 2) << "\n";
+        oss << "Y: " << ChartNumber(point.yValue, 2) << "\n";
         oss << "Quadrant: " << quadrantLabel;
         return oss.str();
     }

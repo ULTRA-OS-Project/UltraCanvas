@@ -66,6 +66,18 @@ void TestResolutionOrder() {
               std::string("llama-cpp"));
     EXPECT_EQ(ResolveProviderId("textllm", {"qwen", "llama-cpp"}),
               std::string("llama-cpp"));
+    // colibri knows its own server, so it comes before qwen's probing of
+    // the usual ports (vLLM's 8000 is colibri's too), after the runtime and
+    // the in-process engine.
+    EXPECT_EQ(ResolveProviderId("textllm", {"qwen", "colibri", "mock"}),
+              std::string("colibri"));
+    EXPECT_EQ(ResolveProviderId("textllm", {"colibri", "llama-cpp", "local"}),
+              std::string("local"));
+    EXPECT_EQ(ResolveProviderId("translator", {"mock", "qwen", "colibri"}),
+              std::string("colibri"));
+    // It serves no embeddings.
+    EXPECT_EQ(ResolveProviderOrder("embeddings", {"colibri", "qwen"}).front(),
+              std::string("qwen"));
     // The translator prefers the local text LLMs it translates through.
     EXPECT_EQ(ResolveProviderId("translator", {"mock", "qwen", "llama-cpp"}),
               std::string("llama-cpp"));
@@ -89,6 +101,7 @@ void TestResolutionOrder() {
     EXPECT_EQ(ResolveProviderId("textllm", {}), std::string(""));
 
     EXPECT_TRUE(IsLocalProvider("llama-cpp"));
+    EXPECT_TRUE(IsLocalProvider("colibri"));
     EXPECT_TRUE(IsLocalProvider("comfyui"));
     EXPECT_TRUE(!IsLocalProvider("elevenlabs"));
     EXPECT_TRUE(!IsLocalProvider("mock"));
@@ -166,7 +179,8 @@ void TestLiveFactories() {
     auto llm = CreateTextLLM(cfg);
     EXPECT_TRUE(llm != nullptr);
     const std::string routed = llm->GetCapabilities().providerId;
-    EXPECT_TRUE(routed == "local" || routed == "llama-cpp" || routed == "qwen" || routed == "mock");
+    EXPECT_TRUE(routed == "local" || routed == "llama-cpp" || routed == "colibri" ||
+                routed == "qwen" || routed == "mock");
 
     TextToSpeechConfig ttsCfg;
     auto tts = CreateTextToSpeech(ttsCfg);

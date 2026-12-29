@@ -27,13 +27,19 @@
 #                          instead of stopping at the first
 #   UC_VCPKG_ONLY_DOWNLOADS=1  download every port's sources and tools and build
 #                          nothing (vcpkg install --only-downloads); prints no
-#                          prefix. CI runs it to fill its asset cache.
+#                          prefix, and fails when a source is missing. CI runs
+#                          it to fill its asset cache.
 #   VCPKG_BINARY_SOURCES   vcpkg's own binary cache setting (CI points it at a
 #                          directory it restores and saves between runs)
 #   X_VCPKG_ASSET_SOURCES  vcpkg's asset cache setting: where downloaded sources
 #                          are kept and looked for first (CI points it at a
 #                          directory it restores and saves between runs)
 #   MACOSX_DEPLOYMENT_TARGET  when set, must match the triplet's target
+#   UC_MACOS_ARCH          the architecture to build for, arm64 or x86_64
+#                          (default: this machine's). x86_64 on Apple silicon
+#                          is how CI builds the Intel libraries: the compilers
+#                          are told the architecture, and Rosetta runs what a
+#                          port builds and then runs.
 #   UC_NET_ATTEMPTS        tries for each download of vcpkg itself (default 4)
 #   UC_NET_RETRY_DELAY     seconds before the second try, doubled for each
 #                          one after it (default 15)
@@ -58,10 +64,18 @@ if [ "$(uname -s)" != "Darwin" ]; then
     exit 1
 fi
 
+# The libraries are built for UC_MACOS_ARCH, this machine's architecture when
+# it is not set; the tools some ports build to build themselves (vcpkg's host
+# triplet) are always for this machine.
 case "$(uname -m)" in
-    arm64)  triplet=arm64-osx-ultracanvas; host=arm64-osx ;;
-    x86_64) triplet=x64-osx-ultracanvas;   host=x64-osx ;;
+    arm64)  host=arm64-osx ;;
+    x86_64) host=x64-osx ;;
     *) echo "macos-deps: unsupported architecture $(uname -m)" >&2; exit 1 ;;
+esac
+case "${UC_MACOS_ARCH:-$(uname -m)}" in
+    arm64)  triplet=arm64-osx-ultracanvas ;;
+    x86_64) triplet=x64-osx-ultracanvas ;;
+    *) echo "macos-deps: UC_MACOS_ARCH=${UC_MACOS_ARCH:-} is neither arm64 nor x86_64" >&2; exit 1 ;;
 esac
 
 # The deployment target lives in the triplet; CI also exports it for its own
@@ -139,6 +153,36 @@ if [ "${UC_VCPKG_ONLY_DOWNLOADS:-}" = "1" ]; then
     args+=(--only-downloads)
 fi
 
+# Sources from mirrors before vcpkg asks its own hosts: GNU archives from
+# other GNU mirrors; FreeType, fontconfig and pixman from GitHub, since
+# gitlab.freedesktop.org refuses now and then (scripts/vcpkg_seed_gnu_sources.py).
+# They go into the asset cache when that is a folder - vcpkg does not add to it
+# what it finds in its downloads folder, and CI would save it without them -
+# else into the downloads folder. vcpkg takes a file from either whose SHA512
+# is the port's; the helper never fails the build, vcpkg then tries itself as
+# before.
+asset_cache=$(sed -nE 's|^(.*;)?x-azurl,file://([^,;]+).*$|\2|p' <<<"${X_VCPKG_ASSET_SOURCES:-}")
+if [ -n "$asset_cache" ]; then
+    seed_into=(--asset-cache "$asset_cache")
+else
+    seed_into=(--downloads "${VCPKG_DOWNLOADS:-$VCPKG_ROOT/downloads}")
+fi
+python3 "$ROOT/scripts/vcpkg_seed_gnu_sources.py" --vcpkg-root "$VCPKG_ROOT" --manifest "$DEPS_DIR" \
+    "${seed_into[@]}" --overlay "$DEPS_DIR/ports" >&2 || true
+
+# The ports whose source did not download, from the log $1 of an
+# --only-downloads run. vcpkg ends such a run with success whatever is missing:
+# nothing is built, so every port stops early, one whose download failed like
+# all the others, and only the port's own message tells them apart.
+missing_sources() {
+    awk '
+        /^Building [a-z0-9]/ { port = $2; sub(/[^a-z0-9-].*$/, "", port) }
+        /Download failed, halting portfile/ ||
+        /existing downloaded file had an unexpected hash/ ||
+        /Command failed: .*git"? fetch / { if (!(port in named)) { named[port] = 1; print port } }
+    ' "$1"
+}
+
 if [ "$only_downloads" = 1 ]; then
     echo "macos-deps: downloading the sources for $triplet (building nothing)" >&2
 else
@@ -148,7 +192,13 @@ fi
 # is kept to find the ports that failed.
 vcpkg_log=$(mktemp "${TMPDIR:-/tmp}/macos-deps.XXXXXX")
 trap 'rm -f "$vcpkg_log"' EXIT
-if ! VCPKG_ROOT="$VCPKG_ROOT" "$VCPKG_ROOT/vcpkg" "${args[@]}" 2>&1 | tee "$vcpkg_log" >&2; then
+# vcpkg takes the architecture from its triplets, the libraries' and the
+# host tools' each from its own. CMake's switches for an x86_64 build on
+# Apple silicon, which CI sets for the application build, would reach every
+# port's CMake through the environment and tell the host tools' build it is
+# on an Intel Mac: they are taken out for vcpkg.
+if ! env -u CMAKE_APPLE_SILICON_PROCESSOR -u CMAKE_OSX_ARCHITECTURES \
+        VCPKG_ROOT="$VCPKG_ROOT" "$VCPKG_ROOT/vcpkg" "${args[@]}" 2>&1 | tee "$vcpkg_log" >&2; then
     # vcpkg names a failed port's logs but does not show them, and in CI they
     # go with the machine: print them. Every port leaves its logs in
     # buildtrees, so pick the failed ones from vcpkg's "building <port>:<triplet>
@@ -168,7 +218,14 @@ if ! VCPKG_ROOT="$VCPKG_ROOT" "$VCPKG_ROOT/vcpkg" "${args[@]}" 2>&1 | tee "$vcpk
     exit 1
 fi
 
+# On pull request #1691 vcpkg ended with success without pixman's source: CI
+# saved an asset cache that lacked it, and no later run would have filled it.
 if [ "$only_downloads" = 1 ]; then
+    missing=$(missing_sources "$vcpkg_log" | tr '\n' ' ')
+    if [ -n "$missing" ]; then
+        echo "macos-deps: not every source downloaded, missing: $missing" >&2
+        exit 1
+    fi
     echo "macos-deps: every source downloaded" >&2
     exit 0
 fi

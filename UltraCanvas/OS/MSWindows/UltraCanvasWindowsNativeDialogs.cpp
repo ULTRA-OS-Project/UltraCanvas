@@ -1,12 +1,15 @@
 // OS/MSWindows/UltraCanvasWindowsNativeDialogs.cpp
 // Win32 implementation of native OS dialogs
 // Uses unified DialogType, DialogButtons, DialogResult from UltraCanvasModalDialog.h
+// Version: 1.1.0 - the Open, Save and Select Folder windows take the application's look, light or dark
+//                  (uxtheme's SetPreferredAppMode, Windows 10 1903 and later)
 // Version: 1.0.0
-// Last Modified: 2026-03-06
+// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNativeDialogs.h"
 #include "UltraCanvasWindowsApplication.h"
+#include "UltraCanvasTheme.h"
 #include "UltraCanvasPathUtf8.h"
 #include "IODeviceManager/UltraCanvasIODevicePrintDialog.h"
 
@@ -43,6 +46,46 @@ namespace UltraCanvas {
                 return win->GetNativeHandle();
             }
             return 0;
+        }
+
+        // The system's windows in the application's look. A Win32 program's
+        // common dialogs (Open, Save, Select Folder) are drawn light, whatever
+        // the desktop's setting, until the process says which look it wants -
+        // so a dark ArtCreator opened a white Save window. uxtheme's
+        // SetPreferredAppMode sets it for the process: forced to the look the
+        // application has now, which may be its own choice and not the
+        // desktop's. It is exported by ordinal only (135, with FlushMenuThemes
+        // at 136) from Windows 10 1903 (build 18362); older builds have another
+        // function at that ordinal and are left alone. Before every dialog, as
+        // the look can change while the program runs.
+        void MatchSystemDialogsToLook() {
+            static int applied = -1;                       // 0 light, 1 dark
+            const int wanted = UltraCanvasTheme::Current().dark ? 1 : 0;
+            if (applied == wanted) return;
+            applied = wanted;
+            DWORD major = 0, minor = 0, build = 0;
+            if (HMODULE ntdll = GetModuleHandleW(L"ntdll.dll")) {
+                using VersionFn = void (WINAPI*)(LPDWORD, LPDWORD, LPDWORD);
+                if (auto version = reinterpret_cast<VersionFn>(reinterpret_cast<void*>(
+                        GetProcAddress(ntdll, "RtlGetNtVersionNumbers")))) {
+                    version(&major, &minor, &build);
+                }
+            }
+            build &= 0x0FFFFFFF;                           // the high bits mark the kind of build
+            if (major < 10 || build < 18362) return;
+            HMODULE uxtheme = LoadLibraryExW(L"uxtheme.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+            if (!uxtheme) return;
+            constexpr int kForceDark = 2, kForceLight = 3; // PreferredAppMode
+            using SetModeFn = int (WINAPI*)(int);
+            using FlushFn = void (WINAPI*)();
+            if (auto setMode = reinterpret_cast<SetModeFn>(reinterpret_cast<void*>(
+                    GetProcAddress(uxtheme, MAKEINTRESOURCEA(135))))) {
+                setMode(wanted ? kForceDark : kForceLight);
+            }
+            if (auto flush = reinterpret_cast<FlushFn>(reinterpret_cast<void*>(
+                    GetProcAddress(uxtheme, MAKEINTRESOURCEA(136))))) {
+                flush();
+            }
         }
 
 // Convert DialogType to MessageBox icon flags
@@ -223,6 +266,7 @@ namespace UltraCanvas {
 
     std::string UltraCanvasNativeDialogs::OpenFile(const FileDialogOptions& options) {
         IFileOpenDialog* pDialog = nullptr;
+        MatchSystemDialogsToLook();
         HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_ALL,
             IID_PPV_ARGS(&pDialog));
         if (FAILED(hr)) {
@@ -287,6 +331,7 @@ namespace UltraCanvas {
         std::vector<std::string> results;
 
         IFileOpenDialog* pDialog = nullptr;
+        MatchSystemDialogsToLook();
         HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_ALL,
             IID_PPV_ARGS(&pDialog));
         if (FAILED(hr)) {
@@ -363,6 +408,7 @@ namespace UltraCanvas {
 
     std::string UltraCanvasNativeDialogs::SaveFile(const FileDialogOptions& options) {
         IFileSaveDialog* pDialog = nullptr;
+        MatchSystemDialogsToLook();
         HRESULT hr = CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_ALL,
             IID_PPV_ARGS(&pDialog));
         if (FAILED(hr)) {
@@ -494,6 +540,7 @@ namespace UltraCanvas {
             UltraCanvasWindowBase*  parent) {
 
         IFileOpenDialog* pDialog = nullptr;
+        MatchSystemDialogsToLook();
         HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_ALL,
             IID_PPV_ARGS(&pDialog));
         if (FAILED(hr)) {

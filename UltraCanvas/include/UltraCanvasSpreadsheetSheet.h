@@ -1,5 +1,8 @@
 // include/UltraCanvasSpreadsheetSheet.h
 // Individual worksheet within a spreadsheet workbook
+// Version: 1.11.0 - the sheet's pictures (GetPictures / SetPictures, UltraCanvasSpreadsheetPicture.h)
+// Version: 1.10.0 - CountFormulasReadingOtherRows; Sort moves a formula's references with its row
+// Version: 1.9.0 - SetCellValueFromString takes the decimal style of what is typed
 // Version: 1.8.0 - the sheet's pivot tables (GetPivotTables, UltraCanvasSpreadsheetPivot.h);
 //                  NotifyCellsChanged for cells written directly
 // Version: 1.7.0 - SetArrayFormula: a legacy (Ctrl+Shift+Enter) array formula over a range
@@ -15,7 +18,7 @@
 // Version: 1.1.0 - GetEffectiveValidation; SetCellValueFromString (a typed entry, notified)
 // Version: 1.0.1 - ValidateCell falls back to the cell's own rule
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -23,6 +26,7 @@
 #include "UltraCanvasSpreadsheetCell.h"
 #include "UltraCanvasSpreadsheetMetrics.h"
 #include "UltraCanvasSpreadsheetChart.h"
+#include "UltraCanvasSpreadsheetPicture.h"
 #include "UltraCanvasSpreadsheetPivot.h"
 #include <string>
 #include <optional>
@@ -231,6 +235,8 @@ private:
 
     // Charts standing on the sheet (UltraCanvasSpreadsheetChart.h).
     std::vector<SpreadsheetChart> charts_;
+    // Pictures standing on the sheet (UltraCanvasSpreadsheetPicture.h).
+    std::vector<SpreadsheetPicture> pictures_;
     // Pivot tables standing on the sheet (UltraCanvasSpreadsheetPivot.h).
     std::vector<SpreadsheetPivotTable> pivots_;
     // The conditional formats' figures over their ranges (lowest, highest,
@@ -240,7 +246,7 @@ private:
     // through). Not copied by Clone.
     struct ConditionalRangeStats {
         std::vector<double> sortedNumbers;
-        std::unordered_map<std::string, int> textCounts;   // lower-case display text
+        std::unordered_map<std::string, int> valueCounts;  // how often each value is there
         double sum = 0.0;
     };
     mutable uint64_t contentRevision_ = 0;
@@ -322,7 +328,8 @@ public:
     void SetCellValue(int row, int col, const std::string& text);
     // What a person typed: "12.5" a number, "45%" a percentage, "TRUE" a truth
     // value, anything else text (SpreadsheetCell::SetValueFromString).
-    void SetCellValueFromString(int row, int col, const std::string& text);
+    void SetCellValueFromString(int row, int col, const std::string& text,
+                                bool decimalComma = LocaleUsesDecimalComma());
     void SetCellValue(int row, int col, double number);
     void SetCellValue(int row, int col, bool boolean);
     void SetCellFormula(int row, int col, const std::string& formula);
@@ -474,6 +481,11 @@ public:
     const AutoFilter* GetAutoFilter() const { return autoFilter_.get(); }
     
     void SetAutoFilter(const CellRange& range);
+    // Hidden by the filter, not by hand: SUBTOTAL(9, ...) leaves the first
+    // out and counts the second.
+    bool IsRowFiltered(int row) const;
+    // For the file readers: the filter has conditions that are not read.
+    void SetFilterHasOtherConditions() { if (autoFilter_) autoFilter_->otherConditions = true; }
     void RemoveAutoFilter();
     void ApplyFilter(int column, const ColumnFilter& filter);
     void ClearFilter(int column);
@@ -484,9 +496,13 @@ public:
     
     void Sort(const CellRange& range, const std::vector<SortCriteria>& criteria);
     void SortByColumn(const CellRange& range, int column, SortOrder order = SortOrder::Ascending);
-    // Formula cells inside the range. Sort moves them without rewriting their
-    // references, so callers use this to warn before sorting such a range.
+    // Sorting moves a formula with its row, and its relative references with
+    // it, as copying does: =D3/C3 in row 3 is =D8/C8 in row 8.
+    // Formula cells inside the range.
     int CountFormulaCells(const CellRange& range) const;
+    // Those with a relative reference to another row (a running total,
+    // =E2+D3): they read other data after a sort, so callers can warn.
+    int CountFormulasReadingOtherRows(const CellRange& range) const;
     
     // ===== CONDITIONAL FORMATTING =====
     
@@ -651,6 +667,14 @@ public:
     const std::vector<SpreadsheetChart>& GetCharts() const { return charts_; }
     void SetCharts(std::vector<SpreadsheetChart> charts) { charts_ = std::move(charts); }
 
+    // ===== PICTURES =====
+    // The pictures on the sheet, bottom first (all under the charts).
+    // Changed directly, they are not undo steps: the grid's InsertPicture /
+    // SetPicture / RemovePicture are.
+    std::vector<SpreadsheetPicture>& GetPictures() { return pictures_; }
+    const std::vector<SpreadsheetPicture>& GetPictures() const { return pictures_; }
+    void SetPictures(std::vector<SpreadsheetPicture> pictures) { pictures_ = std::move(pictures); }
+
     // ===== PIVOT TABLES =====
     // The pivots whose cells stand on the sheet (their sources may be on
     // any sheet). Changed directly, their cells are not rewritten: the
@@ -812,8 +836,8 @@ inline void SpreadsheetSheet::SetCellValue(int row, int col, const std::string& 
     NotifyCellChange(row, col);
 }
 
-inline void SpreadsheetSheet::SetCellValueFromString(int row, int col, const std::string& text) {
-    GetOrCreateCell(row, col).SetValueFromString(text);
+inline void SpreadsheetSheet::SetCellValueFromString(int row, int col, const std::string& text, bool decimalComma) {
+    GetOrCreateCell(row, col).SetValueFromString(text, decimalComma);
     NotifyCellChange(row, col);
 }
 

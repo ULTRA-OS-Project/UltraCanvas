@@ -1,6 +1,15 @@
 // core/UltraCanvasFileLoader.cpp
 // Cross-platform implementation of the file selection dialog facade.
 // NotifyRecentFile is implemented per-platform in OS/<platform>/UltraCanvas*FileLoader.cpp.
+// Version: 1.23.0 - in the macOS App Sandbox the file dialogs are the system's panels whatever
+//                  SetUseNativeDialogs says (UseNativeFileDialogs)
+// Version: 1.22.0 - SaveFileDialog: a picture's save settings after the platform's or the browser's
+//                  dialog, which have no Settings button (AskSaveSettings)
+// Version: 1.21.0 - DrawingPixels, PicturePixels: the picture for the save settings' preview
+// Version: 1.20.0 - LoadVectorPages / SaveVectorPages and their extension lists: a drawing with
+//                  pages, a word-processing document laid out as pages (MuPDF builds)
+// Version: 1.19.0 - in a browser (__EMSCRIPTEN__) Open, Open multiple and Save are the browser's: its file
+//                  picker, and a download of each write of the file (OS/WASM/UltraCanvasWASMFileLoader.h)
 // Version: 1.18.0 - Set/GetMaxDecompressedSize (VirtualFS's in-memory limit, or one of its own
 //                  without VirtualFS); LoadFile fails a file that decompresses past it
 // Version: 1.17.0 - RepairVideoFile / CanRepairVideoFile: a movie header out of reach corrected in
@@ -32,7 +41,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
@@ -55,6 +64,16 @@
 #include "UltraCanvasVectorPreview.h"   // the Vector plugin's readers/writers, installed at start-up
 #include "UltraCanvasVectorRaster.h"    // RasterizeVectorDocument: a drawing saved as a bitmap
 #include "UltraCanvasRasterDocument.h"  // ... written through the image writer
+#ifdef ULTRACANVAS_PDF_MUPDF
+#include "Plugins/Documents/UltraCanvasPDF.h"   // LoadVectorPages: ImportPDFAsVectorPages
+#include "UltraCanvasRichTextEdit.h"            // ... a word-processing document laid out as pages
+#endif
+#ifdef HAS_LIBVIPS
+#include <vips/vips8>                   // OrientDecodedImage
+#endif
+#ifdef __EMSCRIPTEN__
+#include "../OS/WASM/UltraCanvasWASMFileLoader.h"   // the file dialogs in a browser
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -285,6 +304,7 @@ namespace UltraCanvas {
         config.imageWidth       = opts.imageWidth;
         config.imageHeight      = opts.imageHeight;
         config.imageIsDrawing   = opts.imageIsDrawing;
+        config.picturePixels    = opts.picturePixels;
         // A folder has no file filter; a file dialog takes the caller's (the
         // dialog lists every file when there are none).
         if (type != FileDialogType::SelectFolder) config.filters = opts.filters;
@@ -305,6 +325,15 @@ namespace UltraCanvas {
         std::sort(all.begin(), all.end());
         all.erase(std::unique(all.begin(), all.end()), all.end());
         if (!all.empty()) opts.filters.insert(opts.filters.begin(), FileFilter("All supported files", all));
+    }
+
+    // Whether the file dialogs are the system's. In the macOS App Sandbox (a
+    // program from the Mac App Store) always: the framework's dialog lists
+    // the disk itself, and the sandbox shows it nothing but the program's own
+    // container, while a file the person picks in the system's panel is
+    // opened to the program for it.
+    bool UseNativeFileDialogs() {
+        return UltraCanvasDialogManager::GetUseNativeDialogs() || RunsInMacAppSandbox();
     }
 
     // Shows the framework's dialog and hands its selection on. The result
@@ -343,7 +372,18 @@ namespace UltraCanvas {
             if (onResult) onResult(dr, result);
         };
 
-        if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
+#ifdef __EMSCRIPTEN__
+        // In a browser the visitor's files are reached through the browser's
+        // own picker, whichever dialogs the application chose: the virtual
+        // file system the others would list holds none of them.
+        WASMFileDialogs::Open(opts, false,
+            [deliver](DialogResult dr, const std::vector<std::string>& paths) {
+                deliver(dr, paths.empty() ? std::string() : paths.front());
+            });
+        return;
+#endif
+
+        if (!UseNativeFileDialogs()) {
             ShowFrameworkFileDialog(
                 FileConfigFrom(opts, FileDialogType::Open, "Open File"),
                 opts.parentWindow,
@@ -376,7 +416,12 @@ namespace UltraCanvas {
             if (onResult) onResult(dr, results);
         };
 
-        if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
+#ifdef __EMSCRIPTEN__
+        WASMFileDialogs::Open(opts, true, deliver);   // as OpenFileDialog
+        return;
+#endif
+
+        if (!UseNativeFileDialogs()) {
             ShowFrameworkFileDialog(
                 FileConfigFrom(opts, FileDialogType::OpenMultiple, "Open Files"),
                 opts.parentWindow, onResult);
@@ -404,17 +449,28 @@ namespace UltraCanvas {
             const FileDialogOptions& opts,
             std::function<void(DialogResult, const std::string&, const FileSaveImageSize&)> onResult) {
 
-        const bool registerAsRecent = opts.registerAsRecent;
-        auto deliver = [registerAsRecent, onResult](DialogResult dr,
-                                                    const std::string& result) {
-            if (dr == DialogResult::OK && registerAsRecent) {
-                NotifyRecentFile(result);
+        // For the dialogs without a Settings button - the platform's and the
+        // browser's: a picture's settings are asked for once it has a name.
+        auto deliver = [opts, onResult](DialogResult dr, const std::string& result) {
+            if (dr != DialogResult::OK) {
+                if (onResult) onResult(dr, result, FileSaveImageSize());
+                return;
             }
-            // The platform's dialog has no Settings: the picture's own size.
-            if (onResult) onResult(dr, result, FileSaveImageSize());
+            AskSaveSettings(opts, result, [registerAsRecent = opts.registerAsRecent, result, onResult](
+                                                  DialogResult closed, const FileSaveImageSize& size) {
+                if (closed == DialogResult::OK && registerAsRecent) NotifyRecentFile(result);
+                if (onResult) onResult(closed, result, size);
+            });
         };
 
-        if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
+#ifdef __EMSCRIPTEN__
+        // In a browser: a name, then a download of what the application
+        // writes under it (OS/WASM/UltraCanvasWASMFileLoader.h).
+        WASMFileDialogs::Save(opts, deliver);
+        return;
+#endif
+
+        if (!UseNativeFileDialogs()) {
             // As ShowFrameworkFileDialog, but the size chosen in the dialog's
             // Settings is read before the dialog goes.
             auto dialog = UltraCanvasDialogManager::CreateFileDialog(
@@ -443,11 +499,35 @@ namespace UltraCanvas {
         deliver(result.empty() ? DialogResult::Cancel : DialogResult::OK, result);
     }
 
+    void UltraCanvasFileLoader::AskSaveSettings(
+            const FileDialogOptions& opts, const std::string& path,
+            std::function<void(DialogResult, const FileSaveImageSize&)> onDone) {
+        FileSavePicture picture;
+        picture.width = opts.imageWidth;
+        picture.height = opts.imageHeight;
+        picture.drawing = opts.imageIsDrawing;
+        picture.pixels = opts.picturePixels;
+        FileSaveFormat format;
+        // Not a type the image writer reads its settings for, or one this
+        // build has no writer for: nothing to ask.
+        if (!opts.saveSettingsButton || !picture.HasSize() || !CanSaveImage(path) ||
+            !FindSaveFormat(path, format) || !format.bitmap) {
+            if (onDone) onDone(DialogResult::OK, FileSaveImageSize());
+            return;
+        }
+        ShowSaveSettingsDialog(path, picture, FileSaveImageSize(), opts.parentWindow,
+                [onDone](DialogResult closed, const FileSaveImageSize& size) {
+            // Closed by its window's button is Cancel too.
+            const bool ok = closed == DialogResult::OK;
+            if (onDone) onDone(ok ? DialogResult::OK : DialogResult::Cancel, ok ? size : FileSaveImageSize());
+        });
+    }
+
     void UltraCanvasFileLoader::SelectFolderDialog(
             const FileDialogOptions& opts,
             std::function<void(DialogResult, const std::string&)> onResult) {
 
-        if (!UltraCanvasDialogManager::GetUseNativeDialogs()) {
+        if (!UseNativeFileDialogs()) {
             ShowFrameworkFileDialog(
                 FileConfigFrom(opts, FileDialogType::SelectFolder, "Select Folder"),
                 opts.parentWindow,
@@ -749,6 +829,47 @@ namespace UltraCanvas {
         return ok;
     }
 
+    namespace {
+        bool TakeLayerPixels(const UCRasterLayer& layer, FileSavePixels& out) {
+            if (!layer.IsValid()) return false;
+            out.width = layer.GetWidth();
+            out.height = layer.GetHeight();
+            out.rgba.assign(layer.Data(),
+                            layer.Data() + static_cast<size_t>(out.width) * static_cast<size_t>(out.height) * 4);
+            return true;
+        }
+    }
+
+    FileSavePixelSource UltraCanvasFileLoader::DrawingPixels(
+            std::shared_ptr<const VectorStorage::VectorDocument> document) {
+        if (!document) return nullptr;
+        return [document](int width, int height, FileSavePixels& out) {
+            VectorRasterOptions options;
+            options.width = width;
+            options.height = height;
+            std::string error;
+            auto layer = RasterizeVectorDocument(*document, options, error);
+            return layer && TakeLayerPixels(*layer, out);
+        };
+    }
+
+    FileSavePixelSource UltraCanvasFileLoader::PicturePixels(std::shared_ptr<UCImage> picture) {
+        if (!picture) return nullptr;
+        return [picture](int, int, FileSavePixels& out) {
+#ifdef HAS_LIBVIPS
+            try {
+                UCRasterLayer layer;
+                return layer.FromPixelFX(PixelFX::PFXImage(picture->GetVImage())) && TakeLayerPixels(layer, out);
+            } catch (...) {
+                return false;   // did not decode: no preview
+            }
+#else
+            (void)out;
+            return false;
+#endif
+        };
+    }
+
     Size2Di UltraCanvasFileLoader::GetVectorDocumentPixelSize(const VectorStorage::VectorDocument& document) {
         Rect2Dd page = document.ViewBox;
         if (!(page.width > 0) || !(page.height > 0)) page = Rect2Dd(0, 0, document.Size.width, document.Size.height);
@@ -791,6 +912,126 @@ namespace UltraCanvas {
 
     bool UltraCanvasFileLoader::CanLoadVectorDocument(const std::string& extensionOrPath) {
         return CanImportVectorExtension(extensionOrPath);
+    }
+
+    // ===== A DRAWING WITH PAGES =====
+
+    namespace {
+        // The word-processing documents LoadVectorPages lays out as pages.
+        bool IsPagedTextDocumentExtension(const std::string& ext) {
+#ifdef ULTRACANVAS_PDF_MUPDF
+            static const char* const kTypes[] = {"odt", "ott", "docx", "docm", "dotx", "dotm", "doc"};
+            for (const char* t : kTypes) if (ext == t) return true;
+#else
+            (void)ext;
+#endif
+            return false;
+        }
+
+#ifdef ULTRACANVAS_PDF_MUPDF
+        // The document laid out as ExportToPdf prints it - page view, headers,
+        // footers, notes, floating pictures - by an element of its own that
+        // is never shown, and every page of that PDF read back as a drawing.
+        std::vector<std::shared_ptr<VectorStorage::VectorDocument>> LoadTextDocumentPages(
+                const std::string& filePath, std::string& outError, std::vector<std::string>& collected) {
+            std::vector<std::shared_ptr<VectorStorage::VectorDocument>> pages;
+            auto words = UltraCanvasFileLoader::LoadTextDocument(filePath, outError);
+            if (!words) {
+                if (outError.empty()) outError = "Could not read the document.";
+                return pages;
+            }
+            auto layout = std::make_shared<UltraCanvasRichTextEdit>("FileLoaderPages", 0, 0, 1, 1);
+            layout->SetShowFontNotice(false);
+            layout->SetDocument(words);
+            std::vector<uint8_t> pdf;
+            std::string error;
+            if (!layout->ExportToPdf(pdf, error)) {
+                outError = "Could not lay the document out as pages" + (error.empty() ? std::string(".") : ": " + error);
+                return pages;
+            }
+            pages = ImportPDFAsVectorPages(pdf, [&collected](const std::string& n) { collected.push_back(n); });
+            if (pages.empty()) {
+                outError = "Could not read the document's pages";
+                if (!collected.empty()) outError += ": " + collected.front();
+            }
+            return pages;
+        }
+#endif
+    }
+
+    std::vector<std::shared_ptr<VectorStorage::VectorDocument>> UltraCanvasFileLoader::LoadVectorPages(
+            const std::string& filePath, std::string& outError, std::vector<std::string>* notes) {
+        outError.clear();
+        std::vector<std::string> collected;
+        std::vector<std::shared_ptr<VectorStorage::VectorDocument>> pages;
+        if (IsPagedTextDocumentExtension(LowerExtensionOf(filePath))) {
+#ifdef ULTRACANVAS_PDF_MUPDF
+            pages = LoadTextDocumentPages(filePath, outError, collected);
+#endif
+        } else if (ImportableVectorExtensions().empty()) {
+            outError = "No vector file readers are installed (RegisterVectorFormatsPlugin was not called).";
+        } else if (!CanImportVectorExtension(filePath)) {
+            outError = "No reader for this file type.";
+        } else {
+            pages = ImportVectorPages(filePath, [&collected](const std::string& n) { collected.push_back(n); });
+            if (pages.empty()) {
+                outError = "Could not read the file";
+                if (!collected.empty()) outError += ": " + collected.front();
+            }
+        }
+        if (notes) *notes = std::move(collected);
+        return pages;
+    }
+
+    bool UltraCanvasFileLoader::SaveVectorPages(const std::vector<const VectorStorage::VectorDocument*>& pages,
+                                                const std::string& filePath, std::string& outError,
+                                                std::vector<std::string>* notes) {
+        outError.clear();
+        if (notes) notes->clear();
+        if (pages.empty() || std::find(pages.begin(), pages.end(), nullptr) != pages.end()) {
+            outError = "There is no page to save.";
+            return false;
+        }
+        if (!CanSaveVectorPages(filePath)) {
+            if (pages.size() == 1) return SaveVectorDocument(*pages.front(), filePath, outError, notes);
+            outError = "." + LowerExtensionOf(filePath) + " keeps one page, and the drawing has " +
+                       std::to_string(pages.size()) + ".";
+            return false;
+        }
+        std::vector<std::string> collected;
+        const bool ok = ExportVectorPages(pages, filePath, [&collected](const std::string& n) {
+            collected.push_back(n);
+        });
+        if (!ok) {
+            outError = "Could not save the file: " +
+                       (!collected.empty() ? collected.front() : FileWriteFailureReason(filePath, 0));
+        }
+        if (notes) *notes = std::move(collected);
+        return ok;
+    }
+
+    std::vector<std::string> UltraCanvasFileLoader::GetVectorPagesLoadExtensions() {
+        std::vector<std::string> extensions = ImportableVectorExtensions();
+#ifdef ULTRACANVAS_PDF_MUPDF
+        for (const char* t : {"odt", "ott", "docx", "docm", "dotx", "dotm", "doc"}) extensions.push_back(t);
+#endif
+        std::sort(extensions.begin(), extensions.end());
+        extensions.erase(std::unique(extensions.begin(), extensions.end()), extensions.end());
+        return extensions;
+    }
+
+    bool UltraCanvasFileLoader::CanLoadVectorPages(const std::string& extensionOrPath) {
+        return IsPagedTextDocumentExtension(LowerExtensionOf(extensionOrPath)) || CanImportVectorExtension(extensionOrPath);
+    }
+
+    std::vector<std::string> UltraCanvasFileLoader::GetVectorPagesSaveExtensions() {
+        return PagedVectorSaveExtensions();
+    }
+
+    bool UltraCanvasFileLoader::CanSaveVectorPages(const std::string& extensionOrPath) {
+        const std::string ext = LowerExtensionOf(extensionOrPath);
+        const auto paged = PagedVectorSaveExtensions();
+        return !ext.empty() && std::find(paged.begin(), paged.end(), ext) != paged.end();
     }
 
     // ===== VIDEO SAVED =====
@@ -1457,6 +1698,33 @@ namespace UltraCanvas {
             onResult(true, "");
         }
     }
+
+    // ===== PICTURES READ UPRIGHT =====
+    // See the header. On by default: a photo is read as it is shown.
+    namespace {
+        std::atomic<bool> g_readImagesUpright{true};
+    }
+
+    void UltraCanvasFileLoader::SetReadImagesUpright(bool upright) {
+        g_readImagesUpright.store(upright);
+    }
+
+    bool UltraCanvasFileLoader::GetReadImagesUpright() {
+        return g_readImagesUpright.load();
+    }
+
+#ifdef HAS_LIBVIPS
+    vips::VImage UltraCanvasFileLoader::OrientDecodedImage(vips::VImage image, bool sequential) {
+        if (!g_readImagesUpright.load() || !image.get_image()) return image;
+        if (!image.get_typeof(VIPS_META_ORIENTATION)) return image;
+        const int orientation = image.get_int(VIPS_META_ORIENTATION);
+        if (orientation < 2 || orientation > 8) return image;
+        // A sequential image is read top to bottom once; a turn reads it by
+        // columns ("out of order read"), so it is turned in memory.
+        if (sequential) image = image.copy_memory();
+        return image.autorot();
+    }
+#endif
 
 #if !defined(__ANDROID__) && !defined(__EMSCRIPTEN__) && !defined(ULTRACANVAS_IOS)
     // The shared desktop definition of a UltraCanvasNativeDialogs static.

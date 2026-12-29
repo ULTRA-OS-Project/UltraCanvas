@@ -1,8 +1,11 @@
 """The operator's pages: the queue of publishers that applied and of
-releases in review, the decision on each, the reports, the catalog and the
+releases and new products in review, the decision on each, the reports, the catalog and the
 audit log. Staff only: every operator reads them, and what one may change
 is the role's (accounts/roles.py).
 
+Version: 0.13.0 - a new product's page and the switch
+Version: 0.12.0 - the shops' new products: the list, the decision, the switch
+Version: 0.11.0 - an order's recurring payment that is still to be ended; a refund sent twice is made once
 Version: 0.10.0 - the roles: a decision, a publish, a suspension, a report, money each ask for theirs
 Version: 0.9.0 - tax (the rates, a quarter's figures) and the payouts
 Version: 0.7.0 - an order's payments with their split
@@ -16,17 +19,23 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 import datetime as dt
+import secrets
 
 from django.utils import timezone
 
-from ..billing import payouts, tax
+from .. import waiting
+from ..billing import payouts, providers, tax
 from ..billing import services as billing
+from ..billing import paid_to
 from ..billing.models import Order, Payout, VatRate
-from ..store import catalog, services
+from ..store import catalog, constants, services, upkeep
 from ..store.models import App, AuditEntry, Package, Publisher, Release, Report
+from ..shops import services as shops
+from ..shops.models import Product
 from ..store.packages import package_path
 from .forms import DecisionForm, ReportDecisionForm, VatRateForm
 from .utils import may, operator_required, refuse_role
@@ -34,18 +43,28 @@ from .utils import may, operator_required, refuse_role
 
 @operator_required
 def home(request):
+    if request.method == "POST":   # the one switch of the page: whether new products wait
+        if not may(request, "review.decide"):
+            return refuse_role(request)
+        on = request.POST.get("product_review") == "1"
+        shops.set_review(on, request.user)
+        messages.success(request, "New products wait for a look." if on else "New products are in the shops as soon as their merchant publishes them. Those on the list still wait.")
+        return redirect("operator:home")
     return render(request, "operator/home.html", {
         "applications": Publisher.objects.filter(state=Publisher.APPLIED).order_by("created"),
         "queue": Release.objects.filter(state=Release.SUBMITTED).select_related("app__publisher").order_by("submitted_at"),
+        "products": shops.waiting(), "product_review": shops.review_on(), "notices": waiting.notices(),
         "reports": Report.objects.filter(state=Report.OPEN)[:20],
         "snapshot": catalog.latest_snapshot(),
         "counts": {
-            "publishers": Publisher.objects.filter(state=Publisher.APPROVED).count(),
+            "publishers": Publisher.objects.filter(state=Publisher.APPROVED, advertiser_only=False).count(),
             "apps": App.objects.public().count(),
             "suspended": App.objects.filter(suspended=True).count() + Publisher.objects.filter(state=Publisher.SUSPENDED).count(),
         },
         "recent": AuditEntry.objects.all()[:12],
         "selling_missing": billing.missing_settings(),
+        "still_charged": Order.objects.filter(recurring_end_due=True).order_by("revoked_at"),
+        "upkeep": upkeep.trouble(),
     })
 
 
@@ -92,6 +111,28 @@ def release(request, pk: int):
         "history": AuditEntry.objects.filter(target_kind="release", target=str(subject))[:30]})
 
 
+@operator_required(to="review.decide")
+def product(request, app_id: str):
+    """A new product of the shops, looked at before its merchant's
+    *Publish* puts it there."""
+    subject = get_object_or_404(Product.objects.select_related("app__publisher", "reviewed_by"), app__app_id=app_id)
+    if request.method == "POST":
+        form = DecisionForm(request.POST)
+        if form.is_valid():
+            try:
+                decided = shops.decide(subject, request.user, form.cleaned_data["action"], form.cleaned_data["message"], request.POST.get("version", ""))
+                messages.success(request, f"{decided.app.name}: " + (f"it is in the {decided.shop_name.lower()} now." if decided.published_at else "the merchant reads your message."))
+                return redirect("operator:home")
+            except shops.ShopError as refused:
+                messages.error(request, str(refused))
+                return redirect("operator:product", app_id)
+    app = subject.app
+    return render(request, "operator/product.html", {
+        "product": subject, "app": app, "problems": shops.problems_of(subject),
+        "others": Product.objects.filter(app__publisher=app.publisher).exclude(pk=subject.pk).select_related("app")[:12],
+        "history": AuditEntry.objects.filter(target_kind="app", target=app.app_id)[:30]})
+
+
 @operator_required
 def package(request, pk: int):
     """The review's *Download build*: the bytes from the package store."""
@@ -105,7 +146,7 @@ def package(request, pk: int):
 
 @operator_required
 def apps(request):
-    return render(request, "operator/apps.html", {"apps": App.objects.select_related("publisher").prefetch_related("releases").order_by("name")})
+    return render(request, "operator/apps.html", {"apps": App.objects.exclude(kind=constants.STORAGE).select_related("publisher").prefetch_related("releases").order_by("name")})
 
 
 @require_POST
@@ -163,14 +204,20 @@ def order(request, pk: int):
     if request.method == "POST":
         revoke = {"yes": True, "no": False}.get(request.POST.get("revoke", ""))
         try:
-            billing.refund(subject, request.user, amount=request.POST.get("amount", "").strip(), revoke=revoke, note=request.POST.get("note", "").strip())
-            messages.success(request, "The refund is made.")
+            if request.POST.get("action") == "end_recurring":
+                billing.end_due(request.user, order=subject)
+                messages.success(request, "The recurring payment is ended.")
+            else:
+                billing.refund(subject, request.user, amount=request.POST.get("amount", "").strip(), revoke=revoke,
+                               note=request.POST.get("note", "").strip(), once=request.POST.get("once", "")[:32])
+                messages.success(request, "The refund is made.")
             return redirect("operator:order", pk)
         except billing.BillingError as refused:
             messages.error(request, refused.description)
     subject.refresh_from_db()
-    paid = billing.paid_total(subject)
-    return render(request, "operator/order.html", {"order": subject, "payments": subject.payments.all(), "left": paid - subject.refunded,
+    provider = providers.get(subject.provider)
+    return render(request, "operator/order.html", {"order": subject, "payments": subject.payments.all(), "left": billing.refundable(subject)[1],
+                                                   "provider": provider.name if provider else subject.provider, "once": secrets.token_hex(8),
                                                    "history": AuditEntry.objects.filter(target_kind="order", target=subject.public_id)[:30]})
 
 
@@ -213,7 +260,7 @@ def payouts_page(request):
         try:
             until = dt.date.fromisoformat(request.POST.get("until", ""))
             made = payouts.build(until, request.user)
-            messages.success(request, f"{len(made)} payout(s) made for what was due on {until}." if made else f"Nothing was due on {until}.")
+            messages.success(request, paid_to.said(made, until, Publisher))
             return redirect("operator:payouts")
         except (ValueError, payouts.PayoutError) as refused:
             messages.error(request, str(refused) if isinstance(refused, payouts.PayoutError) else "Give the day as YYYY-MM-DD.")
@@ -223,6 +270,8 @@ def payouts_page(request):
         found = found.filter(state=state)
     page = Paginator(found, 50).get_page(request.GET.get("page"))
     return render(request, "operator/payouts.html", {"page": page, "state": state, "states": Payout.STATES, "until": until,
+                                                     "waiting": [{"name": p.name, "payee": p, "url": reverse("operator:publisher", args=[p.slug])}
+                                                                 for p in paid_to.waiting(Publisher)],
                                                      "hold_days": settings.PAYOUT_HOLD_DAYS, "minimum": settings.PAYOUT_MINIMUM})
 
 

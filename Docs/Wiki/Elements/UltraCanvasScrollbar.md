@@ -15,11 +15,11 @@ A standalone scrollbar
 The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasScrollbarExamples](../../UltraCanvas/UltraCanvasScrollbarExamples.md)
+- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
 - [UltraCanvasFontViewer](../../UltraCanvas/UltraCanvasFontViewer.md)
 - [UltraCanvasListViewExamples](../../UltraCanvas/UltraCanvasListViewExamples.md)
 - [UltraCanvasMenuExamples](../../UltraCanvas/UltraCanvasMenuExamples.md)
-- [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
-- [UltraCanvasMindMapProposal](../../UltraCanvas/UltraCanvasMindMapProposal.md)
+- [UltraCanvasVectorCanvas](../../UltraCanvas/UltraCanvasVectorCanvas.md)
 
 ## Creating it
 
@@ -110,6 +110,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `ScrollPageUp` | `bool ScrollPageUp()` |  |
 | `ScrollPageDown` | `bool ScrollPageDown()` |  |
 | `ScrollByWheel` | `bool ScrollByWheel(int delta)` | Scrolls wheelScrollLines line steps per wheel notch (delta = signed notch count, positive = towards start), animated when smoothScrolling is enabled. |
+| `ScrollByTravel` | `bool ScrollByTravel(float notches)` | ... and by a wheel event's measured travel (event.WheelTravel()): the same distance for a notch, the same share of it for a fraction. A whole notch or more glides as ScrollByWheel does; a touchpad's fraction is smooth as it comes and lands at once, unless a glide is in flight, which it extends. Parts of a pixel are … |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | The scrollbar takes travel for the view it belongs to: the owner's OnWheelTravel hands the event on, as its OnEvent hands on the wheel. |
 | `SmoothScrollBy` | `bool SmoothScrollBy(int delta)` | Animated scrolling. Successive calls accumulate: the delta is applied to the pending animation target, so fast wheel notches add up instead of restarting from the current position. Falls back to an immediate jump when smoothScrolling is off. |
 | `SmoothScrollTo` | `bool SmoothScrollTo(int targetPosition)` |  |
 | `ShouldBeVisible` | `bool ShouldBeVisible() const` |  |
