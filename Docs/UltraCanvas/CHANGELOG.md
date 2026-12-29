@@ -1,3 +1,10 @@
+#### 2026-12-29 *0.9.802*
+- **`UltraCanvasVideoRecorder` keeps its state and its last error safe between
+  threads.** When a camera failed to open, the capture backend's thread and
+  the caller's both wrote the error at the same moment, without a lock.
+  `GetLastError()` returns a `std::string` now, not a reference to one that
+  the next error writes over.
+
 #### 2026-12-29 *0.9.801*
 - **Audio: a stream opens the device it names.** The miniaudio backend read
   no stream's `deviceId`: `AudioCaptureConfig::deviceId`,
