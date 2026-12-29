@@ -21,12 +21,17 @@
 #      whole closure), each with an $ORIGIN runpath, the core's included, so
 #      an application finds them without LD_LIBRARY_PATH. A library the core
 #      needs that neither has fails the job.
+#      GStreamer's plug-ins (lib/gstreamer-1.0, sdk-bundle-deps.sh) are opened
+#      by name, so the core's closure does not show what they need: of the
+#      libraries beside them, those this machine lacks stay.
 #   4. The project skeleton written by UltraCanvasStart --create and built
 #      with the two commands its Build step runs; PackageConsumer, shipped in
-#      the SDK, built and run.
+#      the SDK, built and run; Tests/AudioDecodeTest.cpp built against the SDK
+#      and run: M4A and every other sound file opens, with the SDK's codecs.
 #   5. The SDK packed again into <out-dir>, under its own name: that archive,
 #      with the libraries added, is what the release publishes.
 #
+# Version: 0.2.0 - GStreamer's plug-ins, and a sound file of every format
 # Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
@@ -35,6 +40,7 @@ set -euo pipefail
 SDK_ARCHIVE=$(readlink -f "$1")
 START_ARCHIVE=$(readlink -f "$2")
 OUT=$3
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 [ "$(id -u)" -eq 0 ] || { echo "error: run as root, in a throwaway container" >&2; exit 1; }
 grep -q 'VERSION_ID="22.04"' /etc/os-release || { echo "error: not Ubuntu 22.04" >&2; exit 1; }
 
@@ -122,6 +128,39 @@ if LD_LIBRARY_PATH="$SDK/lib" ldd "$CORE" | grep -q 'not found'; then
     LD_LIBRARY_PATH="$SDK/lib" ldd "$CORE" | grep 'not found'
     exit 1
 fi
+# The same for GStreamer's plug-ins, which the core opens by name. The leg
+# that built the SDK put beside them every library they need and the core does
+# not; one this machine has goes, one of the core's comes from UltraCanvasStart.
+GST="$SDK/lib/gstreamer-1.0"
+if ldd "$CORE" | grep 'libgstreamer-1.0.so' > /dev/null; then
+    for name in libgstcoreelements.so gst-plugin-scanner; do
+        [ -f "$GST/$name" ] || { echo "::error::the SDK has no $name in lib/gstreamer-1.0"; exit 1; }
+    done
+    mkdir -p "$WORK/codec-libraries"
+    find "$GST" -maxdepth 1 -name '*.so.*' -exec mv -t "$WORK/codec-libraries" {} +
+    codec_files=("$GST"/libgst*.so "$GST/gst-plugin-scanner")
+    kept=0
+    for _ in 1 2 3 4 5 6 7 8; do
+        names=$(LD_LIBRARY_PATH="$GST:$SDK/lib" ldd "${codec_files[@]}" | awk '/not found/ {print $1}' | sort -u)
+        [ -n "$names" ] || break
+        for name in $names; do
+            if [ -e "$WORK/codec-libraries/$name" ]; then
+                cp -L "$WORK/codec-libraries/$name" "$GST/$name"
+                kept=$((kept + 1))
+            elif [ -e "$START/lib/$name" ]; then
+                cp -L "$START/lib/$name" "$SDK/lib/$name"
+                echo "  + $name (for the plug-ins)"
+                added=$((added + 1))
+            else
+                echo "::error::GStreamer's plug-ins need $name, which nothing here has"
+                exit 1
+            fi
+        done
+    done
+    # shellcheck disable=SC2016  # the literal $ORIGIN, which the loader expands
+    find "$GST" -maxdepth 1 -type f -exec patchelf --set-rpath '$ORIGIN:$ORIGIN/..' {} \;
+    echo "$(find "$GST" -name 'libgst*.so' | wc -l) GStreamer plug-ins with $kept libraries of their own, $(du -sh "$GST" | cut -f1)"
+fi
 # $ORIGIN on the core and on each library added: the loader looks beside the
 # file that needs a library, so neither the application nor the user sets
 # LD_LIBRARY_PATH. The vendored libcurl.so.4 beside the core is found the
@@ -135,6 +174,10 @@ echo "$added libraries added to $SDK_NAME/lib"
 if env -u LD_LIBRARY_PATH ldd "$CORE" | grep -q 'not found'; then
     echo "::error::without LD_LIBRARY_PATH the core still misses:"
     ldd "$CORE" | grep 'not found'
+    exit 1
+fi
+if [ -d "$GST" ] && ldd "$GST"/* | grep 'not found'; then
+    echo "::error::without LD_LIBRARY_PATH GStreamer's plug-ins still miss the libraries above"
     exit 1
 fi
 endgroup
@@ -159,6 +202,33 @@ cmake -S "$SDK/examples/PackageConsumer" -B "$WORK/consumer" -DCMAKE_BUILD_TYPE=
 cmake --build "$WORK/consumer" --parallel 2
 "$WORK/consumer/PackageConsumer"
 endgroup
+
+# M4A and the others go through GStreamer's plug-ins, and this machine has none
+# installed. The list GStreamer keeps of them is in the core's own place
+# (GStreamerStart.cpp) and names the SDK's: the core found them, not a newer
+# GStreamer, which looks beside itself, nor a plug-in the image came with.
+if [ -d "$GST" ]; then
+    group "4. a sound file of every format, with the SDK's codecs"
+    mkdir -p "$WORK/sound"
+    cat > "$WORK/sound/CMakeLists.txt" <<CMAKE
+cmake_minimum_required(VERSION 3.16)
+project(SdkSound LANGUAGES CXX)
+find_package(UltraCanvas CONFIG REQUIRED)
+add_executable(AudioDecodeTest "$REPO/Tests/AudioDecodeTest.cpp")
+target_compile_definitions(AudioDecodeTest PRIVATE UC_AUDIO_FIXTURES_DIR="$REPO/Tests/fixtures")
+target_link_libraries(AudioDecodeTest PRIVATE UltraCanvas::UltraCanvas)
+CMAKE
+    cmake -S "$WORK/sound" -B "$WORK/sound/build" -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$SDK"
+    cmake --build "$WORK/sound/build"
+    env -u LD_LIBRARY_PATH XDG_CACHE_HOME="$WORK/sound/cache" \
+        UC_AUDIO_EXPECT="load=m4a,aac,alac,aiff,ogg,opus save=mp3,flac,ogg,opus" \
+        "$WORK/sound/build/AudioDecodeTest"
+    if ! grep -raqF "$GST/libgstlibav.so" "$WORK/sound/cache/ultracanvas"; then
+        echo "::error::the sound files did not open with the SDK's own GStreamer plug-ins"
+        exit 1
+    fi
+    endgroup
+fi
 
 # ---- 5. the SDK the release publishes -------------------------------------------
 group "5. pack $SDK_NAME again"

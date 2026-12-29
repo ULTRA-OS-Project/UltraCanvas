@@ -13,10 +13,12 @@
 //      on a desktop with no AAC library installed at all -, on Windows Media
 //      Foundation (AudioDecoderWindows.cpp), on macOS and iOS AudioToolbox
 //      (AudioDecoderApple.cpp), on Android MediaCodec (AudioDecoderAndroid.cpp).
+// Version: 0.2.1 - GStreamer is started in one place (GStreamerStart), with the codecs that came
+//                  with the framework
 // Version: 0.2.0 - the system decoder of Windows, macOS, iOS and Android; what the
 //                  system decodes is asked, not assumed (PlatformDecodes);
 //                  a file GStreamer cannot read fails at once, not in 10 s
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_ENABLE_AUDIO
@@ -40,6 +42,7 @@
 #ifdef ULTRACANVAS_HAS_GST_AUDIO_DECODE
 #include <gst/gst.h>
 #include <gst/app/gstappsink.h>
+#include "../Video/GStreamerStart.h"
 #endif
 
 namespace UltraCanvas {
@@ -285,9 +288,7 @@ std::shared_ptr<UCAudio> DecodeAacFdk(const std::string& path, const Mp4AudioTra
 // thumbnail grab: build the pipeline, run it to EOS pulling samples, tear down.
 // No main loop or bus watch thread is needed because appsink's pull API blocks.
 std::shared_ptr<UCAudio> DecodeViaGStreamer(const std::string& path) {
-    if (!gst_is_initialized()) {
-        if (!gst_init_check(nullptr, nullptr, nullptr)) return nullptr;
-    }
+    if (!StartGStreamer()) return nullptr;
 
     gchar* uri = gst_uri_is_valid(path.c_str())
                      ? g_strdup(path.c_str())
@@ -419,7 +420,7 @@ std::shared_ptr<UCAudio> SystemDecode(const std::string& path) { return DecodeVi
 // GStreamer is a frame its plugins fill: the AAC and Windows Media decoders
 // come with gst-libav, which many desktops do not have.
 bool SystemDecodes(PlatformAudio kind) {
-    if (!gst_is_initialized() && !gst_init_check(nullptr, nullptr, nullptr)) return false;
+    if (!StartGStreamer()) return false;
     const auto has = [](GstElementFactoryListType type, const char* capsText) {
         GstCaps* caps = gst_caps_from_string(capsText);
         GList* all = gst_element_factory_list_get_elements(type, GST_RANK_MARGINAL);

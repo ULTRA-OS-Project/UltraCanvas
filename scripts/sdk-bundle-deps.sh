@@ -47,8 +47,20 @@
 # macOS: the bundled dylibs get @rpath install names and reference each other
 # by @rpath, and UltraCanvasConfig.cmake links consumers with an rpath to
 # deps/lib, so an application built against the SDK runs on a Mac without
-# Homebrew. Linux is left alone: the distribution's -dev packages are the
-# right source there, and the script says so and exits 0.
+# Homebrew.
+#
+# Linux gets no deps/: the distribution's -dev packages are the right source
+# there. It gets GStreamer's plug-ins, every audio and video codec, which no
+# -dev package brings and the core opens by name:
+#
+#   <sdk>/lib/gstreamer-1.0/libgst*.so           the plug-ins (gstreamer-plugins.sh)
+#   <sdk>/lib/gstreamer-1.0/gst-plugin-scanner   what GStreamer looks at them with
+#   <sdk>/lib/gstreamer-1.0/*.so.*               the libraries they need and the
+#                                                core does not (FFmpeg's, mostly)
+#
+# in one folder, so that an application that does not want them leaves it out.
+# scripts/sdk-linux-clean-consumer.sh then takes away the libraries a machine
+# set up for the SDK has, and gives the rest their run path.
 #
 # Under set -e a while loop whose last body command is a failed `test && x`
 # ends the script, so the loops here use if/then and the piped ones carry
@@ -59,6 +71,7 @@
 # builds Tests/PackageConsumer against the bundled files alone
 # (PKG_CONFIG_LIBDIR pointed at nothing) to prove they are enough.
 #
+# Version: 0.3.0 - Linux: GStreamer's plug-ins, with the libraries only they need
 # Version: 0.2.0
 # Author: UltraCanvas Framework / ULTRA OS
 set -eu
@@ -74,10 +87,34 @@ DEPS="$SDK/deps"
 case "$(uname -s)" in
     MINGW*|MSYS*|CYGWIN*) PLATFORM=windows ;;
     Darwin)               PLATFORM=macos ;;
+    Linux)                PLATFORM=linux ;;
     *)
         echo "sdk-bundle-deps: nothing to bundle on $(uname -s); the distribution's -dev packages are the source there"
         exit 0 ;;
 esac
+
+# ---- Linux: the codecs -------------------------------------------------------
+if [ "$PLATFORM" = linux ]; then
+    WORK="$(mktemp -d)"
+    trap 'rm -rf "$WORK"' EXIT
+    # "libfoo.so.1 => /usr/lib/libfoo.so.1 (0x...)" -> its name and file
+    libraries_of() { ldd "$@" 2>/dev/null | awk '$2 == "=>" && $3 ~ /^\// {print $1, $3}' | sort -u; }
+    libraries_of "$SDK/lib/libUltraCanvas.so" > "$WORK/core"
+    if ! grep -q '^libgstreamer-1.0.so' "$WORK/core"; then
+        echo "sdk-bundle-deps: nothing to bundle - this core has no GStreamer, and the distribution's -dev packages are the source of the rest"
+        exit 0
+    fi
+    GST="$SDK/lib/gstreamer-1.0"
+    echo "GStreamer's plug-ins:"
+    bash "$(dirname "$0")/gstreamer-plugins.sh" "$GST"
+    cut -d' ' -f1 "$WORK/core" > "$WORK/core_names"
+    libraries_of "$GST"/libgst*.so "$GST"/gst-plugin-scanner > "$WORK/plugins"
+    while read -r name file; do
+        if ! grep -qxF "$name" "$WORK/core_names"; then cp -L "$file" "$GST/$name"; fi
+    done < "$WORK/plugins"
+    echo "  $(find "$GST" -name '*.so.*' | wc -l) libraries of theirs, $(du -sh "$GST" | cut -f1) in all"
+    exit 0
+fi
 
 PKG_CONFIG="${PKG_CONFIG:-$(command -v pkg-config || command -v pkgconf || true)}"
 if [ -z "$PKG_CONFIG" ]; then

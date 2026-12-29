@@ -10,12 +10,14 @@
 // frames are converted to packed BGRA and handed up via the session callbacks;
 // the engine buffers the latest frame for the UI thread to upload to a pixmap.
 //
+// Version: 0.1.14 - GStreamer is started in one place (GStreamerStart), with the codecs that came
+//                  with the framework
 // Version: 0.1.13 - pulsesink is probed to READY before playbin gets it: without a
 //                  PulseAudio server playbin falls back to autoaudiosink and plays
 // Version: 0.1.12 - Stop() no longer hangs when it comes before the loop has begun
 //                  to run: the quit is queued on the loop's own context
 // Version: 0.1.11
-// Last Modified: 2026-10-08
+// Last Modified: 2026-12-29
 // V0.1.11: SetPlaybackRate no longer issues a flushing seek when the rate is
 //   unchanged. The playback engine pushes its configured (default 1.0) rate on
 //   every load, so the no-op "change" fired a FLUSH|ACCURATE seek while the
@@ -42,6 +44,7 @@
 // Author: UltraCanvas Framework
 
 #include "IVideoBackend.h"
+#include "GStreamerStart.h"
 
 #include <gst/gst.h>
 #include <gst/app/gstappsink.h>
@@ -81,11 +84,7 @@ struct GstRuntime {
 
     bool Start() {
         if (running.load()) return true;
-        GError* err = nullptr;
-        if (!gst_init_check(nullptr, nullptr, &err)) {
-            if (err) g_error_free(err);
-            return false;
-        }
+        if (!StartGStreamer()) return false;
         ctx = g_main_context_new();
         loop = g_main_loop_new(ctx, FALSE);
         running.store(true);
@@ -211,9 +210,7 @@ UCVideoFramePtr SampleToFrame(GstSample* sample) {
 // Fully synchronous and self-contained: no main-loop thread or bus watch needed
 // because every step here blocks until GStreamer reports completion.
 UCVideoFramePtr GstGrabThumbnail(const std::string& source, const VideoThumbnailRequest& req) {
-    if (!gst_is_initialized()) {
-        if (!gst_init_check(nullptr, nullptr, nullptr)) return nullptr;
-    }
+    if (!StartGStreamer()) return nullptr;
 
     gchar* uri = gst_uri_is_valid(source.c_str())
                      ? g_strdup(source.c_str())
