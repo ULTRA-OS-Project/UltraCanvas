@@ -1,6 +1,7 @@
 // core/UltraCanvasSpreadsheetFileIO.cpp
 // Spreadsheet file I/O implementation (ODS, XLSX, CSV); LoadFromFile also
 // dispatches .xls to LoadXLS (UltraCanvasSpreadsheetXlsIO.cpp)
+// Version: 1.11.0 - .ods: the sheet's pictures read and written (Pictures/, the manifest)
 // Version: 1.10.0 - .ods: dates with their time of day, times over 24 hours, formulas' date, time and
 //                  error results, error cells, whole columns and rows, a quote in a formula's text;
 //                  a formula not calculated since it was read is written as ODF too; the settings of the
@@ -35,7 +36,7 @@
 // Version: 1.0.3 - CSV rows through CSVFormatRecord (UltraCanvasCSVImport.h); with "quote all fields"
 //                  an empty cell is written "" as every other field is
 // Version: 1.0.2
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include <stdexcept>   // predeclare std::runtime_error for libspecific/Cairo/ImageCairo.h
@@ -66,6 +67,7 @@
 #include "UltraCanvasZipPackage.h"
 #include "UltraCanvasZipMemoryRead.h"
 #include "UltraCanvasSpreadsheetChart.h"   // the sheets' charts
+#include "UltraCanvasSpreadsheetPicture.h"   // and pictures
 #include "UltraCanvasSpreadsheetPivot.h"   // the sheets' pivot tables
 
 // For XML parsing
@@ -986,6 +988,8 @@ public:
         }
         // The charts, each an object of the package.
         ReadOdsCharts(*spreadsheet_, contentXml, [this](const std::string& part) { return ReadFileFromZip(part); });
+        // The pictures, each a file of the package.
+        ReadOdsPictures(*spreadsheet_, contentXml, [this](const std::string& part) { return ReadFileFromZip(part); });
         // The pivot tables (data pilots), now that every sheet is read.
         ReadOdsPivots(*spreadsheet_, contentXml);
         return true;
@@ -2258,6 +2262,8 @@ private:
     // The charts' objects ("Object N/content.xml", XML), gathered as the
     // sheets are written.
     std::vector<std::pair<std::string, std::string>> chartObjects_;
+    // The pictures' files ("Pictures/imageN.png", bytes), gathered likewise.
+    std::vector<std::pair<std::string, std::string>> pictureFiles_;
 
 public:
     ODSSaver(UltraCanvasSpreadsheet* spreadsheet) : spreadsheet_(spreadsheet) {}
@@ -2286,6 +2292,9 @@ public:
         }
         for (const auto& [part, xml] : chartObjects_) {
             if (!zip_.AddEntry(part, xml)) return false;
+        }
+        for (const auto& [part, bytes] : pictureFiles_) {
+            if (!zip_.AddEntry(part, bytes)) return false;
         }
 
         return zip_.Finalize();
@@ -2652,7 +2661,7 @@ private:
                << EscapeXml(OdfRangeAddress(sheet->GetName(), print.printArea)) << "\"";
         }
         ss << ">\n";
-        ss << WriteOdsSheetCharts(*sheet, chartObjects_);   // table:shapes, before the columns
+        ss << WriteOdsSheetCharts(*sheet, chartObjects_, &pictureFiles_);   // table:shapes, before the columns
         const SheetExtent extent = MeasureSheet(sheet);
 
         // Write columns; the print-title columns go inside table:table-header-columns.
@@ -3572,6 +3581,7 @@ private:
         ss << "<manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>\n";
         ss << "<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/>\n";
         ss << OdsChartManifestEntries(chartObjects_);
+        ss << OdsPictureManifestEntries(pictureFiles_);
         ss << "</manifest:manifest>\n";
         return ss.str();
     }

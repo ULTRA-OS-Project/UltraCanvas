@@ -65,6 +65,7 @@
 // the menu is drawn into an offscreen surface read back pixel by pixel. The
 // fade is read off a second stand-in whose "screen" is an offscreen surface,
 // so UpdateAndRender() composites onto it exactly as onto a real window.
+// Version: 1.10.0 - the suggestions under a text field (UltraCanvasAutoComplete): capitals and accents
 // Version: 1.9.0 - a header's on/off switch (HeaderSwitch)
 // Version: 1.8.0 - a context menu with no room on either side of its point moves up to fit whole
 // Version: 1.7.0 - one Escape (press and release) closes one popup: the submenu, then the menu
@@ -74,9 +75,10 @@
 // Version: 1.3.0 - popups blend over the window; the menu's rounded, shadowed panel
 // Version: 1.2.0 - the whole popup fades, composited by the window at its opacity
 // Version: 1.1.0 - activating an item with no application
-// Last Modified: 2026-12-04
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
+#include "UltraCanvasAutoComplete.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTabbedContainer.h"
@@ -992,6 +994,30 @@ void IconTintChecks() {
     untinted->CloseMenu();
 }
 
+// The suggestions under a text field: found as a search finds them.
+void SuggestionChecks(HeadlessWindow& win) {
+    auto field = std::make_shared<UltraCanvasAutoComplete>("suggest", 10, 10, 200, 28);
+    win.AddChild(field);
+    for (const char* name : {"Notizen", "Übersetzer", "Переводчик"}) field->AddItem(name);
+    const auto suggested = [&](const char* typed) {
+        field->SetText(typed);
+        field->RefreshSuggestions();                          // SetText alone is not typing
+        PopupElement* top = win.GetActivePopupElement();
+        auto* list = top ? dynamic_cast<UltraCanvasListView*>(top->element) : nullptr;
+        std::string names;
+        for (int row = 0; list && row < list->GetModel()->GetRowCount(); ++row) {
+            const ListDataValue name = list->GetModel()->GetData(ListIndex(row, 0), ListDataRole::DisplayRole);
+            if (const auto* text = std::get_if<std::string>(&name)) names += *text + " ";
+        }
+        field->CloseAutocompletePopup();
+        return names;
+    };
+    for (const char* typed : {"übers", "ÜBERS", "ubers"})
+        TEST(std::string("typing ") + typed + " suggests the translator", suggested(typed) == "Übersetzer ");
+    TEST("in another script too", suggested("ПЕРЕ") == "Переводчик ");
+    TEST("and nothing for what is in none", suggested("zoom").empty());
+}
+
 void TabChecks(HeadlessWindow& win) {
     auto tabs = std::make_shared<UltraCanvasTabbedContainer>("tabs", 0, 0, 400, 300);
     win.AddChild(tabs);
@@ -1197,6 +1223,7 @@ int main() {
     TallDropdownChecks();
     MenubarFontChecks();
     TabChecks(*win);
+    SuggestionChecks(*win);
     TabReorderChecks(*win);
     TextAreaChecks();
 

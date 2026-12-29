@@ -24,6 +24,7 @@
 // as an external executable (never linked).
 //
 // "(bundled)" = vendored in-tree, "(optional)" = built only when present.
+// Version: 5.6.3 - offline translation is the demo app's too
 // Version: 5.6.2 - AudioFX compiles KissFFT in, for its noise reduction
 // Version: 5.6.1 - AudioFX is built, on no library of its own
 // Version: 5.6.0 - checked against the build: the translation models, UltraIM, UltraRTC, UltraSite,
@@ -33,7 +34,7 @@
 // Version: 5.5.0 - the shared page look (UltraCanvasDemoPageKit): the table in a
 //                  card filling the page area, the description wraps
 // Version: 5.4.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -724,8 +725,9 @@ namespace UltraCanvas {
         same(Tr("QOI images"), "QOI (MIT) (bundled)");
         dep(Tr("Audio playback & capture"), "miniaudio (MIT-0) (bundled)\nvia ALSA (LGPL 2.1)\nvia PulseAudio (LGPL 2.1)", "miniaudio (MIT-0) (bundled)\nvia CoreAudio", "miniaudio (MIT-0) (bundled)\nvia WASAPI");
         same(Tr("Audio encoding and decoding"), "libFLAC (BSD 3), LAME (LGPL 2)\nlibvorbis (BSD 3), libogg (BSD 3)\nlibopusenc (BSD 3)\nopusfile (BSD 3) (all optional)");
-        dep(Tr("AAC decoding"), "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package), else GStreamer",
-            "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package)", "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package)");
+        dep(Tr("AAC decoding"), "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package), else GStreamer\nwith gst-libav (LGPL 2.1)",
+            "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package), else\nAudioToolbox",
+            "FAAD2 (GPL 2) or\nfdk-aac (FDK AAC) (optional,\nin no package), else\nMedia Foundation");
         dep(Tr("Video playback & capture"), "GStreamer (LGPL 2.1) (optional)", "AVFoundation (optional)", "Media Foundation (optional)");
         dep(Tr("OpenGL 3D surface"), "OpenGL\nEGL / GLX (optional)", "OpenGL\nCGL (optional)", "OpenGL\nGLEW (BSD 3) / WGL (optional)");
         dep(Tr("QR / barcode decoding"), "zbar (LGPL 2.1) (optional)", "zbar (LGPL 2.1) (optional)", "zbar (LGPL 2.1) (optional)");
@@ -795,7 +797,7 @@ namespace UltraCanvas {
 
         header(Tr("Ultra AI module"));
         same(Tr("Provider API JSON"), "nlohmann/json (MIT) (bundled)");
-        same(Tr("Offline translation (ChatCube)"), "Firefox Translations models\n(MPL 2.0, downloaded when the user\nasks; the engine is in-tree)");
+        same(Tr("Offline translation"), "Firefox Translations models\n(MPL 2.0, downloaded when the user\nasks; the engine is in-tree)");
         same(Tr("Local language models"), "llama.cpp (MIT)\n(downloaded, runtime only; the\nlinked adapter is optional)");
         same(Tr("Local text to speech"), "Moonshine Voice (MIT) (optional)\nONNX Runtime (MIT)");
 

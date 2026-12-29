@@ -1,5 +1,11 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.31.0 - SetOpenFilesHandler / DeliverOpenFiles: files another app hands over wait for the
+//                  application and its handler
+// Version: 1.30.0 - a wheel event that measured its travel (UCEvent::wheelNotches) goes to the elements
+//                  that take travel as it is (OnWheelTravel) and to every other one as whole steps,
+//                  each time the travel adds up to one (DispatchMeasuredWheel); a sideways one goes
+//                  on as whole steps
 // Version: 1.29.0 - the end of a finger's scroll goes to the element first (EndScrollByTouch), then flings it
 // Version: 1.28.4 - a second finger landing ends the first one's press without a click: a pinch that
 //                  began on a button pressed it (EndTouchPressForGesture)
@@ -77,7 +83,7 @@
 //                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
 //                  Initialize() times each of its steps (GetStartupTimings)
 // Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -119,6 +125,7 @@
 #include "../libspecific/Cairo/RenderContextCairo.h"   // the text caches, after the font set changed
 #endif
 #include <condition_variable>
+#include <iterator>
 #include <mutex>
 #include <thread>
 
@@ -231,6 +238,39 @@ namespace UltraCanvas {
                              "non-std exception" << std::endl;
             }
         }
+    }
+
+    // ===== FILES FROM ANOTHER APP =====
+    namespace {
+        // Not a member: Android's activity has the first files before
+        // android_main() has made the application.
+        std::mutex g_openFilesMutex;
+        std::vector<std::string> g_openFiles;
+    }
+
+    void UltraCanvasApplicationBase::SetOpenFilesHandler(OpenFilesHandler handler) {
+        openFilesHandler_ = std::move(handler);
+        if (openFilesHandler_) PostToUIThread([this]() { HandOverOpenFiles(); });
+    }
+
+    void UltraCanvasApplicationBase::DeliverOpenFiles(std::vector<std::string> paths) {
+        if (paths.empty()) return;
+        {
+            std::lock_guard<std::mutex> lock(g_openFilesMutex);
+            g_openFiles.insert(g_openFiles.end(), std::make_move_iterator(paths.begin()),
+                               std::make_move_iterator(paths.end()));
+        }
+        if (auto* app = GetCurrent()) app->PostToUIThread([app]() { app->HandOverOpenFiles(); });
+    }
+
+    void UltraCanvasApplicationBase::HandOverOpenFiles() {
+        if (!openFilesHandler_) return;
+        std::vector<std::string> paths;
+        {
+            std::lock_guard<std::mutex> lock(g_openFilesMutex);
+            paths.swap(g_openFiles);
+        }
+        if (!paths.empty()) openFilesHandler_(paths);
     }
 
     // ===== FILE-DESCRIPTOR WATCHES =====
@@ -2179,6 +2219,21 @@ namespace UltraCanvas {
             }
         }
 
+        // A sideways wheel that measured its travel (UCEvent::wheelNotches):
+        // every element counts it in steps, so it goes on as whole steps,
+        // each time the travel adds up to one. Before this, each of a
+        // touchpad's small moves counted as a full step.
+        if (event.type == UCEventType::MouseWheelHorizontal && event.wheelNotches != 0.0f) {
+            const int steps = wheelStepsHorizontal.Add(event);
+            if (steps == 0) return;
+            UCEvent stepped = event;
+            stepped.wheelDelta = steps;
+            stepped.wheelNotches = 0.0f;
+            stepped.wheelTouchpad = false;
+            DispatchEvent(stepped);
+            return;
+        }
+
         // Update modifier states and key pressed status
         if (event.type == UCEventType::KeyDown || event.type == UCEventType::KeyUp) {
             shiftHeld = event.shift;
@@ -2440,6 +2495,15 @@ namespace UltraCanvas {
                 goto finish;
             }
 
+            // The wheel measured its travel: the elements that take travel
+            // get it as it is, the others whole steps (DispatchMeasuredWheel).
+            if (event.type == UCEventType::MouseWheel && event.wheelNotches != 0.0f) {
+                const int steps = wheelStepsVertical.Add(event);
+                DispatchMeasuredWheel(elementUnderPointer ? elementUnderPointer
+                                                          : static_cast<UltraCanvasUIElement*>(targetWindow),
+                                      event, steps);
+                goto finish;
+            }
             if (event.type == UCEventType::MouseWheel && elementUnderPointer) {
                 HandleEventWithBubbling(elementUnderPointer, event);
                 goto finish;
@@ -2588,6 +2652,76 @@ namespace UltraCanvas {
         return false;
     }
 
+
+    // ===== MEASURED WHEEL TRAVEL =====
+    // A wheel event with its travel measured can be a small fraction of a
+    // notch, dozens a second from a touchpad. Two kinds of element are under
+    // the pointer: those that move by an amount and want exactly that (a
+    // scroll view, a zoom), and those that count steps - a spinner, a date
+    // picker, a diagram that zooms by the notch, every element written
+    // before the travel was measured. The first take the event through
+    // OnWheelTravel. The second get a MouseWheel event through OnEvent only
+    // when `steps`, the whole steps the travel has completed, is not 0, with
+    // those steps in wheelDelta and no fraction.
+    //
+    // Both climb from the element under the pointer to the window, as a
+    // wheel event always has, and stop at the first element that takes
+    // either. One more rule keeps a step-counting element and the scroll
+    // view around it from both answering the same swipe: once an element has
+    // taken a step event, the elements around it are no longer offered the
+    // travel in between - they get the steps it leaves, as before.
+    bool UltraCanvasApplicationBase::DispatchMeasuredWheel(UltraCanvasUIElement* elem, const UCEvent& event,
+                                                           int steps) {
+        if (!elem) return false;
+        // The chain is taken first: a handler can rebuild the tree under the
+        // pointer, and an element removed by one is skipped, not called.
+        struct Link {
+            UltraCanvasUIElement* element;
+            decltype(elem->weak_from_this()) alive;
+            bool shared;      // held by a shared_ptr, so `alive` can say it is gone
+            bool Gone() const { return shared && alive.expired(); }
+        };
+        std::vector<Link> chain;
+        for (UltraCanvasUIElement* up = elem; up; up = up->GetParentContainer()) {
+            auto alive = up->weak_from_this();
+            const bool shared = !alive.expired();
+            chain.push_back({up, std::move(alive), shared});
+        }
+
+        UCEvent stepped = event;
+        stepped.wheelDelta = steps;
+        stepped.wheelNotches = 0.0f;
+        stepped.wheelTouchpad = false;
+
+        bool offerTravel = true;
+        for (const Link& link : chain) {
+            if (link.Gone()) continue;
+            if (offerTravel && DispatchWheelTravelToElement(link.element, event)) return true;
+            if (link.Gone()) continue;
+            if (steps != 0 && DispatchEventToElement(link.element, stepped)) {
+                if (!link.Gone()) link.element->NoteWheelStepsTaken();
+                return true;
+            }
+            if (link.Gone()) continue;
+            if (link.element->HasTakenWheelSteps()) offerTravel = false;
+        }
+        return false;
+    }
+
+    bool UltraCanvasApplicationBase::DispatchWheelTravelToElement(UltraCanvasUIElement* elem, UCEvent event) {
+        event.targetElement = elem;
+        auto window = elem->GetWindow();
+        if (!window) return false;
+        event.pointer = elem->MapToLocal(event.pointerWindow, nullptr);
+        currentEvent = event;
+        // As in DispatchEventToElement: the element outlives its handler,
+        // and the window's event filters see the event first - one that
+        // notes the user's activity must not miss a scroll that an element
+        // takes as travel, for which no step event follows.
+        const auto keepAlive = elem->weak_from_this().lock();
+        if (window->HandleEventFilters(event)) return true;
+        return elem->OnWheelTravel(event);
+    }
 
     void UltraCanvasApplicationBase::FocusNextElement() {
         if (auto fw = focusedWindow.lock()) {

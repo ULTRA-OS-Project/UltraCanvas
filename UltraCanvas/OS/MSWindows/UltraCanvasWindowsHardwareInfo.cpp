@@ -4,6 +4,9 @@
 // table (GetSystemFirmwareTable), the processor topology API, storage IOCTLs,
 // IP Helper, WLAN, SetupAPI and the Bluetooth API. Anything a header may be too
 // old to declare is guarded with __has_include and degrades to a warning.
+// Version: 0.7.0 - the notes on what is missing say which value it is (HardwareWarning)
+// Version: 0.6.0 - the memory modules, slots and chassis are found again (ParseSmbiosTable); the memory
+//                  installed (GetPhysicallyInstalledSystemMemory); QueryProcessMemory
 // Version: 0.5.1 - the chassis types "All in one" and "Hand held", which were left empty
 // Version: 0.5.0 - the product family (SystemFamily)
 // Version: 0.4.0 - ReadNetworkTraffic: every adapter's totals, and which of them are hardware
@@ -36,6 +39,7 @@
 #endif
 
 #include "UltraCanvasHardwareInfoBackend.h"
+#include "UltraCanvasWindowsFileDescription.h"
 
 #include <algorithm>
 #include <cctype>
@@ -47,6 +51,7 @@
 #include <functional>
 #include <iterator>
 #include <map>
+#include <mutex>
 #include <set>
 #include <string>
 #include <tuple>
@@ -150,69 +155,20 @@ std::vector<std::wstring> RegSubKeys(HKEY root, const wchar_t* subKey) {
 // GetSystemFirmwareTable('RSMB') hands the whole SMBIOS table to any process, so
 // the memory-module detail that needs root on Linux is simply available here.
 
-struct SmbiosStructure {
-    uint8_t type = 0;
-    std::vector<uint8_t> data;
-    std::vector<std::string> strings;
-
-    uint8_t  Byte(size_t offset) const { return offset < data.size() ? data[offset] : 0; }
-    uint16_t Word(size_t offset) const {
-        return offset + 1 < data.size()
-                   ? static_cast<uint16_t>(data[offset] | (data[offset + 1] << 8)) : 0;
-    }
-    uint32_t DWord(size_t offset) const {
-        if (offset + 3 >= data.size()) return 0;
-        return static_cast<uint32_t>(data[offset]) |
-               (static_cast<uint32_t>(data[offset + 1]) << 8) |
-               (static_cast<uint32_t>(data[offset + 2]) << 16) |
-               (static_cast<uint32_t>(data[offset + 3]) << 24);
-    }
-    std::string String(size_t offset) const {
-        const uint8_t index = Byte(offset);
-        if (index == 0 || index > strings.size()) return std::string();
-        return strings[index - 1];
-    }
-};
-
 const std::vector<SmbiosStructure>& SmbiosTable() {
-    static std::vector<SmbiosStructure> structures;
-    static bool loaded = false;
-    if (loaded) return structures;
-    loaded = true;
-
-    const DWORD signature = 0x52534D42; // 'RSMB'
-    const UINT size = ::GetSystemFirmwareTable(signature, 0, nullptr, 0);
-    if (size == 0) return structures;
-    std::vector<uint8_t> buffer(size);
-    if (::GetSystemFirmwareTable(signature, 0, buffer.data(), size) != size) return structures;
-    if (buffer.size() <= 8) return structures;
-
-    // RawSMBIOSData: 4 header bytes, a DWORD length, then the table itself.
-    const uint8_t* table = buffer.data() + 8;
-    const size_t tableLength = buffer.size() - 8;
-    size_t cursor = 0;
-    while (cursor + 4 <= tableLength) {
-        SmbiosStructure structure;
-        structure.type = table[cursor];
-        const size_t formattedLength = table[cursor + 1];
-        if (formattedLength < 4 || cursor + formattedLength > tableLength) break;
-        structure.data.assign(table + cursor, table + cursor + formattedLength);
-
-        size_t stringCursor = cursor + formattedLength;
-        while (stringCursor < tableLength) {
-            std::string text;
-            while (stringCursor < tableLength && table[stringCursor] != 0)
-                text.push_back(static_cast<char>(table[stringCursor++]));
-            ++stringCursor;
-            if (text.empty()) break;
-            structure.strings.push_back(Trim(text));
-        }
-        // A structure with no strings still carries the double terminator.
-        if (stringCursor >= tableLength) { structures.push_back(std::move(structure)); break; }
-        structures.push_back(std::move(structure));
-        cursor = stringCursor;
-        if (structures.size() > 4096) break;   // malformed table guard
-    }
+    // Read once: the table is the firmware's and does not change while the
+    // system runs. A static's initialiser runs for one thread only.
+    static const std::vector<SmbiosStructure> structures = [] {
+        const DWORD signature = 0x52534D42; // 'RSMB'
+        const UINT size = ::GetSystemFirmwareTable(signature, 0, nullptr, 0);
+        std::vector<uint8_t> buffer(size);
+        // RawSMBIOSData: 4 header bytes, the table's length as a DWORD, then
+        // the table itself.
+        constexpr size_t kHeader = 8;
+        if (size <= kHeader || ::GetSystemFirmwareTable(signature, 0, buffer.data(), size) != size)
+            return std::vector<SmbiosStructure>();
+        return ParseSmbiosTable(buffer.data() + kHeader, buffer.size() - kHeader);
+    }();
     return structures;
 }
 
@@ -279,7 +235,7 @@ bool IsAvailable() { return true; }
 
 // ===== SYSTEM =====
 
-void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings) {
+void QuerySystem(SystemInfo& out, std::vector<HardwareWarning>& warnings) {
     wchar_t computerName[MAX_COMPUTERNAME_LENGTH + 1] = {0};
     DWORD nameLength = static_cast<DWORD>(std::size(computerName));
     if (::GetComputerNameW(computerName, &nameLength)) out.hostName = WideToUtf8(computerName);
@@ -320,8 +276,9 @@ void QuerySystem(SystemInfo& out, std::vector<std::string>& warnings) {
     out.uptimeSeconds = ::GetTickCount64() / 1000ull;
 
     if (out.manufacturer.empty())
-        warnings.push_back("System identity is unavailable: the firmware wrote no manufacturer or "
-                           "model into HARDWARE\\DESCRIPTION\\System\\BIOS.");
+        warnings.push_back({HardwareNote::ComputerIdentity,
+            "System identity is unavailable: the firmware wrote no manufacturer or model into "
+            "HARDWARE\\DESCRIPTION\\System\\BIOS."});
 }
 
 // ===== CPU =====
@@ -552,12 +509,12 @@ std::string EmulationDescription() {
     const char* native = MachineName(nativeMachine);
     const char* image = MachineName(processMachine);
     if (!native) return std::string();
-    return std::string(image ? image : "unknown") + " image on a " + native + " machine";
+    return std::string(image ? image : "?") + " \xE2\x86\x92 " + native;
 }
 
 } // namespace
 
-void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warnings) {
+void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<HardwareWarning>& warnings) {
     const wchar_t* processorKey = L"HARDWARE\\DESCRIPTION\\System\\CentralProcessor\\0";
     out.model = RegReadString(HKEY_LOCAL_MACHINE, processorKey, L"ProcessorNameString");
     out.vendor = RegReadString(HKEY_LOCAL_MACHINE, processorKey, L"VendorIdentifier");
@@ -591,15 +548,15 @@ void QueryCPU(CPUInfo& out, bool includeSensors, std::vector<std::string>& warni
 
     out.emulation = EmulationDescription();
     if (!out.emulation.empty())
-        warnings.push_back("This process is not running natively (" + out.emulation + "): the model "
-                           "and core counts describe the machine, but the instruction sets are the "
-                           "ones the emulator permits, which are a subset (Windows on ARM offers no "
-                           "AVX-512 at all).");
+        warnings.push_back({HardwareNote::TranslatedProgram,
+            "This process is not running natively (" + out.emulation + "): the model and core counts "
+            "describe the machine, but the instruction sets are the ones the emulator permits, which "
+            "are a subset (Windows on ARM offers no AVX-512 at all)."});
 
     if (includeSensors)
-        warnings.push_back("CPU temperature is unavailable on Windows through this backend: the "
-                           "reading is exposed only through WMI (root\\WMI, "
-                           "MSAcpi_ThermalZoneTemperature), which needs COM.");
+        warnings.push_back({HardwareNote::ProcessorTemperature,
+            "CPU temperature is unavailable on Windows through this backend: the reading is exposed only "
+            "through WMI (root\\WMI, MSAcpi_ThermalZoneTemperature), which needs COM."});
 }
 
 // ===== MEMORY =====
@@ -646,11 +603,14 @@ bool ReadMemoryCounters(MemoryInfo& out) {
 
 } // namespace
 
-void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
+void QueryMemory(MemoryInfo& out, std::vector<HardwareWarning>& warnings) {
     ReadMemoryCounters(out);
     SYSTEM_INFO systemInfo{};
     ::GetSystemInfo(&systemInfo);
     out.pageSizeBytes = systemInfo.dwPageSize;
+    // ullTotalPhys is what Windows can use; this is what is in the machine.
+    ULONGLONG installedKilobytes = 0;
+    if (::GetPhysicallyInstalledSystemMemory(&installedKilobytes)) out.installedBytes = installedKilobytes * 1024ull;
 
     bool sawModules = false;
     for (const auto& structure : SmbiosTable()) {
@@ -692,8 +652,115 @@ void QueryMemory(MemoryInfo& out, std::vector<std::string>& warnings) {
         out.modules.push_back(std::move(module));
     }
     if (!sawModules)
-        warnings.push_back("Per-module memory detail is unavailable: this firmware exports no "
-                           "SMBIOS memory-device records.");
+        warnings.push_back({HardwareNote::MemoryModules,
+            "Per-module memory detail is unavailable: this firmware exports no SMBIOS memory-device "
+            "records."});
+}
+
+// ===== MEMORY BY PROCESS =====
+namespace {
+
+// What NtQuerySystemInformation's SystemProcessInformation (5) starts each
+// process with, as Windows has had it since Vista. Declared here: winternl.h
+// has the same bytes under names like Reserved1. The documented calls
+// (OpenProcess, GetProcessMemoryInfo) are refused for every process of another
+// account, so for each service - this one answers for all of them.
+struct SystemProcessEntry {
+    ULONG         nextEntryOffset;        // 0 in the last entry
+    ULONG         numberOfThreads;
+    LARGE_INTEGER workingSetPrivateSize;  // bytes; the task manager's "Memory"
+    ULONG         hardFaultCount;
+    ULONG         threadsHighWatermark;
+    ULONGLONG     cycleTime;
+    LARGE_INTEGER createTime;
+    LARGE_INTEGER userTime;
+    LARGE_INTEGER kernelTime;
+    USHORT        imageNameLength;        // the file name, a UNICODE_STRING: bytes
+    USHORT        imageNameMaximumLength;
+    PWSTR         imageName;
+    LONG          basePriority;
+    HANDLE        processId;
+    HANDLE        parentProcessId;
+    ULONG         handleCount;
+    ULONG         sessionId;
+    ULONG_PTR     processKey;
+    SIZE_T        peakVirtualSize;
+    SIZE_T        virtualSize;
+    ULONG         pageFaultCount;
+    SIZE_T        peakWorkingSetSize;
+    SIZE_T        workingSetSize;
+};
+
+bool ReadProcessTable(std::vector<BYTE>& buffer) {
+    using QueryFn = LONG(NTAPI*)(ULONG, PVOID, ULONG, PULONG);
+    constexpr ULONG kSystemProcessInformation = 5;
+    constexpr LONG kStatusInfoLengthMismatch = static_cast<LONG>(0xC0000004L);
+    HMODULE ntdll = ::GetModuleHandleW(L"ntdll.dll");
+    auto query = ntdll ? reinterpret_cast<QueryFn>(
+                                 reinterpret_cast<void*>(::GetProcAddress(ntdll, "NtQuerySystemInformation")))
+                       : nullptr;
+    if (!query) return false;
+    ULONG size = 1u << 20;
+    for (int attempt = 0; attempt < 6; ++attempt) {
+        buffer.assign(size, 0);
+        ULONG needed = 0;
+        const LONG status = query(kSystemProcessInformation, buffer.data(), size, &needed);
+        if (status >= 0) return true;
+        if (status != kStatusInfoLengthMismatch) return false;
+        size = std::max<ULONG>(needed + (256u << 10), size * 2);   // processes start while it is read
+    }
+    return false;
+}
+
+// The program a process runs; empty where Windows does not tell.
+std::wstring ProgramOfProcess(DWORD processId) {
+    HANDLE process = ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, processId);
+    if (!process) return std::wstring();
+    std::wstring program(32768, L'\0');   // the longest path Windows has
+    DWORD length = static_cast<DWORD>(program.size());
+    const BOOL ok = ::QueryFullProcessImageNameW(process, 0, program.data(), &length);
+    ::CloseHandle(process);
+    program.resize(ok ? length : 0);
+    return program;
+}
+
+// A program's description, its file read once.
+std::string DescriptionOfProgram(const std::wstring& program) {
+    static std::mutex mutex;
+    static std::map<std::wstring, std::string> known;
+    std::lock_guard<std::mutex> lock(mutex);
+    auto [found, isNew] = known.try_emplace(program);
+    if (isNew) found->second = WindowsFileDescription(program);
+    return found->second;
+}
+
+} // namespace
+
+void QueryProcessMemory(std::vector<ProcessMemory>& out) {
+    std::vector<BYTE> buffer;
+    if (!ReadProcessTable(buffer)) return;
+    for (size_t offset = 0; offset + sizeof(SystemProcessEntry) <= buffer.size();) {
+        const auto* entry = reinterpret_cast<const SystemProcessEntry*>(buffer.data() + offset);
+        const DWORD processId = static_cast<DWORD>(reinterpret_cast<ULONG_PTR>(entry->processId));
+        if (processId != 0 && entry->imageName) {   // 0 is the time nothing runs
+            ProcessMemory process;
+            process.processId = static_cast<int>(processId);
+            process.name = WideToUtf8(std::wstring(entry->imageName, entry->imageNameLength / sizeof(wchar_t)).c_str());
+            if (process.name.size() > 4 && _stricmp(process.name.c_str() + process.name.size() - 4, ".exe") == 0)
+                process.name.resize(process.name.size() - 4);
+            const std::wstring program = ProgramOfProcess(processId);
+            if (!program.empty()) {
+                process.program = WideToUtf8(program.c_str());
+                process.description = DescriptionOfProgram(program);
+            }
+            process.memoryBytes = entry->workingSetPrivateSize.QuadPart > 0
+                                      ? static_cast<uint64_t>(entry->workingSetPrivateSize.QuadPart)
+                                      : static_cast<uint64_t>(entry->workingSetSize);
+            out.push_back(std::move(process));
+        }
+        if (entry->nextEntryOffset == 0) break;
+        offset += entry->nextEntryOffset;
+    }
 }
 
 // ===== GRAPHICS AND ACCELERATORS =====
@@ -738,7 +805,7 @@ void ParseMatchingDeviceId(const std::string& id, uint16_t& vendorId, uint16_t& 
 
 } // namespace
 
-void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<std::string>& warnings) {
+void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<HardwareWarning>& warnings) {
     ReadDeviceClass(L"{4d36e968-e325-11ce-bfc1-08002be10318}",
         [&out](const std::wstring& keyPath, const std::string& description,
                const std::string& driverVersion, const std::string& provider,
@@ -764,14 +831,15 @@ void QueryGPUs(std::vector<GPUInfo>& out, bool includeSensors, std::vector<std::
         });
 
     if (includeSensors)
-        warnings.push_back("GPU temperature and utilisation are unavailable on Windows through this "
-                           "backend: they come from the vendor's own library (NVML, ADLX) or from "
-                           "performance counters.");
+        warnings.push_back({HardwareNote::GraphicsSensors,
+            "GPU temperature and utilisation are unavailable on Windows through this backend: they come "
+            "from the vendor's own library (NVML, ADLX) or from performance counters."});
     if (out.empty())
-        warnings.push_back("No display adapter is registered under the display device class.");
+        warnings.push_back({HardwareNote::NoGraphicsAdapter,
+            "No display adapter is registered under the display device class."});
 }
 
-void QueryNPUs(std::vector<NPUInfo>& out, bool includeSensors, std::vector<std::string>& warnings) {
+void QueryNPUs(std::vector<NPUInfo>& out, bool includeSensors, std::vector<HardwareWarning>& warnings) {
     (void)includeSensors; (void)warnings;
     // Windows registers NPUs under the Compute Accelerator device class, which
     // is what the "Neural processors" node in Device Manager shows.
@@ -891,7 +959,7 @@ bool ReadDriveTemperature(HANDLE drive, double& outCelsius) {
 } // namespace
 
 void QueryStorage(std::vector<StorageDeviceInfo>& out, bool includeSensors,
-                  std::vector<std::string>& warnings) {
+                  std::vector<HardwareWarning>& warnings) {
     const auto volumesByDisk = ReadVolumesByDisk();
     bool sawTemperature = false;
 
@@ -926,7 +994,6 @@ void QueryStorage(std::vector<StorageDeviceInfo>& out, bool includeSensors,
             device.removable = descriptor->RemovableMedia != FALSE;
             device.bus = MapBusType(descriptor->BusType);
         }
-        if (device.model.empty()) device.model = "Disk " + std::to_string(number);
 
         GET_LENGTH_INFORMATION lengthInformation{};
         if (::DeviceIoControl(drive, IOCTL_DISK_GET_LENGTH_INFO, nullptr, 0,
@@ -972,8 +1039,9 @@ void QueryStorage(std::vector<StorageDeviceInfo>& out, bool includeSensors,
     }
 
     if (includeSensors && !out.empty() && !sawTemperature)
-        warnings.push_back("Drive temperatures are unavailable: the storage driver answered no "
-                           "temperature query (the drive or its driver does not report one).");
+        warnings.push_back({HardwareNote::DriveTemperatures,
+            "Drive temperatures are unavailable: the storage driver answered no temperature query (the "
+            "drive or its driver does not report one)."});
 }
 
 // ===== NETWORK =====
@@ -1030,7 +1098,7 @@ std::string GuidKey(const std::string& text) {
 
 // SSID and signal for every associated wireless interface, keyed by the
 // adapter GUID that GetAdaptersAddresses reports.
-std::map<std::string, WiFiInfo> ReadWiFiConnections(std::vector<std::string>& warnings) {
+std::map<std::string, WiFiInfo> ReadWiFiConnections(std::vector<HardwareWarning>& warnings) {
     std::map<std::string, WiFiInfo> connections;
     DWORD negotiatedVersion = 0;
     HANDLE client = nullptr;
@@ -1078,7 +1146,8 @@ std::map<std::string, WiFiInfo> ReadWiFiConnections(std::vector<std::string>& wa
     }
     ::WlanCloseHandle(client, nullptr);
     if (connections.empty())
-        warnings.push_back("No wireless interface is reported by the WLAN service.");
+        warnings.push_back({HardwareNote::NoWiFiAdapter,
+            "No wireless interface is reported by the WLAN service."});
     return connections;
 }
 #endif // ULTRACANVAS_HAS_WLANAPI
@@ -1092,7 +1161,7 @@ void TakeTrafficCounters(NetworkInterfaceInfo& info, const MIB_IF_ROW2& row) {
 
 } // namespace
 
-void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::string>& warnings) {
+void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<HardwareWarning>& warnings) {
     ULONG bufferSize = 32 * 1024;
     std::vector<uint8_t> buffer(bufferSize);
     ULONG result = ::GetAdaptersAddresses(AF_UNSPEC,
@@ -1111,7 +1180,8 @@ void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::strin
                                         &bufferSize);
     }
     if (result != NO_ERROR) {
-        warnings.push_back("Network interfaces are unavailable: GetAdaptersAddresses failed.");
+        warnings.push_back({HardwareNote::NetworkAdapters,
+            "Network interfaces are unavailable: GetAdaptersAddresses failed."});
         return;
     }
 
@@ -1192,8 +1262,9 @@ void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::strin
             info.wifi = WiFiInfo{};
             info.wifi->connected = info.connected;
 #ifndef ULTRACANVAS_HAS_WLANAPI
-            warnings.push_back("Wi-Fi network details are unavailable: this build was compiled "
-                               "without the WLAN API headers.");
+            warnings.push_back({HardwareNote::WiFiDetails,
+                "Wi-Fi network details are unavailable: this build was compiled without the WLAN API "
+                "headers."});
 #endif
         }
         out.push_back(std::move(info));
@@ -1203,7 +1274,7 @@ void QueryNetwork(std::vector<NetworkInterfaceInfo>& out, std::vector<std::strin
 // ===== USB =====
 
 void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDeviceInfo>& devices,
-              bool includeHubs, std::vector<std::string>& warnings) {
+              bool includeHubs, std::vector<HardwareWarning>& warnings) {
 #ifdef ULTRACANVAS_HAS_SETUPAPI
     // SetupAPI copies the stored bytes as they are: a string that fills the
     // buffer exactly arrives without its terminator, and reading it up to a
@@ -1235,7 +1306,8 @@ void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDevice
     HDEVINFO deviceSet = ::SetupDiGetClassDevsW(nullptr, L"USB", nullptr,
                                                 DIGCF_PRESENT | DIGCF_ALLCLASSES);
     if (deviceSet == INVALID_HANDLE_VALUE) {
-        warnings.push_back("USB devices are unavailable: the device enumerator could not be opened.");
+        warnings.push_back({HardwareNote::USBDevices,
+            "USB devices are unavailable: the device enumerator could not be opened."});
         return;
     }
 
@@ -1280,18 +1352,19 @@ void QueryUSB(std::vector<USBControllerInfo>& controllers, std::vector<USBDevice
     }
     ::SetupDiDestroyDeviceInfoList(deviceSet);
 
-    warnings.push_back("USB link speed and bus power are not reported by this backend: they come "
-                       "from the hub driver's per-port IOCTLs rather than from the device registry.");
+    warnings.push_back({HardwareNote::USBSpeeds,
+        "USB link speed and bus power are not reported by this backend: they come from the hub driver's "
+        "per-port IOCTLs rather than from the device registry."});
 #else
     (void)controllers; (void)devices; (void)includeHubs;
-    warnings.push_back("USB devices are unavailable: this build was compiled without the SetupAPI "
-                       "headers.");
+    warnings.push_back({HardwareNote::USBDevices,
+        "USB devices are unavailable: this build was compiled without the SetupAPI headers."});
 #endif
 }
 
 // ===== BLUETOOTH =====
 
-void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::string>& warnings) {
+void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<HardwareWarning>& warnings) {
 #ifdef ULTRACANVAS_HAS_BLUETOOTHAPI
     auto FormatAddress = [](const BLUETOOTH_ADDRESS& address) {
         char text[18];
@@ -1306,7 +1379,8 @@ void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::str
     HANDLE radio = nullptr;
     HBLUETOOTH_RADIO_FIND find = ::BluetoothFindFirstRadio(&findParams, &radio);
     if (!find) {
-        warnings.push_back("No Bluetooth radio is present.");
+        warnings.push_back({HardwareNote::NoBluetoothAdapter,
+            "No Bluetooth radio is present."});
         return;
     }
 
@@ -1355,8 +1429,8 @@ void QueryBluetooth(std::vector<BluetoothAdapterInfo>& out, std::vector<std::str
     ::BluetoothFindRadioClose(find);
 #else
     (void)out;
-    warnings.push_back("Bluetooth is unavailable: this build was compiled without the Bluetooth "
-                       "API headers.");
+    warnings.push_back({HardwareNote::BluetoothState,
+        "Bluetooth is unavailable: this build was compiled without the Bluetooth API headers."});
 #endif
 }
 
@@ -1440,7 +1514,7 @@ void RefreshSensors(HardwareSnapshot& snapshot) {
 
 #ifdef ULTRACANVAS_HAS_WLANAPI
     if (!snapshot.network.empty()) {
-        std::vector<std::string> ignored;
+        std::vector<HardwareWarning> ignored;
         const auto connections = ReadWiFiConnections(ignored);
         for (auto& adapter : snapshot.network) {
             if (!adapter.wifi) continue;

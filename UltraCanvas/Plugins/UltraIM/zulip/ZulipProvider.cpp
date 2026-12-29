@@ -1,5 +1,8 @@
 // Plugins/UltraIM/zulip/ZulipProvider.cpp
 // Zulip - the streams and direct messages of a Zulip organization as UltraIM conversations
+// Version: 0.2.4 - the contacts: names are in the order of the interface's language, accents with their letter
+// Version: 0.2.3 - the words with a file as they are when it is up (UltraIM_WordsToSend); an edit the server
+//                  refused is told (MessageEditFailed)
 // Version: 0.2.2 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.2.1 - reactions: a message's reactions (its emoji_code as the character; the organization's own
 //                  emoji as :name:) counted per emoji, and the queue's "reaction" events adding and taking
@@ -8,7 +11,7 @@
 //                  typist's start told again every typingRefreshMs until their stop, message or expiry); a
 //                  message deleted here before the queue's echo of it came is not received again
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "ZulipProvider.h"
@@ -16,6 +19,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCrypt/UltraCryptCore.h"
 #include "UltraIM/UltraIMCore.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraNet/UltraNetCore.h"
 #include "UltraNet/UltraNetHttp.h"
 #include "UltraNet/UltraNetMime.h"
@@ -1642,7 +1646,7 @@ void ZulipProvider::FetchContacts(UltraIMContactsCallback onResult) {
             }
         }
         std::sort(out.begin(), out.end(), [](const UltraIMContact& a, const UltraIMContact& b) {
-            return UltraIM_FoldCase(a.displayName) < UltraIM_FoldCase(b.displayName);
+            return UltraCanvas::UltraLocalisation::CompareText(a.displayName, b.displayName) < 0;
         });
         if (onResult) onResult(UltraIMResult::Ok(), out);
     });
@@ -1824,7 +1828,7 @@ UltraIMResult ZulipProvider::SendPost(const std::string& conversationId, const s
             e.errorText = why;
             Emit(e);
         };
-        std::string content = Trim(text);
+        std::string link;
         if (!localPath.empty()) {
             int lastPercent = -1;
             const ZulipResponse up = Upload(localPath, MimeFor(localPath), [&](int64_t now, int64_t total) {
@@ -1850,8 +1854,11 @@ UltraIMResult ZulipProvider::SendPost(const std::string& conversationId, const s
             if (uri.empty()) uri = up.body["uri"].GetString();
             if (uri.empty()) return failed("The server did not keep the file");
             const std::string name = UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(localPath).filename());
-            content += (content.empty() ? "" : "\n") + std::string("[") + LinkLabel(name) + "](" + uri + ")";
+            link = "[" + LinkLabel(name) + "](" + uri + ")";
         }
+        // The words as they are now: they may have changed while the file went up.
+        std::string content = Trim(UltraIM_WordsToSend(providerId_, clientId, text));
+        if (!link.empty()) content += (content.empty() ? "" : "\n") + link;
         Params params;
         std::string queue;
         {
@@ -2004,8 +2011,21 @@ UltraIMResult ZulipProvider::EditMessage(const std::string& conversationId, cons
         const std::string text = Trim(newText);
         const std::string content = linkLine.empty() ? text : (text.empty() ? linkLine : text + "\n" + linkLine);
         const ZulipResponse r = Request("PATCH", "/api/v1/messages/" + std::to_string(id), {{"content", content}}, 30000);
-        if (!r.Ok()) return;
         UltraIMMessage m;
+        if (!r.Ok()) {
+            UltraIMEvent e;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                auto it = byId_.find(id);
+                if (it == byId_.end()) return;
+                e.message = it->second;
+            }
+            e.type = UltraIMEventType::MessageEditFailed;
+            e.providerId = providerId_;
+            e.conversationId = e.message.conversationId;
+            e.errorText = r.error;
+            return Emit(e);
+        }
         {
             std::lock_guard<std::mutex> lock(mutex_);
             auto it = byId_.find(id);

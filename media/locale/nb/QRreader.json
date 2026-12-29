@@ -1,0 +1,33 @@
+{
+  "@language": "nb",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "Slipp et bilde av en QR-kode her",
+  "Flashlight": "Lommelykt",
+  "From the camera": "Fra kameraet",
+  "Hold the camera over a QR code": "Hold kameraet over en QR-kode",
+  "Let go to read the code": "Slipp for å lese koden",
+  "Looking for a QR code…": "Leter etter en QR-kode…",
+  "No QR code found": "Fant ingen QR-kode",
+  "Open link": "Åpne lenke",
+  "Open picture": "Åpne bilde",
+  "Open settings": "Åpne innstillinger",
+  "or open a file, or paste a picture you copied": "eller åpne en fil, eller lim inn et bilde du har kopiert",
+  "Pasted picture": "Innlimt bilde",
+  "Phone number": "Telefonnummer",
+  "QRreader may not use the camera. You can allow it in the settings.": "QRreader har ikke lov til å bruke kameraet. Du kan tillate det i innstillingene.",
+  "Scan a QR code": "Skann en QR-kode",
+  "Scan code": "Skann kode",
+  "Scan with the camera": "Skann med kameraet",
+  "Showing 1 of {0} files.": "Viser 1 av {0} filer.",
+  "The camera could not be opened.": "Kameraet kunne ikke åpnes.",
+  "There is no picture to paste. Copy one first.": "Det er ikke noe bilde å lime inn. Kopier et først.",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "Prøv et skarpere bilde, eller et som viser hele koden med den hvite kanten rundt.",
+  "Web address": "Nettadresse",
+  "with the camera or from a picture": "med kameraet eller fra et bilde",
+  "You see the link before it opens in your browser. Your pictures stay on this device.": "Du ser lenken før den åpnes i nettleseren. Bildene dine blir på denne enheten.",
+  "{0} is not a picture this device can read.": "{0} er ikke et bilde denne enheten kan lese.",
+  "{n} QR code found": {
+    "one": "Fant {n} QR-kode",
+    "other": "Fant {n} QR-koder"
+  }
+}

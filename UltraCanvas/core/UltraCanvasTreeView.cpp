@@ -1,6 +1,8 @@
 // core/UltraCanvasTreeView.cpp
 // Hierarchical tree view with icons and text for each row
 // The history is in the header (include/UltraCanvasTreeView.h).
+// Version: 1.23.1 - SortChildNodes: names are in the order of the interface's language, accents with their letter
+// Version: 1.23.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows (ScrollByTravel)
 // Version: 1.22.0 - ForgetDestroyedWindow reaches its scrollbar, which SetWindow reaches too
 // Version: 1.21.0 - ScrollTo measures the rows first: a row that came on show since the last
 //                  frame (its parent opened through TreeNode::Expand) is reached, not stopped
@@ -21,6 +23,7 @@
 #include "UltraCanvasUtilsUtf8.h"
 #include "UltraCanvasTooltipManager.h"
 #include "HTMLReader/HTMLDocument.h"   // HTML::ExtractPlainText: what a markup row shows
+#include "UltraLocalisation/UltraLocalisation.h"
 #include <vector>
 #include <string>
 #include <memory>
@@ -28,7 +31,6 @@
 #include <unordered_map>
 #include <algorithm>
 #include <cmath>
-#include <cctype>
 
 namespace UltraCanvas {
     TreeNode::TreeNode(const TreeNodeData &nodeData, TreeNode *parentNode)
@@ -149,25 +151,13 @@ namespace UltraCanvas {
         return visible;
     }
 
-    namespace {
-        // Case-insensitive lexicographic less-than (ASCII), matching the
-        // std::tolower idiom used elsewhere in the framework.
-        bool CaseInsensitiveTextLess(const std::string &a, const std::string &b) {
-            return std::lexicographical_compare(
-                    a.begin(), a.end(), b.begin(), b.end(),
-                    [](unsigned char c1, unsigned char c2) {
-                        return std::tolower(c1) < std::tolower(c2);
-                    });
-        }
-    }
-
     void TreeNode::SortChildNodes(bool recursive, bool ascending) {
         std::sort(children.begin(), children.end(),
                   [ascending](const std::unique_ptr<TreeNode> &a,
                               const std::unique_ptr<TreeNode> &b) {
                       return ascending
-                             ? CaseInsensitiveTextLess(a->data.text, b->data.text)
-                             : CaseInsensitiveTextLess(b->data.text, a->data.text);
+                             ? UltraLocalisation::CompareText(a->data.text, b->data.text) < 0
+                             : UltraLocalisation::CompareText(b->data.text, a->data.text) < 0;
                   });
         if (recursive) {
             for (auto &child: children) {
@@ -192,7 +182,7 @@ namespace UltraCanvas {
                                      ? a->data.accessSequence < b->data.accessSequence
                                      : a->data.accessSequence > b->data.accessSequence;
                           }
-                          return CaseInsensitiveTextLess(a->data.text, b->data.text);
+                          return UltraLocalisation::CompareText(a->data.text, b->data.text) < 0;
                       });
             if (recursive) {
                 for (auto &child: children) {
@@ -2102,10 +2092,19 @@ namespace UltraCanvas {
             // Route through the scrollbar so wheel scrolling is smoothly
             // animated; one line step = one row, wheelScrollLines rows/notch.
             verticalScrollbar->GetStyleRef().scrollSpeed = std::max(1, rowHeight);
-            return verticalScrollbar->ScrollByWheel(event.wheelDelta);
+            return verticalScrollbar->ScrollByTravel(event.WheelTravel());
         }
         int scrollAmount = event.wheelDelta * rowHeight * 3; // Scroll 3 rows per wheel notch
         ScrollBy(-scrollAmount);
+        return true;
+    }
+
+    bool UltraCanvasTreeView::OnWheelTravel(const UCEvent &event) {
+        // The rows follow a touchpad's travel as it comes, through the
+        // scrollbar; a tree with no bar showing has nothing to scroll and
+        // leaves the travel to the view around it.
+        if (IsDisabled() || !IsVisible() || !verticalScrollbar->IsVisible()) return false;
+        HandleMouseWheel(event);
         return true;
     }
 

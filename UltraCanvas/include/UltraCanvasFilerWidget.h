@@ -104,8 +104,9 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
-// Version: 1.73.0 - FetchEntriesThen, EntryNeedsFetching; FileOpItemCredit::failure: why a copy
+// Version: 1.74.0 - FetchEntriesThen, EntryNeedsFetching; FileOpItemCredit::failure: why a copy
 //                  stopped when no error code says it (a file iCloud could not deliver)
+// Version: 1.73.0 - OnWheelTravel: a wheel event's measured travel scrolls the files
 // Version: 1.72.0 - FilerEntry::unavailable: a file list's entry whose drive is away stays on
 //                  display, greyed out (UnavailableEntry, onUnavailableUsed)
 // Version: 1.71.0 - UpdateFileList / StatEntryForPath: a file list read on a worker thread put on
@@ -2343,6 +2344,9 @@ namespace UltraCanvas {
         // ===== OVERRIDES =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
+        // A wheel event's measured travel scrolls the files, a touchpad's
+        // fraction as it comes (UltraCanvasUIElement)
+        bool OnWheelTravel(const UCEvent& event) override;
         bool AcceptsFocus() const override { return true; }
 
     private:
@@ -3747,6 +3751,9 @@ namespace UltraCanvas {
         bool IsOnItemName(const ItemLayout& item, const Point2Di& contentPoint) const;
         int  IconMenuActionAt(const Point2Di& localPoint, size_t& outEntry) const;
         int  DetailsHeaderColumnAt(const Point2Di& localPoint) const;
+        // Sorts by the column whose title is at the point, or turns the order
+        // round when it is sorted by it already; false when none is there.
+        bool ClickDetailsHeader(const Point2Di& localPoint);
         // Splitter under a widget-local point — its own index (the column it
         // belongs to, see ColumnSplitterHit::index), or -1. The grab area is
         // the painted strip grown by splitterHitMargin on both sides.

@@ -5,6 +5,7 @@
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasImportancePerformanceChart.h"
+#include "Plugins/Charts/UltraCanvasChartNumber.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -24,9 +25,7 @@ int64_t PointRegionId(size_t group, size_t index) {
 }
 
 std::string DisplayNumber(double v) {
-    char text[32];
-    std::snprintf(text, sizeof(text), "%.1f", v);   // locale-ok: tooltip text a person reads
-    return text;
+    return ChartNumber(v, 1);
 }
 
 bool SameRect(const Rect2Dd& a, const Rect2Dd& b) {

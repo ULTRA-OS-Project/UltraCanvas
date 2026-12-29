@@ -2,6 +2,11 @@
 // Read-only hardware inventory and sensor readings: CPU (caches, temperature),
 // GPU, NPU, memory, storage (temperature, connector), network (Ethernet/Wi-Fi),
 // USB controllers and attached devices, Bluetooth adapters and connections.
+// Version: 0.8.0 - the report is in the interface's language (UltraLocalisation), its rows have an id that
+//                  is the same in every one; HardwareSnapshot::warnings says which value is missing
+//                  (HardwareWarning, HardwareNote) beside the technical reason
+// Version: 0.7.0 - MemoryInfo::installedBytes: the memory in the machine, of which the system can use
+//                  totalBytes; ListProcessMemory, GroupProcessMemory: the memory each program holds
 // Version: 0.6.0 - ComputerForm, GetComputerForm: a laptop, a tablet, an all-in-one or a desktop
 // Version: 0.5.0 - SystemInfo::productFamily; GetComputerModelName: the model as its owner knows it
 //                  ("ThinkPad X1 Carbon Gen 9", not "20XW004AGE")
@@ -18,6 +23,7 @@
 #ifndef ULTRACANVASHARDWAREINFO_H
 #define ULTRACANVASHARDWAREINFO_H
 
+#include <compare>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -130,8 +136,9 @@ struct CPUInfo {
     // drags them in.
     int x86MicroarchitectureLevel = 0;
 
-    // Set when this process is not running natively on the CPU above - "x64
-    // image on an ARM64 machine", "x86_64 image translated by Rosetta". Empty
+    // Set when this process is not running natively on the CPU above, as what it
+    // was built for and what it runs on - "x64 → ARM64", "x86_64 → ARM64
+    // (Rosetta)". Empty
     // when native. It matters here because the two halves of this struct then
     // describe different things: `model` and the core counts come from the
     // silicon, while `instructionSets` is what the emulator permits (Windows on
@@ -218,7 +225,7 @@ struct MemoryModuleInfo {
     double   voltageVolts  = 0.0;
 };
 
-// What the installed memory is used for right now. The four parts add up to
+// What the memory is used for right now. The four parts add up to
 // MemoryInfo::totalBytes. Each platform counts in its own way; what they share:
 struct MemoryUsage {
     uint64_t applicationBytes = 0;  // held by processes: their own data, shared and compressed memory
@@ -228,6 +235,13 @@ struct MemoryUsage {
 };
 
 struct MemoryInfo {
+    // The memory in the machine: what its modules add up to. 0 where the
+    // firmware's tables cannot be read (Linux shows them to root only).
+    uint64_t installedBytes = 0;
+    // The part of it the system can use, and what every figure below is
+    // counted against. A processor's built-in graphics and the firmware keep
+    // the rest for themselves before the system starts - gigabytes of it on
+    // some laptops.
     uint64_t totalBytes     = 0;
     uint64_t availableBytes = 0;
     uint64_t usedBytes      = 0;
@@ -246,6 +260,28 @@ struct MemoryInfo {
     std::vector<MemoryModuleInfo> modules;
     int slotsTotal = 0;
     int slotsUsed  = 0;
+};
+
+// ===== MEMORY BY PROGRAM =====
+// One process and the memory only it holds: its own data in RAM, without the
+// program code and files it shares with others, which would be counted once per
+// process. It is the figure each system's own task manager shows: the private
+// working set on Windows, the footprint on macOS, the anonymous memory on Linux.
+struct ProcessMemory {
+    int         processId = 0;
+    std::string name;            // the program's file name: "chrome", "WINWORD" (no ".exe")
+    std::string program;         // its path in UTF-8, "" where the system does not tell
+    std::string description;     // what the program calls itself ("Microsoft Word"), "" when it does not say
+    // Nothing where the system does not tell: another user's process on macOS.
+    std::optional<uint64_t> memoryBytes;
+};
+
+// The processes of one application together: a browser runs one per page.
+struct ApplicationMemory {
+    std::string name;            // its description, else the program's file name
+    std::string program;         // the program, or on macOS the bundle ("/Applications/Safari.app")
+    std::vector<int> processIds;
+    uint64_t memoryBytes = 0;
 };
 
 // ===== STORAGE =====
@@ -410,6 +446,42 @@ struct SystemInfo {
     uint64_t    uptimeSeconds = 0;
 };
 
+// ===== WHAT IS MISSING =====
+// The value, or the part of the machine, a capture could not read. The report
+// says it in the interface's language.
+enum class HardwareNote {
+    NoProbe,                // no native backend on this platform
+    ComputerIdentity,       // manufacturer and model
+    TranslatedProgram,      // the process runs under an emulator (CPUInfo::emulation)
+    ProcessorTemperature,
+    ProcessorCaches,
+    InstalledMemory,        // it and the modules need an administrator
+    MemoryModules,
+    NoGraphicsAdapter,
+    GraphicsSensors,        // temperature and utilisation
+    DriveTemperatures,
+    DriveHealth,            // and the power-on hours
+    DriveCaches,
+    NetworkAdapters,
+    NoNetworkAdapter,
+    NoWiFiAdapter,
+    WiFiDetails,
+    USBDevices,
+    USBSpeeds,              // and their power
+    NoBluetoothAdapter,
+    BluetoothState,
+    BluetoothDevices        // the paired ones, their names and batteries
+};
+
+struct HardwareWarning {
+    HardwareNote note = HardwareNote::NoProbe;
+    // Why, for a log or a support bundle: the interface that would be needed
+    // or the file that cannot be read. Always English; not in the report.
+    std::string  detail;
+
+    auto operator<=>(const HardwareWarning&) const = default;
+};
+
 // What a person would call the computer's build. A laptop is anything with a
 // keyboard of its own, one whose screen folds over or comes off among them.
 enum class ComputerForm {
@@ -437,10 +509,9 @@ struct HardwareSnapshot {
     std::vector<BluetoothAdapterInfo> bluetoothAdapters;
 
     HardwareQuery captured = HardwareQuery::Nothing;
-    // Why a value is missing, in the words a user can act on ("drive temperature
-    // needs read access to /dev/sda"). Never an error channel: a capture that
+    // Which values are missing, and why. Never an error channel: a capture that
     // reaches nothing still returns a snapshot.
-    std::vector<std::string> warnings;
+    std::vector<HardwareWarning> warnings;
     int64_t capturedAtUnixSeconds = 0;
 
     bool Has(HardwareQuery category) const { return HasQuery(captured, category); }
@@ -466,7 +537,10 @@ struct HardwareInfoOptions {
 // The display-ready shape of a snapshot: nested groups of name/value rows, which
 // is what a properties panel, a text dump and a JSON export all need. Building
 // it once here keeps the three renderings from drifting apart.
+// Titles, names and words among the values are in the interface's language, and
+// numbers as it writes them; the ids are the same in every language.
 struct HardwareProperty {
+    std::string id;                // unique in its group, stable across refreshes ("installed")
     std::string name;
     std::string value;
     std::string tooltip;           // optional longer form / raw value
@@ -519,6 +593,17 @@ public:
     static MemoryUsage DivideMemory(uint64_t totalBytes, uint64_t applicationBytes,
                                     uint64_t cacheBytes, uint64_t freeBytes);
 
+    // The memory each running process holds, the kernel's own threads left
+    // out. Empty where there is no native backend. It opens every process
+    // once: tens of milliseconds on a busy machine, so read it off the UI thread.
+    static std::vector<ProcessMemory> ListProcessMemory();
+
+    // The same by application, the largest first. Processes belong together
+    // that run the same program - on macOS, a program of the same outermost
+    // bundle; one whose program the system does not tell goes with the only
+    // program of its name. Processes with no memoryBytes are left out.
+    static std::vector<ApplicationMemory> GroupProcessMemory(const std::vector<ProcessMemory>& processes);
+
     // ----- Single-category convenience -----
     static CPUInfo                           GetCPU();
     static MemoryInfo                        GetMemory();
@@ -553,18 +638,20 @@ public:
     static bool        IsAvailable();
 
     // ----- Presentation -----
-    // Flatten a snapshot into display groups (also what the panel element and the
-    // exporters below consume).
+    // Flatten a snapshot into display groups (also what the panel element and
+    // ToText consume), in the interface's language. ToJSON is for programs and
+    // support: its keys and words are English whatever the language.
     static std::vector<HardwarePropertyGroup> BuildReport(const HardwareSnapshot& snapshot);
     static std::string ToText(const HardwareSnapshot& snapshot);
     static std::string ToJSON(const HardwareSnapshot& snapshot);
 
     // ----- Formatting helpers (shared with the panel) -----
+    // In the interface's language: "16,0 GB" in German, "16,0 Go" in French.
     static std::string FormatBytes(uint64_t bytes);            // "16.0 GB", "512 KB"
     static std::string FormatFrequencyMHz(double megahertz);   // "3.60 GHz"
     static std::string FormatTemperature(double celsius);      // "48.5 °C"
     static std::string FormatBitrateMbps(double megabitsPerSecond); // "2.5 Gb/s"
-    static std::string FormatDuration(uint64_t seconds);       // "3 d 04:15"
+    static std::string FormatDuration(uint64_t seconds);       // "3 days, 04:15"
 
     // ----- Enum names -----
     static std::string ToString(HardwareCategory category);

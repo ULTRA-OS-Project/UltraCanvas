@@ -568,9 +568,11 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
 - **UltraCanvasLaunchAtLogin** (`UltraCanvasLaunchAtLogin.h`) — starting a
   program when the user signs in: `SetLaunchAtLogin(entry, enabled, error)`,
   `IsLaunchAtLoginEnabled(id)`, `LaunchAtLoginAvailable()`,
-  `LaunchAtLoginCommand(entry)`; `LaunchAtLoginEntry` (id, name, comment, icon,
-  executable - empty for this program, the AppImage or the .app bundle -
-  and arguments). The computer's own list is the record, so an entry switched
+  `LaunchAtLoginCommand(entry)`, `LaunchAtLoginArguments(entry)` (to start the
+  same now); `LaunchAtLoginEntry` (id, name, comment, icon,
+  executable - empty for this program, the AppImage, the package's launcher
+  script or the .app bundle -, arguments, `background` for a program without a
+  window). The computer's own list is the record, so an entry switched
   off there reads as off. Backends: `OS/Linux/UltraCanvasLinuxLaunchAtLogin.cpp`
   (an XDG autostart entry in `$XDG_CONFIG_HOME/autostart`, `Hidden=true` over a
   system one), `OS/MSWindows/UltraCanvasWindowsLaunchAtLogin.cpp` (the HKCU
@@ -579,7 +581,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `RunAtLoad`). Not available in a Flatpak, a Snap or an MSIX package; Android,
   iOS and WebAssembly get the fallback in `core/UltraCanvasLaunchAtLogin.cpp`
   (`ULTRACANVAS_HAS_NATIVE_LAUNCH_AT_LOGIN` unset). ChatCube's *Settings >
-  General > Startup* uses it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
+  General > Startup*, UltraToDo and UltraAI (sharing with the Ultra AI Pool
+  while it is closed) use it. See `Docs/UltraCanvas/UltraCanvasLaunchAtLogin.md`.
 - **UltraCanvasUserFonts** (`UltraCanvasUserFonts.h`) — installing a font
   for the user, without an administrator, and taking it away again:
   `InstallUserFontFile(source, options, result, error)` (`fileName` to install
@@ -667,7 +670,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/AppEntry/UltraCanvasSingleInstance.cpp` into the application and links
   UltraMessage where present. Used by the single-window applications (UltraMail,
   UltraClipboard, UltraNotifications, UltraSnip, UltraToDo, UltraAlbum, FontFinder, DeviceExplorer, UOS-Settings, UltraNetMonitor, UltraDBAdmin, UltraPassword,
-  UltraAuthenticator, UltraAccount, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
+  UltraAuthenticator, UltraAccount, UltraAffiliates, UltraCleaner, EmailCleaner, UltraClaude, UltraAI,
   UltraSocial, UltraFIBU, UltraWin Manager) and, with their files handed over,
   the document applications (Texter, UltraFiler, UltraViewer, UltraPaint,
   ArtCreator, UltraVideo, AnchorPoint). While it listens, scripts of other
@@ -936,6 +939,23 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasSpreadsheetChart.cpp`, `core/UltraCanvasSpreadsheetChartIO.cpp`,
   `core/UltraCanvasSpreadsheetChartGallery.cpp`.
   See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#charts`.
+- **UltraCanvasSpreadsheetPicture** (`UltraCanvasSpreadsheetPicture.h`) —
+  pictures on a spreadsheet: `SpreadsheetPicture` (the bytes as their file
+  holds them, the type, a name, the alt text, a two-cell
+  `SpreadsheetChartAnchor`), `MakeSpreadsheetPicture`,
+  `SpreadsheetPictureMimeType` / `SpreadsheetPictureExtension`,
+  `SpreadsheetPictureOwnSize`, `PlaceSpreadsheetPicture` (at a cell at its own
+  size, made smaller to fit), `DrawSpreadsheetPicture` (decoded through
+  `UCImage`, a metafile through the vector formats), and the .ods parts
+  (`ReadOdsPictures`, `WriteOdsSheetPictureFrames`,
+  `OdsPictureManifestEntries`); the .xlsx `xdr:pic` and `xl/media` parts are
+  read and written with the charts' drawing (`ReadXlsxSheetCharts`,
+  `WriteXlsxCharts`). A sheet keeps them (`SpreadsheetSheet::GetPictures`);
+  the grid inserts (`InsertPicture`, `InsertPictureFromData`), draws,
+  selects, moves, resizes, deletes, copies, pastes and undoes them, and
+  prints them. In `core/UltraCanvasSpreadsheetPicture.cpp`,
+  `core/UltraCanvasSpreadsheetChartIO.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md#pictures`.
 - **UltraCanvasSpreadsheetPivot** (`UltraCanvasSpreadsheetPivot.h`) — pivot
   tables: `SpreadsheetPivotTable` (a source block, row / column / filter
   fields `PivotField` with order, subtotals, hidden items and `PivotGrouping`,
@@ -1283,6 +1303,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (Dropdown, Slider, Label, Scrollbar) and scrolling eases through
   `UltraCanvasSmoothScroll`.
   See `Docs/UltraCanvas/UltraCanvasFontViewer.md`.
+
+- **UltraCanvasQRCode** (`Plugins/QRCode/UltraCanvasQRCode.h`) — a QR code as
+  an element (module and finder styles, colours, gradient, logo), and
+  `QRCodeUtils` around it: `GenerateQRCode`, `ExportToSVG`, and the reading
+  (zbar; `IsDecoderAvailable`) - `ScanQRCodeImage` for pixels and camera
+  frames, `ScanQRCodeFile` for a file, `ScanQRCodePicture` for a still picture
+  a person chose, read thoroughly. On Android and iOS as well. QRreader
+  (`Apps/QRreader`) is the application built on it: pictures through the last
+  one, and on a phone the camera's frames through the first.
+  See `Docs/UltraCanvas/UltraCanvasQRCodeExamples.md`.
 
 - **UltraCanvasMediaViewerWindow** (`UltraCanvasMediaViewerWindow.h`) — one
   file, full size, in its own window: an `UltraCanvasMediaViewer` filling a
@@ -1846,9 +1876,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `RefreshSensors(snapshot)` — re-reads temperatures, clocks, utilisation,
     the memory in use and link state in place, never adding or removing a
     device, so a monitor loop keeps its indices.
+  - `MemoryInfo::installedBytes` — the memory in the machine, of which the
+    system can use `totalBytes` (built-in graphics and the firmware keep the
+    rest); 0 where it cannot be read. On Linux from the device manager's
+    database, which needs no root.
   - `MemoryInfo::usage` (`MemoryUsage`) — what the memory is used for:
     applications, the system, the file cache, nothing; `DivideMemory` is its
     arithmetic.
+  - `ListProcessMemory` / `GroupProcessMemory` (`ProcessMemory`,
+    `ApplicationMemory`) — the memory each running program holds, by process
+    and by application.
   - Single-category helpers `GetCPU` / `GetMemory` / `GetSystem` / `ListGPUs` /
     `ListNPUs` / `ListStorageDevices` / `ListNetworkInterfaces` /
     `ListUSBDevices` / `ListUSBControllers` / `ListBluetoothAdapters`.
@@ -1856,12 +1893,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     (on by default — serial numbers, MACs and BSSIDs keep only their tail),
     sensor inclusion, USB hubs, snapshot cache lifetime; `MaskIdentifier`
     applies the same rule to a caller's own string.
-  - `BuildReport` → `HardwarePropertyGroup` tree, and the `ToText` / `ToJSON`
-    renderings built on it; `FormatBytes` / `FormatFrequencyMHz` /
+  - `BuildReport` → `HardwarePropertyGroup` tree in the interface's language,
+    each `HardwareProperty` with an `id` that is the same in all of them, and
+    `ToText`, its rendering; `ToJSON`, the snapshot in English for programs
+    and support; `FormatBytes` / `FormatFrequencyMHz` /
     `FormatTemperature` / `FormatBitrateMbps` / `FormatDuration`.
   - `GetBackendName` (`"sysfs"` / `"win32"` / `"iokit"` / `"null"`),
     `IsAvailable`. A value that cannot be read never becomes a zero: the
-    reason goes into `HardwareSnapshot::warnings` in words a user can act on.
+    reason goes into `HardwareSnapshot::warnings` (`HardwareWarning`: a
+    `HardwareNote` the report says in a sentence, translated, and the technical
+    `detail`, which the JSON has).
   - **UltraCanvasHardwareInfoPanel** (`UltraCanvasHardwareInfoPanel.h`) — the
     ready-made system-information view, an `UltraCanvasColumnsTreeView` that
     fills itself from a snapshot: `Refresh`, `RefreshSensors` (updates values
@@ -2377,7 +2418,10 @@ those catalogues and topics come from is `Server/UltraAIModelServer`
 `UltraAI/pool/`, `UltraAI_Pool`): `PoolClient` (`GetCapacity`, `Join`,
 `GetDonor`, `ChangeDonor`, `Leave`) and `PoolShare`, the worker that answers
 universities' and schools' questions with this computer's models or an AI API
-(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`); the server is
+(`PoolOffer`, `PoolShareOptions::mayWork`, `GetStatus`) and rests while the
+owner uses an AI (`OwnUse`, `UltraAIOwnUse.h`, marked by every adapter);
+UltraAI shares through it while it is open, or with a program without a window
+(`UltraAIApp --pool-background`); the server is
 `Server/UltraAIPool` (FastAPI on SQLite); `Docs/Modules/UltraAI/Pool.md`.
 
 ### **3. FileLoader**
@@ -3638,6 +3682,10 @@ UltraIM elements must comply with the following rules:
   `UltraIM_SendVideo`, `UltraIM_SendSticker`, `UltraIM_SendVoiceNote`,
   `UltraIM_DeleteMessage`, `UltraIM_EditMessage`, `UltraIM_MarkRead`,
   `UltraIM_SetTyping`
+- `UltraIM_CanEditMessage` (whether a message's words can be changed now),
+  `UltraIM_AnnounceMessage` (a message shown and not handed over yet: it can
+  be changed from then on), `UltraIM_WordsToSend` (for providers: the words
+  of a message as they are when its file was uploaded)
 - `UltraIM_DownloadAttachment` (a video, a file or a voice note fetched to
   disk when asked for; pictures the provider fetches by itself)
 - `UltraIM_SetPreviewMaker`, `UltraIM_MakePreview` (the application's way
@@ -3751,7 +3799,10 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 **Phase 2 — audio:** `UltraRtc_AddAudioTrack`, `UltraRtc_SendAudioFrame`,
 `UltraRtc_SetAudioFrameCallback`, `UltraRtc_SetTrackEnabled`,
 `UltraRtc_IsTrackOpen`, `UltraRtc_StartMicrophone` / `UltraRtc_StopMicrophone`,
-`UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`.
+`UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`;
+`UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
+microphone, speaker and camera an application chose: what a Start call
+opens when it names none, moved during a call too).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
 `UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),
@@ -3810,6 +3861,10 @@ L1. Public surface:
   `SetLanguage` with `AddChangeHandler` / `RemoveChangeHandler`,
   `CurrentLanguage`, `CurrentApplication`, `AvailableLanguages`, `NativeName`,
   `UseBaseSets` / `BaseSets`, `AddSet` / `LibrarySets` (a plugin's own set),
+  `CompareText` / `CompareNatural` (the order of names in the language, for
+  every list a person reads; `UltraLocalisationOrder.cpp`), `ContainsText` /
+  `StartsWithText` (a filter's or search field's text in another, capitals
+  alike in every script, an accent may be left out),
   `OriginOf` / `StandardKeys` / `EntryCount` (which layer answered),
   `PluralCategory` (pure), `ReadCatalogue`, `Reset` (for tests).
 

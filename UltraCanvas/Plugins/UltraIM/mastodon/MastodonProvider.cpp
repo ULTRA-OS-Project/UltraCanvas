@@ -1,5 +1,7 @@
 // Plugins/UltraIM/mastodon/MastodonProvider.cpp
 // Mastodon - the direct messages of a Mastodon server as UltraIM conversations
+// Version: 0.1.5 - the words with a file as they are when it is up (UltraIM_WordsToSend); a caption can be taken
+//                  away; an edit the server refused is told (MessageEditFailed)
 // Version: 0.1.4 - HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
 // Version: 0.1.3 - a video's preview picture: the frame the server made (preview_url), fetched by itself
 //                  into the media folder as the message's thumbnailPath (QueueMedia)
@@ -8,7 +10,7 @@
 // Version: 0.1.1 - the accounts' pictures: avatar_static fetched into the media folder, on the chats,
 //                  contacts and messages (avatarPath, senderAvatarPath)
 // Version: 0.1.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "MastodonProvider.h"
@@ -773,6 +775,14 @@ void MastodonProvider::Poll(bool first) {
                 chat.unread = conv["unread"].GetBoolean(false);
                 continue;
             }
+            // Its picture or file stays where it was fetched, whatever is kept of
+            // the status below.
+            auto have = byId_.find(statusId);
+            if (have != byId_.end() && have->second.attachment.remoteUrl == m.attachment.remoteUrl) {
+                m.attachment.localPath = have->second.attachment.localPath;
+                m.attachment.isDownloaded = have->second.attachment.isDownloaded;
+                m.attachment.thumbnailPath = have->second.attachment.thumbnailPath;
+            }
             chat.heads[convId] = statusId;
             chat.headEdited[convId] = edited;
             const std::string previous = chat.lastStatusId;          // the chat's, before this one
@@ -811,13 +821,6 @@ void MastodonProvider::Poll(bool first) {
                         (byId_.count(statusId) ? byId_[statusId].reactions : decltype(m.reactions)()) != m.reactions)) {
                 // Edited, or reacted to (also one of ours that became the
                 // thread's last since the last look).
-                // Its picture or file stays where it was fetched.
-                auto have = byId_.find(statusId);
-                if (have != byId_.end() && have->second.attachment.remoteUrl == m.attachment.remoteUrl) {
-                    m.attachment.localPath = have->second.attachment.localPath;
-                    m.attachment.isDownloaded = have->second.attachment.isDownloaded;
-                    m.attachment.thumbnailPath = have->second.attachment.thumbnailPath;
-                }
                 UltraIMEvent e;
                 e.type = UltraIMEventType::MessageUpdate;
                 e.providerId = providerId_;
@@ -1342,7 +1345,8 @@ UltraIMResult MastodonProvider::SendStatus(const std::string& conversationId, co
             }
         }
         JSONValue body = JSONValue::MakeObject();
-        body.Set("status", JSONValue(mentions + text));
+        // (The words as they are now: they may have changed while the file went up.)
+        body.Set("status", JSONValue(mentions + UltraIM_WordsToSend(providerId_, clientId, text)));
         body.Set("visibility", JSONValue("direct"));
         const std::string inReplyTo = !replyTo.empty() ? replyTo : lastStatus;
         if (!inReplyTo.empty()) body.Set("in_reply_to_id", JSONValue(inReplyTo));
@@ -1450,6 +1454,7 @@ UltraIMResult MastodonProvider::EditMessage(const std::string& conversationId, c
                                             const std::string& newText) {
     std::string statusId = messageId;
     std::string mentions;
+    bool hasFile = false;
     {
         std::lock_guard<std::mutex> lock(mutex_);
         for (const auto& [id, client] : clientOfStatus_) {
@@ -1460,8 +1465,9 @@ UltraIMResult MastodonProvider::EditMessage(const std::string& conversationId, c
         if (!it->second.isOwn) return UltraIMResult::Error(UltraIMResultCode::PermissionDenied, "Only its sender can change a message");
         auto chat = chats_.find(conversationId);
         if (chat != chats_.end()) mentions = MentionsOf(chat->second);
+        hasFile = !it->second.attachment.remoteUrl.empty() || !it->second.attachment.localPath.empty();
     }
-    if (Trim(newText).empty())
+    if (Trim(newText).empty() && !hasFile)
         return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "A text cannot be empty - delete it instead");
     Enqueue([this, statusId, mentions, newText, conversationId]() {
         JSONValue body = JSONValue::MakeObject();
@@ -1475,7 +1481,20 @@ UltraIMResult MastodonProvider::EditMessage(const std::string& conversationId, c
             body.Set("media_ids", ids);
         }
         const MastodonResponse r = Request("PUT", "/api/v1/statuses/" + statusId, &body, 30000);
-        if (!r.Ok()) return;
+        if (!r.Ok()) {
+            UltraIMEvent e;
+            {
+                std::lock_guard<std::mutex> lock(mutex_);
+                auto old = byId_.find(statusId);
+                if (old == byId_.end()) return;
+                e.message = old->second;
+            }
+            e.type = UltraIMEventType::MessageEditFailed;
+            e.providerId = providerId_;
+            e.conversationId = conversationId;
+            e.errorText = r.error;
+            return Emit(e);
+        }
         UltraIMMessage m;
         {
             std::lock_guard<std::mutex> lock(mutex_);

@@ -441,9 +441,18 @@ balloons.
 
 The Task Manager icon at the foot of the info panel opens it.
 
-- **Windows** lists the open windows, each with **Activate** and **Close**.
+- **Windows** lists the open windows, each with **Show**, **Close** and **Kill
+  task**.
+- **Memory** shows how much memory each application holds, the largest first,
+  with all its processes counted together. Above the list you see how much of
+  the computer's memory is in use. The list is read again every two seconds.
+  Click a column's title to sort by it - by name, by the number of processes or
+  by memory - and again to turn the order round; the small triangle shows which
+  column it is and which way.
 - **Hardware** shows the machine: CPU load and temperature, memory, storage
-  and the network interfaces.
+  and the network interfaces. Under *Memory*, **Installed** is what is in the
+  computer, **Usable** what programs can have of it, and **Reserved for
+  hardware** what built-in graphics and the firmware keep for themselves.
 
 ### 4.13 The desktop's menus
 
@@ -673,6 +682,25 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   large picture** shows it larger in your browser. The line also names who the
   picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
   its partners. For two pictures side by side, add the card twice.
+
+  The card keeps every picture it fetches, also while the board is hidden, so
+  you can look back:
+  - the **slider** under the picture shows a past one: drag it to the left, or
+    click it and use the arrow keys. At its right end the card shows the newest
+    picture again, and goes on to the next when it comes;
+  - the **play button** beside it shows them one after the other, as a film;
+  - **Pictures ▸ Past pictures** chooses how far back both go: the last day, the
+    last week or the last month. Pictures that come once a day have no last day;
+  - the **film button** saves them as a movie, a WebM file unless you give the
+    name another ending such as `.mp4`. A line under each picture says when it
+    was taken and by whom. The card shows how far it is, and **Open** plays it.
+
+  There is nothing to look back at before the card has fetched its second
+  picture, and it cannot show a time the desktop was not running. From a satellite, every
+  picture is kept for a week, and one in three hours for a month; older ones are
+  deleted by themselves. A view takes up to about 80 MB, in the folder
+  `UltraDesktop/Earth` of your local data (`~/.local/share` on Linux). You can
+  delete that folder at any time.
 - **CO₂ in the air** - how much carbon dioxide the air holds, averaged over the
   whole world, in parts per million (ppm): 430 ppm means 430 of every million
   molecules of dry air. Under it, how much it rose in one and in ten years,

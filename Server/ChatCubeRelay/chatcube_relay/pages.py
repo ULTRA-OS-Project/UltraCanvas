@@ -35,9 +35,12 @@ h1 {{ font-size:22px; line-height:1.3; margin:0 0 10px; }}
 h1.bad {{ color:var(--danger); }}
 p {{ margin:0 0 12px; color:var(--muted); }}
 p strong {{ color:var(--ink); }}
+label {{ display:block; margin:4px 0 0; color:var(--ink); }}
+input {{ font:inherit; display:block; width:100%; margin-top:6px; padding:10px 12px; color:var(--ink);
+        background:var(--ground); border:1px solid var(--line); border-radius:8px; letter-spacing:.12em; }}
 button {{ font:inherit; font-weight:600; width:100%; margin-top:8px; padding:11px 16px; border:0;
          border-radius:8px; background:var(--accent); color:var(--onaccent); cursor:pointer; }}
-button:focus-visible {{ outline:3px solid var(--ink); outline-offset:2px; }}
+button:focus-visible, input:focus-visible {{ outline:3px solid var(--ink); outline-offset:2px; }}
 </style>
 </head>
 <body>
@@ -59,9 +62,14 @@ def page(title: str, paragraphs: list[str], bad: bool = False, form: str = "") -
 
 
 def approve_form(token: str, action: str = "recover",
-                 label: str = "Yes - sign that computer in as my ChatCube ID") -> str:
+                 label: str = "Yes - sign that computer in as my ChatCube ID", ask_code: bool = False) -> str:
+    """The button of a page an e-mailed link opens. `ask_code`: with a field
+    for the code of the owner's authenticator."""
     # A POST, so that opening the link - which mail scanners do by themselves
     # - approves nothing.
+    code = ('<label>The code your authenticator shows for ChatCube'
+            '<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="16" required></label>'
+            if ask_code else "")
     return (f'<form method="post" action="{escape(action, quote=True)}">'
             f'<input type="hidden" name="token" value="{escape(token, quote=True)}">'
-            f'<button type="submit">{escape(label)}</button></form>')
+            f'{code}<button type="submit">{escape(label)}</button></form>')

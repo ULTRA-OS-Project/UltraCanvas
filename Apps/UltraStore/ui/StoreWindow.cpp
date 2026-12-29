@@ -1,6 +1,7 @@
 // Apps/UltraStore/ui/StoreWindow.cpp
 // The shell, the pages and the app page after the shop design; the jobs are
 // in StoreJobs.cpp, the settings page in StoreSettingsPage.cpp.
+// Version: 0.10.1 - the earlier account service's session is taken away; the pill names the UltraAccount's person
 // Version: 0.10.0 - the Sponsored tiles (StoreAds.cpp); the cards' look is in StoreCards.h
 // Version: 0.9.1 - the featured app's description in the middle of the hero, About this app and Read more, under
 //                  the text and the screenshot when the window has no room for three columns
@@ -245,6 +246,7 @@ StoreWindow::StoreWindow(UltraCanvasApplication& app, WindowOptions options)
 StoreWindow::~StoreWindow() {
     alive_.reset();          // a task posted from a thread finds nobody home and returns
     cancelRunning_ = true;
+    if (parcelTimer_ != InvalidTimerId) app_.StopTimer(parcelTimer_);
     if (engine_) engine_->Downloads().Cancel();
     StopAds();
     StopUltraSignIn();
@@ -493,8 +495,8 @@ void StoreWindow::ApplyHeaderLevel(int level) {
         logoButton_->SetText(iconOnly ? std::string() : std::string("UltraStore"));
         logoButton_->SetElementSize(CSSLayout::Dimension::Px(Theme::Px(iconOnly ? 48.0f : 164.0f)), CSSLayout::Dimension::Px(Theme::Px(48.0f)));
     }
-    if (AccountProfile p; accountButton_ && PillProfile(p)) {
-        accountButton_->SetText(headerLevel_ >= 3 ? p.Initials() : p.Initials() + "  " + p.Name());
+    if (AccountPerson p; accountButton_ && PillPerson(p)) {
+        accountButton_->SetText(PillText(p));
         accountButton_->SetElementSize(CSSLayout::Dimension::Px(headerLevel_ >= 3 ? height + Theme::Px(8.0f) : Theme::Px(104.0f)), CSSLayout::Dimension::Px(height));
     }
     if (settingsButton_) {
@@ -833,7 +835,6 @@ void StoreWindow::RebuildShell() {
     navButtons_.clear();
     navWidths_.clear();
     priceButtons_.clear();
-    railButtons_.clear();
     pages_.clear();
     headerLevel_ = 0;
     std::fill(std::begin(headerNeed_), std::end(headerNeed_), 0.0f);
@@ -910,7 +911,10 @@ void StoreWindow::OpenStore() {
         if (const auto bought = engine_->Registry().Licences()) licences_ = bought.Value();
     }
     assets_ = std::make_unique<AssetCache>(PathToUtf8(PathFromUtf8(engine_->CacheDir()) / "assets"));
-    account_ = AccountSession::Load(engine_->Root());
+    {   // The session of the earlier account service, removed 2026-12-02: a token nothing takes any more.
+        std::error_code ec;
+        std::filesystem::remove(PathFromUtf8(engine_->Root()) / "account.json", ec);
+    }
     ApplySettings();
 
     if (!options_.catalogFile.empty()) {
@@ -1153,6 +1157,7 @@ void StoreWindow::SetCatalog(std::shared_ptr<const Catalog> catalog, const std::
     catalog_ = std::move(catalog);
     catalogNote_ = note;
     UpdateAccountPill();
+    StartParcels();
     // A paid app's package is fetched through the URL the payment service
     // signs for the buyer: the signer runs on the job thread with the
     // registry's licence of the app.

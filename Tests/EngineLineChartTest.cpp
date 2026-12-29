@@ -20,6 +20,7 @@
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineLineChart.h"
 #include "UltraCanvasRenderContext.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cairo/cairo.h>
 
@@ -560,6 +561,8 @@ void TestStagesExclusionsSpecs() {
 } // namespace
 
 int main() {
+    // English numbers, whatever machine the test runs on.
+    UltraCanvas::UltraLocalisation::OverrideSystemFormats(UltraCanvas::UltraLocalisation::LanguageFormats("en"));
     std::cout << "UltraCanvas engine line chart\n";
     TestUnchanged();
     TestShapePerSeries();

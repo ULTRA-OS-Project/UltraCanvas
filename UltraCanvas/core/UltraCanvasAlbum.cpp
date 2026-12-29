@@ -1,6 +1,7 @@
 // core/UltraCanvasAlbum.cpp
 // Photo / video / music album widget with selectable layout designs, per-item
 // crop / zoom / stretch fitting, action icons and visitor / edit / admin modes.
+// Version: 1.20.0 - OnWheelTravel: a wheel event's measured travel scrolls the pictures
 // Version: 1.19.0 - decodeInBackground (DrawDecodedPicture, OnPixels); a thumbnail made for a tile out of
 //                  reach repaints nothing
 // Version: 1.18.0 - wholeAtOnePerRow and columns without a rest at the right edge (LayoutUniformGrid);
@@ -2472,6 +2473,21 @@ namespace UltraCanvas {
     }
 
     // ===== EVENTS =====
+    bool UltraCanvasAlbum::OnWheelTravel(const UCEvent& event) {
+        // The pictures follow a touchpad's travel as it comes; a notch of a
+        // wheel glides its kWheelStep as in OnEvent.
+        if (IsDisabled() || !IsVisible()) return false;
+        const double travel = static_cast<double>(event.WheelTravel());
+        if (IsHorizontal()) {
+            if (MaxScrollX() <= 0) return false;
+            scrollAnimX.MoveByTravel(-travel, kWheelStep, 0, MaxScrollX());
+        } else {
+            if (MaxScrollY() <= 0) return false;
+            scrollAnimY.MoveByTravel(-travel, kWheelStep, 0, MaxScrollY());
+        }
+        return true;
+    }
+
     bool UltraCanvasAlbum::OnEvent(const UCEvent& event) {
         if (IsDisabled() || !IsVisible()) return false;
 

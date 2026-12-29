@@ -84,7 +84,9 @@ add_library(UltraStoreCore STATIC
     core/StoreSettings.cpp
     core/Purchase.cpp
     core/Report.cpp
-    core/Account.cpp
+    core/Parcels.cpp
+    core/AccountRequest.cpp
+    core/Purchases.cpp
     core/Promote.cpp
 )
 set_target_properties(UltraStoreCore PROPERTIES
@@ -107,6 +109,8 @@ message(STATUS "  [✓] UltraStore core - ENABLED")
 add_executable(UltraStore
     ui/main.cpp
     ui/StoreWindow.cpp
+    ui/StoreParcels.cpp
+    ui/StorePurchases.cpp
     ui/StoreJobs.cpp
     ui/StoreSettingsPage.cpp
     ui/StoreAccountPage.cpp
@@ -123,7 +127,7 @@ target_link_libraries(UltraStore PRIVATE UltraStoreCore ${ULTRACANVAS_LIBRARY})
 # Sign in is the ULTRA OS account's (the UltraStore portal's, through the
 # browser): the client and the session every application on the machine
 # shares are UltraAccountCore (Apps/UltraAccount). A build without it has
-# no Sign in unless the catalog or the settings name an account service.
+# no Sign in.
 if(TARGET UltraAccountCore)
     target_link_libraries(UltraStore PRIVATE UltraAccountCore)
     target_compile_definitions(UltraStore PRIVATE ULTRASTORE_ULTRAACCOUNT=1)

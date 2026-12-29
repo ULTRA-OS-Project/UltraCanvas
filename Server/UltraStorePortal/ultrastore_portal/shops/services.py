@@ -22,6 +22,7 @@ from ..store.models import Setting
 from ..store.services import audit, notify
 from . import constants
 from .models import Basket, BasketLine, Checkout, Delivery, Product, QuoteRequest, Review
+from . import progress, selling
 
 SESSION_KEY = "basket"
 
@@ -84,9 +85,11 @@ def set_quantity(line: BasketLine, quantity: int) -> None:
 
 @transaction.atomic
 def start_checkout(request, basket: Basket, *, email: str, country: str = "", name: str = "", street: str = "", postcode: str = "",
-                   city: str = "", language: str = "", promote: dict | None = None) -> Checkout:
+                   city: str = "", language: str = "", promote: dict | None = None, refs: dict | None = None, via: str = "") -> Checkout:
     """The basket becomes orders - one per line, each seller's delivery on
-    the first of their lines - paid with one transaction."""
+    the first of their lines - paid with one transaction. `refs` are the
+    affiliates' links to the products by their ids, `via` the last link of
+    all: each line is one sale to an affiliate (affiliates/services.py)."""
     groups = basket.groups()
     if not groups:
         raise ShopError("The basket is empty.")
@@ -104,7 +107,8 @@ def start_checkout(request, basket: Basket, *, email: str, country: str = "", na
             try:
                 billing.create_order(line.product.app.app_id, source="web", email=email, country=country, language=language,
                                      quantity=line.quantity, delivery=delivery, checkout=checkout, buyer=request.user,
-                                     promote=(promote or {}).get(line.product.app.app_id, ""))
+                                     promote=(promote or {}).get(line.product.app.app_id, ""),
+                                     ref=(refs or {}).get(line.product.app.app_id, ""), via=via)
             except billing.BillingError as refused:
                 raise ShopError(f"{line.product.app.name}: {refused.description}") from refused
             delivery = Decimal("0")
@@ -120,15 +124,16 @@ def start_checkout(request, basket: Basket, *, email: str, country: str = "", na
 
 def order_paid(order: Order) -> None:
     """After a product's order is paid: the count, the stock, the delivery
-    of goods from the checkout's address."""
+    of goods from the checkout's address, and the mail to their seller."""
     product = Product.objects.select_for_update().get(app=order.app)
     product.sold += order.quantity
     if product.kind == "goods":
         product.stock = max(0, product.stock - order.quantity)
         checkout = order.checkout
-        if checkout is not None and not hasattr(order, "delivery"):
-            Delivery.objects.create(order=order, name=checkout.name, street=checkout.street, postcode=checkout.postcode, city=checkout.city,
-                                    country=checkout.country)
+        if not hasattr(order, "delivery"):   # bought outside the basket, nobody was asked for an address: the parcel is marked all the same
+            to = {name: getattr(checkout, name) for name in ("name", "street", "postcode", "city", "country")} if checkout is not None else {}
+            Delivery.objects.create(order=order, **to)
+        transaction.on_commit(lambda: selling.sold(order))
     product.save(update_fields=["sold", "stock"])
 
 
@@ -162,28 +167,83 @@ def reply_to(review: Review, text: str) -> Review:
 
 # ----------------------------------------------------------------- delivery
 
-def ship(delivery: Delivery, carrier: str = "", tracking: str = "") -> Delivery:
-    delivery.state = "shipped"
-    delivery.carrier, delivery.tracking = carrier[:60], tracking[:80]
-    delivery.shipped_at = timezone.now()
+def _moved(delivery: Delivery, news: str = "") -> Delivery:
+    """Saved, and the affiliate's commission told: its days count from the
+    delivery. `news` is what the buyer hears of it."""
+    from ..affiliates import services as affiliates   # built upon the billing, as this is
+
+    if news:
+        progress.happened(delivery, news)
     delivery.save()
+    affiliates.delivery_moved(delivery.order)
     return delivery
 
 
+def _lock(delivery: Delivery) -> None:
+    """Its state as it is now, held until the step is written: a button
+    pressed twice is one step, and one mail."""
+    delivery.state = Delivery.objects.select_for_update().values_list("state", flat=True).get(pk=delivery.pk)
+
+
+@transaction.atomic
+def ship(delivery: Delivery, carrier: str = "", tracking: str = "", link: str = "") -> Delivery:
+    _lock(delivery)
+    if delivery.state != "preparing":
+        raise ShopError("This parcel was sent already.")
+    if delivery.cancelled:
+        raise ShopError("The buyer has the money back: do not send this parcel.")
+    _follow(delivery, carrier, tracking, link)
+    delivery.state = "shipped"
+    delivery.shipped_at = timezone.now()
+    return _moved(delivery, progress.SHIPPED)
+
+
+def _follow(delivery: Delivery, carrier: str, tracking: str, link: str) -> bool:
+    """How the parcel is followed, as the seller says; whether that changed."""
+    try:
+        link = progress.tracking_link(link)
+    except ValueError as wrong:
+        raise ShopError(f"{wrong}.") from None
+    said = carrier.strip()[:60], tracking.strip()[:80], link
+    changed = said != (delivery.carrier, delivery.tracking, delivery.tracking_url)
+    delivery.carrier, delivery.tracking, delivery.tracking_url = said
+    return changed
+
+
+@transaction.atomic
+def track(delivery: Delivery, carrier: str = "", tracking: str = "", link: str = "") -> bool:
+    """The tracking of a parcel that is on its way, added or put right. The
+    buyer hears of it when there is something to follow it by."""
+    _lock(delivery)
+    if delivery.state != "shipped":
+        raise ShopError("Only a parcel on its way has a tracking to change.")
+    if not _follow(delivery, carrier, tracking, link):
+        return False
+    _moved(delivery, progress.TRACKING if delivery.tracking or delivery.tracking_url else "")
+    return True
+
+
+@transaction.atomic
 def delivered(delivery: Delivery) -> Delivery:
+    """Once, and it stands: the buyer's days to send it back and the days an
+    affiliate's commission waits count from it."""
+    _lock(delivery)
+    if delivery.state not in ("preparing", "shipped"):
+        raise ShopError("This parcel was marked delivered already.")
+    if delivery.cancelled:
+        raise ShopError("The buyer has the money back: this parcel was not to be sent.")
     delivery.state = "delivered"
     delivery.delivered_at = timezone.now()
-    delivery.save()
-    return delivery
+    return _moved(delivery, progress.DELIVERED)
 
 
+@transaction.atomic
 def request_return(delivery: Delivery, reason: str) -> Delivery:
     if not delivery.may_return:
         raise ShopError("This order cannot be returned any more.")
     delivery.return_requested_at = timezone.now()
     delivery.return_reason = reason[:300]
-    delivery.save()
-    return delivery
+    return _moved(delivery)
 
 
 def returned(delivery: Delivery, actor) -> Delivery:
@@ -194,6 +254,9 @@ def returned(delivery: Delivery, actor) -> Delivery:
     order = delivery.order
     if order.is_paid and order.refunded < order.amount:
         billing.refund(order, actor, note="returned")
+        order.refresh_from_db()
+    progress.happened(delivery, progress.RETURNED)   # with the money on its way: a refund that is refused is no news yet
+    delivery.save(update_fields=["news_at"])
     return delivery
 
 

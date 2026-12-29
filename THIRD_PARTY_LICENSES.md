@@ -298,8 +298,8 @@ speaks only the reviewed ones (`Docs/Modules/UltraAI/Adapters.md`,
 
 - **Used by:** the UltraAI offline translator
   (`ULTRAAI_ADAPTER_MARIAN`, off by default), as data it reads; and by
-  ChatCube, which is built with it and downloads a language when its user
-  asks for that.
+  ChatCube and the demo app, which are built with it and download a language
+  when their user asks for that.
 - **Website:** https://github.com/mozilla/translations
 - **Upstream:** Mozilla's published model files, fetched by the application
   or by `scripts/fetch_translation_models.py` and checked against the SHA-256
@@ -663,9 +663,15 @@ one MPL file stays under it and its source is published here.
 - **Neither is vendored, and neither is required.** CMake looks for them on
   the build host and compiles the binding only when one is present:
   FAAD2 via `find_library(faad)`, fdk-aac via `pkg_check_modules(fdk-aac)`.
-  A build with neither still plays M4A wherever the GStreamer plugins are
-  installed, because the audio decoder falls back to the same media framework
-  the video backend already uses (LGPL 2.1, and already a dependency there).
+  A build with neither - every UltraCanvas package - still plays M4A through
+  a decoder of the operating system's: Media Foundation on Windows, AudioToolbox
+  on macOS and iOS, MediaCodec on Android, none of them shipped with
+  UltraCanvas; and on Linux GStreamer's gst-libav plugin.
+- **The Linux package carries that one:** GStreamer and its plugins, gst-libav
+  among them (all LGPL-2.1-or-later, https://gstreamer.freedesktop.org), as
+  separate shared objects in `lib/` and `lib/gstreamer-1.0/`. gst-libav is a
+  binding to FFmpeg, which does the decoding and is in the package anyway (its
+  own entry is below: Ubuntu's build is GPL).
 - **FAAD2** — https://github.com/knik0/faad2, **GPL-2.0-or-later**. Linking it
   makes the resulting binary a GPL work: a distributor who enables it must
   ship under the GPL. That is why it is opt-in-by-presence rather than a
@@ -676,7 +682,8 @@ one MPL file stays under it and its source is published here.
   Used only when FAAD2 is absent.
 - **Patents:** AAC's core patents have expired, but a distributor shipping an
   AAC decoder should still confirm the position for their jurisdiction and
-  product. UltraCanvas ships no AAC codec of its own.
+  product. UltraCanvas has no AAC codec of its own; the Linux package has
+  FFmpeg's, as above.
 
 ---
 
@@ -911,6 +918,10 @@ a round Earth, whose very dark gray is made black - and names the service and
 the time under each; the tooltip has the fuller wording. As the desktop's
 background (*Live Earth*) a picture has the same line in its corner, and the
 fuller wording under *About the picture...* on the wallpaper's menu.
+
+The card keeps the pictures it has shown on the user's computer, for up to a
+month, and can save them as a movie: there each picture has a line under it with
+its time and the fuller wording, so the source goes wherever the file does.
 
 - **NASA** (sea temperature, rain and snow, the whole Earth, the Americas):
   Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and

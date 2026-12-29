@@ -5,6 +5,7 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.45.0 - DesktopWidget::period: how far back an Earth card looks
 // Version: 0.44.0 - ShippedWallpapers, WallpaperFile: a picture that came with ULTRA OS is kept by its name
 // Version: 0.43.0 - IsToDoBoard
 // Version: 0.42.0 - ClockSettings: the toolbar clock's design, seconds, 12 or 24 hours, the date and the
@@ -194,6 +195,10 @@ struct DesktopWidget {
     std::string display;
     // clock: whether it shows the seconds.
     bool seconds = true;
+    // earth: how far back its slider goes and its movie begins: "day" (the
+    // last 24 hours; a week for a picture that comes once a day), "week" or
+    // "month".
+    std::string period = "week";
 
     bool IsPlaced() const { return x >= 0 && y >= 0; }
 };
@@ -253,6 +258,7 @@ struct WidgetSettings {
     // Whether a card of `kind` can show `display`, and what it shows at first
     // ("" for a kind that has no choice).
     static bool IsWidgetDisplay(const std::string& kind, const std::string& display);
+    static bool IsEarthPeriod(const std::string& period);   // DesktopWidget::period
     // Three capital letters, as every currency's code is, or four, as some
     // cryptocurrencies' are (not that there is one); and the largest amount the
     // converter takes.

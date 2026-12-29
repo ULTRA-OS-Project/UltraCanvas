@@ -1,0 +1,16 @@
+{% if waiting %}
+<div class="card"><div class="card-body">
+  <h2>Waiting</h2>
+  <p class="text-secondary">What was due when payouts were made, for those who had just changed where their money goes. They were mailed about it; the payout is made by the daily maintenance once the days are over. If one of them says it was somebody else, the details are to be put back first.</p>
+  <div class="table-responsive">
+  <table class="table align-middle mb-0">
+    <thead><tr><th>Who</th><th>Changed on</th><th>What was due on</th><th>Made from</th></tr></thead>
+    <tbody>
+    {% for row in waiting %}<tr><td><a href="{{ row.url }}">{{ row.name }}</a></td><td>{{ row.payee.paid_to_changed|date:"j M Y, H:i" }}</td><td>{{ row.payee.payout_waits|date:"j M Y" }}</td>
+      <td>{% if row.payee.payouts_from %}{{ row.payee.payouts_from|date:"j M Y" }}{% else %}the next daily maintenance{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div></div>
+{% endif %}

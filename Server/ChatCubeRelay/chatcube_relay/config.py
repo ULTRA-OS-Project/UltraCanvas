@@ -95,6 +95,11 @@ class Settings:
     public_url: str = ""
     confirm_link_ttl_seconds: int = 24 * 3600     # an address confirmation link
     recovery_ttl_seconds: int = 30 * 60           # a recovery, its link and its polling
+    # An ID whose main device was replaced before: a computer that has the
+    # ID's key becomes the main device (README: "With the ID's key") only
+    # when none of the ID's devices was connected for so long - the one that
+    # was replaced has the key too.
+    key_recovery_quiet_seconds: int = 7 * 24 * 3600
     code_ttl_seconds: int = 600          # a code (the phone's) is good for ten minutes
     code_attempts: int = 5               # then it is spent
     sends_per_hour: int = 5              # links or codes to one address or account in an hour
@@ -146,4 +151,6 @@ class Settings:
         s.public_url = os.environ.get("CHATCUBE_RELAY_PUBLIC_URL", s.public_url).rstrip("/")
         s.recovery_starts_per_client = int(os.environ.get("CHATCUBE_RELAY_RECOVERY_STARTS_PER_CLIENT", str(s.recovery_starts_per_client))
                                            or s.recovery_starts_per_client)
+        s.key_recovery_quiet_seconds = int(os.environ.get("CHATCUBE_RELAY_KEY_RECOVERY_QUIET")
+                                           or s.key_recovery_quiet_seconds)
         return s

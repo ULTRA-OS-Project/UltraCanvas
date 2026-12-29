@@ -749,8 +749,15 @@ UOS-Settings is followed within a second.
   one; *Close* brings it to the front first, so a program that asks "Save
   the changes?" asks where it is seen; *Kill task* ends the program at once
   after asking, for one that does not close. The desktop's own windows (the
-  Task Manager itself, its dialogs, the Sticker board) are not listed - the machine — CPU load and temperature, memory, storage, the
-  interfaces — on the framework's hardware panel on the second.
+  Task Manager itself, its dialogs, the Sticker board) are not listed. The
+  second tab, *Memory*, lists every application by the memory it holds, the
+  largest first - services and programs without a window too, all processes of
+  one together - with its share of the computer's memory, under how much of
+  that is in use; it is read on a worker thread every two seconds, while the
+  tab is in front. A click on a column's title sorts by it, a second one turns
+  the order round (`SortApplicationMemory`), and the order holds from reading
+  to reading. The third is the machine — CPU load and temperature,
+  memory, storage, the interfaces — on the framework's hardware panel.
 - **Settings**: the desktop's settings - each screen's bars, the taskbar's and
   the toolbar's order, the wallpaper, the RAM disc path, the file manager
   program, the battery warnings - are pages of UOS-Settings
@@ -803,7 +810,7 @@ UOS-Settings is followed within a second.
   Europe alone with its coastlines, which show under winter's clouds too, and, by
   daylight, India and the Middle East; Asia and Australia, by daylight, from the
   Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
-  `EarthViews`), the CO2 in
+  `EarthViews`; every one is kept, see *The Earth's past pictures* below), the CO2 in
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
@@ -908,6 +915,32 @@ UOS-Settings is followed within a second.
   ×. Notes come back where they were. Between the notes the wallpaper is as
   it is without them: its right-click menu, files dropped on it, the desktop
   icons (`UltraDesktopStickerboard::Contains`).
+
+### The Earth's past pictures
+
+The Earth card keeps every picture it is given (`EarthArchive`): the hub writes
+it on the worker thread that fetched it, in
+`<local data folder>/UltraDesktop/Earth/<view>/2026-12-24T160000Z.jpg` - so also
+while the board is hidden, as long as an Earth card is on it. All of a week's are
+kept, and one in three hours of a month's (`EarthTimesToDrop`; a view with one
+picture a day keeps each). "Now" is the newest picture's own time, so a computer
+with a wrong clock loses nothing. When the desktop starts, the newest kept one is
+shown until the service has answered.
+
+Under the picture (`UltraDesktopEarthPlayer`) are a play button, a slider over
+the pictures of `period` - the card's menu, *Past pictures* - and a film button.
+The slider follows the newest picture while it is at its end; the line under the
+card names the time of the picture shown. Playing takes about a quarter of a
+minute for a week (`EarthMovieRate`: 8 to 24 pictures a second, 3 for a month or
+less of daily ones), and stops when the board is put away. It
+draws the kept pictures themselves, so it needs no video decoder and works on
+every platform.
+
+The film button writes the same pictures as a file (`EarthMovie`) through
+VideoFX's frame recorder: WebM by default, or another type `UltraCanvasFileLoader`
+offers for a video, by the name's ending, with a line under each picture for its time and its
+source. A desktop built without VideoFX has no such button. The file appears
+only when it is complete; one that is cancelled leaves nothing.
 
 ### Notifications
 
@@ -1051,7 +1084,7 @@ earlier versions kept under `~/.config` is moved on the first start):
                           { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
                           { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
                           { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
-                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" },
+                          { "id": "w7", "kind": "earth", "display": "sea", "period": "week" }, { "id": "w8", "kind": "co2", "display": "history" },
                           { "id": "w9", "kind": "currencies", "base": "EUR", "amount": 250, "symbols": [ "USD", "CHF" ], "display": "values" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
@@ -1106,7 +1139,8 @@ Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 converted, the others in `symbols`, all by their three-letter codes, and the same
 `display`),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
-(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
+(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`, and `period`,
+how far back its slider goes, `week`, the default, `day` or `month`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `radio` (the `station` last played, by its stream's address, with its `stationName`
 and `stationId` in the directory; which stations are listed, by `country`, `language`

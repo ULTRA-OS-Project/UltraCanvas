@@ -1,5 +1,6 @@
 // include/UltraCanvasTreeView.h
 // Hierarchical tree view with icons and text for each row
+// Version: 1.23.0 - 2026-12-27 - OnWheelTravel: a wheel event's measured travel scrolls the rows
 // Version: 1.22.0 - 2026-12-14 - ForgetDestroyedWindow reaches its scrollbar, which SetWindow reaches too
 // Version: 1.21.1 - 2026-12-12 - ScrollTo measures the rows first, so a row that came on show
 //                   since the last frame (a parent opened through TreeNode::Expand) is reached
@@ -67,7 +68,7 @@
 //                  into the removed subtree
 // Version: 1.0.0 - the tree view: rows with icons and text, expanders, check flags, lines
 //                  (the numbers before 1.6.0 were given afterwards, from the framework changelog)
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-27
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"
@@ -291,7 +292,8 @@ public:
         return nullptr;
     }
 
-    // Sort direct children alphabetically (case-insensitive) by data.text.
+    // Sort direct children by data.text as a person reads it, in the interface's
+    // language (UltraLocalisation::CompareText).
     // recursive=true also sorts every descendant level. ascending=false reverses.
     void SortChildNodes(bool recursive = false, bool ascending = true);
 
@@ -1074,6 +1076,10 @@ private:
     bool HandleMouseUp(const UCEvent& event);
     bool HandleMouseDoubleClick(const UCEvent& event);
     bool HandleMouseWheel(const UCEvent& event);
+public:
+    // A wheel event's measured travel scrolls the rows (UltraCanvasUIElement)
+    bool OnWheelTravel(const UCEvent& event) override;
+private:
     bool HandleKeyDown(const UCEvent& event);
     bool HandleDragOver(const UCEvent& event);
     bool HandleDrop(const UCEvent& event);

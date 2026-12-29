@@ -8,6 +8,7 @@
 # Defines ULTRADESKTOP_UI_DIR and ULTRADESKTOP_UI_SOURCES (absolute paths).
 # A new source goes here, not into either CMakeLists.txt.
 #
+# Version: 0.9.0 - the Earth card's kept pictures, its player and their movie (UltraDesktopEarthArchive, ...Player, ...Movie)
 # Version: 0.8.0 - the countries of the news feeds and the radio card (UltraDesktopCountries, UltraDesktopRadio)
 # Version: 0.7.0 - the live wallpaper (UltraDesktopLiveWallpaper)
 # Version: 0.6.0 - the Sticker board's paste and card dialogs (UltraDesktopCardContent, UltraDesktopCardDialogs)
@@ -24,6 +25,7 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppCategories.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppProperties.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppStarter.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopApplicationMemory.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopBluetoothPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopCardContent.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopCardDialogs.cpp
@@ -31,6 +33,9 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClipboardPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopClockPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopDevicePanel.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopEarthArchive.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopEarthMovie.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopEarthPlayer.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopPanelRow.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopLiveWallpaper.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopPanelTheme.cpp

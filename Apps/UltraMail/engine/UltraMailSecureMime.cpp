@@ -3,17 +3,22 @@
 // multipart/signed and multipart/encrypted, RFC 8551 application/pkcs7-mime,
 // RFC 3156 PGP/MIME, inline PGP - taken apart for reading and put together
 // for sending; the cryptography is the backends' (UltraMailSecureBackends.h).
+// Version: 0.3.0 - every text goes through Tr
 // Version: 0.2.0 - OpenPGP signs with the account's chosen key (SecureKeys::openPgpSigningKeyFor)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSecureMime.h"
 #include "UltraMailSecureBackends.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include "UltraNet/UltraNetMime.h"
 #include "UltraCrypt/UltraCryptCore.h"
 
 #include <algorithm>
 #include <cctype>
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraMail {
 
@@ -392,7 +397,7 @@ SecureMessage OpenSecureMessage(const std::string& raw, const SecureKeys& keys) 
         if (type == "multipart/signed") {
             const std::vector<std::string> parts = MultipartParts(body, MediaTypeParameter(ct, "boundary"));
             if (parts.size() < 2) {
-                result.problem = "the signed message is incomplete";
+                result.problem = Tr("the signed message is incomplete");
                 break;
             }
             SignatureCheck check;
@@ -433,7 +438,7 @@ SecureMessage OpenSecureMessage(const std::string& raw, const SecureKeys& keys) 
             identitiesRead = true;
             std::string content, error;
             if (!secure::SmimeDecrypt(der, identities, content, error)) {
-                result.problem = "This S/MIME message cannot be decrypted: " + error + ".";
+                result.problem = TrF("This S/MIME message cannot be decrypted: {0}.", error);
                 break;
             }
             result.decrypted = true;
@@ -446,13 +451,13 @@ SecureMessage OpenSecureMessage(const std::string& raw, const SecureKeys& keys) 
             result.encryption = SecureMethod::OpenPgp;
             const std::vector<std::string> parts = MultipartParts(body, MediaTypeParameter(ct, "boundary"));
             if (parts.size() < 2) {
-                result.problem = "the encrypted message is incomplete";
+                result.problem = Tr("the encrypted message is incomplete");
                 break;
             }
             std::string plain, error;
             std::vector<SignatureCheck> signatures;
             if (!secure::PgpDecrypt(DecodedBody(parts[1]), plain, signatures, error)) {
-                result.problem = "This OpenPGP message cannot be decrypted: " + error + ".";
+                result.problem = TrF("This OpenPGP message cannot be decrypted: {0}.", error);
                 break;
             }
             result.decrypted = true;
@@ -474,7 +479,7 @@ SecureMessage OpenSecureMessage(const std::string& raw, const SecureKeys& keys) 
                 std::string plain, error;
                 std::vector<SignatureCheck> signatures;
                 if (!secure::PgpDecrypt(message, plain, signatures, error)) {
-                    result.problem = "This OpenPGP message cannot be decrypted: " + error + ".";
+                    result.problem = TrF("This OpenPGP message cannot be decrypted: {0}.", error);
                     break;
                 }
                 result.decrypted = true;
@@ -544,16 +549,16 @@ bool SecureOutgoingMessage(const std::string& raw, const SecureSendOptions& opti
         return true;
     }
     if (options.method == SecureMethod::Smime && !SmimeAvailable()) {
-        error = "S/MIME is not built into this UltraMail";
+        error = Tr("S/MIME is not built into this UltraMail");
         return false;
     }
     if (options.method == SecureMethod::OpenPgp && !OpenPgpAvailable()) {
-        error = "OpenPGP is not available (GnuPG is not installed, or this UltraMail was built without GPGME)";
+        error = Tr("OpenPGP is not available (GnuPG is not installed, or this UltraMail was built without GPGME)");
         return false;
     }
     std::string headers, body;
     if (!SplitEntity(raw, headers, body)) {
-        error = "the message to send is not a MIME message";
+        error = Tr("the message to send is not a MIME message");
         return false;
     }
     // The content as one MIME entity: its Content-* headers and its body, in
@@ -580,7 +585,7 @@ bool SecureOutgoingMessage(const std::string& raw, const SecureSendOptions& opti
         const bool haveOwn = keys.smimeIdentityFor && keys.smimeIdentityFor(self, own);
         if (options.sign) {
             if (!haveOwn) {
-                error = "there is no S/MIME certificate for " + self + " (Account Settings)";
+                error = TrF("there is no S/MIME certificate for {0} (Account Settings)", self);
                 return false;
             }
             std::vector<uint8_t> signature;
@@ -610,8 +615,8 @@ bool SecureOutgoingMessage(const std::string& raw, const SecureSendOptions& opti
             if (!missing.empty()) {
                 std::string list;
                 for (const std::string& m : missing) list += (list.empty() ? "" : ", ") + m;
-                error = "no S/MIME certificate is known for " + list +
-                        " (one is learnt from a signed message they send)";
+                error = TrF("no S/MIME certificate is known for {0} "
+                            "(one is learnt from a signed message they send)", list);
                 return false;
             }
             // And to the sender, so the copy in Sent opens again.

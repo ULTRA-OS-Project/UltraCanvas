@@ -170,6 +170,9 @@ before adding cross-module code. A one-page summary of the modules is
   `Docs/UltraCanvas/UltraCanvasHTMLReader.md`.
 - **Application bootstrap:** apps are built around `UltraCanvasApplication`
   (see `Apps/Texter/main.cpp` and `Apps/DemoApp/` for canonical structure).
+  A phone starts an application with no command line: files another app
+  opens with it or shares with it come through `SetOpenFilesHandler`
+  (`Apps/QRreader`).
 - **Platform separation:** platform-specific code goes only under
   `UltraCanvas/OS/<Platform>/`; shared logic in `UltraCanvas/core/`;
   library-specific rendering backends in `UltraCanvas/libspecific/`.
@@ -198,6 +201,16 @@ before adding cross-module code. A one-page summary of the modules is
   `FormatFileSize` / `FormatDate` / `FormatTime` and read it with
   `ParseNumber` (the person's regional settings, `Docs/Modules/UltraLocalisation/README.md`),
   or say so at the site with `// locale-ok: <why>`.
+- **A list a person reads is sorted with `UltraLocalisation::CompareText`**, or
+  with `CompareNatural` where names have numbers in them ("Part 2" before
+  "Part 10") - never with `<` or by comparing `std::tolower`ed texts, which put
+  "Übersetzer" after "Zoom". It is the order of the interface's language
+  (`Docs/Modules/UltraLocalisation/README.md`, *The order of names*); a list model
+  gets it from `UltraCanvasListSortFilterProxy`. A key a program looks up is
+  compared by its bytes: its order must not change with the language. A filter
+  or search field asks `UltraLocalisation::ContainsText`, not a `find` in
+  `std::tolower`ed texts, to which "über" is not in "Übersetzer"; "uber" finds
+  it there as well.
 - **Every file the user loads or saves goes through `UltraCanvasFileLoader`.**
   An application built on UltraCanvas opens, saves, imports and exports
   through FileLoader: its dialogs (`OpenFileDialog`, `SaveFileDialog`), its
@@ -565,7 +578,7 @@ it makes the release first; the website's `SHA256SUMS` keeps every
 platform's line, and its `LATEST` is left to the full build). That is
 how a release made without the Intel row gets its x86_64 macOS archives
 afterwards. A full release also starts `android-build.yml`, which attaches
-UltraAlbum's, ChatCube's and MobilePC's APKs to it, signed with the project's key
+UltraAlbum's, ChatCube's, MobilePC's and QRreader's APKs to it, signed with the project's key
 (`UltraCanvas/OS/Android/packaging/README.md`, *Signing*). Android and iOS are their own workflows
 (android-build.yml, ios-build.yml): Run workflow on either builds that
 platform alone. It is built on the Apple silicon
@@ -639,11 +652,23 @@ that cannot have caused it is that, not the change.
 The Android build (`android-build.yml`) builds arm64-v8a alone on a pull
 request; the x86_64 build, ChatCube's two and the three emulator jobs run
 on main (a push, the weekly run, a dispatch).
-The iOS build (`ios-build.yml`) runs on main and on a pull request labelled
-`ci:ios` - on each push; adding the label starts a run. It takes two macOS
-runners, the scarcest, so it is not on every pull request: label one that
-changes the iOS backend, its sysroot or the demo's branches for it. (By
-hand: Actions tab -> *Run workflow*, against any branch.)
+**iOS is built only for iOS-only code, or when it is asked for** (since
+2026-12-28), because it takes two macOS runners, the scarcest.
+`ios-build.yml` runs on main when a push changes code only iOS apps are made
+of (`UltraCanvas/OS/iOS/`, `scripts/ios-*`, `Tests/iOS/`), and on a pull
+request labelled `ci:ios` - on each push; adding the label starts a run. Give
+a pull request that label only when it changes that code, or when the user
+asks for an iOS build. **ChatCube is not a reason**, although it is an iPhone
+and iPad app too, and neither is shared code that an iOS app happens to link
+(the core, UltraNet, UltraAI's adapters, a `CMakeLists.txt`): #1689 was
+labelled for that and turned red on 2026-12-28 only because GitHub twice had
+no Mac for its `ios (device)` job. When a pull request carries the label
+without such a reason, take it off and cancel its waiting iOS run; no check
+of `main` waits for it. Publishing ChatCube for iPhone or iPad needs no
+iOS build beforehand: it is this workflow with the *testflight* box ticked,
+which builds the app and uploads it only when that build succeeded. (By
+hand: Actions tab -> *Run workflow*, against any branch.) An app made for iPhone or iPad alone adds its folder to the `paths`
+of `ios-build.yml`; one that is a desktop program too does not.
 The WebAssembly build (`wasm-build.yml`) runs on main and on a pull request
 labelled `ci:wasm` - every variant, on each push; adding the label starts a
 run. Label a pull request `ci:wasm` when it changes the browser build: the
@@ -898,7 +923,9 @@ framework on top. The rules:
   record in `mas_record_id` (exactly - App Store Connect compares the case;
   the suite's bundle is built with it), the App Sandbox with what the app
   does in `mas_sandbox_of` (the devices come from the usage lines above),
-  what the sandbox cannot run in `mas_left_out_of`, and an installer
+  what the sandbox cannot run in `mas_left_out_of`, its answer to App
+  Store Connect's export questions in `mas_export_compliance_of` (its
+  maker's declaration - `--mas-app` refuses an app without one), and an installer
   package in `dist-mas/`, signed for the store when `MAS_PROVISIONING_PROFILE`
   names its profile. In the code, `RunsInMacAppSandbox()` is that program:
   the framework's file dialogs are the system's panels there, `OpenURL`
@@ -970,6 +997,7 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraAIServerAdmin/CHANGELOG.md` | UltraAI ServerAdmin — the model server's admin tool |
 | `Docs/UltraAuthenticator/CHANGELOG.md` | UltraAuthenticator |
 | `Docs/UltraAccount/CHANGELOG.md` | UltraAccount — the ULTRA OS account: sign-up, email and phone, subscription |
+| `Docs/UltraAffiliates/CHANGELOG.md` | UltraAffiliates — the store's affiliate programme: links and QR codes, the numbers, the payouts |
 | `Docs/UltraFeedback/CHANGELOG.md` | UltraFeedback — error reports, feature wishes, proposals and programming inquiries, with a public board |
 | `Docs/UltraFeedbackAdmin/CHANGELOG.md` | UltraFeedback Admin — the team's triage, answers, merges and product list |
 | `Docs/UltraNewsAdmin/CHANGELOG.md` | ULTRA OS News Admin — the team writes, schedules and publishes the posts of ULTRA OS News |
@@ -980,6 +1008,7 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraSnip/CHANGELOG.md` | UltraSnip — screenshots and screen recordings |
 | `Docs/FontFinder/CHANGELOG.md` | FontFinder — openly licensed fonts, tried and installed from the ULTRA OS font mirror |
 | `Docs/UltraCharMap/CHANGELOG.md` | UltraCharMap — the character map: every character of any font, inserted into a text or copied |
+| `Docs/QRreader/CHANGELOG.md` | QRreader — reads the QR code in a picture that is opened, dropped or pasted, and opens its link |
 | `Docs/UltraToDo/CHANGELOG.md` | UltraToDo — the task list, with reminders and alarms |
 | `Docs/UltraAlbum/CHANGELOG.md` | UltraAlbum — the phone's photos and videos, by day, month and year |
 | `Docs/UOSSettings/CHANGELOG.md` | UOS-Settings — the ULTRA OS settings |
@@ -1298,7 +1327,8 @@ and never introduce a new literal copy of one:
    `*Examples.md` docs pass it. CI runs it over every doc under
    `Docs/UltraCanvas/` but the changelog, and over the module docs listed in
    `CHECKED_MODULE_DOCS` in the script (`Docs/Modules/` AudioFX, FileLoader,
-   UltraCrypt, UltraLocalisation, UltraMessage, UltraNet and UltraSite so far)
+   UltraCrypt, UltraIM, UltraLocalisation, UltraMessage, UltraNet, UltraRTC and
+   UltraSite so far)
    (`--all --strict`, `doc-examples.yml`) whenever a doc or a public header
    changes, and fails on any finding a component doc has. A module doc
    joins that list once its examples compile, and is fixed, not baselined. The design documents (a Proposal,
@@ -1593,8 +1623,16 @@ For assistants:
    or a test naming the old number has to follow), the later `Last Modified`
    date; the English catalogues rebuilt by `extract_ui_strings.py`, each
    translated one merged key by key in their order; main's copy of a
-   generated file. What is left is listed and exits 1: two changes to the
-   same lines of code, which a person decides - then the script is run again
+   generated file; the version in a `pyproject.toml` when the branch's is above
+   main's. **Django migrations that both sides added to one application** (the
+   UltraStore portal's `<app>/migrations/0003_*.py`) do not conflict in git at
+   all - two files, two names - and Django then runs neither: the script puts
+   this branch's after main's newest, with a new number, a new `dependencies`
+   entry and every mention of the old name, and leaves main's alone, because a
+   server may have run them. Where the merge was made without the script, or
+   by one from before this rule, run it once more: it finds nothing to merge
+   and renumbers. Do not write a merge migration for it. What is left is
+   listed and exits 1: two changes to the same lines of code, which a person decides - then the script is run again
    and finishes what waited on them. It commits only with `-m` (rule 6: the
    subject is yours) and never pushes: build and run the checks first, as
    after any merge. `check_pr_overlap.py` reports these conflicts as *by
@@ -1669,6 +1707,10 @@ For assistants:
    A change to the Android layer (`UltraCanvas/OS/Android/`) or to what
    MobilePC carries also gets `ci:emulator`: a pull request otherwise builds
    arm64 alone and runs no emulator (*Building and testing*).
+
+   iOS is the other way round: leave `ci:ios` off unless the pull request
+   changes iOS-only code or the user asks for an iOS build - a change to
+   ChatCube is no reason (*Building and testing*).
 
    And when you report CI or merge "on green", count only the rows that
    built: a row the PR leaves out reports **success** in a few seconds with

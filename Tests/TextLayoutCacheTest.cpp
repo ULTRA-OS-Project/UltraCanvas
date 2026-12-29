@@ -5,6 +5,7 @@
 // (IRenderContext::TextLayoutsCreated); a changed text, font or width makes
 // one more, a changed colour none. Drawn into an offscreen surface; needs
 // no display.
+// Version: 1.5.0 - a label measures its text once per width, and draws it wrapped after a measure
 // Version: 1.4.0 - texts alike in their first 300 characters get layouts of their own
 // Version: 1.3.0 - a WrapNone key with no ellipsize stays one line at a narrow width
 // Version: 1.2.0 - the context's key respects the font; the dropdown's reordered rows
@@ -20,8 +21,10 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasTextLayoutCache.h"
 
+#include <cmath>
 #include <cstdio>
 #include <memory>
+#include <optional>
 #include <string>
 
 using namespace UltraCanvas;
@@ -135,6 +138,54 @@ int main() {
         label->SetStyle(style);
         Draw(ctx.get(), *label, 3);
         Check(ctx->TextLayoutsCreated() == before + 4, "the same style set again makes none");
+    }
+
+    std::printf("A label measured\n");
+    {
+        // What a table asks of a cell, several times over in one layout
+        // pass: its narrowest and natural width, its height at the column's.
+        auto label = CreateLabel("m", 0, 0, 120, 100, "Twelve words that a narrow column has to break over a few lines");
+        label->SetWrap(TextWrap::WrapWord);
+        Draw(ctx.get(), *label, 1);
+        CSSLayout::LayoutContext lctx;
+        const Size2Df natural = label->MeasureOwnContent(std::nullopt, lctx);
+        const Size2Df at120 = label->MeasureOwnContent(120.f, lctx);
+        const Size2Df at200 = label->MeasureOwnContent(200.f, lctx);
+        label->ComputeIntrinsicSizes(lctx);
+        const unsigned long measured = label->GetTextMeasurementCount();
+        Check(natural.width > at200.width && natural.height < at200.height && at200.height < at120.height,
+              "narrower is taller");
+        for (int i = 0; i < 10; ++i) {
+            label->ComputeIntrinsicSizes(lctx);
+            const Size2Df n = label->MeasureOwnContent(std::nullopt, lctx);
+            const Size2Df a = label->MeasureOwnContent(120.f, lctx);
+            const Size2Df b = label->MeasureOwnContent(200.f, lctx);
+            Check(n.width == natural.width && n.height == natural.height && a.height == at120.height &&
+                      b.height == at200.height, "the same answers again");
+        }
+        Check(label->GetTextMeasurementCount() == measured,
+              "asked ten times more, nothing is measured again: " +
+                  std::to_string(label->GetTextMeasurementCount() - measured));
+        // The questions share the layout the label draws with: the next draw
+        // sets it back to the label's own width.
+        LabelTextBox whole;
+        whole.startByte = 0;
+        whole.endByte = static_cast<int>(label->GetText().size());
+        label->SetTextBoxes({whole});   // one piece per line drawn
+        Draw(ctx.get(), *label, 1);
+        const size_t lines = label->TextBoxPieces(0).size();
+        label->MeasureOwnContent(5000.f, lctx);
+        Check(lines > 1 && label->TextBoxPieces(0).size() == lines,
+              "measured wide, it is still drawn in its " + std::to_string(lines) + " lines");
+        // (A label without a window has its layout from the draw.)
+        label->SetText("Short");
+        Draw(ctx.get(), *label, 1);
+        const Size2Df shorter = label->MeasureOwnContent(std::nullopt, lctx);
+        Check(shorter.width > 0.f && shorter.width < natural.width && label->MeasureOwnContent(120.f, lctx).height < at120.height,
+              "a new text is measured anew");
+        label->SetFontSize(30);
+        Draw(ctx.get(), *label, 1);
+        Check(label->MeasureOwnContent(std::nullopt, lctx).height > shorter.height, "and so is a new font size");
     }
 
     std::printf("A button shortened in the middle\n");

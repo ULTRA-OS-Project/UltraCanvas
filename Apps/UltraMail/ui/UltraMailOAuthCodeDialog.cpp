@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailOAuthCodeDialog.cpp
+// Version: 0.6.0 - every text goes through Tr; captions as wide as their widest word
 // Version: 0.5.0 - the colours follow a change of the look
 // Version: 0.4.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.3.0 - a header (globe tile, "Sign in with ..."); Continue carries
@@ -19,6 +20,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cctype>
+#include <cmath>
 #include <memory>
 
 using namespace UltraCanvas;
@@ -76,12 +78,11 @@ void OAuthCodeDialog::Show(UltraCanvasWindowBase* parent,
     row->layout.SetFlexRow()
                .SetFlexGap(Theme::kInnerGap)
                .SetFlexAlignItems(CSSLayout::AlignItems::Center);
-    auto label = Theme::MakeLine("oauthCodeLbl", "Code", Theme::kControlHeight,
+    auto label = Theme::MakeLine("oauthCodeLbl", TrC("sign-in", "Code"), Theme::kControlHeight,
                                  Theme::SizeBody(), Theme::TextSecondary);
-    label->SetElementSize(Size2Df(60.0f, Theme::kControlHeight));
     row->AddChild(label);
     auto code = CreateTextInput("oauthCodeField", 0, 0, 0, Theme::kControlHeight);
-    code->SetPlaceholder("Paste the code or address from " + providerName);
+    code->SetPlaceholder(TrF("Paste the code or address from {0}", providerName));
     Theme::StyleInput(code);
     row->AddChild(code);
     code->layoutItem.SetFlexGrow(1);
@@ -89,6 +90,9 @@ void OAuthCodeDialog::Show(UltraCanvasWindowBase* parent,
     row->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     dialog->AddChild(content);
+    Theme::FitCaptions({ label }, 60.0f);
+    const float more = Theme::FitDialogHeader(header, config.width - 40.0f);
+    dialog->SetWindowSize(config.width, config.height + static_cast<int>(std::ceil(more)));
     content->layoutItem.SetFlexGrow(1);
 
     // ===== BUTTON ROW =====
@@ -127,8 +131,8 @@ void OAuthCodeDialog::Show(UltraCanvasWindowBase* parent,
             const std::string entered = Trim(code->GetText());
             if (entered.empty()) {
                 AlertWarning(parent, Tr("No code was entered."),
-                             "Paste the code " + providerName + " showed after sign-in, "
-                             "or add the account again to retry.");
+                             TrF("Paste the code {0} showed after sign-in, "
+                                 "or add the account again to retry.", providerName));
                 return;
             }
             if (onSubmit) onSubmit(entered);

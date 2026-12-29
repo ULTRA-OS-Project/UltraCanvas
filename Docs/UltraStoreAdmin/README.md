@@ -38,10 +38,13 @@ store itself is [`Docs/UltraStore/README.md`](../UltraStore/README.md).
 | What waits for the operator? | **The program warns, the portal decides** (2026-12-27). An operator signs in with the account they have at the portal; every five minutes the program asks what waits - ads to confirm, releases of apps, new products, publishers and affiliates who applied, problems reported - and warns with a banner above every page, the number in the sidebar and a desktop notification. Each entry opens the portal's page in the browser: a release or a refusal needs what the portal shows about it, and stays in its audit log. |
 | Which languages? | The EU's 24 official languages, the EFTA countries' and the UK's, then the other markets the apps ship to (Ukrainian, Turkish, Serbian, Russian, Arabic, Hebrew, Hindi, Indonesian, Japanese, Korean, Thai, Vietnamese, Chinese simplified and traditional, Brazilian Portuguese): `Translation.cpp`, narrowed or widened by the setting. |
 
-> **Affiliates: where this stands (2026-11-26).** The partners, the two
+> **Affiliates: where this stands (2026-12-26).** The partners, the two
 > tiers and the ledger described here are what this tool does, and they are
-> the earlier scheme. The owner has decided **UltraAffiliates**
-> ([`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md))
+> the earlier scheme. **UltraAffiliates** has taken its place and is built
+> ([the portal's README, *Affiliates*](../../Server/UltraStorePortal/README.md#affiliates);
+> the application a person uses it with: [UltraAffiliates](../UltraAffiliates/README.md);
+> the design:
+> [`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md))
 > for every shop: run by the operator in the store portal
 > (`Server/UltraStorePortal`, which replaces this tool), free for the
 > merchant, 5 % of every affiliate sale from the store's fee plus a boost
@@ -196,7 +199,6 @@ The settings in `admin.sqlite`:
 |---|---|
 | `catalog.base_url` | where `catalog.json` will be served: `https://store.example/v1` |
 | `packages.base_url` | where `packages/` and `restricted/` are served; the catalog's URL when unset |
-| `account.url` | the account service the store signs in to (the earlier `Server/UltraStoreAccount`, removed from the repository 2026-12-02), written into the catalog as `account_url`; unset, the store has no *Sign in* |
 | `store.contact` | how a future partner reaches the store's team to sign up (an address, a page); printed on the partners' join pages and the web store's |
 | `web.output` | which web store `publish` lays beside the catalog. `html` is the store as HTML + JavaScript (`WebStoreHtml.h`). `wasm` is the WebAssembly store from `web.site_dir`. `off` writes none. Unset, a store with `web.site_dir` keeps the WebAssembly store and any other gets the HTML one |
 | `web.navigation` | `swap` gives the HTML web store the swap navigation: in browsers that do not prerender pages, a click swaps the new page in place instead of loading it (UltraSite's *The swap navigation*). Unset or `load`: every click is a page load |

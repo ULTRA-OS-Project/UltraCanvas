@@ -2,6 +2,7 @@
 // Photo / video / music album widget: a self-rendered media grid with selectable
 // layout designs, per-item crop / zoom / stretch fitting, action icons and
 // visitor / user-edit / admin modes. A companion to UltraCanvasSlideshow.
+// Version: 1.20.0 - OnWheelTravel: a wheel event's measured travel scrolls the pictures
 // Version: 1.19.0 - AlbumConfig::decodeInBackground: a scroll that never waits for a picture
 // Version: 1.18.0 - one item per row can show each picture whole (AlbumConfig::wholeAtOnePerRow); a
 //                  thumbnail drawn larger than it is asks for a sharper one (AlbumItem::thumbnailSide,
@@ -563,6 +564,9 @@ namespace UltraCanvas {
         // ===== OVERRIDES =====
         void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
         bool OnEvent(const UCEvent& event) override;
+        // A wheel event's measured travel scrolls the pictures, a touchpad's
+        // fraction as it comes (UltraCanvasUIElement)
+        bool OnWheelTravel(const UCEvent& event) override;
         // The theme's colours over the album's own layout: the panel and raised surfaces, hairlines, ink, the accent
         void ApplyTheme(const UltraCanvasTheme& theme) override { SetConfig(AlbumConfig::FromTheme(theme, GetConfig())); }
 

@@ -106,7 +106,6 @@ so a mirror or a proxy serving yesterday's file cannot roll anyone back.
   "payment_url": "https://store.example",
   "licence_key": "e52d4fca…40c1ab",
   "market_url": "https://store.example/market",
-  "account_url": "https://store.example/account",
   "promote_url": "https://store.example/v1/promote",
   "publishers": [{ "id": "ultra-os-project", "name": "ULTRA OS Project", "url": "https://ultraos.eu" }],
   "components": [
@@ -245,12 +244,11 @@ catalog - and does the purchase:
 
 **The buyer's country** goes with the checkout, because the price includes
 the VAT of the country the buyer is in and the invoice names it (the
-portal's README, *Buying*). The store sends the first of these that is a
-country (`BuyerCountry`, `Purchase.h`): the **Country** set on the Settings
-page (`purchase.country`), the country of the account the store is signed in
-to, the region of the system's language (`de-AT` is Austria). The last is a
-guess, which is why the first two go before it and why the Settings field
-shows what an empty one gives. With none of the three the store sends
+portal's README, *Buying*). The store sends (`BuyerCountry`,
+`Purchase.h`) the **Country** set on the Settings page (`purchase.country`),
+else the region of the system's language (`de-AT` is Austria). That is a
+guess, which is why the Settings field shows what an empty one gives; the
+UltraAccount names no country. With neither the store sends
 nothing and the service reckons with the seller's country.
 `UltraStore buy ... --country <CC>` says it on the command line.
 
@@ -376,26 +374,42 @@ runs before any language is loaded.
 
 ### Affiliates and codes
 
-> **Where this stands (2026-11-26).** This section describes the scheme the
-> native store and the admin backend were built with, and it is what their
-> code does today. It is **not the programme going forward**. The owner has
-> decided **UltraAffiliates**
-> ([`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md)):
-> one programme for every shop, in the portal, free for the merchant; 5 % of
-> every affiliate sale paid from the store's fee of 15 %, plus a boost a
-> merchant may add; a referred customer bound to their affiliate; and a
-> superaffiliate in place of the recruit share below. None of that is built.
-> The portal, which replaces the admin backend, publishes no codes and
-> applies none at a checkout yet; what it has is the store's fee and the
-> split of a sale (its README, *Buying*).
-> **What carries over** from this section: the code kept by the store, the
-> `ultrastore://` links and the QR codes. **What does not:** the two tiers
-> with their shares, and a merchant's own partner list and ledger.
+> **Where this stands (2026-12-26).** The programme that runs is
+> **UltraAffiliates**, and it is **built**: a module of the store's portal,
+> one programme for every shop, free for the merchant
+> ([the portal's README, *Affiliates*](../../Server/UltraStorePortal/README.md#affiliates);
+> its design:
+> [`Docs/Research/UltraAffiliatesDesignProposal.md`](../Research/UltraAffiliatesDesignProposal.md)).
+> Product links that win their product for 90 days; a new customer bound to
+> the affiliate who brought them; 5 % of every affiliate sale paid from the
+> store's fee of 15 %, plus a boost a merchant may add; 30 % on ULTRA OS
+> software and 10 % on ULTRA OS hardware on every sale; the superaffiliate in
+> place of the recruit share below; a holdback, monthly payouts with their
+> credit note, Skrill; the merchant's report, a block or a ban with its
+> record, the numbers and a risk score. It is switched on by the operator
+> (`ULTRASTORE_PORTAL_AFFILIATES=1`) and off until then.
+>
+> **Where a person uses it:** the
+> [**UltraAffiliates** application](../UltraAffiliates/README.md), signed in
+> with the machine's UltraAccount, or the portal's pages under `/affiliate/`.
+> A merchant's side is `/console/affiliates/`, the operator's
+> `/operator/affiliates/`. **In this store** it is the links: an
+> `ultrastore://r/...` link is reported as a click, kept for 90 days and sent
+> with the checkout (*Links*, below).
+>
+> **What the rest of this section describes** is the earlier scheme, which
+> the native store and the admin backend were built with and which their code
+> still carries: codes with a partner behind them, two tiers with their
+> shares, a merchant's own partner list and ledger. UltraAffiliates replaces
+> the tiers, the list and the ledger; it has **no affiliate codes** so far,
+> the catalog the portal writes carries no `codes`, and the portal's checkout
+> takes nothing off for one. What carries over is the code this store keeps
+> once typed, the `ultrastore://` links and the QR codes.
 
 A partner brings buyers with a **code** - typed into the store's Discover
 page, or carried by the partner's **QR code** and link - and earns a share
 of each sale made with it; a **discount code** without a partner takes
-something off the price. The scheme is decided as follows.
+something off the price. The earlier scheme was decided as follows.
 
 - **Two tiers and no more.** An affiliate recorded as recruited by another
   credits that recruiter a *recruit share* of each sale made with the
@@ -777,9 +791,9 @@ when there is none.
 | Updates | the installed apps a newer release has a package for; the count in the header pill | Update one, Update all |
 | App page | the shop's app page: the breadcrumb (the section it came from, the category, the name), the icon, the name, the summary, the publisher (a link when the catalog has their page), the facts as pills (the trial, open source and the licence, the systems, the age rating, the account, the update period, a purchase, a code in force), the actions, what this machine downloads (the plan: the layers already there, the ones added, the bytes); the screenshots side by side (a click opens one at full size); *About this app*; *What's new* with the release notes and the version history; *What it installs* step by step with the sizes; the information column (publisher, licence, price, trial, updates, languages, age rating, the links); *More from* the publisher | the same actions; the breadcrumb and the header's back arrow are the way back |
 | Screenshot | one screenshot of the app page filling the window, whole at first and no larger than its own pixels | the wheel zooms, a drag pans, a double-click fits it again; the arrows and the Left / Right keys step to the previous and the next; *Back to the app* or Escape returns |
-| Settings | channel, the texts' language, the servers, the keys trusted beside the compiled-in ones, fetch at start; the account service of one's own; this machine, the store folder, the settings file, the catalog's state, what is installed | Save, Revert, Refresh catalog now, Clean up, Reload installed |
-| Sign in | the design's `AccountSignUp`: sign in (email, password; the second factor asked for when the account has one), create an account (email, password, country, year of birth, consent), the mailed code, a forgotten password, the welcome | Sign in, Create an account, Verify, Send it again, Set the password; a sign-in attaches this machine's licences to the account and fetches the account's (`StoreAccountPage.cpp`, Account.h) |
-| Account | the design's `AccountProfile` with its rail: profile (display name, handle, language, country, year of birth, about; the email moved after a code), security and sign-in (the password, two-factor with the app's key and the recovery codes shown once), devices (the machines signed in with the seats they hold), purchases and licences (seats taken or freed for this machine), notifications (the settings, the notices with the operator's), privacy and data (the history switch, the public profile, the data archive, the deletion with its grace) | Save, Change, Turn on / off, Rename, Sign out, Take a seat here, Request the archive, Download, Delete my account, Keep my account |
+| Settings | channel, the texts' language, the servers, the keys trusted beside the compiled-in ones, fetch at start; this machine, the store folder, the settings file, the catalog's state, what is installed | Save, Revert, Refresh catalog now, Clean up, Reload installed |
+| Sign in | what the account is for, and the sign-in in the browser (`StoreAccountPage.cpp`, `BuildUltraSignIn`) | Sign in with the browser, Create an account; while the browser has it, Open the page again, Cancel |
+| Account | who is signed in; *Your parcels* (`StoreParcels.cpp`); *Your purchases* (`StorePurchases.cpp`): everything the account bought, on any machine, what became of it since, and what was bought on this machine but is not on the account | Manage your account (in the browser), Sign out, Follow the parcel, Show the app, Your purchase, Add to your account |
 
 Not in the window, of the design: the account's payment methods,
 subscriptions and orders pages (the payment service's; the licences page
@@ -883,10 +897,10 @@ UltraStore report <catalog.json> <app-id> <kind> <text>   a problem with an app 
 UltraStore reports <catalog.json>                         what became of the reports sent from this machine
 UltraStore licence <app-id> [--root <dir>] [--key <hex>]    one purchase's terms; with the key, the licence file verified
 UltraStore code [<CODE> | clear] [--cache <dir>]          the code in force
-UltraStore account signup <email> [--country DE] [--year 1990] [--marketing]   an account at the catalog's account service; the password from ULTRASTORE_PASSWORD or stdin
-UltraStore account verify <email> <code>                  the mailed code; this machine signed in, its licences attached
-UltraStore account signin <email> [--totp <code> | --recovery <code>]
-UltraStore account signout [--everywhere] | me | devices | licences | notices | sync
+UltraStore account signin | signout | me                  the UltraAccount this machine is signed in to; the browser signs in
+UltraStore account purchases [<catalog.json>]             what the account bought
+UltraStore account sync [<catalog.json>] [--root <dir>]   brings the licences this machine lacks
+UltraStore account add [<catalog.json>] [--root <dir>]    puts what was bought here signed out on the account
 UltraStore --version | --help
 ```
 
@@ -1004,22 +1018,39 @@ this section settles where it lives, and what of it is built.
 > that is the account's own installation
 > (`PaymentServiceIsTheAccounts`, `core/Purchase.h`: the same host, or
 > `store.<domain>` beside `account.<domain>`), because the token signs in
-> as the person. Not built: a person's purchases listed in the store, and
-> licences that follow the account to another machine - the portal has no
-> service for either yet (its README, *What comes next*, 3). The pages of
-> the earlier account service, described below, are shown instead when the
-> settings or the catalog name such a service (`account_url`); a build
-> without `UltraAccountCore` has no *Sign in* without one.
+> as the person. The account page also has *Your parcels* (2026-12-27,
+> `core/Parcels.h`, `ui/StoreParcels.cpp`): the goods the account bought in
+> the shops and how far each parcel is, with *Follow the parcel* (the
+> seller's tracking link, the site it leads to written beside it) and *Your
+> purchase* (the order's page), read from the portal's `GET /v1/parcels`
+> when the store starts, when the page is opened and every quarter of an
+> hour. What is new is marked *New* there, and its number stands beside the
+> name in the header until the page was opened. A sign-in from before the
+> store asked for this (`insufficient_scope`) is asked for once more on the
+> same page.
+>
+> **2026-12-29: the purchases and the licences follow the account**
+> (`core/Purchases.h`, `ui/StorePurchases.cpp`; the portal's README, *A
+> person's purchases*). They are asked for with the parcels. A licence of an
+> app that this machine lacks, or has only run out, is brought by itself:
+> checked with the catalog's `licence_key`, good today, the newest of the
+> app's, with its order's secret, so it renews, downloads and is cancelled
+> here as where it was bought; a good licence that is here is left alone.
+> What was bought on this machine signed out is *not* put on the account by
+> itself, since it may be somebody else's: *Add to your account* does. A
+> licence stays on a machine that signs out, and machines are not counted.
+> The client of the earlier service (`Account.*`), its sign-in and account
+> pages, the catalog's `account_url` and the setting `account.url` are gone;
+> an older catalog's `account_url` is passed over. A build without
+> `UltraAccountCore` has no *Sign in*.
 >
 > **2026-12-02: the account service this section describes,
 > `Server/UltraStoreAccount`, is removed from the repository.** The
 > accounts are the UltraStore portal's (`Server/UltraStorePortal`, *One
 > sign-in for every service*), and the UltraAccount application signs in
 > there ([`Docs/UltraAccount/README.md`](../UltraAccount/README.md)). What
-> follows is the record of what was decided and built on that service, and
-> of what the native store's *Sign in* (`Apps/UltraStore/core/Account.*`)
-> still expects of it; it has nothing to speak to until it is moved to the
-> portal's sign-in (the portal's README, *What comes next*, 3). The
+> follows is the record of what was decided and built on that service; the
+> native store's client of it went on 2026-12-29. The
 > operator's *Users* page went with `Apps/UltraStoreOperator` (2026-12-04).
 > The service's code is in the history before that date.
 
@@ -1203,7 +1234,7 @@ Windows also out of the one CI uploads, unpacked and named with `--source`.
    with the password and the second factor, the devices, the licences
    attached with their seats, the notices, the archive and the deletion,
    the operator's users API with its audit log; the store's *Sign in* and
-   account page with the licences kept in step both ways, `UltraStore
-   account`; the catalog's `account_url`. Next: the payment service told the account at
-   checkout, passkeys, the avatar, the merchant's message relayed to a
-   buyer through the marketplace service.
+   account page with the licences kept in step both ways. Since
+   2026-12-29 the store's side is the portal's account alone: the sign-in,
+   the purchases and the licences on every machine. Next: the machines a licence is on, passkeys,
+   the merchant's message relayed to a buyer.

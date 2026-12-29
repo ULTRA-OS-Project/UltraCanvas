@@ -684,6 +684,17 @@ class TwoHostsCase(TestCase):
         self.assertIs(browser, self.store)
         self.assertEqual(response.wsgi_request.user.email, "eve@example.org")
 
+    def test_the_admin_site_lets_somebody_who_is_no_operator_choose_another_account(self):
+        User.objects.create_user("alex@example.org", PASSWORD, name="Alex", email_verified=True, is_staff=True, is_superuser=True)
+        self.sign_in_from_the_store()
+        browser, response = self.follow(self.store, self.store.get("/admin/"))
+        self.assertIs(browser, self.account)
+        self.assertContains(response, "Choose an account")
+        add = response.context["add_url"]
+        browser, response = self.follow(self.account, self.account.post(add, {"username": "alex@example.org", "password": PASSWORD}))
+        self.assertIs(browser, self.store)
+        self.assertEqual((response.status_code, response.wsgi_request.get_full_path(), response.wsgi_request.user.email), (200, "/admin/", "alex@example.org"))
+
     def test_the_store_signs_in_through_the_account(self):
         first = self.store.get("/console/")
         self.assertEqual(first["Location"], "/account/signin/?next=/console/")
