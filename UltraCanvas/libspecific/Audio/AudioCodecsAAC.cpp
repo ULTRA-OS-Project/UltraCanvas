@@ -1,22 +1,27 @@
 // libspecific/Audio/AudioCodecsAAC.cpp
-// AAC (M4A / .aac) decode plus a generic platform-media fallback, for the
-// formats neither miniaudio nor the Ogg codec libraries can read.
+// AAC (M4A / .aac) decode plus the system decoder as the general fallback, for
+// the formats neither miniaudio nor the Ogg codec libraries can read.
 //
 // Three routes, tried in this order and each compile-gated so a build without
 // them simply reports the format as unsupported:
 //   1. FAAD2   (ULTRACANVAS_HAS_FAAD)    - AAC-LC / HE-AAC, fed raw access
 //                                          units from the in-tree MP4 demuxer.
 //   2. fdk-aac (ULTRACANVAS_HAS_FDKAAC)  - same, when FAAD2 is unavailable.
-//   3. GStreamer (ULTRACANVAS_HAS_GST_AUDIO_DECODE) - decodebin over whatever
-//      the system has plugins for, which is how ALAC, WMA, AIFF and M4A get
-//      decoded on a Linux desktop with no AAC library installed at all.
-// Version: 0.1.0
-// Last Modified: 2026-09-06
+//   3. The system's own decoder (AudioSystemDecoder.h): on Linux GStreamer
+//      (ULTRACANVAS_HAS_GST_AUDIO_DECODE, below) - decodebin over whatever
+//      the system has plugins for, which is how ALAC, WMA and M4A get decoded
+//      on a desktop with no AAC library installed at all -, on Windows Media
+//      Foundation (AudioDecoderWindows.cpp), on macOS and iOS AudioToolbox
+//      (AudioDecoderApple.cpp), on Android MediaCodec (AudioDecoderAndroid.cpp).
+// Version: 0.2.0 - the system decoder of Windows, macOS, iOS and Android; what the
+//                  system decodes is asked, not assumed (PlatformDecodes);
+//                  a file GStreamer cannot read fails at once, not in 10 s
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_ENABLE_AUDIO
 
-#include "AudioCodecsExtra.h"
+#include "AudioSystemDecoder.h"
 #include "Mp4AudioDemux.h"
 
 #include <algorithm>
@@ -42,11 +47,6 @@ namespace AudioCodecs {
 
 namespace {
 
-// Refuse absurd decode jobs rather than growing the buffer until the process
-// dies: 4 hours of 48 kHz stereo float is a little over 2.6 GB, so this caps a
-// decode at roughly a gigabyte of PCM.
-constexpr size_t kMaxDecodedSamples = 256u * 1024u * 1024u;
-
 [[maybe_unused]] std::string LowerExtensionOf(const std::string& path) {
     const size_t dot = path.find_last_of('.');
     const size_t slash = path.find_last_of("/\\");
@@ -55,27 +55,6 @@ constexpr size_t kMaxDecodedSamples = 256u * 1024u * 1024u;
     std::transform(e.begin(), e.end(), e.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     return e;
-}
-
-// Wrap an interleaved float buffer as a UCAudio.
-[[maybe_unused]] std::shared_ptr<UCAudio> MakeFloatAudio(
-        std::vector<float>& samples, int rate, int channels, AudioFormat sourceFormat) {
-    if (channels <= 0 || rate <= 0 || samples.empty()) return nullptr;
-
-    AudioBufferInfo info;
-    info.sampleRate = rate;
-    info.channels = channels;
-    info.sampleType = AudioSampleType::PCM_F32;
-    info.frameCount = samples.size() / static_cast<size_t>(channels);
-    info.durationSeconds = static_cast<double>(info.frameCount) / rate;
-    if (info.frameCount == 0) return nullptr;
-
-    auto audio = std::make_shared<UCAudio>();
-    audio->MutableData().resize(info.frameCount * info.BytesPerFrame());
-    std::memcpy(audio->MutableData().data(), samples.data(), audio->MutableData().size());
-    audio->SetInfo(info);
-    audio->SetSourceFormat(sourceFormat);
-    return audio;
 }
 
 [[maybe_unused]] bool ReadWholeFile(const std::string& path, std::vector<uint8_t>& out) {
@@ -360,20 +339,29 @@ std::shared_ptr<UCAudio> DecodeViaGStreamer(const std::string& path) {
     std::vector<float> samples;
     int rate = 0, channels = 0;
 
+    // A file no installed plugin can decode, or one cut off, fails on the bus
+    // while a pull waits - so the pulls are short, and the bus is read between
+    // them. One pull of ten seconds stopped the window for that long at every
+    // such file. A wedged decoder still ends after ten seconds: this runs on
+    // whatever thread asked to open the file.
+    constexpr GstClockTime kStep = 20 * GST_MSECOND, kStalled = 10 * GST_SECOND;
+    GstClockTime waited = 0;
+    bool failed = false;
+
     for (;;) {
-        // A file no installed plugin can decode fails on the bus rather than at
-        // set_state, so the error has to be checked between pulls.
-        if (bus) {
+        if (!failed && bus) {
             if (GstMessage* msg = gst_bus_pop_filtered(bus, GST_MESSAGE_ERROR)) {
                 gst_message_unref(msg);
-                break;
+                failed = true;            // what was decoded before it is kept
             }
         }
-        // try_pull rather than pull: a wedged decoder must not hang the caller
-        // (this runs on whatever thread asked to open the file) forever.
-        GstSample* sample =
-            gst_app_sink_try_pull_sample(GST_APP_SINK(sink), 10 * GST_SECOND);
-        if (!sample) break;               // EOS, error, or the decoder stalled
+        GstSample* sample = gst_app_sink_try_pull_sample(GST_APP_SINK(sink), failed ? 0 : kStep);
+        if (!sample) {
+            waited += kStep;
+            if (failed || gst_app_sink_is_eos(GST_APP_SINK(sink)) || waited >= kStalled) break;
+            continue;
+        }
+        waited = 0;
 
         if (rate == 0) {
             if (GstCaps* caps = gst_sample_get_caps(sample)) {
@@ -423,26 +411,91 @@ const char* Mp4CodecName(Mp4AudioCodec codec) {
 
 } // namespace
 
+// ===== THE SYSTEM DECODER OF LINUX =====
+#ifdef ULTRACANVAS_HAS_GST_AUDIO_DECODE
+
+std::shared_ptr<UCAudio> SystemDecode(const std::string& path) { return DecodeViaGStreamer(path); }
+
+// GStreamer is a frame its plugins fill: the AAC and Windows Media decoders
+// come with gst-libav, which many desktops do not have.
+bool SystemDecodes(PlatformAudio kind) {
+    if (!gst_is_initialized() && !gst_init_check(nullptr, nullptr, nullptr)) return false;
+    const auto has = [](GstElementFactoryListType type, const char* capsText) {
+        GstCaps* caps = gst_caps_from_string(capsText);
+        GList* all = gst_element_factory_list_get_elements(type, GST_RANK_MARGINAL);
+        GList* fitting = gst_element_factory_list_filter(all, caps, GST_PAD_SINK, FALSE);
+        const bool found = fitting != nullptr;
+        gst_plugin_feature_list_free(fitting);
+        gst_plugin_feature_list_free(all);
+        gst_caps_unref(caps);
+        return found;
+    };
+    switch (kind) {
+        case PlatformAudio::AAC:
+            return has(GST_ELEMENT_FACTORY_TYPE_DEMUXER, "audio/x-m4a") &&
+                   has(GST_ELEMENT_FACTORY_TYPE_DECODER, "audio/mpeg, mpegversion=(int)4");
+        case PlatformAudio::WindowsMedia:
+            return has(GST_ELEMENT_FACTORY_TYPE_DEMUXER, "video/x-ms-asf") &&
+                   has(GST_ELEMENT_FACTORY_TYPE_DECODER, "audio/x-wma, wmaversion=(int)2");
+        case PlatformAudio::Matroska:
+            return has(GST_ELEMENT_FACTORY_TYPE_DEMUXER, "audio/x-matroska");
+    }
+    return false;
+}
+
+const char* SystemDecoderName() { return "GStreamer"; }
+#endif  // ULTRACANVAS_HAS_GST_AUDIO_DECODE
+
 // ===== PUBLIC SURFACE =====
 
-bool CanDecodeAac() {
-#if defined(ULTRACANVAS_HAS_FAAD) || defined(ULTRACANVAS_HAS_FDKAAC) || \
-    defined(ULTRACANVAS_HAS_GST_AUDIO_DECODE)
-    return true;
+const char* PlatformDecoderName() {
+#ifdef ULTRACANVAS_HAS_SYSTEM_AUDIO_DECODER
+    return SystemDecoderName();
 #else
-    return false;
+    return "";
 #endif
 }
 
-bool HasPlatformAudioDecoder() {
-#ifdef ULTRACANVAS_HAS_GST_AUDIO_DECODE
-    return true;
-#else
-    return false;
+bool PlatformDecodes(PlatformAudio kind) {
+#ifdef ULTRACANVAS_HAS_SYSTEM_AUDIO_DECODER
+    // Asked once: what is installed does not change under a running program
+    // as far as these systems tell one.
+    switch (kind) {
+        case PlatformAudio::AAC: {
+            static const bool aac = SystemDecodes(PlatformAudio::AAC);
+            return aac;
+        }
+        case PlatformAudio::WindowsMedia: {
+            static const bool windowsMedia = SystemDecodes(PlatformAudio::WindowsMedia);
+            return windowsMedia;
+        }
+        case PlatformAudio::Matroska: {
+            static const bool matroska = SystemDecodes(PlatformAudio::Matroska);
+            return matroska;
+        }
+    }
 #endif
+    (void)kind;
+    return false;
+}
+
+const char* AacLibraryName() {
+#if defined(ULTRACANVAS_HAS_FAAD)
+    return "FAAD2";
+#elif defined(ULTRACANVAS_HAS_FDKAAC)
+    return "fdk-aac";
+#else
+    return "";
+#endif
+}
+
+bool CanDecodeAac() {
+    return *AacLibraryName() != '\0' || PlatformDecodes(PlatformAudio::AAC);
 }
 
 std::shared_ptr<UCAudio> TryDecodeAac(const std::string& path) {
+    // Nothing to read the file for: the system decoder does its own reading
+    if (*AacLibraryName() == '\0') return nullptr;
     if (LooksLikeRawAac(path)) {
 #ifdef ULTRACANVAS_HAS_FAAD
         if (auto audio = DecodeRawAacFaad(path)) return audio;
@@ -470,8 +523,8 @@ std::shared_ptr<UCAudio> TryDecodeAac(const std::string& path) {
 }
 
 std::shared_ptr<UCAudio> TryDecodePlatform(const std::string& path) {
-#ifdef ULTRACANVAS_HAS_GST_AUDIO_DECODE
-    return DecodeViaGStreamer(path);
+#ifdef ULTRACANVAS_HAS_SYSTEM_AUDIO_DECODER
+    return SystemDecode(path);
 #else
     (void)path;
     return nullptr;
@@ -479,17 +532,22 @@ std::shared_ptr<UCAudio> TryDecodePlatform(const std::string& path) {
 }
 
 std::string DescribeDecodeFailure(const std::string& path) {
-    // What a build without an AAC decoder should tell the user to install. The
-    // GStreamer route needs no rebuild, so it is named first.
+    // What brings the decoder on this system, where it is not there
+#if defined(ULTRACANVAS_HAS_GST_AUDIO_DECODE)
+    const std::string installHint = " Installing the GStreamer plugin package gst-libav enables it.";
+#elif defined(ULTRACANVAS_HAS_MF_AUDIO_DECODE)
     const std::string installHint =
-        " Installing the GStreamer plugins enables it, or build UltraCanvas "
-        "against FAAD2 (libfaad) or fdk-aac.";
+        " Windows has one in its Media Feature Pack (Settings, Optional features).";
+#else
+    const std::string installHint =
+        " UltraCanvas has to be built against FAAD2 (libfaad) or fdk-aac for it.";
+#endif
 
     if (LooksLikeRawAac(path)) {
         return CanDecodeAac()
             ? std::string("The AAC stream could not be decoded - it is damaged, "
                           "or it uses a profile the decoder does not implement.")
-            : "This is AAC audio, which this build has no decoder for." + installHint;
+            : "This is AAC audio, and there is no decoder for it here." + installHint;
     }
     if (!LooksLikeIsoBmff(path)) return {};
 
@@ -507,7 +565,7 @@ std::string DescribeDecodeFailure(const std::string& path) {
 
     if (track.codec == Mp4AudioCodec::AAC) {
         if (!CanDecodeAac()) {
-            return "This file holds AAC audio, which this build has no decoder for." +
+            return "This file holds AAC audio, and there is no decoder for it here." +
                    installHint;
         }
         return "The AAC track could not be decoded - it is damaged, or it uses a "
@@ -521,11 +579,9 @@ std::string DescribeDecodeFailure(const std::string& path) {
                                         : "the '" + track.codecName + "' codec");
     std::string message = "This MPEG-4 file holds " + codec +
                           " audio, which this build cannot decode.";
-    if (!HasPlatformAudioDecoder()) {
-        message += " Installing the GStreamer plugins would let the system decoder "
-                   "handle it.";
-    } else {
-        message += " The installed system media plugins do not cover it either.";
+    if (*PlatformDecoderName() != '\0') {
+        message += std::string(" The system's decoder (") + PlatformDecoderName() +
+                   ") does not cover it either.";
     }
     return message;
 }

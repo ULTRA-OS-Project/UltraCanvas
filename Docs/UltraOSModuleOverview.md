@@ -600,6 +600,7 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | UltraAlbum | Photo and video album for phones | core (`UltraCanvasPhotoLibrary`, `UltraCanvasAlbum`, `UltraCanvasMediaViewer`) |
 | FontFinder | Openly licensed fonts to try and install | UltraNet, UltraCrypt |
 | UltraCharMap | Every character of a font, to insert or copy | core |
+| QRreader | The QR code in a picture, read and its link opened | core (`UltraCanvasQRCode`) |
 | UltraAccount | The one ULTRA OS account | UltraNet |
 | UltraAffiliates | The store's affiliate programme: links, QR codes, numbers, payouts | UltraNet (through UltraAccount), Charts |
 | UltraFeedback | Error reports, wishes and proposals to the team | UltraNet (through UltraAccount) |
