@@ -1,5 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.79 - a headset unplugged during a call is said at once: a strip under the call bar tells that nobody
+//                   hears us, or that we hear nothing, and its button looks for the devices again
+//                   (WatchCallDevices); what would not open at the start of a call is said there too
 // Version: 0.3.78 - devices changed during a call: a microphone, speaker or camera that will not open is said in
 //                   the status line and in Settings, with what the call uses instead, and the call bar's "No
 //                   microphone" comes and goes with it; a device whose id changed is found by its name
@@ -217,7 +220,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -2467,6 +2470,24 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildChatView() {
     callBar_->AddChild(callEnd_);
     callBar_->SetVisible(false);
     chatView_->AddChild(callBar_);
+    // Under it, while the call has no microphone or no speaker - none would
+    // open, or the headset was unplugged: across the window, whatever the
+    // name and the buttons above leave, with the way back.
+    callWarning_ = MakeRow("cc-call-warning", 10);
+    callWarning_->SetPadding(5, 14, 5, 14);
+    callWarning_->layout.SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    OnLook(callWarning_, [](UltraCanvasContainer& c) { c.SetBackgroundColor(L().danger); });
+    callWarningText_ = MakeLabel("cc-call-warning-text", "", 11.0f);
+    callWarningText_->SetFontWeight(FontWeight::Bold);
+    callWarningText_->SetWrap(TextWrap::WrapWord);
+    callWarningText_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    OnLook(callWarningText_, [](UltraCanvasLabel& label) { label.SetTextColor(InkOn(L().danger)); });
+    callWarning_->AddChild(callWarningText_);
+    auto lookAgain = MakeButton("cc-call-devices-again", Tr("Look for devices again"), 200);
+    lookAgain->SetOnClick([this]() { ApplyCallSettings(); });
+    callWarning_->AddChild(lookAgain);
+    callWarning_->SetVisible(false);
+    chatView_->AddChild(callWarning_);
 
     // ----- the pictures of a video call (hidden otherwise) -----
     videoPanel_ = MakeRow("cc-video-panel", 10);
@@ -9581,6 +9602,20 @@ void ChatCubeWindow::ApplyCallSettings() {
         selfVideo_->SetCaption(moved.camera == Move::Lost ? Tr("No camera") : Tr("Starting camera\xE2\x80\xA6"));
     }
     if (!callDeviceNote_.empty()) SetStatus(callDeviceNote_);
+    WatchCallDevices();
+}
+
+void ChatCubeWindow::WatchCallDevices() {
+    if (callId_.empty() || callState_ != UltraIMCallState::Active) return UpdateCallBar();
+    const bool warned = callNoMicrophone_ || callNoSpeaker_ || callMicrophoneSilent_ || callSpeakerSilent_;
+    const UltraRtcSilentDevices silent = SilentCallDevices();
+    callMicrophoneSilent_ = silent.microphone;
+    callSpeakerSilent_ = silent.speaker;
+    // Talking on behind another window, nobody would see it: the taskbar's
+    // button says there is something.
+    if (!warned && (silent.microphone || silent.speaker) && settings_.alertTaskbar && window_ &&
+        !window_->IsWindowFocused())
+        window_->RequestAttention(true);
     UpdateCallBar();
 }
 
@@ -9625,11 +9660,6 @@ void ChatCubeWindow::UpdateCallBar() {
                               static_cast<int>(seconds % 60));
                 text = TrF("In call with {0}   {1}", name, clock);
                 if (callMuted_) text += "   " + Tr("(muted)");
-                // A device that would not open: said where the call is, not
-                // only in the status line - the other side hears nothing, or we do.
-                if (callNoMicrophone_ && callNoSpeaker_) text += "   " + Tr("No microphone or speaker");
-                else if (callNoMicrophone_) text += "   " + Tr("No microphone: you are not heard");
-                else if (callNoSpeaker_) text += "   " + Tr("No speaker: you hear nothing");
                 if (sharingScreen_) text += "   " + Tr("Sharing your screen");
                 else if (remoteScreen_) text += "   " + TrF("{0} is sharing the screen", name);
                 break;
@@ -9649,6 +9679,18 @@ void ChatCubeWindow::UpdateCallBar() {
         callCamera_->SetText(cameraOn_ ? Tr("Camera off") : Tr("Camera on"));
         callMute_->SetText(callMuted_ ? Tr("Unmute") : Tr("Mute"));
         callEnd_->SetText(ringingHere ? Tr("Decline") : (callState_ == UltraIMCallState::Ringing ? Tr("Cancel") : Tr("Hang up")));
+    }
+    // A device that would not open, or was unplugged since: said where the
+    // call is, not only in the status line - the other side hears nothing, or we do.
+    const bool active = inCall && callState_ == UltraIMCallState::Active;
+    const bool noMicrophone = active && (callNoMicrophone_ || callMicrophoneSilent_);
+    const bool noSpeaker = active && (callNoSpeaker_ || callSpeakerSilent_);
+    if (noMicrophone && noSpeaker) callWarningText_->SetText(Tr("No microphone or speaker"));
+    else if (noMicrophone) callWarningText_->SetText(Tr("No microphone: you are not heard"));
+    else if (noSpeaker) callWarningText_->SetText(Tr("No speaker: you hear nothing"));
+    if (callWarning_->IsVisible() != (noMicrophone || noSpeaker)) {
+        callWarning_->SetVisible(noMicrophone || noSpeaker);
+        if (window_) window_->InvalidateLayout();
     }
     if (window_) window_->RequestRedraw();
 }
@@ -9894,9 +9936,10 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
         if (becameActive) {
             callNoMicrophone_ = e.errorText.find("No microphone") != std::string::npos;
             callNoSpeaker_ = e.errorText.find("No speaker") != std::string::npos;
+            callMicrophoneSilent_ = callSpeakerSilent_ = false;
         }
         if (e.errorText.rfind("No camera", 0) == 0 && !sharingScreen_) selfVideo_->SetCaption(Tr("No camera"));
-        if (app && !callTimer_) callTimer_ = app->StartTimer(1000, true, [this](TimerId) { UpdateCallBar(); });
+        if (app && !callTimer_) callTimer_ = app->StartTimer(1000, true, [this](TimerId) { WatchCallDevices(); });
     }
     if (e.callState == UltraIMCallState::Ended && e.errorText == "crossed") {
         // We called each other at once: the CallReceive for the other side's
