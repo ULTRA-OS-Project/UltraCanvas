@@ -41,6 +41,7 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.26.0 - DeskScreen::speakerSymbol: the loudspeaker's item shows a headset while the sound goes to one
 // Version: 0.25.0 - ToggleToDoBoard in place of OpenToDo
 // Version: 0.24.0 - BuildClock(place), OpenClockSettings, SetClock: the toolbar's clock and its window
 // Version: 0.23.1 - the network rates over the time between two readings (pendingAt_, lastActivityAt_)
@@ -861,6 +862,7 @@ private:
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> desktopBar;
         // The panel layout's services with words (Wi-Fi, Bluetooth, ...).
         std::shared_ptr<UltraCanvas::UltraCanvasToolbar> infoRows;
+        std::string speakerSymbol;   // the icon the loudspeaker's item shows: "speaker.svg" or "headset.svg"
         // The dock layout's dock, where PlaceDock last put it, the width it
         // gave the running band (-1: its own) and the number of pins.
         std::shared_ptr<UltraCanvas::UltraCanvasContainer> dock;

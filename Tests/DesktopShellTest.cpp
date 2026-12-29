@@ -72,6 +72,7 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.19.0 - a headset or a loudspeaker, by Bluetooth or not (DescribeAudioOutput)
 // Version: 1.18.0 - Wayland: a window hidden and shown again keeps its application id and title
 // Version: 1.17.0 - how large a monitor is: from its EDID, turned with the picture, no made-up size taken
 // Version: 1.16.0 - what a monitor is called: from its EDID, from a compositor's make and model, on
@@ -111,7 +112,7 @@
 // Version: 1.5.0 - ListScreens, Microsoft Store applications, the Win key's tap
 // Version: 1.4.0 - instead of Explorer, the shell guard, the tray host
 // Version: 1.3.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
@@ -1821,6 +1822,50 @@ int main(int argc, char** argv) {
             why.clear();
             Check(!UltraCanvasDesktopShell::SetAudioOutputMuted(false, &why) && !why.empty(),
                   "and so does muting: " + why);
+        }
+    }
+
+    // ===== A HEADSET OR A LOUDSPEAKER, BY BLUETOOTH OR NOT =====
+    {
+        struct Output {
+            const char* device;
+            DesktopShellBackend::AudioOutputHints hints;   // form factor, port, bus, api, id
+            bool headphones;
+            bool bluetooth;
+        };
+        const Output outputs[] = {
+            // A laptop: the jack is another port of the same sound card.
+            {"Built-in Audio Analog Stereo", {"internal", "analog-output-speaker", "pci", "alsa", "alsa_output.pci"}, false, false},
+            {"Built-in Audio Analog Stereo", {"internal", "analog-output-headphones", "pci", "alsa", "alsa_output.pci"}, true, false},
+            {"Meteor Lake-P Speaker", {"", "[Out] Speaker", "pci", "alsa", "alsa_output.pci"}, false, false},
+            {"Meteor Lake-P Headphones Stereo", {"", "[Out] Headphones", "pci", "alsa", "alsa_output.pci"}, true, false},
+            {"HDA NVidia", {"internal", "hdmi-output-0", "pci", "alsa", "alsa_output.hdmi"}, false, false},
+            // USB: the form factor, or the name where it is not given.
+            {"Jabra EVOLVE 20 MS", {"headset", "analog-output", "usb", "alsa", "alsa_output.usb"}, true, false},
+            {"Corsair VOID Wireless Gaming Headset", {"", "analog-output", "usb", "alsa", "alsa_output.usb"}, true, false},
+            {"USB Audio Device", {"", "analog-output", "usb", "alsa", "alsa_output.usb"}, false, false},
+            // Bluetooth, as PulseAudio and as PipeWire say it.
+            {"WH-1000XM4", {"headphone", "headphone-output", "bluetooth", "bluez", "bluez_sink.AA_BB.a2dp_sink"}, true, true},
+            {"WF-1000XM4", {"headset", "headset-output", "bluetooth", "bluez5", "bluez_output.AA_BB.1"}, true, true},
+            {"JBL Flip 6", {"speaker", "speaker-output", "bluetooth", "bluez5", "bluez_output.AA_BB.1"}, false, true},
+            {"Galaxy Buds2 Pro", {"", "unknown-output", "", "", "bluez_output.AA_BB.1"}, true, true},
+            // Windows: the form factor, the name in the system's language.
+            {"Kopfh\xC3\xB6rer (Realtek(R) Audio)", {"headphone", "", "", "", ""}, true, false},
+            {"Speakers (G733 Gaming Headset)", {"speaker", "", "", "", ""}, true, false},
+            {"Headphones (AirPods Pro)", {"headphone", "", "bluetooth", "", ""}, true, true},
+            {"Lautsprecher (JBL Flip 6)", {"speaker", "", "bluetooth", "", ""}, false, true},
+            {"Speakers / Headphones (Realtek Audio)", {"speaker", "", "", "", ""}, false, false},
+            // A name alone.
+            {"Budster 200", {}, false, false},
+            {"", {}, false, false},
+        };
+        for (const Output& output : outputs) {
+            DesktopAudioOutput read;
+            read.device = output.device;
+            DesktopShellBackend::DescribeAudioOutput(read, output.hints);
+            Check(read.headphones == output.headphones && read.bluetooth == output.bluetooth,
+                  std::string("\"") + output.device + "\" on \"" + output.hints.port + "\" is " +
+                      (output.headphones ? "headphones" : "a loudspeaker") + (output.bluetooth ? " by Bluetooth" : ""));
         }
     }
 

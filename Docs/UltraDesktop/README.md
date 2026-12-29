@@ -494,8 +494,10 @@ stands for all UltraFiler windows.
   volume on a slider, its mute on a switch - through the sound server
   (PulseAudio or PipeWire on Linux, Core Audio on Windows; the panel says so
   when none answers). The icon shows a red dot while muted and reads the
-  volume again every ten seconds, so a change made with the keyboard's
-  volume keys shows.
+  output again every two seconds, so a change made with the keyboard's
+  volume keys shows. It is a headset instead of a loudspeaker while the sound
+  goes to headphones, a headset or earphones, and blue while the output -
+  either kind - is connected by Bluetooth; the tooltip says both in words.
 - **Tray icons**: where the desktop hosts the notification area - as the
   shell on Windows, and on Linux, where it is the StatusNotifierWatcher the
   tray programs register with - the programs' icons are reached from the
