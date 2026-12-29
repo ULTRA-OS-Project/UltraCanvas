@@ -1,6 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopClipboardPanel.h
 // The clipboard quick panel: what the right bar's clipboard button and
-// Super+V open (Docs/Research/UltraClipboard/UltraClipboard-QuickPanel.svg).
+// its shortcut (Super+V) open (Docs/Research/UltraClipboard/UltraClipboard-QuickPanel.svg).
 // A search field, the pinned entries and the most recent ones (typing
 // searches the whole history), Copy / Edit / Delete on the row under the
 // pointer or the keyboard, the recording switch and a way into the
@@ -19,6 +19,7 @@
 // Keys: typing searches; Up / Down choose; Enter copies; F2 or Ctrl+E edits
 // (in UltraClipboard); Delete deletes while the search field is empty
 // (Ctrl+Delete always); Escape closes.
+// Version: 0.3.0 - SetShortcutText: the shortcut in the header is the one that opens it
 // Version: 0.2.2 - Height: opened above a bar
 // Version: 0.2.1 - Width
 // Version: 0.2.0 - SetParentWindow: the desktop window, which places the panel on Wayland
@@ -89,6 +90,9 @@ public:
     // placed only relative to a parent: the panel becomes a child of the
     // desktop's layer surface, put where Open says beside its bar.
     void SetParentWindow(UltraCanvas::UltraCanvasWindowBase* parent) { parent_ = parent; }
+    // The shortcut named beside the title, "Super+V"; "" for none. Shows at
+    // the next opening.
+    void SetShortcutText(const std::string& shortcut) { shortcut_ = shortcut; }
     void Close();
     bool IsOpen() const;
     // The panel's width in logical pixels (to place its top-right corner).
@@ -121,6 +125,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> status_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> undo_;
     Target target_;
+    std::string shortcut_;
     int areaX_ = 0, areaY_ = 0, areaW_ = 0, areaH_ = 0;
     UltraCanvas::UltraCanvasWindowBase* parent_ = nullptr;
     int64_t removedId_ = 0;

@@ -1601,6 +1601,32 @@ else()
     message(STATUS "  UltraDesktopAppCategoriesTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== KEY SHORTCUT TEST =====
+# Key combinations as text and from key events (KeyShortcut), the field that
+# takes one by its being pressed (UltraCanvasShortcutInput, no window), and
+# UltraDesktop's shortcuts: what they come with, chosen, across a save, taken
+# twice, and let go while UOS-Settings asks for a new one.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building KeyShortcutTest...")
+    add_executable(KeyShortcutTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/KeyShortcutTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+    )
+    target_include_directories(KeyShortcutTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(KeyShortcutTest PRIVATE cxx_std_20)
+    target_link_libraries(KeyShortcutTest PRIVATE UltraCanvas)
+    set_target_properties(KeyShortcutTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME KeyShortcutTest COMMAND KeyShortcutTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: KeyShortcutTest")
+else()
+    message(STATUS "  KeyShortcutTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== ULTRADESKTOP WIDGET FEEDS TEST =====
 # What the desktop's widgets read, with no network: Open-Meteo's forecast and
 # place search, RSS 2.0 / RSS 1.0 / Atom feeds through the HTMLReader parser,

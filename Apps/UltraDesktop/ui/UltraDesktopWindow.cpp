@@ -2,6 +2,8 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.28.0 - the shortcuts are the settings' (ApplyShortcuts; DesktopSettings::shortcuts), taken over
+//                  as they change; tooltips and menus name the ones that work
 // Version: 0.27.0 - a wallpaper that ships with ULTRA OS is found by its name (WallpaperPath); the menus open
 //                  the settings' pages by what they are about
 // Version: 0.26.0 - UltraToDo's button shows it as a board, between the bars (ToggleToDoBoard)
@@ -525,12 +527,7 @@ UltraDesktopWindow::~UltraDesktopWindow() {
     shellMonitor_.Stop();
     trayHost_.Stop();
     launcherCounts_.Stop();
-    appsShortcut_.Stop();
-    lockShortcut_.Stop();
-    snipShortcut_.Stop();
-    switchShortcut_.Stop();
-    switchBackShortcut_.Stop();
-    clipboardShortcut_.Stop();
+    shortcuts_.clear();   // each stops its thread
     StopPreviewTimers();
     previews_.reset();
     switcher_.reset();
@@ -693,8 +690,7 @@ bool UltraDesktopWindow::Initialize(const std::string& settingsPath, const Taskb
     shellMonitor_.Start([this]() { windowsDirty_.store(true); });
     if (shellSession_) StartTray();
     StartLauncherCounts();
-    StartDesktopShortcuts();
-    StartSnipShortcut();
+    ApplyShortcuts();
     StartDevicePoll();
     StartIdleWatch();
     // The pairing handler, from the start (see EnsureBluetoothPanel).
@@ -2451,13 +2447,13 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
                      ToggleWidgetBoard(on);
                  })
             ->SetUseIconAsMask(false);
-    auto clipboard = AddBarButton(at_->organiser, "clipboard", Tr("UltraClipboard: the clipboard history (Super+V: the quick panel)"),
+    auto clipboard = AddBarButton(at_->organiser, "clipboard", "",   // UpdateClipboardButtonHere, below
                                   AppIconPath("UltraClipboard.svg"), nullptr);
     at_->clipboardButton = clipboard.get();
     clipboard->onClick = [this, button = clipboard.get()]() {
         NoteToolUsed("clipboard");
         // The whole history is UltraClipboard's: the button opens it. The
-        // quick panel stays on Super+V and the right-click menu, and is
+        // quick panel stays on its shortcut and the right-click menu, and is
         // what the button opens where UltraClipboard is not installed.
         if (!UltraCanvasDesktopShell::FindProgram("UltraClipboard").empty()) {
             OpenClipboardApplication({});
@@ -2476,14 +2472,14 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
     UpdateClipboardButtonHere();
     // A click snips an area in UltraSnip; the right click offers the other
     // shapes, a recording and the plain whole-screen capture.
-    auto screenshot = AddBarButton(at_->organiser, "screenshot",
-                                   Tr("Snip: a picture or a video of the screen (Super+Shift+S)"),
+    auto screenshot = AddBarButton(at_->organiser, "screenshot", "",   // UpdateSnipTooltipHere, below
                                    AppIconPath("UltraSnip.svg"), [this]() {
                                        NoteToolUsed("screenshot");
                                        OpenSnip({"--rectangle"});
                                    });
     screenshot->SetUseIconAsMask(false);
     screenshot->onContextMenu = [this](int windowX, int windowY) { ShowScreenshotMenu(windowX, windowY); };
+    UpdateSnipTooltipHere();
     AddBarToggle(at_->organiser, "todo", Tr("UltraToDo: the task list, with reminders and alarms"),
                  AppIconPath("UltraToDo.svg"), "", [this](bool on) {
                      if (on) NoteToolUsed("todo");
@@ -3864,6 +3860,11 @@ void UltraDesktopWindow::CheckSettingsFile() {
                                     static_cast<size_t>(settings_.recentAppsShown), settings_.appsIconPlate);
         }
     }
+    // The keyboard shortcuts (UOS-Settings > Desktop > Keyboard shortcuts).
+    if (written.shortcuts != settings_.shortcuts) {
+        settings_.shortcuts = written.shortcuts;
+        ApplyShortcuts();
+    }
     // The applications shown again there ("Show removed applications"): an
     // open window lists them at its next opening.
     if (written.hiddenApps != settings_.hiddenApps) settings_.hiddenApps = written.hiddenApps;
@@ -3941,6 +3942,7 @@ void UltraDesktopWindow::FitInfoPanel() {
 void UltraDesktopWindow::OnTimer() {
     WatchIdle();
     CheckSettingsFile();
+    CheckShortcutsHeld();
     CheckDesktopSwitch();
     // Applications used since the pointer went onto their buttons.
     if (runningPending_) ArrangeRunning();
@@ -5167,10 +5169,11 @@ void UltraDesktopWindow::ShowSettingsButtonMenu(int windowX, int windowY) {
     // The lock and the end of the session: wherever this desktop is the
     // one that offers them - as the shell on Windows, and on Linux, where
     // the session has no other desktop to switch to.
-    const bool ownsSession = shellSession_ || !UltraCanvasDesktopShell::CanReplaceSystemDesktop();
+    const bool ownsSession = OwnsSession();
     if (ownsSession && UltraCanvasDesktopShell::CanLockSession()) {
         popupMenu_->AddItem(MenuItemData::Separator());
-        popupMenu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Lock screen"), "Super+L", [this]() { LockScreen(); }));
+        popupMenu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Lock screen"), ShortcutText("lock"),
+                                                             [this]() { LockScreen(); }));
     }
     if (ownsSession && UltraCanvasDesktopShell::CanEndSession()) {
         popupMenu_->AddItem(MenuItemData::Separator());
@@ -5499,63 +5502,94 @@ void UltraDesktopWindow::StartTray() {
     }
 }
 
-void UltraDesktopWindow::StartDesktopShortcuts() {
-    // Beside Explorer the Win key is the Start menu's and Win+L is Windows'
-    // own; as the shell, and on Linux, they are this desktop's.
-    const bool ownsSession = shellSession_ || !UltraCanvasDesktopShell::CanReplaceSystemDesktop();
-    if (!ownsSession) return;
-    std::string error;
-    const bool apps = appsShortcut_.Start("Super", [this]() {
-        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
-            app->PostToUIThread([this]() {
-                at_ = main_;
-                OpenAppStarter();
-            });
-        }
-    }, &error);
-    if (!apps) debugOutput << "UltraDesktop: the Super key does not open the applications: " << error << std::endl;
-    // Alt+Tab: the overview of the open windows. Taken from the system (a
-    // low-level hook on Windows, where the shell's own switcher is a bare
-    // row of icons without Explorer; a grab on X11, which fails where the
-    // window manager keeps Alt+Tab - that one stays).
-    error.clear();
-    const bool switching = switchShortcut_.StartExclusive("Alt+Tab", [this]() {
-        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
-            app->PostToUIThread([this]() { SwitchWindows(1); });
-        }
-    }, &error);
-    if (switching) {
-        error.clear();
-        if (!switchBackShortcut_.StartExclusive("Alt+Shift+Tab", [this]() {
-                if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
-                    app->PostToUIThread([this]() { SwitchWindows(-1); });
-                }
-            }, &error)) {
-            debugOutput << "UltraDesktop: Alt+Shift+Tab does not go back in the overview: " << error << std::endl;
-        }
-    } else {
-        debugOutput << "UltraDesktop: Alt+Tab does not open the window overview: " << error << std::endl;
-    }
-    if (!UltraCanvasDesktopShell::CanLockSession()) return;
-    error.clear();
-    const bool lock = lockShortcut_.Start("Super+L", [this]() {
-        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
-            app->PostToUIThread([this]() { LockScreen(); });
-        }
-    }, &error);
-    if (!lock) debugOutput << "UltraDesktop: Super+L does not lock the screen: " << error << std::endl;
+bool UltraDesktopWindow::OwnsSession() const {
+    return shellSession_ || !UltraCanvasDesktopShell::CanReplaceSystemDesktop();
 }
 
-void UltraDesktopWindow::StartSnipShortcut() {
-    // Super+Shift+S from any window, as the Windows snipping tool: an area
-    // in UltraSnip. The shortcut's thread hands the press to the UI thread.
-    std::string error;
-    const bool started = snipShortcut_.Start("Super+Shift+S", [this]() {
-        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
-            app->PostToUIThread([this]() { OpenSnip({"--rectangle"}); });
+void UltraDesktopWindow::ApplyShortcuts() {
+    static const std::string kBack = "switch-windows-back";
+    std::map<std::string, std::string> wanted;
+    if (!shortcutsHeld_) {
+        for (const ShortcutAction& action : DesktopSettings::ShortcutActions()) {
+            const std::string id = action.id;
+            if (id == "clipboard" && !history_) continue;
+            if (id == "lock" && !UltraCanvasDesktopShell::CanLockSession()) continue;
+            wanted[id] = settings_.Shortcut(id, OwnsSession());
         }
-    }, &error);
-    if (!started) debugOutput << "UltraDesktop: Super+Shift+S does not open UltraSnip: " << error << std::endl;
+        wanted[kBack] = DesktopSettings::BackwardShortcut(wanted["switch-windows"]);
+    }
+    // What changes goes first, all of it: a combination may have moved from
+    // one action to another, and is free for that one only then.
+    for (auto& [action, running] : shortcuts_) {
+        if (running.keys == wanted[action]) continue;
+        running.shortcut.Stop();
+        running.keys.clear();
+    }
+    const auto start = [this, &wanted](const std::string& action) {
+        const std::string& keys = wanted[action];
+        ActionShortcut& entry = shortcuts_[action];
+        if (keys.empty() || entry.shortcut.IsRunning()) return;
+        entry.keys = keys;
+        // The shortcut's thread hands the press to the UI thread.
+        const auto pressed = [this, action]() {
+            if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
+                app->PostToUIThread([this, action]() { RunShortcut(action); });
+            }
+        };
+        // The overview's is taken from the system: a low-level hook on
+        // Windows, where the shell's own Alt+Tab is a bare row of icons
+        // without Explorer; a grab on X11, which fails where the window
+        // manager keeps Alt+Tab - that one stays.
+        const bool exclusive = action == "switch-windows" || action == kBack;
+        std::string error;
+        const bool started = exclusive ? entry.shortcut.StartExclusive(keys, pressed, &error)
+                                       : entry.shortcut.Start(keys, pressed, &error);
+        if (!started) {
+            debugOutput << "UltraDesktop: " << keys << " does nothing here (" << action << "): " << error << std::endl;
+        }
+    };
+    for (const ShortcutAction& action : DesktopSettings::ShortcutActions()) start(action.id);
+    if (shortcuts_["switch-windows"].shortcut.IsRunning()) start(kBack);
+    ShowShortcutTexts();
+}
+
+void UltraDesktopWindow::RunShortcut(const std::string& action) {
+    if (action == "apps") {
+        at_ = main_;
+        OpenAppStarter();
+    } else if (action == "switch-windows") {
+        SwitchWindows(1);
+    } else if (action == "switch-windows-back") {
+        SwitchWindows(-1);
+    } else if (action == "clipboard") {
+        at_ = main_;
+        ToggleClipboardPanel(false);
+    } else if (action == "snip") {
+        OpenSnip({"--rectangle"});   // an area, as the Windows snipping tool
+    } else if (action == "lock") {
+        LockScreen();
+    }
+}
+
+std::string UltraDesktopWindow::ShortcutText(const std::string& action) const {
+    const auto found = shortcuts_.find(action);
+    return found != shortcuts_.end() && found->second.shortcut.IsRunning() ? found->second.keys : "";
+}
+
+void UltraDesktopWindow::ShowShortcutTexts() {
+    if (shortcutsHeld_) return;   // back in a moment
+    UpdateClipboardButton();
+    ForEachScreen([this]() { UpdateSnipTooltipHere(); });
+    if (clipboardPanel_) clipboardPanel_->SetShortcutText(ShortcutText("clipboard"));
+}
+
+void UltraDesktopWindow::CheckShortcutsHeld() {
+    // Not where every start is a question of the compositor's to the person.
+    if (UltraCanvasGlobalShortcut::IsSessionManaged()) return;
+    const bool held = DesktopSettings::ShortcutsHeld(settingsPath_);
+    if (held == shortcutsHeld_) return;
+    shortcutsHeld_ = held;
+    ApplyShortcuts();
 }
 
 void UltraDesktopWindow::SwitchWindows(int step) {
@@ -5608,6 +5642,9 @@ void UltraDesktopWindow::SwitchWindows(int step) {
         switcher_->onChoose = [](uint64_t id) { UltraCanvasDesktopShell::ActivateWindow(id); };
     }
     HidePreviews();
+    // Its key steps on and its modifiers hold it open (Alt+Tab, or what the
+    // person has for it).
+    switcher_->SetShortcut(KeyShortcut::Parse(ShortcutText("switch-windows")));
     // Alt+Tab opens on the window before the one in front, Alt+Shift+Tab on
     // the one used longest ago.
     const int count = static_cast<int>(items.size());
@@ -6002,18 +6039,6 @@ void UltraDesktopWindow::StartClipboardHistory() {
         else OpenClipboardApplication({"--search", text});
     };
     clipboardPanel_ = std::make_shared<UltraDesktopClipboardPanel>(history_.get(), std::move(actions));
-
-    // Super+V from any window. The shortcut's thread hands the press to the UI thread.
-    std::string error;
-    const bool started = clipboardShortcut_.Start("Super+V", [this]() {
-        if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
-            app->PostToUIThread([this]() {
-                at_ = main_;
-                ToggleClipboardPanel(false);
-            });
-        }
-    }, &error);
-    if (!started) debugOutput << "UltraDesktop: Super+V does not open the clipboard: " << error << std::endl;
 }
 
 void UltraDesktopWindow::CheckClipboardHistory() {
@@ -6046,7 +6071,7 @@ void UltraDesktopWindow::ToggleClipboardPanel(bool besideButton) {
         clipboardPanel_->Close();
         return;
     }
-    // The window the paste goes to: the focused one for Super+V, the last
+    // The window the paste goes to: the focused one for the shortcut, the last
     // focused one of another program when the bar was clicked.
     UltraDesktopClipboardPanel::Target target;
     const uint64_t active = UltraCanvasDesktopShell::GetActiveWindow();
@@ -6062,7 +6087,7 @@ void UltraDesktopWindow::ToggleClipboardPanel(bool besideButton) {
         lastPasteWindow_ = pasteWindow->id;
         target = PasteTargetFor(*pasteWindow, Applications());
     }
-    // On the desktop's own monitor: beside the button, or centred for Super+V.
+    // On the desktop's own monitor: beside the button, or centred for the shortcut.
     clipboardPanel_->SetScreenArea(at_->area.x, at_->area.y, at_->area.width, at_->area.height);
     clipboardPanel_->SetParentWindow(at_->window.get());
     if (besideButton && at_->clipboardButton) {
@@ -6114,9 +6139,25 @@ void UltraDesktopWindow::UpdateClipboardButtonHere() {
     at_->clipboardButton->SetIcon(clipboardPaused_ ? IconPath("clipboard-paused.svg")
                                                : AppIconPath("UltraClipboard.svg"));
     at_->clipboardButton->SetUseIconAsMask(clipboardPaused_);
-    at_->clipboardButton->SetTooltip(clipboardPaused_
-            ? Tr("UltraClipboard: the clipboard history - recording is paused (Super+V: the quick panel)")
-            : Tr("UltraClipboard: the clipboard history (Super+V: the quick panel)"));
+    const std::string keys = ShortcutText("clipboard");
+    if (keys.empty()) {
+        at_->clipboardButton->SetTooltip(clipboardPaused_
+                ? Tr("UltraClipboard: the clipboard history - recording is paused")
+                : Tr("UltraClipboard: the clipboard history"));
+    } else {
+        at_->clipboardButton->SetTooltip(clipboardPaused_
+                ? TrF("UltraClipboard: the clipboard history - recording is paused ({0}: the quick panel)", keys)
+                : TrF("UltraClipboard: the clipboard history ({0}: the quick panel)", keys));
+    }
+}
+
+void UltraDesktopWindow::UpdateSnipTooltipHere() {
+    if (!at_->organiser) return;
+    auto button = std::dynamic_pointer_cast<UltraCanvasButton>(at_->organiser->GetWidget("screenshot"));
+    if (!button) return;
+    const std::string keys = ShortcutText("snip");
+    button->SetTooltip(keys.empty() ? Tr("Snip: a picture or a video of the screen")
+                                    : TrF("Snip: a picture or a video of the screen ({0})", keys));
 }
 
 void UltraDesktopWindow::ShowClipboardButtonMenu(int windowX, int windowY) {
@@ -6126,8 +6167,8 @@ void UltraDesktopWindow::ShowClipboardButtonMenu(int windowX, int windowY) {
     popupMenu_->AddItem(MenuItemData::Header(Tr("Clipboard history")));
     popupMenu_->AddItem(MenuItemData::Action(clipboardPaused_ ? Tr("Resume recording") : Tr("Pause recording"),
                                              [this]() { SetClipboardRecording(clipboardPaused_); }));
-    popupMenu_->AddItem(MenuItemData::Action(Tr("Quick panel (Super+V)"),
-                                             OnThisScreen([this]() { ToggleClipboardPanel(true); })));
+    popupMenu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Quick panel"), ShortcutText("clipboard"),
+                                                         OnThisScreen([this]() { ToggleClipboardPanel(true); })));
     popupMenu_->AddItem(MenuItemData::Separator());
     popupMenu_->AddItem(MenuItemData::Action(Tr("Clear history\xE2\x80\xA6"), [this]() {
         UltraCanvasAlert::Confirm(Tr("Remove every entry from the clipboard history? Pinned entries stay."),

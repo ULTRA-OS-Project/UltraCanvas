@@ -1438,6 +1438,14 @@ UltraCanvasGlobalShortcut::~UltraCanvasGlobalShortcut() {
     Stop();
 }
 
+bool UltraCanvasGlobalShortcut::IsSessionManaged() {
+#ifdef ULTRACANVAS_DISPLAY_WAYLAND
+    return true;
+#else
+    return false;
+#endif
+}
+
 bool UltraCanvasGlobalShortcut::Start(const std::string& accelerator, PressedCallback onPressed, std::string* error) {
     return StartWith(accelerator, std::move(onPressed), error, false);
 }
