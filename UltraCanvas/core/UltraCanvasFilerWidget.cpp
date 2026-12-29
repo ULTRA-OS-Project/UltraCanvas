@@ -51,6 +51,7 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.76.3 - IsBusyForAutoRefresh: a context menu that was closed no longer holds back every later refresh
 // Version: 1.76.2 - names are in the order of the interface's language, accents with their letter; the second of two quick
 //                  clicks on a column title sorts again (it opened the file scrolled under it)
 // Version: 1.76.1 - an audio file is told by the codec registry's names: listing a folder does not start
@@ -264,7 +265,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -17763,7 +17764,10 @@ namespace UltraCanvas {
         // The dirty flag stays set, so the refresh lands the moment they stop.
         return renamingIndex >= 0 || pendingRenameIndex >= 0 ||
                draggingItems || dragOutArmed || marqueeActive || marqueeArmed ||
-               compressDlg.active || activePopupMenu || archiveJob ||
+               compressDlg.active ||
+               // The menu while it is up: closed, it is kept until the next
+               // one is made.
+               (activePopupMenu && activePopupMenu->IsPopupElement()) || archiveJob ||
                fileOp || pendingPaste || pendingDelete
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
                || pendingExtract
