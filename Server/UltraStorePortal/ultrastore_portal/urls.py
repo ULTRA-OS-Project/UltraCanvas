@@ -2,6 +2,7 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.15.0 - v1/chatcube/plan-pass: the pass a ChatCube relay takes for a paid plan
 Version: 0.14.0 - operator products/<id>/, promote/policy/; v1/operators/waiting
 Version: 0.13.0 - v1/storage/share, unshare, shared; operator storage/shared/
 Version: 0.12.0 - the cloud storage's files: v1/storage/list, folder, upload, finish, cancel, download, move, delete
@@ -31,6 +32,7 @@ from django.urls import include, path, re_path, register_converter, reverse
 from django.views.static import serve
 
 from .api import affiliates as referrals
+from .api import chatcube as chatcube_api
 from .api import billing as buying
 from .api import feedback, operators
 from .api import news as news_api
@@ -266,6 +268,7 @@ api_patterns = ([
     path("storage/share", storage_api.share, name="storage_share"),
     path("storage/unshare", storage_api.unshare, name="storage_unshare"),
     path("storage/shared", storage_api.shared, name="storage_shared"),
+    path("chatcube/plan-pass", chatcube_api.plan_pass, name="chatcube_plan_pass"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
     path("affiliates/programme", referrals.programme_route(GET=referrals.programme), name="affiliate_programme"),
     path("affiliates/me", referrals.programme_route(GET=referrals.me, POST=referrals.apply, PUT=referrals.edit), name="affiliate_me"),

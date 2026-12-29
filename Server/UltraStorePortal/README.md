@@ -164,6 +164,7 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
 | `POST /v1/storage/share`, `unshare` | the word for one of these files, and taking it back (*Cloud storage*, *A file for somebody else*) |
 | `POST /v1/storage/shared` | the link to a file by its word, **without an account** |
+| `POST /v1/chatcube/plan-pass` | `{chatcube_id}` with `Authorization: Bearer <access token>` of the account's sign-in → `{plan_pass, paid_until, expires_in}`: a pass (a JWT of the identity tokens' key, good for ten minutes) saying that this account pays for a plan and vouches for that ChatCube ID. A ChatCube relay texts the code that confirms a phone number only for an ID that showed one, and checks it against `GET /oauth/jwks` alone (`Server/ChatCubeRelay/README.md`, *Phone numbers and what an SMS costs*). 402 `plan_required` with `url` for an account that pays for nothing now, 401 without a token, 429 past thirty an hour. Nothing is kept |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
 | `POST /v1/reports` | `{target_kind: app\|release\|merchant, target, kind, text, reporter?}` → 201 `{id, secret, state}`: the native store's *Report a problem* (`Apps/UltraStore/core/Report.cpp`; the catalog's `market_url` is the root) |
