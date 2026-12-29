@@ -96,7 +96,7 @@ sale and reminded to send it (*The shops*, *The buyer is told*, *The seller is
 told*). What the store does by itself every day has its timers (*The timers*).
 
 0.31.0 gives the operator a say over a single account's cloud storage (*One
-account*).
+account*), and the storage its first offers, Mini to Business (*The amounts*).
 
 ## Decisions
 
@@ -1837,10 +1837,23 @@ change in the audit log):
 
 | | |
 |---|---|
-| Free storage | what every account has without paying, in gigabytes, decimals allowed; **5** until it is set - a starting value, not a decided one |
+| Free storage | what every account has without paying, in gigabytes, decimals allowed; **5** until it is set |
 | Currency | of every offer; EUR until it is set |
 | Large files in ChatCube | the largest file ChatCube sends through its owner's storage, in megabytes (1024 are a gigabyte): one for the accounts that pay for an offer, **2048** until it is set, and one for those that do not, **0** - none; whoever pays never has less than whoever does not (*A file for somebody else*) |
-| The offers | each a size in gigabytes with a price a month, a price a year, or both, and offered or not. **None is seeded** |
+| The offers | each a size in gigabytes with a name, a price a month, a price a year, or both, and offered or not. The first ones are below |
+
+**The first offers** (decided 2026-12-29) come with the database
+(`migrations/0006_first_offers.py`), by the month alone, VAT included; a size
+that a portal offers already is left as it is there:
+
+| | Storage | A month |
+|---|---|---|
+| Free | 5 GB | - |
+| Mini | 20 GB | 0.99 EUR |
+| Basic | 100 GB | 2.49 EUR |
+| Plus | 500 GB | 9.99 EUR |
+| Premium | 1 TB | 19.99 EUR |
+| Business | 2 TB | 29.99 EUR |
 
 - **Nothing shows before there is a storage** (*Connecting Cloudflare R2*,
   below): no `/storage/` page, no line on the account's page, and
@@ -1857,7 +1870,7 @@ change in the audit log):
   are the same code. The limit is there when the provider's report is in,
   and it lasts until the paid period and the grace days
   (`ULTRASTORE_PORTAL_GRACE_DAYS`) are over.
-- **A running subscription keeps its size and its price.** A price changed
+- **A running subscription keeps its size, its name and its price.** A price changed
   or an offer switched off is for new buyers.
 - **Another size is another subscription**, paid from today. The one before
   is cancelled as soon as the new one is paid; nothing of it is refunded,
@@ -1876,7 +1889,7 @@ A discount for the time left on the plan before is not there.
 ### One account
 
 The storage is the operator's, and so is the say over each account's part
-of it (`storage/accounts.py`, 0.28.0). `/operator/storage/accounts/` lists
+of it (`storage/accounts.py`, 0.31.0). `/operator/storage/accounts/` lists
 who keeps how much, the most first, with what each may keep and why so much;
 it shows the accounts that are nearly full, over their limit, have an amount
 of their own or are stopped, and finds any account by its address. On one
@@ -1893,8 +1906,8 @@ account's page the operator decides:
 - **Nothing is deleted**, by neither. What an account keeps can be fetched,
   moved and deleted, also when it is over its limit or stopped.
 - **The person is told** when their account is stopped, with the reason, by
-  mail and on `/storage/`, and when it is allowed again. The portal knows no
-  address to write to about it: the mail names none.
+  mail and on `/storage/`, and when it is allowed again. Both name the
+  address to write to, `SUPPORT_EMAIL`; an answer to the mail goes there too.
 - **Every change has a reason** and stands in the audit log; an account's
   page shows its own. An amount's reason is for the staff alone.
 - **The staff sees how much, not what**: sizes and the number of files, no
@@ -2012,7 +2025,8 @@ file was deleted or taken back), `stopped` and `account_closed` (410).
 5. The daily timer (*The timers*) has `ultrastore-portal storage maintain` in
    it as soon as the settings are there: it ends uploads nobody finished and
    deletes what the storage did not answer for.
-6. The free amount and the offers on `/operator/storage/`.
+6. A look at the free amount and the offers on `/operator/storage/`: they are
+   sold from here on.
 
 `ultrastore-portal storage compare` holds the bucket beside the portal's own
 books: files whose object is missing, and objects nobody knows. It deletes
@@ -2237,6 +2251,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `MAX_PACKAGE_MB` (512), `MAX_IMAGE_MB` (8), `MAX_SCREENSHOTS` (8) | |
 | `MAX_PICTURE_WIDTH` (1920), `MAX_PICTURE_HEIGHT` (1440) | the largest picture published - a screenshot's and a shop picture's detail view (*The pictures*) |
 | `SMTP_URL`, `MAIL_FROM` | the mail; without `SMTP_URL` it goes to the log |
+| `SUPPORT_EMAIL` | where a person writes about a decision on their account; `support@ultraos.eu` until it is set |
 | `SIGNING_SEED`, `TRUSTED_KEYS`, `SEQUENCE_FLOOR` | the catalog's key, keys being rotated in, the sequence to count on from |
 | `PAYMENT_PROVIDER` | the provider the store sells through: `stripe`, `skrill`, `test` (with `DEBUG` only), or empty: nothing is sold (*Payment providers*) |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | the Stripe account: a restricted key (`rk_…`) or the secret key (`sk_…`), and the signing secret of the webhook endpoint (`whsec_…`) |

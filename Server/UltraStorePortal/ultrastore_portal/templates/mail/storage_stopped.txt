@@ -10,6 +10,8 @@ the same page that shows what you keep:
 {% else %}the cloud storage of your {{ brand }} account takes new files again:
 {% endif %}
 {{ page }}
-
+{% if stopped %}
+If you think this is a mistake, or have a question, write to {{ support }}.
+{% endif %}
 {{ brand|default:"UltraStore" }}
 {% endautoescape %}

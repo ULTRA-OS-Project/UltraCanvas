@@ -3,6 +3,7 @@ have more (/storage/), buying one, and the operator's page where the free
 amount and the offers are set (/operator/storage/). What the operator
 decides for one account is storage_accounts.py.
 
+Version: 0.5.0 - the offers' names; no column for a price that no offer has
 Version: 0.4.0 - an account's own amount, and one that is stopped
 Version: 0.3.0 - how large a file ChatCube sends through the cloud; a shared file stopped (/operator/storage/shared/)
 Version: 0.2.0 - how much is used; the page is there as soon as there is a storage
@@ -51,12 +52,13 @@ def home(request):
     if not objects.connected() and not mine:
         raise Http404
     have = {(p.gigabytes, p.order.cycle) for p in mine if p.lasts and p.renews}
+    cycles = {pricing: cycle for pricing, cycle in billing.CYCLES.items() if any(plan.price(pricing) for plan in offers)}
     rows = [{"plan": plan, "prices": [{"pricing": pricing, "price": plan.price(pricing), "yours": (plan.gigabytes, cycle) in have}
-                                      for pricing, cycle in billing.CYCLES.items()]} for plan in offers]
+                                      for pricing, cycle in cycles.items()]} for plan in offers]
     usage = files.usage(request.user) if request.user.is_authenticated else None
     return render(request, "storage/home.html", {
         "usage": usage, "percent": min(100, round(100 * usage.used / usage.limit)) if usage and usage.limit else 0,
-        "offers": rows, "mine": mine, "currency": services.setting("currency"), "free": size_text(services.base_gigabytes(request.user)),
+        "offers": rows, "cycles": cycles.values(), "mine": mine, "support": settings.SUPPORT_EMAIL, "currency": services.setting("currency"), "free": size_text(base := services.base_gigabytes(request.user)), "some_free": base > 0,
         "chat_paid": services.paid_chat_file_bytes(), "chat_free": services.chat_file_bytes([]),
         "limit": size_text(services.limit_gigabytes(request.user, mine)), "stopped": services.stopped(request.user), "renewed": sum(p.renews for p in mine)})
 
@@ -81,12 +83,12 @@ def buy(request, gigabytes: int, pricing: str):
                 request.session.setdefault("orders", {})[order.public_id] = order.secret
                 request.session.modified = True
                 return redirect("pay:handoff", order.public_id)
-    lead = (f"For the account {request.user.email}. {plan.name} is all of the account's storage, the free amount included. It is a subscription: "
+    lead = (f"For the account {request.user.email}. {plan.size} is all of the account's storage, the free amount included. It is a subscription: "
             f"{price:.2f} {currency} now and every {cycle} until you cancel it. You pay on the payment provider's page; the store never sees your card.")
     if any(p.renews for p in services.purchases(request.user)):
         lead += " The storage you pay for now is not renewed any more once this is paid; what is left of its paid time is not refunded."
     return render(request, "form_page.html", {
-        "form": form, "title": f"{plan.name} of cloud storage", "submit": f"Continue to pay {price:.2f} {currency}", "lead": lead})
+        "form": form, "title": f"Cloud storage: {plan.name}", "submit": f"Continue to pay {price:.2f} {currency}", "lead": lead})
 
 
 @operator_required(to="money.manage")
@@ -101,7 +103,7 @@ def operator_storage(request):
                         services.set_setting(name, given[name], request.user)
                 messages.success(request, "Saved.")
             elif action == "plan":
-                plan = services.save_plan(given.get("gigabytes", ""), given.get("monthly", ""), given.get("yearly", ""), bool(given.get("active")), request.user)
+                plan = services.save_plan(given.get("gigabytes", ""), given.get("title", ""), given.get("monthly", ""), given.get("yearly", ""), bool(given.get("active")), request.user)
                 messages.success(request, f"{plan.name}: saved.")
             else:
                 raise services.Refused("Nothing was chosen.")

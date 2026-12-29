@@ -2,9 +2,9 @@
 more for whoever pays for an offer by the month or the year.
 
 - **The variables are the operator's** (/operator/storage/): the free
-  amount, the currency, and the offers - a size with its price a month, its
-  price a year, or both. Nothing is seeded but the free amount; until the
-  first offer stands there is no storage page.
+  amount, the currency, and the offers - a size with a name, its price a
+  month, its price a year, or both. The first offers come with the portal
+  (migrations/0006_first_offers.py) and are the operator's to change.
 - **An offer is the whole amount**, not a top-up: 100 GB are 100 GB, the
   free ones included. A person's limit is the free amount or the largest
   amount that is paid for, whichever is more.
@@ -26,6 +26,7 @@ more for whoever pays for an offer by the month or the year.
 What an account keeps, and the limit made binding, is files.py; the storage
 behind it objects.py.
 
+Version: 0.5.0 - the offers have names, and the first ones are there
 Version: 0.4.0 - an amount for one account; an account that is stopped
 Version: 0.3.0 - how large a file ChatCube sends through the cloud
 Version: 0.2.0 - nothing is offered while there is no storage behind it
@@ -124,15 +125,18 @@ def _price(text: str) -> Decimal | None:
     return value
 
 
-def save_plan(gigabytes: str, monthly: str, yearly: str, active: bool, actor) -> StoragePlan:
+def save_plan(gigabytes: str, title: str, monthly: str, yearly: str, active: bool, actor) -> StoragePlan:
     """The offer of this size, made or changed."""
     if not re.fullmatch("[0-9]{1,7}", gigabytes.strip()) or not 1 <= int(gigabytes) <= MAX_GIGABYTES:
         raise Refused(f"An offer's size is a whole number of gigabytes from 1 to {MAX_GIGABYTES}.")
+    title = " ".join(title.split())
+    if len(title) > 40:
+        raise Refused("An offer's name has at most 40 characters.")
     prices = {"monthly": _price(monthly), "yearly": _price(yearly)}
     if active and not any(prices.values()):
         raise Refused("An offer needs a price a month, a price a year, or both.")
-    plan, made = StoragePlan.objects.update_or_create(gigabytes=int(gigabytes), defaults={**prices, "active": active})
-    audit(actor, "storage.plan", "storage", str(plan.gigabytes), new=made, active=active, **{k: str(v or "") for k, v in prices.items()})
+    plan, made = StoragePlan.objects.update_or_create(gigabytes=int(gigabytes), defaults={**prices, "title": title, "active": active})
+    audit(actor, "storage.plan", "storage", str(plan.gigabytes), new=made, title=title, active=active, **{k: str(v or "") for k, v in prices.items()})
     return plan
 
 
@@ -233,7 +237,7 @@ def buy(user, plan: StoragePlan, pricing: str, *, country: str = "") -> Order:
     with transaction.atomic():
         order = billing.open_order(listing(), name=f"Cloud storage {plan.name}", unit=price, currency=setting("currency"), cycle=cycle,
                                    source="web", email=user.email, country=country, buyer=user)
-        StoragePurchase.objects.create(order=order, gigabytes=plan.gigabytes)
+        StoragePurchase.objects.create(order=order, gigabytes=plan.gigabytes, title=plan.title)
     return order
 
 

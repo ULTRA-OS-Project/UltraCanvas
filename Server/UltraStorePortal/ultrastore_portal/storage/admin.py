@@ -11,11 +11,11 @@ from .models import StoragePlan, StoragePurchase
 
 @admin.register(StoragePlan)
 class StoragePlanAdmin(admin.ModelAdmin):
-    list_display = ["gigabytes", "monthly", "yearly", "active"]
+    list_display = ["gigabytes", "title", "monthly", "yearly", "active"]
     list_filter = ["active"]
 
 
 @admin.register(StoragePurchase)
 class StoragePurchaseAdmin(admin.ModelAdmin):
-    list_display = ["order", "gigabytes"]
+    list_display = ["order", "gigabytes", "title"]
     raw_id_fields = ["order"]

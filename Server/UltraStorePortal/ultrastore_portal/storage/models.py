@@ -3,6 +3,7 @@ keeps: the folders and files as the person sees them (StoredItem), and the
 objects in the storage behind the files (StoredContent), and the files that
 somebody without an account may fetch (SharedFile).
 
+Version: 0.5.0 - an offer has a name
 Version: 0.4.0 - AccountStorage
 Version: 0.3.0 - SharedFile
 Version: 0.2.0 - StoredItem, StoredContent
@@ -37,13 +38,19 @@ def size_text(gigabytes) -> str:
     return f"{value.normalize():f} {unit}"
 
 
+def _named(title: str, gigabytes) -> str:
+    """An offer as an invoice names it: "Basic, 100 GB", or its size alone."""
+    return f"{title}, {size_text(gigabytes)}" if title else size_text(gigabytes)
+
+
 class StoragePlan(models.Model):
     """One offer: so much storage, for a price a month, a price a year, or
-    both. The operator's to add, to price and to switch off; the size is
-    what the offer is known by and is not changed afterwards."""
+    both. The operator's to add, to name, to price and to switch off; the
+    size is what the offer is known by and is not changed afterwards."""
 
     gigabytes = models.PositiveIntegerField(unique=True, validators=[MinValueValidator(1), MaxValueValidator(MAX_GIGABYTES)],
                                             help_text="All the storage of the account while this is paid for, the free amount included.")
+    title = models.CharField("name", max_length=40, blank=True, help_text="Such as Basic; empty: its size is its name.")
     monthly = models.DecimalField("price a month", max_digits=9, decimal_places=2, null=True, blank=True)
     yearly = models.DecimalField("price a year", max_digits=9, decimal_places=2, null=True, blank=True)
     active = models.BooleanField("offered", default=True, help_text="Switched off it is not sold any more; who has it keeps it.")
@@ -57,6 +64,10 @@ class StoragePlan(models.Model):
 
     @property
     def name(self) -> str:
+        return _named(self.title, self.gigabytes)
+
+    @property
+    def size(self) -> str:
         return size_text(self.gigabytes)
 
     def price(self, pricing: str) -> Decimal | None:
@@ -66,10 +77,12 @@ class StoragePlan(models.Model):
 
 class StoragePurchase(models.Model):
     """What an order bought, as the offer had it then: a subscription keeps
-    its amount and its price (the order's) whatever becomes of the offer."""
+    its amount, its name and its price (the order's) whatever becomes of the
+    offer."""
 
     order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="storage")
     gigabytes = models.PositiveIntegerField()
+    title = models.CharField(max_length=40, blank=True)
 
     class Meta:
         ordering = ["-id"]
@@ -79,7 +92,7 @@ class StoragePurchase(models.Model):
 
     @property
     def name(self) -> str:
-        return size_text(self.gigabytes)
+        return _named(self.title, self.gigabytes)
 
     @property
     def lasts(self) -> bool:

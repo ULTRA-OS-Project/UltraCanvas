@@ -13,6 +13,7 @@ nothing new.
   no name of a file.
 - Every change is in the audit log, with its reason.
 
+Version: 0.2.0 - the mail names the address to write to
 Version: 0.1.0
 """
 
@@ -23,7 +24,8 @@ import logging
 import re
 from decimal import Decimal
 
-from django.core.mail import send_mail
+from django.conf import settings
+from django.core.mail import EmailMessage
 from django.db import transaction
 from django.db.models import BooleanField, Case, Count, DecimalField, F, FloatField, IntegerField, OuterRef, Q, QuerySet, Subquery, Sum, Value, When
 from django.db.models.functions import Cast, Coalesce, Greatest
@@ -184,8 +186,8 @@ def _tell(user, subject: str, **context) -> None:
     still happened, and the storage page says so too."""
     def send() -> None:
         try:
-            body = render_to_string("mail/storage_stopped.txt", {"user": user, "brand": hosts.brand(), "page": hosts.store_url("storage:home"), **context})
-            send_mail(f"{hosts.brand()}: {subject}", body, None, [user.email])
+            body = render_to_string("mail/storage_stopped.txt", {"user": user, "brand": hosts.brand(), "page": hosts.store_url("storage:home"), "support": settings.SUPPORT_EMAIL, **context})
+            EmailMessage(f"{hosts.brand()}: {subject}", body, None, [user.email], reply_to=[settings.SUPPORT_EMAIL]).send()
         except Exception:   # noqa: BLE001 - the mail server, whatever it says
             log.exception("The mail about the cloud storage could not be sent to account %s", user.pk)
     transaction.on_commit(send)
