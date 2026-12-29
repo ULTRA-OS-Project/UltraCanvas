@@ -405,9 +405,9 @@ its own.
 - **Recording:** the microphone and the camera are wired (the permission,
   the session, the usage strings), but no check records on a simulator,
   which has no camera.
-- **The audio codecs beyond miniaudio's own** (FLAC, Vorbis, Opus encode,
-  AAC through FAAD2 / fdk-aac): not in the sysroot, so those formats are not
-  offered. AVFoundation could decode AAC instead.
+- **Saving FLAC and MP3:** libFLAC and LAME are not in the sysroot, so sound is
+  saved as WAV, Ogg Vorbis and Opus only. Both open, and AAC (`.m4a`) through
+  AudioToolbox.
 - **A run on a device:** CI builds for devices and signs with the
   repository's secrets, but cannot run that build; nothing has been seen on
   an iPhone or iPad yet.

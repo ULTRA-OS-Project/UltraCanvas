@@ -1908,6 +1908,17 @@ if(ULTRACANVAS_BUILD_HEIF_TESTS AND NOT BUILD_TESTS)
     include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/ImageHeifTests.cmake)
 endif()
 
+# ===== AUDIO FORMAT TESTS WITHOUT THE FULL SUITE =====
+# AudioDecodeTest and AudioCodecTests alone, for builds that leave BUILD_TESTS
+# off (the macOS and Windows CI rows): what the framework says it opens and
+# saves, on each system's own decoder - Media Foundation, AudioToolbox - and
+# on the codec libraries each package ships.
+option(ULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS "Build AudioDecodeTest and AudioCodecTests without BUILD_TESTS" OFF)
+if(ULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS AND NOT BUILD_TESTS)
+    enable_testing()
+    include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/AudioDecodeTests.cmake)
+endif()
+
 # ===== START PAGE AND APP SETTINGS TESTS WITHOUT THE FULL SUITE =====
 # StartPageTest, AppSettingsTest and ProxySettingsTest alone, for builds that leave BUILD_TESTS
 # off (the macOS and Windows CI rows): every application's start page and its
@@ -2054,6 +2065,14 @@ if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
         COMMAND ${CMAKE_COMMAND} -E copy
             "${CMAKE_CURRENT_SOURCE_DIR}/media/audios/the_mountain-cinematic-489998.mp3"
             "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios/sample.mp3"
+        COMMAND ${CMAKE_COMMAND} -E copy
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.m4a"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone-alac.m4a"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.aac"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.aiff"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.ogg"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.opus"
+            "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios"
         VERBATIM)
     ultracanvas_ios_privacy_manifest(UltraCanvasIosCheck)
     ultracanvas_ios_bundle_keys(UltraCanvasIosCheck)
@@ -3626,17 +3645,10 @@ if (BUILD_TESTS)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
     # Audio encode/decode roundtrip across every save-capable format the
-    # build reports (WAV always; FLAC/OGG/Opus/MP3 with their codec libs).
-    # Links the full library but runs headless - no window or device needed.
-    add_executable(AudioCodecTests Tests/AudioCodecTests.cpp)
-    target_include_directories(AudioCodecTests PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
-    target_link_libraries(AudioCodecTests PRIVATE ${ULTRACANVAS_LIBRARY})
-    target_compile_features(AudioCodecTests PRIVATE cxx_std_20)
-    set_target_properties(AudioCodecTests PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-    )
-    add_test(NAME AudioCodecTests COMMAND AudioCodecTests
-             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    # build reports (WAV always; FLAC/OGG/Opus/MP3 with their codec libs), and
+    # every format it says it opens on a sample file. Both link the full
+    # library but run headless - no window or device needed.
+    include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/AudioDecodeTests.cmake)
 
     # ISO-BMFF audio demuxer (the M4A half of the AAC decode path). Builds the
     # MP4 buffers it parses in memory, so it needs neither media assets nor the

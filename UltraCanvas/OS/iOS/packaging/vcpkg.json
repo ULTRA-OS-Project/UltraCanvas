@@ -12,7 +12,9 @@
     "only): cairo-quartz.h includes ApplicationServices, which iOS lacks, and",
     "the iOS backend presents an image surface (iOSPortInvestigation.md 3.3).",
     "Deliberately absent, as on Android: GTK3/X11 and GStreamer (video is",
-    "AVFoundation). See iOSPortInvestigation.md section 4."
+    "AVFoundation). See iOSPortInvestigation.md section 4. libvorbis and",
+    "opusfile open .ogg and .opus files, as on Android, and libvorbis and",
+    "libopusenc save them; AAC (.m4a) is the system's AudioToolbox."
   ],
   "name": "ultracanvas-ios",
   "version-string": "0.1.0",
@@ -40,7 +42,10 @@
         "tiff",
         "webp"
       ]
-    }
+    },
+    "libvorbis",
+    "opusfile",
+    "libopusenc"
   ],
   "features": {
     "net": {

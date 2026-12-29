@@ -1328,8 +1328,11 @@ jobs:
           scripts/ci-apt.sh install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
           # GStreamer's playbin and decoders: without them every video player
           # opens nothing, and HTMLMediaTest checks only the fallback content
-          # instead of playing its WAV.
-          scripts/ci-apt.sh install gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+          # instead of playing its WAV. package-linux.sh puts them into the
+          # package, with -alsa and -pulseaudio (the sound output) and -libav
+          # (AAC, so .m4a, and H.264): nothing else there would play it.
+          scripts/ci-apt.sh install gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            gstreamer1.0-alsa gstreamer1.0-pulseaudio gstreamer1.0-libav
           # VideoFX's engine (FFmpeg 4.4 on 22.04). Without it the module builds
           # from its stub and VideoFXTest checks only the filter-text half.
           scripts/ci-apt.sh install libavformat-dev libavcodec-dev libavfilter-dev libavutil-dev libswscale-dev
@@ -1776,6 +1779,7 @@ jobs:
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
+            -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_FILER_TESTS=ON \
             -DULTRACANVAS_BUILD_EMOJI_TESTS=ON \
@@ -1821,6 +1825,7 @@ jobs:
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
+            -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
             -DBUILD_TESTS=${{ runner.os == 'Linux' && 'ON' || 'OFF' }} \
@@ -2470,6 +2475,21 @@ jobs:
         env:
           UC_HEIF_EXPECT: ${{ runner.os == 'macOS' && 'decode=heic,avif encode=avif no-encode=heic no-encoder=x265,x264' || 'decode=heic,avif encode=heic,avif encoder=kvazaar no-encoder=x265,x264' }}
         run: ctest --output-on-failure --no-tests=error -V -R "^ImageHeifTest$"
+
+      # The sound files each package opens and saves, held to what it must
+      # (UC_AUDIO_EXPECT, see Tests/AudioDecodeTest.cpp). AAC - .m4a, what
+      # iPhones and iTunes write - goes through a decoder of the system's own
+      # on Windows (Media Foundation) and macOS (AudioToolbox, Apple Lossless
+      # with it), and on Linux through GStreamer's gst-libav, installed above;
+      # "Sound files in the Linux package" asks the package the same.
+      # Opus saving needs libopusenc: vcpkg's has no
+      # pkg-config file, and the Mac packages went without it unnoticed.
+      # ULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS builds both without BUILD_TESTS.
+      - name: Run the audio format tests
+        working-directory: build
+        env:
+          UC_AUDIO_EXPECT: ${{ runner.os == 'macOS' && 'load=m4a,aac,alac,aiff,ogg,opus' || runner.os == 'Windows' && 'load=m4a,aac,wma,aiff,ogg,opus' || 'load=m4a,aac,alac,aiff,ogg,opus' }} save=mp3,flac,ogg,opus
+        run: ctest --output-on-failure --no-tests=error -V -R "^(AudioDecodeTest|AudioCodecTests)$"
 
       # UltraCleaner's engine suite: the path guard, the rule table, the
       # scanner, the remover and the album logic, over temporary trees only
@@ -3267,6 +3287,23 @@ jobs:
             *) echo "::error::UltraFeedback --version from the archive answered '$version'"; exit 1 ;;
           esac
           rm -rf "$dir"
+
+      # GStreamer's codecs are plug-ins that fit one version, so the package
+      # brings its own (lib/gstreamer-1.0). With those alone - as on a
+      # distribution whose own are newer, where the packages up to 0.9.793
+      # played no .m4a and no video, whatever was installed - and the package's
+      # libraries, every sound file it lists has to open.
+      - name: Sound files in the Linux package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          pkg=$(ls -d "$PWD"/dist/UltraCanvas-Linux-*/ | head -1); pkg=${pkg%/}
+          GST_DIR="$pkg/lib/gstreamer-1.0"
+          export GST_PLUGIN_SYSTEM_PATH_1_0="$GST_DIR"
+          . "$GST_DIR/env.sh"
+          export LD_LIBRARY_PATH="$pkg/lib"
+          export UC_AUDIO_EXPECT="load=m4a,aac,alac,aiff,ogg,opus save=mp3,flac,ogg,opus"
+          build/bin/AudioDecodeTest
 
       # NSIS for the installer: preinstalled on the Windows Server 2022 and
       # Windows-on-Arm runner images, not on 2025's, and MSYS2 packages it
