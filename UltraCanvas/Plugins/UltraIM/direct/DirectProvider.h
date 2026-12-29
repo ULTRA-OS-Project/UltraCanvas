@@ -24,6 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.19.2 - identitySettled_: the worker leaves the identity alone while a sign-in is writing it;
+//                   SharedText, for the owner's name
 // Version: 0.19.1 - an edit of a message that has not left yet waits for it, or goes along with its large file
 //                   (LeavesLater); GetEditSupport
 // Version: 0.19.0 - an ID that is on this device, and does not let it in, is recovered or linked here: mainElsewhere_,
@@ -155,6 +157,31 @@
 #include <vector>
 
 namespace UltraIMDirect {
+
+// A text that one thread changes while others read it: what is read is a copy
+// of its own, made under the lock. Used like a std::string that is only
+// assigned and copied; anything else goes through Get().
+class SharedText {
+public:
+    SharedText() = default;
+    SharedText(const SharedText&) = delete;
+    SharedText& operator=(const SharedText&) = delete;
+
+    SharedText& operator=(const std::string& text) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        text_ = text;
+        return *this;
+    }
+    std::string Get() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return text_;
+    }
+    operator std::string() const { return Get(); }
+
+private:
+    mutable std::mutex mutex_;      // nothing else is locked under it
+    std::string text_;
+};
 
 // Timings, overridable for tests.
 struct ProviderTimings {
@@ -1107,6 +1134,10 @@ private:
     UltraVault::DeviceKeyVault vault_;
     bool            vaultOpen_ = false;
     Identity        identity_;
+    // identity_ and device_ are there and written: sign-in writes them on its
+    // caller's thread, and the worker, which runs from Initialize on, asks
+    // this before it looks at either.
+    std::atomic<bool> identitySettled_{false};
     // This device's own key (DirectDevices.h), and the owner's device list
     // as this device follows it (devicesMutex_).
     Identity        device_;
@@ -1179,7 +1210,7 @@ private:
     };
     std::map<std::string, DeviceListState> peerDevices_;
     std::map<std::string, DevicesAsk>      devicesAsks_;
-    std::string     displayName_;
+    SharedText      displayName_;       // read wherever a message is written or shown, changed with the profile
     // The account (accountMutex_): what was read from the vault, the
     // password it was opened with ("" : the device key), the authenticator's
     // secret (empty: no code asked) and one being set up.

@@ -111,7 +111,7 @@ void DirectProvider::TendFiles(int64_t nowMs) {
         want = fileWants_.front();
     }
     UltraIMMessage message;
-    if (!identity_.IsKnown() || !store_.IsOpen() || !store_.FindMessageByFile(want.sender, want.fileId, message) ||
+    if (!identitySettled_ || !store_.IsOpen() || !store_.FindMessageByFile(want.sender, want.fileId, message) ||
         message.attachment.isDownloaded)
         return DropFileWant(want.sender, want.fileId, UltraIMResult::Ok());       // it is here, or its message is gone
     // From which device: any other of the owner's that was not asked in
