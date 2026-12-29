@@ -325,9 +325,10 @@ UltraVault.
 **Capabilities:**
 - Queries (synchronous and asynchronous), prepared statements,
   transactions, cursors, cancellation and versioned migrations.
-- SQLite is bundled, and the PostgreSQL driver is implemented.
-- MySQL / MariaDB, MSSQL, Redis / Valkey, MongoDB and DuckDB are specified
-  as driver plugins.
+- SQLite is bundled. The PostgreSQL, MySQL / MariaDB, Microsoft SQL Server
+  and MongoDB drivers are implemented, each built in where its client library
+  is found.
+- Redis / Valkey and DuckDB drivers and connection pooling are planned.
 
 **Docs:** `Docs/Modules/UltraDatabase/README.md`.
 

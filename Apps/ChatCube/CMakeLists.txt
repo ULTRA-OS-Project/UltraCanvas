@@ -59,6 +59,8 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeLottie.cpp
     ui/ChatCubeKeptChats.cpp
     ui/ChatCubeControls.cpp
+    ui/ChatCubeCallDevices.cpp      # the microphone, speaker and camera chosen and tried
+    ui/ChatCubeSounds.cpp           # the ring, the calling tone and the other sounds
     ui/ChatCubeProfileWindow.cpp
     ui/ChatCubeGroupWindow.cpp
     ui/ChatCubeUserWindow.cpp

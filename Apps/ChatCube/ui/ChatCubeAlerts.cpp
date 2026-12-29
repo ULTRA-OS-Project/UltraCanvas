@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeAlerts.cpp
-// The chime and the desktop notification of a new message (ChatCubeAlerts.h).
+// The desktop notification of a new message and of someone calling (ChatCubeAlerts.h).
+// Version: 0.3.0 - NotifyCall: a call's notification, with Accept and Decline (onAction); the chime moved to
+//                  ChatCubeSounds
 // Version: 0.2.2 - the chime plays on a thread of its own (ChimeLoop): the sound device's answers no longer
 //                  hold up the window
 // Version: 0.2.1 - the notification names ChatCube's own icon apart (appIcon): Windows heads its toasts
@@ -8,15 +10,13 @@
 // Version: 0.2.0 - the toast activator: a click on a Windows notification after the broker's host
 //                  has quit (or ChatCube itself) still opens the chat, from the notification's launch
 // Version: 0.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeAlerts.h"
 
 #include "UltraCanvasApplication.h"
-#include "UltraCanvasAudioPlayer.h"
 #include "UltraCanvasNotificationActivation.h"
-#include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -25,12 +25,7 @@
 #include "UltraMessage/UltraMessageEndpoint.h"
 #endif
 
-#include <cmath>
-#include <cstdio>
-#include <filesystem>
-#include <fstream>
 #include <iostream>
-#include <vector>
 
 using namespace UltraCanvas;
 
@@ -39,121 +34,35 @@ namespace ChatCube {
 namespace {
 
 constexpr const char* kAppId = "org.ultraos.chatcube";
-constexpr auto kChimeGap = std::chrono::milliseconds(1500);
-
-// Two soft notes, the second a fourth above the first, each dying away:
-// 16-bit mono PCM at 44.1 kHz in a WAV file.
-std::vector<char> MakeChimeWav() {
-    constexpr int kRate = 44100;
-    struct Note { double hz, start, length; };
-    const Note notes[] = {{880.0, 0.0, 0.22}, {1174.66, 0.12, 0.34}};
-    const int frames = static_cast<int>(kRate * 0.48);
-    std::vector<int16_t> pcm(static_cast<size_t>(frames), 0);
-    for (const Note& n : notes) {
-        const int from = static_cast<int>(n.start * kRate);
-        const int count = static_cast<int>(n.length * kRate);
-        for (int i = 0; i < count && from + i < frames; ++i) {
-            const double t = static_cast<double>(i) / kRate;
-            const double attack = std::min(1.0, t / 0.006);                 // no click at the start
-            const double decay = std::exp(-t * 9.0);
-            const double tail = std::min(1.0, (n.length - t) / 0.02);       // nor at the end
-            const double v = 0.28 * attack * decay * tail *
-                             (std::sin(2.0 * 3.14159265358979 * n.hz * t) +
-                              0.25 * std::sin(4.0 * 3.14159265358979 * n.hz * t));
-            const int sum = pcm[static_cast<size_t>(from + i)] + static_cast<int>(v * 32767.0);
-            pcm[static_cast<size_t>(from + i)] = static_cast<int16_t>(std::max(-32767, std::min(32767, sum)));
-        }
-    }
-    std::vector<char> out;
-    auto put32 = [&out](uint32_t v) { for (int i = 0; i < 4; ++i) out.push_back(static_cast<char>((v >> (8 * i)) & 0xFF)); };
-    auto put16 = [&out](uint16_t v) { for (int i = 0; i < 2; ++i) out.push_back(static_cast<char>((v >> (8 * i)) & 0xFF)); };
-    auto tag = [&out](const char* t) { out.insert(out.end(), t, t + 4); };
-    const uint32_t dataBytes = static_cast<uint32_t>(pcm.size() * 2);
-    tag("RIFF"); put32(36 + dataBytes); tag("WAVE");
-    tag("fmt "); put32(16); put16(1); put16(1); put32(kRate); put32(kRate * 2); put16(2); put16(16);
-    tag("data"); put32(dataBytes);
-    for (int16_t s : pcm) put16(static_cast<uint16_t>(s));
-    return out;
-}
 
 } // namespace
 
-MessageAlerts::MessageAlerts(std::string cacheFolder) : cacheFolder_(std::move(cacheFolder)) {
+MessageAlerts::MessageAlerts() {
     // A click on a notification once the program that showed it has quit
     // (Windows: the toast waits in the Action Center, and Windows starts
-    // ChatCube for it): the chat is in the notification's launch string.
-    // Elsewhere the click comes over the bus (Connect) and this does nothing.
+    // ChatCube for it): the chat, and a call's key, are in the
+    // notification's launch string. Elsewhere the click comes over the bus
+    // (Connect) and this does nothing.
     RegisterNotificationActivator(kAppId, [this](const NotificationActivation& click) {
         const auto fields = DecodeNotificationQuery(click.launch);
         const auto chat = fields.find("chat");
-        if (chat != fields.end() && !chat->second.empty() && onClicked) onClicked(chat->second);
+        const auto call = fields.find("call");
+        Clicked(call != fields.end() ? call->second : std::string(),
+                chat != fields.end() ? chat->second : std::string(), click.actionId);
     });
 }
 
 MessageAlerts::~MessageAlerts() {
-    {
-        std::lock_guard<std::mutex> lock(chimeMutex_);
-        chimeStop_ = true;
-    }
-    chimeWake_.notify_one();
-    if (chimeThread_.joinable()) chimeThread_.join();
     Disconnect();
 }
 
-std::string MessageAlerts::ChimePath() {
-    const std::filesystem::path path = PathFromUtf8(cacheFolder_) / "new-message.wav";
-    if (!chimeWritten_) {
-        std::error_code ec;
-        std::filesystem::create_directories(path.parent_path(), ec);
-        const std::vector<char> wav = MakeChimeWav();
-        std::ofstream file(path, std::ios::binary | std::ios::trunc);
-        file.write(wav.data(), static_cast<std::streamsize>(wav.size()));
-        if (!file) return std::string();
-        chimeWritten_ = true;
+void MessageAlerts::Clicked(const std::string& key, const std::string& chat, const std::string& action) {
+    // A button of a call's notification; anything else opens the chat.
+    if (!key.empty() && (action == "accept" || action == "decline")) {
+        if (onAction) onAction(key, action);
+        return;
     }
-    return PathToUtf8(path);
-}
-
-void MessageAlerts::PlayChime() {
-    const auto now = std::chrono::steady_clock::now();
-    if (lastChime_.time_since_epoch().count() != 0 && now - lastChime_ < kChimeGap) return;
-    lastChime_ = now;
-    // The sound device is asked on the chime's own thread: opening it the
-    // first time, and starting and stopping it, waits for the system's
-    // sound server, and the window must not wait with it.
-    std::lock_guard<std::mutex> lock(chimeMutex_);
-    chimeWanted_ = true;
-    if (!chimeThread_.joinable()) chimeThread_ = std::thread([this]() { ChimeLoop(); });
-    chimeWake_.notify_one();
-}
-
-void MessageAlerts::ChimeLoop() {
-    std::unique_lock<std::mutex> lock(chimeMutex_);
-    for (;;) {
-        chimeWake_.wait(lock, [this]() { return chimeWanted_ || chimeStop_; });
-        if (chimeStop_) break;
-        chimeWanted_ = false;
-        lock.unlock();
-        Ring();
-        lock.lock();
-    }
-    lock.unlock();
-    // The player goes on the thread that used it.
-    if (chime_) chime_->Stop();
-    chime_.reset();
-}
-
-void MessageAlerts::Ring() {
-    if (!chime_) {
-        const std::string path = ChimePath();
-        if (path.empty()) return;
-        auto player = std::make_shared<UltraCanvasAudioPlayer>();
-        if (!player->LoadFromFile(path)) return;
-        chime_ = player;
-    }
-    // From its start again: Stop rewinds.
-    chime_->Stop();
-    chime_->Play();
+    if (!chat.empty() && onClicked) onClicked(chat);
 }
 
 bool MessageAlerts::Connect() {
@@ -181,17 +90,21 @@ bool MessageAlerts::Connect() {
                        [this](const UltraMsgMessage& m) {
                            const JSONValue* id = m.body.Find("notificationId");
                            if (!id || !id->IsString()) return;
-                           std::string key;
+                           const JSONValue* actionId = m.body.Find("actionId");
+                           const std::string action = actionId && actionId->IsString() ? actionId->GetString()
+                                                                                       : std::string("default");
+                           std::string key, chat;
                            {
                                std::lock_guard<std::mutex> lock(mutex_);
-                               for (const auto& [chat, shownId] : shown_)
-                                   if (shownId == id->GetString()) key = chat;
+                               for (const auto& [shownKey, shown] : shown_) {
+                                   if (shown.id != id->GetString()) continue;
+                                   key = shownKey;
+                                   chat = shown.chat;
+                               }
                            }
                            if (key.empty()) return;
                            if (auto* app = UltraCanvasApplicationBase::GetCurrent())
-                               app->PostToUIThread([this, key]() {
-                                   if (onClicked) onClicked(key);
-                               });
+                               app->PostToUIThread([this, key, chat, action]() { Clicked(key, chat, action); });
                        },
                        subscribe);
     return true;
@@ -209,12 +122,25 @@ void MessageAlerts::Disconnect() {
 
 bool MessageAlerts::Notify(const std::string& key, const std::string& summary, const std::string& body,
                            const std::string& icon) {
+    return Post(key, key, summary, body, icon, false);
+}
+
+bool MessageAlerts::NotifyCall(const std::string& key, const std::string& chat, const std::string& summary,
+                               const std::string& body, const std::string& icon) {
+    return Post(key, chat, summary, body, icon, true);
+}
+
+bool MessageAlerts::Post(const std::string& key, const std::string& chat, const std::string& summary,
+                         const std::string& body, const std::string& icon, bool call) {
 #ifdef CHATCUBE_HAVE_ULTRAMESSAGE
     if (!Connect()) return false;
     UltraMessage::SystemNotification n;
     n.appId = kAppId;
     n.appName = "ChatCube";
-    n.category = "im.received";
+    n.category = call ? "call.incoming" : "im.received";
+    // A call's stays until it is answered or over: a notification service
+    // does not time a critical one out.
+    if (call) n.urgency = "critical";
     n.summary = summary;
     n.body = body;
     // The picture: the sender's portrait, else ChatCube's logo; ChatCube's
@@ -222,8 +148,11 @@ bool MessageAlerts::Notify(const std::string& key, const std::string& summary, c
     const std::string appIcon = NormalizePath(GetResourcesDir() + "media/appicon/ChatCube.png");
     n.icon = !icon.empty() ? icon : appIcon;
     n.appIcon = appIcon;
-    n.actions = {{"default", Tr("Open")}};
-    n.launch = EncodeNotificationQuery({{"chat", key}});   // for the toast activator
+    if (call) n.actions = {{"accept", Tr("Accept")}, {"decline", Tr("Decline")}, {"default", Tr("Open")}};
+    else n.actions = {{"default", Tr("Open")}};
+    // For the toast activator.
+    n.launch = call ? EncodeNotificationQuery({{"chat", chat}, {"call", key}})
+                    : EncodeNotificationQuery({{"chat", chat}});
     JSONValue message = UltraMessage::MakeSystemNotification(n);
     // The desktop entry (ChatCube.desktop) lets the notification server name
     // and badge the notification as ChatCube's.
@@ -235,7 +164,7 @@ bool MessageAlerts::Notify(const std::string& key, const std::string& summary, c
         auto it = shown_.find(key);
         if (it != shown_.end()) {
             options.flags |= UltraMsgFlag_Replace;
-            options.replaces = it->second;
+            options.replaces = it->second.id;
         }
     }
     std::string id;
@@ -246,13 +175,15 @@ bool MessageAlerts::Notify(const std::string& key, const std::string& summary, c
         return false;
     }
     std::lock_guard<std::mutex> lock(mutex_);
-    shown_[key] = id;
+    shown_[key] = Shown{id, chat};
     return true;
 #else
     (void)key;
+    (void)chat;
     (void)summary;
     (void)body;
     (void)icon;
+    (void)call;
     return false;
 #endif
 }
@@ -264,7 +195,7 @@ void MessageAlerts::Withdraw(const std::string& key) {
         std::lock_guard<std::mutex> lock(mutex_);
         auto it = shown_.find(key);
         if (it == shown_.end()) return;
-        id = it->second;
+        id = it->second.id;
         shown_.erase(it);
     }
     if (endpoint_ == 0 || !UltraMsg_IsConnected(static_cast<UltraMsgHandle>(endpoint_))) return;

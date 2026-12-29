@@ -112,6 +112,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `ClearTrackGradient` | `void ClearTrackGradient()` |  |
 | `SetStyle` | `void SetStyle(const SliderVisualStyle& st)` |  |
 | `SetGrowToFit` | `void SetGrowToFit(bool grow)` | On (the default): when ticks, labels, a value or a histogram need more room across the bar than the size given (a horizontal slider 20 px tall with labels under it), the slider sets its own min-height (min-width when vertical) and the layout grows it. A min-height (min-width) the application set is left alone. Off: … |
+| `SetAcceptsFocus` | `void SetAcceptsFocus(bool accept)` |  |
+| `SetFocusOnClick` | `void SetFocusOnClick(bool on)` | Whether a press gives the slider the keyboard (on by default). Off, Tab still reaches it and the keys work then, but a press or a drag leaves the focus where it was - a slider beside a canvas, a timeline or a grid whose own arrow keys have to go on working after it (the same as UltraCanvasButton::SetFocusOnClick). |
 
 ## Queries
 
@@ -160,6 +162,8 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetMinimumSize` | `Size2Df GetMinimumSize() const` | The smallest box the slider draws in without cutting anything off: across the bar, the handle, the ticks and their labels, and the room the value text, bubble or histogram takes; along it, the handle and the labels side by side. Measured with the window's text engine once there is one, estimated from the font before. |
 | `GetPreferredLength` | `float GetPreferredLength() const` | The length a slider takes when nothing sizes it (160 px, or the minimum when that is longer). |
 | `GetGrowToFit` | `bool GetGrowToFit() const` |  |
+| `GetFocusOnClick` | `bool GetFocusOnClick() const` |  |
+| `GetActiveHandle` | `RangeHandle GetActiveHandle() const` | Range mode: the handle the keys move - the one pressed last, or the one Tab went to; NoneRange while they move both. |
 
 ## Other methods
 
@@ -169,6 +173,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `MeasureOwnContent` | `Size2Df MeasureOwnContent(std::optional<float> definiteContentWidth, const CSSLayout::LayoutContext& ctx) override` |  |
 | `ComputeIntrinsicSizes` | `void ComputeIntrinsicSizes(const CSSLayout::LayoutContext& ctx) override` |  |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
+| `AcceptsFocus` | `bool AcceptsFocus() const override` | A slider takes the focus from Tab and from a press, and steps its value by the arrow keys, Home / End and Page Up / Page Down while it has it (never with Ctrl, Alt or the command key held: those are the window's shortcuts). Off, it is no stop for Tab either - a slider that only shows a level. |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
 | `ClaimsTouchDrag` | `bool ClaimsTouchDrag(const Point2Di& pressInWindow, int dx, int dy) const override` | A finger's drag along the slider is the thumb's; one across it scrolls the view the slider sits in (UltraCanvasUIElement). |
 | `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
@@ -304,6 +309,7 @@ A colour for the part of a Segmented slider (or its active fill) at and above a 
 | `secondaryTrackColor` | `Color secondaryTrackColor = Color(160, 160, 160)` |  |
 | `histogramColor` | `Color histogramColor = Color(205, 205, 210)` |  |
 | `histogramActiveColor` | `Color histogramActiveColor = Color(0, 120, 215, 200)` |  |
+| `focusRingColor` | `Color focusRingColor = Colors::Transparent` | The rim of the handle the keys move, while the slider has the keyboard focus (a frame where the style has no handle). Transparent: the colour of the active track |
 | `trackHeight` | `float trackHeight = 6.0f` | Dimensions |
 | `handleSize` | `float handleSize = 16.0f` |  |
 | `borderWidth` | `float borderWidth = 1.0f` |  |
@@ -312,6 +318,7 @@ A colour for the part of a Segmented slider (or its active fill) at and above a 
 | `handleShadow` | `bool handleShadow = false` | A soft shadow under the handle |
 | `handleGap` | `float handleGap = 0.0f` | Space left clear of the track either side of a Bar handle |
 | `trackInset` | `bool trackInset = false` | A sunken, bevelled track: a dark top edge and a light bottom one |
+| `hasFocusRing` | `bool hasFocusRing = true` | Show the keyboard focus (focusRingColor) |
 | `tickLength` | `float tickLength = 6.0f` | Tick lengths (a Ramp grows up to tickLength) and the space between the track's edge and the ticks |
 | `minorTickLength` | `float minorTickLength = 3.0f` |  |
 | `tickGap` | `float tickGap = 3.0f` |  |

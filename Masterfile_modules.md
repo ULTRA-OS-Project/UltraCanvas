@@ -3641,6 +3641,10 @@ UltraIM elements must comply with the following rules:
   `UltraIM_SendVideo`, `UltraIM_SendSticker`, `UltraIM_SendVoiceNote`,
   `UltraIM_DeleteMessage`, `UltraIM_EditMessage`, `UltraIM_MarkRead`,
   `UltraIM_SetTyping`
+- `UltraIM_CanEditMessage` (whether a message's words can be changed now),
+  `UltraIM_AnnounceMessage` (a message shown and not handed over yet: it can
+  be changed from then on), `UltraIM_WordsToSend` (for providers: the words
+  of a message as they are when its file was uploaded)
 - `UltraIM_DownloadAttachment` (a video, a file or a voice note fetched to
   disk when asked for; pictures the provider fetches by itself)
 - `UltraIM_SetPreviewMaker`, `UltraIM_MakePreview` (the application's way
@@ -3754,7 +3758,10 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 **Phase 2 — audio:** `UltraRtc_AddAudioTrack`, `UltraRtc_SendAudioFrame`,
 `UltraRtc_SetAudioFrameCallback`, `UltraRtc_SetTrackEnabled`,
 `UltraRtc_IsTrackOpen`, `UltraRtc_StartMicrophone` / `UltraRtc_StopMicrophone`,
-`UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`.
+`UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`;
+`UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
+microphone, speaker and camera an application chose: what a Start call
+opens when it names none, moved during a call too).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
 `UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),

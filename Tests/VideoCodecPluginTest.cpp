@@ -12,9 +12,13 @@
 // And: the player refuses what is no file to play - an empty one, one that
 // does not exist, a folder - before any codec or backend sees it; it used to
 // "load" them and fail later, after the caller had shown a player.
+// Also: a player destroyed while a frame callback runs, which may still ask it
+// for its position.
+// Version: 1.3.0 - a player destroyed in the middle of a frame callback
+//                  (TestPlayerDestroyedDuringAFrame)
 // Version: 1.2.0 - LoadFromFile refuses an empty, missing or folder source (TestPlayerRefusesNoFile)
 // Version: 1.1.0 - the backend's start / stop race (TestBackendStopsRightAfterStart)
-// Last Modified: 2026-11-16
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/libspecific/Video/VideoCodecPlugin.h"
@@ -221,6 +225,34 @@ void TestPlayerDecodesThroughThePlugin() {
     std::remove(path.c_str());
 }
 
+// The callback is held until the player is on its way out, and only then asks
+// it: the player used to have let go of its insides by that time, with libc++
+// (macOS, iOS, Android, Windows on ARM), whose unique_ptr is empty while it
+// destroys.
+void TestPlayerDestroyedDuringAFrame() {
+    std::printf("UltraCanvasVideoPlayer destroyed during a frame callback\n");
+    const std::string path = WriteSourceFile("uc-videoplugin-i.ucvid");
+    std::atomic<bool> inCallback{false};
+    std::atomic<bool> answered{false};
+    auto player = std::make_unique<UltraCanvasVideoPlayer>();
+    UltraCanvasVideoPlayer* const playing = player.get();
+    player->onFrameReady = [&, playing](UCVideoFramePtr) {
+        inCallback = true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+        const double position = playing->GetPosition();
+        const double duration = playing->GetDuration();
+        playing->GetState();
+        answered = position >= 0.0 && duration >= 0.0;
+    };
+    Check(player->LoadFromFile(path) && player->Play(), "it plays");
+    for (int i = 0; i < 200 && !inCallback; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    Check(inCallback, "a frame callback is running");
+    player.reset();
+    Check(answered, "the callback got its answers, and the player waited for it");
+    std::remove(path.c_str());
+}
+
 void TestPlayerRefusesNoFile() {
     std::printf("UltraCanvasVideoPlayer refuses what is no file to play\n");
     namespace fs = std::filesystem;
@@ -397,6 +429,7 @@ int main() {
     TestUnregisteredExtensionIsInert();
     TestRegistrationReachesClassificationAndInventory();
     TestPlayerDecodesThroughThePlugin();
+    TestPlayerDestroyedDuringAFrame();
     TestPlayerRefusesNoFile();
     TestUnclaimedSourceBypassesThePlugin();
     TestThumbnailFallsBackToTheDecoder();

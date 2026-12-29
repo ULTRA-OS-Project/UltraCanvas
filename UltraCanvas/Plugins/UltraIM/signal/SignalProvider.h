@@ -81,7 +81,7 @@
 // Version: 0.2.0 - the provider's own daemon follows the shared proxy setting
 // Version: 0.1.1 - a receipt that comes before the send is recorded is kept and applied, not lost
 // Version: 0.1.0
-// Last Modified: 2026-12-18
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -192,6 +192,13 @@ public:
     // One's own messages (send with editTimestamp).
     UltraIMResult EditMessage(const std::string& conversationId, const std::string& messageId,
                               const std::string& newText) override;
+    // A caption too: the file is sent along again, an edit replaces the whole message.
+    UltraIMEditSupport GetEditSupport() const override {
+        UltraIMEditSupport support;
+        support.captions = true;
+        support.lateWords = true;
+        return support;
+    }
     // For everyone (remoteDelete), one's own, within a day as Signal allows;
     // "for me" is not offered (CapabilityMissing).
     UltraIMResult DeleteMessage(const std::string& conversationId, const std::string& messageId,

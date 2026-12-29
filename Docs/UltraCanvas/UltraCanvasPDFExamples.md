@@ -126,9 +126,12 @@ To open one file full size in a window of its own, see
   The default is `WheelAction::Scroll`; `UltraCanvasMediaViewer` sets `Zoom`,
   matching its image surface, where the plain wheel has always zoomed. A
   touchpad's dense stream of wheel events zooms by the travel each one
-  measured (`UCEvent::wheelNotches`: Windows, macOS) or, where the platform
-  gives none, by a third of a notch each (`UltraCanvasWheelZoomStep`), and steps that arrive between two frames add
-  up (`GetPendingZoom`).
+  measured (`UCEvent::wheelNotches`: Windows, macOS, Wayland, the web - taken
+  through `OnWheelTravel`) or, where the platform gives none, by a third of a
+  notch each (`UltraCanvasWheelZoomStep`), and steps that arrive between two
+  frames add up (`GetPendingZoom`). Where the wheel scrolls, the page and the
+  thumbnail strip move by the travel's whole steps: a page turns at its edge,
+  which a touchpad's every small move must not do.
 - **Search**: case/whole-word/page-range options, hit overlays, active-hit
   highlight, next/prev stepping (F3 / Shift+F3).
 - **Interaction**: mouse-wheel scroll, click-drag panning.

@@ -49,7 +49,7 @@
 // Version: 0.2.0 - typing indicators both ways: POST /api/v4/users/me/typing, and a WebSocket for the
 //                  others' typing (reconnected with backoff; stop after typingStopMs or their post)
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -170,6 +170,13 @@ public:
     // One's own posts.
     UltraIMResult EditMessage(const std::string& conversationId, const std::string& messageId,
                               const std::string& newText) override;
+    // A caption too, and a file's words until it is up (UltraIM_WordsToSend).
+    UltraIMEditSupport GetEditSupport() const override {
+        UltraIMEditSupport support;
+        support.captions = true;
+        support.lateWords = true;
+        return support;
+    }
     // For everyone, one's own: Mattermost has no "for me".
     UltraIMResult DeleteMessage(const std::string& conversationId, const std::string& messageId,
                                 UltraIMDeleteScope scope) override;

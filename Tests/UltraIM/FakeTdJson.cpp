@@ -56,6 +56,7 @@
 // last (as without Premium), is_chosen on its own, and refused as TDLib
 // refuses them - the paid star, and an emoji that is neither on the message
 // nor among those getMessageAvailableReactions lists.
+// Version: 0.1.16 - editMessageCaption; editMessageText refuses a media message, as Telegram does
 // Version: 0.1.15 - the main block list: setMessageSenderBlockList, getBlockedMessageSenders
 // Version: 0.1.14 - reportChat in Telegram's steps (a reason, a text, the messages); fakeLastReport
 // Version: 0.1.13 - bans: banChatMember (the creator's; a supergroup keeps the banned), getSupergroupMembers
@@ -1410,13 +1411,16 @@ void Handle(Client& c, const JSONValue& r) {
         }
         return;
     }
-    if (type == "editMessageText") {
+    if (type == "editMessageText" || type == "editMessageCaption") {
+        const bool caption = type == "editMessageCaption";
         ChatRec* chat = ChatOf(c.user, r["chat_id"].GetInteger(0));
         if (!chat) return fail(400, "Chat not found");
         for (auto& m : chat->messages) {
             if (m.id != r["message_id"].GetInteger(0)) continue;
             if (m.sender != c.user) return fail(400, "Message can't be edited");
-            m.text = r["input_message_content"]["text"]["text"].GetString();
+            if (caption && m.media.empty()) return fail(400, "There is no caption in the message to edit");
+            if (!caption && !m.media.empty()) return fail(400, "There is no text in the message to edit");
+            m.text = caption ? r["caption"]["text"].GetString() : r["input_message_content"]["text"]["text"].GetString();
             m.editDate = ++S().clock;
             for (int64_t member : chat->members) {
                 for (Client* other : ClientsOf(member)) {

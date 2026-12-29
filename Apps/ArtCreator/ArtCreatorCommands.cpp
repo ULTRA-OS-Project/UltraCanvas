@@ -7,6 +7,7 @@
 // whose shortcut a key press is; and the menus and toolbars read each
 // command's state - Undo with its step, what needs a selection, the active
 // tool - from the command itself (RefreshCommandStates).
+// Version: 1.8.1 - the display quality slider is reached by Tab; dragging it leaves the keys with the canvas
 // Version: 1.8.0 - Edit > Settings
 // Version: 1.7.0 - the zoom buttons are in the status bar: the toolbar's Zoom group is offered, off by default
 // Version: 1.6.0 - Script: Record Script, Stop Recording; a recording is told of every command
@@ -20,7 +21,7 @@
 // Version: 1.1.0 - the menus are saved with ArtCreator's and merged with a newer version's
 //                  (a command it adds appears); the toolbar's commands have their own 24 px icons
 // Version: 1.0.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -425,6 +426,7 @@ void ArtCreatorWindow::RegisterCommands() {
             const VectorDisplayQuality now = canvas ? canvas->GetDisplayQuality() : VectorDisplayQuality::Normal;
             qualitySlider->SetValue(static_cast<float>(now));
             qualitySlider->SetValueDisplay(SliderValueDisplay::NoDisplay);
+            qualitySlider->SetFocusOnClick(false);   // the canvas keeps the keys
             qualitySlider->SetTooltip(Tr("Display quality: outlines / fills and lines / antialiased"));
             qualitySlider->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
             qualitySlider->onValueChanging = [this](float v) { SetDisplayQuality(static_cast<int>(std::lround(v))); };

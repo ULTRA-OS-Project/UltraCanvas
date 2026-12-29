@@ -98,6 +98,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `FittedPixels` | `static Point2Di FittedPixels(int imageWidth, int imageHeight, const Size2Df& bounds, bool enlarges)` | The size a picture is drawn at when fitted, as DrawImage asks for it. Any thread: `bounds` is the surface's size. |
 | `Render` | `void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override` |  |
 | `OnEvent` | `bool OnEvent(const UCEvent& event) override` |  |
+| `OnWheelTravel` | `bool OnWheelTravel(const UCEvent& event) override` | A wheel event's measured travel zooms the picture by its share of a notch (UltraCanvasUIElement) |
 | `AcceptsFocus` | `bool AcceptsFocus() const override` |  |
 
 ## Public fields

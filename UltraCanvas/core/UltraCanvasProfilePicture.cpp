@@ -1,13 +1,14 @@
 // core/UltraCanvasProfilePicture.cpp
 // The round profile picture, its editor row, the cropper and the crop
 // dialog - see the header.
+// Version: 1.2.1 - the zoom slider is reached by Tab; after a drag the arrow keys still move the picture
 // Version: 1.2.0 - the picture turned a quarter clockwise: the frame's quarterTurns, drawn turned by the
 //                  cropper and the previews, the crop turned pixel for pixel; "Rotate 90° Clockwise" in
 //                  the crop dialog, R on the cropper
 // Version: 1.1.1 - no identifier named small (a <windows.h> macro: char, from the RPC headers)
 // Version: 1.1.0 - CropProfilePictureWithin: lower quality, then fewer pixels, until the file fits
 // Version: 1.0.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasProfilePicture.h"
@@ -928,6 +929,7 @@ void ShowProfilePictureCropDialog(UltraCanvasWindowBase* parent, const std::stri
     zoom->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     zoom->SetRange(1.0f, static_cast<float>(cropper->GetMaxZoom()));
     zoom->SetStep(0.01f);
+    zoom->SetFocusOnClick(false);   // the arrow keys go on moving the picture
     zoom->SetValue(1.0f);
     zoom->SetAccessibleName(Tr("Zoom"));
     zoomRow->AddChild(zoom);
