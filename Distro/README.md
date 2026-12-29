@@ -28,7 +28,7 @@ On Debian 13, or in a container of it (`docker run -it --privileged
 packages do not).
 
 ```bash
-apt-get install -y git devscripts equivs ccache live-build reprepro python3-pil
+apt-get install -y git devscripts equivs ccache apt-utils live-build reprepro python3-pil
 ```
 
 ```bash
@@ -53,6 +53,10 @@ Distro/scripts/make-repository.sh --key <fingerprint>
 
 makes the folder a web server hands out for updates. It needs
 [the signing key](keys/README.md).
+
+On any computer with Docker, `Distro/scripts/ci-job.sh <part>` does one of
+these steps, or a test, in a bare Debian 13, exactly as the workflow
+(`.github/workflows/distro.yml`) does; without a part it lists them.
 
 On an existing Debian 13 with backports, the packages work without the image:
 `apt install ./ultracanvas_*.deb ./ultracanvas-data_*.deb ./ultradesktop_*.deb

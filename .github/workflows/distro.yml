@@ -54,28 +54,19 @@ jobs:
         run: |
           grep -rlE '^#!/bin/(ba)?sh' Distro | xargs shellcheck -x --severity=warning
 
+  # The jobs below work in a bare Debian 13: Distro/scripts/ci-job.sh takes its
+  # image from the first registry that answers and does the work there. No job
+  # `container:` - that hangs on one registry (AGENTS.md, "Downloads in CI
+  # retry"). The script runs the same way on any computer with Docker.
   system-packages:
     name: configuration packages, repository
     needs: check
     runs-on: ubuntu-24.04
-    container: debian:trixie
     timeout-minutes: 20
     steps:
-      # git first: without it the checkout is a copy without the commit, which
-      # the packages' version is made of. scripts/ci-apt.sh is there after it.
-      - name: Install git
-        run: |
-          apt-get -o Acquire::Retries=5 update
-          apt-get -o Acquire::Retries=5 install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v5
-      - name: Install the packaging tools
-        run: scripts/ci-apt.sh install --no-install-recommends devscripts equivs gnupg python3-pil reprepro
-      - name: Build
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          Distro/scripts/build-packages.sh --install-build-deps ultraos
-      - name: Make a repository and read it with apt
-        run: Distro/tests/repository-test.sh dist/distro/packages
+      - name: Build, make a repository and read it with apt
+        run: Distro/scripts/ci-job.sh system
       - uses: actions/upload-artifact@v6
         with:
           name: system-packages
@@ -87,38 +78,27 @@ jobs:
     needs: check
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'distro:image'))
     runs-on: ubuntu-24.04
-    container: debian:trixie
     timeout-minutes: 350
-    env:
-      CCACHE_MAXSIZE: 1G
     steps:
-      - name: Install git
-        run: |
-          apt-get -o Acquire::Retries=5 update
-          apt-get -o Acquire::Retries=5 install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v5
         with:
           submodules: recursive
-      - name: Install the packaging tools
-        run: scripts/ci-apt.sh install --no-install-recommends ccache devscripts equivs python3-pil
       - uses: actions/cache/restore@v5
-        with:
-          path: .ccache
-          key: ccache-distro-trixie-
-          restore-keys: ccache-distro-trixie-
-      - name: Build
-        run: |
-          git config --global --add safe.directory '*'
-          # Not "env:": the workspace has another path inside the container.
-          export CCACHE_DIR="$GITHUB_WORKSPACE/.ccache"
-          Distro/scripts/build-packages.sh --install-build-deps ultracanvas
-          ccache -s
-      # Also after a build that ran out of time: the next one goes on from it.
-      - uses: actions/cache/save@v5
-        if: always()
+        id: ccache
         with:
           path: .ccache
           key: ccache-distro-trixie-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-distro-trixie-
+      - name: Build
+        run: Distro/scripts/ci-job.sh suite
+      # On main only, as every workflow here: a pull request's cache is no use
+      # to another one, and the repository's 10 GB are for all of them.
+      # Also after a build that ran out of time: the next one goes on from it.
+      - uses: actions/cache/save@v5
+        if: always() && github.ref == 'refs/heads/main' && steps.ccache.outcome == 'success'
+        with:
+          path: .ccache
+          key: ${{ steps.ccache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v6
         with:
           name: suite-packages
@@ -129,7 +109,6 @@ jobs:
     name: the session, without a screen
     needs: [system-packages, suite-packages]
     runs-on: ubuntu-24.04
-    container: debian:trixie
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -137,14 +116,9 @@ jobs:
         with:
           pattern: '*-packages'
           merge-multiple: true
-          path: packages
-      - name: Install the packages
-        run: |
-          scripts/ci-apt.sh update
-          rm -f packages/ultraos-installer_* packages/ultraos-hw-pc_*
-          scripts/ci-apt.sh install ./packages/*.deb dbus-daemon grim procps python3-pil wtype
+          path: dist/distro/packages
       - name: Test
-        run: Distro/tests/session-test.sh --pictures pictures
+        run: Distro/scripts/ci-job.sh session
       - uses: actions/upload-artifact@v6
         if: always()
         with:
@@ -156,30 +130,17 @@ jobs:
     name: the installer image
     needs: [system-packages, suite-packages]
     runs-on: ubuntu-24.04
-    container:
-      image: debian:trixie
-      options: --privileged
     timeout-minutes: 180
     steps:
-      - name: Install git
-        run: |
-          apt-get -o Acquire::Retries=5 update
-          apt-get -o Acquire::Retries=5 install -y --no-install-recommends ca-certificates git
       - uses: actions/checkout@v5
-      - name: Install the tools
-        run: |
-          scripts/ci-apt.sh install --no-install-recommends debootstrap live-build ovmf python3-pil \
-            qemu-system-x86 qemu-utils squashfs-tools xorriso
       - uses: actions/download-artifact@v6
         with:
           pattern: '*-packages'
           merge-multiple: true
           path: dist/distro/packages
       - name: Build the image
-        run: |
-          git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          Distro/scripts/build-image.sh
-          rm -rf dist/distro/image-build
+        id: image
+        run: Distro/scripts/ci-job.sh image
       - uses: actions/upload-artifact@v6
         with:
           name: ultraos-image
@@ -187,12 +148,12 @@ jobs:
           compression-level: 0
           retention-days: 7
       - name: Start it with UEFI and Secure Boot
-        run: Distro/tests/boot-test.py --firmware secure-boot --pictures pictures/secure-boot dist/distro/image/*.iso
+        run: Distro/scripts/ci-job.sh boot secure-boot try
       - name: Start it with BIOS, into the installer
-        if: success() || failure()
-        run: Distro/tests/boot-test.py --firmware bios --entry install --pictures pictures/bios dist/distro/image/*.iso
+        if: "!cancelled() && steps.image.outcome == 'success'"
+        run: Distro/scripts/ci-job.sh boot bios install
       - uses: actions/upload-artifact@v6
-        if: always()
+        if: always() && steps.image.outcome == 'success'
         with:
           name: boot-pictures
           path: pictures

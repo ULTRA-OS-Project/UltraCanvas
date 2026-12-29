@@ -40,7 +40,9 @@ while [ $# -gt 0 ]; do
 done
 
 need_debian
-need_tools lb debootstrap xorriso mksquashfs dpkg-deb
+# apt-ftparchive (apt-utils): live-build asks for it only at the end, when the
+# image is all but made.
+need_tools lb debootstrap xorriso mksquashfs dpkg-deb apt-ftparchive
 [ "$(id -u)" = 0 ] || fail "has to run as root: it builds in a chroot"
 for package in ultraos-branding ultraos-desktop ultraos-hw-pc ultraos-installer ultradesktop; do
     compgen -G "$packages/${package}_*.deb" >/dev/null ||
