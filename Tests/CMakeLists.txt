@@ -1616,6 +1616,7 @@ if(TARGET UltraCanvas)
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopWidgetFeedsTest.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCurrencies.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCountries.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthArchive.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
@@ -1639,6 +1640,35 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: UltraDesktopWidgetFeedsTest")
 else()
     message(STATUS "  UltraDesktopWidgetFeedsTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== ULTRADESKTOP EARTH MOVIE TEST =====
+# The Earth card's kept pictures as a video file, made by VideoFX and read back
+# by it. By hand, `UltraDesktopEarthMovieTest --movie <collection> <view> <file>`
+# makes one of a real collection.
+if(TARGET UltraCanvas AND TARGET VideoFXUltraCanvasFormats)
+    message(STATUS "  Building UltraDesktopEarthMovieTest...")
+    add_executable(UltraDesktopEarthMovieTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/UltraDesktopEarthMovieTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCurrencies.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthArchive.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthMovie.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopPanelTheme.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
+    )
+    target_include_directories(UltraDesktopEarthMovieTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(UltraDesktopEarthMovieTest PRIVATE cxx_std_20)
+    target_compile_definitions(UltraDesktopEarthMovieTest PRIVATE ULTRADESKTOP_HAVE_VIDEOFX=1)
+    target_link_libraries(UltraDesktopEarthMovieTest PRIVATE VideoFXUltraCanvasFormats UltraCanvas VideoFX::VideoFX)
+    # Beside VideoFX's DLL, so Windows finds it.
+    set_target_properties(UltraDesktopEarthMovieTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${VIDEOFX_RUNTIME_DIR})
+    add_test(NAME UltraDesktopEarthMovieTest COMMAND UltraDesktopEarthMovieTest
+             WORKING_DIRECTORY ${VIDEOFX_RUNTIME_DIR})
+    message(STATUS "    Test registered: UltraDesktopEarthMovieTest")
 endif()
 
 # ===== ULTRADESKTOP RADIO TEST =====
@@ -2039,6 +2069,30 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TouchScrollTest")
 else()
     message(STATUS "  TouchScrollTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SLIDER KEYBOARD TEST =====
+# A slider takes the keyboard focus, on a press and by Tab, and is moved by the
+# keys its documentation names, in every style; with two handles Tab goes from
+# the one to the other and then on; beside a canvas a drag leaves the canvas
+# its keys (SetFocusOnClick). Opens a window, so it skips itself without a
+# DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SliderKeyboardTest...")
+    add_executable(SliderKeyboardTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SliderKeyboardTest.cpp
+    )
+    target_include_directories(SliderKeyboardTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SliderKeyboardTest PRIVATE cxx_std_20)
+    target_link_libraries(SliderKeyboardTest PRIVATE UltraCanvas)
+    set_target_properties(SliderKeyboardTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SliderKeyboardTest COMMAND SliderKeyboardTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SliderKeyboardTest")
+else()
+    message(STATUS "  SliderKeyboardTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== TOUCH HOLD TEST =====
