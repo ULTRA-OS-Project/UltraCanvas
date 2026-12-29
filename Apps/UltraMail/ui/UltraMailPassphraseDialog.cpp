@@ -1,10 +1,11 @@
 // Apps/UltraMail/ui/UltraMailPassphraseDialog.cpp
+// Version: 0.10.0 - every text goes through Tr; captions as wide as their widest word
 // Version: 0.9.0 - the colours follow a change of the look
 // Version: 0.8.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.7.0 - PassphrasePrompt; the Primary Password's words; a mistake asks again
 // Version: 0.6.0 - a header with a lock tile; Set password / Unlock carry icons
 // Version: 0.5.0 - themed inputs and buttons
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailPassphraseDialog.h"
 
@@ -18,6 +19,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <cmath>
 #include <memory>
 
 using namespace UltraCanvas;
@@ -36,9 +38,9 @@ void PassphraseDialog::Show(UltraCanvasWindowBase* parent,
                                 "computer, and it is not stored anywhere - if you forget it, "
                                 "the mail kept here has to be downloaded again and your mail "
                                 "passwords entered again.");
-        prompt.fieldLabel  = "New password";
+        prompt.fieldLabel  = Tr("New password");
         prompt.placeholder = Tr("Choose a Primary Password");
-        prompt.okLabel     = "Set password";
+        prompt.okLabel     = Tr("Set password");
         prompt.okIcon      = "check";
         prompt.confirm     = true;
     } else {
@@ -52,15 +54,15 @@ void PassphraseDialog::Show(UltraCanvasWindowBase* parent,
 
 void PassphraseDialog::Show(UltraCanvasWindowBase* parent, PassphrasePrompt prompt,
                             std::function<void(const std::string&)> onSubmit) {
-    // The header's text as tall as its lines (about 58 characters fit one),
-    // and the dialog that much taller.
-    const int lines = std::max(2, static_cast<int>((prompt.text.size() + 57) / 58));
-    const float textHeight = 14.0f * static_cast<float>(lines) + 4.0f;
+    // Two lines of explaining text; one that needs more makes the dialog taller.
+    constexpr float kTextHeight = 32.0f;
+    constexpr float kErrorHeight = 16.0f;
+    constexpr float kPadding = 20.0f;
 
     DialogConfig config;
     config.title      = prompt.title;
     config.width      = 440;
-    config.height     = (prompt.confirm ? 212 : 172) + static_cast<int>(textHeight)
+    config.height     = (prompt.confirm ? 212 : 172) + static_cast<int>(kTextHeight)
                         + (prompt.errorText.empty() ? 0 : 24);
     config.dialogType = DialogType::Custom;
     config.buttons    = DialogButtons::NoButtons;  // Custom dialog builds its own.
@@ -73,7 +75,7 @@ void PassphraseDialog::Show(UltraCanvasWindowBase* parent, PassphrasePrompt prom
     dialog->layout.SetFlexColumn()
                   .SetFlexGap(Theme::kGap)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    dialog->SetPadding(20);
+    dialog->SetPadding(kPadding);
     Theme::SetFill(dialog, Theme::CardBackground);
 
     auto content = CreateContainer("passForm", 0, 0, 0, 0);
@@ -81,13 +83,14 @@ void PassphraseDialog::Show(UltraCanvasWindowBase* parent, PassphrasePrompt prom
                    .SetFlexGap(8)
                    .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
-    auto header = Theme::MakeDialogHeader("passHeader", "lock", prompt.heading, prompt.text, textHeight);
+    auto header = Theme::MakeDialogHeader("passHeader", "lock", prompt.heading, prompt.text, kTextHeight);
     header->SetMargin(0, 0, 4, 0);
     content->AddChild(header);
 
     // A previous wrong attempt, shown in place rather than as a stacked alert.
+    std::shared_ptr<UltraCanvasLabel> err;
     if (!prompt.errorText.empty()) {
-        auto err = CreateLabel("passError", 0, 0, 400, 16, prompt.errorText);
+        err = CreateLabel("passError", 0, 0, 400, kErrorHeight, prompt.errorText);
         err->SetWrap(TextWrap::WrapWord);
         err->SetFontSize(Theme::SizeBody());
         Theme::SetInk(err, Theme::WaitingText);
@@ -96,7 +99,8 @@ void PassphraseDialog::Show(UltraCanvasWindowBase* parent, PassphrasePrompt prom
     }
 
     // Build a [label + input] flex row and append it to the content column.
-    auto addRow = [&content](const std::string& id, const std::string& labelText,
+    Theme::Captions captions;
+    auto addRow = [&content, &captions](const std::string& id, const std::string& labelText,
                              const std::shared_ptr<UltraCanvasTextInput>& input) {
         auto row = CreateContainer(id + "Row", 0, 0, 0, Theme::kControlHeight);
         row->layout.SetFlexRow()
@@ -104,8 +108,8 @@ void PassphraseDialog::Show(UltraCanvasWindowBase* parent, PassphrasePrompt prom
                    .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         auto label = Theme::MakeLine(id + "Lbl", labelText, Theme::kControlHeight,
                                      Theme::SizeBody(), Theme::TextSecondary);
-        label->SetElementSize(Size2Df(104.0f, Theme::kControlHeight));
         row->AddChild(label);
+        captions.push_back(label);
         Theme::StyleInput(input);
         row->AddChild(input);
         input->layoutItem.SetFlexGrow(1);
@@ -121,10 +125,14 @@ void PassphraseDialog::Show(UltraCanvasWindowBase* parent, PassphrasePrompt prom
     if (prompt.confirm) {
         confirm = CreatePasswordInput("passConfirm", 0, 0, 0, Theme::kControlHeight);
         confirm->SetPlaceholder(Tr("Type it again"));
-        addRow("passConfirm", "Repeat", confirm);
+        addRow("passConfirm", TrC("password", "Repeat"), confirm);
     }
 
     dialog->AddChild(content);
+    Theme::FitCaptions(captions, 104.0f);
+    const float formWidth = config.width - 2 * kPadding;
+    const float more = Theme::FitDialogHeader(header, formWidth) + Theme::FitWrapped(err, formWidth, kErrorHeight);
+    dialog->SetWindowSize(config.width, config.height + static_cast<int>(std::ceil(more)));
     content->layoutItem.SetFlexGrow(1);
 
     // ===== BUTTON ROW =====

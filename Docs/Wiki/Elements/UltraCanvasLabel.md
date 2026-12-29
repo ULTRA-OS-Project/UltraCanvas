@@ -109,6 +109,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetStyle` | `const LabelStyle &GetStyle() const` |  |
 | `GetShownFontSize` | `float GetShownFontSize() const` | The size the text was last drawn at: the style's, or a smaller one down to minFontSize. |
 | `GetNaturalTextWidth` | `float GetNaturalTextWidth()` | The width the text takes on its own lines - its natural (max-content) width, line breaks kept - in pixels, without padding or border. For putting something right after the text rather than after the box, which is usually wider: a copy button after a code, a badge after a name. The text starts at GetBorderLeftWidth() + … |
+| `GetTextMeasurementCount` | `unsigned long GetTextMeasurementCount() const` | How often the text was measured, for a test: a second layout pass over an unchanged label measures nothing. |
 | `GetThemeVariant` | `LabelVariant GetThemeVariant() const` |  |
 | `GetMouseCursor` | `UCMouseCursor GetMouseCursor() const override` | A label with a click handler behaves like a hyperlink, so it reports the hand/pointer cursor automatically (for text links only while the pointer is over a link range); a selectable label shows the text I-beam elsewhere. An explicit SetMouseCursor() (i.e. a non-Default cursor) always takes precedence. |
 
@@ -234,6 +235,18 @@ The box of an inline element in the text (CSS's inline box): its background and 
 | `borderLeft` | `LabelInlineImageBorder borderTop, borderRight, borderBottom, borderLeft` |  |
 | `paddingTop` | `float paddingTop = 0.f, paddingBottom = 0.f` |  |
 | `borderRadius` | `float borderRadius = 0.f` | on a box that fits on one line |
+
+### struct `TextMeasures`
+
+What `textLayout` measured, kept until it is rebuilt. A layout pass asks a label for its size many times over - a table cell for its narrowest, its natural and its final width, and again for every flex box and scrollbar pass around it - and each answer shapes the text anew: Pango drops its lines when the width changes.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `naturalWidth` | `float naturalWidth = -1.f` | 1: not measured yet, here and below |
+| `naturalHeight` | `float naturalHeight = -1.f` |  |
+| `narrowestWidth` | `float narrowestWidth = -1.f` | the widest run that cannot break |
+| `wrapped` | `std::array<Wrapped, 4> wrapped` | the last widths asked for |
+| `nextWrapped` | `size_t nextWrapped = 0` |  |
 
 ---
 

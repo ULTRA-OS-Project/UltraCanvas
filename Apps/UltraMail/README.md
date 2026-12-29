@@ -29,7 +29,15 @@ account without an SMTP server sends through JMAP.
 > brings up the UltraNet plug-in registry: the SMTP/IMAP DSOs are looked for in
 > `Plugins/UltraNet` next to the executable (or up to two levels above it, then
 > the working directory); `ULTRAMAIL_PLUGIN_DIR` overrides. A new account fetches
-> its inbox as soon as its password is in the vault; a **background-sync
+> its inbox as soon as its password is in the vault, and can be used while its
+> mail comes in: the folders first, then the list of messages and the text of
+> the newest 100, and the **older messages in the background** beside the
+> checks for new mail (`SyncEngine::DownloadHistory`). Once its inbox is coming
+> in, UltraMail asks whether the **other folders** are to be downloaded in the
+> background too (*Only the inbox* / *Download all folders*); it can be changed
+> in Account Settings, and the folders then follow the inbox one at a time
+> (`FoldersToDownload`: Sent, Drafts, the account's own, Trash, Junk, All Mail).
+> A folder that is not downloaded is fetched when it is opened. A **background-sync
 > scheduler** (per-account intervals) then drives the SyncService on a UI timer
 > once the IMAP plug-in is present, and the address book **auto-collects** the
 > people you correspond with. When mail cannot be fetched — no IMAP plug-in, no
@@ -102,16 +110,30 @@ Apps/UltraMail/
                                   .eml body cache, two-sided flag changes;
                                   RefreshFolder also reconciles with the
                                   server's list and fetches what an earlier
-                                  sync missed (by UID, blank rows, bodies);
+                                  sync missed (by UID, blank rows, bodies),
+                                  the bodies of the newest 100 only;
+                                  DownloadHistory brings the other bodies,
+                                  newest first, beside the checks;
                                   CreateFolder / DeleteFolder (IMAP CREATE /
                                   DELETE, then the folder list again)
+    UltraMailPrefetch.{h,cpp}     messages made ready before they are opened:
+                                  PrefetchRows (5 below the one being read, 2
+                                  above), MessagePreparer (reads, decrypts and
+                                  parses them on a thread), PreparedMessages
+                                  (the last 16, at most 48 MB), PrefetchQueue
+                                  (downloads those not here, one at a time)
+    UltraMailWorkers.{h,cpp}      StartWorker: a thread for what must not hold
+                                  the window, counted; WaitForWorkers lets them
+                                  end before the program lets go of the stores
     UltraMailMessageSort.{h,cpp}  the message list's order (sender, kind of
                                   sender, subject without Re:/Fwd:, date)
     UltraMailFolderNames.{h,cpp}  how a folder name reads: its levels by the
                                   server's separator ("INBOX.Drafts" -> Drafts),
                                   decoded from modified UTF-7; NewFolderName
                                   (a typed name placed and encoded, or why
-                                  not) and CanDeleteFolder
+                                  not), CanDeleteFolder, and
+                                  FoldersToDownload (which folders the
+                                  background download takes, in which order)
     UltraMailDiscovery.{h,cpp}    account auto-discovery: provider presets +
                                   Mozilla-autoconfig XML (over UltraNet HTTP);
                                   ForAccount (stored settings, else presets)
@@ -180,6 +202,9 @@ Apps/UltraMail/
                                   sentence per result code, naming what was talked
                                   to (the mail server unless the caller says), and
                                   the details line (FriendlyMessage, DetailLine)
+    UltraMailDateText.{h,cpp}     when a message was sent, as the message list and
+                                  the reading pane say it: in the region's date and
+                                  time formats, with the language's month names
     UltraMailOneTimeCode.{h,cpp}  the one-time codes in a message (a sign-in
                                   code), in any language: by their shape, and
                                   the word for "code" beside them or in the
@@ -375,6 +400,15 @@ others as the text arrives, and the title says "searching the message text…"
 until it is all read. The text is kept in memory for that folder only and is
 never written anywhere - the stored bodies stay sealed. An encrypted message
 (S/MIME, OpenPGP) has no readable text to search.
+
+While a message is read, the ones most likely to be opened next - the five
+below it in the list and the two above - are made ready
+(`MailView::PrefetchAround`): downloaded when they are not here yet, and read,
+decrypted and parsed off the UI thread. Stepping quickly through the list
+starts nothing; the message stayed on for a moment does. A message made ready
+is not marked read, here or on the server, no pictures on the web are loaded
+for it (that would tell the sender it was opened), and encrypted mail is not
+opened (that may ask for a passphrase). Files over 8 MB are read when opened.
 
 The list's dates and the reading pane's are in the computer's local time.
 
