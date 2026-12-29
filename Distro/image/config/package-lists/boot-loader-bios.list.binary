@@ -1,0 +1,4 @@
+# In the package pool of the medium, not installed: the installer takes the
+# boot loader for the way this computer starts (install-boot-packages). The
+# two kinds exclude each other, so each has a list of its own.
+grub-pc

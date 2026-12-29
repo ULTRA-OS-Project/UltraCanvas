@@ -1,3 +1,9 @@
+#### 2026-12-29 *0.2.8*
+- **Devices with an accent in their name are with their letter**: "Überwachung"
+  stood after "Zebra".
+- **The filter ignores capitals in every script, and accents may be left out**:
+  "über" and "uber" both find "Überwachung".
+
 #### 2026-12-12 *0.2.7*
 - **A theme of its own: System, Light or Dark.** A Theme button in the toolbar opens the choice (the panel's new `AddToolbarElement`; the demo page, which hosts the same panel, has none). System follows the desktop, Light and Dark hold for DeviceExplorer alone whatever the desktop shows; the choice applies at once and is kept for the next start (the framework's `SetAppLook`, kept in `Appearance.<App>.conf`).
 

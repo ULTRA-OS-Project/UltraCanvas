@@ -4,6 +4,7 @@
 // one shape - releases with packages per target - and a release names the
 // component versions it was built against (depends), so an install is the
 // app plus whatever of those the machine does not have yet.
+// Version: 0.9.1 - account_url is gone: Sign in is the UltraAccount's
 // Version: 0.9.0 - promote_url: the service that says which advertisements the pages show
 // Version: 0.8.1 - MediaVariant::height (a variant's "height", optional)
 // Version: 0.8.0 - icon_variants / screenshot_variants: a picture at fixed sizes and browser formats, for the web store
@@ -257,10 +258,6 @@ struct Catalog {
     // portal (POST /v1/reports), as the earlier Server/UltraStoreMarket,
     // removed 2026-12-04, took them; empty when there is none.
     std::string marketUrl;
-    // The account service (the earlier Server/UltraStoreAccount, removed
-    // from the repository 2026-12) the store signs in to;
-    // empty when the publisher runs none (the store then has no Sign in).
-    std::string accountUrl;
     // The service that says which advertisements the store's pages show
     // (Promote.h; the UltraStore portal's /v1/promote); empty when the store
     // shows none.

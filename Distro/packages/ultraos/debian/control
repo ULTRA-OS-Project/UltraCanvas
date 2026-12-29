@@ -1,0 +1,191 @@
+Source: ultraos
+Section: metapackages
+Priority: optional
+Maintainer: ULTRA OS <info@ultraos.eu>
+Build-Depends:
+ debhelper-compat (= 13),
+ fonts-dejavu-core,
+ grub-common,
+ python3,
+ python3-pil,
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+Homepage: https://ultraos.eu
+Vcs-Git: https://github.com/ULTRA-OS-Project/UltraCanvas.git
+Vcs-Browser: https://github.com/ULTRA-OS-Project/UltraCanvas
+
+Package: ultraos-branding
+Architecture: all
+Section: misc
+Pre-Depends: dpkg (>= 1.19.1),
+Depends: ${misc:Depends},
+Recommends: grub-common, plymouth, plymouth-label,
+Description: ULTRA OS - name, logo, boot menu and boot picture
+ What makes a Debian system call itself ULTRA OS: /etc/os-release and
+ /etc/issue, the look of the boot menu (GRUB) and of the boot picture
+ (Plymouth), the logo as an icon and the wallpapers. Removing the package
+ gives Debian's own files back.
+
+Package: ultraos-session
+Architecture: all
+Section: x11
+Depends:
+ ultraos-branding (= ${source:Version}),
+ ultradesktop,
+ adwaita-icon-theme,
+ dbus-user-session | dbus-x11,
+ foot,
+ grim,
+ labwc (>= 0.8.3),
+ mate-polkit,
+ mesa-utils,
+ procps,
+ slurp,
+ swayidle,
+ swaylock,
+ wireplumber,
+ xdg-desktop-portal,
+ xdg-desktop-portal-gtk,
+ xdg-desktop-portal-wlr,
+ ${misc:Depends},
+Recommends:
+ brightnessctl,
+ pipewire-pulse,
+ qt6-wayland,
+ xwayland,
+Description: ULTRA OS - the session: UltraDesktop on the labwc compositor
+ Adds "ULTRA OS" to the sign-in screen. The session is the labwc Wayland
+ compositor with UltraDesktop as its shell, run as systemd user units, with
+ the key bindings, window frames, lock screen, portals and default programs
+ of ULTRA OS.
+ .
+ It installs on any Debian system beside other desktops.
+
+Package: ultraos-greeter
+Architecture: all
+Section: x11
+Depends:
+ ultraos-session (= ${source:Version}),
+ greetd,
+ nwg-hello,
+ python3:any,
+ ${misc:Depends},
+Description: ULTRA OS - the sign-in screen
+ Runs greetd with the nwg-hello greeter in the colours of ULTRA OS. greetd
+ becomes the display manager of the computer; another one has to be
+ disabled first.
+
+Package: ultraos-base
+Architecture: all
+Depends:
+ ultraos-branding (= ${source:Version}),
+ btrfs-progs,
+ ca-certificates,
+ console-setup,
+ dbus,
+ dosfstools,
+ e2fsprogs,
+ keyboard-configuration,
+ locales,
+ network-manager,
+ polkitd,
+ sudo,
+ systemd-timesyncd | time-daemon,
+ ${misc:Depends},
+Recommends:
+ bash-completion,
+ less,
+ man-db,
+ nano,
+ needrestart,
+ ultraos-archive-keyring,
+ unattended-upgrades,
+ zstd,
+Description: ULTRA OS - the base system
+ What every ULTRA OS computer has under its desktop, and the rule which
+ packages come from trixie-backports: ULTRA OS is Debian stable with the
+ kernel, the firmware and the graphics of the backports.
+
+Package: ultraos-desktop
+Architecture: all
+Depends:
+ ultraos-base (= ${source:Version}),
+ ultraos-greeter (= ${source:Version}),
+ ultraos-session (= ${source:Version}),
+ ultraos-apps,
+ ${misc:Depends},
+Recommends:
+ avahi-daemon,
+ bluez,
+ cups,
+ fonts-noto-cjk,
+ fonts-noto-core,
+ gstreamer1.0-libav,
+ gstreamer1.0-plugins-good,
+ gvfs-backends,
+ libnss-mdns,
+ pipewire-alsa,
+ pipewire-pulse,
+ power-profiles-daemon,
+ printer-driver-all,
+ rtkit,
+ sane-airscan,
+ udisks2,
+ upower,
+ wdisplays,
+ xdg-user-dirs,
+Description: ULTRA OS - the whole system for a desktop computer
+ Installs ULTRA OS: the base system, the sign-in screen, the session with
+ UltraDesktop, and every ULTRA OS program a person uses.
+ .
+ "apt install ultraos-desktop" turns a minimal Debian system into ULTRA OS.
+
+Package: ultraos-hw-pc
+Architecture: amd64
+Depends:
+ amd64-microcode,
+ firmware-linux,
+ firmware-sof-signed,
+ intel-microcode,
+ linux-image-amd64,
+ mesa-va-drivers,
+ mesa-vulkan-drivers,
+ mokutil,
+ shim-signed,
+ ${misc:Depends},
+Recommends:
+ firmware-atheros,
+ firmware-brcm80211,
+ firmware-iwlwifi,
+ firmware-mediatek,
+ firmware-realtek,
+ fwupd,
+ intel-media-va-driver,
+Description: ULTRA OS - kernel, firmware and drivers for PCs
+ What a PC with an x86-64 processor needs besides the desktop: the kernel,
+ the processor's microcode, and the firmware of its graphics, sound and
+ network (Debian's non-free-firmware).
+
+Package: ultraos-installer
+Architecture: all
+Section: admin
+Depends:
+ ultraos-session (= ${source:Version}),
+ calamares,
+ cryptsetup,
+ dosfstools,
+ e2fsprogs,
+ efibootmgr,
+ btrfs-progs,
+ keyutils,
+ qml6-module-qtquick,
+ qml6-module-qtquick-window,
+ qt6-wayland,
+ rsync,
+ sudo,
+ ${misc:Depends},
+Conflicts: calamares-settings, calamares-settings-debian,
+Provides: calamares-settings,
+Description: ULTRA OS - the installer on the live medium
+ The configuration, pictures and helpers with which Calamares installs
+ ULTRA OS from the live medium. It removes itself from the installed system.

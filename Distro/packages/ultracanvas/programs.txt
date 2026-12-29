@@ -1,0 +1,56 @@
+# Which package each program of the suite goes into: "<package> <program>".
+# stage-packages.sh copies by this list; Distro/tests/check-distro.py compares
+# it with the APPS of package-linux.sh, so that a new program cannot be in the
+# portable archive and be missing here.
+
+# The desktop and what it starts itself
+ultradesktop UltraDesktop
+ultradesktop UOS-Settings
+ultradesktop UltraSnip
+ultradesktop UltraClipboard
+ultradesktop UltraNotifications
+ultradesktop UltraToDo
+ultradesktop ultramsg
+ultradesktop UltraFeedback
+
+# Files and the computer
+ultraos-apps-core UltraFiler
+ultraos-apps-core Texter
+ultraos-apps-core UltraViewer
+ultraos-apps-core UltraCharMap
+ultraos-apps-core UltraCleaner
+ultraos-apps-core UltraNetMonitor
+ultraos-apps-core DeviceExplorer
+ultraos-apps-core UltraStore
+ultraos-apps-core UltraAccount
+ultraos-apps-core FontFinder
+ultraos-apps-core QRreader
+
+ultraos-apps-media UltraPaint
+ultraos-apps-media ArtCreator
+ultraos-apps-media UltraVideo
+ultraos-apps-media UltraAlbum
+
+ultraos-apps-office UltraOffice
+ultraos-apps-office UltraPress
+ultraos-apps-office UltraAffiliates
+
+ultraos-apps-internet UltraWeb
+ultraos-apps-internet UltraMail
+ultraos-apps-internet EmailCleaner
+ultraos-apps-internet ChatCube
+ultraos-apps-internet UltraSocial
+ultraos-apps-internet AnchorPoint
+ultraos-apps-internet anchorpoint-cli
+
+ultraos-apps-security UltraPassword
+ultraos-apps-security UltraAuthenticator
+
+ultraos-apps-ai UltraAIApp
+
+ultraos-apps-home SmartHomeCenter
+
+ultraos-apps-dev UltraCanvasDemo
+ultraos-apps-dev UltraCanvasStart
+ultraos-apps-dev UltraDBAdmin
+ultraos-apps-dev UOS-Localisation

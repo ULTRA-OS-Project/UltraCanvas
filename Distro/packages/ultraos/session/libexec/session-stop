@@ -1,0 +1,11 @@
+#!/bin/sh
+# Ends what session-start started (ultraos-session runs it when the
+# compositor has ended), and takes the display out of the environment, so
+# that nothing started later looks for a compositor that has gone.
+set -u
+if systemctl --user show-environment >/dev/null 2>&1; then
+    systemctl --user stop ultraos-session.target
+    systemctl --user unset-environment WAYLAND_DISPLAY DISPLAY LABWC_PID \
+        XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP XDG_SESSION_TYPE XDG_SESSION_ID DESKTOP_SESSION
+fi
+exit 0

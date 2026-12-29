@@ -126,10 +126,8 @@ public:
 
 } // namespace
 
-// Whichever of the two the recorder asks for its camera
+// Where the recorder gets its camera (UltraCanvasVideoDevices.cpp in the library)
 namespace UltraCanvas {
-IVideoBackend* GetVideoBackend() { return &g_backend; }
-IVideoBackend* GetCameraBackend();
 IVideoBackend* GetCameraBackend() { return &g_backend; }
 }
 

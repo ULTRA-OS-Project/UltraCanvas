@@ -1,0 +1,15 @@
+#!/bin/sh
+# The sign-in screen: nwg-hello under a compositor of its own. Started by
+# greetd (/etc/greetd/ultraos.toml) as the greeter's user.
+set -u
+libexec=$(dirname "$(readlink -f "$0")")
+# shellcheck source=Distro/packages/ultraos/session/libexec/compositor-environment
+. "$libexec/compositor-environment"
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=wlroots
+"$libexec/greeter-sessions" || true
+# --session: the compositor ends with the greeter, and greetd then starts the
+# session the person chose.
+labwc -C /etc/xdg/ultraos/greeter --session nwg-hello && exit 0
+# Graphics without OpenGL, as in ultraos-session.
+WLR_RENDERER=pixman exec labwc -C /etc/xdg/ultraos/greeter --session nwg-hello

@@ -4,7 +4,8 @@
 # on it, each with something to open from the APK's own media - UltraPaint a
 # JPEG (libvips decoding it), UltraFiler a folder (listing it), ArtCreator an
 # SVG (the Vector plug-in reading its shapes), UltraViewer a PNG (shown,
-# decoded), Texter a JSON file (its lines) - and each must report having read
+# decoded) and a sound recorded as an iPhone does (AAC in .m4a, which the
+# system's own decoder reads), Texter a JSON file (its lines) - and each must report having read
 # it, and the desktop moves back to the phone's screen when the display
 # goes - with the process alive throughout.
 #
@@ -92,11 +93,18 @@ folder="share/media/images"
 drawing="share/media/appicon/MobilePC.svg"
 shown="share/media/appicon/MobilePC.png"
 text="share/media/locale/en/MobilePC.json"
+# But the sound: no .m4a is in the APK, so the test's own goes into a folder
+# every application may list, as the viewer does, and read.
+sound="/data/local/tmp/ultracanvas/audio-tone.m4a"
+adb shell mkdir -p "${sound%/*}"
+adb push "$(dirname "$0")/../Tests/fixtures/audio-tone.m4a" "$sound"
+adb shell chmod 755 "${sound%/*}"
+adb shell chmod 644 "$sound"
 # adb shell hands one string to the device's shell, which splits it again:
 # the value is quoted for that shell too, or "ultrapaint" becomes am's
 # package argument and the app gets "--launch" alone.
 adb shell am start -W -n "$package/$activity" -e ultracanvas.args \
-    "'--open ultrapaint $picture --open ultrafiler $folder --open artcreator $drawing --open ultraviewer $shown --open texter $text'"
+    "'--open ultrapaint $picture --open ultrafiler $folder --open artcreator $drawing --open ultraviewer $shown --open ultraviewer $sound --open texter $text'"
 
 wait_for 'desktop mode enabled' "$timeout"
 wait_for 'desktop output: the external display' 60
@@ -126,6 +134,7 @@ require_read ultrapaint "landscape.jpg" '1000x563 px'
 require_read ultrafiler "media/images" '[1-9][0-9]* entries'
 require_read artcreator "MobilePC.svg" '[1-9][0-9]* objects'
 require_read ultraviewer "MobilePC.png" '256x256 px'
+require_read ultraviewer "audio-tone.m4a" '[1-9][0-9]* ms of sound'
 require_read texter "MobilePC.json" '[1-9][0-9]* lines'
 sleep 5   # the screenshots show the settled desktop
 adb exec-out screencap -p > "$out/screenshot-phone-control-pad.png" || true

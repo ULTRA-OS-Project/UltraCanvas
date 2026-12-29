@@ -1,0 +1,62 @@
+/* The sign-in screen of ULTRA OS. */
+window {
+	background-image: url("/usr/share/backgrounds/ultraos/ultraos-k.jpg");
+	background-size: cover;
+	background-position: center;
+	color: #f4f4f5
+}
+
+#form-wrapper {
+	background-color: rgba(31, 32, 35, 0.72);
+	border: 1px solid rgba(128, 128, 128, 0.45);
+	border-radius: 14px;
+	padding: 28px
+}
+
+entry, button {
+	background: none;
+	background-color: rgba(255, 255, 255, 0.08);
+	border: 1px solid rgba(244, 244, 245, 0.35);
+	border-radius: 9px;
+	color: #f4f4f5;
+	padding: 10px
+}
+
+entry:focus {
+	border-color: #c1121f
+}
+
+button:hover {
+	background-color: rgba(255, 255, 255, 0.18)
+}
+
+#login-button {
+	background-color: #a30b12;
+	border-color: #a30b12
+}
+
+#login-button:hover {
+	background-color: #c1121f
+}
+
+#power-button {
+	background: none;
+	border: none;
+	border-radius: 9px
+}
+
+#power-button:hover {
+	background-color: rgba(255, 255, 255, 0.12)
+}
+
+#welcome-label {
+	font-size: 40px
+}
+
+#clock-label {
+	font-size: 30px
+}
+
+#date-label {
+	font-size: 17px
+}

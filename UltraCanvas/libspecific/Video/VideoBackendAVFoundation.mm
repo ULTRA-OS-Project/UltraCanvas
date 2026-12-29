@@ -16,10 +16,13 @@
 //   Capture  : AVCaptureSession with an AVCaptureVideoDataOutput (live preview)
 //              and an AVCaptureMovieFileOutput (records video + audio to file).
 //
-// Version: 0.2.2
+// Version: 0.4.1
 // Last Modified: 2026-12-29
-// V0.2.2: Closing the camera waits for the frame being delivered and drops what a
+// V0.4.1: Closing the camera waits for the frame being delivered and drops what a
 //   recording still had to say: either could reach a session that was gone, and crash.
+// V0.4.0: the open camera's light, and on iOS its zoom (SetTorch, SetZoom).
+// V0.3.0: iOS: the camera's picture is upright however the phone is held, in the preview
+//   and in a recording (the capture connections follow the interface's orientation).
 // V0.2.1: Closing a player waits for the frame being fetched and drops an end-of-clip
 //   notice still on its way: either could run on in a player that was gone, and crash.
 // V0.2.0: iOS. A player with sound holds the app's audio session (Playback)
@@ -46,6 +49,9 @@
 #import <CoreVideo/CoreVideo.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreGraphics/CoreGraphics.h>
+#if defined(ULTRACANVAS_IOS)
+#import <UIKit/UIKit.h>   // the interface's orientation
+#endif
 
 #include <algorithm>
 #include <atomic>
@@ -393,6 +399,7 @@ public:
         AVCaptureDeviceInput* camIn = [AVCaptureDeviceInput deviceInputWithDevice:cam error:&err];
         if (!camIn || ![session canAddInput:camIn]) { Fail("Cannot add camera input"); return false; }
         [session addInput:camIn];
+        camera = cam;
 
         // ----- Mic input (optional) -----
         if (params.captureAudio) {
@@ -441,13 +448,18 @@ public:
         };
 
         [session commitConfiguration];
+        FollowInterfaceOrientation();
         [session startRunning];
         opened = true;
+        SetZoom(1.0);   // the device may still have the last session's
         return true;
     }
 
     void Close() override {
         recording = false;
+        if (torchOn) SetTorch(false);
+        camera = nil;
+        if (orientationTimer) { dispatch_source_cancel(orientationTimer); orientationTimer = nil; }
         if (session) { [session stopRunning]; }
         // stopRunning ends the camera, not a frame that is being delivered, nor
         // the notice that a recording is finished, which comes later.
@@ -482,11 +494,83 @@ public:
     }
     const VideoCaptureParams& GetParams() const override { return params; }
 
+    bool HasTorch() const override {
+        return camera.hasTorch && [camera isTorchModeSupported:AVCaptureTorchModeOn];
+    }
+    bool SetTorch(bool on) override {
+        if (!HasTorch()) return !on;
+        if (![camera lockForConfiguration:nil]) return false;
+        camera.torchMode = on ? AVCaptureTorchModeOn : AVCaptureTorchModeOff;
+        [camera unlockForConfiguration];
+        torchOn = on;
+        return true;
+    }
+#if defined(ULTRACANVAS_IOS)
+    // A Mac's camera has no zoom of its own to set
+    double GetMaxZoom() const override { return camera ? std::max(1.0, (double)camera.maxAvailableVideoZoomFactor) : 1.0; }
+    bool SetZoom(double factor) override {
+        if (![camera lockForConfiguration:nil]) return false;
+        camera.videoZoomFactor = std::clamp(factor, 1.0, GetMaxZoom());
+        [camera unlockForConfiguration];
+        return true;
+    }
+#endif
+
 private:
     void Fail(const std::string& msg) { if (onError) onError(msg); }
 
+    // A phone's camera gives its frames as the sensor lies in it: upright
+    // with the home indicator on the right, and on their side when the phone
+    // is held as phones are. The connections turn them to the way the
+    // interface is shown, looked at twice a second while the camera is open -
+    // iOS has no one event for every turn (from landscape to the other
+    // landscape no size changes). Nothing to do on a Mac.
+    void FollowInterfaceOrientation() {
+#if defined(ULTRACANVAS_IOS)
+        TurnUpright();
+        orientationTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+        dispatch_source_set_timer(orientationTimer, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 2),
+                                  NSEC_PER_SEC / 2, NSEC_PER_SEC / 20);
+        // Cancelled in Close, on this same thread: never called after it
+        dispatch_source_set_event_handler(orientationTimer, ^{ TurnUpright(); });
+        dispatch_resume(orientationTimer);
+#endif
+    }
+
+#if defined(ULTRACANVAS_IOS)
+    // Main thread, as UIKit asks for.
+    void TurnUpright() {
+        UIInterfaceOrientation shownAs = UIInterfaceOrientationUnknown;
+        for (UIScene* scene in [UIApplication sharedApplication].connectedScenes) {
+            if ([scene isKindOfClass:[UIWindowScene class]]) {
+                shownAs = ((UIWindowScene*)scene).interfaceOrientation;
+                break;   // the application has one (Info.plist.in)
+            }
+        }
+        AVCaptureVideoOrientation orientation = AVCaptureVideoOrientationPortrait;
+        switch (shownAs) {
+            case UIInterfaceOrientationPortraitUpsideDown: orientation = AVCaptureVideoOrientationPortraitUpsideDown; break;
+            case UIInterfaceOrientationLandscapeLeft:      orientation = AVCaptureVideoOrientationLandscapeLeft; break;
+            case UIInterfaceOrientationLandscapeRight:     orientation = AVCaptureVideoOrientationLandscapeRight; break;
+            default:                                       break;
+        }
+        Turn([dataOutput connectionWithMediaType:AVMediaTypeVideo], orientation);
+        // A file keeps the way up it was begun with
+        if (!recording) Turn([movieOutput connectionWithMediaType:AVMediaTypeVideo], orientation);
+    }
+
+    static void Turn(AVCaptureConnection* connection, AVCaptureVideoOrientation orientation) {
+        if (connection.isVideoOrientationSupported && connection.videoOrientation != orientation) {
+            connection.videoOrientation = orientation;
+        }
+    }
+#endif
+
     VideoCaptureParams params;
+    dispatch_source_t orientationTimer = nil;
     AVCaptureSession* session = nil;
+    AVCaptureDevice* camera = nil;
+    bool torchOn = false;
     AVCaptureVideoDataOutput* dataOutput = nil;
     AVCaptureMovieFileOutput* movieOutput = nil;
     UCAVFrameDelegate* frameDelegate = nil;
