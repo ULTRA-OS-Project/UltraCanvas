@@ -1854,7 +1854,7 @@ that a portal offers already is left as it is there:
 | Plus | 500 GB | 9.99 EUR |
 | Premium | 1 TB | 19.99 EUR |
 | Business | 2 TB | 35.99 EUR |
-| Business Pro | 10 TB | 149.99 EUR |
+| Business Pro | 10 TB | 179.99 EUR |
 
 - **Nothing shows before there is a storage** (*Connecting Cloudflare R2*,
   below): no `/storage/` page, no line on the account's page, and

@@ -166,9 +166,9 @@ class FirstOffersTests(PortalCase):
         self.assertEqual([(p["name"], p["bytes"], p["monthly"], "yearly" in p) for p in plans["plans"]], [
             ("Mini, 20 GB", 20 * GB, "0.99", False), ("Basic, 100 GB", 100 * GB, "2.49", False), ("Plus, 500 GB", 500 * GB, "9.99", False),
             ("Premium, 1 TB", 1024 * GB, "19.99", False), ("Business, 2 TB", 2048 * GB, "35.99", False),
-            ("Business Pro, 10 TB", 10240 * GB, "149.99", False)])
+            ("Business Pro, 10 TB", 10240 * GB, "179.99", False)])
         self.assertContains(page, "<b>Business Pro</b>")
-        self.assertContains(page, "149.99 EUR")
+        self.assertContains(page, "179.99 EUR")
         self.assertContains(page, "<b>Free</b>")
         self.assertNotContains(page, "By the year")   # nothing is sold by it
 
