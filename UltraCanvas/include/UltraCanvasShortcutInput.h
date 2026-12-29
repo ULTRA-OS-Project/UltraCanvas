@@ -30,10 +30,13 @@
 
 namespace UltraCanvas {
 
+    class UltraCanvasGlobalShortcut;
+
     class UltraCanvasShortcutInput : public UltraCanvasButton {
     public:
         explicit UltraCanvasShortcutInput(const std::string& identifier, float x = -1, float y = -1,
                                           float w = -1, float h = -1);
+        ~UltraCanvasShortcutInput() override;
 
         // Shows `shortcut` and calls nothing.
         void SetShortcut(const KeyShortcut& shortcut);
@@ -65,11 +68,18 @@ namespace UltraCanvas {
         bool ListenTo(const UCEvent& event);
         void Take(const KeyShortcut& shortcut, UCKeys pressed);
         void ShowText(const UCEvent* held = nullptr);
+        void TakeMetaAlone();
+        void WatchMetaTap();
 
         KeyShortcut shortcut_;
         bool takesMetaAlone_ = true;
         bool listening_ = false;
         bool metaTap_ = false;               // Super went down and no other key since
+        // Sees the keys that do not come here, where the platform has it: of
+        // Super+Space, whose Space the window manager takes for the next
+        // keyboard layout, only the Super key comes - which is no tap.
+        std::unique_ptr<UltraCanvasGlobalShortcut> metaTapWatch_;
+        std::shared_ptr<int> watching_;      // gone: a tap still on its way comes too late
         UCKeys releasing_ = UCKeys::Unknown;   // the key that ended it, until it is let go
     };
 

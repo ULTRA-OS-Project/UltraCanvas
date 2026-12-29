@@ -5,6 +5,8 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasShortcutInput.h"
+#include "UltraCanvasApplication.h"
+#include "UltraCanvasDesktopShell.h"
 
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -16,6 +18,8 @@ namespace UltraCanvas {
         onClick = [this]() { StartListening(); };
         ShowText();
     }
+
+    UltraCanvasShortcutInput::~UltraCanvasShortcutInput() = default;
 
     void UltraCanvasShortcutInput::SetShortcut(const KeyShortcut& shortcut) {
         shortcut_ = shortcut;
@@ -30,6 +34,7 @@ namespace UltraCanvas {
         releasing_ = UCKeys::Unknown;
         SetThemeVariant(ButtonVariant::Selected);
         ShowText();
+        WatchMetaTap();
         if (onListening) onListening(true);
     }
 
@@ -37,9 +42,35 @@ namespace UltraCanvas {
         if (!listening_) return;
         listening_ = false;
         metaTap_ = false;
+        watching_.reset();
+        metaTapWatch_.reset();
         SetThemeVariant(ButtonVariant::Standard);
         ShowText();
         if (onListening) onListening(false);
+    }
+
+    void UltraCanvasShortcutInput::WatchMetaTap() {
+        auto* app = UltraCanvasApplicationBase::GetCurrent();
+        // Where the session gives the shortcuts out, asking for one is a
+        // question to the person: the field's own keys have to do.
+        if (!takesMetaAlone_ || !app || UltraCanvasGlobalShortcut::IsSessionManaged()) return;
+        watching_ = std::make_shared<int>(0);
+        auto watch = std::make_unique<UltraCanvasGlobalShortcut>();
+        const std::weak_ptr<int> watching = watching_;
+        const bool started = watch->Start("Super", [this, app, watching]() {
+            // The watch's own thread. The field is asked about on the UI
+            // thread alone, where it ends.
+            app->PostToUIThread([this, watching]() {
+                if (!watching.expired()) TakeMetaAlone();
+            });
+        });
+        if (started) metaTapWatch_ = std::move(watch);
+    }
+
+    void UltraCanvasShortcutInput::TakeMetaAlone() {
+        KeyShortcut metaAlone;
+        metaAlone.meta = true;
+        Take(metaAlone, UCKeys::Unknown);
     }
 
     // The shortcut there is; while it listens the modifiers held, or what to do.
@@ -78,10 +109,8 @@ namespace UltraCanvas {
     bool UltraCanvasShortcutInput::ListenTo(const UCEvent& event) {
         const UCKeys key = event.virtualKey;
         if (event.type == UCEventType::KeyUp) {
-            if (IsShortcutMeta(key) && metaTap_ && takesMetaAlone_) {
-                KeyShortcut metaAlone;
-                metaAlone.meta = true;
-                Take(metaAlone, UCKeys::Unknown);
+            if (IsShortcutMeta(key) && metaTap_ && takesMetaAlone_ && !metaTapWatch_) {
+                TakeMetaAlone();
                 return true;
             }
             if (IsShortcutMeta(key)) metaTap_ = false;

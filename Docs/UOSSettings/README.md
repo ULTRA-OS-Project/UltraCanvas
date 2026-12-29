@@ -26,7 +26,7 @@ UOS-Settings opens on *Desktop > Screens and layout*.
 | Section | Pages (`--page`) |
 |---|---|
 | **Appearance** | Look (`appearance/look`), Wallpaper (`appearance/wallpaper`), Emoji (`appearance/emoji`) |
-| **Desktop** | Screens and layout (`desktop/screens`), Taskbar (`desktop/taskbar`), Toolbar (`desktop/toolbar`), Widgets (`desktop/widgets`), Sticker board (`desktop/sticker-board`) |
+| **Desktop** | Screens and layout (`desktop/screens`), Taskbar (`desktop/taskbar`), Toolbar (`desktop/toolbar`), Widgets (`desktop/widgets`), Sticker board (`desktop/sticker-board`), Keyboard shortcuts (`desktop/shortcuts`) |
 | **Apps** | Apps window (`apps/window`), Startup (`apps/startup`) |
 | **Files** | File manager (`files/file-manager`), File dialogs (`files/file-dialogs`) |
 | **Power** | (`power`) |
@@ -224,6 +224,26 @@ are chosen on the board.
 | **Cards** | How a card of the Sticker board shows its file: *Text only*, *Thumbnail and text* (the default) or *Thumbnail and text in a row* (`categoryBoard.display`: `text`, `thumbnail`, `row`). Also on a card's right-click menu, under *Display*; an open board follows the change at once. |
 | **Hover preview** | The size of the larger picture that opens beside a Sticker board card when the pointer rests on it: *Small*, *Medium* (the default) or *Large* (`categoryBoard.hoverPreview`). Also on a card's right-click menu. |
 | **Dropped files** | Where files dropped on the wallpaper go: the Sticker board's Unsorted category (the default) or the Desktop folder, shown as icons. |
+
+### Desktop > Keyboard shortcuts
+
+The key combinations that open something of the desktop from any program: a
+row each for *Applications*, *Switch between open windows*, *Clipboard
+history*, *Snip an area* and *Lock screen* (`shortcuts`; the actions and what
+they come with are in [UltraDesktop's README](../UltraDesktop/README.md)).
+
+A click on a combination makes the field wait - *Press the keys…* - for the
+new one ([UltraCanvasShortcutInput](../UltraCanvas/UltraCanvasShortcutInput.md)):
+Backspace takes the shortcut away (*None*), Escape keeps it, *Reset* goes
+back to the one the desktop comes with. While a field waits, a running
+UltraDesktop lets its own shortcuts go, so Super+V can be pressed there
+without opening the clipboard panel.
+
+Under the rows the page says when a combination is used by another action
+already (it is refused) and when another program holds it at the moment (it is
+saved, and works once that program lets go of it). The notes at the foot say
+whose combinations come first: the window manager's, Explorer's beside
+Explorer, the compositor's in a Wayland session.
 
 ### Apps > Apps window
 
