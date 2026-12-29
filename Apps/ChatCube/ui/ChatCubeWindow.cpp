@@ -1,7 +1,10 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
-// Version: 0.3.78 - the + menu and a message's menu take the registered extensions' entries (ChatCubeExtension.h),
+// Version: 0.3.79 - the + menu and a message's menu take the registered extensions' entries (ChatCubeExtension.h),
 //                  of which ChatCube has none
+// Version: 0.3.78 - devices changed during a call: a microphone, speaker or camera that will not open is said in
+//                   the status line and in Settings, with what the call uses instead, and the call bar's "No
+//                   microphone" comes and goes with it; a device whose id changed is found by its name
 // Version: 0.3.77 - an open chat that gets earlier messages (a history copy, what a device missed) keeps the
 //                  reader's place: its newest page is put in the place of what is shown, not opened anew
 //                  (RefreshMessages)
@@ -9581,9 +9584,24 @@ void ChatCubeWindow::AnnounceCall(const UltraIMEvent& e) {
 }
 
 void ChatCubeWindow::ApplyCallSettings() {
-    ApplyCallDevices(settings_.devices);
+    const UltraRtcDevicesMoved moved = ApplyCallDevices(settings_.devices);
     sounds_->SetChoices(settings_.sounds);
-    sounds_->SetOutputDevice(settings_.devices.ringer.id);
+    sounds_->SetOutputDevice(settings_.devices.ringer.id, settings_.devices.ringer.name);
+    const std::string said = callDeviceNote_;
+    callDeviceNote_ = callId_.empty() ? std::string() : DeviceMoveNote(moved);
+    // What was said about a device last is over once this choice worked.
+    if (!said.empty() && actionStatus_ == said) SetStatus(callDeviceNote_);
+    if (callId_.empty()) return;
+    using Move = UltraRtcDeviceMove;
+    if (moved.microphone != Move::NotInUse) callNoMicrophone_ = moved.microphone == Move::Lost;
+    if (moved.speaker != Move::NotInUse) callNoSpeaker_ = moved.speaker == Move::Lost;
+    // The self view shows the shared screen meanwhile.
+    if (moved.camera != Move::NotInUse && !sharingScreen_) {
+        if (moved.camera == Move::Lost) selfVideo_->ClearFrame();
+        selfVideo_->SetCaption(moved.camera == Move::Lost ? Tr("No camera") : Tr("Starting camera\xE2\x80\xA6"));
+    }
+    if (!callDeviceNote_.empty()) SetStatus(callDeviceNote_);
+    UpdateCallBar();
 }
 
 void ChatCubeWindow::EndCall() {
@@ -9964,6 +9982,7 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
         hooks.copyMyId = [this]() { CopyMyId(); };
         hooks.sounds = sounds_.get();
         hooks.inCall = [this]() { return !callId_.empty(); };
+        hooks.deviceNote = [this]() { return callDeviceNote_; };
         hooks.mediaPermission = [this](bool camera, std::function<void()> retry) {
             return HaveMediaPermission(camera, std::move(retry));
         };

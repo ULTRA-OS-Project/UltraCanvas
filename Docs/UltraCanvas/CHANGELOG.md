@@ -1,3 +1,32 @@
+#### 2026-12-29 *0.9.805*
+- **Opening a microphone could crash the program, now and then.**
+  `UltraCanvasAudioRecorder::Start` started the device first and set up the
+  packetiser, the buffer and the frame count behind it - while the device's
+  own thread was already writing to them when it delivered at once. That
+  ended in a segmentation fault in one of four runs of the call engine's
+  test on a machine whose only sound device is ALSA's `null`, and the start
+  of a recording could be lost. Everything the device's thread writes is set
+  up before the device starts now, `Start` while recording begins again with
+  the device stopped in between, and a device that does not start leaves the
+  recording made before. `Tests/AudioRecorderStartTest.cpp` runs the recorder
+  against a device that delivers before its start has returned.
+- **Demo app: the spell checker page shows how a correction is chosen.** Two more
+  examples to click, in English, German, French and Spanish: "fliter" becomes
+  "filter" and not "flitter", because it has the same letters, and "wierd"
+  becomes "weird", which is more common than "wired".
+- **UltraRTC: a preferred device is found by its name, and a change answers
+  what came of it** (API 0.4.0). `UltraRtcDevices` has `microphoneName`,
+  `speakerName` and `cameraName` beside the ids: a device that is not there
+  under its id - ALSA numbers its cards, and Linux its cameras, as they come -
+  is looked for by the name it is listed with before the system's default is
+  used. `UltraRtc_SetPreferredDevices` returns `UltraRtcDevicesMoved`: for the
+  microphone, the speaker and the camera whether the one in use moved, fell
+  back to the default, was kept because neither opened, or was lost. A track
+  whose Start call failed, or that lost its device, is given one at the next
+  choice, or when the same one is set again and is there by now - so is one
+  whose device went silent because it was unplugged; it was forgotten, and
+  stayed without for the rest of the call.
+
 #### 2026-12-29 *0.9.804*
 - **UltraCanvasColumnsTreeView: Arabic and Hebrew column titles stood on the
   wrong side.** A title or cell that starts with a right-to-left letter was drawn

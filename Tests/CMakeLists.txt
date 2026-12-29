@@ -10891,6 +10891,26 @@ add_test(NAME AudioStreamingTest COMMAND AudioStreamingTest
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
 
+# ===== AUDIO RECORDER START TEST =====
+# The recorder against a device that delivers before its Start has returned.
+# The recorder's own sources with the test's backend: no UltraCanvas library
+# (whose backend they would find) and no sound device.
+message(STATUS "  Building AudioRecorderStartTest...")
+add_executable(AudioRecorderStartTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/AudioRecorderStartTest.cpp
+    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasAudioRecorder.cpp
+    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasAudioDevices.cpp
+)
+target_include_directories(AudioRecorderStartTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(AudioRecorderStartTest PRIVATE cxx_std_20)
+target_link_libraries(AudioRecorderStartTest PRIVATE Threads::Threads)
+set_target_properties(AudioRecorderStartTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME AudioRecorderStartTest COMMAND AudioRecorderStartTest
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+
 # ===== AUDIO STREAM DECODER TEST =====
 # MP3 decoded as it comes in (UCAudioStreamDecoder), as an internet radio
 # needs it. The audio backend is used, but no sound device is opened.
