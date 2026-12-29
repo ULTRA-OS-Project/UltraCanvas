@@ -165,9 +165,10 @@ class FirstOffersTests(PortalCase):
         self.assertEqual((plans["free_bytes"], plans["currency"]), (5 * GB, "EUR"))
         self.assertEqual([(p["name"], p["bytes"], p["monthly"], "yearly" in p) for p in plans["plans"]], [
             ("Mini, 20 GB", 20 * GB, "0.99", False), ("Basic, 100 GB", 100 * GB, "2.49", False), ("Plus, 500 GB", 500 * GB, "9.99", False),
-            ("Premium, 1 TB", 1024 * GB, "19.99", False), ("Business, 2 TB", 2048 * GB, "29.99", False)])
-        self.assertContains(page, "<b>Business</b>")
-        self.assertContains(page, "29.99 EUR")
+            ("Premium, 1 TB", 1024 * GB, "19.99", False), ("Business, 2 TB", 2048 * GB, "35.99", False),
+            ("Business Pro, 10 TB", 10240 * GB, "149.99", False)])
+        self.assertContains(page, "<b>Business Pro</b>")
+        self.assertContains(page, "149.99 EUR")
         self.assertContains(page, "<b>Free</b>")
         self.assertNotContains(page, "By the year")   # nothing is sold by it
 
@@ -176,7 +177,7 @@ class FirstOffersTests(PortalCase):
         StoragePlan.objects.exclude(gigabytes=100).delete()
         StoragePlan.objects.update(title="Mine", monthly=Decimal("4.44"), active=False)
         seed(apps, None)
-        self.assertEqual(StoragePlan.objects.count(), 5)
+        self.assertEqual(StoragePlan.objects.count(), 6)
         plan = StoragePlan.objects.get(gigabytes=100)
         self.assertEqual((plan.title, plan.monthly, plan.active), ("Mine", Decimal("4.44"), False))
 

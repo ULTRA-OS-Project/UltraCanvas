@@ -11,8 +11,9 @@
   (`ULTRASTORE_PORTAL_SUPPORT_EMAIL`).
 - Every such change needs a reason and stands in the audit log.
 - **The cloud storage has its first offers**: Mini 20 GB for 0.99 EUR a month,
-  Basic 100 GB for 2.49, Plus 500 GB for 9.99, Premium 1 TB for 19.99 and
-  Business 2 TB for 29.99, beside the 5 GB everybody has. They show once a
-  storage is connected; a size a portal already offered keeps its price.
+  Basic 100 GB for 2.49, Plus 500 GB for 9.99, Premium 1 TB for 19.99,
+  Business 2 TB for 35.99 and Business Pro 10 TB for 149.99, beside the
+  5 GB everybody has. They show once a storage is connected; a size a portal
+  already offered keeps its price.
 - **An offer has a name**, on the storage page, in the order, on the invoice
   and in `GET /v1/storage/plans`; the operator sets it with the prices.
