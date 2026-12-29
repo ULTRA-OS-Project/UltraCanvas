@@ -4,7 +4,9 @@
 `.github/workflows/ios-build.yml`), but not yet built with Xcode or run on an
 iPad.** The workflow runs on `main` when iOS-only code changes, on a pull
 request labelled `ci:ios`, and on a branch when started by hand. A change to
-ChatCube alone does not start it: ask for a run before publishing the app.
+ChatCube alone does not start it; publishing the app does, since that is this
+workflow with the *testflight* box ticked (below): it uploads only what it
+has just built.
 Each run builds `ChatCube.app` for devices and for the simulator, then starts
 it on an iPad simulator, where it must still be running and drawing 40
 seconds later, and then on an iPhone simulator, where the same is checked.
@@ -170,9 +172,18 @@ its iOS defaults).
 - On an iPhone, the **+** sheet has no *Photo or video* and no *Camera*
   tile yet: a photo goes in as a file. Swipe to reply is not there either;
   *Reply* is in the message's menu.
-- Messages arrive only while ChatCube is on screen. Once iOS suspends it in
-  the background its connections close, and there is no push notification
-  yet (that would need a push service on the relay and APNs).
+- Messages and calls arrive only while ChatCube is on screen. Once iOS
+  suspends it in the background its connections close, and there is no push
+  notification yet (that would need a push service on the relay and APNs).
+  Someone calling rings and shows the call's bar while ChatCube is open. A
+  call that rings a locked iPhone, as WhatsApp's or Telegram's does, is
+  CallKit's: the relay sends a VoIP push through APNs (a key from ULTRA OS's
+  Apple developer account), PushKit hands it to ChatCube - started for it if
+  need be - and ChatCube reports the call to CallKit, which shows the
+  system's own call screen. None of the three is there yet.
+- Settings > Calls and sounds > Devices lists what the sound layer names on
+  iOS - usually the system's choice alone; the route (receiver, speaker,
+  AirPods) is the audio session's.
 - *My position* in Insert a location finds nothing: the framework has no iOS
   location backend yet (`UltraCanvasGeolocation`). Searching for a place
   works.

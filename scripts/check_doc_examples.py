@@ -1783,6 +1783,11 @@ SIGNATURE_PREFIX = "# signature "
 # with options it does not take.
 CHECKED_MODULE_DOCS = ["AudioFX", "FileLoader", "UltraCrypt", "UltraIM", "UltraLocalisation", "UltraMessage", "UltraNet", "UltraSite"]
 
+# Checked as well (since 2026-12-27; its README's first example called three
+# functions of the reader's without declaring them). On a line of its own:
+# two pull requests that each add a module to the list above meet on its one
+# line. The docs are sorted before they are checked.
+CHECKED_MODULE_DOCS.append("UltraRTC")
 
 def component_docs():
     """Every doc --all checks: Docs/UltraCanvas/*.md but the changelog, and

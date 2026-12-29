@@ -136,6 +136,12 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.74 - RefreshMessages, LoadEarlierWhenNear, refreshAtEnd_: an open chat that gets earlier messages keeps
+//                  the reader's place
+// Version: 0.3.73 - sounds_ (ChatCubeSounds): the ring, the calling tone, a call ended, a message in and out;
+//                   AnnounceCall: someone calls - the ring, the window to the front, a notification with
+//                   Accept and Decline (QuietCall takes them away); ApplyCallSettings: the devices and sounds
+//                   of Settings > Calls and sounds
 // Version: 0.3.72 - EditLastMessage: Up in the empty message field changes our last message
 // Version: 0.3.71 - BringIdHere: an ID on a device that is none of its devices, linked or recovered there
 // Version: 0.3.70 - a file larger than the relay takes goes through the owner's ULTRA OS Cloud (ChatCubeCloud.h),
@@ -300,6 +306,7 @@
 
 #include "ChatCubeAddMembersWindow.h"
 #include "ChatCubeAlerts.h"
+#include "ChatCubeSounds.h"
 #include "ChatCubeForwardWindow.h"
 #include "ChatCubeGroupWindow.h"
 #include "ChatCubeProfileWindow.h"
@@ -1095,6 +1102,19 @@ private:
     // reader stays where they are. Not among a search's matches, one page
     // at a time, and no more once nothing earlier came.
     void LoadEarlierMessages();
+    // ... when the reader is within a screen of the oldest message shown.
+    void LoadEarlierWhenNear();
+    // The open chat got messages it did not have - a history copy brings
+    // the earlier ones a page at a time, and what a device missed lies
+    // between those it has. Its newest page is read again and put in the
+    // place of what is shown (ShowFetchedMessages), and nothing is done
+    // when it brings nothing new: the reader stays where they are - at the
+    // end, or as far from it as before - and the pages they scrolled up to
+    // stay above. Not LoadMessages, which opens a chat: at its end, with
+    // its newest page alone. A page that does not reach what the reader is
+    // looking at further up waits until they are back at the end
+    // (refreshAtEnd_).
+    void RefreshMessages();
     // Messages that came while scrolled up are in sight: the chat marked read.
     void SeeMessagesBelow();
     // The Down button shown while the chat is scrolled away from its end,
@@ -1209,6 +1229,16 @@ private:
     void SetCallFullWindow(bool on);
     void OnCallEvent(const UltraIMEvent& event);
     void UpdateCallBar();
+    // Someone calls: the ring, and - as Settings > Calls and sounds >
+    // Incoming calls says - the window to the front and a notification with
+    // Accept and Decline while ChatCube is not in front.
+    void AnnounceCall(const UltraIMEvent& event);
+    // The ring and the calling tone end, the call's notification goes.
+    void QuietCall();
+    // In front of the other windows (out of the taskbar first), for a call.
+    void ShowWindowForCall();
+    // The devices and sounds of Settings > Calls and sounds, handed on.
+    void ApplyCallSettings();
     std::string ContactName(const std::string& contactId) const;
 
     // ---- UltraIM -------------------------------------------------------------
@@ -1450,6 +1480,7 @@ private:
     int         earlierLoading_ = -1;
     int         earlierEnd_ = -1;
     int         earlierEmpty_ = 0;
+    bool        refreshAtEnd_ = false; // RefreshMessages: the newest page is to be shown once the reader is at the end
     std::set<std::string> quotedGone_;    // FindQuoted: not in the history, or too far back
     // A click on a quote or a reaction: a second one soon after is no double
     // click on the message, whose rows may have moved.
@@ -1624,7 +1655,9 @@ private:
     std::unique_ptr<ChatCubeAddMembersWindow>          addMembersWindow_;
     std::unique_ptr<ChatCubeUserWindow>                userWindow_;     // who a chat is with
     std::unique_ptr<ChatCubeMessageWindow>             messageWindow_;  // a message whole
-    std::unique_ptr<MessageAlerts>                     alerts_;          // the chime and the notifications
+    std::unique_ptr<MessageAlerts>                     alerts_;          // the notifications
+    std::unique_ptr<Sounds>                            sounds_;          // the ring, the chime and the rest
+    std::string                                        callNotice_;      // the call's notification, "" none shown
     std::set<std::string>                              alerted_;         // messages told of already
     int                                                unreadShown_ = -1; // the count in the title and on the button
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     status_;
