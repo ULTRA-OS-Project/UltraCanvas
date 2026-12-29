@@ -2081,6 +2081,12 @@ engine; these classes hold the pixels being edited and hand them to it.
   `Initialize(line, lines, column)` takes `line:column` as well,
   `onGoToLine` / `onGoToLineColumn`, `ParseLineColumn`. Used by Texter and
   CoderBox. Doc: `Docs/UltraCanvas/UltraCanvasGoToLineDialog.md`.
+- **UltraCanvasScriptWindow** (`UltraCanvasScriptWindow.h`) — the Script
+  Editor of an application with UltraScript (§13): the script, its output,
+  open / save / run / stop, the reference, the three syntaxes, a draft kept
+  between starts. The application hands it what its scripts find and how one is
+  run. With it `UltraCanvasScriptPermissionsWindow`. Used by ArtCreator. Doc:
+  `Docs/UltraCanvas/UltraCanvasScriptWindow.md`.
 - **UltraCanvasMetadataDialog** (`dialogs/UltraCanvasMetadataDialog.h`) —
   read-only popup listing a file's metadata in an `UltraCanvasTextArea`
   (Markdown tables or plain text) with Copy; `ShowMetadataDialog()`. The text
@@ -3429,8 +3435,9 @@ JSON). The transport, `UltraCanvasScriptBridge`, comes with
 **ArtCreator** is the first
 application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
 class and method names differ from the proposed surface above where
-`Docs/Modules/UltraScript/README.md` says so. Not yet: the
-shared Script Editor application, recording across applications, message
+`Docs/Modules/UltraScript/README.md` says so. The Script Editor an application opens is
+`UltraCanvasScriptWindow`. Not yet: a Script Editor that is an application of
+its own, recording across applications, message
 handlers and schedules. Tests:
 `Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`,
 `Tests/UltraScriptExchangeTest.cpp`, `Tests/UltraScriptApplicationsTest.cpp`,

@@ -2760,7 +2760,6 @@ if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorCommands.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScript.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScriptRecorder.cpp
-        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScriptWindow.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorPages.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorTools.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorDialogs.cpp
@@ -10340,6 +10339,28 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TabDesignTest")
 else()
     message(STATUS "  TabDesignTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SCRIPT WINDOW TEST =====
+# The Script Editor any application opens (UltraCanvasScriptWindow): a script
+# that ends at once and one that goes on, Stop, files, the draft. Runs under
+# Xvfb, skips without a display.
+if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
+    message(STATUS "  Building ScriptWindowTest...")
+    add_executable(ScriptWindowTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ScriptWindowTest.cpp
+    )
+    target_include_directories(ScriptWindowTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ScriptWindowTest PRIVATE cxx_std_20)
+    target_link_libraries(ScriptWindowTest PRIVATE UltraCanvas)
+    set_target_properties(ScriptWindowTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ScriptWindowTest COMMAND ScriptWindowTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ScriptWindowTest")
+else()
+    message(STATUS "  ScriptWindowTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== GO TO LINE DIALOG TEST =====

@@ -81,6 +81,7 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.60.0 - VisibleFiler is public: what an extension works with
 // Version: 1.59.0 - GetHostWindow: what an extension opens its dialogs over (UltraFilerExtension.h)
 // Version: 1.58.0 - FitScanButton: the search field's button gives way to the text typed beside it
 // Version: 1.57.0 - the History keeps what is on a drive that is not connected and leaves it out
@@ -254,6 +255,10 @@ public:
     int EntryCountOf(const std::string& folder) const;
     // The parent of a dialog an extension opens (UltraFilerExtension.h).
     UltraCanvasWindow* GetHostWindow() const { return window.get(); }
+    // The filer the user is looking at: a Favorites / History page while one
+    // of those views is shown, the Computer page's folders while that is,
+    // else the active tab's filer. Null before the window is built.
+    UltraCanvasFilerWidget* VisibleFiler() const;
 
 private:
     // Per-tab browsing state: the folder widget of the tab plus its own
@@ -967,9 +972,6 @@ private:
     // The list a selected entry is pinned to or would be. An entry that is not
     // there cannot be asked what it is; the list that holds it knows.
     FilerFavoriteKind PinKindOf(const FilerEntry& entry) const;
-    // The filer the user is looking at: a Favorites / History page while one
-    // of those views is shown, else the active tab's filer.
-    UltraCanvasFilerWidget* VisibleFiler() const;
     // Hands the keyboard to VisibleFiler() after the view on screen changed
     // - a tab picked, the History or Favorites view shown or left, one of
     // their Files / Folders / Apps pages picked, the Computer page shown or

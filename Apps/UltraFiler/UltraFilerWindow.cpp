@@ -66,6 +66,7 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.74.0 - extensions are told of the built window and take part in Extras (UltraFilerExtension.h)
 // Version: 1.73.0 - a file's context menu takes the registered extensions' entries (UltraFilerExtension.h), of
 //                  which UltraFiler has none
 // Version: 1.72.0 - the search field's text stays in sight: its "Scan sub folder" button becomes an
@@ -2123,6 +2124,9 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     // filer's own surfaces after them (the handler runs after the
     // application's, which was installed first).
     themeHandler = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
+
+    for (const auto& extension : UltraCanvasAppExtensions<UltraFilerExtension>::All())
+        extension->OnWindowBuilt(*this);
     return true;
 }
 
@@ -3064,7 +3068,7 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
             [this]() { ExportFolder(FolderExportKind::Csv); });
     exportCsv.enabled = canExport;
 
-    return {
+    std::vector<MenuItemData> items = {
             findText,
             MenuItemData::Submenu(Tr("Export"), MenuIconPath("export.svg"),
                                   {exportContent, exportTree, exportCsv}),
@@ -3080,6 +3084,14 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
             MenuItemData::Submenu(Tr("Pin"), MenuIconPath("pin.svg"), {pinTree, pinFavorites}),
             MenuItemData::Submenu(Tr("Unpin"), MenuIconPath("unpin.svg"), {unpinTree, unpinFavorites}),
     };
+    std::vector<MenuItemData> added;
+    for (const auto& extension : UltraCanvasAppExtensions<UltraFilerExtension>::All())
+        extension->ExtendExtrasMenu(*this, added);
+    if (!added.empty()) {
+        items.push_back(MenuItemData::Separator());
+        items.insert(items.end(), added.begin(), added.end());
+    }
+    return items;
 }
 
 // ===== EXTRAS EXTENSION: OPEN LOCATION =====

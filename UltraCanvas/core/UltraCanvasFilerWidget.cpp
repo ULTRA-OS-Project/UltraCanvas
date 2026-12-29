@@ -51,6 +51,7 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.77.0 - SelectPaths
 // Version: 1.76.2 - names are in the order of the interface's language, accents with their letter; the second of two quick
 //                  clicks on a column title sorts again (it opened the file scrolled under it)
 // Version: 1.76.1 - an audio file is told by the codec registry's names: listing a folder does not start
@@ -264,7 +265,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -5556,6 +5557,19 @@ namespace UltraCanvas {
             return true;
         }
         return false;
+    }
+
+    size_t UltraCanvasFilerWidget::SelectPaths(const std::vector<std::string>& paths) {
+        const std::unordered_set<std::string> wanted(paths.begin(), paths.end());
+        std::vector<size_t> found;
+        for (size_t i = 0; i < entries.size(); ++i)
+            if (wanted.count(entries[i].path)) found.push_back(i);
+        selection = std::move(found);
+        lastClickedIndex = selection.empty() ? -1 : static_cast<int>(selection.front());
+        if (!selection.empty()) EnsureSelectionVisible();
+        FireSelectionChanged();
+        RequestRedraw();
+        return selection.size();
     }
 
     void UltraCanvasFilerWidget::FireSelectionChanged() {

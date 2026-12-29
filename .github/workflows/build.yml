@@ -3148,7 +3148,7 @@ jobs:
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
             QRreaderWindowTest
-            PopupOwnWindowTest RichTextEditElementTest SessionLockTest
+            PopupOwnWindowTest RichTextEditElementTest ScriptWindowTest SessionLockTest
             SliderKeyboardTest
             TabDesignTest TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest

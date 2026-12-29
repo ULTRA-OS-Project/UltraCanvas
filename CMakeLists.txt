@@ -2881,7 +2881,6 @@ if (BUILD_ARTCREATOR_APP)
             Apps/ArtCreator/ArtCreatorCommands.cpp
             Apps/ArtCreator/ArtCreatorScript.cpp
             Apps/ArtCreator/ArtCreatorScriptRecorder.cpp
-            Apps/ArtCreator/ArtCreatorScriptWindow.cpp
             Apps/ArtCreator/ArtCreatorPages.cpp
             Apps/ArtCreator/ArtCreatorTools.cpp
             Apps/ArtCreator/ArtCreatorDialogs.cpp
