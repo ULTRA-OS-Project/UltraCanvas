@@ -20,7 +20,8 @@
 // X11 only (it reads the X server's stacking order, shapes and the screen's
 // pixels); runs headless under Xvfb. Skips - rather than fails - without a
 // display.
-// Version: 1.5.0 - a long menu's scrollbar dragged with a submenu open beside it
+// Version: 1.5.0 - a long menu's scrollbar dragged, and the menu turned by the wheel, with a
+//                  submenu open beside it
 // Version: 1.4.0 - a menu of a window at a negative place on the screen has its own window under it
 // Version: 1.3.0 - its window's parent is the window it belongs to; none for an always-on-top window
 // Version: 1.2.0 - closes when another window of the application takes the focus (not a dialog of its
@@ -36,9 +37,11 @@
 #include "UltraCanvasWindow.h"
 #include "DisplayRequired.h"
 
+#include <chrono>
 #include <cstdlib>
 #include <iostream>
 #include <memory>
+#include <thread>
 #include <vector>
 
 #if defined(__linux__) && !defined(__ANDROID__) && !defined(ULTRACANVAS_DISPLAY_WAYLAND)
@@ -80,6 +83,7 @@ namespace {
 class TestApplication : public UltraCanvasApplication {
 public:
     using UltraCanvasApplication::ProcessPostedTasks;
+    using UltraCanvasApplication::ProcessTimers;
 };
 
 // Colours nothing else on the screen has: the window the menu belongs to, the
@@ -594,6 +598,26 @@ int main() {
             std::cerr << "  the row under the pointer: " << before << " before the drag, " << hovered
                       << " at the end of it" << std::endl;
             TEST("the last row is reached by dragging the thumb", hovered == 39 && submenuOpen());
+
+            // The wheel glides, on the application's timers: a notch is a row
+            at(UCEventType::MouseMove, row);
+            const int beforeWheel = hovered;
+            UCEvent notch;
+            notch.type = UCEventType::MouseWheel;
+            notch.wheelDelta = 1;
+            notch.pointer = notch.pointerWindow = row;
+            notch.targetWindow = countriesWindow;
+            notch.nativeWindowHandle = countriesWindow->GetNativeHandle();
+            app.DispatchEvent(notch);
+            app.DispatchEvent(notch);
+            for (int i = 0; i < 40; ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(15));
+                app.ProcessTimers();
+                Frames(app, 1);
+            }
+            at(UCEventType::MouseMove, Point2Di(row.x + 1, row.y));
+            std::cerr << "  two notches of the wheel: from row " << beforeWheel << " to " << hovered << std::endl;
+            TEST("two notches of the wheel turn it by two rows", hovered == beforeWheel - 2);
         }
         countries->CloseAllSubmenus();
         countries->CloseMenu();

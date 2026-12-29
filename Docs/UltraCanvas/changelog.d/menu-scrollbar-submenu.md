@@ -6,3 +6,6 @@
   over no row, and a press or the wheel over a menu reaches that menu with a
   submenu open beside it. The submenu closes when the rows move; pointing at a
   row opens one again.
+- **A notch of the wheel turns a long menu by a row.** The list glides there, and
+  the glide stopped at its first step, a quarter of a row on: the thumb it moved
+  reported a drag, which stops a glide.

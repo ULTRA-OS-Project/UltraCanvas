@@ -2,7 +2,8 @@
 // Interactive menu component with styling options and submenu support
 // Version: 1.22.1 - the scrollbar of a menu too long for the screen: the pointer over it is over no row
 //                  (it opened the submenu of the row beside it), and a press or the wheel over it
-//                  reaches it with a submenu open, which got every event as the topmost popup
+//                  reaches it with a submenu open, which got every event as the topmost popup;
+//                  a notch of the wheel turns it by a row (its glide stopped at the first step)
 // Version: 1.22.0 - HighlightFirstItem (the menu then stays clear of what it is about), ContextMenuEventAt; the arrow keys no longer spin for ever in a
 //                  menu whose entries are all disabled
 // Version: 1.21.0 - a HeaderSwitch header: its switch drawn and measured, a click or Enter flips it, the menu stays open
@@ -1642,6 +1643,9 @@ namespace UltraCanvas {
         menuScrollbar->SetStyle(style.scrollbarStyle);
 
         menuScrollbar->onScrollChange = [this](int pos) {
+            // The wheel's glide and the keys move the thumb after the rows:
+            // that answer is no drag, and would stop the glide at its first step.
+            if (pos == scrollOffsetPixels) return;
             int maxScroll = std::max(0, totalContentHeight - clampedMenuHeight);
             scrollAnim.Cancel();   // the scrollbar drives the position here
             scrollOffsetPixels = std::clamp(pos, 0, maxScroll);
@@ -1688,6 +1692,7 @@ namespace UltraCanvas {
         const auto menu = MenuUnderPointer(event);
         if (!menu || !menu->IsOverScrollbar(event)) return false;
         menu->CloseSubmenuToScroll();
+        menu->scrollAnim.Cancel();   // the hand on the thumb stops a glide
         menu->menuScrollbar->OnEvent(menu->ForScrollbar(event));
         return true;
     }
