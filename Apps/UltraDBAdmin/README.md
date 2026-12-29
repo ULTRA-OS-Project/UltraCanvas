@@ -194,6 +194,10 @@ requests_per_minute = 1200
 statement_timeout = 300               ; seconds a request may run; 0: no limit
 ```
 
+A DuckDB file needs DuckDB's library on the relay's computer - installed,
+beside the relay, or named by `ULTRADATABASE_DUCKDB_LIBRARY` - and a page's
+SQL reaches no file there but the database.
+
 A token is at least 24 characters - a long random one, given to its user
 the way a password would be; the file keeps only its SHA-256. *read* opens
 the connection in the driver's read-only mode, so the database refuses
