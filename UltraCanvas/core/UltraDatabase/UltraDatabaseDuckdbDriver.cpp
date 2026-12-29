@@ -683,6 +683,11 @@ public:
         kept_.insert(kept);
         return kept;
     }
+    // Discard, for who is in the call: released as it ends.
+    void DiscardAfterwards(const std::shared_ptr<Kept>& kept) {
+        std::lock_guard<std::mutex> state(state_);
+        discarded_.push_back(kept);
+    }
 
     // Any time, from any thread, without waiting for a call under way - which
     // would hold up whoever lets go of a statement while a long query runs:
@@ -895,7 +900,7 @@ public:
     bool IsPlain() const { return plain_ && !inTransaction_; }
 
     UltraDbResult Prepare(const std::string& sql, PreparedStatement& statement) {
-        UltraDbResult prepared = PrepareOn(*link_, sql, statement);
+        UltraDbResult prepared = Guarded([&] { return PrepareOn(*link_, sql, statement); });
         if (!prepared) Failed(prepared);
         return prepared;
     }
@@ -928,7 +933,6 @@ public:
         if (api.ExecutePrepared(statement, &result) != State::Ok) {
             UltraDbResult failure = ResultFailure(api, result);
             if (step == TransactionStep::Commit || step == TransactionStep::Rollback) Finished();
-            else Failed(failure);
             return failure;
         }
         if (step == TransactionStep::Begin) inTransaction_ = true;
@@ -980,7 +984,10 @@ public:
             return ran;
         });
         if (hasResult) api.DestroyResult(&result);
-        if (!outcome) out.Clear();
+        if (!outcome) {
+            out.Clear();
+            Failed(outcome);
+        }
         return outcome;
     }
 
@@ -1014,12 +1021,14 @@ public:
         return outcome;
     }
 
-private:
-    // The first failure inside a transaction: most of them end it there and
-    // then, and DuckDB refuses every statement until it is rolled back.
+    // Something failed. Inside a transaction most failures end it there and
+    // then, and DuckDB refuses every statement until it is rolled back; the
+    // first one is what a COMMIT then answers with.
     void Failed(const UltraDbResult& failure) {
         if (inTransaction_ && !failure_) failure_ = failure;
     }
+
+private:
     void Finished() {
         inTransaction_ = false;
         failure_.reset();
@@ -1137,7 +1146,7 @@ public:
         const Link::Call call(*link_);
         if (!call) { error = Ended(); return nullptr; }
         PreparedStatement statement = nullptr;
-        error = Guarded([&] { return session_->Prepare(sql, statement); });
+        error = session_->Prepare(sql, statement);
         if (!error) return nullptr;
         return std::make_unique<DuckdbStatement>(session_, link_->Keep(statement), sql);
     }
@@ -1151,7 +1160,7 @@ public:
         // With parameters, exactly one statement is expected.
         if (!params.empty()) {
             PreparedStatement statement = nullptr;
-            UltraDbResult outcome = Guarded([&] { return session_->Prepare(sql, statement); });
+            UltraDbResult outcome = session_->Prepare(sql, statement);
             if (!outcome) return outcome;
             outcome = session_->RunToEnd(statement, sql, params, out, returnsRows);
             link_->Functions().DestroyPrepare(&statement);
@@ -1257,7 +1266,8 @@ public:
             return kept->columns.Describe(link_->Functions(), kept->result);
         });
         if (!error) {
-            if (kept) link_->Discard(kept);
+            session_->Failed(error);
+            if (kept) link_->DiscardAfterwards(kept);
             return nullptr;
         }
         return std::make_unique<DuckdbCursor>(link_, kept);
