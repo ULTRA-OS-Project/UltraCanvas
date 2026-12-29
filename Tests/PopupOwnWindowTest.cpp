@@ -17,9 +17,13 @@
 // scrollbar through the application: hover, press, drag (the pointer captured
 // from the menu's own window) and release.
 //
+// A row with a submenu and an action of its own, clicked with the submenu that
+// hovering it opened: the submenu's window is the topmost, the action runs.
+//
 // X11 only (it reads the X server's stacking order, shapes and the screen's
 // pixels); runs headless under Xvfb. Skips - rather than fails - without a
 // display.
+// Version: 1.6.0 - a click on a row with a submenu open beside it runs the row's own action
 // Version: 1.5.0 - a long menu's scrollbar dragged, and the menu turned by the wheel, with a
 //                  submenu open beside it
 // Version: 1.4.0 - a menu of a window at a negative place on the screen has its own window under it
@@ -621,6 +625,36 @@ int main() {
         }
         countries->CloseAllSubmenus();
         countries->CloseMenu();
+        Frames(app);
+    }
+
+    // "Open with": the row opens its submenu when pointed at, and has an action
+    {
+        int ran = 0;
+        MenuItemData with = MenuItemData::Submenu("Open with", {MenuItemData::Action("Texter", []() {})});
+        with.onClick = [&ran]() { ++ran; };
+        auto file = std::make_shared<UltraCanvasMenu>("File", 0, 0);
+        file->SetMenuType(MenuType::PopupMenu);
+        file->SetStyle(style);
+        file->AddItem(with);
+        file->AddItem(MenuItemData::Action("Copy", []() {}));
+        file->OpenMenu(Point2Di(20, 0), *target, settings);
+        Frames(app);
+        auto fileWindow = Shared(app, target->GetPopupWindow(*file));
+        const Point2Di row(40, style.paddingTop + style.itemHeight / 2);
+        TEST("the menu with \"Open with\" has a window of its own", fileWindow != nullptr);
+        if (fileWindow) {
+            Pointer(app, fileWindow, UCEventType::MouseMove, row);
+            Frames(app);
+            PopupElement* top = target->GetActivePopupElement();
+            TEST("pointing at the row opens its submenu", top && top->element != file.get());
+            Click(app, fileWindow, row);
+            Frames(app);
+            TEST("a click on the row runs its own action", ran == 1);
+            TEST("and closes the menus", !file->IsVisible() && !target->GetActivePopupElement());
+        }
+        file->CloseAllSubmenus();
+        file->CloseMenu();
         Frames(app);
     }
 

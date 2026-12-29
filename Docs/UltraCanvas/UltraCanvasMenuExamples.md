@@ -210,7 +210,8 @@ struct MenuItemData {
 ```
 
 A submenu whose parent entry is itself clickable: hovering opens the child
-list as always, activating the entry runs `onClick` and closes the menu.
+list as always, activating the entry - a click on it, with the list open
+beside it, or Enter - runs `onClick` and closes the menu.
 (The Filer's "Open with" opens the default application this way.)
 
 ```cpp

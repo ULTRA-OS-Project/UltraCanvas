@@ -1,5 +1,7 @@
 // UltraCanvasMenu.cpp
 // Interactive menu component with styling options and submenu support
+// Version: 1.22.2 - a click on a row with a submenu and an action of its own runs the action: hovering it
+//                  opens the submenu, which as the topmost popup got the click and dropped it
 // Version: 1.22.1 - the scrollbar of a menu too long for the screen: the pointer over it is over no row
 //                  (it opened the submenu of the row beside it), and a press or the wheel over it
 //                  reaches it with a submenu open, which got every event as the topmost popup;
@@ -1338,10 +1340,12 @@ namespace UltraCanvas {
     bool UltraCanvasMenu::HandleMouseDown(const UCEvent &event) {
         if (PressScrollbarUnderPointer(event)) return true;
 
-        int clickedIndex = GetItemUnderPointer(event);
-        if (clickedIndex >= 0 && clickedIndex < static_cast<int>(items.size())) {
-            selectedIndex = clickedIndex;
-            RequestRedraw();
+        const auto menu = MenuToClick(event);
+        if (!menu) return true;
+        const int clickedIndex = menu->GetItemUnderPointer(event);
+        if (clickedIndex >= 0 && clickedIndex < static_cast<int>(menu->items.size())) {
+            menu->selectedIndex = clickedIndex;
+            menu->RequestRedraw();
         }
         return true;
     }
@@ -1353,16 +1357,21 @@ namespace UltraCanvas {
 
         // The end of a press on the scrollbar, wherever it is let go.
         if (menuScrollbar && menuScrollbar->OnEvent(ForScrollbar(event))) return true;
-        if (!Contains(event.pointer)) return false;
 
-        int clickedIndex = GetItemUnderPointer(event);
-
-        if (clickedIndex >= 0 && clickedIndex < static_cast<int>(items.size()) && clickedIndex == selectedIndex) {
-            ExecuteItem(clickedIndex);
+        // The press ends here, whichever menu of the tree it was in and
+        // wherever it is let go; released on the row it began on, it is a click.
+        const auto menu = MenuToClick(event);
+        const int pressedIndex = menu ? menu->selectedIndex : -1;
+        for (auto pressed = std::static_pointer_cast<UltraCanvasMenu>(selfGuard); pressed;
+             pressed = pressed->parentMenu.lock()) {
+            if (pressed->selectedIndex < 0) continue;
+            pressed->selectedIndex = -1;
+            pressed->RequestRedraw();
         }
+        if (!menu) return false;
 
-        selectedIndex = -1;
-        RequestRedraw();
+        const int clickedIndex = menu->GetItemUnderPointer(event);
+        if (clickedIndex >= 0 && clickedIndex == pressedIndex) menu->ExecuteItem(clickedIndex);
         return true;
     }
 
@@ -1682,6 +1691,12 @@ namespace UltraCanvas {
     std::shared_ptr<UltraCanvasMenu> UltraCanvasMenu::MenuUnderPointer(const UCEvent& event) {
         auto menu = std::static_pointer_cast<UltraCanvasMenu>(shared_from_this());
         while (menu && !menu->GetBoundsInWindow().Contains(event.pointerWindow)) menu = menu->parentMenu.lock();
+        return menu;
+    }
+
+    std::shared_ptr<UltraCanvasMenu> UltraCanvasMenu::MenuToClick(const UCEvent& event) {
+        auto menu = MenuUnderPointer(event);
+        if (menu && menu.get() != this && menu->menuType == MenuType::Menubar) return nullptr;
         return menu;
     }
 

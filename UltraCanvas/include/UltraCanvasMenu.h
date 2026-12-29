@@ -1,5 +1,6 @@
 // include/UltraCanvasMenu.h
 // Interactive menu component with styling options and submenu support
+// Version: 1.24.2 - a click on a row with a submenu and an action of its own runs the action
 // Version: 1.24.1 - the scroll bar of a menu too long for the screen answers with a submenu open beside it
 // Version: 1.24.0 - a context menu opened by a key: IsContextMenuKey, ContextMenuEventAt,
 //                  HighlightFirstItem / HighlightFirstItemOf
@@ -641,6 +642,9 @@ namespace UltraCanvas {
         // the ones over the menus it came from too. The menu of the tree under
         // the pointer, this one or the nearest it came from; none: nullptr.
         std::shared_ptr<UltraCanvasMenu> MenuUnderPointer(const UCEvent& event);
+        // The menu whose row a click is on: the one under the pointer, but not
+        // the menubar a drop-down hangs from, whose item is open already.
+        std::shared_ptr<UltraCanvasMenu> MenuToClick(const UCEvent& event);
         // A press on the scrollbar of the menu under the pointer goes to it.
         bool PressScrollbarUnderPointer(const UCEvent& event);
         // The rows are about to move: the open submenu, which stands beside
