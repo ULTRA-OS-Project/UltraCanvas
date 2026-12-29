@@ -98,6 +98,8 @@
 // size, and writes with the type's save settings at the size chosen; a drawing
 // is drawn again at that size, sharp, rather than stretched.
 //
+// Version: 1.45.0 - the Details panel's text and the note view stay dark under a light theme; the
+//                   picture surface takes a wheel event's measured travel (OnWheelTravel)
 // Version: 1.44.0 - right-click on the path bar: Open folder (in the file manager), Copy path
 // Version: 1.43.0 - Save as for every kind of file, as itself or as a similar type
 //                   (UltraCanvasFileLoader::ConvertFile): a document, a page, text, a deck, a PDF, a
@@ -191,7 +193,7 @@
 // Version: 1.13.0 - one compact toolbar row (flat, 16 px icons, scrolls when
 //                   narrow); Details only in the info bar
 // Version: 1.12.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -481,6 +483,9 @@ public:
 
     void Render(IRenderContext* ctx, const Rect2Df& dirtyRect) override;
     bool OnEvent(const UCEvent& event) override;
+    // A wheel event's measured travel zooms the picture by its share of a
+    // notch (UltraCanvasUIElement)
+    bool OnWheelTravel(const UCEvent& event) override;
     bool AcceptsFocus() const override { return true; }
 
 private:

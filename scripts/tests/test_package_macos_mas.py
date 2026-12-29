@@ -11,6 +11,7 @@ is read as a property list, so no Mac is needed. Run with
 import plistlib
 import re
 import subprocess
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -100,6 +101,67 @@ class MacAppStoreBundle(unittest.TestCase):
         self.assertEqual(run("mas_left_out_of ChatCube", "mas_left_out_of")[1].split(),
                          ["PlugIns/UltraIM/ultraim_signal.*"])
         self.assertEqual(run("mas_left_out_of Texter", "mas_left_out_of")[1], "")
+
+
+# PlistBuddy and plutil as mas_prepare_bundle calls them, for bash on any
+# system: each PlistBuddy call is noted, one a line, in $CALLS; the bundle is
+# eu.ultraos.chatcube; a key to delete is not there (PlistBuddy fails then).
+FAKE_PLIST_TOOLS = (
+    'function /usr/libexec/PlistBuddy { echo "$*" >> "$CALLS"; case "$*" in '
+    '*"Print :CFBundleIdentifier"*) echo eu.ultraos.chatcube ;; *Delete*) return 1 ;; esac; }',
+    "plutil() { :; }",
+    "app_own_version() { echo 0.1.87; }",
+)
+
+
+class ExportCompliance(unittest.TestCase):
+    def prepare(self, answer=None):
+        """The PlistBuddy calls of mas_prepare_bundle on a ChatCube.app, and its output."""
+        with tempfile.TemporaryDirectory() as folder:
+            app = Path(folder) / "ChatCube.app"
+            (app / "Contents").mkdir(parents=True)
+            calls = Path(folder) / "calls"
+            calls.write_text("", encoding="utf-8")
+            call = f'mas_prepare_bundle "{app}"'
+            if answer is not None:
+                call = f'mas_export_compliance_of() {{ echo "{answer}"; }}\n{call}'
+            code, out, err = run(call, "mas_prepare_bundle", "mas_record_id", "mas_left_out_of",
+                                 "mas_bundle_version", "mas_export_compliance_of",
+                                 extra=(f'CALLS="{calls}"', "MAS_BUILD_NUMBER=7111.1", *FAKE_PLIST_TOOLS))
+            self.assertEqual(code, 0, err)
+            plist = str(app / "Contents" / "Info.plist")
+            return [line.replace(plist, "Info.plist") for line in calls.read_text().splitlines()], out
+
+    def test_chatcube_says_it_carries_encryption_of_its_own(self):
+        # Its maker's declaration (Apps/ChatCube/macos/README.md): standard
+        # algorithms besides Apple's - TLS, libsodium, Olm and Megolm, MTProto.
+        self.assertEqual(run("mas_export_compliance_of ChatCube", "mas_export_compliance_of")[1], "true\n")
+
+    def test_every_store_app_answers(self):
+        # --mas-app refuses an app without an answer; this keeps the two
+        # lists together.
+        apps = re.findall(r"^\s+(\w+)\) echo", function("mas_record_id"), re.M)
+        self.assertIn("ChatCube", apps)
+        for app in apps:
+            answer = run(f"mas_export_compliance_of {app}", "mas_export_compliance_of")[1].split()
+            self.assertIn(answer[:1], (["true"], ["false"]), app)
+
+    def test_the_bundle_answers_the_export_questions(self):
+        calls, out = self.prepare()
+        self.assertIn("-c Add :ITSAppUsesNonExemptEncryption bool true Info.plist", calls)
+        self.assertFalse(any("Add :ITSEncryptionExportComplianceCode" in call for call in calls), calls)
+        self.assertIn("-c Set :CFBundleShortVersionString 0.1.87 -c Set :CFBundleVersion 7111.1 Info.plist", calls)
+        self.assertIn("ITSAppUsesNonExemptEncryption true", out)
+
+    def test_the_compliance_code_goes_in_once_apple_has_given_it(self):
+        calls, out = self.prepare("true A1B2C3D4")
+        self.assertIn("-c Add :ITSAppUsesNonExemptEncryption bool true Info.plist", calls)
+        self.assertIn("-c Add :ITSEncryptionExportComplianceCode string A1B2C3D4 Info.plist", calls)
+        self.assertIn("export compliance code A1B2C3D4", out)
+
+    def test_an_app_without_encryption_of_its_own_says_so(self):
+        calls, _ = self.prepare("false")
+        self.assertIn("-c Add :ITSAppUsesNonExemptEncryption bool false Info.plist", calls)
 
 
 class LocalNetworkKeys(unittest.TestCase):

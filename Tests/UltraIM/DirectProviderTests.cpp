@@ -2,6 +2,7 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
+// Version: 0.2.6 - a message changed before it left, and a caption: the edit comes after its message
 // Version: 0.2.5 - TestCodeNotSent: an e-mail and an SMS the relay could not send are in the profile, told by an
 //                  event, and an error when asked for again
 // Version: 0.2.4 - TestRelayOutOfReach: started with no relay to reach, the chats are there, the local network
@@ -46,7 +47,7 @@
 // Version: 0.1.3 - the relay's port probed free, three tries
 // Version: 0.1.2 - the plaintext check on the sealed bytes
 // Version: 0.1.1 - TestRelayRedirect: the relay behind a redirector
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -2050,11 +2051,37 @@ void TestRelayOutOfReach(const std::string& relayUrl, const fs::path& base, Prov
     // Written now, sent when the relay is back - at another address here,
     // so by another client than the one that has it under way.
     CHECK(Say(iris, kim.id, "written without a relay"));
+    // And changed while it waits, a text and a picture's caption: the edit
+    // does not get there before what it changes.
+    WritePattern(base / "waiting.png", 90000, 6);
+    UltraIMSendOptions typo, picture;
+    typo.clientMessageId = "iris-typo";
+    picture.clientMessageId = "iris-picture";
+    CHECK(iris.provider->SendImage(kim.id, UltraCanvas::PathToUtf8(base / "waiting.png"), "the see", picture));
+    CHECK(iris.provider->SendText(kim.id, "helo", typo));
+    CHECK(iris.provider->GetEditSupport().beforeSent && iris.provider->GetEditSupport().captions);
+    for (const std::string words : {"hallo", "hello"}) CHECK(iris.provider->EditMessage(kim.id, "iris-typo", words));
+    CHECK(iris.provider->EditMessage(kim.id, "iris-picture", "the sea"));
+    CHECK(iris.events.WaitFor([](const UltraIMEvent& e) {
+        return e.type == UltraIMEventType::MessageUpdate && e.message.clientMessageId == "iris-picture" &&
+               e.message.text == "the sea" && e.message.type == UltraIMMessageType::Image;
+    }));
     iris.login.server = relayUrl;
     CHECK(iris.Back());
     CHECK(iris.provider->GetConnectionState() == UltraIMConnectionState::Connected);
     CHECK(iris.provider->GetLanPort() == port && iris.provider->IsOnLan(jan.id));
     CHECK(kim.events.WaitFor([](const UltraIMEvent& e) { return IsReceived(e, "written without a relay"); }));
+    const auto reads = [&](Person& who, const std::string& chat, const std::string& id, const std::string& words) {
+        return WaitUntil([&]() {
+            bool same = false;
+            who.provider->FetchMessages(chat, "", 20, [&](const UltraIMResult&, const std::vector<UltraIMMessage>& all) {
+                for (const auto& m : all) same = same || (m.clientMessageId == id && m.text == words);
+            });
+            return same;
+        });
+    };
+    CHECK(reads(kim, iris.id, "iris-typo", "hello") && reads(kim, iris.id, "iris-picture", "the sea"));
+    CHECK(reads(iris, kim.id, "iris-typo", "hello") && reads(iris, kim.id, "iris-picture", "the sea"));
 
     iris.provider->Shutdown();
     jan.provider->Shutdown();

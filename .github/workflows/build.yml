@@ -3129,6 +3129,7 @@ jobs:
             MediaViewerWordDocumentTest MouseClickBubblingTest
             QRreaderWindowTest
             PopupOwnWindowTest RichTextEditElementTest SessionLockTest
+            SliderKeyboardTest
             TabDesignTest TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
             TextAreaAppendUndoTest TextAreaAutoCompleteTest TextAreaDetachedTest
@@ -3141,11 +3142,12 @@ jobs:
             TextMetricsScreenshotTest UltraAlbumWindowTest UltraScriptApplicationsTest
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchHoldTest TouchScrollTest
-            VideoTimelineElementTest WindowCurrentDesktopTest WindowPositionX11Test
+            VideoTimelineElementTest WindowCurrentDesktopTest WindowExposeTest WindowPositionX11Test
             WindowPlacementTest
             UltraOfficeTemplateWindowTest UltraOfficeSettingsWindowTest
             UltraOfficeToolTableTest UltraOfficePanelsWindowTest
             SpreadsheetEntryWindowTest
+            WheelTravelDispatchTest
           )
           regex="^($(IFS='|'; echo "${tests[*]}"))\$"
           registered=$(ctest -N -R "$regex" | grep -cE '^ *Test +#' || true)

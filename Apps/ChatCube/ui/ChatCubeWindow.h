@@ -136,6 +136,11 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.73 - sounds_ (ChatCubeSounds): the ring, the calling tone, a call ended, a message in and out;
+//                   AnnounceCall: someone calls - the ring, the window to the front, a notification with
+//                   Accept and Decline (QuietCall takes them away); ApplyCallSettings: the devices and sounds
+//                   of Settings > Calls and sounds
+// Version: 0.3.72 - EditLastMessage: Up in the empty message field changes our last message
 // Version: 0.3.71 - BringIdHere: an ID on a device that is none of its devices, linked or recovered there
 // Version: 0.3.70 - a file larger than the relay takes goes through the owner's ULTRA OS Cloud (ChatCubeCloud.h),
 //                   or a question says what it needs (LargeFilesMayGo, AskAboutCloud)
@@ -293,12 +298,13 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "ChatCubeAddMembersWindow.h"
 #include "ChatCubeAlerts.h"
+#include "ChatCubeSounds.h"
 #include "ChatCubeForwardWindow.h"
 #include "ChatCubeGroupWindow.h"
 #include "ChatCubeProfileWindow.h"
@@ -718,7 +724,8 @@ private:
     // ---- reply and edit --------------------------------------------------------
     // The composer answers a message (Reply), or changes one of ours (Edit:
     // its words in the field, Enter keeps them, Escape gives up); a bar over
-    // the field says which, with a x.
+    // the field says which, with a x. A text or a picture's caption can be
+    // changed from the moment it shows, also while it is still being sent.
     bool CanReply(const UltraIMMessage& message) const;
     bool CanEdit(const UltraIMMessage& message) const;
     void StartReply(const UltraIMMessage& message);
@@ -730,6 +737,9 @@ private:
     void ToggleReaction(const UltraIMMessage& message, const std::string& emoji);
     void OpenReactionPicker(const UltraIMMessage& message, const UltraCanvas::Point2Di& at);
     void StartEdit(const UltraIMMessage& message);
+    // Up in an empty field: the newest of our messages that can be changed,
+    // in sight and in the field. False: there is none, or the field is busy.
+    bool EditLastMessage();
     void SaveEdit(const std::string& text);
     void ClearComposerMode();
     void UpdateComposerBar();
@@ -1204,6 +1214,16 @@ private:
     void SetCallFullWindow(bool on);
     void OnCallEvent(const UltraIMEvent& event);
     void UpdateCallBar();
+    // Someone calls: the ring, and - as Settings > Calls and sounds >
+    // Incoming calls says - the window to the front and a notification with
+    // Accept and Decline while ChatCube is not in front.
+    void AnnounceCall(const UltraIMEvent& event);
+    // The ring and the calling tone end, the call's notification goes.
+    void QuietCall();
+    // In front of the other windows (out of the taskbar first), for a call.
+    void ShowWindowForCall();
+    // The devices and sounds of Settings > Calls and sounds, handed on.
+    void ApplyCallSettings();
     std::string ContactName(const std::string& contactId) const;
 
     // ---- UltraIM -------------------------------------------------------------
@@ -1619,7 +1639,9 @@ private:
     std::unique_ptr<ChatCubeAddMembersWindow>          addMembersWindow_;
     std::unique_ptr<ChatCubeUserWindow>                userWindow_;     // who a chat is with
     std::unique_ptr<ChatCubeMessageWindow>             messageWindow_;  // a message whole
-    std::unique_ptr<MessageAlerts>                     alerts_;          // the chime and the notifications
+    std::unique_ptr<MessageAlerts>                     alerts_;          // the notifications
+    std::unique_ptr<Sounds>                            sounds_;          // the ring, the chime and the rest
+    std::string                                        callNotice_;      // the call's notification, "" none shown
     std::set<std::string>                              alerted_;         // messages told of already
     int                                                unreadShown_ = -1; // the count in the title and on the button
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     status_;

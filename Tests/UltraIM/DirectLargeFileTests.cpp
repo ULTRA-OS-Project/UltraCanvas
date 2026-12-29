@@ -5,9 +5,10 @@
 // everybody else gets to see of it. The storage is a folder here
 // (FakeFileStore.h); the real one is in Tests/UltraCloud/test_ultraos.cpp.
 // Parts, by name on the command line: units, relay, broken, deleted, group.
+// Version: 0.2.1 - its caption changed while it is being stored, and across a restart
 // Version: 0.2.0 - the key stays with the message, and goes with it
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -530,8 +531,11 @@ void TestAProgramThatEnds(const std::string& url, const fs::path& base, const st
     UltraIMMessage m;
 
     storage->hold = true;
-    CHECK(SendFile(alice, bob.id, base / "end.bin", "", &id));
+    CHECK(SendFile(alice, bob.id, base / "end.bin", "the ned", &id));
     CHECK(WaitUntil([&]() { return storage->held.load(); }));
+    // Its words are changed while it is being stored: they go with it, also after this end.
+    CHECK(alice.provider->EditMessage(bob.id, id, "the end"));
+    CHECK(Message(alice, bob.id, id, m) && m.text == "the end");
     int64_t before = NowMs();
     alice.provider->Shutdown();
     CHECK(NowMs() - before < 5000);     // it does not wait for the transfer
@@ -539,6 +543,10 @@ void TestAProgramThatEnds(const std::string& url, const fs::path& base, const st
     CHECK(!Message(bob, alice.id, id, m));
     CHECK(Restart(alice, "EndAlice", base));
     CHECK(Arrives(bob, alice.id, id, m));
+    CHECK(m.text == "the end" && !m.isEdited);          // he never saw other words
+    CHECK(!bob.events.Any([](const UltraIMEvent& e) { return e.message.text == "the ned"; }));
+    CHECK(alice.provider->EditMessage(bob.id, id, "The End"));
+    CHECK(WaitUntil([&]() { return Message(bob, alice.id, id, m) && m.text == "The End" && m.isEdited; }));
 
     // And while it comes in: what was here is not fetched twice.
     storage->hold = true;

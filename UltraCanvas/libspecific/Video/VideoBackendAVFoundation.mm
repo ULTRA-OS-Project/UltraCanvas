@@ -21,6 +21,8 @@
 // V0.4.0: the open camera's light, and on iOS its zoom (SetTorch, SetZoom).
 // V0.3.0: iOS: the camera's picture is upright however the phone is held, in the preview
 //   and in a recording (the capture connections follow the interface's orientation).
+// V0.2.1: Closing a player waits for the frame being fetched and drops an end-of-clip
+//   notice still on its way: either could run on in a player that was gone, and crash.
 // V0.2.0: iOS. A player with sound holds the app's audio session (Playback)
 //   from its first Play() until its teardown.
 // V0.1.3: Native fast poster-frame grab. AVFBackend now implements GrabThumbnail
@@ -51,6 +53,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <memory>
 #include <mutex>
 
 namespace UltraCanvas {
@@ -201,12 +204,16 @@ public:
         player.volume = 1.0f;
 
         // End-of-stream notification (block-based; token removed on teardown).
-        __block AVFDecodeSession* self_ = this;
+        // Removing the token does not take back a block already waiting on the
+        // main queue, so the block asks whether there is still a session.
+        AVFDecodeSession* self_ = this;
+        const std::shared_ptr<std::atomic<bool>> stillAlive = alive;
         endObserver = [[NSNotificationCenter defaultCenter]
             addObserverForName:AVPlayerItemDidPlayToEndTimeNotification
                         object:item
                          queue:[NSOperationQueue mainQueue]
                     usingBlock:^(NSNotification* note) {
+            if (!*stillAlive) return;
             if (self_->looping) {
                 [self_->player seekToTime:kCMTimeZero];
                 [self_->player play];
@@ -265,16 +272,22 @@ public:
 private:
     void StartFrameTimer() {
         timerQueue = dispatch_queue_create("ultracanvas.avf.decode", DISPATCH_QUEUE_SERIAL);
+        dispatch_queue_set_specific(timerQueue, this, this, nullptr);   // OnTimerQueue
         frameTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, timerQueue);
         uint64_t intervalNs = (uint64_t)(NSEC_PER_SEC / 60);  // poll at 60 Hz
         dispatch_source_set_timer(frameTimer, DISPATCH_TIME_NOW, intervalNs, intervalNs / 10);
-        __block AVFDecodeSession* self_ = this;
+        AVFDecodeSession* self_ = this;
         dispatch_source_set_event_handler(frameTimer, ^{ self_->PullFrame(); });
         dispatch_resume(frameTimer);
     }
 
+    bool OnTimerQueue() const { return dispatch_get_specific(this) == this; }
+
     void PullFrame() {
         if (!videoOutput || !item) return;
+        // False after a callback below that closed this very session: nothing
+        // of it may be touched then.
+        const std::shared_ptr<std::atomic<bool>> stillAlive = alive;
         if (!infoReady && item.status == AVPlayerItemStatusReadyToPlay) {
             CGSize sz = item.presentationSize;
             streamInfo.width = (int)sz.width;
@@ -282,6 +295,7 @@ private:
             streamInfo.duration = GetDuration();
             infoReady = true;
             if (onLoaded) onLoaded();
+            if (!*stillAlive) return;
         }
         CMTime now = [item currentTime];
         if (![videoOutput hasNewPixelBufferForItemTime:now]) return;
@@ -297,7 +311,17 @@ private:
     }
 
     void Teardown() {
-        if (frameTimer) { dispatch_source_cancel(frameTimer); frameTimer = nullptr; }
+        *alive = false;
+        if (frameTimer) {
+            // Cancelling only keeps the timer from firing again. A PullFrame()
+            // already running goes on, on its own thread, with the player, the
+            // item and the callbacks that go next - so it is waited for, as the
+            // other backends join their threads. Not from inside one of its own
+            // callbacks: that would wait for itself.
+            dispatch_source_cancel(frameTimer);
+            if (!OnTimerQueue()) dispatch_sync(timerQueue, ^{});
+            frameTimer = nullptr;
+        }
         if (endObserver) {
             [[NSNotificationCenter defaultCenter] removeObserver:endObserver];
             endObserver = nil;
@@ -317,6 +341,9 @@ private:
     id endObserver = nil;
     dispatch_queue_t timerQueue = nullptr;
     dispatch_source_t frameTimer = nullptr;
+    // False once the session is being torn down; outlives it, for the blocks
+    // that may still come.
+    const std::shared_ptr<std::atomic<bool>> alive = std::make_shared<std::atomic<bool>>(true);
     VideoStreamInfo streamInfo;
     std::atomic<bool> infoReady{false};
     bool looping = false;

@@ -627,7 +627,7 @@ ai:
       # macOS arm64 and Windows x86_64 too; only Linux x86_64 is tested.
     firefox_translations_models:
       min_version: "pinned by SHA-256 (UltraAI/adapters/marian)"
-      purpose: "Data, no code: the language models of UltraAI's offline translation and ChatCube's Translate (MPL-2.0); the engine that runs them is in-tree"
+      purpose: "Data, no code: the language models of UltraAI's offline translation, for ChatCube's Translate and the demo app's Translation page (MPL-2.0); the engine that runs them is in-tree"
       required: false
       priority: "medium"
       platforms: ["all"]

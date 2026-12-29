@@ -30,6 +30,7 @@
 - [Event Callbacks](#event-callbacks)
 - [Factory Functions](#factory-functions)
 - [Keyboard Controls](#keyboard-controls)
+  - [Beside a view with keys of its own](#beside-a-view-with-keys-of-its-own)
 - [Usage Examples](#usage-examples)
   - [Basic Horizontal Slider](#basic-horizontal-slider)
   - [Vertical Slider with Percentage](#vertical-slider-with-percentage)
@@ -72,7 +73,8 @@ The **UltraCanvasSlider** is a versatile and feature-rich interactive slider con
 - ✅ **Value Display Options**: Number, Percentage, Tooltip, Always Visible, Bubble
 - ✅ **Mouse Interaction**: Click-to-set, drag-to-adjust; knobs and the ruler turn by dragging
   and take the wheel
-- ✅ **Keyboard Navigation**: Arrow keys, Home, End, Page Up/Down
+- ✅ **Keyboard Navigation**: takes the focus on a press and by Tab; arrow keys, Home, End,
+  Page Up/Down
 - ✅ **Visual Feedback**: Hover, pressed, focused, disabled states
 - ✅ **Custom Styling**: Configurable colors, sizes, fonts
 - ✅ **Event Callbacks**: Value changed, changing, press, release
@@ -234,6 +236,10 @@ struct SliderVisualStyle {
     Color histogramColor = Color(205, 205, 210);
     Color histogramActiveColor = Color(0, 120, 215, 200);
 
+    // The rim of the handle the keys move, while the slider has the focus;
+    // Transparent: the colour of the active track
+    Color focusRingColor = Colors::Transparent;
+
     // Dimensions
     float trackHeight = 6.0f;
     float handleSize = 16.0f;
@@ -243,6 +249,7 @@ struct SliderVisualStyle {
     bool handleShadow = false;          // a soft shadow under the handle
     float handleGap = 0.0f;             // space clear of the track either side of a Bar handle
     bool trackInset = false;            // a sunken, bevelled track
+    bool hasFocusRing = true;           // show the keyboard focus
     float tickLength = 6.0f;            // major ticks; a Ramp grows up to this
     float minorTickLength = 3.0f;
     float tickGap = 3.0f;               // between the handle's band and the ticks
@@ -254,7 +261,8 @@ struct SliderVisualStyle {
 
 `SliderVisualStyle::FromTheme` fills the colours from the theme's roles (ticks
 and their labels in muted ink, the bubble in ink with the ground's colour for
-its text, the histogram in the line colour) and keeps every size and flag of
+its text, the histogram in the line colour, the focus rim in the focus role)
+and keeps every size and flag of
 the style it is given, so a slider shaped by hand keeps its shape when the
 theme changes.
 
@@ -478,9 +486,10 @@ void SetHandleCollisionMargin(float margin);   // minimum distance between the h
 float GetHandleCollisionMargin() const;
 ```
 
-In range mode the arrow keys move the active handle (both when none is
-active), and Tab switches between the handles. Range changes are reported
-through `onLowerValueChanged`, `onUpperValueChanged` and `onRangeChanged`
+In range mode the keys move the active handle - the one pressed last, or the
+one Tab went to - or both together when none is active, and Tab goes from
+handle to handle (see [Keyboard Controls](#keyboard-controls)).
+`GetActiveHandle()` says which it is. Range changes are reported through `onLowerValueChanged`, `onUpperValueChanged` and `onRangeChanged`
 (see below).
 
 ## Event Callbacks
@@ -535,7 +544,9 @@ std::shared_ptr<UltraCanvasSlider> CreateRangeSlider(
 
 ## Keyboard Controls
 
-The slider supports comprehensive keyboard navigation:
+A slider takes the keyboard focus from Tab and from a press, in every style,
+and shows it: a rim on the handle (on the cap of a `Knob`, the outline of a
+`Field`, a frame around a style without a handle). While it has the focus:
 
 | Key | Action |
 |-----|--------|
@@ -546,9 +557,32 @@ The slider supports comprehensive keyboard navigation:
 | **Page Up** | Increase by 10 × step |
 | **Page Down** | Decrease by 10 × step |
 
+With a continuous slider (step 0) one key step is 1% of the range. Every key
+press reports its value through `onValueChanged`. The same keys held with
+Ctrl, Alt or the command key are left to the window's shortcuts.
+
+**Two handles** (range mode): Tab reaches the slider with both handles
+active, and the keys move the range as a whole, its width unchanged. Tab
+again goes to the lower handle, then to the upper, then on to the next
+element; Shift+Tab goes the same way back. The handle pressed with the mouse
+is the active one afterwards.
+
 A double-click puts a slider with a reset value (`SetResetValue`) back to it.
 
-With a continuous slider (step 0) one key step is 1% of the range.
+### Beside a view with keys of its own
+
+A press takes the focus from whatever had it. Where the slider sits beside a
+canvas, a timeline or a grid whose own arrow keys have to go on working after
+the slider was dragged, turn that off - Tab still reaches the slider, and its
+keys work then:
+
+```cpp
+auto brushSize = CreateHorizontalSlider("brush-size", 0, 0, 160, 24, 1.0f, 200.0f);
+brushSize->SetFocusOnClick(false);   // the canvas keeps the keyboard
+```
+
+A slider that only shows a level takes no focus at all with
+`SetAcceptsFocus(false)`; Tab passes it by.
 
 ## Usage Examples
 

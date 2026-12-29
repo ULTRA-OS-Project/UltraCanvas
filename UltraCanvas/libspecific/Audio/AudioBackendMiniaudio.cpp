@@ -12,6 +12,10 @@
 // through OS/iOS/UltraCanvasiOSAudioSession, which sets the category the open
 // streams need and deactivates it after the last one, so an app does not stop
 // the user's music by merely starting. The microphone permission is iOS's.
+// Version: 0.5.0 - a stream opens the device its deviceId names (it was read by nobody: every stream opened
+//                  the system's default); a device's id is what the system's sound API calls it, the same
+//                  after a restart or another device plugged in (it was the place in the list)
+// Last Modified: 2026-12-27
 // Version: 0.4.0 - MP3 decoded as it comes in (OpenStreamDecoder)
 // Last Modified: 2026-12-26
 // Version: 0.3.0 - iOS: the audio session per stream, iOS's microphone permission
@@ -146,6 +150,59 @@ private:
     ma_decoder decoder{};
 };
 
+// ===== DEVICE IDS =====
+// A device's id as the framework hands it out: "in:" or "out:", then the
+// name the system's own sound API knows the device by (a PulseAudio source
+// or sink, a WASAPI endpoint, a Core Audio UID, an ALSA device) - so the
+// same device has the same id after a restart, and whatever else is plugged
+// in meanwhile. A number where the API has nothing better.
+std::string DeviceKey(ma_backend backend, const ma_device_id& id, bool input) {
+    // A fixed char array that may not be terminated.
+    auto text = [](const char* chars, size_t size) {
+        size_t length = 0;
+        while (length < size && chars[length] != '\0') ++length;
+        return std::string(chars, length);
+    };
+    std::string key;
+    switch (backend) {
+        case ma_backend_wasapi:
+            // An endpoint id is ASCII ("{0.0.1.00000000}.{...}"); anything else is written out.
+            for (size_t i = 0; i < 64 && id.wasapi[i] != 0; ++i) {
+                const unsigned unit = static_cast<unsigned>(id.wasapi[i]);
+                if (unit >= 0x20 && unit < 0x7F) {
+                    key += static_cast<char>(unit);
+                } else {
+                    static const char* digits = "0123456789abcdef";
+                    key += "\\u";
+                    for (int shift = 12; shift >= 0; shift -= 4) key += digits[(unit >> shift) & 0xF];
+                }
+            }
+            break;
+        case ma_backend_dsound: {
+            static const char* digits = "0123456789abcdef";
+            for (ma_uint8 byte : id.dsound) {
+                key += digits[byte >> 4];
+                key += digits[byte & 0xF];
+            }
+            break;
+        }
+        case ma_backend_winmm:      key = std::to_string(id.winmm); break;
+        case ma_backend_coreaudio:  key = text(id.coreaudio, sizeof(id.coreaudio)); break;
+        case ma_backend_sndio:      key = text(id.sndio, sizeof(id.sndio)); break;
+        case ma_backend_audio4:     key = text(id.audio4, sizeof(id.audio4)); break;
+        case ma_backend_oss:        key = text(id.oss, sizeof(id.oss)); break;
+        case ma_backend_pulseaudio: key = text(id.pulse, sizeof(id.pulse)); break;
+        case ma_backend_alsa:       key = text(id.alsa, sizeof(id.alsa)); break;
+        case ma_backend_jack:       key = std::to_string(id.jack); break;
+        case ma_backend_aaudio:     key = std::to_string(id.aaudio); break;
+        case ma_backend_opensl:     key = std::to_string(id.opensl); break;
+        case ma_backend_webaudio:   key = text(id.webaudio, sizeof(id.webaudio)); break;
+        case ma_backend_custom:     key = std::to_string(id.custom.i); break;
+        case ma_backend_null:       key = std::to_string(id.nullbackend); break;
+    }
+    return (input ? "in:" : "out:") + key;
+}
+
 // ===== STREAM =====
 class MiniaudioStream : public IAudioStream {
 public:
@@ -160,7 +217,12 @@ public:
         ReleaseSession();
     }
 
-    bool Init(ma_context* ctx) {
+    // `chosen`: the device to open; nullptr for the system's default.
+    bool Init(ma_context* ctx, const ma_device_id* chosen = nullptr) {
+        if (chosen) {
+            deviceId = *chosen;
+            hasDeviceId = true;
+        }
 #if defined(ULTRACANVAS_IOS)
         // The session first: Core Audio opens the device in the category
         // that is active, and a capture device needs PlayAndRecord.
@@ -179,9 +241,11 @@ public:
         if (direction == AudioStreamDirection::Output) {
             dc.playback.format = ToMiniaudioFormat(config.sampleType);
             dc.playback.channels = config.channels;
+            if (hasDeviceId) dc.playback.pDeviceID = &deviceId;
         } else {
             dc.capture.format = ToMiniaudioFormat(config.sampleType);
             dc.capture.channels = config.channels;
+            if (hasDeviceId) dc.capture.pDeviceID = &deviceId;
         }
         dc.sampleRate = config.sampleRate;
         dc.dataCallback = &MiniaudioStream::OnData;
@@ -255,6 +319,8 @@ private:
     }
 
     AudioStreamConfig config;
+    ma_device_id deviceId{};        // the device asked for, kept while the stream lives
+    bool hasDeviceId = false;
     AudioStreamDirection direction;
     ma_device device{};
     bool initialized = false;
@@ -346,17 +412,11 @@ public:
     }
 
     std::unique_ptr<IAudioStream> OpenOutputStream(const AudioStreamConfig& cfg) override {
-        if (!Initialize()) return nullptr;
-        auto s = std::make_unique<MiniaudioStream>(cfg, AudioStreamDirection::Output);
-        if (!s->Init(&context)) return nullptr;
-        return s;
+        return OpenStream(cfg, AudioStreamDirection::Output);
     }
 
     std::unique_ptr<IAudioStream> OpenInputStream(const AudioStreamConfig& cfg) override {
-        if (!Initialize()) return nullptr;
-        auto s = std::make_unique<MiniaudioStream>(cfg, AudioStreamDirection::Input);
-        if (!s->Init(&context)) return nullptr;
-        return s;
+        return OpenStream(cfg, AudioStreamDirection::Input);
     }
 
     std::shared_ptr<UCAudio> DecodeFile(const std::string& path) override {
@@ -438,9 +498,42 @@ public:
     }
 
 private:
+    // cfg.deviceId "" opens the system's default; a device that is not
+    // there (any more) opens nothing - the caller decides what to fall back to.
+    std::unique_ptr<IAudioStream> OpenStream(const AudioStreamConfig& cfg, AudioStreamDirection direction) {
+        if (!Initialize()) return nullptr;
+        ma_device_id chosen{};
+        const bool named = !cfg.deviceId.empty();
+        if (named && !FindDevice(cfg.deviceId, direction == AudioStreamDirection::Input, chosen)) return nullptr;
+        auto s = std::make_unique<MiniaudioStream>(cfg, direction);
+        if (!s->Init(&context, named ? &chosen : nullptr)) return nullptr;
+        return s;
+    }
+
+    // The device with this id among those there now.
+    bool FindDevice(const std::string& id, bool input, ma_device_id& out) {
+        std::lock_guard<std::mutex> lock(listMutex);
+        ma_device_info* playback = nullptr;
+        ma_uint32 playbackCount = 0;
+        ma_device_info* capture = nullptr;
+        ma_uint32 captureCount = 0;
+        if (ma_context_get_devices(&context, &playback, &playbackCount, &capture, &captureCount) != MA_SUCCESS)
+            return false;
+        ma_device_info* list = input ? capture : playback;
+        const ma_uint32 count = input ? captureCount : playbackCount;
+        for (ma_uint32 i = 0; i < count; ++i) {
+            if (DeviceKey(context.backend, list[i].id, input) != id) continue;
+            out = list[i].id;
+            return true;
+        }
+        return false;
+    }
+
     std::vector<AudioDeviceInfo> ListDevices(bool input) {
         std::vector<AudioDeviceInfo> result;
         if (!Initialize()) return result;
+        // The list is the context's own, rewritten by the next call.
+        std::lock_guard<std::mutex> lock(listMutex);
         ma_device_info* playback = nullptr;
         ma_uint32 playbackCount = 0;
         ma_device_info* capture = nullptr;
@@ -458,8 +551,7 @@ private:
             info.isDefault = list[i].isDefault != 0;
             info.isInput = input;
             info.maxChannels = 2;  // miniaudio doesn't surface this here cheaply
-            // Encode the ma_device_id pointer index as the opaque ID.
-            info.id = (input ? "in:" : "out:") + std::to_string(i);
+            info.id = DeviceKey(context.backend, list[i].id, input);
             result.push_back(std::move(info));
         }
         return result;
@@ -503,6 +595,7 @@ private:
     ma_context context{};
     bool initialized = false;
     std::mutex mutex;
+    std::mutex listMutex;       // the context's device list
 };
 
 } // namespace

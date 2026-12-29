@@ -96,6 +96,10 @@ Frame access: `GetCurrentFrame()` (thread-safe).
 Callbacks: `onLoaded`, `onPlaybackStateChanged`, `onFrameReady`,
 `onPositionChanged`, `onEnded`, `onError`.
 
+`Unload()`, loading another source and destroying the player wait for a frame
+callback that is running, and none comes after them. So a callback must not
+wait for the thread that closes the player, and must not close it itself.
+
 ### File facts — `UltraCanvasVideoFileInfo.h`
 
 `ReadVideoFileInfo(path, info)` reads a clip's technical facts from its

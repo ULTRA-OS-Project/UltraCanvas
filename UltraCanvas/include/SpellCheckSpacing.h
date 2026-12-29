@@ -1,7 +1,8 @@
 // include/SpellCheckSpacing.h
 // The space in the wrong place: "mor eintelligent", "t he", "ofthe" - what the spell checker proposes
+// Version: 1.0.1 - the lists of common words have 5000 words, in two parts
 // Version: 1.0.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -42,7 +43,8 @@ namespace SpellCheckSpacing {
 struct CommonWordList {
     const char* language;         // "de"
     const char* oneLetterWords;   // "a i": no other letter is a word by itself
-    const char* words;            // lower case, the most common first, a space between them
+    const char* words;            // the 3000 most common, lower case, the most common first, a space between them
+    const char* moreWords;        // the 2000 after them
 };
 extern const CommonWordList commonWordLists[];   // SpellCheckCommonWords.cpp, generated
 extern const size_t commonWordListCount;

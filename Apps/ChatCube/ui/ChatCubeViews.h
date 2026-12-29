@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.37 - MessageListModel::LastOwnMessage: the newest of our messages that can be changed
 // Version: 0.2.36 - MessageBubbleDelegate::translationOf: a message's translation under its words
 // Version: 0.2.35 - MessageListModel::OldestMessageId, OlderOf: the page before the messages shown
 // Version: 0.2.34 - MessageListView::DateAtTop: the date of the messages at the top floats there while its own
@@ -63,7 +64,7 @@
 //                  a sender's avatar beside their bubble in a group, files as their name and size
 // Version: 0.2.0 - avatars, a rounded selection, the theme's colours
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -189,6 +190,8 @@ public:
     int RowOfMessage(const std::string& clientId) const { return FindRow(clientId); }
     // A message shown, by its id or its client id; nullptr when it is not.
     const UltraIMMessage* FindMessage(const std::string& id) const;
+    // The newest message of our own that `takes` says yes to; nullptr: none shown.
+    const UltraIMMessage* LastOwnMessage(const std::function<bool(const UltraIMMessage&)>& takes) const;
     // The row of the message with that id (or client id); -1 when it is not shown.
     int RowOfId(const std::string& id) const;
     // The date line a row stands under - the row itself when it is one; -1

@@ -1141,6 +1141,13 @@ if(TARGET VideoFX AND ULTRACANVAS_LIBRARY AND TARGET ${ULTRACANVAS_LIBRARY})
     target_link_libraries(VideoFXUltraCanvasFormats PUBLIC ${ULTRACANVAS_LIBRARY} VideoFX::VideoFX)
     target_compile_features(VideoFXUltraCanvasFormats PUBLIC cxx_std_20)
     message(STATUS "  [✓] VideoFX as FileLoader's video converter (a video's Save as)")
+    # UltraDesktop, added above, saves the pictures its Earth card has kept as
+    # a movie (UltraDesktopEarthMovie); without this its button is not there.
+    if(TARGET UltraDesktop)
+        target_link_libraries(UltraDesktop PRIVATE VideoFXUltraCanvasFormats)
+        target_compile_definitions(UltraDesktop PRIVATE ULTRADESKTOP_HAVE_VIDEOFX=1)
+        message(STATUS "  UltraDesktop: the Earth card saves movies (VideoFX)")
+    endif()
 endif()
 
 # ===== ULTRAVIDEO =====
@@ -1688,6 +1695,21 @@ if(BUILD_DEMO_APP)
         target_sources(UltraCanvasDemo PRIVATE Apps/DemoApp/UltraCanvasSmartHomeExamples.cpp)
         target_link_libraries(UltraCanvasDemo PRIVATE SmartHomeUI)
         target_compile_definitions(UltraCanvasDemo PRIVATE ULTRACANVAS_DEMO_HAS_SMARTHOME=1)
+    endif()
+
+    # Tools > Translation (Apps/DemoApp/UltraCanvasTranslationExamples.cpp)
+    # runs UltraAI's offline translator, that one adapter alone, as ChatCube
+    # does; ULTRAAI_ADAPTER_MARIAN need not be on for it. It brings no
+    # language along; UltraNet and UltraCrypt fetch one when its button is
+    # pressed. Without them the entry shows the translator's documentation.
+    if(NOT EMSCRIPTEN AND TARGET UltraAI AND TARGET UltraNet AND TARGET UltraCrypt)
+        if(NOT TARGET UltraAI_AdapterMarian)
+            add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/UltraAI/adapters/marian"
+                             "${CMAKE_CURRENT_BINARY_DIR}/demo-translator" EXCLUDE_FROM_ALL)
+        endif()
+        target_sources(UltraCanvasDemo PRIVATE Apps/DemoApp/UltraCanvasTranslationExamples.cpp)
+        target_link_libraries(UltraCanvasDemo PRIVATE UltraAI_AdapterMarian)
+        target_compile_definitions(UltraCanvasDemo PRIVATE ULTRACANVAS_DEMO_HAS_TRANSLATION=1)
     endif()
 
     # The IODeviceManager entry is DeviceExplorer itself: the application's

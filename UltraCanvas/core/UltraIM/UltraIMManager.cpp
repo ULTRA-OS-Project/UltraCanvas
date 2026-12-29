@@ -1,5 +1,7 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.25 - UltraIM_EditMessage keeps new words for a message still being sent and gives them to it, or
+//                   edits it once it was sent; UltraIM_CanEditMessage, _AnnounceMessage, _WordsToSend
 // Version: 0.1.24 - UltraIM_SetFileStore, UltraIM_GetFileStore
 // Version: 0.1.23 - UltraIM_RequestHistory, _GetHistoryState: the history from another device of the account
 // Version: 0.1.22 - UltraIM_FetchConversations has the chats of a network without a server for them (PeerToPeer)
@@ -34,7 +36,7 @@
 // Version: 0.1.2 - the account's profile and its sign-in protection
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraIM/UltraIMCore.h"
@@ -43,6 +45,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -76,6 +79,26 @@ using ProviderPtr = std::shared_ptr<IUltraIMProviderPlugin>;
 // inside any call, and that must not deadlock.
 // ============================================================================
 
+// One of our messages from the moment it is announced or handed to its
+// provider until a little after it was sent: its words can change meanwhile
+// (WORDS CHANGED WHILE A MESSAGE IS ON ITS WAY, below).
+struct OutgoingMessage {
+    std::string conversationId;
+    UltraIMMessageType type = UltraIMMessageType::Text;
+    std::string words;              // as the user has them now
+    std::string sentWords;          // as the provider has them
+    std::set<std::string> outdated; // what the words were before, for copies that still carry them
+    std::string networkId;          // the network's id, once an event told it
+    bool isHandedOver = false;      // SendX was called
+    bool isTaken = false;           // the words have gone out with the message (UltraIM_WordsToSend)
+    bool isSettled = false;         // sent, and every edit made until then passed on
+    std::chrono::steady_clock::time_point keepUntil;    // settled: forgotten after this
+};
+
+// A settled message is remembered this long: a copy of it that the network
+// sends around the edit may still have the words from before.
+constexpr std::chrono::seconds kKeepSettled{60};
+
 struct ManagerState {
     std::mutex mutex;
     bool initialized = false;
@@ -92,6 +115,7 @@ struct ManagerState {
     std::set<std::string> usedProviders;     // the networks in use (ultraim-providers.txt)
     bool usedRead = false;                   // read from the file yet
     bool hadData = false;                    // the data folder held something when UltraIM started
+    std::map<std::pair<std::string, std::string>, OutgoingMessage> outgoing;    // by {provider id, client id}
     // Bumped by Shutdown: a task queued in the dispatcher before it drops out.
     uint64_t generation = 1;
 };
@@ -126,6 +150,8 @@ bool IsGeneration(uint64_t generation) {
 }
 
 void NoteProviderUsed(const std::string& providerId, bool used);
+void ShowNewestWords(const std::string& providerId, UltraIMMessage& message);
+void FollowOutgoing(const UltraIMEvent& event);
 
 void DeliverEvent(const UltraIMEvent& event) {
     // A network that connects is one in use: loaded at the next start.
@@ -140,9 +166,13 @@ void DeliverEvent(const UltraIMEvent& event) {
             if (!State().initialized || State().generation != generation) return;
             for (const auto& entry : State().subscribers) targets.push_back(entry.second);
         }
+        UltraIMEvent shown = event;
+        if (event.type == UltraIMEventType::MessageReceive || event.type == UltraIMEventType::MessageUpdate)
+            ShowNewestWords(event.providerId, shown.message);
         for (const auto& target : targets) {
-            if (target && *target) (*target)(event);
+            if (target && *target) (*target)(shown);
         }
+        FollowOutgoing(event);
     });
 }
 
@@ -173,6 +203,202 @@ std::vector<ProviderPtr> AllProviders() {
     std::vector<ProviderPtr> result;
     for (const auto& entry : State().providers) result.push_back(entry.second);
     return result;
+}
+
+// ============================================================================
+// WORDS CHANGED WHILE A MESSAGE IS ON ITS WAY
+// A big picture takes a while to go out, and networks edit only what they
+// have. So a message of ours is followed from UltraIM_AnnounceMessage or
+// SendX on: new words for it are kept here. They go out with the message
+// itself where that is still possible - SendX was not called yet, or the
+// provider asks again when the file is up (UltraIM_WordsToSend) - and
+// otherwise as an edit, right after the MessageDelivered event that says it
+// was sent. Until the network's copies have the new words, the old ones they
+// still carry are not shown again (ShowNewestWords).
+// ============================================================================
+
+bool IsBlank(const std::string& text) {
+    return text.find_first_not_of(" \t\r\n") == std::string::npos;
+}
+
+std::string WithoutOuterBlanks(const std::string& text) {
+    const size_t first = text.find_first_not_of(" \t\r\n");
+    if (first == std::string::npos) return std::string();
+    return text.substr(first, text.find_last_not_of(" \t\r\n") - first + 1);
+}
+
+bool TakesEdits(const IUltraIMProviderPlugin& provider) {
+    return UltraIM_HasCapability(provider.GetCapabilities(), UltraIMCapabilityFlags::EditMessage);
+}
+
+// The message `id` names, by its client id or the network's; nullptr when it
+// is not followed. Forgets what was sent long enough ago. Under the lock.
+OutgoingMessage* FindOutgoingLocked(const std::string& providerId, const std::string& id) {
+    auto& outgoing = State().outgoing;
+    const auto now = std::chrono::steady_clock::now();
+    for (auto it = outgoing.begin(); it != outgoing.end();) {
+        it = it->second.isSettled && it->second.keepUntil < now ? outgoing.erase(it) : std::next(it);
+    }
+    if (id.empty()) return nullptr;
+    const auto byClient = outgoing.find({providerId, id});
+    if (byClient != outgoing.end()) return &byClient->second;
+    for (auto& entry : outgoing) {
+        if (entry.first.first == providerId && entry.second.networkId == id) return &entry.second;
+    }
+    return nullptr;
+}
+
+OutgoingMessage* FindOutgoingLocked(const std::string& providerId, const UltraIMMessage& message) {
+    OutgoingMessage* found = FindOutgoingLocked(providerId, message.clientMessageId);
+    return found ? found : FindOutgoingLocked(providerId, message.messageId);
+}
+
+// New words for a followed message. Under the lock.
+void ChangeWordsLocked(OutgoingMessage& message, const std::string& words) {
+    message.outdated.insert(WithoutOuterBlanks(message.words));
+    message.outdated.insert(WithoutOuterBlanks(message.sentWords));
+    message.outdated.erase(WithoutOuterBlanks(words));
+    message.words = words;
+}
+
+// Whether the words of a message that is still on its way can change yet.
+bool CanChangeBeforeSent(const OutgoingMessage& message, const UltraIMEditSupport& support) {
+    // As an edit afterwards, whatever happens until then...
+    if (message.type == UltraIMMessageType::Text || support.captions) return true;
+    // ...or only as long as they have not gone out with the picture.
+    return !message.isHandedOver || (support.lateWords && !message.isTaken);
+}
+
+// SendX is about to be called: the words to call it with.
+std::string BeginOutgoing(const IUltraIMProviderPlugin& provider, const std::string& providerId,
+                          const std::string& conversationId, const std::string& clientId, UltraIMMessageType type,
+                          const std::string& words) {
+    if (!TakesEdits(provider)) return words;
+    std::lock_guard<std::mutex> lock(State().mutex);
+    OutgoingMessage& message = State().outgoing[{providerId, clientId}];
+    if (message.isHandedOver) message = OutgoingMessage();      // sent again under its id
+    const bool isAnnounced = !message.conversationId.empty();
+    message.conversationId = conversationId;
+    message.type = type;
+    if (!isAnnounced) message.words = words;
+    message.sentWords = message.words;
+    message.isHandedOver = true;
+    return message.words;
+}
+
+void ReportEditFailed(const std::string& providerId, const std::string& conversationId, const std::string& clientId,
+                      const std::string& networkId, const std::string& wordsThere, const std::string& why) {
+    UltraIMEvent event;
+    event.type = UltraIMEventType::MessageEditFailed;
+    event.providerId = providerId;
+    event.conversationId = conversationId;
+    event.message.providerId = providerId;
+    event.message.conversationId = conversationId;
+    event.message.clientMessageId = clientId;
+    event.message.messageId = networkId.empty() ? clientId : networkId;
+    event.message.isOwn = true;
+    event.message.text = wordsThere;
+    event.errorText = why;
+    DeliverEvent(event);
+}
+
+// The provider takes edits of this message from now on: the words changed
+// since it was handed over are passed on, and what is changed from here goes
+// straight to it. An edit made while that runs waits for its turn here, so
+// the newest words are the last ones sent.
+void PassOnEdits(const ProviderPtr& provider, const std::string& providerId, const std::string& clientId) {
+    while (true) {
+        std::string conversationId, id, words, wordsThere;
+        {
+            std::lock_guard<std::mutex> lock(State().mutex);
+            const auto it = State().outgoing.find({providerId, clientId});
+            if (it == State().outgoing.end() || it->second.isSettled) return;
+            OutgoingMessage& message = it->second;
+            if (message.words == message.sentWords) {
+                message.isSettled = true;
+                message.keepUntil = std::chrono::steady_clock::now() + kKeepSettled;
+                return;
+            }
+            conversationId = message.conversationId;
+            id = message.networkId.empty() ? clientId : message.networkId;
+            wordsThere = message.sentWords;
+            words = message.sentWords = message.words;
+        }
+        const UltraIMResult result = provider->EditMessage(conversationId, id, words);
+        if (result) continue;
+        {
+            std::lock_guard<std::mutex> lock(State().mutex);
+            State().outgoing.erase({providerId, clientId});
+        }
+        ReportEditFailed(providerId, conversationId, clientId, id, wordsThere, result.message);
+        return;
+    }
+}
+
+// SendX answered.
+UltraIMResult EndOutgoing(const ProviderPtr& provider, const std::string& providerId, const std::string& clientId,
+                          const UltraIMResult& result) {
+    if (!TakesEdits(*provider)) return result;
+    if (!result) {
+        std::lock_guard<std::mutex> lock(State().mutex);
+        State().outgoing.erase({providerId, clientId});
+    } else if (provider->GetEditSupport().beforeSent) {
+        PassOnEdits(provider, providerId, clientId);
+    }
+    return result;
+}
+
+// A copy of a message from the network that still has the words from before an
+// edit made here gets the ones the user sees already.
+void ShowNewestWords(const std::string& providerId, UltraIMMessage& message) {
+    if (!message.isOwn) return;
+    std::lock_guard<std::mutex> lock(State().mutex);
+    if (State().outgoing.empty()) return;
+    OutgoingMessage* followed = FindOutgoingLocked(providerId, message);
+    if (!followed) return;
+    if (!message.messageId.empty() && message.messageId != message.clientMessageId &&
+        message.deliveryStatus != UltraIMDeliveryStatus::Sending &&
+        message.deliveryStatus != UltraIMDeliveryStatus::Failed)
+        followed->networkId = message.messageId;
+    if (!followed->outdated.count(WithoutOuterBlanks(message.text))) return;
+    message.text = followed->words;
+    if (followed->networkId.empty()) return;    // (still on its way: nobody saw other words)
+    message.isEdited = true;
+}
+
+// After the application saw the event: what it means for the words kept.
+void FollowOutgoing(const UltraIMEvent& event) {
+    if (event.type == UltraIMEventType::MessageEditFailed) {
+        // The words from before stand after all: copies that have them are right.
+        std::lock_guard<std::mutex> lock(State().mutex);
+        if (OutgoingMessage* followed = FindOutgoingLocked(event.providerId, event.message))
+            followed->outdated.clear();
+        return;
+    }
+    const std::string& clientId = event.message.clientMessageId;
+    if (event.type != UltraIMEventType::MessageDelivered || clientId.empty() ||
+        event.deliveryStatus == UltraIMDeliveryStatus::Sending)
+        return;
+    {
+        std::lock_guard<std::mutex> lock(State().mutex);
+        const auto it = State().outgoing.find({event.providerId, clientId});
+        if (it == State().outgoing.end()) return;
+        if (event.deliveryStatus == UltraIMDeliveryStatus::Failed) {
+            State().outgoing.erase(it);
+            return;
+        }
+        if (it->second.isSettled) return;
+        if (!event.message.messageId.empty() && event.message.messageId != clientId)
+            it->second.networkId = event.message.messageId;
+    }
+    if (ProviderPtr provider = FindProvider(event.providerId)) PassOnEdits(provider, event.providerId, clientId);
+}
+
+void ForgetOutgoingLocked(const std::string& providerId) {
+    auto& outgoing = State().outgoing;
+    for (auto it = outgoing.begin(); it != outgoing.end();) {
+        it = it->first.first == providerId ? outgoing.erase(it) : std::next(it);
+    }
 }
 
 UltraIMResult NotFound(const std::string& providerId) {
@@ -462,6 +688,7 @@ void UltraIM_Shutdown() {
         for (auto& entry : State().providers) providers.push_back(entry.second);
         State().providers.clear();
         State().subscribers.clear();
+        State().outgoing.clear();
         State().initialized = false;
         ++State().generation;
     }
@@ -597,6 +824,7 @@ UltraIMResult UltraIM_UnregisterProvider(const std::string& providerId) {
             return UltraIMResult::Error(UltraIMResultCode::ProviderNotFound, "No provider '" + providerId + "'");
         provider = it->second;
         State().providers.erase(it);
+        ForgetOutgoingLocked(providerId);
     }
     provider->SignOut();
     provider->Shutdown();
@@ -795,6 +1023,10 @@ void UltraIM_ResendAuthCode(const std::string& providerId, UltraIMResultCallback
 
 void UltraIM_SignOut(const std::string& providerId) {
     if (ProviderPtr provider = FindProvider(providerId)) provider->SignOut();
+    {
+        std::lock_guard<std::mutex> lock(State().mutex);
+        ForgetOutgoingLocked(providerId);
+    }
     // Signed out of on purpose: no longer loaded at start.
     NoteProviderUsed(providerId, false);
 }
@@ -873,7 +1105,15 @@ void UltraIM_FetchMessages(const std::string& providerId,
                            const std::string& beforeMessageId,
                            int limit,
                            UltraIMMessagesCallback onResult) {
-    auto callback = Redispatch<UltraIMResult, std::vector<UltraIMMessage>>(std::move(onResult));
+    UltraIMMessagesCallback answer;
+    if (onResult) {
+        answer = [providerId, onResult](const UltraIMResult& result, const std::vector<UltraIMMessage>& messages) {
+            std::vector<UltraIMMessage> shown = messages;
+            for (UltraIMMessage& message : shown) ShowNewestWords(providerId, message);
+            onResult(result, shown);
+        };
+    }
+    auto callback = Redispatch<UltraIMResult, std::vector<UltraIMMessage>>(std::move(answer));
     ProviderPtr provider = FindProvider(providerId);
     if (!provider) {
         if (callback) callback(NotFound(providerId), {});
@@ -1204,14 +1444,19 @@ UltraIMResult UltraIM_SendText(const std::string& providerId, const std::string&
     if (!provider) return NotFound(providerId);
     if (conversationId.empty() || text.empty())
         return UltraIMResult::Error(UltraIMResultCode::InvalidArgument, "Empty conversation or text");
-    return provider->SendText(conversationId, text, WithClientId(options));
+    const UltraIMSendOptions sent = WithClientId(options);
+    const std::string words =
+        BeginOutgoing(*provider, providerId, conversationId, sent.clientMessageId, UltraIMMessageType::Text, text);
+    return EndOutgoing(provider, providerId, sent.clientMessageId, provider->SendText(conversationId, words, sent));
 }
 
 UltraIMResult UltraIM_SendFile(const std::string& providerId, const std::string& conversationId,
                                const std::string& localPath, const UltraIMSendOptions& options) {
     ProviderPtr provider = FindProvider(providerId);
     if (!provider) return NotFound(providerId);
-    return provider->SendFile(conversationId, localPath, WithClientId(options));
+    const UltraIMSendOptions sent = WithClientId(options);
+    BeginOutgoing(*provider, providerId, conversationId, sent.clientMessageId, UltraIMMessageType::File, std::string());
+    return EndOutgoing(provider, providerId, sent.clientMessageId, provider->SendFile(conversationId, localPath, sent));
 }
 
 UltraIMResult UltraIM_SendImage(const std::string& providerId, const std::string& conversationId,
@@ -1219,7 +1464,11 @@ UltraIMResult UltraIM_SendImage(const std::string& providerId, const std::string
                                 const UltraIMSendOptions& options) {
     ProviderPtr provider = FindProvider(providerId);
     if (!provider) return NotFound(providerId);
-    return provider->SendImage(conversationId, localPath, caption, WithClientId(options));
+    const UltraIMSendOptions sent = WithClientId(options);
+    const std::string words =
+        BeginOutgoing(*provider, providerId, conversationId, sent.clientMessageId, UltraIMMessageType::Image, caption);
+    return EndOutgoing(provider, providerId, sent.clientMessageId,
+                       provider->SendImage(conversationId, localPath, words, sent));
 }
 
 UltraIMResult UltraIM_SendVideo(const std::string& providerId, const std::string& conversationId,
@@ -1227,7 +1476,11 @@ UltraIMResult UltraIM_SendVideo(const std::string& providerId, const std::string
                                 const UltraIMSendOptions& options) {
     ProviderPtr provider = FindProvider(providerId);
     if (!provider) return NotFound(providerId);
-    return provider->SendVideo(conversationId, localPath, caption, WithClientId(options));
+    const UltraIMSendOptions sent = WithClientId(options);
+    const std::string words =
+        BeginOutgoing(*provider, providerId, conversationId, sent.clientMessageId, UltraIMMessageType::Video, caption);
+    return EndOutgoing(provider, providerId, sent.clientMessageId,
+                       provider->SendVideo(conversationId, localPath, words, sent));
 }
 
 UltraIMResult UltraIM_SendSticker(const std::string& providerId, const std::string& conversationId,
@@ -1242,7 +1495,10 @@ UltraIMResult UltraIM_SendVoiceNote(const std::string& providerId, const std::st
                                     const std::string& localPath, const UltraIMSendOptions& options) {
     ProviderPtr provider = FindProvider(providerId);
     if (!provider) return NotFound(providerId);
-    return provider->SendVoiceNote(conversationId, localPath, WithClientId(options));
+    const UltraIMSendOptions sent = WithClientId(options);
+    BeginOutgoing(*provider, providerId, conversationId, sent.clientMessageId, UltraIMMessageType::Audio, std::string());
+    return EndOutgoing(provider, providerId, sent.clientMessageId,
+                       provider->SendVoiceNote(conversationId, localPath, sent));
 }
 
 void UltraIM_DownloadAttachment(const std::string& providerId, const std::string& conversationId,
@@ -1275,7 +1531,79 @@ UltraIMResult UltraIM_EditMessage(const std::string& providerId, const std::stri
                                   const std::string& messageId, const std::string& newText) {
     ProviderPtr provider = FindProvider(providerId);
     if (!provider) return NotFound(providerId);
-    return provider->EditMessage(conversationId, messageId, newText);
+    std::string id = messageId;
+    if (TakesEdits(*provider)) {
+        const UltraIMEditSupport support = provider->GetEditSupport();
+        std::lock_guard<std::mutex> lock(State().mutex);
+        if (OutgoingMessage* message = FindOutgoingLocked(providerId, messageId)) {
+            if (IsBlank(newText) && message->type == UltraIMMessageType::Text)
+                return UltraIMResult::Error(UltraIMResultCode::InvalidArgument,
+                                            "A text cannot be empty - delete it instead");
+            if (!message->isSettled) {
+                if (!CanChangeBeforeSent(*message, support))
+                    return UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
+                                                "The words have gone out with the file already");
+                ChangeWordsLocked(*message, newText);
+                return UltraIMResult::Ok();
+            }
+            ChangeWordsLocked(*message, newText);
+            message->sentWords = newText;
+            message->keepUntil = std::chrono::steady_clock::now() + kKeepSettled;
+            if (!message->networkId.empty()) id = message->networkId;
+        }
+    }
+    const UltraIMResult result = provider->EditMessage(conversationId, id, newText);
+    if (!result) {
+        // The old words stand: no copy that has them is to be changed.
+        std::lock_guard<std::mutex> lock(State().mutex);
+        if (OutgoingMessage* message = FindOutgoingLocked(providerId, id)) {
+            if (message->isSettled) message->outdated.clear();
+        }
+    }
+    return result;
+}
+
+bool UltraIM_CanEditMessage(const std::string& providerId, const UltraIMMessage& message) {
+    if (!message.isOwn || message.deliveryStatus == UltraIMDeliveryStatus::Failed) return false;
+    if (message.type == UltraIMMessageType::SystemEvent || message.type == UltraIMMessageType::Sticker) return false;
+    // A picture or a video can be given words it did not have; a file or a
+    // recording has a caption to change only where it came with one.
+    if ((message.type == UltraIMMessageType::File || message.type == UltraIMMessageType::Audio) && message.text.empty())
+        return false;
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider || !TakesEdits(*provider)) return false;
+    const UltraIMEditSupport support = provider->GetEditSupport();
+    if (message.deliveryStatus == UltraIMDeliveryStatus::Sending && !support.beforeSent) {
+        // One not followed (it was sent before this start) has nowhere to
+        // keep its new words.
+        std::lock_guard<std::mutex> lock(State().mutex);
+        const OutgoingMessage* followed = FindOutgoingLocked(providerId, message);
+        return followed && (followed->isSettled ? message.type == UltraIMMessageType::Text || support.captions
+                                                : CanChangeBeforeSent(*followed, support));
+    }
+    return message.type == UltraIMMessageType::Text || support.captions;
+}
+
+void UltraIM_AnnounceMessage(const std::string& providerId, const UltraIMMessage& message) {
+    if (message.clientMessageId.empty() || message.conversationId.empty()) return;
+    ProviderPtr provider = FindProvider(providerId);
+    if (!provider || !TakesEdits(*provider)) return;
+    OutgoingMessage announced;
+    announced.conversationId = message.conversationId;
+    announced.type = message.type;
+    announced.words = announced.sentWords = message.text;
+    std::lock_guard<std::mutex> lock(State().mutex);
+    State().outgoing[{providerId, message.clientMessageId}] = std::move(announced);
+}
+
+std::string UltraIM_WordsToSend(const std::string& providerId, const std::string& clientMessageId,
+                                const std::string& words) {
+    std::lock_guard<std::mutex> lock(State().mutex);
+    const auto it = State().outgoing.find({providerId, clientMessageId});
+    if (it == State().outgoing.end() || it->second.isSettled) return words;
+    it->second.sentWords = it->second.words;
+    it->second.isTaken = true;
+    return it->second.words;
 }
 
 void UltraIM_SetReaction(const std::string& providerId, const std::string& conversationId,
