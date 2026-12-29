@@ -2,7 +2,9 @@
 """Which rows build.yml builds: the gate's `matrix` step.
 
 macOS left the standard build on 2026-12-29: a pull request builds it with
-the label ci:macos (Apple silicon and Intel), and main in its release builds.
+the label ci:macos (Apple silicon and Intel), and a release in a run of its
+own, which the release build starts once the other platforms are published
+(the release-macos job).
 The step's `env` is worked out here as GitHub would for the event, and its
 script is run as it stands in the workflow file. Run with
 
@@ -107,10 +109,48 @@ class Rows(unittest.TestCase):
     def test_other_labels_change_no_row(self):
         self.assertEqual(self.rows("pull_request", ["ci:ios", "ci:UltraFIBU", "bug"]), {LINUX, WINDOWS})
 
-    def test_a_release_build_has_macos_arm64(self):
-        self.assertEqual(self.rows("push"), {LINUX, LINUX_ARM, WINDOWS, MACOS})
-        self.assertEqual(self.rows("workflow_dispatch", release=True), EVERY - {MACOS_INTEL})
-        self.assertEqual(self.rows("workflow_dispatch", release=True, intel=True), EVERY)
+    def test_a_release_build_waits_for_no_mac(self):
+        self.assertEqual(self.rows("push"), {LINUX, LINUX_ARM, WINDOWS})
+        for more in ({}, {"intel": True}):
+            self.assertEqual(self.rows("workflow_dispatch", release=True, **more),
+                             {LINUX, LINUX_ARM, WINDOWS, WINDOWS_ARM})
+
+    def started(self, event="workflow_dispatch", **inputs):
+        """The inputs of the macOS run a release build starts, or None."""
+        job = self.jobs["release-macos"]
+        value = lambda text: evaluate(text, event, "refs/heads/main", [], inputs)
+        inputs = {name.replace("__", "-"): on for name, on in inputs.items()}
+        if value(job["if"]) != "true":
+            return None
+        step = job["steps"][0]
+        env = {k: value(v) for k, v in step["env"].items() if k in ("ARM64", "INTEL")}
+        with tempfile.TemporaryDirectory() as bin_dir:
+            gh = Path(bin_dir) / "gh"
+            gh.write_text('#!/bin/sh\necho "gh $*"\n')
+            gh.chmod(0o755)
+            done = subprocess.run(["bash", "-e", "-c", step["run"]], capture_output=True, text=True, check=True,
+                                  env=dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
+                                           REPO="owner/repo", SHA="abc", **env))
+        if not done.stdout.startswith("gh "):
+            return None
+        self.assertTrue(done.stdout.startswith("gh workflow run build.yml --repo owner/repo --ref main "))
+        asked = dict(re.findall(r"-f ([\w-]+)=(\S+)", done.stdout))
+        self.assertEqual((asked.pop("release"), asked.pop("sha")), ("true", "abc"))
+        return {name for name, on in asked.items() if on == "true"}
+
+    def test_a_release_starts_its_macos_run_once_it_is_out(self):
+        self.assertEqual(self.jobs["release-macos"]["needs"], "publish-sdk")
+        self.assertEqual(self.started("push"), {"macos-arm64"})
+        self.assertEqual(self.started(release=True), {"macos-arm64"})
+        self.assertEqual(self.started(release=True, intel=True), {"macos-arm64", "macos-intel"})
+        # The release build made macOS arm64 itself, for the Mac App Store.
+        self.assertIsNone(self.started(release=True, mac__app__store=True))
+
+    def test_that_run_builds_macos_alone_and_starts_no_other(self):
+        for picked in ({"macos__arm64": True}, {"macos__arm64": True, "macos__intel": True}):
+            self.assertEqual(self.rows("workflow_dispatch", release=True, **picked),
+                             {MACOS} if len(picked) == 1 else {MACOS, MACOS_INTEL})
+            self.assertIsNone(self.started(release=True, **picked))
 
     def test_a_dispatch_by_hand_has_macos_when_it_asks(self):
         branch = {"ref": "refs/heads/claude/some-branch"}

@@ -86,10 +86,11 @@ on:
         default: ""
       # The macOS Intel row, which no push, release or pull request builds
       # without being asked (see the gate's `matrix` step). A dispatch by hand
-      # with this set builds it as well - a validation run, or a release with
-      # the x86_64 macOS archives when release is set too, which builds every
-      # other row again. To add the Intel archives to a release already made,
-      # set `release` and `macos-intel` (below) instead: that row alone.
+      # with this set builds it as well - a validation run, or, when release
+      # is set too, a release that builds every other row again and whose
+      # macOS run (the release-macos job) builds both macOS rows. To add the
+      # Intel archives to a release already made, set `release` and
+      # `macos-intel` (below) instead: that row alone.
       intel:
         description: "Build the macOS Intel row too"
         type: boolean
@@ -285,12 +286,18 @@ jobs:
       # both rows, Apple silicon and Intel - or `ci:macos-arm64` /
       # `ci:macos-intel` for one of them.
       #
-      # A release build on main (a push, or a dispatch with `release`) does
-      # build macOS arm64: it makes the signed, notarized macOS downloads, and
-      # it saves the ccache and the vcpkg libraries that a `ci:macos` run
-      # restores. So does a dispatch with `mac-app-store`, whose upload that
-      # row makes. A macOS failure that no pull request built shows there
-      # first, and publish-sdk publishes nothing until every row is green.
+      # A release build on main (a push, or a dispatch with `release`) has no
+      # macOS row either: once it has published the other platforms, its
+      # release-macos job starts a run of its own for macOS arm64, a release
+      # of picked rows whose archives join the version's release. So no
+      # platform waits for a Mac, and a macOS row that fails, or that GitHub
+      # has no machine for, holds back the macOS archives alone (until
+      # 2026-12-29 publish-sdk waited for every row: of the 46 release builds
+      # that failed in the month before 2026-12-26, 20 had only lost their
+      # macOS job, and nothing of them was released). That run also saves the
+      # ccache and the vcpkg libraries a `ci:macos` run restores. A macOS
+      # error no pull request built shows there first. A dispatch with
+      # `mac-app-store` has the arm64 row, whose upload that row makes.
       #
       # Linux arm64 builds on main (a push, or a dispatch), where the
       # release is made, and on a pull request labelled `ci:distro`, the
@@ -308,8 +315,9 @@ jobs:
       #
       # macOS Intel builds only when asked for, on main as well (since
       # 2026-11-25): a pull request labelled `ci:macos` or `ci:macos-intel`, or a
-      # dispatch with the `intel` input - and the scheduled cache warm-up, which builds
-      # that row and nothing else (see `on:`), as does a dispatch with the
+      # dispatch with the `intel` input (with `release`, in that release's
+      # macOS run) - and the scheduled cache warm-up, which builds that row
+      # and nothing else (see `on:`), as does a dispatch with the
       # `macos-intel` input (with `release`, the Intel archives of a
       # release made without them). Its runner compiles five to ten times slower than
       # the rest and is the scarcest - 88 to 198 minutes a run, and up to
@@ -355,10 +363,11 @@ jobs:
         shell: bash
         env:
           ALL_ROWS: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:distro') }}
-          WITH_INTEL: ${{ inputs.intel == true }}
+          # A release's macOS rows are a run of their own (release-macos).
+          WITH_INTEL: ${{ inputs.intel == true && inputs.release != true }}
           WITH_WINDOWS_ARM: ${{ contains(github.event.pull_request.labels.*.name, 'ci:distro') || inputs.release == true || inputs.windows_arm == true }}
-          # macOS arm64: a release build, or the Mac App Store upload.
-          WITH_MACOS: ${{ github.event_name == 'push' || inputs.release == true || inputs.mac-app-store == true }}
+          # macOS arm64: the Mac App Store upload is that row's.
+          WITH_MACOS: ${{ inputs.mac-app-store == true }}
           # The pull request's labels, for the row labels (below).
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
           # A release build (main only, as RELEASE_BUILD in the build job),
@@ -385,9 +394,9 @@ jobs:
           ]
           # The standard rows, which every run builds; Linux arm64, which main
           # and ci:distro add; Windows ARM, which a release dispatch, ci:distro
-          # or the `windows_arm` input adds; macOS arm64, which a release build
-          # or the App Store upload adds; and the Intel row, which the `intel`
-          # input adds (see above). The labels below add rows too.
+          # or the `windows_arm` input adds; macOS arm64, which the App Store
+          # upload adds; and the Intel row, which the `intel` input adds
+          # outside a release (see above). The labels below add rows too.
           standard = {"ubuntu-22.04", "windows-latest"}
           keep = set(standard)
           if sys.argv[1] == "true":
@@ -480,7 +489,7 @@ jobs:
   # request. Branch protection knows the rows by their names
   # (`build (<os>, Release)`), and a required one that never reports holds
   # the pull request back for good; this one says "skipped - add ci:macos"
-  # (or ci:distro, or the row's own label) instead. The Intel and Windows ARM
+  # (or ci:distro, or the row's own label) instead. The macOS and Windows ARM
   # rows report so on main too. It builds nothing, and it runs only where
   # rows were left out.
   build-skipped:
@@ -500,7 +509,7 @@ jobs:
           if [ "${{ matrix.os }}" = macos-15-intel ]; then
             echo "::notice::${{ matrix.os }} is built only when asked for - label the pull request ci:macos (both macOS rows) or ci:macos-intel (or dispatch with intel set) to build it."
           elif [ "${{ matrix.os }}" = macos-15 ]; then
-            echo "::notice::${{ matrix.os }} is built in main's release builds and on a pull request labelled ci:macos (both macOS rows) or ci:macos-arm64 - add a label to build it here."
+            echo "::notice::${{ matrix.os }} is built in a run of its own for each release and on a pull request labelled ci:macos (both macOS rows) or ci:macos-arm64 - add a label to build it here."
           elif [ "${{ matrix.os }}" = windows-11-arm ]; then
             echo "::notice::${{ matrix.os }} is built on release dispatches and on a pull request labelled ci:windows-arm64 or ci:distro (or a dispatch with windows_arm set) - add a label to build it here."
           else
@@ -3982,9 +3991,10 @@ jobs:
   # ===== THE SDKS AND ULTRACANVASSTART AS RELEASE ASSETS =====
   # Workflow artifacts last seven days and need a signed-in browser. Each
   # release build of main - the dispatch changelog-fold.yml sends for its
-  # version commit, or a direct push - also attaches the six SDK archives
-  # and the six UltraCanvasStart archives to a GitHub release tagged
-  # v<version>, where a fixed URL serves them to anyone:
+  # version commit, or a direct push - also attaches the SDK and the
+  # UltraCanvasStart archives of its rows to a GitHub release tagged
+  # v<version> (the macOS ones follow, from the run release-macos starts),
+  # where a fixed URL serves them to anyone:
   # https://github.com/<repo>/releases/download/v<version>/<archive>.
   # UltraCanvasStart's Framework step links the release page beside the
   # UltraOS download page (Apps/UltraCanvasStart/engine/StartSdk.cpp; the
@@ -3994,9 +4004,9 @@ jobs:
   # the version's changelog section as its notes; a re-run of the same
   # version replaces the assets and keeps the release.
   #
-  # A release of picked rows (the one-row inputs with `release`: the macOS
-  # Intel row, say) adds its rows' archives to the version's release and
-  # replaces nothing else there: `gh release upload --clobber` replaces only
+  # A release of picked rows (the one-row inputs with `release`: every
+  # release's macOS run, say) adds its rows' archives to the version's
+  # release and replaces nothing else there: `gh release upload --clobber` replaces only
   # the files of the same name. When it ends before the version's full
   # release build has made the release, it makes it, with notes marked as
   # its own (PARTIAL_MARK below); the full build then writes its notes over
@@ -4051,6 +4061,8 @@ jobs:
             echo "- **UltraCanvas-SDK-<OS>-$VERSION-<arch>**: the framework built and installed for each"
             echo "  platform, with the CMake package and, on Windows and macOS, the dependency"
             echo "  development files (Docs/UltraCanvasSDK.md). Unpack one and point CMAKE_PREFIX_PATH at it."
+            echo "- The **MacOS** archives come from a build of their own and are added here when it ends,"
+            echo "  some hours after the others."
             echo
             echo "## Changes"
             echo
@@ -4099,9 +4111,9 @@ jobs:
           set -eu
           ls -la sdk-release
           # One SDK and one UltraCanvasStart per row built: Linux x86_64 and
-          # arm64, Windows x86_64 and macOS arm64 on every release; Windows
-          # ARM on a release dispatch (not a plain push); macOS Intel when
-          # the dispatch set `intel` - or the rows a dispatch picked.
+          # arm64 and Windows x86_64 on every release; Windows ARM on a
+          # release dispatch (not a plain push) - or the rows a dispatch
+          # picked, as release-macos does for macOS.
           expected=$(jq length <<< "$ROWS")
           count=$(ls sdk-release | grep -c '^UltraCanvas-SDK-' || true)
           [ "$count" -ge "$expected" ] || echo "::warning::$count SDK archives instead of $expected"
@@ -4177,12 +4189,12 @@ jobs:
   # would skip the job for good. sdk-website-check.yml tests the settings
   # without a release.
   #
-  # A release of picked rows (the macOS Intel row added to a release, say)
-  # adds its archives to the version's folder: the script keeps the other
-  # archives' SHA256SUMS lines (UltraCanvasStart checks every download
-  # against them) and, with --keep-latest, leaves LATEST to the version's
-  # full release build - LATEST must not name a version whose folder holds
-  # one platform's SDK.
+  # A release of picked rows (every release's macOS run, say) adds its
+  # archives to the version's folder: the script keeps the other archives'
+  # SHA256SUMS lines (UltraCanvasStart checks every download against them)
+  # and, with --keep-latest, leaves LATEST to the version's full release
+  # build - LATEST must not name a version whose folder holds one platform's
+  # SDK.
   publish-sdk-website:
     name: Upload the SDKs to the UltraOS website
     needs: publish-sdk
@@ -4277,6 +4289,44 @@ jobs:
           fi
           gh workflow run android-build.yml --repo "${{ github.repository }}" --ref main \
             -f release=true -f sha="$SHA"
+
+  # ===== THE MACOS ARCHIVES OF THE RELEASE =====
+  # Started once the other platforms are out, as a run of this workflow for
+  # the macOS rows alone: a release of picked rows ("Build - macos-arm64
+  # (release)"), whose publish-sdk adds its archives to the version's
+  # release and website folder. The rows were part of the release build until
+  # 2026-12-29, and publish-sdk waits for every row of its run: a macOS row
+  # that failed or found no machine kept the version from every platform.
+  # Now it turns its own run red. After publish-sdk rather than beside the
+  # build, so that a version whose Linux or Windows row fails is not
+  # released with macOS archives alone, and takes no Mac.
+  # scripts/rerun_dropped_builds.py repeats a run GitHub had no Mac for.
+  #
+  # macOS arm64 always - unless this run built it, for the Mac App Store -
+  # and macOS Intel when the dispatch set `intel`.
+  release-macos:
+    name: Start the release's macOS build
+    needs: publish-sdk
+    if: ${{ !(inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+    steps:
+      - name: Start it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ARM64: ${{ inputs.mac-app-store != true }}
+          INTEL: ${{ inputs.intel == true }}
+          SHA: ${{ inputs.sha || github.sha }}
+        run: |
+          if [ "$ARM64" != true ] && [ "$INTEL" != true ]; then
+            echo "::notice::this run built macOS arm64 itself - no macOS run to start"
+            exit 0
+          fi
+          gh workflow run build.yml --repo "$REPO" --ref main \
+            -f release=true -f sha="$SHA" -f macos-arm64="$ARM64" -f macos-intel="$INTEL"
 
   # ===== ANDROID BACKEND CHECK =====
   # Separate job, not a matrix row (investigation §5): there is no

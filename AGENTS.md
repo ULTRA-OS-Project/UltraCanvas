@@ -534,8 +534,7 @@ ten-minute schedule is only the fallback: GitHub ran it every six to ten
 hours, and until a fold builds, every pull request recompiles what was merged
 since the last one (main's ccache is saved by release builds alone).
 A pull request builds two rows - Linux x86_64 and Windows x86_64 - and main
-builds Linux arm64 and macOS on Apple silicon as well, where the release is
-made. **macOS is not in the standard build** (since 2026-12-29): its row took
+builds Linux arm64 as well, where the release is made. **macOS is not in the standard build** (since 2026-12-29): its row took
 131 minutes in the median, Linux and Windows 47 and 41, and its runners are
 the scarcest. The label `ci:macos` builds both macOS rows, Apple silicon and
 Intel, on a pull request; adding it starts a run. Give a pull request that
@@ -544,9 +543,14 @@ label when it changes macOS code (`UltraCanvas/OS/MacOS/`, `MacOS/`,
 branch) or what it builds behaves differently there, or when the user asks
 for macOS - and leave it off otherwise. `ci:distro` does not build macOS. A
 pull request without the label has not been compiled on macOS: say so when
-you report it green. What breaks there shows in main's release build, which
-publishes nothing for any platform until its macOS row is green, so run
-`scripts/check_libcxx_syntax.py` on what changed. A Build dispatched by hand
+you report it green, and run `scripts/check_libcxx_syntax.py` on what
+changed. **A release does not wait for macOS either**: the release build
+publishes the other platforms, and its `release-macos` job then starts a run
+for macOS arm64 alone, "Build - macos-arm64 (release)", which adds its
+archives to the version's release some hours later. An error no pull request
+built shows in that run, and only the macOS archives are missing until it is
+fixed; look at the newest of those runs in the Actions list, because no
+commit status speaks for them. A Build dispatched by hand
 has no macOS row either unless it is a release or ticks one of the macOS
 inputs below. Windows ARM is built on a release
 dispatch (changelog-fold.yml's, the run that makes nearly every release -
@@ -556,8 +560,8 @@ a release build it builds and tests but skips its half-hour installer, the
 MSIX and UltraCanvasStart. The sixth, macOS Intel, is not built on main
 either, only when asked for: a pull request labelled `ci:macos` (or
 `ci:macos-intel`, that row alone), or a Build dispatch with its `intel`
-input (a release dispatch with it set builds every row with the x86_64
-macOS archives). One platform alone is a Build
+input (a release dispatch with it set gets the x86_64 macOS archives from
+its macOS run, beside the arm64 ones). One platform alone is a Build
 dispatch with its one-row input: `macos-arm64`, `macos-intel`,
 `linux-x86_64`, `linux-arm64`, `windows-x86_64`, `windows-arm64` - the rows
 ticked and nothing else (the other inputs' rows do not apply), e.g. an
@@ -1683,7 +1687,7 @@ For assistants:
 8. **Label a platform-specific change `ci:distro` - and read the rows before
    "green".** A pull request builds Linux x86_64 and Windows x86_64;
    macOS is built only with the `ci:macos` label, which builds Apple silicon
-   and Intel (`main`'s release builds build Apple silicon alone), Linux
+   and Intel (a release builds Apple silicon in a run of its own), Linux
    arm64 only on `main` or with the `ci:distro` label, and Windows ARM only
    on a release dispatch or with `ci:distro` (*Building and testing*). Each
    row also has a label of its own that adds it alone (`ci:linux-arm64`,
@@ -1710,8 +1714,8 @@ For assistants:
    And when you report CI or merge "on green", count only the rows that
    built: a row the PR leaves out reports **success** in a few seconds with
    the notice *"... is built on main and on a pull request labelled
-   ci:distro"* (or, for macOS, *"... is built in main's release builds and
-   on a pull request labelled ci:macos"*, and for its Intel row *"... is
+   ci:distro"* (or, for macOS, *"... is built in a run of its own for each
+   release and on a pull request labelled ci:macos"*, and for its Intel row *"... is
    built only when asked for"*). Say which rows built
    and which were left out, and treat
    "Build result" (the commit status `build-result.yml` keeps) as the
@@ -1740,7 +1744,8 @@ For assistants:
    not built. A release build is repeated the same way, without a status on
    its commit (GitHub sends no event for a run the changelog fold
    dispatched): the newest one that lost only such jobs, until its version or
-   a newer one is out - see its attempts in the Actions list.
+   a newer one is out - see its attempts in the Actions list. So is the
+   newest macOS run of a release, apart from the release builds.
    Before re-running a cancelled Build run, look for a newer run of the
    same commit still going (`actions/workflows/build.yml/runs?head_sha=`,
    and the pull request's checks): a re-run joins the branch's concurrency
