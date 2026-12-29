@@ -81891,6 +81891,7 @@ FILE: Docs/UltraCanvas/UltraCanvasSliderExamples.md
 - [Event Callbacks](#event-callbacks)
 - [Factory Functions](#factory-functions)
 - [Keyboard Controls](#keyboard-controls)
+  - [Beside a view with keys of its own](#beside-a-view-with-keys-of-its-own)
 - [Usage Examples](#usage-examples)
   - [Basic Horizontal Slider](#basic-horizontal-slider)
   - [Vertical Slider with Percentage](#vertical-slider-with-percentage)
@@ -81933,7 +81934,8 @@ The **UltraCanvasSlider** is a versatile and feature-rich interactive slider con
 - ✅ **Value Display Options**: Number, Percentage, Tooltip, Always Visible, Bubble
 - ✅ **Mouse Interaction**: Click-to-set, drag-to-adjust; knobs and the ruler turn by dragging
   and take the wheel
-- ✅ **Keyboard Navigation**: Arrow keys, Home, End, Page Up/Down
+- ✅ **Keyboard Navigation**: takes the focus on a press and by Tab; arrow keys, Home, End,
+  Page Up/Down
 - ✅ **Visual Feedback**: Hover, pressed, focused, disabled states
 - ✅ **Custom Styling**: Configurable colors, sizes, fonts
 - ✅ **Event Callbacks**: Value changed, changing, press, release
@@ -82095,6 +82097,10 @@ struct SliderVisualStyle {
     Color histogramColor = Color(205, 205, 210);
     Color histogramActiveColor = Color(0, 120, 215, 200);
 
+    // The rim of the handle the keys move, while the slider has the focus;
+    // Transparent: the colour of the active track
+    Color focusRingColor = Colors::Transparent;
+
     // Dimensions
     float trackHeight = 6.0f;
     float handleSize = 16.0f;
@@ -82104,6 +82110,7 @@ struct SliderVisualStyle {
     bool handleShadow = false;          // a soft shadow under the handle
     float handleGap = 0.0f;             // space clear of the track either side of a Bar handle
     bool trackInset = false;            // a sunken, bevelled track
+    bool hasFocusRing = true;           // show the keyboard focus
     float tickLength = 6.0f;            // major ticks; a Ramp grows up to this
     float minorTickLength = 3.0f;
     float tickGap = 3.0f;               // between the handle's band and the ticks
@@ -82115,7 +82122,8 @@ struct SliderVisualStyle {
 
 `SliderVisualStyle::FromTheme` fills the colours from the theme's roles (ticks
 and their labels in muted ink, the bubble in ink with the ground's colour for
-its text, the histogram in the line colour) and keeps every size and flag of
+its text, the histogram in the line colour, the focus rim in the focus role)
+and keeps every size and flag of
 the style it is given, so a slider shaped by hand keeps its shape when the
 theme changes.
 
@@ -82339,9 +82347,10 @@ void SetHandleCollisionMargin(float margin);   // minimum distance between the h
 float GetHandleCollisionMargin() const;
 ```
 
-In range mode the arrow keys move the active handle (both when none is
-active), and Tab switches between the handles. Range changes are reported
-through `onLowerValueChanged`, `onUpperValueChanged` and `onRangeChanged`
+In range mode the keys move the active handle - the one pressed last, or the
+one Tab went to - or both together when none is active, and Tab goes from
+handle to handle (see [Keyboard Controls](#keyboard-controls)).
+`GetActiveHandle()` says which it is. Range changes are reported through `onLowerValueChanged`, `onUpperValueChanged` and `onRangeChanged`
 (see below).
 
 ## Event Callbacks
@@ -82396,7 +82405,9 @@ std::shared_ptr<UltraCanvasSlider> CreateRangeSlider(
 
 ## Keyboard Controls
 
-The slider supports comprehensive keyboard navigation:
+A slider takes the keyboard focus from Tab and from a press, in every style,
+and shows it: a rim on the handle (on the cap of a `Knob`, the outline of a
+`Field`, a frame around a style without a handle). While it has the focus:
 
 | Key | Action |
 |-----|--------|
@@ -82407,9 +82418,32 @@ The slider supports comprehensive keyboard navigation:
 | **Page Up** | Increase by 10 × step |
 | **Page Down** | Decrease by 10 × step |
 
+With a continuous slider (step 0) one key step is 1% of the range. Every key
+press reports its value through `onValueChanged`. The same keys held with
+Ctrl, Alt or the command key are left to the window's shortcuts.
+
+**Two handles** (range mode): Tab reaches the slider with both handles
+active, and the keys move the range as a whole, its width unchanged. Tab
+again goes to the lower handle, then to the upper, then on to the next
+element; Shift+Tab goes the same way back. The handle pressed with the mouse
+is the active one afterwards.
+
 A double-click puts a slider with a reset value (`SetResetValue`) back to it.
 
-With a continuous slider (step 0) one key step is 1% of the range.
+### Beside a view with keys of its own
+
+A press takes the focus from whatever had it. Where the slider sits beside a
+canvas, a timeline or a grid whose own arrow keys have to go on working after
+the slider was dragged, turn that off - Tab still reaches the slider, and its
+keys work then:
+
+```cpp
+auto brushSize = CreateHorizontalSlider("brush-size", 0, 0, 160, 24, 1.0f, 200.0f);
+brushSize->SetFocusOnClick(false);   // the canvas keeps the keyboard
+```
+
+A slider that only shows a level takes no focus at all with
+`SetAcceptsFocus(false)`; Tab passes it by.
 
 ## Usage Examples
 
@@ -134570,6 +134604,25 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   large picture** shows it larger in your browser. The line also names who the
   picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
   its partners. For two pictures side by side, add the card twice.
+
+  The card keeps every picture it fetches, also while the board is hidden, so
+  you can look back:
+  - the **slider** under the picture shows a past one: drag it to the left, or
+    click it and use the arrow keys. At its right end the card shows the newest
+    picture again, and goes on to the next when it comes;
+  - the **play button** beside it shows them one after the other, as a film;
+  - **Pictures ▸ Past pictures** chooses how far back both go: the last day, the
+    last week or the last month. Pictures that come once a day have no last day;
+  - the **film button** saves them as a movie, a WebM file unless you give the
+    name another ending such as `.mp4`. A line under each picture says when it
+    was taken and by whom. The card shows how far it is, and **Open** plays it.
+
+  There is nothing to look back at before the card has fetched its second
+  picture, and it cannot show a time the desktop was not running. From a satellite, every
+  picture is kept for a week, and one in three hours for a month; older ones are
+  deleted by themselves. A view takes up to about 80 MB, in the folder
+  `UltraDesktop/Earth` of your local data (`~/.local/share` on Linux). You can
+  delete that folder at any time.
 - **CO₂ in the air** - how much carbon dioxide the air holds, averaged over the
   whole world, in parts per million (ppm): 430 ppm means 430 of every million
   molecules of dry air. Under it, how much it rose in one and in ten years,
@@ -135860,7 +135913,7 @@ UOS-Settings is followed within a second.
   Europe alone with its coastlines, which show under winter's clouds too, and, by
   daylight, India and the Middle East; Asia and Australia, by daylight, from the
   Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
-  `EarthViews`), the CO2 in
+  `EarthViews`; every one is kept, see *The Earth's past pictures* below), the CO2 in
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
   cores up to 1958, measured in the air after it, the newest years from NOAA's
@@ -135965,6 +136018,32 @@ UOS-Settings is followed within a second.
   ×. Notes come back where they were. Between the notes the wallpaper is as
   it is without them: its right-click menu, files dropped on it, the desktop
   icons (`UltraDesktopStickerboard::Contains`).
+
+### The Earth's past pictures
+
+The Earth card keeps every picture it is given (`EarthArchive`): the hub writes
+it on the worker thread that fetched it, in
+`<local data folder>/UltraDesktop/Earth/<view>/2026-12-24T160000Z.jpg` - so also
+while the board is hidden, as long as an Earth card is on it. All of a week's are
+kept, and one in three hours of a month's (`EarthTimesToDrop`; a view with one
+picture a day keeps each). "Now" is the newest picture's own time, so a computer
+with a wrong clock loses nothing. When the desktop starts, the newest kept one is
+shown until the service has answered.
+
+Under the picture (`UltraDesktopEarthPlayer`) are a play button, a slider over
+the pictures of `period` - the card's menu, *Past pictures* - and a film button.
+The slider follows the newest picture while it is at its end; the line under the
+card names the time of the picture shown. Playing takes about a quarter of a
+minute for a week (`EarthMovieRate`: 8 to 24 pictures a second, 3 for a month or
+less of daily ones), and stops when the board is put away. It
+draws the kept pictures themselves, so it needs no video decoder and works on
+every platform.
+
+The film button writes the same pictures as a file (`EarthMovie`) through
+VideoFX's frame recorder: WebM by default, or another type `UltraCanvasFileLoader`
+offers for a video, by the name's ending, with a line under each picture for its time and its
+source. A desktop built without VideoFX has no such button. The file appears
+only when it is complete; one that is cancelled leaves nothing.
 
 ### Notifications
 
@@ -136108,7 +136187,7 @@ earlier versions kept under `~/.config` is moved on the first start):
                           { "id": "w4", "kind": "stocks", "symbols": [ "AAPL", "MSFT", "^GSPC" ] },
                           { "id": "w5", "kind": "indexes", "symbols": [ "^GSPC", "^GDAXI" ], "display": "graphs" },
                           { "id": "w6", "kind": "commodities", "symbols": [ "GC=F", "BZ=F" ], "display": "values" },
-                          { "id": "w7", "kind": "earth", "display": "sea" }, { "id": "w8", "kind": "co2", "display": "history" },
+                          { "id": "w7", "kind": "earth", "display": "sea", "period": "week" }, { "id": "w8", "kind": "co2", "display": "history" },
                           { "id": "w9", "kind": "currencies", "base": "EUR", "amount": 250, "symbols": [ "USD", "CHF" ], "display": "values" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
   "startWithDesktop": [ "ChatCube", "UltraMail" ]
@@ -136163,7 +136242,8 @@ Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 converted, the others in `symbols`, all by their three-letter codes, and the same
 `display`),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
-(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`), `co2`
+(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`, and `period`,
+how far back its slider goes, `week`, the default, `day` or `month`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `radio` (the `station` last played, by its stream's address, with its `stationName`
 and `stationId` in the directory; which stations are listed, by `country`, `language`
@@ -136394,6 +136474,25 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/earth-card-past-pictures.md
+==============================================================================
+
+- **The Earth card keeps its pictures and looks back at them.** Every picture
+  the card shows is kept on the computer, and under the picture is a slider over
+  the past ones and a play button that shows them as a film. *Pictures ▸ Past
+  pictures* chooses how far back: the last day, the last week (the default) or
+  the last month. The pictures are collected all the time the desktop runs, also
+  while the board is hidden, and the newest one from before is there at once
+  when the desktop starts.
+- **The past pictures as a movie file.** The film button beside the slider
+  writes the chosen time as a WebM - or MP4, MKV, MOV or AVI, by the name given in the
+  dialog - with a line under each picture that says when it was taken and by whom.
+  It is written in the background, with its progress on the card.
+- A satellite's pictures are kept for a week, and one in three hours for a month
+  (`EarthArchive`); that is about 80 MB for a view fetched every half hour.
+- On the first board the Earth card is a little taller, for the slider.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
