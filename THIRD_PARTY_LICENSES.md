@@ -717,6 +717,12 @@ one MPL file stays under it and its source is published here.
   system); libmongoc and libbson — Apache License 2.0, Copyright MongoDB, Inc.
 - The ODBC driver of the database itself (Microsoft's for SQL Server, or
   FreeTDS) is installed by the user under its own terms.
+- **DuckDB** — MIT License, Copyright 2018-2026 Stichting DuckDB Foundation
+  (https://github.com/duckdb/duckdb). Neither linked nor distributed:
+  UltraDatabase's driver loads the library at run time when the machine has
+  one, and `UltraDatabaseDuckdbApi.h` declares the C functions it calls, in
+  this project's own words. An application that ships `libduckdb` beside
+  itself has to include DuckDB's license text.
 
 ---
 

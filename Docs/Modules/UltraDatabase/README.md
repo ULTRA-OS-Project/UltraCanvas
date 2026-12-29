@@ -14,7 +14,7 @@ PostgreSQL, MySQL/MariaDB, …) is a configuration detail, not something
 the app code hard-codes.
 
 > Status: **Stage 1 implemented, the PostgreSQL and MySQL / MariaDB drivers
-> from Stage 2, the Microsoft SQL Server and MongoDB drivers from Stage 3,
+> from Stage 2, the Microsoft SQL Server, MongoDB and DuckDB drivers from Stage 3,
 > schema introspection, server administration, streaming
 > cursors, per-statement scripts, cancelling, statement observers and
 > encryption at rest for SQLite.**
@@ -22,8 +22,9 @@ the app code hard-codes.
 > statements, transactions and versioned migrations are built and tested —
 > `UltraCanvas/{include,core}/UltraDatabase/`, library target `UltraDatabase`
 > (`libultradatabase.a`), test suite `Tests/UltraDatabase`
-> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 143 tests, the PostgreSQL, MySQL,
-> SQL Server and MongoDB ones against a live server where one is configured). The **PostgreSQL**
+> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 169 tests, the PostgreSQL, MySQL,
+> SQL Server and MongoDB ones against a live server where one is configured,
+> the DuckDB ones where its library is found). The **PostgreSQL**
 > driver (`UltraDatabasePostgresDriver.cpp`, over libpq) is built whenever
 > libpq is found at configure time; it takes `?` placeholders, verifies TLS by
 > default and reads the password from UltraVault. UltraFIBU's multi-user mode
@@ -40,7 +41,10 @@ the app code hard-codes.
 > **MongoDB** driver (`UltraDatabaseMongoDriver.cpp`, over the MongoDB C
 > driver) is built whenever libmongoc is found; MongoDB is a document store,
 > used through the document calls of `UltraDatabaseDocument.h`. CI tests both
-> against a real server. Asynchronous queries (`UltraDb_QueryAsync`) run on
+> against a real server. The **DuckDB** driver (`UltraDatabaseDuckdbDriver.cpp`),
+> for analytics on local data, is in every build but the browser's and loads
+> DuckDB's library at run time, where the machine or the application brings
+> one ([DuckDB](#duckdb-analytics-on-local-data)). Asynchronous queries (`UltraDb_QueryAsync`) run on
 > a worker pool of the module's own; connection pooling described below is
 > still the Stage 2/3 plan.
 
@@ -144,7 +148,7 @@ persistence with no external server and no extra dependency.
 | PostgreSQL | Relational (SQL) | `libpq` - built into the module when found |
 | MySQL / MariaDB | Relational (SQL) | `libmariadb` (MariaDB Connector/C, LGPL-2.1, linked dynamically) - built into the module when found |
 | Microsoft SQL Server | Relational (SQL) | ODBC (`odbc32` on Windows, unixODBC / iODBC elsewhere) with Microsoft's ODBC Driver 18 / 17 for SQL Server or FreeTDS - built into the module when an ODBC driver manager is found |
-| DuckDB | Embedded analytics (OLAP) | bundled/optional |
+| DuckDB | Embedded analytics (OLAP) | `libduckdb` 1.4 or later (MIT) - the driver is always built and loads the library at run time ([DuckDB](#duckdb-analytics-on-local-data)); not bundled |
 | Redis / Valkey | Key-value cache | `hiredis` |
 | MongoDB | Document store | `libmongoc` (MongoDB C driver, Apache-2.0) - built into the module when found |
 
@@ -152,7 +156,7 @@ Each engine is added through the `IUltraDbDriverPlugin` interface in
 `UltraDatabase/UltraDatabasePlugins.h` and registered with
 `UltraDb_RegisterDriver` — no caller changes to add an engine. Today every
 driver is compiled into the module from `UltraCanvas/core/UltraDatabase/`
-wherever its client library is found; drivers as loadable plug-in libraries
+wherever its client library is found (DuckDB's needs none to build); drivers as loadable plug-in libraries
 (`Plugins/UltraDatabase/`, the way UltraNet adds SMTP/MQTT/SSH) are planned. The
 relational drivers expose the full SQL query API below; non-relational
 drivers expose their natural verbs: MongoDB the document calls of
@@ -632,6 +636,81 @@ has any token.
 
 ---
 
+### DuckDB: analytics on local data
+
+DuckDB is an embedded engine like SQLite - a library and a file, no server -
+built for the opposite work: it stores columns, not rows, and answers a
+question about millions of rows by reading only the columns it needs, on every
+core. The `duckdb` driver gives it to an application under the same API.
+**SQLite stays the default** for an application's own data; DuckDB is for
+reports, statistics and imports over a lot of it. Two million rows of events
+and 50,000 customers, timed on one machine through this API (DuckDB 1.5.6):
+
+| | DuckDB | SQLite |
+|---|---|---|
+| Count and sum by group, over all rows | 5 ms | 700 ms |
+| Best customers (join, group, sort) | 55 ms | 1,360 ms |
+| 5,000 single-row inserts in a transaction | 2,400 ms | 10 ms |
+| 5,000 look-ups by key | 2,000 ms | 30 ms |
+| The file | 14 MB | 66 MB |
+
+```cpp
+UltraDbConnectionConfig cfg;
+cfg.name = "stats";
+cfg.driver = "duckdb";
+cfg.database = "~/.local/share/MyShop/stats.duckdb";   // or ":memory:"
+cfg.options["memory_limit"] = "2GB";                   // any DuckDB setting, by its name
+UltraDb_RegisterConnection(cfg);
+
+UltraDbResultSet months;
+UltraDbResult r = UltraDb_Query("stats",
+    "SELECT date_trunc('month', day) AS month, sum(total) AS turnover"
+    " FROM sales WHERE country = ? GROUP BY ALL ORDER BY month", {"TH"}, months);
+if (r.code == UltraDbResultCode::DriverNotFound) {
+    // No DuckDB on this machine: r.message says where it was looked for.
+}
+```
+
+- **The library is not part of UltraCanvas.** It is about 70 MB, more than
+  most applications that would use it, so the driver is always there and loads
+  `libduckdb` (Windows: `duckdb.dll`) when the first connection opens: the one
+  `UltraDb_SetDuckdbLibrary` names (`UltraDatabaseDuckdb.h`), else the
+  environment variable `ULTRADATABASE_DUCKDB_LIBRARY`, else beside the
+  program and in its `lib` (macOS: `Frameworks`) folder, else where the system
+  keeps libraries. An application that needs DuckDB ships it beside itself;
+  `UltraDb_LoadDuckdb` asks ahead of time. Homebrew, MSYS2 and
+  [duckdb.org](https://duckdb.org/docs/installation/) have it. Any version
+  from 1.4 on works; the tests run on 1.4.4 and 1.5.6 in CI. There is none in a
+  browser, and DuckDB has no release for phones.
+- **SQL reaches its own database and nothing else.** DuckDB's SQL can read
+  and write any file, fetch addresses and install extensions. The driver
+  switches all of that off when it opens (`enable_external_access`, the
+  automatic extensions) and locks the settings (`lock_configuration`), so SQL
+  text a user types stays inside the database. An application that runs only
+  SQL of its own switches it on by name:
+  `cfg.options["enable_external_access"] = "true"` - then
+  `SELECT * FROM read_csv('orders.csv')` works. The options of all connections
+  to one file have to agree.
+- **Values.** Whole numbers are `Int` while they fit 64 bits, exact text past
+  that; `DECIMAL` is exact text, as with the other engines; dates and times
+  are ISO text, with a time zone in UTC. Lists, structures, maps, UUIDs and intervals
+  read as DuckDB writes them. A type with no text of its own is an error naming
+  the column: cast it to `VARCHAR`. There is no last insert id: write
+  `INSERT ... RETURNING id`.
+- **A `COMMIT` that saved nothing is an error.** DuckDB gives a transaction up
+  at most failures and then answers `COMMIT` with success, having saved
+  nothing. Here that `COMMIT` fails, with the first statement's error. A row
+  two transactions change is `Busy` for the second: run it again
+  (`UltraDb_RowLockSuffix` is empty; there are no row locks).
+- **One file, one program.** Connections of one program share a file's
+  database, however its path is spelled; a second program that opens it is
+  refused with `Busy`, unless both open it `readOnly`. A file written
+  by DuckDB 2 is not readable by 1.x.
+- Cursors read rows as DuckDB finds them, and hold none. A cursor inside a
+  transaction, or over a temporary table, has DuckDB hold the result instead.
+- `encryptionKey` is SQLite's: with DuckDB it is refused, never ignored.
+  Server administration, tunnels and TLS do not apply to an embedded engine.
+
 ### Encrypted at rest
 
 A SQLite connection with an `encryptionKey` (32 bytes, an
@@ -780,6 +859,7 @@ UltraCanvas/                          (or wherever the build places it)
 │   ├── UltraDatabaseRelay.h          the relay driver's seam, UltraDbRelayServer
 │   ├── UltraDatabaseRelayUltraNet.h  the relay's transport over UltraNet's WebSocket (header-only)
 │   ├── UltraDatabaseEncryption.h     SQLite files encrypted at rest
+│   ├── UltraDatabaseDuckdb.h         DuckDB's library: naming it, asking for it
 │   ├── UltraDatabaseDocument.h       the document calls (MongoDB)
 │   └── UltraDatabasePlugins.h        IUltraDbDriverPlugin
 ├── core/UltraDatabase/               (.cpp implementations)
@@ -788,6 +868,7 @@ UltraCanvas/                          (or wherever the build places it)
 │   ├── UltraDatabaseMysql*.cpp       the MySQL / MariaDB driver (libmariadb), its script splitter, introspection
 │   ├── UltraDatabaseMssql*.cpp       the SQL Server driver (ODBC), its GO splitter, introspection
 │   ├── UltraDatabaseMongoDriver.cpp  the MongoDB driver (libmongoc)
+│   ├── UltraDatabaseDuckdb*.cpp      the DuckDB driver, the loader of its library, introspection
 │   ├── UltraDatabaseAsync.cpp        asynchronous queries: the worker pool, a queue per connection
 │   ├── UltraDatabaseDocumentJson.cpp binding values into a document's JSON
 │   ├── UltraDatabaseServerViews.cpp  server administration for the server engines
@@ -852,21 +933,22 @@ headless data module usable from any ULTRA OS process.
 | Connection registry (lazy open) | Implemented |
 | Query / Exec / Prepare / values | Implemented |
 | Transactions + versioned migrations | Implemented |
-| Schema introspection, identifier quoting, result-column metadata | Implemented (SQLite, PostgreSQL, MySQL / MariaDB, SQL Server, MongoDB) |
-| Streaming cursors, per-statement scripts, cancelling | Implemented (SQLite, PostgreSQL, MySQL / MariaDB, SQL Server; MongoDB: cursors and cancelling) |
+| Schema introspection, identifier quoting, result-column metadata | Implemented (SQLite, PostgreSQL, MySQL / MariaDB, SQL Server, MongoDB, DuckDB) |
+| Streaming cursors, per-statement scripts, cancelling | Implemented (SQLite, PostgreSQL, MySQL / MariaDB, SQL Server, DuckDB; MongoDB: cursors and cancelling) |
 | Server administration (`UltraDatabaseServer.h`) | Implemented (PostgreSQL, MySQL / MariaDB, SQL Server, MongoDB) |
 | Statement observers (`UltraDb_AddStatementObserver`) | Implemented |
 | SSH tunnels (`UltraDatabaseTunnel.h`, `UltraDatabaseSshTunnel.h`) | Implemented (PostgreSQL, MySQL / MariaDB, SQL Server, MongoDB: one server) |
 | Relay (`UltraDatabaseRelay.h`: the `relay` driver, `UltraDbRelayServer` with its limits and statement time-out, a program's own sign-in, `UltraDatabaseRelayUltraNet.h`) | Implemented |
 | Encryption at rest for SQLite (`UltraDatabaseEncryption.h`) | Implemented |
-| Test suite (143 tests; the MySQL / MariaDB ones against MySQL 8 and against MariaDB in CI, the SQL Server ones against SQL Server 2022 over FreeTDS and Microsoft's ODBC Driver 18, the MongoDB ones against MongoDB 7) | Passing |
+| Test suite (169 tests; the MySQL / MariaDB ones against MySQL 8 and against MariaDB in CI, the SQL Server ones against SQL Server 2022 over FreeTDS and Microsoft's ODBC Driver 18, the MongoDB ones against MongoDB 7) | Passing |
 | Connection pool | Planned (Stage 2) |
 | PostgreSQL driver (libpq) | Implemented — built when libpq is found; TLS `verify-full` by default; password from UltraVault |
 | MySQL / MariaDB driver (libmariadb) | Implemented — built when libmariadb is found; server-side prepared statements; TLS verified by default; password from UltraVault; `LOAD DATA LOCAL` off |
 | Microsoft SQL Server driver (ODBC) | Implemented — built when an ODBC driver manager is found; Microsoft's ODBC Driver 18 / 17 or FreeTDS; TLS verified by default (Microsoft's driver); password from UltraVault |
 | MongoDB driver (libmongoc) and the document calls (`UltraDatabaseDocument.h`) | Implemented — built when libmongoc is found; values bound into the JSON; TLS verified by default; password from UltraVault |
 | Async queries (`UltraDb_QueryAsync`, `UltraDb_RunAsync`, `UltraDb_DocFindAsync` / `DocAggregateAsync` / `DocCountAsync`, `UltraDb_CancelAsync`, `UltraDb_WaitAsync`) | Implemented - a pool of up to four worker threads, a connection's calls in order |
-| Other drivers (Redis, DuckDB) | Tracked separately (Stage 3) |
+| DuckDB driver (libduckdb, `UltraDatabaseDuckdb.h`) | Implemented — in every build but the browser's, the library loaded at run time; SQL kept to its own database by default |
+| Other drivers (Redis) | Tracked separately (Stage 3) |
 
 **Suggested rollout** (mirrors UltraNet's staged approach):
 1. **Stage 1** — SQLite core, connection registry, `Query`/`Exec`/
@@ -875,7 +957,7 @@ headless data module usable from any ULTRA OS process.
 2. **Stage 2** — the connection pool, the driver-plugin manager. (The
    PostgreSQL and MySQL / MariaDB drivers, with their UltraVault and TLS
    wiring, streaming cursors and async queries on a worker pool are done.)
-3. **Stage 3** — remaining drivers (Redis, DuckDB), read-replica/failover
+3. **Stage 3** — remaining drivers (Redis), read-replica/failover
    options. (At-rest encryption for SQLite and the SQL Server and MongoDB
    drivers are done.)
 
