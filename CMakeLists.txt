@@ -3330,6 +3330,10 @@ if (BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/third_party/yyjson
     )
     target_compile_features(HardwareInfoTests PRIVATE cxx_std_20)
+    # The report's texts go through Tr; UltraLocalisation is UI-free.
+    target_link_libraries(HardwareInfoTests PRIVATE UltraLocalisation)
+    target_compile_definitions(HardwareInfoTests PRIVATE
+        HARDWAREINFO_LOCALE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media/locale")
     if(WIN32)
         target_link_libraries(HardwareInfoTests PRIVATE
             iphlpapi wlanapi setupapi bthprops ole32 advapi32 ws2_32)
@@ -3520,7 +3524,7 @@ if (BUILD_TESTS)
 
     # Password vault core: model, encrypted vault file / export round trips,
     # wrong-password refusal, tamper detection, CSV exchange and the
-    # generator. Links only UltraCrypt, so it runs headless.
+    # generator. Links only UltraCrypt and UltraLocalisation, so it runs headless.
     if(TARGET UltraPasswordCore)
         add_executable(UltraPasswordTests Tests/UltraPasswordTests.cpp)
         target_link_libraries(UltraPasswordTests PRIVATE UltraPasswordCore)

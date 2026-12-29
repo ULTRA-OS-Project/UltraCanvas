@@ -1873,9 +1873,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   - `RefreshSensors(snapshot)` — re-reads temperatures, clocks, utilisation,
     the memory in use and link state in place, never adding or removing a
     device, so a monitor loop keeps its indices.
+  - `MemoryInfo::installedBytes` — the memory in the machine, of which the
+    system can use `totalBytes` (built-in graphics and the firmware keep the
+    rest); 0 where it cannot be read. On Linux from the device manager's
+    database, which needs no root.
   - `MemoryInfo::usage` (`MemoryUsage`) — what the memory is used for:
     applications, the system, the file cache, nothing; `DivideMemory` is its
     arithmetic.
+  - `ListProcessMemory` / `GroupProcessMemory` (`ProcessMemory`,
+    `ApplicationMemory`) — the memory each running program holds, by process
+    and by application.
   - Single-category helpers `GetCPU` / `GetMemory` / `GetSystem` / `ListGPUs` /
     `ListNPUs` / `ListStorageDevices` / `ListNetworkInterfaces` /
     `ListUSBDevices` / `ListUSBControllers` / `ListBluetoothAdapters`.
@@ -1883,12 +1890,16 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     (on by default — serial numbers, MACs and BSSIDs keep only their tail),
     sensor inclusion, USB hubs, snapshot cache lifetime; `MaskIdentifier`
     applies the same rule to a caller's own string.
-  - `BuildReport` → `HardwarePropertyGroup` tree, and the `ToText` / `ToJSON`
-    renderings built on it; `FormatBytes` / `FormatFrequencyMHz` /
+  - `BuildReport` → `HardwarePropertyGroup` tree in the interface's language,
+    each `HardwareProperty` with an `id` that is the same in all of them, and
+    `ToText`, its rendering; `ToJSON`, the snapshot in English for programs
+    and support; `FormatBytes` / `FormatFrequencyMHz` /
     `FormatTemperature` / `FormatBitrateMbps` / `FormatDuration`.
   - `GetBackendName` (`"sysfs"` / `"win32"` / `"iokit"` / `"null"`),
     `IsAvailable`. A value that cannot be read never becomes a zero: the
-    reason goes into `HardwareSnapshot::warnings` in words a user can act on.
+    reason goes into `HardwareSnapshot::warnings` (`HardwareWarning`: a
+    `HardwareNote` the report says in a sentence, translated, and the technical
+    `detail`, which the JSON has).
   - **UltraCanvasHardwareInfoPanel** (`UltraCanvasHardwareInfoPanel.h`) — the
     ready-made system-information view, an `UltraCanvasColumnsTreeView` that
     fills itself from a snapshot: `Refresh`, `RefreshSensors` (updates values
@@ -3847,6 +3858,10 @@ L1. Public surface:
   `SetLanguage` with `AddChangeHandler` / `RemoveChangeHandler`,
   `CurrentLanguage`, `CurrentApplication`, `AvailableLanguages`, `NativeName`,
   `UseBaseSets` / `BaseSets`, `AddSet` / `LibrarySets` (a plugin's own set),
+  `CompareText` / `CompareNatural` (the order of names in the language, for
+  every list a person reads; `UltraLocalisationOrder.cpp`), `ContainsText` /
+  `StartsWithText` (a filter's or search field's text in another, capitals
+  alike in every script, an accent may be left out),
   `OriginOf` / `StandardKeys` / `EntryCount` (which layer answered),
   `PluralCategory` (pure), `ReadCatalogue`, `Reset` (for tests).
 

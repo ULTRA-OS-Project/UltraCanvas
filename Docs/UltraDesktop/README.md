@@ -749,8 +749,15 @@ UOS-Settings is followed within a second.
   one; *Close* brings it to the front first, so a program that asks "Save
   the changes?" asks where it is seen; *Kill task* ends the program at once
   after asking, for one that does not close. The desktop's own windows (the
-  Task Manager itself, its dialogs, the Sticker board) are not listed - the machine — CPU load and temperature, memory, storage, the
-  interfaces — on the framework's hardware panel on the second.
+  Task Manager itself, its dialogs, the Sticker board) are not listed. The
+  second tab, *Memory*, lists every application by the memory it holds, the
+  largest first - services and programs without a window too, all processes of
+  one together - with its share of the computer's memory, under how much of
+  that is in use; it is read on a worker thread every two seconds, while the
+  tab is in front. A click on a column's title sorts by it, a second one turns
+  the order round (`SortApplicationMemory`), and the order holds from reading
+  to reading. The third is the machine — CPU load and temperature,
+  memory, storage, the interfaces — on the framework's hardware panel.
 - **Settings**: the desktop's settings - each screen's bars, the taskbar's and
   the toolbar's order, the wallpaper, the RAM disc path, the file manager
   program, the battery warnings - are pages of UOS-Settings

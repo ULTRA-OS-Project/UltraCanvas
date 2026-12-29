@@ -201,6 +201,16 @@ before adding cross-module code. A one-page summary of the modules is
   `FormatFileSize` / `FormatDate` / `FormatTime` and read it with
   `ParseNumber` (the person's regional settings, `Docs/Modules/UltraLocalisation/README.md`),
   or say so at the site with `// locale-ok: <why>`.
+- **A list a person reads is sorted with `UltraLocalisation::CompareText`**, or
+  with `CompareNatural` where names have numbers in them ("Part 2" before
+  "Part 10") - never with `<` or by comparing `std::tolower`ed texts, which put
+  "Übersetzer" after "Zoom". It is the order of the interface's language
+  (`Docs/Modules/UltraLocalisation/README.md`, *The order of names*); a list model
+  gets it from `UltraCanvasListSortFilterProxy`. A key a program looks up is
+  compared by its bytes: its order must not change with the language. A filter
+  or search field asks `UltraLocalisation::ContainsText`, not a `find` in
+  `std::tolower`ed texts, to which "über" is not in "Übersetzer"; "uber" finds
+  it there as well.
 - **Every file the user loads or saves goes through `UltraCanvasFileLoader`.**
   An application built on UltraCanvas opens, saves, imports and exports
   through FileLoader: its dialogs (`OpenFileDialog`, `SaveFileDialog`), its

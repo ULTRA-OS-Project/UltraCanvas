@@ -4,6 +4,7 @@
 // platform halves are OS/Linux/UltraCanvasLinuxRemovableDrives.cpp,
 // OS/MSWindows/UltraCanvasWindowsRemovableDrives.cpp and
 // OS/MacOS/UltraCanvasMacOSRemovableDrives.mm.
+// Version: 1.2.1 - names are in the order of the interface's language, accents with their letter
 // Version: 1.2.0 - ListDriveHolders, AdministratorWouldSeeMore, CloseHolder, ForceRemove: the mount points handed over
 //                  in one spelling, holders sorted, this process never closed; canClose and
 //                  canCloseAsAdministrator worked out here; ListDriveHoldersAsAdministrator,
@@ -11,7 +12,7 @@
 //                  ElevatedFileOperations)
 // Version: 1.1.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
 // Version: 1.0.0
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRemovableDrivesBackend.h"
@@ -47,12 +48,7 @@ std::vector<RemovableDrive> UltraCanvasRemovableDrives::List(std::string* error)
         drive.labels.resize(drive.mountPoints.size());
     }
     std::stable_sort(drives.begin(), drives.end(), [](const RemovableDrive& a, const RemovableDrive& b) {
-        auto lower = [](std::string text) {
-            std::transform(text.begin(), text.end(), text.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-            return text;
-        };
-        return lower(a.name) < lower(b.name);
+        return UltraLocalisation::CompareText(a.name, b.name) < 0;
     });
     if (error) *error = reason;
     return drives;
