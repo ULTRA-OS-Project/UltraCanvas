@@ -120,6 +120,9 @@ check "$repo/UltraCanvas/core/UltraCanvasEmbeddedWindowFrame.cpp"
 # MINIAUDIO_IMPLEMENTATION for aarch64, the only thing that exercises
 # miniaudio's own Android paths.
 check "$repo/UltraCanvas/libspecific/Audio/AudioBackendMiniaudio.cpp" -DULTRACANVAS_ENABLE_AUDIO=1
+# AAC (.m4a) through the NDK's MediaCodec: no other build compiles it.
+check "$repo/UltraCanvas/libspecific/Audio/AudioDecoderAndroid.cpp" \
+    -DULTRACANVAS_ENABLE_AUDIO=1 -DULTRACANVAS_HAS_ANDROID_AUDIO_DECODE=1
 
 # Video is ON for Android too: its backend uses only the NDK's own media,
 # camera and AAudio libraries, so these TUs are part of an Android build.

@@ -12,6 +12,7 @@
 #     bin/                                                 <- real ELF executables
 #     lib/                                                 <- libUltraCanvas.so + all deps
 #         ImageMagick-<ver>/                               <- ImageMagick coder modules
+#         gstreamer-1.0/                                   <- GStreamer's plug-ins (audio and video codecs)
 #     etc/ImageMagick-6/                                   <- ImageMagick config
 #     share/{media,Docs,DemoApp}/                          <- runtime resources
 #     share/applications/                                  <- desktop entries, for add-to-menu.sh
@@ -334,6 +335,67 @@ if [ -d "/usr/lib/$MULTIARCH/libheif/plugins" ]; then
     log "  libheif plug-ins ($(ls -1 "$PKG/lib/libheif/plugins"/*.so 2>/dev/null | wc -l))"
 fi
 
+# --- GStreamer's plug-ins ------------------------------------------------------
+# Also opened at run time. They load only into a GStreamer of their own version
+# or a newer one, so on a distribution newer than the build machine none of the
+# installed ones fitted the GStreamer in lib/: no .m4a and no video played, and
+# installing gst-libav there changed nothing. scripts/gstreamer-env.sh, which
+# the launchers read, points GStreamer at these.
+#
+# By name, so that a build machine with more installed makes the same package:
+# what the players and the recorder's pipelines are built from, then the
+# containers and codecs. libav is FFmpeg (AAC, ALAC, H.264, ...), whose
+# libraries VideoFX brings anyway. Not soup (http): it opens libsoup by itself,
+# the host's, which does not fit the GLib in lib/. "a|b" is one plug-in under
+# the names of different versions: b from GStreamer 1.22 on.
+GST_PLUGINS=(
+    coreelements typefindfunctions playback app pbtypes audioconvert audioresample audiorate
+    volume autodetect pulseaudio alsa videorate videofilter
+    'videoconvert|videoconvertscale' 'videoscale|videoconvertscale'
+    deinterlace overlaycomposition subparse video4linux2
+    isomp4 matroska avi flv ogg wavparse id3demux apetag audioparsers
+    libav vorbis opus theora flac mpg123 vpx jpeg
+)
+# No `ldd | grep -q`: under pipefail that reads the status of an ldd grep cut short.
+CORE_LINKS="$(ldd "$PKG"/lib/libUltraCanvas.so* 2>/dev/null || true)"
+if [[ "$CORE_LINKS" == *libgstreamer-1.0.so* ]]; then
+    log "Bundling GStreamer's plug-ins ..."
+    GST_FROM="$(pkg-config --variable=pluginsdir gstreamer-1.0 2>/dev/null || true)"
+    GST_FROM="${GST_FROM:-/usr/lib/$MULTIARCH/gstreamer-1.0}"
+    GST_SCANNER="$(pkg-config --variable=pluginscannerdir gstreamer-1.0 2>/dev/null || true)/gst-plugin-scanner"
+    # libgstreamer-1.0.so.0.2003.0 is 1.20.3
+    GST_CORE="$(readlink -f "$(awk '$1 == "libgstreamer-1.0.so.0" { print $3; exit }' <<< "$CORE_LINKS")")"
+    GST_MINOR="$(sed -nE 's/.*\.so\.0\.([0-9]+)[0-9]{2}\.[0-9]+$/\1/p' <<< "$GST_CORE")"
+    if [ -z "$GST_MINOR" ]; then
+        echo "Error: no GStreamer version in the name of $GST_CORE" >&2
+        exit 1
+    fi
+    mkdir -p "$PKG/lib/gstreamer-1.0"
+    GST_MISSING=()
+    for plugin in "${GST_PLUGINS[@]}"; do
+        found=false
+        for name in ${plugin//|/ }; do
+            [ -f "$GST_FROM/libgst$name.so" ] || continue
+            cp -L "$GST_FROM/libgst$name.so" "$PKG/lib/gstreamer-1.0/"
+            found=true
+            break
+        done
+        $found || GST_MISSING+=("$plugin")
+    done
+    if [ -x "$GST_SCANNER" ]; then
+        cp -L "$GST_SCANNER" "$PKG/lib/gstreamer-1.0/gst-plugin-scanner"
+    else
+        log "  Warning: no gst-plugin-scanner - a plug-in that crashes takes the application with it"
+    fi
+    sed -e "s|@MULTIARCH@|$MULTIARCH|g" -e "s|@GST_MINOR@|$GST_MINOR|g" \
+        "$PROJECTDIR/scripts/gstreamer-env.sh" > "$PKG/lib/gstreamer-1.0/env.sh"
+    log "  GStreamer 1.$GST_MINOR: $(ls -1 "$PKG/lib/gstreamer-1.0"/*.so 2>/dev/null | wc -l) plug-ins"
+    if [ "${#GST_MISSING[@]}" -gt 0 ]; then
+        log "  Warning: not on this machine, so what they play the package does not: ${GST_MISSING[*]}"
+        log "           (gstreamer1.0-plugins-base, -plugins-good, -pulseaudio, -alsa and -libav have them)"
+    fi
+fi
+
 # --- collect dependent .so (transitive closure) ------------------------------
 
 log "Collecting dependent shared libraries ..."
@@ -396,6 +458,11 @@ if ls -d "$HERE"/lib/*/vips-modules-* >/dev/null 2>&1; then
 fi
 if [ -d "$HERE/lib/libheif/plugins" ]; then
     export LIBHEIF_PLUGIN_PATH="$HERE/lib/libheif/plugins"
+fi
+# GStreamer's codecs: the package's own (scripts/gstreamer-env.sh).
+GST_DIR="$HERE/lib/gstreamer-1.0"
+if [ -f "$GST_DIR/env.sh" ]; then
+    . "$GST_DIR/env.sh"
 fi
 if [ -n "$IM_LIB" ]; then
     export MAGICK_HOME="$HERE"

@@ -482,6 +482,10 @@ sudo apt install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
 
 (`-plugins-bad`/`-libav` provide H.264/H.265 encode + MP4 mux for recording.)
 
+The UltraCanvas package for Linux brings the plugins that play video, because the
+installed ones fit only the GStreamer version they were built for: see
+[GStreamer in the Linux packages](UltraCanvasAudio.md#gstreamer-in-the-linux-packages).
+
 ## Notes / follow-ups
 
 - **Linux:** recording AAC audio uses `voaacenc`; swap to `avenc_aac`/`faac` if

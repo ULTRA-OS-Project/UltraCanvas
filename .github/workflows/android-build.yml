@@ -419,6 +419,15 @@ jobs:
             -DPKG_CONFIG_ARGN=--static \
             -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--error-limit=0 \
             -DCMAKE_BUILD_TYPE=Release
+          # The core configures without them, and the app then opens no .ogg,
+          # .opus or .m4a file or saves no .opus: say so here instead.
+          for codec in ULTRACANVAS_HAS_VORBIS ULTRACANVAS_HAS_OPUSFILE \
+                       ULTRACANVAS_HAS_OPUSENC ULTRACANVAS_HAS_ANDROID_AUDIO_DECODE; do
+            grep -q "$codec" build-android/build.ninja || {
+              echo "::error::the core was configured without $codec (libvorbis, opusfile or libopusenc missing from the sysroot?)"
+              exit 1
+            }
+          done
 
       # -k 0: past a failing source, so one run lists every one (the core
       # was never compiled for Android before this workflow).

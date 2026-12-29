@@ -16,7 +16,12 @@
     "SVG documents. zbar reads QR codes (QRreader is built on it), from the",
     "macOS overlay: vcpkg has no port. Deliberately absent: GTK3/X11 (never referenced by the",
     "Android platform arm), GStreamer (video uses the NDK's MediaCodec). See",
-    "AndroidPortInvestigation.md sections 4.1-4.2."
+    "AndroidPortInvestigation.md sections 4.1-4.2.",
+    "",
+    "libvorbis and opusfile (with libogg and opus behind them) are what the core",
+    "opens .ogg and .opus files with, as on the desktops; libvorbis and",
+    "libopusenc save them. MP3, FLAC, WAV and AIFF need nothing (miniaudio reads",
+    "them), nor does AAC (.m4a): that is the NDK's MediaCodec."
   ],
   "name": "ultracanvas-android",
   "version-string": "0.1.0",
@@ -45,7 +50,10 @@
         "tiff",
         "webp"
       ]
-    }
+    },
+    "libvorbis",
+    "opusfile",
+    "libopusenc"
   ],
   "features": {
     "net": {
