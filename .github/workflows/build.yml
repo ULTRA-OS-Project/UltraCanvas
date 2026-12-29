@@ -4272,8 +4272,8 @@ jobs:
 
   # ===== THE ANDROID APPLICATIONS ON THE RELEASE =====
   # Started once the release exists, as a run of the Android workflow, which
-  # builds UltraAlbum, MobilePC and ChatCube from the version's commit, signs
-  # them with the project's key and attaches them to the release
+  # builds UltraAlbum, MobilePC, QRreader and ChatCube from the version's
+  # commit, signs them with the project's key and attaches them to the release
   # (android-build.yml, publish-apks). A
   # run of its own, so a failing Android build turns that run red, not the
   # release. Without the key (the secrets ANDROID_KEYSTORE and

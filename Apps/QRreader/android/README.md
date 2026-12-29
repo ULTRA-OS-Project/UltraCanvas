@@ -24,7 +24,11 @@ adb install -r QRreader-arm64-v8a.apk
 
 CI does all of this in the `android` job of
 `.github/workflows/android-build.yml` and uploads `QRreader-arm64-v8a` (a
-phone) and `QRreader-x86_64` (an emulator), signed for debugging.
+phone) and `QRreader-x86_64` (an emulator). Built from `main` they are signed
+with the project's key and install over each other; a pull request's are
+signed with one made for the run. Each GitHub release carries the phone's as
+`QRreader-Android-arm64.apk` (`UltraCanvas/OS/Android/packaging/README.md`,
+*Signing*).
 
 ## Permissions
 

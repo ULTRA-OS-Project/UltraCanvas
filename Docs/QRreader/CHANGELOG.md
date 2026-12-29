@@ -18,7 +18,8 @@
   picture. A picture can be opened - on an iPhone from the photo library or
   from Files - and pasted, and a gallery or a file manager can hand one over
   with *Share* or *Open with*. The camera is asked for when it is first used;
-  nothing leaves the phone.
+  nothing leaves the phone. Each release carries the Android app
+  (`QRreader-Android-arm64.apk`).
 - **The camera's zoom and light on a phone**, for a code far away or in the
   dark: *1×*, *2×*, *4×* or two fingers on the picture, and a flashlight
   button. Each is there where the phone's camera has it.

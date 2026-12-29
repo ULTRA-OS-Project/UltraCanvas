@@ -24,7 +24,8 @@
   `QRreader.app`; `BUILD_QRREADER`). `android-build.yml` and `ios-build.yml`
   build and package it and run it on an emulator and on a simulator, where it
   must read a poster. zbar is in both sysroots now, from the macOS overlay
-  port, so the framework's QR code reader works on Android and iOS.
+  port, so the framework's QR code reader works on Android and iOS. The
+  Android app is attached to each release (`QRreader-Android-arm64.apk`).
 - **`UltraCanvasApplicationBase::SetOpenFilesHandler`**: the files another
   app opens with this one or shares with it (`UltraCanvasApplication.h`).
   Android's `ACTION_VIEW`, `ACTION_SEND` and `ACTION_SEND_MULTIPLE` and iOS's

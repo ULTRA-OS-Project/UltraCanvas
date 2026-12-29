@@ -9,6 +9,7 @@ goes first.
 
 - [Using it](#using-it)
 - [On a phone](#on-a-phone)
+- [Installing it on an Android phone](#installing-it-on-an-android-phone)
 - [What is shown about a code](#what-is-shown-about-a-code)
 - [What can be opened](#what-can-be-opened)
 - [Pictures it can read](#pictures-it-can-read)
@@ -72,6 +73,21 @@ be allowed; pictures can be opened without it.
 The camera's picture is looked at on the phone and not kept. The Android app
 has no permission to use the network at all: the link is opened by your
 browser.
+
+## Installing it on an Android phone
+
+For a phone with Android 9 or later, 64-bit ARM (nearly every phone):
+
+1. On the phone, open
+   [the newest release's QRreader](https://github.com/ULTRA-OS-Project/UltraCanvas/releases/latest/download/QRreader-Android-arm64.apk).
+   A release gets it about twenty minutes after it appears; until then the
+   link finds nothing, and the
+   [list of releases](https://github.com/ULTRA-OS-Project/UltraCanvas/releases)
+   has the one before.
+2. Open the downloaded file. The first time, Android asks to allow the
+   browser to install apps.
+
+A newer one installs over it.
 
 ## What is shown about a code
 

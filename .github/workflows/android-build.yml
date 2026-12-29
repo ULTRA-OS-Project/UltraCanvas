@@ -63,8 +63,8 @@ name: Android build
 # (UltraCanvas/OS/Android/packaging/README.md, *Signing*).
 #
 # A release: build.yml starts this workflow with `release` once it has made
-# a version's GitHub release. That run builds UltraAlbum, MobilePC and
-# ChatCube for arm64-v8a alone, from the version's commit, and the
+# a version's GitHub release. That run builds UltraAlbum, MobilePC, QRreader
+# and ChatCube for arm64-v8a alone, from the version's commit, and the
 # publish-apks job attaches each to the release as <App>-Android-arm64.apk.
 # By hand (Run workflow on main, `release` ticked, `sha` the version's
 # commit) it does the same for a release that has none.
@@ -167,7 +167,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: "Build UltraAlbum, MobilePC and ChatCube and attach them to the GitHub release of the commit's version - main only"
+        description: "Build UltraAlbum, MobilePC, QRreader and ChatCube and attach them to the GitHub release of the commit's version - main only"
         type: boolean
         default: false
       sha:
@@ -894,8 +894,8 @@ jobs:
   # download them without signing in and nothing expires. The names carry no
   # version, so https://github.com/<repo>/releases/latest/download/<App>-Android-arm64.apk
   # is always the newest release's. Each job's applications are attached when
-  # that job succeeded: a ChatCube that does not build keeps neither
-  # UltraAlbum nor MobilePC off the release, and its own job is red.
+  # that job succeeded: a ChatCube that does not build keeps none
+  # of the others off the release, and its own job is red.
   publish-apks:
     name: Attach the APKs to the release
     needs: [android, chatcube]
@@ -924,6 +924,13 @@ jobs:
         uses: actions/download-artifact@v6
         with:
           name: MobilePC-arm64-v8a
+          path: apk
+
+      - name: Download QRreader
+        if: needs.android.result == 'success'
+        uses: actions/download-artifact@v6
+        with:
+          name: QRreader-arm64-v8a
           path: apk
 
       - name: Download ChatCube
@@ -1137,7 +1144,7 @@ jobs:
   emulator-qrreader:
     name: android emulator (QRreader, Android 14)
     needs: android
-    if: ${{ !cancelled() && needs.android.result != 'skipped' && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
+    if: ${{ !cancelled() && needs.android.result != 'skipped' && !inputs.release && (github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:emulator')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
