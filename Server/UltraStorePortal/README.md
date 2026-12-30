@@ -173,6 +173,7 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
 | `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, connected, chatcube: {free_file_bytes, paid_file_bytes}, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
 | `GET /v1/storage` | what one account may keep and keeps, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, used_bytes, free_bytes, url, connected, chatcube: {file_bytes}, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
+| `POST /v1/chatcube/plan-pass` | `{chatcube_id}` with `Authorization: Bearer <access token>` of the account's sign-in → `{plan_pass, paid_until, expires_in}`: a pass (a JWT of the identity tokens' key, good for ten minutes) saying that this account pays for a plan and vouches for that ChatCube ID. A ChatCube relay texts the code that confirms a phone number only for an ID that showed one, and checks it against `GET /oauth/jwks` alone (`Server/ChatCubeRelay/README.md`, *Phone numbers and what an SMS costs*). 402 `plan_required` with `url` for an account that pays for nothing now, 401 without a token, 429 past thirty an hour. Nothing is kept |
 | `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
 | `POST /v1/storage/share`, `unshare` | the word for one of these files, and taking it back (*Cloud storage*, *A file for somebody else*) |
 | `POST /v1/storage/shared` | the link to a file by its word, **without an account** |
@@ -1260,7 +1261,18 @@ which is not read any more): one GET with the account - `BUDGETSMS_USERNAME`,
 `BUDGETSMS_USERID` and `BUDGETSMS_HANDLE`, as its control panel shows them -
 and the sender, `BUDGETSMS_FROM`. Without the account the store cannot send
 one: the affiliate's page says so, and the operator confirms the number at
-the review. BudgetSMS answers `OK <id>` or `ERR <code>`; the log has either,
+the review. **Every text is the operator's money**, and a store that texts
+on request is paid for by its operator to whoever asks often enough ("SMS
+pumping": the number belongs to whoever asks, and its carrier shares what the
+text cost). So the texts that went out are written down (`TextSent`: the
+profile, the number as a keyed digest, when; a month long) and counted in the
+database, the same for every worker and every address: three in a day to one
+number whichever profile asks (`AFFILIATE_TEXTS_PER_NUMBER_PER_DAY`), ten in
+thirty days for one profile (`AFFILIATE_TEXTS_PER_MONTH`), and 100 in 24 hours
+all together (`TEXTS_PER_DAY`, the bill's upper bound; 0 sends none). Past
+the last the store sends none, writes `affiliate.texts_paused` into the audit
+log and mails `TEXTS_ALERT_EMAIL`, once a day. A text the gateway did not take
+is not counted. BudgetSMS answers `OK <id>` or `ERR <code>`; the log has either,
 the id because BudgetSMS asks for it when a text did not arrive. `ERR 1002`
 is a wrong username, userid or handle, `ERR 1004` a server whose IP address
 the account does not allow (add it to the account), `ERR 1001` an account
@@ -1300,7 +1312,7 @@ shares: the desktop's client may ask for the scope `affiliate`
 |---|---|
 | `GET /v1/affiliates/programme` | anyone: what is earned (`base_percent`, `own_software_percent`, `own_hardware_percent` - empty where there is no such rate -, `super_percent`), the days, the holdback, the minimum, the terms, the colours of a code |
 | `GET`, `POST`, `PUT /v1/affiliates/me` | the person's profile with its sums, or `null`; applying; changing the details - a change of `payout_details` or `skrill_email` is mailed to the person, and the profile's `payouts_from` is the day payouts are made again |
-| `POST /v1/affiliates/me/phone`, `.../phone/confirm` | a code by text, and `{code}` |
+| `POST /v1/affiliates/me/phone`, `.../phone/confirm` | a code by text, and `{code}`; 429 `too_many_requests` when the number's, the profile's or the day's texts are used up |
 | `POST /v1/affiliates/me/pause`, `.../resume`, `.../sanctions/<id>/statement` | a pause, its end, `{statement}` to a block or a ban |
 | `GET /v1/affiliates/me/numbers?days=`, `.../commissions?offset=&limit=`, `.../products?q=` | the numbers of a period, the commissions, what can be advertised with the person's link |
 | `GET /v1/affiliates/me/payouts`, `.../payouts/<id>`, `.../payouts/<id>/csv` | the payouts, a statement, the same as a file |
@@ -2369,6 +2381,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `INVOICE_PREFIX` | what stands before an invoice's year and number (`UO-` gives `UO-2026-000001`) |
 | `AFFILIATES`, `AFFILIATE_BASE_PERCENT` (5), `AFFILIATE_OWN_PUBLISHERS` (`ultra-os-project`), `AFFILIATE_OWN_SOFTWARE_PERCENT` (30), `AFFILIATE_OWN_HARDWARE_PERCENT` (10), `AFFILIATE_SUPER_PERCENT` (10), `AFFILIATE_LINK_DAYS` (90), `AFFILIATE_APPROVAL_DAYS` (30), `AFFILIATE_WINBACK_MONTHS` (6), `AFFILIATE_WINBACK_DAYS` (14), `AFFILIATE_HOLDBACK_PERCENT` (5), `AFFILIATE_HOLDBACK_MONTHS` (6), `AFFILIATE_PAYOUT_MINIMUM` (25.00) | the affiliate programme on (`1`); the base commission in percent of the net price, out of the store's fee (so not above it); the project's own publishers, comma-separated (empty: none), and what every sale of their software and of their hardware earns in all (0 to 50); the superaffiliate's share of a commission; the days a link counts, for its product and for binding a new customer; the days a commission waits; the months without a payment after which a customer can be won back, and the days after a link in which they must buy; the share of an approved commission held back (0 to 50; 0 holds nothing), for how many months from the sale; the balance from which a currency is paid out, a smaller one being carried |
 | `BUDGETSMS_USERNAME`, `BUDGETSMS_USERID`, `BUDGETSMS_HANDLE`, `BUDGETSMS_FROM` (`UltraStore`) | the BudgetSMS account a text message goes through, all three or none, and its sender: up to 11 letters and digits, or up to 16 digits; without the account the operator confirms an affiliate's phone number |
+| `AFFILIATE_TEXTS_PER_NUMBER_PER_DAY` (3), `AFFILIATE_TEXTS_PER_MONTH` (10), `TEXTS_PER_DAY` (100), `TEXTS_ALERT_EMAIL` | how many texts go to one number in a day and for one affiliate in thirty days; all texts of 24 hours together, past which none is sent, and who is mailed then (*A text message*) |
 | `PAYOUT_HOLD_DAYS` (30), `PAYOUT_MINIMUM` (0.01) | the days a sale waits before its share can be paid out, and the least a payout is made for |
 | `DELIVERY_ASSUMED_DAYS` (30) | the days after which a parcel that was sent and never marked delivered counts as delivered: the days of a share and of a commission on goods count from the delivery. One that was never marked sent is not paid out at all |
 | `SHIP_REMINDER_DAYS` (3) | the days after which a seller is reminded by mail of a parcel that is not marked sent, and every week from then on; 0: never |

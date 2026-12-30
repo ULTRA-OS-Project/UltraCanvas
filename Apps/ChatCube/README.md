@@ -204,7 +204,18 @@ instead.
    **Getting your ID back.** Your relay confirms the e-mail address by the
    link it e-mails there (under the field in Edit profile: *Check* once you
    have opened it, *Send again* for a new one) and, if it can send SMS, the
-   phone number by a code it texts - type it under that field. An e-mail
+   phone number by a code it texts - type it under that field. **A phone
+   number is confirmed only with a paid ULTRA OS Cloud plan** (relay 1.18.0):
+   an SMS costs whoever runs the relay money, and a relay that texts a code
+   to anybody is paid for by its operator to whoever asks often enough. Sign
+   in to your ULTRA OS Cloud account in *Settings > Networks > Cloud storage*
+   (on a computer; a phone cannot yet) and ChatCube shows the relay, each
+   time Edit profile opens, a pass your account signs - that it pays for a
+   plan, for this ChatCube ID, and nothing else about it. Until then the row
+   under the number says what is missing, with *See the plans* when your
+   account has none. One account stands for one ChatCube ID at a time, a
+   plan that ends takes a confirmed number away from nobody, and the relay
+   texts ten codes a month for one account at most. An e-mail
    or an SMS the relay could not send is said there, and in the status line
    after signing in: check the address or the number, or *Send again* later.
    With the
@@ -224,6 +235,27 @@ instead.
    recovery*); one that is not says so. A recovered ID starts with
    no password and no authenticator on the new computer: those are each
    computer's to choose.
+
+   **Making an ID may take a moment.** A relay that was asked for many IDs
+   from your network (a school, or somebody making them by the thousand)
+   makes one only for a computer that solves a puzzle first - a third of a
+   second of computing as a rule, more the more IDs the network asked for.
+   ChatCube does it by itself while the sign-in page says it is connecting
+   (relay 1.19.0, [*UltraShield*](../../Server/ChatCubeRelay/README.md)). It
+   is not a test of you: no pictures, nothing to type.
+
+   **Without the mailbox: your phone number.** If you cannot read the address
+   any more, type your ID's confirmed phone number into *Recover my ChatCube
+   ID* instead (with `+` and the country's code): the relay texts the link.
+   A phone number can come into other hands - a carrier gives it to whoever
+   asks convincingly, and to its next customer - so confirming that link
+   does not hand the ID over at once. The relay waits a day. Meanwhile every
+   device signed in to the ID asks *Stop the recovery?*, and the ID's e-mail
+   address gets a link that stops it; the computer that asked says when the
+   ID arrives and signs in by itself then, also when ChatCube was closed in
+   between. If you are asked and it was not you, stop it and take the number
+   out of your profile: somebody else reads its SMS (relay 1.18.0,
+   [*By the phone number*](../../Server/ChatCubeRelay/README.md)).
 
    **Your ID on a computer that is none of its devices.** An ID that was on
    two computers before devices had keys of their own (a copied data folder,

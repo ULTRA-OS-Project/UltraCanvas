@@ -33,6 +33,7 @@ from django.urls import include, path, re_path, register_converter, reverse
 from django.views.static import serve
 
 from .api import affiliates as referrals
+from .api import chatcube as chatcube_api
 from .api import billing as buying
 from .api import feedback, operators
 from .api import news as news_api
@@ -259,6 +260,8 @@ api_patterns = ([
     path("stripe/webhook", buying.stripe_webhook, name="stripe_webhook"),
     path("skrill/status", buying.skrill_status, name="skrill_status"),
     path("skrill/recurring", buying.skrill_recurring, name="skrill_recurring"),
+    # The pass a ChatCube relay takes for a paid plan (api/chatcube.py).
+    path("chatcube/plan-pass", chatcube_api.plan_pass, name="chatcube_plan_pass"),
     path("storage", storage_api.mine, name="storage"),
     path("storage/plans", storage_api.plans, name="storage_plans"),
     path("storage/list", storage_api.listing, name="storage_list"),

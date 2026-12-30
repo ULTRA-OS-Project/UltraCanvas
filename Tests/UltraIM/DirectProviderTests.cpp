@@ -2,6 +2,10 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
+// Version: 0.2.8 - TestPuzzle: UltraShield's puzzle, with the relay's own answers; every ID the tests make solves one
+// Version: 0.2.7 - what an SMS costs (relay 1.18): no code for a phone number without a paid plan's pass, and the
+//                  ID back by the link texted to its number - stopped by its owner's device, and handed over after
+//                  the wait to a computer that was closed meanwhile
 // Version: 0.2.6 - a message changed before it left, and a caption: the edit comes after its message
 // Version: 0.2.5 - TestCodeNotSent: an e-mail and an SMS the relay could not send are in the profile, told by an
 //                  event, and an error when asked for again
@@ -51,6 +55,7 @@
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
+#include "DirectPuzzle.h"
 #include <set>
 
 namespace {
@@ -58,6 +63,36 @@ namespace {
 // ============================================================================
 // UNITS
 // ============================================================================
+
+// UltraShield's puzzle (DirectPuzzle.h): the work a relay asks before it makes
+// an ID. The same answers as the relay's own solver finds
+// (Server/ChatCubeRelay/chatcube_relay/shield.py, solve) for the same puzzle -
+// the two were written apart - and how fast this computer does it.
+void TestPuzzle() {
+    const std::string challenge = "UltraShield test challenge.v1";
+    CHECK(PuzzleZeroBits({0x00, 0x00, 0x1f}) == 19 && PuzzleZeroBits({0x80}) == 0);
+    CHECK(PuzzleZeroBits({0x00, 0x00, 0x00, 0x00}) == 32 && PuzzleZeroBits({}) == 0);
+    std::string nonce;
+    CHECK(SolvePuzzle(challenge, 8, nullptr, nonce) && nonce == "229");
+    CHECK(SolvePuzzle(challenge, 16, nullptr, nonce) && nonce == "34848");
+    CHECK(PuzzleSolved(challenge, 16, "34848") && PuzzleSolved(challenge, 8, "34848"));
+    CHECK(!PuzzleSolved(challenge, 16, "34847") && !PuzzleSolved(challenge + "x", 16, "34848"));
+    // What is no number is no solution, whatever it hashes to.
+    for (const char* wrong : {"", "34848 ", "+34848", "0x8820", "123456789012345678901"}) CHECK(!PuzzleSolved(challenge, 0, wrong));
+    CHECK(PuzzleSolved(challenge, 0, "0"));
+    // From where it is told to start; and it stops when asked.
+    CHECK(SolvePuzzle(challenge, 8, nullptr, nonce, 230) && nonce != "229" && PuzzleSolved(challenge, 8, nonce));
+    int asked = 0;
+    CHECK(!SolvePuzzle(challenge, 30, [&]() { return ++asked > 3; }, nonce) && nonce.empty() && asked == 4);
+    // No relay gets more work than an ID is worth.
+    CHECK(!SolvePuzzle(challenge, kPuzzleMostBits + 1, nullptr, nonce) && !SolvePuzzle(challenge, -1, nullptr, nonce));
+    // A relay's starting puzzle (20 bits, a million tries on average).
+    const auto began = std::chrono::steady_clock::now();
+    CHECK(SolvePuzzle(challenge, 20, nullptr, nonce) && nonce == "1129200");
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    std::printf("  a puzzle of 20 bits: %.2f s here (%.1f million tries a second)\n", seconds,
+                seconds > 0 ? 1.1292 / seconds : 0.0);
+}
 
 void TestEnvelope() {
     Identity alice, bob, eve;
@@ -1390,6 +1425,28 @@ std::string OutboxCode(const fs::path& outbox, const std::string& channel, const
     return std::string();
 }
 
+// The link in the `count`th SMS the relay texted to `to` (digits with "+"),
+// "" when none came in time.
+std::string OutboxTextLink(const fs::path& outbox, const std::string& to, int count, int seconds = 10) {
+    for (int waited = 0; waited < seconds * 10; ++waited) {
+        std::ifstream in(outbox);
+        std::string line;
+        int found = 0;
+        while (std::getline(in, line)) {
+            if (in.eof()) break;        // (a line still being written)
+            if (line.find("\"channel\": \"phone\"") == std::string::npos) continue;
+            if (line.find("\"to\": \"" + to + "\"") == std::string::npos) continue;
+            const size_t start = line.find("http");
+            if (start == std::string::npos || ++found < count) continue;
+            size_t end = start;
+            while (end < line.size() && line[end] != '\\' && line[end] != '"' && line[end] != ' ') ++end;
+            return line.substr(start, end - start);
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return std::string();
+}
+
 int ApproveRecovery(const std::string& relayUrl, const std::string& link) {
     return SendLinkForm(relayUrl + "/recover", link);
 }
@@ -1419,11 +1476,18 @@ void TestCodeNotSent(const std::string& relayUrl, const fs::path& base) {
     const auto told = [](const UltraIMEvent& e) { return e.type == UltraIMEventType::ProfileChange; };
     CHECK(events.WaitFor(told));
     UltraIMAccountProfile profile = FetchProfile(nora);
-    CHECK(profile.phoneCodesAvailable && profile.phoneCodeFailed && !profile.phoneVerified);
     CHECK(profile.recoveryAvailable && profile.emailLinkFailed && !profile.emailVerified);
     const auto again = [&](UltraIMContactChannel channel) {
         return WaitResult([&](UltraIMResultCallback cb) { nora.ResendContactCode(channel, cb); }, r);
     };
+    // No code was tried for the number: Nora's ID has no paid plan the relay
+    // knows of (relay 1.18). With one, the code is tried - and cannot be sent.
+    CHECK(profile.phoneCodesAvailable && !profile.paidPlan && !profile.phoneCodeFailed && !profile.phoneVerified);
+    CHECK(again(UltraIMContactChannel::Phone) && !r && r.code == UltraIMResultCode::PermissionDenied);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { nora.ShowPlanPass(PlanPassFor(base, nora.GetLocalUserId()), cb); }, r) && r);
+    CHECK(again(UltraIMContactChannel::Phone) && !r);
+    profile = FetchProfile(nora);
+    CHECK(profile.paidPlan && profile.paidUntil > 0 && profile.phoneCodeFailed && !profile.phoneVerified);
     for (UltraIMContactChannel channel : {UltraIMContactChannel::Email, UltraIMContactChannel::Phone}) {
         CHECK(again(channel) && !r && r.code == UltraIMResultCode::InvalidArgument);
         CHECK(r.message.find("could not be sent") != std::string::npos);
@@ -1492,6 +1556,22 @@ void TestRecovery(const std::string& relayUrl, const fs::path& base) {
         std::string page;
         CHECK(OpenLink(confirmLink, &page) == 200 && page.find("is confirmed") != std::string::npos);
         CHECK(OpenLink(confirmLink) == 410);                // once
+        // The number got no code: the relay texts one only for an ID whose
+        // owner pays for a plan (relay 1.18), and knows of none yet.
+        CHECK(!profile.paidPlan && profile.phoneRecoveryAvailable && profile.recoveryWaitingUntil == 0);
+        CHECK(OutboxCode(outbox, "phone", "+4915123456789", 1, 1).empty());
+        CHECK(WaitResult([&](UltraIMResultCallback cb) { rita.ResendContactCode(UltraIMContactChannel::Phone, cb); }, r) &&
+              !r && r.code == UltraIMResultCode::PermissionDenied);
+        // Not anything is a pass; the one the owner's account gave for this ID is.
+        CHECK(WaitResult([&](UltraIMResultCallback cb) { rita.ShowPlanPass("not.a.pass-of-anybody", cb); }, r) &&
+              !r && r.code == UltraIMResultCode::PermissionDenied);
+        CHECK(WaitResult([&](UltraIMResultCallback cb) {
+                  rita.ShowPlanPass(PlanPassFor(base, std::string(32, 'a')), cb); }, r) &&
+              !r && r.code == UltraIMResultCode::PermissionDenied);            // another ID's
+        CHECK(!FetchProfile(rita).paidPlan);
+        CHECK(WaitResult([&](UltraIMResultCallback cb) { rita.ShowPlanPass(PlanPassFor(base, userId), cb); }, r) && r);
+        CHECK(FetchProfile(rita).paidPlan);
+        CHECK(WaitResult([&](UltraIMResultCallback cb) { rita.ResendContactCode(UltraIMContactChannel::Phone, cb); }, r) && r);
         const std::string phoneCode = OutboxCode(outbox, "phone", "+4915123456789", 1);
         CHECK(phoneCode.size() == 6);
         CHECK(WaitResult([&](UltraIMResultCallback cb) { rita.VerifyContact(UltraIMContactChannel::Phone, phoneCode, cb); }, r) && r);
@@ -1572,6 +1652,105 @@ void TestRecovery(const std::string& relayUrl, const fs::path& base) {
         // Rita heard of it: a third e-mail (the confirmation, the recovery
         // link, the notice).
         CHECK(OutboxCount(outbox, "email", "rita@example.org", 3) >= 3);
+
+        // ---- by the link texted to the ID's number (relay 1.18) -----------
+        // A third computer asks with the number. Its link is confirmed, and
+        // the ID is not handed over yet: Rita's device is told, and stops it.
+        const auto told = [](const UltraIMEvent& e) { return e.type == UltraIMEventType::ProfileChange; };
+        const auto finish = [&](DirectProvider& who, const std::string& recoveryId) {
+            UltraIMRecoveryAnswer answer;
+            answer.server = relayUrl;
+            answer.recoveryId = recoveryId;
+            return WaitResult([&](UltraIMResultCallback cb) { who.FinishRecovery(answer, cb); }, r);
+        };
+        const auto start = [&](DirectProvider& who, const std::string& address, UltraIMRecoveryChallenge& challenge) {
+            std::mutex mutex;
+            std::condition_variable cv;
+            bool done = false;
+            UltraIMResult result;
+            who.StartRecovery(relayUrl, address, [&](const UltraIMResult& res, const UltraIMRecoveryChallenge& c) {
+                std::lock_guard<std::mutex> lock(mutex);
+                result = res;
+                challenge = c;
+                done = true;
+                cv.notify_all();
+            });
+            std::unique_lock<std::mutex> lock(mutex);
+            cv.wait_for(lock, std::chrono::seconds(10), [&]() { return done; });
+            return result;
+        };
+        const fs::path thirdFolder = base / "rita-third-computer";
+        UltraIMConfig thirdConfig;
+        thirdConfig.dataDirectory = UltraCanvas::PathToUtf8(thirdFolder);
+        UltraIMPendingRecovery pending;
+        {
+            Events thirdEvents;
+            DirectProvider third("rita");
+            CHECK(third.Initialize(thirdConfig, thirdEvents.Sink()));
+            CHECK(!third.GetPendingRecovery(pending));
+            UltraIMRecoveryChallenge challenge;
+            // Not a number, and not an address either: the relay says so.
+            CHECK(!start(third, "0151 2345", challenge));
+            CHECK(start(third, " +49 (151) 2345-6789 ", challenge));
+            CHECK(challenge.byPhone && challenge.waitSeconds == 4 && !challenge.recoveryId.empty());
+            CHECK(third.GetPendingRecovery(pending) && pending.recoveryId == challenge.recoveryId &&
+                  pending.releaseAt == 0 && pending.address == "+49 (151) 2345-6789");
+            const std::string texted = OutboxTextLink(outbox, "+4915123456789", 1);
+            CHECK(texted.find("/recover?token=") != std::string::npos);
+            CHECK(finish(third, challenge.recoveryId) && r.code == UltraIMResultCode::NeedsInput);
+            events.Clear();
+            CHECK(ApproveRecovery(relayUrl, texted) == 200);
+            // Confirmed - and Rita's device, signed in, hears of it at once.
+            CHECK(events.WaitFor(told));
+            const int64_t waitingUntil = FetchProfile(again).recoveryWaitingUntil;
+            CHECK(waitingUntil > 0);
+            CHECK(finish(third, challenge.recoveryId) && r.code == UltraIMResultCode::NeedsInput);
+            CHECK(third.GetPendingRecovery(pending) && pending.releaseAt > 0 && std::llabs(pending.releaseAt - waitingUntil) <= 2);
+            CHECK(!third.HasStoredSession());
+            events.Clear();
+            CHECK(WaitResult([&](UltraIMResultCallback cb) { again.StopRecovery(cb); }, r) && r);
+            CHECK(events.WaitFor(told));
+            CHECK(FetchProfile(again).recoveryWaitingUntil == 0);
+            // Stopped: nothing comes, also after the wait.
+            std::this_thread::sleep_for(std::chrono::seconds(5));
+            CHECK(finish(third, challenge.recoveryId) && !r && r.code == UltraIMResultCode::AuthFailed &&
+                  r.message.find("stopped") != std::string::npos);
+            CHECK(!third.GetPendingRecovery(pending) && !third.HasStoredSession());
+
+            // Asked again, and this time nobody stops it. ChatCube is closed
+            // while the link waits to be confirmed...
+            CHECK(start(third, "+4915123456789", challenge) && challenge.byPhone);
+            third.Shutdown();
+        }
+        {
+            // ...and opened again: what it asked for is still its to fetch.
+            Events thirdEvents;
+            DirectProvider third("rita");
+            CHECK(third.Initialize(thirdConfig, thirdEvents.Sink()));
+            CHECK(third.GetPendingRecovery(pending) && pending.releaseAt == 0);
+            const std::string recoveryId = pending.recoveryId;
+            const std::string texted = OutboxTextLink(outbox, "+4915123456789", 2);
+            CHECK(finish(third, recoveryId) && r.code == UltraIMResultCode::NeedsInput);
+            events.Clear();
+            CHECK(ApproveRecovery(relayUrl, texted) == 200);
+            CHECK(events.WaitFor(told));
+            CHECK(finish(third, recoveryId) && r.code == UltraIMResultCode::NeedsInput);
+            CHECK(third.GetPendingRecovery(pending) && pending.releaseAt > 0);
+            // Not before the wait is over; then the ID is here.
+            std::this_thread::sleep_for(std::chrono::seconds(2));
+            CHECK(finish(third, recoveryId) && r.code == UltraIMResultCode::NeedsInput && !third.HasStoredSession());
+            bool back = false;
+            for (int i = 0; i < 40 && !back; ++i) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(250));
+                back = finish(third, recoveryId) && r;
+            }
+            CHECK(back && third.HasStoredSession() && !third.GetPendingRecovery(pending));
+            UltraIMCredentials kept;
+            kept.loginType = UltraIMLoginType::KeyPair;
+            CHECK(WaitResult([&](UltraIMResultCallback cb) { third.SignIn(kept, cb); }, r) && r);
+            CHECK(third.GetLocalUserId() == userId);
+            third.Shutdown();
+        }
         again.Shutdown();
     }
 }
@@ -2720,6 +2899,7 @@ int main(int argc, char** argv) {
     };
     if (wanted("units")) {
         TestEnvelope();
+        TestPuzzle();
         TestStore();
         TestStoreSearch();
     }

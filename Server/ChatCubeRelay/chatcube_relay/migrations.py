@@ -360,6 +360,27 @@ def _v16_recovery_with_the_key(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE recoveries ADD COLUMN by_key INTEGER NOT NULL DEFAULT 0")
 
 
+def _v17_plans_and_phone_recovery(db: sqlite3.Connection) -> None:
+    # The paid plan an ID's owner showed a pass for (plans.py): which account
+    # pays - one account vouches for one ID - and until when. And a recovery
+    # by the link texted to the phone: which way it was asked for, from when
+    # the ID is handed over, and whether its owner stopped it.
+    _run(db, """
+CREATE TABLE IF NOT EXISTS plans (
+    user_id    TEXT PRIMARY KEY REFERENCES users(user_id),
+    account    TEXT NOT NULL UNIQUE,
+    paid_until INTEGER NOT NULL,
+    checked_at INTEGER NOT NULL
+)""")
+    columns = _columns(db, "recoveries")
+    if "channel" not in columns:
+        db.execute("ALTER TABLE recoveries ADD COLUMN channel TEXT NOT NULL DEFAULT 'email'")
+    if "release_at" not in columns:
+        db.execute("ALTER TABLE recoveries ADD COLUMN release_at INTEGER")
+    if "cancelled_at" not in columns:
+        db.execute("ALTER TABLE recoveries ADD COLUMN cancelled_at INTEGER")
+
+
 MIGRATIONS: list[Migration] = [
     Migration(1, "accounts, contacts, groups and the offline queue (relay 1.0)", _v1_accounts_and_messages),
     Migration(2, "the owner's e-mail address and phone number (relay 1.1)", _v2_recovery_contacts),
@@ -378,6 +399,8 @@ MIGRATIONS: list[Migration] = [
     Migration(14, "whether the phone number's code could not be sent (relay 1.16)", _v14_phone_code_failed),
     Migration(15, "whether the e-mail address's link could not be sent (relay 1.16)", _v15_email_link_failed),
     Migration(16, "a recovery by a computer that has the ID's key (relay 1.17)", _v16_recovery_with_the_key),
+    Migration(17, "the paid plan of an ID; a recovery by the link texted to the phone (relay 1.18)",
+              _v17_plans_and_phone_recovery),
 ]
 LATEST = MIGRATIONS[-1].version
 

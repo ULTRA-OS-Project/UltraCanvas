@@ -3749,6 +3749,10 @@ UltraIM elements must comply with the following rules:
   `UltraIM_SetRecoveryEnabled`, `UltraIM_StartRecovery`,
   `UltraIM_FinishRecovery` (the account back on a new computer once the
   owner approves the link e-mailed to them; NeedsInput until then)
+- `UltraIM_ShowPlanPass` (a phone number is confirmed only for an account
+  with a paid plan, which a pass says), `UltraIM_StopRecovery`,
+  `UltraIM_GetPendingRecovery` (the account back by a link texted to its
+  confirmed number: handed over after a wait, which its owner can stop)
 
 **Implementation status:** Phase 1 core implemented — target `UltraIM`
 (`UltraCanvas/{include,core}/UltraIM/`, umbrella `<UltraIM/UltraIM.h>`): the

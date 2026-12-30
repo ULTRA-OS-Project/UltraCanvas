@@ -136,8 +136,9 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
-// Version: 0.3.78 - idWindow_, OpenIdWindow, LeaveSignInForm, ShowChatsWithoutId; FitCallBar
-// Version: 0.3.77 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
+// Version: 0.3.79 - idWindow_, OpenIdWindow, LeaveSignInForm, ShowChatsWithoutId; FitCallBar
+// Version: 0.3.78 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
+// Version: 0.3.77 - ResumeRecovery, PollRecoveryEvery: a recovery by the phone number waits a day; recoveryWarned_
 // Version: 0.3.76 - GetHostWindow: what an extension opens its dialogs over (ChatCubeExtension.h)
 // Version: 0.3.75 - callDeviceNote_: what a call going on made of the devices chosen in Settings
 // Version: 0.3.74 - RefreshMessages, LoadEarlierWhenNear, refreshAtEnd_: an open chat that gets earlier messages keeps
@@ -546,6 +547,11 @@ private:
     void ShowSignUpStep(int step);     // a new ID's step: 0 the name, 1 the rest
     void Recover();
     void PollRecovery();
+    // A recovery by the phone number waits a day for the ID: asked for again
+    // after ChatCube was closed (the network kept it), every few seconds
+    // while the link is still to be confirmed and once a minute after.
+    void ResumeRecovery();
+    void PollRecoveryEvery(int milliseconds);
     void StopRecoveryPolling();
     void AddContact();
     void AddContactById(const std::string& id);
@@ -1333,6 +1339,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    signUpBack_;        // step 2 back to step 1
     std::string recoveryId_;           // "" until the link is on its way
     uint64_t    recoveryTimer_ = 0;    // asks the relay whether it was opened (0: none)
+    int         recoveryEveryMs_ = 0;  // how often it asks
+    int64_t     recoveryWarned_ = 0;   // the recovery of this ID the owner was asked about (when it is handed over)
     bool        recoveryAsking_ = false;
     // ChatCube's own network, and the start of the others.
     bool        signingIn_ = false;    // a SignIn not answered yet
