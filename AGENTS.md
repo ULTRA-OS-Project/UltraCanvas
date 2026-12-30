@@ -567,11 +567,15 @@ you report it green, and run `scripts/check_libcxx_syntax.py` on what
 changed. **A release does not wait for macOS either**: the release build
 publishes the other platforms, and its `release-macos` job then starts a run
 for macOS arm64 alone, "Build - macos-arm64 (release)", which adds its
-archives to the version's release some hours later. An error no pull request
-built shows in that run, and only the macOS archives are missing until it is
-fixed; look at the newest of those runs in the Actions list, because no
-commit status speaks for them. A Build dispatched by hand
-has no macOS row either unless it is a release or ticks one of the macOS
+archives to the version's release some hours later. Those runs take turns
+(since 2026-12-30): one builds, and of the versions waiting only the newest
+is kept, so a version that a newer one overtook has no macOS archives -
+"cancelled" there means that, not a fault. To give it some, dispatch a Build
+on main with `release`, `macos-arm64` and the version's commit as `sha`;
+leave `newest-only` alone, which is the release build's own. An error no pull
+request built shows in that run, and only the macOS archives are missing until
+it is fixed; look at the newest of those runs in the Actions list, because no
+commit status speaks for them. A Build dispatched by hand has no macOS row either unless it is a release or ticks one of the macOS
 inputs below. Windows ARM is built on a release
 dispatch (changelog-fold.yml's, the run that makes nearly every release -
 not a plain push to main), with

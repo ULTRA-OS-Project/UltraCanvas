@@ -17,7 +17,9 @@ label), as a workflow artifact, and every release build of `main`
 attaches the same archives to a GitHub release. Linux x86_64 and arm64 and
 Windows x86_64 are in every release; macOS arm64 is built in a run of its own
 that starts when the others are out, so it joins the release some hours
-later - and is missing from a version whose macOS build failed; Windows arm64
+later - and is missing from a version whose macOS build failed, or which a
+newer version followed before that build began (then only the newer one is
+built, and carries the same changes); Windows arm64
 is in a release dispatched by the changelog fold (nearly all of them - not one
 made by a plain push to `main`); macOS x86_64 (Intel) only when a release is
 dispatched with the Build workflow's `intel` input, or added to a release

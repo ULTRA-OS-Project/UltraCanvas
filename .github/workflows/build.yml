@@ -137,6 +137,13 @@ on:
         description: "Build ONLY the picked rows: Windows arm64 (no installer outside a release)"
         type: boolean
         default: false
+      # Set by the release-macos job alone, for the macOS run of a version that
+      # came out by itself: those runs take turns (the concurrency group), and
+      # of the ones waiting only the newest is kept.
+      newest-only:
+        description: "Set by the release build: take turns with the other releases' macOS runs; a newer version's replaces this one while it waits"
+        type: boolean
+        default: false
       # The Windows ARM row, which a release dispatch builds anyway (see the
       # gate's `matrix` step). A validation dispatch with this set builds it
       # too, without its installer and MSIX (those are a release's).
@@ -182,6 +189,15 @@ on:
 # opened on the branch cancelled it (and it would have cancelled the pull
 # request's build in its turn).
 #
+# The macOS runs of releases that came out by themselves (`newest-only`)
+# share ONE group instead, and want what GitHub does there: one runs, one
+# waits, and a newer one takes the place of the one waiting. Each has the
+# changes of the versions before it, a macOS run takes over two hours, and on
+# 2026-12-30 six versions came out within 100 minutes: with a group each
+# they started six macOS runs, and GitHub had no Mac for two of them. The one
+# that runs is never cancelled, so macOS archives keep coming out however
+# fast the versions follow each other.
+#
 # A label the Build does not read - one that does not start with `ci:`, or
 # `ci:wasm`, `ci:emulator` and `ci:ios`, which other workflows read - starts a run
 # that builds nothing (the gate's `if`), in a group of its own: until
@@ -197,7 +213,7 @@ on:
 # new `ci:<app>` needs nothing here; a new label for another workflow joins
 # the three named here (and the gate's `if`).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && '-macos-arm64' || '', inputs.macos-intel && '-macos-intel' || '', inputs.linux-x86_64 && '-linux-x86_64' || '', inputs.linux-arm64 && '-linux-arm64' || '', inputs.windows-x86_64 && '-windows-x86_64' || '', inputs.windows-arm64 && '-windows-arm64' || '') || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator' || github.event.label.name == 'ci:ios') && '-other-label' || '' }}
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.newest-only && '-newest' || inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && '-macos-arm64' || '', inputs.macos-intel && '-macos-intel' || '', inputs.linux-x86_64 && '-linux-x86_64' || '', inputs.linux-arm64 && '-linux-arm64' || '', inputs.windows-x86_64 && '-windows-x86_64' || '', inputs.windows-arm64 && '-windows-arm64' || '') || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator' || github.event.label.name == 'ci:ios') && '-other-label' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -4164,7 +4180,8 @@ jobs:
             echo "  platform, with the CMake package and, on Windows and macOS, the dependency"
             echo "  development files (Docs/UltraCanvasSDK.md). Unpack one and point CMAKE_PREFIX_PATH at it."
             echo "- The **MacOS** archives come from a build of their own and are added here when it ends,"
-            echo "  some hours after the others."
+            echo "  some hours after the others. When a newer version comes out before that build starts,"
+            echo "  only the newer one gets them."
             echo
             echo "## Changes"
             echo
@@ -4406,6 +4423,16 @@ jobs:
   #
   # macOS arm64 always - unless this run built it, for the Mac App Store -
   # and macOS Intel when the dispatch set `intel`.
+  #
+  # Of versions that follow each other faster than a Mac builds, only the
+  # newest gets a run: they share a concurrency group (`newest-only`, see
+  # there), and this job starts none for a version that a newer one has
+  # overtaken - release builds do not end in the order they began (0.9.812
+  # came out after 0.9.813), and the older run would take the waiting newer
+  # one's place. A release a person dispatched, or one with `intel`, asks for
+  # that version's own archives: its run has a group of its own and is always
+  # started. A version left without macOS archives gets them by hand: a Build
+  # dispatch on main with `release`, `macos-arm64` and its commit as `sha`.
   release-macos:
     name: Start the release's macOS build
     needs: publish-sdk
@@ -4414,6 +4441,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       actions: write
+      contents: read   # the releases that are out
     steps:
       - name: Start it
         env:
@@ -4422,13 +4450,27 @@ jobs:
           ARM64: ${{ inputs.mac-app-store != true }}
           INTEL: ${{ inputs.intel == true }}
           SHA: ${{ inputs.sha || github.sha }}
+          VERSION: ${{ needs.publish-sdk.outputs.version }}
+          # Not what a person asked for: a push, or the fold's dispatch.
+          NEWEST_ONLY: ${{ inputs.intel != true && (github.event_name == 'push' || github.actor == 'github-actions[bot]') }}
         run: |
           if [ "$ARM64" != true ] && [ "$INTEL" != true ]; then
             echo "::notice::this run built macOS arm64 itself - no macOS run to start"
             exit 0
           fi
+          if [ "$NEWEST_ONLY" = true ]; then
+            # Without an answer the run is started: one too many costs a Mac
+            # two hours, one too few costs the version its macOS archives.
+            newest=$(gh api "repos/$REPO/releases?per_page=100" --jq '.[].tag_name' \
+                       | grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+            if [ "$(printf '%s\n' "$newest" "v$VERSION" | sort -V | tail -n 1)" != "v$VERSION" ]; then
+              echo "::notice::$newest is out already and its macOS build has these changes too - none is started for $VERSION"
+              exit 0
+            fi
+          fi
           gh workflow run build.yml --repo "$REPO" --ref main \
-            -f release=true -f sha="$SHA" -f macos-arm64="$ARM64" -f macos-intel="$INTEL"
+            -f release=true -f sha="$SHA" -f macos-arm64="$ARM64" -f macos-intel="$INTEL" \
+            -f newest-only="$NEWEST_ONLY"
 
   # ===== ANDROID BACKEND CHECK =====
   # Separate job, not a matrix row (investigation §5): there is no

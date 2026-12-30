@@ -39,7 +39,11 @@ Since 2026-12-29 a release's macOS rows are a run of their own, which the
 release build starts once it has published the other platforms (build.yml,
 release-macos): "Build - macos-arm64 (release)". A drop there costs the
 version its macOS archives alone. Those runs are looked at apart from the
-release builds, by the same rules - neither kind speaks for the other.
+release builds, by the same rules - neither kind speaks for the other. They
+share one concurrency group (build.yml, `newest-only`), in which a repeated
+run would take the place of a newer one that waits: while any newer one is
+waiting or building, the dropped one is left alone, and once that has
+published it is not repeated at all.
 
 A release build that is repeated publishes files. So only the newest dropped
 one is, and none once a later build of main has published: every version has
@@ -198,8 +202,9 @@ def release_to_repeat(runs, jobs_of, now, ours=is_release):
 
 def decide_release(run, going, waits, now):
     """What to do with the run release_to_repeat chose: ("rerun" | "wait" |
-    "leave", why). It cancels nothing - a release build's concurrency group is
-    its own commit's (build.yml)."""
+    "leave", why). It cancels nothing: a release build's concurrency group is
+    its own commit's, and in the one the macOS runs share (build.yml) nothing
+    newer waits, or `going` would name it."""
     attempt, since = run["run_attempt"], when(run["updated_at"])
     if attempt > len(waits):
         return "leave", f"attempt {attempt} was the last - re-run it by hand"

@@ -4,7 +4,8 @@
 macOS left the standard build on 2026-12-29: a pull request builds it with
 the label ci:macos (Apple silicon and Intel), and a release in a run of its
 own, which the release build starts once the other platforms are published
-(the release-macos job).
+(the release-macos job) - of versions that follow each other quickly only
+for the newest (the concurrency group).
 The step's `env` is worked out here as GitHub would for the event, and its
 script is run as it stands in the workflow file. Run with
 
@@ -27,15 +28,17 @@ LINUX, LINUX_ARM = "ubuntu-22.04", "ubuntu-22.04-arm"
 WINDOWS, WINDOWS_ARM = "windows-latest", "windows-11-arm"
 MACOS, MACOS_INTEL = "macos-15", "macos-15-intel"
 EVERY = {LINUX, LINUX_ARM, WINDOWS, WINDOWS_ARM, MACOS, MACOS_INTEL}
+FOLD = "github-actions[bot]"        # the actor of the release build changelog-fold.yml dispatches
 
 LABELS = "github.event.pull_request.labels.*.name"
 
 
-def evaluate(text, event, ref, labels, inputs):
+def evaluate(text, event, ref, labels, inputs, **github):
     """A `${{ }}` value of the step's env. Knows the operators and functions
     that env uses, and fails on anything else."""
     names = {
         "github.event_name": event, "github.ref": ref, "true": True, "false": False,
+        **{f"github.{name}": value for name, value in github.items()},
     }
 
     def value(match):
@@ -56,6 +59,7 @@ def evaluate(text, event, ref, labels, inputs):
     result = eval("".join(parts).strip(), {  # the workflow's own text, nothing from outside
         "__builtins__": {}, "LABELS": labels,
         "contains": lambda where, what: what in where,
+        "startsWith": lambda text, start: text.startswith(start),
         "toJSON": json.dumps,
         "format": lambda f, *a: f.format(*a),
     })
@@ -66,7 +70,9 @@ def evaluate(text, event, ref, labels, inputs):
 class Rows(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.jobs = yaml.safe_load(WORKFLOW.read_text())["jobs"]
+        workflow = yaml.safe_load(WORKFLOW.read_text())
+        cls.jobs, cls.concurrency = workflow["jobs"], workflow["concurrency"]
+        cls.inputs = workflow[True]["workflow_dispatch"]["inputs"]     # `on:` is YAML's true
         cls.step = next(s for s in cls.jobs["gate"]["steps"] if s.get("id") == "matrix")
 
     def gate(self, event, labels=(), ref=None, **inputs):
@@ -115,28 +121,48 @@ class Rows(unittest.TestCase):
             self.assertEqual(self.rows("workflow_dispatch", release=True, **more),
                              {LINUX, LINUX_ARM, WINDOWS, WINDOWS_ARM})
 
-    def started(self, event="workflow_dispatch", **inputs):
-        """The inputs of the macOS run a release build starts, or None."""
+    def dispatch(self, event="workflow_dispatch", actor=FOLD, version="0.9.816", out=("v0.9.815", "v0.9.816"),
+                 **inputs):
+        """The inputs, as text, of the macOS run a release build of `version`
+        starts, or None. `out` are the releases there are by then, or None
+        when GitHub does not say."""
         job = self.jobs["release-macos"]
-        value = lambda text: evaluate(text, event, "refs/heads/main", [], inputs)
         inputs = {name.replace("__", "-"): on for name, on in inputs.items()}
+        value = lambda text: evaluate(text, event, "refs/heads/main", [], inputs, actor=actor)
         if value(job["if"]) != "true":
             return None
         step = job["steps"][0]
-        env = {k: value(v) for k, v in step["env"].items() if k in ("ARM64", "INTEL")}
+        self.assertEqual(step["env"]["VERSION"], "${{ needs.publish-sdk.outputs.version }}")
+        env = {k: value(v) for k, v in step["env"].items() if k in ("ARM64", "INTEL", "NEWEST_ONLY")}
         with tempfile.TemporaryDirectory() as bin_dir:
             gh = Path(bin_dir) / "gh"
-            gh.write_text('#!/bin/sh\necho "gh $*"\n')
+            listing = "exit 1" if out is None else "printf '%s\\n' " + " ".join(out)
+            gh.write_text(f'#!/bin/sh\nif [ "$1" = api ]; then {listing}; else echo "gh $*"; fi\n')
             gh.chmod(0o755)
             done = subprocess.run(["bash", "-e", "-c", step["run"]], capture_output=True, text=True, check=True,
                                   env=dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-                                           REPO="owner/repo", SHA="abc", **env))
+                                           REPO="owner/repo", SHA="abc", VERSION=version, **env))
         if not done.stdout.startswith("gh "):
+            self.assertTrue(done.stdout.startswith("::notice::"), done.stdout)
             return None
         self.assertTrue(done.stdout.startswith("gh workflow run build.yml --repo owner/repo --ref main "))
         asked = dict(re.findall(r"-f ([\w-]+)=(\S+)", done.stdout))
+        self.assertLessEqual(set(asked), set(self.inputs))
         self.assertEqual((asked.pop("release"), asked.pop("sha")), ("true", "abc"))
-        return {name for name, on in asked.items() if on == "true"}
+        return asked
+
+    def started(self, *args, **kwargs):
+        """The rows of the macOS run a release build starts, or None."""
+        asked = self.dispatch(*args, **kwargs)
+        return asked and {name for name, on in asked.items() if on == "true" and name != "newest-only"}
+
+    def group(self, event="workflow_dispatch", head_ref="", ref_name="main", **inputs):
+        """The concurrency group of a run."""
+        inputs = {name.replace("__", "-"): on for name, on in inputs.items()}
+        github = {"workflow": "Build", "head_ref": head_ref, "ref_name": ref_name,
+                  "event.action": "", "event.label.name": ""}
+        return re.sub(r"\$\{\{.*?\}\}", lambda m: evaluate(m.group(0), event, "refs/heads/main", [], inputs, **github),
+                      self.concurrency["group"])
 
     def test_a_release_starts_its_macos_run_once_it_is_out(self):
         self.assertEqual(self.jobs["release-macos"]["needs"], "publish-sdk")
@@ -145,6 +171,36 @@ class Rows(unittest.TestCase):
         self.assertEqual(self.started(release=True, intel=True), {"macos-arm64", "macos-intel"})
         # The release build made macOS arm64 itself, for the Mac App Store.
         self.assertIsNone(self.started(release=True, mac__app__store=True))
+
+    def test_a_version_that_a_newer_one_overtook_starts_none(self):
+        # 0.9.812 came out seven minutes after 0.9.813 on 2026-12-30.
+        out = ("v0.9.813", "v0.9.812", "v0.9.99", "nightly")
+        self.assertIsNone(self.dispatch(version="0.9.812", out=out))
+        self.assertIsNone(self.dispatch("push", actor="someone", version="0.9.812", out=out))
+        for version, there in (("0.9.813", out), ("0.9.814", out), ("0.9.813", ()), ("0.9.813", None),
+                               ("0.10.0", out), ("0.9.100", ("v0.9.99", "v0.9.100"))):
+            with self.subTest(version=version, out=there):
+                self.assertEqual(self.dispatch(version=version, out=there)["newest-only"], "true")
+
+    def test_what_a_person_asked_for_is_always_started(self):
+        out = ("v0.9.813", "v0.9.812")
+        for asked in ({"actor": "someone"}, {"intel": True}, {"actor": "someone", "intel": True}):
+            with self.subTest(asked=asked):
+                got = self.dispatch(version="0.9.812", out=out, release=True, **asked)
+                self.assertEqual((got["macos-arm64"], got["newest-only"]), ("true", "false"))
+
+    def test_the_macos_runs_of_releases_take_turns(self):
+        # GitHub keeps one running and one waiting run of a group, the newest.
+        mac = dict(release=True, macos__arm64=True)
+        turns = {self.group(sha=sha, newest__only=True, **mac) for sha in ("abc", "def")}
+        self.assertEqual(len(turns), 1)
+        self.assertIn("github.ref != 'refs/heads/main'", self.concurrency["cancel-in-progress"])
+        # Nothing else is in it: a release build, a push, the warm-up, rows a
+        # person picked, for a version or not.
+        others = [self.group(sha="abc", release=True), self.group("push"), self.group("schedule"),
+                  self.group(sha="abc", **mac), self.group(sha="def", **mac), self.group(macos__arm64=True)]
+        self.assertEqual(len(set(others)), len(others))
+        self.assertFalse(turns & set(others))
 
     def test_that_run_builds_macos_alone_and_starts_no_other(self):
         for picked in ({"macos__arm64": True}, {"macos__arm64": True, "macos__intel": True}):

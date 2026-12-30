@@ -256,6 +256,14 @@ class MacReleases(unittest.TestCase):
         self.assertEqual(self.choose((mac(), DROPPED_MAC), (mac(301), DROPPED_MAC)), (301, "rerun"))
         self.assertIsNone(self.choose((mac(), DROPPED_MAC), (mac(301, conclusion="success"), RELEASED)))
 
+    def test_it_takes_no_newer_ones_place(self):
+        # They share a concurrency group: 301 waited and 302 replaced it.
+        replaced = (mac(301, conclusion="cancelled"), [])
+        for status in ("pending", "queued", "in_progress"):
+            self.assertEqual(self.choose((mac(), DROPPED_MAC), replaced, (mac(302, status=status, conclusion=None), [])),
+                             (300, "wait"))
+        self.assertIsNone(self.choose((mac(), DROPPED_MAC), replaced, (mac(302, conclusion="success"), RELEASED)))
+
     def test_it_waits_for_a_newer_one_which_may_have_the_same_version(self):
         self.assertEqual(self.choose((mac(), DROPPED_MAC), (mac(301, status="queued", conclusion=None), [])),
                          (300, "wait"))
