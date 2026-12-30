@@ -2,7 +2,7 @@
 // Main spreadsheet UI component with multi-sheet support
 // Version: 1.25.0 - SpreadsheetStyle with FromTheme, SetStyle, ApplyTheme: the sheet, its headers, bars and
 //                  hints follow the theme; CellPaintOptions::page and ::ink, the document's own colours
-//                  fitted to a dark sheet
+//                  fitted to a dark sheet; the scrollbars are the theme's (SpreadsheetStyle::scrollbarStyle)
 // Version: 1.24.0 - pictures: InsertPicture / InsertPictureFromData, SetPicture, RemovePicture, SelectPicture,
 //                  GetPictureBounds; drawn over the cells and under the charts, moved and resized with
 //                  handles, each change an undo step; Copy / Cut a selected picture, Paste a picture
@@ -65,6 +65,7 @@
 #include "UltraCanvasSpreadsheetSheet.h"
 #include "UltraCanvasSpreadsheetFormula.h"
 #include "UltraCanvasCSVImport.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasTheme.h"
 #include <string>
 #include <vector>
@@ -202,8 +203,7 @@ struct SpreadsheetStyle {
     Color formulaBarBackgroundColor = Colors::White;
     Color controlBorderColor = Color(160, 160, 160);   // a list rule's button, the function hint's box
     Color disabledColor = Color(190, 190, 190);        // a tab arrow with nothing more that way
-    Color scrollbarTrackColor = Color(240, 240, 240);
-    Color scrollbarThumbColor = Color(180, 180, 180);
+    ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
     Color hintBackgroundColor = Color(255, 255, 225);  // the function hint while a formula is typed
     Color hintMutedColor = Color(90, 90, 90);
     Color hintArgumentColor = Color(30, 60, 120);      // the argument at the caret
@@ -386,8 +386,6 @@ private:
     int resizingRow_ = -1;
     int resizeStartSize_ = 0;
     int resizeStartPos_ = 0;
-    bool draggingHScrollbar_ = false;
-    bool draggingVScrollbar_ = false;
     
     bool showGridlines_ = true;
     bool showRowHeaders_ = true;
@@ -452,7 +450,11 @@ private:
 
     float formulaBarHeight_ = 28;
     float sheetTabHeight_ = 24;
-    float scrollbarSize_ = 16;
+    int scrollbarRoom_ = 0;            // what CalculateBounds kept free for each bar
+    // One step of a bar is a row, a column. Their range is the used cells',
+    // or where the view has been scrolled past them.
+    PaintedScrollbar verticalBar_, horizontalBar_;
+    void LayoutScrollbars();
     
     // Charts (UltraCanvasSpreadsheetChart.h): the selected one on the active
     // sheet, a move or resize in progress, the engine's drawings by revision.
@@ -1459,11 +1461,11 @@ private:
     CellRange GetVisibleRange() const;
     bool IsCellVisible(int row, int col) const;
 
-    // Scrollbar geometry/mapping (shared by RenderScrollbars and drag handling)
+    // How far the scrollbars reach
     int GetMaxScrollRow() const;
     int GetMaxScrollColumn() const;
-    int ScrollRowFromTrackY(int y) const;
-    int ScrollColumnFromTrackX(int x) const;
+    void ScrollBarPressed(PaintedScrollbar& bar, const UCEvent& event);
+    void ScrollBarTo(const PaintedScrollbar& bar, double offset);
 };
 
 // ============================================================================

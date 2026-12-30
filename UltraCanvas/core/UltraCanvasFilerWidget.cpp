@@ -51,6 +51,8 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.77.0 - the scrollbars are UltraCanvasScrollbarPainter's (LayoutScrollbars), the files end six pixels
+//                  before the bar whatever its width
 // Version: 1.76.4 - IsBusyForAutoRefresh: a context menu that was closed no longer holds back every later refresh
 // Version: 1.76.3 - GetPreviewableFormats names the audio formats without asking the system what it
 //                   decodes: UltraFiler's settings page stood still while GStreamer started
@@ -267,7 +269,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -465,7 +467,6 @@ namespace UltraCanvas {
         constexpr int kMaxDetailsColumnWidth = 4000;
         constexpr int kMinListColumnWidth = 80;
         constexpr int kMinBarWidth = 60;             // BarSize: shortest bar area
-        constexpr int kScrollbarGutter = 10;         // reserved on the right edge
         constexpr int kListColumnGap = 12;           // List: gap between columns
 
         int clampi(int v, int lo, int hi) {
@@ -7519,7 +7520,7 @@ namespace UltraCanvas {
         // Name and reason alone (the summary): the name up to 45 % of the
         // list, the reason the rest - a reason in German or Finnish runs far
         // longer than "In use", and a fixed column cut it off mid-word.
-        constexpr int kScrollbarAndBorder = 18;
+        const int kScrollbarAndBorder = ScrollbarStyle().Gutter() + 6;   // the list's own bar
         int nameWidth = details ? (notes ? 230 : 270) : 280;
         int reasonWidth = details ? 90 : 260;
         if (notes && !details && !labels && width > 0) {
@@ -12933,7 +12934,8 @@ namespace UltraCanvas {
     void UltraCanvasFilerWidget::EnsureLayout() {
         auto b = GetLocalBounds();
         int w = static_cast<int>(b.width), h = static_cast<int>(b.height);
-        if (!layoutValid || w != lastAreaW || h != lastAreaH) {
+        const int gutter = style.scrollbarStyle.Gutter();   // another width in the theme lays out again
+        if (!layoutValid || w != lastAreaW || h != lastAreaH || gutter != lastGutter) {
             // A changed display area reflows the view, so the scroll offset
             // has to be re-derived instead of kept (see ScrollAnchor): note
             // which entry the viewport is anchored to while the old layout is
@@ -12941,11 +12943,12 @@ namespace UltraCanvas {
             // resize does this — a relayout at an unchanged size comes from a
             // rescan or a view switch, which bring their own scroll position.
             const bool resized = lastAreaW >= 0 && lastAreaH >= 0
-                                 && (w != lastAreaW || h != lastAreaH);
+                                 && (w != lastAreaW || h != lastAreaH || gutter != lastGutter);
             ScrollAnchor anchor;
             if (resized) anchor = CaptureScrollAnchor();
             lastAreaW = w;
             lastAreaH = h;
+            lastGutter = gutter;
             RecomputeLayout();
             layoutValid = true;
             RestoreScrollAnchor(anchor);
@@ -13061,7 +13064,7 @@ namespace UltraCanvas {
             for (size_t k = 1; k < vis.size(); ++k)
                 othersTotal += detailsColumnWidths[vis[k]];
             detailsColumnWidths[0] = std::max(kMinNameColumnWidth,
-                                              area.width - othersTotal - kScrollbarGutter);
+                                              area.width - othersTotal - ScrollbarRoom());
         }
 
         int x = area.x;
@@ -13082,7 +13085,7 @@ namespace UltraCanvas {
         // A row spans the table, and at least the view: the strip right of
         // a table narrower than the widget still selects and opens the entry.
         const int tableWidth = x - area.x;
-        const int rowWidth = std::max(tableWidth, area.width - kScrollbarGutter);
+        const int rowWidth = std::max(tableWidth, area.width - ScrollbarRoom());
         int rowH = style.detailsRowHeight;
         int y = area.y + detailsHeaderHeight;
         for (size_t i = 0; i < entries.size(); ++i) {
@@ -13098,8 +13101,11 @@ namespace UltraCanvas {
         // edge where an exactly fitting table has it; no wider than the view
         // (no sideways scrolling) while the table fits.
         contentWidth = std::max(area.width,
-                                tableWidth + kScrollbarGutter + 2 * style.outerPadding);
+                                tableWidth + ScrollbarRoom() + 2 * style.outerPadding);
         contentHeight = y + style.outerPadding;
+        // The last row clears the bar along the bottom.
+        if (contentWidth > static_cast<int>(GetLocalBounds().width))
+            contentHeight += std::max(0, style.scrollbarStyle.Gutter() - style.outerPadding);
     }
 
     void UltraCanvasFilerWidget::LayoutList(const Rect2Di& area) {
@@ -13107,6 +13113,14 @@ namespace UltraCanvas {
         int colW = std::max(kMinListColumnWidth, style.listColumnWidth);
         int gap = kListColumnGap;
         int rowsPerColumn = std::max(1, area.height / rowH);
+        const auto widthOf = [&](int rows) {
+            const int columns = (static_cast<int>(entries.size()) + rows - 1) / rows;
+            return columns * (colW + gap) - gap + 2 * style.outerPadding;
+        };
+        // Columns past the view bring the bar along the bottom, and the last
+        // row clears it.
+        if (widthOf(rowsPerColumn) > static_cast<int>(GetLocalBounds().width))
+            rowsPerColumn = std::max(1, (area.height - std::max(0, style.scrollbarStyle.Gutter() - style.outerPadding)) / rowH);
         for (size_t i = 0; i < entries.size(); ++i) {
             int col = static_cast<int>(i) / rowsPerColumn;
             int row = static_cast<int>(i) % rowsPerColumn;
@@ -13118,9 +13132,7 @@ namespace UltraCanvas {
                                    it.rect.y + 2, rowH - 4, rowH - 4);
             items.push_back(it);
         }
-        int cols = (static_cast<int>(entries.size()) + rowsPerColumn - 1)
-                   / std::max(1, rowsPerColumn);
-        contentWidth = cols * (colW + gap) - gap + 2 * style.outerPadding;
+        contentWidth = widthOf(rowsPerColumn);
         contentHeight = area.height;
     }
 
@@ -13132,8 +13144,7 @@ namespace UltraCanvas {
         // (reserved uniformly so the grid stays aligned).
         int datasetH = DatasetLineCount() * DatasetLineHeight();
         int tileW = edge;
-        int scrollbarGutter = 10;
-        int availW = area.width - scrollbarGutter;
+        int availW = area.width - ScrollbarRoom();
         int cols = std::max(1, (availW + gap) / (tileW + gap));
         // Flexible tile widths (Explorer-style): the leftover strip on the
         // right — too narrow for one more column — is folded into the tiles,
@@ -13215,7 +13226,7 @@ namespace UltraCanvas {
         for (size_t i = 0; i < entries.size(); ++i) {
             ItemLayout it;
             it.entryIndex = i;
-            it.rect = Rect2Di(area.x, y, area.width - kScrollbarGutter, rowH);
+            it.rect = Rect2Di(area.x, y, area.width - ScrollbarRoom(), rowH);
             it.imageRect = Rect2Di(area.x + 4 + FavoriteMarkGutter(), y + 3,
                                    rowH - 6, rowH - 6);
             items.push_back(it);
@@ -13390,61 +13401,50 @@ namespace UltraCanvas {
         return !IsHorizontal();
     }
 
-    UltraCanvasFilerWidget::ScrollbarGeom
-    UltraCanvasFilerWidget::ScrollbarGeometry(bool horizontal) const {
-        ScrollbarGeom g;
-        if (horizontal ? !ScrollsHorizontally() : !ScrollsVertically()) return g;
-        auto b = GetLocalBounds();
-        constexpr int kBarThickness = 6;
-        constexpr int kMinThumb = 30;
-        if (horizontal) {
-            int maxX = MaxScrollX();
-            if (maxX <= 0) return g;
-            int y = static_cast<int>(b.y + b.height) - InfoBarHeight()
-                    - kBarThickness - 2;
-            // Stops short of the vertical bar's column when there is one, so
-            // the two thumbs never overlap in the corner.
-            int trackW = static_cast<int>(b.width);
-            if (ScrollsVertically() && MaxScrollY() > 0) trackW -= kBarThickness + 4;
-            trackW = std::max(1, trackW);
-            double frac = static_cast<double>(b.width) / std::max(1, contentWidth);
-            int thumbW = std::min(trackW, std::max(kMinThumb, static_cast<int>(trackW * frac)));
-            int travel = std::max(0, trackW - thumbW);
-            int tx = static_cast<int>(b.x) + (maxX > 0 ? travel * scrollOffsetX / maxX : 0);
-            g.active = true; g.horizontal = true; g.travel = travel; g.maxScroll = maxX;
-            g.track = Rect2Di(static_cast<int>(b.x), y, trackW, kBarThickness);
-            g.thumb = Rect2Di(tx, y, thumbW, kBarThickness);
+    void UltraCanvasFilerWidget::LayoutScrollbars() {
+        const auto b = GetLocalBounds();
+        const Rect2Dd view(b.x, b.y, b.width, b.height - InfoBarHeight());
+        const bool both = ScrollsVertically() && ScrollsHorizontally() && MaxScrollY() > 0 && MaxScrollX() > 0;
+        if (ScrollsVertically()) {
+            verticalBar.Layout(style.scrollbarStyle, ScrollbarPainter::Strip(view, style.scrollbarStyle, false, both),
+                               false, view.height, contentHeight, scrollOffsetY);
         } else {
-            int maxY = MaxScrollY();
-            if (maxY <= 0) return g;
-            int viewH = static_cast<int>(b.height) - InfoBarHeight();
-            int x = static_cast<int>(b.x + b.width) - kBarThickness - 2;
-            double frac = static_cast<double>(viewH) / std::max(1, contentHeight);
-            int thumbH = std::max(kMinThumb, static_cast<int>(viewH * frac));
-            int travel = std::max(0, viewH - thumbH);
-            int ty = static_cast<int>(b.y) + (maxY > 0 ? travel * scrollOffsetY / maxY : 0);
-            g.active = true; g.horizontal = false; g.travel = travel; g.maxScroll = maxY;
-            g.track = Rect2Di(x, static_cast<int>(b.y), kBarThickness, viewH);
-            g.thumb = Rect2Di(x, ty, kBarThickness, thumbH);
+            verticalBar.Hide();
         }
-        return g;
+        if (ScrollsHorizontally()) {
+            horizontalBar.Layout(style.scrollbarStyle, ScrollbarPainter::Strip(view, style.scrollbarStyle, true, both),
+                                 true, view.width, contentWidth, scrollOffsetX);
+        } else {
+            horizontalBar.Hide();
+        }
     }
 
-    void UltraCanvasFilerWidget::ScrollThumbTo(int thumbLeadPx, bool horizontal) {
-        ScrollbarGeom g = ScrollbarGeometry(horizontal);
-        if (!g.active || g.travel <= 0) return;
-        // Dragging the thumb positions the view directly: a glide chasing the
-        // pointer would lag behind the grabbed thumb.
-        CancelScrollAnimations();
-        auto b = GetLocalBounds();
-        if (g.horizontal) {
-            int rel = clampi(thumbLeadPx - static_cast<int>(b.x), 0, g.travel);
-            scrollOffsetX = rel * g.maxScroll / g.travel;
-        } else {
-            int rel = clampi(thumbLeadPx - static_cast<int>(b.y), 0, g.travel);
-            scrollOffsetY = rel * g.maxScroll / g.travel;
+    bool UltraCanvasFilerWidget::PressScrollbars(const Point2Di& local) {
+        LayoutScrollbars();
+        for (PaintedScrollbar* bar : {&verticalBar, &horizontalBar}) {
+            const ScrollbarPart part = bar->Press(local);
+            if (part == ScrollbarPart::Outside) continue;
+            if (part != ScrollbarPart::Thumb) {   // the track turns a page
+                const double page = part == ScrollbarPart::TrackBefore ? -bar->Page() : bar->Page();
+                if (bar == &verticalBar) scrollAnimY.AnimateBy(page, 0, MaxScrollY());
+                else scrollAnimX.AnimateBy(page, 0, MaxScrollX());
+                return true;
+            }
+            // The pointer is parked on the bar for the whole drag, not on a
+            // file: drop the hover so its icon menu does not sit under the
+            // thumb the user is dragging.
+            hoveredIndex = -1;
+            HideHoverTooltip();
+            // Capture the mouse so the drag keeps tracking even when the
+            // pointer leaves the widget (the vertical scrollbar hugs the right
+            // edge, so dragging right would otherwise trigger a MouseLeave that
+            // killed the drag). Captured MouseMove/MouseUp come here directly
+            // and the spurious leave is never sent.
+            if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
+            RequestRedraw();
+            return true;
         }
-        ClampScroll();
+        return false;
     }
 
     void UltraCanvasFilerWidget::EnsureVisible(size_t entryIndex) {
@@ -13801,7 +13801,7 @@ namespace UltraCanvas {
                 break;
             }
         }
-        DrawScrollbar(ctx);
+        DrawScrollbars(ctx);
         DrawSelectionInfoBar(ctx, bounds);
         // Drop-folder highlight above the whole view (including chrome); the
         // badge travels on the window overlay so it survives the widget border.
@@ -16701,7 +16701,7 @@ namespace UltraCanvas {
         // the strip at the visible right edge rather than off-screen.
         if (viewType == FilerViewType::Details) {
             const Rect2Di area = ContentBounds();
-            right = std::min(right, area.x + area.width - kScrollbarGutter + scrollOffsetX);
+            right = std::min(right, area.x + area.width - ScrollbarRoom() + scrollOffsetX);
         }
         int x = right - total - 4;
         if (x < item.rect.x) x = item.rect.x;
@@ -16879,27 +16879,12 @@ namespace UltraCanvas {
         ctx->DrawRectangle(lr);
     }
 
-    void UltraCanvasFilerWidget::DrawScrollbar(IRenderContext* ctx) {
+    void UltraCanvasFilerWidget::DrawScrollbars(IRenderContext* ctx) {
         // Details can carry both bars: the vertical one for the rows and the
         // horizontal one once its columns are pushed past the view.
-        for (bool horizontal : {false, true}) {
-            ScrollbarGeom g = ScrollbarGeometry(horizontal);
-            if (!g.active) continue;
-            const bool held = draggingScrollbar && draggingScrollbarHorizontal == horizontal;
-            const Color thumbColor = held ? style.scrollbarThumbHeldColor
-                                          : style.scrollbarThumbColor;
-            if (g.horizontal) {
-                ctx->SetFillPaint(style.scrollbarTrackColor);
-                ctx->FillRoundedRectangle(Rect2Dd(g.track.x + 2, g.track.y,
-                                                  g.track.width - 4, g.track.height), 3);
-            } else {
-                ctx->SetFillPaint(style.scrollbarTrackColor);
-                ctx->FillRoundedRectangle(Rect2Dd(g.track.x, g.track.y + 2,
-                                                  g.track.width, g.track.height - 4), 3);
-            }
-            ctx->SetFillPaint(thumbColor);
-            ctx->FillRoundedRectangle(Rect2Dd(g.thumb), 3);
-        }
+        LayoutScrollbars();
+        verticalBar.Draw(ctx, style.scrollbarStyle, *this);
+        horizontalBar.Draw(ctx, style.scrollbarStyle, *this);
     }
 
     // ===== COLUMN SPLITTERS =====
@@ -16979,7 +16964,7 @@ namespace UltraCanvas {
             if (rect.height <= 0) continue;
             // Skip dividers scrolled out of the view (List scrolls sideways).
             if (rect.x + rect.width < bounds.x ||
-                rect.x > bounds.x + bounds.width - kScrollbarGutter) {
+                rect.x > bounds.x + bounds.width - style.scrollbarStyle.Gutter()) {
                 continue;
             }
             columnSplitters.push_back({rect, static_cast<int>(i)});
@@ -18422,7 +18407,7 @@ namespace UltraCanvas {
         // and a scrollbar drag keeps it on the bar. Their own end restores the
         // hover on the next move.
         if (draggingItems || marqueeActive || draggingSplitter >= 0 ||
-            draggingScrollbar) {
+            HoldsScrollbar()) {
             hoverDirty = true;   // worked out by the first paint after it ends
             return;
         }
@@ -19382,6 +19367,8 @@ namespace UltraCanvas {
                 // program whose DragLeave went to another element is over.
                 ClearIncomingDrop();
                 if (hoveredIndex != -1) { hoveredIndex = -1; RequestRedraw(); }
+                for (PaintedScrollbar* bar : {&verticalBar, &horizontalBar})
+                    if (bar->PointerLeft()) RequestRedraw();
                 if (hoveredSplitter != -1 && draggingSplitter < 0) {
                     hoveredSplitter = -1;
                     RequestRedraw();
@@ -19468,12 +19455,18 @@ namespace UltraCanvas {
                         return true;
                     }
                 }
-                if (draggingScrollbar) {
-                    ScrollThumbTo((draggingScrollbarHorizontal ? local.x : local.y)
-                                  - scrollbarGrabOffset, draggingScrollbarHorizontal);
+                if (HoldsScrollbar()) {
+                    // The view is where the thumb is: a glide would lag behind it.
+                    CancelScrollAnimations();
+                    PaintedScrollbar& bar = verticalBar.IsHeld() ? verticalBar : horizontalBar;
+                    (verticalBar.IsHeld() ? scrollOffsetY : scrollOffsetX) =
+                            static_cast<int>(std::lround(bar.OffsetAt(local)));
+                    ClampScroll();
                     RequestRedraw();
                     return true;
                 }
+                for (PaintedScrollbar* bar : {&verticalBar, &horizontalBar})
+                    if (bar->PointAt(local)) RequestRedraw();
                 // Column splitters: highlight the one under the cursor and
                 // show the resize cursor, so they are discoverable the same
                 // way a split-pane divider is.
@@ -19558,43 +19551,7 @@ namespace UltraCanvas {
 
                 // Scrollbars first: they sit above the content (Details can
                 // have one along each axis).
-                for (bool horizontal : {false, true}) {
-                    ScrollbarGeom g = ScrollbarGeometry(horizontal);
-                    if (g.active) {
-                        Rect2Di hit = g.track;
-                        if (g.horizontal) { hit.y -= 6; hit.height += 8; }
-                        else              { hit.x -= 6; hit.width  += 8; }
-                        if (hit.Contains(local)) {
-                            if (g.thumb.Contains(local)) {
-                                scrollbarGrabOffset = g.horizontal
-                                        ? (local.x - g.thumb.x) : (local.y - g.thumb.y);
-                            } else {
-                                scrollbarGrabOffset =
-                                        (g.horizontal ? g.thumb.width : g.thumb.height) / 2;
-                                ScrollThumbTo((g.horizontal ? local.x : local.y)
-                                              - scrollbarGrabOffset, g.horizontal);
-                            }
-                            draggingScrollbar = true;
-                            draggingScrollbarHorizontal = g.horizontal;
-                            // The pointer is parked on the bar for the whole
-                            // drag, not on a file: drop the hover so its icon
-                            // menu does not sit under the thumb the user is
-                            // dragging (the bar hugs the item edge).
-                            if (hoveredIndex != -1) hoveredIndex = -1;
-                            HideHoverTooltip();
-                            // Capture the mouse so the drag keeps tracking even
-                            // when the pointer leaves the widget (the vertical
-                            // scrollbar hugs the right edge, so dragging right
-                            // would otherwise trigger a MouseLeave that killed
-                            // the drag). Captured MouseMove/MouseUp route here
-                            // directly and the spurious leave is never sent.
-                            if (auto* app = UltraCanvasApplication::GetInstance())
-                                app->CaptureMouse(this);
-                            RequestRedraw();
-                            return true;
-                        }
-                    }
-                }
+                if (PressScrollbars(local)) return true;
 
                 // Hover icon-menu buttons take precedence over the item.
                 {
@@ -19763,8 +19720,9 @@ namespace UltraCanvas {
                 // through here would undo what this one just armed.
                 bool ownedRelease = dragMouseCaptured;
                 EndDragGesture();
-                if (draggingScrollbar) {
-                    draggingScrollbar = false;
+                if (HoldsScrollbar()) {
+                    verticalBar.Release();
+                    horizontalBar.Release();
                     if (auto* app = UltraCanvasApplication::GetInstance())
                         app->ReleaseMouse();
                     RequestRedraw();
@@ -19787,6 +19745,7 @@ namespace UltraCanvas {
                 CancelPendingRename();
                 Point2Di local(event.pointer.x, event.pointer.y);
                 if (IsInInfoBar(local)) return true;
+                if (PressScrollbars(local)) return true;   // the second of two quick presses
                 // A double-click on a divider must not open the entry behind it.
                 if (ColumnSplitterAt(local) >= 0) return true;
                 // On a column title it is the second of two quick clicks, and
@@ -19981,9 +19940,7 @@ namespace UltraCanvas {
         s.toolGlyphColor = r.inkMuted;
         s.toolHoverColor = r.hover;
         s.toolPressedColor = r.pressed;
-        s.scrollbarTrackColor = theme.dark ? Color(255, 255, 255, 30) : Color(0, 0, 0, 30);
-        s.scrollbarThumbColor = Color(r.inkMuted.r, r.inkMuted.g, r.inkMuted.b, 180);
-        s.scrollbarThumbHeldColor = Color(r.ink.r, r.ink.g, r.ink.b, 200);
+        s.scrollbarStyle = ScrollbarStyle::FromTheme(theme, base.scrollbarStyle);
         return s;
     }
 } // namespace UltraCanvas

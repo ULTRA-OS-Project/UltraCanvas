@@ -591,7 +591,7 @@ int main() {
         auto hbar = canvas->GetHorizontalScrollbar();
         auto vbar = canvas->GetVerticalScrollbar();
         Check(hbar && vbar, "the canvas has a scrollbar for each axis");
-        const float track = static_cast<float>(hbar->GetStyle().trackSize);
+        const float track = static_cast<float>(hbar->GetStyle().Gutter());
 
         canvas->ZoomToPage();
         Check(!hbar->IsVisible() && !vbar->IsVisible(), "a page that fits shows no scrollbar");

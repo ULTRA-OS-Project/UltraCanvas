@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.48.1 - the first board leaves room for the widest scrollbar
 // Version: 0.48.0 - an Earth card's period (DesktopWidget::period), and room for its slider on the first board
 // Version: 0.47.0 - ShippedWallpapers, WallpaperFile
 // Version: 0.46.0 - IsToDoBoard
@@ -1228,7 +1229,7 @@ std::vector<DesktopWidget> WidgetSettings::DefaultBoard() {
 
 void WidgetSettings::LayOutFirstBoard(float width, float height) {
     firstBoard = false;
-    constexpr float kScrollbar = 12;   // a board longer than the screen shows one
+    constexpr float kScrollbar = 16;   // a board longer than the screen shows one
     const float step = kCardWidth + kCardGrid;
     const int columns = std::max(1, static_cast<int>(std::floor((width - kCardGrid - kScrollbar) / step)));
     const float bottom = std::floor((height - kCardGrid) / kCardGrid) * kCardGrid;

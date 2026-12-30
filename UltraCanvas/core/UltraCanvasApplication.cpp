@@ -1,5 +1,7 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.32.0 - a theme with another shape lays the windows out again; the views the pointer enters and
+//                  leaves are drawn again where scrollbars show only while pointed at
 // Version: 1.31.0 - SetOpenFilesHandler / DeliverOpenFiles: files another app hands over wait for the
 //                  application and its handler
 // Version: 1.30.0 - a wheel event that measured its travel (UCEvent::wheelNotches) goes to the elements
@@ -83,7 +85,7 @@
 //                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
 //                  Initialize() times each of its steps (GetStartupTimings)
 // Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -1491,9 +1493,14 @@ namespace UltraCanvas {
                     // so a dark theme is not a dark panel on a light window.
                     if (ThemeIsFromPolicy() && UsesDefaultBackground(*window)) window->SetBackgroundColor(theme.roles.ground);
                     window->OnThemeChanged(theme);
+                    // Another width of the scrollbars is another width of
+                    // everything beside them, whoever styled it.
+                    if (!(theme.shape == laidOutShape_)) window->InvalidateSubtree();
                     window->RequestRedraw();
                 }
+                laidOutShape_ = theme.shape;
             });
+            laidOutShape_ = UltraCanvasTheme::Current().shape;
         }
 
         // Each step's time, for GetStartupTimings(): a slow start is usually
@@ -1853,6 +1860,21 @@ namespace UltraCanvas {
             hoveredElement = nullptr;
         }
         debugOutput << "UltraCanvas: window found and unregistered successfully" << std::endl;
+    }
+
+    void UltraCanvasApplicationBase::RedrawPointedViews(UltraCanvasUIElement* left, UltraCanvasUIElement* entered) {
+        if (UltraCanvasTheme::Current().shape.scrollbar.alwaysShown) return;
+        auto isIn = [](const CSSLayout::Element* element, const UltraCanvasUIElement* view) {
+            while (element && element != view) element = element->Parent();
+            return element != nullptr;
+        };
+        // What the pointer is over in both cases keeps its bars as they are.
+        for (auto [from, other] : {std::pair{left, entered}, std::pair{entered, left}}) {
+            for (UltraCanvasUIElement* view = from; view && !isIn(other, view);
+                 view = dynamic_cast<UltraCanvasUIElement*>(view->Parent())) {
+                view->RequestRedraw();
+            }
+        }
     }
 
     void UltraCanvasApplicationBase::CleanupElementReferences(UltraCanvasUIElement* elem) {
@@ -2322,6 +2344,7 @@ namespace UltraCanvas {
                 hoveredElement && hoveredElement->GetWindow() == targetWindow) {
                 UltraCanvasUIElement* left = hoveredElement;
                 hoveredElement = nullptr;
+                RedrawPointedViews(left, nullptr);
                 if (left->IsVisible()) {
                     UCEvent leaveEvent = event;
                     leaveEvent.pointer = { -1, -1 };
@@ -2544,6 +2567,8 @@ namespace UltraCanvas {
                 if (event.type == UCEventType::MouseDown) {
                     UltraCanvasTooltipManager::HideTooltipImmediately();
                 }
+                // Before the leave: what answers it may destroy the element.
+                if (hoveredElement != elementUnderPointer) RedrawPointedViews(hoveredElement, elementUnderPointer);
                 if (hoveredElement && hoveredElement != elementUnderPointer) {
                     if (hoveredElement->GetWindow() == targetWindow && hoveredElement->IsVisible()) {
                         UCEvent leaveEvent = event;
@@ -3004,6 +3029,7 @@ namespace UltraCanvas {
         if (hoveredElement) {
             UltraCanvasUIElement* left = hoveredElement;
             hoveredElement = nullptr;
+            RedrawPointedViews(left, nullptr);
             if (left->IsVisible()) {
                 UCEvent leave = release;
                 leave.type = UCEventType::MouseLeave;

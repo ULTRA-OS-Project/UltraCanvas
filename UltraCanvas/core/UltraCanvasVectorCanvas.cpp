@@ -2,13 +2,14 @@
 // Editable vector drawing view: pasteboard, page, grid, rulers, guides,
 // snapping, the selection's handles, and pointer events forwarded to the
 // active tool in document coordinates. See the header.
+// Version: 1.4.0 - the room beside a scrollbar is ScrollbarStyle::Gutter()
 // Version: 1.3.0 - scrollbars along the bottom and down the right while the page is not all in view
 // Version: 1.2.0 - Make/Register descriptor: "vector-canvas" in the element registry, bundled or as a runtime module
 // Version: 1.1.1 - the frame, the outlines of several objects and object snapping measure
 //                  the lines' width (VectorEdit::PaintBounds)
 // Version: 1.1.0 - the turned frame and the rotation handle of rotate mode
 // Version: 1.0.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorCanvas.h"
@@ -108,19 +109,20 @@ UltraCanvasVectorCanvas::UltraCanvasVectorCanvas(const std::string& elemId,
     HookSelection();
     // The bars are the canvas's own, drawn and handed their events by it;
     // they are no children, so the theme reaches them through ApplyTheme.
-    // The application's scrollbar style where it has set one, else the slim
-    // rounded one the list views have. Shown and hidden by the canvas, by
+    // The application's scrollbar style where it has set one, else the
+    // theme's. Shown and hidden by the canvas, by
     // what is in view.
     ScrollbarStyle barStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Modern());
     barStyle.autoHide = false;
     horizontalScrollbar = std::make_shared<UltraCanvasScrollbar>(
-            elemId + "-hscroll", 0, 0, 100, static_cast<float>(barStyle.trackSize), ScrollbarOrientation::Horizontal);
+            elemId + "-hscroll", 0, 0, 100, static_cast<float>(barStyle.Gutter()), ScrollbarOrientation::Horizontal);
     verticalScrollbar = std::make_shared<UltraCanvasScrollbar>(
-            elemId + "-vscroll", 0, 0, static_cast<float>(barStyle.trackSize), 100, ScrollbarOrientation::Vertical);
+            elemId + "-vscroll", 0, 0, static_cast<float>(barStyle.Gutter()), 100, ScrollbarOrientation::Vertical);
     horizontalScrollbar->onScrollChange = [this](int position) { ScrollbarMoved(true, position); };
     verticalScrollbar->onScrollChange = [this](int position) { ScrollbarMoved(false, position); };
     for (const auto& bar : { horizontalScrollbar, verticalScrollbar }) {
         bar->SetStyle(barStyle);
+        bar->SetView(this);
         bar->SetVisible(false);
     }
     ApplyThemeIfFollowing();
@@ -247,11 +249,12 @@ void UltraCanvasVectorCanvas::SetShowScrollbars(bool show) {
     RequestRedraw();
 }
 
-std::array<double, 9> UltraCanvasVectorCanvas::ScrollbarInputs() const {
+std::array<double, 10> UltraCanvasVectorCanvas::ScrollbarInputs() const {
     const Rect2Df b = GetLocalBounds();
     return {{ b.width, b.height, view.zoom, view.originX, view.originY,
               document ? document->Size.width : -1.0, document ? document->Size.height : -1.0,
-              showRulers ? rulerSize : 0.0, showScrollbars ? 1.0 : 0.0 }};
+              showRulers ? rulerSize : 0.0, showScrollbars ? 1.0 : 0.0,
+              verticalScrollbar ? static_cast<double>(verticalScrollbar->GetStyle().Gutter()) : 0.0 }};
 }
 
 // One bar per axis, shown while the content is not all inside the canvas
@@ -271,7 +274,7 @@ bool UltraCanvasVectorCanvas::SyncScrollbars() {
 
     const Rect2Dd whole = AreaWithoutScrollbars();
     const Rect2Dd content = ViewContent();
-    const double track = horizontalScrollbar->GetStyle().trackSize;
+    const double track = horizontalScrollbar->GetStyle().Gutter();
     const double c0x = content.x * view.zoom, c1x = (content.x + content.width) * view.zoom;
     const double c0y = content.y * view.zoom, c1y = (content.y + content.height) * view.zoom;
     bool horizontal = false, vertical = false;

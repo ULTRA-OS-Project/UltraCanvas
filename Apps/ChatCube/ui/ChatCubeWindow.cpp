@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.79 - the message field's scrollbar is the theme's
 // Version: 0.3.78 - devices changed during a call: a microphone, speaker or camera that will not open is said in
 //                   the status line and in Settings, with what the call uses instead, and the call bar's "No
 //                   microphone" comes and goes with it; a device whose id changed is found by its name
@@ -217,7 +218,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -2363,7 +2364,6 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         st.cursorColor = L().ink;
         st.selectionColor = Color(L().accent.r, L().accent.g, L().accent.b, 90);
         st.currentLineHighlightColor = Colors::Transparent;
-        st.scrollbarCornerRadius = 4.0f;
         area.SetStyle(st);
         area.SetBackgroundColor(L().well);
         area.SetBorders(0, Colors::Transparent);

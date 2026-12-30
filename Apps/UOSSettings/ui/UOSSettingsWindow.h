@@ -71,6 +71,7 @@
 // Everything about the desktop is in UltraDesktop's own settings file, which
 // the running desktop watches and follows within a second.
 //
+// Version: 0.30.0 - the Shape group of the Look page
 // Version: 0.29.0 - the pages by subject; the choices as pictures (PictureChoice); ReadDesktop and
 //                  ChangeDesktop, MakeList, AddStatus / ShowStatus in place of a Save and a status
 //                  label per page
@@ -113,11 +114,12 @@
 //                  beside Explorer, or UltraDesktop instead of Explorer
 // Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
 #include "UltraCanvasSettingsPageKit.h"   // the window, the tree of pages, the page look
+#include "UltraCanvasListView.h"
 #include "UltraCanvasWindow.h"   // UltraCanvasWindow is a per-platform typedef
 #include "UltraDesktopPanelWork.h"     // Apps/UltraDesktop: the place search and the key, off the UI thread
 #include "UltraDesktopSettings.h"      // Apps/UltraDesktop: ScreenBars
@@ -407,12 +409,16 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> scale_;               // 100 % ...
     std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> contrast_;    // System / High / Normal
     std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> lightText_;   // Firm / Plain
+    std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> barWidth_;    // Slim / Normal / Wide
+    std::shared_ptr<UltraCanvas::UltraCanvasDropdown> barShow_;             // Always / While pointing / System
+    std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> corners_;     // Square / Soft / Round
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> lookStatus_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> lookPreview_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel> previewLabel_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> previewButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> previewInput_;
     std::shared_ptr<UltraCanvas::UltraCanvasDropdown> previewPick_;
+    std::shared_ptr<UltraCanvas::UltraCanvasListView> previewList_;   // longer than it is tall: the scrollbar
     std::vector<std::string> fontFamilies_;    // the font dropdown's rows after "System"
 
     // ----- Notification registrations -----

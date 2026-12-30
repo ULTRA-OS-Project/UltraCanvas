@@ -29,6 +29,7 @@
 // UltraFIBU, started with nothing it opens a window rather than printing
 // its usage: a double-click on Windows gave that usage a console that
 // closed before it could be read, which looked like a crash.
+// Version: 0.11.2 - the scrollbars the person chose (TakeHostShape)
 // Version: 0.11.1 - the editors open where the start window is, on its monitor
 // Version: 0.11.0 - the application initialised by its name, not argv[0], so that its catalogue
 //                   (media/locale/<language>/UltraPress.json) is found; the window's texts through Tr
@@ -45,7 +46,7 @@
 // Version: 0.4.1 - one program: the commands and the window
 // Version: 0.3.0 - editing: blocks added, moved, removed and their properties changed; Save
 // Version: 0.2.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressBlocks.h"
 #include "UltraPressCli.h"
@@ -300,6 +301,7 @@ int main(int argc, char* argv[]) {
     app.SetThemeProvider([](const HostAppearance& host) {
         UltraCanvasTheme theme = UltraPress::ThemeFor(g_settings.DarkFor(host.dark));
         theme.TakeHostFonts(host);
+        theme.TakeHostShape(host);
         return theme;
     });
     UltraCanvasTheme::AddChangeHandler([](const UltraCanvasTheme& theme) {

@@ -1,5 +1,7 @@
 // Plugins/Text/Markdown.cpp
 // Markdown text display driver with full formatting and rendering support
+// Version: 1.2.0 - the scrollbar is UltraCanvasScrollbarPainter's: the theme's shape, a click on its track
+//                  turns a page
 // Version: 1.1.3 - drawn and hit-tested in the element's own coordinates, every block in its own place: the view
 //                  was blank anywhere but at its parent's top left corner, and there its blocks lay on top
 //                  of each other; heights measured in the font they are drawn in; laid out again when the
@@ -567,10 +569,10 @@ namespace UltraCanvas {
 
         // Layout if needed: a new text or style, or another width, which wraps
         // the paragraphs at other places
-        if (needsRelayout || laidOutWidth != GetWidth()) {
+        if (needsRelayout || laidOutWidth != TextWidth()) {
             PerformLayout(ctx);
             needsRelayout = false;
-            laidOutWidth = GetWidth();
+            laidOutWidth = TextWidth();
         }
         // A text or a view that became shorter must not stay scrolled past its end
         verticalScrollOffset = std::clamp(verticalScrollOffset, 0, MaxScrollOffset());
@@ -593,13 +595,10 @@ namespace UltraCanvas {
         }
         ctx->PopState();
 
-        // Draw scrollbar if needed
-        if (contentHeight > GetHeight()) {
-            UpdateScrollbarGeometry();
-            DrawScrollbar(ctx);
-        } else {
-            scrollbarTrackRect = scrollbarThumbRect = Rect2Di();   // nothing left to press
-        }
+        // The scrollbar, where the text is longer than the view
+        scrollbar.Layout(style.scrollbarStyle, ScrollbarPainter::Strip(bounds, style.scrollbarStyle, false), false,
+                         GetHeight(), contentHeight, verticalScrollOffset);
+        scrollbar.Draw(ctx, style.scrollbarStyle, *this);
 
         ctx->PopState();
     }
@@ -657,11 +656,15 @@ namespace UltraCanvas {
         }
     }
 
+    int UltraCanvasMarkdownDisplay::TextWidth() const {
+        return static_cast<int>(GetWidth()) - 20 - style.scrollbarStyle.Gutter();
+    }
+
     // The blocks one under the other, in the element's own coordinates: their
     // bounds are where they are drawn while nothing is scrolled.
     void UltraCanvasMarkdownDisplay::PerformLayout(IRenderContext* ctx) {
         int currentY = 10;
-        int maxWidth = GetWidth() - 20 - style.scrollbarWidth;
+        const int maxWidth = TextWidth();
 
         MarkdownElementType previousElementType = MarkdownElementType::Unknown;
 
@@ -915,71 +918,20 @@ namespace UltraCanvas {
         ctx->DrawTextInRect(text, bounds);
     }
 
-    void UltraCanvasMarkdownDisplay::UpdateScrollbarGeometry() {
-        const int width = static_cast<int>(GetWidth());
-        const int height = static_cast<int>(GetHeight());
-        if (contentHeight <= height) return;
-
-        // The track along the element's right edge
-        scrollbarTrackRect = Rect2Di(width - style.scrollbarWidth, 0, style.scrollbarWidth, height);
-
-        // Calculate thumb size and position
-        const int maxScroll = MaxScrollOffset();
-        const float visibleRatio = static_cast<float>(height) / static_cast<float>(contentHeight);
-        const int thumbHeight = std::max(20, static_cast<int>(visibleRatio * height));
-
-        const int availableTrackHeight = height - thumbHeight;
-        int thumbY = 0;
-        if (maxScroll > 0) {
-            thumbY = static_cast<int>((static_cast<float>(verticalScrollOffset) / static_cast<float>(maxScroll)) * availableTrackHeight);
-        }
-
-        scrollbarThumbRect = Rect2Di(scrollbarTrackRect.x, thumbY, style.scrollbarWidth, thumbHeight);
-    }
-
-    void UltraCanvasMarkdownDisplay::DrawScrollbar(IRenderContext *ctx) {
-        // Draw track
-        ctx->SetFillPaint(style.scrollbarTrackColor);
-        ctx->FillRectangle(scrollbarTrackRect);
-
-        // Determine thumb color based on interaction state
-        Color thumbColor = style.scrollbarColor;
-        if (isDraggingThumb) {
-            thumbColor = style.scrollbarPressedColor;
-        } else if (isHoveringThumb) {
-            thumbColor = style.scrollbarHoverColor;
-        }
-
-        // Draw thumb
-        ctx->SetFillPaint(thumbColor);
-        ctx->FillRectangle(scrollbarThumbRect);
-    }
-
     bool UltraCanvasMarkdownDisplay::HandleMouseDown(const UCEvent &event) {
-        Point2Di mousePos(event.pointer.x, event.pointer.y);
-
-        // Check if clicking on scrollbar
-        if (contentHeight > GetHeight()) {
-            // Check if clicking on thumb
-            if (scrollbarThumbRect.Contains(mousePos)) {
-                isDraggingThumb = true;
-                dragStartY = event.pointerGlobal.y;
-                dragStartScrollOffset = verticalScrollOffset;
-                UltraCanvasApplication::GetInstance()->CaptureMouse(this);
+        switch (scrollbar.Press(event.pointer)) {
+            case ScrollbarPart::Thumb:
+                if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
+                RequestRedraw();
                 return true;
-            }
-
-            // Check if clicking on track (page up/down)
-            if (scrollbarTrackRect.Contains(mousePos)) {
-                if (mousePos.y < scrollbarThumbRect.y) {
-                    // Clicked above thumb - page up
-                    ScrollBy(-GetHeight());
-                } else if (mousePos.y > scrollbarThumbRect.y + scrollbarThumbRect.height) {
-                    // Clicked below thumb - page down
-                    ScrollBy(GetHeight());
-                }
+            case ScrollbarPart::TrackBefore:
+                ScrollBy(-static_cast<int>(scrollbar.Page()));
                 return true;
-            }
+            case ScrollbarPart::TrackAfter:
+                ScrollBy(static_cast<int>(scrollbar.Page()));
+                return true;
+            case ScrollbarPart::Outside:
+                break;
         }
 
         // Check for link clicks
@@ -995,29 +947,11 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasMarkdownDisplay::HandleMouseMove(const UCEvent &event) {
-        Point2Di mousePos(event.pointer.x, event.pointer.y);
-
-        // Handle thumb dragging
-        if (isDraggingThumb) {
-            int deltaY = event.pointerGlobal.y - dragStartY;
-
-            // Calculate scroll offset based on drag distance
-            int maxScroll = std::max(0, static_cast<int>(contentHeight - GetHeight()));
-            int availableTrackHeight = GetHeight() - scrollbarThumbRect.height;
-
-            if (availableTrackHeight > 0) {
-                float scrollRatio = static_cast<float>(deltaY) / static_cast<float>(availableTrackHeight);
-                int newScrollOffset = dragStartScrollOffset + static_cast<int>(scrollRatio * maxScroll);
-                ScrollTo(newScrollOffset);
-            }
-
+        if (scrollbar.IsHeld()) {
+            ScrollTo(static_cast<int>(std::lround(scrollbar.OffsetAt(event.pointer))));
             return true;
         }
-
-        // Update hover states
-        bool wasHoveringThumb = isHoveringThumb;
-        isHoveringThumb = scrollbarThumbRect.Contains(mousePos);
-        isHoveringScrollbar = scrollbarTrackRect.Contains(mousePos);
+        const bool barChanged = scrollbar.PointAt(event.pointer);
 
         // Update element hover for links
         auto element = FindElementAtPosition(event.pointer.x, event.pointer.y);
@@ -1026,16 +960,15 @@ namespace UltraCanvas {
             // Could trigger redraw for hover effects
         }
 
-        // Return true if hover state changed to trigger redraw
-        return (wasHoveringThumb != isHoveringThumb);
+        // Return true if the scrollbar looks different now, to trigger redraw
+        return barChanged;
     }
 
     bool UltraCanvasMarkdownDisplay::HandleMouseUp(const UCEvent &event) {
         bool wasHandled = false;
 
-        // End thumb dragging
-        if (isDraggingThumb) {
-            isDraggingThumb = false;
+        if (scrollbar.Release()) {
+            RequestRedraw();
             wasHandled = true;
         }
 
@@ -1068,11 +1001,16 @@ namespace UltraCanvas {
             case UCEventType::MouseWheel:
                 return HandleMouseWheel(event);
 
+            case UCEventType::MouseDoubleClick:   // the second of two quick presses
             case UCEventType::MouseDown:
                 return HandleMouseDown(event);
 
             case UCEventType::MouseUp:
                 return HandleMouseUp(event);
+
+            case UCEventType::MouseLeave:
+                if (scrollbar.PointerLeft()) RequestRedraw();
+                break;
 
             case UCEventType::MouseMove:
                 if (HandleMouseMove(event)) {

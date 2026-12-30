@@ -1,9 +1,10 @@
 // core/UltraCanvasScrollbar.cpp
 // Platform-independent scrollbar component implementation
+// Version: 1.5.0 - laid out, drawn and hit by ScrollbarPainter (UltraCanvasScrollbarPainter.h)
 // Version: 1.4.0 - ScrollByTravel, OnWheelTravel: a wheel event's measured travel
 // Version: 1.3.0 - FromTheme: a quieter thumb under a dark theme
 // Version: 1.2.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasScrollbar.h"
@@ -13,32 +14,6 @@
 
 namespace UltraCanvas {
 
-// ===== APPLICATION-WIDE DEFAULT SCROLLBAR STYLE =====
-    namespace {
-        bool g_hasDefaultScrollbarStyle = false;
-        ScrollbarStyle g_defaultScrollbarStyle;
-    }
-
-    void SetDefaultScrollbarStyle(const ScrollbarStyle& style) {
-        g_defaultScrollbarStyle = style;
-        g_hasDefaultScrollbarStyle = true;
-    }
-
-    void ClearDefaultScrollbarStyle() {
-        g_hasDefaultScrollbarStyle = false;
-    }
-
-    bool HasDefaultScrollbarStyle() {
-        return g_hasDefaultScrollbarStyle;
-    }
-
-    ScrollbarStyle GetDefaultScrollbarStyleOr(const ScrollbarStyle& fallback) {
-        return g_hasDefaultScrollbarStyle ? g_defaultScrollbarStyle : fallback;
-    }
-
-// This file is intentionally minimal since most implementation
-// is in the header file using inline methods for better performance.
-// Additional platform-specific optimizations can be added here if needed.
     UltraCanvasScrollbar::UltraCanvasScrollbar(const std::string& id, float x, float y, float w, float h,
                          ScrollbarOrientation orient)
             : UltraCanvasUIElement(id, x, y, w, h)
@@ -58,7 +33,6 @@ namespace UltraCanvas {
     void UltraCanvasScrollbar::SetOrientation(ScrollbarOrientation orient) {
         if (orientation != orient) {
             orientation = orient;
-            layoutDirty = true;
             // Sync cursor to new orientation
             mouseCursor = (orient == ScrollbarOrientation::Vertical)
                         ? UCMouseCursor::SizeNS
@@ -70,7 +44,6 @@ namespace UltraCanvas {
     void UltraCanvasScrollbar::SetStyle(const ScrollbarStyle &newStyle) {
         StyleSetByHand();
         style = newStyle;
-        layoutDirty = true;
         RequestRedraw();
     }
 
@@ -78,21 +51,18 @@ namespace UltraCanvas {
         scrollState.viewportSize = std::max(1, viewportSize);
         scrollState.contentSize = std::max(1, contentSize);
         scrollState.UpdateMaxPosition();
-        layoutDirty = true;
         RequestRedraw();
     }
 
     void UltraCanvasScrollbar::SetViewportSize(int size) {
         scrollState.viewportSize = std::max(1, size);
         scrollState.UpdateMaxPosition();
-        layoutDirty = true;
         RequestRedraw();
     }
 
     void UltraCanvasScrollbar::SetBounds(const Rect2Df& b) {
         if (b != GetBounds()) {
             UltraCanvasUIElement::SetBounds(b);
-            layoutDirty = true;
             RequestRedraw();
         }
     }
@@ -111,13 +81,13 @@ namespace UltraCanvas {
                 return base;
             }
         }
+        if (view) return view->GetPositionInWindow() + GetBounds().TopLeft();
         return UltraCanvasUIElement::GetPositionInWindow();
     }
 
     void UltraCanvasScrollbar::SetContentSize(int size) {
         scrollState.contentSize = std::max(1, size);
         scrollState.UpdateMaxPosition();
-        layoutDirty = true;
         RequestRedraw();
     }
 
@@ -134,7 +104,6 @@ namespace UltraCanvas {
         int newPos = std::clamp(position, 0, scrollState.maxPosition);
         if (newPos != scrollState.position) {
             scrollState.position = newPos;
-            layoutDirty = true;
             RequestRedraw();
 
             if (onScrollChange) {
@@ -148,23 +117,17 @@ namespace UltraCanvas {
     void UltraCanvasScrollbar::Render(IRenderContext *ctx, const Rect2Df& dirtyRect) {
         if (!ctx || !ShouldBeVisible()) return;
 
-        if (layoutDirty) {
-            Rect2Di bounds = GetLocalBounds();
-
-            if (IsVertical()) {
-                UpdateVerticalLayout(bounds);
-            } else {
-                UpdateHorizontalLayout(bounds);
-            }
-
-            UpdateThumbRect();
-            layoutDirty = false;
-        }
+        LayoutBar();
+        // While it is not in use, where the person chose that
+        // (ThemeScrollbar::alwaysShown).
+        const UltraCanvasUIElement* over = view ? view : dynamic_cast<const UltraCanvasUIElement*>(Parent());
+        if (!presence.Shown(style, over ? *over : *this, *this, scrollState.position, IsDragging())) return;
 
         ctx->PushState();
 
-        // Render track
-        RenderTrack(ctx);
+        const bool onBar = interactionState.trackHovered || interactionState.thumbHovered;
+        const ScrollbarLook look = IsDragging() ? ScrollbarLook::Held : onBar ? ScrollbarLook::PointedAt : ScrollbarLook::Rest;
+        ScrollbarPainter::DrawTrack(ctx, bar, style, look);
 
         // Render arrow buttons if enabled
         if (style.arrowButtonSize > 0) {
@@ -172,8 +135,7 @@ namespace UltraCanvas {
             RenderArrowButton(ctx, false);  // Down/Right
         }
 
-        // Render thumb
-        RenderThumb(ctx);
+        ScrollbarPainter::DrawThumb(ctx, bar, style, look);
 
         ctx->PopState();
     }
@@ -308,109 +270,41 @@ namespace UltraCanvas {
         }
     }
 
-    void UltraCanvasScrollbar::UpdateVerticalLayout(const Rect2Di &bounds) {
-        if (style.arrowButtonSize > 0) {
-            // With arrow buttons. Use the passed-in (local) bounds so the track,
-            // thumb and arrow rects share the same coordinate space the element is
-            // rendered in; using finalBounds here would place them at the element's
-            // absolute position and push them off-screen.
-            upArrowRect = Rect2Di(bounds.x, bounds.y,
-                                  bounds.width, style.arrowButtonSize);
-            downArrowRect = Rect2Di(bounds.x, bounds.y + bounds.height - style.arrowButtonSize,
-                                    bounds.width, style.arrowButtonSize);
-            trackRect = Rect2Di(bounds.x, bounds.y + style.arrowButtonSize,
-                                bounds.width, bounds.height - 2 * style.arrowButtonSize);
-        } else {
-            // No arrow buttons
-            trackRect = bounds;
-            upArrowRect = Rect2Di(0, 0, 0, 0);
-            downArrowRect = Rect2Di(0, 0, 0, 0);
+    bool UltraCanvasScrollbar::TakeFromView(const UCEvent& event) {
+        const bool leaves = event.type == UCEventType::MouseLeave;
+        if (!IsVisible() || (!event.IsMouseEvent() && !leaves)) return false;
+        const Rect2Df at = GetBounds();
+        UCEvent own = event;
+        own.pointer = event.pointer - at.TopLeft();
+        if (!leaves && (IsDragging() || at.Contains(event.pointer))) return OnEvent(own);
+        if (IsPointedAt()) {
+            own.type = UCEventType::MouseLeave;
+            OnEvent(own);
         }
+        return false;
     }
 
-    void UltraCanvasScrollbar::UpdateHorizontalLayout(const Rect2Di &bounds) {
-        if (style.arrowButtonSize > 0) {
-            // With arrow buttons. Use the passed-in (local) bounds so the track,
-            // thumb and arrow rects share the same coordinate space the element is
-            // rendered in; using finalBounds here would place them at the element's
-            // absolute position and push them off-screen.
-            upArrowRect = Rect2Di(bounds.x, bounds.y,
-                                  style.arrowButtonSize, bounds.height);
-            downArrowRect = Rect2Di(bounds.x + bounds.width - style.arrowButtonSize, bounds.y,
-                                    style.arrowButtonSize, bounds.height);
-            trackRect = Rect2Di(bounds.x + style.arrowButtonSize, bounds.y,
-                                bounds.width - 2 * style.arrowButtonSize, bounds.height);
-        } else {
-            // No arrow buttons
-            trackRect = bounds;
-            upArrowRect = Rect2Di(0, 0, 0, 0);
-            downArrowRect = Rect2Di(0, 0, 0, 0);
+    const ScrollbarGeometry& UltraCanvasScrollbar::LayoutBar() {
+        // In the element's own coordinates, as it is drawn and hit. The
+        // arrow buttons take the two ends, the bar what is between them.
+        const Rect2Df b = GetLocalBounds();
+        Rect2Dd strip(b.x, b.y, b.width, b.height);
+        const int arrow = std::max(0, style.arrowButtonSize);
+        upArrowRect = downArrowRect = Rect2Di(0, 0, 0, 0);
+        if (arrow > 0 && IsVertical()) {
+            upArrowRect = Rect2Di(b.x, b.y, b.width, arrow);
+            downArrowRect = Rect2Di(b.x, b.y + b.height - arrow, b.width, arrow);
+            strip.y += arrow;
+            strip.height = std::max(0.0, strip.height - 2.0 * arrow);
+        } else if (arrow > 0) {
+            upArrowRect = Rect2Di(b.x, b.y, arrow, b.height);
+            downArrowRect = Rect2Di(b.x + b.width - arrow, b.y, arrow, b.height);
+            strip.x += arrow;
+            strip.width = std::max(0.0, strip.width - 2.0 * arrow);
         }
-    }
-
-    void UltraCanvasScrollbar::UpdateThumbRect() {
-        if (!scrollState.IsScrollable()) {
-            // Full track thumb when not scrollable
-            thumbRect = trackRect;
-            return;
-        }
-
-        float thumbRatio = scrollState.GetThumbRatio();
-        float scrollRatio = scrollState.GetScrollRatio();
-
-        if (IsVertical()) {
-            int thumbHeight = std::max(style.thumbMinSize,
-                                       static_cast<int>(trackRect.height * thumbRatio));
-            int availableSpace = trackRect.height - thumbHeight;
-            int thumbY = trackRect.y + static_cast<int>(availableSpace * scrollRatio);
-
-            thumbRect = Rect2Di(trackRect.x, thumbY, trackRect.width, thumbHeight);
-        } else {
-            int thumbWidth = std::max(style.thumbMinSize,
-                                      static_cast<int>(trackRect.width * thumbRatio));
-            int availableSpace = trackRect.width - thumbWidth;
-            int thumbX = trackRect.x + static_cast<int>(availableSpace * scrollRatio);
-
-            thumbRect = Rect2Di(thumbX, trackRect.y, thumbWidth, trackRect.height);
-        }
-    }
-
-    void UltraCanvasScrollbar::RenderTrack(IRenderContext *ctx) {
-        Color trackColor = interactionState.trackHovered ? style.trackHoverColor : style.trackColor;
-        Color borderColor = style.showTrackBorder ? style.trackBorderColor : style.trackColor;
-        ctx->DrawFilledRectangle(trackRect, trackColor, 1, borderColor, style.trackCornerRadius);
-    }
-
-    void UltraCanvasScrollbar::RenderThumb(IRenderContext *ctx) {
-        if (thumbRect.width <= 0 || thumbRect.height <= 0) return;
-
-        // Custom handle image (SVG/PNG) takes precedence over the solid thumb.
-        // Horizontal bars use the orientation-specific image when one is provided,
-        // otherwise both orientations share thumbImagePath.
-        const std::string& handleImage =
-                (IsHorizontal() && !style.thumbImagePathHorizontal.empty())
-                        ? style.thumbImagePathHorizontal
-                        : style.thumbImagePath;
-        if (!handleImage.empty()) {
-            // The handle must keep its aspect ratio: Contain scales it to fit the
-            // thumb rect and centers it, so a long thumb shows a centered grip
-            // instead of a stretched one.
-            ctx->DrawImage(handleImage,
-                           Rect2Dd(thumbRect.x, thumbRect.y, thumbRect.width, thumbRect.height),
-                           ImageFitMode::Contain);
-            return;
-        }
-
-        // Determine thumb color based on state
-        Color thumbColor = style.thumbColor;
-        if (interactionState.thumbPressed || interactionState.isDragging) {
-            thumbColor = style.thumbPressedColor;
-        } else if (interactionState.thumbHovered) {
-            thumbColor = style.thumbHoverColor;
-        }
-        Color borderColor = style.showThumbBorder ? style.thumbBorderColor : thumbColor;
-
-        ctx->DrawFilledRectangle(thumbRect, thumbColor, 1, borderColor, style.thumbCornerRadius);
+        bar = ScrollbarPainter::Layout(style, strip, IsHorizontal(), scrollState.viewportSize, scrollState.contentSize,
+                                       scrollState.position);
+        return bar;
     }
 
     void UltraCanvasScrollbar::RenderArrowButton(IRenderContext *ctx, bool isUpOrLeft) {
@@ -469,12 +363,15 @@ namespace UltraCanvas {
     bool UltraCanvasScrollbar::HandleMouseDown(const UCEvent &event) {
         Point2Di mousePos(event.pointer.x, event.pointer.y);
 
+        LayoutBar();
+        const ScrollbarPart part = ScrollbarPainter::PartAt(bar, Point2Dd(event.pointer.x, event.pointer.y));
+
         // Check thumb first
-        if (thumbRect.Contains(mousePos)) {
+        if (part == ScrollbarPart::Thumb) {
             interactionState.thumbPressed = true;
             interactionState.isDragging = true;
             interactionState.dragStartMousePos = IsVertical() ? event.pointerGlobal.y : event.pointerGlobal.x;
-            interactionState.dragStartScrollPos = scrollState.position;
+            interactionState.dragStartThumb = IsVertical() ? bar.thumb.y : bar.thumb.x;
 
             // Capture mouse
             if (auto* app = UltraCanvasApplication::GetInstance()) {
@@ -502,28 +399,16 @@ namespace UltraCanvas {
         }
 
         // Check track (page scroll)
-        if (trackRect.Contains(mousePos)) {
+        if (part != ScrollbarPart::Outside) {
             interactionState.trackPressed = true;
-
-            // Determine if click is above or below thumb
-            if (IsVertical()) {
-                if (mousePos.y < thumbRect.y) {
-                    ScrollPageUp();
-                } else if (mousePos.y > thumbRect.y + thumbRect.height) {
-                    ScrollPageDown();
-                }
-            } else {
-                if (mousePos.x < thumbRect.x) {
-                    ScrollPageUp();  // Page left
-                } else if (mousePos.x > thumbRect.x + thumbRect.width) {
-                    ScrollPageDown();  // Page right
-                }
-            }
+            if (part == ScrollbarPart::TrackBefore) ScrollPageUp();
+            else ScrollPageDown();
             RequestRedraw();
             return true;
         }
 
-        return false;
+        // A bar with nothing to scroll is still not what lies under it
+        return bar.strip.Contains(Point2Dd(event.pointer.x, event.pointer.y));
     }
 
     bool UltraCanvasScrollbar::HandleMouseUp(const UCEvent &event) {
@@ -554,22 +439,16 @@ namespace UltraCanvas {
             int currentPos = IsVertical() ? event.pointerGlobal.y : event.pointerGlobal.x;
             int delta = currentPos - interactionState.dragStartMousePos;
 
-            // Convert pixel delta to scroll delta
-            int trackSize = IsVertical() ? trackRect.height : trackRect.width;
-            int thumbSize = IsVertical() ? thumbRect.height : thumbRect.width;
-            int availableSpace = trackSize - thumbSize;
-
-            if (availableSpace > 0) {
-                int scrollDelta = (delta * scrollState.maxPosition) / availableSpace;
-                SetScrollPosition(interactionState.dragStartScrollPos + scrollDelta);
-            }
+            if (LayoutBar().travel > 0.0) SetScrollPosition(static_cast<int>(std::lround(
+                    ScrollbarPainter::OffsetForThumb(bar, interactionState.dragStartThumb + delta))));
             return true;
         }
 
         // Update hover states
         bool needsRedraw = false;
-        bool newThumbHovered = thumbRect.Contains(mousePos);
-        bool newTrackHovered = trackRect.Contains(mousePos) && !newThumbHovered;
+        const ScrollbarPart part = ScrollbarPainter::PartAt(LayoutBar(), Point2Dd(event.pointer.x, event.pointer.y));
+        bool newThumbHovered = part == ScrollbarPart::Thumb;
+        bool newTrackHovered = part != ScrollbarPart::Outside && !newThumbHovered;
         bool newUpArrowHovered = (style.arrowButtonSize > 0) && upArrowRect.Contains(mousePos);
         bool newDownArrowHovered = (style.arrowButtonSize > 0) && downArrowRect.Contains(mousePos);
 
@@ -623,32 +502,4 @@ namespace UltraCanvas {
         position = std::clamp(position, 0, maxPosition);
     }
 
-// ===== THE THEME =====
-    ScrollbarStyle ScrollbarStyle::FromTheme(const UltraCanvasTheme& theme, const ScrollbarStyle& base) {
-        ScrollbarStyle s = base;
-        const ThemeRoles& r = theme.roles;
-        // the element's own roles, for a design whose bar is not the panel's grey
-        s.trackColor = theme.Role("scrollbar.track", r.panel).WithAlpha(base.trackColor.a);
-        s.trackHoverColor = r.hover.WithAlpha(base.trackHoverColor.a);
-        s.trackBorderColor = r.line;
-        s.thumbColor = theme.Role("scrollbar.thumb", r.lineStrong).WithAlpha(base.thumbColor.a);
-        s.thumbHoverColor = r.inkFaint.WithAlpha(base.thumbHoverColor.a);
-        s.thumbPressedColor = r.inkMuted.WithAlpha(base.thumbPressedColor.a);
-        s.thumbBorderColor = r.lineStrong;
-        s.arrowColor = r.inkMuted;
-        s.arrowHoverColor = r.ink;
-        s.arrowPressedColor = r.ink;
-        s.arrowBackgroundColor = r.panel;
-        s.arrowBackgroundHoverColor = r.hover;
-        if (theme.dark && !theme.HasRole("scrollbar.thumb")) {
-            // The control border (the light look's thumb) glares on a dark
-            // track: a grey mixed from the track toward the ink instead.
-            const Color track = theme.Role("scrollbar.track", r.panel);
-            s.thumbColor = track.Blend(r.ink, 0.25f).WithAlpha(base.thumbColor.a);
-            s.thumbHoverColor = track.Blend(r.ink, 0.35f).WithAlpha(base.thumbHoverColor.a);
-            s.thumbPressedColor = track.Blend(r.ink, 0.45f).WithAlpha(base.thumbPressedColor.a);
-            s.thumbBorderColor = s.thumbColor;
-        }
-        return s;
-    }
 } // namespace UltraCanvas

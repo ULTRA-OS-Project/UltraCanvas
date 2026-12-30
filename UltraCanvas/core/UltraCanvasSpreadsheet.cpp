@@ -1,7 +1,7 @@
 // core/UltraCanvasSpreadsheet.cpp
 // Main spreadsheet UI component implementation
 // Version: 1.20.0 - the grid's colours from the theme (SpreadsheetStyle::FromTheme): the page, headers, bars,
-//                   tabs, scrollbars and editor; a cell's own colours fitted to a dark page and kept readable
+//                   tabs, scrollbars (the theme's own, ScrollbarPainter) and editor; a cell's own colours fitted to a dark page and kept readable
 // Version: 1.19.0 - pictures: drawn above the cells and under the charts, handled after them; Copy, Cut
 //                   and Paste of a selected picture (an image on the clipboard)
 // Version: 1.18.0 - an entry's words go to the spell checker for correction; F7, the context-menu key and
@@ -120,9 +120,7 @@ SpreadsheetStyle SpreadsheetStyle::FromTheme(const UltraCanvasTheme& theme) {
     s.formulaBarBackgroundColor = s.pageColor;
     s.controlBorderColor = r.lineStrong;
     s.disabledColor = r.ground.Blend(r.ink, 0.21f);
-    const ScrollbarStyle bar = ScrollbarStyle::FromTheme(theme, ScrollbarStyle::Default());
-    s.scrollbarTrackColor = bar.trackColor;
-    s.scrollbarThumbColor = bar.thumbColor;
+    s.scrollbarStyle = ScrollbarStyle::FromTheme(theme, s.scrollbarStyle);
     s.hintBackgroundColor = theme.highContrast ? r.raised : theme.ForThisLook(s.hintBackgroundColor);
     s.hintMutedColor = r.inkMuted;
     s.hintArgumentColor = theme.ForThisLook(s.hintArgumentColor);
@@ -187,6 +185,8 @@ void UltraCanvasSpreadsheet::Render(IRenderContext* ctx, const Rect2Df& dirtyRec
         UpdateFormulaHelp();   // the missing arguments behind the text as it is now
         MeasureEditText(ctx);
     }
+    // Another width of the scrollbars in the theme, or a style of its own
+    if (showScrollbars_ && scrollbarRoom_ != style_.scrollbarStyle.Gutter()) CalculateBounds();
     QueueVisibleSpellChecks();
 
     ctx->PushState();
@@ -1254,54 +1254,16 @@ void UltraCanvasSpreadsheet::RenderScrollbars(IRenderContext* ctx) {
         ctx->DrawRectangle(corner);
     }
 
-    // Horizontal scrollbar
-    ctx->SetFillPaint(style_.scrollbarTrackColor);
+    // The bars' own room, in the headers' colour like the box; the corner
+    // between them belongs to it.
+    ctx->SetFillPaint(style_.headerBackgroundColor);
     ctx->FillRectangle(Rect2Df(horizontalScrollBounds_.x, horizontalScrollBounds_.y,
-                  horizontalScrollBounds_.width, horizontalScrollBounds_.height));
-    ctx->SetStrokePaint(style_.gridlineColor);
-    ctx->DrawRectangle(Rect2Df(horizontalScrollBounds_.x, horizontalScrollBounds_.y,
-                  horizontalScrollBounds_.width, horizontalScrollBounds_.height));
-
-    // Vertical scrollbar
-    ctx->SetFillPaint(style_.scrollbarTrackColor);
+                               horizontalScrollBounds_.width + verticalScrollBounds_.width, horizontalScrollBounds_.height));
     ctx->FillRectangle(Rect2Df(verticalScrollBounds_.x, verticalScrollBounds_.y,
-                  verticalScrollBounds_.width, verticalScrollBounds_.height));
-    ctx->SetStrokePaint(style_.gridlineColor);
-    ctx->DrawRectangle(Rect2Df(verticalScrollBounds_.x, verticalScrollBounds_.y,
-                  verticalScrollBounds_.width, verticalScrollBounds_.height));
-
-    // Thumb geometry: size proportional to the visible fraction of the used
-    // range, position proportional to the scroll offset (consistent with the
-    // ScrollRowFromTrackY/ScrollColumnFromTrackX drag mapping).
-    auto* sheet = GetActiveSheet();
-    if (sheet) {
-        CellRange visible = GetVisibleRange();
-        ctx->SetFillPaint(style_.scrollbarThumbColor);
-
-        // Horizontal thumb
-        int maxCol = GetMaxScrollColumn();
-        int visibleCols = std::max(1, visible.end.col - visible.start.col + 1);
-        float hTrack = horizontalScrollBounds_.width;
-        float hThumbW = (maxCol > 0)
-            ? std::max(24.0f, hTrack * visibleCols / static_cast<float>(maxCol + visibleCols))
-            : hTrack;
-        float hFrac = (maxCol > 0) ? static_cast<float>(sheet->GetScrollColumn()) / maxCol : 0.0f;
-        float hThumbX = horizontalScrollBounds_.x + hFrac * (hTrack - hThumbW);
-        ctx->FillRectangle(Rect2Df(hThumbX, horizontalScrollBounds_.y + 2,
-                                   hThumbW, horizontalScrollBounds_.height - 4));
-
-        // Vertical thumb
-        int maxRow = GetMaxScrollRow();
-        int visibleRows = std::max(1, visible.end.row - visible.start.row + 1);
-        float vTrack = verticalScrollBounds_.height;
-        float vThumbH = (maxRow > 0)
-            ? std::max(24.0f, vTrack * visibleRows / static_cast<float>(maxRow + visibleRows))
-            : vTrack;
-        float vFrac = (maxRow > 0) ? static_cast<float>(sheet->GetScrollRow()) / maxRow : 0.0f;
-        float vThumbY = verticalScrollBounds_.y + vFrac * (vTrack - vThumbH);
-        ctx->FillRectangle(Rect2Df(verticalScrollBounds_.x + 2, vThumbY,
-                                   verticalScrollBounds_.width - 4, vThumbH));
-    }
+                               verticalScrollBounds_.width, verticalScrollBounds_.height));
+    LayoutScrollbars();
+    horizontalBar_.Draw(ctx, style_.scrollbarStyle, *this);
+    verticalBar_.Draw(ctx, style_.scrollbarStyle, *this);
 }
 
 void UltraCanvasSpreadsheet::RenderCellEditor(IRenderContext* ctx) {
@@ -1419,6 +1381,11 @@ bool UltraCanvasSpreadsheet::OnEvent(const UCEvent& event) {
         case UCEventType::MouseWheel:
             HandleMouseWheel(event);
             return true;
+        case UCEventType::MouseLeave: {
+            const bool leftVertical = verticalBar_.PointerLeft();
+            if (horizontalBar_.PointerLeft() || leftVertical) Invalidate();
+            return false;
+        }
         case UCEventType::KeyDown:
             HandleKeyDown(event);
             return true;
@@ -1643,24 +1610,12 @@ void UltraCanvasSpreadsheet::HandleMouseDown(const UCEvent& event) {
         }
 
         case HitArea::HorizontalScrollbar: {
-            if (auto* sheet = GetActiveSheet()) {
-                draggingHScrollbar_ = true;
-                UltraCanvasApplication::GetInstance()->CaptureMouse(this);
-                sheet->SetScrollPosition(sheet->GetScrollRow(),
-                                         ScrollColumnFromTrackX(event.pointer.x));
-                Invalidate();
-            }
+            ScrollBarPressed(horizontalBar_, event);
             break;
         }
 
         case HitArea::VerticalScrollbar: {
-            if (auto* sheet = GetActiveSheet()) {
-                draggingVScrollbar_ = true;
-                UltraCanvasApplication::GetInstance()->CaptureMouse(this);
-                sheet->SetScrollPosition(ScrollRowFromTrackY(event.pointer.y),
-                                         sheet->GetScrollColumn());
-                Invalidate();
-            }
+            ScrollBarPressed(verticalBar_, event);
             break;
         }
 
@@ -1688,8 +1643,8 @@ void UltraCanvasSpreadsheet::HandleMouseUp(const UCEvent& event) {
         Invalidate();
     }
 
-    draggingHScrollbar_ = false;
-    draggingVScrollbar_ = false;
+    const bool wasHeld = verticalBar_.Release();
+    if (horizontalBar_.Release() || wasHeld) Invalidate();
     mouseDown_ = false;
 
     // Preserve an active editing session (e.g. started by double-click or by
@@ -1701,22 +1656,13 @@ void UltraCanvasSpreadsheet::HandleMouseUp(const UCEvent& event) {
 
 void UltraCanvasSpreadsheet::HandleMouseMove(const UCEvent& event) {
     // Scrollbar dragging (button held down).
-    if (draggingHScrollbar_) {
-        if (auto* sheet = GetActiveSheet()) {
-            sheet->SetScrollPosition(sheet->GetScrollRow(),
-                                     ScrollColumnFromTrackX(event.pointer.x));
-            Invalidate();
-        }
+    for (PaintedScrollbar* bar : {&horizontalBar_, &verticalBar_}) {
+        if (!bar->IsHeld()) continue;
+        ScrollBarTo(*bar, bar->OffsetAt(event.pointer));
         return;
     }
-    if (draggingVScrollbar_) {
-        if (auto* sheet = GetActiveSheet()) {
-            sheet->SetScrollPosition(ScrollRowFromTrackY(event.pointer.y),
-                                     sheet->GetScrollColumn());
-            Invalidate();
-        }
-        return;
-    }
+    const bool overVertical = verticalBar_.PointAt(event.pointer);
+    if (horizontalBar_.PointAt(event.pointer) || overVertical) Invalidate();
 
     if (mouseDown_) {
         if (pointingReference_) {
@@ -1833,6 +1779,9 @@ void UltraCanvasSpreadsheet::UpdateCellTip(const UCEvent& event, int row, int co
 
 void UltraCanvasSpreadsheet::HandleMouseDoubleClick(const UCEvent& event) {
     HitTestResult hit = HitTest(event.pointer.x, event.pointer.y);
+    // The second of two quick presses on a scrollbar
+    if (hit.area == HitArea::VerticalScrollbar) return ScrollBarPressed(verticalBar_, event);
+    if (hit.area == HitArea::HorizontalScrollbar) return ScrollBarPressed(horizontalBar_, event);
 
     // Still editing after the first click means it pointed a reference into
     // the formula: the second one must not start editing the clicked cell.
@@ -2368,20 +2317,51 @@ int UltraCanvasSpreadsheet::GetMaxScrollColumn() const {
     return std::max(0, sheet->GetUsedRange().end.col);
 }
 
-int UltraCanvasSpreadsheet::ScrollRowFromTrackY(int y) const {
-    int maxRow = GetMaxScrollRow();
-    if (maxRow <= 0 || verticalScrollBounds_.height <= 0) return 0;
-    float frac = (y - verticalScrollBounds_.y) / verticalScrollBounds_.height;
-    frac = std::max(0.0f, std::min(1.0f, frac));
-    return static_cast<int>(frac * maxRow + 0.5f);
+void UltraCanvasSpreadsheet::LayoutScrollbars() {
+    auto* sheet = GetActiveSheet();
+    if (!sheet || !showScrollbars_) {
+        verticalBar_.Hide();
+        horizontalBar_.Hide();
+        return;
+    }
+    const CellRange visible = GetVisibleRange();
+    auto place = [&](PaintedScrollbar& bar, const Rect2Di& strip, bool horizontal, int shown, int last, int offset) {
+        // A thumb being held keeps the range it was taken in: past the used
+        // cells the range ends where the view is, and would shrink under it.
+        const double reach = bar.IsHeld() ? bar.Geometry().maxOffset : std::max(last, offset);
+        bar.Layout(style_.scrollbarStyle, Rect2Dd(strip.x, strip.y, strip.width, strip.height), horizontal,
+                   shown, reach + shown, offset);
+    };
+    place(horizontalBar_, horizontalScrollBounds_, true, std::max(1, visible.end.col - visible.start.col + 1),
+          GetMaxScrollColumn(), sheet->GetScrollColumn());
+    place(verticalBar_, verticalScrollBounds_, false, std::max(1, visible.end.row - visible.start.row + 1),
+          GetMaxScrollRow(), sheet->GetScrollRow());
 }
 
-int UltraCanvasSpreadsheet::ScrollColumnFromTrackX(int x) const {
-    int maxCol = GetMaxScrollColumn();
-    if (maxCol <= 0 || horizontalScrollBounds_.width <= 0) return 0;
-    float frac = (x - horizontalScrollBounds_.x) / horizontalScrollBounds_.width;
-    frac = std::max(0.0f, std::min(1.0f, frac));
-    return static_cast<int>(frac * maxCol + 0.5f);
+void UltraCanvasSpreadsheet::ScrollBarTo(const PaintedScrollbar& bar, double offset) {
+    auto* sheet = GetActiveSheet();
+    if (!sheet) return;
+    const int at = std::max(0, static_cast<int>(std::lround(offset)));
+    if (&bar == &horizontalBar_) sheet->SetScrollPosition(sheet->GetScrollRow(), at);
+    else sheet->SetScrollPosition(at, sheet->GetScrollColumn());
+    Invalidate();
+}
+
+// The thumb is taken hold of; the track turns a page, at least one row or
+// column, no further than the bar reaches.
+void UltraCanvasSpreadsheet::ScrollBarPressed(PaintedScrollbar& bar, const UCEvent& event) {
+    LayoutScrollbars();
+    const ScrollbarGeometry at = bar.Geometry();
+    const double page = std::max(1.0, std::floor(at.page));
+    switch (bar.Press(event.pointer)) {
+        case ScrollbarPart::Thumb:
+            if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
+            Invalidate();
+            break;
+        case ScrollbarPart::TrackBefore: ScrollBarTo(bar, std::max(0.0, at.offset - page)); break;
+        case ScrollbarPart::TrackAfter: ScrollBarTo(bar, std::min(at.maxOffset, at.offset + page)); break;
+        case ScrollbarPart::Outside: break;
+    }
 }
 
 // ============================================================================
@@ -2400,6 +2380,7 @@ void UltraCanvasSpreadsheet::UpdateLayout() {
 void UltraCanvasSpreadsheet::CalculateBounds() {
     float x = 0, y = 0;
     float w = GetWidth(), h = GetHeight();
+    scrollbarRoom_ = style_.scrollbarStyle.Gutter();
     
     if (showFormulaBar_) {
         formulaBarBounds_ = Rect2Di(x, y, w, formulaBarHeight_);
@@ -2409,23 +2390,23 @@ void UltraCanvasSpreadsheet::CalculateBounds() {
     
     if (showSheetTabs_) {
         sheetTabsBounds_ = Rect2Di(x, y + h - sheetTabHeight_, 
-                                    w - (showScrollbars_ ? scrollbarSize_ : 0), sheetTabHeight_);
+                                    w - (showScrollbars_ ? scrollbarRoom_ : 0), sheetTabHeight_);
         h -= sheetTabHeight_;
     }
     
     if (showScrollbars_) {
         horizontalScrollBounds_ = Rect2Di(
             x + SpreadsheetLimits::RowHeaderWidth, 
-            y + h - scrollbarSize_,
-            w - SpreadsheetLimits::RowHeaderWidth - scrollbarSize_,
-            scrollbarSize_);
+            y + h - scrollbarRoom_,
+            w - SpreadsheetLimits::RowHeaderWidth - scrollbarRoom_,
+            scrollbarRoom_);
         verticalScrollBounds_ = Rect2Di(
-            x + w - scrollbarSize_, 
+            x + w - scrollbarRoom_, 
             y, 
-            scrollbarSize_, 
-            h - scrollbarSize_);
-        w -= scrollbarSize_;
-        h -= scrollbarSize_;
+            scrollbarRoom_, 
+            h - scrollbarRoom_);
+        w -= scrollbarRoom_;
+        h -= scrollbarRoom_;
     }
     
     gridBounds_ = Rect2Di(x, y, w, h);

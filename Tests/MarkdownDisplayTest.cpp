@@ -185,17 +185,28 @@ void TestScrolling() {
     Canvas canvas(500, 400);
     Draw(page, canvas);
     const MarkdownStyle style = page.view->GetStyle();
-    auto rgb = [](const Color& c) { return static_cast<uint32_t>(c.r) << 16 | static_cast<uint32_t>(c.g) << 8 | c.b; };
-    const int barX = x + w - style.scrollbarWidth / 2;
+    const int room = style.scrollbarStyle.Gutter();
+    const int barX = x + w - room / 2 - 1;
+    // The bar's colours are translucent over the page
+    auto over = [](const Color& c, Color ground) {
+        ground = ground.Blend(Color(c.r, c.g, c.b), static_cast<float>(c.a) / 255.0f);
+        return ground;
+    };
+    const Color track = over(style.scrollbarStyle.trackColor, style.backgroundColor);
+    const Color thumb = over(style.scrollbarStyle.thumbColor, track);
+    auto near = [](uint32_t pixel, const Color& c) {
+        return std::abs(static_cast<int>(pixel >> 16 & 255) - c.r) <= 3 && std::abs(static_cast<int>(pixel >> 8 & 255) - c.g) <= 3 &&
+               std::abs(static_cast<int>(pixel & 255) - c.b) <= 3;
+    };
     Check(page.view->MaxScrollOffset() > 0, "the text is longer than the view");
-    Check(canvas.At(barX, y + 2) == rgb(style.scrollbarColor), "the thumb is at the top of the view's right edge");
-    Check(canvas.At(barX, y + h - 3) == rgb(style.scrollbarTrackColor), "the track reaches its bottom");
+    Check(near(canvas.At(barX, y + 12), thumb), "the thumb is at the top of the view's right edge");
+    Check(near(canvas.At(barX, y + h - 12), track), "the track reaches its bottom");
 
     page.view->ScrollTo(page.view->MaxScrollOffset());
     Canvas end(500, 400);
     Draw(page, end);
-    Check(end.At(barX, y + h - 3) == rgb(style.scrollbarColor), "at the end the thumb is at the bottom");
-    const std::vector<Band> lines = InkBands(end, x, y, w - style.scrollbarWidth, h);
+    Check(near(end.At(barX, y + h - 12), thumb), "at the end the thumb is at the bottom");
+    const std::vector<Band> lines = InkBands(end, x, y, w - room, h);
     Check(!lines.empty() && lines.back().to < y + h - 5, "and the last paragraph is whole");
 
     // The pointer's place is the view's own: a press at the top of the track,
@@ -206,8 +217,8 @@ void TestScrolling() {
     UCEvent press;
     press.type = UCEventType::MouseDown;
     press.button = UCMouseButton::Left;
-    press.pointer.x = w - style.scrollbarWidth / 2;
-    press.pointer.y = 3;
+    press.pointer.x = w - room / 2;
+    press.pointer.y = 6;
     UltraCanvasUIElement& element = *page.view;
     Check(element.OnEvent(press), "a press on the track is taken");
     Check(reported >= 0 && page.view->GetScrollOffset() < before, "and scrolls back (" + std::to_string(before) +

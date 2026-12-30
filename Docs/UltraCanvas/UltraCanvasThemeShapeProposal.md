@@ -1,6 +1,10 @@
 # UltraCanvasThemeShape — One Scrollbar and One Set of Corners Proposal
 
-Status: **proposed, nothing implemented.** The follow-up of
+Status: **the scrollbar is implemented** (steps S1 to S3 and S5: `theme.shape`,
+the painter, every element on it, the three settings, the check and the test);
+corners, the focus line and the rows of an opened list (S4) are proposed. How
+it is used: [`UltraCanvasTheme.md`](UltraCanvasTheme.md#the-shape). Sections 1
+and 2 describe the elements as they were before. The follow-up of
 [`UltraCanvasHostThemeProposal.md`](UltraCanvasHostThemeProposal.md): that one
 made colours and fonts part of the theme; this one adds the shape - the
 scrollbar, the corners, the focus line - and the person's choice of it.
@@ -41,8 +45,8 @@ And under the dark one:
 ![The same ten elements under the dark theme](images/theme-shape-today-dark.png)
 
 Under the dark theme the rich text edit keeps a white track, the album's bar
-is close to invisible and the spreadsheet stays white altogether: it does not
-follow the theme at all, which is a task of its own.
+is close to invisible and the spreadsheet stays white altogether. (It follows
+the theme since, all of it: [`UltraCanvasSpreadsheet.md`](UltraCanvasSpreadsheet.md).)
 
 ### The bars
 
@@ -165,6 +169,8 @@ struct ThemeScrollbar {
 
 struct ThemeShape {
     ThemeScrollbar scrollbar;
+    CornerStyle corners;         // the person's choice; the scrollbar's ends follow it today
+    // with S4:
     float controlRadius = 4.0f;  // buttons, fields, dropdowns, spinners, pickers, segments, tag inputs
     float surfaceRadius = 8.0f;  // menus, opened lists, tooltips, dialogs, cards
     float markRadius = 3.0f;     // checkboxes, swatches, the highlight of a row
@@ -180,22 +186,24 @@ UltraDBAdmin) takes it with a `TakeHostShape(host)` next to the
 
 ### One painter
 
-`UltraCanvasScrollbarPainter.h`, three pure functions - the geometry (track
-and thumb for a view, a content and an offset), the drawing with its states,
-the hit test - and nothing of its own to remember. `UltraCanvasScrollbar`
-uses them, and so do the elements that paint their whole view themselves:
-the file view, album, text area, rich text edit, spreadsheet, Markdown view,
-calendar and timeline. They keep their scrolling as it is and lose only
-their drawing and their numbers, so the risk to scrolling itself is small.
+`UltraCanvasScrollbarPainter.h`: pure functions for the strip, the geometry
+(track and thumb for a view, a content and an offset), the drawing with its
+states and the hit test. `UltraCanvasScrollbar` uses them, and so do the
+elements that paint their whole view themselves - the file view, album, text
+area, rich text edit, spreadsheet, Markdown view, calendar and timeline -
+through `PaintedScrollbar`, which keeps for one bar what the pointer does
+with it. They keep their scrolling as it is and lose only their drawing and
+their numbers, so the risk to scrolling itself is small.
 Giving each of them a real `UltraCanvasScrollbar` as a child, as the vector
 canvas has, would touch capture, wheel, touch and gliding in eight elements
 for the same picture.
 
 ### A style follows the shape unless it says otherwise
 
-- `ScrollbarStyle` gets `bool ownShape = false`. While it is false, width and
-  ends come from the theme each time the bar is laid out, so a changed
-  setting reaches bars that exist already.
+- The sizes in `ScrollbarStyle` say nothing by themselves (`trackSize = 0`,
+  radii `-1`): width and ends come from the theme each time the bar is laid
+  out, so a changed setting reaches bars that exist already. A style that
+  states a number keeps it; `WithShape` states a whole shape, for a preview.
 - `Modern()`, `Minimal()`, `DropDown()` and `Default()` stay for the code
   that names them and all mean the theme's bar. `Classic()`, with arrows,
   is a shape of its own.
@@ -211,15 +219,19 @@ for the same picture.
 Layouts that guess the bar's width have to ask for it instead, or the new
 width leaves gaps: `UltraCanvasEBookViewer` (16), `UltraCanvasColorPaletteManager`
 (14), `UltraCanvasFontViewer` (14), `UltraCanvasNewDocumentDialog` (14),
-`UltraCanvasFilerWidget` (10 and 18), UOS-Settings (22), UltraPaint (14, and
-268 for the panel), ArtCreator (268), UltraDesktop (12, 8 and 6).
+`UltraCanvasFilerWidget` (10 and 18) and UltraDesktop (12, 8 and 6) ask now.
+UOS-Settings (22), UltraPaint (14, and 268 for the panel) and ArtCreator (268)
+keep their numbers: they hold a *Wide* bar, and a narrower one leaves a little
+more air.
 
 ### What keeps it that way
 
-- `scripts/check_ui_reuse.py` gets a rule: a function that draws a scrollbar
-  without the painter is a finding.
-- A test builds every element that scrolls under light, dark and high
-  contrast, and at each width, and compares its bar with the theme's.
+- `scripts/check_ui_reuse.py` has three rules: a function that fills a
+  scrollbar's thumb itself, a layout that reads `trackSize` for the room, and
+  an own theme that takes the host's fonts and not its shape are findings.
+- `Tests/ScrollbarShapeTest.cpp` builds every element that scrolls under
+  light, dark and high contrast and at each width, measures the bar in the
+  picture, and clicks and drags it.
 
 ## 6. The person's choice
 
@@ -234,22 +246,21 @@ UOS-Settings > Appearance > Look gets a group **Shape** under Text:
 - *Soft* is 4 px for a control and 8 px for a surface, *Round* 8 and 12,
   *Square* none, for the scrollbar as well.
 - *Wide* is for a touch screen or a hand that is not steady.
-- The preview strip on that page gets a short list with a bar, so the page
+- The preview strip on that page has a short list with a bar, so the page
   shows the result.
 - Nothing new is needed for it to work live: `Appearance.conf` is watched,
   and one application alone can differ with `Appearance.<App>.conf`.
   `ULTRACANVAS_HOST_APPEARANCE` takes the same keys for a test run.
-- `AppearanceSettings` drops lines it does not know when it writes the file.
-  An older UOS-Settings would so delete the new choices; it should keep them
-  from now on.
+- `AppearanceSettings` dropped lines it did not know when it wrote the file,
+  so an older UOS-Settings deletes the new choices. It keeps them from now on.
 
 **Why "Always" and not "As the computer does".** macOS with a trackpad and
 Windows 11 hide the bars unless somebody changed the setting. With `system`
 as the default, the bar this proposal is about would be missing on most
 computers. The choice is there for those who want it. It reads
-`NSScroller.preferredScrollerStyle` on macOS and `overlay-scrolling` of
-`org.gnome.desktop.interface` on GNOME; for *Always show scrollbars* on
-Windows the call has to be settled when it is written.
+`NSScroller.preferredScrollerStyle` on macOS, `overlay-scrolling` of
+`org.gnome.desktop.interface` on GNOME and *Always show scrollbars*
+(`DynamicScrollbars` under `Control Panel\Accessibility`) on Windows.
 
 ## 7. The other elements
 
@@ -280,15 +291,16 @@ and controls that are round by nature - a chip, a switch, a slider.
 | **S4** | Corners, the focus line, the rows of an opened list | every form |
 | **S5** | The check and the test of section 5 | |
 
-S1 to S3 with S5 are one pull request, as its parts make no sense alone. S4
-is a second one: it changes how every form looks and deserves its own review.
+S1 to S3 with S5 are one pull request, as its parts make no sense alone:
+**done.** S4 is a second one: it changes how every form looks and deserves its
+own review.
 
 ## 9. To decide
 
 | | Recommended | Otherwise |
 |---|---|---|
-| Width of *Normal* | **8 px** | 7 px: hardly seen as a change, and soft on one side at 125, 150 and 175 % |
-| Bars by default | **Always shown** | as the computer does: hidden on a Mac with a trackpad and on Windows 11 |
+| Width of *Normal* (built) | **8 px** | 7 px: hardly seen as a change, and soft on one side at 125, 150 and 175 % |
+| Bars by default (built) | **Always shown** | as the computer does: hidden on a Mac with a trackpad and on Windows 11 |
 | Default corners | **Soft, 4 px**, so fields and dropdowns become round | Square: nothing changes for fields, buttons become square |
 
 ## Related

@@ -1,5 +1,7 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.25.0 - the views the pointer enters and leaves are drawn again (RedrawPointedViews); another
+//                  shape of the theme lays the windows out again
 // Version: 1.24.0 - SetOpenFilesHandler / DeliverOpenFiles: the files another app opens with this one or
 //                  shares with it (Android, iOS)
 // Version: 1.23.0 - DispatchMeasuredWheel: a wheel event that measured its travel goes to the
@@ -36,7 +38,7 @@
 // Version: 1.8.0 - keys aimed at a blocked window go to the modal
 // Version: 1.7.0 - a theme change reaches every window
 // Version: 1.6.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -285,6 +287,11 @@ namespace UltraCanvas {
 
         std::vector<std::shared_ptr<UltraCanvasWindowBase>> windows;
         int themeHandler = 0;   // UltraCanvasTheme change handler, installed by Initialize
+        ThemeShape laidOutShape_;   // the theme's shape the windows are laid out with
+        // Scrollbars that show only while their view is pointed at
+        // (ThemeScrollbar::alwaysShown false): draws the views again that the
+        // pointer went out of or into. Nothing where bars always show.
+        void RedrawPointedViews(UltraCanvasUIElement* left, UltraCanvasUIElement* entered);
         std::vector<std::weak_ptr<UltraCanvasWindowBase>> activeModalWindows;
 
         // Non-owning references to transient UI state. Stored as weak_ptr so a

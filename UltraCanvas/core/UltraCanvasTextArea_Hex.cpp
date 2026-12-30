@@ -142,6 +142,12 @@ namespace UltraCanvas {
         // Visible rows
         hexMaxVisibleRows = std::max(1, hexVisibleArea.height / hexRowHeight);
 
+        // Beside the scrollbar, not under it: its track is translucent
+        if (hexTotalRows > hexMaxVisibleRows) {
+            const float beside = std::max<float>(static_cast<float>(style.textPadding), static_cast<float>(ScrollbarWidth()));
+            hexVisibleArea.width = std::max(0.0f, bounds.width - static_cast<float>(style.textPadding) - beside);
+        }
+
         // Clamp scroll
         int maxFirstRow = std::max(0, hexTotalRows - hexMaxVisibleRows);
         hexFirstVisibleRow = std::max(0, std::min(hexFirstVisibleRow, maxFirstRow));
@@ -414,6 +420,7 @@ namespace UltraCanvas {
 
     // Returns {byteOffset, panel} where panel: 0=address, 1=hex, 2=ascii
     std::pair<int,int> UltraCanvasTextArea::HexHitTestPoint(int mouseX, int mouseY) const {
+        if (hexRowHeight <= 0) return {0, 0};   // not laid out yet
         int relY = mouseY - hexVisibleArea.y;
         int row = hexFirstVisibleRow + relY / hexRowHeight;
 
@@ -452,13 +459,8 @@ namespace UltraCanvas {
     bool UltraCanvasTextArea::HandleHexMouseDown(const UCEvent& event) {
         if (!Contains(event.pointer)) return false;
 
-        // Scrollbar thumb dragging takes priority
-        if (IsNeedVerticalScrollbar() && verticalScrollThumb.Contains(event.pointer)) {
-            isDraggingVerticalThumb = true;
-            dragStartOffset.y = event.pointerGlobal.y - verticalScrollThumb.y;
-            UltraCanvasApplication::GetInstance()->CaptureMouse(this);
-            return true;
-        }
+        // The scrollbar first
+        if (PressScrollbars(event)) return true;
 
         SetFocus(true);
 
@@ -492,24 +494,8 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasTextArea::HandleHexMouseMove(const UCEvent& event) {
-        // Scrollbar thumb dragging
-        if (isDraggingVerticalThumb) {
-            auto bounds = GetBounds();
-            int scrollbarHeight = finalBounds.height;
-            int thumbHeight = verticalScrollThumb.height;
-            int maxThumbY = scrollbarHeight - thumbHeight;
-
-            int newThumbY = event.pointerGlobal.y - dragStartOffset.y - finalBounds.y;
-            newThumbY = std::max(0, std::min(newThumbY, maxThumbY));
-
-            if (maxThumbY > 0 && hexTotalRows > hexMaxVisibleRows) {
-                hexFirstVisibleRow = (newThumbY * (hexTotalRows - hexMaxVisibleRows)) / maxThumbY;
-                hexFirstVisibleRow = std::max(0, std::min(hexFirstVisibleRow, hexTotalRows - hexMaxVisibleRows));
-            }
-
-            RequestRedraw();
-            return true;
-        }
+        if (DragScrollbars(event)) return true;
+        PointAtScrollbars(event.pointer);
 
         if (hexIsSelectingWithMouse && hexSelectionAnchor >= 0 && !hexBuffer.empty()) {
             auto [byteOff, panel] = HexHitTestPoint(event.pointer.x, event.pointer.y);

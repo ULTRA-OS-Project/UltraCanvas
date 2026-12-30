@@ -1,4 +1,5 @@
 // core/UltraCanvasTheme.cpp
+// Version: 1.9.0 - ThemeShape::FromHost, FromHost with the shape
 // Version: 1.8.0 - AdaptDocumentColorToPage
 // Version: 1.7.0 - IsStockBlue / Accented
 // Version: 1.6.0 - DeriveAccent: the dark accentSoft stands out from panel (1.4:1)
@@ -252,12 +253,24 @@ void UltraCanvasTheme::TakeHostFonts(const HostAppearance& host) {
     if (host.textScale > 0) fonts.scale = host.textScale;
 }
 
+ThemeShape ThemeShape::FromHost(const HostAppearance& host) {
+    ThemeShape shape;
+    shape.corners = host.corners;
+    ThemeScrollbar& bar = shape.scrollbar;
+    bar.thumb = host.scrollbarWidth == ScrollbarWidth::Slim ? 6 : host.scrollbarWidth == ScrollbarWidth::Wide ? 12 : 8;
+    bar.round = host.corners != CornerStyle::Square;
+    bar.alwaysShown = host.scrollbarShow == ScrollbarShow::Shown
+                      || (host.scrollbarShow == ScrollbarShow::AsDesktop && !host.overlayScrollbars);
+    return shape;
+}
+
 UltraCanvasTheme UltraCanvasTheme::FromHost(const HostAppearance& host) {
     UltraCanvasTheme t = host.highContrast ? (host.dark ? DarkHighContrast() : LightHighContrast())
                                            : (host.dark ? Dark() : Light());
     t.name = "Host " + t.name;
     if (host.accent) t.roles = DeriveAccent(t.roles, *host.accent, host.dark, host.highContrast ? 7.0 : 4.5);
     t.TakeHostFonts(host);
+    t.TakeHostShape(host);
     return t;
 }
 
