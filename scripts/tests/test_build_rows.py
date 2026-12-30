@@ -31,11 +31,12 @@ EVERY = {LINUX, LINUX_ARM, WINDOWS, WINDOWS_ARM, MACOS, MACOS_INTEL}
 LABELS = "github.event.pull_request.labels.*.name"
 
 
-def evaluate(text, event, ref, labels, inputs):
+def evaluate(text, event, ref, labels, inputs, **github):
     """A `${{ }}` value of the step's env. Knows the operators and functions
     that env uses, and fails on anything else."""
     names = {
         "github.event_name": event, "github.ref": ref, "true": True, "false": False,
+        **{"github." + name.replace("__", "."): value for name, value in github.items()},
     }
 
     def value(match):
@@ -116,10 +117,11 @@ class Rows(unittest.TestCase):
             self.assertEqual(self.rows("workflow_dispatch", release=True, **more),
                              {LINUX, LINUX_ARM, WINDOWS, WINDOWS_ARM})
 
-    def started(self, event="workflow_dispatch", files=None, on="main", **inputs):
-        """The inputs of the macOS run a release build starts, or None.
-        `files` is which build.yml main, the version's commit (abc) and its
-        tag have; `on` is the ref the run has to be started on."""
+    def started(self, event="workflow_dispatch", files=None, on="main", out=("v1.2.3",), **inputs):
+        """The inputs of the macOS run a release build of v1.2.3 starts, or
+        None. `files` is which build.yml main, the version's commit (abc) and
+        its tag have; `on` is the ref the run has to be started on; `out` are
+        the releases there are."""
         job = self.jobs["release-macos"]
         files = files or {"main": "same", "abc": "same", "v1.2.3": "same"}
         value = lambda text: evaluate(text, event, "refs/heads/main", [], inputs)
@@ -132,6 +134,7 @@ class Rows(unittest.TestCase):
             gh = Path(bin_dir) / "gh"
             answers = "".join(f"*'/contents/.github/workflows/build.yml?ref={ref} --jq .sha') echo {file};;\n"
                               for ref, file in files.items())
+            answers += f"*/releases*) printf '%s\\n' {' '.join(out)};;\n"
             gh.write_text(f'#!/bin/sh\ncase "$*" in\n{answers}api*) exit 1;;\n*) echo "gh $*";;\nesac\n')
             gh.chmod(0o755)
             done = subprocess.run(["bash", "-e", "-c", step["run"]], capture_output=True, text=True, check=True,
@@ -161,6 +164,43 @@ class Rows(unittest.TestCase):
         for tag in ({"v1.2.3": "older"}, {}):
             files = {"main": "newer", "abc": "own", **tag}
             self.assertEqual(self.started("push", files=files), {"macos-arm64"})
+
+    def test_macos_is_built_for_the_newest_version_alone(self):
+        # 0.9.812 came out seven minutes after 0.9.813 (2026-12-30).
+        for newer in ("v1.2.4", "v1.2.10", "v1.10.0", "v2.0.0"):
+            self.assertIsNone(self.started(release=True, out=(newer, "v1.2.3", "v1.2.2")))
+        # Not versions, or older ones.
+        self.assertEqual(self.started(release=True, out=("whisper-server-v9.0.0-r1", "v9-models", "v1.2.3", "v1.1.9")),
+                         {"macos-arm64"})
+        self.assertEqual(self.started(release=True, out=()), {"macos-arm64"})
+        # One that was asked for: the newer version has no Intel archives.
+        self.assertEqual(self.started(release=True, intel=True, out=("v1.2.4", "v1.2.3")),
+                         {"macos-arm64", "macos-intel"})
+
+    def group(self, event="workflow_dispatch", ref="refs/heads/main", actor="github-actions[bot]", **inputs):
+        """The run's concurrency group, and whether it cancels the one running."""
+        inputs = {name.replace("__", "-"): on for name, on in inputs.items()}
+        value = lambda m: evaluate(m.group(0), event, ref, [], inputs, workflow="Build", actor=actor,
+                                   head_ref="", ref_name=ref.split("/", 2)[2], event__action="",
+                                   event__label__name="")
+        asked = yaml.safe_load(WORKFLOW.read_text())["concurrency"]
+        return tuple(re.sub(r"\$\{\{.*?\}\}", value, asked[k]) for k in ("group", "cancel-in-progress"))
+
+    def test_the_macos_runs_of_all_versions_wait_in_one_line(self):
+        mac = {"release": True, "macos__arm64": True}
+        line = self.group(sha="abc", **mac)
+        # GitHub keeps one run going and the newest waiting of a group.
+        self.assertEqual(line[1], "false")
+        self.assertEqual(line, self.group(sha="def", **mac))
+        self.assertEqual(line, self.group(sha="def", ref="refs/tags/v1.2.4", **mac))
+        others = [self.group(sha="abc", macos__intel=True, **mac),          # a release that asked for Intel
+                  self.group(sha="abc", actor="someone", **mac),            # one a person started
+                  self.group(sha="abc", actor="someone", release=True, macos__intel=True),
+                  self.group(sha="abc", release=True), self.group(sha="def", release=True),
+                  self.group("push"), self.group(actor="someone", macos__arm64=True)]
+        self.assertEqual(len({line[0], *(o[0] for o in others)}), len(others) + 1)
+        self.assertEqual(self.group(sha="abc", release=True), ("Build-main-abc", "false"))
+        self.assertEqual(self.group(actor="someone", ref="refs/heads/claude/x"), ("Build-claude/x", "true"))
 
     def test_a_run_of_the_versions_tag_is_a_release_as_one_of_main_is(self):
         publish = " ".join(self.jobs["publish-sdk"]["if"].split())

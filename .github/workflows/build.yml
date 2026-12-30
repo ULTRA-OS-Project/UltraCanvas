@@ -182,6 +182,15 @@ on:
 # opened on the branch cancelled it (and it would have cancelled the pull
 # request's build in its turn).
 #
+# The macOS runs release-macos starts share one group for every version, for
+# the very thing the releases must not have: one builds, one waits, and a
+# newer version takes the waiting one's place. A Mac builds for about two
+# hours and versions can come every ten minutes (six from 13:17 to 14:57 on
+# 2026-12-30, each with a run of its own, of which two got no Mac). One that
+# builds is not cancelled, or a busy day would never see one finish. A
+# release with `intel` has a group of its own by its rows' name, and so has
+# one a person dispatches (the actor): nothing newer brings what it brings.
+#
 # A label the Build does not read - one that does not start with `ci:`, or
 # `ci:wasm`, `ci:emulator` and `ci:ios`, which other workflows read - starts a run
 # that builds nothing (the gate's `if`), in a group of its own: until
@@ -197,7 +206,7 @@ on:
 # new `ci:<app>` needs nothing here; a new label for another workflow joins
 # the three named here (and the gate's `if`).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && '-macos-arm64' || '', inputs.macos-intel && '-macos-intel' || '', inputs.linux-x86_64 && '-linux-x86_64' || '', inputs.linux-arm64 && '-linux-arm64' || '', inputs.windows-x86_64 && '-windows-x86_64' || '', inputs.windows-arm64 && '-windows-arm64' || '') || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator' || github.event.label.name == 'ci:ios') && '-other-label' || '' }}
+  group: ${{ github.workflow }}-${{ github.actor == 'github-actions[bot]' && inputs.release == true && (inputs.macos-arm64 || inputs.macos-intel) && 'release' || github.head_ref || github.ref_name }}${{ inputs.sha && !(github.actor == 'github-actions[bot]' && inputs.release == true && (inputs.macos-arm64 || inputs.macos-intel)) && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && '-macos-arm64' || '', inputs.macos-intel && '-macos-intel' || '', inputs.linux-x86_64 && '-linux-x86_64' || '', inputs.linux-arm64 && '-linux-arm64' || '', inputs.windows-x86_64 && '-windows-x86_64' || '', inputs.windows-arm64 && '-windows-arm64' || '') || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator' || github.event.label.name == 'ci:ios') && '-other-label' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
@@ -4165,7 +4174,8 @@ jobs:
             echo "  platform, with the CMake package and, on Windows and macOS, the dependency"
             echo "  development files (Docs/UltraCanvasSDK.md). Unpack one and point CMAKE_PREFIX_PATH at it."
             echo "- The **MacOS** archives come from a build of their own and are added here when it ends,"
-            echo "  some hours after the others."
+            echo "  some hours after the others. A version that a newer one follows before that build"
+            echo "  starts gets none: the newer one has them."
             echo
             echo "## Changes"
             echo
@@ -4405,6 +4415,13 @@ jobs:
   # released with macOS archives alone, and takes no Mac.
   # scripts/rerun_dropped_builds.py repeats a run GitHub had no Mac for.
   #
+  # Only the newest version is built for macOS: none is started for a version
+  # that ended after a newer one (0.9.812 on 2026-12-30, seven minutes after
+  # 0.9.813), and one still waiting gives its place to a newer version's (the
+  # concurrency group at the top). A release that asked for `intel` is built
+  # in any case. scripts/prune_releases.py keeps the newest release that has
+  # macOS archives, however many without any have followed.
+  #
   # The run takes this file from the ref it is started on and checks out the
   # version's commit, and by now main can be hours ahead of that. 0.9.811, the
   # first version released this way, lost its macOS archives to it on
@@ -4436,6 +4453,13 @@ jobs:
         run: |
           if [ "$ARM64" != true ] && [ "$INTEL" != true ]; then
             echo "::notice::this run built macOS arm64 itself - no macOS run to start"
+            exit 0
+          fi
+          newest=$(gh api "repos/$REPO/releases?per_page=100" \
+                     --jq '.[] | select(.draft or .prerelease | not) | .tag_name' \
+                   | grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' | cat - <(echo "$TAG") | sort -V | tail -n 1)
+          if [ "$newest" != "$TAG" ] && [ "$INTEL" != true ]; then
+            echo "::notice::$newest is out already - macOS is built for that one, not for $TAG"
             exit 0
           fi
           this_file() { gh api "repos/$REPO/contents/.github/workflows/build.yml?ref=$1" --jq .sha; }

@@ -571,7 +571,9 @@ archives to the version's release some hours later. An error no pull request
 built shows in that run, and only the macOS archives are missing until it is
 fixed; look at the newest of those runs in the Actions list, because no
 commit status speaks for them. It runs on `main`, or on the version's tag
-once `main`'s `build.yml` is no longer that version's. A Build dispatched by
+once `main`'s `build.yml` is no longer that version's. Only the newest version
+is built: one of those runs builds, the newest waits, and a version that a newer
+one follows meanwhile gets no macOS archives. A Build dispatched by
 hand has no macOS row either unless it is a release or ticks one of the macOS
 inputs below. Windows ARM is built on a release
 dispatch (changelog-fold.yml's, the run that makes nearly every release -
@@ -1152,7 +1154,8 @@ and never introduce a new literal copy of one:
   workflow). So a tag without a release is a version whose build failed or is
   still going, or an old one: `release-prune.yml`
   (`scripts/prune_releases.py`) deletes every release but those of the newest
-  five versions and the newest two `x.y.0`, and leaves the tags. A release
+  five versions, the newest two `x.y.0` and the newest with macOS archives, and
+  leaves the tags. A release
   whose files something downloads needs a tag that is not a bare
   `v<x>.<y>.<z>` (`translation-models-r1`), or it is deleted with them.
   The next version keeps each file's own habit: the component that changed
