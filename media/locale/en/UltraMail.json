@@ -1313,6 +1313,7 @@
   "Your Primary Password": "Your Primary Password",
   "Your {0} sign-in for {1} has expired.": "Your {0} sign-in for {1} has expired.",
   "{0} (\"{1}\")": "{0} (\"{1}\")",
+  "{0} (link works until {1})": "{0} (link works until {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} added to {1}": "{0} added to {1}",

@@ -256,6 +256,7 @@ UltraNetResult UltraNet_HttpUploadFile(const std::string& url,
     req.url     = url;
     req.method  = UltraNetHttpMethod::Put;
     req.options = options;
+    req.bodyFilePath = localPath;   // it has a body, read below
 
     const UltraNetConfig cfg = UltraNet_GetConfig();
     std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> easy(

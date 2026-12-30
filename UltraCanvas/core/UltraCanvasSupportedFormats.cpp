@@ -27,6 +27,7 @@
 //                  it (CanImagePipelineLoad stays false for every font).
 //   LayeredImage — UCRasterDocument's own files: the UCD 2.1 layered image
 //                  (no libvips needed) and the UltraPaint project (libvips).
+// Version: 1.7.3 - GetAllButAudio
 // Version: 1.7.2 - the audio formats are listed only for a question about audio: what the system
 //                  decodes is asked for them, which starts its media framework
 // Version: 1.7.1 - a plugin's save-only extension that the detector does not know (.epsf, .web)
@@ -563,6 +564,10 @@ namespace {
 
     std::vector<MediaFormatInfo> UltraCanvasSupportedFormats::GetAll() {
         return Inventory(true);
+    }
+
+    std::vector<MediaFormatInfo> UltraCanvasSupportedFormats::GetAllButAudio() {
+        return Inventory(false);
     }
 
     std::vector<MediaFormatInfo> UltraCanvasSupportedFormats::GetByCategory(MediaFormatCategory category) {

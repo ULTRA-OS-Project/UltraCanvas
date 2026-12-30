@@ -2367,6 +2367,7 @@ if(ULTRACANVAS_ENABLE_VIDEO)
         if(GSTREAMER_FOUND)
             list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
                 ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Video/VideoBackendGStreamer.cpp
+                ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Video/GStreamerStart.cpp
             )
             set(ULTRACANVAS_VIDEO_BACKEND_FOUND ON)
             message(STATUS "Video backend: GStreamer (${GSTREAMER_VERSION})")
