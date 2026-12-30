@@ -274,7 +274,7 @@ UltraDesktopCategoryBoard::UltraDesktopCategoryBoard(const std::string& identifi
         // After this click: hiding takes the window this button is in.
         if (auto* app = UltraCanvasApplicationBase::GetCurrent()) {
             app->PostToUIThread([desktop = desktop_]() {
-                if (desktop) desktop->ToggleCategoryBoard(false);
+                if (desktop) desktop->CloseCategoryBoard();
             });
         }
     };

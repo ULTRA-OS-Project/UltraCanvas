@@ -4,6 +4,8 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.22 - rlottie's target is known outside this folder too, for a program made from ChatCube's target
+#                   (ULTRACANVAS_EXTRA_DIRS)
 # Version: 0.1.21 - ChatCubeCloud.cpp (large files through the ULTRA OS Cloud) and UltraCloud, where there is one
 # Version: 0.1.20 - ChatCubeTranslation.cpp (messages translated on this device) and UltraAI's offline translator
 # Version: 0.1.19 - ChatCubePeoplePicker.cpp (people to tick) and ChatCubeAddMembersWindow.cpp (Add members)
@@ -201,7 +203,7 @@ endif()
 option(CHATCUBE_BUNDLED_RLOTTIE "Build the bundled rlottie when the system has none" ON)
 find_package(PkgConfig QUIET)
 if(PKG_CONFIG_FOUND)
-    pkg_check_modules(CHATCUBE_RLOTTIE QUIET IMPORTED_TARGET rlottie)
+    pkg_check_modules(CHATCUBE_RLOTTIE QUIET IMPORTED_TARGET GLOBAL rlottie)
 endif()
 find_package(ZLIB QUIET)
 set(_chatcube_rlottie_src ${CMAKE_SOURCE_DIR}/UltraCanvas/third_party/rlottie)

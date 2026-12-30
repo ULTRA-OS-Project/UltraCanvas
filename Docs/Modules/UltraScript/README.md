@@ -7,10 +7,10 @@ the Modern, Natural and Classic syntaxes, their executor, the standard library, 
 application shows a script and the dictionary of them. ArtCreator is the
 first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
 A recorder writes scripts of what a person does. A script controls other
-applications, too, once their user has allowed it. Not yet: a script editor
-all applications share.
-**Version:** 1.3.0
-**Last Modified:** 2026-12-23
+applications, too, once their user has allowed it. The window to write and run
+scripts in is [`UltraCanvasScriptWindow`](../../UltraCanvas/UltraCanvasScriptWindow.md).
+**Version:** 1.4.0
+**Last Modified:** 2026-12-29
 
 An application describes its objects - their properties and commands, typed -
 and runs scripts on them. A script can do what the application offers and
@@ -33,6 +33,7 @@ native code, and to other applications only through
 | `UltraScriptApplications.h` | `UltraScriptApplications`: `application()` in a script, and what an application gives the scripts of others |
 | `UltraScriptInterface.h` | the windows, elements and menus of any application, as objects |
 | `UltraScriptExchange.h` | objects of one program in a script of another, as JSON; no transport |
+| `UltraCanvasScriptWindow.h` | the Script Editor an application opens, and the list of permissions |
 | `UltraCanvasScriptBridge.h` | the transport: UltraMessage, with the permission. Not in the core library |
 
 ## Giving an application scripts

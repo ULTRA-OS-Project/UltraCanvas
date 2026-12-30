@@ -126,6 +126,9 @@ private:
     std::vector<bool> cut_;        // the columns narrower than what is in them
     int fillColumn_ = 0;
     int mostRows_ = 12;
+    bool sideways_ = false;        // numbers and nothing to cut: it scrolls sideways, in a line of its own under the rows
+
+    void FitHeight();
 };
 
 // Captions and fields under each other; a field can have a line under it

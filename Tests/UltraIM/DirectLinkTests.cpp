@@ -1,14 +1,16 @@
 // Tests/UltraIM/DirectLinkTests.cpp
 // A direct link between two devices (DirectLinks.h) comes about when both are
 // there - also when the first offer reached nobody, when both offer at once,
-// and when one device offers while it is taking the other's offer.
+// and when one device offers while it is taking the other's offer. And when
+// everything is closed, nothing of it is still going on.
 //
 // Two ends in this program with a wire in between that hands signalling over
 // in the order it was sent, as the relay does, and loses what a test tells it
 // to. The connections are real ones, over this machine's own addresses.
-// Parts, by name on the command line: lost, both, building, replaced.
+// Parts, by name on the command line: lost, both, building, replaced, closed.
+// Version: 0.1.1 - all links closed while a message is being handled
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -47,6 +49,7 @@ struct End {
     std::atomic<int> opened{0}, closed{0};
     std::mutex mutex;
     std::vector<std::string> heard;
+    std::function<void(const std::string& text)> handles;   // each message, before it counts as heard; set before there is a link
 
     bool Heard(const std::string& text) {
         std::lock_guard<std::mutex> lock(mutex);
@@ -74,9 +77,8 @@ public:
             cv_.notify_all();
         }
         for (std::thread& t : threads_) t.join();
-        lower.links.CloseAll();
+        lower.links.CloseAll();     // (and with that nothing of the engine's is in there any more)
         higher.links.CloseAll();
-        Nap(50);        // what the engine still had to say is said to ends that are there
     }
 
     void Hold(bool held) {
@@ -129,6 +131,7 @@ private:
         end.links.onOpen = [&end](const std::string&) { ++end.opened; };
         end.links.onClosed = [&end](const std::string&) { ++end.closed; };
         end.links.onMessage = [&end](const std::string&, const std::string& text) {
+            if (end.handles) end.handles(text);
             std::lock_guard<std::mutex> lock(end.mutex);
             end.heard.push_back(text);
         };
@@ -291,10 +294,59 @@ void TestAskedForWhileOneIsReplaced() {
     }
 }
 
+// ============================================================================
+// CLOSED
+// ============================================================================
+
+// Everything is closed while a message is being handled, and more of them are
+// on their way: CloseAll is back when that one is done, and none comes after.
+// Whoever handles them - ChatCube, when it is closed - may be gone then.
+void TestClosedWhileAMessageIsHandled() {
+    std::printf("  all links closed while a message is being handled\n");
+    for (int round = 0; round < 5; ++round) {
+        std::atomic<bool> begun{false}, done{false};
+        std::atomic<int> handled{0};
+        Wire wire;
+        wire.higher.handles = [&](const std::string& text) {
+            ++handled;
+            if (text != "slow") return;
+            begun = true;
+            Nap(150);
+            done = true;
+        };
+        wire.lower.links.Ensure(kLarge);
+        CHECK(wire.Works());
+        wire.lower.links.Send(kLarge, "slow");
+        for (int i = 0; i < 50; ++i) wire.lower.links.Send(kLarge, "more");
+        CHECK(WaitUntil([&]() { return begun.load(); }, kSoon));
+        wire.higher.links.CloseAll();
+        CHECK(done);
+        const int then = handled;
+        Nap(50);
+        CHECK(handled == then && !wire.higher.links.Has(kSmall));
+    }
+}
+
+// A message says that all is over: closed from where it is handled, which does not wait for itself.
+void TestClosedByAMessage() {
+    std::printf("  all links closed by a message\n");
+    std::atomic<bool> closed{false};
+    Wire wire;
+    wire.higher.handles = [&](const std::string& text) {
+        if (text != "over") return;
+        wire.higher.links.CloseAll();
+        closed = true;
+    };
+    wire.lower.links.Ensure(kLarge);
+    CHECK(wire.Works());
+    wire.lower.links.Send(kLarge, "over");
+    CHECK(WaitUntil([&]() { return closed.load(); }, kSoon));
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
-    const std::vector<std::string> parts = {"lost", "both", "building", "replaced"};
+    const std::vector<std::string> parts = {"lost", "both", "building", "replaced", "closed"};
     const auto wanted = [&](const std::string& part) {
         for (int i = 1; i < argc; ++i) {
             if (part == argv[i]) return true;
@@ -323,6 +375,10 @@ int main(int argc, char** argv) {
     }
     if (wanted("building")) TestAnOfferWhileOneIsBeingMade();
     if (wanted("replaced")) TestAskedForWhileOneIsReplaced();
+    if (wanted("closed")) {
+        TestClosedWhileAMessageIsHandled();
+        TestClosedByAMessage();
+    }
     UltraRtc_Shutdown();
     std::printf("DirectLinkTests: %d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;

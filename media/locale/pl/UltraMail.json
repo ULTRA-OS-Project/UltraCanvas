@@ -1217,6 +1217,7 @@
   "Your Primary Password": "Twoje hasło główne",
   "Your {0} sign-in for {1} has expired.": "Logowanie {0} dla {1} wygasło.",
   "{0} (\"{1}\")": "{0} („{1}”)",
+  "{0} (link works until {1})": "{0} (link działa do {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} added to {1}": "Dodano do „{1}”: {0}",

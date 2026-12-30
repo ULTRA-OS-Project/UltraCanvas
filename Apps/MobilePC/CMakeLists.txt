@@ -133,7 +133,6 @@ if("ColorPaletteManager" IN_LIST _mpc_widgets AND "VectorCanvas" IN_LIST _mpc_wi
         ${_mpc_root}/ArtCreator/ArtCreatorCommands.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorScript.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorScriptRecorder.cpp
-        ${_mpc_root}/ArtCreator/ArtCreatorScriptWindow.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorPages.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorTools.cpp
         ${_mpc_root}/ArtCreator/ArtCreatorDialogs.cpp

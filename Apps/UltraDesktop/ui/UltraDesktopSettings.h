@@ -5,6 +5,8 @@
 // Stickerboard and the Sticker board's categories. One JSON file, read at
 // start-up and written on every change. No UI in here, which is what lets
 // the test read and write it.
+// Version: 0.46.0 - shortcuts: the key combinations that work from any program (ShortcutActions), and
+//                  HoldShortcuts, which lets them go while UOS-Settings waits for a new one
 // Version: 0.45.0 - DesktopWidget::period: how far back an Earth card looks
 // Version: 0.44.0 - ShippedWallpapers, WallpaperFile: a picture that came with ULTRA OS is kept by its name
 // Version: 0.43.0 - IsToDoBoard
@@ -186,10 +188,11 @@ struct DesktopWidget {
     // indexes, commodities and currencies: "values" (the level and the day's change) or
     // "graphs" (the last month as a line under each); earth: which picture,
     // "sea", "rain", "earth", "americas", "europe" (with Africa),
-    // "europe-globe", "europe-closeup", "india" or "asia"; co2: "history"
-    // (every year since 1880) or "recent" (the last years with the seasons);
-    // news: "short" (headlines of at most two lines), "full" (the whole
-    // headline) or "summary" (with the text under it); clock: the design, one
+    // "europe-globe", "europe-closeup", "india", "asia" (with Australia) or
+    // "asia-globe"; co2: "history" (every year since 1880) or "recent" (the
+    // last years with the seasons); news: "short" (headlines of at most two
+    // lines), "full" (the whole headline) or "summary" (with the text under
+    // it); clock: the design, one
     // of the framework's (GetGaugeClockDesignId: "classic", "station" ...);
     // "" for every other kind.
     std::string display;
@@ -369,6 +372,20 @@ struct ShippedWallpaper {
     const char* name;       // "ULTRA OS A": shown as it is, and the value of DesktopSettings::wallpaper
     const char* thumbnail;  // a JPEG of it under the resources, which every build can read
 };
+
+// One thing of the desktop that a key combination opens from any program
+// (DesktopSettings::shortcuts).
+struct ShortcutAction {
+    const char* id;             // "clipboard"; the key in DesktopSettings::shortcuts
+    const char* label;          // what the settings show
+    const char* shortcut;       // what it has as the desktop comes: "Super+V"
+    // The session's own keys (the Start menu's, the switching of windows, the
+    // lock): where the desktop runs beside Explorer they are Explorer's, and
+    // the action has none until the person gives it one.
+    bool sessionKey;
+};
+// ShortcutAction::label in the person's language, for showing.
+std::string ShortcutActionLabel(const ShortcutAction& action);
 
 struct DesktopSettings {
     // How the desktop is arranged:
@@ -633,6 +650,37 @@ struct DesktopSettings {
         bool operator!=(const AppStartOptions& o) const { return !(*this == o); }
     };
     std::map<std::string, AppStartOptions> appStartOptions;
+
+    // The key combinations that work from any program: a ShortcutAction's id
+    // -> "Super+V", as UltraCanvas::KeyShortcut writes it, or "" for none.
+    // Only what the person chose is here; an action that is not listed has
+    // the one it comes with, so a default that changes reaches them. Edited
+    // in UOS-Settings (Desktop > Keyboard shortcuts).
+    std::map<std::string, std::string> shortcuts;
+    // In the order the settings show them.
+    static const std::vector<ShortcutAction>& ShortcutActions();
+    // What `action` comes with; `ownsSession`: the desktop is the session's
+    // own, not one beside Explorer (ShortcutAction::sessionKey).
+    static std::string DefaultShortcut(const std::string& action, bool ownsSession);
+    // What it has: the chosen one, else the one it comes with.
+    std::string Shortcut(const std::string& action, bool ownsSession) const;
+    // Keeps `shortcut` for `action` - "" for none - and forgets the choice
+    // where it is what the action comes with.
+    void SetShortcut(const std::string& action, const std::string& shortcut, bool ownsSession);
+    // The action other than `except` that has `shortcut` already, "" for
+    // none. The switching of windows has two: its own, and that with Shift.
+    std::string ShortcutUsedBy(const std::string& shortcut, const std::string& except, bool ownsSession) const;
+    // "Alt+Tab" -> "Alt+Shift+Tab", the way back through the open windows;
+    // "" where there is none (Shift is in it already, or it is Super alone).
+    static std::string BackwardShortcut(const std::string& shortcut);
+
+    // While UOS-Settings waits for a new combination to be pressed, the
+    // running desktop lets go of its own, or Super+V would open the clipboard
+    // instead of arriving there. A file beside the settings file says so; one
+    // older than a minute counts for nothing, so a UOS-Settings that ended
+    // meanwhile leaves the desktop its shortcuts.
+    static void HoldShortcuts(const std::string& settingsPath, bool hold);
+    static bool ShortcutsHeld(const std::string& settingsPath);
 
     // "<config dir>/ultraos/desktop.json": $XDG_CONFIG_HOME, else ~/.config
     // (%APPDATA% on Windows, ~/Library/Application Support on macOS - the

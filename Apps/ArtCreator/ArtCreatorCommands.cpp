@@ -7,6 +7,8 @@
 // whose shortcut a key press is; and the menus and toolbars read each
 // command's state - Undo with its step, what needs a selection, the active
 // tool - from the command itself (RefreshCommandStates).
+// Version: 1.9.0 - the registered extensions add their commands and menu entries (ArtCreatorExtension.h);
+//                  ArtCreator has none
 // Version: 1.8.1 - the display quality slider is reached by Tab; dragging it leaves the keys with the canvas
 // Version: 1.8.0 - Edit > Settings
 // Version: 1.7.0 - the zoom buttons are in the status bar: the toolbar's Zoom group is offered, off by default
@@ -21,10 +23,11 @@
 // Version: 1.1.0 - the menus are saved with ArtCreator's and merged with a newer version's
 //                  (a command it adds appears); the toolbar's commands have their own 24 px icons
 // Version: 1.0.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
+#include "ArtCreatorExtension.h"
 #include "ArtCreatorScript.h"
 #include "ArtCreatorScriptRecorder.h"
 #include "ArtCreatorSettings.h"
@@ -493,6 +496,9 @@ void ArtCreatorWindow::RegisterCommands() {
         commands.Register(c);
     }
 
+    for (const auto& extension : UltraCanvasAppExtensions<ArtCreatorExtension>::All())
+        extension->RegisterCommands(*this, commands);
+
     for (const auto& conflict : commands.FindShortcutConflicts()) {
         std::string ids;
         for (const auto& id : conflict.commandIds) ids += (ids.empty() ? "" : ", ") + id;
@@ -553,6 +559,7 @@ MenuLayoutSet ArtCreatorWindow::DefaultMenuLayout() {
         Submenu("Script", { Item("script.editor"), Item("script.run-file"), Sep(), Item("script.record"), Item("script.stop-recording"), Sep(), Item("script.permissions") }),
         Submenu("Help", { Item("help.report-problem"), Sep(), Item("help.about") }),
     };
+    for (const auto& extension : UltraCanvasAppExtensions<ArtCreatorExtension>::All()) extension->ExtendDefaultMenus(set);
     return set;
 }
 

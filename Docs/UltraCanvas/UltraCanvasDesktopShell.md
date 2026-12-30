@@ -508,18 +508,29 @@ if (!shortcut.Start("Super+V", [this]() {
 `Start(accelerator, onPressed, &error)` reads `Super`, `Ctrl`, `Alt` and
 `Shift` and one key (`"Ctrl+Alt+H"`, `"Super+V"`); it fails, saying why, when
 the combination cannot be read, when another program already holds it, and on
-a platform without global shortcuts. `"Super"` alone is a **tap** of the
+a platform without global shortcuts. The key is a letter, a digit, a sign or
+a name — `Space`, `Return`, `PageUp`, `Print`, `F11` — as
+[KeyShortcut](UltraCanvasShortcutInput.md) writes it, and
+`UltraCanvasShortcutInput` is the field that lets a person choose one.
+`"Super"` alone is a **tap** of the
 Super (Win) key — down and up with no other key between, so `Super+E` is not
-one. Neither platform grabs the key for it, which would take it from every
+one (on X11 no mouse button either, so `Super`+drag is not one). Neither platform grabs the key for it, which would take it from every
 other combination: on Windows a low-level keyboard hook on the shortcut's
 thread sees the key without taking it from anyone, and on X11 the shortcut
 watches XInput2's raw key events on the root window, which every client may
 without a grab (`XI_RawKeyPress` / `XI_RawKeyRelease` of either Super key
-and of whatever is pressed while it is held). Explorer opens its Start menu
+and of whatever is pressed while it is held). It asks for XInput **2.2**: a
+client of 2.0 gets no raw events while another client has the keyboard
+grabbed, and the window managers that open an overview on Super (GNOME's,
+Cinnamon's, Xfce's) hold that key, so such a client took `Super+Space` for a
+tap and missed the tap itself. Explorer opens its Start menu
 on that tap, so a desktop asks for it only where Explorer does not run:
 UltraDesktop as the shell, and on Linux, opens its *Applications* window
 with it. Another modifier alone is refused. `Stop()` joins the thread, so no
-callback runs after it returns; `IsRunning()`.
+callback runs after it returns; `IsRunning()`. `IsSessionManaged()` says
+whether the session gives the shortcuts out instead of the first program that
+asks — on Wayland, where the compositor may ask the person first and may bind
+other keys than the ones suggested.
 
 `StartExclusive(accelerator, onPressed, &error)` is the same with the key
 **taken from everyone else**, even from the system: Print Screen then opens

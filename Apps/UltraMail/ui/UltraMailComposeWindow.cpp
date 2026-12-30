@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailComposeWindow.cpp
+// Version: 0.19.0 - a cloud link that ends says until when it works
 // Version: 0.18.0 - every text goes through Tr; captions as wide as their widest word
 // Version: 0.17.0 - the subject line is spell checked too
 // Version: 0.16.0 - spell checking: the Spelling button, suggestions on a right
@@ -50,6 +51,7 @@
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
+#include <ctime>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -546,10 +548,16 @@ void ComposeView::SetFormatted(bool formatted, bool ask) {
         parent_);
 }
 
-void ComposeView::InsertLink(const std::string& name, const std::string& url) {
+void ComposeView::InsertLink(const std::string& name, const std::string& url, int64_t expiresAt) {
+    // In front of the address, which can be some hundred characters long. The
+    // month as a word: whoever reads this may write their dates another way.
+    const std::string label = expiresAt <= 0 ? name
+        : TrF("{0} (link works until {1})", name,
+              UltraLocalisation::FormatDateTime(static_cast<std::time_t>(expiresAt),
+                                                UltraLocalisation::DateStyle::Long));
     if (formatted_ && rich_) {
         // At the caret, the address as a link.
-        rich_->InsertText(name + ": ");
+        rich_->InsertText(label + ": ");
         UCRichDocumentEditor& editor = rich_->GetEditor();
         const RichDocPosition start = editor.GetCaret();
         rich_->InsertText(url);
@@ -562,7 +570,7 @@ void ComposeView::InsertLink(const std::string& name, const std::string& url) {
     if (!body_) return;
     std::string text = body_->GetText();
     if (!text.empty() && text.back() != '\n') text += "\n";
-    text += "\n" + name + ": " + url + "\n";
+    text += "\n" + label + ": " + url + "\n";
     body_->SetText(text);
 }
 
@@ -591,7 +599,8 @@ void ComposeView::ChooseCloudLink() {
     // service until it ends, even after this window has closed.
     UltraCloud::ShowCloudLinkPicker(parent_, cloud_,
         [weak = weak_from_this()](const UltraCloud::CloudLinkPick& pick) {
-            if (auto self = weak.lock()) self->InsertLink(pick.entry.name, pick.link.url);
+            if (auto self = weak.lock())
+                self->InsertLink(pick.entry.name, pick.link.url, pick.link.expiresAt);
         });
 }
 

@@ -31,8 +31,8 @@
 # bad release, say - once it has checked that <version>/SHA256SUMS is there.
 #
 # --keep-latest adds archives to a version without touching LATEST: the
-# release of picked rows in build.yml (the macOS Intel SDK added to a
-# release made without it) uploads that way, and leaves LATEST to the
+# release of picked rows in build.yml (the macOS SDK, which every
+# release gets from a run of its own) uploads that way, and leaves LATEST to the
 # version's full release build - LATEST must not send UltraCanvasStart to
 # a version whose folder holds one platform's SDK. SHA256SUMS keeps the
 # lines of the archives already there in either form: a run that uploads
@@ -342,13 +342,13 @@ if [ ${#archives[@]} -eq 0 ]; then
     ls -la "$ARCHIVE_DIR" >&2
     exit 1
 fi
-if [ ${#archives[@]} -lt 4 ] && [ "$KEEP_LATEST" = 0 ]; then
+if [ ${#archives[@]} -lt 3 ] && [ "$KEEP_LATEST" = 0 ]; then
     # The release job warns the same way: a leg that failed leaves a gap,
-    # and the archives that exist are still worth publishing. Four rows
-    # build every release; Windows ARM adds one on a release dispatch, and
-    # macOS Intel one more when that dispatch asks for it (build.yml). With
-    # --keep-latest some rows' archives are added, as few as one.
-    echo "::warning::${#archives[@]} SDK archives for $VERSION, fewer than 4"
+    # and the archives that exist are still worth publishing. Three rows
+    # build every release, and Windows ARM adds one on a release dispatch
+    # (build.yml). With --keep-latest some rows' archives are added, as few
+    # as one: the macOS ones of every release come that way.
+    echo "::warning::${#archives[@]} SDK archives for $VERSION, fewer than 3"
 fi
 
 # The archives first, each as <name>.part renamed over <name>. The batch: a

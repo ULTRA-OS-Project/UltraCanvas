@@ -1,4 +1,5 @@
 // UltraCloud/providers/UltraCloudOneDrive.cpp
+// Version: 0.8.0 - a link ends when Graph says (an organisation's default)
 // Version: 0.7.1 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.7.0 - GetUsage
 // Version: 0.6.0 - a transfer keeps the file's dates: fileSystemInfo sent with an
@@ -298,7 +299,7 @@ Result OneDriveProvider::CreateShareLink(const Account&, const Credentials& cred
     out = ShareLink{};
     out.url = url;
     out.id = v["id"].GetString();
-    out.expiresAt = options.expiresAt;
+    out.expiresAt = LinkEnd(v["expirationDateTime"], options.expiresAt);
     return Result::Ok();
 }
 

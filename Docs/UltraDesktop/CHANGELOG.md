@@ -1,3 +1,44 @@
+#### 2026-12-30 *0.4.65*
+- **Asia and Australia is a map, as Europe and Africa is.** The Earth card and
+  the live Earth background showed the round Earth under that name. The map is
+  the Japanese weather satellite's, in natural colours, from India to New
+  Zealand, with a new picture every ten minutes while it is day there; the
+  round Earth is now *Asia and Australia as a globe*. A card or a background set
+  to Asia and Australia shows the map from now on, and the globes already kept
+  for looking back are under the globe.
+- **The list of countries for a news feed can be scrolled with the mouse.** Its
+  scrollbar did not answer, and the wheel neither, once a country's own list
+  was open beside it - so the countries further down could not be reached.
+- **A click on the Earth card's picture opens it in UltraViewer**, with twice the
+  detail the card shows. The pointer over the picture looked like one that makes it
+  larger, and a click did nothing. *Open the large picture* in the card's menu
+  does the same, where it opened the browser. Without a connection the picture
+  the card has kept is opened. The card is still moved by dragging the picture.
+
+#### 2026-12-30 *0.4.64*
+- **Super+Space no longer opens Applications** (Linux). Under a window manager
+  that uses the Super key itself, switching the keyboard layout with it counted
+  as the Super key pressed alone - which in turn did nothing. Super+click does
+  not open it either.
+- **The keyboard shortcuts can be chosen**: Applications (Super), switching
+  between windows (Alt+Tab), the clipboard history (Super+V), snipping an area
+  (Super+Shift+S) and locking the screen (Super+L) each take another
+  combination or none, in UOS-Settings under *Desktop > Keyboard shortcuts*
+  (`shortcuts` in `desktop.json`). The desktop takes a change over at once.
+- The tooltips and menus of the clipboard and Snip buttons name the shortcut
+  that works, and none where there is none.
+
+#### 2026-12-30 *0.4.63*
+- **With several monitors, everything opens on the one you clicked on.**
+  UOS-Settings, UltraClipboard, UltraFiler, UltraMail and every other program
+  of the suite started from the desktop opened on the main monitor; they open
+  where the click was now. A program that runs already comes to the front there,
+  and so do the Apps window, the Task Manager and the clock's settings.
+- **A board or the clipboard open on another monitor comes over with one
+  click.** The first click only closed it there.
+- **Super, Super+V and Alt+Tab open on the monitor the mouse pointer is on,**
+  no longer always on the main one.
+
 #### 2026-12-29 *0.4.62*
 - **The search for an application ignores capitals in every script, and accents may
   be left out**: "über" found no "Übersetzer"; now "uber" does too.

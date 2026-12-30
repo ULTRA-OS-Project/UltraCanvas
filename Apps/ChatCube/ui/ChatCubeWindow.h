@@ -136,7 +136,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
-// Version: 0.3.76 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
+// Version: 0.3.77 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
+// Version: 0.3.76 - GetHostWindow: what an extension opens its dialogs over (ChatCubeExtension.h)
 // Version: 0.3.75 - callDeviceNote_: what a call going on made of the devices chosen in Settings
 // Version: 0.3.74 - RefreshMessages, LoadEarlierWhenNear, refreshAtEnd_: an open chat that gets earlier messages keeps
 //                  the reader's place
@@ -381,6 +382,8 @@ public:
     // The window to the taskbar (ChatCube --minimized).
     void Minimize();
     std::function<void()> onClosed;
+    // The parent of a dialog an extension opens (ChatCubeExtension.h).
+    UltraCanvas::UltraCanvasWindow* GetHostWindow() const { return window_.get(); }
 
 private:
     // ---- views ---------------------------------------------------------------
@@ -680,6 +683,8 @@ private:
     // A feature started, from its icon or from the + menu
     void RunFeature(Feature feature);
     void OpenFeatureMenu();
+    // What the registered extensions put under the + (ChatCubeExtension.h)
+    std::vector<UltraCanvas::MenuItemData> ExtensionFeatureItems();
     // Smileys & stickers: the grid of the set chosen last, or the list of
     // sets (the arrow beside it)
     void OpenEmojiGrid();

@@ -159,6 +159,7 @@ _ultracanvas_declare_product(ULTRAAFFILIATES     "Docs/UltraAffiliates/CHANGELOG
 _ultracanvas_declare_product(ULTRAFEEDBACK       "Docs/UltraFeedback/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAFEEDBACKADMIN  "Docs/UltraFeedbackAdmin/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRANEWSADMIN      "Docs/UltraNewsAdmin/CHANGELOG.md")
+_ultracanvas_declare_product(ULTRACLOUDADMIN     "Docs/UltraCloudAdmin/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAPASSWORD       "Docs/UltraPassword/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAFILER          "Docs/UltraFiler/CHANGELOG.md")
 _ultracanvas_declare_product(ULTRAFIBU           "Docs/UltraFIBU/CHANGELOG.md")

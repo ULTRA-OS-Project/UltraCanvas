@@ -390,7 +390,7 @@ def profile(request):
     from ..storage.models import size_text
     paid = storage.purchases(request.user)
     return render(request, "account/profile.html", {
-        "storage_url": hosts.store_url("storage:home") if paid or objects.connected() else "", "storage_limit": size_text(storage.limit_gigabytes(paid)),
+        "storage_url": hosts.store_url("storage:home") if paid or objects.connected() else "", "storage_limit": size_text(storage.limit_gigabytes(request.user, paid)),
         "storage_used": files.usage(request.user).used,
         "form": form, "console_url": hosts.store_url("console:home"), "services": provider.services_of(request.user),
         "two_factor": two_factor.is_on(request.user),
