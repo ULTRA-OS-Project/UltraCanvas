@@ -4436,7 +4436,9 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildRequestBar() {
     requestReport_->SetOnClick([this]() {
         const UltraIMConversation* c = conversations_->Find(activeConversation_);
         if (!c) return;
-        if (activeProvider_ == providerId_) ReportToRelay(c->conversationId, {}, c->title, c->isGroup);
+        // What the stranger wrote is what a request is reported for: it goes with it, and the window says so.
+        if (activeProvider_ == providerId_)
+            ReportToRelay(c->conversationId, messages_->NewestOfOthers(20), c->title, c->isGroup);
         else Report(activeProvider_, c->conversationId, {});
     });
     buttons->AddChild(requestReport_);

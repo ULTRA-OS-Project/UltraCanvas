@@ -10,6 +10,7 @@
 
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <sstream>
 
@@ -67,6 +68,8 @@ std::string LegalMarkdown(LegalText text, bool german) {
     };
     while (std::getline(in, line)) {
         if (line.rfind("<div", 0) == 0 || line.rfind("<script", 0) == 0) continue;
+        // `code` is for the page on the web; here it would only stand out.
+        line.erase(std::remove(line.begin(), line.end(), '`'), line.end());
         const size_t first = line.find_first_not_of(' ');
         if (first == std::string::npos) {
             flush();

@@ -1,18 +1,18 @@
 # Nutzungsbedingungen — ChatCube
 
-**Version 0.1 (Entwurf zur rechtlichen Prüfung) · 30. Dezember 2026**
+**Version 0.2 (Entwurf zur rechtlichen Prüfung) · 30. Dezember 2026**
 
 Diese Bedingungen gelten zwischen Ihnen und der **ULTRA OS Development GmbH**
 („wir“), wenn Sie den Messenger **ChatCube** nutzen. Sie werden unter
 www.ultraos.eu veröffentlicht. Was mit Ihren Daten geschieht, steht in der
-Datenschutzerklärung (`Docs/Legal/Privacy/ChatCube.de.md`).
+Datenschutzerklärung daneben.
 
 > **Prüfstatus.** Dieser Text wurde aus dem Quellcode und der Dokumentation von
-> ChatCube 0.1.96 und seinem Relay 1.17.0 erstellt. Die Angaben in eckigen
+> ChatCube 0.1.96 und seinem Relay 1.18.0 erstellt. Die Angaben in eckigen
 > Klammern (`[…]`) sind auszufüllen oder zu entscheiden, und der gesamte Text
 > ist vor der Veröffentlichung anwaltlich zu prüfen. Die offenen Fragen und
-> was der Anwendung noch fehlt, bevor diese Bedingungen in Kraft treten können,
-> stehen in `Docs/Legal/Terms/README.md`.
+> was noch fehlt, bevor diese Bedingungen in Kraft treten können, stehen im
+> Projektarchiv (Docs/Legal/Terms/README.md).
 
 **Das Wichtigste in Kürze** (als Lesehilfe; maßgeblich sind die Abschnitte
 darunter):
@@ -53,16 +53,19 @@ Dienst, den wir betreiben, und wie Sie ihn nutzen.
 
 2.1 Der Vertrag über die Nutzung des Relays kommt zustande, wenn Sie diesen
 Bedingungen zustimmen und mit *Meine ChatCube ID erstellen* eine ChatCube ID
-auf unserem Relay anlegen. [Die Anwendung muss diese Bedingungen und die
-Datenschutzerklärung dort anzeigen.]
+auf unserem Relay anlegen. Die Anwendung zeigt Ihnen vorher diese Bedingungen und
+die Datenschutzerklärung und lässt Sie die wichtigsten Regeln aus Abschnitt 7
+einzeln bestätigen. Das Relay bewahrt auf, welcher Fassung Sie wann zugestimmt
+haben.
 
 2.2 Nutzen Sie ChatCube ohne unser Relay, kommt kein Vertrag über das Relay
 zustande. Die Abschnitte 5, 7, 9, 13 und 14 gelten dann, soweit sie die
 Anwendung betreffen.
 
 2.3 Der Vertrag kann auf Deutsch oder Englisch geschlossen werden. Wir speichern
-den Vertragstext nicht für Sie persönlich; Sie können diese Bedingungen, auch in
-früheren Fassungen, jederzeit unter [Adresse] lesen und speichern.
+den Vertragstext nicht für Sie persönlich. Sie können diese Bedingungen jederzeit
+in der Anwendung lesen (*Einstellungen > Extras > Über*) und, auch in früheren
+Fassungen, unter [Adresse] lesen und speichern.
 
 ## 3. Wer ChatCube nutzen darf
 
@@ -194,11 +197,18 @@ Sie ChatCube nur im Rahmen der Gesetze und achten Sie die Rechte anderer.
 7.2 Sie dürfen ChatCube nicht nutzen, um:
 
 - Darstellungen des sexuellen Missbrauchs von Kindern zu senden, anzubieten oder
-  zu suchen oder sich Minderjährigen mit sexueller Absicht zu nähern;
-- Menschen zu bedrohen, zu belästigen, ihnen nachzustellen oder sie zu erpressen
-  oder zu Hass oder Gewalt gegen sie aufzurufen;
-- Terrorismus oder andere schwere Straftaten zu unterstützen oder verbotene
-  Waren zu verkaufen;
+  zu suchen, Menschen unter 18 Jahren zu sexualisieren oder sich Minderjährigen
+  mit sexueller Absicht zu nähern;
+- Menschen zu bedrohen oder Gewalt gegen eine Person oder Gruppe zu verherrlichen
+  oder zu ihr aufzurufen;
+- Rassismus oder Hass zu verbreiten: Menschen wegen ihrer Herkunft, Hautfarbe,
+  Religion, ihres Geschlechts, ihrer Sexualität oder einer Behinderung
+  anzugreifen;
+- Drogen, Waffen oder andere verbotene Waren zu verkaufen, zu kaufen oder zu
+  vermitteln;
+- Terrorismus oder andere schwere Straftaten zu planen, zu finanzieren, zu
+  verherrlichen oder dafür anzuwerben;
+- Menschen zu belästigen, ihnen nachzustellen, sie zu erpressen oder zu mobben;
 - intime oder private Inhalte anderer ohne deren Einwilligung zu
   veröffentlichen;
 - Menschen zu betrügen, sich als jemand anderes auszugeben oder Passwörter oder
@@ -209,7 +219,8 @@ Sie ChatCube nur im Rahmen der Gesetze und achten Sie die Rechte anderer.
 - Urheberrechte, Marken oder andere Rechte zu verletzen.
 
 **Solche Inhalte und Personen, die andere missbrauchen oder schikanieren, dulden
-wir nicht.**
+wir nicht.** Die Anwendung lässt Sie diese Regeln in Kurzform bestätigen, bevor
+Ihre ID entsteht; maßgeblich ist diese Liste.
 
 7.3 Sie dürfen das Relay nicht angreifen oder überlasten, seine Grenzen oder
 Sperren nicht umgehen und dort keine Daten über andere Personen sammeln. Die
@@ -233,8 +244,14 @@ entfernen und sperren, und wir erwarten das, wenn Mitglieder gegen diese
 Bedingungen verstoßen.
 
 8.3 **Melden.** Melden Sie uns rechtswidrige Inhalte oder Verstöße gegen diese
-Bedingungen unter **[abuse@ultraos.eu]**. Wir können Ihre Nachrichten nicht
-lesen; bitte geben Sie deshalb an:
+Bedingungen mit ***Melden…*** in ChatCube: im Menü eines Chats, einer Nachricht
+oder einer Anfrage und bei einer öffentlichen Gruppe. Wir können Ihre Nachrichten
+nicht lesen; die Meldung enthält deshalb, was Sie auswählen: den Grund, Ihre Worte
+und den Text der gemeldeten Nachrichten. Bilder und Dateien werden nie mitgesendet.
+Die Person erfährt nichts davon.
+
+Sie können auch an **[abuse@ultraos.eu]** schreiben, zum Beispiel ohne ChatCube ID.
+Bitte geben Sie dann an:
 
 - was geschehen ist und warum Sie es für rechtswidrig oder für einen Verstoß
   halten;
@@ -247,8 +264,9 @@ lesen; bitte geben Sie deshalb an:
   Wissen abgeben. Beim sexuellen Missbrauch von Kindern können Sie Ihren Namen
   weglassen.
 
-Wir bestätigen den Eingang, entscheiden unverzüglich, sorgfältig und ohne
-Willkür und teilen Ihnen das Ergebnis mit. *Melden* in den Chats anderer
+ChatCube zeigt Ihnen, dass Ihre Meldung bei uns angekommen ist; eine Meldung per
+E-Mail bestätigen wir per E-Mail. Wir entscheiden unverzüglich, sorgfältig und ohne
+Willkür und teilen Ihnen das Ergebnis per E-Mail mit. *Melden…* in den Chats anderer
 Messenger geht an diese Messenger, nicht an uns.
 
 8.4 **Wie wir prüfen.** Wir durchsuchen keine Nachrichten und könnten es auch
@@ -274,7 +292,8 @@ für eine angemessene Zeit ausgeschlossen werden.
 
 8.6 **Wir begründen das.** Schränken wir Sie ein, teilen wir Ihnen per E-Mail mit,
 was wir getan haben, warum, auf welcher gesetzlichen oder vertraglichen Grundlage
-und wie Sie widersprechen können - es sei denn, das Gesetz verbietet es.
+und wie Sie widersprechen können - es sei denn, das Gesetz verbietet es. ChatCube
+zeigt den Grund auch, wenn sich eine gesperrte ID anmeldet.
 
 8.7 **Sie können widersprechen.** Schreiben Sie innerhalb von [sechs Monaten] an
 [abuse@ultraos.eu]. Nach Möglichkeit prüft jemand den Fall erneut, der an der
@@ -342,20 +361,27 @@ Mitteilung oder, wenn das später ist, nach der Änderung unentgeltlich beenden.
 
 12.1 Der Vertrag läuft auf unbestimmte Zeit.
 
-12.2 **Sie können ihn jederzeit** ohne Angabe von Gründen **beenden**. Die
-Anwendung hat dafür noch keine Schaltfläche: Schreiben Sie an
-[support@ultraos.eu], möglichst von der bestätigten E-Mail-Adresse Ihrer ID, und
-nennen Sie Ihre ChatCube ID. Wir löschen die ID, wie es in der
-Datenschutzerklärung steht (Abschnitt 7.2). Das Entfernen der Anwendung von Ihrem
-Gerät beendet den Vertrag nicht.
+12.2 **Sie können ihn jederzeit** ohne Angabe von Gründen **beenden**, indem Sie
+Ihre ID löschen:
+
+- in ChatCube auf Ihrem Hauptgerät unter *Einstellungen > Extras > Meine ID
+  löschen*; oder
+- ohne die Anwendung unter <https://relay-chatcube.ultraos.eu/delete-id>, mit der
+  bestätigten E-Mail-Adresse Ihrer ID.
+
+Ist beides nicht möglich, schreiben Sie an [support@ultraos.eu]. Was gelöscht wird
+und was bleibt, steht in der Datenschutzerklärung (Abschnitt 7.2). Das Entfernen der
+Anwendung von Ihrem Gerät beendet den Vertrag nicht.
 
 12.3 **Wir können ihn** mit einer Frist von [zwei Monaten] in Textform kündigen.
 Aus wichtigem Grund können beide Seiten ihn fristlos beenden; für uns ist das vor
 allem ein schwerer oder trotz Abmahnung wiederholter Verstoß gegen Abschnitt 7.
 
 12.4 Endet der Vertrag, funktioniert Ihre ID auf unserem Relay nicht mehr, und
-dort wartende Nachrichten werden gelöscht. Die Chats auf Ihren Geräten bleiben
-Ihnen. Eine gelöschte ID kann nicht zurückgeholt werden.
+dort wartende Nachrichten werden gelöscht. Löschen Sie Ihre ID in ChatCube, werden
+auch auf Ihren Geräten Ihr Schlüssel, Ihre Kontakte und Ihre ChatCube-Chats
+gelöscht: Sichern Sie vorher, was Sie behalten möchten. **Eine gelöschte ID kann
+nicht zurückgeholt werden**, auch nicht von uns.
 
 12.5 Ein Speichertarif (Abschnitt 6) und Ihr ULTRA-OS-Konto sind eigene Verträge
 und enden nicht mit diesem. Kündigen Sie sie gesondert.
@@ -436,7 +462,8 @@ sich gezeigt hat.
 
 16.2 Änderungen teilen wir Ihnen mindestens **sechs Wochen** vor ihrem
 Inkrafttreten in Textform mit, per E-Mail oder in der Anwendung, und zeigen, was
-sich ändert.
+sich ändert. Ist Ihre Zustimmung nötig, fragt die Anwendung Sie danach, wie beim
+Erstellen Ihrer ID.
 
 16.3 **Eine Änderung, die das Verhältnis der beiderseitigen Leistungen zu Ihrem
 Nachteil verschiebt, gilt nur, wenn Sie ihr zustimmen.** Ihr Schweigen ist keine
@@ -471,12 +498,12 @@ dadurch nicht benachteiligt werden.
 
 ## 18. Kontakt
 
-ULTRA OS Development GmbH
-An den Klippen 23
-57462 Olpe
+ULTRA OS Development GmbH  
+An den Klippen 23  
+57462 Olpe  
 Deutschland
 
-Geschäftsführung: […]
-Handelsregister: […]
-Umsatzsteuer-ID: […]
+Geschäftsführung: […]  
+Handelsregister: […]  
+Umsatzsteuer-ID: […]  
 E-Mail: [support@ultraos.eu] · Telefon: […]

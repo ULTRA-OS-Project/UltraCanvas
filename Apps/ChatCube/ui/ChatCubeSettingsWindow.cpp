@@ -3118,7 +3118,7 @@ std::shared_ptr<UltraCanvasContainer> BuildDeleteIdPage(State* d) {
             Tr("Messages that were delivered stay with the people who got them. The other networks you signed in to, "
                "and your ULTRA OS Cloud, are accounts of their own: they stay."));
     AddNote(parts, "cc-set-delete-note2",
-            Tr("The relay remembers one thing: that this ID was deleted. So nobody can ever take it."));
+            Tr("The relay keeps the number of a deleted ID, so that nobody can ever take it."));
     return parts.page;
 }
 

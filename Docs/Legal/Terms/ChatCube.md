@@ -1,18 +1,18 @@
 # Terms of service — ChatCube
 
-**Version 0.1 (draft for legal review) · 30 December 2026**
+**Version 0.2 (draft for legal review) · 30 December 2026**
 
 These terms apply between you and **ULTRA OS Development GmbH** ("we") when you
 use the messenger **ChatCube**. They are published at www.ultraos.eu. What
-happens to your data is explained in the privacy declaration
-(`Docs/Legal/Privacy/ChatCube.md`).
+happens to your data is explained in the privacy declaration, which stands
+beside them.
 
 > **Review status.** This text was drafted from the source code and
-> documentation of ChatCube 0.1.96 and its relay 1.17.0. The items in square
+> documentation of ChatCube 0.1.96 and its relay 1.18.0. The items in square
 > brackets (`[…]`) must be filled in or decided, and the whole text must be
-> reviewed by a lawyer before it is published. The open questions, and what the
-> application still lacks before these terms can be put in force, are listed in
-> `Docs/Legal/Terms/README.md`.
+> reviewed by a lawyer before it is published. The open questions, and what is
+> still missing before these terms can be put in force, are listed in the
+> project's repository (Docs/Legal/Terms/README.md).
 
 **The short version** (to help you read; what counts are the sections below):
 
@@ -49,15 +49,18 @@ and about how you use it.
 ## 2. How the contract is made
 
 2.1 The contract for the use of the relay is made when you accept these terms
-and create a ChatCube ID on our relay with *Create my ChatCube ID*. [The
-application must show these terms and the privacy declaration there.]
+and create a ChatCube ID on our relay with *Create my ChatCube ID*. The
+application shows you these terms and the privacy declaration before that, and
+asks you to confirm the most important rules of section 7 one by one. The relay
+keeps which version you accepted, and when.
 
 2.2 If you use ChatCube without our relay, no contract about the relay is made.
 Sections 5, 7, 9, 13 and 14 then apply as far as they concern the application.
 
 2.3 The contract can be made in German or English. We do not store the text of
-the contract for you individually; you can read and save these terms at any
-time at [address], earlier versions included.
+the contract for you individually. You can read these terms at any time in the
+application (*Settings > Extras > About*), and read and save them at [address],
+earlier versions included.
 
 ## 3. Who may use ChatCube
 
@@ -182,18 +185,23 @@ respect the rights of others.
 
 7.2 You may not use ChatCube to:
 
-- send, offer or ask for depictions of the sexual abuse of children, or
-  approach minors for sexual purposes;
-- threaten, harass, stalk or blackmail people, or incite hatred or violence
-  against them;
-- support terrorism or other serious crimes, or sell forbidden goods;
+- send, offer or ask for depictions of the sexual abuse of children, sexualise
+  anyone under 18, or approach minors for sexual purposes;
+- threaten people, or promote or call for violence against any person or group;
+- spread racism or hatred: attack people for their origin, skin colour,
+  religion, gender, sexuality or disability;
+- sell, buy or arrange drugs, weapons or other forbidden goods;
+- plan, finance, praise or recruit for terrorism or other serious crimes;
+- harass, stalk, blackmail or bully people;
 - publish intimate or private material of others without their consent;
 - defraud people, pretend to be somebody else, or steal passwords or data;
 - spread malware;
 - send unwanted advertising or mass messages, or create IDs in bulk;
 - infringe copyrights, trademarks or other rights.
 
-**We do not tolerate such content or people who abuse others.**
+**We do not tolerate such content or people who abuse others.** The application
+asks you to confirm these rules, in short, before your ID is made; what counts
+is this list.
 
 7.3 You may not attack or overload the relay, get around its limits or blocks,
 or collect data about other people from it. Looking for security flaws in good
@@ -212,8 +220,14 @@ delete the request or block the person at any time; they are not told.
 8.2 **Groups.** The owner of a public group can remove and block members, and
 is expected to do so when members break these terms.
 
-8.3 **Reporting.** Tell us about illegal content or a breach of these terms at
-**[abuse@ultraos.eu]**. We can read none of your messages, so please include:
+8.3 **Reporting.** Tell us about illegal content or a breach of these terms with
+***Report…*** in ChatCube: in the menu of a chat, of a message or of a request, and
+at a public group. We can read none of your messages, so the report carries what
+you choose: the reason, your words, and the text of the messages you report.
+Pictures and files are never sent with it. The person is not told.
+
+You can also write to **[abuse@ultraos.eu]**, for example without a ChatCube ID.
+Please include:
 
 - what happened, and why you consider it illegal or a breach;
 - the ChatCube ID of the person, or the name of the public group;
@@ -223,9 +237,10 @@ is expected to do so when members break these terms.
 - your name and e-mail address, and that you make the report in good faith. For
   sexual abuse of children you can leave your name out.
 
-We confirm that we received your report, decide without undue delay, with care
-and without favour, and tell you the result. *Report* in the chats of other
-messengers goes to those messengers, not to us.
+ChatCube shows that your report has reached us; a report by e-mail we confirm by
+e-mail. We decide without undue delay, with care and without favour, and tell you
+the result by e-mail. *Report…* in the chats of other messengers goes to those
+messengers, not to us.
 
 8.4 **How we check.** We do not look through messages, and could not. We check
 what we can see - display names, group names and descriptions, and technical
@@ -248,7 +263,7 @@ time after a warning.
 
 8.6 **We give reasons.** If we restrict you, we tell you by e-mail what we did,
 why, on what legal or contractual ground, and how you can object - unless the
-law forbids it.
+law forbids it. ChatCube shows the reason too when a blocked ID signs in.
 
 8.7 **You can object.** Write to [abuse@ultraos.eu] within [six months]. A person
 who was not involved in the first decision looks at it again where possible.
@@ -311,19 +326,24 @@ of the change.
 
 12.1 The contract has no fixed term.
 
-12.2 **You can end it at any time**, without a reason. The application has no
-button for that yet: write to [support@ultraos.eu], if possible from the
-confirmed e-mail address of your ID, and name your ChatCube ID. We delete the ID
-as described in the privacy declaration (section 7.2). Removing the application
-from your device does not end the contract.
+12.2 **You can end it at any time**, without a reason, by deleting your ID:
+
+- in ChatCube on your main device, under *Settings > Extras > Delete my ID*; or
+- without the application, at <https://relay-chatcube.ultraos.eu/delete-id>, with
+  the confirmed e-mail address of your ID.
+
+If neither is possible, write to [support@ultraos.eu]. What is deleted, and what
+stays, is in the privacy declaration (section 7.2). Removing the application from
+your device does not end the contract.
 
 12.3 **We can end it** with [two months'] notice in text form. For an important
 reason both sides can end it at once; for us that is above all a serious or, in
 spite of a warning, repeated breach of section 7.
 
 12.4 When the contract ends, your ID stops working on our relay and messages
-waiting there are deleted. The chats on your devices stay with you. A deleted ID
-cannot be brought back.
+waiting there are deleted. If you delete your ID in ChatCube, your key, your
+contacts and your ChatCube chats are deleted on your devices as well: save what
+you want to keep first. **A deleted ID cannot be brought back**, by us either.
 
 12.5 A storage plan (section 6) and your ULTRA OS account are contracts of their
 own and do not end with this one. Cancel them separately.
@@ -397,7 +417,8 @@ We alone are responsible for the application and its content.
 decision, a new function or a gap that has become apparent.
 
 16.2 We send you changes in text form, by e-mail or in the application, at least
-**six weeks** before they take effect, and show what changes.
+**six weeks** before they take effect, and show what changes. When you have to
+agree, the application asks you for it, as it did when your ID was made.
 
 16.3 **A change that affects the balance of the contract to your disadvantage
 applies only if you agree to it.** Your silence is not agreement. If you do not
@@ -430,12 +451,12 @@ a disadvantage.
 
 ## 18. Contact
 
-ULTRA OS Development GmbH
-An den Klippen 23
-57462 Olpe
+ULTRA OS Development GmbH  
+An den Klippen 23  
+57462 Olpe  
 Germany
 
-Managing director(s): […]
-Commercial register: […]
-VAT ID: […]
+Managing director(s): […]  
+Commercial register: […]  
+VAT ID: […]  
 E-mail: [support@ultraos.eu] · Telephone: […]

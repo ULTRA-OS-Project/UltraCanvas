@@ -2,6 +2,7 @@
 // The conversation list and the message list of the ChatCube window
 // Version: 0.2.47 - the words typed over the chats: capitals in every script, an accent may be left out
 // Version: 0.2.46 - MessageListModel::FitOf
+// Version: 0.2.46 - NewestOfOthers: what a stranger wrote, for a report of their request
 // Version: 0.2.45 - LastOwnMessage: the newest of our messages that can be changed
 // Version: 0.2.44 - a message's translation under its words (translationOf)
 // Version: 0.2.43 - OldestMessageId, OlderOf
@@ -683,6 +684,16 @@ int MessageListModel::DateRowOf(int row) const {
 const UltraIMMessage* MessageListModel::FindMessage(const std::string& id) const {
     const int row = RowOfId(id);
     return row >= 0 ? &rows_[static_cast<size_t>(row)].message : nullptr;
+}
+
+std::vector<std::string> MessageListModel::NewestOfOthers(size_t most) const {
+    std::vector<std::string> ids;
+    for (auto row = rows_.rbegin(); row != rows_.rend() && ids.size() < most; ++row) {
+        if (row->kind == MessageRow::Kind::Message && !row->message.isOwn && !row->message.messageId.empty())
+            ids.push_back(row->message.messageId);
+    }
+    std::reverse(ids.begin(), ids.end());
+    return ids;
 }
 
 const UltraIMMessage* MessageListModel::LastOwnMessage(const std::function<bool(const UltraIMMessage&)>& takes) const {

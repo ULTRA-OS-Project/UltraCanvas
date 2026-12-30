@@ -1,6 +1,6 @@
 # Datenschutzerklärung — ChatCube
 
-**Version 0.1 (Entwurf zur rechtlichen Prüfung) · 30. Dezember 2026**
+**Version 0.2 (Entwurf zur rechtlichen Prüfung) · 30. Dezember 2026**
 
 Diese Erklärung beschreibt, welche personenbezogenen Daten der Messenger
 **ChatCube** verarbeitet, wo das geschieht, wer sie zu welchem Zweck erhält und
@@ -16,25 +16,24 @@ Sie wird unter www.ultraos.eu veröffentlicht. Sie gilt nicht für die Website
 selbst, für andere ULTRA-OS-Anwendungen, für Ihr ULTRA-OS-Konto und die ULTRA OS
 Cloud, für die anderen Messenger, die Sie mit ChatCube verbinden können, oder für
 ein Relay, das jemand anderes betreibt; diese haben jeweils eine eigene Erklärung.
-Die Regeln für die Nutzung von ChatCube stehen in den Nutzungsbedingungen
-(`Docs/Legal/Terms/ChatCube.de.md`).
+Die Regeln für die Nutzung von ChatCube stehen in den Nutzungsbedingungen.
 
 > **Prüfstatus.** Dieser Text wurde aus dem Quellcode und der Dokumentation von
-> ChatCube 0.1.96 und seinem Relay 1.17.0 erstellt. Die Angaben in eckigen
+> ChatCube 0.1.96 und seinem Relay 1.18.0 erstellt. Die Angaben in eckigen
 > Klammern (`[…]`) sind auszufüllen, und der gesamte Text ist vor der
-> Veröffentlichung anwaltlich zu prüfen. Die offenen Fragen stehen in
-> `Docs/Legal/Terms/README.md`.
+> Veröffentlichung anwaltlich zu prüfen. Die offenen Fragen stehen im
+> Projektarchiv (Docs/Legal/Terms/README.md).
 
 ## 1. Verantwortlicher
 
-ULTRA OS Development GmbH
-An den Klippen 23
-57462 Olpe
+ULTRA OS Development GmbH  
+An den Klippen 23  
+57462 Olpe  
 Deutschland
 
-E-Mail: [privacy@ultraos.eu]
-Geschäftsführung: […]
-Handelsregister: […]
+E-Mail: [privacy@ultraos.eu]  
+Geschäftsführung: […]  
+Handelsregister: […]  
 Datenschutzbeauftragter: [Name und Kontakt, oder „keiner, da keine Pflicht zur
 Bestellung besteht“ - in der rechtlichen Prüfung bestätigen]
 
@@ -54,6 +53,8 @@ Bestellung besteht“ - in der rechtlichen Prüfung bestätigen]
   *Kontowiederherstellung* ein, bewahrt das Relay eine Kopie Ihres Schlüssels
   auf, die wir technisch öffnen könnten. Sie ist ausgeschaltet, bis Sie sie
   einschalten.
+- **Wer eine Nachricht von Ihnen erhalten hat, kann sie melden.** Dann erreicht uns
+  ihr Text, von diesem Gerät aus (4.8).
 - ChatCube zeigt **keine Werbung** und sendet uns **keine Nutzungsstatistiken,
   Absturzberichte oder Telemetrie**. Wir verkaufen Ihre Daten nicht und bilden
   keine Profile.
@@ -145,6 +146,8 @@ ChatCube nur in Ihrem lokalen Netzwerk, und nichts in diesem Abschnitt gilt.
 | Ihre Geräte: für jedes ein Schlüssel und eine Kennung, wann es hinzugefügt oder entfernt wurde, der Name, den Sie ihm gegeben haben, wann es zuletzt verbunden war und ob und von welchem Gerät es abgemeldet wurde | Damit Nachrichten alle Ihre Geräte erreichen und Sie diese verwalten können. Namen und Zeiten werden nur Ihnen gezeigt | Die signierte Geräteliste bleibt, solange Ihre ID besteht, einschließlich entfernter Geräte |
 | Anmeldungen | Ein Fingerabdruck (Hash) des Tokens jedes angemeldeten Geräts | 30 Tage oder bis zur Abmeldung |
 | Öffentliche Schlüssel für neue Unterhaltungen | Andere brauchen sie, um Ihnen eine verschlüsselte erste Nachricht zu senden, während Sie nicht erreichbar sind | Bis sie ersetzt werden (wöchentlich) oder das Gerät entfernt wird |
+| Welcher Fassung der Nutzungsbedingungen Sie wann zugestimmt haben | Um zu wissen, was vereinbart ist, und Sie nach einer neueren Fassung zu fragen | Solange Ihre ID besteht |
+| Ob wir Ihre ID gesperrt haben, seit wann und warum | Um die Sperre durchzuführen und Ihnen den Grund zu nennen (Nutzungsbedingungen, Abschnitt 8) | Bis wir die Sperre aufheben oder Ihre ID gelöscht wird |
 | Wann Sie zuletzt online waren | Wird den Kontakten gezeigt, die Sie angenommen haben, und Mitgliedern gemeinsamer privater Gruppen | Wird jedes Mal ersetzt, wenn Sie online sind. Unter *Einstellungen > Nachrichten > Zuletzt online* ausgeschaltet, wird es gelöscht und nicht mehr für andere aufbewahrt; die Zeit in Ihrer eigenen Geräteliste bleibt |
 
 ### 4.2 Ihre Kontakte, Gruppen und Nachrichten
@@ -153,7 +156,7 @@ ChatCube nur in Ihrem lokalen Netzwerk, und nichts in diesem Abschnitt gilt.
 |---|---|---|
 | Ihre Kontakte: wen Sie hinzugefügt haben, wer Sie angefragt hat, wer angenommen hat, und wann | Um Ihnen zu zeigen, wer da ist, und Fremde zurückzuhalten, bis Sie sie annehmen | Bis Sie den Kontakt entfernen oder Ihre ID gelöscht wird |
 | Wen Sie blockiert haben | Damit nichts von dieser Person Sie erreicht. Sie erfährt es nicht | Bis Sie die Blockierung aufheben |
-| Gruppen: Name, Beschreibung, Eigentümer, Mitglieder, ob die Gruppe öffentlich ist, wen ihr Eigentümer gesperrt hat, und die signierte Liste, wer beigetreten ist, hinzugefügt wurde oder gegangen ist | Um Nachrichten an die Mitglieder zuzustellen und zu zeigen, dass niemand heimlich hinzugefügt wurde. **Gruppennamen und -beschreibungen sind nicht verschlüsselt** | Derzeit ohne zeitliche Grenze, auch nachdem das letzte Mitglied gegangen ist [entscheiden: wann eine leere Gruppe gelöscht wird]; was bleibt, nachdem Sie gegangen sind, steht in 7.2 |
+| Gruppen: Name, Beschreibung, Eigentümer, Mitglieder, ob die Gruppe öffentlich ist, wen ihr Eigentümer gesperrt hat, und die signierte Liste, wer beigetreten ist, hinzugefügt wurde oder gegangen ist | Um Nachrichten an die Mitglieder zuzustellen und zu zeigen, dass niemand heimlich hinzugefügt wurde. **Gruppennamen und -beschreibungen sind nicht verschlüsselt** | Derzeit ohne zeitliche Grenze, auch nachdem das letzte Mitglied gegangen ist [entscheiden: wann eine leere Gruppe gelöscht wird]; eine Gruppe, die leer ist, weil ihr letztes Mitglied seine ID gelöscht hat, wird mit dieser ID gelöscht; was bleibt, nachdem Sie gegangen sind, steht in 7.2 |
 | Nachrichten, die nicht sofort zugestellt werden können, und Nachrichten an Gruppen: der verschlüsselte Inhalt, der Absender, das empfangende Gerät, die Unterhaltung oder Gruppe, eine Nachrichtennummer und die Zeit | Um sie zuzustellen. Der Inhalt ist **Ende-zu-Ende-verschlüsselt; wir können ihn nicht lesen**. Dazu gehören Dateien bis 64 MB, die in verschlüsselten Teilen gesendet werden | Bis Ihr Gerät sie abgeholt hat, höchstens 30 Tage |
 | Signale für Anrufe und direkte Verbindungen (4.4) und „schreibt gerade“ | Werden an die andere Person weitergegeben | Nicht gespeichert |
 | Zähler gegen Missbrauch: wie oft Sie Personen geschrieben haben, die Sie nicht angenommen haben, und wie viele Links oder Codes angefordert wurden, je ID, E-Mail-Adresse oder Netzwerkadresse | Um Spam und Angriffe zu begrenzen | 24 Stunden |
@@ -209,9 +212,10 @@ beendet ist, § 9 TDDDG].
 ### 4.6 E-Mails und SMS
 
 Wir senden Ihnen nur Nachrichten zu Ihrem Konto: den Link, der Ihre Adresse
-bestätigt, Links zur Wiederherstellung, Links zum Abmelden eines Geräts, Hinweise,
-dass eines davon geschehen ist, und per SMS den Code, der Ihre Telefonnummer
-bestätigt. Newsletter oder Werbung senden wir auf diesem Weg nicht.
+bestätigt, Links zur Wiederherstellung, Links zum Abmelden eines Geräts oder zum
+Löschen Ihrer ID, Hinweise, dass eines davon geschehen ist, was wir über eine Meldung
+von Ihnen entschieden haben, den Grund, wenn wir Ihre ID sperren oder Ihre Gruppe
+schließen, und per SMS den Code, der Ihre Telefonnummer bestätigt. Newsletter oder Werbung senden wir auf diesem Weg nicht.
 
 ### 4.7 Wer was sehen kann
 
@@ -221,7 +225,7 @@ bestätigt. Newsletter oder Werbung senden wir auf diesem Weg nicht.
 | Wen Sie angenommen haben | Außerdem, ob Sie online sind, wann Sie es zuletzt waren (wenn nicht ausgeschaltet), Ihr Profilbild, Ihre Geräteliste ohne die Namen und Ihre IP-Adresse, wenn eine direkte Verbindung entsteht |
 | Mitglieder einer gemeinsamen privaten Gruppe | Ihren Anzeigenamen, ob Sie online sind und wann Sie es zuletzt waren, Ihre Geräteliste |
 | Jeder, der am Relay angemeldet ist | Bei einer **öffentlichen Gruppe**: Name, Beschreibung, Eigentümer, Zahl der Mitglieder und die signierte Liste der Mitglieder. **Treten Sie einer öffentlichen Gruppe bei, können andere sehen, dass Sie darin sind.** Ihre Mitglieder sehen außerdem Ihren Anzeigenamen und Ihre Geräteliste |
-| Wir | Was dieser Abschnitt 4 aufzählt - nicht den Inhalt Ihrer Nachrichten, Dateien oder Anrufe |
+| Wir | Was dieser Abschnitt 4 aufzählt - nicht den Inhalt Ihrer Nachrichten, Dateien oder Anrufe, außer dem Text von Nachrichten, die uns jemand meldet (4.8) |
 
 Ihr Profilbild wird Ihren Kontakten Ende-zu-Ende-verschlüsselt gesendet. Das Relay
 hat es nicht.
@@ -235,11 +239,15 @@ hat es nicht.
   Protokolle in 4.5): unser berechtigtes Interesse an einem Dienst, der funktioniert
   und nicht missbraucht wird (Art. 6 Abs. 1 lit. f DSGVO).
 - **Bearbeitung von Meldungen rechtswidriger Inhalte oder von Missbrauch**
-  (Nutzungsbedingungen, Abschnitt 8): was Sie uns schreiben, der betreffende
-  Gruppenname, die Beschreibung oder der Anzeigename und unsere Entscheidung.
-  Rechtsgrundlage: unsere rechtlichen Verpflichtungen und unser berechtigtes
-  Interesse, Missbrauch zu beenden (Art. 6 Abs. 1 lit. c und f DSGVO). Aufbewahrt
-  für [Zeitraum].
+  (Nutzungsbedingungen, Abschnitt 8): wer wen oder welche Gruppe wann und aus
+  welchem Grund gemeldet hat, was die meldende Person dazu schreibt, **Text,
+  Absender und Zeit der Nachrichten, die sie mitsenden möchte** - nie Bilder oder
+  Dateien -, und unsere Entscheidung. Eine Nachricht von Ihnen kann uns also
+  erreichen, wenn jemand, der sie erhalten hat, sie meldet. Rechtsgrundlage: unsere
+  rechtlichen Verpflichtungen und unser berechtigtes Interesse, Missbrauch zu
+  beenden (Art. 6 Abs. 1 lit. c und f DSGVO). Aufbewahrt bis zu unserer
+  Entscheidung und 180 Tage danach [Frist bestätigen]; Meldungen per E-Mail für
+  [Zeitraum].
 - **Rechtliche Verpflichtungen**, etwa eine rechtmäßige Anordnung einer Behörde oder
   eines Gerichts (Art. 6 Abs. 1 lit. c DSGVO). Herausgeben können wir nur, was wir
   haben; den Inhalt Ihrer Nachrichten haben wir nicht.
@@ -433,8 +441,8 @@ besonderen Situation ergeben, jederzeit widersprechen.**
 
 - **Auf Ihrem Gerät** sehen, berichtigen und löschen Sie Ihre Daten selbst.
 - **Auf dem Relay** können Sie Name, E-Mail-Adresse und Telefonnummer unter *Profil
-  bearbeiten* ändern, Kontakte entfernen, Gruppen verlassen, Geräte entfernen und die
-  Wiederherstellung und *Zuletzt online* ausschalten.
+  bearbeiten* ändern, Kontakte entfernen, Gruppen verlassen, Geräte entfernen, die
+  Wiederherstellung und *Zuletzt online* ausschalten und Ihre ID löschen (7.2).
 - Für alles andere schreiben Sie an [privacy@ultraos.eu], möglichst von der
   bestätigten E-Mail-Adresse Ihrer ID, und nennen Sie uns Ihre ChatCube ID. Wir müssen
   sicher sein, dass die ID Ihnen gehört, und bitten Sie gegebenenfalls, das zu
@@ -442,12 +450,34 @@ besonderen Situation ergeben, jederzeit widersprechen.**
 
 ### 7.2 Löschen Ihrer ChatCube ID
 
-Wenn Sie ChatCube von Ihrem Gerät entfernen, wird Ihre ID auf dem Relay nicht
-gelöscht. Die Anwendung hat **dafür noch keine Schaltfläche**: Schreiben Sie uns wie
-oben beschrieben. Wir löschen dann Name, Schlüssel, E-Mail-Adresse, Telefonnummer,
-Kontakte, Blockierliste, Geräte, Anmeldungen, die Kopie für die Wiederherstellung und
-wartende Nachrichten. Was Sie vorher gesendet haben, bleibt auf den Geräten der
-Personen, die es erhalten haben.
+Sie können sie jederzeit selbst löschen:
+
+- in ChatCube auf Ihrem Hauptgerät: *Einstellungen > Extras > Meine ID löschen*;
+  oder
+- ohne die Anwendung unter <https://relay-chatcube.ultraos.eu/delete-id>: Wir senden
+  einen Link an die bestätigte E-Mail-Adresse Ihrer ID.
+
+Ist beides nicht möglich, schreiben Sie uns wie oben beschrieben. Wenn Sie ChatCube
+nur von Ihrem Gerät entfernen, wird Ihre ID auf dem Relay nicht gelöscht.
+
+**Auf dem Relay sofort gelöscht** werden Ihr Name, öffentlicher Schlüssel, E-Mail-
+Adresse, Telefonnummer, Kontakte, Blockierliste, Geräte, Anmeldungen, die Kopie für
+die Wiederherstellung, Ihre Mitgliedschaft in Gruppen, die Nachrichten, die auf Sie
+warten, und Ihre noch nicht zugestellten. **Auf Ihren Geräten** löscht ChatCube Ihren
+Schlüssel, Ihre Kontakte und Ihre ChatCube-Chats, sobald das jeweilige Gerät online
+ist; haben Sie den Link in der E-Mail benutzt, sagt es Ihnen jedes Gerät, und Sie
+löschen sie dort mit einer Schaltfläche. Dateien, die Sie anderswo gespeichert haben,
+die anderen verbundenen Messenger und Ihr ULTRA-OS-Konto bleiben.
+
+**Was bleibt:**
+
+- was Sie vorher gesendet haben, auf den Geräten der Personen, die es erhalten haben;
+- die Nummer der gelöschten ID, wann sie gelöscht wurde und die Signatur ihres
+  Schlüssels dafür, ohne zeitliche Grenze: So kann niemand die ID übernehmen, und Ihre
+  anderen Geräte können prüfen, dass sie wirklich gelöscht wurde;
+- die Nummer Ihrer ID als Eigentümer einer Gruppe, die noch andere Mitglieder hat;
+- Meldungen über Sie, solange Abschnitt 4.8 es sagt. In Meldungen, die Sie abgegeben
+  haben, wird Ihre ID entfernt.
 
 Die signierten Mitgliederlisten der Gruppen, in denen Sie waren, behalten die
 Einträge, die Ihre ID nennen (eine Nummer ohne Ihren Namen), solange das Relay die
@@ -479,5 +509,4 @@ erfahren wir, dass ein jüngeres Kind eine ID auf unserem Relay nutzt, löschen 
 Wir passen diese Erklärung an, wenn sich die Datenflüsse von ChatCube oder seinem Relay
 ändern. Version und Datum am Anfang kennzeichnen den aktuellen Text; frühere Fassungen
 sind im Quellcode-Archiv des Projekts verfügbar. Über Änderungen, die für Sie wichtig
-sind, informieren wir Sie in der Anwendung [die Anwendung braucht dafür noch einen
-Weg].
+sind, informieren wir Sie in der Anwendung, zusammen mit den Nutzungsbedingungen.

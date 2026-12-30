@@ -1,6 +1,6 @@
 # Privacy declaration — ChatCube
 
-**Version 0.1 (draft for legal review) · 30 December 2026**
+**Version 0.2 (draft for legal review) · 30 December 2026**
 
 This declaration explains what personal data the messenger **ChatCube**
 processes, where that happens, who receives it and why, and what rights you
@@ -16,24 +16,24 @@ It is published at www.ultraos.eu. It does not cover the website itself, other
 ULTRA OS applications, your ULTRA OS account and the ULTRA OS Cloud, the other
 messengers you can connect to ChatCube, or a relay somebody else runs; each of
 those has a declaration of its own. The rules for using ChatCube are in the
-terms of service (`Docs/Legal/Terms/ChatCube.md`).
+terms of service.
 
 > **Review status.** This text was drafted from the source code and
-> documentation of ChatCube 0.1.96 and its relay 1.17.0. The items in square
+> documentation of ChatCube 0.1.96 and its relay 1.18.0. The items in square
 > brackets (`[…]`) must be filled in, and the whole text must be reviewed by a
 > lawyer before it is published. The open questions are listed in
-> `Docs/Legal/Terms/README.md`.
+> the project's repository (Docs/Legal/Terms/README.md).
 
 ## 1. Who is responsible
 
-ULTRA OS Development GmbH
-An den Klippen 23
-57462 Olpe
+ULTRA OS Development GmbH  
+An den Klippen 23  
+57462 Olpe  
 Germany
 
-E-mail: [privacy@ultraos.eu]
-Managing director(s): […]
-Commercial register: […]
+E-mail: [privacy@ultraos.eu]  
+Managing director(s): […]  
+Commercial register: […]  
 Data protection officer: [name and contact, or "none, because none is
 required" - confirm in legal review]
 
@@ -51,6 +51,8 @@ required" - confirm in legal review]
 - **One exception to "we cannot read"**: if you turn on *account recovery*,
   the relay keeps a copy of your key which we could technically open. It is
   off until you turn it on.
+- **Somebody who received a message from you can report it.** Then its text
+  reaches us, from their device (4.8).
 - ChatCube shows **no advertising**, sends us **no usage statistics, crash
   reports or telemetry**, and we do not sell your data or build profiles.
 - If you connect **other messengers** (Telegram, Matrix, Signal and others),
@@ -138,6 +140,8 @@ your local network alone, and nothing in this section applies.
 | Your devices: a key and an identifier for each, when it was added or removed, the name you gave it, when it was last connected, and whether it was logged out and by which device | So that messages reach all your devices and you can manage them. Names and times are shown to you alone | The signed list of devices stays while your ID exists, removed devices included |
 | Sign-ins | A fingerprint (hash) of the token of each signed-in device | 30 days, or until you sign out |
 | Public keys for new conversations | Others need them to send you an encrypted first message while you are offline | Until replaced (weekly) or the device is removed |
+| Which version of the terms of service you accepted, and when | To know what was agreed on, and to ask you about a newer version | While your ID exists |
+| Whether we blocked your ID, since when and why | To carry out the block and to tell you the reason (terms of service, section 8) | Until we lift the block or your ID is deleted |
 | When you were last online | Shown to the contacts you accepted and to members of private groups you share | Replaced each time you are online. Turned off in *Settings > Messages > Last online*, it is deleted and no longer kept for others; the time in your own list of devices remains |
 
 ### 4.2 Your contacts, groups and messages
@@ -146,7 +150,7 @@ your local network alone, and nothing in this section applies.
 |---|---|---|
 | Your contacts: who you added, who asked you, who accepted, and when | To show you who is there, and to hold back strangers until you accept them | Until you remove the contact or your ID is deleted |
 | Whom you blocked | To let nothing of theirs reach you. They are not told | Until you unblock them |
-| Groups: name, description, owner, members, whether the group is public, whom its owner blocked, and the signed list of who joined, was added or left | To deliver messages to the members and to show that nobody was added secretly. **Group names and descriptions are not encrypted** | Without a time limit at present, also after the last member has left [decide: when an empty group is deleted]; see 7.2 for what stays after you leave |
+| Groups: name, description, owner, members, whether the group is public, whom its owner blocked, and the signed list of who joined, was added or left | To deliver messages to the members and to show that nobody was added secretly. **Group names and descriptions are not encrypted** | Without a time limit at present, also after the last member has left [decide: when an empty group is deleted], except that a group which is empty because its last member deleted their ID goes with that ID; see 7.2 for what stays after you leave |
 | Messages that cannot be delivered at once, and messages to groups: the encrypted content, the sender, the receiving device, the conversation or group, a message number, and the time | To deliver them. The content is **end-to-end encrypted; we cannot read it**. It includes files up to 64 MB, sent in encrypted parts | Until your device has fetched them, 30 days at most |
 | Signals for calls and direct connections (4.4), and "is typing" | Passed on to the other person | Not stored |
 | Counters against misuse: how often you wrote to people who have not accepted you, and how many links or codes were requested, by ID, e-mail address or network address | To limit spam and attacks | 24 hours |
@@ -199,8 +203,9 @@ principle be deleted as soon as the connection has ended, § 9 TDDDG].
 ### 4.6 E-mails and SMS
 
 We send you only messages about your account: the link that confirms your
-address, recovery links, links for logging out a device, notices that one of
-these has happened, and by SMS the code that confirms your phone number. We
+address, recovery links, links for logging out a device or deleting your ID, notices that
+one of these has happened, what we decided about a report of yours, the reason
+if we block your ID or close your group, and by SMS the code that confirms your phone number. We
 send no newsletters or advertising this way.
 
 ### 4.7 Who can see what
@@ -211,7 +216,7 @@ send no newsletters or advertising this way.
 | Someone you accepted | Also whether you are online, when you last were (unless turned off), your profile picture, your list of devices without their names, and your IP address when a direct connection is made |
 | Members of a private group you share | Your display name, whether you are online and when you last were, your list of devices |
 | Anyone signed in to the relay | For a **public group**: its name, description, owner, number of members, and the signed list of its members. **If you join a public group, others can see that you are in it.** Its members also see your display name and your list of devices |
-| Us | What this section 4 lists - not the content of your messages, files or calls |
+| Us | What this section 4 lists - not the content of your messages, files or calls, except the text of messages somebody reports to us (4.8) |
 
 Your profile picture is sent to your contacts end-to-end encrypted. The relay
 does not have it.
@@ -225,10 +230,13 @@ does not have it.
   logs in 4.5): our legitimate interest in a service that works and is not
   misused (Art. 6(1)(f) GDPR).
 - **Handling reports of illegal content or misuse** (terms of service, section
-  8): what you write to us, the group name, description or display name
-  concerned, and our decision. Legal basis: our legal obligations and our
-  legitimate interest in stopping misuse (Art. 6(1)(c) and (f) GDPR). Kept for
-  [period].
+  8): who reported whom or which group, when and for what reason, what the
+  reporter wrote, **the text, sender and time of the messages the reporter chose
+  to send with it** - never pictures or files -, and our decision. So a message
+  you wrote can reach us when somebody who received it reports it. Legal basis:
+  our legal obligations and our legitimate interest in stopping misuse
+  (Art. 6(1)(c) and (f) GDPR). Kept until we have decided, and for 180 days after
+  that [confirm the period]; reports by e-mail for [period].
 - **Legal obligations**, such as a lawful order of an authority or court
   (Art. 6(1)(c) GDPR). We can hand over only what we have; we do not have the
   content of your messages.
@@ -416,8 +424,8 @@ particular situation.**
 
 - **On your device** you see, correct and delete your data yourself.
 - **On the relay** you can change your name, e-mail address and phone number
-  in *Edit profile*, remove contacts, leave groups, remove devices, and turn
-  recovery and *Last online* off.
+  in *Edit profile*, remove contacts, leave groups, remove devices, turn
+  recovery and *Last online* off, and delete your ID (7.2).
 - For everything else write to [privacy@ultraos.eu], if possible from the
   confirmed e-mail address of your ID, and tell us your ChatCube ID. We have to
   be sure that the ID is yours and may ask you to confirm it. We answer within
@@ -425,11 +433,32 @@ particular situation.**
 
 ### 7.2 Deleting your ChatCube ID
 
-Removing ChatCube from your device does not delete your ID on the relay. The
-application has **no button for that yet**: write to us as described above. We
-then delete your name, key, e-mail address, phone number, contacts, block list,
-devices, sign-ins, recovery copy and waiting messages. What you sent before
-stays on the devices of the people who received it.
+You can delete it yourself at any time:
+
+- in ChatCube on your main device: *Settings > Extras > Delete my ID*; or
+- without the application, at <https://relay-chatcube.ultraos.eu/delete-id>: we
+  send a link to the confirmed e-mail address of your ID.
+
+If neither is possible, write to us as described above. Removing ChatCube from
+your device does not delete your ID on the relay.
+
+**Deleted on the relay at once:** your name, public key, e-mail address, phone
+number, contacts, block list, devices, sign-ins, recovery copy, your membership
+in groups, the messages waiting for you, and those of yours that were not
+delivered yet. **On your devices** ChatCube deletes your key, your contacts and
+your ChatCube chats as soon as each device is online; if you used the link in the
+e-mail, each device tells you, and you delete them there with a button. Files you
+saved elsewhere, the other messengers you connected, and your ULTRA OS account stay.
+
+**What stays:**
+
+- what you sent before, on the devices of the people who received it;
+- the number of the deleted ID, when it was deleted, and the signature of its key
+  for that, without a time limit: so nobody can take the ID over, and your other
+  devices can check that it really was deleted;
+- your ID's number as the owner of a group that still has other members;
+- reports about you, for as long as section 4.8 says. In reports you made, your
+  ID is removed.
 
 The signed member lists of groups you were in keep the entries that name your
 ID (a number without your name) for as long as the relay keeps the group: each
@@ -460,5 +489,4 @@ learn that a younger child uses an ID on our relay, we delete it.
 We update this declaration whenever the data flows of ChatCube or its relay
 change. The version and date at the top identify the current text; earlier
 versions are available in the project's source repository. We tell you in the
-application about changes that matter for you [the application needs a way to
-do this].
+application about changes that matter for you, together with the terms of service.

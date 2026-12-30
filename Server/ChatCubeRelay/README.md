@@ -524,9 +524,9 @@ with a button - and a field for the authenticator's code, where there is one.
 
 Gone at once: the ID's name, addresses, keys, devices, sign-ins, contacts,
 blocks, recovery copy, everything that waited for it and everything it had
-sent that was not delivered yet, and its membership in groups. A group whose
-owner goes passes to another member, one that is left empty is deleted. All
-its connections are closed, its contacts see it offline, and a confirmed
+sent that was not delivered yet, and its membership in groups. A group goes on without its
+owner - a public one is offered to nobody new, since nobody could take members
+out again -, one that is left empty is deleted. All its connections are closed, its contacts see it offline, and a confirmed
 address gets a last e-mail. **What stays** is that the ID was deleted, when,
 and what its key signed for it (`deleted_ids`): nobody can register it again,
 and its other devices are answered `410 id_deleted` with that signature,

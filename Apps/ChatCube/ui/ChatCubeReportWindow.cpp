@@ -158,7 +158,9 @@ void ChatCubeReportWindow::Build(UltraCanvasWindowBase* host) {
                  "menu of a message and choose Report there."),
         9.0f, &Look::inkMuted));
     page->AddChild(Paragraph("cc-report-who",
-                             TrF("It goes to the people who run the relay. {0} is not told.", about_.name),
+                             about_.isGroup
+                                 ? Tr("It goes to the people who run the relay. Nobody in the group is told.")
+                                 : TrF("It goes to the people who run the relay. {0} is not told.", about_.name),
                              9.0f, &Look::inkMuted));
     page->AddChild(Paragraph("cc-report-danger", Tr("Is somebody in danger? Call the police first."), 9.0f, &Look::ink));
 

@@ -33,6 +33,7 @@ constexpr float kInCard = 12;               // between icon, words and box
 constexpr float kBoxSide = 28;              // a box of 20 and its focus ring
 constexpr float kReadWidth = 84;
 constexpr float kProgressWidth = 160;
+constexpr float kProgressNarrow = 80;         // on a phone
 
 void SetWidth(const std::shared_ptr<UltraCanvasUIElement>& element, float width) {
     if (!element || element->size.width.value == width) return;
@@ -91,12 +92,15 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeTermsPage::Build() {
     page_->layoutItem.SetFlexGrow(1).SetFlexShrink(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
 
     scroll_ = MakeScrollPage("cc-terms-scroll", 8);
-    scroll_->SetPadding(22, kPagePadding, 18, kPagePadding);
+    // (The room at its edges is the children's: a padding is where a scrolled
+    // page is cut off, and the cards would end in the middle of the window.)
+    scroll_->SetPadding(0);
     page_->AddChild(scroll_);
     // In the middle of a window with room to spare; at the top of any other.
     scroll_->AddStretchSpacer();
     stepLabel_ = MakeLabel("cc-terms-step", "", 9.0f, &Look::inkMuted);
     stepLabel_->SetAlignment(TextAlignment::Center);
+    stepLabel_->SetMargin(22, 0, 0, 0);
     scroll_->AddChild(stepLabel_);
     title_ = Words("cc-terms-title", "", 20.0f, &Look::ink);
     title_->SetFontWeight(FontWeight::Bold);
@@ -110,7 +114,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeTermsPage::Build() {
     scroll_->AddChild(BuildRules());
     footnote_ = Words("cc-terms-footnote", "", 9.0f, &Look::inkMuted);
     footnote_->SetAlignment(TextAlignment::Center);
-    footnote_->SetMargin(6, 0, 0, 0);
+    footnote_->SetMargin(6, 0, 18, 0);
     scroll_->AddChild(footnote_);
     scroll_->AddStretchSpacer();
 
@@ -196,6 +200,14 @@ void ChatCubeTermsPage::AddRule(const HouseRule& rule) {
         PaintCard(*cards_[static_cast<size_t>(index)].card, now == CheckedState::Checked);
         Update();
     };
+    // Reached with Tab, a card below the window's edge comes into sight. (On
+    // the key's way up, which is the new box's: a click that moved the page
+    // under itself would miss.)
+    c.box->eventCallback = [this, index](const UCEvent& event) {
+        if (event.type == UCEventType::KeyUp && event.virtualKey == UCKeys::Tab)
+            BringIntoView(*cards_[static_cast<size_t>(index)].card);
+        return false;
+    };
     // The rest of the card ticks it too (the box takes its own clicks).
     UltraCanvasContainer* card = c.card.get();
     card->eventCallback = [this, index, card](const UCEvent& event) {
@@ -247,12 +259,12 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeTermsPage::BuildFoot() {
     count_ = MakeLabel("cc-terms-count", "", 9.0f, &Look::inkMuted);
     count_->SetAlignment(TextAlignment::Center);
     progress_->AddChild(count_);
-    auto track = std::make_shared<UltraCanvasContainer>("cc-terms-track");
-    track->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
-    track->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    track->size.width = CSSLayout::Dimension::Px(kProgressWidth);
-    track->size.height = CSSLayout::Dimension::Px(4);
-    OnLook(track, [](UltraCanvasContainer& c) {
+    track_ = std::make_shared<UltraCanvasContainer>("cc-terms-track");
+    track_->layout.SetFlexRow().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+    track_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    track_->size.width = CSSLayout::Dimension::Px(kProgressWidth);
+    track_->size.height = CSSLayout::Dimension::Px(4);
+    OnLook(track_, [](UltraCanvasContainer& c) {
         c.SetBackgroundColor(L().line);
         c.SetBorders(0.0f, L().line, 2.0f);
     });
@@ -263,8 +275,8 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeTermsPage::BuildFoot() {
         c.SetBackgroundColor(L().accent);
         c.SetBorders(0.0f, L().accent, 2.0f);
     });
-    track->AddChild(progressDone_);
-    progress_->AddChild(track);
+    track_->AddChild(progressDone_);
+    progress_->AddChild(track_);
     foot_->AddChild(progress_);
 
     next_ = MakeButton("cc-terms-next", Tr("Continue"), 130, true);
@@ -322,6 +334,13 @@ void ChatCubeTermsPage::Reset() {
     for (RuleCard& c : cards_) c.box->SetChecked(false);
 }
 
+void ChatCubeTermsPage::BringIntoView(UltraCanvasContainer& card) {
+    const float top = card.GetYInWindow() - scroll_->GetYInWindow() - kCardGap;
+    const float below = top + card.GetHeight() + 2 * kCardGap - scroll_->GetHeight();
+    if (top < 0) scroll_->ScrollByVertical(static_cast<int>(top));
+    else if (below > 0) scroll_->ScrollByVertical(static_cast<int>(below));
+}
+
 size_t ChatCubeTermsPage::Ticked() const {
     return static_cast<size_t>(std::count_if(cards_.begin(), cards_.end(),
                                              [](const RuleCard& c) { return c.box->IsChecked(); }));
@@ -330,9 +349,12 @@ size_t ChatCubeTermsPage::Ticked() const {
 void ChatCubeTermsPage::Update() {
     if (!next_) return;
     const size_t ticked = Ticked();
-    count_->SetText(ticked == cards_.size() ? Tr("All rules ticked")
-                                            : TrF("{0} of {1} rules ticked", ticked, cards_.size()));
-    SetWidth(progressDone_, cards_.empty() ? 0.0f : kProgressWidth * static_cast<float>(ticked) /
+    count_->SetText(narrow_ ? TrF("{0} of {1}", ticked, cards_.size())
+                    : ticked == cards_.size() ? Tr("All rules ticked")
+                                              : TrF("{0} of {1} rules ticked", ticked, cards_.size()));
+    const float whole = narrow_ ? kProgressNarrow : kProgressWidth;
+    SetWidth(track_, whole);
+    SetWidth(progressDone_, cards_.empty() ? 0.0f : whole * static_cast<float>(ticked) /
                                                         static_cast<float>(cards_.size()));
     next_->SetDisabled(step_ == Step::Terms ? !accept_->IsChecked() : ticked < cards_.size());
     page_->RequestRedraw();
@@ -348,8 +370,12 @@ void ChatCubeTermsPage::GoOn() {
 
 void ChatCubeTermsPage::Layout(int windowWidth) {
     if (!page_ || windowWidth <= 0) return;
-    // (A scrollbar's room is left beside the cards.)
-    const float room = std::max(220.0f, static_cast<float>(windowWidth) - 2 * kPagePadding - 12);
+    // A phone: less room at the edges, and few words between the two buttons.
+    narrow_ = windowWidth < 520;
+    const float edge = narrow_ ? 12.0f : kPagePadding;
+    // (The page's scroll bar takes its room beside the cards.)
+    const float bar = static_cast<float>(scroll_->GetContainerStyle().scrollbarStyle.trackSize);
+    const float room = std::max(220.0f, static_cast<float>(windowWidth) - 2 * edge - bar);
     const float terms = std::min(room, kTermsWidth);
     const float rules = std::min(room, kRulesWidth);
     const bool two = rules >= kTwoColumns;
@@ -367,7 +393,9 @@ void ChatCubeTermsPage::Layout(int windowWidth) {
         SetWidth(c.title, words);
         SetWidth(c.phrase, words);
     }
-    SetWidth(foot_, rules);
+    foot_->GetParentContainer()->SetPadding(12, edge, 14, edge);
+    SetWidth(foot_, std::min(static_cast<float>(windowWidth) - 2 * edge, rules + (two ? 0.0f : bar)));
+    Update();
     page_->InvalidateLayout();
 }
 

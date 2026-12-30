@@ -87,12 +87,14 @@ private:
     void Update();              // the words of the step, the progress, Continue
     void GoOn();
     size_t Ticked() const;
+    void BringIntoView(UltraCanvas::UltraCanvasContainer& card);
 
     Step   step_ = Step::Terms;
     Reason reason_ = Reason::NewId;
+    bool   narrow_ = false;     // a phone
     int    pressed_ = -1;       // the card the mouse went down on
 
-    std::shared_ptr<UltraCanvas::UltraCanvasContainer> page_, scroll_, terms_, rules_, foot_, progress_, progressDone_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> page_, scroll_, terms_, rules_, foot_, progress_, track_, progressDone_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     stepLabel_, title_, intro_, footnote_, count_;
     std::shared_ptr<UltraCanvas::UltraCanvasCheckbox>  accept_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    back_, next_;
