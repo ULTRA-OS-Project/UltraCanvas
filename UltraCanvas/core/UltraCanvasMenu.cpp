@@ -1,5 +1,6 @@
 // UltraCanvasMenu.cpp
 // Interactive menu component with styling options and submenu support
+// Version: 1.22.3 - Super+Space, Ctrl+Space and Alt+Space do not run the entry
 // Version: 1.22.2 - a click on a row with a submenu and an action of its own runs the action: hovering it
 //                  opens the submenu, which as the topmost popup got the click and dropped it
 // Version: 1.22.1 - the scrollbar of a menu too long for the screen: the pointer over it is over no row
@@ -39,7 +40,7 @@
 //                  progress was computed and never drawn); activating an item
 //                  without an application no longer dereferences a null one
 // Version: 1.9.0 - round Checkbox indicators, aligned check and icon columns
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include <algorithm>
@@ -1408,8 +1409,12 @@ namespace UltraCanvas {
                 RequestRedraw();
                 return true;
 
-            case UCKeys::Return:
             case UCKeys::Space:
+                // With a modifier it is somebody's shortcut (Super+Space is
+                // the next keyboard layout), not the choice of this entry.
+                if (event.ctrl || event.alt || event.meta) return false;
+                [[fallthrough]];
+            case UCKeys::Return:
                 if (activeIndex >= 0) {
                     auto selfGuard = shared_from_this();   // ExecuteItem may destroy *this
                     ExecuteItem(activeIndex);

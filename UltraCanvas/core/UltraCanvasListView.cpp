@@ -1,5 +1,6 @@
 // core/UltraCanvasListView.cpp
 // Model-View-Delegate ListView widget implementation
+// Version: 1.13.2 - Super+Space, Ctrl+Space and Alt+Space do not activate the row
 // Version: 1.13.1 - the second of two quick clicks on a column heading counts, as a click and as a border's drag
 // Version: 1.13.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows (ScrollByTravel)
 // Version: 1.12.1 - a finger resting on a cell whose drag is the owner's (claimsTouchDragInCell) asks
@@ -17,7 +18,7 @@
 // Version: 1.3.0 - the hover follows the rows when they scroll under a still pointer
 // Version: 1.2.0 - model callbacks inert once the view is destroyed; OnModelChanged
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 #include "UltraCanvasListView.h"
 #include "UltraCanvasListSortFilterProxy.h"
 #include "UltraCanvasApplication.h"
@@ -1488,6 +1489,10 @@ namespace UltraCanvas {
             case UCKeys::Home:     NavigateHome(); return true;
             case UCKeys::End:      NavigateEnd(); return true;
             case UCKeys::Space:
+                // With a modifier it is somebody's shortcut: the keyboard
+                // layout's, most of all.
+                if (event.ctrl || event.alt || event.meta) return false;
+                [[fallthrough]];
             case UCKeys::Return:
                 if (focusedRow >= 0) {
                     if (selection) selection->Select(focusedRow);

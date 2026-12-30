@@ -1,4 +1,5 @@
 // include/UltraCanvasDatePicker.h
+// Version: 1.6.2 - 2026-12-30 - Super+Space, Ctrl+Space and Alt+Space choose no day
 // Version: 1.6.1 - 2026-12-24 - a right-to-left hint (Arabic, Hebrew) keeps the field's margin from the line
 //                  beside the button; it touched it
 // Version: 1.6.0 - 2026-12-24 - the picker's own hint ("Select a date") is translated and follows a language
@@ -41,7 +42,7 @@
 // Version: 1.1.0 - 2026-06-17 - several months per view, stacked or side by side (SetMonthsPerView,
 //                  CalendarOrientation)
 // Version: 1.0.0 - 2026-06-14 - UltraCanvasCalendarView and UltraCanvasDatePicker
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,6 +1,7 @@
 // core/UltraCanvasTreeView.cpp
 // Hierarchical tree view with icons and text for each row
 // The history is in the header (include/UltraCanvasTreeView.h).
+// Version: 1.23.2 - Space with Super or Alt held is not the tree's key; Ctrl+Space only adds to a multi-selection
 // Version: 1.23.1 - SortChildNodes: names are in the order of the interface's language, accents with their letter
 // Version: 1.23.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows (ScrollByTravel)
 // Version: 1.22.0 - ForgetDestroyedWindow reaches its scrollbar, which SetWindow reaches too
@@ -2196,16 +2197,23 @@ namespace UltraCanvas {
                     ExpandFirstChildNode(focusedNode);
                 }
                 return true;
-            case UCKeys::Space:
+            case UCKeys::Space: {
+                const bool ticks = showCheckboxes && focusedNode->data.showCheckbox;
+                // Ctrl+Space adds the row to a multi-selection. Any other
+                // modifier makes it somebody's shortcut (Super+Space is the
+                // next keyboard layout), not the tree's key.
+                const bool adds = event.ctrl && !ticks && selectionMode == TreeSelectionMode::Multiple;
+                if (event.alt || event.meta || (event.ctrl && !adds)) return false;
                 // With check flags on, the space bar is the keyboard equivalent of
                 // clicking the box - the row is already focused, so selecting it
                 // again would do nothing visible.
-                if (showCheckboxes && focusedNode->data.showCheckbox) {
+                if (ticks) {
                     ToggleNodeCheck(focusedNode);
                 } else {
-                    SelectNode(focusedNode, event.ctrl && selectionMode == TreeSelectionMode::Multiple);
+                    SelectNode(focusedNode, adds);
                 }
                 return true;
+            }
             case UCKeys::Home: {
                 TreeNode *first = GetFirstVisibleNode();
                 while (IsSteppedOverByKeys(first)) first = GetNextVisibleNode(first);
