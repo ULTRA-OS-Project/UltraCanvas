@@ -900,6 +900,7 @@
   "The {0} module was not found (Plugins/UltraIM).": "{0} modülü bulunamadı (Plugins/UltraIM).",
   "There is no chat on this network yet.": "Bu ağda henüz sohbet yok.",
   "There is no chat to forward to.": "İletilecek bir sohbet yok.",
+  "There is no ChatCube ID on this device. Your other messengers work without one.": "Bu cihazda ChatCube ID yok. Diğer mesajlaşma uygulamalarınız onsuz da çalışır.",
   "There is no file {0}": "{0} dosyası yok",
   "There is not enough room in your ULTRA OS Cloud: {0} free, and this file needs {1}.": "ULTRA OS Cloud'unuzda yeterli yer yok: {0} boş, bu dosya ise {1} istiyor.",
   "These settings are kept in:": "Bu ayarlar şurada tutulur:",

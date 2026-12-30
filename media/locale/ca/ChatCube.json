@@ -900,6 +900,7 @@
   "The {0} module was not found (Plugins/UltraIM).": "No s'ha trobat el mòdul {0} (Plugins/UltraIM).",
   "There is no chat on this network yet.": "Encara no hi ha cap xat en aquesta xarxa.",
   "There is no chat to forward to.": "No hi ha cap xat on reenviar.",
+  "There is no ChatCube ID on this device. Your other messengers work without one.": "En aquest dispositiu no hi ha cap ChatCube ID. Els altres serveis de missatgeria funcionen sense.",
   "There is no file {0}": "No existeix el fitxer {0}",
   "There is not enough room in your ULTRA OS Cloud: {0} free, and this file needs {1}.": "No hi ha prou espai al vostre ULTRA OS Cloud: {0} lliures, i aquest fitxer necessita {1}.",
   "These settings are kept in:": "Aquesta configuració es guarda a:",

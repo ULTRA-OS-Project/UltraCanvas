@@ -136,6 +136,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.78 - idWindow_, OpenIdWindow, LeaveSignInForm, ShowChatsWithoutId; FitCallBar
 // Version: 0.3.77 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
 // Version: 0.3.76 - GetHostWindow: what an extension opens its dialogs over (ChatCubeExtension.h)
 // Version: 0.3.75 - callDeviceNote_: what a call going on made of the devices chosen in Settings
@@ -303,7 +304,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -393,6 +394,25 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildSidebar();
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> BuildConversationPane();
     void ShowSignInPage();
+    void FitSignInPage(int windowWidth);
+    // Bringing an ID here (recovering it, linking this device) while the
+    // chats are open: the sign-in form in a window of its own, over them and
+    // not modal, so every other messenger stays in use. False on a phone, or
+    // when no window could be opened: the page is shown instead.
+    bool OpenIdWindow();
+    bool IdWindowOpen() const;
+    void CloseIdWindow();               // and the form back in the main window
+    void TakeSignInPageHome();
+    // Cancel / Back to the chats, the window's x, Escape: what the form
+    // started ends, and the chats are there.
+    void LeaveSignInForm();
+    void ForgetSignInForm();
+    // No ChatCube ID on this device, and other messengers signed in on it:
+    // their chats, under a notice with the ways to have an ID here again.
+    void ShowChatsWithoutId();
+    bool WithoutId() const { return withoutId_ && !hasIdentity_; }
+    // Another messenger than ChatCube's own is connected, or has a kept sign-in.
+    bool HasOtherMessengers() const;
     // The Connecting page; `failed`: with the error and Try again / Settings.
     void ShowConnectingPage(bool failed = false);
     void ShowChatView();
@@ -1236,6 +1256,10 @@ private:
     void SetCallFullWindow(bool on);
     void OnCallEvent(const UltraIMEvent& event);
     void UpdateCallBar();
+    // The call bar's buttons with their words while there is room beside the
+    // name; narrower, as icons that say the words in their tooltips - Hang up
+    // (Accept, Decline) last.
+    void FitCallBar();
     // Someone calls: the ring, and - as Settings > Calls and sounds >
     // Incoming calls says - the window to the front and a notification with
     // Accept and Decline while ChatCube is not in front.
@@ -1266,6 +1290,13 @@ private:
     std::unique_ptr<ChatCubeSettingsWindow> settingsWindow_;   // made when the gear is first pressed
 
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> signInPage_;
+    std::vector<std::shared_ptr<UltraCanvas::UltraCanvasUIElement>> signInFrame_;   // around its card: not in idWindow_
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     signInHeading_;     // in idWindow_: what it is for
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    signInCancel_;
+    std::shared_ptr<UltraCanvas::UltraCanvasWindow>    idWindow_;          // signInPage_ is in it while it is open
+    bool        idClosed_ = true;
+    bool        withoutId_ = false;     // the chats are shown without an ID here (WithoutId)
+    uint64_t    signInTry_ = 0;         // counts the cancelled: a late answer to one is nobody's
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> name_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> email_;
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> phone_;
@@ -1345,6 +1376,7 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerRetry_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerLink_;       // these two instead: ownNotListed_
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerRecover_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerNew_;        // WithoutId
     // Compact, over Me, New chat and Messengers: the way back and the page's name.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> pageHeader_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    pageBack_;
@@ -1699,6 +1731,16 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> remoteVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> selfVideo_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callEnd_;
+    // The bar's buttons, what each says now and its width with it (FitCallBar).
+    struct CallButton {
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> button;
+        std::string words;
+        int width = 0;
+    };
+    std::vector<CallButton> callWords_;
+    bool callMuteIcon_ = false;         // what the two icons show now: muted ...
+    bool callCameraIcon_ = true;        // ... and the camera on
+    int  layoutWidth_ = 0;              // the window's width, as UpdateLayoutMode was told last
     std::string      callId_;               // empty: no call
     std::string      callContact_;
     bool             callIncoming_ = false;

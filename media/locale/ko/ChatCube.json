@@ -894,6 +894,7 @@
   "The {0} module was not found (Plugins/UltraIM).": "{0} 모듈을 찾을 수 없습니다(Plugins/UltraIM).",
   "There is no chat on this network yet.": "이 네트워크에는 아직 채팅이 없습니다.",
   "There is no chat to forward to.": "전달할 채팅이 없습니다.",
+  "There is no ChatCube ID on this device. Your other messengers work without one.": "이 기기에는 ChatCube ID가 없습니다. 다른 메신저는 ChatCube ID 없이도 작동합니다.",
   "There is no file {0}": "{0} 파일이 없습니다",
   "There is not enough room in your ULTRA OS Cloud: {0} free, and this file needs {1}.": "ULTRA OS Cloud에 공간이 부족합니다. 남은 공간은 {0}이고 이 파일에는 {1}이(가) 필요합니다.",
   "These settings are kept in:": "이 설정이 저장되는 위치:",

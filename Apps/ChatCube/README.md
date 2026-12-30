@@ -239,8 +239,19 @@ instead.
    another main device before, that one has the key too, so this works once
    none of your devices was connected for seven days; and if you have a
    logout confirmed by an authenticator, the page asks for its code. The chats on this computer, its
-   password and authenticator, and the messages that waited to be sent stay;
-   *Back to the chats* leaves it as it was.
+   password and authenticator, and the messages that waited to be sent stay.
+
+   Both open in a window of their own, beside the chats: the other messengers
+   stay in use while you wait for the link or type the pairing code. *Cancel*,
+   Escape or the window's x ends it at any step and leaves everything as it
+   was. (On a phone the page takes the screen, with *Back to the chats*.)
+
+   **No ChatCube ID on this computer, and other messengers on it** - the ID
+   was removed on your main device, say. Your other messengers' chats stay,
+   and sign in at the next start as well. The notice over them has the ways
+   to have an ID here again: *Link this device*, *Recover my ChatCube ID*, or
+   *Make a new ChatCube ID instead*, which is made on the first page, with
+   *Back to the chats* on it.
 3. **Copy** your ID and send it to the people who should reach you; paste
    theirs into *Contact's ChatCube ID* and press **Add**. People on your
    network are listed under *On this network* - **Add** takes them over
@@ -663,7 +674,10 @@ instead.
 7. **Call** rings the open contact, **Video** makes it a video call (1:1;
    the buttons are off for groups and while not connected). A bar across
    the top shows the call: *Accept* / *Decline* when it rings here, *Mute*,
-   *Camera off* (video) and *Hang up* during it, with its duration. It
+   *Camera off* (video) and *Hang up* during it, with its duration. In a
+   narrow window its buttons are icons alone, *Hang up* the last to give up
+   its word; the tooltip says it, and a crossed-out microphone or camera is
+   one that is off. It
    rings on both sides until it is answered or over: the one called hears
    the ring and sees ChatCube come to the front, the caller hears the
    calling tone (*Settings > Calls and sounds*, below: the devices, the

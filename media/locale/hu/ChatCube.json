@@ -900,6 +900,7 @@
   "The {0} module was not found (Plugins/UltraIM).": "A {0} modul nem található (Plugins/UltraIM).",
   "There is no chat on this network yet.": "Ezen a hálózaton még nincs csevegés.",
   "There is no chat to forward to.": "Nincs csevegés, ahová továbbítani lehetne.",
+  "There is no ChatCube ID on this device. Your other messengers work without one.": "Ezen az eszközön nincs ChatCube ID. A többi üzenetküldője enélkül is működik.",
   "There is no file {0}": "Nincs ilyen fájl: {0}",
   "There is not enough room in your ULTRA OS Cloud: {0} free, and this file needs {1}.": "Nincs elég hely az Ön ULTRA OS Cloudjában: {0} szabad, ennek a fájlnak {1} kell.",
   "These settings are kept in:": "Ezek a beállítások itt tárolódnak:",

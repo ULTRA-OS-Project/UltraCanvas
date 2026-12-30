@@ -906,6 +906,7 @@
   "The {0} module was not found (Plugins/UltraIM).": "Modul {0} nebyl nalezen (Plugins/UltraIM).",
   "There is no chat on this network yet.": "V této síti zatím není žádný chat.",
   "There is no chat to forward to.": "Není žádný chat, kam přeposlat.",
+  "There is no ChatCube ID on this device. Your other messengers work without one.": "Na tomto zařízení není žádné ChatCube ID. Vaše ostatní messengery fungují i bez něj.",
   "There is no file {0}": "Soubor {0} neexistuje",
   "There is not enough room in your ULTRA OS Cloud: {0} free, and this file needs {1}.": "Ve vašem ULTRA OS Cloud není dost místa: volných je {0} a tento soubor potřebuje {1}.",
   "These settings are kept in:": "Tato nastavení jsou uložena v:",

@@ -900,6 +900,7 @@
   "The {0} module was not found (Plugins/UltraIM).": "Il modulo {0} non è stato trovato (Plugins/UltraIM).",
   "There is no chat on this network yet.": "Non c'è ancora nessuna chat su questa rete.",
   "There is no chat to forward to.": "Non c'è nessuna chat a cui inoltrare.",
+  "There is no ChatCube ID on this device. Your other messengers work without one.": "Su questo dispositivo non c'è alcun ChatCube ID. Gli altri tuoi messenger funzionano anche senza.",
   "There is no file {0}": "Il file {0} non esiste",
   "There is not enough room in your ULTRA OS Cloud: {0} free, and this file needs {1}.": "Nel tuo ULTRA OS Cloud non c'è abbastanza spazio: {0} liberi, e questo file richiede {1}.",
   "These settings are kept in:": "Queste impostazioni sono conservate in:",

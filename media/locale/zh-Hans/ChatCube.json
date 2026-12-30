@@ -894,6 +894,7 @@
   "The {0} module was not found (Plugins/UltraIM).": "未找到 {0} 模块（Plugins/UltraIM）。",
   "There is no chat on this network yet.": "此网络上还没有聊天。",
   "There is no chat to forward to.": "没有可转发到的聊天。",
+  "There is no ChatCube ID on this device. Your other messengers work without one.": "此设备上没有 ChatCube ID。您的其他通讯服务没有它也能使用。",
   "There is no file {0}": "没有文件 {0}",
   "There is not enough room in your ULTRA OS Cloud: {0} free, and this file needs {1}.": "您的 ULTRA OS Cloud 空间不足：剩余 {0}，而此文件需要 {1}。",
   "These settings are kept in:": "这些设置保存在：",
