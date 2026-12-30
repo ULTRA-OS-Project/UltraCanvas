@@ -14,3 +14,13 @@
   signed by the storage's service, that says an account pays for a plan and
   vouches for one subject; the ULTRA OS Cloud gives one (the portal's `POST
   /v1/chatcube/plan-pass`). `NotInPlan` for an account that pays for nothing.
+- **ChatCube Direct 0.21.0 solves a relay's puzzle before it gets an ID**
+  (`DirectPuzzle.h`: `SolvePuzzle`, `PuzzleSolved`). A relay (1.19.0,
+  UltraShield) that was asked for many IDs from one network answers `POST
+  /v1/register` with `428 puzzle_required`; the provider finds the nonce whose
+  `SHA-256(SHA-256(challenge) || nonce)` starts with the bits asked for, on
+  its worker thread, and registers again with it - once, for at most 32 bits,
+  and not past a shutdown. No change to the plug-in interface.
+- **OAuth callback 1.0.1** (`Server/OAuthCallback`): its rate limiter counts
+  by the address the proxy appended to `X-Forwarded-For` (the last), not by
+  the first, which the caller writes and could change with every request.

@@ -236,6 +236,14 @@ instead.
    no password and no authenticator on the new computer: those are each
    computer's to choose.
 
+   **Making an ID may take a moment.** A relay that was asked for many IDs
+   from your network (a school, or somebody making them by the thousand)
+   makes one only for a computer that solves a puzzle first - a third of a
+   second of computing as a rule, more the more IDs the network asked for.
+   ChatCube does it by itself while the sign-in page says it is connecting
+   (relay 1.19.0, [*UltraShield*](../../Server/ChatCubeRelay/README.md)). It
+   is not a test of you: no pictures, nothing to type.
+
    **Without the mailbox: your phone number.** If you cannot read the address
    any more, type your ID's confirmed phone number into *Recover my ChatCube
    ID* instead (with `+` and the country's code): the relay texts the link.

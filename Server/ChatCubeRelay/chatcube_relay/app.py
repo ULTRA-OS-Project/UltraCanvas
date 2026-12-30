@@ -34,7 +34,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from . import devices, pages, plans, roster, totp
+from . import devices, pages, plans, roster, shield, totp
 from .identity import decode_b64, login_message, prekeys_hold, recover_message, register_message, user_id_for, verify
 from .notify import Notifier
 from .store import GROUP_PREFIX, Store, hash_token, normalize_email, normalize_phone
@@ -168,10 +168,18 @@ class Session:
 # REQUEST BODIES
 # ============================================================================
 
+class PuzzleAnswer(BaseModel):
+    # The puzzle the relay handed out (shield.py), and the number that solves it.
+    challenge: str = Field(min_length=8, max_length=512)
+    nonce: str = Field(min_length=1, max_length=20)
+
+
 class RegisterBody(BaseModel):
     public_key: str
     display_name: str = Field(min_length=1, max_length=64)
     signature: str
+    # 1.19.0: the solution of the puzzle a 428 `puzzle_required` carried.
+    puzzle: PuzzleAnswer | None = None
 
 
 class ChallengeBody(BaseModel):
@@ -451,6 +459,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     if recovery_key is not None and len(recovery_key) != 32:
         raise ValueError("CHATCUBE_RELAY_RECOVERY_KEY must be 32 bytes, base64 (openssl rand -base64 32)")
     plan_checker = plans.PlanChecker(settings)
+    puzzles = shield.Shield(settings.puzzle_ttl_seconds)
     if notifier.can_sms and not plan_checker.configured:
         log.warning("no phone number will be confirmed: an SMS sender is set, but not whose plans count "
                     "(CHATCUBE_RELAY_PLAN_ISSUER, the store's account address)")
@@ -554,8 +563,47 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
 
     # ---- accounts ------------------------------------------------------------
 
+    def work_for_an_id(user_id: str, body: RegisterBody, client: str) -> None:
+        """What a new ID costs the computer that asks for it (shield.py,
+        README: "UltraShield"): nothing for a network's first few in an hour,
+        then a puzzle that doubles as the network's IDs do, and at
+        register_most_per_hour no more at all. Raises when the request does
+        not carry what it takes."""
+        if settings.register_puzzle == "off":
+            return
+        network = "id-from:" + shield.network_of(client)
+        made = store.count_sends(network, HOUR)
+        if made >= settings.register_most_per_hour:
+            raise error(429, "too_many_ids", "Too many ChatCube IDs were made from this network - try again in an hour")
+        if body.puzzle is not None:
+            # Solved: one this relay made, for this ID, as hard as it was
+            # when it was handed out.
+            why = puzzles.solved(body.puzzle.challenge, body.puzzle.nonce, user_id)
+            if not why:
+                return
+        else:
+            why = ""
+        # How hard: by the IDs made for the network and by the puzzles handed
+        # to it, whichever is more - or a thousand puzzles asked for while
+        # they are cheap would buy a thousand IDs at that price.
+        asked = max(made, store.count_sends("puzzle-for:" + network, HOUR))
+        bits = shield.bits_wanted(asked, store.count_sends("id", HOUR), settings.register_free_per_hour,
+                                  settings.register_free_per_hour_total, settings.puzzle_bits,
+                                  settings.puzzle_max_bits)
+        if settings.register_puzzle == "always":
+            bits = max(bits, settings.puzzle_bits)
+        if bits == 0:
+            return
+        store.note_send("puzzle-for:" + network)
+        raise HTTPException(status_code=428, detail={
+            "error": "puzzle_required",
+            "error_description": (f"The puzzle was not solved ({why}) - ChatCube asks again by itself" if why else
+                                  "This relay makes an ID from here only for a ChatCube that solves its puzzle "
+                                  "first - update ChatCube, or try again in an hour"),
+            "puzzle": puzzles.puzzle(user_id, bits)})
+
     @app.post("/v1/register")
-    async def register(body: RegisterBody):
+    async def register(body: RegisterBody, request: Request):
         public_key = decode_b64(body.public_key)
         signature = decode_b64(body.signature)
         if not public_key or len(public_key) != 32 or not signature:
@@ -563,6 +611,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if not verify(public_key, register_message(body.public_key, body.display_name), signature):
             raise error(400, "invalid_signature", "The signature does not prove the key")
         user_id = user_id_for(public_key)
+        if not store.get_user(user_id):
+            # A new ID costs nothing to ask for, so it costs something to get.
+            client = request.client.host if request.client else "?"
+            work_for_an_id(user_id, body, client)
+            if store.add_user(user_id, public_key, body.display_name):
+                store.note_send("id-from:" + shield.network_of(client))
+                store.note_send("id")
+                return {"user_id": user_id}
         if not store.add_user(user_id, public_key, body.display_name):
             existing = store.get_user(user_id)
             if not existing or existing.public_key != public_key:

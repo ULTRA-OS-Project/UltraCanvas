@@ -24,6 +24,7 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.21.0 - RegisterWithPuzzle: the puzzle a relay (1.19, UltraShield) asks before it makes an ID
 // Version: 0.20.0 - what an SMS costs (relay 1.18): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by
 //                   the phone number is kept in the start file while it waits (KeepRecovery, ResumeRecovery)
 // Version: 0.19.1 - an edit of a message that has not left yet waits for it, or goes along with its large file
@@ -580,6 +581,11 @@ private:
                         UltraIMRecoveryChallengeCallback finish);
     // Runs `job` on the worker thread, between two pumps.
     void Enqueue(std::function<void()> job);
+    // The relay answered a new ID's registration with a puzzle (428,
+    // UltraShield): solves it on the worker thread and asks again with the
+    // solution, once. `registration` is the request as it was sent.
+    void RegisterWithPuzzle(RelayClient* relay, const UltraCanvas::JSONValue& registration,
+                            const UltraCanvas::JSONValue& puzzle, std::function<void(const UltraIMResult&)> finish);
     void AfterLogin();
     void FetchUser(const std::string& userId, std::function<void(bool known)> onDone);
     std::vector<uint8_t> KeyOf(const std::string& userId);

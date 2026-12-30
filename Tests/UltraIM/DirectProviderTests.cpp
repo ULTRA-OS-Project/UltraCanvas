@@ -2,6 +2,7 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
+// Version: 0.2.8 - TestPuzzle: UltraShield's puzzle, with the relay's own answers; every ID the tests make solves one
 // Version: 0.2.7 - what an SMS costs (relay 1.18): no code for a phone number without a paid plan's pass, and the
 //                  ID back by the link texted to its number - stopped by its owner's device, and handed over after
 //                  the wait to a computer that was closed meanwhile
@@ -54,6 +55,7 @@
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
+#include "DirectPuzzle.h"
 #include <set>
 
 namespace {
@@ -61,6 +63,36 @@ namespace {
 // ============================================================================
 // UNITS
 // ============================================================================
+
+// UltraShield's puzzle (DirectPuzzle.h): the work a relay asks before it makes
+// an ID. The same answers as the relay's own solver finds
+// (Server/ChatCubeRelay/chatcube_relay/shield.py, solve) for the same puzzle -
+// the two were written apart - and how fast this computer does it.
+void TestPuzzle() {
+    const std::string challenge = "UltraShield test challenge.v1";
+    CHECK(PuzzleZeroBits({0x00, 0x00, 0x1f}) == 19 && PuzzleZeroBits({0x80}) == 0);
+    CHECK(PuzzleZeroBits({0x00, 0x00, 0x00, 0x00}) == 32 && PuzzleZeroBits({}) == 0);
+    std::string nonce;
+    CHECK(SolvePuzzle(challenge, 8, nullptr, nonce) && nonce == "229");
+    CHECK(SolvePuzzle(challenge, 16, nullptr, nonce) && nonce == "34848");
+    CHECK(PuzzleSolved(challenge, 16, "34848") && PuzzleSolved(challenge, 8, "34848"));
+    CHECK(!PuzzleSolved(challenge, 16, "34847") && !PuzzleSolved(challenge + "x", 16, "34848"));
+    // What is no number is no solution, whatever it hashes to.
+    for (const char* wrong : {"", "34848 ", "+34848", "0x8820", "123456789012345678901"}) CHECK(!PuzzleSolved(challenge, 0, wrong));
+    CHECK(PuzzleSolved(challenge, 0, "0"));
+    // From where it is told to start; and it stops when asked.
+    CHECK(SolvePuzzle(challenge, 8, nullptr, nonce, 230) && nonce != "229" && PuzzleSolved(challenge, 8, nonce));
+    int asked = 0;
+    CHECK(!SolvePuzzle(challenge, 30, [&]() { return ++asked > 3; }, nonce) && nonce.empty() && asked == 4);
+    // No relay gets more work than an ID is worth.
+    CHECK(!SolvePuzzle(challenge, kPuzzleMostBits + 1, nullptr, nonce) && !SolvePuzzle(challenge, -1, nullptr, nonce));
+    // A relay's starting puzzle (20 bits, a million tries on average).
+    const auto began = std::chrono::steady_clock::now();
+    CHECK(SolvePuzzle(challenge, 20, nullptr, nonce) && nonce == "1129200");
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+    std::printf("  a puzzle of 20 bits: %.2f s here (%.1f million tries a second)\n", seconds,
+                seconds > 0 ? 1.1292 / seconds : 0.0);
+}
 
 void TestEnvelope() {
     Identity alice, bob, eve;
@@ -2867,6 +2899,7 @@ int main(int argc, char** argv) {
     };
     if (wanted("units")) {
         TestEnvelope();
+        TestPuzzle();
         TestStore();
         TestStoreSearch();
     }

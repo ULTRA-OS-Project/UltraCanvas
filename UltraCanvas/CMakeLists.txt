@@ -5202,6 +5202,7 @@ if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDataba
         ${_ultraim_direct_dir}/DirectLan.cpp
         ${_ultraim_direct_dir}/DirectLargeFiles.cpp
         ${_ultraim_direct_dir}/DirectLinks.cpp
+        ${_ultraim_direct_dir}/DirectPuzzle.cpp
         ${_ultraim_direct_dir}/DirectProvider.cpp)
     set_target_properties(UltraIMDirectCore PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_compile_features(UltraIMDirectCore PUBLIC cxx_std_20)

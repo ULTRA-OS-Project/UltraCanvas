@@ -67,7 +67,7 @@ too, in its upgrade request).
 
 | | |
 |---|---|
-| `POST /v1/register` | `{public_key, display_name, signature}` → `{user_id}` (idempotent for the same key) |
+| `POST /v1/register` | `{public_key, display_name, signature}` → `{user_id}` (idempotent for the same key). A **new** ID may cost a puzzle (1.19.0, *UltraShield*): 428 `puzzle_required` with `puzzle: {challenge, bits, algorithm, expires_in}`, and the same request again with `puzzle: {challenge, nonce}` makes the ID; 429 `too_many_ids` past sixty new IDs for one network in an hour |
 | `POST /v1/login/challenge` | `{user_id}` → `{nonce, expires_in}` |
 | `POST /v1/login` | `{user_id, device, nonce, signature, requests?}` → `{token, expires_at, user_id, device, display_name, requests, devices, device_entries, own_signals, keeps_seconds}` — the device's signature, by its own key (1.11.0); `device_entries`: a group's entry may be signed by a device (1.14.0); `own_signals`: signalling between the ID's own devices is passed on (1.15.0); `keeps_seconds`: how long a message waits here for a device that is away (30 days; 1.15.0) - a device that was away for longer asks the ID's other devices for what it missed. 403 `unknown_device` for one that is not on the ID's list; 403 `device_removed`, with `devices` - the ID's list - for one that was on it and proved its key, and 403 `logged_out` for one its owner had logged out (1.13.0; see *A device that is out*); 426 `upgrade_required` for a ChatCube from before devices, which names none. `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups. `devices: true`: the relay keeps device lists (1.10.0) |
 | `POST /v1/logout` | ends this session |
@@ -384,6 +384,67 @@ costs.
 | `CHATCUBE_RELAY_SMS_PER_DAY` (200) | every SMS of 24 hours together; 0 sends none |
 | `CHATCUBE_RELAY_OPERATOR_EMAIL` | who is told when that is reached |
 | `CHATCUBE_RELAY_PHONE_RECOVERY_WAIT` (86400) | seconds between a texted link's confirmation and the ID being handed over |
+
+## UltraShield: work before an ID
+
+A ChatCube ID is a key, and a key costs nothing to make. Until 1.19.0 the
+relay made an ID for every signed request: whoever wanted a hundred thousand -
+to fill the database, to write to strangers under a new name every minute -
+had them for the asking. A picture puzzle would stop that and ChatCube with
+it, which has no browser and whose owner did nothing to earn one.
+
+So the price is computing (`chatcube_relay/shield.py`). `POST /v1/register`
+for an ID the relay does not have yet:
+
+- **A household's IDs are free**: the first three a network asks for in an
+  hour (`CHATCUBE_RELAY_REGISTER_FREE_PER_HOUR`; a network is an IPv4 /24 or
+  an IPv6 /56, so a home or an office is one asker whichever of its addresses
+  a request comes from). A person who makes an ID notices nothing.
+- **Then each costs a puzzle.** The relay answers `428 puzzle_required` with
+  `puzzle: {challenge, bits, algorithm: "sha256", expires_in}`. The solution
+  is a `nonce` - decimal digits, at most twenty - with `SHA-256(
+  SHA-256(challenge) || nonce )` starting with `bits` zero bits (the inner
+  digest as its 32 bytes, the rest as ASCII: a try is one block). The same
+  request with `puzzle: {challenge, nonce}` makes the ID. ChatCube (ChatCube
+  Direct 0.21.0) does that by itself; a ChatCube from before reads
+  the answer's words - update, or try again in an hour.
+- **Harder as a network asks for more.** `CHATCUBE_RELAY_PUZZLE_BITS` (20: a
+  million tries - a third of a second on the computer this was measured on,
+  which does three million a second; a second or two on a phone) and one bit
+  more each time the IDs past the free ones double, up to
+  `CHATCUBE_RELAY_PUZZLE_MAX_BITS` (28: a minute and a half on that computer;
+  the sixtieth ID of an hour costs 26 bits, about twenty seconds). Counted by the IDs
+  made for the network or the puzzles handed to it, whichever is more - a
+  thousand puzzles asked for while they are cheap buy nothing.
+- **And an end:** sixty new IDs for one network in an hour
+  (`CHATCUBE_RELAY_REGISTER_MOST_PER_HOUR`), then `429 too_many_ids`.
+- **A flood from many networks** - two hundred new IDs in an hour in all
+  (`CHATCUBE_RELAY_REGISTER_FREE_PER_HOUR_TOTAL`) - and every new ID costs the
+  starting puzzle, a network's first ones too.
+
+The challenge is the relay's signed word on which ID, how hard and until when
+(ten minutes); nothing is kept for one handed out, and one from before a
+restart is refused - the client asks again. A solved puzzle is good for its
+ID alone, as often as it is shown: an ID that exists is not made again, and
+asks no puzzle.
+
+**What it is not.** Proof of a person: a computer solves it, and a larger one
+faster. It puts a price on an ID - forty from one address were free and
+instant, and now take three for nothing and some 600 million hashes for the
+rest, a thousand an hour more than 2^37 - it does not make IDs scarce for
+whoever pays. What an ID may do unasked stays bounded where it was: *Contact
+requests and blocks*.
+
+| Setting | |
+|---|---|
+| `CHATCUBE_RELAY_REGISTER_PUZZLE` | `auto` (as above), `always` (every new ID), `off` (none: a relay whose ChatCubes are older than the puzzle and must make IDs in numbers) |
+| `CHATCUBE_RELAY_REGISTER_FREE_PER_HOUR` (3), `_FREE_PER_HOUR_TOTAL` (200) | new IDs without a puzzle: for one network, and in all before every ID costs one |
+| `CHATCUBE_RELAY_PUZZLE_BITS` (20), `CHATCUBE_RELAY_PUZZLE_MAX_BITS` (28) | where the puzzle starts and where it stops getting harder |
+| `CHATCUBE_RELAY_REGISTER_MOST_PER_HOUR` (60) | new IDs for one network in an hour, puzzle or not |
+
+`deploy/nginx.conf` limits what nobody has to sign in for to two requests a
+second from one address before they reach the relay. The sign-in challenges
+waiting for their answer are at most 50,000 (1.19.0): the oldest goes.
 
 ## Public groups
 
@@ -730,6 +791,13 @@ WebSocket upgrade in front of it), `deploy/turnserver.conf` (coturn, sharing
 
 ### Updating a running relay
 
+1.19.0 asks a puzzle for a new ID once a network has had three in an hour
+(*UltraShield*). A ChatCube from before the puzzle (ChatCube Direct before
+0.21.0) cannot solve it and says so in the
+relay's words; where many people make their IDs from one address with older
+ChatCubes - a classroom - set `CHATCUBE_RELAY_REGISTER_PUZZLE=off` until they
+have updated. It needs no change to the database.
+
 **1.18.0 stops confirming phone numbers until it is told whose plans count.**
 Set `CHATCUBE_RELAY_PLAN_ISSUER` to the store's account address before the
 update, or a relay that texted codes texts none afterwards (it says so at its
@@ -791,7 +859,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.18.0","calls":{"stun":true,"turn":true}}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.19.0","calls":{"stun":true,"turn":true}}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in

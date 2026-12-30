@@ -18,6 +18,26 @@ class Settings:
     port: int = 8790
     token_ttl_seconds: int = 30 * 24 * 3600
     challenge_ttl_seconds: int = 120
+    # ---- UltraShield: work before an ID (shield.py; README: "UltraShield") ---
+    # An ID costs nothing to make, so a computer that asks for many solves a
+    # puzzle for each. "auto": the first register_free_per_hour IDs of a
+    # network in an hour are free, unless register_free_per_hour_total were
+    # made in all (a flood from many networks: then everybody's cost
+    # puzzle_bits). "always": every new ID. "off": none - a relay whose
+    # ChatCubes are older than the puzzle and must make IDs in numbers.
+    register_puzzle: str = "auto"
+    register_free_per_hour: int = 3
+    register_free_per_hour_total: int = 200
+    # 2^bits hashes on average: 20 is a third of a second on a computer that
+    # does three million a second, a second or two on a phone. A bit more
+    # each time a network's IDs past the free ones double, up to
+    # puzzle_max_bits (28: a minute and a half on that computer).
+    puzzle_bits: int = 20
+    puzzle_max_bits: int = 28
+    puzzle_ttl_seconds: int = 600
+    # And no more than so many new IDs for one network in an hour, puzzle
+    # or not. (A school behind one address is the reason it is not ten.)
+    register_most_per_hour: int = 60
     # Sign-in challenges waiting for their answer, at most: anybody may ask
     # for one, and each is kept for challenge_ttl_seconds. Past it the oldest
     # goes (about 12 MB at this number).
@@ -204,4 +224,16 @@ class Settings:
             if os.environ.get(variable, "").strip():
                 setattr(s, name, max(0, int(os.environ[variable])))
         s.operator_email = os.environ.get("CHATCUBE_RELAY_OPERATOR_EMAIL", "").strip()
+        s.register_puzzle = os.environ.get("CHATCUBE_RELAY_REGISTER_PUZZLE", s.register_puzzle).strip().lower()
+        if s.register_puzzle not in ("auto", "always", "off"):
+            raise ValueError("CHATCUBE_RELAY_REGISTER_PUZZLE is auto, always or off")
+        for name, variable in (("register_free_per_hour", "CHATCUBE_RELAY_REGISTER_FREE_PER_HOUR"),
+                               ("register_free_per_hour_total", "CHATCUBE_RELAY_REGISTER_FREE_PER_HOUR_TOTAL"),
+                               ("register_most_per_hour", "CHATCUBE_RELAY_REGISTER_MOST_PER_HOUR"),
+                               ("puzzle_bits", "CHATCUBE_RELAY_PUZZLE_BITS"),
+                               ("puzzle_max_bits", "CHATCUBE_RELAY_PUZZLE_MAX_BITS")):
+            if os.environ.get(variable, "").strip():
+                setattr(s, name, max(0, int(os.environ[variable])))
+        s.puzzle_bits = min(max(1, s.puzzle_bits), 40)
+        s.puzzle_max_bits = min(max(s.puzzle_bits, s.puzzle_max_bits), 40)
         return s

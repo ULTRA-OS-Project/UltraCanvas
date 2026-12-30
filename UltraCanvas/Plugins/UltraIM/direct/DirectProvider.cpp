@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.21.0 - UltraShield (relay 1.19): a relay that asks a puzzle before it makes an ID gets it solved
+//                   (RegisterWithPuzzle, DirectPuzzle.h), on the worker thread and once
 // Version: 0.20.0 - what an SMS costs (relay 1.18): ShowPlanPass hands the relay the pass for a paid plan; an ID
 //                   back by the link texted to its number (StartRecovery with the number), kept in the start file
 //                   while it waits (GetPendingRecovery), stopped from any of its devices (StopRecovery)
@@ -86,6 +88,7 @@
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
+#include "DirectPuzzle.h"
 #include "DirectHistory.h"
 #include "DirectShared.h"
 
@@ -858,9 +861,61 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     };
     // The ID is registered with its own key; who signs in is this device,
     // with the device's (LoginToRelay, DirectOwnDevices.cpp).
-    relay->Request("POST", "/v1/register", &reg, [this, relay, finish, fail](const RelayResponse& r) {
+    relay->Request("POST", "/v1/register", &reg, [this, relay, reg, finish, fail](const RelayResponse& r) {
+        // A relay that was asked for many IDs from this network makes one
+        // only for a computer that solves its puzzle first (UltraShield,
+        // relay 1.19; DirectPuzzle.h).
+        if (r.status == 428 && r.body["error"].GetString() == "puzzle_required")
+            return RegisterWithPuzzle(relay, reg, r.body["puzzle"], finish);
         if (!r.Ok()) return fail(r);
         LoginToRelay(relay, finish, false);
+    });
+}
+
+void DirectProvider::RegisterWithPuzzle(RelayClient* relay, const JSONValue& registration, const JSONValue& puzzle,
+                                        std::function<void(const UltraIMResult&)> finish) {
+    const std::string challenge = puzzle["challenge"].GetString();
+    const int bits = static_cast<int>(puzzle["bits"].GetInteger(-1));
+    auto fail = [this, finish](const UltraIMResult& result) {
+        SetState(UltraIMConnectionState::Error, result.message);
+        finish(result);
+    };
+    // Only the puzzle this ChatCube knows, and no more work than an ID is
+    // worth: a relay does not get hours of this computer by asking.
+    if (challenge.empty() || bits < 0 || bits > kPuzzleMostBits || puzzle["algorithm"].GetString() != "sha256")
+        return fail(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
+                                         "This relay asks for work this ChatCube does not do before it makes an "
+                                         "ID - update ChatCube, or try again in an hour"));
+    // On the worker thread, not the relay client's: the work takes from a
+    // fraction of a second to a minute or more, and ends when ChatCube does.
+    // (The client is held while it lasts: a sign-out meanwhile makes another.)
+    const std::shared_ptr<RelayClient> held = Relay();
+    if (held.get() != relay) return fail(UltraIMResult::Error(UltraIMResultCode::InvalidState, "Making the ID was stopped"));
+    Enqueue([this, held, registration, challenge, bits, finish, fail]() {
+        RelayClient* relay = held.get();
+        std::string nonce;
+        const bool solved = SolvePuzzle(challenge, bits, [this]() {
+            std::lock_guard<std::mutex> lock(mutex_);
+            return stopping_;
+        }, nonce);
+        if (!solved || Relay() != held)
+            return fail(UltraIMResult::Error(UltraIMResultCode::InvalidState, "Making the ID was stopped"));
+        JSONValue again = registration;
+        JSONValue answer = JSONValue::MakeObject();
+        answer.Set("challenge", JSONValue(challenge));
+        answer.Set("nonce", JSONValue(nonce));
+        again.Set("puzzle", answer);
+        relay->Request("POST", "/v1/register", &again, [this, relay, finish](const RelayResponse& r) {
+            // Solved once: a relay that still says no (too many IDs from
+            // here, or another puzzle) says why, and is not asked in a loop.
+            if (!r.Ok()) {
+                UltraIMResult result = RelayError(r, r.status == 429 ? UltraIMResultCode::RateLimited
+                                                                     : UltraIMResultCode::AuthFailed);
+                SetState(UltraIMConnectionState::Error, result.message);
+                return finish(result);
+            }
+            LoginToRelay(relay, finish, false);
+        });
     });
 }
 
