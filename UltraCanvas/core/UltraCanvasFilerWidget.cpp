@@ -51,6 +51,7 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.77.0 - SelectPaths
 // Version: 1.76.4 - IsBusyForAutoRefresh: a context menu that was closed no longer holds back every later refresh
 // Version: 1.76.3 - GetPreviewableFormats names the audio formats without asking the system what it
 //                   decodes: UltraFiler's settings page stood still while GStreamer started
@@ -5559,6 +5560,19 @@ namespace UltraCanvas {
             return true;
         }
         return false;
+    }
+
+    size_t UltraCanvasFilerWidget::SelectPaths(const std::vector<std::string>& paths) {
+        const std::unordered_set<std::string> wanted(paths.begin(), paths.end());
+        std::vector<size_t> found;
+        for (size_t i = 0; i < entries.size(); ++i)
+            if (wanted.count(entries[i].path)) found.push_back(i);
+        selection = std::move(found);
+        lastClickedIndex = selection.empty() ? -1 : static_cast<int>(selection.front());
+        if (!selection.empty()) EnsureSelectionVisible();
+        FireSelectionChanged();
+        RequestRedraw();
+        return selection.size();
     }
 
     void UltraCanvasFilerWidget::FireSelectionChanged() {

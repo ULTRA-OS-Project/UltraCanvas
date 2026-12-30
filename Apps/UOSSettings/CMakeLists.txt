@@ -24,6 +24,7 @@ add_executable(UOSSettings
     ui/UOSSettingsPictures.cpp
     ui/UOSSettingsPictureChoice.cpp
     ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopSettings.cpp
+    ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopEarthTiles.cpp
     ${UOSSETTINGS_DESKTOP_DIR}/UltraDesktopWidgetFeeds.cpp
 )
 # One copy per user (UltraCanvasSingleInstance.h).

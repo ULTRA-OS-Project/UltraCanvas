@@ -2,6 +2,7 @@
 // The UltraDatabase manager: driver registry, named-connection registry with
 // lazy opening, and the public UltraDb_* entrypoints for queries, prepared
 // statements, transactions and migrations.
+// Version: 0.9.0 - the DuckDB driver
 // Version: 0.8.2 - ultradb_internal::IsDocumentStore, for the relay's server
 // Version: 0.8.1 - NextHandle: the asynchronous queries number their handles with the rest
 // Version: 0.8.0 - UltraDb_DocInsertBatch, and IUltraDbDocumentStore::InsertBatch's default
@@ -59,6 +60,7 @@ void EnsureBuiltins() {
     (void)ultradb_internal::BuiltinMysqlDriver();
     (void)ultradb_internal::BuiltinMssqlDriver();
     (void)ultradb_internal::BuiltinMongoDriver();
+    (void)ultradb_internal::BuiltinDuckdbDriver();
     (void)ultradb_internal::BuiltinRelayDriver();
 }
 

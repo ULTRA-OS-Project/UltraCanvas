@@ -1760,6 +1760,17 @@ jobs:
           ccache -p 2>/dev/null | grep -E 'cache_dir|max_size' || true
           ccache -z
 
+      # DuckDB's own library, for UltraDatabase's DuckDB tests: the driver
+      # loads it at run time, so nothing is built or packaged with it - it
+      # stays in the runner's temporary folder. Before the configure step,
+      # which finds duckdb.h beside it and has the driver's declarations
+      # checked against it (Tests/UltraDatabase/duckdb_abi_check.cpp).
+      - name: Fetch DuckDB for the database tests
+        run: |
+          set -eu
+          library="$(scripts/ci-fetch-duckdb.sh "$RUNNER_TEMP/duckdb")"
+          echo "ULTRADATABASE_DUCKDB_LIBRARY=$library" >> "$GITHUB_ENV"
+
       - name: Configure CMake (Windows)
         if: runner.os == 'Windows'
         run: |
@@ -2574,6 +2585,19 @@ jobs:
         working-directory: build
         run: ctest --output-on-failure --no-tests=error -R "^(UltraSite|UltraPressEngine|UltraPressRender|UltraFIBUEngine|UltraFIBUStart|StartPageTest|AppSettingsTest)$"
 
+      # Finding and loading a library, locking a file and ending with a
+      # database open are each system's own affair, so the DuckDB tests run on
+      # these two as well (Linux has them in its full pass).
+      - name: Run the DuckDB tests (macOS/Windows)
+        if: runner.os != 'Linux'
+        working-directory: build
+        env:
+          ULTRADB_TEST_DUCKDB_REQUIRED: 1
+        run: |
+          set -eu
+          ./UltraDatabaseTests duckdb
+          ctest --output-on-failure --no-tests=error -R "^UltraDatabaseDuckdbExit(Handler|Beginning)?$"
+
       # Trusting a device's self-signed certificate on first use rests on
       # libcurl pinning a public key and handing back the server's
       # certificate, which each TLS library does its own way. Linux runs this
@@ -2898,11 +2922,28 @@ jobs:
           # _HOST and _USER come from that step via GITHUB_ENV.
           ULTRADB_TEST_MYSQL_DB: ultradb_ci
           ULTRADB_TEST_MYSQL_REQUIRED: 1
+          # The library of "Fetch DuckDB for the database tests", which named
+          # it via GITHUB_ENV: a skip is a failure here too.
+          ULTRADB_TEST_DUCKDB_REQUIRED: 1
           # The sshd and the TCP logins of "Start an SSH server for the
           # tunnel tests"; the rest comes from that step via GITHUB_ENV.
           ULTRANET_TEST_SSH_REQUIRED: 1
           ULTRADB_TEST_TUNNEL_REQUIRED: 1
         run: ctest --output-on-failure 2>&1 | tee ctest.log
+
+      # DuckDB 1.5 ran in the full pass above. The driver takes 1.4 as well,
+      # which differs in what it reports, so its tests run again on that.
+      - name: Run the DuckDB tests against the oldest version supported (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          library="$(scripts/ci-fetch-duckdb.sh --oldest "$RUNNER_TEMP/duckdb-oldest")"
+          export ULTRADATABASE_DUCKDB_LIBRARY="$library" ULTRADB_TEST_DUCKDB_REQUIRED=1
+          cd build
+          ./UltraDatabaseTests duckdb 2>&1 | tee ultradatabase-duckdb-oldest.log
+          ./UltraDatabaseDuckdbExit
+          ./UltraDatabaseDuckdbExit handler
+          ./UltraDatabaseDuckdbExit beginning
 
       # The MySQL / MariaDB driver's tests ran above against the runner's
       # MySQL 8; the driver's MariaDB-only paths (sequences, RETURNING, the
@@ -3160,7 +3201,7 @@ jobs:
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
             QRreaderWindowTest
-            PopupOwnWindowTest RichTextEditElementTest SessionLockTest
+            PopupOwnWindowTest RichTextEditElementTest ScriptWindowTest SessionLockTest
             SliderKeyboardTest
             TabDesignTest TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest

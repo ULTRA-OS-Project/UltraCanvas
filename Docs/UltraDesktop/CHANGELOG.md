@@ -1,3 +1,20 @@
+#### 2026-12-30 *0.4.65*
+- **Asia and Australia is a map, as Europe and Africa is.** The Earth card and
+  the live Earth background showed the round Earth under that name. The map is
+  the Japanese weather satellite's, in natural colours, from India to New
+  Zealand, with a new picture every ten minutes while it is day there; the
+  round Earth is now *Asia and Australia as a globe*. A card or a background set
+  to Asia and Australia shows the map from now on, and the globes already kept
+  for looking back are under the globe.
+- **The list of countries for a news feed can be scrolled with the mouse.** Its
+  scrollbar did not answer, and the wheel neither, once a country's own list
+  was open beside it - so the countries further down could not be reached.
+- **A click on the Earth card's picture opens it in UltraViewer**, with twice the
+  detail the card shows. The pointer over the picture looked like one that makes it
+  larger, and a click did nothing. *Open the large picture* in the card's menu
+  does the same, where it opened the browser. Without a connection the picture
+  the card has kept is opened. The card is still moved by dragging the picture.
+
 #### 2026-12-30 *0.4.64*
 - **Super+Space no longer opens Applications** (Linux). Under a window manager
   that uses the Super key itself, switching the keyboard layout with it counted

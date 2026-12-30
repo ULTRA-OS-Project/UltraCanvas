@@ -12,12 +12,12 @@
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorScript.h"
-#include "ArtCreatorScriptWindow.h"
 #include "ArtCreatorSettings.h"
 #include "ArtCreatorWindow.h"
 #include "DisplayRequired.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasMenu.h"
+#include "UltraCanvasScriptWindow.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -109,8 +109,8 @@ struct Bench {
     bool Unsaved() const { return window->GetWindowTitle().rfind("*", 0) == 0; }
 };
 
-std::shared_ptr<ArtCreatorScriptWindow> ScriptWindow(UltraCanvasApplication& app) {
-    for (const auto& w : app.GetWindows()) if (auto s = std::dynamic_pointer_cast<ArtCreatorScriptWindow>(w)) return s;
+std::shared_ptr<UltraCanvasScriptWindow> ScriptWindow(UltraCanvasApplication& app) {
+    for (const auto& w : app.GetWindows()) if (auto s = std::dynamic_pointer_cast<UltraCanvasScriptWindow>(w)) return s;
     return nullptr;
 }
 
@@ -197,13 +197,13 @@ void TestFromOutside(Bench& b) {
     // Script > Script Permissions.
     outside->allowed = { { "ArtCreator", "/opt/ArtCreator", "UltraPaint", "a", "p" }, { "UltraPaint", "", "ArtCreator", "p", "a" } };
     Check(b.Click("script.permissions"), "Script > Script Permissions");
-    std::shared_ptr<ArtCreatorScriptPermissionsWindow> list;
-    for (const auto& w : b.app.GetWindows()) if (auto p = std::dynamic_pointer_cast<ArtCreatorScriptPermissionsWindow>(w)) list = p;
-    Check(list && list->FindChildById("asp-text-2") && !list->FindChildById("asp-text-3"), "lists them");
+    std::shared_ptr<UltraCanvasScriptPermissionsWindow> list;
+    for (const auto& w : b.app.GetWindows()) if (auto p = std::dynamic_pointer_cast<UltraCanvasScriptPermissionsWindow>(w)) list = p;
+    Check(list && list->FindChildById("script-permission-text-2") && !list->FindChildById("script-permission-text-3"), "lists them");
     if (list) {
-        if (auto* remove = dynamic_cast<UltraCanvasButton*>(list->FindChildById("asp-remove-1"))) remove->DoAccessibleAction();
+        if (auto* remove = dynamic_cast<UltraCanvasButton*>(list->FindChildById("script-permission-remove-1"))) remove->DoAccessibleAction();
         for (int i = 0; i < 5; ++i) b.app.RunOnce();
-        Check(outside->allowed.size() == 1 && outside->allowed[0].from == "UltraPaint" && !list->FindChildById("asp-text-2"), "and takes one back");
+        Check(outside->allowed.size() == 1 && outside->allowed[0].from == "UltraPaint" && !list->FindChildById("script-permission-text-2"), "and takes one back");
         list->Close();
     }
     UltraScriptApplications::SetTransport(nullptr);
@@ -387,9 +387,9 @@ int main() {
         script->SetScript("log(\"one\");\nlgo(\"two\");\n");
         script->Run();
         Check(script->GetOutput().find("one\n") == 0 && script->GetOutput().find("Did you mean log?") != std::string::npos, "an error stands under what was written: " + script->GetOutput());
-        auto* codeArea = dynamic_cast<UltraCanvasTextArea*>(script->FindChildById("acs-code"));
+        auto* codeArea = dynamic_cast<UltraCanvasTextArea*>(script->FindChildById("script-code"));
         script->UpdateAndRender();
-        for (const char* id : { "acs-code", "acs-output" }) {
+        for (const char* id : { "script-code", "script-output" }) {
             const auto* area = script->FindChildById(id);
             const Rect2Df at = area ? area->GetBoundsInWindow() : Rect2Df();
             Check(area && at.x == 0 && at.width == static_cast<float>(script->GetWidth()), std::string(id) + " goes from edge to edge of the editor: " + std::to_string(at.x) + ", " + std::to_string(at.width) + " of " + std::to_string(script->GetWidth()));
@@ -412,7 +412,7 @@ int main() {
 
         // The list of syntaxes.
         const std::string modern = "// The sun\nlet sun = document.circle(100, 100, 30);\nsun.fill = \"gold\";\nsun.toFront();\nlog(sun.width);\n";
-        auto* list = dynamic_cast<UltraCanvasDropdown*>(script->FindChildById("acs-syntax"));
+        auto* list = dynamic_cast<UltraCanvasDropdown*>(script->FindChildById("script-syntax"));
         const auto saved = [&]() { ArtCreatorSettings s; s.Load(); return s.scriptSyntax; };
         script->SetScript(modern);
         Check(list && list->GetSelectedIndex() == 0 && script->GetSyntax() == UltraScriptSyntax::Modern, "the list says Modern");

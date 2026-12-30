@@ -5,6 +5,7 @@
 // cursors and statements go through the same transport. A connection the
 // relay opens on a document store (MongoDB) is one here too: Documents()
 // sends each verb across, already bound.
+// Version: 0.3.1 - no row locks through a relay on DuckDB, which has none
 // Version: 0.3.0 - a document store behind the relay: the document verbs and cursors
 // Version: 0.2.0 - what sign-in the relay offers (UltraDb_RelaySignInOffer)
 // Version: 0.1.0
@@ -309,7 +310,9 @@ public:
     std::string BeginTransactionSql() const override {
         return engine_ == "sqlite" ? "BEGIN IMMEDIATE" : engine_ == "mysql" ? "START TRANSACTION" : "BEGIN";
     }
-    std::string RowLockSuffix() const override { return engine_ == "sqlite" ? std::string() : " FOR UPDATE"; }
+    std::string RowLockSuffix() const override {
+        return engine_ == "sqlite" || engine_ == "duckdb" ? std::string() : " FOR UPDATE";
+    }
     std::string QuoteIdentifier(const std::string& name) const override {
         if (engine_ != "mysql") return IUltraDbConnection::QuoteIdentifier(name);
         std::string out = "`";

@@ -1,7 +1,10 @@
 // core/UltraCanvasVideoRecorder.cpp
 // Non-visual video capture engine; wraps a backend capture session
-// Version: 0.2.0
-// Last Modified: 2026-12-28
+// Version: 0.2.1
+// Last Modified: 2026-12-29
+// V0.2.1: a recorder destroyed with its camera open closes it first, so a frame
+//   callback that asks the recorder something meanwhile gets an answer instead
+//   of ending the program.
 // V0.2.0: the light and the zoom of the open camera; a session reopened for a
 //   recording keeps them.
 // V0.1.2: the state and the last error may be written from the backend's thread
@@ -149,7 +152,10 @@ UltraCanvasVideoRecorder::UltraCanvasVideoRecorder(const VideoCaptureConfig& cfg
     impl->owner = this;
     impl->config = cfg;
 }
-UltraCanvasVideoRecorder::~UltraCanvasVideoRecorder() = default;
+// The camera goes first, with everything else still in place: until it has
+// stopped, a callback on the backend's thread stores its frame here and may
+// ask this recorder for its state.
+UltraCanvasVideoRecorder::~UltraCanvasVideoRecorder() { impl->Close(); }
 
 bool UltraCanvasVideoRecorder::Open() { return impl->Open(); }
 bool UltraCanvasVideoRecorder::Open(const VideoCaptureConfig& cfg) {

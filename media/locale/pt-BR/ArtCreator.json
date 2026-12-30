@@ -9,26 +9,18 @@
   "Editing the text: Enter starts a new line; Escape, Ctrl+Enter or a click outside finishes": "Editando o texto: Enter inicia uma nova linha; Esc, Ctrl+Enter ou um clique fora conclui",
   "Everything you do to the drawing is recorded until you press Stop Recording": "Tudo o que você faz no desenho é gravado até você pressionar Parar gravação",
   "Nothing was typed": "Nada foi digitado",
-  "Open Script": "Abrir script",
   "Ran {0}": "{0} executado",
   "Recording: 1 step": {
     "one": "Gravando: {n} passo",
     "other": "Gravando: {n} passos"
   },
-  "Reference": "Referência",
   "Run Script": "Executar script",
   "Run Script...": "Executar script...",
-  "Save Script": "Salvar script",
   "Script": "Script",
-  "Script Editor": "Editor de scripts",
-  "Script Reference": "Referência de scripts",
-  "Scripts": "Scripts",
   "Select the shapes it should work on, then run it.": "Selecione as formas em que ele deve atuar e execute-o.",
   "Settings...": "Configurações...",
   "Text Font": "Fonte do texto",
   "Text Strikethrough": "Tachado do texto",
-  "The script has unsaved changes. Discard them?": "O script tem alterações não salvas. Descartá-las?",
-  "The script in the editor has unsaved changes. Replace it with the recorded one? No keeps it and adds the recorded one below.": "O script no editor tem alterações não salvas. Substituí-lo pelo gravado? A opção Não mantém o atual e adiciona o gravado abaixo.",
   "The text was emptied, so it was deleted": "O texto ficou vazio, então foi excluído",
   "Typing a new text: Enter starts a new line; Escape, Ctrl+Enter or a click outside finishes": "Digitando um novo texto: Enter inicia uma nova linha; Esc, Ctrl+Enter ou um clique fora conclui"
 }

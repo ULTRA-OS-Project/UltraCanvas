@@ -1669,6 +1669,7 @@ if(TARGET UltraCanvas)
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCountries.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthArchive.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthTiles.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
@@ -1706,6 +1707,7 @@ if(TARGET UltraCanvas AND TARGET VideoFXUltraCanvasFormats)
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthMovie.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopPanelTheme.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthTiles.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
     )
@@ -2444,6 +2446,25 @@ else()
     message(STATUS "  VideoPlayerFullScreenTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== VIDEO RECORDER CLOSE TEST =====
+# A camera closed while it delivers a frame, or before its recording is
+# finished, on threads of its own as Apple's does. The recorder's source with a
+# camera of the test's: no library, no platform backend, no real camera.
+message(STATUS "  Building VideoRecorderCloseTest...")
+add_executable(VideoRecorderCloseTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/VideoRecorderCloseTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../UltraCanvas/core/UltraCanvasVideoRecorder.cpp
+)
+target_include_directories(VideoRecorderCloseTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(VideoRecorderCloseTest PRIVATE cxx_std_20)
+target_link_libraries(VideoRecorderCloseTest PRIVATE Threads::Threads)
+set_target_properties(VideoRecorderCloseTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME VideoRecorderCloseTest COMMAND VideoRecorderCloseTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: VideoRecorderCloseTest")
+
 # ===== TEXT ACCESSIBILITY WINDOW TEST =====
 # What a screen reader learns from a laid-out text field and text area: each
 # character's box in window coordinates, the character under a point, a
@@ -2831,7 +2852,6 @@ if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorCommands.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScript.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScriptRecorder.cpp
-        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScriptWindow.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorPages.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorTools.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorDialogs.cpp
@@ -10436,6 +10456,28 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TabDesignTest")
 else()
     message(STATUS "  TabDesignTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SCRIPT WINDOW TEST =====
+# The Script Editor any application opens (UltraCanvasScriptWindow): a script
+# that ends at once and one that goes on, Stop, files, the draft. Runs under
+# Xvfb, skips without a display.
+if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
+    message(STATUS "  Building ScriptWindowTest...")
+    add_executable(ScriptWindowTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ScriptWindowTest.cpp
+    )
+    target_include_directories(ScriptWindowTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ScriptWindowTest PRIVATE cxx_std_20)
+    target_link_libraries(ScriptWindowTest PRIVATE UltraCanvas)
+    set_target_properties(ScriptWindowTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ScriptWindowTest COMMAND ScriptWindowTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ScriptWindowTest")
+else()
+    message(STATUS "  ScriptWindowTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== GO TO LINE DIALOG TEST =====
