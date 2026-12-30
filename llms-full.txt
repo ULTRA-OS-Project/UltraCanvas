@@ -1715,7 +1715,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     thread, Windows `RegisterHotKey` on its own thread; fails with a reason
     elsewhere and when another program holds it). `"Super"` alone is a tap
     of the Super key - a low-level keyboard hook on Windows, XInput2's raw
-    key events on X11 - which neither grabs.
+    key events on X11 - which neither grabs. `IsSessionManaged` (static): the
+    session gives the shortcuts out (Wayland).
   - `UltraCanvasTrayHost` - `Start(onChanged, &error)` / `Stop()` (joins) /
     `ListIcons()` (`DesktopTrayIcon`: tooltip, PNG, program, balloon, and
     `menu` as `DesktopTrayMenuItem`s where the program hands it over as
@@ -1910,6 +1911,14 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasTableFormatBox.cpp`. See
   `Docs/UltraCanvas/UltraCanvasTableFormatBox.md`.
 
+- **UltraCanvasShortcutInput** (`UltraCanvasShortcutInput.h`) — a button that
+  takes a keyboard shortcut by its being pressed: a click makes it listen,
+  Escape keeps the old one, Backspace takes it away; `onAccept`, `onChanged`,
+  `onListening`. Its value is **KeyShortcut** (`UltraCanvasKeyShortcut.h`, no
+  UI): `Parse`, `ToString`, `FromEvent`, `IsUsableGlobally`, in the spelling
+  of `UltraCanvasGlobalShortcut::Start`. Core in
+  `core/UltraCanvasShortcutInput.cpp` and `core/UltraCanvasKeyShortcut.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasShortcutInput.md`.
 - **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
   size of a new table picked on a grid: the pointer lights rows × columns
   from the top-left square, a label says "3 × 4 table", a click picks
@@ -5952,7 +5961,7 @@ is the only place the whole framework is compiled for everyone:
 | Leg | Platform | What it also does |
 |---|---|---|
 | ubuntu-22.04, ubuntu-22.04-arm | Linux, x86_64 and arm64 (arm64 on main and with `ci:distro`), shared core | runs the unit tests, the multi-user database tests, installs the CMake package and builds `Tests/PackageConsumer` against it |
-| macos-15, macos-15-intel | Apple Silicon and Intel (Intel only with the `ci:macos-intel` label, or a dispatch with `intel` set, or with `macos-intel` for that row alone - with `release` too, the Intel archives added to a release made without them; built for x86_64 on the Apple Silicon runner, its tests run under Rosetta) | builds the bundled libraries for macOS 14 (vcpkg, cached) and packages the app suite for macOS 14 and later; signs and notarises on `main` |
+| macos-15, macos-15-intel | Apple Silicon and Intel (on a pull request both only with the `ci:macos` label; Apple Silicon for every release on `main`, in a run of its own that adds its archives once the other platforms are out; Intel otherwise only with the `ci:macos-intel` label, or a dispatch with `intel` set, or with `macos-intel` for that row alone - with `release` too, the Intel archives added to a release made without them; built for x86_64 on the Apple Silicon runner, its tests run under Rosetta) | builds the bundled libraries for macOS 14 (vcpkg, cached) and packages the app suite for macOS 14 and later; signs and notarises on `main` |
 | windows-latest, windows-11-arm | MSYS2 CLANG64 and CLANGARM64 (ARM on release dispatches and with `ci:distro`) | packages the standalone zip and the installer (on ARM in release builds only) |
 | Android backend check | syntax check against the NDK | — |
 
@@ -6022,8 +6031,8 @@ looking.
    prompt recipes in `GettingStarted.md` do.
 2. **The assistant edits, runs the check scripts, commits and pushes** to the
    PR branch. The `Stop` hook stops it from ending a turn with unpushed work.
-3. **CI builds and tests.** Three platforms (five or six with the `ci:distro` /
-   `ci:macos-intel` labels), the checks, the package consumer.
+3. **CI builds and tests.** Linux and Windows (macOS too with the `ci:macos`
+   label, both ARM rows with `ci:distro`), the checks, the package consumer.
    Ten to twenty-five minutes.
 4. **The assistant reads the result.** A red leg is its job: it reads the
    job log, reproduces what it can in the container, fixes and pushes. A
@@ -7211,11 +7220,14 @@ that UltraCanvasStart can set a machine up by unpacking one folder instead of
 running a forty-minute build.
 
 CI produces it on every pull request and every push to `main`, one per
-platform leg, as a workflow artifact, and every release build of `main`
-attaches the same archives to a GitHub release. Linux x86_64 and arm64,
-Windows x86_64 and macOS arm64 are in every release; Windows arm64 in a
-release dispatched by the changelog fold (nearly all of them - not one made
-by a plain push to `main`); macOS x86_64 (Intel) only when a release is
+platform leg built (a pull request builds macOS only with the `ci:macos`
+label), as a workflow artifact, and every release build of `main`
+attaches the same archives to a GitHub release. Linux x86_64 and arm64 and
+Windows x86_64 are in every release; macOS arm64 is built in a run of its own
+that starts when the others are out, so it joins the release some hours
+later - and is missing from a version whose macOS build failed; Windows arm64
+is in a release dispatched by the changelog fold (nearly all of them - not one
+made by a plain push to `main`); macOS x86_64 (Intel) only when a release is
 dispatched with the Build workflow's `intel` input, or added to a release
 afterwards by a Build dispatch with `release` and `macos-intel` set (that
 row alone, its archives put beside the others), so most releases do not
@@ -30981,18 +30993,29 @@ if (!shortcut.Start("Super+V", [this]() {
 `Start(accelerator, onPressed, &error)` reads `Super`, `Ctrl`, `Alt` and
 `Shift` and one key (`"Ctrl+Alt+H"`, `"Super+V"`); it fails, saying why, when
 the combination cannot be read, when another program already holds it, and on
-a platform without global shortcuts. `"Super"` alone is a **tap** of the
+a platform without global shortcuts. The key is a letter, a digit, a sign or
+a name — `Space`, `Return`, `PageUp`, `Print`, `F11` — as
+[KeyShortcut](UltraCanvasShortcutInput.md) writes it, and
+`UltraCanvasShortcutInput` is the field that lets a person choose one.
+`"Super"` alone is a **tap** of the
 Super (Win) key — down and up with no other key between, so `Super+E` is not
-one. Neither platform grabs the key for it, which would take it from every
+one (on X11 no mouse button either, so `Super`+drag is not one). Neither platform grabs the key for it, which would take it from every
 other combination: on Windows a low-level keyboard hook on the shortcut's
 thread sees the key without taking it from anyone, and on X11 the shortcut
 watches XInput2's raw key events on the root window, which every client may
 without a grab (`XI_RawKeyPress` / `XI_RawKeyRelease` of either Super key
-and of whatever is pressed while it is held). Explorer opens its Start menu
+and of whatever is pressed while it is held). It asks for XInput **2.2**: a
+client of 2.0 gets no raw events while another client has the keyboard
+grabbed, and the window managers that open an overview on Super (GNOME's,
+Cinnamon's, Xfce's) hold that key, so such a client took `Super+Space` for a
+tap and missed the tap itself. Explorer opens its Start menu
 on that tap, so a desktop asks for it only where Explorer does not run:
 UltraDesktop as the shell, and on Linux, opens its *Applications* window
 with it. Another modifier alone is refused. `Stop()` joins the thread, so no
-callback runs after it returns; `IsRunning()`.
+callback runs after it returns; `IsRunning()`. `IsSessionManaged()` says
+whether the session gives the shortcuts out instead of the first program that
+asks — on Wayland, where the compositor may ask the person first and may bind
+other keys than the ones suggested.
 
 `StartExclusive(accelerator, onPressed, &error)` is the same with the key
 **taken from everyone else**, even from the system: Print Screen then opens
@@ -81294,6 +81317,117 @@ the files that end in `.lnk` without being links.
 and checks the entries the file display produces from them.
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasShortcutInput.md
+==============================================================================
+
+# UltraCanvas Shortcut Input
+
+## Overview
+
+**UltraCanvasShortcutInput** is a field that takes a key combination by its
+being pressed - what a page of keyboard shortcuts has one of in each row. It
+shows the shortcut there is (`Super+V`, or *None*). A click, or Space or
+Return while it has the focus, makes it listen; it says *Press the keys…*,
+and then the modifiers held so far (`Super+Shift+…`); the next combination is
+the new shortcut.
+
+The value is a **KeyShortcut**: a key combination that can be read, written
+and compared, spelled as `UltraCanvasGlobalShortcut::Start` takes it
+([UltraCanvasDesktopShell](UltraCanvasDesktopShell.md), *Global shortcuts*).
+It needs no user interface, so a program's settings can hold one.
+
+**Version:** 1.0.0
+**Last Modified:** 2026-12-29
+**Author:** UltraCanvas Framework
+**Header:** `include/UltraCanvasShortcutInput.h`, `include/UltraCanvasKeyShortcut.h`
+**Implementation:** `core/UltraCanvasShortcutInput.cpp`, `core/UltraCanvasKeyShortcut.cpp`
+
+It is an `UltraCanvasButton`: its look, its theme, its focus and its
+accessibility are the button's, and everything a button can be given (a
+style, a tooltip, a size) it can be given too.
+
+## Usage
+
+<!-- doc-check: void Save(const std::string& text); bool InUse(const std::string& text); std::shared_ptr<UltraCanvasContainer> page; -->
+
+```cpp
+#include "UltraCanvasShortcutInput.h"
+
+auto field = CreateShortcutInput("snip", 0, 0, 180, 28);
+field->SetShortcut(KeyShortcut::Parse("Super+Shift+S"));
+field->onAccept = [](const KeyShortcut& s) { return !InUse(s.ToString()); };
+field->onChanged = [](const KeyShortcut& s) { Save(s.ToString()); };   // "" when taken away
+page->AddChild(field);
+```
+
+## While it listens
+
+| Key | What it does |
+|---|---|
+| a combination a program may have for itself | is the new shortcut |
+| Super, pressed and let go by itself | is the new shortcut (`SetTakesMetaAlone(false)`: is not) |
+| Escape | keeps the old shortcut |
+| Backspace, Delete | takes the shortcut away |
+| Tab, a click elsewhere, another window coming to the front | ends the listening with the old shortcut |
+| anything else - `A`, `Shift+A`, Return | is passed over: nobody could type it any more |
+
+A combination that another program holds for the whole desktop - the window
+manager's Alt+Tab, Windows' Win+L - never reaches the field, so it cannot be
+chosen. Of Super+Space, whose Space the window manager takes for the next
+keyboard layout, only the Super key arrives; the field does not take that for
+Super by itself, since it watches for the tap with an
+`UltraCanvasGlobalShortcut` of its own while it listens (Linux on X11 and
+Windows).
+
+The program's own global shortcuts never reach the field either: let them go
+while it listens, in `onListening`.
+
+## UltraCanvasShortcutInput
+
+| Member | |
+|---|---|
+| `CreateShortcutInput(id, x, y, w, h)` | makes one |
+| `SetShortcut(shortcut)`, `GetShortcut()` | the shortcut shown; setting it calls nothing |
+| `SetTakesMetaAlone(bool)`, `TakesMetaAlone()` | whether Super by itself counts (on) |
+| `StartListening()`, `StopListening()`, `IsListening()` | what a click does; ended early, the shortcut stays |
+| `onAccept(shortcut)` | asked before a new combination is taken; `false` keeps the old one. Not asked when it is taken away |
+| `onChanged(shortcut)` | the person chose another one, or took it away (`IsEmpty()`) |
+| `onListening(bool)` | it began or ended listening |
+
+## KeyShortcut
+
+```cpp
+KeyShortcut snip = KeyShortcut::Parse("shift+win+s");
+std::string text = snip.ToString();                      // "Super+Shift+S"
+bool same = snip == KeyShortcut::Parse("Super+Shift+S");   // true
+```
+
+| Member | |
+|---|---|
+| `meta`, `ctrl`, `alt`, `shift`, `key` | the modifiers and the key's name: `V`, `5`, `;`, `F11`, `Space`, `Return`, `PageUp`, `Print` ... |
+| `IsEmpty()`, `IsMetaAlone()` | no shortcut; the Super key by itself |
+| `IsUsableGlobally()` | whether a program may take it from every other one: Super alone, a key with Super, Ctrl or Alt, or F1 to F24, Print and Pause with or without Shift |
+| `ToString()` | `Super+Ctrl+Alt+Shift+Key`, always in that order; `""` when empty |
+| `Parse(text)` | any order, any case; `Win`, `Meta` and `Logo` are Super, `Control` is Ctrl; empty for what names no combination |
+| `FromEvent(event)` | what a `KeyDown` says; `key` is empty for a modifier itself and for a key without a name here (the number pad, media keys) |
+| `KeyName(key)` | `"V"` for `UCKeys::V` |
+
+`IsShortcutMeta(key)` and `IsShortcutModifier(key)` say whether a key is
+either Super key, or any modifier.
+
+The spelling is English on every computer: it is what the settings files and
+`UltraCanvasGlobalShortcut` read. A letter is the Latin one its key has: with
+a Cyrillic or Greek layout active, the key that types `м` is still `V`, as it
+is for Ctrl+V.
+
+## Used by
+
+UOS-Settings' *Desktop > Keyboard shortcuts*
+([UOSSettings](../UOSSettings/README.md)).
+
+Test: `KeyShortcutTest`.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasSidebarNavigation.md
 ==============================================================================
 
@@ -101660,6 +101794,7 @@ from an external "Show password" checkbox. See
 | Which point of a box stays put - a 3 x 3 grid of corners, edge midpoints and centre, for a transform bar's scale / rotate / move ([doc](UltraCanvasReferencePointPicker.md)) | `UltraCanvasReferencePointPicker` | `UltraCanvasReferencePointPicker.h` |
 | A document table's designs, header row, cell borders and background in one box, for the table the caret is in - in a panel, or a popup under a button ([doc](UltraCanvasTableFormatBox.md)) | `UltraCanvasTableFormatBox` | `UltraCanvasTableFormatBox.h` |
 | The size of a new table - a grid of squares lit from the top-left to the pointer, "3 × 4 table" under it, a click picks; grows at its edge; a popup under its button (`AttachTo`) ([doc](UltraCanvasTableSizePicker.md)) | `UltraCanvasTableSizePicker` | `UltraCanvasTableSizePicker.h` |
+| **A keyboard shortcut** - a field that takes the next key combination pressed, for a page of shortcuts; the value is a `KeyShortcut` (`UltraCanvasKeyShortcut.h`) ([doc](UltraCanvasShortcutInput.md)) | `UltraCanvasShortcutInput` | `UltraCanvasShortcutInput.h` |
 | A tone / mapping curve (Curves) | `UltraCanvasCurveEditor` | `UltraCanvasCurveEditor.h` |
 | The stops of a gradient (a colour ramp) | `UltraCanvasGradientEditor` | `UltraCanvasGradientEditor.h` |
 | A score out of N | `UltraCanvasRating` | `UltraCanvasRating.h` |
@@ -134620,21 +134755,6 @@ Listed so the next session does not rediscover them:
   `PaintFilterCatalogue()` without recompiling the app.
 
 ==============================================================================
-FILE: Docs/UltraPaint/changelog.d/tint-adjustment.md
-==============================================================================
-
-- **An image can be tinted with a colour.** The *Adjust* panel has a *Tint*
-  section: a strength and a colour picker, shown on the image while they move.
-  Every pixel takes the hue of the colour and keeps its own lightness, so black
-  and white stay as they are; 100 % leaves shades of the one colour, less a cast
-  over the image's own colours. Transparency and the selection are respected, and
-  *Apply* is one undo step.
-  - The colour starts as the foreground colour - or a warm orange where that is
-    black, white or a grey, which have no hue to tint with.
-  - Together with *Grey*, *Sepia* or *Invert* the tint comes after them, so the
-    colour picked is the colour the image gets.
-
-==============================================================================
 FILE: Docs/ArtCreator/Scripting.md
 ==============================================================================
 
@@ -135341,7 +135461,10 @@ it is showing.
   stands alone.
 - A tap of the **Super key** (the Win key) on its own opens the same window
   - on Linux, and on Windows when UltraDesktop runs instead of Explorer,
-  where the Start menu would open.
+  where the Start menu would open. Super with another key or a click, such as
+  Super+Space for the next keyboard layout, does not open it. Another
+  combination, or none, can be chosen (section 5, **Desktop > Keyboard
+  shortcuts**).
 - **UltraFiler** and the **RAM disc** are one click away at the foot of the
   taskbar.
 - **Pin a program** there too: right-click its window's taskbar button, or
@@ -136029,6 +136152,37 @@ its picture.
 | **Virtual desktops** | 1 to 9. The bar shows at least this many; on Windows a missing one is added when its button is clicked. |
 | **Info bar** | Which icons are at the foot of the toolbar. |
 
+**Desktop > Keyboard shortcuts**
+
+The key combinations that open something of the desktop from any program:
+
+| For | As the desktop comes |
+|---|---|
+| **Applications** | Super (the Win key by itself) |
+| **Switch between open windows** | Alt+Tab |
+| **Clipboard history** | Super+V |
+| **Snip an area** | Super+Shift+S |
+| **Lock screen** | Super+L |
+
+Click a combination, then press the new one; the desktop takes it over at
+once. While the field waits, **Backspace** takes the shortcut away and
+**Escape** leaves it as it was. **Reset** goes back to the one in the table.
+
+- A shortcut has Super, Ctrl or Alt in it, or is a function key, Print or
+  Pause by itself. The Super key alone counts too.
+- One combination opens one thing: one that is used already is refused, and
+  the page says by what.
+- A combination your window manager or another program holds stays theirs.
+  The field does not notice when you press it; if one is held although you
+  could choose it, the page says so under the list.
+- Beside Explorer, on Windows, the Win key by itself, Alt+Tab and Win+L are
+  Windows' own: **Applications**, **Switch between open windows** and **Lock
+  screen** have no shortcut there until you choose one.
+- In a Wayland session the compositor gives out the shortcuts. It may ask you
+  before a change works. ULTRA OS's own session, and others on labwc or sway,
+  have their keys in the compositor's configuration instead; this page does
+  not change those (section 9, `--command`).
+
 **The other pages**
 
 | Setting | What it does |
@@ -136202,6 +136356,9 @@ at sign-in.
 
 ## 7. Keyboard and mouse
 
+The combinations for *any window* are the ones the desktop comes with; choose
+others under **Desktop > Keyboard shortcuts** (section 5).
+
 | Where | Action | Does |
 |---|---|---|
 | Any window | Super+V (Win+V) | opens the clipboard history (on Windows only instead of Explorer) |
@@ -136231,6 +136388,12 @@ at sign-in.
 | A notification | click / × | its default action / dismiss |
 
 ## 8. Troubleshooting
+
+**A keyboard shortcut does nothing, or does something else.** Another program
+or your window manager holds it. Choose another under **UOS-Settings >
+Desktop > Keyboard shortcuts**, or free it in the other program's settings:
+the desktop takes it at the next change of its own settings, or when it
+starts again.
 
 **Two desktops seem to take turns, with slightly different bars.** Only
 one UltraDesktop runs for each user. A second start quits, and a newer
@@ -136700,7 +136863,7 @@ stands for all UltraFiler windows.
   focus before it was clicked. Up / Down choose, Enter copies, Delete deletes (with Undo), F2
   edits in [UltraClipboard](../UltraClipboard/README.md), Escape closes; the
   *Recording* switch pauses the history and *Open UltraClipboard* shows all
-  of it. Right-click the button for *Pause recording*, *Quick panel (Super+V)*
+  of it. Right-click the button for *Pause recording*, *Quick panel*
   and *Clear history*; while recording is paused the button is crossed out.
   Where UltraClipboard is not installed beside the desktop, the button opens
   the quick panel instead.
@@ -137022,6 +137185,8 @@ UOS-Settings is followed within a second.
   application installed by its package appears without being told about
   ULTRA OS. A tap of the Super key opens it from any window - on Linux, and
   on Windows as the shell (beside Explorer the key is the Start menu's).
+  With another key or a mouse button pressed while Super is held - Super+Space
+  for the next keyboard layout - it does not.
   - **Categories.** *Recent* (the last applications started - from this
     window or a taskbar pin - eight by default; the suite's own
     applications are not repeated here while the suite's group stands
@@ -137493,9 +137658,30 @@ earlier versions kept under `~/.config` is moved on the first start):
                           { "id": "w7", "kind": "earth", "display": "sea", "period": "week" }, { "id": "w8", "kind": "co2", "display": "history" },
                           { "id": "w9", "kind": "currencies", "base": "EUR", "amount": 250, "symbols": [ "USD", "CHF" ], "display": "values" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
-  "startWithDesktop": [ "ChatCube", "UltraMail" ]
+  "startWithDesktop": [ "ChatCube", "UltraMail" ],
+  "shortcuts": { "apps": "Ctrl+Alt+A", "lock": "" }
 }
 ```
+
+`shortcuts` are the key combinations that work from any program, chosen in
+UOS-Settings under *Desktop > Keyboard shortcuts*. Only what differs from the
+desktop's own is in the file; an empty text is no shortcut. The spelling is
+that of [KeyShortcut](../UltraCanvas/UltraCanvasShortcutInput.md).
+
+| Action | What it does | As the desktop comes |
+|---|---|---|
+| `apps` | opens Applications | `Super`, by itself (none beside Explorer) |
+| `switch-windows` | the overview of the open windows; with Shift added, backwards | `Alt+Tab` (none beside Explorer) |
+| `clipboard` | the clipboard's quick panel | `Super+V` |
+| `snip` | UltraSnip snips an area | `Super+Shift+S` |
+| `lock` | locks the screen | `Super+L` (none beside Explorer) |
+
+A running desktop takes a change over within a second, and lets its shortcuts
+go while a field of that page waits for a new combination
+(`desktop.json.shortcuts-held` beside the settings file, for a minute at most),
+so the combination it has itself can be pressed there. One that another
+program holds is written to the log at the start. The tooltips and menus name
+the combination that works.
 
 An empty wallpaper shows ULTRA OS's own picture, `media/images/desktop/ULTRA OS A.avif`.
 Each of ULTRA OS's pictures there has a JPEG beside it (`ULTRA OS A.jpg`):
@@ -137779,6 +137965,22 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/keyboard-shortcuts.md
+==============================================================================
+
+- **Super+Space no longer opens Applications** (Linux). Under a window manager
+  that uses the Super key itself, switching the keyboard layout with it counted
+  as the Super key pressed alone - which in turn did nothing. Super+click does
+  not open it either.
+- **The keyboard shortcuts can be chosen**: Applications (Super), switching
+  between windows (Alt+Tab), the clipboard history (Super+V), snipping an area
+  (Super+Shift+S) and locking the screen (Super+L) each take another
+  combination or none, in UOS-Settings under *Desktop > Keyboard shortcuts*
+  (`shortcuts` in `desktop.json`). The desktop takes a change over at once.
+- The tooltips and menus of the clipboard and Snip buttons name the shortcut
+  that works, and none where there is none.
+
+==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
 ==============================================================================
 
@@ -137874,8 +138076,9 @@ framework build first.
 | `UltraCanvas-SDK-Windows-<version>-x86_64.zip`, `-arm64` | Windows with the MSYS2 CLANG64 / CLANGARM64 toolchain |
 | `UltraCanvas-SDK-MacOS-<version>-arm64.tar.gz`, `-x86_64` | macOS, Apple silicon and Intel |
 
-Linux x86_64 and arm64, Windows x86_64 and macOS arm64 are in every release;
-Windows arm64 is in nearly every release and macOS Intel only in some.
+Linux x86_64 and arm64 and Windows x86_64 are in every release. macOS arm64
+joins a release some hours after the others, Windows arm64 is in nearly every
+release and macOS Intel only in some.
 
 Each package contains:
 

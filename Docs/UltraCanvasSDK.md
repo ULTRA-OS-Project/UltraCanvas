@@ -12,11 +12,14 @@ that UltraCanvasStart can set a machine up by unpacking one folder instead of
 running a forty-minute build.
 
 CI produces it on every pull request and every push to `main`, one per
-platform leg, as a workflow artifact, and every release build of `main`
-attaches the same archives to a GitHub release. Linux x86_64 and arm64,
-Windows x86_64 and macOS arm64 are in every release; Windows arm64 in a
-release dispatched by the changelog fold (nearly all of them - not one made
-by a plain push to `main`); macOS x86_64 (Intel) only when a release is
+platform leg built (a pull request builds macOS only with the `ci:macos`
+label), as a workflow artifact, and every release build of `main`
+attaches the same archives to a GitHub release. Linux x86_64 and arm64 and
+Windows x86_64 are in every release; macOS arm64 is built in a run of its own
+that starts when the others are out, so it joins the release some hours
+later - and is missing from a version whose macOS build failed; Windows arm64
+is in a release dispatched by the changelog fold (nearly all of them - not one
+made by a plain push to `main`); macOS x86_64 (Intel) only when a release is
 dispatched with the Build workflow's `intel` input, or added to a release
 afterwards by a Build dispatch with `release` and `macos-intel` set (that
 row alone, its archives put beside the others), so most releases do not
