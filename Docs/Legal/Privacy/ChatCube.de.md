@@ -202,8 +202,9 @@ enthalten (etwa die, nach der Sie gesucht haben), die Nummer einer Gruppe oder d
 Einmalcode eines Links, den wir Ihnen gemailt haben. Das Protokoll vermerkt außerdem
 fehlgeschlagene E-Mails und SMS, wobei Adresse oder Nummer unkenntlich gemacht sind.
 Nachrichteninhalte enthält es nie. **Zweck:** den Dienst sicher zu betreiben und
-Fehler zu finden. **Aufbewahrt für:** [14 Tage - die Einstellung des Servers
-bestätigen].
+Fehler zu finden. **Aufbewahrt für:** [eine kurze Frist - die Einstellung des Servers
+bestätigen; Verkehrsdaten sind grundsätzlich zu löschen, sobald die Verbindung
+beendet ist, § 9 TDDDG].
 
 ### 4.6 E-Mails und SMS
 
@@ -462,7 +463,7 @@ Frist, nach der ungenutzte IDs gelöscht werden].
 Sie können sich bei einer Aufsichtsbehörde beschweren (Art. 77 DSGVO), zum Beispiel an
 Ihrem Wohnort. Für ChatCube als Telekommunikationsdienst ist das nach unserer
 Auffassung die oder der Bundesbeauftragte für den Datenschutz und die
-Informationsfreiheit, Graurheindorfer Straße 153, 53117 Bonn; für unsere übrige
+Informationsfreiheit (§ 29 TDDDG), Graurheindorfer Straße 153, 53117 Bonn; für unsere übrige
 Verarbeitung die oder der Landesbeauftragte für Datenschutz und Informationsfreiheit
 Nordrhein-Westfalen, Kavalleriestraße 2–4, 40213 Düsseldorf [die Aufteilung in der
 rechtlichen Prüfung bestätigen].

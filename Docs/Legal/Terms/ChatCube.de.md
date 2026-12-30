@@ -333,9 +333,10 @@ der allein darauf beruht.
 ihn an neue Technik oder mehr Nutzer anzupassen, für die Sicherheit, gegen
 Missbrauch, wegen des Gesetzes oder um ihn zu verbessern. Ihnen entstehen dadurch
 keine zusätzlichen Kosten, und wir informieren Sie klar und verständlich.
-Beeinträchtigt eine Änderung Ihre Nutzung mehr als nur unerheblich, informieren
-wir Sie mindestens [30 Tage] vorher per E-Mail oder in der Anwendung, und Sie
-können den Vertrag innerhalb von 30 Tagen unentgeltlich beenden.
+Beeinträchtigt eine Änderung Ihre Nutzung mehr als nur unerheblich, teilen wir
+Ihnen mindestens [30 Tage] vorher per E-Mail mit, was sich wann ändert und welche
+Rechte Sie haben. Sie können den Vertrag dann innerhalb von 30 Tagen nach unserer
+Mitteilung oder, wenn das später ist, nach der Änderung unentgeltlich beenden.
 
 ## 12. Laufzeit und Ende des Vertrags
 
@@ -375,9 +376,9 @@ denen zu zeigen, für die sie bestimmt sind.
 
 ## 14. Mängel und Haftung
 
-14.1 Hat der Dienst Mängel, stehen Ihnen die gesetzlichen Rechte zu. Für
-Verbraucher sind das vor allem die Regeln für digitale Produkte (§§ 327 ff. BGB);
-diese Bedingungen schränken sie nicht ein.
+14.1 Hat der Dienst Mängel, stehen Ihnen die gesetzlichen Rechte zu. Gelten für den
+Vertrag eines Verbrauchers die Regeln für digitale Produkte (§§ 327 ff. BGB),
+schränken diese Bedingungen sie nicht ein.
 
 14.2 Wir haften **unbeschränkt** für Vorsatz und grobe Fahrlässigkeit, für
 Schäden aus der Verletzung des Lebens, des Körpers oder der Gesundheit, nach dem
@@ -458,7 +459,8 @@ Verbraucher gelten die gesetzlichen Regeln.
 
 17.3 Zur Teilnahme an einem Streitbeilegungsverfahren vor einer
 Verbraucherschlichtungsstelle sind wir [weder bereit noch verpflichtet]
-(§ 36 VSBG). [Bestätigen.]
+(§ 36 VSBG). [Bestätigen. Ein Unternehmen mit höchstens zehn Beschäftigten am
+31. Dezember des Vorjahres muss das nicht angeben.]
 
 17.4 Ist eine Bestimmung unwirksam, bleiben die übrigen wirksam; an ihre Stelle
 tritt das Gesetz.

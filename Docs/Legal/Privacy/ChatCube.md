@@ -193,7 +193,8 @@ a ChatCube ID (for example the one you looked up), a group's number, or the
 one-time code of a link we e-mailed you. The log also notes failed e-mails and
 SMS, with the address or number masked. It never contains message content.
 **Purpose:** to run the service securely and find faults. **Kept for:**
-[14 days - confirm the setting of the server].
+[a short period - confirm the setting of the server; traffic data must in
+principle be deleted as soon as the connection has ended, § 9 TDDDG].
 
 ### 4.6 E-mails and SMS
 
@@ -443,7 +444,7 @@ We do not delete IDs that are no longer used by ourselves
 You can complain to a supervisory authority (Art. 77 GDPR), for example at the
 place where you live. For ChatCube as a telecommunications service this is, in
 our view, the Bundesbeauftragte für den Datenschutz und die
-Informationsfreiheit, Graurheindorfer Straße 153, 53117 Bonn, Germany; for our
+Informationsfreiheit (§ 29 TDDDG), Graurheindorfer Straße 153, 53117 Bonn, Germany; for our
 other processing the Landesbeauftragte für Datenschutz und
 Informationsfreiheit Nordrhein-Westfalen, Kavalleriestraße 2–4, 40213
 Düsseldorf, Germany [confirm the division in legal review].

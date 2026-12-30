@@ -302,9 +302,10 @@ that is due only to that.
 11.3 We may change the service beyond that for a **good reason**: to adapt it to
 new technology or more users, for security, against misuse, because of the law,
 or to improve it. This costs you nothing extra, and we tell you clearly. If a
-change impairs your use more than slightly, we tell you by e-mail or in the
-application, at least [30 days] ahead, and you can end the contract free of
-charge within 30 days.
+change impairs your use more than slightly, we tell you by e-mail at least
+[30 days] ahead what changes, when, and which rights you have. You can then end
+the contract free of charge within 30 days of our message or, if that is later,
+of the change.
 
 ## 12. How long the contract lasts, and how it ends
 
@@ -342,9 +343,9 @@ who are meant to see them.
 
 ## 14. Defects and liability
 
-14.1 If the service has defects, you have the rights the law gives you. For
-consumers these are above all the rules for digital products (§§ 327 ff. of the
-German Civil Code, BGB), and nothing in these terms limits them.
+14.1 If the service has defects, you have the rights the law gives you. Where the
+rules for digital products apply to a consumer's contract (§§ 327 ff. of the
+German Civil Code, BGB), nothing in these terms limits them.
 
 14.2 We are liable **without limit** for intent and gross negligence, for injury
 to life, body or health, under the German Product Liability Act, and as far as
@@ -417,7 +418,8 @@ under public law, the place of jurisdiction is [Olpe / Siegen]. For consumers
 the statutory rules apply.
 
 17.3 We are [neither willing nor obliged] to take part in dispute resolution
-before a consumer arbitration board (§ 36 VSBG). [Confirm.]
+before a consumer arbitration board (§ 36 VSBG). [Confirm. A company
+with ten or fewer staff on 31 December of the year before need not state this.]
 
 17.4 If a provision is invalid, the others remain in force, and the law takes
 its place.
