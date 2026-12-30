@@ -1,3 +1,16 @@
+#### 2026-12-30 *0.9.818*
+- **`UltraCanvasDesktopShell::ReadAudioOutput` says what the sound is played
+  through.** `DesktopAudioOutput::headphones` is true for headphones, a headset
+  or earphones, `bluetooth` for an output connected by Bluetooth: from the
+  active port, the form factor and the bus on Linux (PulseAudio and PipeWire),
+  the endpoint's form factor and the sound card behind it on Windows, and the
+  device's name where they do not say headphones.
+- **UltraRTC: `UltraRtc_GetSilentDevices` tells of a headset unplugged during
+  a call** (API 0.5.0). No error says that a microphone or speaker in use is
+  gone; the call answers it now from the sound that stopped, two seconds after
+  the last: `UltraRtcSilentDevices` for the microphone and the speaker, cheap
+  enough to ask once a second.
+
 #### 2026-12-30 *0.9.817*
 - **iOS: a file iCloud has not put on the device is fetched before Open with
   and before a copy.** *Open with* another application (one the system
