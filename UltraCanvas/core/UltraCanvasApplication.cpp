@@ -1,5 +1,8 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.32.1 - an application that never ran its main loop stops watching the settings folder before its
+//                  platform part goes: a change reported while it was destroyed ended the program with
+//                  "pure virtual method called"
 // Version: 1.32.0 - a theme with another shape lays the windows out again; the views the pointer enters and
 //                  leaves are drawn again where scrollbars show only while pointed at
 // Version: 1.31.0 - SetOpenFilesHandler / DeliverOpenFiles: files another app hands over wait for the
@@ -1670,6 +1673,11 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasApplicationBase::DestroyWindows() {
+        // The settings folder's watch ends here too, for an application that
+        // never ran its main loop (whose end stops it): a change reported on
+        // the watch's thread wakes the event loop, which is the platform
+        // part's and is gone when ~UltraCanvasApplicationBase runs.
+        StopSettingsWatcher();
         // Take the list away first: a window's destructor unregisters itself,
         // and it must not touch a vector that is already being emptied.
         std::vector<std::shared_ptr<UltraCanvasWindowBase>> open;

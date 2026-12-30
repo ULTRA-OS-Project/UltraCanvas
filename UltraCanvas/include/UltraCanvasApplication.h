@@ -603,7 +603,8 @@ namespace UltraCanvas {
         // *after* the platform part of the application has already gone. A
         // window's destructor closes its popups and releases OS resources
         // (X11 unmaps through the display reached from the platform
-        // application), so running it then is a use-after-free.
+        // application), so running it then is a use-after-free. Stops the
+        // watch on the settings folder with them, for the same reason.
         void DestroyWindows();
         UltraCanvasUIElement* GetFocusedElement();
         UltraCanvasUIElement* GetHoveredElement() { return hoveredElement; }
