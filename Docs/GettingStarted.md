@@ -633,8 +633,13 @@ package). CI builds the installer on both Windows rows, installs and
 uninstalls it once, and uploads it as an artifact. It installs for
 the current account without administrator rights, into
 `%LOCALAPPDATA%\Programs\UltraCanvas`. Every GUI program gets a Start-menu
-entry, and the suite gets an *Apps & features* entry. The finish page offers
-UltraDesktop as the Windows desktop. The uninstaller gives the Windows desktop
+entry, and the suite gets an *Apps & features* entry. A page asks which of
+its three layouts UltraDesktop starts with (`/LAYOUT=bars`, `dock` or `panel`
+for a silent run, `/S`), and the finish page offers UltraDesktop as the
+Windows desktop. The installer of one processor refuses the other
+(`Windows/Installer/UltraCanvasCheckMachine.nsh`, exit code 216): both start
+on every Windows, and the arm64 one used to put programs on Intel and AMD
+computers that Windows then refused with *This app can't run on your PC*. The uninstaller gives the Windows desktop
 back first, then removes exactly the files it installed.
 `--no-sign` skips Authenticode signing when no certificate is present;
 `SignUltraDemo.ps1` and `SignUltraTexter.ps1` are the signing scripts the
@@ -669,7 +674,8 @@ folder (`Windows/Installer/UltraCanvasAppSetup.nsi`, through
 `scripts/build-windows-installer.sh --app <App>`), beside the store archive.
 `<version>` is the application's own, from its changelog. It installs for the
 current account into `%LOCALAPPDATA%\Programs\<Name>`, with one Start-menu
-entry and an *Apps & features* entry of its own, named and iconed after the
+entry and an *Apps & features* entry of its own, refuses the wrong processor
+as the suite's does, is named and iconed after the
 app's desktop entry (`Apps/<App>/<App>.desktop`), and has nothing of the
 suite's desktop. Installed again over an earlier version, it runs that
 version's uninstaller first. Its uninstaller removes exactly its own files,

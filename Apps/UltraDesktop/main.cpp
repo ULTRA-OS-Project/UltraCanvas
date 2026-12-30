@@ -18,6 +18,8 @@
 // UltraCanvasShellGuard, which brings Explorer back should it fail);
 // --restore-desktop undoes either - the way back the installer's
 // uninstaller and a stuck user (Ctrl+Shift+Esc, Run new task) take.
+// Version: 0.5.0 - --set-layout: the layout kept in the settings without opening the desktop -
+//                  what the Windows installer's choice of one runs
 // Version: 0.4.0 - --command: a second start asks the running desktop for the
 //                  applications, the clipboard panel, a snip, the lock ... - what a
 //                  Wayland compositor's key bindings run, where no client may take a key
@@ -78,6 +80,9 @@ void PrintUsage(const char* programName) {
         "  (no options)        Open the desktop\n"
         "  --edge <where>      Put the taskbar on the left (default), top, bottom or\n"
         "                      right for this run, without changing the settings file\n"
+        "  --set-layout <name> Keep this layout in the settings and exit; a running desktop\n"
+        "                      changes to it: bars (taskbar and toolbar, the default),\n"
+        "                      dock (top strip and dock) or panel (one panel with labels)\n"
         "  --settings <file>   Use this settings file instead of the default\n"
         "  --windows           Print the open windows and exit\n"
         "  --apps              Print the installed applications and exit\n"
@@ -199,6 +204,16 @@ int SendCommand(const std::string& name) {
     return EXIT_FAILURE;
 }
 
+int SetLayout(const std::string& settingsPath, const std::string& layout) {
+    std::string error;
+    if (!UltraDesktop::DesktopSettings::ChooseLayoutIn(settingsPath, layout, &error)) {
+        std::printf("The layout was not changed: %s\n", error.c_str());
+        return EXIT_FAILURE;
+    }
+    std::printf("The desktop's layout is now \"%s\".\n", layout.c_str());
+    return EXIT_SUCCESS;
+}
+
 int Screenshot(const std::string& file) {
     const std::string path = file.empty() ? UltraCanvasDesktopShell::DefaultScreenshotPath() : file;
     std::string error;
@@ -216,6 +231,7 @@ int main(int argc, char* argv[]) {
     std::string settingsPath = UltraDesktop::DesktopSettings::DefaultPath();
     bool haveEdge = false;
     UltraDesktop::TaskbarEdge edge = UltraDesktop::TaskbarEdge::Left;
+    std::string layout;
     bool sessionDesktop = false;
     bool shellSession = false;
 
@@ -268,6 +284,12 @@ int main(int argc, char* argv[]) {
             }
             ++i;
             haveEdge = true;
+        } else if (arg == "--set-layout") {
+            layout = i + 1 < argc ? argv[++i] : "";
+            if (!UltraDesktop::DesktopSettings::IsLayout(layout)) {
+                std::printf("--set-layout needs a value: bars, dock or panel\n");
+                return EXIT_FAILURE;
+            }
         } else if (arg == "--settings") {
             if (i + 1 >= argc) {
                 std::printf("--settings needs a file name\n");
@@ -279,6 +301,9 @@ int main(int argc, char* argv[]) {
             return EXIT_FAILURE;
         }
     }
+
+    // After every argument, so --settings counts wherever it stands.
+    if (!layout.empty()) return SetLayout(settingsPath, layout);
 
     // One desktop per user. Two - the sign-in's and one started again from a
     // menu or a terminal, or an old build still running beside an update -
