@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.20.0 - the terms the owner accepted, reports to the operator of the relay, deleting the ID (relay 1.18;
+//                   DirectAccount.cpp): FetchAccountProfile, SignInNow
 // Version: 0.19.3 - AddContact: they may be adding the owner in the same moment; SignOut closes calls and links
 //                   once more when nobody can signal any longer
 // Version: 0.19.2 - the worker leaves the identity alone while a sign-in is writing it (identitySettled_); the
@@ -132,13 +134,6 @@ int64_t NowSeconds() {
 
 long long SettingNumber(const std::string& text) {
     return text.empty() ? 0 : std::strtoll(text.c_str(), nullptr, 10);
-}
-
-std::string Trimmed(const std::string& text) {
-    size_t first = 0, last = text.size();
-    while (first < last && std::isspace(static_cast<unsigned char>(text[first]))) ++first;
-    while (last > first && std::isspace(static_cast<unsigned char>(text[last - 1]))) --last;
-    return text.substr(first, last - first);
 }
 
 // The same rules as the relay's (chatcube_relay/app.py): plausible, not
@@ -862,6 +857,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     // The ID is registered with its own key; who signs in is this device,
     // with the device's (LoginToRelay, DirectOwnDevices.cpp).
     relay->Request("POST", "/v1/register", &reg, [this, relay, finish, fail](const RelayResponse& r) {
+        if (r.status == 410) return OnIdDeleted(r, finish);
         if (!r.Ok()) return fail(r);
         LoginToRelay(relay, finish, false);
     });
@@ -954,6 +950,7 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
         profile.email = email_;
         profile.phoneNumber = phone_;
     }
+    profile.acceptedTerms = GetAcceptedTerms();
     profile.pictureSupported = true;
     profile.picturePath = store_.GetSetting("picture_path");
     // What only the relay knows: whether the codes came back, and recovery.

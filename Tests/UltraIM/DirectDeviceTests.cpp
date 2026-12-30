@@ -5,6 +5,8 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.17.0 - the terms accepted, a report to the relay's operator, an ID deleted - in the app, on the
+//                   relay's web page - and one its operator blocked (part "end", a go of its own)
 // Version: 0.16.1 - whether a spare copy says a word is asked of its values: "device", "salt" and "user" are words
 //                   of the list too, and one run in 430 that drew one failed
 // Version: 0.16.0 - a computer that holds the ID and is none of its devices is linked, or the ID recovered on it
@@ -6405,6 +6407,246 @@ void TestCatchingUpAfterALongAbsence(const std::string& relayUrl, const fs::path
     for (Person* p : {&alice, &bob, &carol, &phone, &tablet}) p->provider->Shutdown();
 }
 
+// ============================================================================
+// WHAT AN ID IS HELD TO, AND ITS END (DirectAccount.cpp; relay 1.18)
+// ============================================================================
+
+UltraIMResult DeleteIdOf(Person& p, const std::string& code = std::string()) {
+    UltraIMResult r;
+    if (!WaitResult([&](UltraIMResultCallback cb) { p.provider->DeleteAccount(code, cb); }, r))
+        return UltraIMResult::Error(UltraIMResultCode::NetworkError, "no answer");
+    return r;
+}
+
+bool IsGone(Person& p) {
+    return p.events.Any([](const UltraIMEvent& e) { return e.type == UltraIMEventType::AccountGone; });
+}
+
+UltraIMResult ReportBy(Person& p, const std::string& conversation, const std::vector<std::string>& messages,
+                       const std::string& option, const std::string& text, UltraIMReportState& state) {
+    UltraIMResult result = UltraIMResult::Error(UltraIMResultCode::NetworkError, "no answer");
+    std::promise<void> answered;
+    p.provider->Report(conversation, messages, option, text, [&](const UltraIMResult& r, const UltraIMReportState& s) {
+        result = r;
+        state = s;
+        answered.set_value();
+    });
+    answered.get_future().wait_for(std::chrono::seconds(20));
+    return result;
+}
+
+void TestTheTermsAreKeptAndToldTheRelay(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  the terms that were accepted are kept, and told the relay\n");
+    const auto atRelay = [&](const std::string& id) {
+        return SqlText(base / "relay.sqlite3", "SELECT terms AS x FROM users WHERE user_id='" + id + "'");
+    };
+    const auto accept = [](Person& p, const std::string& version) {
+        UltraIMResult r;
+        WaitResult([&](UltraIMResultCallback cb) { p.provider->AcceptTerms(version, cb); }, r);
+        return r;
+    };
+    // Accepted before there is an ID, as the application asks for it.
+    Person alice, phone;
+    CHECK(Fresh(alice, "TermsAlice", base));
+    CHECK(accept(alice, "0.9") && !accept(alice, "") && !accept(alice, "one"));
+    alice.login.loginType = UltraIMLoginType::KeyPair;
+    alice.login.server = relayUrl;
+    alice.login.displayName = "TermsAlice";
+    alice.login.createAccount = true;
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->SignIn(alice.login, cb); }, r) && r);
+    alice.id = alice.provider->GetLocalUserId();
+    CHECK(FetchProfile(*alice.provider).acceptedTerms == "0.9");
+    CHECK(WaitUntil([&]() { return atRelay(alice.id) == "0.9"; }));
+    // The next version, while signed in; an older one never replaces it (and 0.10 is newer than 0.9).
+    CHECK(accept(alice, "0.10") && WaitUntil([&]() { return atRelay(alice.id) == "0.10"; }));
+    CHECK(accept(alice, "0.9") && FetchProfile(*alice.provider).acceptedTerms == "0.10");
+    // Her phone hears of it when it signs in: it need not ask her again.
+    CHECK(ListSettled(alice, 1) && LinkByCode(alice, phone, "TermsPhone", base, relayUrl));
+    CHECK(FetchProfile(*phone.provider).acceptedTerms == "0.10");
+    alice.provider->Shutdown();
+    phone.provider->Shutdown();
+}
+
+void TestAReportGoesToTheRelaysOperator(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  a person, a message and a group are reported to the relay's operator\n");
+    Person alice, bob, carol;
+    CHECK(alice.Join("ReportAlice", relayUrl, base, Quick()) && bob.Join("ReportBob", relayUrl, base, Quick()));
+    CHECK(carol.Join("ReportCarol", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && Befriend(alice, carol) && alice.provider->CanReport());
+    CHECK(Say(bob, alice.id, "I will find you") && Say(alice, bob.id, "leave me alone"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "I will find you"); }));
+    std::vector<std::string> ids;
+    for (const UltraIMMessage& m : History(alice, bob.id)) ids.push_back(m.messageId);
+    const auto last = [&](const char* column) {
+        return SqlText(base / "relay.sqlite3",
+                       std::string("SELECT ") + column + " AS x FROM reports ORDER BY rowid DESC LIMIT 1");
+    };
+
+    // In steps: the reasons; a few words, or none; done.
+    UltraIMReportState state;
+    CHECK(ReportBy(alice, bob.id, ids, "", "", state) && state.step == UltraIMReportStep::ChooseOption);
+    CHECK(state.options.size() == 9 && state.options.front().id == "child-abuse");
+    CHECK(ReportBy(alice, bob.id, ids, "violence", "", state) && state.step == UltraIMReportStep::AddText);
+    CHECK(state.textOptional && state.optionId != "violence");
+    CHECK(last("reason").empty());                              // nothing was sent yet
+    CHECK(ReportBy(alice, bob.id, ids, state.optionId, "", state) && state.step == UltraIMReportStep::Done);
+    CHECK(last("reason") == "violence" && last("reported") == bob.id && last("reporter") == alice.id);
+    const std::string shown = last("messages");
+    CHECK(shown.find("I will find you") != std::string::npos && shown.find("leave me alone") != std::string::npos);
+    // "Something else" wants to be told what; and with the words given, one call does it all.
+    CHECK(ReportBy(alice, bob.id, {}, "other", " ", state) && state.step == UltraIMReportStep::AddText);
+    CHECK(!state.textOptional);
+    CHECK(ReportBy(alice, bob.id, {}, "other", " He sells tickets that do not exist. ", state) &&
+          state.step == UltraIMReportStep::Done && last("note") == "He sells tickets that do not exist.");
+    CHECK(!ReportBy(alice, bob.id, {}, "no-such-reason", "", state) && !ReportBy(alice, "", {}, "fraud", "x", state));
+
+    // In a group: who wrote it, and where. A picture stays here - the report only says there was one.
+    UltraIMConversation group;
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) {
+        alice.provider->CreateGroup("Reported", {bob.id, carol.id}, cb);
+    }, group));
+    CHECK(WaitUntil([&]() { return !ChatOf(bob, group.conversationId).conversationId.empty(); }));
+    const fs::path picture = base / "reported.jpg";
+    WriteJpeg(picture, 20000, 3);
+    UltraIMSendOptions options;
+    options.clientMessageId = UltraIM_NewClientMessageId();
+    CHECK(bob.provider->SendImage(group.conversationId, UltraCanvas::PathToUtf8(picture), "look at this", options));
+    CHECK(WaitUntil([&]() { return Has(alice, group.conversationId, "look at this"); }));
+    std::string pictureId;
+    for (const UltraIMMessage& m : History(alice, group.conversationId)) {
+        if (m.text == "look at this") pictureId = m.messageId;
+    }
+    CHECK(ReportBy(alice, group.conversationId, {pictureId}, "intimate", "She did not agree.", state));
+    CHECK(last("reported") == bob.id && "group:" + last("group_id") == group.conversationId);
+    CHECK(last("messages").find("\"image\"") != std::string::npos && last("messages").size() < 1000);
+    // The group as a whole.
+    CHECK(ReportBy(alice, group.conversationId, {}, "drugs-weapons", "All of it.", state));
+    CHECK(last("reported").empty() && "group:" + last("group_id") == group.conversationId);
+    // Without the relay nothing is said to have been sent.
+    alice.provider->Shutdown();
+    CHECK(!ReportBy(alice, bob.id, {}, "fraud", "x", state));
+    bob.provider->Shutdown();
+    carol.provider->Shutdown();
+}
+
+void TestAnIdIsDeletedOnAllItsDevices(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  an ID is deleted on its main device: at the relay, and on its other devices\n");
+    Person alice, bob, phone, tablet;
+    CHECK(JoinWithEmail(alice, "EndAlice", "end-alice@example.org", relayUrl, base));
+    CHECK(bob.Join("EndBob", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && ListSettled(alice, 1) && alice.provider->CanDeleteAccount());
+    CHECK(LinkByCode(alice, phone, "EndPhone", base, relayUrl) && LinkByCode(alice, tablet, "EndTablet", base, relayUrl));
+    CHECK(Say(bob, alice.id, "to be gone"));
+    CHECK(WaitUntil([&]() { return Has(phone, bob.id, "to be gone") && Has(alice, bob.id, "to be gone"); }));
+    const std::string id = alice.id;
+    tablet.provider->Shutdown();                // away while it happens
+
+    // Not from a linked device, which does not hold the ID's key.
+    CHECK(DeleteIdOf(phone).code == UltraIMResultCode::PermissionDenied && !IsGone(phone));
+    // Her authenticator confirms such things: without its code nothing goes.
+    std::string link;
+    Authenticator hers;
+    UltraIMResult r;
+    CHECK(alice.provider->StartLogOutCodeSetup(link) && hers.Add(link));
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->FinishLogOutCodeSetup(hers.Code(), cb); }, r) && r);
+    CHECK(DeleteIdOf(alice).code == UltraIMResultCode::NeedsInput);
+    CHECK(DeleteIdOf(alice, hers.Wrong()).code == UltraIMResultCode::AuthFailed);
+    CHECK(!IsGone(alice) && SqlText(base / "relay.sqlite3", "SELECT user_id AS x FROM users WHERE user_id='" + id + "'") == id);
+
+    alice.events.Clear();
+    phone.events.Clear();
+    CHECK(DeleteIdOf(alice, " " + hers.Code(1) + " "));
+    CHECK(WaitUntil([&]() { return IsGone(alice) && IsGone(phone); }));
+    CHECK(SqlText(base / "relay.sqlite3", "SELECT user_id AS x FROM users WHERE user_id='" + id + "'").empty());
+    for (const char* name : {"EndAlice", "EndPhone"}) {
+        const fs::path home = HomeOf(base, name);
+        CHECK(!VaultHolds(home, name, "identity") && !VaultHolds(home, name, "linked") && !VaultHolds(home, name, "device"));
+    }
+    CHECK(alice.provider->GetLocalUserId().empty() && !alice.provider->HasStoredSession());
+    CHECK(History(alice, bob.id).empty() && History(phone, bob.id).empty());
+    // The one that was away learns of it when it comes back, and checks the ID's own word for it.
+    std::string why;
+    CHECK(!Start(tablet, "EndTablet", base, std::string(), false, &why));
+    CHECK(why.find("deleted on your main device") != std::string::npos && tablet.provider->GetLocalUserId().empty());
+    CHECK(!VaultHolds(HomeOf(base, "EndTablet"), "EndTablet", "device"));
+    // Bob keeps what he has; what he writes now reaches nobody, and he is told so.
+    CHECK(Has(bob, id, "to be gone") && Say(bob, id, "are you there?"));
+    CHECK(WaitUntil([&]() {
+        for (const UltraIMMessage& m : History(bob, id)) {
+            if (m.text == "are you there?") return m.deliveryStatus == UltraIMDeliveryStatus::Failed;
+        }
+        return false;
+    }));
+    // A new ID can be made on the same device, in the same run.
+    alice.login.server = relayUrl;
+    alice.login.displayName = "EndAlice";
+    alice.login.createAccount = true;
+    alice.login.email.clear();
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { alice.provider->SignIn(alice.login, cb); }, r) && r);
+    CHECK(alice.provider->GetLocalUserId().size() == 32 && alice.provider->GetLocalUserId() != id);
+    CHECK(FetchProfile(*alice.provider).acceptedTerms.empty() && !alice.provider->GetDeviceSafety().isDeletedAtService);
+    for (Person* p : {&alice, &bob, &phone, &tablet}) p->provider->Shutdown();
+}
+
+void TestAnIdDeletedOnTheWebStaysUntilItsOwnerSaysSo(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  an ID deleted on the relay's web page: the device says so, and forgets nothing by itself\n");
+    const std::string email = "web-alice@example.org";
+    Person alice, bob;
+    CHECK(JoinWithEmail(alice, "WebAlice", email, relayUrl, base) && bob.Join("WebBob", relayUrl, base, Quick()));
+    CHECK(Befriend(alice, bob) && Say(bob, alice.id, "still here"));
+    CHECK(WaitUntil([&]() { return Has(alice, bob.id, "still here"); }));
+    const std::string id = alice.id;
+    UltraNetResponse response;
+    UltraNetHttpOptions options;
+    options.timeoutMs = 5000;
+    const std::string form = "email=web-alice%40example.org";
+    UltraNet_HttpPost(relayUrl + "/delete-id", std::vector<uint8_t>(form.begin(), form.end()), response, options);
+    CHECK(response.statusCode == 200);
+    const std::string link = OutboxLinkTo(base / "outbox.jsonl", email, "/delete-id", 0);
+    CHECK(OpenLink(link) == 200 && SendLinkForm(relayUrl + "/delete-id", link) == 200);
+    // No key of the ID signed that: only the relay says so, and nothing is forgotten on its word.
+    CHECK(WaitUntil([&]() {
+        return alice.events.Any([](const UltraIMEvent& e) {
+            return e.type == UltraIMEventType::ConnectionStateChange && e.errorText.find("Delete my ID") != std::string::npos;
+        });
+    }));
+    CHECK(!IsGone(alice) && alice.provider->GetLocalUserId() == id && Has(alice, bob.id, "still here"));
+    std::string why;
+    CHECK(!Start(alice, "WebAlice", base, std::string(), false, &why) && why.find("was deleted on the relay") != std::string::npos);
+    CHECK(alice.provider->GetLocalUserId() == id && Has(alice, bob.id, "still here"));
+    // Its owner says that it goes here too.
+    CHECK(alice.provider->GetDeviceSafety().isDeletedAtService);
+    CHECK(DeleteIdOf(alice));
+    CHECK(WaitUntil([&]() { return IsGone(alice); }) && alice.provider->GetLocalUserId().empty());
+    CHECK(!VaultHolds(HomeOf(base, "WebAlice"), "WebAlice", "identity"));
+    alice.provider->Shutdown();
+    bob.provider->Shutdown();
+}
+
+void TestAnIdItsOperatorBlockedIsToldWhy(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  an ID the relay's operator blocked is told why, and keeps what it has\n");
+    Person alice;
+    CHECK(alice.Join("BlockedAlice", relayUrl, base, Quick()));
+    CHECK(Sql(base / "relay.sqlite3", {"UPDATE users SET suspended_at=1, suspended_why='Threats against others' "
+                                       "WHERE user_id='" + alice.id + "'"}));
+    std::string why;
+    CHECK(!Start(alice, "BlockedAlice", base, std::string(), false, &why));
+    CHECK(why.find("Threats against others") != std::string::npos);
+    CHECK(alice.provider->GetLocalUserId() == alice.id && !IsGone(alice));
+    alice.provider->Shutdown();
+}
+
+void TestAnIdWithoutARelayIsDeletedHere(const fs::path& base) {
+    std::printf("  an ID that is at no relay is deleted on its device\n");
+    Person alice;
+    CHECK(Start(alice, "NoRelayAlice", base, std::string(), true) && !alice.provider->CanReport());
+    CHECK(DeleteIdOf(alice));
+    CHECK(WaitUntil([&]() { return IsGone(alice); }) && alice.provider->GetLocalUserId().empty());
+    CHECK(!VaultHolds(HomeOf(base, "NoRelayAlice"), "NoRelayAlice", "identity"));
+    alice.provider->Shutdown();
+}
+
 #endif
 
 } // namespace
@@ -6421,6 +6663,7 @@ int main(int argc, char** argv) {
         {"go:history", {"history", "nohistory", "oddhistory", "back", "late"}},
         {"go:files", {"files", "nofiles", "catchup"}},
         {"go:twin", {"twin"}},
+        {"go:end", {"end"}},
     };
     const auto goOf = [&](const std::string& part) {
         for (const auto& go : goes) {
@@ -6487,7 +6730,7 @@ int main(int argc, char** argv) {
     const std::vector<std::string> withRelay = {"relay", "link", "own", "ask", "three", "rogue",
                                                 "out", "logout", "back", "late", "spare", "state", "links", "home", "calls",
                                                 "groups", "code", "largefiles", "ownlink", "history", "nohistory", "oddhistory",
-                                                "files", "nofiles", "catchup"};
+                                                "files", "nofiles", "catchup", "end"};
     bool anyWithRelay = false;
     for (const std::string& part : withRelay) anyWithRelay = anyWithRelay || wanted(part);
     if (anyWithRelay || wanted("twin")) {
@@ -6543,6 +6786,14 @@ int main(int argc, char** argv) {
             if (wanted("files")) TestAFileFromAnotherDevice(relay.url, base);
             if (wanted("nofiles")) TestNoFileFromADeviceLoggedOut(relay.url, base);
             if (wanted("catchup")) TestCatchingUpAfterALongAbsence(relay.url, base);
+            if (wanted("end")) {
+                TestTheTermsAreKeptAndToldTheRelay(relay.url, base);
+                TestAReportGoesToTheRelaysOperator(relay.url, base);
+                TestAnIdIsDeletedOnAllItsDevices(relay.url, base);
+                TestAnIdDeletedOnTheWebStaysUntilItsOwnerSaysSo(relay.url, base);
+                TestAnIdItsOperatorBlockedIsToldWhy(relay.url, base);
+                TestAnIdWithoutARelayIsDeletedHere(base);
+            }
             UltraRtc_Shutdown();
             relay.Stop();
         } else {
