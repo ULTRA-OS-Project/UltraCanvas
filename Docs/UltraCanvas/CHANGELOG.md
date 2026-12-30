@@ -1,3 +1,13 @@
+#### 2026-12-30 *0.9.809*
+- **The file display follows its folder again after a context menu.** Once
+  somebody had right-clicked in it, a file or folder that another program
+  added, changed or deleted no longer showed up until the folder was
+  refreshed by hand: the closed menu went on counting as an open one, which
+  holds refreshes back. UltraFiler and every application with a file display.
+- **A Git graph shows a commit above its parent also when both were made in
+  the same second.** `UltraCanvasGitRepository` ordered such commits by their
+  hash, so a parent that is itself the tip of a branch could come first.
+
 #### 2026-12-30 *0.9.808*
 - **A program started from another opens on the monitor it was started from.**
   The first Standard window with neither a place nor a parent opened on the
