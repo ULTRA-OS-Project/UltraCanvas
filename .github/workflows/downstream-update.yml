@@ -1,0 +1,68 @@
+name: Downstream update
+
+# Tells a repository that has this one as a submodule that main has moved, so
+# that its submodule follows within minutes. It starts that repository's own
+# sync-ultracanvas.yml, which commits the new head of main there; nothing of
+# this repository is sent.
+#
+# A timer over there is not enough: GitHub starts scheduled workflows hours
+# late and drops most of them (changelog-fold.yml has the numbers; an hourly
+# one here, build-result.yml's, ran 19 times in five days). It stays as the
+# fallback for a run that failed here.
+#
+# Two repository secrets say where to; without them this does nothing:
+#   DOWNSTREAM_REPOSITORY  owner/name. A secret, so that this public
+#                          repository's logs do not name it.
+#   DOWNSTREAM_TOKEN       a fine-grained token for that repository alone, with
+#                          "Actions: read and write" and nothing else: it can
+#                          start a workflow there, not read or change its code.
+#                          When it expires, this run fails with HTTP 401.
+on:
+  push:
+    branches: [main]
+  # The commits these three make on main are pushed with GITHUB_TOKEN, and
+  # GitHub starts no workflow for such a push. A new workflow that commits to
+  # main belongs in this list.
+  workflow_run:
+    workflows:
+      - Changelog fold
+      - llms.txt and wiki regenerate
+      - Locale catalogues - remove duplicate keys
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+# Reading main's head. No concurrency group: a run that finds nothing new
+# would replace a waiting one that has something to tell. Two that tell the
+# same do no harm, the other side takes whatever main is by then.
+permissions:
+  contents: read
+
+jobs:
+  tell:
+    # A failed run counts: a fold can fail after its push. A cancelled one was
+    # still waiting.
+    if: >-
+      github.repository == 'ULTRA-OS-Project/UltraCanvas' &&
+      github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-22.04   # the pool the build legs use (see changelog-fold.yml)
+    timeout-minutes: 5
+    steps:
+      - name: Start the update there
+        env:
+          GH_TOKEN: ${{ secrets.DOWNSTREAM_TOKEN }}
+          DOWNSTREAM: ${{ secrets.DOWNSTREAM_REPOSITORY }}
+          # Where main was when the other workflow started; empty for a push.
+          BEFORE: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ -z "$GH_TOKEN" ] || [ -z "$DOWNSTREAM" ]; then
+            echo "::notice::DOWNSTREAM_REPOSITORY or DOWNSTREAM_TOKEN is not set: nobody to tell"
+            exit 0
+          fi
+          head=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if [ -n "$BEFORE" ] && [ "$head" = "$BEFORE" ]; then
+            echo "that workflow committed nothing: main is still at $head"
+            exit 0
+          fi
+          gh api -X POST "repos/$DOWNSTREAM/actions/workflows/sync-ultracanvas.yml/dispatches" -f ref=main
+          echo "told that main is at $head"
