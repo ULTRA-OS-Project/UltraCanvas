@@ -362,7 +362,7 @@ static void TestSameSecond() {
     WriteCommit(git, sha('9'), { sha('2') }, 1700000005);
     WriteCommit(git, sha('d'), { sha('9'), sha('5') }, 1700000005);
     for (const char digit : std::string("1259d"))
-        std::ofstream(git / "refs" / "heads" / std::string(1, digit), std::ios::binary) << sha(digit) << "\n";
+        std::ofstream(git / "refs" / "heads" / PathFromUtf8(std::string(1, digit)), std::ios::binary) << sha(digit) << "\n";
     std::ofstream(git / "HEAD", std::ios::binary) << "ref: refs/heads/d\n";
 
     {
