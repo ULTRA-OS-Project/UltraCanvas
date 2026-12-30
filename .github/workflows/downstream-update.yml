@@ -1,9 +1,9 @@
 name: Downstream update
 
 # Tells a repository that has this one as a submodule that main has moved, so
-# that its submodule follows within minutes. It starts that repository's own
-# sync-ultracanvas.yml, which commits the new head of main there; nothing of
-# this repository is sent.
+# that its submodule follows as soon as a runner is free. It starts that
+# repository's own sync-ultracanvas.yml, which commits the new head of main
+# there; nothing of this repository is sent.
 #
 # A timer over there is not enough: GitHub starts scheduled workflows hours
 # late and drops most of them (changelog-fold.yml has the numbers; an hourly
