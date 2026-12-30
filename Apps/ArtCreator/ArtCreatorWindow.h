@@ -122,7 +122,7 @@
 namespace UltraCanvas {
 
 class ArtCreatorScriptRecorder;
-class ArtCreatorScriptWindow;
+class UltraCanvasScriptWindow;
 class UltraCanvasGalleryPicker;
 namespace SettingsPageKit { class UltraCanvasSettingsWindow; }
 
@@ -464,7 +464,7 @@ private:
     std::shared_ptr<ArtCreatorScriptRecorder> recorder;     // while recording
     // A command as its menu item runs it: what the panels' buttons press.
     void RunCommand(const std::string& id);
-    std::shared_ptr<ArtCreatorScriptWindow> scriptWindow;
+    std::shared_ptr<UltraCanvasScriptWindow> scriptWindow;
     bool scriptRunning = false;     // what shows the drawing waits for its end
     int lastStepId = 0;             // of the undo lists (ArtPageStep::id)
     bool CanTraceBitmap() const;

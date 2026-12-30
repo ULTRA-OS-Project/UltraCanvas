@@ -104,6 +104,7 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.74.0 - SelectPaths: several entries as the selection
 // Version: 1.73.0 - OnWheelTravel: a wheel event's measured travel scrolls the files
 // Version: 1.72.0 - FilerEntry::unavailable: a file list's entry whose drive is away stays on
 //                  display, greyed out (UnavailableEntry, onUnavailableUsed)
@@ -222,7 +223,7 @@
 // Version: 1.40.0 - RequestBackgroundStop / BackgroundStopped: a host can let the workers
 //                  end before it destroys the widget
 // Version: 1.39.2
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -1865,6 +1866,9 @@ namespace UltraCanvas {
         // not among the entries currently displayed. Lets a host point the
         // view at one file after opening its folder.
         bool SelectPath(const std::string& path);
+        // The same for several: they become the selection, the first of them
+        // in view. Returns how many of `paths` are displayed; none clears it.
+        size_t SelectPaths(const std::vector<std::string>& paths);
         // Opens the selected entry as a double-click on it or Enter does - for
         // a host that knows what a click meant better than where it landed
         // (the first click of a double-click changed the layout). False when
