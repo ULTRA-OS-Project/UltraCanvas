@@ -1,3 +1,21 @@
+#### 2026-12-30 *0.9.810*
+- **A colour picker without the alpha channel offers no transparent colour**:
+  `SetShowAlpha(false)` took the alpha slider away, but the small checkerboard
+  tile at the swatches stayed, and a click on it made the colour transparent -
+  in UltraFiler's settings, the palette editor, the smart home device control
+  and UltraPaint's *Adjust > Tint*. The tile is gone there, and the hex code is
+  `#RRGGBB`: an eight-digit code pasted in gives its colour alone. A picker with
+  the alpha channel is unchanged.
+- **A disabled Primary, Danger or Success button is quiet under a dark theme**:
+  the `ButtonStyles` presets kept the light window's light grey for it, so a
+  greyed-out *Apply* or *OK* was the loudest thing in a dark window. It is the
+  theme's panel with faint ink now; under a light theme nothing changes.
+- **`PixelFX::Colour::Tint(image, colour, strength)`** gives a picture the hue of
+  one colour and keeps the lightness of every pixel (Rec. 601 luma, as the
+  histogram's Luminosity counts it) and its alpha. Strength 1 leaves shades of
+  that colour, less a cast over the picture's own colours. UltraPaint's *Adjust >
+  Tint* is built on it.
+
 #### 2026-12-30 *0.9.809*
 - **The file display follows its folder again after a context menu.** Once
   somebody had right-clicked in it, a file or folder that another program
