@@ -6,6 +6,7 @@
 // keying (Colour to Alpha), text layers (UltraCanvasRasterText.h), the paint
 // surface's view through a resize, and the PNG and .ucraster round trips (the
 // last three only with libvips).
+// Version: 1.14.0 - TestTint: PixelFX's Tint keeps the lightness and the alpha of every pixel
 // Version: 1.13.0 - TestLoupeCrosshair: the loupe's diagonals meet the corners of the pixel at its
 //                   centre and leave that pixel as it is
 // Version: 1.12.0 - TestFlipSelection: the selected pixels mirrored in place, the selection with them
@@ -25,7 +26,7 @@
 //                  text until their pixels change, and survive a project
 // Version: 1.2.0 - TestLinesCurvesArrows: polylines in one pass, curves, arrows
 // Version: 1.1.0 - TestListeners: several observers of one document
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRasterLayer.h"
@@ -37,6 +38,7 @@
 #include "UltraCanvasRichDocument.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasImage.h"
+#include "UltraCanvasHistogramModel.h"   // HistogramLuminosity
 #include "UltraCanvasApplication.h"   // GetInstalledFontFamilies, GetFontSetGeneration
 #include "UltraCanvasConfig.h"        // GetResourcesDir
 #include "UltraCanvasPaintSurface.h"
@@ -837,6 +839,76 @@ static void TestColourToAlpha() {
     CHECK(doc.GetLayer(0)->GetPixel(6, 1).a == 255);
     doc.Undo();
     CHECK(doc.GetLayer(0)->GetPixel(1, 1).a == 255);
+}
+
+// PixelFX::Colour::Tint - the hue of one colour over a picture's own
+// lightness, the engine behind UltraPaint's Adjust > Tint.
+static void TestTint() {
+    const std::vector<double> blue = { 40, 80, 220 };
+    // black, white, four greys and colours, one of them half transparent
+    const std::vector<RasterPixel> pixels = {
+        RasterPixel(0, 0, 0, 255), RasterPixel(255, 255, 255, 255), RasterPixel(84, 84, 84, 255),
+        RasterPixel(200, 200, 200, 255), RasterPixel(220, 60, 30, 128), RasterPixel(20, 200, 90, 255) };
+    UCRasterLayer l(static_cast<int>(pixels.size()), 1, RasterPixel(0, 0, 0, 0));
+    for (size_t x = 0; x < pixels.size(); ++x) l.SetPixel(static_cast<int>(x), 0, pixels[x]);
+    auto tint = [&](const std::vector<double>& colour, double strength) {
+        UCRasterLayer out;
+        CHECK(out.FromPixelFX(PixelFX::Colour::Tint(l.ToPixelFX(), colour, strength)));
+        CHECK(out.GetWidth() == l.GetWidth() && out.GetHeight() == 1);
+        return out;
+    };
+    auto luma = [](const RasterPixel& p) { return HistogramLuminosity(p.r, p.g, p.b); };
+
+    // The lightness of every pixel stays, at any strength and for a colour
+    // that does not fit into the lightest and darkest pixels; so does alpha.
+    for (const std::vector<double>& colour : { blue, std::vector<double>{ 255, 0, 0 }, std::vector<double>{ 0, 0, 255 },
+                                               std::vector<double>{ 255, 255, 0 } }) {
+        for (double strength : { 0.3, 0.5, 1.0 }) {
+            UCRasterLayer out = tint(colour, strength);
+            for (int x = 0; x < l.GetWidth(); ++x) {
+                CHECK_NEAR(luma(out.GetPixel(x, 0)), luma(l.GetPixel(x, 0)), 1);
+                CHECK(out.GetPixel(x, 0).a == l.GetPixel(x, 0).a);
+            }
+        }
+    }
+
+    // Black and white have no room for a colour. The luma of `blue` is 84,
+    // so a grey of 84 becomes that very colour, and a lighter grey the same
+    // hue: green as far between red and blue as there.
+    UCRasterLayer full = tint(blue, 1.0);
+    CHECK(full.GetPixel(0, 0) == pixels[0] && full.GetPixel(1, 0) == pixels[1]);
+    CHECK_NEAR(full.GetPixel(2, 0).r, 40, 1);
+    CHECK_NEAR(full.GetPixel(2, 0).g, 80, 1);
+    CHECK_NEAR(full.GetPixel(2, 0).b, 220, 1);
+    const RasterPixel light = full.GetPixel(3, 0);
+    CHECK(light.b == 255 && light.g > light.r);
+    CHECK(std::abs(static_cast<double>(light.g - light.r) / (light.b - light.r) - (80.0 - 40.0) / (220.0 - 40.0)) < 0.02);
+
+    // Half the strength is half way between the picture and the full tint;
+    // none leaves it alone.
+    UCRasterLayer half = tint(blue, 0.5), none = tint(blue, 0.0);
+    for (int x = 0; x < l.GetWidth(); ++x) {
+        const RasterPixel a = l.GetPixel(x, 0), b = full.GetPixel(x, 0), h = half.GetPixel(x, 0);
+        CHECK_NEAR(h.r, (a.r + b.r) / 2.0, 1);
+        CHECK_NEAR(h.g, (a.g + b.g) / 2.0, 1);
+        CHECK_NEAR(h.b, (a.b + b.b) / 2.0, 1);
+        CHECK(none.GetPixel(x, 0) == a);
+    }
+
+    // A grey has no hue: the picture's colours go, whatever grey it is.
+    for (double grey : { 0.0, 128.0, 255.0 }) {
+        const RasterPixel p = tint({ grey, grey, grey }, 1.0).GetPixel(4, 0);
+        CHECK(p.r == p.g && p.g == p.b);
+    }
+
+    // A picture without an alpha band stays without one; one band becomes
+    // three; no colour at all is refused.
+    PixelFX::PFXImage opaque = PixelFX::Colour::ExtractBand(l.ToPixelFX(), 0, 3);
+    CHECK(PixelFX::Colour::Tint(opaque, blue, 0.7).Bands() == 3);
+    CHECK(PixelFX::Colour::Tint(PixelFX::Colour::Grayscale(opaque), blue, 1.0).Bands() == 3);
+    bool refused = false;
+    try { PixelFX::Colour::Tint(opaque, {}, 1.0); } catch (const PixelFX::PixelFXException&) { refused = true; }
+    CHECK(refused);
 }
 #endif
 
@@ -1898,6 +1970,7 @@ int main() {
     TestExportIsStaged();
     TestExportIsACopy();
     TestColourToAlpha();
+    TestTint();
 #endif
     std::printf("RasterEditingTest: %d checks, %d failures\n", checks, failures);
     return failures == 0 ? 0 : 1;

@@ -2,8 +2,10 @@
 // On-disk Git repository reader: refs, loose objects, packfiles and delta
 // chains. Uses the vendored miniz for zlib inflate.
 //
+// Version: 1.0.1 - the walk hands out commits of the same second children first; by their sha, a parent that is
+//                  a branch's tip came before its child
 // Version: 1.0.0
-// Last Modified: 2026-07-30
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGitRepository.h"
@@ -14,6 +16,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -296,6 +299,8 @@ struct UltraCanvasGitRepository::Impl {
     };
     std::priority_queue<WalkEntry> frontier;
     std::unordered_set<std::string> seen;
+    // The commits of one second, in the order they are handed out.
+    std::deque<GitGraphCommit> ready;
     bool walkStarted = false;
 
     // ----- object access -------------------------------------------------
@@ -719,6 +724,61 @@ struct UltraCanvasGitRepository::Impl {
             previousRef = name;
         }
     }
+
+    // Moves the commits of the newest second in the frontier to `ready`, and
+    // their parents to the frontier. A date is in whole seconds and a script
+    // commits faster than that, so parent and child often share one - and both
+    // are in the frontier when the parent is a branch's tip itself. So the
+    // whole second is taken at once and ordered children first.
+    void TakeNewestSecond() {
+        if (frontier.empty()) return;
+        const int64_t date = frontier.top().date;
+
+        std::vector<GitGraphCommit> commits;
+        std::unordered_map<std::string, size_t> indexOf;
+        const auto add = [&](GitGraphCommit commit) {
+            indexOf[commit.sha] = commits.size();
+            commits.push_back(std::move(commit));
+        };
+        while (!frontier.empty() && frontier.top().date == date) {
+            GitGraphCommit commit;
+            if (LoadCommit(frontier.top().sha, commit)) add(std::move(commit));
+            frontier.pop();
+        }
+        for (size_t i = 0; i < commits.size(); ++i) {
+            const std::vector<std::string> parents = commits[i].parents;   // `add` moves the commits
+            for (const std::string& parent : parents) {
+                if (parent.size() != 40) continue;
+                if (!seen.insert(parent).second) continue;
+
+                GitGraphCommit parentCommit;
+                if (!LoadCommit(parent, parentCommit)) {
+                    seen.erase(parent);
+                    continue;
+                }
+                if (parentCommit.commitDate == date) add(std::move(parentCommit));
+                else frontier.push({parentCommit.commitDate, parent});
+            }
+        }
+
+        std::vector<size_t> children(commits.size(), 0);   // of this second, not handed out yet
+        const auto forParentsHere = [&](size_t index, const auto& what) {
+            for (const std::string& parent : commits[index].parents) {
+                const auto at = indexOf.find(parent);
+                if (at != indexOf.end()) what(at->second);
+            }
+        };
+        for (size_t i = 0; i < commits.size(); ++i)
+            forParentsHere(i, [&](size_t parent) { ++children[parent]; });
+        std::vector<size_t> order;
+        for (size_t i = 0; i < commits.size(); ++i)
+            if (children[i] == 0) order.push_back(i);
+        for (size_t i = 0; i < order.size(); ++i)
+            forParentsHere(order[i], [&](size_t parent) {
+                if (--children[parent] == 0) order.push_back(parent);
+            });
+        for (const size_t index : order) ready.push_back(std::move(commits[index]));
+    }
 };
 
 // =============================================================================
@@ -930,11 +990,12 @@ std::vector<GitGraphFileChange> UltraCanvasGitRepository::ReadChangedFiles(
 void UltraCanvasGitRepository::RestartWalk() {
     while (!impl->frontier.empty()) impl->frontier.pop();
     impl->seen.clear();
+    impl->ready.clear();
     impl->walkStarted = false;
 }
 
 bool UltraCanvasGitRepository::IsWalkComplete() const {
-    return impl->walkStarted && impl->frontier.empty();
+    return impl->walkStarted && impl->frontier.empty() && impl->ready.empty();
 }
 
 std::vector<GitGraphCommit> UltraCanvasGitRepository::WalkMore(size_t count) {
@@ -961,25 +1022,11 @@ std::vector<GitGraphCommit> UltraCanvasGitRepository::WalkMore(size_t count) {
         }
     }
 
-    while (result.size() < count && !impl->frontier.empty()) {
-        const Impl::WalkEntry entry = impl->frontier.top();
-        impl->frontier.pop();
-
-        GitGraphCommit commit;
-        if (!impl->LoadCommit(entry.sha, commit)) continue;
-        result.push_back(commit);
-
-        for (const std::string& parent : commit.parents) {
-            if (parent.size() != 40) continue;
-            if (!impl->seen.insert(parent).second) continue;
-
-            GitGraphCommit parentCommit;
-            if (!impl->LoadCommit(parent, parentCommit)) {
-                impl->seen.erase(parent);
-                continue;
-            }
-            impl->frontier.push({parentCommit.commitDate, parent});
-        }
+    while (result.size() < count) {
+        if (impl->ready.empty()) impl->TakeNewestSecond();
+        if (impl->ready.empty()) break;
+        result.push_back(std::move(impl->ready.front()));
+        impl->ready.pop_front();
     }
 
     return result;

@@ -57,6 +57,7 @@
 //                  application (FetchEntriesThen) and on the worker before a copy, paste, drop or
 //                  move - inside a folder too, its stand-in copied as the file (iOS); a folder's
 //                  entries are read before they are copied
+// Version: 1.76.4 - IsBusyForAutoRefresh: a context menu that was closed no longer holds back every later refresh
 // Version: 1.76.3 - GetPreviewableFormats names the audio formats without asking the system what it
 //                   decodes: UltraFiler's settings page stood still while GStreamer started
 // Version: 1.76.2 - names are in the order of the interface's language, accents with their letter; the second of two quick
@@ -17958,7 +17959,10 @@ namespace UltraCanvas {
         // The dirty flag stays set, so the refresh lands the moment they stop.
         return renamingIndex >= 0 || pendingRenameIndex >= 0 ||
                draggingItems || dragOutArmed || marqueeActive || marqueeArmed ||
-               compressDlg.active || activePopupMenu || archiveJob ||
+               compressDlg.active ||
+               // The menu while it is up: closed, it is kept until the next
+               // one is made.
+               (activePopupMenu && activePopupMenu->IsPopupElement()) || archiveJob ||
                fileOp || pendingPaste || pendingDelete
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
                || pendingExtract
