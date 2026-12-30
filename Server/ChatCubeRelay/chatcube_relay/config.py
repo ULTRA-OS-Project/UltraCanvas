@@ -18,6 +18,10 @@ class Settings:
     port: int = 8790
     token_ttl_seconds: int = 30 * 24 * 3600
     challenge_ttl_seconds: int = 120
+    # Sign-in challenges waiting for their answer, at most: anybody may ask
+    # for one, and each is kept for challenge_ttl_seconds. Past it the oldest
+    # goes (about 12 MB at this number).
+    max_challenges: int = 50_000
     # Envelopes are text messages; files travel peer to peer.
     max_envelope_bytes: int = 64 * 1024
     max_batch: int = 256                 # copies in one POST /v1/messages

@@ -1501,3 +1501,31 @@ def test_prekeys_must_be_their_owners(client):
     assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": short}).status_code == 400
     assert client.post("/v1/prekeys/query", headers=bob.auth,
                        json={"ids": [bob.user_id]}).json()["prekeys"] == {}
+
+
+# ---- sign-in challenges have an end -----------------------------------------------
+
+def test_the_challenges_waiting_have_an_end(tmp_path):
+    settings = Settings(database=str(tmp_path / "relay.sqlite3"), max_challenges=50)
+    with TestClient(create_app(settings)) as c:
+        alice = Person(c, "Alice").join()
+        waiting = c.app.state.challenges
+        first = c.post("/v1/login/challenge", json={"user_id": alice.user_id}).json()["nonce"]
+        # Anybody asks, as often as they like: the table does not grow with it.
+        for _ in range(500):
+            assert c.post("/v1/login/challenge", json={"user_id": alice.user_id}).status_code == 200
+        assert len(waiting) == 50
+        # The oldest went; the newest signs in.
+        r = c.post("/v1/login", json={"user_id": alice.user_id, "device": alice.device_id, "nonce": first,
+                                      "signature": alice.sign_as_device(login_message(first, alice.device_id))})
+        assert r.status_code == 401 and r.json()["error"] == "invalid_challenge"
+        alice.login()
+
+
+def test_challenges_that_ran_out_are_dropped_without_a_search():
+    waiting = relay_app.Challenges(ttl=120, most=1000)
+    old = [waiting.new("u1", now=1000 + i) for i in range(10)]
+    assert len(waiting) == 10
+    fresh = waiting.new("u1", now=1125)                 # the first five ran out (1000..1004 + 120 < 1125)
+    assert len(waiting) == 6 and waiting.pop(old[0]) is None and waiting.pop(old[5]) is not None
+    assert waiting.pop(fresh) == ("u1", 1245) and waiting.pop(fresh) is None     # one attempt

@@ -526,6 +526,17 @@ BUDGETSMS_USERNAME = env("BUDGETSMS_USERNAME")
 BUDGETSMS_USERID = env("BUDGETSMS_USERID")
 BUDGETSMS_HANDLE = env("BUDGETSMS_HANDLE")
 BUDGETSMS_FROM = env("BUDGETSMS_FROM") or "UltraStore"
+# Every text is the operator's money (affiliates/services.py, _count_text):
+# so many to one number in a day whoever asks, so many for one affiliate in
+# thirty days, and all of 24 hours together - past which the store sends none
+# and tells TEXTS_ALERT_EMAIL, once a day. TEXTS_PER_DAY is the bill's upper
+# bound; 0 sends none.
+AFFILIATE_TEXTS_PER_NUMBER_PER_DAY = int(env("AFFILIATE_TEXTS_PER_NUMBER_PER_DAY", "3"))
+AFFILIATE_TEXTS_PER_MONTH = int(env("AFFILIATE_TEXTS_PER_MONTH", "10"))
+TEXTS_PER_DAY = int(env("TEXTS_PER_DAY", "100"))
+TEXTS_ALERT_EMAIL = env("TEXTS_ALERT_EMAIL")
+if AFFILIATE_TEXTS_PER_NUMBER_PER_DAY < 1 or AFFILIATE_TEXTS_PER_MONTH < 1 or TEXTS_PER_DAY < 0:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_AFFILIATE_TEXTS_PER_NUMBER_PER_DAY and _AFFILIATE_TEXTS_PER_MONTH are at least 1, _TEXTS_PER_DAY zero or more")
 if any((BUDGETSMS_USERNAME, BUDGETSMS_USERID, BUDGETSMS_HANDLE)) and not all((BUDGETSMS_USERNAME, BUDGETSMS_USERID, BUDGETSMS_HANDLE)):
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_BUDGETSMS_USERNAME, _USERID and _HANDLE belong together: set all three, or none")
 if not re.fullmatch(r"[A-Za-z0-9]{1,11}|[0-9]{1,16}", BUDGETSMS_FROM):

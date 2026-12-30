@@ -60,6 +60,37 @@ SIGNAL_KINDS = {"offer", "answer", "ice", "hangup", "call-invite", "call-accept"
 # CONNECTED DEVICES
 # ============================================================================
 
+class Challenges:
+    """The nonces handed out for a sign-in (POST /v1/login/challenge) until
+    they are used or run out: nonce -> who it is for. Anybody may ask for
+    one, so their number has an end - past `most` the oldest goes, which
+    costs a sign-in only when that many were asked for in the moment between
+    its challenge and its answer - and what ran out is dropped from the old
+    end, not looked for through the whole table with every request."""
+
+    def __init__(self, ttl: int, most: int) -> None:
+        self.ttl, self.most = ttl, max(1, most)
+        self._waiting: dict[str, tuple[str, float]] = {}      # in the order they were made, so by expiry
+
+    def __len__(self) -> int:
+        return len(self._waiting)
+
+    def new(self, user_id: str, now: float | None = None) -> str:
+        now = time.time() if now is None else now
+        while self._waiting:
+            oldest = next(iter(self._waiting))
+            if self._waiting[oldest][1] >= now and len(self._waiting) < self.most:
+                break
+            del self._waiting[oldest]
+        nonce = base64.b64encode(secrets.token_bytes(32)).decode()
+        self._waiting[nonce] = (user_id, now + self.ttl)
+        return nonce
+
+    def pop(self, nonce: str, default=None):
+        """(user_id, expiry) of a nonce, which is good for one attempt."""
+        return self._waiting.pop(nonce, default)
+
+
 class Hub:
     """The open WebSockets, by user and device. An ID may be signed in on
     several devices: what is pushed to the user reaches every one of them, a
@@ -424,7 +455,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         log.warning("no phone number will be confirmed: an SMS sender is set, but not whose plans count "
                     "(CHATCUBE_RELAY_PLAN_ISSUER, the store's account address)")
     hub = Hub()
-    challenges: dict[str, tuple[str, float]] = {}     # nonce -> (user_id, expiry)
+    challenges = Challenges(settings.challenge_ttl_seconds, settings.max_challenges)
     pairings: dict[str, Pairing] = {}                 # link id -> a device being linked
     # (user, public group) -> the messages posted there in the last minute, as
     # (time, message id): what public_posts_per_minute counts.
@@ -456,6 +487,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     app = FastAPI(title="ChatCube relay", version=__version__, lifespan=lifespan)
     app.state.store = store
     app.state.hub = hub
+    app.state.challenges = challenges
 
     @app.exception_handler(HTTPException)
     async def http_error(_request: Request, exc: HTTPException):
@@ -541,13 +573,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     async def login_challenge(body: ChallengeBody):
         if not store.get_user(body.user_id):
             raise error(404, "unknown_user", "No such user")
-        now = time.time()
-        for nonce, (_, expiry) in list(challenges.items()):
-            if expiry < now:
-                del challenges[nonce]
-        nonce = base64.b64encode(secrets.token_bytes(32)).decode()
-        challenges[nonce] = (body.user_id, now + settings.challenge_ttl_seconds)
-        return {"nonce": nonce, "expires_in": settings.challenge_ttl_seconds}
+        return {"nonce": challenges.new(body.user_id), "expires_in": settings.challenge_ttl_seconds}
 
     @app.post("/v1/login")
     async def login(body: LoginBody):
