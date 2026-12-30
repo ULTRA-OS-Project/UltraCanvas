@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.23.0 - CancelRecovery: the computer that asked for a recovery gives it up and forgets it
 // Version: 0.22.0 - UltraShield (relay 1.19): a relay that asks a puzzle before it makes an ID gets it solved
 //                   (RegisterWithPuzzle, DirectPuzzle.h), on the worker thread and once
 // Version: 0.21.0 - what an SMS costs (relay 1.18): ShowPlanPass hands the relay the pass for a paid plan; an ID
@@ -1169,6 +1170,17 @@ bool DirectProvider::GetPendingRecovery(UltraIMPendingRecovery& outRecovery) {
     outRecovery.address = start_.Get("recovery_address");
     outRecovery.releaseAt = SettingNumber(start_.Get("recovery_release_at"));
     return true;
+}
+
+void DirectProvider::CancelRecovery() {
+    // The poll token is the only way to the ID that was asked for: without
+    // it the relay hands it to nobody, and lets the recovery run out.
+    // (Stop: what was being asked is answered before it returns.)
+    if (recoveryRelay_) recoveryRelay_->Stop();
+    recoveryRelay_.reset();
+    recoveryId_.clear();
+    Wipe(recoveryPollToken_);
+    ForgetRecovery();
 }
 
 void DirectProvider::SetRecoveryEnabled(bool enabled, UltraIMResultCallback onResult) {

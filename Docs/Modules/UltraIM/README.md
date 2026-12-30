@@ -600,7 +600,10 @@ service, the recovery's id, the number it was asked with, and `releaseAt`
 `UltraIM_FinishRecovery` with that id takes it up again. On every device
 signed in to the account a `ProfileChange` event says that such a recovery was
 confirmed: the profile's `recoveryWaitingUntil` is when the account is handed
-over (0: none), and `UltraIM_StopRecovery(provider, cb)` stops it.
+over (0: none), and `UltraIM_StopRecovery(provider, cb)` stops it. The
+computer that asked gives it up with `UltraIM_CancelRecovery(provider)`:
+nothing is kept of it, and the account does not come there (a recovery by the
+address too).
 
 **One account on several devices.** A provider whose
 `UltraIMProviderInfo::deviceLinking` is set (ChatCube Direct) lists the

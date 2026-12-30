@@ -3,6 +3,7 @@
 // provider to wait for, a relay of their own on this computer
 // (Server/ChatCubeRelay, started with the python3 it finds), people signed in
 // at it. One test program includes it once.
+// Version: 0.2.5 - the test relay texts four recovery links a day (DirectProviderTests asks for a third)
 // Version: 0.2.3 - the test relay asks a puzzle for every new ID (UltraShield), so the tests' IDs solve one
 // Version: 0.2.2 - PlanPortal, PlanPassFor: the test relay takes the passes of Server/ChatCubeRelay/tests/plan_passes.py
 // Version: 0.2.1 - OutboxLink, MailsTo: a line the relay is still writing is no mail yet; OutboxLinkTo: a mail's
@@ -13,7 +14,7 @@
 // Version: 0.2.1 - OutboxLink, OpenLink, SendLinkForm: the links the relay e-mails, from DirectProviderTests.cpp
 // Version: 0.2.0 - Sql, SqlText, Say, Befriend, ChatOf, History, Quick: from DirectSecurityTests.cpp
 // Version: 0.1.0 - from DirectProviderTests.cpp, for DirectSecurityTests.cpp too
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -380,6 +381,8 @@ struct Relay {
                 setenv("CHATCUBE_RELAY_PLAN_ISSUER", "https://account.example.org", 1);
                 setenv("CHATCUBE_RELAY_PLAN_KEYS", planKeys.c_str(), 1);
                 setenv("CHATCUBE_RELAY_PHONE_RECOVERY_WAIT", "4", 1);
+                // (The tests text one number three times in a run.)
+                setenv("CHATCUBE_RELAY_RECOVERY_TEXTS_PER_DAY", "4", 1);
                 // UltraShield: every ID these tests make costs a puzzle, a
                 // small one (4096 tries) - and a run makes more of them from
                 // this one address than a network may in an hour.

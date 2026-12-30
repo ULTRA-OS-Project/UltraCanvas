@@ -490,7 +490,7 @@ class Store:
                                        ("devices", ("user_id",)), ("device_log", ("user_id",)),
                                        ("escrow", ("user_id",)), ("authenticators", ("user_id",)),
                                        ("links", ("user_id",)), ("recoveries", ("user_id",)),
-                                       ("recovery", ("user_id",))):
+                                       ("recovery", ("user_id",)), ("plans", ("user_id",))):
                     for column in columns:
                         self._db.execute(f"DELETE FROM {table} WHERE {column}=?", (user_id,))
                 # Codes and send counts are kept under names that hold the ID.

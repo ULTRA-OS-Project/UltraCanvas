@@ -86,6 +86,8 @@ def test_a_deleted_id_leaves_nothing_behind(relay):
     registered(relay, alice)
     relay.put("/v1/profile", headers=alice.auth, json={"phone": "+49 151 23456789"})
     relay.put("/v1/terms", headers=alice.auth, json={"version": "1.0"})
+    # Her account pays for a plan (relay 1.18's plans, which name the ID too).
+    relay.app.state.store.put_plan(alice.user_id, "account-1", int(time.time()) + 1000)
     assert alice.write(bob, "m1").status_code == 200 and bob.write(alice, "m2").status_code == 200
     carol = Person(relay, "Carol").join()
     relay.put("/v1/blocks/" + carol.user_id, headers=alice.auth)
@@ -96,7 +98,7 @@ def test_a_deleted_id_leaves_nothing_behind(relay):
     assert alice.write(carol, "m3").status_code == 200
     held = where_named(relay, alice.user_id)
     assert {"users.user_id", "contacts.owner", "contacts.contact", "blocks.owner", "blocks.blocked", "escrow.user_id",
-            "devices.user_id", "sends.key", "reports.reporter", "messages.recipient"} <= held
+            "devices.user_id", "sends.key", "reports.reporter", "messages.recipient", "plans.user_id"} <= held
 
     r = delete(relay, alice, code=code(1))
     assert r.status_code == 200 and r.json() == {"status": "deleted", "user_id": alice.user_id}, r.text

@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.84 - a recovery by phone number, which takes about a day, goes on with its window closed: the notice above
+//                   the chats says when the ID arrives, and Cancel the recovery is a button of its own
 // Version: 0.3.83 - recovering the ID and linking this device in a window of their own beside the chats, with Cancel
 //                   at every step (OpenIdWindow, LeaveSignInForm); a device without an ID shows the other
 //                   messengers' chats (ShowChatsWithoutId); the call bar's buttons as icons where their words do
@@ -1041,6 +1043,11 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
     StyleButton(recoverToggle_, false, true);
     recoverToggle_->SetOnClick([this]() { ToggleRecoveryForm(); });
     card->AddChild(recoverToggle_);
+    recoverStop_ = MakeButton("cc-recover-stop", Tr("Cancel the recovery"), static_cast<int>(kFormWidth));
+    StyleButton(recoverStop_, false, true);
+    recoverStop_->SetOnClick([this]() { CancelRecovery(); });
+    recoverStop_->SetVisible(false);
+    card->AddChild(recoverStop_);
     linkToggle_ = MakeButton("cc-link-toggle", Tr("Link this device to my ChatCube ID"), static_cast<int>(kFormWidth));
     StyleButton(linkToggle_, false, true);
     linkToggle_->SetOnClick([this]() { ToggleLinkForm(); });
@@ -2707,12 +2714,14 @@ bool ChatCubeWindow::OpenIdWindow() {
     signInPage_->SetVisible(true);
     idWindow_->AddChild(signInPage_);
     FitSignInPage(wc.width);
-    // Its x and Escape are Cancel: what was started ends with the window.
+    // Its x and Escape are Cancel: what was started ends with the window -
+    // but a recovery by the phone number, which goes on without it.
     idWindow_->onWindowClosed = [this]() {
         if (idClosed_) return;
         ForgetSignInForm();
         TakeSignInPageHome();
         UpdateSignInForm();
+        UpdateBanner();
     };
     idWindow_->eventCallback = [this](const UCEvent& event) {
         if (event.type != UCEventType::KeyUp || event.virtualKey != UCKeys::Escape) return false;
@@ -2990,7 +2999,12 @@ void ChatCubeWindow::UpdateBanner() {
     const bool notListed = ownNotListed_ && !ownProblem_.empty();
     const bool deleted = ownDeleted_ && !ownProblem_.empty();
     const bool withoutId = WithoutId();
-    if (withoutId) {
+    // Asked for by its phone number, the ID is on its way: when it comes.
+    UltraIMPendingRecovery pending;
+    const bool waits = (withoutId || notListed) && RecoveryWaits(pending);
+    if (waits) {
+        text = WaitingRecoveryText(pending);
+    } else if (withoutId) {
         text = Tr("There is no ChatCube ID on this device. Your other messengers work without one.");
     } else if (notListed) {
         text = NotListedText();
@@ -3008,7 +3022,7 @@ void ChatCubeWindow::UpdateBanner() {
     bannerDelete_->SetVisible(deleted);
     bannerLink_->SetVisible(notListed || withoutId);
     bannerRecover_->SetVisible(notListed || withoutId);
-    bannerNew_->SetVisible(withoutId);
+    bannerNew_->SetVisible(withoutId && !waits);
     bannerRetry_->SetDisabled(signingIn_);
     if (bannerText_->GetText() == text) return;
     bannerText_->SetText(text);
@@ -3252,12 +3266,22 @@ void ChatCubeWindow::UpdateSignInForm() {
     const bool inWindow = IdWindowOpen();
     const bool chatsThere = notListed || WithoutId();
     const bool waiting = recovering && !recoveryId_.empty();
+    // By the phone number it takes a day: closing the form does not end it,
+    // and giving it up is a button of its own.
+    UltraIMPendingRecovery pending;
+    const bool byPhone = waiting && RecoveryWaits(pending);
     signInHeading_->SetVisible(inWindow);
     signInHeading_->SetText(linking ? Tr("Link this device to my ChatCube ID") : Tr("Recover my ChatCube ID"));
-    signInCancel_->SetVisible(inWindow || chatsThere || waiting);
-    signInCancel_->SetText(chatsThere && !inWindow ? Tr("Back to the chats") : Tr("Cancel"));
-    recoverToggle_->SetVisible(waiting || (!hasIdentity_ && !chatsThere && !safetyStep && !linking) ||
-                               (WithoutId() && !inWindow && nameStep));
+    signInCancel_->SetVisible(inWindow || chatsThere || (waiting && !byPhone));
+    signInCancel_->SetText(chatsThere && !inWindow ? Tr("Back to the chats")
+                           : byPhone ? Tr("Close and keep waiting")
+                                     : Tr("Cancel"));
+    recoverStop_->SetVisible(byPhone);
+    // (No new link once this one was confirmed: the day has begun.)
+    const bool dayBegun = byPhone && pending.releaseAt > 0;
+    recoverToggle_->SetVisible(!dayBegun && (waiting ||
+                                             (!hasIdentity_ && !chatsThere && !safetyStep && !linking) ||
+                                             (WithoutId() && !inWindow && nameStep)));
     recoverToggle_->SetText(waiting ? Tr("Start over - send a new link")
                             : recovering ? Tr("Make a new ChatCube ID instead")
                                          : Tr("Recover my ChatCube ID"));
@@ -3339,15 +3363,18 @@ void ChatCubeWindow::AskForTerms() {
 void ChatCubeWindow::ToggleRecoveryForm() {
     // While a link is on its way, back to the address (a new link); from
     // there, or from making an ID, between the two.
-    StopRecoveryPolling();
     if (recovering_ && !recoveryId_.empty()) {
         recoveryId_.clear();
+        UltraIM_CancelRecovery(providerId_);
+        WatchRecovery();
+        UpdateBanner();
         SetSignInStatus(Tr("Ask for a new link - the one before stops working when it expires."));
         UpdateSignInForm();
         return;
     }
     recovering_ = !recovering_;
     recoveryId_.clear();
+    WatchRecovery();
     signUpStep_ = 0;                   // making an ID again starts at the name
     // With the ID here, its key says whose device this is: that takes no
     // recovery turned on before, and only the owner's yes.
@@ -3362,9 +3389,9 @@ void ChatCubeWindow::ToggleRecoveryForm() {
 }
 
 void ChatCubeWindow::ForgetSignInForm() {
-    // What was asked for and is not answered yet answers nobody any more.
+    // What was asked for and is not answered yet answers nobody any more -
+    // but a recovery by the phone number, which is not the form's (WatchRecovery).
     ++signInTry_;
-    StopRecoveryPolling();
     if (linkingDevice_ && deviceLink_.step != UltraIMDeviceLinkStep::Idle &&
         deviceLink_.step != UltraIMDeviceLinkStep::Failed)
         UltraIM_CancelDeviceLink(providerId_);
@@ -3376,12 +3403,14 @@ void ChatCubeWindow::ForgetSignInForm() {
     signUpStep_ = 0;
     signIn_->SetDisabled(signingIn_);
     SetSignInStatus(std::string());
+    WatchRecovery();
 }
 
 void ChatCubeWindow::LeaveSignInForm() {
     ForgetSignInForm();
     CloseIdWindow();
     UpdateSignInForm();
+    UpdateBanner();
     if (ownNotListed_ || WithoutId()) ShowChatView();
 }
 
@@ -3396,15 +3425,23 @@ void ChatCubeWindow::BringIdHere(bool link) {
     // Asked for already, and waiting: that window again, not a new start.
     const bool pairing = linkingDevice_ && deviceLink_.step != UltraIMDeviceLinkStep::Idle &&
                          deviceLink_.step != UltraIMDeviceLinkStep::Failed;
-    if (IdWindowOpen() && (!recoveryId_.empty() || pairing)) return idWindow_->RaiseAndFocus();
+    UltraIMPendingRecovery pending;
+    const bool waits = RecoveryWaits(pending);
+    const bool instead = link && waits && !pairing;     // the main device was found again, say
+    if (IdWindowOpen() && (!recoveryId_.empty() || pairing) && !instead) return idWindow_->RaiseAndFocus();
     ForgetSignInForm();
     // In a window of its own, so the other messengers' chats stay in use.
     const bool open = IdWindowOpen();
     if (!OpenIdWindow()) ShowSignInPage();
     if (link) ToggleLinkForm();
+    else if (waits) ShowWaitingRecovery(pending);
     else ToggleRecoveryForm();
     if (open) idWindow_->RaiseAndFocus();
     else if (IdWindowOpen()) idWindow_->Show();
+    if (waits && !link) {
+        signIn_->SetFocus(true);
+        return;
+    }
     (link ? linkName_ : recoverAddress_)->SetFocus(true);
     if (link || !hasIdentity_) return;
     // The address the ID has, as this device knows it.
@@ -3429,10 +3466,10 @@ void ChatCubeWindow::ToggleLinkForm() {
         UpdateSignInForm();
         return;
     }
-    StopRecoveryPolling();
     linkingDevice_ = !linkingDevice_;
     recovering_ = false;
     recoveryId_.clear();
+    WatchRecovery();
     signUpStep_ = 0;
     deviceLink_ = UltraIMDeviceLink();
     SetSignInStatus(linkingDevice_ ? Tr("Your ChatCube ID stays on your main device. This device gets a key of its "
@@ -3534,7 +3571,6 @@ void ChatCubeWindow::OnAccountGone(const std::string& reason) {
     for (const std::string& id : gone) DropDraft(id);
     // And what this window keeps of them on disk, to show them at once.
     ForgetKeptOf(providerId_);
-    StopRecoveryPolling();
     // Nothing to connect with any more (a sign-in under way answers no one).
     StopOwnTimers();
     signingIn_ = false;
@@ -3668,17 +3704,66 @@ void ChatCubeWindow::PollRecoveryEvery(int milliseconds) {
     }
 }
 
+bool ChatCubeWindow::RecoveryWaits(UltraIMPendingRecovery& pending) const {
+    return (!hasIdentity_ || ownNotListed_) && UltraIM_GetPendingRecovery(providerId_, pending);
+}
+
+std::string ChatCubeWindow::WaitingRecoveryText(const UltraIMPendingRecovery& pending) const {
+    if (pending.releaseAt <= 0)
+        return TrF("ChatCube is still waiting for the ChatCube ID you asked to recover with {0}.", pending.address);
+    return TrF("The link was confirmed. Your ChatCube ID is handed over on {0} - leave ChatCube open, or open it again "
+               "then.",
+               UltraLocalisation::FormatDateTime(static_cast<std::time_t>(pending.releaseAt)));
+}
+
 void ChatCubeWindow::ResumeRecovery() {
     // Asked for by the ID's phone number before ChatCube was closed: the
     // relay hands the ID over a day after the texted link was confirmed.
     UltraIMPendingRecovery pending;
-    if (hasIdentity_ || !UltraIM_GetPendingRecovery(providerId_, pending)) return;
+    if (!RecoveryWaits(pending)) return;
+    // Over the chats the notice says so; the first page has nothing else to
+    // show.
+    if (!hasIdentity_ && !WithoutId()) ShowWaitingRecovery(pending);
+    UpdateBanner();
+    WatchRecovery();
+    PollRecovery();
+}
+
+void ChatCubeWindow::ShowWaitingRecovery(const UltraIMPendingRecovery& pending) {
     recovering_ = true;
     recoveryId_ = pending.recoveryId;
     UpdateSignInForm();
-    SetSignInStatus(TrF("ChatCube is still waiting for the ChatCube ID you asked to recover with {0}.", pending.address));
-    PollRecoveryEvery(3000);
-    PollRecovery();
+    SetSignInStatus(WaitingRecoveryText(pending));
+}
+
+void ChatCubeWindow::WatchRecovery() {
+    // The form's own, or the one by the phone number, with or without a form.
+    UltraIMPendingRecovery pending;
+    const bool waits = RecoveryWaits(pending);
+    if (!waits && recoveryId_.empty()) return StopRecoveryPolling();
+    // Nothing to ask every few seconds for a day; again when it is nearly time.
+    const int64_t left = waits && pending.releaseAt > 0
+                             ? pending.releaseAt - static_cast<int64_t>(std::time(nullptr)) : 0;
+    PollRecoveryEvery(left > 90 ? 60000 : 3000);
+}
+
+void ChatCubeWindow::CancelRecovery() {
+    const auto cancel = [this]() {
+        UltraIMPendingRecovery pending;
+        if (!RecoveryWaits(pending)) return;            // it came meanwhile
+        recoveryId_.clear();
+        UltraIM_CancelRecovery(providerId_);
+        LeaveSignInForm();
+    };
+    // Asked only once the link was confirmed: another one is another day.
+    UltraIMPendingRecovery pending;
+    if (!RecoveryWaits(pending) || pending.releaseAt <= 0) return cancel();
+    UltraCanvasAlert::Confirm(
+        Tr("Your ChatCube ID is not handed to this device then, and asking for it again starts the wait anew.\n\n"
+           "Cancel the recovery?"),
+        Tr("Recover my ChatCube ID"),
+        [cancel, alive = alive_](bool yes) { if (yes && *alive) cancel(); },
+        IdWindowOpen() ? idWindow_.get() : window_.get());
 }
 
 void ChatCubeWindow::Recover() {
@@ -3714,45 +3799,54 @@ void ChatCubeWindow::Recover() {
                 : Tr("If that address belongs to an ID with recovery on, a link is on its way to it. Open it "
                      "and confirm - ChatCube signs in here by itself. (Not there? Look in the spam folder.)"));
         UpdateSignInForm();
+        UpdateBanner();
         // Asked every few seconds until the link is approved or expires.
-        PollRecoveryEvery(3000);
+        WatchRecovery();
     });
 }
 
 void ChatCubeWindow::PollRecovery() {
-    if (recoveryId_.empty() || recoveryAsking_) return;
+    UltraIMPendingRecovery kept;
+    const bool byPhone = RecoveryWaits(kept);
+    if ((!byPhone && recoveryId_.empty()) || recoveryAsking_) return;
     recoveryAsking_ = true;
     UltraIMRecoveryAnswer answer;
-    answer.server = Trim(settings_.relayServer);
-    answer.recoveryId = recoveryId_;
-    UltraIM_FinishRecovery(providerId_, answer, [this, asked = signInTry_](const UltraIMResult& r) {
+    answer.server = byPhone ? kept.server : Trim(settings_.relayServer);
+    answer.recoveryId = byPhone ? kept.recoveryId : recoveryId_;
+    UltraIM_FinishRecovery(providerId_, answer, [this, byPhone, asked = signInTry_](const UltraIMResult& r) {
         recoveryAsking_ = false;
-        if (!r && asked != signInTry_) return;                      // cancelled meanwhile
+        if (!r && !byPhone && asked != signInTry_) return;          // cancelled meanwhile
         if (r.code == UltraIMResultCode::NeedsInput) {              // not opened yet - or opened, and not handed over yet
             UltraIMPendingRecovery pending;
-            if (!UltraIM_GetPendingRecovery(providerId_, pending) || pending.releaseAt <= 0) return;
-            SetSignInStatus(TrF("The link was confirmed. Your ChatCube ID is handed over on {0} - leave ChatCube open, "
-                                "or open it again then.",
-                                UltraLocalisation::FormatDateTime(static_cast<std::time_t>(pending.releaseAt))));
-            // Nothing to ask every few seconds for a day; again when it is nearly time.
-            const int64_t left = pending.releaseAt - static_cast<int64_t>(std::time(nullptr));
-            PollRecoveryEvery(left > 90 ? 60000 : 3000);
+            if (!RecoveryWaits(pending) || pending.releaseAt <= 0) return;
+            if (!recoveryId_.empty()) {
+                UpdateSignInForm();
+                SetSignInStatus(WaitingRecoveryText(pending));
+            }
+            UpdateBanner();
+            WatchRecovery();
             return;
         }
+        // (Asked for with the form closed: nothing of it is shown there.)
+        const bool shown = !recoveryId_.empty();
         if (!r) {
             if (r.code == UltraIMResultCode::AuthFailed) {
-                // Expired: back to the address, for a new link.
-                StopRecoveryPolling();
+                // Expired, or stopped by the ID's owner: back to the address,
+                // for a new link.
                 recoveryId_.clear();
+                WatchRecovery();
                 UpdateSignInForm();
+                UpdateBanner();
+                if (!shown)
+                    UltraCanvasAlert::Info(r.message, Tr("Recover my ChatCube ID"), nullptr, window_.get());
             }
-            return SetSignInStatus(r.message);      // the relay away: asked again in a moment
+            if (shown) SetSignInStatus(r.message);  // the relay away: asked again in a moment
+            return;
         }
-        StopRecoveryPolling();
         hasIdentity_ = true;
-        recovering_ = false;
-        recoveryId_.clear();
         withoutId_ = false;
+        ForgetSignInForm();             // and what else was begun meanwhile
+        StopRecoveryPolling();
         CloseIdWindow();
         UpdateSignInForm();
         SetSignInStatus(Tr("Your ChatCube ID is back on this computer."));
@@ -3913,6 +4007,10 @@ void ChatCubeWindow::OnOwnConnected() {
     }
     ownNotListed_ = false;
     ownDeleted_ = false;
+    // Linked meanwhile, say: the ID that was asked for by its phone number
+    // has no place to come to any more.
+    UltraIMPendingRecovery pending;
+    if (UltraIM_GetPendingRecovery(providerId_, pending)) UltraIM_CancelRecovery(providerId_);
     ShowChatView();
     SetProviderStatus(providerId_, Tr("connected"));
     if (ownOnline_) return;             // its socket opened, again perhaps
@@ -3945,6 +4043,7 @@ void ChatCubeWindow::OnOwnFailed(const std::string& why) {
     if (!chatView_->IsVisible()) ShowChatsMeanwhile();
     StartOtherNetworks();
     ResumeTelegram();                   // with the keys of its last sign-in
+    if (ownNotListed_) ResumeRecovery();
 }
 
 void ChatCubeWindow::ScheduleOwnRetry() {

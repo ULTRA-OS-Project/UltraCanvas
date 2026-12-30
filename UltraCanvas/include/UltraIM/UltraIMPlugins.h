@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.33 - ABI 30: CancelRecovery: a recovery given up by the computer that asked for it
 // Version: 0.1.32 - ABI 28: ShowPlanPass, StopRecovery, GetPendingRecovery; the profile's paid plan and waiting
 //                   recovery, a recovery by the phone number (UltraIMRecoveryChallenge::byPhone)
 // Version: 0.1.31 - ABI 29: the service's terms accepted (AcceptTerms), the account deleted (CanDeleteAccount,
@@ -50,7 +51,7 @@
 // Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
 // Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -450,6 +451,9 @@ public:
         (void)outRecovery;
         return false;
     }
+    // The other side of StopRecovery: this computer gives up the recovery it
+    // asked for, by either way. Nothing of it is kept, nothing comes.
+    virtual void CancelRecovery() {}
 
     // ---- The account's devices ----------------------------------------------------
     // (HasDeviceLinking.) FetchDevices lists the devices the account is on;
@@ -818,9 +822,11 @@ protected:
 // (AcceptTerms, CanDeleteAccount, DeleteAccount; UltraIMAccountProfile::
 // acceptedTerms, UltraIMProviderInfo::accountDeletion,
 // UltraIMDeviceSafety::isDeletedAtService).
+// Version 30 (2026-12): a recovery given up by the computer that asked for it
+// (CancelRecovery).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 29;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 30;
 
 struct UltraIMPluginHost {
     int abiVersion;

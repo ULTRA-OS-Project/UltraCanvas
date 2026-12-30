@@ -2,6 +2,7 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
+// Version: 0.2.9 - a recovery by the phone number given up by the computer that asked (CancelRecovery)
 // Version: 0.2.8 - TestPuzzle: UltraShield's puzzle, with the relay's own answers; every ID the tests make solves one
 // Version: 0.2.7 - what an SMS costs (relay 1.18): no code for a phone number without a paid plan's pass, and the
 //                  ID back by the link texted to its number - stopped by its owner's device, and handed over after
@@ -51,7 +52,7 @@
 // Version: 0.1.3 - the relay's port probed free, three tries
 // Version: 0.1.2 - the plaintext check on the sealed bytes
 // Version: 0.1.1 - TestRelayRedirect: the relay behind a redirector
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -1717,6 +1718,27 @@ void TestRecovery(const std::string& relayUrl, const fs::path& base) {
                   r.message.find("stopped") != std::string::npos);
             CHECK(!third.GetPendingRecovery(pending) && !third.HasStoredSession());
 
+            // Asked again, confirmed, and given up by the computer that asked:
+            // nothing of it is left there, and nothing comes to it - also
+            // not to a ChatCube started anew, or by asking once more.
+            CHECK(start(third, "+4915123456789", challenge) && challenge.byPhone);
+            const std::string givenUp = challenge.recoveryId;
+            CHECK(finish(third, givenUp) && r.code == UltraIMResultCode::NeedsInput);
+            CHECK(ApproveRecovery(relayUrl, OutboxTextLink(outbox, "+4915123456789", 2)) == 200);
+            CHECK(finish(third, givenUp) && r.code == UltraIMResultCode::NeedsInput);
+            CHECK(third.GetPendingRecovery(pending) && pending.releaseAt > 0);
+            third.CancelRecovery();
+            CHECK(!third.GetPendingRecovery(pending));
+            CHECK(finish(third, givenUp) && !r && r.code == UltraIMResultCode::InvalidArgument);
+            third.CancelRecovery();                 // nothing to give up: nothing happens
+            {
+                DirectProvider later("rita");
+                Events laterEvents;
+                CHECK(later.Initialize(thirdConfig, laterEvents.Sink()));
+                CHECK(!later.GetPendingRecovery(pending) && !later.HasStoredSession());
+                later.Shutdown();
+            }
+
             // Asked again, and this time nobody stops it. ChatCube is closed
             // while the link waits to be confirmed...
             CHECK(start(third, "+4915123456789", challenge) && challenge.byPhone);
@@ -1729,7 +1751,7 @@ void TestRecovery(const std::string& relayUrl, const fs::path& base) {
             CHECK(third.Initialize(thirdConfig, thirdEvents.Sink()));
             CHECK(third.GetPendingRecovery(pending) && pending.releaseAt == 0);
             const std::string recoveryId = pending.recoveryId;
-            const std::string texted = OutboxTextLink(outbox, "+4915123456789", 2);
+            const std::string texted = OutboxTextLink(outbox, "+4915123456789", 3);
             CHECK(finish(third, recoveryId) && r.code == UltraIMResultCode::NeedsInput);
             events.Clear();
             CHECK(ApproveRecovery(relayUrl, texted) == 200);

@@ -270,6 +270,14 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    out of your profile: somebody else reads its SMS (relay 1.18.0,
    [*By the phone number*](../../Server/ChatCubeRelay/README.md)).
 
+   You need not keep the page open for that day. Where there are other
+   messengers, *Close and keep waiting*, Escape or the window's x takes you
+   back to them and the recovery goes on: the notice over the chats says when
+   the ID arrives, and *Recover my ChatCube ID* there opens the window again
+   where it stood. *Cancel the recovery* gives it up - the ID does not come to
+   this computer then, and asking again starts another day. Should you find
+   your main device meanwhile, *Link this device* takes its place.
+
    **Your ID on a computer that is none of its devices.** An ID that was on
    two computers before devices had keys of their own (a copied data folder,
    an earlier recovery) has one of them as its main device: the one that
@@ -289,7 +297,9 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    Both open in a window of their own, beside the chats: the other messengers
    stay in use while you wait for the link or type the pairing code. *Cancel*,
    Escape or the window's x ends it at any step and leaves everything as it
-   was. (On a phone the page takes the screen, with *Back to the chats*.)
+   was - but for a recovery by the phone number, which goes on without the
+   window (above). (On a phone the page takes the screen, with *Back to the
+   chats*.)
 
    **No ChatCube ID on this computer, and other messengers on it** - the ID
    was removed on your main device, say. Your other messengers' chats stay,

@@ -24,6 +24,7 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.23.0 - CancelRecovery: the computer that asked for a recovery gives it up
 // Version: 0.22.0 - RegisterWithPuzzle: the puzzle a relay (1.19, UltraShield) asks before it makes an ID
 // Version: 0.21.0 - what an SMS costs (relay 1.18): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by
 //                   the phone number is kept in the start file while it waits (KeepRecovery, ResumeRecovery)
@@ -129,7 +130,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -285,6 +286,7 @@ public:
     void ShowPlanPass(const std::string& pass, UltraIMResultCallback onResult) override;
     void StopRecovery(UltraIMResultCallback onResult) override;
     bool GetPendingRecovery(UltraIMPendingRecovery& outRecovery) override;
+    void CancelRecovery() override;     // what this computer asked for, given up
 
     // ---- data ---------------------------------------------------------------
     void FetchConversations(UltraIMConversationsCallback onResult) override;

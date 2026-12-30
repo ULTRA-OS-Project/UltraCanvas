@@ -138,6 +138,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.80 - RecoveryWaits, WaitingRecoveryText, ShowWaitingRecovery, WatchRecovery, CancelRecovery: a recovery by
+//                   phone number goes on with its window closed
 // Version: 0.3.79 - idWindow_, OpenIdWindow, LeaveSignInForm, ShowChatsWithoutId; FitCallBar
 // Version: 0.3.78 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
 // Version: 0.3.77 - ResumeRecovery, PollRecoveryEvery: a recovery by the phone number waits a day; recoveryWarned_
@@ -561,7 +563,15 @@ private:
     // A recovery by the phone number waits a day for the ID: asked for again
     // after ChatCube was closed (the network kept it), every few seconds
     // while the link is still to be confirmed and once a minute after.
+    // It is the network's, not the form's: the form closed, the notice over
+    // the chats says when the ID comes (WaitingRecoveryText) and the asking
+    // goes on (WatchRecovery); CancelRecovery alone gives it up.
     void ResumeRecovery();
+    bool RecoveryWaits(UltraIMPendingRecovery& pending) const;
+    std::string WaitingRecoveryText(const UltraIMPendingRecovery& pending) const;
+    void ShowWaitingRecovery(const UltraIMPendingRecovery& pending);
+    void WatchRecovery();
+    void CancelRecovery();
     void PollRecoveryEvery(int milliseconds);
     void StopRecoveryPolling();
     void AddContact();
@@ -1333,6 +1343,7 @@ private:
     UltraIMAuthStep unlockStep_ = UltraIMAuthStep::Idle;
     // Recovering an ID instead of making one (a computer without one).
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    recoverToggle_;
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    recoverStop_;       // gives up the one by the phone number
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> recoverAddress_;
     bool        recovering_ = false;
     // Linking this device to an ID that is on another one, instead of

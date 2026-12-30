@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
+// Version: 0.1.26 - UltraIM_CancelRecovery: a recovery given up by the computer that asked for it
 // Version: 0.1.25 - UltraIM_ShowPlanPass, UltraIM_StopRecovery, UltraIM_GetPendingRecovery: a phone number is
 //                   confirmed only with a paid plan, and an account comes back by a link texted to it
 // Version: 0.1.24 - UltraIM_AcceptTerms, UltraIM_DeleteAccount
@@ -39,7 +40,7 @@
 // Version: 0.1.2 - UltraIM_ResendAuthCode
 // Version: 0.1.1 - UltraIM_FetchSharedCredentials
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -422,9 +423,12 @@ void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecovery
 // UltraIM_GetPendingRecovery what the provider kept of it - false for none.
 // On every device signed in to the account the profile says that such a
 // recovery waits (recoveryWaitingUntil), and UltraIM_StopRecovery stops it.
+// UltraIM_CancelRecovery is for the computer that asked: it gives up what it
+// asked for (by address or number), and the account does not come to it.
 void UltraIM_ShowPlanPass(const std::string& providerId, const std::string& pass, UltraIMResultCallback onResult);
 void UltraIM_StopRecovery(const std::string& providerId, UltraIMResultCallback onResult);
 bool UltraIM_GetPendingRecovery(const std::string& providerId, UltraIMPendingRecovery& outRecovery);
+void UltraIM_CancelRecovery(const std::string& providerId);
 
 // ---- The account's devices ----------------------------------------------------
 // For a provider whose UltraIMProviderInfo::deviceLinking is set (ChatCube
