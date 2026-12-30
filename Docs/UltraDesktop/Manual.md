@@ -478,7 +478,8 @@ Right-click the **wallpaper** for the desktop's menu:
 - **Wallpaper size**: **Fill the screen, edges cut off**, **Show the whole
   picture** or **Stretch to the screen** - for your own pictures and for the live
   Earth. The two round ones, **Europe and Africa as a globe** and **Asia and
-  Australia**, are always shown whole, in the middle of a black screen.
+  Australia as a globe**, are always shown whole, in the middle of a black
+  screen.
 - **Theme**: **Dark** (light icons on dark grey bars) or **Light** (dark
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
@@ -676,13 +677,20 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **India and the Middle East** - from Turkey to Burma, from the European
     satellite over the Indian Ocean, with coastlines. A picture by daylight:
     the card keeps the one of 9:00 UTC until the next morning;
-  - **Asia and Australia** - the half of the Earth the Japanese weather
-    satellite sees, from India to Hawaii, in the colours an eye would
+  - **Asia and Australia** - a map from India to New Zealand, in the colours an
+    eye would see, from the Japanese weather satellite. There is a new picture
+    every ten minutes from 1:00 to 4:00 UTC, while it is day there; the last one
+    stays until the next morning;
+  - **Asia and Australia as a globe** - the half of the Earth the Japanese
+    weather satellite sees, from India to Hawaii, in the colours an eye would
     see. It is dark there at night, so the card keeps the last picture taken by
     daylight, at 6:00 UTC, until the next morning.
 
-  The line under the picture says when it was taken. **Pictures ▸ Open the
-  large picture** shows it larger in your browser. The line also names who the
+  **Click the picture** to look at it in large in UltraViewer; **Pictures ▸
+  Open the large picture** does the same. Without a connection UltraViewer shows
+  the picture as the card has it.
+
+  The line under the picture says when it was taken. It also names who the
   picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
   its partners. For two pictures side by side, add the card twice.
 

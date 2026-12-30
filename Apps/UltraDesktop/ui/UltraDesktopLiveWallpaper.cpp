@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopLiveWallpaper.cpp
 // The Earth from space as the desktop's background. See the header.
+// Version: 0.2.1 - a kept globe of Asia is not shown as the map of it
 // Version: 0.2.0 - a globe is shown whole, whatever the wallpaper's size is set to (Fit)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -15,6 +16,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -51,6 +53,14 @@ constexpr const char* kFactsFile = "live-earth.json";
 std::string ReadWhole(const std::filesystem::path& file) {
     std::ifstream in(file, std::ios::binary);
     return in ? std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()) : std::string();
+}
+
+// Whether a picture asked for this way can be of the view: "asia" was a globe
+// before there was a map of it, and a globe is no picture of a map.
+bool IsShapeOf(const EarthView& view, const EarthFormat& format) {
+    if (format.landscape) return !view.landscape.Empty();
+    const double shape = static_cast<double>(view.width) / view.height;
+    return format.height > 0 && std::fabs(static_cast<double>(format.width) / format.height / shape - 1) < 0.02;
 }
 
 } // namespace
@@ -119,7 +129,8 @@ UltraDesktopLiveWallpaper::Kept UltraDesktopLiveWallpaper::ReadKept() {
     kept.time = facts.Get("time").GetString();
     kept.looked = facts.Get("looked").GetInteger(0);
     kept.bytes = ReadWhole(KeptFile(kPictureFile));
-    kept.ok = FindEarthView(kept.what.view) && MomentSeconds(kept.time) >= 0 && !kept.bytes.empty();
+    const EarthView* view = FindEarthView(kept.what.view);
+    kept.ok = view && MomentSeconds(kept.time) >= 0 && IsShapeOf(*view, kept.what.format) && !kept.bytes.empty();
     return kept;
 }
 

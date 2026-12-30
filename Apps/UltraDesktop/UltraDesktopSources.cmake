@@ -55,6 +55,7 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopCurrencies.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopNewsSources.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopRadio.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopEarthTiles.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetFeeds.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetHub.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetViews.cpp

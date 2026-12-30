@@ -2,6 +2,7 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.49.1 - the Earth card's "asia-globe"
 // Version: 0.49.0 - shortcuts (ShortcutActions), HoldShortcuts
 // Version: 0.48.0 - an Earth card's period (DesktopWidget::period), and room for its slider on the first board
 // Version: 0.47.0 - ShippedWallpapers, WallpaperFile
@@ -1225,7 +1226,7 @@ bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string&
     if (kind == "earth") {
         return display == "sea" || display == "rain" || display == "earth" || display == "americas" ||
                display == "europe" || display == "europe-globe" || display == "europe-closeup" ||
-               display == "india" || display == "asia";
+               display == "india" || display == "asia" || display == "asia-globe";
     }
     if (kind == "co2") return display == "history" || display == "recent";
     if (kind == "news") return display == "short" || display == "full" || display == "summary";

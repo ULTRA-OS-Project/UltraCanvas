@@ -928,7 +928,8 @@ the repository or a package. The full list, with who uses what, is in
 ## Pictures of the Earth on UltraDesktop's Earth card (fetched, not bundled)
 
 The card shows the pictures as the services give them - but for the space around
-a round Earth, whose very dark gray is made black - and names the service and
+a round Earth, whose very dark gray is made black, and the map of Asia and
+Australia, which is put together from the tiles of a web map - and names the service and
 the time under each; the tooltip has the fuller wording. As the desktop's
 background (*Live Earth*) a picture has the same line in its corner, and the
 fuller wording under *About the picture...* on the wallpaper's menu.
@@ -949,10 +950,15 @@ its time and the fuller wording, so the source goes wherever the file does.
   Creative Commons Attribution 4.0, with the attribution "EUMETSAT Meteosat
   product" and the year.
 - **Japan Meteorological Agency** (Asia and Australia): True Color Reproduction
-  picture of the Himawari satellite, from the Meteorological Satellite Center of
-  JMA website, https://www.data.jma.go.jp/mscweb/data/himawari/. Its terms of use
-  (https://www.data.jma.go.jp/mscweb/en/general/note.html) are compatible with
-  Creative Commons Attribution 4.0 and allow commercial use. For these pictures
+  picture of the Himawari satellite: as a globe from the Meteorological Satellite
+  Center of JMA website, https://www.data.jma.go.jp/mscweb/data/himawari/, whose
+  terms of use (https://www.data.jma.go.jp/mscweb/en/general/note.html) are
+  compatible with Creative Commons Attribution 4.0 and allow commercial use; as a
+  map from the Japan Meteorological Agency website,
+  https://www.jma.go.jp/bosai/map.html#contents=himawari, whose terms of use
+  (https://www.jma.go.jp/jma/en/copyright.html) are Japan's Public Data License
+  1.0, compatible with it too. That one asks to say when a picture was edited:
+  the tooltip does ("put together from its map tiles"). For these pictures
   JMA asks for the following to be given, and at least for the names JMA,
   NOAA/NESDIS and CSU/CIRA, which the card shows:
   - *The pictures:* True Color Reproduction (TCR) technology enables the display
