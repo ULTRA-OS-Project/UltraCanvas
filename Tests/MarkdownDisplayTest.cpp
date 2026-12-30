@@ -194,18 +194,18 @@ void TestScrolling() {
     };
     const Color track = over(style.scrollbarStyle.trackColor, style.backgroundColor);
     const Color thumb = over(style.scrollbarStyle.thumbColor, track);
-    auto near = [](uint32_t pixel, const Color& c) {
+    auto closeTo = [](uint32_t pixel, const Color& c) {
         return std::abs(static_cast<int>(pixel >> 16 & 255) - c.r) <= 3 && std::abs(static_cast<int>(pixel >> 8 & 255) - c.g) <= 3 &&
                std::abs(static_cast<int>(pixel & 255) - c.b) <= 3;
     };
     Check(page.view->MaxScrollOffset() > 0, "the text is longer than the view");
-    Check(near(canvas.At(barX, y + 12), thumb), "the thumb is at the top of the view's right edge");
-    Check(near(canvas.At(barX, y + h - 12), track), "the track reaches its bottom");
+    Check(closeTo(canvas.At(barX, y + 12), thumb), "the thumb is at the top of the view's right edge");
+    Check(closeTo(canvas.At(barX, y + h - 12), track), "the track reaches its bottom");
 
     page.view->ScrollTo(page.view->MaxScrollOffset());
     Canvas end(500, 400);
     Draw(page, end);
-    Check(near(end.At(barX, y + h - 12), thumb), "at the end the thumb is at the bottom");
+    Check(closeTo(end.At(barX, y + h - 12), thumb), "at the end the thumb is at the bottom");
     const std::vector<Band> lines = InkBands(end, x, y, w - room, h);
     Check(!lines.empty() && lines.back().to < y + h - 5, "and the last paragraph is whole");
 
