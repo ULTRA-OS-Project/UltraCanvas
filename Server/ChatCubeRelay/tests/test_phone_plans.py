@@ -468,7 +468,7 @@ def test_a_relay_1_17_database_is_brought_along(tmp_path):
     db.execute("PRAGMA user_version = 16")
     db.close()
     store = Store(str(path))
-    assert store.migrations_applied == [17]
+    assert store.migrations_applied == [17, 18]
     # A recovery under way was by e-mail, and nobody has a plan yet; a
     # number that was confirmed stays so.
     recovery = store.get_recovery("r1")

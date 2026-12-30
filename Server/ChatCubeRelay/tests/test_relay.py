@@ -1187,7 +1187,7 @@ def test_what_cannot_be_used_any_more_is_deleted(tmp_path):
         assert live.count_sends("k", 60 * 24 * 3600) == 1
         count = lambda table: live._db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
         assert (count("links"), count("recoveries"), count("codes"), count("sessions")) == (1, 1, 1, 0)
-        assert live.prune() == {"links": 0, "recoveries": 0, "codes": 0, "sends": 0, "sessions": 0}
+        assert live.prune() == {"links": 0, "recoveries": 0, "codes": 0, "sends": 0, "sessions": 0, "reports": 0}
 
 
 def test_recovery_turned_off_or_not_offered(recovering, client):

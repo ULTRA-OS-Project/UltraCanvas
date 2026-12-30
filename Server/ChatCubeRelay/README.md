@@ -45,6 +45,11 @@ answered, and never connect. `curl -s https://relay.example.org/healthz`
 says whether the relay hands them out (`"calls":{"stun":true,"turn":true}`),
 and the relay warns at start when it has no TURN server.
 
+What the relay stores about people, why and for how long is in section 4 of the
+[privacy declaration](../../Docs/Legal/Privacy/ChatCube.md), and its limits are in
+section 4.3 of the [terms of service](../../Docs/Legal/Terms/ChatCube.md) (both are
+drafts, with a German version beside them): a change here changes them too.
+
 ## Identity
 
 - `user_id` = lowercase hex of the first 16 bytes of SHA-256 of the 32-byte
@@ -69,8 +74,12 @@ too, in its upgrade request).
 |---|---|
 | `POST /v1/register` | `{public_key, display_name, signature}` → `{user_id}` (idempotent for the same key). A **new** ID may cost a puzzle (1.19.0, *UltraShield*): 428 `puzzle_required` with `puzzle: {challenge, bits, algorithm, expires_in}`, and the same request again with `puzzle: {challenge, nonce}` makes the ID; 429 `too_many_ids` past sixty new IDs for one network in an hour |
 | `POST /v1/login/challenge` | `{user_id}` → `{nonce, expires_in}` |
-| `POST /v1/login` | `{user_id, device, nonce, signature, requests?}` → `{token, expires_at, user_id, device, display_name, requests, devices, device_entries, own_signals, keeps_seconds}` — the device's signature, by its own key (1.11.0); `device_entries`: a group's entry may be signed by a device (1.14.0); `own_signals`: signalling between the ID's own devices is passed on (1.15.0); `keeps_seconds`: how long a message waits here for a device that is away (30 days; 1.15.0) - a device that was away for longer asks the ID's other devices for what it missed. 403 `unknown_device` for one that is not on the ID's list; 403 `device_removed`, with `devices` - the ID's list - for one that was on it and proved its key, and 403 `logged_out` for one its owner had logged out (1.13.0; see *A device that is out*); 426 `upgrade_required` for a ChatCube from before devices, which names none. `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups. `devices: true`: the relay keeps device lists (1.10.0) |
+| `POST /v1/login` | `{user_id, device, nonce, signature, requests?}` → `{token, expires_at, user_id, device, display_name, requests, devices, device_entries, own_signals, keeps_seconds, terms, delete_id, reports}` — the device's signature, by its own key (1.11.0); `device_entries`: a group's entry may be signed by a device (1.14.0); `own_signals`: signalling between the ID's own devices is passed on (1.15.0); `keeps_seconds`: how long a message waits here for a device that is away (30 days; 1.15.0) - a device that was away for longer asks the ID's other devices for what it missed. 403 `unknown_device` for one that is not on the ID's list; 403 `device_removed`, with `devices` - the ID's list - for one that was on it and proved its key, and 403 `logged_out` for one its owner had logged out (1.13.0; see *A device that is out*); 426 `upgrade_required` for a ChatCube from before devices, which names none. `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups. `devices: true`: the relay keeps device lists (1.10.0) |
 | `POST /v1/logout` | ends this session |
+| `PUT /v1/terms` | `{version}` ("1.0") → `{terms}` — which version of the terms of service the owner accepted; the sign-in's answer carries it as `terms` ("" for none) to the ID's other devices. An older version than the one kept changes nothing (1.18.0) |
+| `POST /v1/account/delete` | `{nonce, signature, code?}` from the ID's **main** device → `{status: "deleted", user_id}` — the ID and all that is kept of it, for good (1.18.0; see *Deleting an ID*). 403 `not_main`, `invalid_signature`, `code_required`, `wrong_code`; 401 `invalid_challenge` |
+| `GET` / `POST /delete-id` | the same from a browser, for an owner without the app: a page that takes the ID's e-mail address, and the page its link opens (1.18.0) |
+| `POST /v1/reports` | `{user_id?, group_id?, reason, note?, messages?}` → 201 `{report_id}` — somebody, or a group, reported to the operator (1.18.0; see *Reports, and what the operator does about them*). 400 `unknown_reason`, `note_required`, `invalid_request`; 404 `unknown_user`, `unknown_group`; 429 `too_many_reports` |
 | `PUT /v1/profile` | `{display_name?, email?, phone?, share_last_seen?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). The answer waits, 20 seconds at most, until the mail server and the SMS gateway have taken them (1.16.0); what could not be sent is not in `sent`, and `email_link_failed` or `phone_code_failed` is true - the profile is saved all the same. ChatCube sends them right after an ID is made, so a new user gets the link at registration. Since 1.18.0 a number gets its code only when the ID has a paid plan (`paid_plan`): without one it is saved, not in `sent`, and not confirmed - see *Phone numbers and what an SMS costs*; 429 `too_many_codes` past three codes a day to one number or ten in thirty days for one paid account, 503 `sms_paused` when the relay's SMS of the day are used up |
 | `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, emergency_logout_available, emergency_logout, authenticator_available, recovery_available, phone_codes_available, email_link_failed, phone_code_failed, recovery_enabled, share_last_seen, paid_plan, paid_until, phone_recovery_available, recovery_waiting, sent}` — the caller's own. `email_link_failed`, `phone_code_failed`: the last link for the address, the last code for the number, there now could not be sent (1.16.0). `phone_codes_available`: the relay can text a code *and* tell a paid plan. `paid_plan`, `paid_until` (seconds, 0 for none): the plan the relay knows for this ID, from the last pass; `phone_recovery_available`: the relay texts recovery links; `recovery_waiting`: `{confirmed_at, release_at}` while a recovery by the phone was confirmed and is not yet handed over, else `null` (1.18.0) |
 | `GET /confirm-email?token=` | the page the confirmation link opens: the address confirmed (`email_verified`), or 410 when the link expired (a day), was used, was replaced by a newer one, or the address changed since |
@@ -654,6 +663,84 @@ stolen is lost with it - it belongs on a device the owner would still have.
 And the relay could check the code wrongly on purpose; as with the logout
 itself, that gives it nothing it lacks.
 
+## Deleting an ID
+
+The owner deletes an ID in ChatCube (*Settings > Extras > Delete my ID*, on
+the main device) or, without the app, on the page `/delete-id` (1.18.0).
+
+**In the app.** `POST /v1/login/challenge`, then `POST /v1/account/delete`
+with the nonce and the ID's own key's signature of
+`"chatcube-delete-v1\n" + nonce + "\n" + user_id`. A linked device cannot do
+it: it does not hold that key. An owner whose authenticator confirms logouts
+gives its code as well (`code_required`), so that a stolen main device
+alone does not end the ID.
+
+**On the web.** The page takes an e-mail address and says the same for one
+nobody has. The link it sends works for 30 minutes, once, and opens a page
+with a button - and a field for the authenticator's code, where there is one.
+
+Gone at once: the ID's name, addresses, keys, devices, sign-ins, contacts,
+blocks, recovery copy, everything that waited for it and everything it had
+sent that was not delivered yet, and its membership in groups. A group goes on without its
+owner - a public one is offered to nobody new, since nobody could take members
+out again -, one that is left empty is deleted. All its connections are closed, its contacts see it offline, and a confirmed
+address gets a last e-mail. **What stays** is that the ID was deleted, when,
+and what its key signed for it (`deleted_ids`): nobody can register it again,
+and its other devices are answered `410 id_deleted` with that signature,
+check it against the ID's key, and delete the ID and its chats too. Without
+a signature - deleted on the web - they are only told, and the owner removes
+what is left on each. A group's signed list keeps the entries the ID signed:
+without them its other members could not check the list. Reports stay as
+long as they would have.
+
+Messages that were delivered are on the devices of those who got them; the
+relay has nothing there to delete.
+
+## Reports, and what the operator does about them
+
+The relay carries sealed messages and reads none, so it learns of what is
+forbidden from the people who got it. `POST /v1/reports` (1.18.0) takes a
+person, a group, or a person in a group, one of these reasons:
+
+`child-abuse`, `violence`, `hate`, `drugs-weapons`, `terrorism`,
+`harassment`, `intimate`, `fraud`, `other` (with a note)
+
+and, when whoever reports chose to show them, up to 20 messages **as their
+device has them** - sender, time, kind and text. Nothing proves such a text:
+it is what somebody says they got. Pictures and files are never sent, only
+that there was one. The reported person is not told.
+
+With `CHATCUBE_RELAY_REPORTS_TO` set, each report is e-mailed to that
+address: its number, reason and how to read it - not the messages. They are
+read and decided on the server; `deploy/moderate.sh` runs
+`python -m chatcube_relay.moderate` as the service's user and with its
+settings:
+
+```bash
+sudo /opt/chatcube-relay/deploy/moderate.sh reports
+```
+
+| Command | |
+|---|---|
+| `reports` / `reports --all` | those not decided yet, urgent reasons first / all of them |
+| `show R-…` | one report with its messages, and what else was reported of the same person |
+| `dismiss R-… [--why "…"]` | nothing to do about it; whoever reported is told by e-mail |
+| `block <ID> --why "…"` | the ID signs in no more: `403 id_blocked` with the reason and the address to object to; its connections end within a few seconds, its public groups leave the list, open reports about it are decided. The owner gets an e-mail with the reason |
+| `unblock <ID>` | undoes it |
+| `blocked` | the IDs that are blocked, since when and why |
+| `close-group <id> --why "…"` | nobody joins it or writes in it any more (`403 group_closed`); its owner is told |
+| `open-group <id>` | undoes it |
+
+A blocked owner can still delete the ID on `/delete-id`. A report is deleted
+180 days after it was decided (`CHATCUBE_RELAY_REPORTS_KEPT`, in seconds) -
+one that was not decided stays. One person sends at most 20 a day
+(`CHATCUBE_RELAY_REPORTS_PER_DAY`).
+
+`CHATCUBE_RELAY_SUPPORT_ADDRESS` is the address people are told to write to
+when they are blocked or want to object. Set both before the
+[terms of service](../../Docs/Legal/Terms/ChatCube.md), which promise this,
+take effect.
+
 ## Linking a device
 
 A second device gets its place on an ID's list from the ID's main device -
@@ -767,6 +854,7 @@ relay, or a newer one.
 | 15 | 1.16 | whether the last link for the e-mail address could not be sent (`email_link_failed` on `recovery`) |
 | 16 | 1.17 | whether a recovery was started with the ID's key (`by_key` on `recoveries`) |
 | 17 | 1.18 | the paid plan of an ID (`plans`: which account, paid until when); a recovery by the link texted to the phone (`channel`, `release_at`, `cancelled_at` on `recoveries`) |
+| 18 | 1.20 | the version of the terms an owner accepted (`terms`, `terms_at`) and whether the operator blocked the ID (`suspended_at`, `suspended_why`); a group taken off the public list or closed (`state`, `closed_why`); the IDs that were deleted (`deleted_ids`); the `reports` |
 | 3 | 1.2 | whether each is confirmed (`email_verified`, `phone_verified`, both starting unconfirmed - also what 1.1 kept), the confirmation and recovery links, the phone's codes, the recovery copies, recoveries under way, and the send counts behind the rate limits |
 
 Relays before 1.2 did not record a version: their databases are recognised
@@ -805,6 +893,13 @@ start). Numbers confirmed before stay confirmed. It adds schema version 17,
 and with it a recovery by the phone number (*By the phone number*), which
 needs a ChatCube that asks for one; an older ChatCube sends a phone number
 with the profile as before, and it is kept unconfirmed.
+
+Deleting an ID, reporting on ChatCube's own network and the terms of service
+remembered for an owner's other devices need relay 1.20.0 (it adds schema
+version 18): with an older one ChatCube says so ("This relay cannot delete an
+ID yet - it needs ChatCube relay 1.20.0 or later"), offers no report, and
+keeps the accepted terms on the device alone.
+
 Becoming the main device of an ID on a computer that has its key, with
 recovery off, needs relay 1.17.0 (*With the ID's key*; it adds schema version
 14). An older relay takes the same request for a recovery with the address
@@ -859,7 +954,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.19.0","calls":{"stun":true,"turn":true}}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.20.0","calls":{"stun":true,"turn":true}}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in

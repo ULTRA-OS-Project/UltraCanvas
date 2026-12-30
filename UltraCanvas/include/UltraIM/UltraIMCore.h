@@ -1,7 +1,8 @@
 // include/UltraIM/UltraIMCore.h
 // UltraIM - the public instant-messaging API (UltraIM_* functions)
-// Version: 0.1.24 - UltraIM_ShowPlanPass, UltraIM_StopRecovery, UltraIM_GetPendingRecovery: a phone number is
+// Version: 0.1.25 - UltraIM_ShowPlanPass, UltraIM_StopRecovery, UltraIM_GetPendingRecovery: a phone number is
 //                   confirmed only with a paid plan, and an account comes back by a link texted to it
+// Version: 0.1.24 - UltraIM_AcceptTerms, UltraIM_DeleteAccount
 // Version: 0.1.23 - UltraIM_EditMessage takes a message that is still being sent; UltraIM_CanEditMessage,
 //                   UltraIM_AnnounceMessage; for providers: UltraIM_WordsToSend
 // Version: 0.1.22 - UltraIM_SetFileStore, UltraIM_GetFileStore: a storage for files too large for a network's own way
@@ -518,6 +519,24 @@ UltraIMResult UltraIM_StartLogOutCodeSetup(const std::string& providerId, std::s
 void UltraIM_FinishLogOutCodeSetup(const std::string& providerId, const std::string& code,
                                    UltraIMResultCallback onResult);
 void UltraIM_RemoveLogOutCode(const std::string& providerId, UltraIMResultCallback onResult);
+
+// The terms of the provider's service. UltraIM_AcceptTerms keeps which
+// version the owner accepted ("1.0"): asked before the account is made, the
+// provider remembers it and tells the service at its first sign-in. The
+// version accepted last - on this device or another of the account - is
+// UltraIMAccountProfile::acceptedTerms; one that is older never replaces it.
+void UltraIM_AcceptTerms(const std::string& providerId, const std::string& version, UltraIMResultCallback onResult);
+
+// Deletes the account, for good (UltraIMProviderInfo::accountDeletion): at
+// the service, with everything kept there about it, and on this device with
+// the chats - an AccountGone event follows; the account's other devices learn
+// of it from the service and do the same. On the account's main device alone
+// (PermissionDenied elsewhere). For an owner whose authenticator confirms
+// such things (UltraIMDeviceSafety::logOutByCode) with its `code`: NeedsInput
+// asks for it, AuthFailed says it was wrong. NotConnected: the service could
+// not be reached, and nothing was deleted. CapabilityMissing: a service that
+// cannot do it.
+void UltraIM_DeleteAccount(const std::string& providerId, const std::string& code, UltraIMResultCallback onResult);
 
 // The history from another device of the account (UltraIMTypes.h:
 // UltraIMHistoryScope, UltraIMHistoryState). UltraIM_RequestHistory, on a

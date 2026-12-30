@@ -1,8 +1,10 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
-// Version: 0.1.31 - a phone number confirmed only with a paid plan, and an account back by a link texted to it:
+// Version: 0.1.32 - a phone number confirmed only with a paid plan, and an account back by a link texted to it:
 //                   UltraIMAccountProfile::paidPlan, paidUntil, phoneRecoveryAvailable, recoveryWaitingUntil;
 //                   UltraIMRecoveryChallenge::byPhone, waitSeconds; UltraIMPendingRecovery
+// Version: 0.1.31 - UltraIMAccountProfile::acceptedTerms; UltraIMProviderInfo::accountDeletion;
+//                   UltraIMDeviceSafety::isDeletedAtService
 // Version: 0.1.30 - changing a message while it is still being sent: UltraIMEditSupport, the MessageEditFailed event
 // Version: 0.1.29 - UltraIMDeviceSafety::isNotListedHere: the account is on this device, which is none of its devices;
 //                   UltraIMRecoveryChallenge::linkSent
@@ -479,6 +481,10 @@ struct UltraIMAccountProfile {
     // changes it.
     bool lastSeenSupported = false;
     bool lastSeenShared = true;
+    // The version of the service's terms the owner accepted last ("1.0"), on
+    // this device or - as the service remembers it - on another; "" for
+    // none. Read by FetchAccountProfile; UltraIM_AcceptTerms changes it.
+    std::string acceptedTerms;
 };
 
 // The two ways the service reaches the owner: a link by e-mail, a code by SMS.
@@ -576,6 +582,12 @@ struct UltraIMDeviceSafety {
     // here (UltraIM_StartRecovery: this becomes the main device) or this
     // device is linked (UltraIM_StartDeviceLink). The chats stay either way.
     bool        isNotListedHere = false;
+    // The service says that the account was deleted there, and this device
+    // cannot tell by itself that its owner did it (UltraIM_DeleteAccount on
+    // the main device says so to the others; a web page of the service's
+    // does not): the account and the chats are still here, and
+    // UltraIM_DeleteAccount removes them - on any of its devices.
+    bool        isDeletedAtService = false;
     // The spare key: a copy of the account's key that only a passphrase
     // opens, kept by one linked device, which becomes the main device with
     // it (UltraIM_BecomeMainDevice) should the main device be lost.
@@ -725,6 +737,9 @@ struct UltraIMProviderInfo {
     // The account's devices are listed, and one more is linked, from here
     // (UltraIM_FetchDevices, UltraIM_StartDeviceLink).
     bool                    deviceLinking = false;
+    // The account can be deleted from here, at the service too
+    // (UltraIM_DeleteAccount).
+    bool                    accountDeletion = false;
 };
 
 // What a provider does with the words of one of our messages

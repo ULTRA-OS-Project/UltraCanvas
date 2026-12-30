@@ -24,9 +24,10 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
-// Version: 0.21.0 - RegisterWithPuzzle: the puzzle a relay (1.19, UltraShield) asks before it makes an ID
-// Version: 0.20.0 - what an SMS costs (relay 1.18): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by
+// Version: 0.22.0 - RegisterWithPuzzle: the puzzle a relay (1.19, UltraShield) asks before it makes an ID
+// Version: 0.21.0 - what an SMS costs (relay 1.18): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by
 //                   the phone number is kept in the start file while it waits (KeepRecovery, ResumeRecovery)
+// Version: 0.20.0 - AcceptTerms, Report, DeleteAccount (DirectAccount.cpp)
 // Version: 0.19.3 - NoteLetIn, LetInNews, LetInSince, TakeLetIn; NewDirectConversation, TellOfNewConversation
 // Version: 0.19.2 - identitySettled_: the worker leaves the identity alone while a sign-in is writing it;
 //                   SharedText, for the owner's name
@@ -434,6 +435,22 @@ public:
     void BecomeMainDevice(const std::string& passphrase, UltraIMResultCallback onResult) override;
     void DeleteSpareKey(UltraIMResultCallback onResult) override;
 
+    // ---- the terms, reports, and the ID's end (DirectAccount.cpp) ---------------
+    // The terms' version is kept here and told to the relay (PUT /v1/terms,
+    // relay 1.18), which tells it to the owner's other devices.
+    void AcceptTerms(const std::string& version, UltraIMResultCallback onResult) override;
+    std::string GetAcceptedTerms() const;
+    // To the operator of the relay (POST /v1/reports, relay 1.18): the person
+    // or the group, a reason, a note, and the text of the messages named -
+    // which leave this device unsealed for it, no other way.
+    bool CanReport() const override { return relayTakesReports_; }
+    void Report(const std::string& conversationId, const std::vector<std::string>& messageIds,
+                const std::string& optionId, const std::string& text, UltraIMReportCallback onResult) override;
+    // On the main device: at the relay (POST /v1/account/delete, relay 1.18),
+    // then here with the chats. Without a relay, here.
+    bool CanDeleteAccount() const override { return true; }
+    void DeleteAccount(const std::string& code, UltraIMResultCallback onResult) override;
+
     // ---- this device among the owner's (DirectDevices.h) ---------------------
     // This device's id ("" before the first sign-in), and the owner's device
     // list as this device follows it: begun here, or read from the relay.
@@ -645,6 +662,18 @@ private:
     void TellRelayAccepted(const std::string& userId);
     // What the relay can do, from its answer to the sign-in.
     void NoteRelay(const UltraCanvas::JSONValue& login, const std::string& url);
+    // The terms, and reports (DirectAccount.cpp).
+    void NoteTerms(const UltraCanvas::JSONValue& login);
+    void TellTerms();
+    std::atomic<bool> relayTakesReports_{false};
+    // The relay answered that the ID was deleted (410). With what the ID's
+    // key signed for it, the ID and its chats go from this device too;
+    // without - deleted through the relay's web page - only the owner is
+    // told, and DeleteAccount removes what is left here (idDeleted_).
+    void OnIdDeleted(const RelayResponse& r, std::function<void(const UltraIMResult&)> finish);
+    bool WasDeletedByItsKey(const UltraCanvas::JSONValue& deletion) const;
+    void ForgetDeletedId(const std::string& why, std::function<void()> done);
+    std::atomic<bool> idDeleted_{false};
     void RefreshContactList();
     // Whether what arrives belongs to a request, and what is kept of it.
     bool IsRequest(const Envelope& envelope);
