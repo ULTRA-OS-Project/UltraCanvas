@@ -365,6 +365,9 @@ Docs/UltraCanvas/UltraCanvasTernaryChartProposal.md::'TernaryPoint::group' does 
 Docs/UltraCanvas/UltraCanvasTernaryChartProposal.md::'TernarySeriesKind::Bubble' does not exist (no member named 'Bubble' in 'TernarySeriesKind')
 Docs/UltraCanvas/UltraCanvasTernaryChartProposal.md::signature differs: `std::vector<TernaryPoint> SoilSamples()` - the header has: TernaryModel SoilSamples();
 # signature Docs/UltraCanvas/UltraCanvasTernaryChartProposal.md: 8ea019858c75b64627ddfd428ad6d5025f6de08bf822a0c67bb539ae01f90ccc
+Docs/UltraCanvas/UltraCanvasThemeShapeProposal.md::prose names `Gutter(`, which no header declares
+Docs/UltraCanvas/UltraCanvasThemeShapeProposal.md::prose names `TakeHostShape(`, which no header declares
+# signature Docs/UltraCanvas/UltraCanvasThemeShapeProposal.md: dbb98554d8072fbf6b0ac70500346d5032ca11a3a8f44930b0f3be5534cf1d9a
 Docs/UltraCanvas/UltraCanvasTimelineDiagramProposal.md::'TimelineEntryKind::Marker' does not exist (no member named 'Marker' in 'TimelineEntryKind')
 Docs/UltraCanvas/UltraCanvasTimelineDiagramProposal.md::'TimelineItem::date' does not exist (no member named 'date' in 'TimelineItem')
 Docs/UltraCanvas/UltraCanvasTimelineDiagramProposal.md::'TimelineItem::iconImage' does not exist (no member named 'iconImage' in 'TimelineItem')

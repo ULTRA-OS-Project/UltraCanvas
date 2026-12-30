@@ -604,3 +604,4 @@ bool own = app->GetHostAppearance().source.find("+app") != std::string::npos;
 - `Apps/UltraVideo/UltraVideoTheme.h` — a design's tokens mapped onto the theme (`ThemeFor`)
 - [`UltraCanvasHostAppearance.md`](UltraCanvasHostAppearance.md) — what `FromHost` reads: the desktop's dark flag, contrast, accent, fonts and text scale
 - [`UltraCanvasHostThemeProposal.md`](UltraCanvasHostThemeProposal.md) — the whole: every element following by default (T4), the setting and UOS-Settings (T5)
+- [`UltraCanvasThemeShapeProposal.md`](UltraCanvasThemeShapeProposal.md) — proposed: the shape in the theme too, one scrollbar and one set of corners

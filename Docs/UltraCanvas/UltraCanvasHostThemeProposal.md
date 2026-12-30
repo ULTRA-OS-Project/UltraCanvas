@@ -371,6 +371,7 @@ and T6 are the user-facing finish.
 ## 9. Related
 
 - `UltraCanvasTheme.md` - the roles, the readers, the contrast rules this builds on.
+- `UltraCanvasThemeShapeProposal.md` - the third part of a look, after the colours and the fonts: one scrollbar and one set of corners.
 - `UltraCanvasLocalisationProposal.md` - the language half, the settings watcher's second user, and the scripts a CJK or Thai language needs the host's font for.
 - `UltraCanvasEmojiSettings.md` - the shared-setting pattern.
 - `UltraCanvasDesktopEntry.md` - the GTK/KDE settings readers lifted into the Linux backend.
