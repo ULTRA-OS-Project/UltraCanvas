@@ -61,10 +61,22 @@
 //    header they still pass) flips it and calls back with the new state, and
 //    the menu stays open, so it can be flipped back.
 //
+//  - The scrollbar of a menu too long for the window (UltraDesktop's news
+//    feeds by country): the pointer over it counted as over the row beside it
+//    and opened that row's submenu, which as the topmost popup then got the
+//    press on the scrollbar, and the wheel, and did nothing with either. The
+//    list could not be moved with the mouse at all.
+//
+//  - A row with a submenu and an action of its own (UltraFiler's "Open with"):
+//    hovering it opened the submenu, which as the topmost popup then got the
+//    click on the row and dropped it, so the action never ran.
+//
 // Runs headless: popups open in a window stand-in with no native side, and
 // the menu is drawn into an offscreen surface read back pixel by pixel. The
 // fade is read off a second stand-in whose "screen" is an offscreen surface,
 // so UpdateAndRender() composites onto it exactly as onto a real window.
+// Version: 1.12.0 - a click on a row with a submenu open runs that row's own action
+// Version: 1.11.0 - a long menu's scrollbar and wheel with a submenu open beside it
 // Version: 1.10.0 - the suggestions under a text field (UltraCanvasAutoComplete): capitals and accents
 // Version: 1.9.0 - a header's on/off switch (HeaderSwitch)
 // Version: 1.8.0 - a context menu with no room on either side of its point moves up to fit whole
@@ -728,6 +740,218 @@ void TallDropdownChecks() {
 // before the menu set its font, in the font of the text drawn or measured
 // last - a colour picker's smaller one - and its label was ellipsized into
 // that width: "File" read "...".
+// A long menu whose rows have submenus, scrolled with the mouse. The events go
+// to the topmost popup, as the application sends them, wherever the pointer is.
+void LongMenuScrollChecks() {
+    ScreenWindow win;
+    if (!win.Ready()) {
+        TEST("a window to open the long menu in", false);
+        return;
+    }
+    auto menu = std::make_shared<UltraCanvasMenu>("countries", 0, 0);
+    menu->SetMenuType(MenuType::PopupMenu);
+    MenuStyle style = MenuStyle::Default();
+    style.enableAnimations = false;
+    menu->SetStyle(style);
+    for (int i = 0; i < 40; ++i) {
+        menu->AddItem(MenuItemData::Submenu("Country " + std::to_string(i), {MenuItemData::Action("Feed", [] {}),
+                                                                             MenuItemData::Action("Other", [] {})}));
+    }
+    int hovered = -1;
+    menu->onItemHovered = [&hovered](int index) { hovered = index; };
+    menu->OpenMenu(Point2Di(10, 0), win, PopupElementSettings());
+    win.Frame();
+    const Rect2Di at = WindowBounds(*menu);
+    TEST("a menu of forty rows scrolls", menu->HasScrollbar());
+
+    const auto top = [&win] { return win.GetActivePopupElement() ? win.GetActivePopupElement()->element : nullptr; };
+    const auto send = [&](UCEventType type, const Point2Di& point, int wheel = 0) {
+        UltraCanvasUIElement* target = top();
+        if (!target) return;
+        const auto keepAlive = target->weak_from_this().lock();
+        UCEvent e;
+        e.type = type;
+        e.button = type == UCEventType::MouseMove || wheel ? UCMouseButton::NoneButton : UCMouseButton::Left;
+        e.wheelDelta = wheel;
+        e.pointerWindow = e.pointerGlobal = point;
+        e.pointer = target->MapToLocal(Point2Df(point.x, point.y));
+        target->OnEvent(e);
+        win.Frame();
+    };
+    // The row a point is over: another row is pointed at first, so that this
+    // one is reported.
+    const auto rowAt = [&](const Point2Di& point) {
+        send(UCEventType::MouseMove, Point2Di(point.x, point.y > 150 ? 20 : 280));
+        hovered = -1;
+        send(UCEventType::MouseMove, point);
+        return hovered;
+    };
+    const Point2Di row(at.x + 40, at.y + 100);
+    const Point2Di bar(at.x + at.width - style.borderWidth - style.scrollbarStyle.Gutter() / 2, at.y + 20);
+
+    const int first = rowAt(row);
+    TEST("pointing at a row opens its submenu", first >= 0 && top() != menu.get());
+    hovered = -1;
+    send(UCEventType::MouseMove, bar);
+    TEST("the pointer over the scrollbar is over no row", hovered == -1);
+
+    // The thumb, dragged from the top to the bottom, with the submenu open
+    send(UCEventType::MouseDown, bar);
+    TEST("a press on the scrollbar closes the submenu beside it", top() == menu.get());
+    send(UCEventType::MouseMove, Point2Di(bar.x, bar.y + 60));
+    send(UCEventType::MouseMove, Point2Di(bar.x + 200, bar.y + 400));   // off the bar, past its end
+    send(UCEventType::MouseUp, Point2Di(bar.x + 200, bar.y + 400));
+    TEST("let go beside the menu, the menu is open still", menu->IsVisible());
+    TEST("the last row is reached", rowAt(Point2Di(row.x, at.y + at.height - style.paddingBottom - 10)) == 39);
+
+    // The track above the thumb, by two quick presses: a page each
+    const int beforePage = rowAt(row);
+    send(UCEventType::MouseDown, bar);
+    send(UCEventType::MouseUp, bar);
+    const int page = rowAt(row);
+    send(UCEventType::MouseDoubleClick, bar);
+    send(UCEventType::MouseUp, bar);
+    const int pages = rowAt(row);
+    TEST("a press on the track goes back a page", page < beforePage);
+    TEST("and so does the second of two quick ones", pages < page);
+
+    // The wheel, over the rows, with a submenu open
+    const int beforeWheel = rowAt(row);
+    TEST("a submenu is open for the wheel", top() != menu.get());
+    send(UCEventType::MouseWheel, row, 1);
+    TEST("the wheel turns the menu under the pointer, not the submenu", rowAt(row) == beforeWheel - 1);
+    TEST("and pointing at a row opens a submenu again", top() != menu.get());
+
+    // Over the submenu the wheel is the submenu's, which has nothing to turn
+    const Rect2Di sub = WindowBounds(*top());
+    const int beside = rowAt(row);
+    send(UCEventType::MouseWheel, Point2Di(sub.x + sub.width / 2, WindowBounds(*top()).y + 10), 1);
+    TEST("the wheel over the submenu leaves the menu where it is", rowAt(row) == beside);
+
+    // At the end there is nothing to turn, and the submenu stays
+    for (int i = 0; i < 45; ++i) send(UCEventType::MouseWheel, row, 1);
+    rowAt(row);
+    UltraCanvasUIElement* open = top();
+    send(UCEventType::MouseWheel, row, 1);
+    TEST("a wheel past the first row leaves the submenu open", open != menu.get() && top() == open);
+
+    menu->CloseAllSubmenus();
+    menu->CloseMenu();
+}
+
+// A click on a row whose submenu hovering has opened: the action the row has of
+// its own ("Open with"), at any depth, and nothing for a row without one.
+void SubmenuRowClickChecks() {
+    ScreenWindow win;
+    if (!win.Ready()) {
+        TEST("a window to open the menu with \"Open with\" in", false);
+        return;
+    }
+    MenuStyle style = MenuStyle::Default();
+    style.enableAnimations = false;
+    int opened = 0, inner = 0, texter = 0, copied = 0;
+    std::shared_ptr<UltraCanvasMenu> menu;
+    const auto open = [&] {
+        MenuItemData deep = MenuItemData::Submenu("Recent", {MenuItemData::Action("Today", [] {})});
+        deep.onClick = [&inner] { ++inner; };
+        MenuItemData with = MenuItemData::Submenu("Open with", {MenuItemData::Action("Texter", [&texter] { ++texter; }), deep});
+        with.onClick = [&opened] { ++opened; };
+        menu = std::make_shared<UltraCanvasMenu>("file", 0, 0);
+        menu->SetMenuType(MenuType::PopupMenu);
+        menu->SetStyle(style);
+        menu->AddItem(with);
+        menu->AddItem(MenuItemData::Submenu("New", {MenuItemData::Action("Folder", [] {})}));
+        menu->AddItem(MenuItemData::Action("Copy", [&copied] { ++copied; }));
+        menu->OpenMenu(Point2Di(10, 10), win, PopupElementSettings());
+        win.Frame();
+    };
+    const auto top = [&win] { return win.GetActivePopupElement() ? win.GetActivePopupElement()->element : nullptr; };
+    // To the topmost popup, as the application sends them, wherever the pointer is
+    const auto send = [&](UCEventType type, const Point2Di& point) {
+        UltraCanvasUIElement* target = top();
+        if (!target) return;
+        const auto keepAlive = target->weak_from_this().lock();
+        UCEvent e;
+        e.type = type;
+        e.button = type == UCEventType::MouseMove ? UCMouseButton::NoneButton : UCMouseButton::Left;
+        e.pointerWindow = e.pointerGlobal = point;
+        e.pointer = target->MapToLocal(Point2Df(point.x, point.y));
+        target->OnEvent(e);
+        win.Frame();
+    };
+    // Row `index` of a menu whose rows are all of one height
+    const auto row = [&](UltraCanvasUIElement& of, int index) {
+        const Rect2Di at = WindowBounds(of);
+        return Point2Di(at.x + 30, at.y + style.borderWidth + style.paddingTop + style.itemHeight * index + style.itemHeight / 2);
+    };
+    const auto click = [&](const Point2Di& point) {
+        send(UCEventType::MouseMove, point);
+        send(UCEventType::MouseDown, point);
+        send(UCEventType::MouseUp, point);
+    };
+
+    open();
+    send(UCEventType::MouseMove, row(*menu, 0));
+    TEST("pointing at \"Open with\" opens its submenu", top() && top() != menu.get());
+    click(row(*menu, 0));
+    TEST("a click on it runs its own action, once", opened == 1 && texter == 0);
+    TEST("and closes the menus", !menu->IsVisible() && !top());
+
+    open();
+    send(UCEventType::MouseMove, row(*menu, 0));
+    click(row(*top(), 0));
+    TEST("a click in its submenu is the submenu's", texter == 1 && opened == 1 && !menu->IsVisible());
+
+    // Pressed on one row, let go on another - of the same menu, or beside it
+    open();
+    send(UCEventType::MouseMove, row(*menu, 0));
+    const Point2Di inSubmenu = row(*top(), 0);
+    send(UCEventType::MouseDown, row(*menu, 0));
+    send(UCEventType::MouseUp, inSubmenu);
+    TEST("pressed on it and let go in the submenu, neither runs", opened == 1 && texter == 1 && menu->IsVisible());
+    send(UCEventType::MouseUp, row(*menu, 0));
+    TEST("and that press is over", opened == 1);
+    send(UCEventType::MouseDown, inSubmenu);
+    send(UCEventType::MouseUp, row(*menu, 0));
+    TEST("pressed in the submenu and let go on it, neither runs", opened == 1 && texter == 1 && menu->IsVisible());
+
+    // A row that only has a submenu
+    send(UCEventType::MouseMove, row(*menu, 1));
+    UltraCanvasUIElement* folder = top();
+    click(row(*menu, 1));
+    TEST("a click on a row with a submenu alone leaves the submenu open",
+         folder && folder != menu.get() && top() == folder && menu->IsVisible());
+    click(row(*menu, 2));
+    TEST("and a plain row runs as ever", copied == 1 && !menu->IsVisible());
+
+    // One in the submenu, with a submenu of its own open
+    open();
+    send(UCEventType::MouseMove, row(*menu, 0));
+    UltraCanvasUIElement* submenu = top();
+    const Point2Di deepRow = row(*submenu, 1);
+    send(UCEventType::MouseMove, deepRow);
+    TEST("a submenu's row opens its own submenu", top() != submenu && top() != menu.get());
+    click(deepRow);
+    TEST("a click on that row runs its action and closes them all", inner == 1 && opened == 1 && !menu->IsVisible() && !top());
+
+    // A menubar's drop-down: the item it hangs from is open already
+    int barClicked = 0;
+    auto bar = MenuBuilder("bar", 0, 0, ScreenWindow::kWidth, 28).SetType(MenuType::Menubar)
+                       .AddSubmenu("File", {MenuItemData::Action("Open", [] {})}).Build();
+    bar->onItemSelected = [&barClicked](int) { ++barClicked; };
+    win.AddChild(bar);
+    win.Frame();
+    bar->OpenSubmenu(0);
+    win.Frame();
+    UltraCanvasUIElement* dropDown = top();
+    const Rect2Di barAt = WindowBounds(*bar);
+    const Point2Di title(barAt.x + 12, barAt.y + barAt.height / 2);
+    send(UCEventType::MouseDown, title);
+    send(UCEventType::MouseUp, title);
+    TEST("a click on the open title of a menubar changes nothing", dropDown && top() == dropDown && barClicked == 0);
+    bar->CloseAllSubmenus();
+}
+
 void MenubarFontChecks() {
     ScreenWindow win;
     if (!win.Ready()) {
@@ -1221,6 +1445,8 @@ int main() {
     AnchoredMenuChecks();
     IconTintChecks();
     TallDropdownChecks();
+    LongMenuScrollChecks();
+    SubmenuRowClickChecks();
     MenubarFontChecks();
     TabChecks(*win);
     SuggestionChecks(*win);

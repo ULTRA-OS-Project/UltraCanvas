@@ -327,8 +327,9 @@ UltraVault.
   transactions, cursors, cancellation and versioned migrations.
 - SQLite is bundled. The PostgreSQL, MySQL / MariaDB, Microsoft SQL Server
   and MongoDB drivers are implemented, each built in where its client library
-  is found.
-- Redis / Valkey and DuckDB drivers and connection pooling are planned.
+  is found. The DuckDB driver, for analytics on local data, is always built
+  and loads DuckDB's library at run time where there is one.
+- A Redis / Valkey driver and connection pooling are planned.
 
 **Docs:** `Docs/Modules/UltraDatabase/README.md`.
 
@@ -638,7 +639,7 @@ packages are in [Dependencies.md](Dependencies.md), and the licences in
 | QRCode and Barcode | qrcodegen (bundled), zbar (optional, decoding) |
 | UltraNet | libcurl, OpenSSL (on Linux; Windows and macOS use the system's TLS), c-ares (optional, DNS), nlohmann/json (bundled, JMAP); optional plug-ins: Paho MQTT C (MQTT), rabbitmq-c (AMQP), libcoap (CoAP), Net-SNMP (SNMP), libssh (SSH), Avahi (mDNS on Linux) |
 | NetworkMonitor | None beyond the core |
-| UltraDatabase | SQLite, libpq (PostgreSQL, optional), MariaDB Connector/C (MySQL / MariaDB, optional), ODBC (SQL Server; the system's on Windows, unixODBC elsewhere, optional), libmongoc (MongoDB, optional) |
+| UltraDatabase | SQLite, libpq (PostgreSQL, optional), MariaDB Connector/C (MySQL / MariaDB, optional), ODBC (SQL Server; the system's on Windows, unixODBC elsewhere, optional), libmongoc (MongoDB, optional), libduckdb (DuckDB, loaded at run time, optional) |
 | UltraCrypt | libsodium, OpenSSL 3 libcrypto (X.509, S/MIME, PKCS #12; optional), mlkem-native (bundled, post-quantum key exchange) |
 | UltraVault | None beyond the core (encryption through UltraCrypt) |
 | VirtualFS | libarchive, zlib, Zstandard, LZ4 and Brotli (optional) |

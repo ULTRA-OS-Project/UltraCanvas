@@ -3,16 +3,18 @@
 //
 // The messages here are English like all of UltraScript's: they name the
 // words of the script, which are English too.
+// Version: 1.2.0 - the Script Editor is the framework's (UltraCanvasScriptWindow)
 // Version: 1.1.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorScript.h"
 #include "ArtCreatorLineGallery.h"
 #include "ArtCreatorScriptRecorder.h"
-#include "ArtCreatorScriptWindow.h"
+#include "ArtCreatorSettings.h"
 #include "ArtCreatorWindow.h"
 #include "UltraCanvasModalDialog.h"
+#include "UltraCanvasScriptWindow.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -1457,9 +1459,42 @@ void ArtCreatorWindow::RunScriptWhenReady(const std::string& script, const std::
     });
 }
 
+namespace {
+    // What the Script Editor shows the first time.
+    constexpr const char* kFirstScript =
+        "// A ring of circles. Press Run; Edit > Undo takes it back.\n"
+        "const x = document.width / 2;\n"
+        "const y = document.height / 2;\n"
+        "const r = mm(50);\n"
+        "const ring = [];\n"
+        "\n"
+        "for (let angle = 0; angle < 360; angle += 30) {\n"
+        "    const a = radians(angle);\n"
+        "    const dot = document.circle(x + r * cos(a), y + r * sin(a), mm(10));\n"
+        "    dot.fill = hsl(angle, 80, 55);\n"
+        "    ring.append(dot);\n"
+        "}\n"
+        "document.selection = [document.group(ring)];\n"
+        "log(\"Drew \" + ring.length + \" circles\");\n";
+}
+
 void ArtCreatorWindow::CmdScriptEditor() {
     if (scriptWindow) { scriptWindow->RaiseAndFocus(); return; }
-    auto dialog = std::make_shared<ArtCreatorScriptWindow>();
+    UltraCanvasScriptWindowOptions options;
+    options.translate = &ArtCreatorScriptHost::Translate;
+    options.reference = &ArtCreatorScriptHost::ReferenceText;
+    options.firstScript = kFirstScript;
+    const std::filesystem::path folder = ArtCreatorSettings::ConfigFolder();
+    if (!folder.empty()) options.draftFile = folder / "draft.ultrascript";
+    ArtCreatorSettings kept;
+    kept.Load();
+    options.syntax = kept.scriptSyntax;
+    options.onSyntaxChosen = [](UltraScriptSyntax chosen) {
+        ArtCreatorSettings now;
+        now.Load();
+        now.Update([chosen](ArtCreatorSettings& s) { s.scriptSyntax = chosen; });
+    };
+    auto dialog = std::make_shared<UltraCanvasScriptWindow>(std::move(options));
     dialog->onRun = [this](const std::string& script, const auto& log, const auto& progress, const auto& done) { RunScriptWhenReady(script, log, progress, done); };
     dialog->onWindowClosed = [this]() {
         if (scriptWindow) scriptWindow->SaveDraft();
@@ -1522,7 +1557,7 @@ void ArtCreatorWindow::EndRecordingOf(const DrawingTab* tab) {
 // Script > Run Script: a script from a file, run without the editor. What it
 // wrote, and what went wrong, is shown when it is done.
 void ArtCreatorWindow::CmdRunScriptFile() {
-    ArtCreatorScriptWindow::ChooseScript(window.get(), [this](const std::string& path, const std::string& script) {
+    UltraCanvasScriptWindow::ChooseScript(window.get(), std::string(), [this](const std::string& path, const std::string& script) {
         const std::string name = path.substr(path.find_last_of("/\\") + 1);
         struct Written { std::string lines; size_t count = 0; };
         const auto written = std::make_shared<Written>();
@@ -1538,6 +1573,6 @@ void ArtCreatorWindow::CmdRunScriptFile() {
     });
 }
 
-void ArtCreatorWindow::CmdScriptPermissions() { ShowDialog(std::make_shared<ArtCreatorScriptPermissionsWindow>()); }
+void ArtCreatorWindow::CmdScriptPermissions() { ShowDialog(std::make_shared<UltraCanvasScriptPermissionsWindow>()); }
 
 } // namespace UltraCanvas

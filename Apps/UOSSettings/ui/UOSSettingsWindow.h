@@ -34,6 +34,9 @@
 //   Desktop > Sticker board
 //       How a card shows its file, the hover preview's size, and where files
 //       dropped on the wallpaper go.
+//   Desktop > Keyboard shortcuts
+//       The key combinations that open something of the desktop from any
+//       program, each taken by pressing it, taken away, or set back.
 //   Apps > Apps window
 //       The desktop's Apps window, which lists every installed application:
 //       as cards, group boxes or a tree beside a list; the cards' look; when a
@@ -71,7 +74,8 @@
 // Everything about the desktop is in UltraDesktop's own settings file, which
 // the running desktop watches and follows within a second.
 //
-// Version: 0.30.0 - the Shape group of the Look page
+// Version: 0.31.0 - the Shape group of the Look page
+// Version: 0.30.0 - Desktop > Keyboard shortcuts (BuildShortcutsPage, shortcutRows_)
 // Version: 0.29.0 - the pages by subject; the choices as pictures (PictureChoice); ReadDesktop and
 //                  ChangeDesktop, MakeList, AddStatus / ShowStatus in place of a Save and a status
 //                  label per page
@@ -144,6 +148,8 @@ namespace UltraCanvas {
     class UltraCanvasCheckbox;
     class UltraCanvasTextInput;
     class UltraCanvasButton;
+    class UltraCanvasShortcutInput;
+    struct KeyShortcut;
     class UltraCanvasColorSwatchBar;
 }
 
@@ -205,6 +211,15 @@ private:
     void RefreshToolbarPage();
     void BuildBoardPage();
     void RefreshBoardPage();
+    void BuildShortcutsPage();
+    void RefreshShortcutsPage();
+    // Whether `action` may have the combination just pressed; false, with the
+    // reason on the page, when another action has it.
+    bool AcceptShortcut(const std::string& action, const UltraCanvas::KeyShortcut& shortcut);
+    void SaveShortcut(const std::string& action, const std::string& shortcut);
+    // The running desktop lets go of its shortcuts while a field waits for a
+    // new one, or the ones it has would never arrive here.
+    void HoldDesktopShortcuts(bool hold);
     void BuildWallpaperPage();
     void RefreshWallpaperPage();
     // Shows `picture` - a path, the name of one of ULTRA OS's, or the default
@@ -311,6 +326,16 @@ private:
     std::shared_ptr<PictureChoice> boardDisplay_;         // text / thumbnail / row
     std::shared_ptr<PictureChoice> boardPreview_;         // the hover preview's size
     std::shared_ptr<PictureChoice> dropFiles_;            // the board or the desktop
+
+    // ----- Desktop > Keyboard shortcuts -----
+    // One per DesktopSettings::ShortcutActions() this computer has.
+    struct ShortcutRow {
+        std::string action;
+        std::shared_ptr<UltraCanvas::UltraCanvasShortcutInput> field;
+        std::shared_ptr<UltraCanvas::UltraCanvasButton> reset;   // back to what it comes with
+    };
+    std::vector<ShortcutRow> shortcutRows_;
+    bool holdsShortcuts_ = false;
 
     // ----- Appearance > Wallpaper -----
     std::shared_ptr<UltraCanvas::UltraCanvasImageElement> wallpaperPreview_;

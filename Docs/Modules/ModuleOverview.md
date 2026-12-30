@@ -22,7 +22,7 @@ module's section there.
 | 1 | [UltraAI](#1-ultraai) | AI for every application — chat, vision, speech, image/video/music generation, translation, code help and agents — on any provider, cloud or local; plus the Ultra AI Pool, where people lend their computer's AI to universities and schools. | §2 |
 | 2 | [FileLoader](#2-fileloader) | One way to load, save and convert files: paths and URLs, compression, file dialogs, format inventory and save settings. | §3 |
 | 3 | [UltraNet](#3-ultranet) | Networking for clients and servers: HTTP, WebSocket, FTP, TCP/UDP, TLS, DNS, OAuth2, proxies, plus protocol plug-ins. | §4 |
-| 4 | [UltraDatabase](#4-ultradatabase) | Named database connections over SQLite, PostgreSQL, MySQL/MariaDB, SQL Server and MongoDB, with parameter binding always. | §5 |
+| 4 | [UltraDatabase](#4-ultradatabase) | Named database connections over SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, MongoDB and DuckDB, with parameter binding always. | §5 |
 | 5 | [UltraWin](#5-ultrawin) | Runs Windows applications on Linux / ULTRA OS as native windows (Wine, later a QEMU/KVM tier). | §6 |
 | 6 | [UltraCrypt](#6-ultracrypt) | All cryptography: hashing, MACs, authenticated encryption, signatures, key derivation, random numbers, X.509 / CMS, one-time passwords. | §7 |
 | 7 | [UltraVault](#7-ultravault) | The one system home for API keys, tokens and passphrases. | §8 |
@@ -187,9 +187,10 @@ from UltraVault; TLS verified by default.
 
 **Engines.** SQLite bundled; PostgreSQL (libpq), MySQL/MariaDB
 (libmariadb), Microsoft SQL Server (ODBC) and MongoDB (libmongoc) built into
-the module wherever their client library is found. Every driver implements
-`IUltraDbDriverPlugin`, so adding an engine changes no caller. Planned:
-Redis, DuckDB, connection pooling, and drivers as loadable plug-ins.
+the module wherever their client library is found; DuckDB, for analytics on
+local data, in every build, its library loaded at run time where there is one.
+Every driver implements `IUltraDbDriverPlugin`, so adding an engine changes no
+caller. Planned: Redis, connection pooling, and drivers as loadable plug-ins.
 
 **Where.** `UltraCanvas/{include,core}/UltraDatabase/` (the drivers are the
 `UltraDatabase<Engine>Driver.cpp` files there) · docs

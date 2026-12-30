@@ -766,6 +766,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasListSelection.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTabbedContainer.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasButton.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasKeyShortcut.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasShortcutInput.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBreadcrumb.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLabel.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextSelection.cpp
@@ -1045,6 +1047,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptExchange.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptInterface.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptApplications.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasScriptWindow.cpp
 
         # eBook foundation: chapter-oriented engine interface + ZIP/DEFLATE
         # container access (format engines register themselves here).
@@ -4724,6 +4727,13 @@ if(ULTRACANVAS_ENABLE_DATABASE)
             string(APPEND ULTRADATABASE_DRIVERS_NOTE " + MongoDB")
         else()
             string(APPEND ULTRADATABASE_DRIVERS_NOTE " (no libmongoc)")
+        endif()
+        # DuckDB is found by the running program, not by the build: its driver
+        # is always there and says so when the library is not
+        # (UltraDatabaseDuckdb.h). It takes dlopen, no more.
+        if(NOT EMSCRIPTEN)
+            target_link_libraries(uc-database PRIVATE ${CMAKE_DL_LIBS})
+            string(APPEND ULTRADATABASE_DRIVERS_NOTE " + DuckDB (at run time)")
         endif()
         # A server connection's `credentials` is an UltraVault key ("vault:…"),
         # never a literal password, so the drivers read it from the vault.

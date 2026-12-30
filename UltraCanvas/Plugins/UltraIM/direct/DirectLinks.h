@@ -15,17 +15,20 @@
 // Version: 0.2.1 - GiveUp: a link that is being built and whose signalling reached nobody
 // Version: 0.2.0 - a link is between two devices: keyed by the device's address
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
 #include "UltraRTC/UltraRTCTypes.h"
 
+#include <condition_variable>
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 
 namespace UltraIMDirect {
@@ -56,6 +59,10 @@ public:
     // A link still being built whose signalling reached nobody: given up
     // now, not when its time is over (onClosed says so). `session` names it.
     void GiveUp(const std::string& session);
+    // Ends every link. What the engine is just handing over from one - on
+    // threads of its own - is done with when this returns, and nothing of
+    // them comes after it: whoever hears them may be gone then. (Called from
+    // there, it waits for the other threads.)
     void CloseAll();
     // Gives up on links that did not open within timeoutMs (call periodically).
     void ExpireStale(int64_t nowMs, int64_t timeoutMs);
@@ -75,6 +82,15 @@ private:
         int64_t        startedMs = 0;
     };
 
+    // The engine's threads that are in OnPeerEvent. Kept by the handlers as
+    // well: one the engine calls late finds it closed, and touches nothing else.
+    struct Callers {
+        std::mutex mutex;
+        std::condition_variable left;
+        std::vector<std::thread::id> inside;
+        bool closed = false;                // nobody comes in any more
+    };
+
     UltraRtcPeerEventCallback MakeHandler(const std::string& peerId, const std::string& session);
     void OnPeerEvent(const std::string& peerId, const std::string& session, const UltraRtcPeerEvent& event);
     // Puts a new link in the peer's place and names its session (lock held).
@@ -92,6 +108,7 @@ private:
     std::string localUserId_;
     std::vector<UltraRtcIceServer> iceServers_;
     std::map<std::string, Link> links_;   // the peer device's address -> link
+    std::shared_ptr<Callers> callers_ = std::make_shared<Callers>();    // of the links since the last CloseAll
 };
 
 } // namespace UltraIMDirect

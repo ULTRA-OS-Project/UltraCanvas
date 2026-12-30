@@ -35,6 +35,12 @@ of which was ever released. This script finds those by itself
 (release_to_repeat), from the run listing and the jobs, and gives them the
 same waits. They get no status either: no event would ever replace it.
 
+Since 2026-12-29 a release's macOS rows are a run of their own, which the
+release build starts once it has published the other platforms (build.yml,
+release-macos): "Build - macos-arm64 (release)". A drop there costs the
+version its macOS archives alone. Those runs are looked at apart from the
+release builds, by the same rules - neither kind speaks for the other.
+
 A release build that is repeated publishes files. So only the newest dropped
 one is, and none once a later build of main has published: every version has
 the changes of those before it, and a push to main that brings no changelog
@@ -125,6 +131,16 @@ def is_release(run):
             and speaks_for_its_branch(run))
 
 
+def is_macos_release(run):
+    """Whether the run builds a release's macOS rows: build.yml's release-macos
+    job started it. Its title is build.yml's run-name for its rows."""
+    return (run["event"] == "workflow_dispatch" and run["head_branch"] == "main"
+            and (run.get("actor") or {}).get("login") == "github-actions[bot]"
+            and run["display_title"].startswith("Build - macos")
+            and run["display_title"].endswith(" (release)")
+            and run["conclusion"] != "skipped")
+
+
 def dropped_jobs(jobs):
     """The names of the jobs GitHub never started when nothing else of the run
     went wrong, else none: what build-result.yml's report() asks, too."""
@@ -140,24 +156,28 @@ def published(jobs):
     return any(j["name"].startswith(PUBLISH_JOB) and j["conclusion"] == "success" for j in jobs)
 
 
-def release_to_repeat(runs, jobs_of, now):
+def release_to_repeat(runs, jobs_of, now, ours=is_release):
     """The release build to repeat, or None: (run, its dropped jobs, the id of
-    a push's build that is going and may release the same version, or None).
+    a build that is going and may release the same version, or None).
 
     runs     the newest Build runs of main
     jobs_of  gives the jobs of a run's latest attempt; asked only for runs
              that ended, newest first, until the answer is known
+    ours     the kind looked at: is_release, together with the pushes, which
+             release as well, or is_macos_release
     """
-    push = None
+    full, going = ours is is_release, None
     for run in sorted(runs, key=lambda r: r["id"], reverse=True):
-        if not (is_release(run) or run["event"] == "push"):
+        if not (ours(run) or full and run["event"] == "push"):
             continue
         if run["status"] != "completed":
             # One that is being repeated speaks for the older ones as well. A
             # first attempt does not: it may be dropped like the others.
-            if is_release(run) and run["run_attempt"] > 1:
+            if ours(run) and run["run_attempt"] > 1:
                 return None
-            push = None if is_release(run) else run["id"]
+            # A fold's release build has a number of its own; a push's may be
+            # the older one's, and a macOS run does not say whose it is.
+            going = None if full and ours(run) else run["id"]
             continue
         if now - when(run["updated_at"]) > MAX_AGE:
             return None
@@ -168,22 +188,23 @@ def release_to_repeat(runs, jobs_of, now):
             return None
         # One that really failed is passed over: the version before it can
         # still come out. A push has a "Build result", and main() reads that.
-        if is_release(run):
+        if ours(run):
             if run["conclusion"] == "failure" and dropped_jobs(jobs):
-                return run, dropped_jobs(jobs), push
-            push = None     # the pushes so far have this release's number
+                return run, dropped_jobs(jobs), going
+            if full:
+                going = None    # the pushes so far have this release's number
     return None
 
 
-def decide_release(run, push, waits, now):
+def decide_release(run, going, waits, now):
     """What to do with the run release_to_repeat chose: ("rerun" | "wait" |
     "leave", why). It cancels nothing - a release build's concurrency group is
     its own commit's (build.yml)."""
     attempt, since = run["run_attempt"], when(run["updated_at"])
     if attempt > len(waits):
         return "leave", f"attempt {attempt} was the last - re-run it by hand"
-    if push:
-        return "wait", f"run {push} of main is going and may release the same version"
+    if going:
+        return "wait", f"run {going} of main is going and may release the same version"
     due = since + timedelta(minutes=waits[attempt - 1])
     if now < due:
         return "wait", f"its next try is after {due:%H:%M} UTC"
@@ -274,13 +295,14 @@ def main():
     now = datetime.now(timezone.utc)
     runs = f"repos/{args.repo}/actions/workflows/{args.workflow}/runs"
 
-    release = release_to_repeat(
-        read(f"{runs}?branch=main&per_page=100")["workflow_runs"],
-        lambda run: read(f"repos/{args.repo}/actions/runs/{run['id']}/attempts/"
-                         f"{run['run_attempt']}/jobs?per_page=100")["jobs"], now)
-    if release:
-        run, jobs, push = release
-        what, why = decide_release(run, push, waits, now)
+    of_main = read(f"{runs}?branch=main&per_page=100")["workflow_runs"]
+    releases = [release_to_repeat(
+        of_main, lambda run: read(f"repos/{args.repo}/actions/runs/{run['id']}/attempts/"
+                                  f"{run['run_attempt']}/jobs?per_page=100")["jobs"], now, ours)
+        for ours in (is_release, is_macos_release)]
+    releases = [r for r in releases if r]
+    for run, jobs, going in releases:
+        what, why = decide_release(run, going, waits, now)
         print(f"Release build {run['id']} ({run['head_sha'][:9]}, attempt {run['run_attempt']} of {most}, "
               f"GitHub never started {', '.join(jobs)}): {what} - {why}")
         # A refusal means another job was faster.
@@ -289,13 +311,13 @@ def main():
 
     found = []
     for run in read(f"{runs}?status=failure&per_page=100")["workflow_runs"]:
-        if now - when(run["updated_at"]) > MAX_AGE or is_release(run):
+        if now - when(run["updated_at"]) > MAX_AGE or is_release(run) or is_macos_release(run):
             continue
         mark = waiting(run, read(f"repos/{args.repo}/commits/{run['head_sha']}/status")["statuses"])
         if mark:
             found.append((run["id"], *mark))
     if not found:
-        print("No other build is waiting to be tried again." if release
+        print("No other build is waiting to be tried again." if releases
               else "No build is waiting to be tried again.")
         return 0
 

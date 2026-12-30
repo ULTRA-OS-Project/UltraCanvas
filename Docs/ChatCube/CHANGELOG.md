@@ -1,3 +1,16 @@
+#### 2026-12-30 *0.1.97*
+- **Another edition of ChatCube can add to the + menu and to a message's
+  menu.** `ChatCubeExtension.h`: a feature in a source file of its own adds
+  the entries. ChatCube itself has none and is unchanged.
+
+#### 2026-12-30 *0.1.96*
+- **Two people who add each other at the same moment can write to each other**: one of
+  them could be left with the other as a request that was never answered - "Accept the
+  request before you write" - or could send text but no files until the next start.
+- **ChatCube closes safely while a message is coming in**: over a direct connection the
+  message could still be worked on when everything it needs was gone already, which could
+  crash the program.
+
 #### 2026-12-29 *0.1.95*
 - **A call finds the device you chose when its ID changed.** The system can
   give a microphone, speaker or camera another ID - plugged into another

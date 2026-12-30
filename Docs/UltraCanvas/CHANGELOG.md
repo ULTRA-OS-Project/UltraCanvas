@@ -1,3 +1,115 @@
+#### 2026-12-30 *0.9.816*
+- **`UltraCanvasScriptWindow`: the Script Editor for every application with
+  scripts.** ArtCreator's moved into the library, with the list of script
+  permissions (`UltraCanvasScriptPermissionsWindow`) and the translations of
+  both. An application hands it what its scripts find and how one is run.
+  - New: a script may go on after `onRun` has returned - its lines show as
+    they come, and *Run* is *Stop* until it ends (`onStop`); `OpenFile`,
+    `ReadScript`, and a folder that *Open* and *Save As* begin in.
+  - Doc: `Docs/UltraCanvas/UltraCanvasScriptWindow.md`; tested by
+    `Tests/ScriptWindowTest.cpp`.
+- **`UltraCanvasFilerWidget::SelectPaths`** makes several entries the
+  selection, as `SelectPath` does for one.
+
+#### 2026-12-30 *0.9.815*
+- **Closing the camera could end the application on macOS and iOS**, as
+  closing a video could: at the end of a video call, or when a window with the
+  camera's picture was closed. The camera did not wait for the frame it was
+  just delivering, and the notice that a recording is finished could reach a
+  recorder that was gone, as for a recording broken off by closing its window.
+  Closing now waits for the frame and drops the notice.
+- **DXF / DWG import: the drawing is measured without being built.** The
+  page is the drawing's real extents, and to find them the reader built the
+  whole drawing a first time and threw it away. It now goes through the
+  drawing keeping only points, and measures a block once - every further
+  insert places the outline of the first. A drawing made of block references
+  reads in about half the time (a 230,000-element one in 0.49 s instead of
+  1.18 s) and never holds two copies; a drawing without blocks reads as fast
+  as before. The page comes out the same.
+- **DXF import: an INSERT array of more than 4096 cells says so.** It was,
+  and is, drawn once where it stands; the import now reports
+  `INSERT(array of more than 4096 cells, drawn once)` through the warning
+  callback.
+
+#### 2026-12-30 *0.9.814*
+- **A click on "Open with" opens the file in its default program again.** In the
+  file display (UltraFiler) that entry has a list of programs and an action of
+  its own. Pointing at it opens the list, which as the topmost popup got the
+  click on the entry and dropped it, so nothing happened. A click on such a row
+  now runs its action and closes the menu, in every menu and at any depth
+  (`MenuItemData::Submenu` with an `onClick`).
+- **The scrollbar of a long menu can be used again when its rows have
+  submenus.** The pointer over the scrollbar counted as over the row beside it
+  and opened that row's submenu; the submenu, as the topmost popup, then got
+  the press on the scrollbar and the wheel and did nothing with either, so the
+  list could not be moved with the mouse. The pointer over the scrollbar is now
+  over no row, and a press or the wheel over a menu reaches that menu with a
+  submenu open beside it. The submenu closes when the rows move; pointing at a
+  row opens one again.
+- **A notch of the wheel turns a long menu by a row.** The list glides there, and
+  the glide stopped at its first step, a quarter of a row on: the thumb it moved
+  reported a drag, which stops a glide.
+
+#### 2026-12-30 *0.9.813*
+- **UltraDatabase speaks DuckDB: `driver = "duckdb"`, for analytics on local
+  data.** DuckDB is an embedded engine like SQLite, built for questions about
+  millions of rows: a sum by group over two million took 5 ms where SQLite
+  took 700. SQLite stays the default for an application's own data, where
+  single inserts and look-ups are what counts and DuckDB is the slow one.
+  Queries, prepared statements, transactions, scripts, cursors, cancelling and
+  introspection all work as on the other engines.
+  - **Nothing is bundled and no build needs it.** The library is about 70 MB,
+    so the driver is in every build but the browser's and loads it at run time:
+    the one the application names (`UltraDb_SetDuckdbLibrary`, new header
+    `UltraDatabaseDuckdb.h`), the one `ULTRADATABASE_DUCKDB_LIBRARY` names, one
+    beside the program, or the system's. Without one a connection answers
+    `DriverNotFound` and says where it looked. DuckDB 1.4 or later.
+  - **SQL reaches its own database and nothing else.** DuckDB's SQL can read and
+    write any file and fetch extensions from the network; the driver turns that
+    off and locks the settings. An application that wants `read_csv` switches
+    `enable_external_access` on in the connection's options.
+  - **A `COMMIT` that saved nothing is an error.** DuckDB answers success to the
+    `COMMIT` of a transaction it had given up; here it fails, with the error
+    that ended the transaction.
+  - It works behind an UltraDBAdmin relay too.
+  - CI fetches DuckDB's own release (`scripts/ci-fetch-duckdb.sh`) and runs the
+    driver's tests on Linux, macOS and Windows, on Linux also against 1.4.
+    `UltraDatabaseTests <part of a name>` runs only the tests so named.
+
+#### 2026-12-30 *0.9.812*
+- **Another edition of an application can be built from the same sources.**
+  `UltraCanvasAppExtension.h` keeps the features an application's own
+  interface is implemented by: a source file the application does not know
+  registers itself, and is called where the application says so.
+  - New CMake variable `ULTRACANVAS_EXTRA_DIRS`: folders outside this
+    repository, added after everything of its own, with every target and
+    variable in reach. Empty by default.
+  - UltraPaint, ArtCreator, UltraOffice, UltraFiler and ChatCube have such an
+    interface. None registers a feature, so they behave as before.
+
+#### 2026-12-30 *0.9.811*
+- **Super+Space is no tap of the Super key any more (X11).** Under a window
+  manager that holds the Super key for itself (GNOME, Cinnamon, Xfce)
+  `UltraCanvasGlobalShortcut::Start("Super", ...)` took Super+Space - the next
+  keyboard layout - for the key pressed by itself, and did not notice the key
+  pressed by itself: an XInput 2.0 client gets no raw events during another
+  client's grab. It asks for XInput 2.2 now. Super+click and Super+wheel are
+  no tap either.
+- **UltraCanvasShortcutInput: a field that takes a keyboard shortcut by its
+  being pressed**, and **KeyShortcut**, a key combination as a value: read,
+  written, compared, and taken from a key event
+  ([doc](../UltraCanvasShortcutInput.md)).
+- **A focused button is not clicked by Space or Return with Super, Ctrl or Alt
+  held.** Switching the keyboard layout with Super+Space pressed whichever
+  button had the focus.
+- **A global shortcut can be any key a `KeyShortcut` names on Linux**
+  (`Super+Space`, `Ctrl+;`, `Super+PageUp`), not only the names X11 has for
+  them. `UltraCanvasGlobalShortcut::IsSessionManaged` says whether the session
+  gives the shortcuts out (Wayland).
+- **A letter key is its Latin letter with a layout that has none** (Linux):
+  with a Cyrillic or Greek layout active its `UCEvent::virtualKey` was
+  `Unknown`; it is the letter another of the person's layouts has on that key.
+
 #### 2026-12-30 *0.9.810*
 - **A colour picker without the alpha channel offers no transparent colour**:
   `SetShowAlpha(false)` took the alpha slider away, but the small checkerboard
