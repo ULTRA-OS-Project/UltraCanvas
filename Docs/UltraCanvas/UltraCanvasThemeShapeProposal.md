@@ -170,13 +170,17 @@ struct ThemeScrollbar {
 struct ThemeShape {
     ThemeScrollbar scrollbar;
     CornerStyle corners;         // the person's choice; the scrollbar's ends follow it today
-    // with S4:
-    float controlRadius = 4.0f;  // buttons, fields, dropdowns, spinners, pickers, segments, tag inputs
-    float surfaceRadius = 8.0f;  // menus, opened lists, tooltips, dialogs, cards
-    float markRadius = 3.0f;     // checkboxes, swatches, the highlight of a row
-    float focusWidth = 2.0f;     // the line around what has the keyboard
 };
 ```
+
+S4 adds these to `ThemeShape`; they are not there yet:
+
+| Field | Value | For |
+|---|---|---|
+| `controlRadius` | 4 px | buttons, fields, dropdowns, spinners, pickers, segments, tag inputs |
+| `surfaceRadius` | 8 px | menus, opened lists, tooltips, dialogs, cards |
+| `markRadius` | 3 px | checkboxes, swatches, the highlight of a row |
+| `focusWidth` | 2 px | the line around what has the keyboard |
 
 `UltraCanvasTheme` gets `ThemeShape shape` beside `roles` and `fonts`.
 `FromHost` fills it from the person's settings. An application with a theme
