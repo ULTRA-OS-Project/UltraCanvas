@@ -46,6 +46,12 @@ there is none yet and offers **Start a chat** (which opens *New chat*);
 when the search or the messengers chosen hide every chat, it says that
 instead.
 
+The terms of service and the privacy declaration are drafts for legal review:
+[`Docs/Legal/Terms`](../../Docs/Legal/Terms/README.md) (which also lists what the
+program still needs before the terms can take effect) and
+[`Docs/Legal/Privacy/ChatCube.md`](../../Docs/Legal/Privacy/ChatCube.md). A change
+to what ChatCube stores, sends or contacts changes them in the same pull request.
+
 ## Using it
 
 1. Start ChatCube and make your ChatCube ID, in two steps: type your name

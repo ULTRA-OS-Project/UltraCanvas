@@ -45,6 +45,11 @@ answered, and never connect. `curl -s https://relay.example.org/healthz`
 says whether the relay hands them out (`"calls":{"stun":true,"turn":true}`),
 and the relay warns at start when it has no TURN server.
 
+What the relay stores about people, why and for how long is in section 4 of the
+[privacy declaration](../../Docs/Legal/Privacy/ChatCube.md), and its limits are in
+section 4.3 of the [terms of service](../../Docs/Legal/Terms/ChatCube.md) (both are
+drafts, with a German version beside them): a change here changes them too.
+
 ## Identity
 
 - `user_id` = lowercase hex of the first 16 bytes of SHA-256 of the 32-byte
