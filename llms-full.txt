@@ -2303,6 +2303,12 @@ engine; these classes hold the pixels being edited and hand them to it.
   `Initialize(line, lines, column)` takes `line:column` as well,
   `onGoToLine` / `onGoToLineColumn`, `ParseLineColumn`. Used by Texter and
   CoderBox. Doc: `Docs/UltraCanvas/UltraCanvasGoToLineDialog.md`.
+- **UltraCanvasScriptWindow** (`UltraCanvasScriptWindow.h`) — the Script
+  Editor of an application with UltraScript (§13): the script, its output,
+  open / save / run / stop, the reference, the three syntaxes, a draft kept
+  between starts. The application hands it what its scripts find and how one is
+  run. With it `UltraCanvasScriptPermissionsWindow`. Used by ArtCreator. Doc:
+  `Docs/UltraCanvas/UltraCanvasScriptWindow.md`.
 - **UltraCanvasMetadataDialog** (`dialogs/UltraCanvasMetadataDialog.h`) —
   read-only popup listing a file's metadata in an `UltraCanvasTextArea`
   (Markdown tables or plain text) with Copy; `ShowMetadataDialog()`. The text
@@ -3661,8 +3667,9 @@ JSON). The transport, `UltraCanvasScriptBridge`, comes with
 **ArtCreator** is the first
 application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
 class and method names differ from the proposed surface above where
-`Docs/Modules/UltraScript/README.md` says so. Not yet: the
-shared Script Editor application, recording across applications, message
+`Docs/Modules/UltraScript/README.md` says so. The Script Editor an application opens is
+`UltraCanvasScriptWindow`. Not yet: a Script Editor that is an application of
+its own, recording across applications, message
 handlers and schedules. Tests:
 `Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`,
 `Tests/UltraScriptExchangeTest.cpp`, `Tests/UltraScriptApplicationsTest.cpp`,
@@ -14360,7 +14367,7 @@ program, so what belongs to a window is kept per window.
 | UltraPaint | `UltraPaintExtension` | `OnWindowBuilt`: the menu bar | `GetMenuBar`, `GetActiveDocument`, `GetHostWindow` |
 | ArtCreator | `ArtCreatorExtension` | `RegisterCommands`, `ExtendDefaultMenus`: commands for the menus, toolbars and shortcuts | `GetActiveDocument`, `GetSelection`, `GetHistory`, `GetHostWindow` |
 | UltraOffice | `UltraOfficeExtension` | `ExtendFileMenu` | `GetActiveHost`; the window itself is the dialogs' parent |
-| UltraFiler | `UltraFilerExtension` | `ExtendFileMenu`: the context menu of files and folders | the `FilerEntry` list it is given, `GetHostWindow` |
+| UltraFiler | `UltraFilerExtension` | `ExtendFileMenu`: the context menu of files and folders; `ExtendExtrasMenu`: its Extras, which are there with nothing selected as well; `OnWindowBuilt` | the `FilerEntry` list it is given, `VisibleFiler`, `OpenFolders`, `GetHostWindow` |
 | ChatCube | `ChatCubeExtension` | `ExtendFeatureMenu` (the + menu), `ExtendMessageMenu` | the ids and the message it is given with the `UltraIM_*` calls, `GetHostWindow` |
 
 Many features need no interface at all, because the framework has a registry
@@ -39843,6 +39850,8 @@ scrolls it into view, exactly as a click on it would (`onSelectionChanged`
 fires); it returns `false` when that path is not among the displayed entries.
 Use it to point the view at a file right after opening its folder — the
 UltraFiler does that when a tile of its History view is activated.
+`SelectPaths(paths)` does it for several and returns how many of them are
+displayed; with none of them the selection is empty.
 
 `ActivateSelectedEntry()` opens the one selected entry as a double-click on it
 or Enter does, and returns `false` when not exactly one is selected. It is for
@@ -79672,6 +79681,97 @@ std::shared_ptr<UCImage> PictureOf(const DesktopScreenInfo& screen, const Clipbo
 - [UltraCanvasDesktopShell](UltraCanvasDesktopShell.md) - the screens
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasScriptWindow.md
+==============================================================================
+
+# UltraCanvasScriptWindow
+
+The Script Editor of an application with scripts
+([UltraScript](../Modules/UltraScript/README.md)): a script to type, open,
+save and run, what it writes with `log()` below it, the reference of
+everything it can say in a window beside, and a list that writes the script in
+another of the three syntaxes. An error marks its line and puts the caret
+there. What is in the editor is kept between starts.
+
+```cpp
+#include "UltraCanvasScriptWindow.h"
+```
+
+ArtCreator opens it with *Script > Script Editor*.
+
+## Example
+
+The window knows neither the application's objects nor how a script is run:
+both are handed to it.
+
+<!-- doc-check: UltraCanvasWindow* window; std::shared_ptr<UltraCanvasScriptWindow> scriptWindow; UltraScriptEnvironment MakeNames(); -->
+```cpp
+#include "UltraCanvasScriptWindow.h"
+#include "UltraCanvasSettingsFolder.h"
+#include "UltraScript/UltraScriptExecutor.h"
+
+UltraCanvasScriptWindowOptions options;
+options.translate = [](const std::string& script, UltraScriptSyntax from, UltraScriptSyntax to) {
+    return UltraScriptWriter::Translate(script, from, to, MakeNames());
+};
+options.reference = [](UltraScriptSyntax syntax) { return MakeNames().DictionaryText(syntax); };
+options.firstScript = "lamp.toggle();\n";
+options.draftFile = UltraCanvasSettingsFolder() / "Lamps" / "draft.ultrascript";
+
+scriptWindow = std::make_shared<UltraCanvasScriptWindow>(std::move(options));
+scriptWindow->onRun = [](const std::string& script, const auto& log, const auto& progress, const auto& done) {
+    const UltraScriptEnvironment names = MakeNames();
+    UltraScriptExecutor executor(names);
+    executor.onLog = log;
+    done(executor.Execute(script, UltraScriptParser::SyntaxOf(script)));
+};
+scriptWindow->onWindowClosed = [&]() {
+    scriptWindow->SaveDraft();
+    scriptWindow.reset();
+};
+scriptWindow->Create();
+scriptWindow->SetTransientParent(window);
+scriptWindow->CenterOnParent(window);
+scriptWindow->Show();
+```
+
+## Options
+
+| `UltraCanvasScriptWindowOptions` | |
+|---|---|
+| `translate(script, from, to)` | The script in another syntax. Without it the list only says which one the script is in. |
+| `reference(syntax)` | What *Reference* shows. |
+| `firstScript` | What the editor shows the first time, written in Modern: something to press Run on. |
+| `draftFile` | The application's own file for what is in the editor. Empty: nothing is kept. |
+| `folder` | Where *Open* and *Save As* begin. |
+| `syntax`, `onSyntaxChosen(syntax)` | The syntax chosen last, and a new choice for the application's settings. |
+
+## API
+
+| Call | Meaning |
+|---|---|
+| `onRun(script, log, progress, done)` | Runs the script. `log` takes each line it writes, `progress` what is waited for, `done` the result; all on the UI thread. `done` may come later, from a script that waits for other applications or runs on a thread: its lines then show as they come. After the window is closed the three do nothing. |
+| `onStop()` | Asks the script at work to end; its result still comes with `done`. When it is set, *Run* reads *Stop* for as long as a script is at work. |
+| `Run()`, `IsRunning()` | What the button and F5 do. |
+| `SetScript(script)`, `GetScript()`, `GetOutput()` | The two texts. |
+| `OpenFile(path)` | Shows a script file, after asking when the one in the editor has unsaved changes. |
+| `ReadScript(path, script, error)` | A script file's text (static). False for one that cannot be read or is no text. |
+| `ChooseScript(parent, folder, onChosen)` | Asks for a script file without the editor (static). |
+| `ChooseSyntax(syntax)`, `GetSyntax()` | As the list does. A script with an error stays as it is, and the output says why. |
+| `TakeRecorded(script)` | A script just recorded, in Modern. |
+| `SaveDraft()` | Keeps what is in the editor; `Run` does it as well. |
+
+`UltraCanvasScriptPermissionsWindow` lists which application may control which
+with its scripts, with a button to take each back
+([Other applications](../Modules/UltraScript/README.md#other-applications)).
+
+## Texts
+
+The texts of both windows are in the standard catalogue
+(`media/locale/<lang>/Standard.json`), so every application has them
+translated. What UltraScript itself says is English, like its words.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasScrollbarExamples.md
 ==============================================================================
 
@@ -102018,6 +102118,7 @@ Positioning inside a container is the CSS layout engine's job (`layout` /
 | The page an application shows with nothing open yet - title, why this page, the entries opened last as buttons, the open action, a section of the app's own fields for a new thing, a status line; `PreferredHeight()` sizes the window ([doc](UltraCanvasStartPage.md)) | `UltraCanvasStartPage` | `UltraCanvasStartPage.h` |
 | A word processor's dialogs over an `UltraCanvasRichTextEdit` - page setup, paragraph, named styles, table properties, a picture's alt text and wrapping, table of contents, caption, cross-reference, footnote, a comment and the list of comments ([doc](UltraCanvasRichTextEdit.md#document-dialogs)) | `ShowPageSetupDialog`, `ShowParagraphDialog`, `ShowStylesDialog`, `ShowTablePropertiesDialog`, `ShowPictureDialog`, `ShowContentsDialog`, `ShowCaptionDialog`, `ShowCrossReferenceDialog`, `ShowNoteDialog`, `ShowCommentDialog`, `ShowCommentsDialog` | `UltraCanvasRichTextEditDialogs.h` |
 | Pick a file type to create, from a filterable list | `UltraCanvasNewDocumentDialog` (`CreateNewDocumentDialog`; call `Initialize()` after constructing) | `UltraCanvasNewDocumentDialog.h` |
+| The Script Editor of an application with UltraScript: a script to type, open, save, run and stop, its output, the reference, the three syntaxes - and the list of which application may control which ([doc](UltraCanvasScriptWindow.md)) | `UltraCanvasScriptWindow`, `UltraCanvasScriptPermissionsWindow` | `UltraCanvasScriptWindow.h` |
 | Progress of a long operation (ring + percentage + Cancel) | `UltraCanvasProgressDialog` | `UltraCanvasProgressDialog.h` |
 | A service needs an AI model that is not on this computer: offer the local runtime's models that fit, download the chosen one with its engine, progress, then carry on (the UltraAI module's dialog; link `UltraAI_UI`) | `UltraAI::UltraAILocalModelDialog` (`Show`, `NeedsInstall`) | `UltraAI/ui/include/UltraAILocalModelDialog.h` |
 | "Working on it" with no percentage — a turning ring, two counter-turning rings, swelling dots, a sliding bar, a pulsing circle or a ring of circling dots (`BusyIndicatorKind`) for a status line, a row or a button (not a spin box: that is `UltraCanvasSpinner`) | `UltraCanvasBusyIndicator` (`CreateBusyIndicator`) | `UltraCanvasBusyIndicator.h` |
@@ -127372,10 +127473,10 @@ the Modern, Natural and Classic syntaxes, their executor, the standard library, 
 application shows a script and the dictionary of them. ArtCreator is the
 first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
 A recorder writes scripts of what a person does. A script controls other
-applications, too, once their user has allowed it. Not yet: a script editor
-all applications share.
-**Version:** 1.3.0
-**Last Modified:** 2026-12-23
+applications, too, once their user has allowed it. The window to write and run
+scripts in is [`UltraCanvasScriptWindow`](../../UltraCanvas/UltraCanvasScriptWindow.md).
+**Version:** 1.4.0
+**Last Modified:** 2026-12-29
 
 An application describes its objects - their properties and commands, typed -
 and runs scripts on them. A script can do what the application offers and
@@ -127398,6 +127499,7 @@ native code, and to other applications only through
 | `UltraScriptApplications.h` | `UltraScriptApplications`: `application()` in a script, and what an application gives the scripts of others |
 | `UltraScriptInterface.h` | the windows, elements and menus of any application, as objects |
 | `UltraScriptExchange.h` | objects of one program in a script of another, as JSON; no transport |
+| `UltraCanvasScriptWindow.h` | the Script Editor an application opens, and the list of permissions |
 | `UltraCanvasScriptBridge.h` | the transport: UltraMessage, with the permission. Not in the core library |
 
 ## Giving an application scripts
@@ -135276,6 +135378,13 @@ or undo are refused, with the reason.
 
 `"red"`, `"#FF8800"`, `rgb(255, 136, 0)`, `rgb(255, 136, 0, 128)` with an
 alpha of 0 to 255, `hsl(32, 100, 50)`.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/shared-script-window.md
+==============================================================================
+
+- **The Script Editor is the framework's now** (`UltraCanvasScriptWindow`). It
+  looks and works as before; the output is emptied when a script starts.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
