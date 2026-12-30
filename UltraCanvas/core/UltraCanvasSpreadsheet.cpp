@@ -2389,8 +2389,8 @@ void UltraCanvasSpreadsheet::CalculateBounds() {
     }
     
     if (showSheetTabs_) {
-        sheetTabsBounds_ = Rect2Di(x, y + h - sheetTabHeight_, 
-                                    w - (showScrollbars_ ? scrollbarRoom_ : 0), sheetTabHeight_);
+        // Under both scrollbars, to the edge
+        sheetTabsBounds_ = Rect2Di(x, y + h - sheetTabHeight_, w, sheetTabHeight_);
         h -= sheetTabHeight_;
     }
     
