@@ -1161,7 +1161,9 @@ The two `...FromFile` calls read the file through `LoadOfficePicture`
 and WMF are stored as they are; any other picture this build reads (HEIC,
 AVIF, TGA, QOI, a camera's raw ...) is stored as PNG, no larger than 4096
 pixels on its longer side; a file that is no picture is refused (`false`),
-whatever its name says.
+whatever its name says. Saved as `.docx`, an SVG picture gets a PNG copy
+beside it, which Word before 2016 and other programs draw
+([UltraCanvasDrawingML](UltraCanvasDrawingML.md#an-svg-picture)).
 
 **A picture can sit in the text.** A run with `mediaIndex >= 0` *is* a picture -
 a logo mid-sentence, an icon in a heading - and its `text` is a single U+FFFC

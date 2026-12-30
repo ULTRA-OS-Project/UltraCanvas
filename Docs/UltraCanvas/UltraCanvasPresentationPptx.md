@@ -168,7 +168,10 @@ reads a package already in memory.
   cell's own fill, borders (`a:lnL` ...), margins and anchor; `gridSpan`,
   `rowSpan`, `hMerge` and `vMerge` for merged cells.
 - Pictures: their crop (`a:srcRect`), outline and outline shape. A picture
-  in a placeholder, or the picture an embedded object (OLE) shows, too.
+  in a placeholder, or the picture an embedded object (OLE) shows, too. An
+  SVG picture is read as its SVG (the blip's `asvg:svgBlip` extension), not
+  the PNG copy beside it, and written with both
+  ([UltraCanvasDrawingML](UltraCanvasDrawingML.md#an-svg-picture)).
 - Charts (`c:chart` in a graphic frame): the chart part read by
   [UltraCanvasDrawingML](UltraCanvasDrawingML.md), as the `.docx` reader
   reads its charts - kind, series, categories, title, legend, axis ranges.

@@ -246,6 +246,7 @@ if (IsOfficePictureFile(path) && LoadOfficePicture(path, OfficePictureUse::Slide
 | `MakeOfficePicture(bytes, hint, use, picture)` | the bytes as a picture: PNG, JPEG, GIF, BMP, TIFF, SVG, EMF and WMF kept as they are (WebP too in a document; a deck gets it as PNG, which PowerPoint reads), anything else this build decodes stored as PNG, no larger than `kOfficePictureMaxSide` (4096) pixels; `false` for bytes that are no picture. `hint` is a file name (its stem becomes `title`) or a clipboard format |
 | `LoadOfficePicture(path, use, picture)` | the same from a file (a UTF-8 path) |
 | `GetClipboardPictures(use, pictures)` | what a paste takes as pictures: copied picture files, else the clipboard's image when no text is beside it |
+| `OfficeSvgPngCopy(svg, widthPt, heightPt, png)` | the PNG copy the `.docx`, `.xlsx` and `.pptx` writers keep beside an SVG picture, for programs that draw no SVG: drawn `widthPt` x `heightPt` points at 192 pixels an inch, or (0) at its own size at that density and at least `kOfficeSvgCopyMinSide` (1024) pixels on its longer side; never more than 4096. `false` for bytes that are no SVG this build draws ([UltraCanvasDrawingML](UltraCanvasDrawingML.md#an-svg-picture)) |
 
 ```cpp
 #include "UltraCanvasOfficeClipboard.h"
