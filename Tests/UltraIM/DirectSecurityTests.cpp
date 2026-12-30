@@ -5,6 +5,7 @@
 // The relay is a real one (Server/ChatCubeRelay) on this computer; what its
 // operator could do is done in its database. The stranger is a client of its
 // own making (Stranger), so it sends what ChatCube would not.
+// Version: 0.2.1 - the stranger solves the relay's puzzle for a new ID, as anybody can (UltraShield)
 // Version: 0.2.0 - the security code two people compare
 // Version: 0.2.0 - the stranger's client is a device too: its own key, signed in with it, its copies sealed in
 //                  sessions for the main device of whom it writes to
@@ -14,6 +15,7 @@
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
+#include "DirectPuzzle.h"
 
 #include "DirectDevices.h"
 #include "DirectLinks.h"
@@ -408,7 +410,21 @@ struct Stranger {
         reg.Set("public_key", JSONValue(key));
         reg.Set("display_name", JSONValue(name));
         reg.Set("signature", JSONValue(Sign(me, RegisterMessage(key, name))));
-        if (!Call(relay, "POST", "/v1/register", &reg).Ok()) return false;
+        RelayResponse made = Call(relay, "POST", "/v1/register", &reg);
+        if (made.status == 428) {
+            // The relay's puzzle before a new ID (UltraShield): solved, as
+            // anybody's computer can - it is a price, not a lock.
+            std::string nonce;
+            const std::string challenge = made.body["puzzle"]["challenge"].GetString();
+            if (!SolvePuzzle(challenge, static_cast<int>(made.body["puzzle"]["bits"].GetInteger(-1)), nullptr, nonce))
+                return false;
+            JSONValue answer = JSONValue::MakeObject();
+            answer.Set("challenge", JSONValue(challenge));
+            answer.Set("nonce", JSONValue(nonce));
+            reg.Set("puzzle", answer);
+            made = Call(relay, "POST", "/v1/register", &reg);
+        }
+        if (!made.Ok()) return false;
         // The ID's list of devices begins with this one; then the device signs in.
         DeviceEntry first;
         JSONValue begin = JSONValue::MakeObject();
