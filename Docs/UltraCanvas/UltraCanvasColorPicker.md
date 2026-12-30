@@ -94,6 +94,8 @@ natively with the framework's `IRenderContext` primitives.
   free bottom-left corner between the two swatches. A left (Select) click makes
   the foreground transparent, a right (Adjust) click the background; only the
   alpha goes to 0, so the colour comes back when the alpha is raised again.
+  `SetShowAlpha(false)` removes the tile with the alpha channel: a picker of
+  opaque colours does not offer a transparent one.
 - ✅ **Select / Adjust editing** — using the colour controls (hue wheel/bar, SV
   area and channel sliders) with the **Select (left)** button edits the
   **foreground** colour; using them with the **Adjust (right)** button edits the
@@ -114,6 +116,8 @@ natively with the framework's `IRenderContext` primitives.
   preview). Hosts can override the behaviour (e.g. for real whole-screen
   sampling) via `onScreenColorPick`.
 - ✅ **Hex input** — click to edit, accepts `#RGB`, `#RRGGBB` and `#RRGGBBAA`.
+  With `SetShowAlpha(false)` it shows `#RRGGBB`, and an eight-digit code typed or
+  pasted gives its colour alone.
 - ✅ **Full inline text editing** — the hex and numeric value fields are real
   single-line editors: click places the caret, drag selects, double-click
   selects all, with the usual keyboard shortcuts (arrows / Home / End with
@@ -445,8 +449,8 @@ picker->ClearSurfacePreview();                        // the pointer left it
 | Hover a swatch | Floods the whole widget surface with that colour for a big-area preview |
 | Click background (previous) swatch | Reverts to the background colour |
 | Click the corner swap symbol | Swaps foreground and background colours |
-| Left (Select) click the bottom-left transparent tile | Makes the foreground transparent (alpha 0, colour kept) |
-| Right (Adjust) click the bottom-left transparent tile | Makes the background transparent (alpha 0, colour kept) |
+| Left (Select) click the bottom-left transparent tile (alpha shown) | Makes the foreground transparent (alpha 0, colour kept) |
+| Right (Adjust) click the bottom-left transparent tile (alpha shown) | Makes the background transparent (alpha 0, colour kept) |
 | Click the eyedropper button | Arms picking: pointer becomes an eyedropper cursor |
 | …then left (Select) click | Samples the pixel under the pointer into the foreground colour |
 | …then right (Adjust) click | Samples the pixel under the pointer into the background colour |

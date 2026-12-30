@@ -98,7 +98,7 @@ void UltraDb_SetRelayConnector(UltraDbRelayConnector connector);
 // A connection a relay offers this user.
 struct UltraDbRelayConnection {
     std::string name;       // what the client's `database` names
-    std::string engine;     // "sqlite", "postgresql", "mysql", "mongodb"
+    std::string engine;     // "sqlite", "postgresql", "mysql", "duckdb", "mongodb"
     bool readOnly = false;  // this user may only read
 };
 

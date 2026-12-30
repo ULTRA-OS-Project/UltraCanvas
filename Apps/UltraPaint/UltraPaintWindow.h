@@ -11,6 +11,7 @@
 // second start hands over add a tab rather than a window. The class also
 // holds the registry of open windows - File > New Window still opens one -
 // and the application exits with the last of them.
+// Version: 2.15.0 - GetMenuBar, GetActiveDocument, GetHostWindow: what an extension works with (UltraPaintExtension.h)
 // Version: 2.14.0 - StyleTabStrip: the tab strip in the design of Settings > Display > Tab style
 // Version: 2.13.0 - AimMagnifier: the glass has the pointer's whole pixel at its centre
 // Version: 2.12.0 - zoomBar: the zoom buttons at the right end of the status bar
@@ -71,7 +72,7 @@
 // Version: 1.1.2 - ScheduleLayerPanelRebuild: the layer list is rebuilt after the event that changed it
 // Version: 1.1.1 - ToolIconPath / MenuIconPath: the palette's 28 px and the menus' 16 px icons
 // Version: 1.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -141,6 +142,15 @@ public:
     // Restores the window when minimised and raises it with the keyboard
     // focus: what a file a second start handed over opened in comes forward.
     void BringForward();
+
+    // ===== FOR AN EXTENSION (UltraPaintExtension.h) =====
+    // The menu bar, to add entries to.
+    UltraCanvasMenu& GetMenuBar() { return *menuBar; }
+    // The image in the tab shown, with a text being typed finished first -
+    // it is part of the image a command works on; null on the start page.
+    std::shared_ptr<UCRasterDocument> GetActiveDocument();
+    // The parent of a dialog about this window's images.
+    UltraCanvasWindow* GetHostWindow() const { return window.get(); }
 
 private:
     // ----- window registry -----

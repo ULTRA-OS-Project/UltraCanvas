@@ -36,6 +36,7 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.11.1 - the hook deviceNote: the Devices page says when a call could not take the device chosen
 // Version: 0.11.0 - Calls and sounds: the microphone, speaker and camera chosen and tried (Devices, Test), what
 //                   an incoming call does, and each event's sound - the hooks sounds, inCall, mediaPermission
 // Version: 0.10.2 - logOutDevice and askBackIn answer the whole result: whether the link could be e-mailed
@@ -194,9 +195,11 @@ public:
         // opens them. `mediaPermission`: the main window's
         // HaveMediaPermission - a phone asks before the microphone or the
         // camera opens; false means it is asking, and `retry` runs when the
-        // person said yes.
+        // person said yes. `deviceNote`: after `applied`, what a call that is
+        // going on made of the devices chosen, "" when all is well.
         Sounds* sounds = nullptr;
         std::function<bool()> inCall;
+        std::function<std::string()> deviceNote;
         std::function<bool(bool camera, std::function<void()> retry)> mediaPermission;
     };
 

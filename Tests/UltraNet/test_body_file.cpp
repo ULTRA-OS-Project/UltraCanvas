@@ -4,14 +4,17 @@
 // file needs, which until now had to read the file into memory first. A
 // small echo server on loopback answers with the body it received, so the
 // test sees exactly the bytes that went over the wire - the whole file, or
-// one range of it (an upload session's chunk). POSIX only: it is a socket
-// loop on a thread.
+// one range of it (an upload session's chunk). And a PUT, POST or PATCH with
+// no body at all, which says so with a "Content-Length: 0". POSIX only: it is
+// a socket loop on a thread.
+// Version: 1.2.0 - the length of a request without a body
 // Version: 1.1.0 - the async path streams the file too
 // Version: 1.0.0
-// Last Modified: 2026-10-20
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #include "test_framework.h"
 
+#include <UltraNet/UltraNetCookies.h>
 #include <UltraNet/UltraNetCore.h>
 #include <UltraNet/UltraNetHttp.h>
 
@@ -26,6 +29,7 @@
 #include <iterator>
 #include <string>
 #include <thread>
+#include <utility>
 #include "../../UltraCanvas/include/UltraCanvasPathUtf8.h"
 
 #if !defined(_WIN32)
@@ -44,8 +48,9 @@
 namespace {
 
 // Serves connections until stopped: reads a request's headers and its
-// Content-Length bytes, and answers 200 with those bytes as the body and the
-// method in an X-Method header.
+// Content-Length bytes, and answers 200 with those bytes as the body, the
+// method in an X-Method header, and in X-Length and X-Type the Content-Length
+// and Content-Type the request had: every one of them, or "none".
 class EchoServer {
 public:
     ~EchoServer() { Stop(); }
@@ -122,9 +127,22 @@ private:
             body.append(buf, static_cast<std::size_t>(n));
         }
         ++requests_;
+        const auto sent = [&](const std::string& name) {
+            std::string values;
+            for (std::size_t at = lower.find("\r\n" + name + ":"); at != std::string::npos;
+                 at = lower.find("\r\n" + name + ":", at + 2)) {
+                const std::size_t from = at + name.size() + 3;
+                std::string value = lower.substr(from, lower.find("\r\n", from) - from);
+                value.erase(0, value.find_first_not_of(' '));
+                values += (values.empty() ? "" : " and ") + value;
+            }
+            return values.empty() ? std::string("none") : values;
+        };
         const std::string method = head.substr(0, head.find(' '));
         const std::string answer = "HTTP/1.1 200 OK\r\nContent-Length: " +
                                    std::to_string(body.size()) + "\r\nX-Method: " + method +
+                                   "\r\nX-Length: " + sent("content-length") +
+                                   "\r\nX-Type: " + sent("content-type") +
                                    "\r\nConnection: close\r\n\r\n" + body;
         ::send(c, answer.data(), answer.size(), MSG_NOSIGNAL);
     }
@@ -151,6 +169,13 @@ std::string Slice(const std::filesystem::path& p, std::size_t from, std::size_t 
 }
 
 std::string Text(const UltraNetResponse& r) { return std::string(r.body.begin(), r.body.end()); }
+
+// The Content-Length `req` went out with, as the server read it.
+std::string LengthSent(const UltraNetHttpRequest& req) {
+    UltraNetResponse resp;
+    if (!UltraNet_HttpRequest(req, resp).success) return "failed";
+    return resp.headers.Get("X-Length");
+}
 
 } // namespace
 
@@ -316,5 +341,102 @@ TEST(body_file_the_async_path_cannot_open_sends_nothing) {
     REQUIRE(answered);
     REQUIRE(!error.empty());
     REQUIRE_EQ(server.Requests(), 0);
+}
+
+// A PUT, POST or PATCH without a body says so: a server may refuse one that
+// names no length (411 Length Required; Amazon S3 and Cloudflare R2 do).
+TEST(a_request_without_a_body_names_its_length) {
+    UltraNet_Initialize();
+    EchoServer server;
+    if (!server.Start()) SKIP("cannot listen on loopback");
+    UltraNetHttpRequest req;
+    req.url = server.Url();
+    for (const UltraNetHttpMethod method :
+         {UltraNetHttpMethod::Put, UltraNetHttpMethod::Post, UltraNetHttpMethod::Patch}) {
+        req.method = method;
+        UltraNetResponse resp;
+        REQUIRE(UltraNet_HttpRequest(req, resp).success);
+        REQUIRE_EQ(resp.headers.Get("X-Length"), std::string("0"));
+        REQUIRE_EQ(resp.headers.Get("X-Type"), std::string("none"));   // of what is not there
+    }
+    // One the caller names stands alone, and a body brings its own.
+    req.headers.Set("content-length", "0");
+    REQUIRE_EQ(LengthSent(req), std::string("0"));
+    req.headers = {};
+    req.body = {'a', 'b', 'c'};
+    REQUIRE_EQ(LengthSent(req), std::string("3"));
+}
+
+// Where no body is expected, none is spoken of.
+TEST(a_method_that_has_no_body_names_no_length) {
+    UltraNet_Initialize();
+    EchoServer server;
+    if (!server.Start()) SKIP("cannot listen on loopback");
+    UltraNetHttpRequest req;
+    req.url = server.Url();
+    req.method = UltraNetHttpMethod::Get;
+    REQUIRE_EQ(LengthSent(req), std::string("none"));
+    req.method = UltraNetHttpMethod::Delete;
+    REQUIRE_EQ(LengthSent(req), std::string("none"));
+    req.method = UltraNetHttpMethod::Custom;
+    req.customMethod = "MKCOL";
+    REQUIRE_EQ(LengthSent(req), std::string("none"));
+}
+
+// The same on the other two ways a request goes out.
+TEST(a_request_without_a_body_names_its_length_in_a_session_and_async) {
+    UltraNet_Initialize();
+    EchoServer server;
+    if (!server.Start()) SKIP("cannot listen on loopback");
+    const UltraNetHandle session = UltraNet_CreateSession({});
+    REQUIRE(session != UltraNetInvalidHandle);
+    UltraNetResponse resp;
+    REQUIRE(UltraNet_SessionHttpPost(session, server.Url(), {}, resp).success);
+    REQUIRE_EQ(resp.headers.Get("X-Length"), std::string("0"));
+    REQUIRE(UltraNet_SessionHttpGet(session, server.Url(), resp).success);   // the same handle
+    REQUIRE_EQ(resp.headers.Get("X-Length"), std::string("none"));
+    UltraNet_DestroySession(session);
+
+    UltraNetHttpRequest req;
+    req.url = server.Url();
+    req.method = UltraNetHttpMethod::Put;
+    std::mutex m;
+    std::condition_variable cv;
+    bool done = false;
+    std::string length;
+    UltraNet_HttpRequestAsync(req, [&](const UltraNetResponse& r) {
+        std::lock_guard<std::mutex> lk(m);
+        length = r.headers.Get("X-Length");
+        done = true;
+        cv.notify_all();
+    });
+    std::unique_lock<std::mutex> lk(m);
+    REQUIRE(cv.wait_for(lk, std::chrono::seconds(10), [&]() { return done; }));
+    REQUIRE_EQ(length, std::string("0"));
+}
+
+// A file sent is as long as it is, an empty one too, however it is sent.
+TEST(a_file_that_is_sent_names_its_length) {
+    UltraNet_Initialize();
+    EchoServer server;
+    if (!server.Start()) SKIP("cannot listen on loopback");
+    const std::filesystem::path file = MakeFile();
+    const std::filesystem::path empty =
+            std::filesystem::temp_directory_path() / "ultranet_body_file_empty.bin";
+    { std::ofstream out(empty, std::ios::binary); }
+
+    for (const auto& [path, length] : {std::pair(file, std::string("3000")), std::pair(empty, std::string("0"))}) {
+        UltraNetHttpRequest req;
+        req.url = server.Url();
+        req.method = UltraNetHttpMethod::Put;
+        req.bodyFilePath = UltraCanvas::PathToUtf8(path);
+        REQUIRE_EQ(LengthSent(req), length);
+        UltraNetResponse resp;
+        REQUIRE(UltraNet_HttpUploadFile(server.Url(), UltraCanvas::PathToUtf8(path), resp).success);
+        REQUIRE_EQ(resp.headers.Get("X-Length"), length);
+        REQUIRE_EQ(std::to_string(resp.body.size()), length);
+    }
+    std::filesystem::remove(file);
+    std::filesystem::remove(empty);
 }
 #endif // !_WIN32

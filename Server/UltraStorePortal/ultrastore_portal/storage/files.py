@@ -15,7 +15,8 @@ itself with a link for one of them. A file is stored in two steps:
 - **The limit is binding here.** Nobody gets a link for more than fits, and
   what is stored without being finished is no file and is deleted.
 - **A limit that shrank deletes nothing**: what is there can be fetched,
-  moved and deleted; new files are refused until there is room.
+  moved and deleted; new files are refused until there is room. So it is
+  with an account the operator stopped (accounts.py).
 - **Two applications at once** are held apart by a lock on the account's
   row; a second upload to the same place ends the first.
 - **A deleted file is deleted**: its object goes right after the change is
@@ -28,6 +29,8 @@ itself with a link for one of them. A file is stored in two steps:
 - **Names** are the person's: they stand in the database and in no log, no
   address and no page of the staff.
 
+Version: 0.3.0 - what is kept is written down once a day, and the requests are counted (hosters.py)
+Version: 0.2.0 - an account the operator stopped stores nothing new
 Version: 0.1.0
 """
 
@@ -43,8 +46,8 @@ from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from ..accounts.models import User
-from . import objects, services
-from .models import StoredContent, StoredItem
+from . import hosters, objects, services
+from .models import AccountStorage, StoredContent, StoredItem
 
 log = logging.getLogger(__name__)
 
@@ -207,8 +210,8 @@ class Usage:
 
 
 def usage(user) -> Usage:
-    used = StoredContent.objects.filter(user=user, state__in=(StoredContent.UPLOADING, StoredContent.KEPT)).aggregate(all=Sum("size"))["all"] or 0
-    return Usage(int(used), services.to_bytes(services.limit_gigabytes(services.purchases(user))))
+    used = StoredContent.objects.filter(user=user, state__in=StoredContent.COUNTED).aggregate(all=Sum("size"))["all"] or 0
+    return Usage(int(used), services.to_bytes(services.limit_gigabytes(user, services.purchases(user))))
 
 
 def _bucket() -> objects.Bucket:
@@ -246,6 +249,8 @@ def begin_upload(user, path, size, modified=None) -> tuple[StoredContent, object
         raise Refused(403, "unverified", "Confirm the account's email address first")
     with transaction.atomic():
         user = _lock(user)
+        if why := services.stopped(user):
+            raise Refused(423, "stopped", f"This account stores nothing new at the moment: {why}")
         folder, name, slot, there = _place(user, path)
         if there is None:
             _room_for_an_item(user)
@@ -286,13 +291,14 @@ def finish_upload(user, key) -> StoredItem:
         if size != content.size:   # the storage holds a link to its size; this is for one that does not
             _drop([content.key])
             raise Refused(409, "wrong_size", "The file that arrived is not as large as it was said to be")
+        hosters.count(writes=1, reads=1)   # it was stored, and looked at above
     with transaction.atomic():
         user = _lock(user)
         content.refresh_from_db()
         if content.state == StoredContent.KEPT:
             return content.item
         if content.state == StoredContent.GONE:
-            raise Refused(409, "upload_ended", "This upload was ended: another one took its place, or it took too long")
+            raise Refused(409, "upload_ended", "This upload was ended: another one took its place, it took too long, or the account stores nothing new")
         if content.slot != StoredItem.slot_of(user.pk, content.folder_id, content.name):   # the folder it was for was deleted
             _drop([content.key])
             result = None
@@ -319,6 +325,11 @@ def _put_in_place(user, content: StoredContent) -> StoredItem | None:
     return there
 
 
+def end_uploads(user) -> None:
+    """What is on its way does not become a file any more."""
+    _drop(list(StoredContent.objects.filter(user=user, state=StoredContent.UPLOADING).values_list("key", flat=True)))
+
+
 def cancel_upload(user, key) -> None:
     content = _upload(user, key)
     if content.state == StoredContent.KEPT:
@@ -330,6 +341,7 @@ def download(user, path) -> tuple[StoredItem, objects.Link]:
     bucket, item = _bucket(), _find(user, names_of(path))
     if item is None or item.is_folder:
         raise Refused(409, "is_a_folder", "A folder is fetched file by file")
+    hosters.count(reads=1, bytes_out=item.content.size)
     return item, bucket.get_link(item.content.object_key, LINK_SECONDS, item.name)
 
 
@@ -378,10 +390,13 @@ def erase(user) -> None:
     StoredItem.objects.filter(user=user).delete()
     _drop(keys)
     StoredContent.objects.filter(user=user).update(user=None, name="", slot="")
+    AccountStorage.objects.filter(user=user).delete()
 
 
 def maintain() -> dict:
-    """The daily timer: uploads nobody finished ended, and every object that is nobody's deleted."""
+    """The daily timer: uploads nobody finished ended, every object that is
+    nobody's deleted, and what is kept today written down (hosters.py)."""
+    hosters.record(totals())   # first: a storage that does not answer takes nothing from the day
     late = list(StoredContent.objects.filter(state=StoredContent.UPLOADING, created__lt=timezone.now() - UPLOAD_TIME).values_list("key", flat=True))
     for chunk in _chunks(late):
         StoredContent.objects.filter(key__in=chunk).update(state=StoredContent.GONE)

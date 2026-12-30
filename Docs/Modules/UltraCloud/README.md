@@ -17,7 +17,9 @@ same default.
 > **Dropbox**, **OneDrive** and **Google Drive** (OAuth2 + PKCE through the
 > system browser, tokens refreshed automatically), the **ULTRA OS Cloud**
 > (the storage of an ULTRA OS account: browse, upload, download, delete and
-> rename; no share links yet), **FTP / FTPS / SFTP**
+> rename; no share links yet), **Cloudflare R2** (a bucket of one's own, in
+> the Standard storage class, over its S3 API: browse, upload, download,
+> delete, rename and links), **FTP / FTPS / SFTP**
 > (browse, upload, download, delete and rename, so a file manager can carry
 > a server as a drive; SFTP with a password or a private key; no share
 > links)
@@ -56,6 +58,7 @@ What already existed and stays where it is:
 |---|---|---|---|---|
 | Nextcloud / ownCloud | WebDAV PUT under `/remote.php/dav/files/<user>/` | OCS Share API (`shareType=3`), with password, expiry, label | app password (Basic) | `https://cloud.example.com/s/<token>` |
 | WebDAV server | WebDAV PUT; DELETE and MOVE, so it is a drive too | `publicBaseUrl` + path, when the DAV root is also served as a web folder | Basic | `https://files.example.org/pub/<path>` |
+| Cloudflare R2 | `PutObject` up to 100 MiB, a multipart upload in parts of 64 MiB above; always in the Standard class | `publicBaseUrl` + path when the bucket has a public address; otherwise, or when an expiry is asked for, a signed address that ends after 7 days at the latest (`ShareLink::expiresAt`) | Access Key ID + Secret Access Key of an R2 API token, AWS Signature Version 4 | `https://files.example.org/<path>`, or `https://<account ID>.r2.cloudflarestorage.com/<bucket>/<path>?X-Amz-…` |
 | Dropbox | `files/upload` up to 150 MB, an upload session (`upload_session/start` → `append_v2` → `finish`) in 8 MiB chunks above | `sharing/create_shared_link_with_settings` (password + expiry on paid plans); an existing link is reused | OAuth2 + PKCE, offline access | `https://www.dropbox.com/scl/fi/…` |
 | OneDrive | Graph `PUT …:/content` up to 4 MB, an upload session in 10 MiB chunks above | Graph `createLink` (anonymous view; password + expiry on personal accounts) | OAuth2 + PKCE, `offline_access` | `https://1drv.ms/…` |
 | Google Drive | multipart `files.create` (or a media update when the name exists) up to 5 MB, a resumable upload in 8 MiB chunks above | `permissions.create` (anyone with the link) + the file's `webViewLink`; no password / expiry | OAuth2 + PKCE, `access_type=offline` | `https://drive.google.com/file/d/<id>/view` |
@@ -63,6 +66,21 @@ What already existed and stays where it is:
 | FTP / FTPS / SFTP | `UltraNet_FtpUpload`, missing folders created on the way | — (no FTP request mints a link) | user + password (`CURLOPT_USERNAME` / `CURLOPT_PASSWORD`); on `sftp://` a private key too (`Credentials::privateKeyFile`, the password as its passphrase); implicit TLS on `ftps://`, explicit on `ftpes://` | not possible from an app |
 | iCloud Drive | — | Finder / share sheet only | — | not possible from an app |
 | Demo (in memory) | in process | in process | — | `https://demo.ultra-os.local/s/<n>` |
+
+**When a link ends.** `ShareLink::expiresAt` is the end the service gives the
+link, not the one that was asked for: a Nextcloud administrator, a Dropbox
+team or an organisation on OneDrive can have every link end, or end sooner,
+without the application having asked. 0 means that no end is known. An
+application that hands the link on says it - UltraMail writes the date in
+front of the address.
+
+| Provider | Read from |
+|---|---|
+| Nextcloud / ownCloud | `expiration` in the OCS answer: a date and time without a zone, in that of the person's account, read as this computer's |
+| Dropbox | `expires` of the link, also of one made earlier that is given out again |
+| OneDrive | `expirationDateTime` of the permission; the year 1 is "never" |
+| Cloudflare R2 | the signature's own end |
+| WebDAV, FTP, Google Drive | - (their links do not end) |
 
 ## How full an account is
 
@@ -81,6 +99,7 @@ names none.
 | Google Drive | `about.storageQuota` (Drive, Gmail and Photos together) |
 | ULTRA OS Cloud | `GET /v1/storage` of the store portal; `moreUrl` is the page to get more, `handOverBytes` the largest file the account may hand over |
 | Demo (in memory) | the sum of its files, against `MemoryProvider::SetLimit` |
+| Cloudflare R2 | `Unsupported`: the S3 API has no such request, and a bucket has no limit of its own |
 | FTP / FTPS / SFTP | `Unsupported`: there is no such request |
 
 A provider offers it by implementing `IStorageUsageProvider` beside
@@ -110,6 +129,7 @@ one of its own.
           ├── HttpProviderBase                      one HttpFn, Basic / Bearer auth, HTTP → Result
           │     ├── WebDavProvider                  DAV over UltraNet HTTP
           │     │     └── NextcloudProvider         + OCS share API
+          │     ├── R2Provider                      R2's S3 API, signed (AWS Signature V4)
           │     └── OAuthProviderBase               sign-in + refresh over UltraNet OAuth2
           │           ├── DropboxProvider           Dropbox API v2
           │           ├── OneDriveProvider          Microsoft Graph
@@ -193,6 +213,71 @@ files.content.read files.content.write sharing.read sharing.write`
 offline_access`; Google `https://www.googleapis.com/auth/drive`
 (`access_type=offline`, `prompt=consent`).
 
+### Cloudflare R2
+
+One bucket of the person's own Cloudflare account as a drive (`R2Provider`,
+id `r2`), over [R2's S3 API](https://developers.cloudflare.com/r2/api/s3/api/).
+It is another thing than the ULTRA OS Cloud below, which also keeps its files
+on R2, but on ULTRA OS's account and behind the store portal.
+
+**Setting it up.** In the Cloudflare dashboard, under *R2 Object Storage*:
+
+1. Create a bucket.
+2. *Manage API Tokens* → create a token with *Object Read & Write*, for this
+   bucket alone or for all. The page that follows shows the **Access Key ID**
+   and the **Secret Access Key** - the secret this one time only.
+3. In the add-account dialog choose *Cloudflare R2* and enter the two keys
+   and, as the server URL, the endpoint with the bucket's name after it:
+   `https://<account ID>.r2.cloudflarestorage.com/<bucket>` (with `.eu`,
+   `.us` or `.fedramp` before `.r2` for a bucket kept in that jurisdiction;
+   Cloudflare shows the endpoint without the bucket).
+4. The *Public URL* is optional: the bucket's own domain or its `r2.dev`
+   address. With it a link works as long as the file is there; without it a
+   link is a signed one and ends after 7 days, which is R2's limit.
+
+```cpp
+Account a;
+a.providerId    = "r2";
+a.serverUrl     = "https://<account ID>.r2.cloudflarestorage.com/photos";
+a.username      = accessKeyId;
+a.publicBaseUrl = "https://files.example.org";   // optional
+Credentials c;  c.password = secretAccessKey;
+Result r = cloud.AddAccount(a, c, /*verify=*/true);
+```
+
+**What to know about it:**
+
+- **The storage class is Standard**, asked for with every upload, whatever
+  the bucket's default is: reading a file back costs nothing extra and there
+  is no minimum time to keep it. The other class, Infrequent Access, has
+  both. A rename leaves a file in the class it is in.
+- **Cloudflare bills the bucket's owner** for what is stored and for the
+  requests ([prices](https://developers.cloudflare.com/r2/pricing/)). A
+  listing, an upload, each part of a large one and each copy are "Class A"
+  requests, a download and a link "Class B"; deleting is free.
+- **R2 knows no folders**, only keys: `/Docs/a.txt` is the key `Docs/a.txt`,
+  and a folder made empty is an object `Docs/` of no bytes. Renaming or
+  deleting a folder therefore goes through every file in it, one request
+  each - on a folder of many thousands of files that takes a while. A rename
+  copies on R2's side, refuses a name that is taken, and when a copy fails
+  takes the copies back and leaves the folder as it was.
+- **What arrives is checked**: every upload is signed with the SHA-256 of what
+  was read from the disk, so a file damaged on the way is refused.
+- **An upload that is called off** is ended on R2 as well, so its parts are
+  not kept; one whose program was killed is cleared by R2 itself after 7 days.
+- **A link has no password**; `Unsupported` when one is asked for.
+- **Verify lists the bucket**, not the account: a token for one bucket may
+  not list the others.
+
+`AwsSignRequest` and `AwsPresignUrl` (`UltraCloudAwsSignature.h`) are the
+signature alone, for another service that speaks S3; `R2AddressOf` accepts
+only R2's own host.
+
+The last test of `Tests/UltraCloud/test_r2.cpp` runs against a real bucket
+when `ULTRACLOUD_TEST_R2_URL`, `ULTRACLOUD_TEST_R2_KEY_ID` and
+`ULTRACLOUD_TEST_R2_SECRET` are set. It works in a folder of its own,
+`uctest-<time>`, and removes it.
+
 ### The ULTRA OS Cloud
 
 The storage every ULTRA OS account has (`UltraOsProvider`, id `ultraos`):
@@ -212,6 +297,10 @@ it (Cloudflare R2), and the service is described in
 - **The account's token goes to the portal alone**, never to the object
   storage: its links are signed for one file and a few minutes. A link that
   does not begin with `https://` is not followed.
+- **How much an account keeps is the operator's to say**, not the
+  application's: the limit is held by the portal before a link is handed out
+  (`StorageFull`), and an account can be stopped from storing anything new -
+  the upload then fails with the portal's reason in the message (HTTP 423).
 - **Not encrypted by the provider.** An application that promises that only
   the person can read a file encrypts it before `Upload`.
 - **An upload longer than the sign-in lasts** is not sent again: when the
@@ -419,6 +508,7 @@ service that cannot keep a date, or refuses, leaves the transfer a success.
 |---|---|---|
 | FTP / SFTP | modified - `MFMT` / SFTP `mtime` after the file is written (`UltraNetFtpOptions::setRemoteModificationTime`) | modified - `MDTM` / the SFTP stat |
 | WebDAV, Nextcloud | modified and created - `X-OC-Mtime` / `X-OC-CTime`, which Nextcloud and ownCloud keep; other WebDAV servers have no way and ignore them | modified - `Last-Modified` |
+| Cloudflare R2 | modified - `mtime` in the object's metadata, the way rclone keeps it; a listing shows when the file was uploaded, since it does not carry the metadata | modified - `mtime`, else `Last-Modified` |
 | Dropbox | modified - `client_modified` (Dropbox keeps no creation date) | modified - `client_modified` of `Dropbox-API-Result` |
 | Google Drive | modified and created - `modifiedTime` / `createdTime` in the metadata (a replaced file: modified, in a metadata update after the bytes) | modified and created - the file's metadata |
 | ULTRA OS Cloud | modified - `modified` in the request for room | modified - in the answer with the link |
@@ -609,6 +699,8 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | `UltraCloudOneDrive.h` | `OneDriveProvider`, `OneDriveItemUrl` |
 | `UltraCloudGoogleDrive.h` | `GoogleDriveProvider` (+ `ResolveId`), `GoogleDriveChildQuery` |
 | `UltraCloudUltraOs.h` | `UltraOsProvider`: the storage of an ULTRA OS account, through the store portal and its links |
+| `UltraCloudR2.h` | `R2Provider` (`SetUploadLimits`, `SetCopyLimits`, `kLongestLinkSeconds`), `R2Address`, `R2AddressOf` |
+| `UltraCloudAwsSignature.h` | AWS Signature Version 4: `AwsKey`, `AwsSignRequest`, `AwsPresignUrl`, `AwsQuery`, `AwsHash`, `AwsHashFile` |
 | `UltraCloudAccounts.h` | `AccountStore` (Open, Upsert, Remove, Get, List, SetDefault, GetDefault; the uploads' records: `AddPendingUpload`, `RemovePendingUpload`, `ListPendingUploads`, `SetUploadsDirect`, `UploadsDirect`), `MakeAccountId` |
 | `UltraCloudUploads.h` | Uploads to a server that writes them as they arrive: `UploadPartName`, `UploadNameOfPart`, `UploadSetAsideName`, `IsAnonymousFtpLogin`, `InPlaceOps` / `InPlace` / `PutUploadInPlace`, `PendingUpload`, `IsLeftByPendingUpload`, `kPendingUploadMaxAgeSeconds`, `kPendingCleanupTriesPerRun`; a complete upload whose rename was cut off: `IsCompletePart`, `CompletePartReplaces`, `kCompleteUploadReplacesSeconds`, `UploadKeptName`, `AtName` / `CompletePart` / `PlaceCompletePart` |
 | `UltraCloudSecrets.h` | `ISecretStore`, `VaultSecretStore`, `MemorySecretStore`, `MigrateLegacyFileSecrets` (carries the obfuscated per-account files of earlier builds into a store once) |
@@ -632,7 +724,10 @@ database, the secret store on a temp directory, the providers against a fake
 `HttpFn` that records the requests (PROPFIND with `Depth: 1`, MKCOL, PUT, the
 OCS POST, Dropbox's `Dropbox-API-Arg`, Graph's upload session and
 `Content-Range` chunks, Drive's path queries and multipart create) and
-answers with canned bodies, and the OAuth flow through `OAuthHooks`. The
+answers with canned bodies, and the OAuth flow through `OAuthHooks`. R2's
+signature is checked against the examples Amazon publishes, and the provider
+against a bucket in memory that refuses a request with a wrong content hash,
+as R2 does (`test_r2.cpp`). The
 large-upload paths are exercised with small thresholds
 (`SetUploadLimits(simpleLimit, chunkSize)` on the three hosted providers),
 so a 25-byte file walks the same start / append / finish, upload-session or

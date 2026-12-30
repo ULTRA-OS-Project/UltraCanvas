@@ -864,6 +864,15 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`MakeCard`). Core in `core/UltraCanvasSettingsPageKit.cpp`. See
   `Docs/UltraCanvas/UltraCanvasSettingsPageKit.md`.
 
+- **UltraCanvasAppExtension** (`UltraCanvasAppExtension.h`, header only) —
+  features another edition of an application adds from source files the
+  application does not know: `UltraCanvasAppExtensions<Interface>` keeps the
+  ones registered before `main()`, and the application calls them through its
+  own interface (`UltraPaintExtension`, `ArtCreatorExtension`,
+  `UltraOfficeExtension`, `UltraFilerExtension`, `ChatCubeExtension`). The
+  CMake variable `ULTRACANVAS_EXTRA_DIRS` builds such an edition's folder with
+  this repository. See `Docs/UltraCanvas/UltraCanvasAppExtension.md`.
+
 - **UltraCanvasSingleInstance** (`UltraCanvasSingleInstance.h`) — one running
   copy of an application per user, built on UltraCanvasInstanceLock: a second
   start asks the running copy over UltraMessage (`<appId>.show`) to come
@@ -883,6 +892,13 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   applications can control the application once its user has allowed it
   (`UltraCanvasScriptBridge.h`, §13; `SetScriptable(false)` keeps them out). See
   `Docs/UltraCanvas/UltraCanvasSingleInstance.md`.
+
+- **UltraCanvasLaunchScreen** (`UltraCanvasLaunchScreen.h`) — the monitor a
+  program is started from, handed to it in its environment: its first window
+  opens there, and a copy already running shows its window there. Automatic at
+  both ends; a desktop names the clicked monitor with
+  `SetLaunchScreenProvider(provider)`. Core in
+  `core/UltraCanvasLaunchScreen.cpp`, `Tests/LaunchScreenTest.cpp`.
 
 - **UltraCanvasArchiveRun** (`UltraCanvasArchiveRun.h`) — "Extract and
   run": what it takes to start a program that is inside an archive, whose
@@ -1708,7 +1724,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     thread, Windows `RegisterHotKey` on its own thread; fails with a reason
     elsewhere and when another program holds it). `"Super"` alone is a tap
     of the Super key - a low-level keyboard hook on Windows, XInput2's raw
-    key events on X11 - which neither grabs.
+    key events on X11 - which neither grabs. `IsSessionManaged` (static): the
+    session gives the shortcuts out (Wayland).
   - `UltraCanvasTrayHost` - `Start(onChanged, &error)` / `Stop()` (joins) /
     `ListIcons()` (`DesktopTrayIcon`: tooltip, PNG, program, balloon, and
     `menu` as `DesktopTrayMenuItem`s where the program hands it over as
@@ -1903,6 +1920,14 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasTableFormatBox.cpp`. See
   `Docs/UltraCanvas/UltraCanvasTableFormatBox.md`.
 
+- **UltraCanvasShortcutInput** (`UltraCanvasShortcutInput.h`) — a button that
+  takes a keyboard shortcut by its being pressed: a click makes it listen,
+  Escape keeps the old one, Backspace takes it away; `onAccept`, `onChanged`,
+  `onListening`. Its value is **KeyShortcut** (`UltraCanvasKeyShortcut.h`, no
+  UI): `Parse`, `ToString`, `FromEvent`, `IsUsableGlobally`, in the spelling
+  of `UltraCanvasGlobalShortcut::Start`. Core in
+  `core/UltraCanvasShortcutInput.cpp` and `core/UltraCanvasKeyShortcut.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasShortcutInput.md`.
 - **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
   size of a new table picked on a grid: the pointer lights rows × columns
   from the top-left square, a label says "3 × 4 table", a click picks
@@ -2278,6 +2303,12 @@ engine; these classes hold the pixels being edited and hand them to it.
   `Initialize(line, lines, column)` takes `line:column` as well,
   `onGoToLine` / `onGoToLineColumn`, `ParseLineColumn`. Used by Texter and
   CoderBox. Doc: `Docs/UltraCanvas/UltraCanvasGoToLineDialog.md`.
+- **UltraCanvasScriptWindow** (`UltraCanvasScriptWindow.h`) — the Script
+  Editor of an application with UltraScript (§13): the script, its output,
+  open / save / run / stop, the reference, the three syntaxes, a draft kept
+  between starts. The application hands it what its scripts find and how one is
+  run. With it `UltraCanvasScriptPermissionsWindow`. Used by ArtCreator. Doc:
+  `Docs/UltraCanvas/UltraCanvasScriptWindow.md`.
 - **UltraCanvasMetadataDialog** (`dialogs/UltraCanvasMetadataDialog.h`) —
   read-only popup listing a file's metadata in an `UltraCanvasTextArea`
   (Markdown tables or plain text) with Copy; `ShowMetadataDialog()`. The text
@@ -2890,12 +2921,13 @@ Unified database access layer. Central registry of **named connections**
 that apps define once and reference everywhere; the backing engine is a
 configuration detail. Bundles **SQLite** for zero-config embedded storage
 and adds other engines (PostgreSQL, MySQL/MariaDB, Microsoft SQL Server and
-MongoDB built in where their client library is found; Redis and DuckDB
-planned) as drivers behind the `IUltraDbDriverPlugin` interface
+MongoDB built in where their client library is found; DuckDB, whose library is
+loaded at run time; Redis planned) as drivers behind the `IUltraDbDriverPlugin` interface
 (`UltraDatabase/UltraDatabasePlugins.h`), registered with
 `UltraDb_RegisterDriver` — no caller changes to add an engine. Today every
 driver is compiled into the module from `UltraCanvas/core/UltraDatabase/`
-(`UltraDatabase<Engine>Driver.cpp`) wherever its client library is found;
+(`UltraDatabase<Engine>Driver.cpp`) wherever its client library is found
+(DuckDB's always: it needs none to build);
 drivers as loadable plug-in libraries under `Plugins/UltraDatabase/` are
 planned, and that directory does not exist yet.
 
@@ -2910,7 +2942,7 @@ UltraDatabase elements must comply with the same rules as UltraNet:
   transaction / cursor / async operations return `UltraDbHandle`
 
 Like UltraNet, it encapsulates open-source libraries (bundled SQLite,
-`libpq`, `libmariadb`, ODBC, `libmongoc`, `hiredis`) so a backing library can be
+`libpq`, `libmariadb`, ODBC, `libmongoc`, `libduckdb`, `hiredis`) so a backing library can be
 extended or replaced without changing callers.
 
 **Available Functions (Core, Tier 1):**
@@ -2956,6 +2988,9 @@ extended or replaced without changing callers.
   `UltraDb_DocOpenCursor` / `UltraDb_DocFetch` / `UltraDb_DocCloseCursor`,
   `UltraDb_DocBindJson` (`UltraDatabaseDocument.h`: a document store's verbs,
   values bound into the JSON as `?` - MongoDB)
+- `UltraDb_SetDuckdbLibrary`, `UltraDb_LoadDuckdb`, `UltraDb_DuckdbVersion`
+  (`UltraDatabaseDuckdb.h`: naming the library the `duckdb` driver loads,
+  asking whether there is one)
 
 **Driver Categories (Tier 2 / Tier 3; built-in drivers in `UltraCanvas/core/UltraDatabase/`):**
 - Relational (SQL): PostgreSQL, MySQL / MariaDB, Microsoft SQL Server
@@ -2972,8 +3007,11 @@ optionally, on UltraNet for TLS transport to networked engines.
 PostgreSQL and MySQL / MariaDB drivers from Stage 2, and the Microsoft SQL
 Server driver (`UltraDatabaseMssqlDriver.cpp`, over ODBC with Microsoft's
 ODBC Driver 18 / 17 or FreeTDS, built wherever an ODBC driver manager is
-found) and the MongoDB driver (`UltraDatabaseMongoDriver.cpp`, over
-libmongoc, built wherever it is found) from Stage 3. The SQLite core, the
+found), the MongoDB driver (`UltraDatabaseMongoDriver.cpp`, over
+libmongoc, built wherever it is found) and the DuckDB driver
+(`UltraDatabaseDuckdbDriver.cpp`: analytics on local data; always built,
+`libduckdb` 1.4 or later loaded at run time, not bundled; SQL kept to the
+connection's own database unless its options say otherwise) from Stage 3. The SQLite core, the
 connection registry, parameterized queries, prepared statements,
 transactions and versioned migrations are built and tested
 (`UltraCanvas/{include,core}/UltraDatabase/`, `Tests/UltraDatabase`); the
@@ -2987,7 +3025,7 @@ PostgreSQL. Also built: schema introspection, server administration
 the status a monitor samples), SSH tunnels, the relay,
 streaming cursors, per-statement scripts, cancelling, and asynchronous
 queries (`UltraDb_QueryAsync`, on a worker pool of the module's own). Still
-the Stage 2/3 plan: the other drivers (Redis, DuckDB), connection pooling,
+the Stage 2/3 plan: the other driver (Redis), connection pooling,
 and drivers as loadable plug-ins. Details in
 `Docs/Modules/UltraDatabase/README.md`.
 
@@ -3340,7 +3378,10 @@ PKCE through the system browser via UltraNet, tokens refreshed automatically;
 the OAuth client id is configuration in UltraNet's shared app registry —
 `SetOAuthApp`, `ULTRACLOUD_<PROVIDER>_CLIENT_ID`, or the client UltraMail
 registered, since `googledrive` falls back to `google` and `onedrive` to
-`microsoft`), FTP / FTPS / SFTP over UltraNet's FTP
+`microsoft`), Cloudflare R2 (`R2Provider`: one bucket, Standard storage
+class, over the S3 API with AWS Signature Version 4; links through the
+bucket's public address or signed for up to 7 days), FTP / FTPS / SFTP over
+UltraNet's FTP
 surface (delete and rename too, so a file manager can carry an FTP server
 as a drive; no share links; SFTP signs in with a password or a private
 key), WebDAV and Nextcloud delete and rename as well (DELETE, MOVE), and an
@@ -3626,8 +3667,9 @@ JSON). The transport, `UltraCanvasScriptBridge`, comes with
 **ArtCreator** is the first
 application with it (*Script* menu, `Docs/ArtCreator/Scripting.md`). The
 class and method names differ from the proposed surface above where
-`Docs/Modules/UltraScript/README.md` says so. Not yet: the
-shared Script Editor application, recording across applications, message
+`Docs/Modules/UltraScript/README.md` says so. The Script Editor an application opens is
+`UltraCanvasScriptWindow`. Not yet: a Script Editor that is an application of
+its own, recording across applications, message
 handlers and schedules. Tests:
 `Tests/UltraScriptTest.cpp`, `Tests/UltraScriptSyntaxTest.cpp`,
 `Tests/UltraScriptExchangeTest.cpp`, `Tests/UltraScriptApplicationsTest.cpp`,
@@ -4005,7 +4047,8 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 `UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`;
 `UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
 microphone, speaker and camera an application chose: what a Start call
-opens when it names none, moved during a call too).
+opens when it names none - by id, then by name - moved during a call too,
+with what became of each answered).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
 `UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),
@@ -4218,7 +4261,8 @@ pictures larger than memory are processed in tiles). Errors are reported as
   complex numbers, `Blend` / `Composite` (`BlendMode`)
 - `Colour` — colour-space conversion (RGB, sRGB, HSV, Lab, CMYK, XYZ, ...),
   `ColourToAlpha` (a colour turned into transparency with tolerance, soft
-  edge, strength and fringe removal)
+  edge, strength and fringe removal), `Tint` (the hue of one colour over the
+  picture's own lightness, at any strength)
 - `Conversion` — `Cast*`, `Scale`, `Copy`, `Crop`, `SmartCrop`, `Embed`,
   `ExtractArea`, `Insert`, `Join` / `Arrayjoin`, `Zoom`, `Subsample`,
   `FromMemory` / `CopyMemory`
@@ -5240,6 +5284,7 @@ their *License* is likewise marked **—** (OS component).
 | libcurl | [curl.se/libcurl](https://curl.se/libcurl/) | [github.com/curl/curl](https://github.com/curl/curl) | [curl](https://spdx.org/licenses/curl.html) |
 | libdatachannel (bundled) | [libdatachannel.org](https://libdatachannel.org/) | [github.com/paullouisageneau/libdatachannel](https://github.com/paullouisageneau/libdatachannel) | [MPL 2.0](https://spdx.org/licenses/MPL-2.0.html) |
 | libde265 | [github.com/strukturag/libde265](https://github.com/strukturag/libde265) | [github.com/strukturag/libde265](https://github.com/strukturag/libde265) | [LGPL 3](https://spdx.org/licenses/LGPL-3.0-or-later.html) |
+| libduckdb (the DuckDB driver; loaded at run time, not distributed) | [duckdb.org](https://duckdb.org/) | [github.com/duckdb/duckdb](https://github.com/duckdb/duckdb) | [MIT](https://spdx.org/licenses/MIT.html) |
 | libheif | [github.com/strukturag/libheif](https://github.com/strukturag/libheif) | [github.com/strukturag/libheif](https://github.com/strukturag/libheif) | [LGPL 3](https://spdx.org/licenses/LGPL-3.0-or-later.html) |
 | libiconv | [gnu.org/software/libiconv](https://www.gnu.org/software/libiconv/) | [git.savannah.gnu.org/cgit/libiconv.git](https://git.savannah.gnu.org/cgit/libiconv.git) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | libimagequant (through libvips) | [pngquant.org/lib](https://pngquant.org/lib/) | [github.com/ImageOptim/libimagequant](https://github.com/ImageOptim/libimagequant) | [GPL 3](https://spdx.org/licenses/GPL-3.0-or-later.html) |
@@ -5672,6 +5717,7 @@ bundled file of code and one of data (the last row).
 | MySQL / MariaDB driver | MariaDB Connector/C (`libmariadb-dev`), the shared library | Connector/C when found (not in CI's vcpkg set) | Connector/C when found (not in CI's MSYS2 set) |
 | ODBC driver (SQL Server and any other ODBC source) | unixODBC (`unixodbc-dev`); the database's own ODBC driver - Microsoft's or FreeTDS for SQL Server - is the user's to install | unixODBC or iODBC when found | ODBC (system, `odbc32`) |
 | MongoDB driver | libmongoc 1.x with libbson (`libmongoc-dev`) | libmongoc when found | libmongoc when found |
+| DuckDB driver | libduckdb 1.4 or later, loaded at run time (no Ubuntu package: [duckdb.org](https://duckdb.org/docs/installation/)) | the same (Homebrew `duckdb`) | the same, `duckdb.dll` (MSYS2 `duckdb`) |
 
 > The build prefers the system libsqlite3 (pkg-config, then a plain
 > `find_library`); when it is missing the `UltraDatabase` target is simply not
@@ -5679,7 +5725,11 @@ bundled file of code and one of data (the last row).
 > are optional the same way: without its client library a connection to that
 > engine reports its driver missing. Connector/C is LGPL-2.1 and linked only as
 > the shared library - CMake asks for it by name and leaves the driver out
-> when only `libmariadb.a` is there (`THIRD_PARTY_LICENSES.md`).
+> when only `libmariadb.a` is there (`THIRD_PARTY_LICENSES.md`). DuckDB is no
+> build dependency at all: the driver declares the C functions it calls itself
+> (`UltraDatabaseDuckdbApi.h`) and looks for the library when the first
+> connection opens. No package brings it - it is about 70 MB; CI fetches it
+> for the tests (`scripts/ci-fetch-duckdb.sh`).
 
 ### UltraIM module
 
@@ -5863,7 +5913,7 @@ names it next to the data.
 |---|---|---|---|
 | Maps, search for places | [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles, [Nominatim](https://nominatim.org/) | `UltraCanvasMapView`, ChatCube's *Location* | Data ODbL 1.0, "© OpenStreetMap contributors"; the tile and Nominatim usage policies |
 | Weather, places, air quality | [Open-Meteo](https://open-meteo.com/en/terms) (air quality: Copernicus CAMS) | UltraDesktop | Data CC BY 4.0; **the free service is for non-commercial use** |
-| Pictures of the Earth | [NASA GIBS](https://earthdata.nasa.gov/gibs), [EUMETSAT](https://view.eumetsat.int/), [Japan Meteorological Agency](https://www.data.jma.go.jp/mscweb/data/himawari/) | UltraDesktop's Earth card | see `THIRD_PARTY_LICENSES.md` |
+| Pictures of the Earth | [NASA GIBS](https://earthdata.nasa.gov/gibs), [EUMETSAT](https://view.eumetsat.int/), [Japan Meteorological Agency](https://www.data.jma.go.jp/mscweb/data/himawari/) and [its web map](https://www.jma.go.jp/bosai/map.html#contents=himawari) | UltraDesktop's Earth card | see `THIRD_PARTY_LICENSES.md` |
 | CO2 levels | [NOAA, Global Monitoring Laboratory](https://gml.noaa.gov/ccgg/trends/) | UltraDesktop's CO2 card | see `THIRD_PARTY_LICENSES.md` |
 | Share prices | [Yahoo Finance](https://finance.yahoo.com/) (not an official interface), [Finnhub](https://finnhub.io/) (with the user's own key) | UltraDesktop's stocks widget | the provider's |
 | News | [BBC News](https://www.bbc.co.uk/news) (the preset feed), any feed the user enters | UltraDesktop | the publisher's |
@@ -5940,7 +5990,7 @@ is the only place the whole framework is compiled for everyone:
 | Leg | Platform | What it also does |
 |---|---|---|
 | ubuntu-22.04, ubuntu-22.04-arm | Linux, x86_64 and arm64 (arm64 on main and with `ci:distro`), shared core | runs the unit tests, the multi-user database tests, installs the CMake package and builds `Tests/PackageConsumer` against it |
-| macos-15, macos-15-intel | Apple Silicon and Intel (Intel only with the `ci:macos-intel` label, or a dispatch with `intel` set, or with `macos-intel` for that row alone - with `release` too, the Intel archives added to a release made without them; built for x86_64 on the Apple Silicon runner, its tests run under Rosetta) | builds the bundled libraries for macOS 14 (vcpkg, cached) and packages the app suite for macOS 14 and later; signs and notarises on `main` |
+| macos-15, macos-15-intel | Apple Silicon and Intel (on a pull request both only with the `ci:macos` label; Apple Silicon for every release on `main`, in a run of its own that adds its archives once the other platforms are out; Intel otherwise only with the `ci:macos-intel` label, or a dispatch with `intel` set, or with `macos-intel` for that row alone - with `release` too, the Intel archives added to a release made without them; built for x86_64 on the Apple Silicon runner, its tests run under Rosetta) | builds the bundled libraries for macOS 14 (vcpkg, cached) and packages the app suite for macOS 14 and later; signs and notarises on `main` |
 | windows-latest, windows-11-arm | MSYS2 CLANG64 and CLANGARM64 (ARM on release dispatches and with `ci:distro`) | packages the standalone zip and the installer (on ARM in release builds only) |
 | Android backend check | syntax check against the NDK | — |
 
@@ -6010,8 +6060,8 @@ looking.
    prompt recipes in `GettingStarted.md` do.
 2. **The assistant edits, runs the check scripts, commits and pushes** to the
    PR branch. The `Stop` hook stops it from ending a turn with unpushed work.
-3. **CI builds and tests.** Three platforms (five or six with the `ci:distro` /
-   `ci:macos-intel` labels), the checks, the package consumer.
+3. **CI builds and tests.** Linux and Windows (macOS too with the `ci:macos`
+   label, both ARM rows with `ci:distro`), the checks, the package consumer.
    Ten to twenty-five minutes.
 4. **The assistant reads the result.** A red leg is its job: it reads the
    job log, reproduces what it can in the container, fixes and pushes. A
@@ -6994,7 +7044,7 @@ and wraps its open-source engine so that the engine can be replaced.
 | Module | Purpose |
 |---|---|
 | **UltraNet** | HTTP(S), WebSocket, FTP, TCP / UDP, TLS (verification on by default), DNS |
-| **UltraDatabase** | Named connections, parameter binding only (no string-built SQL), transactions, cursors, async queries, migrations. SQLite is bundled; PostgreSQL, MySQL / MariaDB, Microsoft SQL Server and MongoDB are implemented, each built in where its client library is found; Redis / Valkey and DuckDB are planned |
+| **UltraDatabase** | Named connections, parameter binding only (no string-built SQL), transactions, cursors, async queries, migrations. SQLite is bundled; PostgreSQL, MySQL / MariaDB, Microsoft SQL Server and MongoDB are implemented, each built in where its client library is found, and DuckDB for analytics, its library loaded at run time; Redis / Valkey is planned |
 | **UltraCrypt / UltraVault** | AEAD-only cryptography (XChaCha20-Poly1305 + Argon2id on libsodium) and a credential vault |
 | **VirtualFS** | Virtual filesystem, archives, compression, RAM discs |
 | **UltraAI** | Provider-agnostic AI: text LLMs, embeddings, speech-to-text, text-to-speech, vision, image / video / music generation, translation, code assist. Adapters for Anthropic, OpenAI (and OpenAI-compatible servers), local Qwen / llama.cpp / Ollama / vLLM, and mocks for tests |
@@ -7187,8 +7237,8 @@ FILE: Docs/UltraCanvasSDK.md
 
 # The UltraCanvas SDK
 
-**Version:** 1.4.0
-**Last Modified:** 2026-11-26
+**Version:** 1.5.0
+**Last Modified:** 2026-12-29
 **Author:** UltraCanvas Framework
 
 The SDK is the framework **already built and installed**, zipped up: the
@@ -7199,11 +7249,14 @@ that UltraCanvasStart can set a machine up by unpacking one folder instead of
 running a forty-minute build.
 
 CI produces it on every pull request and every push to `main`, one per
-platform leg, as a workflow artifact, and every release build of `main`
-attaches the same archives to a GitHub release. Linux x86_64 and arm64,
-Windows x86_64 and macOS arm64 are in every release; Windows arm64 in a
-release dispatched by the changelog fold (nearly all of them - not one made
-by a plain push to `main`); macOS x86_64 (Intel) only when a release is
+platform leg built (a pull request builds macOS only with the `ci:macos`
+label), as a workflow artifact, and every release build of `main`
+attaches the same archives to a GitHub release. Linux x86_64 and arm64 and
+Windows x86_64 are in every release; macOS arm64 is built in a run of its own
+that starts when the others are out, so it joins the release some hours
+later - and is missing from a version whose macOS build failed; Windows arm64
+is in a release dispatched by the changelog fold (nearly all of them - not one
+made by a plain push to `main`); macOS x86_64 (Intel) only when a release is
 dispatched with the Build workflow's `intel` input, or added to a release
 afterwards by a Build dispatch with `release` and `macos-intel` set (that
 row alone, its archives put beside the others), so most releases do not
@@ -7211,7 +7264,7 @@ carry it:
 
 | Artifact | Contents |
 |---|---|
-| `UltraCanvas-SDK-Linux-<version>-x86_64`, `-arm64` | shared core, Ubuntu 22.04 ABI, with the vendored `libcurl.so.4` and the run-time libraries a 22.04 machine set up by UltraCanvasStart lacks, all beside the core in `lib/` |
+| `UltraCanvas-SDK-Linux-<version>-x86_64`, `-arm64` | shared core, Ubuntu 22.04 ABI, with the vendored `libcurl.so.4` and the run-time libraries a 22.04 machine set up by UltraCanvasStart lacks, all beside the core in `lib/`, and GStreamer's audio and video codecs in `lib/gstreamer-1.0/` |
 | `UltraCanvas-SDK-MacOS-<version>-arm64`, `-x86_64` | shared core (`lib/libUltraCanvas.dylib`), built against the vcpkg libraries CI makes for the oldest supported macOS, with those libraries' development files in `deps/` |
 | `UltraCanvas-SDK-Windows-<version>-x86_64`, `-arm64` | shared core (`bin/libUltraCanvas.dll`), MSYS2 CLANG64 / CLANGARM64, with the MSYS2 packages' development files and DLLs in `deps/` |
 
@@ -7283,6 +7336,7 @@ UltraCanvas-SDK-<platform>-<version>-<arch>/
     libspecific/  OS/           reached only through "../" from the public headers
   include/ultracanvas/plugins/  the format plug-ins' public headers
   lib/                          libUltraCanvas, the module archives, the plug-ins
+  lib/gstreamer-1.0/            Linux: GStreamer's plug-ins, every audio and video codec, with their libraries
   bin/                          on Windows: libUltraCanvas.dll (the import library is in lib/)
   deps/                         Windows and macOS: the libraries the framework uses
     include/                    cairo, pango, harfbuzz, freetype, glib, libvips, tinyxml2, ... headers
@@ -7292,6 +7346,7 @@ UltraCanvas-SDK-<platform>-<version>-<arch>/
   lib/cmake/VirtualFS/          VirtualFS, found through its own package
   lib/ultracanvas/              the UltraCanvasAllFormats registrar's objects
   examples/PackageConsumer/     the two-file application that uses all of it
+  licenses/FFmpeg/              Linux: FFmpeg's licence, where its source is and how it was built
   README.md  LICENSE  THIRD_PARTY_LICENSES.md
 ```
 
@@ -7328,7 +7383,8 @@ else. On Linux the shared core sits in `lib/` with the libraries it needs
 beside it. CMake gives a build-tree executable a run path to that directory,
 and the core finds the rest through its own `$ORIGIN` runpath, so the
 application starts without `LD_LIBRARY_PATH`. For a package, copy the `.so`
-files beside the executable the way `package-linux.sh` does. On macOS it is
+files beside the executable the way `package-linux.sh` does, and the
+`gstreamer-1.0` folder with them (below, *Codecs*). On macOS it is
 `lib/libUltraCanvas.dylib` with an `@rpath` install name: the application
 needs a run path to that directory (CMake writes one into a build-tree
 executable), or the dylib copied beside it the way `package-macos.sh` does
@@ -7401,6 +7457,28 @@ glib, tinyxml2 and libvips through pkg-config:
     development files, so nothing links against them. The core and each of
     them carry an `$ORIGIN` runpath, so the loader finds them beside the
     file that needs them.
+  - **Codecs.** M4A, video and the other formats GStreamer reads go through its
+    plug-ins, which are opened by name and load only into a GStreamer of their
+    own version or a newer one. The SDK brings the ones that fit its GStreamer
+    in `lib/gstreamer-1.0/`, with the libraries only they need, and the core
+    finds that folder beside itself: nothing to install, no variable to set. In
+    your package it stays beside `libUltraCanvas.so`. An application that plays
+    nothing leaves the folder out: then `.m4a` opens only where the system has
+    fitting plug-ins of its own
+    ([`UltraCanvasAudio.md`](UltraCanvas/UltraCanvasAudio.md), *GStreamer in the
+    Linux packages*).
+  - **FFmpeg.** The SDK's FFmpeg is built by `scripts/ffmpeg-lgpl.sh` without its
+    GPL parts, so it is under the LGPL. Ubuntu's build, which the UltraCanvas
+    packages have, is under the GPL. This one reads the same formats; it has no
+    x264, x265 or Xvid, so it writes no H.264 or H.265, which nothing in the core
+    does. `licenses/FFmpeg/` has the licence, the source and the build options:
+    ship that folder with the libraries.
+  - **Other licences to know before you sell an application.** The core also
+    contains MuPDF, for PDF files, under the AGPL 3. It loads Poppler, under the
+    GPL, and Ubuntu's libvips, which links GPL libraries. So FFmpeg alone does not
+    settle it: a program distributed with this core as it is has to meet those
+    terms, or use a core built without them. `THIRD_PARTY_LICENSES.md`, *Libraries
+    the packages carry*, has the list.
   - **How CI decides and tests this.** The `sdk-linux` job of
     `.github/workflows/build.yml` runs `scripts/sdk-linux-clean-consumer.sh`
     in a clean `ubuntu:22.04` container, which has a desktop's libraries and
@@ -7408,9 +7486,14 @@ glib, tinyxml2 and libvips through pkg-config:
     1. It runs the standalone UltraCanvasStart's install command, and
        `--check` must then find nothing missing.
     2. It adds to the SDK what the core still cannot load, from
-       UltraCanvasStart's own `lib/`.
+       UltraCanvasStart's own `lib/`. A library the machine has in a version
+       too old for the core counts as missing. Out of `lib/gstreamer-1.0/` it
+       takes the libraries the machine has. It stops when a GPL build of FFmpeg
+       is in the SDK.
     3. It builds UltraCanvasStart's skeleton with the Build step's two
        commands, and builds and runs `PackageConsumer`.
+    4. It builds `Tests/AudioDecodeTest.cpp` against the SDK, which opens a
+       sound file of every format with the SDK's codecs.
 
     The SDK the release publishes is the one that job packed.
 
@@ -7809,6 +7892,7 @@ and for QRreader as of 2026-12-27, with the date beside each.
 | [UltraStoreAdmin](#ultrastoreadmin) | The store's admin backend: apps and settings, packages, the signing key, translations, the signed catalog | 0.1.0 | UltraStore core, UltraDatabase, UltraCrypt, UltraAI |
 | [UltraFeedback Admin](#ultrafeedback-admin) | The team's side of UltraFeedback (internal) | 0.1.3 | UltraFeedback core |
 | [UltraNewsAdmin](#ultranewsadmin) | Writes ULTRA OS News (internal) | 0.1.0 | UltraAccount core |
+| [UltraCloudAdmin](#ultracloudadmin) | What ULTRA OS Cloud earns and costs (internal) | 0.1.0 | UltraFeedback, UltraAffiliates and UltraAccount cores |
 | [UltraAI ServerAdmin](#ultraai-serveradmin) | Which models an UltraAI model server offers (internal) | 0.1.4 | UltraNet, UltraCrypt |
 | [UOS-Settings](#uos-settings) | System settings | 0.5.0 | core |
 | [UOS-Localisation](#uos-localisation) | The translation editor: every set of an application's texts in one grid | 0.1.0 | core, UltraLocalisation |
@@ -8499,6 +8583,17 @@ never in a public package.
 
 **Built on:** UltraAccount core; the UltraStore portal.
 **Version:** 0.1.0 (2026-12-16).
+
+### UltraCloudAdmin
+
+**Purpose:** where the team sees what ULTRA OS Cloud earns and what it costs:
+the storage used, the accounts that pay, the income, the cost of each storage
+hoster and what is left, now and over any range of days; and where the plans
+people buy and the prices of the hosters are kept. An internal tool, never in a public package.
+
+**Built on:** UltraFeedback, UltraAffiliates and UltraAccount cores; the
+UltraStore portal.
+**Version:** 0.1.0 (2026-12-29).
 
 ### UltraAI ServerAdmin
 
@@ -9214,8 +9309,9 @@ UltraVault.
   transactions, cursors, cancellation and versioned migrations.
 - SQLite is bundled. The PostgreSQL, MySQL / MariaDB, Microsoft SQL Server
   and MongoDB drivers are implemented, each built in where its client library
-  is found.
-- Redis / Valkey and DuckDB drivers and connection pooling are planned.
+  is found. The DuckDB driver, for analytics on local data, is always built
+  and loads DuckDB's library at run time where there is one.
+- A Redis / Valkey driver and connection pooling are planned.
 
 **Docs:** `Docs/Modules/UltraDatabase/README.md`.
 
@@ -9495,7 +9591,7 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | MobilePC | An Android phone as a desktop computer on a TV or monitor | core (Android back end) |
 | UltraDBAdmin | Database browser and SQL console, also in a browser | UltraDatabase, UltraVault |
 | ultralocalisation-draft | Drafts a translation catalogue | UltraLocalisation, UltraAI |
-| UltraStoreAdmin, UltraFeedback Admin, UltraNewsAdmin, UltraAI ServerAdmin | The team's internal admin tools | UltraNet, UltraCrypt, UltraDatabase |
+| UltraStoreAdmin, UltraFeedback Admin, UltraNewsAdmin, UltraCloudAdmin, UltraAI ServerAdmin | The team's internal admin tools | UltraNet, UltraCrypt, UltraDatabase |
 
 ---
 
@@ -9525,7 +9621,7 @@ packages are in [Dependencies.md](Dependencies.md), and the licences in
 | QRCode and Barcode | qrcodegen (bundled), zbar (optional, decoding) |
 | UltraNet | libcurl, OpenSSL (on Linux; Windows and macOS use the system's TLS), c-ares (optional, DNS), nlohmann/json (bundled, JMAP); optional plug-ins: Paho MQTT C (MQTT), rabbitmq-c (AMQP), libcoap (CoAP), Net-SNMP (SNMP), libssh (SSH), Avahi (mDNS on Linux) |
 | NetworkMonitor | None beyond the core |
-| UltraDatabase | SQLite, libpq (PostgreSQL, optional), MariaDB Connector/C (MySQL / MariaDB, optional), ODBC (SQL Server; the system's on Windows, unixODBC elsewhere, optional), libmongoc (MongoDB, optional) |
+| UltraDatabase | SQLite, libpq (PostgreSQL, optional), MariaDB Connector/C (MySQL / MariaDB, optional), ODBC (SQL Server; the system's on Windows, unixODBC elsewhere, optional), libmongoc (MongoDB, optional), libduckdb (DuckDB, loaded at run time, optional) |
 | UltraCrypt | libsodium, OpenSSL 3 libcrypto (X.509, S/MIME, PKCS #12; optional), mlkem-native (bundled, post-quantum key exchange) |
 | UltraVault | None beyond the core (encryption through UltraCrypt) |
 | VirtualFS | libarchive, zlib, Zstandard, LZ4 and Brotli (optional) |
@@ -14197,6 +14293,109 @@ metadata) without decoding the frames; `GetAnimation()` is what triggers the
 full decode.
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasAppExtension.md
+==============================================================================
+
+# UltraCanvasAppExtension
+
+Features added to an application by source files the application does not
+know. It is what another **edition** of an application is made of: the same
+sources, plus some of its own kept in another repository.
+
+Two parts:
+
+- `UltraCanvasAppExtensions<Interface>` — the list of features registered for
+  one application, filled before `main()` runs;
+- `ULTRACANVAS_EXTRA_DIRS` — a CMake variable that builds folders outside this
+  repository with it.
+
+A build with neither is unchanged: the lists are empty.
+
+## A feature
+
+The application publishes an interface of its own, every call of which does
+nothing by default, and calls the registered features at the place each call
+is about:
+
+```cpp
+#include "UltraCanvasAppExtension.h"
+#include "UltraCanvasMenu.h"
+
+// MyAppExtension.h
+class MyAppExtension {
+public:
+    virtual ~MyAppExtension() = default;
+    // The File menu is being built: `items` go above "Quit".
+    virtual void ExtendFileMenu(std::vector<MenuItemData>& items) { (void)items; }
+};
+
+// where MyApp builds that menu
+void AddExtensionItems(UltraCanvasMenu& menu) {
+    std::vector<MenuItemData> items;
+    for (const auto& extension : UltraCanvasAppExtensions<MyAppExtension>::All())
+        extension->ExtendFileMenu(items);
+    for (const MenuItemData& item : items) menu.AddItem(item);
+}
+
+// BatchExport.cpp, which MyApp does not know
+class BatchExport : public MyAppExtension {
+    void ExtendFileMenu(std::vector<MenuItemData>& items) override {
+        items.push_back(MenuItemData::Action("Export all...", []() { /* ... */ }));
+    }
+};
+
+static UltraCanvasAppExtensions<MyAppExtension>::Registration<BatchExport> registration;
+```
+
+The feature's file must be compiled into the program itself. In a static
+library the linker leaves out an object nothing refers to, and the
+registration with it.
+
+The feature is made before `main()`: its constructor cannot use the
+application, a window or `Tr` yet. One object serves every window of the
+program, so what belongs to a window is kept per window.
+
+| Call | Meaning |
+|---|---|
+| `UltraCanvasAppExtensions<Interface>::All()` | The registered features: a file's in the order it registers them, the files' in the order they are linked. |
+| `UltraCanvasAppExtensions<Interface>::Registration<Feature>` | A static object of this type, at namespace scope, registers a `Feature` made with its default constructor. |
+
+## Where the applications can be extended
+
+| Application | Interface | Calls | What the feature works with |
+|---|---|---|---|
+| UltraPaint | `UltraPaintExtension` | `OnWindowBuilt`: the menu bar | `GetMenuBar`, `GetActiveDocument`, `GetHostWindow` |
+| ArtCreator | `ArtCreatorExtension` | `RegisterCommands`, `ExtendDefaultMenus`: commands for the menus, toolbars and shortcuts | `GetActiveDocument`, `GetSelection`, `GetHistory`, `GetHostWindow` |
+| UltraOffice | `UltraOfficeExtension` | `ExtendFileMenu` | `GetActiveHost`; the window itself is the dialogs' parent |
+| UltraFiler | `UltraFilerExtension` | `ExtendFileMenu`: the context menu of files and folders; `ExtendExtrasMenu`: its Extras, which are there with nothing selected as well; `OnWindowBuilt` | the `FilerEntry` list it is given, `VisibleFiler`, `OpenFolders`, `GetHostWindow` |
+| ChatCube | `ChatCubeExtension` | `ExtendFeatureMenu` (the + menu), `ExtendMessageMenu` | the ids and the message it is given with the `UltraIM_*` calls, `GetHostWindow` |
+
+Many features need no interface at all, because the framework has a registry
+for them: a file format (`UltraCanvasFileLoader`), a messenger network
+(UltraIM), an AI provider (UltraAI).
+
+A new call is added to an interface when a feature needs it: with an empty
+default, at the one place in the application it is about, and nothing in it
+that names the feature.
+
+## Building folders outside this repository
+
+```bash
+cmake -S UltraCanvas -B build -DULTRACANVAS_EXTRA_DIRS="/path/to/MyEdition"
+```
+
+Each folder's `CMakeLists.txt` is added at the end of this repository's, so it
+sees every target and every variable: it can link `${ULTRACANVAS_LIBRARY}`, or
+read the sources, include folders, libraries and definitions off a finished
+application target and make its own program from them. UltraCanvas stays the
+top-level project, which its build files rely on.
+
+A library found in an application's own folder rather than in the top-level
+file is known only there. Configure with
+`-DCMAKE_FIND_PACKAGE_TARGETS_GLOBAL=ON` when a program is made from such an
+application (ChatCube).
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasAppLookChoice.md
 ==============================================================================
 
@@ -15545,22 +15744,27 @@ A GStreamer plugin loads only into a GStreamer of its own version or a newer one
 A portable package brings the GStreamer it was built with, so on a newer
 distribution none of the installed plugins fitted it - no `.m4a` and no video
 played, with or without `gst-libav` - and on Fedora, Arch and openSUSE it did not
-look in the folder they are in. `package-linux.sh` therefore puts the matching
-plugins into `lib/gstreamer-1.0` (its `GST_PLUGINS` list: playback, the common
-containers and codecs, and gst-libav), and the launchers point GStreamer at them
-through `lib/gstreamer-1.0/env.sh` (`scripts/gstreamer-env.sh`):
+look in the folder they are in. The packages and the Linux SDK therefore carry the
+matching plugins in `lib/gstreamer-1.0` (`scripts/gstreamer-plugins.sh`: playback,
+the common containers and codecs, and gst-libav), and the core points GStreamer at
+a `gstreamer-1.0` folder beside itself when it starts it
+(`libspecific/Video/GStreamerStart.cpp`). No launcher and no variable is needed:
 
 - The system's plugins are searched after the package's, where its GStreamer is
   of the same version: hardware decoders and further codecs then work too.
 - `GST_PLUGIN_SYSTEM_PATH`, `GST_PLUGIN_SCANNER` and `GST_REGISTRY` (and their
   `_1_0` forms), where the user has set them, stay as they are.
-- The plugin registry is kept in `~/.cache/ultracanvas/`, apart from the system's.
+- The plugin registry is kept in `~/.cache/ultracanvas/`, one per folder of
+  plugins, apart from the system's.
+- The variables GStreamer reads its folders from are there only while it starts. A
+  program your application opens - a video player - finds its own codecs, not these.
 
-An application you build and package yourself has the same choice: use the
-system's GStreamer altogether (its libraries and its plugins, with `gst-libav`
-among the package's dependencies: `gstreamer1.0-libav` on Debian and Ubuntu,
-`gst-libav` on Arch, `gstreamer1-plugin-libav` on Fedora,
-`gstreamer-plugins-libav` on openSUSE), or bring both.
+An application you build and package yourself has the same choice. Built with the
+SDK, it brings both: copy `lib/gstreamer-1.0` with the libraries, so that it stays
+beside `libUltraCanvas.so`. Or it uses the system's GStreamer altogether: leave out
+that folder and the GStreamer libraries (`libgst*`), and name `gst-libav` among the
+package's dependencies (`gstreamer1.0-libav` on Debian and Ubuntu, `gst-libav` on
+Arch, `gstreamer1-plugin-libav` on Fedora, `gstreamer-plugins-libav` on openSUSE).
 
 Fragmented MP4 files (`moof`-based, no complete sample table in the `moov`) are
 recognised and reported, not played.
@@ -15977,6 +16181,10 @@ The configure log says which routes there are — `Audio codec: AAC/M4A decode
   mode); `AudioLiveFrame` is the block both pass around. A call stack or a
   codec can use them without a device, and `Tests/AudioStreamingTest.cpp`
   does.
+- A device delivers from a thread of its own, and may do so before the
+  recorder's `Start` has returned: set `onLiveFrame` and the other callbacks
+  before `Start`, as they may be called at once
+  (`Tests/AudioRecorderStartTest.cpp`).
 - Decoders/encoders beyond miniaudio's built-ins live in
   `libspecific/Audio/AudioCodecsExtra.cpp`, compile-gated on the
   `ULTRACANVAS_HAS_*` defines set by CMake codec detection. The backend
@@ -20134,7 +20342,9 @@ Padding is not part of the style: it is the element's box padding, set with
 `SetPadding()`. Ready-made styles live in the `ButtonStyles` namespace:
 `Default()`, `PrimaryStyle()`, `SecondaryStyle()`, `DangerStyle()`,
 `SuccessStyle()`, `FlatStyle()`, `SplitButtonStyle()`, `BadgeButtonStyle()`
-and `CounterButtonStyle()`.
+and `CounterButtonStyle()`. The three with a coloured face - primary, danger,
+success - are built for the look in force: disabled under a dark theme, they
+are the theme's panel with faint ink, not the light grey of a light window.
 
 ## The theme and the button's variant
 
@@ -25564,6 +25774,8 @@ natively with the framework's `IRenderContext` primitives.
   free bottom-left corner between the two swatches. A left (Select) click makes
   the foreground transparent, a right (Adjust) click the background; only the
   alpha goes to 0, so the colour comes back when the alpha is raised again.
+  `SetShowAlpha(false)` removes the tile with the alpha channel: a picker of
+  opaque colours does not offer a transparent one.
 - ✅ **Select / Adjust editing** — using the colour controls (hue wheel/bar, SV
   area and channel sliders) with the **Select (left)** button edits the
   **foreground** colour; using them with the **Adjust (right)** button edits the
@@ -25584,6 +25796,8 @@ natively with the framework's `IRenderContext` primitives.
   preview). Hosts can override the behaviour (e.g. for real whole-screen
   sampling) via `onScreenColorPick`.
 - ✅ **Hex input** — click to edit, accepts `#RGB`, `#RRGGBB` and `#RRGGBBAA`.
+  With `SetShowAlpha(false)` it shows `#RRGGBB`, and an eight-digit code typed or
+  pasted gives its colour alone.
 - ✅ **Full inline text editing** — the hex and numeric value fields are real
   single-line editors: click places the caret, drag selects, double-click
   selects all, with the usual keyboard shortcuts (arrows / Home / End with
@@ -25915,8 +26129,8 @@ picker->ClearSurfacePreview();                        // the pointer left it
 | Hover a swatch | Floods the whole widget surface with that colour for a big-area preview |
 | Click background (previous) swatch | Reverts to the background colour |
 | Click the corner swap symbol | Swaps foreground and background colours |
-| Left (Select) click the bottom-left transparent tile | Makes the foreground transparent (alpha 0, colour kept) |
-| Right (Adjust) click the bottom-left transparent tile | Makes the background transparent (alpha 0, colour kept) |
+| Left (Select) click the bottom-left transparent tile (alpha shown) | Makes the foreground transparent (alpha 0, colour kept) |
+| Right (Adjust) click the bottom-left transparent tile (alpha shown) | Makes the background transparent (alpha 0, colour kept) |
 | Click the eyedropper button | Arms picking: pointer becomes an eyedropper cursor |
 | …then left (Select) click | Samples the pixel under the pointer into the foreground colour |
 | …then right (Adjust) click | Samples the pixel under the pointer into the background colour |
@@ -30912,18 +31126,29 @@ if (!shortcut.Start("Super+V", [this]() {
 `Start(accelerator, onPressed, &error)` reads `Super`, `Ctrl`, `Alt` and
 `Shift` and one key (`"Ctrl+Alt+H"`, `"Super+V"`); it fails, saying why, when
 the combination cannot be read, when another program already holds it, and on
-a platform without global shortcuts. `"Super"` alone is a **tap** of the
+a platform without global shortcuts. The key is a letter, a digit, a sign or
+a name — `Space`, `Return`, `PageUp`, `Print`, `F11` — as
+[KeyShortcut](UltraCanvasShortcutInput.md) writes it, and
+`UltraCanvasShortcutInput` is the field that lets a person choose one.
+`"Super"` alone is a **tap** of the
 Super (Win) key — down and up with no other key between, so `Super+E` is not
-one. Neither platform grabs the key for it, which would take it from every
+one (on X11 no mouse button either, so `Super`+drag is not one). Neither platform grabs the key for it, which would take it from every
 other combination: on Windows a low-level keyboard hook on the shortcut's
 thread sees the key without taking it from anyone, and on X11 the shortcut
 watches XInput2's raw key events on the root window, which every client may
 without a grab (`XI_RawKeyPress` / `XI_RawKeyRelease` of either Super key
-and of whatever is pressed while it is held). Explorer opens its Start menu
+and of whatever is pressed while it is held). It asks for XInput **2.2**: a
+client of 2.0 gets no raw events while another client has the keyboard
+grabbed, and the window managers that open an overview on Super (GNOME's,
+Cinnamon's, Xfce's) hold that key, so such a client took `Super+Space` for a
+tap and missed the tap itself. Explorer opens its Start menu
 on that tap, so a desktop asks for it only where Explorer does not run:
 UltraDesktop as the shell, and on Linux, opens its *Applications* window
 with it. Another modifier alone is refused. `Stop()` joins the thread, so no
-callback runs after it returns; `IsRunning()`.
+callback runs after it returns; `IsRunning()`. `IsSessionManaged()` says
+whether the session gives the shortcuts out instead of the first program that
+asks — on Wayland, where the compositor may ask the person first and may bind
+other keys than the ones suggested.
 
 `StartExclusive(accelerator, onPressed, &error)` is the same with the key
 **taken from everyone else**, even from the system: Print Screen then opens
@@ -39625,6 +39850,8 @@ scrolls it into view, exactly as a click on it would (`onSelectionChanged`
 fires); it returns `false` when that path is not among the displayed entries.
 Use it to point the view at a file right after opening its folder — the
 UltraFiler does that when a tile of its History view is activated.
+`SelectPaths(paths)` does it for several and returns how many of them are
+displayed; with none of them the selection is empty.
 
 `ActivateSelectedEntry()` opens the one selected entry as a double-click on it
 or Enter does, and returns `false` when not exactly one is selected. It is for
@@ -57314,6 +57541,7 @@ if (IsMediaFileOfKind(MediaCodecKind::Audio, path)) {
 | `FindMediaCodecForFile(kind, path)` | the registration claiming the file, honouring its content probe |
 | `FindMediaCodecByExtension(kind, ext)` | the registration for an extension, ignoring probes — for a file about to be written |
 | `GetRegisteredMediaCodecs(kind)` | everything registered, in registration order |
+| `GetKnownMediaCodecs(kind)` | the same entries by name, without asking the system what it decodes — for a list of file types, like the switches on UltraFiler's settings page |
 
 `UltraCanvasSupportedFormats` is built from this: its Audio and Video categories
 are the registry's entries filtered down to the ones that decode or encode, so
@@ -57403,8 +57631,9 @@ build — and, for the formats the operating system decodes, *this computer*:
   after an installation; other threads wait for it rather than see half a list.
   So `GetRegisteredMediaCodecs(Audio)` asks, and a lookup or
   `CanDecodeMediaFile` of one of these four types; `IsMediaFileOfKind`,
-  `CanEncodeMediaExtension`, the video types, and the format inventory for
-  anything but audio do not. See
+  `CanEncodeMediaExtension`, `GetKnownMediaCodecs`, the video types, and the
+  format inventory for anything but audio (`GetByCategory`, `GetAllButAudio`) do
+  not. See
   [UltraCanvasAudio.md](UltraCanvasAudio.md).
 - **Video** — the platform backend's demuxer/muxer matrix (GStreamer, Media
   Foundation, AVFoundation). `canEncode` is true only for the containers the
@@ -59123,7 +59352,7 @@ FILE: Docs/UltraCanvas/UltraCanvasMenuExamples.md
 - **Event System**: Callbacks for menu open/close, item selection and hover
 - **Submenu Management**: Automatic positioning and cascade control
 - **Placement**: A menu opened at a point (a context menu) goes below it, else ends at it; with room on neither side it moves up as far as it must to show whole
-- **Long Menus**: Only a menu taller than the window gets a scrollbar (`HasScrollbar()`)
+- **Long Menus**: Only a menu taller than the window gets a scrollbar (`HasScrollbar()`). Its scrollbar and the wheel over it work with a submenu open beside it; that submenu closes when the rows move
 
 ## Class Structure
 
@@ -59265,7 +59494,8 @@ struct MenuItemData {
 ```
 
 A submenu whose parent entry is itself clickable: hovering opens the child
-list as always, activating the entry runs `onClick` and closes the menu.
+list as always, activating the entry - a click on it, with the list open
+beside it, or Enter - runs `onClick` and closes the menu.
 (The Filer's "Open with" opens the default application this way.)
 
 ```cpp
@@ -79451,6 +79681,97 @@ std::shared_ptr<UCImage> PictureOf(const DesktopScreenInfo& screen, const Clipbo
 - [UltraCanvasDesktopShell](UltraCanvasDesktopShell.md) - the screens
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasScriptWindow.md
+==============================================================================
+
+# UltraCanvasScriptWindow
+
+The Script Editor of an application with scripts
+([UltraScript](../Modules/UltraScript/README.md)): a script to type, open,
+save and run, what it writes with `log()` below it, the reference of
+everything it can say in a window beside, and a list that writes the script in
+another of the three syntaxes. An error marks its line and puts the caret
+there. What is in the editor is kept between starts.
+
+```cpp
+#include "UltraCanvasScriptWindow.h"
+```
+
+ArtCreator opens it with *Script > Script Editor*.
+
+## Example
+
+The window knows neither the application's objects nor how a script is run:
+both are handed to it.
+
+<!-- doc-check: UltraCanvasWindow* window; std::shared_ptr<UltraCanvasScriptWindow> scriptWindow; UltraScriptEnvironment MakeNames(); -->
+```cpp
+#include "UltraCanvasScriptWindow.h"
+#include "UltraCanvasSettingsFolder.h"
+#include "UltraScript/UltraScriptExecutor.h"
+
+UltraCanvasScriptWindowOptions options;
+options.translate = [](const std::string& script, UltraScriptSyntax from, UltraScriptSyntax to) {
+    return UltraScriptWriter::Translate(script, from, to, MakeNames());
+};
+options.reference = [](UltraScriptSyntax syntax) { return MakeNames().DictionaryText(syntax); };
+options.firstScript = "lamp.toggle();\n";
+options.draftFile = UltraCanvasSettingsFolder() / "Lamps" / "draft.ultrascript";
+
+scriptWindow = std::make_shared<UltraCanvasScriptWindow>(std::move(options));
+scriptWindow->onRun = [](const std::string& script, const auto& log, const auto& progress, const auto& done) {
+    const UltraScriptEnvironment names = MakeNames();
+    UltraScriptExecutor executor(names);
+    executor.onLog = log;
+    done(executor.Execute(script, UltraScriptParser::SyntaxOf(script)));
+};
+scriptWindow->onWindowClosed = [&]() {
+    scriptWindow->SaveDraft();
+    scriptWindow.reset();
+};
+scriptWindow->Create();
+scriptWindow->SetTransientParent(window);
+scriptWindow->CenterOnParent(window);
+scriptWindow->Show();
+```
+
+## Options
+
+| `UltraCanvasScriptWindowOptions` | |
+|---|---|
+| `translate(script, from, to)` | The script in another syntax. Without it the list only says which one the script is in. |
+| `reference(syntax)` | What *Reference* shows. |
+| `firstScript` | What the editor shows the first time, written in Modern: something to press Run on. |
+| `draftFile` | The application's own file for what is in the editor. Empty: nothing is kept. |
+| `folder` | Where *Open* and *Save As* begin. |
+| `syntax`, `onSyntaxChosen(syntax)` | The syntax chosen last, and a new choice for the application's settings. |
+
+## API
+
+| Call | Meaning |
+|---|---|
+| `onRun(script, log, progress, done)` | Runs the script. `log` takes each line it writes, `progress` what is waited for, `done` the result; all on the UI thread. `done` may come later, from a script that waits for other applications or runs on a thread: its lines then show as they come. After the window is closed the three do nothing. |
+| `onStop()` | Asks the script at work to end; its result still comes with `done`. When it is set, *Run* reads *Stop* for as long as a script is at work. |
+| `Run()`, `IsRunning()` | What the button and F5 do. |
+| `SetScript(script)`, `GetScript()`, `GetOutput()` | The two texts. |
+| `OpenFile(path)` | Shows a script file, after asking when the one in the editor has unsaved changes. |
+| `ReadScript(path, script, error)` | A script file's text (static). False for one that cannot be read or is no text. |
+| `ChooseScript(parent, folder, onChosen)` | Asks for a script file without the editor (static). |
+| `ChooseSyntax(syntax)`, `GetSyntax()` | As the list does. A script with an error stays as it is, and the output says why. |
+| `TakeRecorded(script)` | A script just recorded, in Modern. |
+| `SaveDraft()` | Keeps what is in the editor; `Run` does it as well. |
+
+`UltraCanvasScriptPermissionsWindow` lists which application may control which
+with its scripts, with a button to take each back
+([Other applications](../Modules/UltraScript/README.md#other-applications)).
+
+## Texts
+
+The texts of both windows are in the standard catalogue
+(`media/locale/<lang>/Standard.json`), so every application has them
+translated. What UltraScript itself says is English, like its words.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasScrollbarExamples.md
 ==============================================================================
 
@@ -81223,6 +81544,117 @@ the files that end in `.lnk` without being links.
 and checks the entries the file display produces from them.
 
 ==============================================================================
+FILE: Docs/UltraCanvas/UltraCanvasShortcutInput.md
+==============================================================================
+
+# UltraCanvas Shortcut Input
+
+## Overview
+
+**UltraCanvasShortcutInput** is a field that takes a key combination by its
+being pressed - what a page of keyboard shortcuts has one of in each row. It
+shows the shortcut there is (`Super+V`, or *None*). A click, or Space or
+Return while it has the focus, makes it listen; it says *Press the keys…*,
+and then the modifiers held so far (`Super+Shift+…`); the next combination is
+the new shortcut.
+
+The value is a **KeyShortcut**: a key combination that can be read, written
+and compared, spelled as `UltraCanvasGlobalShortcut::Start` takes it
+([UltraCanvasDesktopShell](UltraCanvasDesktopShell.md), *Global shortcuts*).
+It needs no user interface, so a program's settings can hold one.
+
+**Version:** 1.0.0
+**Last Modified:** 2026-12-29
+**Author:** UltraCanvas Framework
+**Header:** `include/UltraCanvasShortcutInput.h`, `include/UltraCanvasKeyShortcut.h`
+**Implementation:** `core/UltraCanvasShortcutInput.cpp`, `core/UltraCanvasKeyShortcut.cpp`
+
+It is an `UltraCanvasButton`: its look, its theme, its focus and its
+accessibility are the button's, and everything a button can be given (a
+style, a tooltip, a size) it can be given too.
+
+## Usage
+
+<!-- doc-check: void Save(const std::string& text); bool InUse(const std::string& text); std::shared_ptr<UltraCanvasContainer> page; -->
+
+```cpp
+#include "UltraCanvasShortcutInput.h"
+
+auto field = CreateShortcutInput("snip", 0, 0, 180, 28);
+field->SetShortcut(KeyShortcut::Parse("Super+Shift+S"));
+field->onAccept = [](const KeyShortcut& s) { return !InUse(s.ToString()); };
+field->onChanged = [](const KeyShortcut& s) { Save(s.ToString()); };   // "" when taken away
+page->AddChild(field);
+```
+
+## While it listens
+
+| Key | What it does |
+|---|---|
+| a combination a program may have for itself | is the new shortcut |
+| Super, pressed and let go by itself | is the new shortcut (`SetTakesMetaAlone(false)`: is not) |
+| Escape | keeps the old shortcut |
+| Backspace, Delete | takes the shortcut away |
+| Tab, a click elsewhere, another window coming to the front | ends the listening with the old shortcut |
+| anything else - `A`, `Shift+A`, Return | is passed over: nobody could type it any more |
+
+A combination that another program holds for the whole desktop - the window
+manager's Alt+Tab, Windows' Win+L - never reaches the field, so it cannot be
+chosen. Of Super+Space, whose Space the window manager takes for the next
+keyboard layout, only the Super key arrives; the field does not take that for
+Super by itself, since it watches for the tap with an
+`UltraCanvasGlobalShortcut` of its own while it listens (Linux on X11 and
+Windows).
+
+The program's own global shortcuts never reach the field either: let them go
+while it listens, in `onListening`.
+
+## UltraCanvasShortcutInput
+
+| Member | |
+|---|---|
+| `CreateShortcutInput(id, x, y, w, h)` | makes one |
+| `SetShortcut(shortcut)`, `GetShortcut()` | the shortcut shown; setting it calls nothing |
+| `SetTakesMetaAlone(bool)`, `TakesMetaAlone()` | whether Super by itself counts (on) |
+| `StartListening()`, `StopListening()`, `IsListening()` | what a click does; ended early, the shortcut stays |
+| `onAccept(shortcut)` | asked before a new combination is taken; `false` keeps the old one. Not asked when it is taken away |
+| `onChanged(shortcut)` | the person chose another one, or took it away (`IsEmpty()`) |
+| `onListening(bool)` | it began or ended listening |
+
+## KeyShortcut
+
+```cpp
+KeyShortcut snip = KeyShortcut::Parse("shift+win+s");
+std::string text = snip.ToString();                      // "Super+Shift+S"
+bool same = snip == KeyShortcut::Parse("Super+Shift+S");   // true
+```
+
+| Member | |
+|---|---|
+| `meta`, `ctrl`, `alt`, `shift`, `key` | the modifiers and the key's name: `V`, `5`, `;`, `F11`, `Space`, `Return`, `PageUp`, `Print` ... |
+| `IsEmpty()`, `IsMetaAlone()` | no shortcut; the Super key by itself |
+| `IsUsableGlobally()` | whether a program may take it from every other one: Super alone, a key with Super, Ctrl or Alt, or F1 to F24, Print and Pause with or without Shift |
+| `ToString()` | `Super+Ctrl+Alt+Shift+Key`, always in that order; `""` when empty |
+| `Parse(text)` | any order, any case; `Win`, `Meta` and `Logo` are Super, `Control` is Ctrl; empty for what names no combination |
+| `FromEvent(event)` | what a `KeyDown` says; `key` is empty for a modifier itself and for a key without a name here (the number pad, media keys) |
+| `KeyName(key)` | `"V"` for `UCKeys::V` |
+
+`IsShortcutMeta(key)` and `IsShortcutModifier(key)` say whether a key is
+either Super key, or any modifier.
+
+The spelling is English on every computer: it is what the settings files and
+`UltraCanvasGlobalShortcut` read. A letter is the Latin one its key has: with
+a Cyrillic or Greek layout active, the key that types `м` is still `V`, as it
+is for Ctrl+V.
+
+## Used by
+
+UOS-Settings' *Desktop > Keyboard shortcuts*
+([UOSSettings](../UOSSettings/README.md)).
+
+Test: `KeyShortcutTest`.
+
+==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasSidebarNavigation.md
 ==============================================================================
 
@@ -81484,6 +81916,11 @@ it checks it, and when the bus has gone it joins again, hosting the new one
 when nobody else does. Without that, a copy that outlived the bus's host
 answered nothing for the rest of its life, and every later start ended in
 "already running".
+
+The request also carries **the monitor the start was made on**, where that is
+known (`UltraCanvasLaunchScreen.h`). While the handler runs, a hidden window it
+shows opens there, and with `LaunchScreen::moveOpenWindow` - a desktop's click
+- an open window it raises moves there. The application does nothing for it.
 
 The running copy **answers from the bus thread at once** and only then queues
 the request for its UI thread. A window that is busy - a native dialog that
@@ -101584,6 +102021,7 @@ from an external "Show password" checkbox. See
 | Which point of a box stays put - a 3 x 3 grid of corners, edge midpoints and centre, for a transform bar's scale / rotate / move ([doc](UltraCanvasReferencePointPicker.md)) | `UltraCanvasReferencePointPicker` | `UltraCanvasReferencePointPicker.h` |
 | A document table's designs, header row, cell borders and background in one box, for the table the caret is in - in a panel, or a popup under a button ([doc](UltraCanvasTableFormatBox.md)) | `UltraCanvasTableFormatBox` | `UltraCanvasTableFormatBox.h` |
 | The size of a new table - a grid of squares lit from the top-left to the pointer, "3 × 4 table" under it, a click picks; grows at its edge; a popup under its button (`AttachTo`) ([doc](UltraCanvasTableSizePicker.md)) | `UltraCanvasTableSizePicker` | `UltraCanvasTableSizePicker.h` |
+| **A keyboard shortcut** - a field that takes the next key combination pressed, for a page of shortcuts; the value is a `KeyShortcut` (`UltraCanvasKeyShortcut.h`) ([doc](UltraCanvasShortcutInput.md)) | `UltraCanvasShortcutInput` | `UltraCanvasShortcutInput.h` |
 | A tone / mapping curve (Curves) | `UltraCanvasCurveEditor` | `UltraCanvasCurveEditor.h` |
 | The stops of a gradient (a colour ramp) | `UltraCanvasGradientEditor` | `UltraCanvasGradientEditor.h` |
 | A score out of N | `UltraCanvasRating` | `UltraCanvasRating.h` |
@@ -101680,6 +102118,7 @@ Positioning inside a container is the CSS layout engine's job (`layout` /
 | The page an application shows with nothing open yet - title, why this page, the entries opened last as buttons, the open action, a section of the app's own fields for a new thing, a status line; `PreferredHeight()` sizes the window ([doc](UltraCanvasStartPage.md)) | `UltraCanvasStartPage` | `UltraCanvasStartPage.h` |
 | A word processor's dialogs over an `UltraCanvasRichTextEdit` - page setup, paragraph, named styles, table properties, a picture's alt text and wrapping, table of contents, caption, cross-reference, footnote, a comment and the list of comments ([doc](UltraCanvasRichTextEdit.md#document-dialogs)) | `ShowPageSetupDialog`, `ShowParagraphDialog`, `ShowStylesDialog`, `ShowTablePropertiesDialog`, `ShowPictureDialog`, `ShowContentsDialog`, `ShowCaptionDialog`, `ShowCrossReferenceDialog`, `ShowNoteDialog`, `ShowCommentDialog`, `ShowCommentsDialog` | `UltraCanvasRichTextEditDialogs.h` |
 | Pick a file type to create, from a filterable list | `UltraCanvasNewDocumentDialog` (`CreateNewDocumentDialog`; call `Initialize()` after constructing) | `UltraCanvasNewDocumentDialog.h` |
+| The Script Editor of an application with UltraScript: a script to type, open, save, run and stop, its output, the reference, the three syntaxes - and the list of which application may control which ([doc](UltraCanvasScriptWindow.md)) | `UltraCanvasScriptWindow`, `UltraCanvasScriptPermissionsWindow` | `UltraCanvasScriptWindow.h` |
 | Progress of a long operation (ring + percentage + Cancel) | `UltraCanvasProgressDialog` | `UltraCanvasProgressDialog.h` |
 | A service needs an AI model that is not on this computer: offer the local runtime's models that fit, download the chosen one with its engine, progress, then carry on (the UltraAI module's dialog; link `UltraAI_UI`) | `UltraAI::UltraAILocalModelDialog` (`Show`, `NeedsInstall`) | `UltraAI/ui/include/UltraAILocalModelDialog.h` |
 | "Working on it" with no percentage — a turning ring, two counter-turning rings, swelling dots, a sliding bar, a pulsing circle or a ring of circling dots (`BusyIndicatorKind`) for a status line, a row or a button (not a spin box: that is `UltraCanvasSpinner`) | `UltraCanvasBusyIndicator` (`CreateBusyIndicator`) | `UltraCanvasBusyIndicator.h` |
@@ -102886,7 +103325,7 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 | EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. Pictures are the exception: an opaque one is `STRETCHDIBITS`, one with transparency or opacity `ALPHABLEND` (32-bit premultiplied, as GDI takes it; LibreOffice reads the pixels as straight colour, so a half-clear one shows darker there), a turned or sheared one resampled into the upright box around it with clear corners (LibreOffice stretches a bitmap upright whatever the world transform says). A crop selects its keyholes' outlines as the clip path (`SELECTCLIPPATH`, non-zero) inside `SAVEDC` / `RESTOREDC`. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
 | WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. Pictures are `STRETCHDIB` (24-bit). One with clear pixels is the classic pair GDI drew transparent bitmaps with: a mask ANDed onto the page (`SRCAND`), then the picture, black where clear, ORed over it (`SRCPAINT`), so the page shows through; LibreOffice joins the pair back into one masked picture. A pixel at least half opaque shows, its colour flattened toward white (reported). WMF has no world transform, so a turned picture is resampled into the upright box around it with clear corners. A crop clips to the rectangle around its keyholes (`INTERSECTCLIPRECT`, exact for an upright rectangle; any other keyhole is reported). The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
 | AI | `AIConverter` | ✓ | ✓ | Writing: modern `.ai` is PDF-based, so the output is the PDF writer's under the `.ai` extension — valid for Illustrator and every PDF consumer. Reading (`UltraCanvasAIReader.cpp`): a `.ai` saved *without* "Create PDF Compatible File" has an empty PDF page and keeps all of its artwork in the private `/AIPrivateData` streams, so a PDF engine renders it blank. The reader decodes those streams (ASCIIHex / ASCII85 / Flate) and interprets Illustrator's art language — path construction, painting with closepath on the lowercase operators, clipping (`W`), compound paths (`*u`/`*U`), groups, named layers, the graphics state, the grey/CMYK/RGB/spot colour operators and the AI9 transparency operator `Xy`. Legacy (v8 and earlier) EPS-based `.ai` files carry the same language in the open and read through the same parser; Illustrator's y-down ruler space and PostScript's y-up space both map onto the document page. Gradients and text are reported, not imported. A PDF-compatible `.ai` has no private data and is declined, so the caller falls back to the PDF plugin. **Render trap:** Ghostscript, poppler, ImageMagick and every PDF viewer show such a file as a blank page, correctly — never use them as the reference for a private-data `.ai`; see [UltraCanvasAIExamples](UltraCanvasAIExamples.md#render-trap-do-not-check-an-ai-against-a-pdf-renderer). |
-| DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. A damaged drawing is read as far as it makes sense and no further: a spline whose degree its control points cannot carry is drawn as its control polygon, an INSERT or a DIMENSION of the block it sits in is refused as recursive, and block references draw at most `ConversionOptions::MaxBlockReferenceElements` elements in all (500,000 unless set, about 700 MB; 64 polyline points count as one element), after which the drawing is reported as too large - each through the warning callback. The readers of this row, DWG and AI are fuzzed (`Tests/Fuzz`). |
+| DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. A damaged drawing is read as far as it makes sense and no further: a spline whose degree its control points cannot carry is drawn as its control polygon, an INSERT or a DIMENSION of the block it sits in is refused as recursive, an INSERT array of more than 4096 cells is drawn once, and block references draw at most `ConversionOptions::MaxBlockReferenceElements` elements in all (500,000 unless set, about 700 MB; 64 polyline points count as one element), after which the drawing is reported as too large - each through the warning callback. The readers of this row, DWG and AI are fuzzed (`Tests/Fuzz`). |
 | DWG | `DWGConverter` | ✓ | ✓* | Reading is native: `UltraCanvasDWGDecoder` decodes the R13–R2018 drawing database (AC1012–AC1032: bit-coded objects, the R2004+ encrypted header and LZ77-compressed pages, the R2007 Reed-Solomon pages, object map, CLASSES, block definitions) and renders it as DXF for the DXF reader — LINE/POINT/CIRCLE/ARC/ELLIPSE/LWPOLYLINE/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/TRACE/3DFACE/TEXT/ATTRIB/MTEXT/LEADER/INSERT+MINSERT/DIMENSION with the LAYER/LTYPE/STYLE tables, true colours, lineweights and visibility; 3D solids, images, proxies, tables and multileaders are reported and skipped. `DWGConverter::DecodeToDxf()` exposes the conversion. Writing delegates to GNU LibreDWG's `dxf2dwg` (`ULTRACANVAS_DXF2DWG` or PATH) — DWG has no public specification and the only open implementation is GPL, so it stays an optional external process; without it the export warns and declines (use DXF, AutoCAD's own exchange format). `dwg2dxf` (`ULTRACANVAS_DWG2DXF` or PATH) is only a fallback for drawings older than the native decoder reads (pre-R13); a drawing of a version the decoder does read and refuses is damaged, and goes to `dwg2dxf` only when `ULTRACANVAS_DWG2DXF` names the program. Both tools are started directly, without a shell, on files in a private temporary directory that is removed afterwards. The reader answers for the whole drawing family, not just `.dwg` — see [The DWG family](#the-dwg-family). |
 | ODG | `ODGConverter` | ✓ | ✓ | OpenDocument Drawing, LibreOffice Draw's format: the `.odg` package, the `.otg` template and the flat-XML `.fodg`. Reading takes the first page (others are reported): `draw:rect` / `ellipse` / `circle` (sections, cuts, arcs) / `line` / `polyline` / `polygon` / `path` / `regular-polygon` / `connector` / `measure` / `caption` / `frame` (pictures from `Pictures/` or inline, text boxes) / `g`, and `draw:custom-shape` by evaluating its `draw:enhanced-geometry` - every enhanced-path command (`M L C Q Z N F S T U A B W V X Y G`, the shading commands), the equations with their functions, the modifiers, stretch points and mirroring - so LibreOffice's basic shapes, stars, arrows, flowchart and callout shapes arrive as editable paths; the shading LibreOffice gives some stock shapes from its preset tables (a can's lid, a cube's faces, a bevel's sides) is applied by type. `draw:transform` in ODF's left-to-right order with LibreOffice's counter-clockwise rotation. Styles resolve through the default style, the parent chain and the automatic styles: solid fills, gradients (linear, axial and radial exactly, with LibreOffice's multi-colour stops; ellipsoid with its outline and angle - a radial gradient its `Transform` stretches and turns, written back as an ellipsoid - though LibreOffice narrows its middle to a line where a radial gradient's contours keep their shape; rectangular and square as the ellipse and the circle of their reach), hatches as lines clipped to the shape (a `VectorClipView`), bitmap fills (stretched, tiled or placed), fill opacity and opacity gradients (as `TransparencyData`), stroke colour / width / opacity / dashes / joins / caps, arrowheads mapped onto the model's gallery, shadows; shapes are filled even-odd (`VectorStyle::ShapeFillRule`), as LibreOffice fills them. Text in shapes and text boxes keeps its paragraphs, spans (font, size, weight, slant, colour, underline, strike-through), padding, alignment and LibreOffice's automatic font colour, wrapped to the frame on an estimate of the glyph widths. Layers keep their names, visibility and lock (one layer when their shapes interleave, to keep the stacking order); master-page objects are drawn beneath; page size, background and `meta.xml`'s title, description and author are read. Writing: one `draw:layer` per model layer, transforms folded into page coordinates (a turned rectangle or ellipse becomes a `draw:path`; a turned text or picture keeps a `draw:transform`), paths placed by their curve bounds and filled ones closed - LibreOffice fills a path only when every subpath is closed - text as auto-growing text boxes, pictures embedded under `Pictures/` (inline in `.fodg`), the page drawn 256 pixels on its long side as `Thumbnails/thumbnail.png` (what file managers and the Filer show without a reader), gradients with their stops moved onto ODF's axis, dashes, arrowheads (LibreOffice's marker names), flat and gradient transparency and shadows as named styles; straight lines in a clip view (a hatch read back) are clipped to the outline. Conical and mesh gradients, patterns, clip paths, masks, blends, moulds, width profiles and brushes are written as their nearest plain form and reported. |
 
@@ -104143,6 +104582,11 @@ r->Start();   // begins muxing to outputPath
 // ...
 r->Stop();    // finalizes the file
 ```
+
+`Close()` and destroying the recorder wait for a callback that is running, and
+none comes after them. So a callback must not wait for the thread that closes
+the camera. On macOS and iOS the file is finished a moment after `Stop()`, and
+`onSaved` says when: closed before that, the recorder does not say it any more.
 
 `Open` starts a preview-only pipeline; `Start/Pause/Resume/Stop` gate a valved
 record branch so the file contains only footage between `Start()` and `Stop()`.
@@ -113496,7 +113940,7 @@ module's section there.
 | 1 | [UltraAI](#1-ultraai) | AI for every application — chat, vision, speech, image/video/music generation, translation, code help and agents — on any provider, cloud or local; plus the Ultra AI Pool, where people lend their computer's AI to universities and schools. | §2 |
 | 2 | [FileLoader](#2-fileloader) | One way to load, save and convert files: paths and URLs, compression, file dialogs, format inventory and save settings. | §3 |
 | 3 | [UltraNet](#3-ultranet) | Networking for clients and servers: HTTP, WebSocket, FTP, TCP/UDP, TLS, DNS, OAuth2, proxies, plus protocol plug-ins. | §4 |
-| 4 | [UltraDatabase](#4-ultradatabase) | Named database connections over SQLite, PostgreSQL, MySQL/MariaDB, SQL Server and MongoDB, with parameter binding always. | §5 |
+| 4 | [UltraDatabase](#4-ultradatabase) | Named database connections over SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, MongoDB and DuckDB, with parameter binding always. | §5 |
 | 5 | [UltraWin](#5-ultrawin) | Runs Windows applications on Linux / ULTRA OS as native windows (Wine, later a QEMU/KVM tier). | §6 |
 | 6 | [UltraCrypt](#6-ultracrypt) | All cryptography: hashing, MACs, authenticated encryption, signatures, key derivation, random numbers, X.509 / CMS, one-time passwords. | §7 |
 | 7 | [UltraVault](#7-ultravault) | The one system home for API keys, tokens and passphrases. | §8 |
@@ -113661,9 +114105,10 @@ from UltraVault; TLS verified by default.
 
 **Engines.** SQLite bundled; PostgreSQL (libpq), MySQL/MariaDB
 (libmariadb), Microsoft SQL Server (ODBC) and MongoDB (libmongoc) built into
-the module wherever their client library is found. Every driver implements
-`IUltraDbDriverPlugin`, so adding an engine changes no caller. Planned:
-Redis, DuckDB, connection pooling, and drivers as loadable plug-ins.
+the module wherever their client library is found; DuckDB, for analytics on
+local data, in every build, its library loaded at run time where there is one.
+Every driver implements `IUltraDbDriverPlugin`, so adding an engine changes no
+caller. Planned: Redis, connection pooling, and drivers as loadable plug-ins.
 
 **Where.** `UltraCanvas/{include,core}/UltraDatabase/` (the drivers are the
 `UltraDatabase<Engine>Driver.cpp` files there) · docs
@@ -115568,6 +116013,7 @@ PixelFX is UltraCanvas's comprehensive bitmap manipulation and analytics engine,
 -   **Geometric Transforms** -- Resize, rotate, affine, and perspective corrections
 -   **Drawing Operations** -- Shapes, lines, text, and flood fill with anti-aliasing
 -   **Colour Keying** -- `Colour::ColourToAlpha` turns a chosen colour into transparency with a tolerance, a soft ramp that keeps anti-aliased edges clean, a strength so the colour can be faded rather than only removed, and fringe removal
+-   **Tinting** -- `Colour::Tint(image, {40, 80, 220}, 0.5)` gives a picture the hue of one colour and keeps the lightness of every pixel (Rec. 601 luma) and its alpha: at strength 1 shades of that colour, below it a cast over the picture's own colours
 -   **Statistical Analysis** -- Min/max detection, deviation, profiles, and measurements
 -   **File handling** -- a finished load stays in libvips' operation cache, which keeps the source file open and, for JPEG, memory-mapped; `ReleaseCachedFiles()` lets go of them. Call it before writing over a file the application read earlier -- Windows refuses to truncate a file that has a mapping open in the process, so without it saving an edited image back over itself fails
 -   **File types** -- `FileIO::GetSupportedLoadFormats` / `GetSupportedSaveFormats` are FileLoader's lists, as this build has them: every picture type `UltraCanvasFileLoader` reads (ICO and QOI through the framework's own loaders, HEIC only where libheif decodes it), the drawings and documents among its types that libvips opens (SVG, PDF), and every picture type it writes. `IsFormatSupported(".png")` asks the first list. An application's dialogs take their types from FileLoader itself (`AddLoadTypes` / `AddSaveTypes`, see [FileLoader](../FileLoader/README.md))
@@ -118924,7 +119370,9 @@ same default.
 > **Dropbox**, **OneDrive** and **Google Drive** (OAuth2 + PKCE through the
 > system browser, tokens refreshed automatically), the **ULTRA OS Cloud**
 > (the storage of an ULTRA OS account: browse, upload, download, delete and
-> rename; no share links yet), **FTP / FTPS / SFTP**
+> rename; no share links yet), **Cloudflare R2** (a bucket of one's own, in
+> the Standard storage class, over its S3 API: browse, upload, download,
+> delete, rename and links), **FTP / FTPS / SFTP**
 > (browse, upload, download, delete and rename, so a file manager can carry
 > a server as a drive; SFTP with a password or a private key; no share
 > links)
@@ -118963,6 +119411,7 @@ What already existed and stays where it is:
 |---|---|---|---|---|
 | Nextcloud / ownCloud | WebDAV PUT under `/remote.php/dav/files/<user>/` | OCS Share API (`shareType=3`), with password, expiry, label | app password (Basic) | `https://cloud.example.com/s/<token>` |
 | WebDAV server | WebDAV PUT; DELETE and MOVE, so it is a drive too | `publicBaseUrl` + path, when the DAV root is also served as a web folder | Basic | `https://files.example.org/pub/<path>` |
+| Cloudflare R2 | `PutObject` up to 100 MiB, a multipart upload in parts of 64 MiB above; always in the Standard class | `publicBaseUrl` + path when the bucket has a public address; otherwise, or when an expiry is asked for, a signed address that ends after 7 days at the latest (`ShareLink::expiresAt`) | Access Key ID + Secret Access Key of an R2 API token, AWS Signature Version 4 | `https://files.example.org/<path>`, or `https://<account ID>.r2.cloudflarestorage.com/<bucket>/<path>?X-Amz-…` |
 | Dropbox | `files/upload` up to 150 MB, an upload session (`upload_session/start` → `append_v2` → `finish`) in 8 MiB chunks above | `sharing/create_shared_link_with_settings` (password + expiry on paid plans); an existing link is reused | OAuth2 + PKCE, offline access | `https://www.dropbox.com/scl/fi/…` |
 | OneDrive | Graph `PUT …:/content` up to 4 MB, an upload session in 10 MiB chunks above | Graph `createLink` (anonymous view; password + expiry on personal accounts) | OAuth2 + PKCE, `offline_access` | `https://1drv.ms/…` |
 | Google Drive | multipart `files.create` (or a media update when the name exists) up to 5 MB, a resumable upload in 8 MiB chunks above | `permissions.create` (anyone with the link) + the file's `webViewLink`; no password / expiry | OAuth2 + PKCE, `access_type=offline` | `https://drive.google.com/file/d/<id>/view` |
@@ -118970,6 +119419,21 @@ What already existed and stays where it is:
 | FTP / FTPS / SFTP | `UltraNet_FtpUpload`, missing folders created on the way | — (no FTP request mints a link) | user + password (`CURLOPT_USERNAME` / `CURLOPT_PASSWORD`); on `sftp://` a private key too (`Credentials::privateKeyFile`, the password as its passphrase); implicit TLS on `ftps://`, explicit on `ftpes://` | not possible from an app |
 | iCloud Drive | — | Finder / share sheet only | — | not possible from an app |
 | Demo (in memory) | in process | in process | — | `https://demo.ultra-os.local/s/<n>` |
+
+**When a link ends.** `ShareLink::expiresAt` is the end the service gives the
+link, not the one that was asked for: a Nextcloud administrator, a Dropbox
+team or an organisation on OneDrive can have every link end, or end sooner,
+without the application having asked. 0 means that no end is known. An
+application that hands the link on says it - UltraMail writes the date in
+front of the address.
+
+| Provider | Read from |
+|---|---|
+| Nextcloud / ownCloud | `expiration` in the OCS answer: a date and time without a zone, in that of the person's account, read as this computer's |
+| Dropbox | `expires` of the link, also of one made earlier that is given out again |
+| OneDrive | `expirationDateTime` of the permission; the year 1 is "never" |
+| Cloudflare R2 | the signature's own end |
+| WebDAV, FTP, Google Drive | - (their links do not end) |
 
 ## How full an account is
 
@@ -118988,6 +119452,7 @@ names none.
 | Google Drive | `about.storageQuota` (Drive, Gmail and Photos together) |
 | ULTRA OS Cloud | `GET /v1/storage` of the store portal; `moreUrl` is the page to get more, `handOverBytes` the largest file the account may hand over |
 | Demo (in memory) | the sum of its files, against `MemoryProvider::SetLimit` |
+| Cloudflare R2 | `Unsupported`: the S3 API has no such request, and a bucket has no limit of its own |
 | FTP / FTPS / SFTP | `Unsupported`: there is no such request |
 
 A provider offers it by implementing `IStorageUsageProvider` beside
@@ -119017,6 +119482,7 @@ one of its own.
           ├── HttpProviderBase                      one HttpFn, Basic / Bearer auth, HTTP → Result
           │     ├── WebDavProvider                  DAV over UltraNet HTTP
           │     │     └── NextcloudProvider         + OCS share API
+          │     ├── R2Provider                      R2's S3 API, signed (AWS Signature V4)
           │     └── OAuthProviderBase               sign-in + refresh over UltraNet OAuth2
           │           ├── DropboxProvider           Dropbox API v2
           │           ├── OneDriveProvider          Microsoft Graph
@@ -119100,6 +119566,71 @@ files.content.read files.content.write sharing.read sharing.write`
 offline_access`; Google `https://www.googleapis.com/auth/drive`
 (`access_type=offline`, `prompt=consent`).
 
+### Cloudflare R2
+
+One bucket of the person's own Cloudflare account as a drive (`R2Provider`,
+id `r2`), over [R2's S3 API](https://developers.cloudflare.com/r2/api/s3/api/).
+It is another thing than the ULTRA OS Cloud below, which also keeps its files
+on R2, but on ULTRA OS's account and behind the store portal.
+
+**Setting it up.** In the Cloudflare dashboard, under *R2 Object Storage*:
+
+1. Create a bucket.
+2. *Manage API Tokens* → create a token with *Object Read & Write*, for this
+   bucket alone or for all. The page that follows shows the **Access Key ID**
+   and the **Secret Access Key** - the secret this one time only.
+3. In the add-account dialog choose *Cloudflare R2* and enter the two keys
+   and, as the server URL, the endpoint with the bucket's name after it:
+   `https://<account ID>.r2.cloudflarestorage.com/<bucket>` (with `.eu`,
+   `.us` or `.fedramp` before `.r2` for a bucket kept in that jurisdiction;
+   Cloudflare shows the endpoint without the bucket).
+4. The *Public URL* is optional: the bucket's own domain or its `r2.dev`
+   address. With it a link works as long as the file is there; without it a
+   link is a signed one and ends after 7 days, which is R2's limit.
+
+```cpp
+Account a;
+a.providerId    = "r2";
+a.serverUrl     = "https://<account ID>.r2.cloudflarestorage.com/photos";
+a.username      = accessKeyId;
+a.publicBaseUrl = "https://files.example.org";   // optional
+Credentials c;  c.password = secretAccessKey;
+Result r = cloud.AddAccount(a, c, /*verify=*/true);
+```
+
+**What to know about it:**
+
+- **The storage class is Standard**, asked for with every upload, whatever
+  the bucket's default is: reading a file back costs nothing extra and there
+  is no minimum time to keep it. The other class, Infrequent Access, has
+  both. A rename leaves a file in the class it is in.
+- **Cloudflare bills the bucket's owner** for what is stored and for the
+  requests ([prices](https://developers.cloudflare.com/r2/pricing/)). A
+  listing, an upload, each part of a large one and each copy are "Class A"
+  requests, a download and a link "Class B"; deleting is free.
+- **R2 knows no folders**, only keys: `/Docs/a.txt` is the key `Docs/a.txt`,
+  and a folder made empty is an object `Docs/` of no bytes. Renaming or
+  deleting a folder therefore goes through every file in it, one request
+  each - on a folder of many thousands of files that takes a while. A rename
+  copies on R2's side, refuses a name that is taken, and when a copy fails
+  takes the copies back and leaves the folder as it was.
+- **What arrives is checked**: every upload is signed with the SHA-256 of what
+  was read from the disk, so a file damaged on the way is refused.
+- **An upload that is called off** is ended on R2 as well, so its parts are
+  not kept; one whose program was killed is cleared by R2 itself after 7 days.
+- **A link has no password**; `Unsupported` when one is asked for.
+- **Verify lists the bucket**, not the account: a token for one bucket may
+  not list the others.
+
+`AwsSignRequest` and `AwsPresignUrl` (`UltraCloudAwsSignature.h`) are the
+signature alone, for another service that speaks S3; `R2AddressOf` accepts
+only R2's own host.
+
+The last test of `Tests/UltraCloud/test_r2.cpp` runs against a real bucket
+when `ULTRACLOUD_TEST_R2_URL`, `ULTRACLOUD_TEST_R2_KEY_ID` and
+`ULTRACLOUD_TEST_R2_SECRET` are set. It works in a folder of its own,
+`uctest-<time>`, and removes it.
+
 ### The ULTRA OS Cloud
 
 The storage every ULTRA OS account has (`UltraOsProvider`, id `ultraos`):
@@ -119119,6 +119650,10 @@ it (Cloudflare R2), and the service is described in
 - **The account's token goes to the portal alone**, never to the object
   storage: its links are signed for one file and a few minutes. A link that
   does not begin with `https://` is not followed.
+- **How much an account keeps is the operator's to say**, not the
+  application's: the limit is held by the portal before a link is handed out
+  (`StorageFull`), and an account can be stopped from storing anything new -
+  the upload then fails with the portal's reason in the message (HTTP 423).
 - **Not encrypted by the provider.** An application that promises that only
   the person can read a file encrypts it before `Upload`.
 - **An upload longer than the sign-in lasts** is not sent again: when the
@@ -119326,6 +119861,7 @@ service that cannot keep a date, or refuses, leaves the transfer a success.
 |---|---|---|
 | FTP / SFTP | modified - `MFMT` / SFTP `mtime` after the file is written (`UltraNetFtpOptions::setRemoteModificationTime`) | modified - `MDTM` / the SFTP stat |
 | WebDAV, Nextcloud | modified and created - `X-OC-Mtime` / `X-OC-CTime`, which Nextcloud and ownCloud keep; other WebDAV servers have no way and ignore them | modified - `Last-Modified` |
+| Cloudflare R2 | modified - `mtime` in the object's metadata, the way rclone keeps it; a listing shows when the file was uploaded, since it does not carry the metadata | modified - `mtime`, else `Last-Modified` |
 | Dropbox | modified - `client_modified` (Dropbox keeps no creation date) | modified - `client_modified` of `Dropbox-API-Result` |
 | Google Drive | modified and created - `modifiedTime` / `createdTime` in the metadata (a replaced file: modified, in a metadata update after the bytes) | modified and created - the file's metadata |
 | ULTRA OS Cloud | modified - `modified` in the request for room | modified - in the answer with the link |
@@ -119516,6 +120052,8 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | `UltraCloudOneDrive.h` | `OneDriveProvider`, `OneDriveItemUrl` |
 | `UltraCloudGoogleDrive.h` | `GoogleDriveProvider` (+ `ResolveId`), `GoogleDriveChildQuery` |
 | `UltraCloudUltraOs.h` | `UltraOsProvider`: the storage of an ULTRA OS account, through the store portal and its links |
+| `UltraCloudR2.h` | `R2Provider` (`SetUploadLimits`, `SetCopyLimits`, `kLongestLinkSeconds`), `R2Address`, `R2AddressOf` |
+| `UltraCloudAwsSignature.h` | AWS Signature Version 4: `AwsKey`, `AwsSignRequest`, `AwsPresignUrl`, `AwsQuery`, `AwsHash`, `AwsHashFile` |
 | `UltraCloudAccounts.h` | `AccountStore` (Open, Upsert, Remove, Get, List, SetDefault, GetDefault; the uploads' records: `AddPendingUpload`, `RemovePendingUpload`, `ListPendingUploads`, `SetUploadsDirect`, `UploadsDirect`), `MakeAccountId` |
 | `UltraCloudUploads.h` | Uploads to a server that writes them as they arrive: `UploadPartName`, `UploadNameOfPart`, `UploadSetAsideName`, `IsAnonymousFtpLogin`, `InPlaceOps` / `InPlace` / `PutUploadInPlace`, `PendingUpload`, `IsLeftByPendingUpload`, `kPendingUploadMaxAgeSeconds`, `kPendingCleanupTriesPerRun`; a complete upload whose rename was cut off: `IsCompletePart`, `CompletePartReplaces`, `kCompleteUploadReplacesSeconds`, `UploadKeptName`, `AtName` / `CompletePart` / `PlaceCompletePart` |
 | `UltraCloudSecrets.h` | `ISecretStore`, `VaultSecretStore`, `MemorySecretStore`, `MigrateLegacyFileSecrets` (carries the obfuscated per-account files of earlier builds into a store once) |
@@ -119539,7 +120077,10 @@ database, the secret store on a temp directory, the providers against a fake
 `HttpFn` that records the requests (PROPFIND with `Depth: 1`, MKCOL, PUT, the
 OCS POST, Dropbox's `Dropbox-API-Arg`, Graph's upload session and
 `Content-Range` chunks, Drive's path queries and multipart create) and
-answers with canned bodies, and the OAuth flow through `OAuthHooks`. The
+answers with canned bodies, and the OAuth flow through `OAuthHooks`. R2's
+signature is checked against the examples Amazon publishes, and the provider
+against a bucket in memory that refuses a request with a wrong content hash,
+as R2 does (`test_r2.cpp`). The
 large-upload paths are exercised with small thresholds
 (`SetUploadLimits(simpleLimit, chunkSize)` on the three hosted providers),
 so a 25-byte file walks the same start / append / finish, upload-session or
@@ -121085,7 +121626,7 @@ PostgreSQL, MySQL/MariaDB, …) is a configuration detail, not something
 the app code hard-codes.
 
 > Status: **Stage 1 implemented, the PostgreSQL and MySQL / MariaDB drivers
-> from Stage 2, the Microsoft SQL Server and MongoDB drivers from Stage 3,
+> from Stage 2, the Microsoft SQL Server, MongoDB and DuckDB drivers from Stage 3,
 > schema introspection, server administration, streaming
 > cursors, per-statement scripts, cancelling, statement observers and
 > encryption at rest for SQLite.**
@@ -121093,8 +121634,9 @@ the app code hard-codes.
 > statements, transactions and versioned migrations are built and tested —
 > `UltraCanvas/{include,core}/UltraDatabase/`, library target `UltraDatabase`
 > (`libultradatabase.a`), test suite `Tests/UltraDatabase`
-> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 143 tests, the PostgreSQL, MySQL,
-> SQL Server and MongoDB ones against a live server where one is configured). The **PostgreSQL**
+> (`ULTRACANVAS_BUILD_DATABASE_TESTS=ON`, 169 tests, the PostgreSQL, MySQL,
+> SQL Server and MongoDB ones against a live server where one is configured,
+> the DuckDB ones where its library is found). The **PostgreSQL**
 > driver (`UltraDatabasePostgresDriver.cpp`, over libpq) is built whenever
 > libpq is found at configure time; it takes `?` placeholders, verifies TLS by
 > default and reads the password from UltraVault. UltraFIBU's multi-user mode
@@ -121111,7 +121653,10 @@ the app code hard-codes.
 > **MongoDB** driver (`UltraDatabaseMongoDriver.cpp`, over the MongoDB C
 > driver) is built whenever libmongoc is found; MongoDB is a document store,
 > used through the document calls of `UltraDatabaseDocument.h`. CI tests both
-> against a real server. Asynchronous queries (`UltraDb_QueryAsync`) run on
+> against a real server. The **DuckDB** driver (`UltraDatabaseDuckdbDriver.cpp`),
+> for analytics on local data, is in every build but the browser's and loads
+> DuckDB's library at run time, where the machine or the application brings
+> one ([DuckDB](#duckdb-analytics-on-local-data)). Asynchronous queries (`UltraDb_QueryAsync`) run on
 > a worker pool of the module's own; connection pooling described below is
 > still the Stage 2/3 plan.
 
@@ -121215,7 +121760,7 @@ persistence with no external server and no extra dependency.
 | PostgreSQL | Relational (SQL) | `libpq` - built into the module when found |
 | MySQL / MariaDB | Relational (SQL) | `libmariadb` (MariaDB Connector/C, LGPL-2.1, linked dynamically) - built into the module when found |
 | Microsoft SQL Server | Relational (SQL) | ODBC (`odbc32` on Windows, unixODBC / iODBC elsewhere) with Microsoft's ODBC Driver 18 / 17 for SQL Server or FreeTDS - built into the module when an ODBC driver manager is found |
-| DuckDB | Embedded analytics (OLAP) | bundled/optional |
+| DuckDB | Embedded analytics (OLAP) | `libduckdb` 1.4 or later (MIT) - the driver is always built and loads the library at run time ([DuckDB](#duckdb-analytics-on-local-data)); not bundled |
 | Redis / Valkey | Key-value cache | `hiredis` |
 | MongoDB | Document store | `libmongoc` (MongoDB C driver, Apache-2.0) - built into the module when found |
 
@@ -121223,7 +121768,7 @@ Each engine is added through the `IUltraDbDriverPlugin` interface in
 `UltraDatabase/UltraDatabasePlugins.h` and registered with
 `UltraDb_RegisterDriver` — no caller changes to add an engine. Today every
 driver is compiled into the module from `UltraCanvas/core/UltraDatabase/`
-wherever its client library is found; drivers as loadable plug-in libraries
+wherever its client library is found (DuckDB's needs none to build); drivers as loadable plug-in libraries
 (`Plugins/UltraDatabase/`, the way UltraNet adds SMTP/MQTT/SSH) are planned. The
 relational drivers expose the full SQL query API below; non-relational
 drivers expose their natural verbs: MongoDB the document calls of
@@ -121703,6 +122248,85 @@ has any token.
 
 ---
 
+### DuckDB: analytics on local data
+
+DuckDB is an embedded engine like SQLite - a library and a file, no server -
+built for the opposite work: it stores columns, not rows, and answers a
+question about millions of rows by reading only the columns it needs, on every
+core. The `duckdb` driver gives it to an application under the same API.
+**SQLite stays the default** for an application's own data; DuckDB is for
+reports, statistics and imports over a lot of it. Two million rows of events
+and 50,000 customers, timed on one machine through this API (DuckDB 1.5.6):
+
+| | DuckDB | SQLite |
+|---|---|---|
+| Count and sum by group, over all rows | 5 ms | 700 ms |
+| Best customers (join, group, sort) | 55 ms | 1,360 ms |
+| 5,000 single-row inserts in a transaction | 2,400 ms | 10 ms |
+| 5,000 look-ups by key | 2,000 ms | 30 ms |
+| The file | 14 MB | 66 MB |
+
+```cpp
+UltraDbConnectionConfig cfg;
+cfg.name = "stats";
+cfg.driver = "duckdb";
+cfg.database = "~/.local/share/MyShop/stats.duckdb";   // or ":memory:"
+cfg.options["memory_limit"] = "2GB";                   // any DuckDB setting, by its name
+UltraDb_RegisterConnection(cfg);
+
+UltraDbResultSet months;
+UltraDbResult r = UltraDb_Query("stats",
+    "SELECT date_trunc('month', day) AS month, sum(total) AS turnover"
+    " FROM sales WHERE country = ? GROUP BY ALL ORDER BY month", {"TH"}, months);
+if (r.code == UltraDbResultCode::DriverNotFound) {
+    // No DuckDB on this machine: r.message says where it was looked for.
+}
+```
+
+- **The library is not part of UltraCanvas.** It is about 70 MB, more than
+  most applications that would use it, so the driver is always there and loads
+  `libduckdb` (Windows: `duckdb.dll`) when the first connection opens: the one
+  `UltraDb_SetDuckdbLibrary` names (`UltraDatabaseDuckdb.h`), else the
+  environment variable `ULTRADATABASE_DUCKDB_LIBRARY`, else beside the
+  program and in its `lib` (macOS: `Frameworks`) folder, else where the system
+  keeps libraries. An application that needs DuckDB ships it beside itself;
+  `UltraDb_LoadDuckdb` asks ahead of time. Homebrew, MSYS2 and
+  [duckdb.org](https://duckdb.org/docs/installation/) have it. Any version
+  from 1.4 on works; the tests run on 1.4.4 and 1.5.6 in CI. There is none in a
+  browser, and DuckDB has no release for phones.
+- **SQL reaches its own database and nothing else.** DuckDB's SQL can read
+  and write any file, fetch addresses and install extensions. The driver
+  switches all of that off when it opens (`enable_external_access`, the
+  automatic extensions) and locks the settings (`lock_configuration`), so SQL
+  text a user types stays inside the database. An application that runs only
+  SQL of its own switches it on by name:
+  `cfg.options["enable_external_access"] = "true"` - then
+  `SELECT * FROM read_csv('orders.csv')` works. The options of all connections
+  to one file have to agree.
+- **Values.** Whole numbers are `Int` while they fit 64 bits, exact text past
+  that; `DECIMAL` is exact text, as with the other engines; dates and times
+  are ISO text, with a time zone in UTC. Lists, structures, maps, UUIDs and intervals
+  read as DuckDB writes them. A type with no text of its own is an error naming
+  the column: cast it to `VARCHAR`. There is no last insert id: write
+  `INSERT ... RETURNING id`.
+- **DuckDB 1.5 alters no table twice around a change to its rows** in one
+  transaction, and a column added with a computed default (`now()`, `[1, 2]`)
+  changes them: the `COMMIT` then fails and nothing is saved. Give such a
+  column a migration of its own. 1.4 and 2.0 have no such limit.
+- **A `COMMIT` that saved nothing is an error.** DuckDB gives a transaction up
+  at most failures and then answers `COMMIT` with success, having saved
+  nothing. Here that `COMMIT` fails, with the first statement's error. A row
+  two transactions change is `Busy` for the second: run it again
+  (`UltraDb_RowLockSuffix` is empty; there are no row locks).
+- **One file, one program.** Connections of one program share a file's
+  database, however its path is spelled; a second program that opens it is
+  refused with `Busy`, unless both open it `readOnly`. A file written
+  by DuckDB 2 is not readable by 1.x.
+- Cursors read rows as DuckDB finds them, and hold none. A cursor inside a
+  transaction, or over a temporary table, has DuckDB hold the result instead.
+- `encryptionKey` is SQLite's: with DuckDB it is refused, never ignored.
+  Server administration, tunnels and TLS do not apply to an embedded engine.
+
 ### Encrypted at rest
 
 A SQLite connection with an `encryptionKey` (32 bytes, an
@@ -121851,6 +122475,7 @@ UltraCanvas/                          (or wherever the build places it)
 │   ├── UltraDatabaseRelay.h          the relay driver's seam, UltraDbRelayServer
 │   ├── UltraDatabaseRelayUltraNet.h  the relay's transport over UltraNet's WebSocket (header-only)
 │   ├── UltraDatabaseEncryption.h     SQLite files encrypted at rest
+│   ├── UltraDatabaseDuckdb.h         DuckDB's library: naming it, asking for it
 │   ├── UltraDatabaseDocument.h       the document calls (MongoDB)
 │   └── UltraDatabasePlugins.h        IUltraDbDriverPlugin
 ├── core/UltraDatabase/               (.cpp implementations)
@@ -121859,6 +122484,7 @@ UltraCanvas/                          (or wherever the build places it)
 │   ├── UltraDatabaseMysql*.cpp       the MySQL / MariaDB driver (libmariadb), its script splitter, introspection
 │   ├── UltraDatabaseMssql*.cpp       the SQL Server driver (ODBC), its GO splitter, introspection
 │   ├── UltraDatabaseMongoDriver.cpp  the MongoDB driver (libmongoc)
+│   ├── UltraDatabaseDuckdb*.cpp      the DuckDB driver, the loader of its library, introspection
 │   ├── UltraDatabaseAsync.cpp        asynchronous queries: the worker pool, a queue per connection
 │   ├── UltraDatabaseDocumentJson.cpp binding values into a document's JSON
 │   ├── UltraDatabaseServerViews.cpp  server administration for the server engines
@@ -121923,21 +122549,22 @@ headless data module usable from any ULTRA OS process.
 | Connection registry (lazy open) | Implemented |
 | Query / Exec / Prepare / values | Implemented |
 | Transactions + versioned migrations | Implemented |
-| Schema introspection, identifier quoting, result-column metadata | Implemented (SQLite, PostgreSQL, MySQL / MariaDB, SQL Server, MongoDB) |
-| Streaming cursors, per-statement scripts, cancelling | Implemented (SQLite, PostgreSQL, MySQL / MariaDB, SQL Server; MongoDB: cursors and cancelling) |
+| Schema introspection, identifier quoting, result-column metadata | Implemented (SQLite, PostgreSQL, MySQL / MariaDB, SQL Server, MongoDB, DuckDB) |
+| Streaming cursors, per-statement scripts, cancelling | Implemented (SQLite, PostgreSQL, MySQL / MariaDB, SQL Server, DuckDB; MongoDB: cursors and cancelling) |
 | Server administration (`UltraDatabaseServer.h`) | Implemented (PostgreSQL, MySQL / MariaDB, SQL Server, MongoDB) |
 | Statement observers (`UltraDb_AddStatementObserver`) | Implemented |
 | SSH tunnels (`UltraDatabaseTunnel.h`, `UltraDatabaseSshTunnel.h`) | Implemented (PostgreSQL, MySQL / MariaDB, SQL Server, MongoDB: one server) |
 | Relay (`UltraDatabaseRelay.h`: the `relay` driver, `UltraDbRelayServer` with its limits and statement time-out, a program's own sign-in, `UltraDatabaseRelayUltraNet.h`) | Implemented |
 | Encryption at rest for SQLite (`UltraDatabaseEncryption.h`) | Implemented |
-| Test suite (143 tests; the MySQL / MariaDB ones against MySQL 8 and against MariaDB in CI, the SQL Server ones against SQL Server 2022 over FreeTDS and Microsoft's ODBC Driver 18, the MongoDB ones against MongoDB 7) | Passing |
+| Test suite (169 tests; the MySQL / MariaDB ones against MySQL 8 and against MariaDB in CI, the SQL Server ones against SQL Server 2022 over FreeTDS and Microsoft's ODBC Driver 18, the MongoDB ones against MongoDB 7) | Passing |
 | Connection pool | Planned (Stage 2) |
 | PostgreSQL driver (libpq) | Implemented — built when libpq is found; TLS `verify-full` by default; password from UltraVault |
 | MySQL / MariaDB driver (libmariadb) | Implemented — built when libmariadb is found; server-side prepared statements; TLS verified by default; password from UltraVault; `LOAD DATA LOCAL` off |
 | Microsoft SQL Server driver (ODBC) | Implemented — built when an ODBC driver manager is found; Microsoft's ODBC Driver 18 / 17 or FreeTDS; TLS verified by default (Microsoft's driver); password from UltraVault |
 | MongoDB driver (libmongoc) and the document calls (`UltraDatabaseDocument.h`) | Implemented — built when libmongoc is found; values bound into the JSON; TLS verified by default; password from UltraVault |
 | Async queries (`UltraDb_QueryAsync`, `UltraDb_RunAsync`, `UltraDb_DocFindAsync` / `DocAggregateAsync` / `DocCountAsync`, `UltraDb_CancelAsync`, `UltraDb_WaitAsync`) | Implemented - a pool of up to four worker threads, a connection's calls in order |
-| Other drivers (Redis, DuckDB) | Tracked separately (Stage 3) |
+| DuckDB driver (libduckdb, `UltraDatabaseDuckdb.h`) | Implemented — in every build but the browser's, the library loaded at run time; SQL kept to its own database by default |
+| Other drivers (Redis) | Tracked separately (Stage 3) |
 
 **Suggested rollout** (mirrors UltraNet's staged approach):
 1. **Stage 1** — SQLite core, connection registry, `Query`/`Exec`/
@@ -121946,7 +122573,7 @@ headless data module usable from any ULTRA OS process.
 2. **Stage 2** — the connection pool, the driver-plugin manager. (The
    PostgreSQL and MySQL / MariaDB drivers, with their UltraVault and TLS
    wiring, streaming cursors and async queries on a worker pool are done.)
-3. **Stage 3** — remaining drivers (Redis, DuckDB), read-replica/failover
+3. **Stage 3** — remaining drivers (Redis), read-replica/failover
    options. (At-rest encryption for SQLite and the SQL Server and MongoDB
    drivers are done.)
 
@@ -125837,6 +126464,11 @@ UltraNetResponse upResp;
 UltraNet_HttpRequest(up, upResp);
 ```
 
+A PUT, POST or PATCH without a body goes out with `Content-Length: 0`, on
+every path (synchronous, asynchronous, in a session): Amazon S3, Cloudflare
+R2 and others refuse one that names no length (411). A request that names its
+own `Content-Length` or `Transfer-Encoding` keeps it.
+
 ```cpp
 #include <UltraNet/UltraNetWebSocket.h>
 
@@ -126493,7 +127125,7 @@ card and no camera (a CI runner, a container), takes about eight seconds:
 
 ```
 Lifecycle  [8 working / 8 probed]
-  UltraRtc_GetVersion                    WORKING          "0.3.0"
+  UltraRtc_GetVersion                    WORKING          "0.4.0"
   UltraRtc_SetPreferredDevices           WORKING          the microphone, speaker and camera chosen are kept; no call was running to move
   UltraRtc_GetCapabilities               WORKING          libdatachannel 0.24.6; data channels yes, audio yes, video yes
   UltraRtc_Shutdown                      WORKING          closes the open peers and refuses new ones; the engine starts again afterwards
@@ -126646,7 +127278,7 @@ engine choice and phases: [`Docs/Research/ChatCubeDirectPlan.md`](../../Research
 ## What this build can do
 
 ```cpp
-std::string version = UltraRtc_GetVersion();        // the API's version, "0.3.0"; engine or not
+std::string version = UltraRtc_GetVersion();        // the API's version, "0.4.0"; engine or not
 UltraRtcCapabilities caps = UltraRtc_GetCapabilities();
 if (!caps.available) { /* no engine in this build: every call answers Unsupported */ }
 // caps.engine "libdatachannel 0.24.6"; caps.dataChannels, caps.audio (Opus), caps.video (VP8)
@@ -126730,14 +127362,35 @@ UltraRtcDevices devices;                       // "" = the system's default
 devices.microphone = "in:alsa_input.usb-headset";     // ids as UltraCanvasAudioDevices lists them
 devices.speaker    = "out:alsa_output.usb-headset";
 devices.camera     = "/dev/video2";                   // as UltraCanvasVideoDevices::ListCameras
-UltraRtc_SetPreferredDevices(devices);
+devices.microphoneName = "USB headset";        // the names they are listed with (may stay empty)
+devices.speakerName    = "USB headset";
+devices.cameraName     = "Webcam";
+UltraRtcDevicesMoved moved = UltraRtc_SetPreferredDevices(devices);
+if (moved.microphone == UltraRtcDeviceMove::Lost) { /* a call goes on, and nobody hears us */ }
 ```
 
-A Start call with `deviceId` `""` opens the preferred device, and the
-system's default where none is preferred or the preferred one will not open
-(unplugged since it was chosen). A microphone, playback or camera that was
-started with `""` is closed and opened on the new choice when it changes, so
-a call in progress moves with it. `UltraRtc_GetPreferredDevices` reads the
+A Start call with `deviceId` `""` opens the preferred device - the one with
+that id, else the one with that name: the system may have given it another id
+since (ALSA numbers its sound cards, and Linux its cameras, as they come) -
+and the system's default where none is preferred or the preferred one will not
+open (unplugged since it was chosen). A microphone, playback or camera that
+was started with `""` is closed and opened on the new choice when it changes,
+so a call in progress moves with it. That holds until it is stopped: also for
+one whose Start call failed, or that found no device at an earlier choice -
+setting the same choice again tries just these, and a device that went silent
+when it was unplugged (plugged in by now).
+`UltraRtc_SetPreferredDevices` answers what became of each kind of device in
+use:
+
+| `UltraRtcDeviceMove` | |
+|---|---|
+| `NotInUse` | no track wanted one, or the one in use is the choice already |
+| `Moved` | the chosen device is in use |
+| `FellBack` | it would not open: the system's default is in use |
+| `Kept` | neither opened: the one before goes on |
+| `Lost` | nothing opened: the track is without one, until a later call finds one |
+
+It waits for the devices it opens. `UltraRtc_GetPreferredDevices` reads the
 choice back; it is kept before `UltraRtc_Initialize`, across
 `UltraRtc_Shutdown` and in a build without an engine. A `deviceId` given
 outright is opened as given, and fails when it is not there.
@@ -126820,10 +127473,10 @@ the Modern, Natural and Classic syntaxes, their executor, the standard library, 
 application shows a script and the dictionary of them. ArtCreator is the
 first application with it ([`Docs/ArtCreator/Scripting.md`](../../ArtCreator/Scripting.md)).
 A recorder writes scripts of what a person does. A script controls other
-applications, too, once their user has allowed it. Not yet: a script editor
-all applications share.
-**Version:** 1.3.0
-**Last Modified:** 2026-12-23
+applications, too, once their user has allowed it. The window to write and run
+scripts in is [`UltraCanvasScriptWindow`](../../UltraCanvas/UltraCanvasScriptWindow.md).
+**Version:** 1.4.0
+**Last Modified:** 2026-12-29
 
 An application describes its objects - their properties and commands, typed -
 and runs scripts on them. A script can do what the application offers and
@@ -126846,6 +127499,7 @@ native code, and to other applications only through
 | `UltraScriptApplications.h` | `UltraScriptApplications`: `application()` in a script, and what an application gives the scripts of others |
 | `UltraScriptInterface.h` | the windows, elements and menus of any application, as objects |
 | `UltraScriptExchange.h` | objects of one program in a script of another, as JSON; no transport |
+| `UltraCanvasScriptWindow.h` | the Script Editor an application opens, and the list of permissions |
 | `UltraCanvasScriptBridge.h` | the transport: UltraMessage, with the permission. Not in the core library |
 
 ## Giving an application scripts
@@ -132551,6 +133205,251 @@ The Build workflow builds and tests it on a pull request labelled
 `ci:admin`; to run it, build it from the source.
 
 ==============================================================================
+FILE: Docs/UltraCloudAdmin/README.md
+==============================================================================
+
+# UltraCloud Admin
+
+## Overview
+
+UltraCloud Admin is where the ULTRA OS team sees **what ULTRA OS Cloud earns
+and what it costs**. ULTRA OS keeps the files of its users in its own bucket
+at a storage hoster and sells the storage in packages, so there are two sides
+to it: what the accounts pay, and what the hoster and the payment provider
+take. The dashboard puts both beside each other, for now and for any range of
+days. It is also where the team keeps **the plans**: what people can buy, for
+how much, and from which day to which. It ships as `Apps/UltraCloudAdmin`, a window built from UltraCanvas
+elements, on `UltraCloudAdminCore` (`CloudAdminClient`, `CloudAdminSettings`
+in `Apps/UltraCloudAdmin/core/CloudAdminClient.h`). It is an internal tool of
+the team's and never in a public package.
+
+- Version: its own, from the first line of
+  [`Docs/UltraCloudAdmin/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
+- Service: the UltraStore portal
+  ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md),
+  *Cloud storage*, *The amounts* and *What it earns and costs*), the calls under
+  `/v1/storage/admin/`. The portal does the sums, the window shows them.
+  `--service URL` or `ULTRACLOUD_ADMIN_URL` names another portal; the default
+  is `https://store.ultraos.eu`.
+- Files: `settings.json` in the application's data folder (`UltraCloudAdmin`
+  under the platform's application data root), written for the user alone: the
+  portal's address, the session, the email last signed in with.
+- The key to the bucket is not in this application and never comes to it: the
+  portal alone has it.
+
+## Signing in
+
+With an **operator's account at the UltraStore portal** - the account made an
+operator there with a role (the portal's README, *The operator's staff*), the
+same one UltraFeedback Admin and ULTRA OS News Admin sign in with. The window
+sends the email and the password, and the code of the authenticator app when
+the account has two-factor sign-in, to the portal
+(`POST /v1/operators/signin`) and keeps the session it gets. The session lasts
+some hours; when it is over, the window asks for the sign-in again. *Sign out*
+ends it at the portal too.
+
+Every role reads the dashboard, the plans and the prices. Only an
+**administrator** changes a plan or a price (the portal's permission
+`money.manage`); for the others the buttons that change something are not
+there.
+
+*Help with signing in*, at the foot of the sign-in window, opens this section
+in the web browser.
+
+**Becoming an operator.** Once per person, at the portal:
+
+1. The person registers an ordinary account at `https://store.ultraos.eu`
+   and confirms its email address.
+2. An operator who is a superuser opens the portal's admin site
+   (`/admin/`, *Users*, the account, *Permissions*), ticks *Operator* and
+   chooses the role - **admin** to change plans and prices, any other to read. The
+   very first operator is made on the server with `ultrastore-portal
+   createsuperuser`.
+3. The person should turn on two-factor sign-in (`/account/two-factor/`, any
+   authenticator app such as UltraAuthenticator); the window then asks for its
+   six digits, or one of the recovery codes, in *Code*.
+
+**When the sign-in is refused:**
+
+| The window says | Because |
+|---|---|
+| the email or the password is wrong | they are - or the address is not confirmed yet, or the account is closed |
+| the account is not an operator's | *Operator* is not ticked on it in `/admin/` |
+| the account has two-factor sign-in | *Code* was empty or the code wrong: enter the authenticator's current six digits |
+| too many tries | ten failed tries in a quarter of an hour: wait a little |
+| the service cannot be reached | *Store* names the wrong address, or the machine is offline |
+
+A script can skip the window: `ULTRACLOUD_ADMIN_TOKEN` gives an operator's
+session (the `token` of `POST /v1/operators/signin`) to use.
+
+## The dashboard
+
+### Now
+
+What there is at this moment, whatever range is chosen below:
+
+| Tile | Says |
+|---|---|
+| **Storage used** | how much the bucket holds, and how much was sold to the accounts that pay |
+| **Accounts with files** | accounts that keep something, and how many files |
+| **Paying accounts** | subscriptions that run, and how many of them end because they were cancelled |
+| **Monthly income** | what the running subscriptions bring in a month without VAT; one paid by the year counts a twelfth |
+| **Monthly storage cost** | what the hoster takes in a month if the bucket stays as full as it is now |
+
+A line under the tiles counts the accounts that are nearly full, over their
+limit or stopped. *Accounts in the browser* opens the portal's page where each
+account's limit is set.
+
+### A range of days
+
+**Today**, **7 days**, **30 days**, **This month**, **Last month**, **This
+year** and **Last year** choose a range; **From** and **to** take any other
+days. Days are those of UTC, as at the portal. Every number of the range is
+held against the range before: this month against the same days of the month
+before, any other days against as many days before them.
+
+| Tile | Says |
+|---|---|
+| **Income without VAT** | what was paid, less what was paid back, less the VAT |
+| **Storage hosters** | what the hosters take for these days |
+| **Payment provider** | what the payment provider keeps of the payments |
+| **What is left** | the income without VAT, less the two before |
+| **New paying accounts** | accounts whose first subscription began |
+
+Under them: the income with the VAT, the VAT in it, the number of payments,
+what was paid back, and the accounts that stopped paying.
+
+Three charts show the course of the range - income and costs, storage used,
+paying accounts - by the day up to 45 days, by the week up to 200 days, by
+the month beyond.
+
+### Costs by storage hoster
+
+A row for each hoster that kept files or cost something in the range: what it
+cost in all, for the storage, the requests, the traffic and as a fixed fee,
+and then what that was for - what it held on average, the requests that write
+and read, what was fetched. With more than one hoster the last row adds them
+up.
+
+**These costs are an estimate, not the bill.** They are reckoned from what the
+bucket held on every day, the requests the portal counted and the hoster's
+prices of that day. The hoster rounds in its own way, and requests the portal
+does not see - a link opened many times, somebody working at the hoster's own
+console - are not in it.
+
+### Plans, on the dashboard
+
+What there is now of each plan, the free storage included: its size, its
+accounts, what they keep, what they bring in a month, what their storage costs
+and what is left. The storage's cost is taken here without what the hoster
+gives free every month. A plan counts as it was bought: after a new name or
+size there are two rows, one for those who have the old one. *Open the plans*
+leads to the page where they are kept.
+
+### What the window says when it does not know
+
+- *How much is stored is known from … on*: the portal writes down once a day
+  what the bucket holds. For the days before the first record there is no
+  storage cost.
+- A hoster **without a price** costs nothing in the sums, and the window says
+  so.
+- The payment provider's share is **not entered**: *What is left* is then too
+  high by it.
+
+## Plans
+
+What people can buy at the store, `/storage/` there: a row for each plan with
+its size, its prices, its days, where it stands today and how many
+subscriptions run on it.
+
+| Status | |
+|---|---|
+| **On sale** | people see it and can buy it |
+| **Planned** | its first day is still to come |
+| **Ended** | its last day has passed |
+| **Switched off** | *Offer this plan* is not ticked |
+| **Not shown** | it is on sale, but everybody has as much storage without paying |
+
+**New plan...** makes one; **Change...**, or a double-click, opens the one that
+is selected with everything of it:
+
+| Field | |
+|---|---|
+| **Name** | such as *Basic*; without one the size stands for it |
+| **Size, GB** | all the storage of the account, the free storage included; 1024 GB are 1 TB |
+| **Price per month**, **Price per year** | VAT included; an empty one means it is not sold that way, and a plan needs one of the two |
+| **First day**, **Last day** | from when and until when somebody can buy it, both days included and in UTC; empty: at once, and without an end. *Clear* in the calendar empties a day |
+| **Offer this plan** | without the tick nobody can buy it, whatever its days |
+
+**Every change is for new buyers.** Whoever has a plan keeps its size, its name
+and its price until they cancel it, also after its last day. There is no way
+to raise the price of a subscription that runs.
+
+**A new price from a day on.** On one day a size is on sale once, so the store
+always knows which plan of 100 GB it sells today:
+
+1. Select the plan, **Change...**, and set **Last day** to the day before, for
+   example 31 January.
+2. Select it again and press **Copy...**: the copy begins on 1 February by
+   itself. Type the new price and save it.
+
+The copy is *Planned* until its day and takes over then without anybody doing
+anything. To change a price at once, change it in the plan itself.
+
+**Delete...** is for a plan nobody has bought. One that was bought is part of
+the books: give it a last day, or do not offer it any more.
+
+**For everybody** holds what is not a plan: the free storage, the currency of
+all plans, and the largest file ChatCube sends through the storage of somebody
+with a plan and without one. These count at once, for the accounts there are,
+too: less free storage puts everyone over the limit who keeps more than that
+without paying. Nothing of theirs is deleted, but new files are refused.
+
+## Hosters and prices
+
+A hoster is a place where the files of ULTRA OS Cloud are, or were, stored.
+The portal knows by the address of its bucket which one is used now, and adds
+a hoster it does not know by itself, without a price. **Add a hoster...** is
+for one that costs something and keeps no file of the cloud's, such as a
+backup.
+
+**A price begins on a day** and holds until the next one begins. So a change
+of the hoster's prices is a new price with its first day, and the costs of the
+days before stay as they were. **New price...** starts from the numbers of the
+latest one.
+
+| Field | |
+|---|---|
+| **Valid from** | the first day of the price |
+| **Currency**, **Exchange rate** | the currency the hoster bills in, and how much of it one euro is; 1 for the euro itself |
+| **One GB is** | 1,000,000,000 bytes, or 1,073,741,824 where the hoster counts so |
+| **Storage, per GB and month** | the price, and the **GB free every month** |
+| **Per million writes**, **per million reads** | requests; at Cloudflare *Class A* and *Class B*; each with what is free every month |
+| **Traffic, per GB fetched** | 0 at Cloudflare R2; with what is free every month |
+| **Fixed amount per month** | a base fee |
+
+Numbers can be typed the way the language writes them: `0,0185` or `0.0185`.
+
+Cloudflare R2's Standard storage is there from the start: 0.015 USD a gigabyte
+a month, 0.0185 USD from 1 January 2027, 4.50 USD a million writes, 0.36 USD a
+million reads, nothing for traffic, 10 GB, a million writes and ten million
+reads free. **The exchange rate is one to look after**: the one it comes with
+is of the day the portal's version was made.
+
+**Payment provider**: the percentage and the fixed amount it keeps of every
+payment. It keeps them of a payment that is paid back, too.
+
+Every change is written to the portal's audit log under the operator's name.
+
+## The command line
+
+| | |
+|---|---|
+| `UltraCloudAdmin` | the window |
+| `--service URL` | the portal, in place of the one in the settings |
+| `--version`, `--help` | |
+
+==============================================================================
 FILE: Docs/UltraPassword/README.md
 ==============================================================================
 
@@ -134103,7 +135002,7 @@ Adjust and Filter menus is one PixelFX call chain:
 | Need | PixelFX |
 |---|---|
 | Load / save every raster format | `FileIO::Load`, `FileIO::Save`, `SaveToBuffer`, `LoadFromMemory`; `ExportVImage` with the framework's format-options dialog |
-| Colour adjustments | `Colour::Brightness / Contrast / Saturation / Gamma / Invert / Grayscale / Sepia / HistEqual / MapLut`, `SrgbToHsv` / `HsvToSrgb` |
+| Colour adjustments | `Colour::Brightness / Contrast / Saturation / Gamma / Invert / Grayscale / Sepia / Tint / HistEqual / MapLut`, `SrgbToHsv` / `HsvToSrgb` |
 | Blur / sharpen | `Convolution::GaussianBlur / BoxBlur / Sharpen / UnsharpMask`, custom kernels via `conv` |
 | Edges | `Convolution::Sobel / Laplacian / Canny / Prewitt / Scharr` |
 | Noise, morphology, stylise | `Generate::Gaussnoise`, `Morphology::Median / Rank / Erode / Dilate`, `Resample::Shrink` + `Conversion::Zoom` (pixelate) |
@@ -134479,6 +135378,13 @@ or undo are refused, with the reason.
 
 `"red"`, `"#FF8800"`, `rgb(255, 136, 0)`, `rgb(255, 136, 0, 128)` with an
 alpha of 0 to 255, `hsl(32, 100, 50)`.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/shared-script-window.md
+==============================================================================
+
+- **The Script Editor is the framework's now** (`UltraCanvasScriptWindow`). It
+  looks and works as before; the output is emptied when a script starts.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
@@ -134883,7 +135789,10 @@ it is showing.
   stands alone.
 - A tap of the **Super key** (the Win key) on its own opens the same window
   - on Linux, and on Windows when UltraDesktop runs instead of Explorer,
-  where the Start menu would open.
+  where the Start menu would open. Super with another key or a click, such as
+  Super+Space for the next keyboard layout, does not open it. Another
+  combination, or none, can be chosen (section 5, **Desktop > Keyboard
+  shortcuts**).
 - **UltraFiler** and the **RAM disc** are one click away at the foot of the
   taskbar.
 - **Pin a program** there too: right-click its window's taskbar button, or
@@ -135202,7 +136111,8 @@ Right-click the **wallpaper** for the desktop's menu:
 - **Wallpaper size**: **Fill the screen, edges cut off**, **Show the whole
   picture** or **Stretch to the screen** - for your own pictures and for the live
   Earth. The two round ones, **Europe and Africa as a globe** and **Asia and
-  Australia**, are always shown whole, in the middle of a black screen.
+  Australia as a globe**, are always shown whole, in the middle of a black
+  screen.
 - **Theme**: **Dark** (light icons on dark grey bars) or **Light** (dark
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
@@ -135400,13 +136310,20 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **India and the Middle East** - from Turkey to Burma, from the European
     satellite over the Indian Ocean, with coastlines. A picture by daylight:
     the card keeps the one of 9:00 UTC until the next morning;
-  - **Asia and Australia** - the half of the Earth the Japanese weather
-    satellite sees, from India to Hawaii, in the colours an eye would
+  - **Asia and Australia** - a map from India to New Zealand, in the colours an
+    eye would see, from the Japanese weather satellite. There is a new picture
+    every ten minutes from 1:00 to 4:00 UTC, while it is day there; the last one
+    stays until the next morning;
+  - **Asia and Australia as a globe** - the half of the Earth the Japanese
+    weather satellite sees, from India to Hawaii, in the colours an eye would
     see. It is dark there at night, so the card keeps the last picture taken by
     daylight, at 6:00 UTC, until the next morning.
 
-  The line under the picture says when it was taken. **Pictures ▸ Open the
-  large picture** shows it larger in your browser. The line also names who the
+  **Click the picture** to look at it in large in UltraViewer; **Pictures ▸
+  Open the large picture** does the same. Without a connection UltraViewer shows
+  the picture as the card has it.
+
+  The line under the picture says when it was taken. It also names who the
   picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
   its partners. For two pictures side by side, add the card twice.
 
@@ -135570,6 +136487,37 @@ its picture.
 | **Battery** | The percentage beside the battery's icon, or the icon only. |
 | **Virtual desktops** | 1 to 9. The bar shows at least this many; on Windows a missing one is added when its button is clicked. |
 | **Info bar** | Which icons are at the foot of the toolbar. |
+
+**Desktop > Keyboard shortcuts**
+
+The key combinations that open something of the desktop from any program:
+
+| For | As the desktop comes |
+|---|---|
+| **Applications** | Super (the Win key by itself) |
+| **Switch between open windows** | Alt+Tab |
+| **Clipboard history** | Super+V |
+| **Snip an area** | Super+Shift+S |
+| **Lock screen** | Super+L |
+
+Click a combination, then press the new one; the desktop takes it over at
+once. While the field waits, **Backspace** takes the shortcut away and
+**Escape** leaves it as it was. **Reset** goes back to the one in the table.
+
+- A shortcut has Super, Ctrl or Alt in it, or is a function key, Print or
+  Pause by itself. The Super key alone counts too.
+- One combination opens one thing: one that is used already is refused, and
+  the page says by what.
+- A combination your window manager or another program holds stays theirs.
+  The field does not notice when you press it; if one is held although you
+  could choose it, the page says so under the list.
+- Beside Explorer, on Windows, the Win key by itself, Alt+Tab and Win+L are
+  Windows' own: **Applications**, **Switch between open windows** and **Lock
+  screen** have no shortcut there until you choose one.
+- In a Wayland session the compositor gives out the shortcuts. It may ask you
+  before a change works. ULTRA OS's own session, and others on labwc or sway,
+  have their keys in the compositor's configuration instead; this page does
+  not change those (section 9, `--command`).
 
 **The other pages**
 
@@ -135744,6 +136692,9 @@ at sign-in.
 
 ## 7. Keyboard and mouse
 
+The combinations for *any window* are the ones the desktop comes with; choose
+others under **Desktop > Keyboard shortcuts** (section 5).
+
 | Where | Action | Does |
 |---|---|---|
 | Any window | Super+V (Win+V) | opens the clipboard history (on Windows only instead of Explorer) |
@@ -135773,6 +136724,12 @@ at sign-in.
 | A notification | click / × | its default action / dismiss |
 
 ## 8. Troubleshooting
+
+**A keyboard shortcut does nothing, or does something else.** Another program
+or your window manager holds it. Choose another under **UOS-Settings >
+Desktop > Keyboard shortcuts**, or free it in the other program's settings:
+the desktop takes it at the next change of its own settings, or when it
+starts again.
 
 **Two desktops seem to take turns, with slightly different bars.** Only
 one UltraDesktop runs for each user. A second start quits, and a newer
@@ -136092,10 +137049,16 @@ plugged in again. A screen `screens` does not name shows the wallpaper alone.
 - Every screen's bars show the same badges, tray icons and device states, and
   all running applications, or with `appsShown` `screen` those of their own
   screen (below). A click acts on its own screen - the
-  panels, the window pictures, the menus and the boards open there.
+  panels, the window pictures, the menus and the boards open there, and so do
+  the programs started: UltraDesktop names the monitor last clicked on
+  (`SetLaunchScreenProvider`), and a program that runs already brings its
+  window over. A board, the clipboard, the Apps window, the Task Manager or
+  the clock's settings open on another monitor come over with the click.
 - The desktop icons and the sticky notes are the primary monitor's; files
   dropped on another screen's wallpaper join them. Notifications show on the
-  primary monitor, Alt+Tab, the Super key and Super+V open there.
+  primary monitor. Alt+Tab, the Super key and Super+V open on the monitor the
+  mouse pointer is on (on Wayland, which does not say where that is, the
+  primary one).
 - **Desktop layout** and **Taskbar position** on the right-click menus of a
   bar or the wallpaper change the screen they were opened on.
 - Beside Explorer (Windows) a screen without bars keeps Explorer's desktop;
@@ -136236,7 +137199,7 @@ stands for all UltraFiler windows.
   focus before it was clicked. Up / Down choose, Enter copies, Delete deletes (with Undo), F2
   edits in [UltraClipboard](../UltraClipboard/README.md), Escape closes; the
   *Recording* switch pauses the history and *Open UltraClipboard* shows all
-  of it. Right-click the button for *Pause recording*, *Quick panel (Super+V)*
+  of it. Right-click the button for *Pause recording*, *Quick panel*
   and *Clear history*; while recording is paused the button is crossed out.
   Where UltraClipboard is not installed beside the desktop, the button opens
   the quick panel instead.
@@ -136478,7 +137441,7 @@ already.
   *Theme* as submenus.
 
 **The background** is a picture file (`wallpaper`) or the *live Earth*
-(`liveEarth`): the newest picture of one of the Earth widget's nine views,
+(`liveEarth`): the newest picture of one of the Earth widget's ten views,
 fetched again at an interval (*New picture*: every 10 or 30 minutes, every
 hour, every 3 - the default - or 6 hours, once a day).
 `UltraDesktopLiveWallpaper` does it on a worker thread.
@@ -136488,13 +137451,14 @@ hour, every 3 - the default - or 6 hours, once a day).
   screen, up to a few megabytes on a 4K one, for which EUMETSAT's servers take
   about a minute, so a smaller one comes first. Without it the picture has half as many pixels each way.
 - Two views are the round Earth in space (`EarthView::globe`), Europe and Africa
-  and Asia and Australia: shown whole whatever *Wallpaper size* says, in the
+  and Asia and Australia each as a globe: shown whole whatever *Wallpaper size* says, in the
   middle of the screen, with black around it. The space in the picture itself,
   in Himawari's a very dark gray, is made black too (`EarthImage`), so it has no
   edge. Europe and Africa is asked for as high as the screen, 2160 x 2160 pixels
   on a 4K one (EUMETView's picture seen from straight above 0° N 0° E,
-  `EarthView::srs` `AUTO:42003`); Asia and Australia comes in one size,
-  601 x 601 pixels, and is soft on a large screen.
+  `EarthView::srs` `AUTO:42003`); the globe of Asia and Australia comes in one size,
+  601 x 601 pixels, and is soft on a large screen. The map of it is as sharp as a Full HD
+  screen; on a 4K one it is a little soft (23 pixels a degree is all the web map has).
 - The last picture is kept in the cache folder (`UltraDesktop/live-earth.jpg`
   and its facts beside it): it shows at once when the desktop starts, with or
   without a network, and a new one is looked for only when it is due. A failed
@@ -136558,6 +137522,8 @@ UOS-Settings is followed within a second.
   application installed by its package appears without being told about
   ULTRA OS. A tap of the Super key opens it from any window - on Linux, and
   on Windows as the shell (beside Explorer the key is the Start menu's).
+  With another key or a mouse button pressed while Super is held - Super+Space
+  for the next keyboard layout - it does not.
   - **Categories.** *Recent* (the last applications started - from this
     window or a taskbar pin - eight by default; the suite's own
     applications are not repeated here while the suite's group stands
@@ -136725,13 +137691,15 @@ UOS-Settings is followed within a second.
   no graph, `StockQuote::closesDoubtful`. Twenty cryptocurrencies are on the same
   list, `IsCryptocurrency`, read by their price in dollars, `BTC-USD`; over a
   weekend the other currency's last rate stands), the Earth (one of
-  nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
+  ten pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
   the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
   a map and as a globe,
   Europe alone with its coastlines, which show under winter's clouds too, and, by
-  daylight, India and the Middle East; Asia and Australia, by daylight, from the
-  Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
+  daylight, India and the Middle East; from the Japan Meteorological Agency, by
+  daylight, Asia and Australia, as a map - put together from the square tiles of the
+  agency's web map, `UltraDesktopEarthTiles` - and as a globe; the satellites' ones
+  every ten or fifteen minutes;
   `EarthViews`; every one is kept, see *The Earth's past pictures* below), the CO2 in
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
@@ -137029,9 +137997,30 @@ earlier versions kept under `~/.config` is moved on the first start):
                           { "id": "w7", "kind": "earth", "display": "sea", "period": "week" }, { "id": "w8", "kind": "co2", "display": "history" },
                           { "id": "w9", "kind": "currencies", "base": "EUR", "amount": 250, "symbols": [ "USD", "CHF" ], "display": "values" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
-  "startWithDesktop": [ "ChatCube", "UltraMail" ]
+  "startWithDesktop": [ "ChatCube", "UltraMail" ],
+  "shortcuts": { "apps": "Ctrl+Alt+A", "lock": "" }
 }
 ```
+
+`shortcuts` are the key combinations that work from any program, chosen in
+UOS-Settings under *Desktop > Keyboard shortcuts*. Only what differs from the
+desktop's own is in the file; an empty text is no shortcut. The spelling is
+that of [KeyShortcut](../UltraCanvas/UltraCanvasShortcutInput.md).
+
+| Action | What it does | As the desktop comes |
+|---|---|---|
+| `apps` | opens Applications | `Super`, by itself (none beside Explorer) |
+| `switch-windows` | the overview of the open windows; with Shift added, backwards | `Alt+Tab` (none beside Explorer) |
+| `clipboard` | the clipboard's quick panel | `Super+V` |
+| `snip` | UltraSnip snips an area | `Super+Shift+S` |
+| `lock` | locks the screen | `Super+L` (none beside Explorer) |
+
+A running desktop takes a change over within a second, and lets its shortcuts
+go while a field of that page waits for a new combination
+(`desktop.json.shortcuts-held` beside the settings file, for a minute at most),
+so the combination it has itself can be pressed there. One that another
+program holds is written to the log at the start. The tooltips and menus name
+the combination that works.
 
 An empty wallpaper shows ULTRA OS's own picture, `media/images/desktop/ULTRA OS A.avif`.
 Each of ULTRA OS's pictures there has a JPEG beside it (`ULTRA OS A.jpg`):
@@ -137081,7 +138070,7 @@ Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 converted, the others in `symbols`, all by their three-letter codes, and the same
 `display`),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
-(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`, and `period`,
+(with Africa), `europe-globe`, `europe-closeup`, `india`, `asia` (with Australia) or `asia-globe`, and `period`,
 how far back its slider goes, `week`, the default, `day` or `month`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `radio` (the `station` last played, by its stream's address, with its `stationName`
@@ -137410,8 +138399,9 @@ framework build first.
 | `UltraCanvas-SDK-Windows-<version>-x86_64.zip`, `-arm64` | Windows with the MSYS2 CLANG64 / CLANGARM64 toolchain |
 | `UltraCanvas-SDK-MacOS-<version>-arm64.tar.gz`, `-x86_64` | macOS, Apple silicon and Intel |
 
-Linux x86_64 and arm64, Windows x86_64 and macOS arm64 are in every release;
-Windows arm64 is in nearly every release and macOS Intel only in some.
+Linux x86_64 and arm64 and Windows x86_64 are in every release. macOS arm64
+joins a release some hours after the others, Windows arm64 is in nearly every
+release and macOS Intel only in some.
 
 Each package contains:
 

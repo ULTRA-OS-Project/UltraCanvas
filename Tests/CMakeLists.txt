@@ -1626,6 +1626,32 @@ else()
     message(STATUS "  UltraDesktopAppCategoriesTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== KEY SHORTCUT TEST =====
+# Key combinations as text and from key events (KeyShortcut), the field that
+# takes one by its being pressed (UltraCanvasShortcutInput, no window), and
+# UltraDesktop's shortcuts: what they come with, chosen, across a save, taken
+# twice, and let go while UOS-Settings asks for a new one.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building KeyShortcutTest...")
+    add_executable(KeyShortcutTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/KeyShortcutTest.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+    )
+    target_include_directories(KeyShortcutTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui)
+    target_compile_features(KeyShortcutTest PRIVATE cxx_std_20)
+    target_link_libraries(KeyShortcutTest PRIVATE UltraCanvas)
+    set_target_properties(KeyShortcutTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME KeyShortcutTest COMMAND KeyShortcutTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: KeyShortcutTest")
+else()
+    message(STATUS "  KeyShortcutTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== ULTRADESKTOP WIDGET FEEDS TEST =====
 # What the desktop's widgets read, with no network: Open-Meteo's forecast and
 # place search, RSS 2.0 / RSS 1.0 / Atom feeds through the HTMLReader parser,
@@ -1643,6 +1669,7 @@ if(TARGET UltraCanvas)
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopCountries.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthArchive.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopNewsSources.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthTiles.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSystemReading.cpp
@@ -1680,6 +1707,7 @@ if(TARGET UltraCanvas AND TARGET VideoFXUltraCanvasFormats)
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthMovie.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopPanelTheme.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopSettings.cpp
+        ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopEarthTiles.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetFeeds.cpp
         ${CMAKE_SOURCE_DIR}/Apps/UltraDesktop/ui/UltraDesktopWidgetViews.cpp
     )
@@ -1738,6 +1766,22 @@ if(TARGET UltraNewsAdminCore)
     message(STATUS "    Test registered: UltraNewsAdminClientTest")
 else()
     message(STATUS "  UltraNewsAdminClientTest skipped (UltraNewsAdminCore target not present)")
+endif()
+
+# ===== ULTRACLOUD ADMIN CLIENT TEST =====
+# UltraCloud Admin's client against the store's answers, with no network: the
+# figures of a range, the hosters' prices, the ranges and the numbers typed.
+if(TARGET UltraCloudAdminCore)
+    message(STATUS "  Building UltraCloudAdminClientTest...")
+    add_executable(UltraCloudAdminClientTest ${CMAKE_CURRENT_SOURCE_DIR}/UltraCloudAdminClientTest.cpp)
+    target_include_directories(UltraCloudAdminClientTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(UltraCloudAdminClientTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraCloudAdminClientTest PRIVATE UltraCloudAdminCore)
+    set_target_properties(UltraCloudAdminClientTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME UltraCloudAdminClientTest COMMAND UltraCloudAdminClientTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraCloudAdminClientTest")
+else()
+    message(STATUS "  UltraCloudAdminClientTest skipped (UltraCloudAdminCore target not present)")
 endif()
 
 # ===== ULTRADESKTOP APPS WINDOW TEST =====
@@ -2373,6 +2417,25 @@ else()
     message(STATUS "  VideoPlayerFullScreenTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== VIDEO RECORDER CLOSE TEST =====
+# A camera closed while it delivers a frame, or before its recording is
+# finished, on threads of its own as Apple's does. The recorder's source with a
+# camera of the test's: no library, no platform backend, no real camera.
+message(STATUS "  Building VideoRecorderCloseTest...")
+add_executable(VideoRecorderCloseTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/VideoRecorderCloseTest.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/../UltraCanvas/core/UltraCanvasVideoRecorder.cpp
+)
+target_include_directories(VideoRecorderCloseTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(VideoRecorderCloseTest PRIVATE cxx_std_20)
+target_link_libraries(VideoRecorderCloseTest PRIVATE Threads::Threads)
+set_target_properties(VideoRecorderCloseTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME VideoRecorderCloseTest COMMAND VideoRecorderCloseTest
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+message(STATUS "    Test registered: VideoRecorderCloseTest")
+
 # ===== TEXT ACCESSIBILITY WINDOW TEST =====
 # What a screen reader learns from a laid-out text field and text area: each
 # character's box in window coordinates, the character under a point, a
@@ -2760,7 +2823,6 @@ if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorCommands.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScript.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScriptRecorder.cpp
-        ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorScriptWindow.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorPages.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorTools.cpp
         ${ULTRACANVAS_ROOT}/Apps/ArtCreator/ArtCreatorDialogs.cpp
@@ -10094,6 +10156,7 @@ if(UNIX)
     add_executable(ProcessRunnerTest
         ${CMAKE_CURRENT_SOURCE_DIR}/ProcessRunnerTest.cpp
         ${ULTRACANVAS_CORE_DIR}/UltraCanvasUtils.cpp
+        ${ULTRACANVAS_CORE_DIR}/UltraCanvasLaunchScreen.cpp
         ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
     )
     target_include_directories(ProcessRunnerTest PRIVATE
@@ -10110,6 +10173,30 @@ if(UNIX)
     message(STATUS "    Test registered: ProcessRunnerTest")
 else()
     message(STATUS "  ProcessRunnerTest skipped (POSIX only)")
+endif()
+
+# ===== LAUNCH SCREEN TEST =====
+# The monitor a program is started from, handed on in its environment
+# (UltraCanvasLaunchScreen). POSIX only: it starts real programs.
+if(UNIX)
+    message(STATUS "  Building LaunchScreenTest...")
+    add_executable(LaunchScreenTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/LaunchScreenTest.cpp
+        ${ULTRACANVAS_CORE_DIR}/UltraCanvasUtils.cpp
+        ${ULTRACANVAS_CORE_DIR}/UltraCanvasLaunchScreen.cpp
+        ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
+    )
+    target_include_directories(LaunchScreenTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_CORE_DIR}
+    )
+    target_compile_features(LaunchScreenTest PRIVATE cxx_std_20)
+    set_target_properties(LaunchScreenTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME LaunchScreenTest COMMAND LaunchScreenTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: LaunchScreenTest")
 endif()
 
 # ===== mDNS NAME TEST =====
@@ -10355,6 +10442,28 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: TabDesignTest")
 else()
     message(STATUS "  TabDesignTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SCRIPT WINDOW TEST =====
+# The Script Editor any application opens (UltraCanvasScriptWindow): a script
+# that ends at once and one that goes on, Stop, files, the draft. Runs under
+# Xvfb, skips without a display.
+if(TARGET UltraCanvas AND NOT EMSCRIPTEN)
+    message(STATUS "  Building ScriptWindowTest...")
+    add_executable(ScriptWindowTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ScriptWindowTest.cpp
+    )
+    target_include_directories(ScriptWindowTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ScriptWindowTest PRIVATE cxx_std_20)
+    target_link_libraries(ScriptWindowTest PRIVATE UltraCanvas)
+    set_target_properties(ScriptWindowTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ScriptWindowTest COMMAND ScriptWindowTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ScriptWindowTest")
+else()
+    message(STATUS "  ScriptWindowTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== GO TO LINE DIALOG TEST =====
@@ -10675,6 +10784,7 @@ add_executable(IODevicePrinterTest
     # PathFromUtf8 - which exists so that a path a user's own files live under
     # opens on Windows too, whatever the active code page.
     ${ULTRACANVAS_CORE_DIR}/UltraCanvasUtils.cpp
+    ${ULTRACANVAS_CORE_DIR}/UltraCanvasLaunchScreen.cpp
     ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(IODevicePrinterTest PRIVATE
@@ -10882,6 +10992,26 @@ set_target_properties(AudioStreamingTest PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
 add_test(NAME AudioStreamingTest COMMAND AudioStreamingTest
+    WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+
+# ===== AUDIO RECORDER START TEST =====
+# The recorder against a device that delivers before its Start has returned.
+# The recorder's own sources with the test's backend: no UltraCanvas library
+# (whose backend they would find) and no sound device.
+message(STATUS "  Building AudioRecorderStartTest...")
+add_executable(AudioRecorderStartTest
+    ${CMAKE_CURRENT_SOURCE_DIR}/AudioRecorderStartTest.cpp
+    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasAudioRecorder.cpp
+    ${ULTRACANVAS_ROOT}/UltraCanvas/core/UltraCanvasAudioDevices.cpp
+)
+target_include_directories(AudioRecorderStartTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+target_compile_features(AudioRecorderStartTest PRIVATE cxx_std_20)
+target_link_libraries(AudioRecorderStartTest PRIVATE Threads::Threads)
+set_target_properties(AudioRecorderStartTest PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+)
+add_test(NAME AudioRecorderStartTest COMMAND AudioRecorderStartTest
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin
 )
 

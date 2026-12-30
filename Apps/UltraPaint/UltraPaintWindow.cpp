@@ -3,6 +3,8 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.19.0 - a window built is shown to the registered extensions (UltraPaintExtension.h); UltraPaint has none
+// Version: 2.18.0 - the Adjust panel's Tint: its picker as the Colour card's, its colour the foreground's
 // Version: 2.17.1 - the layer opacity slider is reached by Tab; dragging it leaves the keys with the canvas
 // Version: 2.17.0 - the image tabs in a design of the settings (Settings > Display > Tab style), the open
 //                  one a filled capsule by default; every window takes a change at once
@@ -108,10 +110,11 @@
 //                  buttons in the palette and the toolbar; every menu entry has an
 //                  icon from the 16 px menu set (media/icons/ultrapaint/16)
 // Version: 1.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraPaintWindow.h"
+#include "UltraPaintExtension.h"
 
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasDesktopShell.h"
@@ -527,8 +530,14 @@ bool UltraPaintWindow::Initialize(const std::vector<std::string>& paths) {
     // file given on the command line takes its place.
     SelectTool(PaintToolId::Brush);
     ShowStartPage(true);
+    for (const auto& extension : UltraCanvasAppExtensions<UltraPaintExtension>::All()) extension->OnWindowBuilt(*this);
     OpenPaths(paths);
     return true;
+}
+
+std::shared_ptr<UCRasterDocument> UltraPaintWindow::GetActiveDocument() {
+    CommitTextEdit();
+    return document;
 }
 
 bool UltraPaintWindow::ImageSizeOf(const std::string& path, int& width, int& height) const {
@@ -1209,6 +1218,8 @@ void UltraPaintWindow::BuildAdjustPanel() {
     host.menuIconPath = [this](const std::string& file) { return MenuIconPath(file); };
     host.foreground = [this]() { return foreground.ToColor(); };
     host.background = [this]() { return background.ToColor(); };
+    host.pickerLook = []() { return PickerLook(); };
+    host.pickerDesign = [this]() { return settings.pickerDesign; };
     adjustPanel = std::make_shared<UltraPaintAdjustPanel>("up-adjust", static_cast<float>(kRightWidth), host);
     adjustPanel->onChanged = [this]() { OnAdjustChanged(); };
     adjustPanel->onApply = [this]() { ApplyAdjustments(); };
@@ -4442,6 +4453,7 @@ void UltraPaintWindow::SetAdjustMode(bool on) {
     if (!adjustPanel || !rightPanel || adjustMode == on) return;
     CommitTextEdit();
     adjustMode = on;
+    if (on) adjustPanel->OfferForeground();
     rightPanel->SetVisible(!on);
     adjustPanel->SetVisible(on);
     if (body) { body->InvalidateLayout(); body->RequestRedraw(); }
@@ -4527,6 +4539,7 @@ void UltraPaintWindow::ApplyAdjustments() {
     if (changed.size() == 1) {
         if (const PaintFilter* filter = stack.FilterOf(changed.front())) label = filter->DisplayTitle();
         else if (changed.front() == PaintAdjustStack::CurvesId()) label = Tr("Curves");
+        else if (changed.front() == PaintAdjustStack::TintId()) label = Tr("Tint");
         else if (changed.front() == PaintAdjustStack::ColourToAlphaId()) label = Tr("Colour to Alpha");
     }
     if (adjustPreviewing) {

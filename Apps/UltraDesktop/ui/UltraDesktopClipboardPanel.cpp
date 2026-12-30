@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopClipboardPanel.cpp
 // The clipboard quick panel. See UltraDesktopClipboardPanel.h.
+// Version: 0.3.0 - SetShortcutText
 // Version: 0.2.1 - 420 px wide: the footer fits in every language
 // Version: 0.2.0 - SetParentWindow (the desktop window places the panel on Wayland)
 // Version: 0.1.2 - SetScreenArea
@@ -168,7 +169,7 @@ void UltraDesktopClipboardPanel::Build() {
     title->SetTextColor(PanelColors().text);
     title->layoutItem.SetFlexGrow(1);
     header->AddChild(title);
-    auto shortcut = CreateLabel("cbp.shortcut", 0, 0, 70, 22, "Super+V");
+    auto shortcut = CreateLabel("cbp.shortcut", 0, 0, 120, 22, shortcut_);
     shortcut->SetFontSize(8.5f);
     shortcut->SetTextColor(PanelColors().muted);
     shortcut->SetAlignment(TextAlignment::Right);

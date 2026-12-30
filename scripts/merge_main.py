@@ -60,6 +60,16 @@ And two things git merges without any conflict:
     server may have run them. That is done after a merge that is already
     committed too - there, run this once more.
 
+And before it calls the merge done - or commits it with -m - it asks
+scripts/check_merge_drops.py what the staged merge leaves out of the build
+files: a line one side added to CMakeLists.txt or a *.cmake file that is in
+none of them now. That is the resolution that takes the side which moved a
+block into a file of its own and so loses what main added to the block where
+it was (#1504 nearly lost ULTRACANVAS_HAS_NATIVE_USER_FONTS) - git calls it an
+ordinary conflict, and nothing fails at compile time. Such a merge is not
+committed: put the lines back, or name each in the commit message
+("Dropped on purpose: <line> - <why>") and commit it yourself.
+
 Everything else - two changes to the same lines of code, a hand-curated base
 set under media/locale/en/base/ - is a real conflict and stays as git left it,
 listed at the end. Exit code 0 when nothing is left conflicted (the merge is
@@ -71,6 +81,7 @@ checks before pushing, as after any merge. Standard library only.
 """
 
 import argparse
+import importlib.util
 import json
 import os
 import re
@@ -666,6 +677,18 @@ def renumber_migrations(base):
     return notes
 
 
+def build_lines_dropped():
+    """check_merge_drops.py on the staged merge: [(file, line, side)]."""
+    spec = importlib.util.spec_from_file_location("check_merge_drops", os.path.join(HERE, "check_merge_drops.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    try:
+        return module.check_staged() or []
+    except RuntimeError as err:
+        print(f"merge_main: could not check the build files: {err}")
+        return []
+
+
 def merging():
     return git("rev-parse", "-q", "--verify", "MERGE_HEAD", check=False).returncode == 0
 
@@ -737,6 +760,19 @@ def main():
         for path in left:
             print(f"  {path}")
         print("Resolve them (git add each), then run this again: it finishes what waits on them.")
+        return 1
+
+    # A resolution that took the side which moved a block of a build file
+    # loses what the other side added to the block where it was.
+    dropped = build_lines_dropped()
+    if dropped:
+        print(f"merge_main: the staged merge leaves out {len(dropped)} build-file line(s) one side "
+              "added (scripts/check_merge_drops.py):")
+        for path, text, side in dropped:
+            print(f"  {path}: {text}    (added by {side})")
+        print("Put each back where its block is now - a block moved to another file takes the lines "
+              "main added to it meanwhile - then git add and run this again. If one is meant to go, "
+              "commit by hand and name it in the message: \"Dropped on purpose: <line> - <why>\".")
         return 1
 
     if args.message:

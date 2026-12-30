@@ -77,6 +77,11 @@ when nobody else does. Without that, a copy that outlived the bus's host
 answered nothing for the rest of its life, and every later start ended in
 "already running".
 
+The request also carries **the monitor the start was made on**, where that is
+known (`UltraCanvasLaunchScreen.h`). While the handler runs, a hidden window it
+shows opens there, and with `LaunchScreen::moveOpenWindow` - a desktop's click
+- an open window it raises moves there. The application does nothing for it.
+
 The running copy **answers from the bus thread at once** and only then queues
 the request for its UI thread. A window that is busy - a native dialog that
 holds the event loop, a long load - therefore never makes the other start wait

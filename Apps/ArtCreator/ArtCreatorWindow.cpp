@@ -3,6 +3,7 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.30.0 - GetActiveDocument: the drawing shown, for an extension (ArtCreatorExtension.h)
 // Version: 1.29.0 - the drawings' tabs in one of the framework's designs (UltraCanvasTabDesign), chosen in
 //                  Edit > Settings > Display > Tab style; the open one was hard to tell
 // Version: 1.28.0 - the zoom buttons sit at the status bar's right end, the zoom between them (zoomBar),
@@ -101,7 +102,7 @@
 //                 and edit commands (was the black Texter set), and an icon on
 //                 most menu items
 // Version: 1.3.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -413,6 +414,11 @@ bool ArtCreatorWindow::Initialize(const std::vector<std::string>& paths) {
     SelectTool(ArtToolId::Selector);
     RefreshCommandStates();   // the checks of View, now the canvas is there
     return true;
+}
+
+std::shared_ptr<VectorStorage::VectorDocument> ArtCreatorWindow::GetActiveDocument() {
+    CommitTextEdit();
+    return document;
 }
 
 void ArtCreatorWindow::Show() {

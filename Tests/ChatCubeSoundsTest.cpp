@@ -10,12 +10,15 @@
 //     anything unreadable is ChatCube's own sound, never silence;
 //   - a chosen device is found by its id, by its name once the system gave
 //     it another id, and not at all while it is unplugged;
-//   - the devices handed to the calls are the ones chosen
-//     (UltraRtc_GetPreferredDevices), the ring's device not among them;
+//   - the devices handed to the calls are the ones chosen, each with its
+//     name (UltraRtc_GetPreferredDevices), the ring's device not among them;
+//   - what a call made of a change is said for a device that would not open,
+//     and only for one (DeviceMoveNote);
 //   - playing and stopping with no sound card neither blocks nor crashes.
 // Opens no window.
+// Version: 1.1.0 - the names handed to the calls, ResolveDevice, DeviceMoveNote
 // Version: 1.0.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "ChatCubeCallDevices.h"
@@ -142,20 +145,43 @@ int main() {
     TEST("unplugged: not there", FindDevice({"in:gone", "Conference speaker"}, list) == -1);
     TEST("unplugged, and no name kept: not there", FindDevice({"in:gone", ""}, list) == -1);
 
+    TEST("to open: the id it has now", ResolveDevice({"in:hw:2,0", "USB headset"}, list) == "in:usb-headset");
+    TEST("to open, unplugged: the id kept", ResolveDevice({"in:gone", "Conference speaker"}, list) == "in:gone");
+    TEST("to open, the system's choice: none", ResolveDevice(DeviceChoice(), list).empty());
+
     // ===== the devices of a call =====
     CallDevices devices;
     devices.microphone = {"in:usb-headset", "USB headset"};
     devices.speaker = {"out:usb-headset", "USB headset"};
     devices.ringer = {"out:loudspeakers", "Loudspeakers"};
     devices.camera = {"/dev/video2", "Webcam"};
-    ApplyCallDevices(devices);
+    TEST("no call goes on: there is nothing to say", DeviceMoveNote(ApplyCallDevices(devices)).empty());
     const UltraRtcDevices used = UltraRtc_GetPreferredDevices();
     TEST("the calls use the microphone, speaker and camera chosen",
          used.microphone == "in:usb-headset" && used.speaker == "out:usb-headset" && used.camera == "/dev/video2");
+    TEST("each with its name, to be found by once its id changed",
+         used.microphoneName == "USB headset" && used.speakerName == "USB headset" && used.cameraName == "Webcam");
     ApplyCallDevices(CallDevices());
     TEST("and the system's again", UltraRtc_GetPreferredDevices().microphone.empty() &&
                                        UltraRtc_GetPreferredDevices().speaker.empty() &&
                                        UltraRtc_GetPreferredDevices().camera.empty());
+
+    // ===== what a change came to, in words =====
+    UltraRtcDevicesMoved moved;
+    TEST("nothing in use: nothing to say", DeviceMoveNote(moved).empty());
+    moved.microphone = moved.speaker = moved.camera = UltraRtcDeviceMove::Moved;
+    TEST("all moved: nothing to say", DeviceMoveNote(moved).empty());
+    moved.microphone = UltraRtcDeviceMove::FellBack;
+    TEST("the system's in its place: said", DeviceMoveNote(moved) ==
+         "The microphone could not be opened. The call uses the system's choice instead.");
+    moved.microphone = UltraRtcDeviceMove::Moved;
+    moved.speaker = UltraRtcDeviceMove::Kept;
+    TEST("the one before goes on: said",
+         DeviceMoveNote(moved) == "The speaker could not be opened. The call goes on with the one before.");
+    moved.camera = UltraRtcDeviceMove::Lost;
+    moved.speaker = UltraRtcDeviceMove::Lost;
+    TEST("two gone: both named",
+         DeviceMoveNote(moved) == "The speaker could not be opened. The camera could not be opened.");
 
     // ===== playing, with or without a sound card =====
     std::error_code ec;
@@ -168,7 +194,7 @@ int main() {
         sounds.Play(SoundEvent::Ring);
         sounds.Play(SoundEvent::MessageIn);
         sounds.Play(SoundEvent::MessageIn);                 // a moment later: not again
-        sounds.SetOutputDevice("out:no-such-device");       // gives way to the default
+        sounds.SetOutputDevice("out:no-such-device", "No such device");     // gives way to the default
         sounds.Play(SoundEvent::Calling);
         SoundChoices silent;
         silent.Set(SoundEvent::MessageOut, SoundChoice::FromSetting("none"));
@@ -178,6 +204,7 @@ int main() {
         sounds.Play(SoundEvent::CallEnded);
         sounds.Preview(SoundEvent::Ring, SoundChoice());
         sounds.Preview(SoundEvent::Ring, SoundChoice(), "");
+        sounds.Preview(SoundEvent::Ring, SoundChoice(), "out:gone", "Gone");
         const double asked = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
         TEST("asking for a sound returns at once", asked < 0.5);
         std::this_thread::sleep_for(std::chrono::milliseconds(600));

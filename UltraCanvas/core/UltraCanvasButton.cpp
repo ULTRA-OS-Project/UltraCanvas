@@ -1,5 +1,7 @@
 // core/UltraCanvasButton.cpp
 // Interactive button component implementation with secondary icon support
+// Version: 2.18.1 - Super+Space, Ctrl+Return and the like are no press of the button: a keyboard layout
+//                  switched with Super+Space clicked whichever button had the focus
 // Version: 2.18.0 - a wrapped text's height is that of all its lines when the button is given no height
 // Version: 2.17.0 - SetToggleOnRelease: the toggle changes on a release over the button
 // Version: 2.16.0 - Selected: the ink as the label where the accent does not read on the soft fill
@@ -1402,6 +1404,9 @@ namespace UltraCanvas {
 
             case UCEventType::KeyDown:
                 if (IsFocused() && (event.virtualKey == UCKeys::Space || event.virtualKey == UCKeys::Return)) {
+                    // With a modifier it is somebody's shortcut, not this press.
+                    if (event.meta || event.ctrl || event.alt) return false;
+                    pressedByKey = true;
                     SetPressed(true);
                     if (onPress) onPress();
                     return true;
@@ -1409,7 +1414,9 @@ namespace UltraCanvas {
                 break;
 
             case UCEventType::KeyUp:
-                if (IsFocused() && IsPressed() && (event.virtualKey == UCKeys::Space || event.virtualKey == UCKeys::Return)) {
+                if (IsFocused() && IsPressed() && pressedByKey &&
+                    (event.virtualKey == UCKeys::Space || event.virtualKey == UCKeys::Return)) {
+                    pressedByKey = false;
                     SetPressed(false);
                     if (onRelease) onRelease();
                     Click(event);

@@ -32,7 +32,8 @@ no web server's log of addresses.
 
 Errors are {"error", "error_description"}; `storage_full` (507) carries
 `used_bytes`, `limit_bytes`, `needed_bytes` and `url`, the page in the
-browser for who wants more. A change of the limit is there the moment the
+browser for who wants more; `stopped` (423) says why the account stores
+nothing new. A change of the limit is there the moment the
 payment provider's report is in.
 
 Version: 0.3.0 - share, unshare, shared; the largest file ChatCube sends (chatcube.file_bytes)
@@ -98,7 +99,7 @@ def mine(request):
         return _not_signed_in()
     paid = [p for p in services.purchases(user) if p.lasts]
     return answer({
-        "limit_bytes": services.to_bytes(services.limit_gigabytes(paid)), "free_bytes": services.to_bytes(services.free_gigabytes()), "url": _url(),
+        "limit_bytes": services.to_bytes(services.limit_gigabytes(user, paid)), "free_bytes": services.to_bytes(services.base_gigabytes(user)), "url": _url(),
         "used_bytes": files.usage(user).used, "connected": objects.connected(), "chatcube": {"file_bytes": services.chat_file_bytes(paid)},
         "paid": [{**_sold(p.gigabytes), "cycle": p.order.cycle, "paid_until": p.order.paid_until.isoformat(), "renews": p.renews} for p in paid]})
 

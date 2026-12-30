@@ -10,7 +10,10 @@
 # holding core/ and include/). The Postgres and MySQL files are always in the
 # list, as are the SQL Server and MongoDB ones: without
 # ULTRADATABASE_HAS_POSTGRES / _MYSQL / _MSSQL / _MONGO they
-# compile to the stubs the manager's EnsureBuiltins() links against.
+# compile to the stubs the manager's EnsureBuiltins() links against. The DuckDB
+# files need no library to build and load it at run time: a target that
+# compiles them links ${CMAKE_DL_LIBS}.
+# Version: 0.7.0 - the DuckDB driver
 # Version: 0.6.0 - the asynchronous queries (UltraDatabaseAsync.cpp)
 # Version: 0.5.0 - the SQL Server (ODBC) and MongoDB drivers, the document API
 # Version: 0.4.0 - the encrypting SQLite VFS (UltraDatabaseEncryption.h)
@@ -38,6 +41,9 @@ function(ultradatabase_sources out_var ultracanvas_dir)
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseMssqlSchema.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseMongoDriver.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseDocumentJson.cpp
+        ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseDuckdbLoader.cpp
+        ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseDuckdbDriver.cpp
+        ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseDuckdbSchema.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseServerViews.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseRelayJson.cpp
         ${ultracanvas_dir}/core/UltraDatabase/UltraDatabaseRelayClient.cpp

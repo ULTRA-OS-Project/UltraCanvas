@@ -6,7 +6,6 @@
 // Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
-#include "ArtCreatorScriptWindow.h"
 #include "ArtCreatorWindow.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
@@ -15,6 +14,7 @@
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasRichTextEdit.h"
+#include "UltraCanvasScriptWindow.h"
 #include "UltraCanvasSpinner.h"
 #include "UltraCanvasVectorCanvas.h"
 
@@ -472,8 +472,8 @@ void TestRecorder(UltraCanvasApplication& app) {
         if (stop && stop->onClick) stop->onClick();
         Check(!s.editor->IsRecording() && !label->IsVisible(), "and its button ends it");
         const auto shown = [&app]() {
-            std::shared_ptr<ArtCreatorScriptWindow> found;
-            for (const auto& w : app.GetWindows()) if (auto e = std::dynamic_pointer_cast<ArtCreatorScriptWindow>(w)) found = e;
+            std::shared_ptr<UltraCanvasScriptWindow> found;
+            for (const auto& w : app.GetWindows()) if (auto e = std::dynamic_pointer_cast<UltraCanvasScriptWindow>(w)) found = e;
             return found;
         };
         const auto answer = [&app](DialogResult result) {

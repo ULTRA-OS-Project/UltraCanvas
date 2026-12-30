@@ -1,3 +1,273 @@
+#### 2026-12-30 *0.9.816*
+- **`UltraCanvasScriptWindow`: the Script Editor for every application with
+  scripts.** ArtCreator's moved into the library, with the list of script
+  permissions (`UltraCanvasScriptPermissionsWindow`) and the translations of
+  both. An application hands it what its scripts find and how one is run.
+  - New: a script may go on after `onRun` has returned - its lines show as
+    they come, and *Run* is *Stop* until it ends (`onStop`); `OpenFile`,
+    `ReadScript`, and a folder that *Open* and *Save As* begin in.
+  - Doc: `Docs/UltraCanvas/UltraCanvasScriptWindow.md`; tested by
+    `Tests/ScriptWindowTest.cpp`.
+- **`UltraCanvasFilerWidget::SelectPaths`** makes several entries the
+  selection, as `SelectPath` does for one.
+
+#### 2026-12-30 *0.9.815*
+- **Closing the camera could end the application on macOS and iOS**, as
+  closing a video could: at the end of a video call, or when a window with the
+  camera's picture was closed. The camera did not wait for the frame it was
+  just delivering, and the notice that a recording is finished could reach a
+  recorder that was gone, as for a recording broken off by closing its window.
+  Closing now waits for the frame and drops the notice.
+- **DXF / DWG import: the drawing is measured without being built.** The
+  page is the drawing's real extents, and to find them the reader built the
+  whole drawing a first time and threw it away. It now goes through the
+  drawing keeping only points, and measures a block once - every further
+  insert places the outline of the first. A drawing made of block references
+  reads in about half the time (a 230,000-element one in 0.49 s instead of
+  1.18 s) and never holds two copies; a drawing without blocks reads as fast
+  as before. The page comes out the same.
+- **DXF import: an INSERT array of more than 4096 cells says so.** It was,
+  and is, drawn once where it stands; the import now reports
+  `INSERT(array of more than 4096 cells, drawn once)` through the warning
+  callback.
+
+#### 2026-12-30 *0.9.814*
+- **A click on "Open with" opens the file in its default program again.** In the
+  file display (UltraFiler) that entry has a list of programs and an action of
+  its own. Pointing at it opens the list, which as the topmost popup got the
+  click on the entry and dropped it, so nothing happened. A click on such a row
+  now runs its action and closes the menu, in every menu and at any depth
+  (`MenuItemData::Submenu` with an `onClick`).
+- **The scrollbar of a long menu can be used again when its rows have
+  submenus.** The pointer over the scrollbar counted as over the row beside it
+  and opened that row's submenu; the submenu, as the topmost popup, then got
+  the press on the scrollbar and the wheel and did nothing with either, so the
+  list could not be moved with the mouse. The pointer over the scrollbar is now
+  over no row, and a press or the wheel over a menu reaches that menu with a
+  submenu open beside it. The submenu closes when the rows move; pointing at a
+  row opens one again.
+- **A notch of the wheel turns a long menu by a row.** The list glides there, and
+  the glide stopped at its first step, a quarter of a row on: the thumb it moved
+  reported a drag, which stops a glide.
+
+#### 2026-12-30 *0.9.813*
+- **UltraDatabase speaks DuckDB: `driver = "duckdb"`, for analytics on local
+  data.** DuckDB is an embedded engine like SQLite, built for questions about
+  millions of rows: a sum by group over two million took 5 ms where SQLite
+  took 700. SQLite stays the default for an application's own data, where
+  single inserts and look-ups are what counts and DuckDB is the slow one.
+  Queries, prepared statements, transactions, scripts, cursors, cancelling and
+  introspection all work as on the other engines.
+  - **Nothing is bundled and no build needs it.** The library is about 70 MB,
+    so the driver is in every build but the browser's and loads it at run time:
+    the one the application names (`UltraDb_SetDuckdbLibrary`, new header
+    `UltraDatabaseDuckdb.h`), the one `ULTRADATABASE_DUCKDB_LIBRARY` names, one
+    beside the program, or the system's. Without one a connection answers
+    `DriverNotFound` and says where it looked. DuckDB 1.4 or later.
+  - **SQL reaches its own database and nothing else.** DuckDB's SQL can read and
+    write any file and fetch extensions from the network; the driver turns that
+    off and locks the settings. An application that wants `read_csv` switches
+    `enable_external_access` on in the connection's options.
+  - **A `COMMIT` that saved nothing is an error.** DuckDB answers success to the
+    `COMMIT` of a transaction it had given up; here it fails, with the error
+    that ended the transaction.
+  - It works behind an UltraDBAdmin relay too.
+  - CI fetches DuckDB's own release (`scripts/ci-fetch-duckdb.sh`) and runs the
+    driver's tests on Linux, macOS and Windows, on Linux also against 1.4.
+    `UltraDatabaseTests <part of a name>` runs only the tests so named.
+
+#### 2026-12-30 *0.9.812*
+- **Another edition of an application can be built from the same sources.**
+  `UltraCanvasAppExtension.h` keeps the features an application's own
+  interface is implemented by: a source file the application does not know
+  registers itself, and is called where the application says so.
+  - New CMake variable `ULTRACANVAS_EXTRA_DIRS`: folders outside this
+    repository, added after everything of its own, with every target and
+    variable in reach. Empty by default.
+  - UltraPaint, ArtCreator, UltraOffice, UltraFiler and ChatCube have such an
+    interface. None registers a feature, so they behave as before.
+
+#### 2026-12-30 *0.9.811*
+- **Super+Space is no tap of the Super key any more (X11).** Under a window
+  manager that holds the Super key for itself (GNOME, Cinnamon, Xfce)
+  `UltraCanvasGlobalShortcut::Start("Super", ...)` took Super+Space - the next
+  keyboard layout - for the key pressed by itself, and did not notice the key
+  pressed by itself: an XInput 2.0 client gets no raw events during another
+  client's grab. It asks for XInput 2.2 now. Super+click and Super+wheel are
+  no tap either.
+- **UltraCanvasShortcutInput: a field that takes a keyboard shortcut by its
+  being pressed**, and **KeyShortcut**, a key combination as a value: read,
+  written, compared, and taken from a key event
+  ([doc](../UltraCanvasShortcutInput.md)).
+- **A focused button is not clicked by Space or Return with Super, Ctrl or Alt
+  held.** Switching the keyboard layout with Super+Space pressed whichever
+  button had the focus.
+- **A global shortcut can be any key a `KeyShortcut` names on Linux**
+  (`Super+Space`, `Ctrl+;`, `Super+PageUp`), not only the names X11 has for
+  them. `UltraCanvasGlobalShortcut::IsSessionManaged` says whether the session
+  gives the shortcuts out (Wayland).
+- **A letter key is its Latin letter with a layout that has none** (Linux):
+  with a Cyrillic or Greek layout active its `UCEvent::virtualKey` was
+  `Unknown`; it is the letter another of the person's layouts has on that key.
+
+#### 2026-12-30 *0.9.810*
+- **A colour picker without the alpha channel offers no transparent colour**:
+  `SetShowAlpha(false)` took the alpha slider away, but the small checkerboard
+  tile at the swatches stayed, and a click on it made the colour transparent -
+  in UltraFiler's settings, the palette editor, the smart home device control
+  and UltraPaint's *Adjust > Tint*. The tile is gone there, and the hex code is
+  `#RRGGBB`: an eight-digit code pasted in gives its colour alone. A picker with
+  the alpha channel is unchanged.
+- **A disabled Primary, Danger or Success button is quiet under a dark theme**:
+  the `ButtonStyles` presets kept the light window's light grey for it, so a
+  greyed-out *Apply* or *OK* was the loudest thing in a dark window. It is the
+  theme's panel with faint ink now; under a light theme nothing changes.
+- **`PixelFX::Colour::Tint(image, colour, strength)`** gives a picture the hue of
+  one colour and keeps the lightness of every pixel (Rec. 601 luma, as the
+  histogram's Luminosity counts it) and its alpha. Strength 1 leaves shades of
+  that colour, less a cast over the picture's own colours. UltraPaint's *Adjust >
+  Tint* is built on it.
+
+#### 2026-12-30 *0.9.809*
+- **The file display follows its folder again after a context menu.** Once
+  somebody had right-clicked in it, a file or folder that another program
+  added, changed or deleted no longer showed up until the folder was
+  refreshed by hand: the closed menu went on counting as an open one, which
+  holds refreshes back. UltraFiler and every application with a file display.
+- **A Git graph shows a commit above its parent also when both were made in
+  the same second.** `UltraCanvasGitRepository` ordered such commits by their
+  hash, so a parent that is itself the tip of a branch could come first.
+
+#### 2026-12-30 *0.9.808*
+- **A program started from another opens on the monitor it was started from.**
+  The first Standard window with neither a place nor a parent opened on the
+  primary monitor (Windows, macOS) or wherever the window manager put it (X11).
+  `LaunchDetachedProcess`, `ShellLaunchProcess`, `LaunchProgram` and
+  `LaunchApplication` now hand the program the monitor of the active window
+  (`UltraCanvasLaunchScreen.h`), and `Create()` centres the window there. A
+  desktop names the clicked monitor with `SetLaunchScreenProvider`. On Windows
+  a program of someone else's started through the shell is given the monitor too
+  (`SEE_MASK_HMONITOR`); whether it follows is its own choice. On Wayland the
+  compositor places windows, as before.
+- **A start handed to a running copy takes its monitor along**
+  (`UltraCanvasSingleInstance`): a hidden window opens there, and one that is
+  open moves there when the desktop asked for it.
+- `UltraCanvasWindowBase::MoveToScreenArea` and `MoveToScreenOfWindow` move an
+  open window to another monitor, a maximised one maximised.
+
+#### 2026-12-30 *0.9.807*
+- **UltraFiler's Thumbnails and Detail view settings open at once on Linux.** The
+  page lists every file type, and the list asked the system which sound files it
+  decodes: that starts GStreamer, over a second the first time on a computer. The
+  switches need the names only. `UltraCanvasFilerWidget::GetPreviewableFormats` now
+  takes them from the codec registry (`GetKnownMediaCodecs`, new) and the rest from
+  `UltraCanvasSupportedFormats::GetAllButAudio` (new); `.wma` and `.mka` have their
+  switch whether or not this computer plays them, as `.m4a` always had.
+- **An application built with the Linux SDK opens M4A and plays video.** The SDK
+  brought GStreamer without its codecs, which are plug-ins that fit one version, so
+  neither worked on a computer with a newer GStreamer or none. They are now in
+  the SDK's `lib/gstreamer-1.0/`, with the libraries only they need
+  (`scripts/sdk-bundle-deps.sh`), and CI opens a sound file of every format with
+  them in a clean Ubuntu 22.04 (`scripts/sdk-linux-clean-consumer.sh`).
+- **The core finds GStreamer's codecs beside itself** (`GStreamerStart.cpp`): a
+  `gstreamer-1.0` folder next to `libUltraCanvas.so`, in a package, a store
+  application or one built with the SDK, with no launcher and no variable set.
+  - It replaces `scripts/gstreamer-env.sh`, whose variables stayed set for every
+    program an application opened: a video player started from UltraFiler would
+    have looked for its codecs in the package's folder.
+  - `scripts/gstreamer-plugins.sh` holds the list of plug-ins for the packages and
+    the SDK.
+- **An application built with the Linux SDK no longer ends on Ubuntu 22.04 when it asks
+  which pictures it can read** ("undefined symbol: heif_init"). The core is built with
+  a newer libheif than that system has under the same name, and the SDK left out every
+  library whose name was there. `scripts/sdk-linux-clean-consumer.sh` now looks up
+  every function as well (`ldd -r`) and adds the library that has it.
+- **A damaged sound file or video no longer holds a Linux application up.** On a busy
+  computer GStreamer's `decodebin` loses the error now and then: opening the file then
+  waited ten seconds, a video's thumbnail eight, and now and then the call never came
+  back. The file is now read only once the pipeline stands (`StartReading`), and the
+  wait ends when none of its threads works any more (`StillReading`), in the video
+  player too, which reports the file as unreadable.
+- **The Linux packages carry `gst-plugin-scanner`**, with which GStreamer looks at a
+  new plug-in in a process of its own: without it one that crashes takes the
+  application with it. Ubuntu 22.04's pkg-config file names a folder it is not in, so
+  it was left out with a warning; now a build that does not find it stops.
+- **The Linux SDK carries an FFmpeg without its GPL parts.** It had Ubuntu's build,
+  which is under the GPL with x264, x265 and Xvid, and so was every application that
+  shipped the SDK's libraries. `scripts/ffmpeg-lgpl.sh` builds FFmpeg 4.4.9 under the
+  LGPL, with the same file names, and `scripts/sdk-bundle-deps.sh` puts it into the SDK
+  (`UC_SDK_FFMPEG`) with its licence and source in `licenses/FFmpeg/`. M4A, video and a
+  call's VP8 picture work as before; the packages keep Ubuntu's, with which UltraVideo
+  writes H.264.
+  - `scripts/sdk-linux-clean-consumer.sh` stops when a GPL build of FFmpeg, or an
+    encoder only that brings, is in the SDK.
+  - The SDK guide names what else in the core is under the GPL or the AGPL: MuPDF,
+    Poppler and Ubuntu's libvips.
+
+#### 2026-12-30 *0.9.806*
+- **UltraCloud speaks Cloudflare R2** (`R2Provider`, id `r2`): a bucket of
+  the person's own Cloudflare account, offered wherever an application adds a
+  cloud account - UltraFiler carries it as a drive, UltraMail shares a file
+  from it. It browses, uploads, downloads, deletes, renames and makes folders
+  and links.
+  - Every file goes into R2's Standard storage class, whatever the bucket's
+    default is.
+  - It signs in with the Access Key ID and the Secret Access Key of an R2 API
+    token. A link is the bucket's public address when it has one, otherwise a
+    signed one that ends after 7 days, R2's limit; `ShareLink::expiresAt` says
+    when.
+  - A file over 100 MiB goes up in parts, straight from the disk; what
+    arrives is checked against a SHA-256 of what was read, and an upload
+    called off leaves no parts behind.
+  - How to make the token and what to enter:
+    `Docs/Modules/UltraCloud/README.md`, *Cloudflare R2*.
+- **AWS Signature Version 4** for a service that speaks S3:
+  `AwsSignRequest` and `AwsPresignUrl` (`UltraCloudAwsSignature.h`).
+- **The add-account dialog's hint is there again after the provider is
+  changed.** Chosen from the list, *FTP / SFTP server* showed no hint at all;
+  now the hint and the *default account* switch lie under the form's rows and
+  are as tall as their text, in every language.
+- **UltraCloud says when a Nextcloud, Dropbox or OneDrive link ends, also when
+  the service decided it.** `ShareLink::expiresAt` was only ever the date the
+  application had asked for, so a link that ends because the server's
+  administrator, the Dropbox team or the organisation wants it so looked like
+  one that stays. It is now read from the service's answer, and an earlier
+  date than the one asked for counts.
+- **UltraNet names the length of a request without a body.** A PUT, POST or
+  PATCH with nothing in it went out without a `Content-Length`, which servers
+  such as Amazon S3 and Cloudflare R2 refuse (411). It says
+  `Content-Length: 0` now - synchronous, asynchronous and in a session -
+  unless the request names a length of its own.
+
+#### 2026-12-29 *0.9.805*
+- **Opening a microphone could crash the program, now and then.**
+  `UltraCanvasAudioRecorder::Start` started the device first and set up the
+  packetiser, the buffer and the frame count behind it - while the device's
+  own thread was already writing to them when it delivered at once. That
+  ended in a segmentation fault in one of four runs of the call engine's
+  test on a machine whose only sound device is ALSA's `null`, and the start
+  of a recording could be lost. Everything the device's thread writes is set
+  up before the device starts now, `Start` while recording begins again with
+  the device stopped in between, and a device that does not start leaves the
+  recording made before. `Tests/AudioRecorderStartTest.cpp` runs the recorder
+  against a device that delivers before its start has returned.
+- **Demo app: the spell checker page shows how a correction is chosen.** Two more
+  examples to click, in English, German, French and Spanish: "fliter" becomes
+  "filter" and not "flitter", because it has the same letters, and "wierd"
+  becomes "weird", which is more common than "wired".
+- **UltraRTC: a preferred device is found by its name, and a change answers
+  what came of it** (API 0.4.0). `UltraRtcDevices` has `microphoneName`,
+  `speakerName` and `cameraName` beside the ids: a device that is not there
+  under its id - ALSA numbers its cards, and Linux its cameras, as they come -
+  is looked for by the name it is listed with before the system's default is
+  used. `UltraRtc_SetPreferredDevices` returns `UltraRtcDevicesMoved`: for the
+  microphone, the speaker and the camera whether the one in use moved, fell
+  back to the default, was kept because neither opened, or was lost. A track
+  whose Start call failed, or that lost its device, is given one at the next
+  choice, or when the same one is set again and is there by now - so is one
+  whose device went silent because it was unplugged; it was forgotten, and
+  stayed without for the rest of the call.
+
 #### 2026-12-29 *0.9.804*
 - **UltraCanvasColumnsTreeView: Arabic and Hebrew column titles stood on the
   wrong side.** A title or cell that starts with a right-to-left letter was drawn

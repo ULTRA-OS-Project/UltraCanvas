@@ -1178,6 +1178,7 @@
   "Your Primary Password": "Mật khẩu chính của bạn",
   "Your {0} sign-in for {1} has expired.": "Phiên đăng nhập {0} của bạn cho {1} đã hết hạn.",
   "{0} (\"{1}\")": "{0} (\"{1}\")",
+  "{0} (link works until {1})": "{0} (liên kết hoạt động đến {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} added to {1}": "Đã thêm {0} vào {1}",
