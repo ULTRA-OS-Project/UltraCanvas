@@ -10,6 +10,8 @@
 // or --plan it runs headless, which is what CI uses to smoke-test it, and
 // --create writes the project skeleton headless, which CI builds against
 // the SDK it just installed, so the skeleton is known to compile.
+// Version: 0.3.1 - --update-check and --update-sdk take the newest version that has this
+//                  machine's archive while the newest of all lacks it
 // Version: 0.3.0 - --update-check, --update-sdk <folder>, --update-project <folder>:
 //                  the newest SDK on the server (pub/LATEST), headless
 // Version: 0.2.3 - --assistant none: no AI assistant, no instruction file
@@ -154,12 +156,16 @@ void PrintUpdate(const UltraCanvasStart::SdkUpdateCheck& check,
     std::printf("Newest:    %s (%s)\n", check.latest.c_str(), SdkLatestUrl().c_str());
     if (!check.newer) {
         std::printf("The SDK is up to date.\n");
-    } else if (!check.archiveListed) {
+        return;
+    }
+    const std::string offered = SdkVersionToOffer(check, check.installed);
+    if (offered != check.latest) {
         std::printf("%s has no %s yet.\n", check.latest.c_str(), check.archive.c_str());
-    } else {
-        std::printf("Newer SDK: %s\n", SdkDownloadUrl(profile.platform, check.latest, profile.architecture).c_str());
+    }
+    if (!offered.empty()) {
+        std::printf("Newer SDK: %s\n", SdkDownloadUrl(profile.platform, offered, profile.architecture).c_str());
         std::printf("Matching UltraCanvasStart: %s\n",
-                    StartAppDownloadUrl(profile.platform, check.latest, profile.architecture).c_str());
+                    StartAppDownloadUrl(profile.platform, offered, profile.architecture).c_str());
     }
 }
 
@@ -173,7 +179,7 @@ int RunUpdateCheck(const std::string& prefix) {
         return EXIT_FAILURE;
     }
     PrintUpdate(check, profile);
-    return check.newer && check.archiveListed ? 3 : EXIT_SUCCESS;
+    return SdkVersionToOffer(check, check.installed).empty() ? EXIT_SUCCESS : 3;
 }
 
 // --update-sdk <folder>: the newer SDK downloaded, checked and unpacked
@@ -187,9 +193,11 @@ int RunUpdateSdk(const std::string& folder, const std::string& prefix) {
         return EXIT_FAILURE;
     }
     PrintUpdate(check, profile);
-    if (!check.newer || !check.archiveListed) return EXIT_SUCCESS;
-    std::printf("Downloading %s into %s...\n", check.archive.c_str(), folder.c_str());
-    const SdkDownloadResult download = DownloadSdk(profile.platform, check.latest, profile.architecture, folder);
+    const std::string version = SdkVersionToOffer(check, check.installed);
+    if (version.empty()) return EXIT_SUCCESS;
+    std::printf("Downloading %s into %s...\n",
+                SdkArchiveName(profile.platform, version, profile.architecture).c_str(), folder.c_str());
+    const SdkDownloadResult download = DownloadSdk(profile.platform, version, profile.architecture, folder);
     if (!download.ok) {
         std::fprintf(stderr, "%s\n", download.error.c_str());
         return EXIT_FAILURE;
@@ -206,7 +214,7 @@ int RunUpdateSdk(const std::string& folder, const std::string& prefix) {
         std::fprintf(stderr, "No lib/cmake/UltraCanvas/UltraCanvasConfig.cmake under %s\n", folder.c_str());
         return EXIT_FAILURE;
     }
-    std::printf("SDK %s unpacked: %s\n", check.latest.c_str(), newPrefix.c_str());
+    std::printf("SDK %s unpacked: %s\n", version.c_str(), newPrefix.c_str());
     std::printf("Move a project to it: UltraCanvasStart --update-project <folder> --sdk \"%s\"\n",
                 newPrefix.c_str());
     return EXIT_SUCCESS;
