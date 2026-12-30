@@ -27,6 +27,9 @@
   #define WIN32_LEAN_AND_MEAN
   #endif
   #include <windows.h>
+  #if defined(_MSC_VER) || defined(_UCRT)
+    #include <corecrt_startup.h>
+  #endif
 #elif !defined(__EMSCRIPTEN__)
   #include <dlfcn.h>
   #if defined(__APPLE__)
@@ -118,7 +121,7 @@ fs::path ExecutableFolder() {
 bool EnvironmentIsTrusted() { return true; }
 
 // While the process ends, Windows stops every other thread before it unloads
-// the DLLs - and a DLL's own atexit handlers run only then.
+// the DLLs - and a DLL's own atexit handlers run only then: see RunAtExit.
 bool ThreadsAreGone() {
     using ShutdownInProgress = BOOLEAN(NTAPI*)();
     static const auto asked = [] {
@@ -175,6 +178,24 @@ bool EnvironmentIsTrusted() {
 bool ThreadsAreGone() { return false; }
 
 #endif
+
+// Runs `handler` as the program exits, while its other threads still run. On
+// Windows std::atexit does that in the program itself only: UltraDatabase is
+// usually in the core's DLL, whose handlers run too late to stop or close
+// anything. So there it is the C runtime's list, which the program and its
+// DLLs share. The runtime holds a lock while that list runs, and a function's
+// static object with a destructor takes it as it is first used: nothing the
+// driver does as it ends may be the first to use one, or the exit hangs.
+void RunAtExit(void (*handler)()) {
+#if defined(_MSC_VER) || defined(_UCRT)
+    HMODULE self = nullptr;   // pinned: the list outlives a FreeLibrary
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                           reinterpret_cast<LPCWSTR>(handler), &self) != FALSE &&
+        _crt_atexit(handler) == 0)
+        return;
+#endif
+    std::atexit(handler);
+}
 
 // Every function of the interface, or the name of the first one missing.
 std::string Resolve(Module module, Api& api) {
@@ -347,7 +368,7 @@ void DuckdbCloseAtExit(void (*handler)()) {
     // outlive AtExit, since a query it stops still ends in them; and so do the
     // parser's tables, which DuckDB 2 builds as it opens its first database.
     (void)UltraDb_HasConnection(std::string());
-    std::atexit(AtExit);
+    RunAtExit(AtExit);
 }
 
 bool DuckdbExiting() { return Library().exiting.load() || ThreadsAreGone(); }

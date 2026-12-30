@@ -5,8 +5,12 @@
 // crashes or hangs as it exits - and write the log into the file. With the
 // argument "handler", connections the program closes from an atexit handler of
 // its own, on a main thread whose thread-local objects are gone by then:
-// DuckDB uses its own after that, and crashed about one time in two. Its own
-// program, since all of it happens after main. 0: closed; 77: no DuckDB here
+// DuckDB uses its own after that, and crashed about one time in two. With
+// "beginning", queries that begin just as the program ends: DuckDB forgets a
+// stop that comes before the statement does, and the exit waited for the
+// query's end. Its own program, since all of it happens after main - and
+// against the core's DLL on Windows, where a DLL's own exit handlers come too
+// late for any of it. 0: closed; 77: no DuckDB here
 // (a failure where ULTRADB_TEST_DUCKDB_REQUIRED is set).
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -69,6 +73,49 @@ void OpenOne(const std::string& name) {
     Must(UltraDb_Exec(name, "CREATE TABLE t AS SELECT range AS a, 'text ' || range AS b FROM range(20000)"), "create");
 }
 
+// Runs for hours, unless it is stopped.
+const char* const kLongQuery = "SELECT count(*) FROM range(100000000) a, range(100000) b"
+                               " WHERE (a.range * b.range) % 7 = 3";
+
+constexpr int kBeginning = 24;
+std::atomic<int> begunAndEnded{0};
+std::atomic<int> notStopped{0};
+
+void AfterTheBeginnings() {
+    for (int i = 0; i < 1000 && begunAndEnded < kBeginning; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    if (begunAndEnded < kBeginning) Fail("a query that was beginning was not stopped");
+    if (notStopped > 0) Fail("a query that was beginning ended otherwise");
+    std::printf("UltraDatabaseDuckdbExit: stopped as they began\n");
+}
+
+int EndingAsQueriesBegin() {
+    (void)UltraDb_HasConnection("app");
+    std::atexit(AfterTheBeginnings);
+    if (const UltraDbResult loaded = UltraDb_LoadDuckdb(); !loaded) NoDuckdb(loaded);
+    for (int i = 0; i < kBeginning; ++i) {
+        UltraDbConnectionConfig cfg;
+        cfg.driver = "duckdb";
+        cfg.name = "beginning" + std::to_string(i);
+        cfg.database = ":memory:";
+        cfg.options["threads"] = "1";
+        Must(UltraDb_RegisterConnection(cfg), "register");
+        Must(UltraDb_OpenConnection(cfg.name), "open");
+    }
+    // One after another, so that some are at each step as the exit comes.
+    for (int i = 0; i < kBeginning; ++i)
+        std::thread([i] {
+            std::this_thread::sleep_for(std::chrono::microseconds(100 * i));
+            UltraDbResultSet rows;
+            const UltraDbResult r = UltraDb_Query("beginning" + std::to_string(i), kLongQuery, {}, rows);
+            // Stopped, or not begun at all.
+            if (r.code != UltraDbResultCode::Cancelled && r.code != UltraDbResultCode::Misuse) ++notStopped;
+            ++begunAndEnded;
+        }).detach();
+    std::this_thread::sleep_for(std::chrono::microseconds(100 * kBeginning / 2));
+    return 0;
+}
+
 constexpr int kLeftOpen = 4;
 
 void CloseTheRest() {
@@ -93,6 +140,7 @@ int ClosedByAHandler() {
 
 int main(int argc, char** argv) {
     if (argc > 1 && std::strcmp(argv[1], "handler") == 0) return ClosedByAHandler();
+    if (argc > 1 && std::strcmp(argv[1], "beginning") == 0) return EndingAsQueriesBegin();
 
     (void)UltraDb_HasConnection("app");   // the manager's tables, for AfterTheDriver
     // A name of its own, so two runs at once do not meet.
@@ -124,8 +172,7 @@ int main(int argc, char** argv) {
     Must(UltraDb_OpenConnection("busy"), "open");
     std::thread([] {
         UltraDbResultSet rows;
-        queryResult = UltraDb_Query("busy", "SELECT count(*) FROM range(100000000) a, range(100000) b"
-                                            " WHERE (a.range * b.range) % 7 = 3", {}, rows);
+        queryResult = UltraDb_Query("busy", kLongQuery, {}, rows);
         queryEnded = true;
     }).detach();
     std::this_thread::sleep_for(std::chrono::milliseconds(300));

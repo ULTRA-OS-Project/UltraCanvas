@@ -27,6 +27,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <exception>
 #include <filesystem>
@@ -203,7 +204,7 @@ public:
         if (enumTexts_.empty())
             for (uint32_t i = 0, n = api_.EnumDictionarySize(handle_); i < n; ++i)
                 enumTexts_.push_back(TakeText(api_, api_.EnumDictionaryValue(handle_, i)));
-        static const std::string kNone;
+        static const auto& kNone = *new std::string;   // not destroyed: see RunAtExit
         return index < enumTexts_.size() ? enumTexts_[index] : kNone;
     }
 
@@ -714,10 +715,19 @@ public:
         api_.Interrupt(connection_);
     }
 
-    void Close() {
+    // Waits for a call under way - or, stopping, ends it. Asked for until it
+    // has ended: DuckDB forgets an interrupt that comes just before the
+    // statement begins.
+    void Close(bool stopping = false) {
         if (DuckdbExiting()) return;
-        LettingGo([this] {
-            std::lock_guard<std::mutex> lock(call_);
+        LettingGo([this, stopping] {
+            std::unique_lock<std::mutex> lock(call_, std::defer_lock);
+            if (!stopping) lock.lock();
+            else
+                while (!lock.try_lock()) {
+                    Interrupt();
+                    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                }
             Sweep();
             for (const auto& kept : kept_) kept->Release(api_);
             kept_.clear();
@@ -738,7 +748,7 @@ public:
                 if (auto link = entry.lock()) links.push_back(std::move(link));
         }
         for (const auto& link : links) link->Interrupt();
-        for (const auto& link : links) link->Close();
+        for (const auto& link : links) link->Close(true);
     }
 
 private:

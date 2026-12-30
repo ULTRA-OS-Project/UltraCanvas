@@ -71,5 +71,6 @@ target_compile_features(UltraDatabaseDuckdbExit PRIVATE cxx_std_20)
 target_link_libraries(UltraDatabaseDuckdbExit PRIVATE UltraDatabase)
 add_test(NAME UltraDatabaseDuckdbExit COMMAND UltraDatabaseDuckdbExit)
 add_test(NAME UltraDatabaseDuckdbExitHandler COMMAND UltraDatabaseDuckdbExit handler)
-set_tests_properties(UltraDatabaseDuckdbExit UltraDatabaseDuckdbExitHandler PROPERTIES
+add_test(NAME UltraDatabaseDuckdbExitBeginning COMMAND UltraDatabaseDuckdbExit beginning)
+set_tests_properties(UltraDatabaseDuckdbExit UltraDatabaseDuckdbExitHandler UltraDatabaseDuckdbExitBeginning PROPERTIES
     SKIP_RETURN_CODE 77 TIMEOUT 120)
