@@ -827,6 +827,7 @@ namespace {
 
     void UltraCanvasWindowsWindow::Show() {
         if (!_created || _windowVisible) return;
+        FollowRequestedScreen(true);
         // The first frame before the window appears: UpdateWindow below then
         // puts the window on screen with its content. Shown first, it showed
         // its empty surface - black - until the event loop drew the frame,
@@ -885,6 +886,7 @@ namespace {
         // A minimised window comes back first: SetForegroundWindow activates
         // it where it is - on the taskbar - and the window stays out of sight.
         if (IsIconic(hwnd)) Restore();
+        FollowRequestedScreen(false);
 
         // On top of the other windows whether or not Windows lets this
         // program take the foreground. It refuses a program that has not had

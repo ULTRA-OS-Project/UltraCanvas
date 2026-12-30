@@ -1131,6 +1131,7 @@ namespace UltraCanvas {
         }
 
         debugOutput << "UltraCanvas Linux: Showing window..." << std::endl;
+        FollowRequestedScreen(true);
         auto application = UltraCanvasApplication::GetInstance();
 
         // The tooltip's own window is unmanaged: mapped where it was in the
@@ -1407,6 +1408,7 @@ namespace UltraCanvas {
         // changes the desktop (icewm). The manager handles this request
         // before the two below, in the order they are sent.
         MoveToCurrentDesktop();
+        FollowRequestedScreen(false);
 
         // Raised by the window itself as well: with no window manager (a
         // kiosk, a test display) the request below goes nowhere, and a

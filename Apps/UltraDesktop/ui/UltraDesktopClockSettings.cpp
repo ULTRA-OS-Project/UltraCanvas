@@ -95,8 +95,11 @@ void UltraDesktopClockSettings::Forget() {
     }
 }
 
-void UltraDesktopClockSettings::Raise() {
-    if (window_) window_->RaiseAndFocus();
+void UltraDesktopClockSettings::Raise(UltraCanvasWindowBase* over) {
+    if (!window_) return;
+    if (window_->IsMinimized()) window_->Restore();
+    window_->MoveToScreenOfWindow(over);
+    window_->RaiseAndFocus();
 }
 
 void UltraDesktopClockSettings::Close() {

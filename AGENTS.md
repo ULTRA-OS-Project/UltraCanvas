@@ -386,6 +386,13 @@ before adding cross-module code. A one-page summary of the modules is
     (`GetScreenBounds` of the window it belongs to,
     `UltraCanvasDesktopShell::ListScreens`), never from the primary's.
 
+  An application's first window opens on the monitor the application was
+  started from without any code of its own (`UltraCanvasLaunchScreen.h`):
+  leave `config.x` / `config.y` unset, and start other programs with
+  `UltraCanvasDesktopShell::LaunchProgram` / `LaunchApplication`, which hand
+  the monitor on. A window that is open already and asked for again from
+  another monitor moves there with `MoveToScreenOfWindow(origin)`.
+
   `CenterOnScreen()` centres on the screen the window is on - for a new
   window, wherever the platform put it - so it is no substitute;
   `CenterOnScreenOfWindow(origin)` is. Messages and modal dialogs through
