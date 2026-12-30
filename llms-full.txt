@@ -5906,7 +5906,7 @@ names it next to the data.
 |---|---|---|---|
 | Maps, search for places | [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles, [Nominatim](https://nominatim.org/) | `UltraCanvasMapView`, ChatCube's *Location* | Data ODbL 1.0, "© OpenStreetMap contributors"; the tile and Nominatim usage policies |
 | Weather, places, air quality | [Open-Meteo](https://open-meteo.com/en/terms) (air quality: Copernicus CAMS) | UltraDesktop | Data CC BY 4.0; **the free service is for non-commercial use** |
-| Pictures of the Earth | [NASA GIBS](https://earthdata.nasa.gov/gibs), [EUMETSAT](https://view.eumetsat.int/), [Japan Meteorological Agency](https://www.data.jma.go.jp/mscweb/data/himawari/) | UltraDesktop's Earth card | see `THIRD_PARTY_LICENSES.md` |
+| Pictures of the Earth | [NASA GIBS](https://earthdata.nasa.gov/gibs), [EUMETSAT](https://view.eumetsat.int/), [Japan Meteorological Agency](https://www.data.jma.go.jp/mscweb/data/himawari/) and [its web map](https://www.jma.go.jp/bosai/map.html#contents=himawari) | UltraDesktop's Earth card | see `THIRD_PARTY_LICENSES.md` |
 | CO2 levels | [NOAA, Global Monitoring Laboratory](https://gml.noaa.gov/ccgg/trends/) | UltraDesktop's CO2 card | see `THIRD_PARTY_LICENSES.md` |
 | Share prices | [Yahoo Finance](https://finance.yahoo.com/) (not an official interface), [Finnhub](https://finnhub.io/) (with the user's own key) | UltraDesktop's stocks widget | the provider's |
 | News | [BBC News](https://www.bbc.co.uk/news) (the preset feed), any feed the user enters | UltraDesktop | the publisher's |
@@ -59343,7 +59343,7 @@ FILE: Docs/UltraCanvas/UltraCanvasMenuExamples.md
 - **Event System**: Callbacks for menu open/close, item selection and hover
 - **Submenu Management**: Automatic positioning and cascade control
 - **Placement**: A menu opened at a point (a context menu) goes below it, else ends at it; with room on neither side it moves up as far as it must to show whole
-- **Long Menus**: Only a menu taller than the window gets a scrollbar (`HasScrollbar()`)
+- **Long Menus**: Only a menu taller than the window gets a scrollbar (`HasScrollbar()`). Its scrollbar and the wheel over it work with a submenu open beside it; that submenu closes when the rows move
 
 ## Class Structure
 
@@ -59485,7 +59485,8 @@ struct MenuItemData {
 ```
 
 A submenu whose parent entry is itself clickable: hovering opens the child
-list as always, activating the entry runs `onClick` and closes the menu.
+list as always, activating the entry - a click on it, with the list open
+beside it, or Enter - runs `onClick` and closes the menu.
 (The Filer's "Open with" opens the default application this way.)
 
 ```cpp
@@ -103223,7 +103224,7 @@ The Vector plugin (`ULTRACANVAS_PLUGIN_VECTOR`) converts between vector file for
 | EMF | `EMFConverter` | ✓ | ✓ | [MS-EMF] records: GDI paths with real beziers, geometric pens (caps/joins/user-style dashes), `ExtTextOutW` text with GDI anchoring. No alpha in GDI — opacity flattens toward white. Pictures are the exception: an opaque one is `STRETCHDIBITS`, one with transparency or opacity `ALPHABLEND` (32-bit premultiplied, as GDI takes it; LibreOffice reads the pixels as straight colour, so a half-clear one shows darker there), a turned or sheared one resampled into the upright box around it with clear corners (LibreOffice stretches a bitmap upright whatever the world transform says). A crop selects its keyholes' outlines as the clip path (`SELECTCLIPPATH`, non-zero) inside `SAVEDC` / `RESTOREDC`. The reader parses the GDI object table, path records, immediate polygon/polyline/bezier records and text (`TA_UPDATECP` chains merge back into spans). It also plays EMF+ ([MS-EMFPLUS], what GDI+ writes, `UltraCanvasEMFPlus.h`): solid, hatch and linear-gradient brushes with their alpha, pens, paths, polygons, rectangles, ellipses, pies, arcs, curves, Beziers and `DrawString` text, through the world, page and container transforms. In a dual file each stretch of EMF+ drawing is followed by a GDI copy, opaque and sometimes elsewhere on the page: a stretch drawn from EMF+ skips its copy, and one holding a record the reader cannot draw (an image, a region fill, a driver string, a texture or path-gradient brush) is drawn from its copy instead and reported. GDI drawing after an EMF+ `GetDC` is drawn. Clipping is not applied on either side. |
 | WMF | `WMFConverter` | ✓ | ✓ | [MS-WMF] 16-bit records with the placeable header (twips). No bezier record — curves flatten to polylines; dashes approximate as `PS_DASH`. Pictures are `STRETCHDIB` (24-bit). One with clear pixels is the classic pair GDI drew transparent bitmaps with: a mask ANDed onto the page (`SRCAND`), then the picture, black where clear, ORed over it (`SRCPAINT`), so the page shows through; LibreOffice joins the pair back into one masked picture. A pixel at least half opaque shows, its colour flattened toward white (reported). WMF has no world transform, so a turned picture is resampled into the upright box around it with clear corners. A crop clips to the rectangle around its keyholes (`INTERSECTCLIPRECT`, exact for an upright rectangle; any other keyhole is reported). The reader covers the object table, polygon/polyline/rect/ellipse records and TextOut/ExtTextOut. A WMF that carries its EMF in `META_ESCAPE_ENHANCED_METAFILE` records, as GDI+ writes one, is read from that EMF (EMF+ and its alpha included), as LibreOffice reads it; the WMF records are its copy for players that cannot. |
 | AI | `AIConverter` | ✓ | ✓ | Writing: modern `.ai` is PDF-based, so the output is the PDF writer's under the `.ai` extension — valid for Illustrator and every PDF consumer. Reading (`UltraCanvasAIReader.cpp`): a `.ai` saved *without* "Create PDF Compatible File" has an empty PDF page and keeps all of its artwork in the private `/AIPrivateData` streams, so a PDF engine renders it blank. The reader decodes those streams (ASCIIHex / ASCII85 / Flate) and interprets Illustrator's art language — path construction, painting with closepath on the lowercase operators, clipping (`W`), compound paths (`*u`/`*U`), groups, named layers, the graphics state, the grey/CMYK/RGB/spot colour operators and the AI9 transparency operator `Xy`. Legacy (v8 and earlier) EPS-based `.ai` files carry the same language in the open and read through the same parser; Illustrator's y-down ruler space and PostScript's y-up space both map onto the document page. Gradients and text are reported, not imported. A PDF-compatible `.ai` has no private data and is declined, so the caller falls back to the PDF plugin. **Render trap:** Ghostscript, poppler, ImageMagick and every PDF viewer show such a file as a blank page, correctly — never use them as the reference for a private-data `.ai`; see [UltraCanvasAIExamples](UltraCanvasAIExamples.md#render-trap-do-not-check-an-ai-against-a-pdf-renderer). |
-| DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. A damaged drawing is read as far as it makes sense and no further: a spline whose degree its control points cannot carry is drawn as its control polygon, an INSERT or a DIMENSION of the block it sits in is refused as recursive, and block references draw at most `ConversionOptions::MaxBlockReferenceElements` elements in all (500,000 unless set, about 700 MB; 64 polyline points count as one element), after which the drawing is reported as too large - each through the warning callback. The readers of this row, DWG and AI are fuzzed (`Tests/Fuzz`). |
+| DXF | `DXFConverter` | ✓ | ✓ | R2000 tagged ASCII per Autodesk's public reference. Layers map to real DXF layers, fills become solid HATCH entities with exact spline boundary edges, strokes become LWPOLYLINE/SPLINE (exact piecewise-bezier NURBS) with lineweights and dash linetypes, true colour + full-palette nearest-ACI fallback. Opacity is reported, not written. The reader parses LINE/CIRCLE/ARC/ELLIPSE/LWPOLYLINE (bulges)/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/3DFACE/LEADER/TEXT/ATTRIB/MTEXT with the LAYER/LTYPE/STYLE tables, plus the BLOCKS section: INSERT/MINSERT expand nested, scaled, rotated, arrayed and mirrored (OCS extrusion) blocks with "0"-layer and ByBlock inheritance, and DIMENSION draws through its rendered block. Off/frozen layers, invisible entities and paper-space entities (when model space has content) are not imported. The page is the drawing's real extents (block content included, reconciled with `$EXTMIN`/`$EXTMAX`), at physical size when `$INSUNITS` declares a unit and the result is a usable page, otherwise scaled to a sensible point size, since drawing units are arbitrary; the unit and scale are recorded on the document, and layer-table properties (colour, lineweight, linetype, frozen/locked/plot flags) land on the `VectorLayer`s. Piecewise-bezier splines reproduce exactly, general NURBS sample via de Boor. A damaged drawing is read as far as it makes sense and no further: a spline whose degree its control points cannot carry is drawn as its control polygon, an INSERT or a DIMENSION of the block it sits in is refused as recursive, an INSERT array of more than 4096 cells is drawn once, and block references draw at most `ConversionOptions::MaxBlockReferenceElements` elements in all (500,000 unless set, about 700 MB; 64 polyline points count as one element), after which the drawing is reported as too large - each through the warning callback. The readers of this row, DWG and AI are fuzzed (`Tests/Fuzz`). |
 | DWG | `DWGConverter` | ✓ | ✓* | Reading is native: `UltraCanvasDWGDecoder` decodes the R13–R2018 drawing database (AC1012–AC1032: bit-coded objects, the R2004+ encrypted header and LZ77-compressed pages, the R2007 Reed-Solomon pages, object map, CLASSES, block definitions) and renders it as DXF for the DXF reader — LINE/POINT/CIRCLE/ARC/ELLIPSE/LWPOLYLINE/POLYLINE (2D, 3D, polyface and polygon meshes)/SPLINE/HATCH/SOLID/TRACE/3DFACE/TEXT/ATTRIB/MTEXT/LEADER/INSERT+MINSERT/DIMENSION with the LAYER/LTYPE/STYLE tables, true colours, lineweights and visibility; 3D solids, images, proxies, tables and multileaders are reported and skipped. `DWGConverter::DecodeToDxf()` exposes the conversion. Writing delegates to GNU LibreDWG's `dxf2dwg` (`ULTRACANVAS_DXF2DWG` or PATH) — DWG has no public specification and the only open implementation is GPL, so it stays an optional external process; without it the export warns and declines (use DXF, AutoCAD's own exchange format). `dwg2dxf` (`ULTRACANVAS_DWG2DXF` or PATH) is only a fallback for drawings older than the native decoder reads (pre-R13); a drawing of a version the decoder does read and refuses is damaged, and goes to `dwg2dxf` only when `ULTRACANVAS_DWG2DXF` names the program. Both tools are started directly, without a shell, on files in a private temporary directory that is removed afterwards. The reader answers for the whole drawing family, not just `.dwg` — see [The DWG family](#the-dwg-family). |
 | ODG | `ODGConverter` | ✓ | ✓ | OpenDocument Drawing, LibreOffice Draw's format: the `.odg` package, the `.otg` template and the flat-XML `.fodg`. Reading takes the first page (others are reported): `draw:rect` / `ellipse` / `circle` (sections, cuts, arcs) / `line` / `polyline` / `polygon` / `path` / `regular-polygon` / `connector` / `measure` / `caption` / `frame` (pictures from `Pictures/` or inline, text boxes) / `g`, and `draw:custom-shape` by evaluating its `draw:enhanced-geometry` - every enhanced-path command (`M L C Q Z N F S T U A B W V X Y G`, the shading commands), the equations with their functions, the modifiers, stretch points and mirroring - so LibreOffice's basic shapes, stars, arrows, flowchart and callout shapes arrive as editable paths; the shading LibreOffice gives some stock shapes from its preset tables (a can's lid, a cube's faces, a bevel's sides) is applied by type. `draw:transform` in ODF's left-to-right order with LibreOffice's counter-clockwise rotation. Styles resolve through the default style, the parent chain and the automatic styles: solid fills, gradients (linear, axial and radial exactly, with LibreOffice's multi-colour stops; ellipsoid with its outline and angle - a radial gradient its `Transform` stretches and turns, written back as an ellipsoid - though LibreOffice narrows its middle to a line where a radial gradient's contours keep their shape; rectangular and square as the ellipse and the circle of their reach), hatches as lines clipped to the shape (a `VectorClipView`), bitmap fills (stretched, tiled or placed), fill opacity and opacity gradients (as `TransparencyData`), stroke colour / width / opacity / dashes / joins / caps, arrowheads mapped onto the model's gallery, shadows; shapes are filled even-odd (`VectorStyle::ShapeFillRule`), as LibreOffice fills them. Text in shapes and text boxes keeps its paragraphs, spans (font, size, weight, slant, colour, underline, strike-through), padding, alignment and LibreOffice's automatic font colour, wrapped to the frame on an estimate of the glyph widths. Layers keep their names, visibility and lock (one layer when their shapes interleave, to keep the stacking order); master-page objects are drawn beneath; page size, background and `meta.xml`'s title, description and author are read. Writing: one `draw:layer` per model layer, transforms folded into page coordinates (a turned rectangle or ellipse becomes a `draw:path`; a turned text or picture keeps a `draw:transform`), paths placed by their curve bounds and filled ones closed - LibreOffice fills a path only when every subpath is closed - text as auto-growing text boxes, pictures embedded under `Pictures/` (inline in `.fodg`), the page drawn 256 pixels on its long side as `Thumbnails/thumbnail.png` (what file managers and the Filer show without a reader), gradients with their stops moved onto ODF's axis, dashes, arrowheads (LibreOffice's marker names), flat and gradient transparency and shadows as named styles; straight lines in a clip view (a hatch read back) are clipped to the outline. Conical and mesh gradients, patterns, clip paths, masks, blends, moulds, width profiles and brushes are written as their nearest plain form and reported. |
 
@@ -135996,7 +135997,8 @@ Right-click the **wallpaper** for the desktop's menu:
 - **Wallpaper size**: **Fill the screen, edges cut off**, **Show the whole
   picture** or **Stretch to the screen** - for your own pictures and for the live
   Earth. The two round ones, **Europe and Africa as a globe** and **Asia and
-  Australia**, are always shown whole, in the middle of a black screen.
+  Australia as a globe**, are always shown whole, in the middle of a black
+  screen.
 - **Theme**: **Dark** (light icons on dark grey bars) or **Light** (dark
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
@@ -136194,13 +136196,20 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **India and the Middle East** - from Turkey to Burma, from the European
     satellite over the Indian Ocean, with coastlines. A picture by daylight:
     the card keeps the one of 9:00 UTC until the next morning;
-  - **Asia and Australia** - the half of the Earth the Japanese weather
-    satellite sees, from India to Hawaii, in the colours an eye would
+  - **Asia and Australia** - a map from India to New Zealand, in the colours an
+    eye would see, from the Japanese weather satellite. There is a new picture
+    every ten minutes from 1:00 to 4:00 UTC, while it is day there; the last one
+    stays until the next morning;
+  - **Asia and Australia as a globe** - the half of the Earth the Japanese
+    weather satellite sees, from India to Hawaii, in the colours an eye would
     see. It is dark there at night, so the card keeps the last picture taken by
     daylight, at 6:00 UTC, until the next morning.
 
-  The line under the picture says when it was taken. **Pictures ▸ Open the
-  large picture** shows it larger in your browser. The line also names who the
+  **Click the picture** to look at it in large in UltraViewer; **Pictures ▸
+  Open the large picture** does the same. Without a connection UltraViewer shows
+  the picture as the card has it.
+
+  The line under the picture says when it was taken. It also names who the
   picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
   its partners. For two pictures side by side, add the card twice.
 
@@ -137318,7 +137327,7 @@ already.
   *Theme* as submenus.
 
 **The background** is a picture file (`wallpaper`) or the *live Earth*
-(`liveEarth`): the newest picture of one of the Earth widget's nine views,
+(`liveEarth`): the newest picture of one of the Earth widget's ten views,
 fetched again at an interval (*New picture*: every 10 or 30 minutes, every
 hour, every 3 - the default - or 6 hours, once a day).
 `UltraDesktopLiveWallpaper` does it on a worker thread.
@@ -137328,13 +137337,14 @@ hour, every 3 - the default - or 6 hours, once a day).
   screen, up to a few megabytes on a 4K one, for which EUMETSAT's servers take
   about a minute, so a smaller one comes first. Without it the picture has half as many pixels each way.
 - Two views are the round Earth in space (`EarthView::globe`), Europe and Africa
-  and Asia and Australia: shown whole whatever *Wallpaper size* says, in the
+  and Asia and Australia each as a globe: shown whole whatever *Wallpaper size* says, in the
   middle of the screen, with black around it. The space in the picture itself,
   in Himawari's a very dark gray, is made black too (`EarthImage`), so it has no
   edge. Europe and Africa is asked for as high as the screen, 2160 x 2160 pixels
   on a 4K one (EUMETView's picture seen from straight above 0° N 0° E,
-  `EarthView::srs` `AUTO:42003`); Asia and Australia comes in one size,
-  601 x 601 pixels, and is soft on a large screen.
+  `EarthView::srs` `AUTO:42003`); the globe of Asia and Australia comes in one size,
+  601 x 601 pixels, and is soft on a large screen. The map of it is as sharp as a Full HD
+  screen; on a 4K one it is a little soft (23 pixels a degree is all the web map has).
 - The last picture is kept in the cache folder (`UltraDesktop/live-earth.jpg`
   and its facts beside it): it shows at once when the desktop starts, with or
   without a network, and a new one is looked for only when it is due. A failed
@@ -137567,13 +137577,15 @@ UOS-Settings is followed within a second.
   no graph, `StockQuote::closesDoubtful`. Twenty cryptocurrencies are on the same
   list, `IsCryptocurrency`, read by their price in dollars, `BTC-USD`; over a
   weekend the other currency's last rate stands), the Earth (one of
-  nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
+  ten pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
   the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
   a map and as a globe,
   Europe alone with its coastlines, which show under winter's clouds too, and, by
-  daylight, India and the Middle East; Asia and Australia, by daylight, from the
-  Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
+  daylight, India and the Middle East; from the Japan Meteorological Agency, by
+  daylight, Asia and Australia, as a map - put together from the square tiles of the
+  agency's web map, `UltraDesktopEarthTiles` - and as a globe; the satellites' ones
+  every ten or fifteen minutes;
   `EarthViews`; every one is kept, see *The Earth's past pictures* below), the CO2 in
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
@@ -137944,7 +137956,7 @@ Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 converted, the others in `symbols`, all by their three-letter codes, and the same
 `display`),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
-(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`, and `period`,
+(with Africa), `europe-globe`, `europe-closeup`, `india`, `asia` (with Australia) or `asia-globe`, and `period`,
 how far back its slider goes, `week`, the default, `day` or `month`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `radio` (the `station` last played, by its stream's address, with its `stationName`
