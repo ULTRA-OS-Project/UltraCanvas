@@ -17,7 +17,9 @@ label), as a workflow artifact, and every release build of `main`
 attaches the same archives to a GitHub release. Linux x86_64 and arm64 and
 Windows x86_64 are in every release; macOS arm64 is built in a run of its own
 that starts when the others are out, so it joins the release some hours
-later - and is missing from a version whose macOS build failed; Windows arm64
+later. It is built for the newest version alone: a version that a newer one
+follows before its macOS build has started has none, nor has one whose macOS
+build failed; Windows arm64
 is in a release dispatched by the changelog fold (nearly all of them - not one
 made by a plain push to `main`); macOS x86_64 (Intel) only when a release is
 dispatched with the Build workflow's `intel` input, or added to a release
@@ -72,9 +74,9 @@ https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v<version>/<ar
 ```
 
 Only the newest five versions, and the newest two that begin a series
-(`x.y.0`), keep their release there; `.github/workflows/release-prune.yml`
-deletes the others every six hours. For an address that has to last, use the
-website's.
+(`x.y.0`), keep their release there, and the newest that has macOS archives
+when none of those does; `.github/workflows/release-prune.yml` deletes the
+others every six hours. For an address that has to last, use the website's.
 
 UltraCanvasStart's Framework step names the archive for the platform and
 architecture it runs on and the version it was built from. *Download* fetches
