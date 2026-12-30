@@ -81,6 +81,7 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.59.0 - GetHostWindow: what an extension opens its dialogs over (UltraFilerExtension.h)
 // Version: 1.58.0 - FitScanButton: the search field's button gives way to the text typed beside it
 // Version: 1.57.0 - the History keeps what is on a drive that is not connected and leaves it out
 //                  until the drive is back (ReadHistory; HistoryReason::ViewOpened went)
@@ -153,7 +154,7 @@
 // Version: 1.27.1 - the connection log button on every remote drive
 // Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
 // Version: 1.26.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -251,6 +252,8 @@ public:
     // opened, so a host that handed UltraFiler a folder asks right after -
     // MobilePC logs it, and its emulator test waits for that line.
     int EntryCountOf(const std::string& folder) const;
+    // The parent of a dialog an extension opens (UltraFilerExtension.h).
+    UltraCanvasWindow* GetHostWindow() const { return window.get(); }
 
 private:
     // Per-tab browsing state: the folder widget of the tab plus its own
@@ -1538,11 +1541,13 @@ private:
     // program is the file's, and the caller starts it
     // (UltraFilerOpenRules.h).
     bool OpenInUltraViewer(const FilerEntry& entry);
-    // The folder displays' openMenuProvider: "Edit in UltraPaint" when every
-    // target is a picture on the disk, "Edit in ArtCreator" when every one is
-    // a drawing a vector reader takes - each only where that editor can be
-    // started.
+    // The folder displays' openMenuProvider: BuildEditorMenuItems and what
+    // the registered extensions add (UltraFilerExtension.h).
     std::vector<MenuItemData> BuildOpenMenuItems(const std::vector<FilerEntry>& targets);
+    // "Edit in UltraPaint" when every target is a picture on the disk, "Edit
+    // in ArtCreator" when every one is a drawing a vector reader takes - each
+    // only where that editor can be started.
+    std::vector<MenuItemData> BuildEditorMenuItems(const std::vector<FilerEntry>& targets);
     // The tail the file display hangs under Display > Thumbnails and
     // Display > Detail view: "File formats...", which opens the matching
     // settings page.

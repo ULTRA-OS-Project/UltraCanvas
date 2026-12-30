@@ -3959,6 +3959,20 @@ endif()
 option(ULTRACANVAS_BUILD_FUZZERS "Build the libFuzzer targets with the sanitizers (clang)" OFF)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fuzz/ReaderFuzzers.cmake)
 
+# ===== ANOTHER PROJECT'S FOLDERS =====
+# Applications and modules kept outside this repository, built as part of it:
+# each folder's CMakeLists.txt is added after everything above, so it can use
+# every target and every variable of this file. Another edition of an
+# application lives in one (Docs/UltraCanvas/UltraCanvasAppExtension.md).
+set(ULTRACANVAS_EXTRA_DIRS "" CACHE STRING
+    "Folders outside this repository to build with it, absolute, separated by ';'")
+foreach(_uc_extra_dir IN LISTS ULTRACANVAS_EXTRA_DIRS)
+    get_filename_component(_uc_extra_name "${_uc_extra_dir}" NAME)
+    message(STATUS "Extra folder: ${_uc_extra_dir}")
+    add_subdirectory("${_uc_extra_dir}" "${CMAKE_BINARY_DIR}/extra/${_uc_extra_name}")
+endforeach()
+unset(_uc_extra_name)
+
 # ===== FINAL CONFIGURATION SUMMARY =====
 message(STATUS "")
 message(STATUS "                 Configuration Summary")

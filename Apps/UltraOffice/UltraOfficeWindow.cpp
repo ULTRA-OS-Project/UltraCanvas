@@ -2,6 +2,8 @@
 // The UltraOffice window: tabs, the Start tab, the per-document panes, the
 // File menu, opening, saving, closing, and the recovery copies.
 //
+// Version: 0.18.0 - the File menu takes the registered extensions' entries (UltraOfficeExtension.h), of which
+//                   UltraOffice has none; ULTRAOFFICE_TITLE is the name in the title
 // Version: 0.17.0 - the tab strip in the design the Settings window says (UltraCanvasTabDesign)
 // Version: 0.16.0 - the spelling dictionary in use is remembered, and the open spreadsheets' tools show it
 // Version: 0.15.0 - the Start tab: the UltraOffice logo above the name; every text at the theme's size
@@ -30,9 +32,10 @@
 // Version: 0.3.0 - recovered documents offered on the Start tab, so the window never waits on the question
 // Version: 0.2.0 - autosave every minute and crash recovery
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeWindow.h"
+#include "UltraOfficeExtension.h"
 #include "UltraOfficeSettingsDialog.h"
 #include "UltraOfficeTemplates.h"
 #include "UltraOfficeToolbar.h"
@@ -742,6 +745,11 @@ void UltraOfficeWindow::ShowOpenDialog() {
     });
 }
 
+OfficeHost* UltraOfficeWindow::GetActiveHost() {
+    OpenDocument* doc = Active();
+    return doc ? doc->host.get() : nullptr;
+}
+
 // ===== THE FILE MENU =====
 
 void UltraOfficeWindow::ShowFileMenu(UltraCanvasUIElement* anchor) {
@@ -791,6 +799,10 @@ void UltraOfficeWindow::ShowFileMenu(UltraCanvasUIElement* anchor) {
         menu_->AddItem(MenuItemData::Separator());
         menu_->AddItem(MenuItemData::ActionWithShortcut(Tr("Close"), "Ctrl+W", withDoc([this](OpenDocument& d) { RequestCloseDocument(d); })));
     }
+    std::vector<MenuItemData> added;
+    for (const auto& extension : UltraCanvasAppExtensions<UltraOfficeExtension>::All()) extension->ExtendFileMenu(*this, added);
+    if (!added.empty()) menu_->AddItem(MenuItemData::Separator());
+    for (const MenuItemData& item : added) menu_->AddItem(item);
     menu_->AddItem(MenuItemData::Separator());
     const SaveFormat format = GetSaveFormat();
     menu_->AddItem(MenuItemData::Submenu(Tr("New files are saved as"), {
@@ -1283,7 +1295,7 @@ void UltraOfficeWindow::Refresh(OpenDocument& doc) {
 
 void UltraOfficeWindow::UpdateTitle() {
     OpenDocument* doc = Active();
-    SetWindowTitle(doc ? doc->name + (doc->host->IsModified() ? " *" : "") + " - UltraOffice" : std::string("UltraOffice"));
+    SetWindowTitle(doc ? doc->name + (doc->host->IsModified() ? " *" : "") + " - " ULTRAOFFICE_TITLE : std::string(ULTRAOFFICE_TITLE));
 }
 
 void UltraOfficeWindow::Remember(const std::string& path) {
