@@ -1,4 +1,5 @@
 // Apps/UltraPassword/ui/StartPage.cpp
+// Version: 0.4.0 - every text goes through Tr
 // Version: 0.3.0 - the colours follow the look
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
 // Version: 0.1.0
@@ -123,8 +124,8 @@ void StartPage::SetMode(Mode mode, const std::string& detail) {
     unlockRow_->SetVisible(!create);
     if (create) {
         subtitle_->SetText(detail.empty()
-            ? "Keep every password in one vault, encrypted with a master password "
-              "only you know."
+            ? Tr("Keep every password in one vault, encrypted with a master password "
+                 "only you know.")
             : detail);
     } else {
         subtitle_->SetText(detail.empty() ? Tr("Enter your master password to unlock the vault.")
@@ -143,7 +144,7 @@ void StartPage::SetError(const std::string& text) {
 
 void StartPage::SetBusy(const std::string& text) {
     if (!unlockButton_) return;
-    unlockButton_->SetText(text.empty() ? "Unlock" : text);
+    unlockButton_->SetText(text.empty() ? Tr("Unlock") : text);
     unlockButton_->SetDisabled(!text.empty());
     password_->SetDisabled(!text.empty());
 }

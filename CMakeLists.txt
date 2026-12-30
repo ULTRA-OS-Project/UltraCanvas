@@ -3536,6 +3536,27 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # UltraPassword's password card in every shipped language: Show and Hide,
+    # Copy, the ways to sign in. Builds the card without a window.
+    if(TARGET UltraPasswordCore AND TARGET UltraPassword)
+        add_executable(UltraPasswordCardTest
+            Tests/UltraPasswordCardTest.cpp
+            Apps/UltraPassword/ui/EntryCard.cpp
+        )
+        target_include_directories(UltraPasswordCardTest PRIVATE
+            ${ULTRACANVAS_INCLUDE_DIRS}
+            ${CMAKE_CURRENT_SOURCE_DIR}/Apps/UltraPassword/ui)
+        target_link_libraries(UltraPasswordCardTest PRIVATE UltraPasswordCore ${ULTRACANVAS_LIBRARY})
+        target_compile_features(UltraPasswordCardTest PRIVATE cxx_std_20)
+        target_compile_definitions(UltraPasswordCardTest PRIVATE
+            UC_LOCALE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media/locale")
+        set_target_properties(UltraPasswordCardTest PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME UltraPasswordCardTest COMMAND UltraPasswordCardTest
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Encrypted backup file: round trip, refusal to reuse the master password,
     # tamper detection, and that a restore never overwrites a live account.
     # Links only UltraCrypt, so it runs headless.

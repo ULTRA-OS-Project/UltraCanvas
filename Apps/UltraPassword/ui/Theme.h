@@ -6,6 +6,7 @@
 //
 // Nothing here paints anything: these are values handed to catalogue elements
 // through their own SetStyle / SetTextColor / SetBorders APIs.
+// Version: 0.4.0 - MakeCaption, AddRow: form rows whose caption column fits the language
 // Version: 0.3.0 - an open window follows a change of the look: SetInk, SetFill, SetFrame and the Style
 //                  helpers take a colour as its function (Theme::TextSecondary, uncalled) and set it again
 //                  through UltraCanvasThemeFollow; the input fields take the theme's field face, caret and
@@ -22,6 +23,7 @@
 #include "UltraCanvasButton.h"
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasFormLayout.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTheme.h"
@@ -320,6 +322,26 @@ MakeLine(const std::string& id, const std::string& text, float height,
     label->SetFontSize(size);
     label->SetFontWeight(weight);
     SetInk(label, color);
+    return label;
+}
+
+// A form row's caption: as wide as its text, so the caption column of a
+// CreateFormGrid fits the longest one in every language.
+inline std::shared_ptr<UltraCanvas::UltraCanvasLabel>
+MakeCaption(const std::string& id, const std::string& text) {
+    auto label = UltraCanvas::CreateFormCaption(id, text);
+    label->SetFontSize(SizeBody());
+    SetInk(label, TextSecondary);
+    return label;
+}
+
+// Adds "caption  [element]" to a form grid; the element takes the rest of the row.
+inline std::shared_ptr<UltraCanvas::UltraCanvasLabel>
+AddRow(const std::shared_ptr<UltraCanvas::UltraCanvasContainer>& form, const std::string& id,
+       const std::string& caption, const std::shared_ptr<UltraCanvas::UltraCanvasUIElement>& element) {
+    auto label = MakeCaption(id, caption);
+    element->size.width = UltraCanvas::CSSLayout::Dimension::Auto();
+    UltraCanvas::AddFormRow(form, label, element);
     return label;
 }
 

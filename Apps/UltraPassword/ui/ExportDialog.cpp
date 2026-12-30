@@ -1,4 +1,6 @@
 // Apps/UltraPassword/ui/ExportDialog.cpp
+// Version: 0.4.0 - every text goes through Tr; a choice's note stands under its button, as tall as the language
+//                  needs (beside it the warning about the plain CSV lost its first line)
 // Version: 0.3.0 - the colours follow the look
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
 // Version: 0.1.0
@@ -22,14 +24,14 @@ void ExportDialog::Show(UltraCanvasWindowBase* parent,
     DialogConfig config;
     config.title      = Tr("Export passwords");
     config.width      = 480;
-    config.height     = 330;
+    config.height     = 400;
     config.dialogType = DialogType::Custom;
     config.buttons    = DialogButtons::NoButtons;
 
     auto dialog = UltraCanvasDialogManager::CreateDialog(config);
     auto* dlg = dialog.get();
     dialog->layout.SetFlexColumn()
-                  .SetFlexGap(Theme::kGap)
+                  .SetFlexGap(12)
                   .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     dialog->SetPadding(20);
     Theme::SetFill(dialog, Theme::CardBackground);
@@ -40,23 +42,26 @@ void ExportDialog::Show(UltraCanvasWindowBase* parent,
     auto addOption = [&dialog, dlg, choice](const std::string& id, const std::string& label,
                                             const std::string& text, ExportChoice value,
                                             bool primary, bool danger) {
-        auto row = CreateContainer(id + "Row", 0, 0, 0, 48);
-        row->layout.SetFlexRow()
-                   .SetFlexGap(Theme::kGap)
-                   .SetFlexAlignItems(CSSLayout::AlignItems::Center);
+        auto option = CreateContainer(id + "Option", 0, 0, 0, 0);
+        option->size.height = CSSLayout::Dimension::Auto();
+        option->layout.SetFlexColumn()
+                      .SetFlexGap(4)
+                      .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        option->layoutItem.SetFlexShrink(0);
         auto button = Theme::MakeButton(id, label, 170, primary);
         if (danger) Theme::StyleDanger(button);
         button->onClick = [dlg, choice, value]() {
             *choice = value;
             dlg->CloseDialog(DialogResult::OK);
         };
-        row->AddChild(button);
-        auto line = Theme::MakeLine(id + "Text", text, 44, Theme::SizeSmall(),
+        button->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Start);
+        option->AddChild(button);
+        auto line = Theme::MakeLine(id + "Text", text, 0, Theme::SizeSmall(),
                                     danger ? Theme::Danger : Theme::TextSecondary);
         line->SetWrap(TextWrap::WrapWord);
-        line->layoutItem.SetFlexGrow(1);
-        row->AddChild(line);
-        dialog->AddChild(row);
+        line->size.height = CSSLayout::Dimension::Auto();
+        option->AddChild(line);
+        dialog->AddChild(option);
     };
 
     auto intro = Theme::MakeLine("exIntro",
@@ -73,9 +78,9 @@ void ExportDialog::Show(UltraCanvasWindowBase* parent,
               Tr("Encrypted copy under a separate password - for a backup kept apart or "
                  "to hand to someone."),
               ExportChoice::VaultWithPassword, false, false);
-    addOption("exCsv", "Plain CSV…",
-              "NOT encrypted: every password readable by anyone with the file. For "
-              "importing into a browser or another password manager.",
+    addOption("exCsv", Tr("Plain CSV…"),
+              Tr("NOT encrypted: every password readable by anyone with the file. For "
+                 "importing into a browser or another password manager."),
               ExportChoice::PlainCsv, false, /*danger=*/true);
 
     auto buttonRow = CreateContainer("exButtons", 0, 0, 0, Theme::kToolbarHeight);

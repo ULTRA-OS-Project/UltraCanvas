@@ -151,4 +151,6 @@ UltraCrypt (libsodium) and builds headless; the GUI is added when the
 framework is built. `-DBUILD_TESTS=ON` adds `UltraPasswordTests`, which checks
 the model, the payload round trip, the vault file and its exports, wrong
 passwords and tampering, the unlock back-off, CSV in and out (Chrome and
-Bitwarden layouts included) and the generator.
+Bitwarden layouts included) and the generator, and, with the GUI,
+`UltraPasswordCardTest`, which presses the password card's buttons in every
+language.
