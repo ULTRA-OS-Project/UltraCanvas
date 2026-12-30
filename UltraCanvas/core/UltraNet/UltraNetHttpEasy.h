@@ -125,7 +125,9 @@ namespace ultranet_internal {
     // (method, headers, body, timeouts, TLS, proxy, auth, sink, callbacks).
     // Returns the curl_slist of HTTP headers; the caller owns it and must
     // free with curl_slist_free_all. The request body is NOT attached here
-    // (callers do that with POSTFIELDS for sync; async stores a copy).
+    // (callers do that with POSTFIELDS for sync; async stores a copy), but
+    // `request` has to name it: one with neither body nor bodyFilePath goes
+    // out as empty, a PUT, POST or PATCH with "Content-Length: 0".
     curl_slist* ConfigureEasyHandle(CURL* easy,
                                     const UltraNetHttpRequest& request,
                                     const UltraNetConfig& config,

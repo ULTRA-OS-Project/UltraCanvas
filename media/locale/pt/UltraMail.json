@@ -1197,6 +1197,7 @@
   "Your Primary Password": "A sua palavra-passe principal",
   "Your {0} sign-in for {1} has expired.": "O seu início de sessão com {0} para {1} expirou.",
   "{0} (\"{1}\")": "{0} (\"{1}\")",
+  "{0} (link works until {1})": "{0} (a ligação funciona até {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} added to {1}": "{0} adicionado a \"{1}\"",

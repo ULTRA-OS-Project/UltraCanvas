@@ -1,0 +1,17 @@
+[Desktop Entry]
+# The freedesktop shortcut for UltraCloud Admin. `Icon=UltraCloudAdmin` is
+# resolved through the icon themes; the install rules put
+# media/appicon/UltraCloudAdmin.png and .svg into share/icons/hicolor.
+Type=Application
+Version=1.5
+Name=UltraCloud Admin
+GenericName=Cloud storage administration
+Comment=What the cloud storage earns and what it costs
+Exec=UltraCloudAdmin
+TryExec=UltraCloudAdmin
+Icon=UltraCloudAdmin
+Terminal=false
+StartupNotify=true
+StartupWMClass=UltraCloudAdmin
+Categories=Development;
+Keywords=cloud;storage;costs;income;hoster;admin;

@@ -318,6 +318,7 @@ found in a menu and opened in a window of its own:
  [ Auto ] [ Equalize ]  [ Grey ] [ Sepia ]  [ Invert ]
  v Light      Brightness, Contrast, Gamma
  v Colour     Hue, Saturation, Lightness
+ > Tint       Strength, and the colour in a colour picker
  > Levels     input black / white, gamma, output black / white
  > Curves     the curve editor, RGB or one channel
  > Effects    Posterize, Threshold, Solarize - each with its switch
@@ -346,7 +347,7 @@ found in a menu and opened in a window of its own:
 - The adjustments are applied in one fixed order, whatever order they were
   set in: Auto Contrast and Equalize first, then Levels, Brightness /
   Contrast, Gamma, Curves, Hue / Saturation, the effects, Desaturate, Sepia,
-  Invert, and Colour to Alpha last.
+  Invert, Tint, and Colour to Alpha last.
 - Another tab chosen with adjustments not applied: the image left gets its own
   colours back, and the adjustments show on the image that comes instead.
 - Leaving the panel with adjustments not applied asks: apply them, drop
@@ -362,6 +363,28 @@ appears under *More* (or among the one-click buttons, when it has no
 parameters) without a line in the panel. The stack - order, what counts as
 a change, the one composed operation - is `UltraPaintAdjustments.{h,cpp}`,
 tested without a window by `Tests/UltraPaintAdjustStackTest.cpp`.
+
+### Tint
+
+The Adjust panel's *Tint* section gives the image the hue of one colour:
+shades of that colour alone at 100 %, a cast over the image's own colours
+below it. Every pixel keeps its lightness, so black stays black, white stays
+white and the panel's lightness histogram does not move; transparency is kept
+too.
+
+| Control | What it does |
+|---|---|
+| Strength % | How much of the tint is mixed in: 0 none, 100 the one colour in all its shades |
+| the colour picker | The colour: the wheel, the *Hex* field, the numbers under *Channels*, or the eyedropper. Only its hue and its colourfulness count, not how light it is |
+
+- The colour starts as the foreground colour. Black, white and greys have no
+  hue to tint with, so a warm orange stands in for them.
+- Picking a colour while the strength is 0 raises it to 50 %.
+- *Reset* and *Apply* keep the colour picked, for the next image. It gives way
+  to the foreground colour when that has changed since the panel was last
+  opened.
+- *Grey*, *Sepia* and *Invert* come before the tint, so a greyed or inverted
+  image still takes the colour that was picked.
 
 ### Colour to Alpha
 

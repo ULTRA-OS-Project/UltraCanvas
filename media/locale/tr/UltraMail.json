@@ -1197,6 +1197,7 @@
   "Your Primary Password": "Ana Parolanız",
   "Your {0} sign-in for {1} has expired.": "{1} için {0} oturumunuzun süresi doldu.",
   "{0} (\"{1}\")": "{0} (“{1}”)",
+  "{0} (link works until {1})": "{0} (bağlantı {1} tarihine kadar çalışır)",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} added to {1}": "{0} şuraya eklendi: {1}",

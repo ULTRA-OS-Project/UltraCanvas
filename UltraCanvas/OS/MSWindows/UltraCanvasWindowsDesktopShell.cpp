@@ -125,6 +125,7 @@
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasShellLink.h"
+#include "UltraCanvasLaunchScreen.h"    // LeaveLaunchScreenForNextStart
 #include "UltraCanvasUtils.h"           // LaunchDetachedProcess
 #include "UltraCanvasWindowsDesktopShellInternal.h"
 #include "UltraCanvasWindowsPackage.h"
@@ -2219,6 +2220,7 @@ bool LaunchPackageProgram(const std::string& program, const std::vector<std::str
                                   __uuidof(IApplicationActivationManager), reinterpret_cast<void**>(&manager));
     if (SUCCEEDED(hr)) {
         DWORD processId = 0;
+        LeaveLaunchScreenForNextStart();   // the system starts it: no environment of ours
         hr = manager->ActivateApplication(appUserModelId.c_str(), commandLine.empty() ? nullptr : commandLine.c_str(),
                                           AO_NONE, &processId);
         Release(manager);

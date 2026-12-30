@@ -1197,6 +1197,7 @@
   "Your Primary Password": "La vostra contrasenya principal",
   "Your {0} sign-in for {1} has expired.": "El vostre inici de sessió de {0} per a {1} ha caducat.",
   "{0} (\"{1}\")": "{0} («{1}»)",
+  "{0} (link works until {1})": "{0} (l'enllaç funciona fins al {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} added to {1}": "{0} s'ha afegit a «{1}»",

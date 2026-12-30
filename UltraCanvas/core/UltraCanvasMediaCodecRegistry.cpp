@@ -4,6 +4,7 @@
 // gates CMake sets — and whatever an application or plugin registers on top of
 // it, and answers the "is this that kind of file" / "can we decode it"
 // questions from that one place.
+// Version: 0.5.0 - GetKnownMediaCodecs
 // Version: 0.4.0 - AIFF is read on every platform (miniaudio); AAC, WMA and
 //                  Matroska audio say what this computer decodes, and the
 //                  system is asked when somebody wants to know
@@ -434,6 +435,11 @@ void RegisterBuiltinMediaCodecs() {
 std::vector<MediaCodecRegistration> GetRegisteredMediaCodecs(MediaCodecKind kind) {
     EnsureBuiltins();
     if (kind == MediaCodecKind::Audio) AskSystemDecoder();
+    return GetKnownMediaCodecs(kind);
+}
+
+std::vector<MediaCodecRegistration> GetKnownMediaCodecs(MediaCodecKind kind) {
+    EnsureBuiltins();
     std::vector<MediaCodecRegistration> out;
     std::lock_guard<std::mutex> lock(Store().mutex);
     for (const Entry& e : Store().entries) {
