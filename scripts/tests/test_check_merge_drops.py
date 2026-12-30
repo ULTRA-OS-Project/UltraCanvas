@@ -165,5 +165,66 @@ class Edits(unittest.TestCase):
                          [("CMakeLists.txt", "set(X ON)", "main")])
 
 
+class OneLineTwoEdits(unittest.TestCase):
+    """Both sides change the same line that is no statement of its own - a line
+    of a list both add a name to. The right merge has a third line with both
+    edits, and neither side's (#1726, whose merge kept QRreader and
+    UltraCloudAdmin and was told it had dropped two lines)."""
+
+    BASE = "        FontFinder UltraCharMap UltraNewsAdmin UltraFeedback"
+    OURS = "        FontFinder UltraCharMap UltraNewsAdmin UltraCloudAdmin UltraFeedback"
+    THEIRS = "        FontFinder UltraCharMap QRreader UltraNewsAdmin UltraFeedback"
+    BOTH = "        FontFinder UltraCharMap QRreader UltraNewsAdmin UltraCloudAdmin UltraFeedback"
+
+    def missing(self, base, ours, theirs, merged):
+        trees = [drops.Tree({"CMakeLists.txt": f"foreach(app\n{text}\n        Texter)\n"})
+                 for text in (base, ours, theirs, merged)]
+        return [(text, side) for _, text, side in drops.missing(*trees, theirs_name="main")]
+
+    def test_both_names_kept(self):
+        self.assertEqual(self.missing(self.BASE, self.OURS, self.THEIRS, self.BOTH), [])
+
+    def test_one_sides_line_taken_loses_the_others_name(self):
+        self.assertEqual(self.missing(self.BASE, self.OURS, self.THEIRS, self.OURS),
+                         [(self.THEIRS.strip(), "main")])
+        self.assertEqual(self.missing(self.BASE, self.OURS, self.THEIRS, self.THEIRS),
+                         [(self.OURS.strip(), "this branch")])
+
+    def test_neither_edit_kept(self):
+        self.assertEqual(self.missing(self.BASE, self.OURS, self.THEIRS, self.BASE),
+                         [(self.THEIRS.strip(), "main"), (self.OURS.strip(), "this branch")])
+
+    def test_a_third_name_lost_on_the_way(self):
+        lost = self.BOTH.replace("FontFinder ", "")
+        self.assertEqual(len(self.missing(self.BASE, self.OURS, self.THEIRS, lost)), 2)
+
+    def test_one_side_adds_a_name_the_other_takes_one_out(self):
+        theirs = self.BASE.replace("FontFinder ", "")
+        self.assertEqual(self.missing(self.BASE, self.OURS, theirs, self.OURS.replace("FontFinder ", "")), [])
+        # The name taken out is back: the edit is lost as much as an added name.
+        self.assertEqual(self.missing(self.BASE, self.OURS, theirs, self.OURS), [(theirs.strip(), "main")])
+
+    def test_one_sides_line_has_the_others_edit_already(self):
+        self.assertEqual(self.missing(self.BASE, self.OURS, self.BOTH, self.BOTH), [])
+
+    def test_a_condition_both_sides_widened(self):
+        base, ours, theirs = "if(WIN32 OR APPLE)", "if(WIN32 OR APPLE OR ANDROID)", "if(NOT IOS AND (WIN32 OR APPLE))"
+        self.assertEqual(self.missing(base, ours, theirs, "if(NOT IOS AND (WIN32 OR APPLE OR ANDROID))"), [])
+        self.assertEqual(self.missing(base, ours, theirs, theirs), [(ours, "this branch")])
+
+    def test_a_line_that_stands_twice_needs_both_merged(self):
+        def twice(a, b):
+            return drops.Tree({"CMakeLists.txt": f"{a}\n", "Tests/CMakeLists.txt": f"{b}\n"})
+        trees = [twice(t, t) for t in (self.BASE, self.OURS, self.THEIRS)]
+        self.assertEqual(drops.missing(*trees, twice(self.BOTH, self.BOTH)), [])
+        found = drops.missing(*trees, twice(self.BOTH, self.OURS), theirs_name="main")
+        self.assertEqual([(text, side) for _, text, side in found], [(self.THEIRS.strip(), "main")])
+
+    def test_a_new_line_is_not_excused_by_a_longer_one(self):
+        base, theirs = "FontFinder", "FontFinder\nQRreader"
+        self.assertEqual(self.missing(base, "FontFinder UltraCloudAdmin", theirs, "FontFinder UltraCloudAdmin"),
+                         [("QRreader", "main")])
+
+
 if __name__ == "__main__":
     unittest.main()
