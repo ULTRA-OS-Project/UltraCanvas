@@ -1,3 +1,8 @@
+#### 2026-12-30 *0.2.60*
+- **Another edition of UltraPaint can add to its menus.** `UltraPaintExtension.h`:
+  a feature in a source file of its own is shown each window once it is built.
+  UltraPaint itself has none and is unchanged.
+
 #### 2026-12-30 *0.2.59*
 - **An image can be tinted with a colour.** The *Adjust* panel has a *Tint*
   section: a strength and a colour picker, shown on the image while they move.

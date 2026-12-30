@@ -1,3 +1,8 @@
+#### 2026-12-30 *0.1.97*
+- **Another edition of ChatCube can add to the + menu and to a message's
+  menu.** `ChatCubeExtension.h`: a feature in a source file of its own adds
+  the entries. ChatCube itself has none and is unchanged.
+
 #### 2026-12-30 *0.1.96*
 - **Two people who add each other at the same moment can write to each other**: one of
   them could be left with the other as a request that was never answered - "Accept the

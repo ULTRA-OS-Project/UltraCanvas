@@ -1,3 +1,8 @@
+#### 2026-12-30 *0.8.45*
+- **Another edition of ArtCreator can add commands.** `ArtCreatorExtension.h`:
+  a feature in a source file of its own registers commands for the menus,
+  toolbars and shortcuts. ArtCreator itself has none and is unchanged.
+
 #### 2026-12-28 *0.8.44*
 - **You can see which drawing is open.** The tabs were all drawn flat on the same
   ground; the open drawing's tab is now a capsule in the accent colour.
