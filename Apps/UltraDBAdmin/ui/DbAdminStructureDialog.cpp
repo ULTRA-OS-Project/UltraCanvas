@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminStructureDialog.cpp
+// Version: 0.6.0 - DuckDB's types
 // Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.4.0 - SQL Server types
 // Version: 0.3.0 - how a form works under its buttons
@@ -43,7 +44,11 @@ const std::vector<std::string>& CommonTypes(SqlEngine engine) {
     static const std::vector<std::string> mssql = {
         "int", "bigint", "decimal(12,2)", "float", "nvarchar(255)", "nvarchar(max)", "bit",
         "date", "datetime2", "datetimeoffset", "uniqueidentifier", "varbinary(max)"};
+    static const std::vector<std::string> duckdb = {
+        "INTEGER", "BIGINT", "DECIMAL(12,2)", "DOUBLE", "VARCHAR", "BOOLEAN",
+        "DATE", "TIMESTAMP", "TIMESTAMPTZ", "INTERVAL", "UUID", "JSON", "BLOB", "INTEGER[]", "VARCHAR[]"};
     return engine == SqlEngine::Sqlite      ? sqlite
+           : engine == SqlEngine::DuckDb    ? duckdb
            : engine == SqlEngine::MySql     ? mysql
            : engine == SqlEngine::SqlServer ? mssql
                                             : postgres;
@@ -206,6 +211,7 @@ void ShowColumnDialog(UltraCanvasWindowBase* parent, const StructureEdit& edit, 
     type->SetPlaceholder(sqlite  ? Tr("none: SQLite takes any value")
                          : mysql ? "varchar(80), int, decimal(12,2)…"
                          : mssql ? "nvarchar(80), int, decimal(12,2)…"
+                         : edit.Engine() == SqlEngine::DuckDb ? "VARCHAR, INTEGER, DECIMAL(12,2)…"
                                  : "text, integer, numeric(12,2)…");
     type->SetTooltip(sqlite  ? Tr("As the database spells it. A changed type converts the values: by SQLite's type "
                                   "affinity.")

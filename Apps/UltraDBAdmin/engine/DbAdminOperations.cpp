@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminOperations.cpp
+// Version: 0.5.0 - DuckDB: a rename with the indexes out of the way, a sequence per numbered column, CHECKPOINT
 // Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.3.0 - SQL Server: sp_rename, SELECT ... INTO, IDENTITY, DBCC and statistics
 // Version: 0.2.0 - MySQL / MariaDB: DDL outside transactions, TRUNCATE / DELETE, RENAME TABLE,
@@ -7,6 +8,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminOperations.h"
 
+#include "DbAdminDuckdb.h"
 #include "DbAdminExport.h"   // QuotedName
 
 #include <UltraLocalisation/UltraLocalisation.h>
@@ -117,6 +119,7 @@ std::string PlanText(const OperationPlan& plan) {
     std::string text;
     for (const auto& note : plan.notes) text += "-- " + note + "\n";
     if (!plan.notes.empty()) text += "\n";
+    for (const auto& statement : plan.before) text += statement + ";\n";
     if (plan.transaction) text += plan.beginText + ";\n";
     for (const auto& statement : plan.statements) text += statement + ";\n";
     if (plan.transaction) text += "COMMIT;\n";
@@ -136,20 +139,34 @@ UltraDbResult RunPlan(const std::string& connection, const OperationPlan& plan, 
         if (rows) *rows = std::move(last);
         return UltraDbResult::Ok();
     }
+    // `failed` counts the transaction's statements: one before it that fails
+    // is past them all, and says itself what it was about.
+    auto undone = [&](UltraDbResult result) {
+        for (const auto& statement : plan.undo)
+            if (const UltraDbResult again = UltraDb_Exec(connection, statement, {}); !again)
+                result.message += "\n" + again.message;
+        return result;
+    };
+    for (const auto& statement : plan.before) {
+        if (const UltraDbResult result = UltraDb_Exec(connection, statement, {}); !result) {
+            failed = plan.statements.size();
+            return undone(result);
+        }
+    }
     UltraDbResult error;
     const UltraDbHandle tx = UltraDb_Begin(connection, &error);
-    if (tx == UltraDbInvalidHandle) return error;
+    if (tx == UltraDbInvalidHandle) return undone(error);
     for (size_t i = 0; i < plan.statements.size(); ++i) {
         last.Clear();
         const UltraDbResult result = UltraDb_QueryInTx(tx, plan.statements[i], {}, last);
         if (!result) {
             failed = i;
             UltraDb_Rollback(tx);
-            return result;
+            return undone(result);
         }
     }
     const UltraDbResult committed = UltraDb_Commit(tx);
-    if (!committed) { failed = plan.statements.size(); return committed; }
+    if (!committed) { failed = plan.statements.size(); return undone(committed); }
     if (rows) *rows = std::move(last);
     return UltraDbResult::Ok();
 }
@@ -198,6 +215,8 @@ OperationPlan EmptyTablePlan(SqlEngine engine, const std::string& schema, const 
             plan.notes.push_back(Tr("The AUTOINCREMENT counter starts again at 1."));
         }
         plan.notes.push_back(Tr("DELETE runs the table's ON DELETE triggers and foreign key actions for every row."));
+    } else if (engine == SqlEngine::DuckDb) {
+        plan.statements.push_back("TRUNCATE TABLE " + target);
     } else {
         plan.statements.push_back("TRUNCATE TABLE " + target + (restartNumbering ? " RESTART IDENTITY" : ""));
         plan.notes.push_back(Tr("TRUNCATE runs no row triggers. A table other tables refer to is refused: CASCADE "
@@ -222,7 +241,7 @@ OperationPlan DropObjectPlan(SqlEngine engine, const std::string& schema, const 
         NoTransaction(plan, Tr("MySQL commits a DROP as it runs: there is no undoing it with a rollback."));
     if (engine == SqlEngine::SqlServer) plan.beginText = "BEGIN TRANSACTION";
     if (kind == UltraDbObjectKind::Table)
-        plan.notes.push_back(engine == SqlEngine::Sqlite
+        plan.notes.push_back(engine == SqlEngine::Sqlite || engine == SqlEngine::DuckDb
                                  ? Tr("The table goes with its rows, indexes and triggers.")
                                  : Tr("The table goes with its rows, indexes and triggers. Without CASCADE, a view "
                                       "or foreign key that depends on it makes the server refuse."));
@@ -230,7 +249,8 @@ OperationPlan DropObjectPlan(SqlEngine engine, const std::string& schema, const 
 }
 
 bool RenameObjectPlan(SqlEngine engine, const std::string& schema, const std::string& name, UltraDbObjectKind kind,
-                      const std::string& newName, OperationPlan& out, std::string& error) {
+                      const std::string& newName, OperationPlan& out, std::string& error,
+                      const SqliteTableSource& source) {
     out = OperationPlan();
     if (newName.empty()) { error = Tr("The new name is empty."); return false; }
     if (newName == name) { error = Tr("That is its name already."); return false; }
@@ -263,6 +283,31 @@ bool RenameObjectPlan(SqlEngine engine, const std::string& schema, const std::st
                                  QualifiedName(engine, schema, newName));
         NoTransaction(out, Tr("MySQL commits a RENAME as it runs: there is no undoing it with a rollback."));
         out.notes.push_back(Tr("A view or trigger that names the table by its old name stops working."));
+        return true;
+    }
+    if (engine == SqlEngine::DuckDb && kind == UltraDbObjectKind::Table) {
+        // What Structure does for a rename (StructureEdit::Plan), without the
+        // table's description: refused with a foreign key either way, and
+        // the indexes out of the way meanwhile.
+        UltraDbTableSchema table;
+        table.schema = schema;
+        table.name = name;
+        StructureEdit edit(table, engine, source);
+        if (!edit.RenameTable(newName, error)) return false;
+        const std::string old = QualifiedName(engine, schema, name), renamed = QualifiedName(engine, schema, newName);
+        out.statements.push_back("ALTER TABLE " + old + " RENAME TO " + QuotedName(engine, newName));
+        for (const auto& [index, sql] : source.indexes) {
+            std::string again, asWas;
+            if (!DuckdbIndexOn(sql, QuotedName(engine, index), renamed, {}, again, error) ||
+                !DuckdbIndexOn(sql, "IF NOT EXISTS " + QuotedName(engine, index), old, {}, asWas, error)) {
+                error = TrF("The index {0} could not be made again: {1}", index, error);
+                return false;
+            }
+            out.before.push_back("DROP INDEX " + QualifiedName(engine, schema, index));
+            out.statements.push_back(again);
+            out.undo.push_back(asWas);
+        }
+        if (!source.indexes.empty()) out.notes.push_back(RemadeIndexesText());
         return true;
     }
     out.statements.push_back(std::string("ALTER ") + what + " " + QualifiedName(engine, schema, name) + " RENAME TO " +
@@ -365,6 +410,36 @@ bool CopyTablePlan(SqlEngine engine, const UltraDbTableSchema& table, const Sqli
         return true;
     }
 
+    auto drawsFromOriginal = [&]() {
+        for (const auto& column : table.columns)
+            if (column.autoIncrement && column.hasDefault && column.defaultExpression.rfind("nextval(", 0) == 0)
+                out.notes.push_back(TrF("{0} is a serial: the copy's default still draws numbers from the "
+                                        "original's sequence.", column.name));
+    };
+    if (engine == SqlEngine::DuckDb) {
+        if (source.createSql.empty()) { error = Tr("The table's definition was not read."); return false; }
+        std::string create;
+        if (!RenameCreateTable(source.createSql, copy, create, error)) {
+            error = TrF("The table's definition cannot be copied: {0}.", error);
+            return false;
+        }
+        out.statements.push_back(create);
+        if (withData && !columns.empty())
+            out.statements.push_back("INSERT INTO " + copy + " (" + columns + ") SELECT " + columns + " FROM " + original);
+        for (const auto& [name, sql] : source.indexes) {
+            std::string index;
+            if (!DuckdbIndexOn(sql, QuotedName(engine, CopiedIndexName(name, table.name, newName)), copy, {}, index, error)) {
+                error = TrF("The index {0} cannot be copied: {1}.", name, error);
+                return false;
+            }
+            out.statements.push_back(index);
+        }
+        drawsFromOriginal();
+        if (!table.triggers.empty())
+            out.notes.push_back(Tr("The table's triggers are not copied: each is bound to the original table."));
+        return true;
+    }
+
     out.statements.push_back("CREATE TABLE " + copy + " (LIKE " + original + " INCLUDING ALL)");
     if (withData && !columns.empty()) {
         out.statements.push_back("INSERT INTO " + copy + " (" + columns + ") OVERRIDING SYSTEM VALUE SELECT " + columns +
@@ -380,12 +455,7 @@ bool CopyTablePlan(SqlEngine engine, const UltraDbTableSchema& table, const Sqli
                                      "), 0) + 1, false) FROM " + copy);
         }
     }
-    for (const auto& column : table.columns) {
-        if (column.autoIncrement && column.hasDefault && column.defaultExpression.rfind("nextval(", 0) == 0) {
-            out.notes.push_back(TrF("{0} is a serial: the copy's default still draws numbers from the "
-                                    "original's sequence.", column.name));
-        }
-    }
+    drawsFromOriginal();
     if (!table.triggers.empty())
         out.notes.push_back(Tr("The table's triggers are not copied: each is bound to the original table."));
     return true;
@@ -453,6 +523,13 @@ bool CreateTablePlan(SqlEngine engine, const std::string& schema, const std::str
     }
 
     const bool inlineKey = counted && engine == SqlEngine::Sqlite;   // INTEGER PRIMARY KEY AUTOINCREMENT
+    std::string sequence;
+    if (counted && engine == SqlEngine::DuckDb) {
+        // DuckDB has no identity column: a sequence, which outlives the table
+        // - so one a dropped table of this name left goes on counting.
+        sequence = QualifiedName(engine, schema, name + "_" + counted->name + "_seq");
+        out.statements.push_back("CREATE SEQUENCE IF NOT EXISTS " + sequence);
+    }
     std::string sql = "CREATE TABLE " + QualifiedName(engine, schema, name) + " (";
     for (size_t i = 0; i < columns.size(); ++i) {
         const NewColumn& column = columns[i];
@@ -462,6 +539,7 @@ bool CreateTablePlan(SqlEngine engine, const std::string& schema, const std::str
             definition += engine == SqlEngine::Sqlite      ? " PRIMARY KEY AUTOINCREMENT"
                           : engine == SqlEngine::MySql     ? " AUTO_INCREMENT"
                           : engine == SqlEngine::SqlServer ? " IDENTITY(1, 1)"
+                          : engine == SqlEngine::DuckDb    ? " DEFAULT nextval(" + StringLiteral(sequence) + ")"
                                                            : " GENERATED BY DEFAULT AS IDENTITY";
         }
         if (column.notNull) definition += " NOT NULL";
@@ -500,6 +578,10 @@ std::vector<Maintenance> MaintenanceTasks(SqlEngine engine, bool table) {
                                                 Maintenance::Analyze, Maintenance::Optimize}
                      : std::vector<Maintenance>{Maintenance::IntegrityCheck, Maintenance::QuickCheck,
                                                 Maintenance::Analyze};
+    // DuckDB's CHECKPOINT is the file's; it has no check of one.
+    if (engine == SqlEngine::DuckDb)
+        return table ? std::vector<Maintenance>{Maintenance::Analyze}
+                     : std::vector<Maintenance>{Maintenance::Analyze, Maintenance::Checkpoint};
     // MySQL's maintenance statements name their tables: offered on one.
     if (engine == SqlEngine::MySql)
         return table ? std::vector<Maintenance>{Maintenance::IntegrityCheck, Maintenance::QuickCheck,
@@ -515,6 +597,7 @@ std::string MaintenanceText(Maintenance task) {
         case Maintenance::IntegrityCheck: return Tr("Check integrity");
         case Maintenance::QuickCheck:     return Tr("Quick check");
         case Maintenance::Optimize:       return Tr("Optimize");
+        case Maintenance::Checkpoint:     return "CHECKPOINT";   // the statement itself, as DuckDB's documentation says it
     }
     return std::string();
 }
@@ -552,6 +635,8 @@ std::string MaintenanceAbout(Maintenance task, SqlEngine engine) {
             return engine == SqlEngine::MySql
                        ? Tr("Rebuilds the table and its indexes, giving back the space deleted rows left (OPTIMIZE TABLE)")
                        : Tr("Lets SQLite analyze what it finds worth analyzing (PRAGMA optimize)");
+        case Maintenance::Checkpoint:
+            return Tr("Writes the write-ahead log into the database file and gives back the space deleted rows left");
     }
     return std::string();
 }
@@ -581,7 +666,8 @@ OperationPlan MaintenancePlan(SqlEngine engine, Maintenance task, const std::str
             case Maintenance::Optimize:
                 if (!table.empty()) plan.statements.push_back("ALTER INDEX ALL ON " + target + " REBUILD");
                 break;
-            case Maintenance::Vacuum: break;   // SQLite's and PostgreSQL's
+            case Maintenance::Vacuum:          // SQLite's and PostgreSQL's
+            case Maintenance::Checkpoint: break;   // DuckDB's
         }
         return plan;
     }
@@ -593,7 +679,8 @@ OperationPlan MaintenancePlan(SqlEngine engine, Maintenance task, const std::str
             case Maintenance::QuickCheck:     plan.statements.push_back("CHECK TABLE " + target + " QUICK"); break;
             case Maintenance::Analyze:        plan.statements.push_back("ANALYZE TABLE " + target); break;
             case Maintenance::Optimize:       plan.statements.push_back("OPTIMIZE TABLE " + target); break;
-            case Maintenance::Vacuum:         break;   // SQLite's and PostgreSQL's
+            case Maintenance::Vacuum:                  // SQLite's and PostgreSQL's
+            case Maintenance::Checkpoint:     break;   // DuckDB's
         }
         return plan;
     }
@@ -607,6 +694,7 @@ OperationPlan MaintenancePlan(SqlEngine engine, Maintenance task, const std::str
             case Maintenance::IntegrityCheck: plan.statements.push_back("PRAGMA " + qs + ".integrity_check"); break;
             case Maintenance::QuickCheck:     plan.statements.push_back("PRAGMA " + qs + ".quick_check"); break;
             case Maintenance::Optimize:       plan.statements.push_back("PRAGMA " + qs + ".optimize"); break;
+            case Maintenance::Checkpoint:     break;   // DuckDB's
         }
         return plan;
     }
@@ -614,6 +702,9 @@ OperationPlan MaintenancePlan(SqlEngine engine, Maintenance task, const std::str
     switch (task) {
         case Maintenance::Vacuum:  plan.statements.push_back("VACUUM (ANALYZE)" + target); break;
         case Maintenance::Analyze: plan.statements.push_back("ANALYZE" + target); break;
+        case Maintenance::Checkpoint:
+            if (engine == SqlEngine::DuckDb) plan.statements.push_back("CHECKPOINT");
+            break;
         default: break;   // SQLite's alone
     }
     return plan;
