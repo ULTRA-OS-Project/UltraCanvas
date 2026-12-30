@@ -678,6 +678,13 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`UltraCanvasScriptBridge.h`, §13; `SetScriptable(false)` keeps them out). See
   `Docs/UltraCanvas/UltraCanvasSingleInstance.md`.
 
+- **UltraCanvasLaunchScreen** (`UltraCanvasLaunchScreen.h`) — the monitor a
+  program is started from, handed to it in its environment: its first window
+  opens there, and a copy already running shows its window there. Automatic at
+  both ends; a desktop names the clicked monitor with
+  `SetLaunchScreenProvider(provider)`. Core in
+  `core/UltraCanvasLaunchScreen.cpp`, `Tests/LaunchScreenTest.cpp`.
+
 - **UltraCanvasArchiveRun** (`UltraCanvasArchiveRun.h`) — "Extract and
   run": what it takes to start a program that is inside an archive, whose
   virtual path no system can execute. The run folders and the rule for which
@@ -3138,7 +3145,10 @@ PKCE through the system browser via UltraNet, tokens refreshed automatically;
 the OAuth client id is configuration in UltraNet's shared app registry —
 `SetOAuthApp`, `ULTRACLOUD_<PROVIDER>_CLIENT_ID`, or the client UltraMail
 registered, since `googledrive` falls back to `google` and `onedrive` to
-`microsoft`), FTP / FTPS / SFTP over UltraNet's FTP
+`microsoft`), Cloudflare R2 (`R2Provider`: one bucket, Standard storage
+class, over the S3 API with AWS Signature Version 4; links through the
+bucket's public address or signed for up to 7 days), FTP / FTPS / SFTP over
+UltraNet's FTP
 surface (delete and rename too, so a file manager can carry an FTP server
 as a drive; no share links; SFTP signs in with a password or a private
 key), WebDAV and Nextcloud delete and rename as well (DELETE, MOVE), and an
@@ -3803,7 +3813,8 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 `UltraRtc_StartPlayback` / `UltraRtc_StopPlayback`;
 `UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
 microphone, speaker and camera an application chose: what a Start call
-opens when it names none, moved during a call too).
+opens when it names none - by id, then by name - moved during a call too,
+with what became of each answered).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
 `UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),

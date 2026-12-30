@@ -1216,6 +1216,7 @@
   "Your Primary Password": "Vaše hlavní heslo",
   "Your {0} sign-in for {1} has expired.": "Platnost přihlášení {0} pro {1} vypršela.",
   "{0} (\"{1}\")": "{0} („{1}“)",
+  "{0} (link works until {1})": "{0} (odkaz funguje do {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} added to {1}": "Přidáno do „{1}“: {0}",

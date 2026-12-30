@@ -121,6 +121,8 @@ struct UltraNetHttpRequest {
     UltraNetHttpMethod method = UltraNetHttpMethod::Get;
     std::string customMethod;       // used when method == Custom
     UltraNetHttpHeaders headers;
+    // Empty, and with no bodyFilePath, a Post, Put or Patch is sent with
+    // "Content-Length: 0", unless `headers` name a length.
     std::vector<uint8_t> body;
     // Optional. Send the body from this file (UTF-8 path) as it goes, rather
     // than from `body`, which is then ignored - a file is uploaded as large

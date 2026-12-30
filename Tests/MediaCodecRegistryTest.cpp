@@ -8,6 +8,7 @@
 // And that only a question about audio asks the system's decoder: on Linux
 // that starts GStreamer, which takes seconds the first time on a computer.
 // Exits non-zero on any failure.
+// Version: 1.3.0 - GetKnownMediaCodecs and GetAllButAudio do not either
 // Version: 1.2.0 - a question about a picture does not start GStreamer
 // Version: 1.1.0 - a video converter merged onto a decode-only entry
 // Version: 1.0.0
@@ -83,10 +84,24 @@ void TestOnlyAudioQuestionsAskTheSystem() {
           "... nor the video types");
     Check(IsMediaFileOfKind(MediaCodecKind::Audio, "/tmp/track.m4a") && !started(),
           "... nor telling that an .m4a is audio");
+    const auto others = UltraCanvasSupportedFormats::GetAllButAudio();
+    Check(!others.empty() && !started() &&
+              std::none_of(others.begin(), others.end(), [](const MediaFormatInfo& f) {
+                  return f.category == MediaFormatCategory::Audio;
+              }),
+          "... nor listing everything but audio");
+    const auto known = GetKnownMediaCodecs(MediaCodecKind::Audio);
+    Check(!started() && std::any_of(known.begin(), known.end(), [](const MediaCodecRegistration& c) {
+              return c.extension == "m4a" && !c.description.empty();
+          }),
+          "... nor the audio types by name, .m4a among them");
     Check(CanDecodeMediaFile(MediaCodecKind::Audio, "/tmp/song.wav") && !started(),
           "... nor whether a .wav plays, which is read here");
     const bool plays = CanDecodeMediaFile(MediaCodecKind::Audio, "/tmp/film.mka");
     Check(started() != 0, "whether an .mka plays is asked of GStreamer");
+    Check(others.size() + UltraCanvasSupportedFormats::GetByCategory(MediaFormatCategory::Audio).size() ==
+              UltraCanvasSupportedFormats::GetAll().size(),
+          "the inventory is the audio formats and the others");
     Check(plays == InventoryHas(MediaFormatCategory::Audio, "mka"), "... and the inventory says the same");
 #endif
 }

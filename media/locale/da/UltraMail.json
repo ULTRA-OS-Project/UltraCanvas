@@ -1197,6 +1197,7 @@
   "Your Primary Password": "Din primære adgangskode",
   "Your {0} sign-in for {1} has expired.": "Dit {0}-login for {1} er udløbet.",
   "{0} (\"{1}\")": "{0} (»{1}«)",
+  "{0} (link works until {1})": "{0} (linket virker indtil {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} added to {1}": "{0} er føjet til {1}",

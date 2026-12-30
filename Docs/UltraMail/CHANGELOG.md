@@ -1,3 +1,12 @@
+#### 2026-12-30 *0.10.117*
+- **A cloud link that ends says until when it works.** *Cloud link…* put the
+  address of a file into the message without a word that it stops working -
+  one to a file on Cloudflare R2 without a public address does after 7 days,
+  and an administrator can have every link on Nextcloud, Dropbox or OneDrive
+  end.
+  The date and time now stand in front of the address, in plain and in
+  formatted messages.
+
 #### 2026-12-29 *0.10.116*
 - **The contacts' filter and the suggestions under To, Cc and Bcc ignore capitals in
   every script, and accents may be left out**: "über" found no "Überall GmbH"; now

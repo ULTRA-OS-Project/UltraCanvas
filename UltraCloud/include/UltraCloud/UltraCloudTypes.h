@@ -2,6 +2,7 @@
 // Core data types of the UltraCloud module: results, accounts, credentials,
 // remote entries and share links. Provider-independent; every provider and
 // every app-facing call speaks in these.
+// Version: 0.10.1 - ShareLink::expiresAt is what the service says
 // Version: 0.10.0 - Result::localMessage: the reason of a failure in the person's language
 // Version: 0.9.0 - StorageUsage::handOverBytes, ResultCode::NotInPlan
 // Version: 0.8.0 - StorageUsage::moreUrl
@@ -80,7 +81,8 @@ struct Account {
     std::string displayName;    // "Erika's Nextcloud"
     std::string serverUrl;      // base URL for self-hosted providers, e.g. https://cloud.example.com
     std::string username;
-    std::string publicBaseUrl;  // WebDAV only: public URL that mirrors the DAV root (empty = no links)
+    std::string publicBaseUrl;  // public URL that mirrors the root; WebDAV: empty = no links,
+                                // Cloudflare R2: empty = links that last seven days
     std::string remoteFolder;   // where UploadAndShare puts files, e.g. "/Shared from UltraMail"
     bool        isDefault = false;
 };
@@ -143,7 +145,8 @@ struct ShareLinkOptions {
 struct ShareLink {
     std::string url;
     std::string id;           // provider's share id (for revoking later)
-    int64_t     expiresAt = 0;
+    int64_t     expiresAt = 0;   // when it stops working, seconds since 1970, as the service
+                                 // says - also when nobody asked for an end; 0: not known to end
 };
 
 // What a provider can do; the UI greys out what it cannot.

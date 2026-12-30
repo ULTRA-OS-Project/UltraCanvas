@@ -1178,6 +1178,7 @@
   "Your Primary Password": "Kata Sandi Utama Anda",
   "Your {0} sign-in for {1} has expired.": "Info masuk {0} Anda untuk {1} telah kedaluwarsa.",
   "{0} (\"{1}\")": "{0} (\"{1}\")",
+  "{0} (link works until {1})": "{0} (tautan berfungsi hingga {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} added to {1}": "{0} ditambahkan ke {1}",
