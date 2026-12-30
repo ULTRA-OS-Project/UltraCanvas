@@ -1,5 +1,6 @@
 // PixelFX/core/PixelFX.cpp
 // Comprehensive bitmap processing module for UltraCanvas powered by libvips
+// Version: 1.6.0 - Colour::Tint
 // Version: 1.5.3 - ReleaseCachedFiles may be called from several threads
 // Version: 1.5.2 - MetadataToText: its table heads and "No metadata." through Tr
 // Version: 1.5.1 - LoadPdf: on a libvips older than 8.13, which has no pdfload
@@ -11,7 +12,7 @@
 // Version: 1.3.1 - Generate::CopyBlank passes its 0.0 without braces (-Wbraced-scalar-init;
 //                 the same new_from_image(double) call)
 // Version: 1.3.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "PixelFX/PixelFX.h"
@@ -708,6 +709,60 @@ namespace PixelFX {
                 return PFXImage(rgb.recomb(matrix).bandjoin(alpha));
             }
             return PFXImage(rgb.recomb(matrix));
+        }
+
+        PFXImage Tint(const PFXImage& image, const std::vector<double>& colour, double strength) {
+            if (colour.empty()) throw PixelFXException("Tint: the colour needs at least one band");
+            strength = std::clamp(strength, 0.0, 1.0);
+
+            vips::VImage src = image.colourspace(VIPS_INTERPRETATION_sRGB);
+            if (src.format() != VIPS_FORMAT_UCHAR) src = src.cast(VIPS_FORMAT_UCHAR);
+            if (strength <= 0.0) return PFXImage(src);
+
+            // Rec. 601 luma, the weights of UltraCanvas::HistogramLuminosity.
+            constexpr double weight[3] = { 0.299, 0.587, 0.114 };
+            double tint[3], luma = 0.0;
+            for (size_t b = 0; b < 3; ++b) {
+                tint[b] = std::clamp(colour[std::min(b, colour.size() - 1)], 0.0, 255.0);
+                luma += weight[b] * tint[b];
+            }
+            // The colour without its lightness: what is added to a grey of
+            // any lightness. The weighted sum of the three is 0, so adding
+            // them - or any fraction of them - leaves the lightness alone.
+            double chroma[3], lowest = 0.0, highest = 0.0;
+            for (size_t b = 0; b < 3; ++b) {
+                chroma[b] = tint[b] - luma;
+                lowest = std::min(lowest, chroma[b]);
+                highest = std::max(highest, chroma[b]);
+            }
+
+            // Near black and near white there is no room for all of the
+            // colour: as much of it as keeps every channel within 0..255,
+            // the hue unchanged. So the tinted pixel follows from its
+            // lightness alone, one table per channel.
+            std::vector<std::vector<uint8_t>> tables(3, std::vector<uint8_t>(256));
+            for (int level = 0; level < 256; ++level) {
+                double room = 1.0;
+                if (lowest < 0.0) room = std::min(room, level / -lowest);
+                if (highest > 0.0) room = std::min(room, (255.0 - level) / highest);
+                for (size_t b = 0; b < 3; ++b)
+                    tables[b][static_cast<size_t>(level)] = static_cast<uint8_t>(
+                            std::lround(std::clamp(level + chroma[b] * room, 0.0, 255.0)));
+            }
+
+            vips::VImage rgb = src.extract_band(0, vips::VImage::option()->set("n", 3));
+            // + 0.5: the cast to 8 bits cuts off, it does not round.
+            vips::VImage lightness = rgb.recomb(vips::VImage::new_matrixv(3, 1, weight[0], weight[1], weight[2]))
+                    .linear(1.0, 0.5).cast(VIPS_FORMAT_UCHAR);
+            // Three equal bands, each through the table of its channel.
+            vips::VImage grey = lightness.bandjoin(lightness).bandjoin(lightness)
+                    .copy(vips::VImage::option()->set("interpretation", VIPS_INTERPRETATION_sRGB));
+            vips::VImage out = MapLut(PFXImage(grey), tables);
+            if (strength < 1.0)
+                out = (rgb.linear(1.0 - strength, 0.0) + out.linear(strength, 0.5)).cast(VIPS_FORMAT_UCHAR);
+            if (src.bands() > 3)
+                out = out.bandjoin(src.extract_band(3, vips::VImage::option()->set("n", src.bands() - 3)));
+            return PFXImage(out.copy(vips::VImage::option()->set("interpretation", VIPS_INTERPRETATION_sRGB)));
         }
 
         PFXImage HistFind(const PFXImage& image) { return PFXImage(image.hist_find()); }

@@ -1607,6 +1607,7 @@
   "Height": "高さ",
   "Help": "ヘルプ",
   "Hex colour code (#RRGGBB or #RRGGBBAA)": "16 進カラーコード (#RRGGBB または #RRGGBBAA)",
+  "Hex colour code (#RRGGBB)": "16 進カラーコード (#RRGGBB)",
   "Hidden": "非表示",
   "Hidden files": "隠しファイル",
   "Hide": "隠す",

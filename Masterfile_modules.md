@@ -4023,7 +4023,8 @@ pictures larger than memory are processed in tiles). Errors are reported as
   complex numbers, `Blend` / `Composite` (`BlendMode`)
 - `Colour` — colour-space conversion (RGB, sRGB, HSV, Lab, CMYK, XYZ, ...),
   `ColourToAlpha` (a colour turned into transparency with tolerance, soft
-  edge, strength and fringe removal)
+  edge, strength and fringe removal), `Tint` (the hue of one colour over the
+  picture's own lightness, at any strength)
 - `Conversion` — `Cast*`, `Scale`, `Copy`, `Crop`, `SmartCrop`, `Embed`,
   `ExtractArea`, `Insert`, `Join` / `Arrayjoin`, `Zoom`, `Subsample`,
   `FromMemory` / `CopyMemory`

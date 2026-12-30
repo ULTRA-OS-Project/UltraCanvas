@@ -1622,6 +1622,7 @@
   "Height": "Korkeus",
   "Help": "Ohje",
   "Hex colour code (#RRGGBB or #RRGGBBAA)": "Värin heksakoodi (#RRGGBB tai #RRGGBBAA)",
+  "Hex colour code (#RRGGBB)": "Värin heksakoodi (#RRGGBB)",
   "Hidden": "Piilotettu",
   "Hidden files": "Piilotiedostot",
   "Hide": "Piilota",
