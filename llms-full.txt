@@ -884,6 +884,13 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (`UltraCanvasScriptBridge.h`, §13; `SetScriptable(false)` keeps them out). See
   `Docs/UltraCanvas/UltraCanvasSingleInstance.md`.
 
+- **UltraCanvasLaunchScreen** (`UltraCanvasLaunchScreen.h`) — the monitor a
+  program is started from, handed to it in its environment: its first window
+  opens there, and a copy already running shows its window there. Automatic at
+  both ends; a desktop names the clicked monitor with
+  `SetLaunchScreenProvider(provider)`. Core in
+  `core/UltraCanvasLaunchScreen.cpp`, `Tests/LaunchScreenTest.cpp`.
+
 - **UltraCanvasArchiveRun** (`UltraCanvasArchiveRun.h`) — "Extract and
   run": what it takes to start a program that is inside an archive, whose
   virtual path no system can execute. The run folders and the rule for which
@@ -81542,6 +81549,11 @@ when nobody else does. Without that, a copy that outlived the bus's host
 answered nothing for the rest of its life, and every later start ended in
 "already running".
 
+The request also carries **the monitor the start was made on**, where that is
+known (`UltraCanvasLaunchScreen.h`). While the handler runs, a hidden window it
+shows opens there, and with `LaunchScreen::moveOpenWindow` - a desktop's click
+- an open window it raises moves there. The application does nothing for it.
+
 The running copy **answers from the bus thread at once** and only then queues
 the request for its UI thread. A window that is busy - a native dialog that
 holds the event loop, a long load - therefore never makes the other start wait
@@ -136515,10 +136527,16 @@ plugged in again. A screen `screens` does not name shows the wallpaper alone.
 - Every screen's bars show the same badges, tray icons and device states, and
   all running applications, or with `appsShown` `screen` those of their own
   screen (below). A click acts on its own screen - the
-  panels, the window pictures, the menus and the boards open there.
+  panels, the window pictures, the menus and the boards open there, and so do
+  the programs started: UltraDesktop names the monitor last clicked on
+  (`SetLaunchScreenProvider`), and a program that runs already brings its
+  window over. A board, the clipboard, the Apps window, the Task Manager or
+  the clock's settings open on another monitor come over with the click.
 - The desktop icons and the sticky notes are the primary monitor's; files
   dropped on another screen's wallpaper join them. Notifications show on the
-  primary monitor, Alt+Tab, the Super key and Super+V open there.
+  primary monitor. Alt+Tab, the Super key and Super+V open on the monitor the
+  mouse pointer is on (on Wayland, which does not say where that is, the
+  primary one).
 - **Desktop layout** and **Taskbar position** on the right-click menus of a
   bar or the wallpaper change the screen they were opened on.
 - Beside Explorer (Windows) a screen without bars keeps Explorer's desktop;

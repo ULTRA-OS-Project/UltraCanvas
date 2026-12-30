@@ -61,6 +61,7 @@
 #endif
 
 #include "UltraCanvasFileAssociationsBackend.h"
+#include "UltraCanvasLaunchScreen.h"
 #include "UltraCanvasUtils.h"   // Utf8ToWide, WideToUtf8, LaunchDetachedProcess
 #include "UltraCanvasWindowsIcons.h"
 
@@ -534,11 +535,28 @@ namespace {
         info.lpFile = nativeFile.c_str();
         info.lpDirectory = directory.empty() ? nullptr : directory.c_str();
         info.nShow = SW_SHOWNORMAL;
+        // The monitor it is opened from: one of our programs reads it from
+        // its environment, which the shell takes from this process at the
+        // moment of the call (UltraCanvasLaunchScreen.h); another program's
+        // window goes to the monitor named here unless it chooses its own.
+        LaunchScreen screen;
+        if (CurrentLaunchScreen(screen)) {
+            info.fMask |= SEE_MASK_HMONITOR;
+            info.hMonitor = MonitorFromPoint(POINT{screen.x + screen.width / 2, screen.y + screen.height / 2},
+                                             MONITOR_DEFAULTTONEAREST);
+        }
+        const auto variables = LaunchScreenEnvironment();
+        for (const auto& variable : variables) {
+            SetEnvironmentVariableW(Utf8ToWide(variable.first).c_str(), Utf8ToWide(variable.second).c_str());
+        }
         SetLastError(ERROR_SUCCESS);
         ShellExecuteOutcome outcome;
         outcome.ok = ShellExecuteExW(&info) != FALSE;
         outcome.code = reinterpret_cast<INT_PTR>(info.hInstApp);
         if (!outcome.ok) outcome.lastError = GetLastError();
+        for (const auto& variable : variables) {
+            SetEnvironmentVariableW(Utf8ToWide(variable.first).c_str(), nullptr);
+        }
         return outcome;
     }
 

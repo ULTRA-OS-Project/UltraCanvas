@@ -1,5 +1,7 @@
 // UltraCanvasWindowBase.cpp
 // Fixed implementation of cross-platform window management system
+// Version: 1.17.0 - the first window on the monitor the application was started from (OpenOnStartScreen);
+//                  MoveToScreenArea, MoveToScreenOfWindow, FollowRequestedScreen
 // Version: 1.16.0 - Create() centres a Standard or Dialog window that has a parentWindow and no
 //                  position on that parent: unplaced, it opened at the platform's default (the
 //                  primary monitor on Windows, the main screen on macOS), not on the parent's
@@ -49,6 +51,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasTooltipManager.h"
+#include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasCaret.h"
 #include "UltraCanvasFileDragIcon.h"
 
@@ -1819,6 +1822,11 @@ namespace UltraCanvas {
                     config_.x < 0 && config_.y < 0 &&
                     (config_.type == WindowType::Standard || config_.type == WindowType::Dialog)) {
                     CenterOnParent(config_.parentWindow);
+                } else if (!config_.parentWindow && config_.type == WindowType::Standard) {
+                    // The application's first window: on the monitor it was
+                    // started from (UltraCanvasLaunchScreen.h).
+                    if (config_.x < 0 && config_.y < 0) OpenOnStartScreen();
+                    ForgetStartScreen();
                 }
             } else {
                 debugOutput << "UltraCanvasWindowBase::Create CreateRenderContext failed" << std::endl;
@@ -2084,6 +2092,84 @@ namespace UltraCanvas {
 
     void UltraCanvasWindowBase::CenterOnActiveWindow() {
         if (UltraCanvasWindowBase* active = FindActiveWindow(this)) CenterOnParent(active);
+    }
+
+    namespace {
+        // Read and written on the UI thread only.
+        LaunchScreen g_requestedScreen;
+
+        // Centred on `area`; a window larger than it keeps its title bar and
+        // left edge on it.
+        void PlaceOnArea(UltraCanvasWindowBase& window, const Rect2Di& area) {
+            int width = 0, height = 0;
+            window.GetNativeWindowSize(width, height);
+            // Twice at most: on a monitor of another scale the window changes
+            // its size in pixels as it arrives.
+            for (int pass = 0; pass < 2; ++pass) {
+                window.SetWindowPosition(area.x + std::max(0, (area.width - width) / 2),
+                                         area.y + std::max(0, (area.height - height) / 2));
+                int w = 0, h = 0;
+                window.GetNativeWindowSize(w, h);
+                if (w == width && h == height) break;
+                width = w;
+                height = h;
+            }
+        }
+    }
+
+    void UltraCanvasWindowBase::OpenOnStartScreen() {
+        LaunchScreen start;
+        if (!GetStartScreen(start)) return;
+        // One monitor: the platform's own place for a new window is right.
+        const std::vector<DesktopScreenInfo> screens = UltraCanvasDesktopShell::ListScreens();
+        if (screens.size() < 2) return;
+        const int cx = start.x + start.width / 2, cy = start.y + start.height / 2;
+        const bool there = std::any_of(screens.begin(), screens.end(), [cx, cy](const DesktopScreenInfo& s) {
+            return cx >= s.x && cx < s.x + s.width && cy >= s.y && cy < s.y + s.height;
+        });
+        if (there) PlaceOnArea(*this, Rect2Di(start.x, start.y, start.width, start.height));
+    }
+
+    bool UltraCanvasWindowBase::MoveToScreenArea(const Rect2Di& area) {
+        if (!_created || area.width <= 0 || area.height <= 0 || _state == WindowState::Fullscreen) return false;
+        int x = 0, y = 0, width = 0, height = 0;
+        GetScreenBounds(x, y, width, height);
+        const int cx = x + width / 2, cy = y + height / 2;
+        if (cx >= area.x && cx < area.x + area.width && cy >= area.y && cy < area.y + area.height) return false;
+        const bool maximized = _state == WindowState::Maximized;
+        if (maximized) Restore();
+        PlaceOnArea(*this, area);
+        if (maximized) Maximize();
+        return true;
+    }
+
+    bool UltraCanvasWindowBase::MoveToScreenOfWindow(UltraCanvasWindowBase* referenceWindow) {
+        if (!referenceWindow || referenceWindow == this) return false;
+        int x = 0, y = 0, width = 0, height = 0;
+        referenceWindow->GetScreenBounds(x, y, width, height);
+        return MoveToScreenArea(Rect2Di(x, y, width, height));
+    }
+
+    void UltraCanvasWindowBase::SetRequestedScreen(const LaunchScreen* screen) {
+        g_requestedScreen = screen ? *screen : LaunchScreen();
+    }
+
+    void UltraCanvasWindowBase::FollowRequestedScreen(bool beingShown) {
+        if (!g_requestedScreen.IsValid() || (!beingShown && !g_requestedScreen.moveOpenWindow)) return;
+        if (config_.type != WindowType::Standard && config_.type != WindowType::Dialog) return;
+        const Rect2Di area(g_requestedScreen.x, g_requestedScreen.y, g_requestedScreen.width,
+                           g_requestedScreen.height);
+        UltraCanvasWindowBase* parent = GetParentWindow();
+        if (parent && parent != this) {
+            // A dialog goes where its window goes, and over it.
+            if (beingShown) return;
+            parent->FollowRequestedScreen(false);
+            int x = 0, y = 0, width = 0, height = 0;
+            parent->GetScreenBounds(x, y, width, height);
+            MoveToScreenArea(Rect2Di(x, y, width, height));
+            return;
+        }
+        MoveToScreenArea(area);
     }
 
     void UltraCanvasWindowBase::CenterOnScreenOfWindow(UltraCanvasWindowBase* referenceWindow) {
