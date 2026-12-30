@@ -1,5 +1,6 @@
 // include/UltraRTC/UltraRTCCore.h
 // UltraRTC - the public real-time communication API (UltraRtc_* functions)
+// Version: 0.5.0 - UltraRtc_GetSilentDevices: a microphone or speaker of a call that was unplugged
 // Version: 0.4.0 - UltraRtc_SetPreferredDevices: finds a device by its name once its id changed, answers what
 //                  became of the devices in use, and opens one a track is still waiting for
 // Version: 0.3.0 - UltraRtc_SetPreferredDevices, UltraRtc_GetPreferredDevices: the microphone, speaker and
@@ -7,7 +8,7 @@
 // Version: 0.2.0 - UltraRtc_SetVideoConfig: a video track's size, frame rate and bit rate changed
 //                  during the call (a shared screen sent sharper than a camera)
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -116,6 +117,16 @@ bool           UltraRtc_IsTrackOpen(UltraRtcHandle track);
 // nothing else happens. Any thread; it waits for the devices it opens.
 UltraRtcDevicesMoved UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices);
 UltraRtcDevices      UltraRtc_GetPreferredDevices();
+
+// Whether a microphone or speaker that a track opened went silent since: it
+// was unplugged, or its wireless connection broke. The system says nothing of
+// that; it is told from the sound - a microphone always delivers, also in a
+// quiet room, and a speaker takes what is pushed - after two seconds without
+// any. A speaker is only known to be gone while sound arrives. False again
+// once the device goes on, or another was opened (UltraRtc_SetPreferredDevices,
+// also with the same choice). Cheap, for a timer of the application's; any
+// thread. A device that never opened is not among them: its Start call said so.
+UltraRtcSilentDevices UltraRtc_GetSilentDevices();
 
 // Device audio: the microphone feeds the track, received audio plays on the
 // output device. deviceId "" = the preferred device (above), else the

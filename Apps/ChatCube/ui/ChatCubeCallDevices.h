@@ -21,10 +21,11 @@
 // - unplugged - leaves the choice as it is and the system's default in use:
 // plugged in again, it is the chosen one again.
 //
+// Version: 0.3.0 - SilentCallDevices: the microphone or speaker of a call that was unplugged
 // Version: 0.2.0 - ResolveDevice; the calls get the devices' names with their ids, the tests a DeviceChoice;
 //                  ApplyCallDevices answers what became of a call's devices, DeviceMoveNote says it
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -95,6 +96,11 @@ UltraRtcDevicesMoved ApplyCallDevices(const CallDevices& devices);
 // What the person is told of it: which device would not open, and what the
 // call uses instead. "" when nothing went wrong.
 std::string DeviceMoveNote(const UltraRtcDevicesMoved& moved);
+
+// Which of a call's devices went silent while it goes on: a headset that was
+// unplugged (UltraRtc_GetSilentDevices). ApplyCallDevices opens them again,
+// or the system's own where they are still gone.
+UltraRtcSilentDevices SilentCallDevices();
 
 // The echo test: what the microphone hears for a few seconds, then played
 // back on the speaker - through the same framework classes a call uses, so

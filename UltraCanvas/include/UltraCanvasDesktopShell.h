@@ -45,6 +45,7 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.30.0 - DesktopAudioOutput::headphones and bluetooth: what the sound is played through
 // Version: 1.29.0 - UltraCanvasGlobalShortcut::IsSessionManaged; the keys' names as KeyShortcut
 //                  (UltraCanvasKeyShortcut.h) writes them, on every backend
 // Version: 1.28.0 - DesktopScreenInfo::widthMillimetres and heightMillimetres, DiagonalInches and Dpi:
@@ -106,7 +107,7 @@
 // Version: 1.4.0 - instead of the system's desktop (DesktopReplacement::Instead),
 //                  the notification area (UltraCanvasTrayHost), EndSession
 // Version: 1.3.0 - in place of the system's desktop (ReplaceSystemDesktop)
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -347,6 +348,12 @@ namespace UltraCanvas {
         int  volumePercent = 0;         // 0..100 (PulseAudio allows more; shown as it is)
         bool muted = false;
         std::string device;             // the output's name, as the sound server gives it
+        // Worn on the head or in the ears - headphones, a headset, earphones -
+        // rather than a loudspeaker in the room; and connected by Bluetooth.
+        // Both false where the system does not say and the name does not
+        // give it away.
+        bool headphones = false;
+        bool bluetooth = false;
         std::string error;
     };
 
