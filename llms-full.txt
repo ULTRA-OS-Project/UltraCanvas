@@ -1713,7 +1713,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     display settings (`ms-settings:display`; System Settings > Displays;
     the desktop's display tool on Linux).
   - `ReadAudioOutput` → `DesktopAudioOutput` (the default output's name,
-    volume and mute), `SetAudioOutputVolume`, `SetAudioOutputMuted` - the
+    volume and mute, whether it is a headset, whether it is on Bluetooth), `SetAudioOutputVolume`, `SetAudioOutputMuted` - the
     loudspeaker through the sound server (libpulse loaded at run time:
     PulseAudio or PipeWire; Core Audio's `IAudioEndpointVolume` on Windows).
   - `PublishNotice` / `RemoveNotice` / `ReadNotices` / `ReadNotice` /
@@ -4052,7 +4052,8 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 `UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
 microphone, speaker and camera an application chose: what a Start call
 opens when it names none - by id, then by name - moved during a call too,
-with what became of each answered).
+with what became of each answered); `UltraRtc_GetSilentDevices` (a
+microphone or speaker of a call that was unplugged).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
 `UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),
@@ -31055,7 +31056,7 @@ if (speaker.available) {
 
 | Call | Meaning |
 |---|---|
-| `ReadAudioOutput()` | A `DesktopAudioOutput { available, volumePercent, muted, device, error }`: the sound server's default output - its name as the server gives it, its volume as a percentage (PulseAudio allows more than 100, which is reported as it is) and whether it is muted. `available` is false with `error` saying why when no sound server answers. A few milliseconds: fine when a panel opens or every few seconds, not every frame. |
+| `ReadAudioOutput()` | A `DesktopAudioOutput { available, volumePercent, muted, device, headphones, bluetooth, error }`: the sound server's default output - its name as the server gives it, its volume as a percentage (PulseAudio allows more than 100, which is reported as it is) and whether it is muted; whether it is headphones, a headset or earphones rather than a loudspeaker, and whether it is connected by Bluetooth. `available` is false with `error` saying why when no sound server answers. A few milliseconds: fine when a panel opens or every few seconds, not every frame. |
 | `SetAudioOutputVolume(percent, &error)` | Every channel to that level; 0 to 100 on Windows, up to 150 where PulseAudio allows it. |
 | `SetAudioOutputMuted(muted, &error)` | Mute or unmute. |
 
@@ -31066,6 +31067,16 @@ desktop, whose panel then says so - connecting, asking and disconnecting for
 each call with a two-second deadline, and never starting a server (no
 autospawn). On Windows it is the default render endpoint's
 `IAudioEndpointVolume`; the device name is its friendly name.
+
+`headphones` comes from the active port on Linux (a laptop's jack is another
+port of the same sound card: `analog-output-headphones`), then from the
+device's form factor (`device.form_factor`; on Windows the endpoint's
+`PKEY_AudioEndpoint_FormFactor`), and where neither says headphones, from the
+name - "Speakers (G733 Gaming Headset)" is a headset. `bluetooth` is the sound
+server's `device.bus` / `device.api`, on Windows the Bluetooth enumerator of
+the sound card behind the endpoint. Both stay false where the system does not
+say and the name does not give it away: a Windows driver that plays the jack
+under the loudspeaker's own endpoint cannot be told from the loudspeaker.
 
 ### Notices
 
@@ -127204,8 +127215,8 @@ A Linux build with OpenSSL, libopus and FFmpeg, on a machine with no sound
 card and no camera (a CI runner, a container), takes about eight seconds:
 
 ```
-Lifecycle  [8 working / 8 probed]
-  UltraRtc_GetVersion                    WORKING          "0.4.0"
+Lifecycle  [8 working / 9 probed]
+  UltraRtc_GetVersion                    WORKING          "0.5.0"
   UltraRtc_SetPreferredDevices           WORKING          the microphone, speaker and camera chosen are kept; no call was running to move
   UltraRtc_GetCapabilities               WORKING          libdatachannel 0.24.6; data channels yes, audio yes, video yes
   UltraRtc_Shutdown                      WORKING          closes the open peers and refuses new ones; the engine starts again afterwards
@@ -127214,10 +127225,11 @@ Audio  [5 working / 9 probed]
   UltraRtc_SetAudioFrameCallback         WORKING          decoded 20 ms frames at 48 kHz mono: a 660 Hz tone arrived as 660 Hz; nullptr stops the delivery
   UltraRtc_StartMicrophone               IMPLEMENTED      no microphone could be opened on this machine: failed to open input stream
   ...
-TOTAL 43 API entries probed:  36 working, 7 implemented (unverified here), 0 not implemented, 0 broken
+TOTAL 44 API entries probed:  36 working, 8 implemented (unverified here), 0 not implemented, 0 broken
 ```
 
-The seven are the four device functions for audio, the two for the camera,
+The eight are the four device functions for audio, the two for the camera,
+`UltraRtc_GetSilentDevices`, which takes a headset unplugged during a call,
 and `UltraRtc_RequestKeyFrame`, whose effect the API has no accessor for. On
 a machine with a microphone and a camera the device entries turn `WORKING`
 (the microphone's audio is counted at the other peer, the camera's pictures
@@ -127228,7 +127240,7 @@ In a build without OpenSSL the module is the stub: `UltraRtc_GetVersion`,
 `UltraRtc_IsAvailable` and `UltraRtc_GetCapabilities` are `WORKING` (they
 answer truthfully that there is no engine), so are
 `UltraRtc_SetPreferredDevices` and `UltraRtc_GetPreferredDevices` (the
-choice is kept whatever the build), and the other 38 are `NOT IMPLEMENTED`.
+choice is kept whatever the build), and the other 39 are `NOT IMPLEMENTED`.
 
 ---
 
@@ -127358,7 +127370,7 @@ engine choice and phases: [`Docs/Research/ChatCubeDirectPlan.md`](../../Research
 ## What this build can do
 
 ```cpp
-std::string version = UltraRtc_GetVersion();        // the API's version, "0.4.0"; engine or not
+std::string version = UltraRtc_GetVersion();        // the API's version, "0.5.0"; engine or not
 UltraRtcCapabilities caps = UltraRtc_GetCapabilities();
 if (!caps.available) { /* no engine in this build: every call answers Unsupported */ }
 // caps.engine "libdatachannel 0.24.6"; caps.dataChannels, caps.audio (Opus), caps.video (VP8)
@@ -127474,6 +127486,22 @@ It waits for the devices it opens. `UltraRtc_GetPreferredDevices` reads the
 choice back; it is kept before `UltraRtc_Initialize`, across
 `UltraRtc_Shutdown` and in a build without an engine. A `deviceId` given
 outright is opened as given, and fails when it is not there.
+
+A headset unplugged during a call ends nothing and answers no error: the
+sound just stops. Ask once a second or so, and say it:
+
+```cpp
+UltraRtcSilentDevices silent = UltraRtc_GetSilentDevices();
+if (silent.microphone) { /* nobody hears us any more */ }
+if (silent.speaker)    { /* we hear nothing any more */ }
+UltraRtc_SetPreferredDevices(UltraRtc_GetPreferredDevices());   // look again: it is back, or the default
+```
+
+It is told from the sound, two seconds after the last: a microphone delivers
+in a quiet room too, and a speaker takes what is pushed - so one is missed
+only while the other side is heard. Where the system moves the sound to
+another device by itself (one that was opened as the system's default), it
+goes on, and nothing is silent.
 
 `UltraRtc_SendAudioFrame` / `UltraRtc_SetAudioFrameCallback` feed and read
 the track directly (tests, an application with its own audio): PCM of any
@@ -136082,11 +136110,26 @@ Click the loudspeaker icon on the info panel for the volume panel: the
 output's name, a slider for its volume and a **Mute** switch. The icon's
 tooltip names the volume ("Loudspeaker: 63%"), says when something is
 playing, and the icon shows a red dot while muted. A change made elsewhere -
-the keyboard's volume keys, another program - shows within ten seconds.
+the keyboard's volume keys, another program - shows within two seconds.
+
+The icon shows what you hear through:
+
+| Icon | The sound goes to |
+|---|---|
+| loudspeaker | a loudspeaker or a monitor |
+| headset | headphones, a headset or earphones, by cable or by Bluetooth |
+| either one in blue | it is connected by Bluetooth |
+
+It changes when the sound moves: plug a headset in, or connect your Bluetooth
+earphones, and the icon turns into the headset as soon as the system plays
+through it. The tooltip then says "Headphones: 63%", and over Bluetooth the
+device's name with it.
 
 On Linux this talks to PulseAudio or PipeWire; on Windows to the default
 output. When no sound server answers, the panel says so and the slider is
-greyed out.
+greyed out. Whether it is a headset is what the device says about itself, and
+where it says nothing, its name. Some laptops play through the headphone jack
+under the loudspeaker's name on Windows; the icon then stays a loudspeaker.
 
 ### 4.10 The info panel
 
@@ -137452,8 +137495,10 @@ stands for all UltraFiler windows.
   volume on a slider, its mute on a switch - through the sound server
   (PulseAudio or PipeWire on Linux, Core Audio on Windows; the panel says so
   when none answers). The icon shows a red dot while muted and reads the
-  volume again every ten seconds, so a change made with the keyboard's
-  volume keys shows.
+  output again every two seconds, so a change made with the keyboard's
+  volume keys shows. It is a headset instead of a loudspeaker while the sound
+  goes to headphones, a headset or earphones, and blue while the output -
+  either kind - is connected by Bluetooth; the tooltip says both in words.
 - **Tray icons**: where the desktop hosts the notification area - as the
   shell on Windows, and on Linux, where it is the StatusNotifierWatcher the
   tray programs register with - the programs' icons are reached from the
@@ -138375,6 +138420,18 @@ same.
 | Info panel | webcam from Windows' privacy indicator, microphone and speaker from the audio sessions, the volume from the default endpoint, battery, keyboard layout, network, USB and Bluetooth; instead of Explorer also the tray icons |
 | Lock screen | `LockWorkStation`, from the ⚙ menu; Win+L is Windows' own |
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
+
+==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/headset-symbol.md
+==============================================================================
+
+- **The loudspeaker's symbol shows what you hear through.** While the sound goes
+  to headphones, a headset or earphones - by cable or by Bluetooth - it is a
+  headset instead of a loudspeaker, and it is blue while the output, headset or
+  loudspeaker, is connected by Bluetooth. The tooltip says it in words
+  ("Headphones: 63%", with the Bluetooth device's name), and the volume panel is
+  headed *Headphones*. A change shows within two seconds, volume and mute
+  included; it was ten.
 
 ==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
