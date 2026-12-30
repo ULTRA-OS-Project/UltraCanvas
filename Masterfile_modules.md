@@ -804,9 +804,13 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `Forget` ends it. Elsewhere `Supported()` is false and nothing is kept
   (`core/UltraCanvasFolderAccess.cpp`). Files a provider has not put on the
   device: `ReadCloudPlaceholder` (an iCloud `.<name>.icloud` stand-in read as
-  its file, every platform), `NeedsDownload` and `Download` (a coordinated
-  read on iOS, done on the UI thread) - the file display lists and fetches
-  them on open (`FilerEntry::notDownloaded`). Test: `FolderAccessTest`.
+  its file, every platform), `CloudPlaceholderPath`, `NeedsDownload`,
+  `Download` (a coordinated read on iOS, done on the UI thread) and
+  `DownloadNow` (the same, waited for on a worker, with Cancel) - the file
+  display lists them (`FilerEntry::notDownloaded`) and fetches them before an
+  open, an *Open with* another application, a copy or a move, and for a
+  thumbnail or text page up to `SetPreviewDownloadLimit` (50 MB). Test:
+  `FolderAccessTest`.
   See `Docs/UltraCanvas/UltraCanvasFolderAccess.md`.
 
 - **UltraCanvasCompoundFile** (`UltraCanvasCompoundFile.h`) — read-only OLE2

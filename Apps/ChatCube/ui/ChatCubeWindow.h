@@ -141,8 +141,8 @@
 // Version: 0.3.80 - RecoveryWaits, WaitingRecoveryText, ShowWaitingRecovery, WatchRecovery, CancelRecovery: a recovery by
 //                   phone number goes on with its window closed
 // Version: 0.3.79 - idWindow_, OpenIdWindow, LeaveSignInForm, ShowChatsWithoutId; FitCallBar
-// Version: 0.3.78 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
-// Version: 0.3.77 - ResumeRecovery, PollRecoveryEvery: a recovery by the phone number waits a day; recoveryWarned_
+// Version: 0.3.78 - ResumeRecovery, PollRecoveryEvery: a recovery by the phone number waits a day; recoveryWarned_
+// Version: 0.3.77 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
 // Version: 0.3.76 - GetHostWindow: what an extension opens its dialogs over (ChatCubeExtension.h)
 // Version: 0.3.75 - callDeviceNote_: what a call going on made of the devices chosen in Settings
 // Version: 0.3.74 - RefreshMessages, LoadEarlierWhenNear, refreshAtEnd_: an open chat that gets earlier messages keeps

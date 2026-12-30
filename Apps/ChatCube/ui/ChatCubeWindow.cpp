@@ -6,17 +6,17 @@
 //                   at every step (OpenIdWindow, LeaveSignInForm); a device without an ID shows the other
 //                   messengers' chats (ShowChatsWithoutId); the call bar's buttons as icons where their words do
 //                   not fit, Hang up last (FitCallBar)
-// Version: 0.3.82 - a headset unplugged during a call is said at once: a strip under the call bar tells that nobody
-//                   hears us, or that we hear nothing, and its button looks for the devices again
-//                   (WatchCallDevices); what would not open at the start of a call is said there too
-// Version: 0.3.81 - an ID back by the link texted to its phone number: the recovery form takes the number, says
+// Version: 0.3.82 - an ID back by the link texted to its phone number: the recovery form takes the number, says
 //                   when the ID is handed over and asks again after a restart (ResumeRecovery); every device of
 //                   the ID asks its owner whether to stop such a recovery (OnProfileChanged)
-// Version: 0.3.80 - a new ID in four steps: the terms of service and the house rules, each one ticked, between the
+// Version: 0.3.81 - a new ID in four steps: the terms of service and the house rules, each one ticked, between the
 //                   name and the rest (ChatCubeTermsPage); an ID that is here already is asked once the terms are
 //                   in force (AskForTerms). Report on ChatCube's own network goes to the relay's operator, from a
 //                   chat, a message, a request or a public group (ReportToRelay). An ID deleted at the relay says
 //                   so over the chats, with the way to delete it here
+// Version: 0.3.80 - a headset unplugged during a call is said at once: a strip under the call bar tells that nobody
+//                   hears us, or that we hear nothing, and its button looks for the devices again
+//                   (WatchCallDevices); what would not open at the start of a call is said there too
 // Version: 0.3.79 - the + menu and a message's menu take the registered extensions' entries (ChatCubeExtension.h),
 //                  of which ChatCube has none
 // Version: 0.3.78 - devices changed during a call: a microphone, speaker or camera that will not open is said in

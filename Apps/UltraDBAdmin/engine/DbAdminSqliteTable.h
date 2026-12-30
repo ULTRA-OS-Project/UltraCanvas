@@ -14,6 +14,7 @@
 // passes before it is written into DDL: one fragment of SQL, no `;`, no
 // comment, quotes closed and parentheses balanced, so a slip cannot end the
 // statement and start another.
+// Version: 0.2.0 - SqliteTableSource::refersToTables, for DuckDB
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -113,6 +114,7 @@ struct SqliteTableSource {
     bool foreignKeys = false;                // PRAGMA foreign_keys, on this session
     bool legacyAlterTable = false;           // PRAGMA legacy_alter_table, likewise
     int64_t sequence = -1;                   // AUTOINCREMENT's sqlite_sequence value; -1: none
+    bool refersToTables = false;             // DuckDB: it has a foreign key (DbAdminDuckdb.h)
 
     bool operator==(const SqliteTableSource& other) const {
         return createSql == other.createSql && indexes == other.indexes && triggers == other.triggers &&

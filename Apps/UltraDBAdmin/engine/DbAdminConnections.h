@@ -8,6 +8,7 @@
 // its user and its host key (the fingerprint the user trusted) are kept in
 // the list; the SSH password or private key, and the key's passphrase, in
 // the vault beside the database password (UltraDatabaseTunnel.h).
+// Version: 0.9.0 - DuckDB files: IsDuckdb, IsFileEngine; their library and whether SQL reaches other files
 // Version: 0.8.0 - MongoDB through a relay (relayEngine "mongodb"): IsMongo; its one database
 // Version: 0.7.1 - BrowseName's comment: the tree's reads are on it too
 // Version: 0.7.0 - SearchName and RegisterSearch: Search on a session of its own while it runs;
@@ -64,7 +65,12 @@ struct ConnectionSpec {
     // (UltraDatabaseRelay.h): `host` is the relay's address, `database` the
     // name of a connection it offers, the token kept where a password is, and
     // this the engine behind it - whose SQL the app writes.
-    std::string relayEngine;            // "sqlite", "postgresql", "mysql" or "mongodb"
+    std::string relayEngine;            // "sqlite", "postgresql", "mysql", "duckdb" or "mongodb"
+    // DuckDB, a file as SQLite's is: its library, where the app is not to
+    // look for one itself (UltraDatabaseDuckdb.h), and whether SQL may read
+    // and write other files - CSV, Parquet - and load extensions.
+    std::string duckdbLibrary;
+    bool        duckdbFiles = false;
 
     bool UsesTunnel() const { return !sshHost.empty(); }
     bool IsRelay() const { return driver == "relay"; }
@@ -76,6 +82,9 @@ struct ConnectionSpec {
         return driver == "mysql" || driver == "mariadb" || (IsRelay() && relayEngine == "mysql");
     }
     bool IsSqlServer() const { return driver == "sqlserver" || driver == "mssql"; }
+    bool IsDuckdb() const { return driver == "duckdb" || (IsRelay() && relayEngine == "duckdb"); }
+    // One file is the whole database, behind a relay too.
+    bool IsFileEngine() const { return IsSqlite() || IsDuckdb(); }
     // A document database: no SQL, no tables - its collections are shown
     // in the document view (DbAdminDocuments.h). Through a relay too, where
     // the relay offers one database of the server.
@@ -83,7 +92,7 @@ struct ConnectionSpec {
         return driver == "mongodb" || driver == "mongo" || (IsRelay() && relayEngine == "mongodb");
     }
     // A file on this computer, not a server or a relay.
-    bool IsLocalFile() const { return driver == "sqlite" || driver == "sqlite3"; }
+    bool IsLocalFile() const { return driver == "sqlite" || driver == "sqlite3" || driver == "duckdb"; }
 };
 
 // The dialect `spec` speaks; a MongoDB connection speaks none (IsMongo) and
