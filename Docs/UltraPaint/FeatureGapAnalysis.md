@@ -15,7 +15,7 @@ Adjust and Filter menus is one PixelFX call chain:
 | Need | PixelFX |
 |---|---|
 | Load / save every raster format | `FileIO::Load`, `FileIO::Save`, `SaveToBuffer`, `LoadFromMemory`; `ExportVImage` with the framework's format-options dialog |
-| Colour adjustments | `Colour::Brightness / Contrast / Saturation / Gamma / Invert / Grayscale / Sepia / HistEqual / MapLut`, `SrgbToHsv` / `HsvToSrgb` |
+| Colour adjustments | `Colour::Brightness / Contrast / Saturation / Gamma / Invert / Grayscale / Sepia / Tint / HistEqual / MapLut`, `SrgbToHsv` / `HsvToSrgb` |
 | Blur / sharpen | `Convolution::GaussianBlur / BoxBlur / Sharpen / UnsharpMask`, custom kernels via `conv` |
 | Edges | `Convolution::Sobel / Laplacian / Canny / Prewitt / Scharr` |
 | Noise, morphology, stylise | `Generate::Gaussnoise`, `Morphology::Median / Rank / Erode / Dilate`, `Resample::Shrink` + `Conversion::Zoom` (pixelate) |

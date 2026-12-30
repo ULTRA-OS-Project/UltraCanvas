@@ -95,6 +95,16 @@ buyer follows the parcel by mail and in the app, and its seller is told of the
 sale and reminded to send it (*The shops*, *The buyer is told*, *The seller is
 told*). What the store does by itself every day has its timers (*The timers*).
 
+0.32.0 gives the operator a say over a single account's cloud storage (*One
+account*), and the storage its first offers, Mini to Business Pro (*The
+amounts*). It reckons what the cloud storage earns and what it costs, hoster by
+hoster, over any range of days, and answers it to the team's application
+UltraCloud Admin (*What it earns and costs*).
+
+0.33.0 gives a storage offer a first and a last day, so that a new price is
+ready before its day, and lets the team make, change, end and delete the
+offers from UltraCloud Admin (*The amounts*).
+
 ## Decisions
 
 | Question | Decision |
@@ -136,7 +146,7 @@ told*). What the store does by itself every day has its timers (*The timers*).
 | `/v1/…` | the JSON service (below) |
 | `/feedback/v1/…`, `/feedback/healthz` | the feedback board's JSON service, for the UltraFeedback applications (*Feedback*) |
 | `/news/`, `/news/<slug>/`, `/news/feed.atom`, `/news/v1/posts` | ULTRA OS News: the posts, one post, the Atom feed and the JSON service the desktop's widget reads; `/operator/news/` where the staff write them (*ULTRA OS News*) |
-| `/storage/`, `/storage/<GB>/monthly/`, `.../yearly/` | cloud storage: the free amount, how much of it is used, the offers and what the account pays for; buying one. Not there until a storage is connected. `/operator/storage/` where they are set (*Cloud storage*) |
+| `/storage/`, `/storage/<GB>/monthly/`, `.../yearly/` | cloud storage: the free amount, how much of it is used, the offers and what the account pays for; buying one. Not there until a storage is connected. `/operator/storage/` where they are set, `/operator/storage/accounts/` who keeps how much and what is decided for one account (*Cloud storage*) |
 | `/v1/packages/<sha256>.<format>` | the packages of published releases, served by nginx |
 | `/v1/restricted/<sha256>.<format>?md5=&expires=` | a paid app's package, served by nginx to a signed link only |
 | `/media/…`, `/static/…` | pictures and the stylesheet, served by nginx |
@@ -166,6 +176,7 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
 | `POST /v1/storage/share`, `unshare` | the word for one of these files, and taking it back (*Cloud storage*, *A file for somebody else*) |
 | `POST /v1/storage/shared` | the link to a file by its word, **without an account** |
+| `GET /v1/storage/admin/economics`, `…/hosters`, `…/plans` … | what the cloud storage earns and costs, the hosters' prices and the offers, for the team's application UltraCloud Admin with an operator's session (*Cloud storage*, *What it earns and costs*) |
 | `GET /v1/publish/key` | `{public_key, trusted_keys}`: the key the catalog is signed with |
 | `GET /v1/terms/current` | the publisher terms in force |
 | `POST /v1/reports` | `{target_kind: app\|release\|merchant, target, kind, text, reporter?}` → 201 `{id, secret, state}`: the native store's *Report a problem* (`Apps/UltraStore/core/Report.cpp`; the catalog's `market_url` is the root) |
@@ -1861,10 +1872,27 @@ change in the audit log):
 
 | | |
 |---|---|
-| Free storage | what every account has without paying, in gigabytes, decimals allowed; **5** until it is set - a starting value, not a decided one |
+| Free storage | what every account has without paying, in gigabytes, decimals allowed; **5** until it is set |
 | Currency | of every offer; EUR until it is set |
 | Large files in ChatCube | the largest file ChatCube sends through its owner's storage, in megabytes (1024 are a gigabyte): one for the accounts that pay for an offer, **2048** until it is set, and one for those that do not, **0** - none; whoever pays never has less than whoever does not (*A file for somebody else*) |
-| The offers | each a size in gigabytes with a price a month, a price a year, or both, and offered or not. **None is seeded** |
+| The offers | each a size in gigabytes with a name, a price a month, a price a year, or both, a first and a last day, and offered or not. The first ones are below |
+
+The same is set in UltraCloud Admin, whose page *Plans* is this one: a plan
+there is an offer here.
+
+**The first offers** (decided 2026-12-29) come with the database
+(`migrations/0006_first_offers.py`), by the month alone, VAT included; a size
+that a portal offers already is left as it is there:
+
+| | Storage | A month |
+|---|---|---|
+| Free | 5 GB | - |
+| Mini | 20 GB | 0.99 EUR |
+| Basic | 100 GB | 2.49 EUR |
+| Plus | 500 GB | 9.99 EUR |
+| Premium | 1 TB | 19.99 EUR |
+| Business | 2 TB | 35.99 EUR |
+| Business Pro | 10 TB | 179.99 EUR |
 
 - **Nothing shows before there is a storage** (*Connecting Cloudflare R2*,
   below): no `/storage/` page, no line on the account's page, and
@@ -1881,8 +1909,18 @@ change in the audit log):
   are the same code. The limit is there when the provider's report is in,
   and it lasts until the paid period and the grace days
   (`ULTRASTORE_PORTAL_GRACE_DAYS`) are over.
-- **A running subscription keeps its size and its price.** A price changed
-  or an offer switched off is for new buyers.
+- **A running subscription keeps its size, its name and its price.** Whatever
+  is changed of an offer is for new buyers; so is its end, whether it was
+  switched off or its last day has passed.
+- **An offer is sold from its first day up to and including its last one**
+  (days are those of UTC); an empty day sets
+  no limit. **On one day a size is offered once** - the portal refuses a
+  second one -, because `/storage/<GB>/monthly/` leads to the offer of that
+  size that is sold today. So a new price from the first of February is: the
+  offer there is gets 31 January as its last day, and one of the same size
+  with the new price begins on 1 February.
+- **An offer that was bought is not deleted**: it is part of the books. It
+  ends, or is switched off. One nobody bought can go.
 - **Another size is another subscription**, paid from today. The one before
   is cancelled as soon as the new one is paid; nothing of it is refunded,
   and its amount stays until its period ends. If the provider does not
@@ -1895,8 +1933,34 @@ change in the audit log):
   of the App table, of the kind `storage`, that is made for the first order
   and is in no list, no catalog and no other checkout.
 
-A discount for the time left on the plan before, and one amount for one
-person decided by the operator, are not there.
+A discount for the time left on the plan before is not there.
+
+### One account
+
+The storage is the operator's, and so is the say over each account's part
+of it (`storage/accounts.py`, 0.32.0). `/operator/storage/accounts/` lists
+who keeps how much, the most first, with what each may keep and why so much;
+it shows the accounts that are nearly full, over their limit, have an amount
+of their own or are stopped, and finds any account by its address. On one
+account's page the operator decides:
+
+| | |
+|---|---|
+| An amount for this account | in the place of the free amount, more or less than everybody has - 0 too -, for good or until a day. An admin's to set |
+| Stop new files | the account stores nothing new and buys no storage: `/v1/storage/upload` answers `stopped` (423), and an upload on its way does not become a file. An admin's and support's |
+
+- **What is paid for is not taken away.** The limit is the larger of the
+  account's own amount and what it pays for. A stopped account's
+  subscription goes on: ending or refunding it is the order's page.
+- **Nothing is deleted**, by neither. What an account keeps can be fetched,
+  moved and deleted, also when it is over its limit or stopped.
+- **The person is told** when their account is stopped, with the reason, by
+  mail and on `/storage/`, and when it is allowed again. Both name the
+  address to write to, `SUPPORT_EMAIL`; an answer to the mail goes there too.
+- **Every change has a reason** and stands in the audit log; an account's
+  page shows its own. An amount's reason is for the staff alone.
+- **The staff sees how much, not what**: sizes and the number of files, no
+  name of one.
 
 ### The files
 
@@ -1927,6 +1991,7 @@ What an application acts on: `storage_full` (507, with `used_bytes`,
 arrived), `upload_ended` (409: another upload to the same place took over, or
 a day went by), `not_found`, `exists`, `is_a_folder`, `not_a_folder`,
 `folder_gone`, `bad_name`, `insufficient_scope` (403: sign in again),
+`stopped` (423: the account stores nothing new, and the text says why),
 `unverified` (403), `not_connected` (503), `storage_unreachable` (502: try
 again), `too_many_requests` (429).
 
@@ -2007,9 +2072,11 @@ file was deleted or taken back), `stopped` and `account_closed` (410).
    second one, the bucket without a link. It says what is wrong, or that all
    of it holds.
 5. The daily timer (*The timers*) has `ultrastore-portal storage maintain` in
-   it as soon as the settings are there: it ends uploads nobody finished and
-   deletes what the storage did not answer for.
-6. The free amount and the offers on `/operator/storage/`.
+   it as soon as the settings are there: it writes down how much the bucket
+   holds (*What it earns and costs*), ends uploads nobody finished and deletes
+   what the storage did not answer for.
+6. A look at the free amount and the offers on `/operator/storage/`: they are
+   sold from here on.
 
 `ultrastore-portal storage compare` holds the bucket beside the portal's own
 books: files whose object is missing, and objects nobody knows. It deletes
@@ -2030,6 +2097,60 @@ own library), and the signature against the examples Amazon publishes.
 **Not built:** files of 5 GB and more (in parts), links that open in a
 browser to share a file with others, older versions of a file, a page to see one's files in the browser.
 
+### What it earns and costs
+
+What the storage brings in and what its hosters cost, for any range of days
+(`storage/economics.py`, `storage/hosters.py`, 0.32.0). It is shown by
+**UltraCloud Admin** ([`Apps/UltraCloudAdmin`](../../Docs/UltraCloudAdmin/README.md)),
+an application of the team's, which asks for it with an operator's session:
+
+| | |
+|---|---|
+| `GET /v1/storage/admin/economics?from=&to=&step=` | the figures of a range - income, cost, result, who pays, what is kept -, the same for the range before it, their course by `day`, `week` or `month`, the cost by hoster, the packages, and what there is now. Without `from` and `to` it is this month up to today; without `step` up to 45 days go by the day, up to 200 by the week, more by the month. A range has at most ten years, by the day at most 400 days |
+| `GET /v1/storage/admin/hosters` | the hosters with all their prices, and what the payment provider keeps |
+| `POST …/hosters`, `PUT`, `DELETE …/hosters/<id>` | a hoster: its name, and what its endpoints end with |
+| `POST …/hosters/<id>/prices`, `DELETE …/prices/<id>` | its prices from a day on; the price of a day that has one is corrected |
+| `PUT /v1/storage/admin/payments` | `{percent, fixed}`: what the payment provider keeps of a payment |
+| `GET /v1/storage/admin/plans` | the offers (*The amounts*) with their state today and the subscriptions that run on them, whether the store sells at all, and what holds for everybody |
+| `POST …/plans`, `PUT`, `DELETE …/plans/<id>` | an offer: `{gigabytes, title, monthly, yearly, starts, ends, active}`; a `PUT` leaves what it does not name |
+| `PUT /v1/storage/admin/settings` | `{free_gb, currency, chatcube_paid_mb, chatcube_free_mb}`: all that is named, or nothing |
+
+Every operator reads all of it; what changes something is an admin's
+(`money.manage`) and stands in the audit log. The shapes are written at the
+top of `api/storage_admin.py`.
+
+- **Income is money that moved**: the payments of the range, refunds and
+  chargebacks taken off, the VAT told apart. A year paid at once is income of
+  the day it was paid. What the subscriptions that go on bring a month stands
+  beside it. Payments in another currency than the storage's are listed and
+  not added.
+- **The cost is an estimate of the hoster's bill, not the bill.** It is
+  reckoned from what the bucket held on every day and the prices of that day:
+  a gigabyte for a day is the month's price divided by the days of the month,
+  after what the hoster gives free. Cloudflare rounds each part of its bill
+  up to the next gigabyte-month and the next million requests; this does not.
+- **What the bucket held is written down once a day**, by `ultrastore-portal
+  storage maintain` (*The timers*). A day the timer left out has what the day
+  before had. Of the days before the first record nothing is known, and the
+  answer says since when it is (`recorded_since`).
+- **Requests are counted as they are made possible**: a file that arrives is
+  one that writes and one that looks, a link to fetch a file is one that
+  reads - also when it is followed twice, or never.
+- **The payment provider's part** is two numbers the operator enters, a share
+  in per cent and an amount a payment. They are 0 until somebody does, and
+  the answer says so (`fees_known`).
+- **A price has the day it begins**, so the past keeps the price it had. The
+  prices of Cloudflare R2's Standard storage come with the database
+  (`migrations/0008_cloudflare_r2.py`): 0.015 USD a gigabyte and month, and
+  0.0185 USD from 2027-01-01, 4.50 USD a million writes, 0.36 USD a million
+  reads, nothing for the traffic; 10 GB, a million writes and ten million
+  reads a month are free. Cloudflare charges an account that was there before
+  2027 the higher price from 2027-03-15 only: who has one moves the day. The
+  rate, 1.0704 USD for a euro, is a number to look at as well.
+- **A bucket somewhere else** is known by the end of its endpoint's host. One
+  that nobody entered is entered by itself under that name, without a price;
+  what it costs is then marked as not complete until a price is there.
+
 ## The operator's staff
 
 An operator is a portal account with `is_staff` - the account a person
@@ -2045,11 +2166,11 @@ operator with none named is an admin, which every operator was before):
 |---|---|
 | `admin` | everything |
 | `reviewer` | decide on publishers and releases, choose the editor's picks, publish the catalog, answer the feedback, write ULTRA OS News |
-| `support` | handle the reports, suspend and reinstate an app, answer the feedback |
+| `support` | handle the reports, suspend and reinstate an app, stop an account's cloud storage, answer the feedback |
 | `auditor` | read everything, change nothing |
 
-Money - refunds, the tax rates, the payouts, cloud storage's free amount
-and offers - and the two programmes (the affiliates' admission and
+Money - refunds, the tax rates, the payouts, cloud storage's free amount,
+its offers, its hosters' prices and an amount for one account - and the two programmes (the affiliates' admission and
 sanctions, advertising's prices and stops) are an admin's alone. A page shows an operator the controls of their role and
 no other: a form the role may not send is not drawn, and where a whole
 card would be left empty - the decision on a release, the refund of an
@@ -2236,6 +2357,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `MAX_PACKAGE_MB` (512), `MAX_IMAGE_MB` (8), `MAX_SCREENSHOTS` (8) | |
 | `MAX_PICTURE_WIDTH` (1920), `MAX_PICTURE_HEIGHT` (1440) | the largest picture published - a screenshot's and a shop picture's detail view (*The pictures*) |
 | `SMTP_URL`, `MAIL_FROM` | the mail; without `SMTP_URL` it goes to the log |
+| `SUPPORT_EMAIL` | where a person writes about a decision on their account; `support@ultraos.eu` until it is set |
 | `SIGNING_SEED`, `TRUSTED_KEYS`, `SEQUENCE_FLOOR` | the catalog's key, keys being rotated in, the sequence to count on from |
 | `PAYMENT_PROVIDER` | the provider the store sells through: `stripe`, `skrill`, `test` (with `DEBUG` only), or empty: nothing is sold (*Payment providers*) |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | the Stripe account: a restricted key (`rk_…`) or the secret key (`sk_…`), and the signing secret of the webhook endpoint (`whsec_…`) |
@@ -2316,22 +2438,22 @@ ultrastore_portal/
                    recurring API), dummy.py (the test provider)
   news/            ULTRA OS News: models.py (Post: draft, scheduled, live, ended), services.py (the JSON card,
                    the Atom feed, the ETag, publish and withdraw - audited)
-  storage/         cloud storage: models.py (StoragePlan, StoragePurchase; StoredItem, StoredContent; SharedFile), services.py (the
+  storage/         cloud storage: models.py (StoragePlan, StoragePurchase; AccountStorage; StoredItem, StoredContent; SharedFile; StorageHoster, HosterPrice, StorageDay), services.py (the
                    variables, an account's limit, buying, what follows a payment), files.py (the tree, uploads, the limit
-                   held, what is deleted), sharing.py (a file for somebody without an account), objects.py (the bucket: signed links and requests of the S3 API)
+                   held, what is deleted), sharing.py (a file for somebody without an account), accounts.py (who keeps how much, one account's amount, a stopped one), hosters.py (who keeps the files for the store, their prices, what was kept each day), economics.py (what it earns and costs over a range), objects.py (the bucket: signed links and requests of the S3 API)
   feedback/        UltraFeedback: models.py (Product, Item, Entry, Vote, Follow, Seen, Attachment, Reply, Preference),
                    services.py (the board's rules), constants.py (kinds, statuses, the seed lists), mail.py,
                    products.json, reply_texts.json, mail_texts.json
   web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, direct_ads.py (the form of a
                    direct ad, the places and prices, Ads to confirm), take_part.py (the invitations to publish and to
-                   advertise), news.py, storage.py, forms.py,
+                   advertise), news.py, storage.py, storage_accounts.py, forms.py,
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   waiting.py       what waits for the operator, for the pages and the team's application
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
                    affiliates.py (the UltraAffiliates application), parcels.py (the buyer's parcels) and purchases.py (their purchases, with the licences),
                    both for the UltraStore application,
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage)
+                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), storage_admin.py (what it earns and costs, for UltraCloud Admin)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)

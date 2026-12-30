@@ -19,6 +19,7 @@
 | [`UltraCanvasRating`](../Elements/UltraCanvasRating.md) | A score out of N | `onRatingChanged`, `onHoverChanged` (+5 inherited) |
 | [`UltraCanvasReferencePointPicker`](../Elements/UltraCanvasReferencePointPicker.md) | Which point of a box stays put - a 3 x 3 grid of corners, edge midpoints and centre, for a transform bar's scale / rotate / move | `onPointChanged` (+5 inherited) |
 | [`UltraCanvasSegmentedControl`](../Elements/UltraCanvasSegmentedControl.md) | Pick one of a few, shown side by side | `onSegmentSelected`, `onSelectionChanged`, `onSegmentClick`, `onSegmentHover` (+5 inherited) |
+| `UltraCanvasShortcutInput` | **A keyboard shortcut** - a field that takes the next key combination pressed, for a page of shortcuts; the value is a `KeyShortcut` (`UltraCanvasKeyShortcut.h`) | - |
 | [`UltraCanvasSlider`](../Elements/UltraCanvasSlider.md) | A value on a range | `onValueChanged`, `onValueChanging`, `onPress`, `onRelease`, `onClick`, `tickLabelFormatter`, `hoverText`, `onLowerValueChanged` … (+5 inherited) |
 | [`UltraCanvasStepper`](../Elements/UltraCanvasStepper.md) | Step through a sequence | `onStepChanged`, `onStepClicked` (+5 inherited) |
 | `UltraCanvasSwitch` | On-off switch | - |
@@ -35,6 +36,7 @@ Not elements themselves (models, helpers, dialogs built from elements), but part
 | `UltraCanvasRadio` | Radio button / group | `UltraCanvasRadio.h` |
 | `UltraCanvasRadioGroup` | Radio button / group | `UltraCanvasRadio.h` |
 | `UltraCanvasSwitch` | On-off switch | `UltraCanvasSwitch.h` |
+| `UltraCanvasShortcutInput` | **A keyboard shortcut** - a field that takes the next key combination pressed, for a page of shortcuts; the value is a `KeyShortcut` (`UltraCanvasKeyShortcut.h`) | `UltraCanvasShortcutInput.h` |
 
 ---
 

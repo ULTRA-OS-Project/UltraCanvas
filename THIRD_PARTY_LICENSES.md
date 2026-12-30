@@ -667,11 +667,12 @@ one MPL file stays under it and its source is published here.
   a decoder of the operating system's: Media Foundation on Windows, AudioToolbox
   on macOS and iOS, MediaCodec on Android, none of them shipped with
   UltraCanvas; and on Linux GStreamer's gst-libav plugin.
-- **The Linux package carries that one:** GStreamer and its plugins, gst-libav
-  among them (all LGPL-2.1-or-later, https://gstreamer.freedesktop.org), as
-  separate shared objects in `lib/` and `lib/gstreamer-1.0/`. gst-libav is a
-  binding to FFmpeg, which does the decoding and is in the package anyway (its
-  own entry is below: Ubuntu's build is GPL).
+- **The Linux package and the Linux SDK carry that one:** GStreamer and its
+  plugins, gst-libav among them (all LGPL-2.1-or-later,
+  https://gstreamer.freedesktop.org), as separate shared objects in `lib/` and
+  `lib/gstreamer-1.0/`. gst-libav is a binding to FFmpeg, which does the decoding
+  and is in the package anyway (its own entry is below: Ubuntu's build is GPL).
+  The SDK has an FFmpeg of its own, under the LGPL.
 - **FAAD2** — https://github.com/knik0/faad2, **GPL-2.0-or-later**. Linking it
   makes the resulting binary a GPL work: a distributor who enables it must
   ship under the GPL. That is why it is opt-in-by-presence rather than a
@@ -682,8 +683,8 @@ one MPL file stays under it and its source is published here.
   Used only when FAAD2 is absent.
 - **Patents:** AAC's core patents have expired, but a distributor shipping an
   AAC decoder should still confirm the position for their jurisdiction and
-  product. UltraCanvas has no AAC codec of its own; the Linux package has
-  FFmpeg's, as above.
+  product. UltraCanvas has no AAC codec of its own; the Linux package and the
+  Linux SDK have FFmpeg's, as above.
 
 ---
 
@@ -724,6 +725,12 @@ one MPL file stays under it and its source is published here.
   system); libmongoc and libbson — Apache License 2.0, Copyright MongoDB, Inc.
 - The ODBC driver of the database itself (Microsoft's for SQL Server, or
   FreeTDS) is installed by the user under its own terms.
+- **DuckDB** — MIT License, Copyright 2018-2026 Stichting DuckDB Foundation
+  (https://github.com/duckdb/duckdb). Neither linked nor distributed:
+  UltraDatabase's driver loads the library at run time when the machine has
+  one, and `UltraDatabaseDuckdbApi.h` declares the C functions it calls, in
+  this project's own words. An application that ships `libduckdb` beside
+  itself has to include DuckDB's license text.
 
 ---
 
@@ -770,6 +777,12 @@ one MPL file stays under it and its source is published here.
   VideoFX under the LGPL must link an LGPL-only FFmpeg build, which then
   writes H.264 only through a platform encoder (VideoToolbox, Media
   Foundation) or OpenH264.
+- **The Linux SDK carries an LGPL-only build:** FFmpeg 4.4.9, unchanged, built by
+  `scripts/ffmpeg-lgpl.sh` without `--enable-gpl` and without libpostproc, as
+  separate shared libraries in the SDK's `lib/` and `lib/gstreamer-1.0/`. The
+  licence text, the source's address and commit, and the build options are in the
+  SDK's `licenses/FFmpeg/`; whoever ships the libraries ships that folder with
+  them. It links libvpx (BSD), zlib, bzip2 and lzma.
 - **Patents:** H.264, H.265 and AAC encoding may need patent licences in
   some jurisdictions; VP8, VP9, AV1, Opus, Vorbis and FLAC are royalty-free.
 
@@ -880,7 +893,8 @@ Three groups need more than a copy of the notice:
   whole, unless a commercial licence was bought from Artifex.
 - **GPL, through other libraries:** Ubuntu's libvips links FFTW3 (GPL 2 or
   later), Poppler (GPL 2 or 3) and libimagequant (GPL 3 or later); the libvips
-  built for the macOS packages links FFTW3. FFmpeg has its own entry above.
+  built for the macOS packages links FFTW3. The Linux core built on Ubuntu 22.04
+  links Poppler itself, for password-protected PDF files. FFmpeg has its own entry above.
 
 ---
 
@@ -914,7 +928,8 @@ the repository or a package. The full list, with who uses what, is in
 ## Pictures of the Earth on UltraDesktop's Earth card (fetched, not bundled)
 
 The card shows the pictures as the services give them - but for the space around
-a round Earth, whose very dark gray is made black - and names the service and
+a round Earth, whose very dark gray is made black, and the map of Asia and
+Australia, which is put together from the tiles of a web map - and names the service and
 the time under each; the tooltip has the fuller wording. As the desktop's
 background (*Live Earth*) a picture has the same line in its corner, and the
 fuller wording under *About the picture...* on the wallpaper's menu.
@@ -935,10 +950,15 @@ its time and the fuller wording, so the source goes wherever the file does.
   Creative Commons Attribution 4.0, with the attribution "EUMETSAT Meteosat
   product" and the year.
 - **Japan Meteorological Agency** (Asia and Australia): True Color Reproduction
-  picture of the Himawari satellite, from the Meteorological Satellite Center of
-  JMA website, https://www.data.jma.go.jp/mscweb/data/himawari/. Its terms of use
-  (https://www.data.jma.go.jp/mscweb/en/general/note.html) are compatible with
-  Creative Commons Attribution 4.0 and allow commercial use. For these pictures
+  picture of the Himawari satellite: as a globe from the Meteorological Satellite
+  Center of JMA website, https://www.data.jma.go.jp/mscweb/data/himawari/, whose
+  terms of use (https://www.data.jma.go.jp/mscweb/en/general/note.html) are
+  compatible with Creative Commons Attribution 4.0 and allow commercial use; as a
+  map from the Japan Meteorological Agency website,
+  https://www.jma.go.jp/bosai/map.html#contents=himawari, whose terms of use
+  (https://www.jma.go.jp/jma/en/copyright.html) are Japan's Public Data License
+  1.0, compatible with it too. That one asks to say when a picture was edited:
+  the tooltip does ("put together from its map tiles"). For these pictures
   JMA asks for the following to be given, and at least for the names JMA,
   NOAA/NESDIS and CSU/CIRA, which the card shows:
   - *The pictures:* True Color Reproduction (TCR) technology enables the display

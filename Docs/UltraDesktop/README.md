@@ -170,10 +170,16 @@ plugged in again. A screen `screens` does not name shows the wallpaper alone.
 - Every screen's bars show the same badges, tray icons and device states, and
   all running applications, or with `appsShown` `screen` those of their own
   screen (below). A click acts on its own screen - the
-  panels, the window pictures, the menus and the boards open there.
+  panels, the window pictures, the menus and the boards open there, and so do
+  the programs started: UltraDesktop names the monitor last clicked on
+  (`SetLaunchScreenProvider`), and a program that runs already brings its
+  window over. A board, the clipboard, the Apps window, the Task Manager or
+  the clock's settings open on another monitor come over with the click.
 - The desktop icons and the sticky notes are the primary monitor's; files
   dropped on another screen's wallpaper join them. Notifications show on the
-  primary monitor, Alt+Tab, the Super key and Super+V open there.
+  primary monitor. Alt+Tab, the Super key and Super+V open on the monitor the
+  mouse pointer is on (on Wayland, which does not say where that is, the
+  primary one).
 - **Desktop layout** and **Taskbar position** on the right-click menus of a
   bar or the wallpaper change the screen they were opened on.
 - Beside Explorer (Windows) a screen without bars keeps Explorer's desktop;
@@ -314,7 +320,7 @@ stands for all UltraFiler windows.
   focus before it was clicked. Up / Down choose, Enter copies, Delete deletes (with Undo), F2
   edits in [UltraClipboard](../UltraClipboard/README.md), Escape closes; the
   *Recording* switch pauses the history and *Open UltraClipboard* shows all
-  of it. Right-click the button for *Pause recording*, *Quick panel (Super+V)*
+  of it. Right-click the button for *Pause recording*, *Quick panel*
   and *Clear history*; while recording is paused the button is crossed out.
   Where UltraClipboard is not installed beside the desktop, the button opens
   the quick panel instead.
@@ -556,7 +562,7 @@ already.
   *Theme* as submenus.
 
 **The background** is a picture file (`wallpaper`) or the *live Earth*
-(`liveEarth`): the newest picture of one of the Earth widget's nine views,
+(`liveEarth`): the newest picture of one of the Earth widget's ten views,
 fetched again at an interval (*New picture*: every 10 or 30 minutes, every
 hour, every 3 - the default - or 6 hours, once a day).
 `UltraDesktopLiveWallpaper` does it on a worker thread.
@@ -566,13 +572,14 @@ hour, every 3 - the default - or 6 hours, once a day).
   screen, up to a few megabytes on a 4K one, for which EUMETSAT's servers take
   about a minute, so a smaller one comes first. Without it the picture has half as many pixels each way.
 - Two views are the round Earth in space (`EarthView::globe`), Europe and Africa
-  and Asia and Australia: shown whole whatever *Wallpaper size* says, in the
+  and Asia and Australia each as a globe: shown whole whatever *Wallpaper size* says, in the
   middle of the screen, with black around it. The space in the picture itself,
   in Himawari's a very dark gray, is made black too (`EarthImage`), so it has no
   edge. Europe and Africa is asked for as high as the screen, 2160 x 2160 pixels
   on a 4K one (EUMETView's picture seen from straight above 0° N 0° E,
-  `EarthView::srs` `AUTO:42003`); Asia and Australia comes in one size,
-  601 x 601 pixels, and is soft on a large screen.
+  `EarthView::srs` `AUTO:42003`); the globe of Asia and Australia comes in one size,
+  601 x 601 pixels, and is soft on a large screen. The map of it is as sharp as a Full HD
+  screen; on a 4K one it is a little soft (23 pixels a degree is all the web map has).
 - The last picture is kept in the cache folder (`UltraDesktop/live-earth.jpg`
   and its facts beside it): it shows at once when the desktop starts, with or
   without a network, and a new one is looked for only when it is due. A failed
@@ -636,6 +643,8 @@ UOS-Settings is followed within a second.
   application installed by its package appears without being told about
   ULTRA OS. A tap of the Super key opens it from any window - on Linux, and
   on Windows as the shell (beside Explorer the key is the Start menu's).
+  With another key or a mouse button pressed while Super is held - Super+Space
+  for the next keyboard layout - it does not.
   - **Categories.** *Recent* (the last applications started - from this
     window or a taskbar pin - eight by default; the suite's own
     applications are not repeated here while the suite's group stands
@@ -803,13 +812,15 @@ UOS-Settings is followed within a second.
   no graph, `StockQuote::closesDoubtful`. Twenty cryptocurrencies are on the same
   list, `IsCryptocurrency`, read by their price in dollars, `BTC-USD`; over a
   weekend the other currency's last rate stands), the Earth (one of
-  nine pictures, no key: from NASA's Global Imagery Browse Services the sea's
+  ten pictures, no key: from NASA's Global Imagery Browse Services the sea's
   temperature against normal, in which El Nino shows, a day's rain and snow,
   the whole Earth and the Americas; from EUMETSAT's EUMETView Europe and Africa, as
   a map and as a globe,
   Europe alone with its coastlines, which show under winter's clouds too, and, by
-  daylight, India and the Middle East; Asia and Australia, by daylight, from the
-  Japan Meteorological Agency; the satellites' ones every ten or fifteen minutes;
+  daylight, India and the Middle East; from the Japan Meteorological Agency, by
+  daylight, Asia and Australia, as a map - put together from the square tiles of the
+  agency's web map, `UltraDesktopEarthTiles` - and as a globe; the satellites' ones
+  every ten or fifteen minutes;
   `EarthViews`; every one is kept, see *The Earth's past pictures* below), the CO2 in
   the air (NOAA's worldwide daily figure, its change over one and ten years
   and since 1880, and a graph of every year since 1880 - `Co2History`: from ice
@@ -1012,6 +1023,7 @@ UltraDesktop --windows          print the open windows and exit
 UltraDesktop --apps             print the installed applications and exit
 UltraDesktop --devices          print the device activity and exit
 UltraDesktop --screenshot [f]   capture the screen (default: the Pictures folder)
+UltraDesktop --command <name>   ask the running desktop for one thing and exit
 UltraDesktop --use-as-desktop   Windows: in place of the Windows desktop from now on
 UltraDesktop --restore-desktop  Windows: back to the Windows desktop, and exit
 UltraDesktop --session          started by the sign-in: close when switched back
@@ -1020,6 +1032,25 @@ UltraDesktop --version | --help
 
 The headless modes print what the module sees, which makes it checkable over
 ssh (`--windows` needs a display; `--apps` and `--devices` do not).
+
+`--command` is for a compositor's key bindings. A Wayland client may not take
+a key for itself, and the portal that would do it (`GlobalShortcuts`) is not in
+the wlroots backend, so under labwc or sway the binding runs this command,
+which hands the name to the running desktop (`UltraCanvasSingleInstance`) and
+quits; it never opens a desktop itself. The names, as
+`UltraDesktopWindow::RunCommand` knows them:
+
+| Name | What it does |
+|---|---|
+| `applications` | opens the Apps window; closes it when it has the keyboard |
+| `clipboard` | the clipboard panel, as Super+V |
+| `snip` | a screenshot of a rectangle (UltraSnip) |
+| `lock` | locks the screen |
+| `tasks` | the running programs |
+| `settings` | UOS-Settings |
+
+ULTRA OS's own session binds them in
+`Distro/packages/ultraos/session/labwc/rc.xml`.
 
 On Windows `UltraDesktop.exe` is a GUI program, so no console window flashes
 up when the sign-in, the Start menu or UOS-Settings starts it. Beside it,
@@ -1087,9 +1118,30 @@ earlier versions kept under `~/.config` is moved on the first start):
                           { "id": "w7", "kind": "earth", "display": "sea", "period": "week" }, { "id": "w8", "kind": "co2", "display": "history" },
                           { "id": "w9", "kind": "currencies", "base": "EUR", "amount": 250, "symbols": [ "USD", "CHF" ], "display": "values" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
-  "startWithDesktop": [ "ChatCube", "UltraMail" ]
+  "startWithDesktop": [ "ChatCube", "UltraMail" ],
+  "shortcuts": { "apps": "Ctrl+Alt+A", "lock": "" }
 }
 ```
+
+`shortcuts` are the key combinations that work from any program, chosen in
+UOS-Settings under *Desktop > Keyboard shortcuts*. Only what differs from the
+desktop's own is in the file; an empty text is no shortcut. The spelling is
+that of [KeyShortcut](../UltraCanvas/UltraCanvasShortcutInput.md).
+
+| Action | What it does | As the desktop comes |
+|---|---|---|
+| `apps` | opens Applications | `Super`, by itself (none beside Explorer) |
+| `switch-windows` | the overview of the open windows; with Shift added, backwards | `Alt+Tab` (none beside Explorer) |
+| `clipboard` | the clipboard's quick panel | `Super+V` |
+| `snip` | UltraSnip snips an area | `Super+Shift+S` |
+| `lock` | locks the screen | `Super+L` (none beside Explorer) |
+
+A running desktop takes a change over within a second, and lets its shortcuts
+go while a field of that page waits for a new combination
+(`desktop.json.shortcuts-held` beside the settings file, for a minute at most),
+so the combination it has itself can be pressed there. One that another
+program holds is written to the log at the start. The tooltips and menus name
+the combination that works.
 
 An empty wallpaper shows ULTRA OS's own picture, `media/images/desktop/ULTRA OS A.avif`.
 Each of ULTRA OS's pictures there has a JPEG beside it (`ULTRA OS A.jpg`):
@@ -1139,7 +1191,7 @@ Yahoo Finance writes them), `indexes` (stock indexes: their `symbols`, and
 converted, the others in `symbols`, all by their three-letter codes, and the same
 `display`),
 `earth` (`display` `sea`, the default, `rain`, `earth`, `americas`, `europe`
-(with Africa), `europe-globe`, `europe-closeup`, `india` or `asia`, and `period`,
+(with Africa), `europe-globe`, `europe-closeup`, `india`, `asia` (with Australia) or `asia-globe`, and `period`,
 how far back its slider goes, `week`, the default, `day` or `month`), `co2`
 (`display` `history`, the default, every year since 1880, or `recent`),
 `radio` (the `station` last played, by its stream's address, with its `stationName`

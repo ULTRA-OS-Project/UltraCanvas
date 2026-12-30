@@ -140,22 +140,27 @@ A GStreamer plugin loads only into a GStreamer of its own version or a newer one
 A portable package brings the GStreamer it was built with, so on a newer
 distribution none of the installed plugins fitted it - no `.m4a` and no video
 played, with or without `gst-libav` - and on Fedora, Arch and openSUSE it did not
-look in the folder they are in. `package-linux.sh` therefore puts the matching
-plugins into `lib/gstreamer-1.0` (its `GST_PLUGINS` list: playback, the common
-containers and codecs, and gst-libav), and the launchers point GStreamer at them
-through `lib/gstreamer-1.0/env.sh` (`scripts/gstreamer-env.sh`):
+look in the folder they are in. The packages and the Linux SDK therefore carry the
+matching plugins in `lib/gstreamer-1.0` (`scripts/gstreamer-plugins.sh`: playback,
+the common containers and codecs, and gst-libav), and the core points GStreamer at
+a `gstreamer-1.0` folder beside itself when it starts it
+(`libspecific/Video/GStreamerStart.cpp`). No launcher and no variable is needed:
 
 - The system's plugins are searched after the package's, where its GStreamer is
   of the same version: hardware decoders and further codecs then work too.
 - `GST_PLUGIN_SYSTEM_PATH`, `GST_PLUGIN_SCANNER` and `GST_REGISTRY` (and their
   `_1_0` forms), where the user has set them, stay as they are.
-- The plugin registry is kept in `~/.cache/ultracanvas/`, apart from the system's.
+- The plugin registry is kept in `~/.cache/ultracanvas/`, one per folder of
+  plugins, apart from the system's.
+- The variables GStreamer reads its folders from are there only while it starts. A
+  program your application opens - a video player - finds its own codecs, not these.
 
-An application you build and package yourself has the same choice: use the
-system's GStreamer altogether (its libraries and its plugins, with `gst-libav`
-among the package's dependencies: `gstreamer1.0-libav` on Debian and Ubuntu,
-`gst-libav` on Arch, `gstreamer1-plugin-libav` on Fedora,
-`gstreamer-plugins-libav` on openSUSE), or bring both.
+An application you build and package yourself has the same choice. Built with the
+SDK, it brings both: copy `lib/gstreamer-1.0` with the libraries, so that it stays
+beside `libUltraCanvas.so`. Or it uses the system's GStreamer altogether: leave out
+that folder and the GStreamer libraries (`libgst*`), and name `gst-libav` among the
+package's dependencies (`gstreamer1.0-libav` on Debian and Ubuntu, `gst-libav` on
+Arch, `gstreamer1-plugin-libav` on Fedora, `gstreamer-plugins-libav` on openSUSE).
 
 Fragmented MP4 files (`moof`-based, no complete sample table in the `moov`) are
 recognised and reported, not played.
@@ -572,6 +577,10 @@ The configure log says which routes there are — `Audio codec: AAC/M4A decode
   mode); `AudioLiveFrame` is the block both pass around. A call stack or a
   codec can use them without a device, and `Tests/AudioStreamingTest.cpp`
   does.
+- A device delivers from a thread of its own, and may do so before the
+  recorder's `Start` has returned: set `onLiveFrame` and the other callbacks
+  before `Start`, as they may be called at once
+  (`Tests/AudioRecorderStartTest.cpp`).
 - Decoders/encoders beyond miniaudio's built-ins live in
   `libspecific/Audio/AudioCodecsExtra.cpp`, compile-gated on the
   `ULTRACANVAS_HAS_*` defines set by CMake codec detection. The backend

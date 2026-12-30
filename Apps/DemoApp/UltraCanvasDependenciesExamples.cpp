@@ -24,6 +24,7 @@
 // as an external executable (never linked).
 //
 // "(bundled)" = vendored in-tree, "(optional)" = built only when present.
+// Version: 5.6.4 - DuckDB, which UltraDatabase loads at run time
 // Version: 5.6.3 - offline translation is the demo app's too
 // Version: 5.6.2 - AudioFX compiles KissFFT in, for its noise reduction
 // Version: 5.6.1 - AudioFX is built, on no library of its own
@@ -308,6 +309,7 @@ namespace UltraCanvas {
         {"libpq",             "https://www.postgresql.org/", "https://github.com/postgres/postgres", "PostgreSQL"},
         {"MariaDB Connector/C", "https://mariadb.com/docs/connectors/mariadb-connector-c/", "https://github.com/mariadb-corporation/mariadb-connector-c", "LGPL 2.1"},
         {"libmongoc",         "https://www.mongodb.com/docs/languages/c/c-driver/current/", "https://github.com/mongodb/mongo-c-driver", "Apache 2"},
+        {"DuckDB",            "https://duckdb.org/", "https://github.com/duckdb/duckdb", "MIT"},
         {"unixODBC",          "https://www.unixodbc.org/", "https://github.com/lurcher/unixODBC", "LGPL 2.1"},
         // --- Servers ---
         {"FastAPI",           "https://fastapi.tiangolo.com/", "https://github.com/fastapi/fastapi", "MIT"},
@@ -816,6 +818,7 @@ namespace UltraCanvas {
             "libpq (PostgreSQL)\nMariaDB Connector/C (LGPL 2.1)\nlibmongoc (Apache 2)\nunixODBC (LGPL 2.1) (all optional)",
             "libpq, MariaDB Connector/C,\nlibmongoc, unixODBC\n(where installed; in no package)",
             "ODBC (system)\nlibpq, MariaDB Connector/C,\nlibmongoc\n(where installed; in no package)");
+        same("DuckDB", "DuckDB (MIT)\n(loaded at run time;\nin no package)");
 
         header(TrF("{0} module", "UltraIM"));
         same("Telegram", "TDLib (BSL 1.0)\n(downloaded, loaded at run time)");

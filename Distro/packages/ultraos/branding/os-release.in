@@ -1,0 +1,13 @@
+PRETTY_NAME="ULTRA OS @VERSION@"
+NAME="ULTRA OS"
+VERSION_ID="@VERSION@"
+VERSION="@VERSION@ (Debian @DEBIAN_VERSION@ base)"
+VERSION_CODENAME=@CODENAME@
+DEBIAN_CODENAME=@CODENAME@
+ID=ultraos
+ID_LIKE=debian
+HOME_URL="https://ultraos.eu"
+SUPPORT_URL="https://ultraos.eu"
+BUG_REPORT_URL="https://github.com/ULTRA-OS-Project/UltraCanvas/issues"
+LOGO=distributor-logo
+ANSI_COLOR="0;31"

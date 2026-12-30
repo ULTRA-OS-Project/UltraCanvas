@@ -1,0 +1,4 @@
+# The live medium itself; install-clean-up removes them from the new system.
+live-boot
+live-config
+live-config-systemd

@@ -2,6 +2,8 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.17.0 - v1/storage/admin/: the offers
+Version: 0.16.0 - v1/storage/admin/: the figures UltraCloud Admin shows, the hosters and their prices
 Version: 0.15.0 - v1/purchases; admin/login/ leads somebody who is no operator to the account chooser
 Version: 0.14.0 - operator products/<id>/, promote/policy/; v1/operators/waiting
 Version: 0.13.0 - v1/storage/share, unshare, shared; operator storage/shared/
@@ -39,11 +41,12 @@ from .api import promote as ads
 from .api import purchases as purchases_api
 from .api import recovery as recovery_keys
 from .api import storage as storage_api
+from .api import storage_admin
 from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page, on_account_host
-from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, shops, shops_console, storage, storefront
+from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, shops, shops_console, storage, storage_accounts, storefront
 
 
 class AppId:
@@ -222,6 +225,8 @@ operator_patterns = ([
     path("promote/ads/", direct_ads.operator_ads, name="ads"),
     path("promote/ads/<int:pk>/", direct_ads.operator_ads, name="ad"),
     path("storage/", storage.operator_storage, name="storage"),
+    path("storage/accounts/", storage_accounts.operator_accounts, name="storage_accounts"),
+    path("storage/accounts/<int:pk>/", storage_accounts.operator_account, name="storage_account"),
     path("storage/shared/", storage.operator_shared, name="storage_shared"),
     path("audit/", operator.audit, name="audit"),
     path("news/", news.operator_news, name="news"),
@@ -267,6 +272,16 @@ api_patterns = ([
     path("storage/share", storage_api.share, name="storage_share"),
     path("storage/unshare", storage_api.unshare, name="storage_unshare"),
     path("storage/shared", storage_api.shared, name="storage_shared"),
+    # The team's application UltraCloud Admin (api/storage_admin.py).
+    path("storage/admin/economics", storage_admin.route(GET=storage_admin.figures), name="storage_economics"),
+    path("storage/admin/hosters", storage_admin.route(GET=storage_admin.hosters, POST=storage_admin.hoster_add), name="storage_hosters"),
+    path("storage/admin/hosters/<int:pk>", storage_admin.route(PUT=storage_admin.hoster_put, DELETE=storage_admin.hoster_delete), name="storage_hoster"),
+    path("storage/admin/hosters/<int:pk>/prices", storage_admin.route(POST=storage_admin.price_put), name="storage_hoster_prices"),
+    path("storage/admin/hosters/<int:pk>/prices/<int:price>", storage_admin.route(DELETE=storage_admin.price_delete), name="storage_hoster_price"),
+    path("storage/admin/payments", storage_admin.route(PUT=storage_admin.payments), name="storage_payments"),
+    path("storage/admin/plans", storage_admin.route(GET=storage_admin.plans, POST=storage_admin.plan_add), name="storage_admin_plans"),
+    path("storage/admin/plans/<int:pk>", storage_admin.route(PUT=storage_admin.plan_put, DELETE=storage_admin.plan_delete), name="storage_admin_plan"),
+    path("storage/admin/settings", storage_admin.route(PUT=storage_admin.settings_put), name="storage_admin_settings"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
     path("affiliates/programme", referrals.programme_route(GET=referrals.programme), name="affiliate_programme"),
     path("affiliates/me", referrals.programme_route(GET=referrals.me, POST=referrals.apply, PUT=referrals.edit), name="affiliate_me"),

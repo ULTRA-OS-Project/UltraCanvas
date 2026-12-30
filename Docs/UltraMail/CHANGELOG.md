@@ -1,3 +1,18 @@
+#### 2026-12-30 *0.10.117*
+- **A cloud link that ends says until when it works.** *Cloud link…* put the
+  address of a file into the message without a word that it stops working -
+  one to a file on Cloudflare R2 without a public address does after 7 days,
+  and an administrator can have every link on Nextcloud, Dropbox or OneDrive
+  end.
+  The date and time now stand in front of the address, in plain and in
+  formatted messages.
+
+#### 2026-12-29 *0.10.116*
+- **The contacts' filter and the suggestions under To, Cc and Bcc ignore capitals in
+  every script, and accents may be left out**: "über" found no "Überall GmbH"; now
+  "uber" does too.
+- **The filter panel's sender and subject are found without their accents** as well.
+
 #### 2026-12-29 *0.10.115*
 - **A new account asks whether to download its other folders too.** While the inbox of an account just added comes in, UltraMail asks whether the messages in its other folders should be downloaded in the background as well. *Download all folders* fetches them after the inbox, one folder at a time (Sent and Drafts first, Gmail's All Mail last), so they open at once and can be read offline; *Only the inbox* leaves them to be fetched when a folder is opened, as before. The account can be used while the question is open, and UltraMail closed without an answer asks again.
 - **Account Settings has a Folders choice.** *Download all folders in the background* turns the same thing on or off for any account, also one added earlier; turned off, a download that is running stops. The status bar names the folder being downloaded and how many messages are to go.

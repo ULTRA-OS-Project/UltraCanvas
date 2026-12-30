@@ -558,12 +558,18 @@ void UltraDesktopAppStarter::SetOptions(const std::string& display, size_t split
     Rebuild();
 }
 
-void UltraDesktopAppStarter::Raise() {
+void UltraDesktopAppStarter::Raise(UltraCanvasWindowBase* over) {
     if (!window_) return;
+    if (window_->IsMinimized()) window_->Restore();
+    window_->MoveToScreenOfWindow(over);
     // Minimised or under other windows, it comes back (RaiseAndFocus
     // restores a minimised window), with the filter box ready to type in.
     window_->RaiseAndFocus();
     if (filterBox_) filterBox_->SetFocus(true);
+}
+
+void UltraDesktopAppStarter::Close() {
+    if (window_) window_->Close();
 }
 
 void UltraDesktopAppStarter::ShowApps(AppList apps) {

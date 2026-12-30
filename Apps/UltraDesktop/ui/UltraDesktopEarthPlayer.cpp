@@ -1,5 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopEarthPlayer.cpp
 // The picture on the Earth card and what looks back in time under it (UltraDesktopEarthPlayer.h).
+// Version: 0.2.0 - the picture in large in UltraViewer (OpenLarge); a hand over it, where the arrows that
+//                  move a card looked like a picture to be made larger
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -11,7 +13,10 @@
 #include "UltraCanvasAlert.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasButton.h"
+#include "UltraCanvasDebug.h"
 #include "UltraCanvasConfig.h"         // GetResourcesDir
+#include "UltraCanvasDesktopShell.h"   // LaunchProgram
+#include "UltraCanvasDiskCache.h"
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCanvasImageElement.h"
@@ -35,6 +40,7 @@ namespace {
 constexpr float kButton = 28;
 constexpr float kSliderHeight = 28;
 constexpr unsigned int kHideMovieAfterMs = 60 * 1000;   // the line that says the movie is saved
+constexpr int kLargePictureBusyMs = 30 * 1000;          // the pointer says it is being fetched, at most so long
 
 void ShowIcon(UltraCanvasButton& button, const char* icon, const std::string& tip) {
     button.SetIcon(NormalizePath(GetResourcesDir() + "media/icons/" + icon));
@@ -79,10 +85,7 @@ std::string VideosFolder() {
 
 // "Europe and Africa 2026-12-21 - 2026-12-28.webm": a name every file system takes.
 std::string MovieName(const std::string& view, const std::vector<std::string>& times, const std::string& type) {
-    std::string name = EarthViewName(view);
-    for (char& c : name) {
-        if (std::string("/\\:*?\"<>|").find(c) != std::string::npos) c = ' ';
-    }
+    const std::string name = EarthNameForFile(EarthViewName(view));
     const std::string first = times.front().substr(0, 10), last = times.back().substr(0, 10);
     return name + " " + first + (last != first ? " - " + last : std::string()) + "." + type;
 }
@@ -112,7 +115,9 @@ void UltraDesktopEarthPlayer::Build() {
     const std::string id = GetIdentifier();
     picture_ = CreateImageElement(id + ".Picture", 0, 0);
     picture_->SetFitMode(ImageFitMode::Contain);
-    picture_->SetMouseCursor(UCMouseCursor::SizeAll);   // the card is dragged by it too
+    // A click opens it (the board's, by which the card is still dragged too).
+    picture_->SetMouseCursor(UCMouseCursor::Hand);
+    picture_->SetTooltip(Tr("Open the large picture"));
     picture_->layoutItem.SetFlexShrink(0.0f);
     AddChild(picture_);
 
@@ -306,6 +311,51 @@ void UltraDesktopEarthPlayer::Tick() {
     const size_t index = playedFrom_ + static_cast<size_t>(played.count() * EarthMovieRate(times_.size()));
     Go(index);
     if (index + 1 >= times_.size()) Pause();
+}
+
+// ===== THE LARGE PICTURE =====
+
+bool UltraDesktopEarthPlayer::IsOnPicture(const Point2Df& inWindow) const {
+    return !shownTime_.empty() && picture_->GetBoundsInWindow().Contains(inWindow);
+}
+
+void UltraDesktopEarthPlayer::OpenLarge() {
+    const EarthView* area = FindEarthView(view_);
+    if (!area || shownTime_.empty() || opening_) return;
+    opening_ = true;
+    Pause();   // the one that was clicked stays on show
+    // EUMETSAT draws a large picture for some seconds.
+    if (auto* window = GetWindow()) window->ShowBusyPointer(300, kLargePictureBusyMs);
+    struct Found {
+        std::filesystem::path file;
+        std::string error;
+    };
+    work_.Run<Found>([archive = archive_, area, name = EarthViewName(view_), time = shownTime_]() {
+        Found found;
+        const std::string cache = DiskCache::Directory("UltraDesktop");
+        const std::filesystem::path folder = cache.empty() ? std::filesystem::path() : PathFromUtf8(cache) / "Earth";
+        found.file = EarthPictureToOpen(archive, folder, *area, name, time, found.error);
+        return found;
+    }, [this](Found found) {
+        opening_ = false;
+        if (auto* window = GetWindow()) window->HideBusyPointer();
+        ShowInViewer(found.file, found.error);
+    });
+}
+
+void UltraDesktopEarthPlayer::ShowInViewer(const std::filesystem::path& file, const std::string& error) {
+    if (file.empty()) {
+        UltraCanvasAlert::Error(TrF("The picture could not be read: {0}", error), EarthViewName(view_), nullptr,
+                                GetWindow());
+        return;
+    }
+    const std::string path = PathToUtf8(file);
+    std::string why;
+    if (UltraCanvasDesktopShell::LaunchProgram("UltraViewer", {path}, &why)) return;
+    debugOutput << "UltraDesktop: UltraViewer: " << why << std::endl;
+    if (!FileAssociations::OpenWithDefaultApplication({path}, why)) {
+        UltraCanvasAlert::Error(why, FileNameOf(path), nullptr, GetWindow());
+    }
 }
 
 // ===== THE MOVIE AS A FILE =====

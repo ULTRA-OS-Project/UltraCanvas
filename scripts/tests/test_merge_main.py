@@ -496,6 +496,37 @@ class WholeRun(unittest.TestCase):
         self.assertIn("uncommitted changes", out)
         self.assertFalse(merge.merging())
 
+    def test_a_moved_build_block_that_loses_mains_line_is_not_committed(self):
+        """work moves a block of CMakeLists.txt into cmake/features.cmake; main
+        adds a line to the block. Taking work's side of the conflict loses it."""
+        block = "if(WIN32)\n    set(HAS_WATCH ON)\nendif()\n"
+        top = "project(Demo)\n{}add_subdirectory(lib)\n"
+        run("git", "checkout", "-q", "main", cwd=self.repo)
+        self.write("CMakeLists.txt", top.format(block))
+        self.commit("main: the block")
+        run("git", "checkout", "-q", "work", cwd=self.repo)
+        run("git", "merge", "-q", "main", cwd=self.repo)
+        self.write("CMakeLists.txt", top.format("include(cmake/features.cmake)\n"))
+        self.write("cmake/features.cmake", block)
+        self.commit("work: the block in a file of its own")
+        run("git", "checkout", "-q", "main", cwd=self.repo)
+        self.write("CMakeLists.txt", top.format(block + "if(APPLE)\n    set(HAS_FONTS ON)\nendif()\n"))
+        self.commit("main: fonts")
+        run("git", "checkout", "-q", "work", cwd=self.repo)
+        code, out = self.merge_main("-m", "Merge main")
+        self.assertEqual(code, 1, out)                       # CMakeLists.txt conflicts
+        self.write("CMakeLists.txt", top.format("include(cmake/features.cmake)\n"))   # the move taken
+        run("git", "add", "CMakeLists.txt", cwd=self.repo)
+        code, out = self.merge_main("-m", "Merge main")
+        self.assertEqual(code, 1, out)
+        self.assertIn("CMakeLists.txt: set(HAS_FONTS ON)", out)
+        self.assertTrue(merge.merging())                     # not committed
+        self.write("cmake/features.cmake", block + "if(APPLE)\n  set(HAS_FONTS ON)\nendif()\n")
+        run("git", "add", "cmake/features.cmake", cwd=self.repo)
+        code, out = self.merge_main("-m", "Merge main")
+        self.assertEqual(code, 0, out)
+        self.assertFalse(merge.merging())
+
 
 ENGLISH_BASE = {"@language": "en", "Apple": "Apple", "Egg": "Egg"}
 

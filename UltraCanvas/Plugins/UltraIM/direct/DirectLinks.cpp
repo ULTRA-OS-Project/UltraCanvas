@@ -1,10 +1,11 @@
 // Plugins/UltraIM/direct/DirectLinks.cpp
 // ChatCube Direct - one WebRTC data channel per device of a contact
+// Version: 0.2.3 - CloseAll waits for a message that is just being handled
 // Version: 0.2.2 - an offer that reached nobody is made anew when the other device offers; no link ends another
 // Version: 0.2.1 - GiveUp
 // Version: 0.2.0 - a link is between two devices (see DirectLinks.h)
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DirectLinks.h"
@@ -13,6 +14,7 @@
 #include "UltraIM/UltraIMCore.h"
 #include "UltraRTC/UltraRTCCore.h"
 
+#include <algorithm>
 #include <chrono>
 
 namespace UltraIMDirect {
@@ -41,7 +43,27 @@ void LinkManager::SetIceServers(const std::vector<UltraRtcIceServer>& servers) {
 }
 
 UltraRtcPeerEventCallback LinkManager::MakeHandler(const std::string& peerId, const std::string& session) {
-    return [this, peerId, session](const UltraRtcPeerEvent& event) { OnPeerEvent(peerId, session, event); };
+    std::shared_ptr<Callers> callers;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        callers = callers_;
+    }
+    return [this, callers, peerId, session](const UltraRtcPeerEvent& event) {
+        {
+            std::lock_guard<std::mutex> lock(callers->mutex);
+            if (callers->closed) return;
+            callers->inside.push_back(std::this_thread::get_id());
+        }
+        struct Leave {
+            Callers& callers;
+            ~Leave() {
+                std::lock_guard<std::mutex> lock(callers.mutex);
+                callers.inside.erase(std::find(callers.inside.begin(), callers.inside.end(), std::this_thread::get_id()));
+                callers.left.notify_all();
+            }
+        } leave{*callers};
+        OnPeerEvent(peerId, session, event);
+    };
 }
 
 std::string LinkManager::AddLink(const std::string& peerId, const std::string& session, bool mine) {
@@ -282,11 +304,22 @@ void LinkManager::GiveUp(const std::string& session) {
 
 void LinkManager::CloseAll() {
     std::vector<std::pair<std::string, std::string>> all;       // whom with, session
+    std::shared_ptr<Callers> callers = std::make_shared<Callers>();
     {
         std::lock_guard<std::mutex> lock(mutex_);
         for (const auto& entry : links_) all.emplace_back(entry.first, entry.second.session);
+        callers.swap(callers_);
     }
     for (const auto& link : all) Drop(link.first, link.second, false);
+    // Closing a connection does not wait for a message of its that is just
+    // being handled (UltraRtc_ClosePeer).
+    std::unique_lock<std::mutex> lock(callers->mutex);
+    callers->closed = true;
+    callers->left.wait(lock, [&callers]() {
+        const std::thread::id self = std::this_thread::get_id();
+        return std::all_of(callers->inside.begin(), callers->inside.end(),
+                           [&self](const std::thread::id& id) { return id == self; });
+    });
 }
 
 void LinkManager::ExpireStale(int64_t nowMs, int64_t timeoutMs) {

@@ -1,0 +1,14 @@
+# The terminal under its trade's name while ULTRA OS has none of its own; read
+# before foot's own entry in the ULTRA OS session (XDG_DATA_DIRS).
+[Desktop Entry]
+Type=Application
+Name=Terminal
+GenericName=Terminal
+Comment=Type commands
+Comment[de]=Befehle eingeben
+Exec=foot
+TryExec=foot
+Icon=foot
+Terminal=false
+Categories=System;TerminalEmulator;
+Keywords=shell;prompt;command;commandline;

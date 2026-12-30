@@ -1245,6 +1245,17 @@ if(BUILD_ULTRANEWSADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraNewsAdmin)
 endif()
 
+# ===== ULTRACLOUD ADMIN =====
+# What ULTRA OS Cloud earns and what it costs, for the team: a dashboard over
+# any range of days - storage used, the accounts, income, the cost by storage
+# hoster - and the hosters' prices. On UltraFeedback's core (an operator's
+# sign-in) and UltraAffiliates' elements; the service is the UltraStore
+# portal's (Server/UltraStorePortal, under /v1/storage/admin).
+option(BUILD_ULTRACLOUDADMIN "Build the UltraCloud Admin application" ON)
+if(BUILD_ULTRACLOUDADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAAFFILIATES AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraCloudAdmin)
+endif()
+
 # ===== ULTRAAUTHENTICATOR =====
 # TOTP/HOTP authenticator. The core (OTP engine, otpauth:// parser, encrypted
 # vault, account layer) needs only UltraCrypt and builds headless; the GUI is
@@ -3832,7 +3843,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraFeedback UltraFeedbackAdmin
+            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraCloudAdmin UltraFeedback UltraFeedbackAdmin
             UltraAccount UltraAffiliates UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
@@ -3947,6 +3958,20 @@ endif()
 # Tests/Fuzz/README.md. The HTMLReader's own targets are in Tests/Fuzz.
 option(ULTRACANVAS_BUILD_FUZZERS "Build the libFuzzer targets with the sanitizers (clang)" OFF)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fuzz/ReaderFuzzers.cmake)
+
+# ===== ANOTHER PROJECT'S FOLDERS =====
+# Applications and modules kept outside this repository, built as part of it:
+# each folder's CMakeLists.txt is added after everything above, so it can use
+# every target and every variable of this file. Another edition of an
+# application lives in one (Docs/UltraCanvas/UltraCanvasAppExtension.md).
+set(ULTRACANVAS_EXTRA_DIRS "" CACHE STRING
+    "Folders outside this repository to build with it, absolute, separated by ';'")
+foreach(_uc_extra_dir IN LISTS ULTRACANVAS_EXTRA_DIRS)
+    get_filename_component(_uc_extra_name "${_uc_extra_dir}" NAME)
+    message(STATUS "Extra folder: ${_uc_extra_dir}")
+    add_subdirectory("${_uc_extra_dir}" "${CMAKE_BINARY_DIR}/extra/${_uc_extra_name}")
+endforeach()
+unset(_uc_extra_name)
 
 # ===== FINAL CONFIGURATION SUMMARY =====
 message(STATUS "")
