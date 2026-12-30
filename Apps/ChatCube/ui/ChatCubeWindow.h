@@ -138,6 +138,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
+// Version: 0.3.77 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
 // Version: 0.3.76 - GetHostWindow: what an extension opens its dialogs over (ChatCubeExtension.h)
 // Version: 0.3.75 - callDeviceNote_: what a call going on made of the devices chosen in Settings
 // Version: 0.3.74 - RefreshMessages, LoadEarlierWhenNear, refreshAtEnd_: an open chat that gets earlier messages keeps
@@ -1263,6 +1264,9 @@ private:
     // The devices and sounds of Settings > Calls and sounds, handed on. In a
     // call, the call bar and the status line say what became of its devices.
     void ApplyCallSettings();
+    // Once a second in a call: whether its microphone or speaker went silent
+    // (a headset unplugged) or is back. The strip under the call bar says so.
+    void WatchCallDevices();
     std::string ContactName(const std::string& contactId) const;
 
     // ---- UltraIM -------------------------------------------------------------
@@ -1699,6 +1703,8 @@ private:
 
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> callBar_;
     std::shared_ptr<UltraCanvas::UltraCanvasLabel>     callText_;
+    std::shared_ptr<UltraCanvas::UltraCanvasContainer> callWarning_;     // under it: nobody hears us, or we do not
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel>     callWarningText_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callAccept_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callMute_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    callCamera_;
@@ -1711,6 +1717,8 @@ private:
     bool             callFullWindow_ = false;   // its picture across the window (SetCallFullWindow)
     bool             callNoMicrophone_ = false; // the call's devices that would not open
     bool             callNoSpeaker_ = false;
+    bool             callMicrophoneSilent_ = false; // ... and those that opened and were unplugged since
+    bool             callSpeakerSilent_ = false;
     std::string      callDeviceNote_;           // what the last change of the devices could not open (DeviceMoveNote)
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> videoPanel_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> chatBody_;     // under the call's pictures

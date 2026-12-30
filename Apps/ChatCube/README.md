@@ -692,8 +692,12 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    sounds, and what an incoming call does). A video
    call shows the other person large and you, mirrored, small; when one of
    you turns the camera off the other sees "camera off" instead of a frozen
-   picture. A microphone or speaker that cannot be opened is said in the bar
-   (*No microphone: you are not heard*), the call going on. A video call to a
+   picture. A microphone or speaker that cannot be opened, or that goes
+   silent during the call - the headset was unplugged - is said in a red
+   strip under the bar (*No microphone: you are not heard*), the call going
+   on; *Look for devices again* there opens the headset again once it is back,
+   or the system's own devices. A speaker is missed only while the other
+   side is heard: until then nothing plays that could stop. A video call to a
    ChatCube that cannot show video (its FFmpeg has no VP8) goes on as a voice
    call, both sides told so. A call that never connects (after 20 seconds:
    *The call could not connect*) between two different networks usually

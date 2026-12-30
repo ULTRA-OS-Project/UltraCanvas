@@ -570,8 +570,11 @@ for macOS arm64 alone, "Build - macos-arm64 (release)", which adds its
 archives to the version's release some hours later. An error no pull request
 built shows in that run, and only the macOS archives are missing until it is
 fixed; look at the newest of those runs in the Actions list, because no
-commit status speaks for them. A Build dispatched by hand
-has no macOS row either unless it is a release or ticks one of the macOS
+commit status speaks for them. It runs on `main`, or on the version's tag
+once `main`'s `build.yml` is no longer that version's. Only the newest version
+is built: one of those runs builds, the newest waits, and a version that a newer
+one follows meanwhile gets no macOS archives. A Build dispatched by
+hand has no macOS row either unless it is a release or ticks one of the macOS
 inputs below. Windows ARM is built on a release
 dispatch (changelog-fold.yml's, the run that makes nearly every release -
 not a plain push to main), with
@@ -1151,7 +1154,8 @@ and never introduce a new literal copy of one:
   workflow). So a tag without a release is a version whose build failed or is
   still going, or an old one: `release-prune.yml`
   (`scripts/prune_releases.py`) deletes every release but those of the newest
-  five versions and the newest two `x.y.0`, and leaves the tags. A release
+  five versions, the newest two `x.y.0` and the newest with macOS archives, and
+  leaves the tags. A release
   whose files something downloads needs a tag that is not a bare
   `v<x>.<y>.<z>` (`translation-models-r1`), or it is deleted with them.
   The next version keeps each file's own habit: the component that changed
@@ -1687,7 +1691,8 @@ For assistants:
    checks it: every code line one side added to a build file (`CMakeLists.txt`,
    `*.cmake`) must be somewhere in the merge's build files - where it was, or
    in the file its block moved to - unless both sides edited the same statement
-   and one value was chosen. `merge_main.py` runs it on the staged merge and
+   and one value was chosen, or both edited one line of a list and the merge has
+   it with both edits. `merge_main.py` runs it on the staged merge and
    does not commit one that leaves a line out; *Source checks* runs it on every
    merge commit a pull request carries (`--base FETCH_HEAD --head <the
    pull request's head>`). A line meant to go is named in the merge commit's

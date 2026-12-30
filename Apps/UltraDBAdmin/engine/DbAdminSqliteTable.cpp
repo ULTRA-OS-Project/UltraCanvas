@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminSqliteTable.cpp
+// Version: 0.3.0 - ['a', 'b'] is a list, not a name
 // Version: 0.2.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -253,6 +254,16 @@ bool TokenizeSql(const std::string& sql, std::vector<SqlToken>& out, std::string
         }
         if (c == '"')  { if (!quoted('"', true, SqlToken::Kind::QuotedName, i)) return false; continue; }
         if (c == '`')  { if (!quoted('`', true, SqlToken::Kind::QuotedName, i)) return false; continue; }
+        // DuckDB's and PostgreSQL's lists, ['a', 'b']: no name begins with a
+        // string, and a ']' inside one of its strings closes nothing.
+        if (c == '[') {
+            const size_t first = sql.find_first_not_of(" \t\r\n", i + 1);
+            if (first != std::string::npos && sql[first] == '\'') {
+                out.push_back({SqlToken::Kind::Punct, i, i + 1, "["});
+                ++i;
+                continue;
+            }
+        }
         if (c == '[')  { if (!quoted(']', false, SqlToken::Kind::QuotedName, i)) return false; continue; }
         if (c == '\'') { if (!quoted('\'', true, SqlToken::Kind::String, i)) return false; continue; }
         if ((c == 'x' || c == 'X') && i + 1 < n && sql[i + 1] == '\'') {

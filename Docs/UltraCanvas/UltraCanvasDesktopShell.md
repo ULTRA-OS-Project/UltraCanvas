@@ -421,7 +421,7 @@ if (speaker.available) {
 
 | Call | Meaning |
 |---|---|
-| `ReadAudioOutput()` | A `DesktopAudioOutput { available, volumePercent, muted, device, error }`: the sound server's default output - its name as the server gives it, its volume as a percentage (PulseAudio allows more than 100, which is reported as it is) and whether it is muted. `available` is false with `error` saying why when no sound server answers. A few milliseconds: fine when a panel opens or every few seconds, not every frame. |
+| `ReadAudioOutput()` | A `DesktopAudioOutput { available, volumePercent, muted, device, headphones, bluetooth, error }`: the sound server's default output - its name as the server gives it, its volume as a percentage (PulseAudio allows more than 100, which is reported as it is) and whether it is muted; whether it is headphones, a headset or earphones rather than a loudspeaker, and whether it is connected by Bluetooth. `available` is false with `error` saying why when no sound server answers. A few milliseconds: fine when a panel opens or every few seconds, not every frame. |
 | `SetAudioOutputVolume(percent, &error)` | Every channel to that level; 0 to 100 on Windows, up to 150 where PulseAudio allows it. |
 | `SetAudioOutputMuted(muted, &error)` | Mute or unmute. |
 
@@ -432,6 +432,16 @@ desktop, whose panel then says so - connecting, asking and disconnecting for
 each call with a two-second deadline, and never starting a server (no
 autospawn). On Windows it is the default render endpoint's
 `IAudioEndpointVolume`; the device name is its friendly name.
+
+`headphones` comes from the active port on Linux (a laptop's jack is another
+port of the same sound card: `analog-output-headphones`), then from the
+device's form factor (`device.form_factor`; on Windows the endpoint's
+`PKEY_AudioEndpoint_FormFactor`), and where neither says headphones, from the
+name - "Speakers (G733 Gaming Headset)" is a headset. `bluetooth` is the sound
+server's `device.bus` / `device.api`, on Windows the Bluetooth enumerator of
+the sound card behind the endpoint. Both stay false where the system does not
+say and the name does not give it away: a Windows driver that plays the jack
+under the loudspeaker's own endpoint cannot be told from the loudspeaker.
 
 ### Notices
 

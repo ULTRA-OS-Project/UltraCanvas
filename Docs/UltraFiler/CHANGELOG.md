@@ -1,3 +1,18 @@
+#### 2026-12-30 *1.107.66*
+- **iOS: iCloud files not on the device can be opened in another app and
+  copied.** *Open with* another application downloads the selected files
+  first and then hands them over. Copying, pasting, dragging or moving a file
+  that is not on the iPhone - or a folder holding such files - downloads each
+  one as the copy reaches it; before, such a file was left out without a
+  word, and a folder's copy got iCloud's hidden placeholder files instead.
+  The progress window shows the file being downloaded, and Cancel stops the
+  wait.
+- **iOS: thumbnails for iCloud files.** In a folder from iCloud Drive, a
+  picture or document that is not on the iPhone is downloaded for its
+  thumbnail when it comes into view - files up to 50 MB; a bigger one, such
+  as a long video, keeps its type's icon. Scrolling past a file stops its
+  download.
+
 #### 2026-12-30 *1.107.65*
 - **Another edition of UltraFiler can add to Extras and learns of the built
   window.** `UltraFilerExtension` has two more calls, `OnWindowBuilt` and

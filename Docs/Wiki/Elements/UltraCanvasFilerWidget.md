@@ -135,6 +135,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetCuratedHomeFolder` | `void SetCuratedHomeFolder(const std::string& homePath, std::vector<std::string> mainFolders)` | Curated home-folder display: while set, displaying `homePath` lists only the given main folders — each by its resolved full path, so a folder redirected out of the home folder (a Documents moved into OneDrive) is listed too — plus the folder's regular files; every other subfolder is left out of the display (it still … |
 | `SetFolderPrefetchEnabled` | `void SetFolderPrefetchEnabled(bool enabled)` | Background pre-scan of the shown folder's subfolders (one level), so entering one shows its content from memory instead of waiting for a cold directory scan. On by default; turning it off drops the cache and queue. See the FOLDER LISTING PREFETCH section for freshness. |
 | `SetCompressedThumbnails` | `void SetCompressedThumbnails(bool enabled)` | "Compressed thumbnails": hold finished thumbnails QOI-compressed in memory (roughly 3-4x smaller for photos) instead of as raw ARGB32 pixmaps. Tiles being drawn are decompressed on demand into a small hot cache, so scrolling still draws from raw surfaces. Off by default; toggling drops the thumbnail cache and … |
+| `SetPreviewDownloadLimit` | `void SetPreviewDownloadLimit(uint64_t bytes)` | Files a cloud provider has not put on the device (iOS: iCloud Drive's stand-ins, FilerEntry::notDownloaded): a tile that wants a thumbnail - or a text page - of one downloads it first, on the thumbnail worker, when the file is at most this many bytes (the size its stand-in records). A bigger one keeps its type's icon: … |
 | `SetShrinkThumbnailRows` | `void SetShrinkThumbnailRows(bool enabled)` | "Shrink thumbnail rows": in the thumbnail grid views the tiles are square (edge = the selected Small / Medium / Big / Maximized size), so a row of landscape photos leaves a wide empty band above and below each image. When enabled (default), a grid row whose images all display shorter than the tile edge is shortened to … |
 | `SetFlexibleTileWidths` | `void SetFlexibleTileWidths(bool enabled)` | "Flexible tile widths": the thumbnail grids derive their column count from the fixed tile edge, which leaves a strip on the right — too narrow for one more column — empty. That strip grows as the window widens, until the next column suddenly snaps in. When this is enabled (default), the leftover is distributed across … |
 | `SetThumbnailDiskCacheEnabled` | `static void SetThumbnailDiskCacheEnabled(bool enabled)` | Entries are stamped with the day they were last served and swept when they have not been served for two weeks, so a folder the user keeps visiting keeps its thumbnails and one they opened once pays for itself and then goes away. Switching this off stops reading and writing; what is on disk is left to expire on its … |
@@ -217,6 +218,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetEntryLockState` | `FileLockState GetEntryLockState(const std::string& path) const` | What the last probe found for `path`, without probing: Unknown when it has not been looked at (or cannot be). |
 | `IsFolderPrefetchEnabled` | `bool IsFolderPrefetchEnabled() const` |  |
 | `GetCompressedThumbnails` | `bool GetCompressedThumbnails() const` |  |
+| `GetPreviewDownloadLimit` | `uint64_t GetPreviewDownloadLimit() const` |  |
 | `GetShrinkThumbnailRows` | `bool GetShrinkThumbnailRows() const` |  |
 | `GetFlexibleTileWidths` | `bool GetFlexibleTileWidths() const` |  |
 | `IsThumbnailDiskCacheEnabled` | `static bool IsThumbnailDiskCacheEnabled()` |  |
@@ -964,6 +966,18 @@ Compressed mode: LRU of decompressed pixmaps for the tiles being drawn, so repai
 | `bytes` | `size_t bytes = 0` |  |
 | `tick` | `uint64_t tick = 0` |  |
 
+### enum `PreviewFetch`
+
+What became of a preview's file that a cloud provider had not put on the device (FetchForPreview): no download needed, fetched, too big for the limit, stopped (the tile scrolled away, the folder changed, the view closed), or the provider could not deliver it.
+
+| Value | Meaning |
+|---|---|
+| `NotNeeded` |  |
+| `Fetched` |  |
+| `TooBig` |  |
+| `Stopped` |  |
+| `Failed` |  |
+
 ### struct `HostIconSlot`
 
 Display > File icons = HostOperatingSystem. Deliberately NOT part of the thumbnail cache above, because it answers a different question: a thumbnail is a picture OF ONE FILE, while this is the icon of a TYPE. Keyed per type and size (HostFileIconKey), a folder of four thousand ".txt" files therefore costs one lookup and holds one pixmap, where the thumbnail cache would key four thousand slots. It is bounded by its own small budget rather than by the thumbnail pools, which a folder of photos would otherwise be able to push the icons out of.
@@ -1151,6 +1165,7 @@ One queue entry's share of the ring. The worker reports the bytes it copied (or 
 | `topLevel` | `bool topLevel = true` | An entry of the queue as it was asked for, not one a folder merge spliced in: only its count can be the operation's total. |
 | `itemsCounted` | `uint64_t itemsCounted = 0` | What this entry added to the window's figures, for Rollback. |
 | `bytesCounted` | `uint64_t bytesCounted = 0` |  |
+| `failure` | `std::string failure{}` | Why the copy stopped, in words, when no error code can say it: a file the cloud provider could not deliver (CopyTreeWithProgress on iOS). Preferred to the error code's message where it is set. |
 
 Methods: `Cancelled`, `CountItem`, `CountBytes`, `SetFile`, `Step`, `Finish`, `Rollback`
 
