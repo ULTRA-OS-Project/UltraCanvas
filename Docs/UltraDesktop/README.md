@@ -170,10 +170,16 @@ plugged in again. A screen `screens` does not name shows the wallpaper alone.
 - Every screen's bars show the same badges, tray icons and device states, and
   all running applications, or with `appsShown` `screen` those of their own
   screen (below). A click acts on its own screen - the
-  panels, the window pictures, the menus and the boards open there.
+  panels, the window pictures, the menus and the boards open there, and so do
+  the programs started: UltraDesktop names the monitor last clicked on
+  (`SetLaunchScreenProvider`), and a program that runs already brings its
+  window over. A board, the clipboard, the Apps window, the Task Manager or
+  the clock's settings open on another monitor come over with the click.
 - The desktop icons and the sticky notes are the primary monitor's; files
   dropped on another screen's wallpaper join them. Notifications show on the
-  primary monitor, Alt+Tab, the Super key and Super+V open there.
+  primary monitor. Alt+Tab, the Super key and Super+V open on the monitor the
+  mouse pointer is on (on Wayland, which does not say where that is, the
+  primary one).
 - **Desktop layout** and **Taskbar position** on the right-click menus of a
   bar or the wallpaper change the screen they were opened on.
 - Beside Explorer (Windows) a screen without bars keeps Explorer's desktop;
@@ -314,7 +320,7 @@ stands for all UltraFiler windows.
   focus before it was clicked. Up / Down choose, Enter copies, Delete deletes (with Undo), F2
   edits in [UltraClipboard](../UltraClipboard/README.md), Escape closes; the
   *Recording* switch pauses the history and *Open UltraClipboard* shows all
-  of it. Right-click the button for *Pause recording*, *Quick panel (Super+V)*
+  of it. Right-click the button for *Pause recording*, *Quick panel*
   and *Clear history*; while recording is paused the button is crossed out.
   Where UltraClipboard is not installed beside the desktop, the button opens
   the quick panel instead.
@@ -637,6 +643,8 @@ UOS-Settings is followed within a second.
   application installed by its package appears without being told about
   ULTRA OS. A tap of the Super key opens it from any window - on Linux, and
   on Windows as the shell (beside Explorer the key is the Start menu's).
+  With another key or a mouse button pressed while Super is held - Super+Space
+  for the next keyboard layout - it does not.
   - **Categories.** *Recent* (the last applications started - from this
     window or a taskbar pin - eight by default; the suite's own
     applications are not repeated here while the suite's group stands
@@ -1110,9 +1118,30 @@ earlier versions kept under `~/.config` is moved on the first start):
                           { "id": "w7", "kind": "earth", "display": "sea", "period": "week" }, { "id": "w8", "kind": "co2", "display": "history" },
                           { "id": "w9", "kind": "currencies", "base": "EUR", "amount": 250, "symbols": [ "USD", "CHF" ], "display": "values" } ] },
   "pinnedApps": [ "/usr/bin/gimp", "/usr/bin/kate" ],
-  "startWithDesktop": [ "ChatCube", "UltraMail" ]
+  "startWithDesktop": [ "ChatCube", "UltraMail" ],
+  "shortcuts": { "apps": "Ctrl+Alt+A", "lock": "" }
 }
 ```
+
+`shortcuts` are the key combinations that work from any program, chosen in
+UOS-Settings under *Desktop > Keyboard shortcuts*. Only what differs from the
+desktop's own is in the file; an empty text is no shortcut. The spelling is
+that of [KeyShortcut](../UltraCanvas/UltraCanvasShortcutInput.md).
+
+| Action | What it does | As the desktop comes |
+|---|---|---|
+| `apps` | opens Applications | `Super`, by itself (none beside Explorer) |
+| `switch-windows` | the overview of the open windows; with Shift added, backwards | `Alt+Tab` (none beside Explorer) |
+| `clipboard` | the clipboard's quick panel | `Super+V` |
+| `snip` | UltraSnip snips an area | `Super+Shift+S` |
+| `lock` | locks the screen | `Super+L` (none beside Explorer) |
+
+A running desktop takes a change over within a second, and lets its shortcuts
+go while a field of that page waits for a new combination
+(`desktop.json.shortcuts-held` beside the settings file, for a minute at most),
+so the combination it has itself can be pressed there. One that another
+program holds is written to the log at the start. The tooltips and menus name
+the combination that works.
 
 An empty wallpaper shows ULTRA OS's own picture, `media/images/desktop/ULTRA OS A.avif`.
 Each of ULTRA OS's pictures there has a JPEG beside it (`ULTRA OS A.jpg`):

@@ -45,6 +45,8 @@
 // none exists every query answers empty with IsAvailable() false, the
 // monitor polls nothing, and the platform-neutral parts - the application
 // list from desktop entries, the notices, the launcher - still work.
+// Version: 1.29.0 - UltraCanvasGlobalShortcut::IsSessionManaged; the keys' names as KeyShortcut
+//                  (UltraCanvasKeyShortcut.h) writes them, on every backend
 // Version: 1.28.0 - DesktopScreenInfo::widthMillimetres and heightMillimetres, DiagonalInches and Dpi:
 //                  how large the monitor is; pixelWidth and pixelHeight, its resolution
 // Version: 1.27.0 - DesktopScreenInfo::model and builtIn: what the monitor is called on its case
@@ -800,7 +802,9 @@ namespace UltraCanvas {
         UltraCanvasGlobalShortcut(const UltraCanvasGlobalShortcut&) = delete;
         UltraCanvasGlobalShortcut& operator=(const UltraCanvasGlobalShortcut&) = delete;
 
-        // "Super+V", "Ctrl+Alt+H": Super, Ctrl, Alt and Shift, then one key.
+        // "Super+V", "Ctrl+Alt+H": Super, Ctrl, Alt and Shift, then one key,
+        // spelled as KeyShortcut::ToString does; "Super" alone is a tap of
+        // the Super key with no other key or button between.
         // False when the combination cannot be read, the platform has no
         // global shortcuts, or another program holds it; `error` says which.
         bool Start(const std::string& accelerator, PressedCallback onPressed, std::string* error = nullptr);
@@ -816,6 +820,12 @@ namespace UltraCanvas {
         // Joins the thread, so no callback runs after this returns. Safe twice.
         void Stop();
         bool IsRunning() const { return running.load(); }
+
+        // Whether the session decides about shortcuts, not this program: on
+        // Wayland a Start is a request to the compositor's portal, which may
+        // ask the person, and may give the action another combination than
+        // the one asked for. Do not start and stop one lightly there.
+        static bool IsSessionManaged();
 
     private:
         bool StartWith(const std::string& accelerator, PressedCallback onPressed, std::string* error,

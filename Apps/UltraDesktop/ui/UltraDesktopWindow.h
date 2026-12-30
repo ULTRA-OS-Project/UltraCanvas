@@ -41,6 +41,8 @@
 // settings button offers sign out, restart and shut down, which Explorer's
 // Start menu would otherwise, and a tap of the Win key opens the
 // Applications window.
+// Version: 0.27.0 - ApplyShortcuts, RunShortcut, ShortcutText in place of a member per shortcut
+// Version: 0.26.0 - the monitor in use (usedArea_, UseScreenAt, UsePointerScreen, FollowWindow)
 // Version: 0.25.0 - ToggleToDoBoard in place of OpenToDo
 // Version: 0.24.0 - BuildClock(place), OpenClockSettings, SetClock: the toolbar's clock and its window
 // Version: 0.23.1 - the network rates over the time between two readings (pendingAt_, lastActivityAt_)
@@ -241,7 +243,6 @@ public:
     void WatchToolHover(const std::shared_ptr<UltraCanvas::UltraCanvasButton>& button);
     void SetToolOrder(const std::string& order);
     void ShowScreenshotMenu(int windowX, int windowY);
-    void StartSnipShortcut();
     // Alt+Tab (+1) and Alt+Shift+Tab (-1): the overview of the open windows
     // opens on the next one (the last one), or an open one moves on.
     void SwitchWindows(int step);
@@ -250,6 +251,7 @@ public:
     // away (PutAwayOtherBoards), whatever opened it.
     void ToggleStickerboard(bool visible);
     void ToggleCategoryBoard(bool visible);
+    void CloseCategoryBoard();   // its own close button's: on whichever screen it is
     // The Sticker board's window: over the work area, below the application
     // that was in front.
     void ShowCategoryBoard();
@@ -557,6 +559,7 @@ private:
     void UpdateFilerButtonHere();
     void UpdatePinnedBadgesHere();
     void UpdateClipboardButtonHere();
+    void UpdateSnipTooltipHere();
     void RefreshTrayHere(const std::vector<UltraCanvas::DesktopTrayIcon>& icons, bool others);
     // DesktopSettings::batteryLowPercent, or 25 while that warning is off.
     int BatteryLowLevel() const;
@@ -641,10 +644,24 @@ private:
     void UpdateFilerButton();
     void ShowClipboardMenu(int windowX, int windowY);
     void ShowSettingsButtonMenu(int windowX, int windowY);
-    // The shortcuts that reach the desktop from any window: a tap of the
-    // Super key for the Applications window and Super+L for the lock -
-    // wherever no other desktop owns them (Linux; Windows as the shell).
-    void StartDesktopShortcuts();
+    // This desktop is the session's own: the shell on Windows, and always
+    // on Linux, where there is no other to run beside. Beside Explorer the
+    // Win key, Alt+Tab and Win+L are Explorer's.
+    bool OwnsSession() const;
+    // The shortcuts that reach the desktop from any window
+    // (DesktopSettings::shortcuts): starts and stops what has to change so
+    // that they are the ones the settings say - at the start, when the
+    // settings change, and while UOS-Settings holds them.
+    void ApplyShortcuts();
+    void RunShortcut(const std::string& action);
+    // The combination that works for `action` now, "Super+V"; "" for none:
+    // taken away in the settings, or held by another program.
+    std::string ShortcutText(const std::string& action) const;
+    // The shortcuts named in tooltips and in the clipboard panel.
+    void ShowShortcutTexts();
+    // UOS-Settings asks for a new combination: the desktop's own go until it
+    // has one (DesktopSettings::ShortcutsHeld).
+    void CheckShortcutsHeld();
     // The loudspeaker's volume and mute, for the speaker icon's words and
     // marker: read on the device poll's thread now and then, and here after
     // the volume panel changed it.
@@ -676,6 +693,19 @@ private:
     // From here on what happens in the screen's window makes it the one in
     // use (`at_`).
     void AttachScreen(const std::shared_ptr<DeskScreen>& screen);
+    // The monitor at a point of the screen is the one in use: `at_` where the
+    // desktop has a window on it, else the main screen, and usedArea_ always.
+    void UseScreenAt(int x, int y);
+    // The one the mouse pointer is on, for a key pressed in any window; the
+    // main screen where the system does not say where the pointer is.
+    void UsePointerScreen();
+    // A window that was opened over `at_`, onto the monitor in use: beside
+    // Explorer that can be one without a window of the desktop's. True when
+    // it moved.
+    bool BringToUsedScreen(UltraCanvas::UltraCanvasWindowBase* window);
+    // A press or a key in another window of the desktop's (the Apps window, a
+    // board) makes the monitor that window is on the one in use.
+    void FollowWindow(UltraCanvas::UltraCanvasWindowBase* window);
     void FollowPrimaryScreen();
     void CoverOtherScreens();
     // The window and the bars of another screen; `report` says a failure once.
@@ -747,6 +777,10 @@ private:
     std::shared_ptr<DeskScreen> main_;
     std::vector<std::shared_ptr<DeskScreen>> others_;
     std::shared_ptr<DeskScreen> at_;
+    // The monitor the person last did something on: what is started opens
+    // there (SetLaunchScreenProvider). Width 0 until then: the main one.
+    UltraCanvas::DesktopScreenInfo usedArea_;
+    UltraCanvas::DesktopScreenInfo clipboardScreen_;   // the clipboard panel's
     std::chrono::steady_clock::time_point nextScreenCheck_{};
     std::shared_ptr<UltraCanvas::UltraCanvasMenu> popupMenu_;
     std::shared_ptr<UltraDesktopStickerboard> stickerboard_;
@@ -794,10 +828,14 @@ private:
     std::shared_ptr<UltraDesktopBluetoothPanel> bluetoothPanel_;
     // One per device icon, by its item id; made on the first click.
     std::map<std::string, std::shared_ptr<UltraDesktopDevicePanel>> devicePanels_;
-    UltraCanvas::UltraCanvasGlobalShortcut lockShortcut_;
-    UltraCanvas::UltraCanvasGlobalShortcut snipShortcut_;       // Super+Shift+S: UltraSnip
-    UltraCanvas::UltraCanvasGlobalShortcut switchShortcut_;     // Alt+Tab: the open windows
-    UltraCanvas::UltraCanvasGlobalShortcut switchBackShortcut_; // Alt+Shift+Tab
+    // The shortcuts by ShortcutAction::id, and "switch-windows-back", the
+    // way back through the open windows: the same with Shift.
+    struct ActionShortcut {
+        std::string keys;   // what was asked for; "" for none
+        UltraCanvas::UltraCanvasGlobalShortcut shortcut;
+    };
+    std::map<std::string, ActionShortcut> shortcuts_;
+    bool shortcutsHeld_ = false;
     // The pinned applications as resolved against the installed ones at the
     // last rebuild; a pin whose application is gone is kept, and shows again
     // when it is back.
@@ -810,7 +848,6 @@ private:
     std::unique_ptr<UltraCanvas::UltraCanvasClipboardHistory> history_;
     std::unique_ptr<UltraCanvas::UltraCanvasClipboardRecorder> recorder_;
     std::shared_ptr<UltraDesktopClipboardPanel> clipboardPanel_;
-    UltraCanvas::UltraCanvasGlobalShortcut clipboardShortcut_;
     uint64_t historyGeneration_ = 0;
     bool clipboardPaused_ = false;
     int ticksSinceHistoryCheck_ = 0;
@@ -949,9 +986,6 @@ private:
     // publisher's name ("chatcube", "ultramail"; ProgramNotices); read in
     // ApplyNotices.
     std::map<std::string, int> programNotices_;
-    // As the shell: a tap of the Win key opens the Applications window, as
-    // it would open Explorer's Start menu.
-    UltraCanvas::UltraCanvasGlobalShortcut appsShortcut_;
 
     // The host's last list: every icon, on the bar or behind the button.
     std::vector<UltraCanvas::DesktopTrayIcon> trayList_;

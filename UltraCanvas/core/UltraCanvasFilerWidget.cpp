@@ -51,6 +51,9 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.76.4 - IsBusyForAutoRefresh: a context menu that was closed no longer holds back every later refresh
+// Version: 1.76.3 - GetPreviewableFormats names the audio formats without asking the system what it
+//                   decodes: UltraFiler's settings page stood still while GStreamer started
 // Version: 1.76.2 - names are in the order of the interface's language, accents with their letter; the second of two quick
 //                  clicks on a column title sorts again (it opened the file scrolled under it)
 // Version: 1.76.1 - an audio file is told by the codec registry's names: listing a folder does not start
@@ -264,7 +267,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -864,8 +867,7 @@ namespace UltraCanvas {
             static std::mutex mutex;
             static bool built = false;
             if (ext.empty()) return false;
-            // Audio by name, played here or not. The inventory lists only what
-            // plays, and asks the system for it: GetAll would start GStreamer
+            // Audio by name, played here or not: GetAll would start GStreamer
             // for a folder with one unknown extension in it.
             if (IsMediaFileOfKind(MediaCodecKind::Audio, "file." + ext)) {
                 out = FilerFileCategory::Audio;
@@ -873,17 +875,11 @@ namespace UltraCanvas {
             }
             std::lock_guard<std::mutex> lk(mutex);
             if (!built) {
-                for (MediaFormatCategory category : {
-                         MediaFormatCategory::Bitmap, MediaFormatCategory::Vector,
-                         MediaFormatCategory::Document, MediaFormatCategory::Spreadsheet,
-                         MediaFormatCategory::Video, MediaFormatCategory::Font,
-                         MediaFormatCategory::LayeredImage, MediaFormatCategory::Model3D }) {
-                    const FilerFileCategory c = CategoryFromMediaCategory(category);
-                    for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetByCategory(category)) {
-                        byExtension.emplace(f.extension, c);
-                        for (const std::string& alias : f.aliases)
-                            byExtension.emplace(alias, c);
-                    }
+                for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAllButAudio()) {
+                    const FilerFileCategory c = CategoryFromMediaCategory(f.category);
+                    byExtension.emplace(f.extension, c);
+                    for (const std::string& alias : f.aliases)
+                        byExtension.emplace(alias, c);
                 }
                 built = true;
             }
@@ -5100,10 +5096,17 @@ namespace UltraCanvas {
         // format a plugin registered is listed without the widget knowing it.
         for (const auto& [ext, info] : ExtensionTypeMap())
             add(ext, info.description ? info.description() : info.format, info.category);
-        for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAll()) {
+        // Audio by name here too: this is a page of switches, and it should
+        // not wait for GStreamer to start.
+        for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAllButAudio()) {
             const FilerFileCategory c = CategoryFromMediaCategory(f.category);
             add(f.extension, f.description, c);
             for (const std::string& alias : f.aliases) add(alias, f.description, c);
+        }
+        for (const MediaCodecRegistration& f : GetKnownMediaCodecs(MediaCodecKind::Audio)) {
+            add(f.extension, f.description, FilerFileCategory::Audio);
+            for (const std::string& alias : f.aliases)
+                add(alias, f.description, FilerFileCategory::Audio);
         }
         // Then every source-text extension the syntax highlighter knows, so
         // Display > Thumbnails > Text has a switch for each of them. Only
@@ -17763,7 +17766,10 @@ namespace UltraCanvas {
         // The dirty flag stays set, so the refresh lands the moment they stop.
         return renamingIndex >= 0 || pendingRenameIndex >= 0 ||
                draggingItems || dragOutArmed || marqueeActive || marqueeArmed ||
-               compressDlg.active || activePopupMenu || archiveJob ||
+               compressDlg.active ||
+               // The menu while it is up: closed, it is kept until the next
+               // one is made.
+               (activePopupMenu && activePopupMenu->IsPopupElement()) || archiveJob ||
                fileOp || pendingPaste || pendingDelete
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
                || pendingExtract

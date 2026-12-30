@@ -25,6 +25,7 @@ gets a link to the storage (`fetch`), without an account.
 What the portal knows of it: how large, when it was stored, how often it was
 fetched. Not what it is, nor for whom.
 
+Version: 0.2.0 - a link to fetch a file is counted, for what the hoster charges (hosters.py)
 Version: 0.1.0
 """
 
@@ -35,7 +36,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from ..store.services import audit
-from . import files, objects, services
+from . import files, hosters, objects, services
 from .files import Refused
 from .models import SharedFile
 
@@ -88,6 +89,7 @@ def fetch(word) -> tuple[SharedFile, objects.Link]:
     if not there.item.user.is_active:
         raise Refused(410, "account_closed", "The account that keeps this file is closed")
     SharedFile.objects.filter(pk=there.pk).update(fetched=F("fetched") + 1, last_fetched=timezone.now())
+    hosters.count(reads=1, bytes_out=there.item.content.size)
     # Under a name of its own: the file's is its owner's.
     return there, bucket.get_link(there.item.content.object_key, LINK_SECONDS, "file")
 

@@ -1,5 +1,7 @@
 // include/UltraCanvasWindowBase.h
 // Enhanced abstract base window interface inheriting from UltraCanvasContainer
+// Version: 2.22.0 - MoveToScreenArea / MoveToScreenOfWindow; the first window opens on the monitor the
+//                   application was started from (UltraCanvasLaunchScreen.h), SetRequestedScreen
 // Version: 2.21.0 - a Standard or Dialog window made with a parentWindow and no position is centred
 //                   on its parent (it opened at the platform's default, often on another monitor);
 //                   CenterOnActiveWindow / FindActiveWindow for a window opened from another
@@ -56,6 +58,7 @@
 
 #pragma once
 
+#include "UltraCanvasLaunchScreen.h"
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasNativeHandle.h"
 #include "UltraCanvasEvent.h"
@@ -801,6 +804,23 @@ namespace UltraCanvas {
         // Falls back to CenterOnScreen() when referenceWindow is null.
         void CenterOnScreenOfWindow(UltraCanvasWindowBase* referenceWindow);
 
+        // Onto another monitor, centred there: a window that is open already
+        // and is asked for again from that monitor. `area` is the monitor, in
+        // the units of UltraCanvasDesktopShell::ListScreens. A maximised
+        // window is maximised there. False, and nothing changes, when the
+        // window is on it already or is in full screen.
+        bool MoveToScreenArea(const Rect2Di& area);
+        // The same, onto the monitor `referenceWindow` is on.
+        bool MoveToScreenOfWindow(UltraCanvasWindowBase* referenceWindow);
+
+        // The monitor another start of this application was made from, while
+        // that start's request is carried out (UltraCanvasSingleInstance sets
+        // it, null ends it): a Standard window shown meanwhile opens there,
+        // and with LaunchScreen::moveOpenWindow one raised moves there. The
+        // backends call FollowRequestedScreen from Show and RaiseAndFocus.
+        static void SetRequestedScreen(const LaunchScreen* screen);
+        void FollowRequestedScreen(bool beingShown);
+
         // Declare this window a transient child of `parent` (dialogs, alerts).
         // Records the parent in the config; platform backends additionally tell
         // the window manager (X11 WM_TRANSIENT_FOR, the owner window on
@@ -831,6 +851,9 @@ namespace UltraCanvas {
         std::string GetElementTypeName(UltraCanvasUIElement* element);
 
     protected:
+        // Centred on the monitor the application was started from, where it
+        // was told one that is still there (UltraCanvasLaunchScreen.h).
+        void OpenOnStartScreen();
         bool HandleWindowEvent(const UCEvent &event);
 //        virtual void HandleCloseEvent();
         void HandleResizeEvent(int width, int height);

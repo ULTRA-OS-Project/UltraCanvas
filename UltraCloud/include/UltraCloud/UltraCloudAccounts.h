@@ -22,7 +22,8 @@ class UltraCryptSecureBuffer;   // UltraCrypt/UltraCryptCore.h
 
 namespace UltraCloud {
 
-// A stable id for an account: "<provider>-<user>-<host>" slug.
+// A stable id for an account: "<provider>-<user>-<host>" slug. Cloudflare R2's
+// ends with the bucket: one key and one host reach several, each an account.
 std::string MakeAccountId(const std::string& providerId, const std::string& username,
                           const std::string& serverUrl);
 

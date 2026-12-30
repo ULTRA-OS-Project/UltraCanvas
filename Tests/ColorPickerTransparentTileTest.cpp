@@ -4,7 +4,9 @@
 // click makes the foreground transparent, a right (Adjust) click the
 // background; only the alpha goes to 0, the colour is kept. A
 // foreground-only picker (SetShowBackgroundColor(false)) has the tile too,
-// and both buttons make its one colour transparent.
+// and both buttons make its one colour transparent. A picker without the
+// alpha channel (SetShowAlpha(false)) has no tile: nothing is drawn there and
+// a click there changes nothing. Its hex field shows and takes no alpha either.
 //
 // The tile's geometry is not public, so the test finds it: it probes the
 // left edge of the picker for the point a left click turns the foreground
@@ -17,14 +19,15 @@
 // Every event goes through the application's own dispatch, as the backend
 // delivers it. Opens a real window, so it runs under Xvfb (xvfb-run -a) and
 // skips itself without a DISPLAY.
-// Version: 1.0.0
-// Last Modified: 2026-12-03
+// Version: 1.1.0 - no tile and no alpha digits in the hex field while the alpha channel is hidden
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasColorPicker.h"
 #include "UltraCanvasContainer.h"
+#include "UltraCanvasTextInput.h"
 #include "UltraCanvasWindow.h"
 
 #include <cmath>
@@ -206,6 +209,90 @@ int main() {
     TEST("foreground-only: right click makes the foreground transparent",
          picker->GetForegroundColor().a == 0 && SameRgb(picker->GetForegroundColor(), heldFg));
     TEST("foreground-only: background untouched", picker->GetBackgroundColor() == heldBg);
+
+    // ----- No alpha channel: no tile, drawn or clicked -----
+    // Whether the tile's place shows more than the one surface colour.
+    auto tileDrawn = [&]() {
+        DisplayTest::Frame(window, {picker});
+        const int cx = static_cast<int>(std::lround(PickerX + tileX));
+        const int cy = static_cast<int>(std::lround(PickerY + tileY));
+        Color first = Colors::Black;
+        window->GetPixelColor(cx - 3, cy - 3, first);
+        for (int dy = -3; dy <= 3; ++dy) {
+            for (int dx = -3; dx <= 3; ++dx) {
+                Color px = Colors::Black;
+                window->GetPixelColor(cx + dx, cy + dy, px);
+                if (!SameRgb(px, first)) return true;
+            }
+        }
+        return false;
+    };
+    for (const bool pair : {false, true}) {
+        const std::string which = pair ? "swatch pair" : "foreground-only";
+        picker->SetShowBackgroundColor(pair);
+        picker->SetShowAlpha(true);
+        reset();
+        TEST(which + ", alpha shown: the tile is drawn", tileDrawn());
+        picker->SetShowAlpha(false);
+        reset();
+        TEST(which + ", alpha hidden: no tile is drawn", !tileDrawn());
+        click(tileX, tileY, UCMouseButton::Left);
+        click(tileX, tileY, UCMouseButton::Right);
+        TEST(which + ", alpha hidden: a click where it was changes neither colour",
+             picker->GetForegroundColor() == heldFg && picker->GetBackgroundColor() == heldBg);
+        TEST(which + ", alpha hidden: ... and reports none", fgReports == 0 && bgReports == 0);
+    }
+    picker->SetShowAlpha(true);
+    DisplayTest::Frame(window, {picker});
+    reset();
+    click(tileX, tileY, UCMouseButton::Left);
+    TEST("alpha shown again: the tile is back", picker->GetForegroundColor().a == 0);
+
+    // ----- The hex field: its editor is a child of the picker while it is open -----
+    auto hexEditor = [&]() {
+        return dynamic_cast<UltraCanvasTextInput*>(picker->FindChildById("picker-edit"));
+    };
+    auto pressKey = [&](UCKeys key) {
+        UCEvent e;
+        e.type = UCEventType::KeyDown;
+        e.virtualKey = key;
+        e.targetWindow = window;
+        e.nativeWindowHandle = window->GetNativeHandle();
+        app.DispatchEvent(e);
+    };
+    reset();
+    float hexX = -1.0f, hexY = -1.0f;
+    for (float y = tileY - 60.0f; y < pickerH && hexX < 0.0f; y += 6.0f) {
+        click(PickerW - 40.0f, y, UCMouseButton::Left);
+        if (hexEditor() && hexEditor()->GetText().rfind('#', 0) == 0) { hexX = PickerW - 40.0f; hexY = y; }
+        if (hexEditor()) pressKey(UCKeys::Escape);
+    }
+    TEST("the hex field opens its editor on a click", hexX >= 0.0f && !hexEditor());
+    // What the field shows for the colour, and the colour after typing a code.
+    auto shownCode = [&](const Color& c) {
+        picker->SetColor(c, false);
+        click(hexX, hexY, UCMouseButton::Left);
+        const std::string text = hexEditor() ? hexEditor()->GetText() : std::string("(no editor)");
+        pressKey(UCKeys::Escape);
+        return text;
+    };
+    auto typeCode = [&](const Color& before, const std::string& code) {
+        picker->SetColor(before, false);
+        click(hexX, hexY, UCMouseButton::Left);
+        if (hexEditor()) hexEditor()->SetText(code);
+        pressKey(UCKeys::Return);
+        return picker->GetForegroundColor();
+    };
+    const Color red(255, 0, 0, 255), halfRed(255, 0, 0, 128);
+    picker->SetShowAlpha(true);
+    TEST("alpha shown: the hex field has eight digits", shownCode(halfRed) == "#FF000080");
+    TEST("alpha shown: an eight-digit code sets the alpha", typeCode(red, "#0000FF40") == Color(0, 0, 255, 64));
+    TEST("alpha shown: a six-digit code keeps the alpha", typeCode(halfRed, "#0000FF") == Color(0, 0, 255, 128));
+    picker->SetShowAlpha(false);
+    TEST("alpha hidden: the hex field has six digits", shownCode(red) == "#FF0000");
+    TEST("alpha hidden: a six-digit code sets the colour", typeCode(red, "#0000FF") == Color(0, 0, 255, 255));
+    TEST("alpha hidden: a three-digit code sets the colour", typeCode(red, "#0F0") == Color(0, 255, 0, 255));
+    TEST("alpha hidden: an eight-digit code gives its colour alone", typeCode(red, "#0000FF00") == Color(0, 0, 255, 255));
 
     std::cerr << "========================================" << std::endl;
     std::cerr << "Tests: " << testCount << ", failed: " << failCount << std::endl;

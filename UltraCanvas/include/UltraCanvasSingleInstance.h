@@ -44,6 +44,8 @@
 //
 //   instance.TakeOverOlderCopies(ULTRANOTIFICATIONS_VERSION, true);
 //   const auto start = instance.Claim();   // First when it took over
+// Version: 1.10.0 - a start takes its monitor along: the window it brings
+//                  forward opens, or moves, there (UltraCanvasLaunchScreen.h)
 // Version: 1.9.0 - scripts of other applications can control this one, with its
 //                  user's leave (UltraCanvasScriptBridge.h, SetScriptable)
 // Version: 1.8.0 - TakeOverOlderCopies / SetOnYield / CompareVersions: a newer

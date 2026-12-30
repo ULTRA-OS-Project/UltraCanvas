@@ -7,6 +7,7 @@
 // hand-off needs UltraMessage, a separate module the core does not link, and
 // the function defines ULTRACANVAS_SINGLE_INSTANCE_HAVE_ULTRAMESSAGE where
 // the build has it.
+// Version: 1.9.0 - the monitor a start was made on goes with its request
 // Version: 1.8.0 - a newer build takes over from an older copy (TakeOverOlderCopies): it
 //                  asks the copy to give way on `<appId>.yield`, and ends one built
 //                  before there was a take-over when the application allows it
@@ -120,6 +121,17 @@ namespace UltraCanvas {
         // outlasts a copy that never finishes ending, and then starts.
         constexpr int kStartingGraceMs = 15000;
         constexpr int kRetryPauseMs = 250;
+        // The monitor a start was made on, beside what the application asks for.
+        constexpr const char* kLaunchScreenKey = "launchScreen";
+
+        struct RequestedScreenScope {
+            explicit RequestedScreenScope(const LaunchScreen* screen) {
+                UltraCanvasWindowBase::SetRequestedScreen(screen);
+            }
+            ~RequestedScreenScope() { UltraCanvasWindowBase::SetRequestedScreen(nullptr); }
+            RequestedScreenScope(const RequestedScreenScope&) = delete;
+            RequestedScreenScope& operator=(const RequestedScreenScope&) = delete;
+        };
 
         // Each application's endpoint has an app id of its own, ".instance"
         // after the application's, so an endpoint the application keeps for
@@ -213,7 +225,10 @@ namespace UltraCanvas {
 
     UltraCanvasSingleInstance::Start UltraCanvasSingleInstance::HandOff(const JSONValue& request,
                                                                         const std::string& lockPath) {
-        const JSONValue body = request.IsObject() ? request : JSONValue::MakeObject();
+        JSONValue body = request.IsObject() ? request : JSONValue::MakeObject();
+        // Where this start was made, for the window that comes forward.
+        LaunchScreen startedOn;
+        if (GetStartScreen(startedOn)) body.Set(kLaunchScreenKey, JSONValue(LaunchScreenToText(startedOn)));
         HandOffFailure& failure = LastHandOffFailure();
         failure = HandOffFailure();
         std::string busError;
@@ -334,6 +349,11 @@ namespace UltraCanvas {
                 app->PostToUIThread([run, live, name, body = message.body]() {
                     if (!live->load()) return;   // Close() came first
                     debugOutput << name << ": another start asked for the window" << std::endl;
+                    // While the request is carried out: the window it shows
+                    // opens on the monitor the start was made on.
+                    LaunchScreen startedOn;
+                    const bool known = LaunchScreenFromText(body.Get(kLaunchScreenKey).GetString(), startedOn);
+                    const RequestedScreenScope there(known ? &startedOn : nullptr);
                     if (*run) (*run)(body);
                 });
             },
@@ -557,6 +577,7 @@ namespace UltraCanvas {
         // window follows a dialog that does not name it as its parent.
         if (!dialogs.empty()) {
             if (main) main->MoveToCurrentDesktop();
+            if (main) main->FollowRequestedScreen(false);
             dialogs.back()->RaiseAndFocus();
             return;
         }

@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWindowSwitcher.cpp
 // The overview Alt+Tab opens. See the header.
+// Version: 0.2.0 - SetShortcut: a combination other than Alt+Tab
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -58,10 +59,6 @@ uint64_t NativeHandleId(Handle handle) {
     } else {
         return static_cast<uint64_t>(handle);
     }
-}
-
-bool IsAltKey(UCKeys key) {
-    return key == UCKeys::LeftAlt || key == UCKeys::RightAlt;
 }
 
 } // namespace
@@ -321,16 +318,27 @@ int UltraDesktopWindowSwitcher::TileAt(float x, float y) const {
     return -1;
 }
 
+bool UltraDesktopWindowSwitcher::HoldsOpen(UCKeys key) const {
+    if (shortcut_.key.empty()) return false;   // Super alone was let go before this opened
+    if (key == UCKeys::LeftAlt || key == UCKeys::RightAlt) return shortcut_.alt;
+    if (key == UCKeys::LeftCtrl || key == UCKeys::RightCtrl) return shortcut_.ctrl;
+    return IsShortcutMeta(key) && shortcut_.meta;
+}
+
 bool UltraDesktopWindowSwitcher::OnEvent(const UCEvent& event) {
     switch (event.type) {
         case UCEventType::KeyUp:
             // Alt let go: the tile chosen is the window wanted.
-            if (IsAltKey(event.virtualKey)) {
+            if (HoldsOpen(event.virtualKey)) {
                 Finish(true);
                 return true;
             }
             return false;
         case UCEventType::KeyDown:
+            if (!shortcut_.key.empty() && KeyShortcut::KeyName(event.virtualKey) == shortcut_.key) {
+                Step(event.shift && !shortcut_.shift ? -1 : 1);
+                return true;
+            }
             switch (event.virtualKey) {
                 case UCKeys::Tab:
                     // Where the shortcut did not take the Tab itself.

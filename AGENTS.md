@@ -386,6 +386,13 @@ before adding cross-module code. A one-page summary of the modules is
     (`GetScreenBounds` of the window it belongs to,
     `UltraCanvasDesktopShell::ListScreens`), never from the primary's.
 
+  An application's first window opens on the monitor the application was
+  started from without any code of its own (`UltraCanvasLaunchScreen.h`):
+  leave `config.x` / `config.y` unset, and start other programs with
+  `UltraCanvasDesktopShell::LaunchProgram` / `LaunchApplication`, which hand
+  the monitor on. A window that is open already and asked for again from
+  another monitor moves there with `MoveToScreenOfWindow(origin)`.
+
   `CenterOnScreen()` centres on the screen the window is on - for a new
   window, wherever the platform put it - so it is no substitute;
   `CenterOnScreenOfWindow(origin)` is. Messages and modal dialogs through
@@ -632,7 +639,8 @@ request carries the label `ci:<app>` (any letter case: `ci:UltraFIBU`,
 Build dispatch names the app in its `apps` input; then they are ON and the
 app's tests run on every row built. An entry can be a group: `admin` is the
 team's back-office tools (UltraStoreAdmin, UltraFeedback Admin, UltraAI
-ServerAdmin, since 2026-12-16; ULTRA OS News Admin, since 2026-12-25), label
+ServerAdmin, since 2026-12-16; ULTRA OS News Admin, since 2026-12-25;
+UltraCloud Admin, since 2026-12-29), label
 `ci:admin`, and is marked
 `"packaged": false` - it never ships: main leaves it off, the gate refuses a
 release dispatch that names it, and `package-win.sh` skips its programs by
@@ -1007,6 +1015,7 @@ the suite's packages, `UltraCanvas-<OS>-<ULTRACANVAS_VERSION>-<arch>`.
 | `Docs/UltraFeedback/CHANGELOG.md` | UltraFeedback — error reports, feature wishes, proposals and programming inquiries, with a public board |
 | `Docs/UltraFeedbackAdmin/CHANGELOG.md` | UltraFeedback Admin — the team's triage, answers, merges and product list |
 | `Docs/UltraNewsAdmin/CHANGELOG.md` | ULTRA OS News Admin — the team writes, schedules and publishes the posts of ULTRA OS News |
+| `Docs/UltraCloudAdmin/CHANGELOG.md` | UltraCloud Admin — the team sees what ULTRA OS Cloud earns and costs, and keeps its plans and the storage hosters' prices |
 | `Docs/UltraCleaner/CHANGELOG.md` | UltraCleaner |
 | `Docs/UltraClaude/CHANGELOG.md` | UltraClaude — chat with Claude through the Claude Code CLI |
 | `Docs/UltraClipboard/CHANGELOG.md` | UltraClipboard — the clipboard history |
@@ -1648,6 +1657,29 @@ For assistants:
    three times in eight hours - a catalogue in 31 languages, three Version
    lines, a Version line with one real conflict - each resolved by hand
    and each for another whole CI run.)
+
+   **A block moved to another file takes what `main` added to it.** When one
+   side moved a block of `CMakeLists.txt` into a file of its own (an
+   `include(cmake/<Name>.cmake)` where the block was) and the other side added
+   a line to the block where it was, git reports an ordinary conflict - the
+   `include` against the whole block - and taking the moving side looks right,
+   because the block is in the new file. The other side's new line is in
+   neither: it is gone, and nothing fails at compile time, since a missing
+   `set(ULTRACANVAS_HAS_...)` or `option(...)` only turns a feature off. So
+   whichever branch merges second compares the block it drops with the moved
+   file and carries the new lines over (`git diff <merge-base> origin/main --
+   CMakeLists.txt` shows what `main` added). `scripts/check_merge_drops.py`
+   checks it: every code line one side added to a build file (`CMakeLists.txt`,
+   `*.cmake`) must be somewhere in the merge's build files - where it was, or
+   in the file its block moved to - unless both sides edited the same statement
+   and one value was chosen. `merge_main.py` runs it on the staged merge and
+   does not commit one that leaves a line out; *Source checks* runs it on every
+   merge commit a pull request carries (`--base FETCH_HEAD --head <the
+   pull request's head>`). A line meant to go is named in the merge commit's
+   message, `Dropped on purpose: <line> - <why>`. (#1504 moved the platform
+   features into `cmake/UltraCanvasPlatformFeatures.cmake` while `main` added
+   `ULTRACANVAS_HAS_NATIVE_USER_FONTS` for FontFinder; the plain resolution
+   would have built every platform without the user-font install.)
 
 5. **CI needs an open PR.** The Build and llms.txt workflows run on pull
    requests and on pushes to `main` — *not* on pushes to feature branches.
