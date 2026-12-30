@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.20.1 - Shutdown ends a connection begun after an earlier Shutdown too: it did nothing the second
+//                   time, and the provider was destroyed under the answers still coming in
 // Version: 0.20.0 - the terms the owner accepted, reports to the operator of the relay, deleting the ID (relay 1.18;
 //                   DirectAccount.cpp): FetchAccountProfile, SignInNow
 // Version: 0.19.3 - AddContact: they may be adding the owner in the same moment; SignOut closes calls and links
@@ -85,7 +87,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -350,9 +352,11 @@ bool DirectProvider::SendSignal(const std::string& to, const std::string& kind, 
 }
 
 void DirectProvider::Shutdown() {
+    // Every step again when it was shut down before: a sign-in after that has
+    // a connection without there being a worker, and its answers must not
+    // find a provider that is being destroyed (the destructor comes here).
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (stopping_ && !worker_.joinable()) return;
         stopping_ = true;
         wake_.notify_all();
     }

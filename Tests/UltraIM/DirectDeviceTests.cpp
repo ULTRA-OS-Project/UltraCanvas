@@ -5,6 +5,7 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.17.1 - a device that was shut down, came back and is shut down again is signed out (part "out")
 // Version: 0.17.0 - the terms accepted, a report to the relay's operator, an ID deleted - in the app, on the
 //                   relay's web page - and one its operator blocked (part "end", a go of its own)
 // Version: 0.16.1 - whether a spare copy says a word is asked of its values: "device", "salt" and "user" are words
@@ -3135,7 +3136,11 @@ void TestADeviceSignsItselfOutOfItsId(const std::string& relayUrl, const fs::pat
     CHECK(alice.Back() && ListSettled(alice, 3));
     CHECK(alice.provider->GetOwnDevices().devices.size() == 1 && alice.provider->GetOwnDevices().WasRemoved(phoneDevice));
 
+    // Shut down a second time - it was away before it came back: signed out
+    // then too, with nothing of the relay's coming in any more.
+    CHECK(alice.provider->GetConnectionState() == UltraIMConnectionState::Connected);
     alice.provider->Shutdown();
+    CHECK(alice.provider->GetConnectionState() == UltraIMConnectionState::Disconnected);
     bob.provider->Shutdown();
     phone.provider->Shutdown();
 }
