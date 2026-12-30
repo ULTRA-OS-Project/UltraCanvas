@@ -1,9 +1,9 @@
 # The plug-in ABIs as last recorded - see scripts/check_plugin_abi.py.
 # Written by `check_plugin_abi.py --update`; never edit by hand.
 
-# ultraim: recorded at abi 28
+# ultraim: no ABI change at abi 28: ABI 28 is new on this branch: isDeletedAtService belongs to it
 ultraim abi 28
-ultraim fingerprint 7786701fd9697450ba3eb7adfe17e521c6b31eb34ce235f38cf8d0dfe8124ce9
+ultraim fingerprint 5b3f817d90a8e02922068f2cb62e42dc3ff55de80bad223680ecab0231bfdd86
 
 # element: no ABI change at table 1, uc 1: adds the host-side free function UltraCanvas_RegisterSelectedWidgets; the host table and the descriptor types are unchanged
 element table 1

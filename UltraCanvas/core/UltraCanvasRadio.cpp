@@ -60,7 +60,7 @@ namespace UltraCanvas {
         Point2Df center(indicatorRect.x + indicatorRect.width / 2.0f,
                         indicatorRect.y + indicatorRect.height / 2.0f);
         float radius = indicatorRect.width / 2.0f + base.focusRingWidth;
-        ctx->DrawFilledCircle(center, radius, base.focusRingColor,
+        ctx->DrawFilledCircle(center, radius, Colors::Transparent,
                               base.focusRingColor, base.focusRingWidth);
     }
 

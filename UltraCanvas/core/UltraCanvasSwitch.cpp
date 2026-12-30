@@ -410,7 +410,7 @@ namespace UltraCanvas {
                 track.y - base.focusRingWidth,
                 track.width + 2 * base.focusRingWidth,
                 track.height + 2 * base.focusRingWidth);
-        ctx->DrawFilledRectangle(focusRect, base.focusRingColor,
+        ctx->DrawFilledRectangle(focusRect, Colors::Transparent,
                                  base.focusRingWidth, base.focusRingColor,
                                  baseRadius + base.focusRingWidth);
     }

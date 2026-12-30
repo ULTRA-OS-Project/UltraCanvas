@@ -2,10 +2,12 @@
 // The framework's elements in ChatCube's look (ChatCubeTheme): a label, a
 // button and an icon button, a text field, the logo, a row - what the main
 // window and the Edit profile window are built of, so both look the same.
+// Version: 0.3.0 - MakeCheckbox and MakeChoice (out of the main and the Settings window), MakeIcon and
+//                  MakeScrollPage, for the terms, the report and those two windows
 // Version: 0.2.0 - the look follows a change while ChatCube runs: every element styled here is
 //                  styled again (OnLook, ChatCubeTheme.h); a label's colour is a role
 // Version: 0.1.0 - out of ChatCubeWindow.cpp, for the Edit profile window too
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -16,9 +18,11 @@
 
 namespace UltraCanvas {
 class UltraCanvasButton;
+class UltraCanvasCheckbox;
 class UltraCanvasContainer;
 class UltraCanvasImageElement;
 class UltraCanvasLabel;
+class UltraCanvasRadio;
 class UltraCanvasTextInput;
 }
 
@@ -53,6 +57,20 @@ std::shared_ptr<UltraCanvas::UltraCanvasButton> MakeIconButton(const std::string
 
 std::shared_ptr<UltraCanvas::UltraCanvasTextInput> MakeInput(const std::string& id, const std::string& placeholder,
                                                              int width, bool pill = false);
+
+// A box to tick and one choice of a radio group, `width` wide with their
+// words, which wrap when a translation is longer than that.
+std::shared_ptr<UltraCanvas::UltraCanvasCheckbox> MakeCheckbox(const std::string& id, const std::string& text,
+                                                               int width, bool checked = false);
+std::shared_ptr<UltraCanvas::UltraCanvasRadio> MakeChoice(const std::string& id, const std::string& text,
+                                                          bool checked, int width, float fontSize = kTextFont);
+
+// A line icon of media/icons/chatcube, `side` pixels square, in a role of the look.
+std::shared_ptr<UltraCanvas::UltraCanvasImageElement> MakeIcon(const std::string& id, const std::string& icon, int side,
+                                                               LookRole role = &Look::ink);
+
+// A column that takes the room there is and scrolls down when it needs more.
+std::shared_ptr<UltraCanvas::UltraCanvasContainer> MakeScrollPage(const std::string& id, int gap);
 
 // The ChatCube logo, `side` pixels square.
 std::shared_ptr<UltraCanvas::UltraCanvasImageElement> MakeLogo(const std::string& id, int side);

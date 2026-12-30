@@ -23,6 +23,7 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.20.0 - Extras > Delete my ID; Extras > About opens the terms of service and the privacy declaration
 // Version: 0.19.1 - Calls and sounds > Devices says when a call going on could not open a device chosen, and
 //                   what it uses instead (ShowDeviceNote); the tests find a device by its name once its id changed
 // Version: 0.19.0 - Calls and sounds: Devices (the microphone, the speaker, where the ring plays, the camera),
@@ -86,7 +87,9 @@
 
 #include "ChatCubeSettingsWindow.h"
 #include "ChatCubeCallDevices.h"
+#include "ChatCubeControls.h"         // the checkbox, a choice
 #include "ChatCubeFit.h"
+#include "ChatCubeLegalWindow.h"      // the terms, the privacy declaration
 #include "ChatCubeSounds.h"
 #include "ChatCubeTheme.h"
 #include "ChatCubeTranslation.h"
@@ -95,6 +98,7 @@
 #include "UltraCanvasAlert.h"
 #include "UltraCanvasApplication.h"       // the microphone test reports on the UI thread
 #include "UltraCanvasButton.h"
+#include "UltraCanvasCheckbox.h"
 #include "UltraCanvasClipboard.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasDropdown.h"
@@ -195,6 +199,7 @@ constexpr const char* kPageDevices     = "networks/devices";
 constexpr const char* kPageCloud       = ChatCubeSettingsWindow::kCloudPage;
 constexpr const char* kPageExtras      = "extras";
 constexpr const char* kPageDataFolder  = "extras/data";
+constexpr const char* kPageDeleteId    = ChatCubeSettingsWindow::kDeleteIdPage;
 constexpr const char* kPageAbout       = "extras/about";
 
 } // namespace
@@ -333,6 +338,15 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     std::string                           cloudProblem;     // what the last question came to
     // Extras > Data folder
     std::shared_ptr<UltraCanvasLabel>  dataStatus;
+    // Extras > Delete my ID: what this device can do about it (FillDeleteId)
+    std::shared_ptr<UltraCanvasContainer> deleteBox;
+    std::shared_ptr<UltraCanvasLabel>     deleteText, deleteCodeCaption, deleteStatus;
+    std::shared_ptr<UltraCanvasCheckbox>  deleteSure;
+    std::shared_ptr<UltraCanvasTextInput> deleteCode;
+    std::shared_ptr<UltraCanvasButton>    deleteButton;
+    bool                                  deleting = false;
+    // The terms and the privacy declaration, over this window (Extras > About)
+    ChatCubeLegalWindow                   legal;
 };
 
 namespace {
@@ -346,18 +360,6 @@ void ApplyAndSave(State* d) {
 }
 
 // ===== TEXT =====
-
-std::shared_ptr<UltraCanvasLabel> MakeLabel(const std::string& id, const std::string& text,
-                                            float fontSize = kTextFontSize, LookRole role = &Look::ink) {
-    auto l = std::make_shared<UltraCanvasLabel>(id, 0, 0, 0, 20);
-    l->SetText(text);
-    l->SetFontSize(fontSize);
-    SetInk(l, role);
-    l->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    l->size.width = CSSLayout::Dimension::Auto();
-    l->size.height = CSSLayout::Dimension::Auto();
-    return l;
-}
 
 // A paragraph: word-wrapped at `width`, as tall as its lines.
 std::shared_ptr<UltraCanvasLabel> MakeText(const std::string& id, const std::string& text, int width = kTextWidth,
@@ -471,23 +473,8 @@ std::shared_ptr<UltraCanvasContainer> MakeButtonRow(const std::string& id) {
 
 // One choice of a radio group, in the window's text size and colours.
 std::shared_ptr<UltraCanvasRadio> MakeChoice(const std::string& id, const std::string& text, bool checked) {
-    auto radio = UltraCanvasRadio::Create(id, -1, -1, text, checked);
-    OnLook(radio, [](UltraCanvasRadio& r) {
-        RadioVisualStyle style = RadioVisualStyle::FromTheme(UltraCanvasTheme::Current(), r.GetVisualStyle());
-        style.base.fontSize = kTextFontSize;
-        style.base.textColor = L().ink;
-        style.base.textHoverColor = L().ink;
-        style.base.textDisabledColor = L().inkFaint;
-        style.outerColor = L().panel;
-        style.outerBorderColor = L().lineStrong;
-        style.outerHoverColor = L().hover;
-        style.outerPressedColor = L().pressed;
-        style.innerDotColor = L().accent;
-        r.SetVisualStyle(style);
-    });
-    radio->size.width = CSSLayout::Dimension::Px(kTextWidth);
-    radio->size.height = CSSLayout::Dimension::Px(kControlHeight);
-    radio->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    auto radio = ChatCube::MakeChoice(id, text, checked, static_cast<int>(kTextWidth), kTextFontSize);
+    radio->boxConstraints->minHeight = CSSLayout::Dimension::Px(kControlHeight);
     return radio;
 }
 
@@ -3005,13 +2992,133 @@ std::shared_ptr<UltraCanvasContainer> BuildAboutPage(State* d) {
     row->AddChild(column);
     parts.body->AddChild(row);
 
+    // What the owner of an ID accepted, and what is kept about them.
+    AddBodyCaption(parts, "cc-set-about-texts-caption",
+                   TrF("What you and we agree on, and what is kept about you (version {0}):", LegalVersion()));
+    auto texts = MakeButtonRow("cc-set-about-texts");
+    texts->AddChild(MakeButton("cc-set-about-terms", Tr("Terms of service"), 180,
+                               [d]() { d->legal.Show(d->window.get(), LegalText::Terms); }, "terms"));
+    texts->AddChild(MakeButton("cc-set-about-privacy", Tr("Privacy declaration"), 200,
+                               [d]() { d->legal.Show(d->window.get(), LegalText::Privacy); }, "privacy"));
+    parts.body->AddChild(texts);
+
     AddNote(parts, "cc-set-about-note1",
             Tr("Chat directly with the people you know - end-to-end encrypted, peer to peer when both of you "
-            "are online, through a relay when the other person is not. There is no account and no "
-            "password: your ChatCube ID is a key made on this computer."));
+            "are online, through a relay when the other person is not. Your ChatCube ID is a key made on this "
+            "computer, not an account somebody gives you."));
     AddNote(parts, "cc-set-about-note2",
             Tr("Matrix, Telegram and Mastodon join the same list. Each network is an UltraIM module beside the "
             "program (Plugins/UltraIM)."));
+    return parts.page;
+}
+
+// ===== EXTRAS > DELETE MY ID =====
+
+void UpdateDeleteButton(State* d) {
+    d->deleteButton->SetDisabled(d->deleting || !d->deleteSure->IsChecked());
+    d->deleteSure->SetDisabled(d->deleting);
+    if (d->window) d->window->RequestRedraw();
+}
+
+// What this device can do about it, now: the main device deletes the ID, a
+// linked one says where; an ID that is gone at the relay goes here too.
+void FillDeleteId(State* d) {
+    if (d->deleting) return;
+    const std::string id = d->hooks->myId ? d->hooks->myId() : std::string();
+    const UltraIMDeviceSafety safety = d->hooks->deviceSafety ? d->hooks->deviceSafety() : UltraIMDeviceSafety();
+    const bool can = !id.empty() && d->hooks->deleteId && (!safety.isLinkedDevice || safety.isDeletedAtService);
+    d->deleteText->SetText(
+        id.empty() ? Tr("There is no ChatCube ID on this device.")
+        : safety.isDeletedAtService
+            ? Tr("Your ChatCube ID was deleted at the relay already. What is left is on this device: your key, your "
+                 "contacts and your chats.")
+        : safety.isLinkedDevice
+            ? Tr("Your ChatCube ID is deleted on your main device: open Settings > Extras > Delete my ID there. To "
+                 "take only this device out, sign it out in Networks > Accounts.")
+            : Tr("Deleted at the relay: your ID, your name and picture, your e-mail address and phone number, your "
+                 "places in groups, and what waits there to be delivered.\n\nDeleted on your devices: your key, your "
+                 "contacts and all your ChatCube chats."));
+    d->deleteBox->SetVisible(can);
+    // The code of the authenticator that confirms logouts: a stolen device
+    // alone ends no ID.
+    const bool code = can && safety.logOutByCode && !safety.isDeletedAtService;
+    d->deleteCodeCaption->SetVisible(code);
+    d->deleteCode->SetVisible(code);
+    d->deleteCode->SetText(std::string());
+    d->deleteSure->SetChecked(false);
+    d->deleteStatus->SetText(std::string());
+    UpdateDeleteButton(d);
+}
+
+void DeleteId(State* d) {
+    if (d->deleting || !d->deleteSure->IsChecked() || !d->hooks->deleteId) return;
+    std::string code = d->deleteCode->GetText();
+    code.erase(std::remove(code.begin(), code.end(), ' '), code.end());
+    if (d->deleteCode->IsVisible() && code.empty()) {
+        d->deleteStatus->SetText(Tr("Type the code your authenticator shows."));
+        d->deleteCode->SetFocus(true);
+        return;
+    }
+    d->deleting = true;
+    d->deleteStatus->SetText(Tr("Deleting your ChatCube ID\xE2\x80\xA6"));
+    UpdateDeleteButton(d);
+    d->hooks->deleteId(code, [weak = d->weak_from_this()](const UltraIMResult& r) {
+        const std::shared_ptr<State> state = weak.lock();
+        if (!state) return;
+        State* d = state.get();
+        d->deleting = false;
+        if (r || d->closed) return;             // the ID is gone, and this window with it
+        d->deleteStatus->SetText(r.message);
+        // It is confirmed by a code since: asked for here.
+        if (r.code == UltraIMResultCode::NeedsInput) {
+            d->deleteCodeCaption->SetVisible(true);
+            d->deleteCode->SetVisible(true);
+            d->deleteStatus->SetText(Tr("Type the code your authenticator shows."));
+        }
+        UpdateDeleteButton(d);
+    });
+}
+
+std::shared_ptr<UltraCanvasContainer> BuildDeleteIdPage(State* d) {
+    PageParts parts = MakePage("cc-set-page-delete-id", Tr("Delete my ID"),
+                               Tr("Your ChatCube ID, and what is kept for it, gone for good:"));
+    d->deleteText = MakeText("cc-set-delete-text", "");
+    parts.body->AddChild(d->deleteText);
+    d->deleteBox = std::make_shared<UltraCanvasContainer>("cc-set-delete-box");
+    d->deleteBox->layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Start);
+    d->deleteBox->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    d->deleteBox->SetMargin(6, 0, 0, 0);
+    d->deleteCodeCaption = MakeText("cc-set-delete-code-caption",
+                                    Tr("The 6-digit code your authenticator shows for \"ChatCube logout\":"));
+    d->deleteBox->AddChild(d->deleteCodeCaption);
+    d->deleteCode = MakeTextField("cc-set-delete-code", "123 456", 140);
+    d->deleteBox->AddChild(d->deleteCode);
+    d->deleteSure = MakeCheckbox("cc-set-delete-sure", Tr("I understand that nobody can undo this, not even ChatCube's "
+                                                          "makers"), kTextWidth);
+    d->deleteSure->onStateChanged = [d](CheckedState, CheckedState) { UpdateDeleteButton(d); };
+    d->deleteBox->AddChild(d->deleteSure);
+    d->deleteButton = MakeButton("cc-set-delete-go", Tr("Delete my ID"), 180, [d]() { DeleteId(d); });
+    // Red, as what deletes is in ChatCube's menus.
+    OnLook(d->deleteButton, [](UltraCanvasButton& button) {
+        ButtonStyle st = button.GetStyle();
+        st.normalColor = L().danger;
+        st.hoverColor = Darker(L().danger, 14);
+        st.pressedColor = Darker(L().danger, 28);
+        st.normalTextColor = st.hoverTextColor = st.pressedTextColor = InkOn(L().danger);
+        st.disabledColor = L().well;
+        st.disabledTextColor = L().inkFaint;
+        button.SetStyle(st);
+    });
+    d->deleteBox->AddChild(d->deleteButton);
+    parts.body->AddChild(d->deleteBox);
+    d->deleteStatus = MakeText("cc-set-delete-status", "", kTextWidth, kTextFontSize, &Look::danger);
+    parts.body->AddChild(d->deleteStatus);
+
+    AddNote(parts, "cc-set-delete-note1",
+            Tr("Messages that were delivered stay with the people who got them. The other networks you signed in to, "
+               "and your ULTRA OS Cloud, are accounts of their own: they stay."));
+    AddNote(parts, "cc-set-delete-note2",
+            Tr("The relay remembers one thing: that this ID was deleted. So nobody can ever take it."));
     return parts.page;
 }
 
@@ -3038,7 +3145,8 @@ std::shared_ptr<UltraCanvasContainer> BuildStartPage() {
             Tr("Networks - your ChatCube ID, the Matrix, Telegram and Mastodon accounts and signing out of them, the "
             "people on this network, the proxy and the relay server."));
     AddNote(parts, "cc-set-start-note4",
-            Tr("Extras - the folder ChatCube keeps your identity, contacts and history in, and the version."));
+            Tr("Extras - the folder ChatCube keeps your identity, contacts and history in, deleting your ID, the "
+               "terms and the version."));
     AddNote(parts, "cc-set-start-note5",
             Tr("Every change applies straight away and is saved; there is nothing to confirm."));
     return parts.page;
@@ -3093,6 +3201,7 @@ void ShowPage(State* d, const std::string& nodeId) {
     if (nodeId == kPageBlocked) FillBlocked(d);       // who is blocked now
     if (nodeId == kPageDevices) FillDevices(d);       // the ID's devices now
     if (nodeId == kPageTranslation) FillLanguages(d); // the languages here now
+    if (nodeId == kPageDeleteId) FillDeleteId(d);     // what this device can do about it now
     if (nodeId == kPageCallDevices) FillCallDevices(d);   // the devices there are now
     if (nodeId != kPageCallTest) StopDeviceTests(d);      // no device open behind another page
     // The sound of a message that came is set on two pages: each shows what the other set.
@@ -3239,6 +3348,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     if (hasCloud) AddTreeNode(d, kPageNetworks, kPageCloud, Tr("Cloud storage"));
     AddTreeNode(d, "settings", kPageExtras, Tr("Extras"));
     AddTreeNode(d, kPageExtras, kPageDataFolder, Tr("Data folder"));
+    AddTreeNode(d, kPageExtras, kPageDeleteId, Tr("Delete my ID"));
     AddTreeNode(d, kPageExtras, kPageAbout, Tr("About"));
     // After the nodes: hiding the root makes the sections the top level.
     d->tree->SetRootVisible(false);
@@ -3276,6 +3386,7 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     AddPage(d, kPageRelay, BuildRelayPage(d));
     if (hasCloud) AddPage(d, kPageCloud, BuildCloudPage(d));
     AddPage(d, kPageDataFolder, BuildDataFolderPage(d));
+    AddPage(d, kPageDeleteId, BuildDeleteIdPage(d));
     AddPage(d, kPageAbout, BuildAboutPage(d));
     AddPage(d, kPageStart, BuildStartPage());
     d->window->AddChild(content);
@@ -3344,7 +3455,11 @@ void BuildWindow(State* d, UltraCanvasWindowBase* parent) {
     });
     d->window->onWindowClosed = [d]() {
         d->closed = true;
+        d->legal.Close();
         StopDeviceTests(d);         // the microphone and the camera are let go
+    };
+    d->legal.onOpenLink = [d](const std::string& url) {
+        if (d->hooks->openLink) d->hooks->openLink(url);
     };
     d->window->Show();
 }

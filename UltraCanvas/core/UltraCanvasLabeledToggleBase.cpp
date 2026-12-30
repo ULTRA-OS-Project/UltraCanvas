@@ -1,5 +1,6 @@
 // UltraCanvasLabeledToggleBase.cpp
 // Shared layout/event/label/focus plumbing for checkbox, radio, and switch.
+// Version: 1.4.1 - the focus ring is a ring: filled, it made a box without a mark look ticked
 // Version: 1.4.0 - SetLabelWrap: the label wraps at the toggle's width, the indicator level with
 //                 its first line; min-content is the longest word
 // Version: 1.3.1 - the label is centred on its capitals, level with the box or dot
@@ -181,7 +182,8 @@ namespace UltraCanvas {
                 indicatorRect.y - base.focusRingWidth,
                 indicatorRect.width + 2 * base.focusRingWidth,
                 indicatorRect.height + 2 * base.focusRingWidth);
-        ctx->DrawFilledRectangle(focusRect, base.focusRingColor,
+        // Around the box, not over it: what is in the box is its state.
+        ctx->DrawFilledRectangle(focusRect, Colors::Transparent,
                                  base.focusRingWidth, base.focusRingColor, 0.0f);
     }
 
