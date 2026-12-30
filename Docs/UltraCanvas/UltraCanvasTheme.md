@@ -15,13 +15,14 @@ like.
 **Readers:** `FromTheme` on `ButtonStyle`, `LabelStyle`, `DropdownStyle`,
 `SliderVisualStyle`, `SwitchVisualStyle`, `TextInputStyle`,
 `ToolbarAppearance`, `SplitPaneStyle`, `AlbumConfig`, `MenuStyle`,
-`TooltipStyle`, `VideoTimelineStyle`, `TimecodeFieldStyle`; `ApplyTheme` on
+`TooltipStyle`, `VideoTimelineStyle`, `TimecodeFieldStyle`,
+`SpreadsheetStyle`; `ApplyTheme` on
 those elements, the tabbed container and the text area
 (`include/UltraCanvasUIElement.h`)
 **Tests:** `Tests/UltraCanvasThemeTest.cpp` (without a display)
 **Design:** `Docs/Research/UltraVideoDesignProposal.md` §5.8
-**Version:** 1.16.0 - Dark's ink is white; Appearance.conf's lighttext; 1.15.0 - TakeHostFonts for an Own provider; the four Own applications on the policy (T6)
-**Last Modified:** 2026-11-15
+**Version:** 1.17.0 - the spreadsheet follows the theme; AdaptDocumentColorToPage is the theme's; 1.16.0 - Dark's ink is white; Appearance.conf's lighttext; 1.15.0 - TakeHostFonts for an Own provider; the four Own applications on the policy (T6)
+**Last Modified:** 2026-12-30
 **Author:** UltraCanvas Framework
 
 ## Contents
@@ -31,6 +32,7 @@ those elements, the tabbed container and the text area
   - [Readability](#readability)
 - [Using it](#using-it)
   - [Following the theme](#following-the-theme)
+  - [A document's own colours](#a-documents-own-colours)
   - [Colours chosen for the light look](#colours-chosen-for-the-light-look)
   - [Colours set by hand that follow the look](#colours-set-by-hand-that-follow-the-look)
 - [Fonts and text roles](#fonts-and-text-roles)
@@ -300,7 +302,8 @@ border), a columns tree's section header (`columns-tree.group-header`,
 the colour picker's markers (`color-picker.marker`,
 `color-picker.marker-outline`, white and black), the rich text edit's
 paper and desk (`rich-text.page`, the lighter of the well and the panel;
-`rich-text.desk`, the panel a shade darker), the busy indicator's second arc
+`rich-text.desk`, the panel a shade darker), the spreadsheet's sheet
+(`spreadsheet.page`, chosen as the rich text edit's paper is), the busy indicator's second arc
 (`busy-indicator.second-arc`, its orange), the recorder's pulse
 (`audio-recorder.pulse`, its red), the video player's, recorder's and
 tile's dark stages and bars (`video-player.stage`,
@@ -315,6 +318,18 @@ brand.SetRole("rating.on", Color(242, 165, 58));                 // the brand's 
 brand.SetRole("calendar.weekend", brand.roles.inkMuted);         // weekends quiet, not red
 CheckboxVisualStyle box = CheckboxVisualStyle::FromTheme(brand); // the accent for the mark: not named
 RatingStyle stars = RatingStyle::FromTheme(brand, RatingStyle());
+```
+
+### A document's own colours
+
+A document states its colours for white paper. `AdaptDocumentColorToPage`
+fits one to the page a view draws it on: unchanged on a light page, on a dark
+one its lightness turned over and set between the page's and the ink's, the
+hue kept. The rich text edit and the spreadsheet draw with it.
+
+```cpp
+const ThemeRoles& r = UltraCanvasTheme::Current().roles;
+Color shown = AdaptDocumentColorToPage(Color(0, 0, 128), r.panel, r.ink);   // dark blue, light blue in the dark
 ```
 
 ### Colours chosen for the light look

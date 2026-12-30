@@ -1,8 +1,12 @@
 // Plugins/Text/Markdown.cpp
 // Markdown text display driver with full formatting and rendering support
+// Version: 1.1.3 - drawn and hit-tested in the element's own coordinates, every block in its own place: the view
+//                  was blank anywhere but at its parent's top left corner, and there its blocks lay on top
+//                  of each other; heights measured in the font they are drawn in; laid out again when the
+//                  width changes
 // Version: 1.1.2 - OnEvent's switch says the events it ignores (default; -Wswitch)
 // Version: 1.1.1
-// Last Modified: 2026-10-15
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "Plugins/Text/UltraCanvasMarkdown.h"
 #include "UltraCanvasUtils.h"
@@ -561,12 +565,18 @@ namespace UltraCanvas {
             needsRelayout = true;
         }
 
-        // Layout if needed
-        if (needsRelayout) {
+        // Layout if needed: a new text or style, or another width, which wraps
+        // the paragraphs at other places
+        if (needsRelayout || laidOutWidth != GetWidth()) {
             PerformLayout(ctx);
             needsRelayout = false;
+            laidOutWidth = GetWidth();
         }
-        auto bounds = GetBounds();
+        // A text or a view that became shorter must not stay scrolled past its end
+        verticalScrollOffset = std::clamp(verticalScrollOffset, 0, MaxScrollOffset());
+
+        // The context is the element's own: its top left corner is 0,0
+        const Rect2Df bounds = GetLocalBounds();
 
         // Draw background
         ctx->SetFillPaint(style.backgroundColor);
@@ -584,21 +594,26 @@ namespace UltraCanvas {
         ctx->PopState();
 
         // Draw scrollbar if needed
-        if (contentHeight > finalBounds.height) {
-            UpdateScrollbarGeometry(bounds);
+        if (contentHeight > GetHeight()) {
+            UpdateScrollbarGeometry();
             DrawScrollbar(ctx);
+        } else {
+            scrollbarTrackRect = scrollbarThumbRect = Rect2Di();   // nothing left to press
         }
 
         ctx->PopState();
     }
 
     int UltraCanvasMarkdownDisplay::CalculateElementHeight(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element, int maxWidth) {
+        // Measured in the font RenderElement draws it in
+        ctx->SetFontFace(style.fontFamily, FontWeight::Normal, FontSlant::Normal);
         ctx->SetTextIsMarkup(true);
 
         switch (element->type) {
             case MarkdownElementType::Header: {
                 int level = std::clamp(element->level - 1, 0, 5);
                 ctx->SetFontSize(style.headerSizes[level]);
+                ctx->SetFontWeight(FontWeight::Bold);
                 Size2Di sz = ctx->GetTextLineDimensions(element->text);
                 return sz.height + 10.0f;
             }
@@ -642,8 +657,10 @@ namespace UltraCanvas {
         }
     }
 
+    // The blocks one under the other, in the element's own coordinates: their
+    // bounds are where they are drawn while nothing is scrolled.
     void UltraCanvasMarkdownDisplay::PerformLayout(IRenderContext* ctx) {
-        int currentY = GetY() + 10;
+        int currentY = 10;
         int maxWidth = GetWidth() - 20 - style.scrollbarWidth;
 
         MarkdownElementType previousElementType = MarkdownElementType::Unknown;
@@ -665,7 +682,7 @@ namespace UltraCanvas {
             int elementHeight = CalculateElementHeight(ctx, element, maxWidth);
 
             // Calculate X position with nesting indent for list items
-            int elementX = GetX() + 10;
+            int elementX = 10;
             if (element->type == MarkdownElementType::ListItem) {
                 // Add indentation based on nesting depth
                 elementX += style.listIndent * element->level;
@@ -675,7 +692,7 @@ namespace UltraCanvas {
             element->bounds = Rect2Di(
                     elementX,
                     currentY,
-                    maxWidth - (elementX - GetX() - 10),  // Adjust width for indentation
+                    maxWidth - (elementX - 10),  // Adjust width for indentation
                     elementHeight
             );
 
@@ -683,7 +700,7 @@ namespace UltraCanvas {
             previousElementType = element->type;
         }
 
-        contentHeight = currentY - GetY() + 10;
+        contentHeight = currentY + 10;
     }
 
 
@@ -696,23 +713,17 @@ namespace UltraCanvas {
     }
 
     Rect2Di UltraCanvasMarkdownDisplay::GetAdjustedBounds(const Rect2Di &bounds) {
-        return Rect2Di(
-                finalBounds.x,
-                finalBounds.y - verticalScrollOffset,
-                finalBounds.width,
-                finalBounds.height
-        );
+        return Rect2Di(bounds.x, bounds.y - verticalScrollOffset, bounds.width, bounds.height);
     }
 
     Point2Di UltraCanvasMarkdownDisplay::GetAdjustedPosition(const Rect2Di &bounds) {
-        return Point2Di(finalBounds.x, finalBounds.y - verticalScrollOffset);
+        return Point2Di(bounds.x, bounds.y - verticalScrollOffset);
     }
 
     void UltraCanvasMarkdownDisplay::RenderElement(IRenderContext *ctx, std::shared_ptr<MarkdownElement> element) {
         // Skip if element is scrolled out of view
         Rect2Di adjustedBounds = GetAdjustedBounds(element->bounds);
-        if (adjustedBounds.y + adjustedBounds.height < GetY() ||
-            adjustedBounds.y > GetY() + GetHeight()) {
+        if (adjustedBounds.y + adjustedBounds.height < 0 || adjustedBounds.y > GetHeight()) {
             return;
         }
         ctx->SetFontFace(style.fontFamily, FontWeight::Normal, FontSlant::Normal);
@@ -904,34 +915,26 @@ namespace UltraCanvas {
         ctx->DrawTextInRect(text, bounds);
     }
 
-    void UltraCanvasMarkdownDisplay::UpdateScrollbarGeometry(const Rect2Di &bounds) {
-        if (contentHeight <= finalBounds.height) return;
+    void UltraCanvasMarkdownDisplay::UpdateScrollbarGeometry() {
+        const int width = static_cast<int>(GetWidth());
+        const int height = static_cast<int>(GetHeight());
+        if (contentHeight <= height) return;
 
-        // Calculate scrollbar track rectangle
-        scrollbarTrackRect = Rect2Di(
-                finalBounds.x + finalBounds.width - style.scrollbarWidth,
-                finalBounds.y,
-                style.scrollbarWidth,
-                finalBounds.height
-        );
+        // The track along the element's right edge
+        scrollbarTrackRect = Rect2Di(width - style.scrollbarWidth, 0, style.scrollbarWidth, height);
 
         // Calculate thumb size and position
-        int maxScroll = std::max(0, contentHeight - (int)finalBounds.height);
-        float visibleRatio = static_cast<float>(finalBounds.height) / static_cast<float>(contentHeight);
-        int thumbHeight = std::max(20, static_cast<int>(visibleRatio * finalBounds.height));
+        const int maxScroll = MaxScrollOffset();
+        const float visibleRatio = static_cast<float>(height) / static_cast<float>(contentHeight);
+        const int thumbHeight = std::max(20, static_cast<int>(visibleRatio * height));
 
-        int availableTrackHeight = finalBounds.height - thumbHeight;
-        int thumbY = finalBounds.y;
+        const int availableTrackHeight = height - thumbHeight;
+        int thumbY = 0;
         if (maxScroll > 0) {
-            thumbY += static_cast<int>((static_cast<float>(verticalScrollOffset) / static_cast<float>(maxScroll)) * availableTrackHeight);
+            thumbY = static_cast<int>((static_cast<float>(verticalScrollOffset) / static_cast<float>(maxScroll)) * availableTrackHeight);
         }
 
-        scrollbarThumbRect = Rect2Di(
-                scrollbarTrackRect.x,
-                thumbY,
-                style.scrollbarWidth,
-                thumbHeight
-        );
+        scrollbarThumbRect = Rect2Di(scrollbarTrackRect.x, thumbY, style.scrollbarWidth, thumbHeight);
     }
 
     void UltraCanvasMarkdownDisplay::DrawScrollbar(IRenderContext *ctx) {

@@ -5,6 +5,7 @@
 // drawn over the cells, selected, moved and resized with handles, deleted,
 // each change an undo step, and a properties dialog.
 //
+// Version: 1.4.0 - the selection's frame and handles in the grid's own style (SpreadsheetStyle)
 // Version: 1.3.0 - a chart selected lets go of a selected picture; MoveSpreadsheetPictureAnchors
 // Version: 1.2.0 - the stock selection blue drawn as the theme's accent
 // Version: 1.1.0 - every chart of the framework: the types by category (SpreadsheetChartTypes), the columns
@@ -1643,7 +1644,7 @@ void UltraCanvasSpreadsheet::RenderCharts(IRenderContext* ctx) {
     const int selected = GetSelectedChart();
     if (selected >= 0) {
         const Rect2Di box = ChartScreenRect(charts[static_cast<size_t>(selected)]);
-        ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
+        ctx->SetStrokePaint(UltraCanvasTheme::Accented(style_.selectionBorderColor));
         ctx->SetStrokeWidth(1.5f);
         ctx->DrawRectangle(Rect2Dd(box.x, box.y, box.width, box.height));
         const double l = box.x, r = box.x + box.width, t = box.y, b = box.y + box.height;
@@ -1654,7 +1655,7 @@ void UltraCanvasSpreadsheet::RenderCharts(IRenderContext* ctx) {
             const Rect2Dd handle(p.x - kHandleSize / 2, p.y - kHandleSize / 2, kHandleSize, kHandleSize);
             ctx->SetFillPaint(Colors::White);
             ctx->FillRectangle(handle);
-            ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
+            ctx->SetStrokePaint(UltraCanvasTheme::Accented(style_.selectionBorderColor));
             ctx->DrawRectangle(handle);
         }
     }

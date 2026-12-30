@@ -101,6 +101,7 @@
 #include "UltraCanvasRichDocumentEditor.h"
 #include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasInlineMath.h"
+#include "UltraCanvasTheme.h"   // AdaptDocumentColorToPage
 #include "UltraCanvasFontCoverage.h"
 #include "UltraCanvasTimer.h"
 
@@ -116,11 +117,6 @@
 namespace UltraCanvas {
 
 class UltraCanvasChartEngineElement;      // Plugins/Charts/Engine: draws a document's charts
-
-// A colour a document states (for white paper) as it reads on `page` with
-// the view's `ink`: unchanged on a light page; on a dark one its lightness
-// is turned over and fitted between the page's and the ink's, its hue kept.
-Color AdaptDocumentColorToPage(const Color& color, const Color& page, const Color& ink);
 
 // ===== STYLE =====
 

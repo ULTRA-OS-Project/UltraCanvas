@@ -1301,7 +1301,7 @@ RichTextEditStyle style = edit->GetStyle();
 style.adaptDocumentColors = false;      // always the document's own colours
 edit->SetStyle(style);
 
-// The same rule for an application's own drawing:
+// The same rule for an application's own drawing (UltraCanvasTheme.h):
 Color shown = AdaptDocumentColorToPage(Color(0, 0, 0), style.pageColor, style.textColor);
 ```
 

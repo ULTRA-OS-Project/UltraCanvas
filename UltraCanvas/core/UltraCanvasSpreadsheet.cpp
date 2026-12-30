@@ -1,5 +1,7 @@
 // core/UltraCanvasSpreadsheet.cpp
 // Main spreadsheet UI component implementation
+// Version: 1.20.0 - the grid's colours from the theme (SpreadsheetStyle::FromTheme): the page, headers, bars,
+//                   tabs, scrollbars and editor; a cell's own colours fitted to a dark page and kept readable
 // Version: 1.19.0 - pictures: drawn above the cells and under the charts, handled after them; Copy, Cut
 //                   and Paste of a selected picture (an image on the clipboard)
 // Version: 1.18.0 - an entry's words go to the spell checker for correction; F7, the context-menu key and
@@ -30,7 +32,7 @@
 // Version: 1.4.0 - every line of text (cells, headers, formula bar, tabs) is centred
 //                 on its capitals rather than its line box
 // Version: 1.3.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include <stdexcept>
@@ -76,6 +78,7 @@ UltraCanvasSpreadsheet::UltraCanvasSpreadsheet()
     formulaEngine_ = std::make_unique<SpreadsheetFormulaEngine>();
     formulaEngine_->SetSpreadsheet(this);
     InitializeDefaultSheet();
+    ApplyThemeIfFollowing();
 }
 
 UltraCanvasSpreadsheet::UltraCanvasSpreadsheet(
@@ -87,6 +90,57 @@ UltraCanvasSpreadsheet::UltraCanvasSpreadsheet(
     formulaEngine_->SetSpreadsheet(this);
     InitializeDefaultSheet();
     UpdateLayout();
+    ApplyThemeIfFollowing();
+}
+
+// ============================================================================
+// THE THEME
+// ============================================================================
+
+SpreadsheetStyle SpreadsheetStyle::FromTheme(const UltraCanvasTheme& theme) {
+    SpreadsheetStyle s;
+    const ThemeRoles& r = theme.roles;
+    // The sheet is the lighter of the well and the panel, as the rich text
+    // edit's paper is: white in the light theme. The headers and the tab strip
+    // are the ground, a step darker than it in either theme.
+    const bool wellLighter = UltraCanvasTheme::Luminance(r.well) > UltraCanvasTheme::Luminance(r.panel);
+    s.pageColor = theme.Role("spreadsheet.page", wellLighter ? r.well : r.panel);
+    s.textColor = r.ink;
+    // Between the hairline, which is lost among many cells, and the border.
+    s.gridlineColor = r.line.Blend(r.lineStrong, 0.25f);
+    s.headerBackgroundColor = r.ground;
+    s.headerTextColor = r.ink;
+    s.activeHeaderColor = r.accent;
+    s.activeHeaderTextColor = r.onAccent;
+    s.selectionColor = r.accent.WithAlpha(40);
+    s.selectionBorderColor = r.accent;
+    s.frozenPaneLineColor = r.lineStrong;
+    s.sheetTabActiveColor = s.pageColor;
+    s.sheetTabInactiveColor = r.ground.Blend(Colors::Black, 0.04f);
+    s.formulaBarBackgroundColor = s.pageColor;
+    s.controlBorderColor = r.lineStrong;
+    s.disabledColor = r.ground.Blend(r.ink, 0.21f);
+    const ScrollbarStyle bar = ScrollbarStyle::FromTheme(theme, ScrollbarStyle::Default());
+    s.scrollbarTrackColor = bar.trackColor;
+    s.scrollbarThumbColor = bar.thumbColor;
+    s.hintBackgroundColor = theme.highContrast ? r.raised : theme.ForThisLook(s.hintBackgroundColor);
+    s.hintMutedColor = r.inkMuted;
+    s.hintArgumentColor = theme.ForThisLook(s.hintArgumentColor);
+    for (int step = 0; step < 8 && UltraCanvasTheme::Contrast(s.hintArgumentColor, s.hintBackgroundColor) < 4.5; ++step)
+        s.hintArgumentColor = s.hintArgumentColor.Blend(r.ink, 0.15f);
+    return s;
+}
+
+void UltraCanvasSpreadsheet::SetStyle(const SpreadsheetStyle& style) {
+    StyleSetByHand();
+    style_ = style;
+    if (cellEditor) StyleCellEditor();
+    Invalidate();
+}
+
+void UltraCanvasSpreadsheet::ApplyTheme(const UltraCanvasTheme& theme) {
+    UltraCanvasContainer::ApplyTheme(theme);
+    SetStyle(SpreadsheetStyle::FromTheme(theme));
 }
 
 
@@ -138,7 +192,7 @@ void UltraCanvasSpreadsheet::Render(IRenderContext* ctx, const Rect2Df& dirtyRec
     ctx->PushState();
 
     // Clear background
-    ctx->SetFillPaint(Colors::White);
+    ctx->SetFillPaint(style_.pageColor);
     ctx->FillRectangle(Rect2Df(0, 0, GetWidth(), GetHeight()));
 
     // Render components in order
@@ -196,19 +250,19 @@ void UltraCanvasSpreadsheet::Render(IRenderContext* ctx, const Rect2Df& dirtyRec
 
 void UltraCanvasSpreadsheet::RenderFormulaBar(IRenderContext* ctx) {
     // Formula bar background
-    ctx->SetFillPaint(formulaBarBackgroundColor_);
+    ctx->SetFillPaint(style_.formulaBarBackgroundColor);
     ctx->FillRectangle(Rect2Df(formulaBarBounds_.x, formulaBarBounds_.y,
                   formulaBarBounds_.width, formulaBarBounds_.height));
 
     // Border
-    ctx->SetStrokePaint(gridlineColor_);
+    ctx->SetStrokePaint(style_.gridlineColor);
     ctx->SetStrokeWidth(1.0f);
     ctx->DrawRectangle(Rect2Df(formulaBarBounds_.x, formulaBarBounds_.y,
                   formulaBarBounds_.width, formulaBarBounds_.height));
 
     // Cell address box (Name Box)
     int nameBoxWidth = 80;
-    ctx->SetFillPaint(Colors::White);
+    ctx->SetFillPaint(style_.pageColor);
     ctx->FillRectangle(Rect2Df(formulaBarBounds_.x + 2, formulaBarBounds_.y + 2,
                   nameBoxWidth, formulaBarBounds_.height - 4));
     ctx->DrawRectangle(Rect2Df(formulaBarBounds_.x + 2, formulaBarBounds_.y + 2,
@@ -216,7 +270,7 @@ void UltraCanvasSpreadsheet::RenderFormulaBar(IRenderContext* ctx) {
 
     // Active cell address
     CellAddress active = GetActiveCell();
-    ctx->SetTextPaint(Colors::Black);
+    ctx->SetTextPaint(style_.textColor);
     // Every line of text in the grid is centred on its capitals
     // (TextTopCentredOnCaps), as a button's caption is: centring the line box
     // instead puts the text wherever the font's ascent and descent put it,
@@ -231,9 +285,9 @@ void UltraCanvasSpreadsheet::RenderFormulaBar(IRenderContext* ctx) {
     // The "fx" button that opens the function menu
     const Rect2Di fx = FunctionMenuButtonRect();
     if (fx.width > 0) {
-        ctx->SetFillPaint(headerBackgroundColor_);
+        ctx->SetFillPaint(style_.headerBackgroundColor);
         ctx->FillRectangle(Rect2Df(fx.x, fx.y, fx.width, fx.height));
-        ctx->SetStrokePaint(gridlineColor_);
+        ctx->SetStrokePaint(style_.gridlineColor);
         ctx->DrawRectangle(Rect2Df(fx.x, fx.y, fx.width, fx.height));
         FontStyle fxFont;
         fxFont.fontFamily = "Times New Roman";
@@ -245,10 +299,10 @@ void UltraCanvasSpreadsheet::RenderFormulaBar(IRenderContext* ctx) {
         const int arrowW = 7;
         const int labelW = ctx->GetTextLineWidth(fxLabel);
         const int startX = fx.x + (fx.width - labelW - arrowW - 3) / 2;
-        ctx->SetTextPaint(headerTextColor_);
+        ctx->SetTextPaint(style_.headerTextColor);
         ctx->DrawText(fxLabel, Point2Df(startX, ctx->TextTopCentredOnCaps(Rect2Dd(fx.x, fx.y, fx.width, fx.height), fxFont)));
         const double ax = startX + labelW + 3, ay = fx.y + fx.height * 0.5 - 1.5;
-        ctx->SetFillPaint(headerTextColor_);
+        ctx->SetFillPaint(style_.headerTextColor);
         ctx->FillLinePath(std::vector<Point2Dd>{ Point2Dd(ax, ay), Point2Dd(ax + arrowW, ay),
                                                  Point2Dd(ax + arrowW / 2.0, ay + 4) });
         ctx->SetFontStyle(chromeFont);
@@ -271,6 +325,7 @@ void UltraCanvasSpreadsheet::RenderFormulaBar(IRenderContext* ctx) {
     // Being edited here, the editor draws the text itself; drawn as well, the
     // two copies sat a few pixels apart and read as "==SUM(...)".
     if (!(editMode_ == SpreadsheetEditMode::Editing && cellEditor)) {
+        ctx->SetTextPaint(style_.textColor);
         ctx->DrawText(displayText, Point2Df(textX, barTextY));
     }
     ctx->PopState();
@@ -291,10 +346,10 @@ void UltraCanvasSpreadsheet::RenderCornerHeader(IRenderContext* ctx) {
     int w = SpreadsheetLimits::RowHeaderWidth;
     int h = SpreadsheetLimits::HeaderRowHeight;
     
-    ctx->SetFillPaint(headerBackgroundColor_);
+    ctx->SetFillPaint(style_.headerBackgroundColor);
     ctx->FillRectangle(Rect2Df(x, y, w, h));
 
-    ctx->SetStrokePaint(gridlineColor_);
+    ctx->SetStrokePaint(style_.gridlineColor);
     ctx->SetStrokeWidth(1.0f);
     ctx->DrawRectangle(Rect2Df(x, y, w, h));
 }
@@ -337,16 +392,16 @@ void UltraCanvasSpreadsheet::RenderColumnHeaders(IRenderContext* ctx) {
         }
         
         // Background
-        ctx->SetFillPaint(isSelected ? UltraCanvasTheme::Accented(activeHeaderColor_) : headerBackgroundColor_);
+        ctx->SetFillPaint(isSelected ? UltraCanvasTheme::Accented(style_.activeHeaderColor) : style_.headerBackgroundColor);
         ctx->FillRectangle(Rect2Df(x, headerY, colWidth, headerHeight));
 
         // Border
-        ctx->SetStrokePaint(gridlineColor_);
+        ctx->SetStrokePaint(style_.gridlineColor);
         ctx->SetStrokeWidth(1.0f);
         ctx->DrawRectangle(Rect2Df(x, headerY, colWidth, headerHeight));
 
         // Column letter
-        ctx->SetTextPaint(isSelected ? Colors::White : headerTextColor_);
+        ctx->SetTextPaint(isSelected ? style_.activeHeaderTextColor : style_.headerTextColor);
         const FontStyle headerFont = ChromeFont();
         ctx->SetFontStyle(headerFont);
         std::string colName = CellAddress::ColumnToLetter(col);
@@ -358,7 +413,7 @@ void UltraCanvasSpreadsheet::RenderColumnHeaders(IRenderContext* ctx) {
             Rect2Di button = GetHeaderSortButtonRect(x, colWidth);
             if (button.width > 0) {
                 RenderHeaderSortButton(ctx, button, col == sortedColumn, headerSortAscending_,
-                                       isSelected ? Colors::White : headerTextColor_);
+                                       isSelected ? style_.activeHeaderTextColor : style_.headerTextColor);
             }
         }
 
@@ -475,16 +530,16 @@ void UltraCanvasSpreadsheet::RenderRowHeaders(IRenderContext* ctx) {
         }
         
         // Background
-        ctx->SetFillPaint(isSelected ? UltraCanvasTheme::Accented(activeHeaderColor_) : headerBackgroundColor_);
+        ctx->SetFillPaint(isSelected ? UltraCanvasTheme::Accented(style_.activeHeaderColor) : style_.headerBackgroundColor);
         ctx->FillRectangle(Rect2Df(headerX, y, headerWidth, rowHeight));
 
         // Border
-        ctx->SetStrokePaint(gridlineColor_);
+        ctx->SetStrokePaint(style_.gridlineColor);
         ctx->SetStrokeWidth(1.0f);
         ctx->DrawRectangle(Rect2Df(headerX, y, headerWidth, rowHeight));
 
         // Row number
-        ctx->SetTextPaint(isSelected ? Colors::White : headerTextColor_);
+        ctx->SetTextPaint(isSelected ? style_.activeHeaderTextColor : style_.headerTextColor);
         const FontStyle headerFont = ChromeFont();
         ctx->SetFontStyle(headerFont);
         std::string rowNum = std::to_string(row + 1);
@@ -548,7 +603,7 @@ void UltraCanvasSpreadsheet::RenderCells(IRenderContext* ctx) {
 
     // First every fill, then the gridlines, then the values: a text that runs
     // over its neighbours lies over both.
-    CellPaintOptions fills;
+    CellPaintOptions fills = SheetPaintOptions();
     fills.content = false;
     const bool inCell = editMode_ == SpreadsheetEditMode::InCellEditing;
     for (const Cell& cell : cells) {
@@ -594,7 +649,7 @@ void UltraCanvasSpreadsheet::RenderCells(IRenderContext* ctx) {
     
     // Draw gridlines
     if (showGridlines_) {
-        ctx->SetStrokePaint(gridlineColor_);
+        ctx->SetStrokePaint(style_.gridlineColor);
         ctx->SetStrokeWidth(1.0f);
 
         // A line in one piece, or in as many as it is open in between. `open`
@@ -638,11 +693,18 @@ void UltraCanvasSpreadsheet::RenderCells(IRenderContext* ctx) {
     ctx->PopState();
 }
 
+UltraCanvasSpreadsheet::CellPaintOptions UltraCanvasSpreadsheet::SheetPaintOptions() const {
+    CellPaintOptions options;
+    options.page = style_.pageColor;
+    options.ink = style_.textColor;
+    return options;
+}
+
 void UltraCanvasSpreadsheet::RenderCell(IRenderContext* ctx, int row, int col, const Rect2Di& bounds) {
     const SpreadsheetSheet* sheet = GetActiveSheet();
     if (!sheet) return;
     
-    CellPaintOptions options;
+    CellPaintOptions options = SheetPaintOptions();
     options.background = false;
     if (IsEditing() && row == editingCell_.row && col == editingCell_.col) {
         // In-cell editing: the live text and caret belong to the editor child,
@@ -683,6 +745,29 @@ FontStyle FontOfCell(const CellStyle& style) {
 }
 
 constexpr int kCellPadding = 3;   // between a cell's edge and its text
+
+// A text colour a document states over `statedBehind` (its cell's fill, or the
+// white of paper), as it is drawn over `behind`, that fill on this page. On a
+// light page both are the document's and so is the text. On a dark one the
+// text is fitted to the page as the fill was, but a colour of middle lightness
+// - pure yellow, pure blue - hardly changes while black text on it turns
+// white: the text then keeps at least the contrast it was given, up to the
+// 4.5 : 1 of readable text - by its stated colour where that does it (black on
+// yellow stays), or by going toward the ink or the page.
+Color DocumentTextColor(const Color& stated, const Color& statedBehind, const Color& behind, const Color& page,
+                        const Color& ink) {
+    const Color fitted = AdaptDocumentColorToPage(stated, page, ink);
+    if (fitted == stated && behind == statedBehind) return stated;
+    const double wanted = std::min(4.5, UltraCanvasTheme::Contrast(stated, statedBehind));
+    if (UltraCanvasTheme::Contrast(fitted, behind) >= wanted) return fitted;
+    if (UltraCanvasTheme::Contrast(stated, behind) >= wanted) return stated;
+    const Color end = UltraCanvasTheme::Contrast(ink, behind) >= UltraCanvasTheme::Contrast(page, behind) ? ink : page;
+    for (float part = 0.1f; part < 1.0f; part += 0.1f) {
+        const Color moved = fitted.Blend(end, part);
+        if (UltraCanvasTheme::Contrast(moved, behind) >= wanted) return moved;
+    }
+    return end;
+}
 
 } // namespace
 
@@ -755,14 +840,17 @@ void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetShe
     CellStyle style = (cell && cell->HasCustomStyle()) ? cell->GetStyle() : CellStyle();
     if (conditional.style) ApplyConditionalStyle(style, *conditional.style);
 
+    // The cell's colours are stated for white paper; on a dark page they are
+    // fitted to it.
+    auto fitted = [&options](const Color& color) { return AdaptDocumentColorToPage(color, options.page, options.ink); };
+    std::optional<Color> statedFill;
+    if (conditional.fill) statedFill = *conditional.fill;
+    else if (styled && style.fill.pattern != FillPattern::NoFill) statedFill = style.fill.foregroundColor;
+    const Color behind = statedFill ? fitted(*statedFill) : options.page;
+
     // Cell background
-    if (!options.background) {
-        // drawn before, under the values of the whole row
-    } else if (conditional.fill) {
-        ctx->SetFillPaint(*conditional.fill);
-        ctx->FillRectangle(Rect2Df(bounds.x, bounds.y, bounds.width, bounds.height));
-    } else if (styled && style.fill.pattern != FillPattern::NoFill) {
-        ctx->SetFillPaint(style.fill.foregroundColor);
+    if (options.background && statedFill) {   // left out: drawn before, under the values of the whole row
+        ctx->SetFillPaint(behind);
         ctx->FillRectangle(Rect2Df(bounds.x, bounds.y, bounds.width, bounds.height));
     }
 
@@ -771,7 +859,7 @@ void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetShe
     if (options.background && conditional.hasDataBar && bounds.width > 4 && bounds.height > 4) {
         const double room = bounds.width - 4.0;
         const double length = std::max(2.0, room * conditional.dataBarLength);
-        const Color bar = conditional.dataBarColor;
+        const Color bar = fitted(conditional.dataBarColor);
         ctx->SetFillPaint(Color(bar.r, bar.g, bar.b, 170));
         ctx->FillRectangle(Rect2Dd(bounds.x + 2.0, bounds.y + 2.0, length, bounds.height - 4.0));
         ctx->SetStrokePaint(bar);
@@ -796,11 +884,10 @@ void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetShe
         if (!options.text) {
             if (const std::optional<Color> formatColor = cell->GetFormatColor()) textColor = *formatColor;
         }
+        textColor = DocumentTextColor(textColor, statedFill.value_or(Colors::White), behind, options.page, options.ink);
         if (options.faded) {
             // Most of the way to what is behind it, so it is pale on a dark
             // fill as on a white one.
-            const Color behind = conditional.fill ? *conditional.fill
-                               : style.fill.pattern != FillPattern::NoFill ? style.fill.foregroundColor : Colors::White;
             auto towards = [](int from, int to) { return static_cast<uint8_t>(from + (to - from) * 62 / 100); };
             textColor = Color(towards(textColor.r, behind.r), towards(textColor.g, behind.g),
                               towards(textColor.b, behind.b), textColor.a);
@@ -882,23 +969,23 @@ void UltraCanvasSpreadsheet::PaintCell(IRenderContext* ctx, const SpreadsheetShe
         const auto& borders = style.borders;
 
         if (borders.left.style != BorderStyle::NoBorder) {
-            ctx->SetStrokePaint(borders.left.color);
+            ctx->SetStrokePaint(fitted(borders.left.color));
             ctx->SetStrokeWidth(borders.left.width);
             ctx->DrawLine(Point2Df(bounds.x, bounds.y), Point2Df(bounds.x, bounds.y + bounds.height));
         }
         if (borders.right.style != BorderStyle::NoBorder) {
-            ctx->SetStrokePaint(borders.right.color);
+            ctx->SetStrokePaint(fitted(borders.right.color));
             ctx->SetStrokeWidth(borders.right.width);
             ctx->DrawLine(Point2Df(bounds.x + bounds.width, bounds.y),
                           Point2Df(bounds.x + bounds.width, bounds.y + bounds.height));
         }
         if (borders.top.style != BorderStyle::NoBorder) {
-            ctx->SetStrokePaint(borders.top.color);
+            ctx->SetStrokePaint(fitted(borders.top.color));
             ctx->SetStrokeWidth(borders.top.width);
             ctx->DrawLine(Point2Df(bounds.x, bounds.y), Point2Df(bounds.x + bounds.width, bounds.y));
         }
         if (borders.bottom.style != BorderStyle::NoBorder) {
-            ctx->SetStrokePaint(borders.bottom.color);
+            ctx->SetStrokePaint(fitted(borders.bottom.color));
             ctx->SetStrokeWidth(borders.bottom.width);
             ctx->DrawLine(Point2Df(bounds.x, bounds.y + bounds.height),
                           Point2Df(bounds.x + bounds.width, bounds.y + bounds.height));
@@ -940,15 +1027,15 @@ void UltraCanvasSpreadsheet::RenderSelection(IRenderContext* ctx) {
     ctx->ClipRect(CellAreaRect());
 
     // Draw selection ranges (fill)
-    ctx->SetFillPaint(UltraCanvasTheme::Accented(selectionColor_));
+    ctx->SetFillPaint(UltraCanvasTheme::Accented(style_.selectionColor));
     for (const auto& range : selection.selections) ctx->FillRectangle(RangeOnScreen(range));
 
     // Draw selection border
-    ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(style_.selectionBorderColor));
     ctx->SetStrokeWidth(2.0f);
     for (const auto& range : selection.selections) ctx->DrawRectangle(RangeOnScreen(range));
 
-    // Draw active cell (white background with border)
+    // Draw active cell (the page, with a border)
     Point2Di activeTopLeft = CellToScreen(selection.activeCell.row, selection.activeCell.col);
     // While it is edited it grows to the right with its text.
     const bool editingActive = IsEditing() && editingCell_.row == selection.activeCell.row &&
@@ -963,7 +1050,7 @@ void UltraCanvasSpreadsheet::RenderSelection(IRenderContext* ctx) {
         }
     }
 
-    ctx->SetFillPaint(Colors::White);
+    ctx->SetFillPaint(style_.pageColor);
     ctx->FillRectangle(Rect2Df(activeTopLeft.x + 1, activeTopLeft.y + 1,
                   activeBounds.width - 2, activeBounds.height - 2));
 
@@ -973,7 +1060,7 @@ void UltraCanvasSpreadsheet::RenderSelection(IRenderContext* ctx) {
     ctx->ClipRect(Rect2Df(activeTopLeft.x, activeTopLeft.y, activeBounds.width, activeBounds.height));
     const Rect2Di activeCellBounds(activeTopLeft.x, activeTopLeft.y, activeBounds.width, activeBounds.height);
     if (!(editingActive && editMode_ == SpreadsheetEditMode::InCellEditing)) {
-        CellPaintOptions fill;
+        CellPaintOptions fill = SheetPaintOptions();
         fill.content = false;
         PaintCell(ctx, *sheet, selection.activeCell.row, selection.activeCell.col, activeCellBounds, fill);
     }
@@ -990,7 +1077,7 @@ void UltraCanvasSpreadsheet::RenderSelection(IRenderContext* ctx) {
     ctx->PopState();
 
     // Active cell border
-    ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
+    ctx->SetStrokePaint(UltraCanvasTheme::Accented(style_.selectionBorderColor));
     ctx->SetStrokeWidth(2.0f);
     ctx->DrawRectangle(Rect2Df(activeTopLeft.x, activeTopLeft.y, activeBounds.width, activeBounds.height));
 
@@ -1005,7 +1092,7 @@ void UltraCanvasSpreadsheet::RenderFreezeLines(IRenderContext* ctx) {
     int startX = gridBounds_.x + (showRowHeaders_ ? SpreadsheetLimits::RowHeaderWidth : 0);
     int startY = gridBounds_.y + (showColumnHeaders_ ? SpreadsheetLimits::HeaderRowHeight : 0);
     
-    ctx->SetStrokePaint(frozenPaneLineColor_);
+    ctx->SetStrokePaint(style_.frozenPaneLineColor);
     ctx->SetStrokeWidth(2.0f);
 
     // Horizontal freeze line
@@ -1086,7 +1173,7 @@ void UltraCanvasSpreadsheet::EnsureSheetTabVisible(int index) {
 
 void UltraCanvasSpreadsheet::RenderSheetTabs(IRenderContext* ctx) {
     // Background
-    ctx->SetFillPaint(headerBackgroundColor_);
+    ctx->SetFillPaint(style_.headerBackgroundColor);
     ctx->FillRectangle(Rect2Df(sheetTabsBounds_.x, sheetTabsBounds_.y,
                   sheetTabsBounds_.width, sheetTabsBounds_.height));
 
@@ -1096,7 +1183,7 @@ void UltraCanvasSpreadsheet::RenderSheetTabs(IRenderContext* ctx) {
     // Scroll buttons: a triangle pointing the way the strip moves, greyed
     // when there is nothing more that way.
     auto drawNavButton = [&](const Rect2Di& r, bool enabled, bool pointLeft) {
-        ctx->SetStrokePaint(gridlineColor_);
+        ctx->SetStrokePaint(style_.gridlineColor);
         ctx->SetStrokeWidth(1.0f);
         ctx->DrawRectangle(Rect2Df(r.x, r.y, r.width, r.height));
         const double cx = r.x + r.width * 0.5;
@@ -1105,7 +1192,7 @@ void UltraCanvasSpreadsheet::RenderSheetTabs(IRenderContext* ctx) {
         std::vector<Point2Dd> tri = pointLeft
             ? std::vector<Point2Dd>{ Point2Dd(cx - w / 2, cy), Point2Dd(cx + w / 2, cy - hh), Point2Dd(cx + w / 2, cy + hh) }
             : std::vector<Point2Dd>{ Point2Dd(cx + w / 2, cy), Point2Dd(cx - w / 2, cy - hh), Point2Dd(cx - w / 2, cy + hh) };
-        ctx->SetFillPaint(enabled ? headerTextColor_ : Color(190, 190, 190));
+        ctx->SetFillPaint(enabled ? style_.headerTextColor : style_.disabledColor);
         ctx->FillLinePath(tri);
     };
     drawNavButton(layout.prevButton, layout.canScrollPrev, true);
@@ -1119,11 +1206,11 @@ void UltraCanvasSpreadsheet::RenderSheetTabs(IRenderContext* ctx) {
         std::string name = sheet->GetName();
 
         // Tab background
-        ctx->SetFillPaint(index == activeSheetIndex_ ? sheetTabActiveColor_ : sheetTabInactiveColor_);
+        ctx->SetFillPaint(index == activeSheetIndex_ ? style_.sheetTabActiveColor : style_.sheetTabInactiveColor);
         ctx->FillRectangle(Rect2Df(tab.x, tab.y, tab.width, tab.height));
 
         // Tab border
-        ctx->SetStrokePaint(gridlineColor_);
+        ctx->SetStrokePaint(style_.gridlineColor);
         ctx->SetStrokeWidth(1.0f);
         ctx->DrawRectangle(Rect2Df(tab.x, tab.y, tab.width, tab.height));
 
@@ -1136,7 +1223,7 @@ void UltraCanvasSpreadsheet::RenderSheetTabs(IRenderContext* ctx) {
         // Tab name, kept inside the tab when the strip is too narrow for it
         ctx->PushState();
         ctx->ClipRect(Rect2Df(tab.x + 2, tab.y, std::max(0, tab.width - 4), tab.height));
-        ctx->SetTextPaint(Colors::Black);
+        ctx->SetTextPaint(style_.headerTextColor);
         ctx->DrawText(name, Point2Df(tab.x + 10,
                       ctx->TextTopCentredOnCaps(Rect2Dd(tab.x, tab.y, tab.width, tab.height), tabFont)));
         ctx->PopState();
@@ -1144,11 +1231,11 @@ void UltraCanvasSpreadsheet::RenderSheetTabs(IRenderContext* ctx) {
 
     // Add sheet button
     const Rect2Di& addButton = layout.addButton;
-    ctx->SetFillPaint(headerBackgroundColor_);
+    ctx->SetFillPaint(style_.headerBackgroundColor);
     ctx->FillRectangle(Rect2Df(addButton.x, addButton.y, addButton.width, addButton.height));
-    ctx->SetStrokePaint(gridlineColor_);
+    ctx->SetStrokePaint(style_.gridlineColor);
     ctx->DrawRectangle(Rect2Df(addButton.x, addButton.y, addButton.width, addButton.height));
-    ctx->SetTextPaint(Colors::Black);
+    ctx->SetTextPaint(style_.headerTextColor);
     ctx->DrawText("+", Point2Df(addButton.x + (addButton.width - ctx->GetTextLineWidth("+")) / 2,
                                 ctx->TextTopCentredOnCaps(Rect2Dd(addButton.x, addButton.y, addButton.width,
                                                                   addButton.height), tabFont)));
@@ -1156,30 +1243,30 @@ void UltraCanvasSpreadsheet::RenderSheetTabs(IRenderContext* ctx) {
 
 void UltraCanvasSpreadsheet::RenderScrollbars(IRenderContext* ctx) {
     // The box under the row headers, left of the horizontal scrollbar, closes
-    // off the header column instead of leaving a white gap below the last row.
+    // off the header column instead of leaving a gap below the last row.
     if (horizontalScrollBounds_.x > gridBounds_.x) {
         Rect2Df corner(gridBounds_.x, horizontalScrollBounds_.y,
                        horizontalScrollBounds_.x - gridBounds_.x, horizontalScrollBounds_.height);
-        ctx->SetFillPaint(headerBackgroundColor_);
+        ctx->SetFillPaint(style_.headerBackgroundColor);
         ctx->FillRectangle(corner);
-        ctx->SetStrokePaint(gridlineColor_);
+        ctx->SetStrokePaint(style_.gridlineColor);
         ctx->SetStrokeWidth(1.0f);
         ctx->DrawRectangle(corner);
     }
 
     // Horizontal scrollbar
-    ctx->SetFillPaint(Color(240, 240, 240));
+    ctx->SetFillPaint(style_.scrollbarTrackColor);
     ctx->FillRectangle(Rect2Df(horizontalScrollBounds_.x, horizontalScrollBounds_.y,
                   horizontalScrollBounds_.width, horizontalScrollBounds_.height));
-    ctx->SetStrokePaint(gridlineColor_);
+    ctx->SetStrokePaint(style_.gridlineColor);
     ctx->DrawRectangle(Rect2Df(horizontalScrollBounds_.x, horizontalScrollBounds_.y,
                   horizontalScrollBounds_.width, horizontalScrollBounds_.height));
 
     // Vertical scrollbar
-    ctx->SetFillPaint(Color(240, 240, 240));
+    ctx->SetFillPaint(style_.scrollbarTrackColor);
     ctx->FillRectangle(Rect2Df(verticalScrollBounds_.x, verticalScrollBounds_.y,
                   verticalScrollBounds_.width, verticalScrollBounds_.height));
-    ctx->SetStrokePaint(gridlineColor_);
+    ctx->SetStrokePaint(style_.gridlineColor);
     ctx->DrawRectangle(Rect2Df(verticalScrollBounds_.x, verticalScrollBounds_.y,
                   verticalScrollBounds_.width, verticalScrollBounds_.height));
 
@@ -1189,7 +1276,7 @@ void UltraCanvasSpreadsheet::RenderScrollbars(IRenderContext* ctx) {
     auto* sheet = GetActiveSheet();
     if (sheet) {
         CellRange visible = GetVisibleRange();
-        ctx->SetFillPaint(Color(180, 180, 180));
+        ctx->SetFillPaint(style_.scrollbarThumbColor);
 
         // Horizontal thumb
         int maxCol = GetMaxScrollColumn();
@@ -1241,7 +1328,7 @@ void UltraCanvasSpreadsheet::RenderClipboardIndicator(IRenderContext* ctx) {
     
     ctx->PushState();
     ctx->ClipRect(CellAreaRect());
-    ctx->SetStrokePaint(Colors::Black);
+    ctx->SetStrokePaint(style_.textColor);
     ctx->SetStrokeWidth(1.0f);
     ctx->SetLineDash(UCDashPattern({4.0, 4.0}));
     ctx->DrawRectangle(RangeOnScreen(clipboardRange_));
@@ -1267,7 +1354,7 @@ void UltraCanvasSpreadsheet::RenderAutoFillHandle(IRenderContext* ctx) {
     int handleSize = 6;
     const Rect2Df area = CellAreaRect();
     const bool inView = corner.x <= area.x + area.width + handleSize && corner.y <= area.y + area.height + handleSize;
-    ctx->SetFillPaint(UltraCanvasTheme::Accented(selectionBorderColor_));
+    ctx->SetFillPaint(UltraCanvasTheme::Accented(style_.selectionBorderColor));
     if (inView) ctx->FillRectangle(Rect2Df(corner.x - handleSize, corner.y - handleSize, handleSize, handleSize));
 
     // While the handle is dragged, a dashed outline shows the range the
@@ -1275,7 +1362,7 @@ void UltraCanvasSpreadsheet::RenderAutoFillHandle(IRenderContext* ctx) {
     if (editMode_ == SpreadsheetEditMode::AutoFilling && !(autoFillTarget_ == autoFillSource_)) {
         Point2Di topLeft = CellToScreen(autoFillTarget_.start.row, autoFillTarget_.start.col);
         Point2Di bottomRight = CellToScreen(autoFillTarget_.end.row + 1, autoFillTarget_.end.col + 1);
-        ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
+        ctx->SetStrokePaint(UltraCanvasTheme::Accented(style_.selectionBorderColor));
         ctx->SetStrokeWidth(1.5f);
         ctx->SetLineDash(UCDashPattern({ 4.0, 3.0 }));
         ctx->DrawRectangle(Rect2Df(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y));
@@ -2429,26 +2516,23 @@ void UltraCanvasSpreadsheet::PositionCellEditor() {
     PlaceChildAt(cellEditor, EditorRect());
 }
 
-void UltraCanvasSpreadsheet::BuildCellEditor(const std::string& initialText,
-                                             bool selectAll) {
-    DestroyCellEditor();
-    cellEditor = CreateAutoComplete(GetIdentifier() + "-cell-editor", 0, 0, 10, 10);
-    editTextWidth_ = 0;
-    // The list of function names, in the theme's colours over the white sheet.
+// The editor's look, when it is made and when the theme changes under it.
+void UltraCanvasSpreadsheet::StyleCellEditor() {
+    // The list of function names, in the theme's colours over the sheet.
     AutoCompleteStyle names = AutoCompleteStyle::FromTheme();
     names.minPopupWidth = 340;
     names.maxPopupWidth = 520;
     names.itemHeight = 22.0f;
     cellEditor->SetAutocompleteStyle(names);
-    cellEditor->SetTabCompletes(true);
     TextInputStyle ts;
     // The sheet paints the cell (or the formula bar) behind it; the editor
     // contributes the text, caret and selection.
-    ts.backgroundColor = Colors::White;
+    ts.backgroundColor = style_.pageColor;
     ts.borderWidth = 0;
     ts.borderRadius = 0;
-    ts.textColor = Colors::Black;
-    ts.caretColor = Colors::Black;
+    ts.textColor = style_.textColor;
+    ts.caretColor = style_.textColor;
+    ts.selectionColor = UltraCanvasTheme::Accented(style_.selectionBorderColor).WithAlpha(100);
     ts.fontStyle.fontFamily = "Arial";
     ts.fontStyle.fontSize = 11;
     ts.paddingLeft = 0;
@@ -2456,6 +2540,15 @@ void UltraCanvasSpreadsheet::BuildCellEditor(const std::string& initialText,
     ts.paddingTop = 0;
     ts.paddingBottom = 0;
     cellEditor->SetStyle(ts);
+}
+
+void UltraCanvasSpreadsheet::BuildCellEditor(const std::string& initialText,
+                                             bool selectAll) {
+    DestroyCellEditor();
+    cellEditor = CreateAutoComplete(GetIdentifier() + "-cell-editor", 0, 0, 10, 10);
+    editTextWidth_ = 0;
+    cellEditor->SetTabCompletes(true);
+    StyleCellEditor();
     cellEditor->SetShowValidationState(false);
     // Attach and size before filling: SetText() scrolls the field to keep the
     // caret visible, measured against whatever width it has at the time.
@@ -2860,14 +2953,14 @@ void UltraCanvasSpreadsheet::RenderValidationListButton(IRenderContext* ctx) {
     if (button.width <= 0) return;
     ctx->PushState();
     ctx->ClipRect(CellAreaRect());
-    ctx->SetFillPaint(Color(240, 240, 240));
+    ctx->SetFillPaint(style_.headerBackgroundColor);
     ctx->FillRectangle(Rect2Df(button.x, button.y, button.width, button.height));
-    ctx->SetStrokePaint(Color(160, 160, 160));
+    ctx->SetStrokePaint(style_.controlBorderColor);
     ctx->SetStrokeWidth(1.0f);
     ctx->DrawRectangle(Rect2Df(button.x + 0.5f, button.y + 0.5f, button.width - 1.0f, button.height - 1.0f));
     const double cx = button.x + button.width * 0.5;
     const double cy = button.y + button.height * 0.5;
-    ctx->SetFillPaint(Color(60, 60, 60));
+    ctx->SetFillPaint(style_.headerTextColor);
     ctx->FillLinePath({ Point2Dd(cx - 4, cy - 2), Point2Dd(cx + 4, cy - 2), Point2Dd(cx, cy + 3) });
     ctx->PopState();
 }

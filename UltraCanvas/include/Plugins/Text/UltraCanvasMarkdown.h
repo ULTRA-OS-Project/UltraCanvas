@@ -1,7 +1,8 @@
 // include/Plugins/Text/Markdown.h
 // Markdown text display driver with full formatting and rendering support
+// Version: 1.1.1 - laid out in the element's own coordinates, again when its width changes
 // Version: 1.1.0
-// Last Modified: 2025-10-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -169,7 +170,8 @@ namespace UltraCanvas {
         // Styling override
         std::unique_ptr<TextStyle> customStyle;
 
-        // Layout information (calculated during rendering)
+        // Layout information (calculated during rendering), in the display's
+        // own coordinates while nothing is scrolled
         Rect2Di bounds;
         bool visible = true;
         bool clickable = false;
@@ -252,6 +254,7 @@ namespace UltraCanvas {
         UltraCanvasSmoothScroll scrollAnim;
         bool needsReparse = true;
         bool needsRelayout = true;
+        float laidOutWidth = -1.0f;   // the width the blocks were wrapped for
 
 // Scrollbar interaction state
         Rect2Di scrollbarTrackRect;
@@ -343,7 +346,7 @@ namespace UltraCanvas {
         void RenderLink(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
         void RenderText(IRenderContext* ctx, std::shared_ptr<MarkdownElement> element);
         void DrawTextWrapped(IRenderContext* ctx, const std::string& text, const Rect2Di& bounds, float lineHeight);
-        void UpdateScrollbarGeometry(const Rect2Di& bounds);
+        void UpdateScrollbarGeometry();
         void DrawScrollbar(IRenderContext* ctx);
 
 // ===== EVENT HANDLERS =====

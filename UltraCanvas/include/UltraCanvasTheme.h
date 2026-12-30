@@ -23,6 +23,7 @@
 // roles, its fonts - from what UltraCanvasHostAppearance read; the
 // application's theme policy (ThemePolicy, UltraCanvasApplication) applies
 // it at start and on every host change.
+// Version: 1.8.0 - AdaptDocumentColorToPage (from UltraCanvasRichTextEdit.h): the spreadsheet reads it too
 // Version: 1.7.0 - IsStockBlue / Accented: a style's stock blue read as the accent
 // Version: 1.6.0 - DeriveAccent: under a dark look accentSoft stands out from panel
 // Version: 1.5.0 - DeriveAccent: white text on any mid-tone accent, never black on Windows blue
@@ -193,5 +194,10 @@ public:
 private:
     std::unordered_map<std::string, Color> elementRoles;
 };
+
+// A colour a document states (for white paper) as it reads on `page` with
+// the view's `ink`: unchanged on a light page; on a dark one its lightness
+// is turned over and fitted between the page's and the ink's, its hue kept.
+Color AdaptDocumentColorToPage(const Color& color, const Color& page, const Color& ink);
 
 } // namespace UltraCanvas
