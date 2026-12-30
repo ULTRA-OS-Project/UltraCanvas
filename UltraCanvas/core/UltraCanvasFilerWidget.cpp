@@ -51,8 +51,14 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
-// Version: 1.78.0 - the scrollbars are UltraCanvasScrollbarPainter's (LayoutScrollbars), the files end six pixels
+// Version: 1.80.0 - the scrollbars are UltraCanvasScrollbarPainter's (LayoutScrollbars), the files end six pixels
 //                  before the bar whatever its width
+// Version: 1.79.0 - a thumbnail or text page of a file iCloud has not put on the device downloads
+//                  it first on the thumbnail worker, up to SetPreviewDownloadLimit (iOS)
+// Version: 1.78.0 - a file iCloud has not put on the device is fetched before Open with another
+//                  application (FetchEntriesThen) and on the worker before a copy, paste, drop or
+//                  move - inside a folder too, its stand-in copied as the file (iOS); a folder's
+//                  entries are read before they are copied
 // Version: 1.77.0 - SelectPaths
 // Version: 1.76.4 - IsBusyForAutoRefresh: a context menu that was closed no longer holds back every later refresh
 // Version: 1.76.3 - GetPreviewableFormats names the audio formats without asking the system what it
@@ -7973,6 +7979,28 @@ namespace UltraCanvas {
                                 [this]() { AfterPasteStretch(); });
     }
 
+#ifdef ULTRACANVAS_IOS
+    namespace {
+        // iOS: iCloud keeps a file it has not put on the device as a hidden
+        // stand-in, ".<name>.icloud", where the file would be. Walking a
+        // folder - a copy, a merge, the count before them - takes the file it
+        // stands for, never the stand-in: `child` becomes that file's path,
+        // `size` (if asked) the size it records. False for any other entry.
+        // `alsoHere` is true when the file is on the device too (a stand-in
+        // left behind), and is walked in its own right.
+        bool CloudStandIn(fs::path& child, bool& alsoHere, uint64_t* size = nullptr) {
+            std::string name;
+            uint64_t bytes = 0;
+            if (!FolderAccess::ReadCloudPlaceholder(PathToUtf8(child), name, bytes)) return false;
+            child = child.parent_path() / PathFromUtf8(name);
+            std::error_code ec;
+            alsoHere = fs::exists(child, ec);
+            if (size) *size = bytes;
+            return true;
+        }
+    }
+#endif
+
     void UltraCanvasFilerWidget::PasteWorkerLoop(PendingPaste* pp) {
         using ItemKind = PendingPaste::ItemKind;
         std::error_code ec;
@@ -8014,13 +8042,37 @@ namespace UltraCanvas {
                 advance();
                 continue;
             }
-            if (!fs::exists(UltraCanvas::PathFromUtf8(from), ec)) { advance(); continue; }
             // Cut-pasting into the folder the file already lives in is a no-op,
-            // and a folder must never be pasted into itself.
+            // and a folder must never be pasted into itself (below).
             if (pp->cut && from.parent_path() == PathFromUtf8(folder)) {
                 advance();
                 continue;
             }
+            // A file a cloud provider has not put on the device (iCloud's
+            // stand-in is all that is there) is listed under its own name, but
+            // nothing is at that path yet: it is fetched here, on the worker,
+            // where waiting for it holds nothing up. Cancel stops the wait.
+            if (FolderAccess::NeedsDownload(src)) {
+                FileOpItemCredit fetching{.op = op};
+                fetching.SetFile(PathToUtf8(from.filename()));
+                std::string why;
+                if (!FolderAccess::DownloadNow(src, why, [op]() {
+                        return op && op->cancelled.load();
+                    })) {
+                    if (op && op->cancelled.load()) {
+                        pp->stop = FileOpStop::Cancelled;
+                        return;
+                    }
+                    if (op) {
+                        std::lock_guard<std::mutex> lk(op->mutex);
+                        op->deferredErrors.push_back(TrF("\"{0}\" could not be downloaded: {1}",
+                                                         PathToUtf8(from.filename()), why));
+                    }
+                    advance();
+                    continue;
+                }
+            }
+            if (!fs::exists(UltraCanvas::PathFromUtf8(from), ec)) { advance(); continue; }
             const bool isDir = fs::is_directory(UltraCanvas::PathFromUtf8(from), ec);
             if (isDir && PathIsSameOrBelow(folder, src)) {
                 // The worker cannot report anything itself: the message is
@@ -8060,8 +8112,19 @@ namespace UltraCanvas {
                     // Nothing already in the existing folder is touched.
                     std::vector<std::string> children;
                     for (fs::directory_iterator it(UltraCanvas::PathFromUtf8(from), ec), endIt; !ec && it != endIt;
-                         it.increment(ec))
+                         it.increment(ec)) {
+#ifdef ULTRACANVAS_IOS
+                        // The file an iCloud stand-in stands for, which the
+                        // loop fetches when its turn comes (NeedsDownload).
+                        fs::path child = it->path();
+                        bool alsoHere = false;
+                        if (CloudStandIn(child, alsoHere)) {
+                            if (!alsoHere) children.push_back(PathToUtf8(child));
+                            continue;
+                        }
+#endif
                         children.push_back(PathToUtf8(it->path()));
+                    }
                     std::sort(children.begin(), children.end());
                     const auto at = static_cast<std::ptrdiff_t>(pp->next + 1);
                     pp->sources.insert(pp->sources.begin() + at, children.begin(), children.end());
@@ -8443,8 +8506,9 @@ namespace UltraCanvas {
                     // Nothing of a move that did not happen stays behind.
                     std::error_code cleanup;
                     fs::remove_all(PathFromUtf8(dest), cleanup);
-                    whyFailed = credit.Cancelled() ? Tr("cancelled")
-                                                   : renameError.message();
+                    whyFailed = credit.Cancelled()        ? Tr("cancelled")
+                              : !credit.failure.empty()  ? credit.failure
+                                                         : renameError.message();
                     return false;
                 }
                 // The copy is there; the original goes. Its entries are not
@@ -8475,7 +8539,9 @@ namespace UltraCanvas {
                 // "Try again" of the problem dialog paste alongside it.
                 std::error_code cleanup;
                 fs::remove_all(PathFromUtf8(dest), cleanup);
-                whyFailed = ec ? ec.message() : Tr("cancelled");
+                whyFailed = !credit.failure.empty() ? credit.failure
+                          : ec                       ? ec.message()
+                                                     : Tr("cancelled");
                 return false;
             }
         }
@@ -10617,7 +10683,17 @@ namespace UltraCanvas {
         std::error_code ec;
         const fs::path root(UltraCanvas::PathFromUtf8(path));
         const fs::file_status st = fs::status(root, ec);   // follows links, as the copy does
-        if (ec) return true;
+        if (ec) {
+#ifdef ULTRACANVAS_IOS
+            // A file not on the device yet: the size its stand-in records,
+            // which is what the copy will carry once it has been fetched.
+            fs::path standIn = PathFromUtf8(FolderAccess::CloudPlaceholderPath(path));
+            bool alsoHere = false;
+            uint64_t size = 0;
+            if (CloudStandIn(standIn, alsoHere, &size)) bytes = size;
+#endif
+            return true;
+        }
         if (!fs::is_directory(st)) {
             if (!fs::is_regular_file(st)) return true;
             const uintmax_t size = fs::file_size(root, ec);
@@ -10631,6 +10707,20 @@ namespace UltraCanvas {
             if (iterEc) break;
             if (credit.Cancelled()) return false;
             ++entries;
+#ifdef ULTRACANVAS_IOS
+            {
+                // iCloud's stand-in counts as the file it stands for - unless
+                // that file is here too, and counted in its own right.
+                fs::path standIn = it->path();
+                bool alsoHere = false;
+                uint64_t size = 0;
+                if (CloudStandIn(standIn, alsoHere, &size)) {
+                    if (alsoHere) --entries;
+                    else bytes += size;
+                    continue;
+                }
+            }
+#endif
             std::error_code fec;
             // symlink_status, because a link's target is counted where the
             // target lives - or not at all, when it leaves the tree.
@@ -10819,14 +10909,39 @@ namespace UltraCanvas {
             if (ec) return false;
             credit.Step(1, PathToUtf8(source.filename()));
             credit.CountItem();
+            // The folder's entries are read first and copied after: a copy
+            // that changes the folder as it goes (on iOS a fetched file takes
+            // its stand-in's place) must not change what the listing yields.
+            std::vector<fs::path> children;
             std::error_code iterEc;
             fs::directory_iterator it(UltraCanvas::PathFromUtf8(source), iterEc), end;
             if (iterEc) { ec = iterEc; return false; }
             for (; it != end; it.increment(iterEc)) {
                 if (iterEc) { ec = iterEc; return false; }
+                children.push_back(it->path());
+            }
+            for (fs::path& child : children) {
                 if (credit.Cancelled()) return false;
-                if (!CopyTreeWithProgress(PathToUtf8(it->path()),
-                                          PathToUtf8(target / it->path().filename()),
+#ifdef ULTRACANVAS_IOS
+                // A file iCloud has not put on the device: fetched here, and
+                // copied in its stand-in's place. Cancel stops the wait.
+                bool alsoHere = false;
+                if (CloudStandIn(child, alsoHere)) {
+                    if (alsoHere) continue;
+                    credit.SetFile(PathToUtf8(child.filename()));
+                    std::string why;
+                    if (!FolderAccess::DownloadNow(PathToUtf8(child), why,
+                                                   [&credit]() { return credit.Cancelled(); })) {
+                        if (credit.Cancelled()) return false;
+                        credit.failure = TrF("\"{0}\" could not be downloaded: {1}",
+                                             PathToUtf8(child.filename()), why);
+                        ec = std::make_error_code(std::errc::io_error);
+                        return false;
+                    }
+                }
+#endif
+                if (!CopyTreeWithProgress(PathToUtf8(child),
+                                          PathToUtf8(target / child.filename()),
                                           credit, ec))
                     return false;
             }
@@ -12656,10 +12771,10 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasFilerWidget::OpenSelectionWithChooser() {
-        std::vector<std::string> paths;
+        std::vector<FilerEntry> files;
         for (const FilerEntry& e : GetSelectedEntries())
-            if (!e.isDirectory) paths.push_back(e.path);
-        if (paths.empty()) return;
+            if (!e.isDirectory) files.push_back(e);
+        if (files.empty()) return;
 
         const FileAssociations::ApplicationFilter filter =
                 FileAssociations::GetApplicationFilter();
@@ -12681,13 +12796,23 @@ namespace UltraCanvas {
         // while it is open), so the result is delivered through a weak ref.
         std::weak_ptr<UltraCanvasUIElement> weakSelf = weak_from_this();
         UltraCanvasFileLoader::OpenFileDialog(opts,
-                [weakSelf, paths](DialogResult result, const std::string& appPath) {
+                [weakSelf, files](DialogResult result, const std::string& appPath) {
             if (result != DialogResult::OK || appPath.empty()) return;
             auto self = std::dynamic_pointer_cast<UltraCanvasFilerWidget>(weakSelf.lock());
-            std::string error;
-            if (!FileAssociations::OpenWithApplicationPath(appPath, paths, error)) {
-                if (self) self->ReportError(error);
-            }
+            auto launch = [weakSelf, appPath](const std::vector<FilerEntry>& here) {
+                std::vector<std::string> paths;
+                for (const FilerEntry& e : here) paths.push_back(e.path);
+                std::string error;
+                if (!FileAssociations::OpenWithApplicationPath(appPath, paths, error)) {
+                    auto self = std::dynamic_pointer_cast<UltraCanvasFilerWidget>(weakSelf.lock());
+                    if (self) self->ReportError(error);
+                }
+            };
+            // Files not on the device yet come first: the application could
+            // read nothing at their paths. Without the widget there is nothing
+            // to fetch them with, and the application gets the paths as they are.
+            if (self) self->FetchEntriesThen(files, launch);
+            else launch(files);
         });
     }
 
@@ -12702,18 +12827,24 @@ namespace UltraCanvas {
         }
         // Several files in one call, so applications that group their
         // documents open them in one window — the service splits the
-        // selection per default handler itself.
-        std::vector<std::string> paths;
-        std::error_code ec;
-        for (const FilerEntry& e : sel) {
-            if (e.isDirectory) continue;
-            if (!fs::is_regular_file(UltraCanvas::PathFromUtf8(e.path), ec) || ec) continue;
-            paths.push_back(e.path);
-        }
-        if (paths.empty()) return;
-        std::string error;
-        if (!FileAssociations::OpenWithDefaultApplication(paths, error))
-            ReportError(error);
+        // selection per default handler itself. Files not on the device yet
+        // are fetched first, all of them, and the call waits for the last.
+        std::vector<FilerEntry> files;
+        for (const FilerEntry& e : sel)
+            if (!e.isDirectory) files.push_back(e);
+        if (files.empty()) return;
+        FetchEntriesThen(std::move(files), [this](std::vector<FilerEntry> here) {
+            std::vector<std::string> paths;
+            std::error_code ec;
+            for (const FilerEntry& e : here) {
+                if (!fs::is_regular_file(UltraCanvas::PathFromUtf8(e.path), ec) || ec) continue;
+                paths.push_back(e.path);
+            }
+            if (paths.empty()) return;
+            std::string error;
+            if (!FileAssociations::OpenWithDefaultApplication(paths, error))
+                ReportError(error);
+        });
     }
 
     void UltraCanvasFilerWidget::AddOpenWithApp(const FilerOpenWithApp& app) {
@@ -15287,6 +15418,30 @@ namespace UltraCanvas {
         RequestRedraw();
     }
 
+    UltraCanvasFilerWidget::PreviewFetch UltraCanvasFilerWidget::FetchForPreview(
+            const std::string& path, const std::function<bool()>& stop) const {
+        if (!FolderAccess::NeedsDownload(path)) return PreviewFetch::NotNeeded;
+        const uint64_t limit = previewDownloadLimit.load();
+        if (limit == 0) return PreviewFetch::TooBig;
+        // Its size: what iCloud's stand-in records, else what the provider
+        // lists the file at. Unknown (0) is not held against it.
+        uint64_t size = 0;
+        std::string name;
+        if (!FolderAccess::ReadCloudPlaceholder(FolderAccess::CloudPlaceholderPath(path),
+                                                name, size)) {
+            std::error_code ec;
+            const uintmax_t listed = fs::file_size(PathFromUtf8(path), ec);
+            if (!ec) size = static_cast<uint64_t>(listed);
+        }
+        if (size > limit) return PreviewFetch::TooBig;
+        std::string why;
+        if (FolderAccess::DownloadNow(path, why, stop)) return PreviewFetch::Fetched;
+        if (stop && stop()) return PreviewFetch::Stopped;
+        debugOutput << "UltraCanvasFilerWidget: \"" << path
+                    << "\" could not be downloaded for its preview: " << why << std::endl;
+        return PreviewFetch::Failed;
+    }
+
     void UltraCanvasFilerWidget::ThumbnailWorkerMain() {
         // Where native icon extraction goes through the OS shell it wants
         // the calling thread to have joined a COM apartment; held for the
@@ -15437,13 +15592,27 @@ namespace UltraCanvas {
             }
 
             if (!textPath.empty()) {
+                // A document a cloud provider has not put on the device is
+                // fetched first (within the preview download limit); one
+                // that is not - too big, or the provider could not deliver
+                // it - keeps its icon, with no retries to fetch it again.
+                const PreviewFetch fetched = FetchForPreview(
+                        textPath, [this, &textPath, textGeneration]() {
+                    std::lock_guard<std::mutex> lk(thumbMutex);
+                    return thumbShutdown || textGeneration != thumbGeneration ||
+                           textSlots.find(textPath) == textSlots.end();
+                });
+                const bool notFetched = fetched == PreviewFetch::TooBig ||
+                                        fetched == PreviewFetch::Failed;
                 // Reading + un-wrapping a document, outside the lock.
                 TextPreviewSnippet snippet;
                 bool readable = false;
-                RunGuarded("text preview", textPath, [&]() {
-                    readable = ExtractTextPreview(textPath, snippet.lines,
-                                                  snippet.tabular);
-                });
+                if (!notFetched && fetched != PreviewFetch::Stopped) {
+                    RunGuarded("text preview", textPath, [&]() {
+                        readable = ExtractTextPreview(textPath, snippet.lines,
+                                                      snippet.tabular);
+                    });
+                }
                 bool textReport = false;
                 {
                     std::lock_guard<std::mutex> lk(thumbMutex);
@@ -15456,11 +15625,13 @@ namespace UltraCanvas {
                             slot.state = TextPreviewState::Ready;
                             slot.snippet = std::move(snippet);
                             textReport = true;
-                        } else if (!readable &&
+                        } else if (!readable && !notFetched &&
                                    ++slot.attempts < kUnreadableMaxAttempts) {
                             // The file could not be read - said by the reader
                             // itself, so no second open is needed to find out.
                             // Not an answer about the file: try again shortly.
+                            // (A download that was stopped comes back here
+                            // too: the tile asks again when it is in view.)
                             slot.state = TextPreviewState::Pending;
                             slot.retryAfter = std::chrono::steady_clock::now() +
                                               kUnreadableRetryDelay * slot.attempts;
@@ -15490,7 +15661,25 @@ namespace UltraCanvas {
             // A throw out of a decoder leaves `pm` empty: the slot is marked
             // Failed below and the tile keeps its glyph.
             std::shared_ptr<UCPixmap> pm;
-            const bool nativeIcon = NativeFileIconAvailable(req.path);
+            // A file a cloud provider has not put on the device (iOS: an
+            // iCloud stand-in) is fetched first, here on the worker, when it
+            // is within the preview download limit. The download stops when
+            // the tile is no longer wanted - scrolled away, another folder,
+            // the view closing - and that request comes back as any other.
+            // One not fetched (too big, or not delivered) is read by nothing
+            // below, and is not retried: a retry would only download again.
+            const std::string reqKey = ThumbSlotKey(req.path, req.w, req.h,
+                                                    req.fit, req.scale);
+            const PreviewFetch fetched = FetchForPreview(req.path, [this, &req, &reqKey]() {
+                std::lock_guard<std::mutex> lk(thumbMutex);
+                return thumbShutdown || req.generation != thumbGeneration ||
+                       thumbSlots.find(reqKey) == thumbSlots.end();
+            });
+            const bool notFetched = fetched == PreviewFetch::TooBig ||
+                                    fetched == PreviewFetch::Failed;
+            const bool fetchStopped = fetched == PreviewFetch::Stopped;
+            const bool readFile = !notFetched && !fetchStopped;
+            const bool nativeIcon = readFile && NativeFileIconAvailable(req.path);
             // The file as it is before anything reads it. A thumbnail goes to
             // the disk cache only against this stamp, and only while the file
             // still matches it: one drawn from content the file no longer
@@ -15498,7 +15687,7 @@ namespace UltraCanvas {
             // on the worker - it is a stat, and the paint path never touches
             // the filesystem.
             ThumbnailDiskCache::SourceStamp madeFrom;
-            if (!nativeIcon && ThumbnailDiskCache::IsEnabled()) {
+            if (readFile && !nativeIcon && ThumbnailDiskCache::IsEnabled()) {
                 RunGuarded("thumbnail source stamp", req.path, [&]() {
                     madeFrom = ThumbnailDiskCache::StampSource(req.path);
                 });
@@ -15514,7 +15703,7 @@ namespace UltraCanvas {
             // than this could read a file, and an icon that changed because
             // the program was upgraded must never come from yesterday.
             std::shared_ptr<std::vector<uint8_t>> diskBlob;
-            if (!nativeIcon) {
+            if (readFile && !nativeIcon) {
                 RunGuarded("thumbnail disk cache read", req.path, [&]() {
                     std::vector<uint8_t> stored =
                             ThumbnailDiskCache::Load(DiskCacheRequestFor(req));
@@ -15542,6 +15731,8 @@ namespace UltraCanvas {
             RunGuarded("thumbnail decode", req.path, [&]() {
             if (pm) {
                 // Served from disk above; nothing to decode.
+            } else if (!readFile) {
+                // Not on the device, and not fetched: nothing to read.
             } else if (nativeIcon) {
                 // The icon a program, icon file or shortcut carries, at the
                 // nearest size it embeds.
@@ -15594,10 +15785,12 @@ namespace UltraCanvas {
             // takes. Only a decode that produced nothing asks at all - see
             // the retry rule below.
             const bool unreadable =
-                    !pm && !nativeIcon && !FileReadableNow(req.path);
+                    !pm && !nativeIcon && (!readFile || !FileReadableNow(req.path));
             const bool transientFailure =
-                    unreadable ||
-                    (!pm && !nativeIcon && WrittenVeryRecently(req.path));
+                    fetchStopped ||
+                    (!notFetched &&
+                     (unreadable ||
+                      (!pm && !nativeIcon && WrittenVeryRecently(req.path))));
 
             bool report = false;
             bool producedNothing = false;
@@ -15607,8 +15800,7 @@ namespace UltraCanvas {
                 NoteThumbJobLocked("image:" + req.path, false);
                 if (thumbShutdown) return;
                 if (req.generation == thumbGeneration) {
-                    const std::string key = ThumbSlotKey(req.path, req.w, req.h,
-                                                         req.fit, req.scale);
+                    const std::string& key = reqKey;
                     ThumbSlot& slot = thumbSlots[key];
                     // A re-decode into a slot that already holds something
                     // (the request outlived a prune and came back) must not
@@ -15685,7 +15877,8 @@ namespace UltraCanvas {
             if (producedNothing) {
                 debugOutput << "UltraCanvasFilerWidget: no thumbnail produced for \""
                             << req.path << "\""
-                            << (unreadable ? " (the file could not be read)" : "")
+                            << (notFetched ? " (not on the device, and not downloaded for it)"
+                                : unreadable ? " (the file could not be read)" : "")
                             << std::endl;
             }
             // A sibling worker may be parked on a queued request for the
@@ -18522,27 +18715,71 @@ namespace UltraCanvas {
         OpenActivatedEntry(e);
     }
 
+    bool UltraCanvasFilerWidget::EntryNeedsFetching(const FilerEntry& e) {
+        return !e.isDirectory && (e.notDownloaded || FolderAccess::NeedsDownload(e.path));
+    }
+
     bool UltraCanvasFilerWidget::FetchBeforeOpening(
             const FilerEntry& e, std::function<void(const FilerEntry&)> open) {
-        // A file iCloud (or another provider) has not put on the device is
-        // fetched first, and opened once it is here: nothing could read it
-        // before. The view lists it again afterwards, as the file it now is.
-        if (!e.notDownloaded && !FolderAccess::NeedsDownload(e.path)) return false;
-        ShowLaunchPointer();
-        auto alive = thumbAlive;
-        FolderAccess::Download(e.path, [this, alive, e, open = std::move(open)](
-                                               bool ok, const std::string& why) {
-            if (!alive->load()) return;
-            if (!ok) {
-                ReportError(TrF("\"{0}\" could not be downloaded: {1}", e.name, why));
-                return;
-            }
-            FilerEntry here = e;
-            here.notDownloaded = false;
-            Refresh();
-            if (open) open(here);
+        if (!EntryNeedsFetching(e)) return false;
+        FetchEntriesThen({e}, [open = std::move(open)](std::vector<FilerEntry> here) {
+            if (open && !here.empty()) open(here.front());
         });
         return true;
+    }
+
+    void UltraCanvasFilerWidget::FetchEntriesThen(
+            std::vector<FilerEntry> list, std::function<void(std::vector<FilerEntry>)> use) {
+        // A file iCloud (or another provider) has not put on the device is
+        // fetched first, and used once it is here: nothing could read it
+        // before. Several are fetched side by side; `use` runs once the last
+        // has arrived, or not at all when one could not come - the first of
+        // those is reported. The view lists them again afterwards, as the
+        // files they now are.
+        struct Gather {
+            std::vector<FilerEntry> list;
+            std::function<void(std::vector<FilerEntry>)> use;
+            size_t left = 0;
+            std::string failedName, why;
+        };
+        auto gather = std::make_shared<Gather>();
+        std::vector<size_t> fetch;
+        for (size_t i = 0; i < list.size(); ++i)
+            if (EntryNeedsFetching(list[i])) fetch.push_back(i);
+        if (fetch.empty()) {
+            if (use) use(std::move(list));
+            return;
+        }
+        // The paths are taken before the first download starts: an answer
+        // that came at once would hand `list` on before the loop was through.
+        std::vector<std::string> paths;
+        for (size_t i : fetch) paths.push_back(list[i].path);
+        gather->list = std::move(list);
+        gather->use = std::move(use);
+        gather->left = fetch.size();
+        ShowLaunchPointer();
+        auto alive = thumbAlive;
+        for (size_t n = 0; n < fetch.size(); ++n) {
+            const size_t i = fetch[n];
+            FolderAccess::Download(paths[n],
+                                   [this, alive, gather, i](bool ok, const std::string& why) {
+                // On the UI thread, as every answer is: no lock for `gather`.
+                if (!alive->load()) return;
+                if (ok) gather->list[i].notDownloaded = false;
+                else if (gather->failedName.empty()) {
+                    gather->failedName = gather->list[i].name;
+                    gather->why = why;
+                }
+                if (--gather->left > 0) return;
+                Refresh();
+                if (!gather->failedName.empty()) {
+                    ReportError(TrF("\"{0}\" could not be downloaded: {1}",
+                                    gather->failedName, gather->why));
+                    return;
+                }
+                if (gather->use) gather->use(std::move(gather->list));
+            });
+        }
     }
 
     void UltraCanvasFilerWidget::OpenActivatedEntry(const FilerEntry& e) {
@@ -18775,9 +19012,12 @@ namespace UltraCanvas {
                 targetPaths.push_back(t.path);
             }
             if (openable) {
+                // A file not on the device yet counts: choosing an
+                // application fetches it first (FetchEntriesThen).
                 std::error_code ec;
-                for (const std::string& p : targetPaths) {
-                    if (fs::is_regular_file(PathFromUtf8(p), ec) && !ec) continue;
+                for (const FilerEntry& t : targets) {
+                    if (t.notDownloaded) continue;
+                    if (fs::is_regular_file(PathFromUtf8(t.path), ec) && !ec) continue;
                     openable = false;
                     break;
                 }
@@ -18793,13 +19033,17 @@ namespace UltraCanvas {
                 for (const FileAssociationApp& app :
                      FileAssociations::GetApplicationsForFiles(targetPaths)) {
                     auto cb = [this, app]() {
-                        std::vector<std::string> paths;
+                        std::vector<FilerEntry> files;
                         for (const FilerEntry& e : GetSelectedEntries())
-                            if (!e.isDirectory) paths.push_back(e.path);
-                        if (paths.empty()) return;
-                        std::string error;
-                        if (!FileAssociations::OpenWithApplication(app, paths, error))
-                            ReportError(error);
+                            if (!e.isDirectory) files.push_back(e);
+                        if (files.empty()) return;
+                        FetchEntriesThen(std::move(files), [this, app](std::vector<FilerEntry> here) {
+                            std::vector<std::string> paths;
+                            for (const FilerEntry& e : here) paths.push_back(e.path);
+                            std::string error;
+                            if (!FileAssociations::OpenWithApplication(app, paths, error))
+                                ReportError(error);
+                        });
                     };
                     // The application's own icon where the system names one,
                     // else a plain window: every entry keeps the icon column.
@@ -18814,7 +19058,12 @@ namespace UltraCanvas {
             for (const FilerOpenWithApp& app : openWithApps) {
                 auto onOpen = app.onOpen;
                 auto cb = [this, onOpen]() {
-                    if (onOpen) onOpen(GetSelectedEntries());
+                    if (!onOpen) return;
+                    // The host's application reads the files too: the ones
+                    // not on the device yet come first.
+                    FetchEntriesThen(GetSelectedEntries(), [onOpen](std::vector<FilerEntry> here) {
+                        onOpen(here);
+                    });
                 };
                 openItems.push_back(MenuItemData::Action(
                         app.label,
