@@ -66,6 +66,9 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.74.0 - extensions are told of the built window and take part in Extras (UltraFilerExtension.h)
+// Version: 1.73.0 - a file's context menu takes the registered extensions' entries (UltraFilerExtension.h), of
+//                  which UltraFiler has none
 // Version: 1.72.0 - the search field's text stays in sight: its "Scan sub folder" button becomes an
 //                  icon as soon as its words and what was typed do not both fit (FitScanButton);
 //                  in a language with longer words it covered the whole field
@@ -248,10 +251,11 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
+#include "UltraFilerExtension.h"
 #include "UltraFilerLook.h"
 
 #include "UltraCanvasAlert.h"
@@ -2120,6 +2124,9 @@ bool UltraFilerWindow::Initialize(const std::string& startFolder) {
     // filer's own surfaces after them (the handler runs after the
     // application's, which was installed first).
     themeHandler = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) { ApplyLook(); });
+
+    for (const auto& extension : UltraCanvasAppExtensions<UltraFilerExtension>::All())
+        extension->OnWindowBuilt(*this);
     return true;
 }
 
@@ -2504,6 +2511,14 @@ bool UltraFilerWindow::OpenInUltraViewer(const FilerEntry& entry) {
 }
 
 std::vector<MenuItemData> UltraFilerWindow::BuildOpenMenuItems(const std::vector<FilerEntry>& targets) {
+    std::vector<MenuItemData> items = BuildEditorMenuItems(targets);
+    if (targets.empty()) return items;
+    for (const auto& extension : UltraCanvasAppExtensions<UltraFilerExtension>::All())
+        extension->ExtendFileMenu(*this, targets, items);
+    return items;
+}
+
+std::vector<MenuItemData> UltraFilerWindow::BuildEditorMenuItems(const std::vector<FilerEntry>& targets) {
     // Every target a file on the disk: an entry inside an archive or on a
     // remote drive is a path no other program can open.
     if (targets.empty()) return {};
@@ -3053,7 +3068,7 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
             [this]() { ExportFolder(FolderExportKind::Csv); });
     exportCsv.enabled = canExport;
 
-    return {
+    std::vector<MenuItemData> items = {
             findText,
             MenuItemData::Submenu(Tr("Export"), MenuIconPath("export.svg"),
                                   {exportContent, exportTree, exportCsv}),
@@ -3069,6 +3084,14 @@ std::vector<MenuItemData> UltraFilerWindow::BuildExtrasMenuItems() {
             MenuItemData::Submenu(Tr("Pin"), MenuIconPath("pin.svg"), {pinTree, pinFavorites}),
             MenuItemData::Submenu(Tr("Unpin"), MenuIconPath("unpin.svg"), {unpinTree, unpinFavorites}),
     };
+    std::vector<MenuItemData> added;
+    for (const auto& extension : UltraCanvasAppExtensions<UltraFilerExtension>::All())
+        extension->ExtendExtrasMenu(*this, added);
+    if (!added.empty()) {
+        items.push_back(MenuItemData::Separator());
+        items.insert(items.end(), added.begin(), added.end());
+    }
+    return items;
 }
 
 // ===== EXTRAS EXTENSION: OPEN LOCATION =====

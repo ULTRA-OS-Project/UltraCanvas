@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetHub.cpp
 // The widgets' data, fetched in the background. See the header.
+// Version: 0.11.1 - the kept globes of Asia go to the view they are now (EarthArchive::MoveOldGlobes)
 // Version: 0.11.0 - every picture of the Earth is kept (EarthArchive); the newest from before is shown at once
 // Version: 0.10.0 - the weather of every place on the board; nothing for a board never opened
 // Version: 0.9.0 - currencies, and the daily rates of central banks
@@ -272,6 +273,7 @@ void UltraDesktopWidgetHub::Tick() {
             slot.inFlight = true;
             work_.Run<EarthAnswer>([view, archive = earthArchive_]() {
                 EarthAnswer answer;
+                archive.MoveOldGlobes();
                 answer.kept = archive.Times(view);
                 if (answer.kept.empty()) return answer;
                 answer.picture.view = view;

@@ -1,3 +1,11 @@
+#### 2026-12-30 *0.46.0*
+- **Desktop > Keyboard shortcuts**, a new page: the key combinations with which
+  UltraDesktop opens Applications, switches between windows, shows the
+  clipboard history, snips an area and locks the screen. Click one and press
+  the new combination; Backspace takes it away, Escape keeps it, *Reset* goes
+  back to the desktop's own. The page says when a combination is used already
+  or belongs to another program.
+
 #### 2026-12-29 *0.45.0*
 - **The full ULTRA OS logo over the page tree**, the emblem with its lettering,
   as on the desktop's taskbar. In a dark look it is the version drawn for a dark

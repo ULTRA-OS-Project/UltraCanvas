@@ -541,7 +541,6 @@ threaded one with libvips (`ON`, a cross-origin-isolated site,
 | `ArtCreatorCommands.cpp` | Every command registered once (menus, toolbar, palette, keys, live state), the default menu, toolbar and palette layouts, the icon sizes, the user's layouts kept, the Customise editor |
 | `ArtCreatorScript.{h,cpp}` | Scripts: the `app`, `document`, layer and shape objects, a run as one undo step, the commands a script may run |
 | `ArtCreatorScriptRecorder.{h,cpp}` | Record Script: each undo step as statements, by comparing the page before and after it, or as the menu command it was |
-| `ArtCreatorScriptWindow.{h,cpp}` | The Script Editor and the reference beside it |
 | `ArtCreatorTools.{h,cpp}` | The `ArtTool` base, the 15 tools, the line gallery's named choices, the option-widget helpers |
 | `ArtCreatorDialogs.{h,cpp}` | New Drawing / Document Setup |
 | `ArtCreatorIcon.{h,cpp}` | Icon mode's sizes, the page drawn at the icon's size with its soft pixels, and the preview element |

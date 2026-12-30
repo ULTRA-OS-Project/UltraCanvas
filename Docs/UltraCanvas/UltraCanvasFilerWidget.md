@@ -2211,6 +2211,8 @@ scrolls it into view, exactly as a click on it would (`onSelectionChanged`
 fires); it returns `false` when that path is not among the displayed entries.
 Use it to point the view at a file right after opening its folder — the
 UltraFiler does that when a tile of its History view is activated.
+`SelectPaths(paths)` does it for several and returns how many of them are
+displayed; with none of them the selection is empty.
 
 `ActivateSelectedEntry()` opens the one selected entry as a double-click on it
 or Enter does, and returns `false` when not exactly one is selected. It is for

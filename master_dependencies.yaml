@@ -144,6 +144,14 @@ database:
       pkg_config: "libmongoc-1.0"
       apt: "libmongoc-dev"
       license: "Apache-2.0"
+    libduckdb:
+      min_version: "1.4"
+      purpose: "The DuckDB driver (UltraDatabaseDuckdbDriver.cpp): analytics on local data"
+      required: false                 # loaded at run time: no build needs or bundles it (UltraDatabaseDuckdb.h)
+      platforms: ["linux", "macos", "windows"]
+      brew: "duckdb"
+      msys2: "mingw-w64-clang-x86_64-duckdb"
+      license: "MIT"
 
 networking:
   core:
