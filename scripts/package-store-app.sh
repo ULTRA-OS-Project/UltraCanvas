@@ -462,9 +462,10 @@ copy_plugins() {
 # which ldd cannot see - libvips' loaders and libheif's codec plug-ins
 # (HEIC, AVIF, JPEG XL), GStreamer's (every audio and video codec),
 # ImageMagick's coders behind libvips' magick loader - with their layout,
-# where the launcher points libvips (VIPSHOME), libheif (LIBHEIF_PLUGIN_PATH),
-# GStreamer (lib/gstreamer-1.0/env.sh) and ImageMagick (MAGICK_*) at them,
-# when the library that opens them is in DEST/lib; then their own closure.
+# where the launcher points libvips (VIPSHOME), libheif (LIBHEIF_PLUGIN_PATH)
+# and ImageMagick (MAGICK_*) at them and the core points GStreamer at the ones
+# beside it, when the library that opens them is in DEST/lib; then their own
+# closure.
 copy_modules() {
     local dest="$1" d rel
     local dirs=() modules=()
@@ -548,10 +549,6 @@ for R in "\$HERE" "\${ULTRACANVAS_RUNTIME_DIR:-}"; do
     fi
     if [ -z "\${LIBHEIF_PLUGIN_PATH:-}" ] && [ -d "\$R/lib/libheif/plugins" ]; then
         export LIBHEIF_PLUGIN_PATH="\$R/lib/libheif/plugins"
-    fi
-    GST_DIR="\$R/lib/gstreamer-1.0"
-    if [ -f "\$GST_DIR/env.sh" ]; then
-        . "\$GST_DIR/env.sh"
     fi
     IM_LIB="\$(ls -d "\$R"/lib/ImageMagick-* 2>/dev/null | head -1)"
     if [ -z "\${MAGICK_HOME:-}" ] && [ -n "\$IM_LIB" ]; then

@@ -1583,6 +1583,28 @@ jobs:
             echo "::error::libheif does not link kvazaar - no HEIC encoder"; exit 1
           fi
 
+      # ===== Linux: the SDK's FFmpeg, under the LGPL =====
+      # Ubuntu's FFmpeg is a GPL build (x264, x265, Xvid), and so is every
+      # application that ships it. The packages keep it, UltraVideo writes
+      # H.264 with it; the SDK, which other people's applications are built
+      # with, gets this one instead. It is not installed: nothing here is
+      # built or tested against it before scripts/sdk-bundle-deps.sh puts it
+      # into the SDK, and the sdk-linux job then opens sound files with it.
+      - name: Restore the SDK's FFmpeg (Linux)
+        if: runner.os == 'Linux'
+        id: ffmpeg-lgpl-cache
+        uses: actions/cache@v5
+        with:
+          path: .ffmpeg-lgpl
+          key: ffmpeg-lgpl-v1-${{ matrix.os }}-${{ hashFiles('scripts/ffmpeg-lgpl.sh') }}
+      - name: Build the SDK's FFmpeg without its GPL parts (Linux)
+        if: runner.os == 'Linux' && steps.ffmpeg-lgpl-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          scripts/ci-apt.sh install nasm libvpx-dev zlib1g-dev libbz2-dev liblzma-dev
+          bash scripts/ffmpeg-lgpl.sh "$PWD/.ffmpeg-lgpl"
+
       # The runner is deliberately NOT moved to ubuntu-24.04, which does ship
       # Clang 16: this leg is pinned to 22.04 for glibc 2.35, which is what
       # makes the portable Linux bundle portable, and 24.04 would raise that
@@ -2065,7 +2087,10 @@ jobs:
           # Windows and macOS: add the headers, import libraries / dylibs
           # and .pc files of the libraries the framework uses, so the SDK
           # builds an application on a machine without MSYS2's or
-          # Homebrew's packages (scripts/sdk-bundle-deps.sh; a no-op on Linux).
+          # Homebrew's packages. Linux: GStreamer's plug-ins, the audio and
+          # video codecs, with the FFmpeg built above
+          # (scripts/sdk-bundle-deps.sh).
+          if [ "${{ runner.os }}" = "Linux" ]; then export UC_SDK_FFMPEG="$PWD/.ffmpeg-lgpl"; fi
           bash scripts/sdk-bundle-deps.sh "$PWD/$SDK"
           cmake -S Tests/PackageConsumer -B build-package-consumer \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
@@ -3290,7 +3315,8 @@ jobs:
           rm -rf "$dir"
 
       # GStreamer's codecs are plug-ins that fit one version, so the package
-      # brings its own (lib/gstreamer-1.0). With those alone - as on a
+      # brings its own (lib/gstreamer-1.0), which the core finds beside
+      # itself. With those alone - the runner's are hidden, as on a
       # distribution whose own are newer, where the packages up to 0.9.793
       # played no .m4a and no video, whatever was installed - and the package's
       # libraries, every sound file it lists has to open.
@@ -3299,12 +3325,9 @@ jobs:
         run: |
           set -euo pipefail
           pkg=$(ls -d "$PWD"/dist/UltraCanvas-Linux-*/ | head -1); pkg=${pkg%/}
-          GST_DIR="$pkg/lib/gstreamer-1.0"
-          export GST_PLUGIN_SYSTEM_PATH_1_0="$GST_DIR"
-          . "$GST_DIR/env.sh"
-          export LD_LIBRARY_PATH="$pkg/lib"
-          export UC_AUDIO_EXPECT="load=m4a,aac,alac,aiff,ogg,opus save=mp3,flac,ogg,opus"
-          build/bin/AudioDecodeTest
+          sudo unshare --mount sh -c 'mount -t tmpfs none "$1" && exec env LD_LIBRARY_PATH="$2/lib" \
+            XDG_CACHE_HOME="$3" UC_AUDIO_EXPECT="load=m4a,aac,alac,aiff,ogg,opus save=mp3,flac,ogg,opus" \
+            build/bin/AudioDecodeTest' sh "$(pkg-config --variable=pluginsdir gstreamer-1.0)" "$pkg" "$(mktemp -d)"
 
       # NSIS for the installer: preinstalled on the Windows Server 2022 and
       # Windows-on-Arm runner images, not on 2025's, and MSYS2 packages it

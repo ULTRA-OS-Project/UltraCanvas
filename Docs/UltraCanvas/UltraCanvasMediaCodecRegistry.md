@@ -50,6 +50,7 @@ if (IsMediaFileOfKind(MediaCodecKind::Audio, path)) {
 | `FindMediaCodecForFile(kind, path)` | the registration claiming the file, honouring its content probe |
 | `FindMediaCodecByExtension(kind, ext)` | the registration for an extension, ignoring probes — for a file about to be written |
 | `GetRegisteredMediaCodecs(kind)` | everything registered, in registration order |
+| `GetKnownMediaCodecs(kind)` | the same entries by name, without asking the system what it decodes — for a list of file types, like the switches on UltraFiler's settings page |
 
 `UltraCanvasSupportedFormats` is built from this: its Audio and Video categories
 are the registry's entries filtered down to the ones that decode or encode, so
@@ -139,8 +140,9 @@ build — and, for the formats the operating system decodes, *this computer*:
   after an installation; other threads wait for it rather than see half a list.
   So `GetRegisteredMediaCodecs(Audio)` asks, and a lookup or
   `CanDecodeMediaFile` of one of these four types; `IsMediaFileOfKind`,
-  `CanEncodeMediaExtension`, the video types, and the format inventory for
-  anything but audio do not. See
+  `CanEncodeMediaExtension`, `GetKnownMediaCodecs`, the video types, and the
+  format inventory for anything but audio (`GetByCategory`, `GetAllButAudio`) do
+  not. See
   [UltraCanvasAudio.md](UltraCanvasAudio.md).
 - **Video** — the platform backend's demuxer/muxer matrix (GStreamer, Media
   Foundation, AVFoundation). `canEncode` is true only for the containers the

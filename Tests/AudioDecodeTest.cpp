@@ -12,8 +12,10 @@
 // list says, so a CI row notices a decoder that went missing:
 //   UC_AUDIO_EXPECT="load=m4a,aac,alac,aiff save=opus"
 // Headless. Exits non-zero on any failure.
+// Version: 1.1.0 - the environment other programs inherit is as it was before;
+//                  damaged files from eight threads at once
 // Version: 1.0.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudio.h"
@@ -23,6 +25,8 @@
 #include "UltraCanvasSupportedFormats.h"
 
 #include <algorithm>
+#include <array>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -255,26 +259,39 @@ void TestFileNames(const fs::path& folder) {
     fs::remove_all(here, ec);
 }
 
-// Damaged files: an error, not a crash and not a wait (GStreamer was given ten
-// seconds for each file it could not read, with the window standing still)
+// Damaged files: an error, not a crash and not a wait. From eight threads at
+// once: GStreamer lost the error now and then on a busy computer, and the
+// window then stood still for ten seconds.
 void TestDamaged(const fs::path& folder) {
     std::error_code ec;
     const fs::path here = fs::temp_directory_path(ec) / "uc-audio-decode-damaged";
-    fs::create_directories(here, ec);
-    bool all = true;
-    double slowest = 0.0;
-    for (const Fixture& fixture : kFixtures) {
-        const fs::path copy = here / fixture.file;
-        fs::copy_file(folder / fixture.file, copy, fs::copy_options::overwrite_existing, ec);
-        const auto size = fs::file_size(copy, ec);
-        for (const auto keep : { size / 2, static_cast<decltype(size)>(40), static_cast<decltype(size)>(0) }) {
-            fs::resize_file(copy, keep, ec);
-            const auto start = std::chrono::steady_clock::now();
-            const auto audio = UCAudio::LoadFromFile(PathToUtf8(copy));
-            slowest = std::max(slowest, std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
-            if (audio && audio->GetInfo().durationSeconds > fixture.seconds + 0.2) all = false;
-        }
+    std::atomic<bool> all{true};
+    std::array<double, 8> slowestOf{};
+    std::vector<std::thread> threads;
+    for (size_t number = 0; number < slowestOf.size(); ++number) {
+        threads.emplace_back([&, number] {
+            std::error_code error;
+            const fs::path mine = here / std::to_string(number);
+            fs::create_directories(mine, error);
+            for (int round = 0; round < 4; ++round) {
+                for (const Fixture& fixture : kFixtures) {
+                    const fs::path copy = mine / fixture.file;
+                    fs::copy_file(folder / fixture.file, copy, fs::copy_options::overwrite_existing, error);
+                    const auto size = fs::file_size(copy, error);
+                    for (const auto keep : { size / 2, static_cast<decltype(size)>(40), static_cast<decltype(size)>(0) }) {
+                        fs::resize_file(copy, keep, error);
+                        const auto start = std::chrono::steady_clock::now();
+                        const auto audio = UCAudio::LoadFromFile(PathToUtf8(copy));
+                        const std::chrono::duration<double> took = std::chrono::steady_clock::now() - start;
+                        slowestOf[number] = std::max(slowestOf[number], took.count());
+                        if (audio && audio->GetInfo().durationSeconds > fixture.seconds + 0.2) all = false;
+                    }
+                }
+            }
+        });
     }
+    for (std::thread& thread : threads) thread.join();
+    const double slowest = *std::max_element(slowestOf.begin(), slowestOf.end());
     fs::remove_all(here, ec);
     Check(all, "cut-off files end without more sound than they had");
     char text[40];
@@ -282,10 +299,21 @@ void TestDamaged(const fs::path& folder) {
     Check(slowest < 5.0, "cut-off files are answered at once", text);
 }
 
+// The Linux packages and the SDK carry GStreamer's plugins beside the core,
+// which names their folder in these while GStreamer starts. Left there, a
+// program this one opens would look for its codecs in that folder too.
+std::string GStreamerVariables() {
+    std::string all;
+    for (const char* name : { "GST_PLUGIN_SYSTEM_PATH_1_0", "GST_PLUGIN_SCANNER_1_0", "GST_REGISTRY_1_0" })
+        all += std::string(name) + "=" + GetEnvUtf8(name) + " ";
+    return all;
+}
+
 } // namespace
 
 int main() {
     const fs::path folder = PathFromUtf8(UC_AUDIO_FIXTURES_DIR);
+    const std::string variables = GStreamerVariables();
     TestFirstQueryFromManyThreads();
     for (const auto& codec : GetRegisteredMediaCodecs(MediaCodecKind::Audio))
         std::printf("     .%-5s load %s save %s  %s%s%s\n", codec.extension.c_str(), codec.canDecode ? "yes" : "no ",
@@ -299,6 +327,7 @@ int main() {
     TestSaving();
     TestFileNames(folder);
     TestDamaged(folder);
+    Check(GStreamerVariables() == variables, "the environment is as it was", GStreamerVariables());
     std::printf("%s (%d failed)\n", failures == 0 ? "All audio decode checks passed" : "FAILED", failures);
     return failures == 0 ? 0 : 1;
 }

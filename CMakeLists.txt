@@ -1245,6 +1245,17 @@ if(BUILD_ULTRANEWSADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraNewsAdmin)
 endif()
 
+# ===== ULTRACLOUD ADMIN =====
+# What ULTRA OS Cloud earns and what it costs, for the team: a dashboard over
+# any range of days - storage used, the accounts, income, the cost by storage
+# hoster - and the hosters' prices. On UltraFeedback's core (an operator's
+# sign-in) and UltraAffiliates' elements; the service is the UltraStore
+# portal's (Server/UltraStorePortal, under /v1/storage/admin).
+option(BUILD_ULTRACLOUDADMIN "Build the UltraCloud Admin application" ON)
+if(BUILD_ULTRACLOUDADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAAFFILIATES AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraCloudAdmin)
+endif()
+
 # ===== ULTRAAUTHENTICATOR =====
 # TOTP/HOTP authenticator. The core (OTP engine, otpauth:// parser, encrypted
 # vault, account layer) needs only UltraCrypt and builds headless; the GUI is
@@ -3831,7 +3842,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraFeedback UltraFeedbackAdmin
+            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraCloudAdmin UltraFeedback UltraFeedbackAdmin
             UltraAccount UltraAffiliates UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
