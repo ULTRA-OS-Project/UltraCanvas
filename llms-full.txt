@@ -104482,6 +104482,11 @@ r->Start();   // begins muxing to outputPath
 r->Stop();    // finalizes the file
 ```
 
+`Close()` and destroying the recorder wait for a callback that is running, and
+none comes after them. So a callback must not wait for the thread that closes
+the camera. On macOS and iOS the file is finished a moment after `Stop()`, and
+`onSaved` says when: closed before that, the recorder does not say it any more.
+
 `Open` starts a preview-only pipeline; `Start/Pause/Resume/Stop` gate a valved
 record branch so the file contains only footage between `Start()` and `Stop()`.
 Preview frames: `GetPreviewFrame()`.
