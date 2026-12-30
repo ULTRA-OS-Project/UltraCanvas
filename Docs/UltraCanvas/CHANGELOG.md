@@ -1,3 +1,55 @@
+#### 2026-12-30 *0.9.812*
+- **Another edition of an application can be built from the same sources.**
+  `UltraCanvasAppExtension.h` keeps the features an application's own
+  interface is implemented by: a source file the application does not know
+  registers itself, and is called where the application says so.
+  - New CMake variable `ULTRACANVAS_EXTRA_DIRS`: folders outside this
+    repository, added after everything of its own, with every target and
+    variable in reach. Empty by default.
+  - UltraPaint, ArtCreator, UltraOffice, UltraFiler and ChatCube have such an
+    interface. None registers a feature, so they behave as before.
+
+#### 2026-12-30 *0.9.811*
+- **Super+Space is no tap of the Super key any more (X11).** Under a window
+  manager that holds the Super key for itself (GNOME, Cinnamon, Xfce)
+  `UltraCanvasGlobalShortcut::Start("Super", ...)` took Super+Space - the next
+  keyboard layout - for the key pressed by itself, and did not notice the key
+  pressed by itself: an XInput 2.0 client gets no raw events during another
+  client's grab. It asks for XInput 2.2 now. Super+click and Super+wheel are
+  no tap either.
+- **UltraCanvasShortcutInput: a field that takes a keyboard shortcut by its
+  being pressed**, and **KeyShortcut**, a key combination as a value: read,
+  written, compared, and taken from a key event
+  ([doc](../UltraCanvasShortcutInput.md)).
+- **A focused button is not clicked by Space or Return with Super, Ctrl or Alt
+  held.** Switching the keyboard layout with Super+Space pressed whichever
+  button had the focus.
+- **A global shortcut can be any key a `KeyShortcut` names on Linux**
+  (`Super+Space`, `Ctrl+;`, `Super+PageUp`), not only the names X11 has for
+  them. `UltraCanvasGlobalShortcut::IsSessionManaged` says whether the session
+  gives the shortcuts out (Wayland).
+- **A letter key is its Latin letter with a layout that has none** (Linux):
+  with a Cyrillic or Greek layout active its `UCEvent::virtualKey` was
+  `Unknown`; it is the letter another of the person's layouts has on that key.
+
+#### 2026-12-30 *0.9.810*
+- **A colour picker without the alpha channel offers no transparent colour**:
+  `SetShowAlpha(false)` took the alpha slider away, but the small checkerboard
+  tile at the swatches stayed, and a click on it made the colour transparent -
+  in UltraFiler's settings, the palette editor, the smart home device control
+  and UltraPaint's *Adjust > Tint*. The tile is gone there, and the hex code is
+  `#RRGGBB`: an eight-digit code pasted in gives its colour alone. A picker with
+  the alpha channel is unchanged.
+- **A disabled Primary, Danger or Success button is quiet under a dark theme**:
+  the `ButtonStyles` presets kept the light window's light grey for it, so a
+  greyed-out *Apply* or *OK* was the loudest thing in a dark window. It is the
+  theme's panel with faint ink now; under a light theme nothing changes.
+- **`PixelFX::Colour::Tint(image, colour, strength)`** gives a picture the hue of
+  one colour and keeps the lightness of every pixel (Rec. 601 luma, as the
+  histogram's Luminosity counts it) and its alpha. Strength 1 leaves shades of
+  that colour, less a cast over the picture's own colours. UltraPaint's *Adjust >
+  Tint* is built on it.
+
 #### 2026-12-30 *0.9.809*
 - **The file display follows its folder again after a context menu.** Once
   somebody had right-clicked in it, a file or folder that another program

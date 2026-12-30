@@ -24,6 +24,11 @@
 // The monitor keeps a second connection with PropertyChangeMask on the root
 // window and sleeps in poll() on it and on a wake pipe, so Stop() returns
 // promptly and nothing spins.
+// Version: 1.10.0 - a tap of the Super key under a window manager that holds the Super key itself
+//                  (GNOME, Cinnamon, Xfce): XInput 2.2 is asked for, whose raw events come during
+//                  another client's grab. With 2.0 Super+Space counted as the tap and the tap did
+//                  not; Super+click is no tap either. Keys by the names KeyShortcut writes
+//                  ("Space", "PageUp", ";")
 // Version: 1.9.0 - ListScreens says how large a monitor is: its EDID, else RandR's millimetres
 // Version: 1.8.0 - ListScreens says what a monitor is called (its EDID, a property of the RandR
 //                  output) and whether it is the computer's own panel
@@ -57,13 +62,14 @@
 //                  the tray, which on X11 is a protocol of its own)
 // Version: 1.1.2 - ListNativeApplications (none: desktop entries are the list);
 //                  ReplaceSystemDesktop (none: the session starts the desktop)
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
 #include "UltraCanvasFileAssociations.h"
 #include "UltraCanvasLinuxDeviceProbes.h"
 #include "UltraCanvasLinuxDesktopShellInternal.h"
+#include "UltraCanvasLinuxKeys.h"
 #include "UltraCanvasPathUtf8.h"
 
 #include <algorithm>
@@ -951,14 +957,14 @@ struct ShortcutState {
     unsigned int modifiers = 0;
     bool down = false;   // the combination was pressed and its key is not let go yet
     // "Super" alone: a tap of either Super key - down and up with no other
-    // key between - seen through XInput2's raw events, which every client
+    // key or button between - seen through XInput2's raw events, which every client
     // may watch without taking the key from anyone. A grab of the bare key
     // would hold the keyboard while it is down and so swallow every Super+X
     // combination the window manager and the other programs own.
     bool tap = false;
     int xiOpcode = 0;
     KeyCode superKeys[2] = {0, 0};
-    bool other = false;  // another key went down while Super was held
+    bool other = false;  // another key or button went down while Super was held
     // The server sends a held key's repeats as presses alone. Without it
     // each repeat is a release and a press, and ShortcutWait drops the
     // release, or a held shortcut would count once per repeat.
@@ -973,7 +979,12 @@ static ShortcutState* OpenSuperTap(const std::string& accelerator, std::string& 
         return nullptr;
     }
     int opcode = 0, firstEvent = 0, firstError = 0;
-    int major = 2, minor = 0;
+    // 2.2 rather than 2.0, and not for its touches: a client of 2.0 gets no
+    // raw events while another client has the keyboard grabbed. A window
+    // manager that opens its own overview on Super holds that key, so such a
+    // client saw nothing of the tap - and of Super+Space, whose Space the
+    // window manager lets go, it saw a Super key and no other: a tap.
+    int major = 2, minor = 2;
     if (!XQueryExtension(d, "XInputExtension", &opcode, &firstEvent, &firstError) ||
         XIQueryVersion(d, &major, &minor) != Success) {
         XCloseDisplay(d);
@@ -994,6 +1005,7 @@ static ShortcutState* OpenSuperTap(const std::string& accelerator, std::string& 
     mask.mask = maskBits;
     XISetMask(maskBits, XI_RawKeyPress);
     XISetMask(maskBits, XI_RawKeyRelease);
+    XISetMask(maskBits, XI_RawButtonPress);   // Super+click, Super+wheel: no tap
     XISelectEvents(d, DefaultRootWindow(d), &mask, 1);
     XFlush(d);
 
@@ -1040,11 +1052,7 @@ ShortcutState* ShortcutOpen(const std::string& accelerator, std::string& error, 
         return nullptr;
     }
     if (tap) return OpenSuperTap(accelerator, error);
-    KeySym keysym = XStringToKeysym(key.c_str());
-    if (keysym == NoSymbol && key.size() == 1) {
-        const std::string lower(1, static_cast<char>(std::tolower(static_cast<unsigned char>(key[0]))));
-        keysym = XStringToKeysym(lower.c_str());
-    }
+    const KeySym keysym = XStringToKeysym(KeysymNameFor(key).c_str());
     if (keysym == NoSymbol) {
         error = "\"" + key + "\" is not a key name.";
         return nullptr;
@@ -1131,7 +1139,9 @@ bool ShortcutWait(ShortcutState* state) {
                 const auto* raw = static_cast<const XIRawEvent*>(event.xcookie.data);
                 const KeyCode code = static_cast<KeyCode>(raw->detail);
                 const bool super = code != 0 && (code == state->superKeys[0] || code == state->superKeys[1]);
-                if (event.xcookie.evtype == XI_RawKeyPress) {
+                if (event.xcookie.evtype == XI_RawButtonPress) {
+                    state->other = true;   // `detail` is a button here, no keycode
+                } else if (event.xcookie.evtype == XI_RawKeyPress) {
                     if (super) {
                         if (!state->down) {   // not the auto-repeat of the held key
                             state->down = true;

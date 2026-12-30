@@ -16,10 +16,10 @@ The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasMenuExamples](../../UltraCanvas/UltraCanvasMenuExamples.md)
 - [UltraCanvasSpellChecker](../../UltraCanvas/UltraCanvasSpellChecker.md)
+- [UltraCanvasAppExtension](../../UltraCanvas/UltraCanvasAppExtension.md)
 - [UltraCanvasCommandConfigWidget](../../UltraCanvas/UltraCanvasCommandConfigWidget.md)
 - [UltraCanvasListViewExamples](../../UltraCanvas/UltraCanvasListViewExamples.md)
 - [UltraCanvasAccessibility](../../UltraCanvas/UltraCanvasAccessibility.md)
-- [UltraCanvasAutoCompleteExamples](../../UltraCanvas/UltraCanvasAutoCompleteExamples.md)
 
 ## Creating it
 

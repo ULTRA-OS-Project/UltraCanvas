@@ -85,7 +85,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetSlidersCollapsible` | `void SetSlidersCollapsible(bool collapsible, bool expanded = false)` |  |
 | `SetSlidersExpanded` | `void SetSlidersExpanded(bool expanded)` |  |
 | `SetShowColorWheel` | `void SetShowColorWheel(bool show)` | Compact mode hides the colour wheel and preview swatches, leaving only the channel sliders (useful as an inline editor inside a toolbar/panel). |
-| `SetShowAlpha` | `void SetShowAlpha(bool show)` |  |
+| `SetShowAlpha` | `void SetShowAlpha(bool show)` | The alpha channel: its slider row, the slider design's transparency bar, the transparent tile and the last two digits of the hex code. Off for a picker of opaque colours. |
 | `SetShowBackgroundColor` | `void SetShowBackgroundColor(bool show)` | Foreground only (false): one colour is edited - a palette entry, a single fill. The background swatch and the swap arrow are not drawn, and the right button and the eyedropper's right click work on the foreground as the left ones do. On by default. |
 | `SetSaveSpace` | `void SetSaveSpace(bool on)` | Save-space layout, colour circle (Ring) design only: the block under the circle - the swatches and eyedropper at the left, the hex field (bottom line) and in Dropdown mode the HSV/HSL/RGB dropdown (above it) at the right - rises into the circle's free bottom corners as far as keeps the ring a row gap clear of each … |
 | `SetSurfacePreview` | `void SetSurfacePreview(const Color& c)` | A colour the pointer is over somewhere else - a palette swatch under the picker - floods the picker's surface, as hovering its own foreground or background swatch does, until ClearSurfacePreview. Hovering one of the picker's own swatches still shows that one. |

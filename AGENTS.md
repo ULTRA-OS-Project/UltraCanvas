@@ -17,7 +17,7 @@ in the registry, [`Masterfile_modules.md`](Masterfile_modules.md):
 | 2 | UltraAI | Provider-agnostic AI capabilities (LLM, STT, TTS, vision, image/video/music gen, translation, agents, batches, local models, the Ultra AI Pool) | `UltraAI/`, `Docs/Modules/UltraAI` |
 | 3 | FileLoader | Universal file load/save/convert facade - every file a user loads or saves | `Docs/Modules/FileLoader` |
 | 4 | UltraNet | Networking (HTTP, WebSocket, FTP, TCP/UDP, TLS, DNS, OAuth2, proxies) and protocol plug-ins | `UltraCanvas/core/UltraNet`, `Docs/Modules/UltraNet` |
-| 5 | UltraDatabase | Named connections over SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, MongoDB | `UltraCanvas/{include,core}/UltraDatabase`, `Docs/Modules/UltraDatabase` |
+| 5 | UltraDatabase | Named connections over SQLite, PostgreSQL, MySQL/MariaDB, SQL Server, MongoDB, DuckDB | `UltraCanvas/{include,core}/UltraDatabase`, `Docs/Modules/UltraDatabase` |
 | 6 | UltraWin | Windows applications on Linux as native windows (Wine, QEMU/KVM) | `UltraCanvas/{include,core}/UltraWin`, `Docs/Modules/UltraWin` |
 | 7 | UltraCrypt | Hashing, AEAD, signatures, key derivation, random, X.509/CMS, one-time passwords | `UltraCanvas/{include,core}/UltraCrypt`, `Docs/Modules/UltraCrypt` |
 | 8 | UltraVault | Credential and secret storage | `UltraCanvas/{include,core}/UltraVault`, `Docs/Modules/UltraVault` |
@@ -553,21 +553,35 @@ its own, and twenty minutes after the oldest pending entry at the latest. Its
 ten-minute schedule is only the fallback: GitHub ran it every six to ten
 hours, and until a fold builds, every pull request recompiles what was merged
 since the last one (main's ccache is saved by release builds alone).
-A pull request builds three rows - Linux x86_64, Windows x86_64 and macOS
-on Apple silicon - and main builds Linux arm64 as well, where the release
-is made. A pull request that changes nothing but locale catalogues
-(`media/locale/`) and changelog fragments builds Linux x86_64 and Windows
-x86_64 alone: a catalogue is the same file on every platform, and the macOS
-runners are the scarcest (on 2026-12-15 #1547 waited two hours for one);
-`ci:distro` builds the macOS row too. Windows ARM is built on a release
+A pull request builds two rows - Linux x86_64 and Windows x86_64 - and main
+builds Linux arm64 as well, where the release is made. **macOS is not in the standard build** (since 2026-12-29): its row took
+131 minutes in the median, Linux and Windows 47 and 41, and its runners are
+the scarcest. The label `ci:macos` builds both macOS rows, Apple silicon and
+Intel, on a pull request; adding it starts a run. Give a pull request that
+label when it changes macOS code (`UltraCanvas/OS/MacOS/`, `MacOS/`,
+`package-macos.sh`, `scripts/macos-deps.sh`, a `.mm` file, an `__APPLE__`
+branch) or what it builds behaves differently there, or when the user asks
+for macOS - and leave it off otherwise. `ci:distro` does not build macOS. A
+pull request without the label has not been compiled on macOS: say so when
+you report it green, and run `scripts/check_libcxx_syntax.py` on what
+changed. **A release does not wait for macOS either**: the release build
+publishes the other platforms, and its `release-macos` job then starts a run
+for macOS arm64 alone, "Build - macos-arm64 (release)", which adds its
+archives to the version's release some hours later. An error no pull request
+built shows in that run, and only the macOS archives are missing until it is
+fixed; look at the newest of those runs in the Actions list, because no
+commit status speaks for them. A Build dispatched by hand
+has no macOS row either unless it is a release or ticks one of the macOS
+inputs below. Windows ARM is built on a release
 dispatch (changelog-fold.yml's, the run that makes nearly every release -
 not a plain push to main), with
 the `ci:distro` label, and on a dispatch with the `windows_arm` input; outside
 a release build it builds and tests but skips its half-hour installer, the
 MSIX and UltraCanvasStart. The sixth, macOS Intel, is not built on main
-either, only when asked for: a pull request labelled `ci:macos-intel`, or a Build dispatch
-with its `intel` input (a release dispatch with it set builds every row
-with the x86_64 macOS archives). One platform alone is a Build
+either, only when asked for: a pull request labelled `ci:macos` (or
+`ci:macos-intel`, that row alone), or a Build dispatch with its `intel`
+input (a release dispatch with it set gets the x86_64 macOS archives from
+its macOS run, beside the arm64 ones). One platform alone is a Build
 dispatch with its one-row input: `macos-arm64`, `macos-intel`,
 `linux-x86_64`, `linux-arm64`, `windows-x86_64`, `windows-arm64` - the rows
 ticked and nothing else (the other inputs' rows do not apply), e.g. an
@@ -596,21 +610,21 @@ Rosetta runs its tests, and a step reads the architecture back from what
 was built. It is still a second whole macOS build on the scarce macOS
 runners, so it stays opt-in. A scheduled Build run on main (Mondays and Thursdays, 03:17 UTC) builds
 that row alone to keep its ccache and vcpkg libraries warm - a pull request
-restores only main's caches, and without it every `ci:macos-intel` run started
+restores only main's caches, and without it every Intel run started
 cold, about three and a half hours; build-result.yml leaves those runs out
 of a commit's "Build result". The `ci:distro` label asks for Linux arm64 and Windows ARM on a pull
-request (the distribution build); adding either label starts a run with its
+request (the distribution build); adding the label starts a run with its
 rows. Ask
 for `ci:distro` when a change touches what only those rows would catch - a
 platform layer, the packaging, a bundled library, or code that behaves
 differently by platform (rule 8 of *Branch and pull-request rules*) - with
-`ci:macos-intel` as well where it touches macOS, and add `ci:distro` when the
+`ci:macos` as well where it touches macOS, and add `ci:distro` when the
 user asks for a "distro build" with a pull request. One row alone is its
 own label, named as the dispatch's one-row inputs: `ci:macos-arm64`,
 `ci:macos-intel`, `ci:linux-x86_64`, `ci:linux-arm64`, `ci:windows-x86_64`,
 `ci:windows-arm64` - each ADDS its row to the pull request's build (Linux
-arm64 without Windows ARM, say, or macOS arm64 on a catalogue-only pull
-request) and never takes a standard row away; the x86_64 Linux and Windows
+arm64 without Windows ARM, say, or macOS arm64 without the Intel row) and
+never takes a standard row away; the x86_64 Linux and Windows
 ones name rows a pull request always builds. A left-out row reports
 under its own name, so a required check never waits on it - and it reports
 **success** after a few seconds, with a notice that it was not built: a
@@ -720,7 +734,8 @@ comes through `scripts/ci-pull-image.sh --as <local name> <image> [<image>
 a `docker run` of a bare Docker Hub name, which hang on one registry (Docker
 Hub turned the SDK job away twice in a minute; Amazon's public registry
 limits by address too). `scripts/tests/test_ci_pull_image.py` fails a
-workflow that does.
+workflow that does. DuckDB, which UltraDatabase loads at run time and no
+runner has, comes through `scripts/ci-fetch-duckdb.sh`, pinned by checksum.
 
 **Cloud sessions.** The Claude Code cloud image is a general Ubuntu 24.04
 without most of the libraries CI installs, and CMake leaves a missing optional
@@ -1724,15 +1739,14 @@ For assistants:
    from the Claude UI — is not the number the title was given.
 
 8. **Label a platform-specific change `ci:distro` - and read the rows before
-   "green".** A pull request builds Linux x86_64, Windows x86_64 and macOS
-   on Apple silicon (not macOS when it changes only locale catalogues and
-   changelog fragments); Linux arm64 is built only on `main` or with the
-   `ci:distro` label, Windows ARM only on a release dispatch or with
-   `ci:distro`, and macOS Intel only with the `ci:macos-intel`
-   label (or a dispatch with `intel` set) - not on `main` either (*Building
-   and testing*). Each row also has a label of its own that adds it alone
-   (`ci:linux-arm64`, `ci:windows-arm64`, `ci:macos-arm64`, ...). Add `ci:distro` when you open the PR (or right after -
-   adding it starts a run with those rows), and `ci:macos-intel` as well when the
+   "green".** A pull request builds Linux x86_64 and Windows x86_64;
+   macOS is built only with the `ci:macos` label, which builds Apple silicon
+   and Intel (a release builds Apple silicon in a run of its own), Linux
+   arm64 only on `main` or with the `ci:distro` label, and Windows ARM only
+   on a release dispatch or with `ci:distro` (*Building and testing*). Each
+   row also has a label of its own that adds it alone (`ci:linux-arm64`,
+   `ci:windows-arm64`, `ci:macos-arm64`, ...). Add `ci:distro` when you open the PR (or right after -
+   adding it starts a run with those rows), and `ci:macos` as well when the
    change touches macOS, whenever the change:
 
    - touches a platform layer (`UltraCanvas/OS/<Platform>/`), the
@@ -1754,9 +1768,9 @@ For assistants:
    And when you report CI or merge "on green", count only the rows that
    built: a row the PR leaves out reports **success** in a few seconds with
    the notice *"... is built on main and on a pull request labelled
-   ci:distro"* (or, for macOS Intel, *"... is built only when asked
-   for"*; for macOS on a locale-only PR, *"... is left out of a pull
-   request that changes only locale catalogues"*). Say which rows built
+   ci:distro"* (or, for macOS, *"... is built in a run of its own for each
+   release and on a pull request labelled ci:macos"*, and for its Intel row *"... is
+   built only when asked for"*). Say which rows built
    and which were left out, and treat
    "Build result" (the commit status `build-result.yml` keeps) as the
    verdict of the Build run - it is green only when that run succeeded with
@@ -1784,7 +1798,8 @@ For assistants:
    not built. A release build is repeated the same way, without a status on
    its commit (GitHub sends no event for a run the changelog fold
    dispatched): the newest one that lost only such jobs, until its version or
-   a newer one is out - see its attempts in the Actions list.
+   a newer one is out - see its attempts in the Actions list. So is the
+   newest macOS run of a release, apart from the release builds.
    Before re-running a cancelled Build run, look for a newer run of the
    same commit still going (`actions/workflows/build.yml/runs?head_sha=`,
    and the pull request's checks): a re-run joins the branch's concurrency
@@ -1810,9 +1825,9 @@ For assistants again (the number is the next free one, so that the numbers
 above keep their meaning):
 
 11. **One pull request per piece of work, opened when it is complete - not
-    one per step.** A pull request starts a Build - Linux, Windows and
-    macOS - when it opens and again at every push to it, and such a push
-    cancels the Build that was running; its merge starts `main`'s builds on
+    one per step.** A pull request starts a Build - Linux and Windows,
+    and macOS with `ci:macos` - when it opens and again at every push to it,
+    and such a push cancels the Build that was running; its merge starts `main`'s builds on
     top. The Builds are not charged for (the repository is public), but the
     account runs only so many jobs at once and few of them on macOS, so
     every Build makes the other pull requests wait. On 2026-12-25 one

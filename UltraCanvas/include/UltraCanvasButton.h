@@ -200,6 +200,7 @@ namespace UltraCanvas {
         bool canToggled = false;
         bool toggleOnRelease = false;
         bool toggleArmed = false;   // pressed, toggling when the release comes over it
+        bool pressedByKey = false;  // Space or Return went down on it: its release clicks
         bool canAcceptFocus = true;
         bool focusOnClick = true;   // a press takes the keyboard (SetFocusOnClick)
         // Grow-to-fit: the width the caller gave the button, and the width

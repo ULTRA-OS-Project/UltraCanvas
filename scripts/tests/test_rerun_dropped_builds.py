@@ -220,6 +220,47 @@ class Releases(unittest.TestCase):
                          "leave")
 
 
+def mac(run_id=300, **more):
+    """A release's macOS run, as build.yml's release-macos job starts it."""
+    return release(run_id, title=more.pop("title", "Build - macos-arm64 (release)"), **more)
+
+
+class MacReleases(unittest.TestCase):
+    """The macOS rows of a release, a run of their own since 2026-12-29."""
+
+    def choose(self, *runs_and_jobs):
+        found = rerun.release_to_repeat([r for r, _ in runs_and_jobs],
+                                        lambda r: {q["id"]: j for q, j in runs_and_jobs}[r["id"]], NOW,
+                                        rerun.is_macos_release)
+        return found and (found[0]["id"], rerun.decide_release(found[0], found[2], WAITS, NOW)[0])
+
+    def test_one_without_a_mac_is_repeated(self):
+        for title in ("Build - macos-arm64 (release)", "Build - macos-arm64 macos-intel (release)"):
+            self.assertEqual(self.choose((mac(title=title), DROPPED_MAC)), (300, "rerun"))
+        self.assertIsNone(self.choose((mac(), jobs("failure"))))
+
+    def test_what_a_person_started_or_released_nothing_is_not(self):
+        for other in (mac(actor="someone"), mac(title="Build - macos-arm64"),
+                      mac(title="Build - linux-arm64 (release)"), release(300), push(300)):
+            self.assertIsNone(self.choose((other, DROPPED_MAC)))
+
+    def test_a_release_build_speaks_for_no_macos_run_nor_the_other_way(self):
+        # The release build that started it has published, and so has a newer.
+        self.assertEqual(self.choose((release(299, conclusion="success"), RELEASED), (mac(), DROPPED_MAC),
+                                     (release(301, conclusion="success"), RELEASED)), (300, "rerun"))
+        found = rerun.release_to_repeat([release(299), mac(conclusion="success")],
+                                        lambda r: {299: DROPPED_MAC, 300: RELEASED}[r["id"]], NOW)
+        self.assertEqual(found[0]["id"], 299)
+
+    def test_only_the_newest_and_none_once_a_later_one_has_published(self):
+        self.assertEqual(self.choose((mac(), DROPPED_MAC), (mac(301), DROPPED_MAC)), (301, "rerun"))
+        self.assertIsNone(self.choose((mac(), DROPPED_MAC), (mac(301, conclusion="success"), RELEASED)))
+
+    def test_it_waits_for_a_newer_one_which_may_have_the_same_version(self):
+        self.assertEqual(self.choose((mac(), DROPPED_MAC), (mac(301, status="queued", conclusion=None), [])),
+                         (300, "wait"))
+
+
 class Waiting(unittest.TestCase):
     def test_reads_the_attempt_the_jobs_and_the_time(self):
         self.assertEqual(rerun.waiting(run(), [mark()]), (2, "build (macos-15, Release)", ago(30)))
@@ -319,6 +360,13 @@ class Sweep(unittest.TestCase):
                         {200: jobs("failure"), 201: DROPPED_MAC})
         self.assertIn("No build is waiting", sweep(gh))
         self.assertEqual(gh.posted, [])
+
+    def test_a_release_without_its_macs_is_repeated_beside_a_release_build(self):
+        gh = FakeGitHub([mac(299, sha="c" * 40), release(300, sha="d" * 40)], [], {},
+                        {299: DROPPED_MAC, 300: DROPPED_MAC})
+        sweep(gh)
+        self.assertEqual(gh.reruns(), [f"repos/{REPO}/actions/runs/{n}/rerun-failed-jobs" for n in (300, 299)])
+        self.assertEqual(gh.set(), [])
 
     def test_a_dropped_release_build_is_re_run_without_a_status(self):
         gh = FakeGitHub([release(sha="c" * 40), run()], [pull()], {"a" * 40: [mark()]},
