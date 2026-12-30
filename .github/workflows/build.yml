@@ -198,7 +198,7 @@ on:
 # the three named here (and the gate's `if`).
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && '-macos-arm64' || '', inputs.macos-intel && '-macos-intel' || '', inputs.linux-x86_64 && '-linux-x86_64' || '', inputs.linux-arm64 && '-linux-arm64' || '', inputs.windows-x86_64 && '-windows-x86_64' || '', inputs.windows-arm64 && '-windows-arm64' || '') || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator' || github.event.label.name == 'ci:ios') && '-other-label' || '' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
   # A merge commit that brings in a pending changelog entry - the framework's
@@ -370,9 +370,9 @@ jobs:
           WITH_MACOS: ${{ inputs.mac-app-store == true }}
           # The pull request's labels, for the row labels (below).
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-          # A release build (main only, as RELEASE_BUILD in the build job),
-          # for the notice of a release of picked rows.
-          RELEASE: ${{ github.ref == 'refs/heads/main' && inputs.release == true }}
+          # A release build (as RELEASE_BUILD in the build job), for the
+          # notice of a release of picked rows.
+          RELEASE: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && inputs.release == true }}
           # The rows a dispatch picked (see run-name), or the warm-up's one.
           PICKED: ${{ github.event_name == 'schedule' && ' macos-intel' || format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && ' macos-arm64' || '', inputs.macos-intel && ' macos-intel' || '', inputs.linux-x86_64 && ' linux-x86_64' || '', inputs.linux-arm64 && ' linux-arm64' || '', inputs.windows-x86_64 && ' windows-x86_64' || '', inputs.windows-arm64 && ' windows-arm64' || '') }}
         run: |
@@ -558,16 +558,17 @@ jobs:
     # GITHUB_TOKEN starts no workflow). A pull_request run and a hand-started
     # workflow_dispatch validation run are not, and the macOS signing and
     # notarization steps below are skipped for them - see the comment on
-    # "Package (macOS)" for why that matters.
+    # "Package (macOS)" for why that matters. A release's macOS run may be
+    # one of the version's tag instead of main (see release-macos).
     env:
-      RELEASE_BUILD: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true) }}
+      RELEASE_BUILD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && (github.event_name == 'push' || inputs.release == true) }}
       # The Windows ARM row packages only in a release build: its installer
       # step alone took 29-32 minutes. Outside one (a ci:distro pull request,
       # a dispatch with windows_arm) it builds and tests, and skips the NSIS
       # installer, the MSIX, UltraCanvasStart and the store runtime (all made
       # from package-win.sh's dist/) and their uploads; the x86_64 row checks
       # the same packaging scripts on every run.
-      SKIP_WINDOWS_PACKAGE: ${{ matrix.os == 'windows-11-arm' && !(github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)) }}
+      SKIP_WINDOWS_PACKAGE: ${{ matrix.os == 'windows-11-arm' && !((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && (github.event_name == 'push' || inputs.release == true)) }}
 
       # ccache. There is no incremental state between runs on a hosted runner,
       # so without this every leg compiles all its objects (about 3,400 on
@@ -4122,7 +4123,7 @@ jobs:
     if: >-
       !cancelled() && needs.build.result == 'success' &&
       (needs.sdk-linux.result == 'success' || (needs.sdk-linux.result == 'skipped' && needs.gate.outputs.sdk_linux == '[]')) &&
-      github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && (github.event_name == 'push' || inputs.release == true)
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     permissions:
       contents: write
@@ -4404,6 +4405,14 @@ jobs:
   # released with macOS archives alone, and takes no Mac.
   # scripts/rerun_dropped_builds.py repeats a run GitHub had no Mac for.
   #
+  # The run takes this file from the ref it is started on and checks out the
+  # version's commit, and by now main can be hours ahead of that. 0.9.811, the
+  # first version released this way, lost its macOS archives to it on
+  # 2026-12-30: main's build.yml had a step for scripts/ci-fetch-duckdb.sh,
+  # which that version did not have yet. So where main's build.yml is no
+  # longer the version's, the run is one of the version's tag, which has both.
+  # Else it is one of main: only those save a ccache that others can restore.
+  #
   # macOS arm64 always - unless this run built it, for the Mac App Store -
   # and macOS Intel when the dispatch set `intel`.
   release-macos:
@@ -4414,6 +4423,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       actions: write
+      contents: read
     steps:
       - name: Start it
         env:
@@ -4422,12 +4432,26 @@ jobs:
           ARM64: ${{ inputs.mac-app-store != true }}
           INTEL: ${{ inputs.intel == true }}
           SHA: ${{ inputs.sha || github.sha }}
+          TAG: v${{ needs.publish-sdk.outputs.version }}
         run: |
           if [ "$ARM64" != true ] && [ "$INTEL" != true ]; then
             echo "::notice::this run built macOS arm64 itself - no macOS run to start"
             exit 0
           fi
-          gh workflow run build.yml --repo "$REPO" --ref main \
+          this_file() { gh api "repos/$REPO/contents/.github/workflows/build.yml?ref=$1" --jq .sha; }
+          ref=main
+          version=$(this_file "$SHA")
+          if [ "$(this_file main)" != "$version" ]; then
+            # The tag can be an earlier commit's: a push to main releases
+            # under the number of the version before it.
+            if [ "$(this_file "$TAG")" = "$version" ]; then
+              ref=$TAG
+            else
+              echo "::warning::build.yml is neither main's nor $TAG's at $SHA - building it with main's"
+            fi
+          fi
+          echo "Starting it on $ref"
+          gh workflow run build.yml --repo "$REPO" --ref "$ref" \
             -f release=true -f sha="$SHA" -f macos-arm64="$ARM64" -f macos-intel="$INTEL"
 
   # ===== ANDROID BACKEND CHECK =====

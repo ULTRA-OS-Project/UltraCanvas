@@ -56,6 +56,7 @@ def evaluate(text, event, ref, labels, inputs):
     result = eval("".join(parts).strip(), {  # the workflow's own text, nothing from outside
         "__builtins__": {}, "LABELS": labels,
         "contains": lambda where, what: what in where,
+        "startsWith": lambda text, start: text.startswith(start),
         "toJSON": json.dumps,
         "format": lambda f, *a: f.format(*a),
     })
@@ -115,9 +116,12 @@ class Rows(unittest.TestCase):
             self.assertEqual(self.rows("workflow_dispatch", release=True, **more),
                              {LINUX, LINUX_ARM, WINDOWS, WINDOWS_ARM})
 
-    def started(self, event="workflow_dispatch", **inputs):
-        """The inputs of the macOS run a release build starts, or None."""
+    def started(self, event="workflow_dispatch", files=None, on="main", **inputs):
+        """The inputs of the macOS run a release build starts, or None.
+        `files` is which build.yml main, the version's commit (abc) and its
+        tag have; `on` is the ref the run has to be started on."""
         job = self.jobs["release-macos"]
+        files = files or {"main": "same", "abc": "same", "v1.2.3": "same"}
         value = lambda text: evaluate(text, event, "refs/heads/main", [], inputs)
         inputs = {name.replace("__", "-"): on for name, on in inputs.items()}
         if value(job["if"]) != "true":
@@ -126,15 +130,18 @@ class Rows(unittest.TestCase):
         env = {k: value(v) for k, v in step["env"].items() if k in ("ARM64", "INTEL")}
         with tempfile.TemporaryDirectory() as bin_dir:
             gh = Path(bin_dir) / "gh"
-            gh.write_text('#!/bin/sh\necho "gh $*"\n')
+            answers = "".join(f"*'/contents/.github/workflows/build.yml?ref={ref} --jq .sha') echo {file};;\n"
+                              for ref, file in files.items())
+            gh.write_text(f'#!/bin/sh\ncase "$*" in\n{answers}api*) exit 1;;\n*) echo "gh $*";;\nesac\n')
             gh.chmod(0o755)
             done = subprocess.run(["bash", "-e", "-c", step["run"]], capture_output=True, text=True, check=True,
                                   env=dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-                                           REPO="owner/repo", SHA="abc", **env))
-        if not done.stdout.startswith("gh "):
+                                           REPO="owner/repo", SHA="abc", TAG="v1.2.3", **env))
+        command = next((line for line in done.stdout.splitlines() if line.startswith("gh ")), None)
+        if not command:
             return None
-        self.assertTrue(done.stdout.startswith("gh workflow run build.yml --repo owner/repo --ref main "))
-        asked = dict(re.findall(r"-f ([\w-]+)=(\S+)", done.stdout))
+        self.assertTrue(command.startswith(f"gh workflow run build.yml --repo owner/repo --ref {on} "), command)
+        asked = dict(re.findall(r"-f ([\w-]+)=(\S+)", command))
         self.assertEqual((asked.pop("release"), asked.pop("sha")), ("true", "abc"))
         return {name for name, on in asked.items() if on == "true"}
 
@@ -145,6 +152,27 @@ class Rows(unittest.TestCase):
         self.assertEqual(self.started(release=True, intel=True), {"macos-arm64", "macos-intel"})
         # The release build made macOS arm64 itself, for the Mac App Store.
         self.assertIsNone(self.started(release=True, mac__app__store=True))
+
+    def test_it_is_built_with_the_workflow_of_its_own_version(self):
+        # 0.9.811, 2026-12-30: main's build.yml ran a script the version lacked.
+        moved = {"main": "newer", "abc": "own", "v1.2.3": "own"}
+        self.assertEqual(self.started(release=True, files=moved, on="v1.2.3"), {"macos-arm64"})
+        # A push releases under the number, and so the tag, of the version before.
+        for tag in ({"v1.2.3": "older"}, {}):
+            files = {"main": "newer", "abc": "own", **tag}
+            self.assertEqual(self.started("push", files=files), {"macos-arm64"})
+
+    def test_a_run_of_the_versions_tag_is_a_release_as_one_of_main_is(self):
+        publish = " ".join(self.jobs["publish-sdk"]["if"].split())
+        publish = "${{ " + publish[publish.index("(github.ref"):] + " }}"
+        texts = [self.jobs["build"]["env"]["RELEASE_BUILD"], self.step["env"]["RELEASE"], publish]
+        for ref, release, want in (("refs/heads/main", True, "true"), ("refs/tags/v1.2.3", True, "true"),
+                                   ("refs/tags/v1.2.3", False, "false"), ("refs/heads/claude/v1", True, "false")):
+            for text in texts:
+                with self.subTest(ref=ref, release=release, text=text):
+                    self.assertEqual(evaluate(text, "workflow_dispatch", ref, [], {"release": release}), want)
+        self.assertEqual(self.rows("workflow_dispatch", ref="refs/tags/v1.2.3", release=True, macos__arm64=True),
+                         {MACOS})
 
     def test_that_run_builds_macos_alone_and_starts_no_other(self):
         for picked in ({"macos__arm64": True}, {"macos__arm64": True, "macos__intel": True}):

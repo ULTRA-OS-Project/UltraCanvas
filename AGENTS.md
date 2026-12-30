@@ -570,8 +570,9 @@ for macOS arm64 alone, "Build - macos-arm64 (release)", which adds its
 archives to the version's release some hours later. An error no pull request
 built shows in that run, and only the macOS archives are missing until it is
 fixed; look at the newest of those runs in the Actions list, because no
-commit status speaks for them. A Build dispatched by hand
-has no macOS row either unless it is a release or ticks one of the macOS
+commit status speaks for them. It runs on `main`, or on the version's tag
+once `main`'s `build.yml` is no longer that version's. A Build dispatched by
+hand has no macOS row either unless it is a release or ticks one of the macOS
 inputs below. Windows ARM is built on a release
 dispatch (changelog-fold.yml's, the run that makes nearly every release -
 not a plain push to main), with

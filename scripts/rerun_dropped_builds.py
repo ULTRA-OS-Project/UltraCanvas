@@ -37,9 +37,10 @@ same waits. They get no status either: no event would ever replace it.
 
 Since 2026-12-29 a release's macOS rows are a run of their own, which the
 release build starts once it has published the other platforms (build.yml,
-release-macos): "Build - macos-arm64 (release)". A drop there costs the
-version its macOS archives alone. Those runs are looked at apart from the
-release builds, by the same rules - neither kind speaks for the other.
+release-macos): "Build - macos-arm64 (release)", on main or on the version's
+tag. A drop there costs the version its macOS archives alone. Those runs are
+looked at apart from the release builds, by the same rules - neither kind
+speaks for the other.
 
 A release build that is repeated publishes files. So only the newest dropped
 one is, and none once a later build of main has published: every version has
@@ -133,8 +134,10 @@ def is_release(run):
 
 def is_macos_release(run):
     """Whether the run builds a release's macOS rows: build.yml's release-macos
-    job started it. Its title is build.yml's run-name for its rows."""
-    return (run["event"] == "workflow_dispatch" and run["head_branch"] == "main"
+    job started it, on main or on the version's tag. Its title is build.yml's
+    run-name for its rows."""
+    return (run["event"] == "workflow_dispatch"
+            and re.fullmatch(r"main|v\d+\.\d+\.\d+", run["head_branch"] or "")
             and (run.get("actor") or {}).get("login") == "github-actions[bot]"
             and run["display_title"].startswith("Build - macos")
             and run["display_title"].endswith(" (release)")
@@ -160,7 +163,7 @@ def release_to_repeat(runs, jobs_of, now, ours=is_release):
     """The release build to repeat, or None: (run, its dropped jobs, the id of
     a build that is going and may release the same version, or None).
 
-    runs     the newest Build runs of main
+    runs     the newest Build runs: of main, or all that were dispatched
     jobs_of  gives the jobs of a run's latest attempt; asked only for runs
              that ended, newest first, until the answer is known
     ours     the kind looked at: is_release, together with the pushes, which
@@ -295,11 +298,13 @@ def main():
     now = datetime.now(timezone.utc)
     runs = f"repos/{args.repo}/actions/workflows/{args.workflow}/runs"
 
+    # The macOS runs of a release by their event: some are of a tag, not main.
     of_main = read(f"{runs}?branch=main&per_page=100")["workflow_runs"]
+    dispatched = read(f"{runs}?event=workflow_dispatch&per_page=100")["workflow_runs"]
     releases = [release_to_repeat(
-        of_main, lambda run: read(f"repos/{args.repo}/actions/runs/{run['id']}/attempts/"
+        listing, lambda run: read(f"repos/{args.repo}/actions/runs/{run['id']}/attempts/"
                                   f"{run['run_attempt']}/jobs?per_page=100")["jobs"], now, ours)
-        for ours in (is_release, is_macos_release)]
+        for listing, ours in ((of_main, is_release), (dispatched, is_macos_release))]
     releases = [r for r in releases if r]
     for run, jobs, going in releases:
         what, why = decide_release(run, going, waits, now)
