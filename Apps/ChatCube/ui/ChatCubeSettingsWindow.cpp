@@ -2996,6 +2996,9 @@ std::shared_ptr<UltraCanvasContainer> BuildAboutPage(State* d) {
     AddBodyCaption(parts, "cc-set-about-texts-caption",
                    TrF("What you and we agree on, and what is kept about you (version {0}):", LegalVersion()));
     auto texts = MakeButtonRow("cc-set-about-texts");
+    // One under the other on a phone, which is as high as both.
+    texts->layout.SetFlexWrap(CSSLayout::FlexWrap::Wrap);
+    texts->size.height = CSSLayout::Dimension::Auto();
     texts->AddChild(MakeButton("cc-set-about-terms", Tr("Terms of service"), 180,
                                [d]() { d->legal.Show(d->window.get(), LegalText::Terms); }, "terms"));
     texts->AddChild(MakeButton("cc-set-about-privacy", Tr("Privacy declaration"), 200,

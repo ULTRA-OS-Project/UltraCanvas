@@ -1,5 +1,6 @@
 // UltraCanvasRadio.cpp
 // Radio button rendering and exclusive-selection group.
+// Version: 1.3.1 - the focus ring is an outline: filled, it made an empty radio look chosen
 // Version: 1.3.0 - a radio added already checked becomes the group's selection
 // Version: 1.2.0 - the group's onChecked handler no longer owns its radio, and the group
 //                 takes it back when it is destroyed or the radio is removed
