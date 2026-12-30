@@ -1,3 +1,7 @@
+#### 2026-12-30 *0.8.46*
+- **The Script Editor is the framework's now** (`UltraCanvasScriptWindow`). It
+  looks and works as before; the output is emptied when a script starts.
+
 #### 2026-12-30 *0.8.45*
 - **Another edition of ArtCreator can add commands.** `ArtCreatorExtension.h`:
   a feature in a source file of its own registers commands for the menus,

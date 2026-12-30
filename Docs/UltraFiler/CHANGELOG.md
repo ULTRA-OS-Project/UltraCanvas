@@ -1,3 +1,9 @@
+#### 2026-12-30 *1.107.65*
+- **Another edition of UltraFiler can add to Extras and learns of the built
+  window.** `UltraFilerExtension` has two more calls, `OnWindowBuilt` and
+  `ExtendExtrasMenu`, and `UltraFilerWindow::VisibleFiler` is public.
+  UltraFiler itself registers nothing and is unchanged.
+
 #### 2026-12-30 *1.107.64*
 - **Another edition of UltraFiler can add to the context menu of files and
   folders.** `UltraFilerExtension.h`: a feature in a source file of its own
