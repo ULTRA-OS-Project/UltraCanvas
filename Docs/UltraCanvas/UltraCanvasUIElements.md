@@ -81,6 +81,7 @@ from an external "Show password" checkbox. See
 | Which point of a box stays put - a 3 x 3 grid of corners, edge midpoints and centre, for a transform bar's scale / rotate / move ([doc](UltraCanvasReferencePointPicker.md)) | `UltraCanvasReferencePointPicker` | `UltraCanvasReferencePointPicker.h` |
 | A document table's designs, header row, cell borders and background in one box, for the table the caret is in - in a panel, or a popup under a button ([doc](UltraCanvasTableFormatBox.md)) | `UltraCanvasTableFormatBox` | `UltraCanvasTableFormatBox.h` |
 | The size of a new table - a grid of squares lit from the top-left to the pointer, "3 × 4 table" under it, a click picks; grows at its edge; a popup under its button (`AttachTo`) ([doc](UltraCanvasTableSizePicker.md)) | `UltraCanvasTableSizePicker` | `UltraCanvasTableSizePicker.h` |
+| **A keyboard shortcut** - a field that takes the next key combination pressed, for a page of shortcuts; the value is a `KeyShortcut` (`UltraCanvasKeyShortcut.h`) ([doc](UltraCanvasShortcutInput.md)) | `UltraCanvasShortcutInput` | `UltraCanvasShortcutInput.h` |
 | A tone / mapping curve (Curves) | `UltraCanvasCurveEditor` | `UltraCanvasCurveEditor.h` |
 | The stops of a gradient (a colour ramp) | `UltraCanvasGradientEditor` | `UltraCanvasGradientEditor.h` |
 | A score out of N | `UltraCanvasRating` | `UltraCanvasRating.h` |

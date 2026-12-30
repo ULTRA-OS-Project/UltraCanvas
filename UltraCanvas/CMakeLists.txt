@@ -766,6 +766,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasListSelection.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTabbedContainer.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasButton.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasKeyShortcut.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasShortcutInput.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBreadcrumb.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLabel.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextSelection.cpp

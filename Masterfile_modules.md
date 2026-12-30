@@ -1509,7 +1509,8 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     thread, Windows `RegisterHotKey` on its own thread; fails with a reason
     elsewhere and when another program holds it). `"Super"` alone is a tap
     of the Super key - a low-level keyboard hook on Windows, XInput2's raw
-    key events on X11 - which neither grabs.
+    key events on X11 - which neither grabs. `IsSessionManaged` (static): the
+    session gives the shortcuts out (Wayland).
   - `UltraCanvasTrayHost` - `Start(onChanged, &error)` / `Stop()` (joins) /
     `ListIcons()` (`DesktopTrayIcon`: tooltip, PNG, program, balloon, and
     `menu` as `DesktopTrayMenuItem`s where the program hands it over as
@@ -1704,6 +1705,14 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `core/UltraCanvasTableFormatBox.cpp`. See
   `Docs/UltraCanvas/UltraCanvasTableFormatBox.md`.
 
+- **UltraCanvasShortcutInput** (`UltraCanvasShortcutInput.h`) — a button that
+  takes a keyboard shortcut by its being pressed: a click makes it listen,
+  Escape keeps the old one, Backspace takes it away; `onAccept`, `onChanged`,
+  `onListening`. Its value is **KeyShortcut** (`UltraCanvasKeyShortcut.h`, no
+  UI): `Parse`, `ToString`, `FromEvent`, `IsUsableGlobally`, in the spelling
+  of `UltraCanvasGlobalShortcut::Start`. Core in
+  `core/UltraCanvasShortcutInput.cpp` and `core/UltraCanvasKeyShortcut.cpp`.
+  See `Docs/UltraCanvas/UltraCanvasShortcutInput.md`.
 - **UltraCanvasTableSizePicker** (`UltraCanvasTableSizePicker.h`) — the
   size of a new table picked on a grid: the pointer lights rows × columns
   from the top-left square, a label says "3 × 4 table", a click picks

@@ -156,7 +156,10 @@ it is showing.
   stands alone.
 - A tap of the **Super key** (the Win key) on its own opens the same window
   - on Linux, and on Windows when UltraDesktop runs instead of Explorer,
-  where the Start menu would open.
+  where the Start menu would open. Super with another key or a click, such as
+  Super+Space for the next keyboard layout, does not open it. Another
+  combination, or none, can be chosen (section 5, **Desktop > Keyboard
+  shortcuts**).
 - **UltraFiler** and the **RAM disc** are one click away at the foot of the
   taskbar.
 - **Pin a program** there too: right-click its window's taskbar button, or
@@ -844,6 +847,37 @@ its picture.
 | **Virtual desktops** | 1 to 9. The bar shows at least this many; on Windows a missing one is added when its button is clicked. |
 | **Info bar** | Which icons are at the foot of the toolbar. |
 
+**Desktop > Keyboard shortcuts**
+
+The key combinations that open something of the desktop from any program:
+
+| For | As the desktop comes |
+|---|---|
+| **Applications** | Super (the Win key by itself) |
+| **Switch between open windows** | Alt+Tab |
+| **Clipboard history** | Super+V |
+| **Snip an area** | Super+Shift+S |
+| **Lock screen** | Super+L |
+
+Click a combination, then press the new one; the desktop takes it over at
+once. While the field waits, **Backspace** takes the shortcut away and
+**Escape** leaves it as it was. **Reset** goes back to the one in the table.
+
+- A shortcut has Super, Ctrl or Alt in it, or is a function key, Print or
+  Pause by itself. The Super key alone counts too.
+- One combination opens one thing: one that is used already is refused, and
+  the page says by what.
+- A combination your window manager or another program holds stays theirs.
+  The field does not notice when you press it; if one is held although you
+  could choose it, the page says so under the list.
+- Beside Explorer, on Windows, the Win key by itself, Alt+Tab and Win+L are
+  Windows' own: **Applications**, **Switch between open windows** and **Lock
+  screen** have no shortcut there until you choose one.
+- In a Wayland session the compositor gives out the shortcuts. It may ask you
+  before a change works. ULTRA OS's own session, and others on labwc or sway,
+  have their keys in the compositor's configuration instead; this page does
+  not change those (section 9, `--command`).
+
 **The other pages**
 
 | Setting | What it does |
@@ -1017,6 +1051,9 @@ at sign-in.
 
 ## 7. Keyboard and mouse
 
+The combinations for *any window* are the ones the desktop comes with; choose
+others under **Desktop > Keyboard shortcuts** (section 5).
+
 | Where | Action | Does |
 |---|---|---|
 | Any window | Super+V (Win+V) | opens the clipboard history (on Windows only instead of Explorer) |
@@ -1046,6 +1083,12 @@ at sign-in.
 | A notification | click / × | its default action / dismiss |
 
 ## 8. Troubleshooting
+
+**A keyboard shortcut does nothing, or does something else.** Another program
+or your window manager holds it. Choose another under **UOS-Settings >
+Desktop > Keyboard shortcuts**, or free it in the other program's settings:
+the desktop takes it at the next change of its own settings, or when it
+starts again.
 
 **Two desktops seem to take turns, with slightly different bars.** Only
 one UltraDesktop runs for each user. A second start quits, and a newer
