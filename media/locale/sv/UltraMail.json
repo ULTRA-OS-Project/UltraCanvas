@@ -1197,6 +1197,7 @@
   "Your Primary Password": "Ditt huvudlösenord",
   "Your {0} sign-in for {1} has expired.": "Din {0}-inloggning för {1} har gått ut.",
   "{0} (\"{1}\")": "{0} (”{1}”)",
+  "{0} (link works until {1})": "{0} (länken fungerar till {1})",
   "{0} ({1})": "{0} ({1})",
   "{0} - {1}": "{0} - {1}",
   "{0} added to {1}": "{0} har lagts till i {1}",

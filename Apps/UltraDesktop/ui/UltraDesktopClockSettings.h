@@ -44,7 +44,8 @@ public:
     // settings at every change.
     void Open(UltraCanvas::UltraCanvasWindowBase* over, const ClockSettings& settings, ClockPlace place,
               const ClockColors& colors, std::function<void(const ClockSettings&)> onChange);
-    void Raise();
+    // To the front, and onto the monitor of `over` when it is on another.
+    void Raise(UltraCanvas::UltraCanvasWindowBase* over = nullptr);
     void Close();
     bool IsOpen() const { return open_; }
 

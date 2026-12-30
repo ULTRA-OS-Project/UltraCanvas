@@ -71,7 +71,10 @@ Quick pointers:
   and resolves what a rule can - both sides' `// Version:` lines, the
   catalogues in every language, generated files - and lists what is left for
   a person; it never pushes - see rule 4 of *Branch and pull-request rules*
-  in `AGENTS.md`
+  in `AGENTS.md`. A conflict where one side moved a block of `CMakeLists.txt`
+  into a `cmake/*.cmake` file: carry the lines `main` added to the block into
+  the moved file - `scripts/check_merge_drops.py` (run by `merge_main.py` and
+  CI) refuses a merge that leaves a build-file line out
 - A pull request that changes the browser build (`UltraCanvas/OS/WASM/`,
   the wasm sysroot, `EMSCRIPTEN` branches, or an app built as a page or on
   the runtime: UltraPaint, ArtCreator, UltraDBAdmin, the UltraStore web
@@ -95,9 +98,9 @@ Quick pointers:
   `admin` group) are outside the standard build: a pull request that changes
   one gets the label `ci:<app>` (`ci:UltraFIBU`, `ci:UltraClaude`,
   `ci:admin`), or CI never builds it. The admin tools (UltraStoreAdmin,
-  UltraFeedback Admin, ULTRA OS News Admin, UltraAI ServerAdmin) are never in
-  a public package; a new admin app joins that group - see *Building and
-  testing* in `AGENTS.md`
+  UltraFeedback Admin, ULTRA OS News Admin, UltraCloud Admin, UltraAI
+  ServerAdmin) are never in a public package; a new admin app joins that group
+  - see *Building and testing* in `AGENTS.md`
 - When you open a pull request, rename the chat so its title starts with
   the PR number (`#<n> <title>`, via `set_session_title`) — see rule 7 of
   *Branch and pull-request rules* in `AGENTS.md`

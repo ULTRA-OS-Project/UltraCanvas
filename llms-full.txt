@@ -3340,7 +3340,10 @@ PKCE through the system browser via UltraNet, tokens refreshed automatically;
 the OAuth client id is configuration in UltraNet's shared app registry —
 `SetOAuthApp`, `ULTRACLOUD_<PROVIDER>_CLIENT_ID`, or the client UltraMail
 registered, since `googledrive` falls back to `google` and `onedrive` to
-`microsoft`), FTP / FTPS / SFTP over UltraNet's FTP
+`microsoft`), Cloudflare R2 (`R2Provider`: one bucket, Standard storage
+class, over the S3 API with AWS Signature Version 4; links through the
+bucket's public address or signed for up to 7 days), FTP / FTPS / SFTP over
+UltraNet's FTP
 surface (delete and rename too, so a file manager can carry an FTP server
 as a drive; no share links; SFTP signs in with a password or a private
 key), WebDAV and Nextcloud delete and rename as well (DELETE, MOVE), and an
@@ -7188,8 +7191,8 @@ FILE: Docs/UltraCanvasSDK.md
 
 # The UltraCanvas SDK
 
-**Version:** 1.4.0
-**Last Modified:** 2026-11-26
+**Version:** 1.5.0
+**Last Modified:** 2026-12-29
 **Author:** UltraCanvas Framework
 
 The SDK is the framework **already built and installed**, zipped up: the
@@ -7212,7 +7215,7 @@ carry it:
 
 | Artifact | Contents |
 |---|---|
-| `UltraCanvas-SDK-Linux-<version>-x86_64`, `-arm64` | shared core, Ubuntu 22.04 ABI, with the vendored `libcurl.so.4` and the run-time libraries a 22.04 machine set up by UltraCanvasStart lacks, all beside the core in `lib/` |
+| `UltraCanvas-SDK-Linux-<version>-x86_64`, `-arm64` | shared core, Ubuntu 22.04 ABI, with the vendored `libcurl.so.4` and the run-time libraries a 22.04 machine set up by UltraCanvasStart lacks, all beside the core in `lib/`, and GStreamer's audio and video codecs in `lib/gstreamer-1.0/` |
 | `UltraCanvas-SDK-MacOS-<version>-arm64`, `-x86_64` | shared core (`lib/libUltraCanvas.dylib`), built against the vcpkg libraries CI makes for the oldest supported macOS, with those libraries' development files in `deps/` |
 | `UltraCanvas-SDK-Windows-<version>-x86_64`, `-arm64` | shared core (`bin/libUltraCanvas.dll`), MSYS2 CLANG64 / CLANGARM64, with the MSYS2 packages' development files and DLLs in `deps/` |
 
@@ -7284,6 +7287,7 @@ UltraCanvas-SDK-<platform>-<version>-<arch>/
     libspecific/  OS/           reached only through "../" from the public headers
   include/ultracanvas/plugins/  the format plug-ins' public headers
   lib/                          libUltraCanvas, the module archives, the plug-ins
+  lib/gstreamer-1.0/            Linux: GStreamer's plug-ins, every audio and video codec, with their libraries
   bin/                          on Windows: libUltraCanvas.dll (the import library is in lib/)
   deps/                         Windows and macOS: the libraries the framework uses
     include/                    cairo, pango, harfbuzz, freetype, glib, libvips, tinyxml2, ... headers
@@ -7293,6 +7297,7 @@ UltraCanvas-SDK-<platform>-<version>-<arch>/
   lib/cmake/VirtualFS/          VirtualFS, found through its own package
   lib/ultracanvas/              the UltraCanvasAllFormats registrar's objects
   examples/PackageConsumer/     the two-file application that uses all of it
+  licenses/FFmpeg/              Linux: FFmpeg's licence, where its source is and how it was built
   README.md  LICENSE  THIRD_PARTY_LICENSES.md
 ```
 
@@ -7329,7 +7334,8 @@ else. On Linux the shared core sits in `lib/` with the libraries it needs
 beside it. CMake gives a build-tree executable a run path to that directory,
 and the core finds the rest through its own `$ORIGIN` runpath, so the
 application starts without `LD_LIBRARY_PATH`. For a package, copy the `.so`
-files beside the executable the way `package-linux.sh` does. On macOS it is
+files beside the executable the way `package-linux.sh` does, and the
+`gstreamer-1.0` folder with them (below, *Codecs*). On macOS it is
 `lib/libUltraCanvas.dylib` with an `@rpath` install name: the application
 needs a run path to that directory (CMake writes one into a build-tree
 executable), or the dylib copied beside it the way `package-macos.sh` does
@@ -7402,6 +7408,28 @@ glib, tinyxml2 and libvips through pkg-config:
     development files, so nothing links against them. The core and each of
     them carry an `$ORIGIN` runpath, so the loader finds them beside the
     file that needs them.
+  - **Codecs.** M4A, video and the other formats GStreamer reads go through its
+    plug-ins, which are opened by name and load only into a GStreamer of their
+    own version or a newer one. The SDK brings the ones that fit its GStreamer
+    in `lib/gstreamer-1.0/`, with the libraries only they need, and the core
+    finds that folder beside itself: nothing to install, no variable to set. In
+    your package it stays beside `libUltraCanvas.so`. An application that plays
+    nothing leaves the folder out: then `.m4a` opens only where the system has
+    fitting plug-ins of its own
+    ([`UltraCanvasAudio.md`](UltraCanvas/UltraCanvasAudio.md), *GStreamer in the
+    Linux packages*).
+  - **FFmpeg.** The SDK's FFmpeg is built by `scripts/ffmpeg-lgpl.sh` without its
+    GPL parts, so it is under the LGPL. Ubuntu's build, which the UltraCanvas
+    packages have, is under the GPL. This one reads the same formats; it has no
+    x264, x265 or Xvid, so it writes no H.264 or H.265, which nothing in the core
+    does. `licenses/FFmpeg/` has the licence, the source and the build options:
+    ship that folder with the libraries.
+  - **Other licences to know before you sell an application.** The core also
+    contains MuPDF, for PDF files, under the AGPL 3. It loads Poppler, under the
+    GPL, and Ubuntu's libvips, which links GPL libraries. So FFmpeg alone does not
+    settle it: a program distributed with this core as it is has to meet those
+    terms, or use a core built without them. `THIRD_PARTY_LICENSES.md`, *Libraries
+    the packages carry*, has the list.
   - **How CI decides and tests this.** The `sdk-linux` job of
     `.github/workflows/build.yml` runs `scripts/sdk-linux-clean-consumer.sh`
     in a clean `ubuntu:22.04` container, which has a desktop's libraries and
@@ -7409,9 +7437,14 @@ glib, tinyxml2 and libvips through pkg-config:
     1. It runs the standalone UltraCanvasStart's install command, and
        `--check` must then find nothing missing.
     2. It adds to the SDK what the core still cannot load, from
-       UltraCanvasStart's own `lib/`.
+       UltraCanvasStart's own `lib/`. A library the machine has in a version
+       too old for the core counts as missing. Out of `lib/gstreamer-1.0/` it
+       takes the libraries the machine has. It stops when a GPL build of FFmpeg
+       is in the SDK.
     3. It builds UltraCanvasStart's skeleton with the Build step's two
        commands, and builds and runs `PackageConsumer`.
+    4. It builds `Tests/AudioDecodeTest.cpp` against the SDK, which opens a
+       sound file of every format with the SDK's codecs.
 
     The SDK the release publishes is the one that job packed.
 
@@ -7810,6 +7843,7 @@ and for QRreader as of 2026-12-27, with the date beside each.
 | [UltraStoreAdmin](#ultrastoreadmin) | The store's admin backend: apps and settings, packages, the signing key, translations, the signed catalog | 0.1.0 | UltraStore core, UltraDatabase, UltraCrypt, UltraAI |
 | [UltraFeedback Admin](#ultrafeedback-admin) | The team's side of UltraFeedback (internal) | 0.1.3 | UltraFeedback core |
 | [UltraNewsAdmin](#ultranewsadmin) | Writes ULTRA OS News (internal) | 0.1.0 | UltraAccount core |
+| [UltraCloudAdmin](#ultracloudadmin) | What ULTRA OS Cloud earns and costs (internal) | 0.1.0 | UltraFeedback, UltraAffiliates and UltraAccount cores |
 | [UltraAI ServerAdmin](#ultraai-serveradmin) | Which models an UltraAI model server offers (internal) | 0.1.4 | UltraNet, UltraCrypt |
 | [UOS-Settings](#uos-settings) | System settings | 0.5.0 | core |
 | [UOS-Localisation](#uos-localisation) | The translation editor: every set of an application's texts in one grid | 0.1.0 | core, UltraLocalisation |
@@ -8500,6 +8534,17 @@ never in a public package.
 
 **Built on:** UltraAccount core; the UltraStore portal.
 **Version:** 0.1.0 (2026-12-16).
+
+### UltraCloudAdmin
+
+**Purpose:** where the team sees what ULTRA OS Cloud earns and what it costs:
+the storage used, the accounts that pay, the income, the cost of each storage
+hoster and what is left, now and over any range of days; and where the plans
+people buy and the prices of the hosters are kept. An internal tool, never in a public package.
+
+**Built on:** UltraFeedback, UltraAffiliates and UltraAccount cores; the
+UltraStore portal.
+**Version:** 0.1.0 (2026-12-29).
 
 ### UltraAI ServerAdmin
 
@@ -9496,7 +9541,7 @@ more detail in [UltraOSApplicationOverview.md](UltraOSApplicationOverview.md).
 | MobilePC | An Android phone as a desktop computer on a TV or monitor | core (Android back end) |
 | UltraDBAdmin | Database browser and SQL console, also in a browser | UltraDatabase, UltraVault |
 | ultralocalisation-draft | Drafts a translation catalogue | UltraLocalisation, UltraAI |
-| UltraStoreAdmin, UltraFeedback Admin, UltraNewsAdmin, UltraAI ServerAdmin | The team's internal admin tools | UltraNet, UltraCrypt, UltraDatabase |
+| UltraStoreAdmin, UltraFeedback Admin, UltraNewsAdmin, UltraCloudAdmin, UltraAI ServerAdmin | The team's internal admin tools | UltraNet, UltraCrypt, UltraDatabase |
 
 ---
 
@@ -15546,22 +15591,27 @@ A GStreamer plugin loads only into a GStreamer of its own version or a newer one
 A portable package brings the GStreamer it was built with, so on a newer
 distribution none of the installed plugins fitted it - no `.m4a` and no video
 played, with or without `gst-libav` - and on Fedora, Arch and openSUSE it did not
-look in the folder they are in. `package-linux.sh` therefore puts the matching
-plugins into `lib/gstreamer-1.0` (its `GST_PLUGINS` list: playback, the common
-containers and codecs, and gst-libav), and the launchers point GStreamer at them
-through `lib/gstreamer-1.0/env.sh` (`scripts/gstreamer-env.sh`):
+look in the folder they are in. The packages and the Linux SDK therefore carry the
+matching plugins in `lib/gstreamer-1.0` (`scripts/gstreamer-plugins.sh`: playback,
+the common containers and codecs, and gst-libav), and the core points GStreamer at
+a `gstreamer-1.0` folder beside itself when it starts it
+(`libspecific/Video/GStreamerStart.cpp`). No launcher and no variable is needed:
 
 - The system's plugins are searched after the package's, where its GStreamer is
   of the same version: hardware decoders and further codecs then work too.
 - `GST_PLUGIN_SYSTEM_PATH`, `GST_PLUGIN_SCANNER` and `GST_REGISTRY` (and their
   `_1_0` forms), where the user has set them, stay as they are.
-- The plugin registry is kept in `~/.cache/ultracanvas/`, apart from the system's.
+- The plugin registry is kept in `~/.cache/ultracanvas/`, one per folder of
+  plugins, apart from the system's.
+- The variables GStreamer reads its folders from are there only while it starts. A
+  program your application opens - a video player - finds its own codecs, not these.
 
-An application you build and package yourself has the same choice: use the
-system's GStreamer altogether (its libraries and its plugins, with `gst-libav`
-among the package's dependencies: `gstreamer1.0-libav` on Debian and Ubuntu,
-`gst-libav` on Arch, `gstreamer1-plugin-libav` on Fedora,
-`gstreamer-plugins-libav` on openSUSE), or bring both.
+An application you build and package yourself has the same choice. Built with the
+SDK, it brings both: copy `lib/gstreamer-1.0` with the libraries, so that it stays
+beside `libUltraCanvas.so`. Or it uses the system's GStreamer altogether: leave out
+that folder and the GStreamer libraries (`libgst*`), and name `gst-libav` among the
+package's dependencies (`gstreamer1.0-libav` on Debian and Ubuntu, `gst-libav` on
+Arch, `gstreamer1-plugin-libav` on Fedora, `gstreamer-plugins-libav` on openSUSE).
 
 Fragmented MP4 files (`moof`-based, no complete sample table in the `moov`) are
 recognised and reported, not played.
@@ -57319,6 +57369,7 @@ if (IsMediaFileOfKind(MediaCodecKind::Audio, path)) {
 | `FindMediaCodecForFile(kind, path)` | the registration claiming the file, honouring its content probe |
 | `FindMediaCodecByExtension(kind, ext)` | the registration for an extension, ignoring probes — for a file about to be written |
 | `GetRegisteredMediaCodecs(kind)` | everything registered, in registration order |
+| `GetKnownMediaCodecs(kind)` | the same entries by name, without asking the system what it decodes — for a list of file types, like the switches on UltraFiler's settings page |
 
 `UltraCanvasSupportedFormats` is built from this: its Audio and Video categories
 are the registry's entries filtered down to the ones that decode or encode, so
@@ -57408,8 +57459,9 @@ build — and, for the formats the operating system decodes, *this computer*:
   after an installation; other threads wait for it rather than see half a list.
   So `GetRegisteredMediaCodecs(Audio)` asks, and a lookup or
   `CanDecodeMediaFile` of one of these four types; `IsMediaFileOfKind`,
-  `CanEncodeMediaExtension`, the video types, and the format inventory for
-  anything but audio do not. See
+  `CanEncodeMediaExtension`, `GetKnownMediaCodecs`, the video types, and the
+  format inventory for anything but audio (`GetByCategory`, `GetAllButAudio`) do
+  not. See
   [UltraCanvasAudio.md](UltraCanvasAudio.md).
 - **Video** — the platform backend's demuxer/muxer matrix (GStreamer, Media
   Foundation, AVFoundation). `canEncode` is true only for the containers the
@@ -118929,7 +118981,9 @@ same default.
 > **Dropbox**, **OneDrive** and **Google Drive** (OAuth2 + PKCE through the
 > system browser, tokens refreshed automatically), the **ULTRA OS Cloud**
 > (the storage of an ULTRA OS account: browse, upload, download, delete and
-> rename; no share links yet), **FTP / FTPS / SFTP**
+> rename; no share links yet), **Cloudflare R2** (a bucket of one's own, in
+> the Standard storage class, over its S3 API: browse, upload, download,
+> delete, rename and links), **FTP / FTPS / SFTP**
 > (browse, upload, download, delete and rename, so a file manager can carry
 > a server as a drive; SFTP with a password or a private key; no share
 > links)
@@ -118968,6 +119022,7 @@ What already existed and stays where it is:
 |---|---|---|---|---|
 | Nextcloud / ownCloud | WebDAV PUT under `/remote.php/dav/files/<user>/` | OCS Share API (`shareType=3`), with password, expiry, label | app password (Basic) | `https://cloud.example.com/s/<token>` |
 | WebDAV server | WebDAV PUT; DELETE and MOVE, so it is a drive too | `publicBaseUrl` + path, when the DAV root is also served as a web folder | Basic | `https://files.example.org/pub/<path>` |
+| Cloudflare R2 | `PutObject` up to 100 MiB, a multipart upload in parts of 64 MiB above; always in the Standard class | `publicBaseUrl` + path when the bucket has a public address; otherwise, or when an expiry is asked for, a signed address that ends after 7 days at the latest (`ShareLink::expiresAt`) | Access Key ID + Secret Access Key of an R2 API token, AWS Signature Version 4 | `https://files.example.org/<path>`, or `https://<account ID>.r2.cloudflarestorage.com/<bucket>/<path>?X-Amz-…` |
 | Dropbox | `files/upload` up to 150 MB, an upload session (`upload_session/start` → `append_v2` → `finish`) in 8 MiB chunks above | `sharing/create_shared_link_with_settings` (password + expiry on paid plans); an existing link is reused | OAuth2 + PKCE, offline access | `https://www.dropbox.com/scl/fi/…` |
 | OneDrive | Graph `PUT …:/content` up to 4 MB, an upload session in 10 MiB chunks above | Graph `createLink` (anonymous view; password + expiry on personal accounts) | OAuth2 + PKCE, `offline_access` | `https://1drv.ms/…` |
 | Google Drive | multipart `files.create` (or a media update when the name exists) up to 5 MB, a resumable upload in 8 MiB chunks above | `permissions.create` (anyone with the link) + the file's `webViewLink`; no password / expiry | OAuth2 + PKCE, `access_type=offline` | `https://drive.google.com/file/d/<id>/view` |
@@ -118975,6 +119030,21 @@ What already existed and stays where it is:
 | FTP / FTPS / SFTP | `UltraNet_FtpUpload`, missing folders created on the way | — (no FTP request mints a link) | user + password (`CURLOPT_USERNAME` / `CURLOPT_PASSWORD`); on `sftp://` a private key too (`Credentials::privateKeyFile`, the password as its passphrase); implicit TLS on `ftps://`, explicit on `ftpes://` | not possible from an app |
 | iCloud Drive | — | Finder / share sheet only | — | not possible from an app |
 | Demo (in memory) | in process | in process | — | `https://demo.ultra-os.local/s/<n>` |
+
+**When a link ends.** `ShareLink::expiresAt` is the end the service gives the
+link, not the one that was asked for: a Nextcloud administrator, a Dropbox
+team or an organisation on OneDrive can have every link end, or end sooner,
+without the application having asked. 0 means that no end is known. An
+application that hands the link on says it - UltraMail writes the date in
+front of the address.
+
+| Provider | Read from |
+|---|---|
+| Nextcloud / ownCloud | `expiration` in the OCS answer: a date and time without a zone, in that of the person's account, read as this computer's |
+| Dropbox | `expires` of the link, also of one made earlier that is given out again |
+| OneDrive | `expirationDateTime` of the permission; the year 1 is "never" |
+| Cloudflare R2 | the signature's own end |
+| WebDAV, FTP, Google Drive | - (their links do not end) |
 
 ## How full an account is
 
@@ -118993,6 +119063,7 @@ names none.
 | Google Drive | `about.storageQuota` (Drive, Gmail and Photos together) |
 | ULTRA OS Cloud | `GET /v1/storage` of the store portal; `moreUrl` is the page to get more, `handOverBytes` the largest file the account may hand over |
 | Demo (in memory) | the sum of its files, against `MemoryProvider::SetLimit` |
+| Cloudflare R2 | `Unsupported`: the S3 API has no such request, and a bucket has no limit of its own |
 | FTP / FTPS / SFTP | `Unsupported`: there is no such request |
 
 A provider offers it by implementing `IStorageUsageProvider` beside
@@ -119022,6 +119093,7 @@ one of its own.
           ├── HttpProviderBase                      one HttpFn, Basic / Bearer auth, HTTP → Result
           │     ├── WebDavProvider                  DAV over UltraNet HTTP
           │     │     └── NextcloudProvider         + OCS share API
+          │     ├── R2Provider                      R2's S3 API, signed (AWS Signature V4)
           │     └── OAuthProviderBase               sign-in + refresh over UltraNet OAuth2
           │           ├── DropboxProvider           Dropbox API v2
           │           ├── OneDriveProvider          Microsoft Graph
@@ -119105,6 +119177,71 @@ files.content.read files.content.write sharing.read sharing.write`
 offline_access`; Google `https://www.googleapis.com/auth/drive`
 (`access_type=offline`, `prompt=consent`).
 
+### Cloudflare R2
+
+One bucket of the person's own Cloudflare account as a drive (`R2Provider`,
+id `r2`), over [R2's S3 API](https://developers.cloudflare.com/r2/api/s3/api/).
+It is another thing than the ULTRA OS Cloud below, which also keeps its files
+on R2, but on ULTRA OS's account and behind the store portal.
+
+**Setting it up.** In the Cloudflare dashboard, under *R2 Object Storage*:
+
+1. Create a bucket.
+2. *Manage API Tokens* → create a token with *Object Read & Write*, for this
+   bucket alone or for all. The page that follows shows the **Access Key ID**
+   and the **Secret Access Key** - the secret this one time only.
+3. In the add-account dialog choose *Cloudflare R2* and enter the two keys
+   and, as the server URL, the endpoint with the bucket's name after it:
+   `https://<account ID>.r2.cloudflarestorage.com/<bucket>` (with `.eu`,
+   `.us` or `.fedramp` before `.r2` for a bucket kept in that jurisdiction;
+   Cloudflare shows the endpoint without the bucket).
+4. The *Public URL* is optional: the bucket's own domain or its `r2.dev`
+   address. With it a link works as long as the file is there; without it a
+   link is a signed one and ends after 7 days, which is R2's limit.
+
+```cpp
+Account a;
+a.providerId    = "r2";
+a.serverUrl     = "https://<account ID>.r2.cloudflarestorage.com/photos";
+a.username      = accessKeyId;
+a.publicBaseUrl = "https://files.example.org";   // optional
+Credentials c;  c.password = secretAccessKey;
+Result r = cloud.AddAccount(a, c, /*verify=*/true);
+```
+
+**What to know about it:**
+
+- **The storage class is Standard**, asked for with every upload, whatever
+  the bucket's default is: reading a file back costs nothing extra and there
+  is no minimum time to keep it. The other class, Infrequent Access, has
+  both. A rename leaves a file in the class it is in.
+- **Cloudflare bills the bucket's owner** for what is stored and for the
+  requests ([prices](https://developers.cloudflare.com/r2/pricing/)). A
+  listing, an upload, each part of a large one and each copy are "Class A"
+  requests, a download and a link "Class B"; deleting is free.
+- **R2 knows no folders**, only keys: `/Docs/a.txt` is the key `Docs/a.txt`,
+  and a folder made empty is an object `Docs/` of no bytes. Renaming or
+  deleting a folder therefore goes through every file in it, one request
+  each - on a folder of many thousands of files that takes a while. A rename
+  copies on R2's side, refuses a name that is taken, and when a copy fails
+  takes the copies back and leaves the folder as it was.
+- **What arrives is checked**: every upload is signed with the SHA-256 of what
+  was read from the disk, so a file damaged on the way is refused.
+- **An upload that is called off** is ended on R2 as well, so its parts are
+  not kept; one whose program was killed is cleared by R2 itself after 7 days.
+- **A link has no password**; `Unsupported` when one is asked for.
+- **Verify lists the bucket**, not the account: a token for one bucket may
+  not list the others.
+
+`AwsSignRequest` and `AwsPresignUrl` (`UltraCloudAwsSignature.h`) are the
+signature alone, for another service that speaks S3; `R2AddressOf` accepts
+only R2's own host.
+
+The last test of `Tests/UltraCloud/test_r2.cpp` runs against a real bucket
+when `ULTRACLOUD_TEST_R2_URL`, `ULTRACLOUD_TEST_R2_KEY_ID` and
+`ULTRACLOUD_TEST_R2_SECRET` are set. It works in a folder of its own,
+`uctest-<time>`, and removes it.
+
 ### The ULTRA OS Cloud
 
 The storage every ULTRA OS account has (`UltraOsProvider`, id `ultraos`):
@@ -119124,6 +119261,10 @@ it (Cloudflare R2), and the service is described in
 - **The account's token goes to the portal alone**, never to the object
   storage: its links are signed for one file and a few minutes. A link that
   does not begin with `https://` is not followed.
+- **How much an account keeps is the operator's to say**, not the
+  application's: the limit is held by the portal before a link is handed out
+  (`StorageFull`), and an account can be stopped from storing anything new -
+  the upload then fails with the portal's reason in the message (HTTP 423).
 - **Not encrypted by the provider.** An application that promises that only
   the person can read a file encrypts it before `Upload`.
 - **An upload longer than the sign-in lasts** is not sent again: when the
@@ -119331,6 +119472,7 @@ service that cannot keep a date, or refuses, leaves the transfer a success.
 |---|---|---|
 | FTP / SFTP | modified - `MFMT` / SFTP `mtime` after the file is written (`UltraNetFtpOptions::setRemoteModificationTime`) | modified - `MDTM` / the SFTP stat |
 | WebDAV, Nextcloud | modified and created - `X-OC-Mtime` / `X-OC-CTime`, which Nextcloud and ownCloud keep; other WebDAV servers have no way and ignore them | modified - `Last-Modified` |
+| Cloudflare R2 | modified - `mtime` in the object's metadata, the way rclone keeps it; a listing shows when the file was uploaded, since it does not carry the metadata | modified - `mtime`, else `Last-Modified` |
 | Dropbox | modified - `client_modified` (Dropbox keeps no creation date) | modified - `client_modified` of `Dropbox-API-Result` |
 | Google Drive | modified and created - `modifiedTime` / `createdTime` in the metadata (a replaced file: modified, in a metadata update after the bytes) | modified and created - the file's metadata |
 | ULTRA OS Cloud | modified - `modified` in the request for room | modified - in the answer with the link |
@@ -119521,6 +119663,8 @@ the `CloudService&` forms leave keeping the service alive to the caller.
 | `UltraCloudOneDrive.h` | `OneDriveProvider`, `OneDriveItemUrl` |
 | `UltraCloudGoogleDrive.h` | `GoogleDriveProvider` (+ `ResolveId`), `GoogleDriveChildQuery` |
 | `UltraCloudUltraOs.h` | `UltraOsProvider`: the storage of an ULTRA OS account, through the store portal and its links |
+| `UltraCloudR2.h` | `R2Provider` (`SetUploadLimits`, `SetCopyLimits`, `kLongestLinkSeconds`), `R2Address`, `R2AddressOf` |
+| `UltraCloudAwsSignature.h` | AWS Signature Version 4: `AwsKey`, `AwsSignRequest`, `AwsPresignUrl`, `AwsQuery`, `AwsHash`, `AwsHashFile` |
 | `UltraCloudAccounts.h` | `AccountStore` (Open, Upsert, Remove, Get, List, SetDefault, GetDefault; the uploads' records: `AddPendingUpload`, `RemovePendingUpload`, `ListPendingUploads`, `SetUploadsDirect`, `UploadsDirect`), `MakeAccountId` |
 | `UltraCloudUploads.h` | Uploads to a server that writes them as they arrive: `UploadPartName`, `UploadNameOfPart`, `UploadSetAsideName`, `IsAnonymousFtpLogin`, `InPlaceOps` / `InPlace` / `PutUploadInPlace`, `PendingUpload`, `IsLeftByPendingUpload`, `kPendingUploadMaxAgeSeconds`, `kPendingCleanupTriesPerRun`; a complete upload whose rename was cut off: `IsCompletePart`, `CompletePartReplaces`, `kCompleteUploadReplacesSeconds`, `UploadKeptName`, `AtName` / `CompletePart` / `PlaceCompletePart` |
 | `UltraCloudSecrets.h` | `ISecretStore`, `VaultSecretStore`, `MemorySecretStore`, `MigrateLegacyFileSecrets` (carries the obfuscated per-account files of earlier builds into a store once) |
@@ -119544,7 +119688,10 @@ database, the secret store on a temp directory, the providers against a fake
 `HttpFn` that records the requests (PROPFIND with `Depth: 1`, MKCOL, PUT, the
 OCS POST, Dropbox's `Dropbox-API-Arg`, Graph's upload session and
 `Content-Range` chunks, Drive's path queries and multipart create) and
-answers with canned bodies, and the OAuth flow through `OAuthHooks`. The
+answers with canned bodies, and the OAuth flow through `OAuthHooks`. R2's
+signature is checked against the examples Amazon publishes, and the provider
+against a bucket in memory that refuses a request with a wrong content hash,
+as R2 does (`test_r2.cpp`). The
 large-upload paths are exercised with small thresholds
 (`SetUploadLimits(simpleLimit, chunkSize)` on the three hosted providers),
 so a 25-byte file walks the same start / append / finish, upload-session or
@@ -125841,6 +125988,11 @@ up.options.stallTimeoutMs = 30000;
 UltraNetResponse upResp;
 UltraNet_HttpRequest(up, upResp);
 ```
+
+A PUT, POST or PATCH without a body goes out with `Content-Length: 0`, on
+every path (synchronous, asynchronous, in a session): Amazon S3, Cloudflare
+R2 and others refuse one that names no length (411). A request that names its
+own `Content-Length` or `Transfer-Encoding` keeps it.
 
 ```cpp
 #include <UltraNet/UltraNetWebSocket.h>
@@ -132575,6 +132727,251 @@ It is one of the team's admin tools (the `admin` group of
 `.github/ci-apps.json`), so it is in no public package and not in the SDK.
 The Build workflow builds and tests it on a pull request labelled
 `ci:admin`; to run it, build it from the source.
+
+==============================================================================
+FILE: Docs/UltraCloudAdmin/README.md
+==============================================================================
+
+# UltraCloud Admin
+
+## Overview
+
+UltraCloud Admin is where the ULTRA OS team sees **what ULTRA OS Cloud earns
+and what it costs**. ULTRA OS keeps the files of its users in its own bucket
+at a storage hoster and sells the storage in packages, so there are two sides
+to it: what the accounts pay, and what the hoster and the payment provider
+take. The dashboard puts both beside each other, for now and for any range of
+days. It is also where the team keeps **the plans**: what people can buy, for
+how much, and from which day to which. It ships as `Apps/UltraCloudAdmin`, a window built from UltraCanvas
+elements, on `UltraCloudAdminCore` (`CloudAdminClient`, `CloudAdminSettings`
+in `Apps/UltraCloudAdmin/core/CloudAdminClient.h`). It is an internal tool of
+the team's and never in a public package.
+
+- Version: its own, from the first line of
+  [`Docs/UltraCloudAdmin/CHANGELOG.md`](CHANGELOG.md). `--version` prints it.
+- Service: the UltraStore portal
+  ([`Server/UltraStorePortal`](../../Server/UltraStorePortal/README.md),
+  *Cloud storage*, *The amounts* and *What it earns and costs*), the calls under
+  `/v1/storage/admin/`. The portal does the sums, the window shows them.
+  `--service URL` or `ULTRACLOUD_ADMIN_URL` names another portal; the default
+  is `https://store.ultraos.eu`.
+- Files: `settings.json` in the application's data folder (`UltraCloudAdmin`
+  under the platform's application data root), written for the user alone: the
+  portal's address, the session, the email last signed in with.
+- The key to the bucket is not in this application and never comes to it: the
+  portal alone has it.
+
+## Signing in
+
+With an **operator's account at the UltraStore portal** - the account made an
+operator there with a role (the portal's README, *The operator's staff*), the
+same one UltraFeedback Admin and ULTRA OS News Admin sign in with. The window
+sends the email and the password, and the code of the authenticator app when
+the account has two-factor sign-in, to the portal
+(`POST /v1/operators/signin`) and keeps the session it gets. The session lasts
+some hours; when it is over, the window asks for the sign-in again. *Sign out*
+ends it at the portal too.
+
+Every role reads the dashboard, the plans and the prices. Only an
+**administrator** changes a plan or a price (the portal's permission
+`money.manage`); for the others the buttons that change something are not
+there.
+
+*Help with signing in*, at the foot of the sign-in window, opens this section
+in the web browser.
+
+**Becoming an operator.** Once per person, at the portal:
+
+1. The person registers an ordinary account at `https://store.ultraos.eu`
+   and confirms its email address.
+2. An operator who is a superuser opens the portal's admin site
+   (`/admin/`, *Users*, the account, *Permissions*), ticks *Operator* and
+   chooses the role - **admin** to change plans and prices, any other to read. The
+   very first operator is made on the server with `ultrastore-portal
+   createsuperuser`.
+3. The person should turn on two-factor sign-in (`/account/two-factor/`, any
+   authenticator app such as UltraAuthenticator); the window then asks for its
+   six digits, or one of the recovery codes, in *Code*.
+
+**When the sign-in is refused:**
+
+| The window says | Because |
+|---|---|
+| the email or the password is wrong | they are - or the address is not confirmed yet, or the account is closed |
+| the account is not an operator's | *Operator* is not ticked on it in `/admin/` |
+| the account has two-factor sign-in | *Code* was empty or the code wrong: enter the authenticator's current six digits |
+| too many tries | ten failed tries in a quarter of an hour: wait a little |
+| the service cannot be reached | *Store* names the wrong address, or the machine is offline |
+
+A script can skip the window: `ULTRACLOUD_ADMIN_TOKEN` gives an operator's
+session (the `token` of `POST /v1/operators/signin`) to use.
+
+## The dashboard
+
+### Now
+
+What there is at this moment, whatever range is chosen below:
+
+| Tile | Says |
+|---|---|
+| **Storage used** | how much the bucket holds, and how much was sold to the accounts that pay |
+| **Accounts with files** | accounts that keep something, and how many files |
+| **Paying accounts** | subscriptions that run, and how many of them end because they were cancelled |
+| **Monthly income** | what the running subscriptions bring in a month without VAT; one paid by the year counts a twelfth |
+| **Monthly storage cost** | what the hoster takes in a month if the bucket stays as full as it is now |
+
+A line under the tiles counts the accounts that are nearly full, over their
+limit or stopped. *Accounts in the browser* opens the portal's page where each
+account's limit is set.
+
+### A range of days
+
+**Today**, **7 days**, **30 days**, **This month**, **Last month**, **This
+year** and **Last year** choose a range; **From** and **to** take any other
+days. Days are those of UTC, as at the portal. Every number of the range is
+held against the range before: this month against the same days of the month
+before, any other days against as many days before them.
+
+| Tile | Says |
+|---|---|
+| **Income without VAT** | what was paid, less what was paid back, less the VAT |
+| **Storage hosters** | what the hosters take for these days |
+| **Payment provider** | what the payment provider keeps of the payments |
+| **What is left** | the income without VAT, less the two before |
+| **New paying accounts** | accounts whose first subscription began |
+
+Under them: the income with the VAT, the VAT in it, the number of payments,
+what was paid back, and the accounts that stopped paying.
+
+Three charts show the course of the range - income and costs, storage used,
+paying accounts - by the day up to 45 days, by the week up to 200 days, by
+the month beyond.
+
+### Costs by storage hoster
+
+A row for each hoster that kept files or cost something in the range: what it
+cost in all, for the storage, the requests, the traffic and as a fixed fee,
+and then what that was for - what it held on average, the requests that write
+and read, what was fetched. With more than one hoster the last row adds them
+up.
+
+**These costs are an estimate, not the bill.** They are reckoned from what the
+bucket held on every day, the requests the portal counted and the hoster's
+prices of that day. The hoster rounds in its own way, and requests the portal
+does not see - a link opened many times, somebody working at the hoster's own
+console - are not in it.
+
+### Plans, on the dashboard
+
+What there is now of each plan, the free storage included: its size, its
+accounts, what they keep, what they bring in a month, what their storage costs
+and what is left. The storage's cost is taken here without what the hoster
+gives free every month. A plan counts as it was bought: after a new name or
+size there are two rows, one for those who have the old one. *Open the plans*
+leads to the page where they are kept.
+
+### What the window says when it does not know
+
+- *How much is stored is known from … on*: the portal writes down once a day
+  what the bucket holds. For the days before the first record there is no
+  storage cost.
+- A hoster **without a price** costs nothing in the sums, and the window says
+  so.
+- The payment provider's share is **not entered**: *What is left* is then too
+  high by it.
+
+## Plans
+
+What people can buy at the store, `/storage/` there: a row for each plan with
+its size, its prices, its days, where it stands today and how many
+subscriptions run on it.
+
+| Status | |
+|---|---|
+| **On sale** | people see it and can buy it |
+| **Planned** | its first day is still to come |
+| **Ended** | its last day has passed |
+| **Switched off** | *Offer this plan* is not ticked |
+| **Not shown** | it is on sale, but everybody has as much storage without paying |
+
+**New plan...** makes one; **Change...**, or a double-click, opens the one that
+is selected with everything of it:
+
+| Field | |
+|---|---|
+| **Name** | such as *Basic*; without one the size stands for it |
+| **Size, GB** | all the storage of the account, the free storage included; 1024 GB are 1 TB |
+| **Price per month**, **Price per year** | VAT included; an empty one means it is not sold that way, and a plan needs one of the two |
+| **First day**, **Last day** | from when and until when somebody can buy it, both days included and in UTC; empty: at once, and without an end. *Clear* in the calendar empties a day |
+| **Offer this plan** | without the tick nobody can buy it, whatever its days |
+
+**Every change is for new buyers.** Whoever has a plan keeps its size, its name
+and its price until they cancel it, also after its last day. There is no way
+to raise the price of a subscription that runs.
+
+**A new price from a day on.** On one day a size is on sale once, so the store
+always knows which plan of 100 GB it sells today:
+
+1. Select the plan, **Change...**, and set **Last day** to the day before, for
+   example 31 January.
+2. Select it again and press **Copy...**: the copy begins on 1 February by
+   itself. Type the new price and save it.
+
+The copy is *Planned* until its day and takes over then without anybody doing
+anything. To change a price at once, change it in the plan itself.
+
+**Delete...** is for a plan nobody has bought. One that was bought is part of
+the books: give it a last day, or do not offer it any more.
+
+**For everybody** holds what is not a plan: the free storage, the currency of
+all plans, and the largest file ChatCube sends through the storage of somebody
+with a plan and without one. These count at once, for the accounts there are,
+too: less free storage puts everyone over the limit who keeps more than that
+without paying. Nothing of theirs is deleted, but new files are refused.
+
+## Hosters and prices
+
+A hoster is a place where the files of ULTRA OS Cloud are, or were, stored.
+The portal knows by the address of its bucket which one is used now, and adds
+a hoster it does not know by itself, without a price. **Add a hoster...** is
+for one that costs something and keeps no file of the cloud's, such as a
+backup.
+
+**A price begins on a day** and holds until the next one begins. So a change
+of the hoster's prices is a new price with its first day, and the costs of the
+days before stay as they were. **New price...** starts from the numbers of the
+latest one.
+
+| Field | |
+|---|---|
+| **Valid from** | the first day of the price |
+| **Currency**, **Exchange rate** | the currency the hoster bills in, and how much of it one euro is; 1 for the euro itself |
+| **One GB is** | 1,000,000,000 bytes, or 1,073,741,824 where the hoster counts so |
+| **Storage, per GB and month** | the price, and the **GB free every month** |
+| **Per million writes**, **per million reads** | requests; at Cloudflare *Class A* and *Class B*; each with what is free every month |
+| **Traffic, per GB fetched** | 0 at Cloudflare R2; with what is free every month |
+| **Fixed amount per month** | a base fee |
+
+Numbers can be typed the way the language writes them: `0,0185` or `0.0185`.
+
+Cloudflare R2's Standard storage is there from the start: 0.015 USD a gigabyte
+a month, 0.0185 USD from 1 January 2027, 4.50 USD a million writes, 0.36 USD a
+million reads, nothing for traffic, 10 GB, a million writes and ten million
+reads free. **The exchange rate is one to look after**: the one it comes with
+is of the day the portal's version was made.
+
+**Payment provider**: the percentage and the fixed amount it keeps of every
+payment. It keeps them of a payment that is paid back, too.
+
+Every change is written to the portal's audit log under the operator's name.
+
+## The command line
+
+| | |
+|---|---|
+| `UltraCloudAdmin` | the window |
+| `--service URL` | the portal, in place of the one in the settings |
+| `--version`, `--help` | |
 
 ==============================================================================
 FILE: Docs/UltraPassword/README.md

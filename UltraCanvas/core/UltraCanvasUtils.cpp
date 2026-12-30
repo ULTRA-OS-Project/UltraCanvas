@@ -47,6 +47,7 @@
 #endif
 
 #include "UltraCanvasUtils.h"
+#include "UltraCanvasLaunchScreen.h"
 #include <algorithm>
 #include <sstream>
 #include <filesystem>
@@ -613,6 +614,16 @@ namespace UltraCanvas {
     }  // namespace
 #endif
 
+    namespace {
+        // `given` and the monitor the program is started from, which its first
+        // window opens on (UltraCanvasLaunchScreen.h).
+        std::vector<std::pair<std::string, std::string>> WithLaunchScreen(
+                std::vector<std::pair<std::string, std::string>> given) {
+            for (auto& variable : LaunchScreenEnvironment()) given.push_back(std::move(variable));
+            return given;
+        }
+    }  // namespace
+
     bool LaunchDetachedProcess(const std::vector<std::string>& argv,
                                const std::string& workingDirectory,
                                std::string& outError) {
@@ -621,9 +632,10 @@ namespace UltraCanvas {
 
     bool LaunchDetachedProcess(const std::vector<std::string>& argv,
                                const std::string& workingDirectory,
-                               const std::vector<std::pair<std::string, std::string>>& extraEnvironment,
+                               const std::vector<std::pair<std::string, std::string>>& givenEnvironment,
                                std::string& outError) {
         outError.clear();
+        const auto extraEnvironment = WithLaunchScreen(givenEnvironment);
         if (argv.empty() || argv[0].empty()) {
             outError = "No application to launch.";
             return false;
@@ -747,10 +759,11 @@ namespace UltraCanvas {
     bool ShellLaunchProcess(const std::string& file,
                             const std::vector<std::string>& arguments,
                             const std::string& workingDirectory,
-                            const std::vector<std::pair<std::string, std::string>>& extraEnvironment,
+                            const std::vector<std::pair<std::string, std::string>>& givenEnvironment,
                             bool asAdministrator,
                             std::string& outError) {
         outError.clear();
+        const auto extraEnvironment = WithLaunchScreen(givenEnvironment);
         if (file.empty()) {
             outError = "No application to launch.";
             return false;
@@ -801,6 +814,14 @@ namespace UltraCanvas {
         info.lpParameters = parameters.empty() ? nullptr : parameters.c_str();
         info.lpDirectory = dirW.empty() ? nullptr : dirW.c_str();
         info.nShow = SW_SHOWNORMAL;
+        // For a program that is not ours: the monitor the system puts its
+        // window on when it asks for no place itself.
+        LaunchScreen screen;
+        if (CurrentLaunchScreen(screen)) {
+            info.fMask |= SEE_MASK_HMONITOR;
+            info.hMonitor = MonitorFromPoint(POINT{screen.x + screen.width / 2, screen.y + screen.height / 2},
+                                             MONITOR_DEFAULTTONEAREST);
+        }
         const BOOL started = ShellExecuteExW(&info);
         const DWORD failure = started ? 0 : GetLastError();
         for (size_t i = 0; i < before.size(); ++i) {

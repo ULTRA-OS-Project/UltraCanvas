@@ -1766,6 +1766,22 @@ else()
     message(STATUS "  UltraNewsAdminClientTest skipped (UltraNewsAdminCore target not present)")
 endif()
 
+# ===== ULTRACLOUD ADMIN CLIENT TEST =====
+# UltraCloud Admin's client against the store's answers, with no network: the
+# figures of a range, the hosters' prices, the ranges and the numbers typed.
+if(TARGET UltraCloudAdminCore)
+    message(STATUS "  Building UltraCloudAdminClientTest...")
+    add_executable(UltraCloudAdminClientTest ${CMAKE_CURRENT_SOURCE_DIR}/UltraCloudAdminClientTest.cpp)
+    target_include_directories(UltraCloudAdminClientTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(UltraCloudAdminClientTest PRIVATE cxx_std_20)
+    target_link_libraries(UltraCloudAdminClientTest PRIVATE UltraCloudAdminCore)
+    set_target_properties(UltraCloudAdminClientTest PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    add_test(NAME UltraCloudAdminClientTest COMMAND UltraCloudAdminClientTest WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: UltraCloudAdminClientTest")
+else()
+    message(STATUS "  UltraCloudAdminClientTest skipped (UltraCloudAdminCore target not present)")
+endif()
+
 # ===== ULTRADESKTOP APPS WINDOW TEST =====
 # The Apps window keeps the user's place when its page is built again - on
 # every keystroke in the filter box, every new list of applications, every
@@ -10105,6 +10121,7 @@ if(UNIX)
     add_executable(ProcessRunnerTest
         ${CMAKE_CURRENT_SOURCE_DIR}/ProcessRunnerTest.cpp
         ${ULTRACANVAS_CORE_DIR}/UltraCanvasUtils.cpp
+        ${ULTRACANVAS_CORE_DIR}/UltraCanvasLaunchScreen.cpp
         ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
     )
     target_include_directories(ProcessRunnerTest PRIVATE
@@ -10121,6 +10138,30 @@ if(UNIX)
     message(STATUS "    Test registered: ProcessRunnerTest")
 else()
     message(STATUS "  ProcessRunnerTest skipped (POSIX only)")
+endif()
+
+# ===== LAUNCH SCREEN TEST =====
+# The monitor a program is started from, handed on in its environment
+# (UltraCanvasLaunchScreen). POSIX only: it starts real programs.
+if(UNIX)
+    message(STATUS "  Building LaunchScreenTest...")
+    add_executable(LaunchScreenTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/LaunchScreenTest.cpp
+        ${ULTRACANVAS_CORE_DIR}/UltraCanvasUtils.cpp
+        ${ULTRACANVAS_CORE_DIR}/UltraCanvasLaunchScreen.cpp
+        ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
+    )
+    target_include_directories(LaunchScreenTest PRIVATE
+        ${ULTRACANVAS_INCLUDE_DIR}
+        ${ULTRACANVAS_CORE_DIR}
+    )
+    target_compile_features(LaunchScreenTest PRIVATE cxx_std_20)
+    set_target_properties(LaunchScreenTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME LaunchScreenTest COMMAND LaunchScreenTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: LaunchScreenTest")
 endif()
 
 # ===== mDNS NAME TEST =====
@@ -10686,6 +10727,7 @@ add_executable(IODevicePrinterTest
     # PathFromUtf8 - which exists so that a path a user's own files live under
     # opens on Windows too, whatever the active code page.
     ${ULTRACANVAS_CORE_DIR}/UltraCanvasUtils.cpp
+    ${ULTRACANVAS_CORE_DIR}/UltraCanvasLaunchScreen.cpp
     ${ULTRACANVAS_CORE_DIR}/UltraCanvasTextUtils.cpp
 )
 target_include_directories(IODevicePrinterTest PRIVATE
