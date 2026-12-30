@@ -391,6 +391,7 @@ if(EMSCRIPTEN)
     set(BUILD_ULTRAALBUM OFF CACHE BOOL "Build the UltraAlbum application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
+    set(BUILD_QRREADER OFF CACHE BOOL "Build the QRreader application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -561,6 +562,9 @@ if(IOS)
     set(BUILD_ULTRAALBUM OFF CACHE BOOL "Build the UltraAlbum application")
     set(BUILD_FONTFINDER OFF CACHE BOOL "Build the FontFinder application")
     set(BUILD_ULTRACHARMAP OFF CACHE BOOL "Build the UltraCharMap application")
+    # QRreader is one too (QRreader.app, Apps/QRreader/ios/README.md): the
+    # camera, the photo library and what other apps hand it.
+    set(BUILD_QRREADER ON CACHE BOOL "Build the QRreader application")
     set(BUILD_ULTRAVIDEO OFF CACHE BOOL "Build the UltraVideo application")
     set(BUILD_DEVICEEXPLORER OFF CACHE BOOL "Build the DeviceExplorer application")
     set(BUILD_ULTRAAUTHENTICATOR OFF CACHE BOOL "Build the UltraAuthenticator application")
@@ -1074,6 +1078,15 @@ if(BUILD_ULTRACHARMAP)
     add_subdirectory(Apps/UltraCharMap)
 endif()
 
+# ===== QRREADER =====
+# The QR codes of a picture - a file, a dropped or a pasted one, on a phone
+# the camera's - read, and the link in them shown and opened. Needs the QR
+# decoder (zbar).
+option(BUILD_QRREADER "Build the QRreader application" ON)
+if(BUILD_QRREADER)
+    add_subdirectory(Apps/QRreader)
+endif()
+
 # ===== ULTRASNIP =====
 # The screenshot and screen-recording tool of ULTRA OS: a rectangle, a window
 # or the whole screen as a picture (clipboard, Pictures/Screenshots) or as a
@@ -1230,6 +1243,17 @@ endif()
 option(BUILD_ULTRANEWSADMIN "Build the ULTRA OS News Admin application" ON)
 if(BUILD_ULTRANEWSADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAACCOUNT)
     add_subdirectory(Apps/UltraNewsAdmin)
+endif()
+
+# ===== ULTRACLOUD ADMIN =====
+# What ULTRA OS Cloud earns and what it costs, for the team: a dashboard over
+# any range of days - storage used, the accounts, income, the cost by storage
+# hoster - and the hosters' prices. On UltraFeedback's core (an operator's
+# sign-in) and UltraAffiliates' elements; the service is the UltraStore
+# portal's (Server/UltraStorePortal, under /v1/storage/admin).
+option(BUILD_ULTRACLOUDADMIN "Build the UltraCloud Admin application" ON)
+if(BUILD_ULTRACLOUDADMIN AND BUILD_ULTRAFEEDBACK AND BUILD_ULTRAAFFILIATES AND BUILD_ULTRAACCOUNT)
+    add_subdirectory(Apps/UltraCloudAdmin)
 endif()
 
 # ===== ULTRAAUTHENTICATOR =====
@@ -1908,6 +1932,17 @@ if(ULTRACANVAS_BUILD_HEIF_TESTS AND NOT BUILD_TESTS)
     include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/ImageHeifTests.cmake)
 endif()
 
+# ===== AUDIO FORMAT TESTS WITHOUT THE FULL SUITE =====
+# AudioDecodeTest and AudioCodecTests alone, for builds that leave BUILD_TESTS
+# off (the macOS and Windows CI rows): what the framework says it opens and
+# saves, on each system's own decoder - Media Foundation, AudioToolbox - and
+# on the codec libraries each package ships.
+option(ULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS "Build AudioDecodeTest and AudioCodecTests without BUILD_TESTS" OFF)
+if(ULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS AND NOT BUILD_TESTS)
+    enable_testing()
+    include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/AudioDecodeTests.cmake)
+endif()
+
 # ===== START PAGE AND APP SETTINGS TESTS WITHOUT THE FULL SUITE =====
 # StartPageTest, AppSettingsTest and ProxySettingsTest alone, for builds that leave BUILD_TESTS
 # off (the macOS and Windows CI rows): every application's start page and its
@@ -2054,6 +2089,14 @@ if(IOS AND ULTRACANVAS_ENABLE_AUDIO AND ULTRACANVAS_ENABLE_VIDEO)
         COMMAND ${CMAKE_COMMAND} -E copy
             "${CMAKE_CURRENT_SOURCE_DIR}/media/audios/the_mountain-cinematic-489998.mp3"
             "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios/sample.mp3"
+        COMMAND ${CMAKE_COMMAND} -E copy
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.m4a"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone-alac.m4a"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.aac"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.aiff"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.ogg"
+            "${CMAKE_CURRENT_SOURCE_DIR}/Tests/fixtures/audio-tone.opus"
+            "$<TARGET_BUNDLE_DIR:UltraCanvasIosCheck>/share/media/audios"
         VERBATIM)
     ultracanvas_ios_privacy_manifest(UltraCanvasIosCheck)
     ultracanvas_ios_bundle_keys(UltraCanvasIosCheck)
@@ -2849,7 +2892,6 @@ if (BUILD_ARTCREATOR_APP)
             Apps/ArtCreator/ArtCreatorCommands.cpp
             Apps/ArtCreator/ArtCreatorScript.cpp
             Apps/ArtCreator/ArtCreatorScriptRecorder.cpp
-            Apps/ArtCreator/ArtCreatorScriptWindow.cpp
             Apps/ArtCreator/ArtCreatorPages.cpp
             Apps/ArtCreator/ArtCreatorTools.cpp
             Apps/ArtCreator/ArtCreatorDialogs.cpp
@@ -3298,6 +3340,10 @@ if (BUILD_TESTS)
         ${CMAKE_CURRENT_SOURCE_DIR}/UltraCanvas/third_party/yyjson
     )
     target_compile_features(HardwareInfoTests PRIVATE cxx_std_20)
+    # The report's texts go through Tr; UltraLocalisation is UI-free.
+    target_link_libraries(HardwareInfoTests PRIVATE UltraLocalisation)
+    target_compile_definitions(HardwareInfoTests PRIVATE
+        HARDWAREINFO_LOCALE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/media/locale")
     if(WIN32)
         target_link_libraries(HardwareInfoTests PRIVATE
             iphlpapi wlanapi setupapi bthprops ole32 advapi32 ws2_32)
@@ -3411,6 +3457,33 @@ if (BUILD_TESTS)
                  WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
     endif()
 
+    # What QRreader makes of a code's content: which site a link really goes
+    # to, what may be opened at all, and what stays text. Headless.
+    if(TARGET QRreaderCore)
+        add_executable(QRreaderTests Tests/QRreaderTests.cpp)
+        target_link_libraries(QRreaderTests PRIVATE QRreaderCore)
+        set_target_properties(QRreaderTests PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME QRreaderTests COMMAND QRreaderTests
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+    # QRreader's window in both its forms: a desktop's start page, a phone's
+    # upright, sideways and on a small screen, a picture another app hands
+    # over, the back key. Opens a real window, so it runs under Xvfb and skips
+    # itself without a DISPLAY.
+    if(TARGET QRreaderUi)
+        add_executable(QRreaderWindowTest Tests/QRreaderWindowTest.cpp)
+        target_link_libraries(QRreaderWindowTest PRIVATE QRreaderUi)
+        target_compile_definitions(QRreaderWindowTest PRIVATE
+            QRREADER_TEST_POSTER="${CMAKE_CURRENT_SOURCE_DIR}/Tests/QRreader/poster.jpg")
+        set_target_properties(QRreaderWindowTest PROPERTIES
+            RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+        )
+        add_test(NAME QRreaderWindowTest COMMAND QRreaderWindowTest
+                 WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    endif()
+
     # Authenticator vault: confidentiality on disk, wrong-password refusal,
     # tamper detection over the whole container, and durability of each
     # mutation. Links only UltraCrypt, so it runs headless.
@@ -3461,7 +3534,7 @@ if (BUILD_TESTS)
 
     # Password vault core: model, encrypted vault file / export round trips,
     # wrong-password refusal, tamper detection, CSV exchange and the
-    # generator. Links only UltraCrypt, so it runs headless.
+    # generator. Links only UltraCrypt and UltraLocalisation, so it runs headless.
     if(TARGET UltraPasswordCore)
         add_executable(UltraPasswordTests Tests/UltraPasswordTests.cpp)
         target_link_libraries(UltraPasswordTests PRIVATE UltraPasswordCore)
@@ -3626,17 +3699,10 @@ if (BUILD_TESTS)
              WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
     # Audio encode/decode roundtrip across every save-capable format the
-    # build reports (WAV always; FLAC/OGG/Opus/MP3 with their codec libs).
-    # Links the full library but runs headless - no window or device needed.
-    add_executable(AudioCodecTests Tests/AudioCodecTests.cpp)
-    target_include_directories(AudioCodecTests PRIVATE ${ULTRACANVAS_INCLUDE_DIRS})
-    target_link_libraries(AudioCodecTests PRIVATE ${ULTRACANVAS_LIBRARY})
-    target_compile_features(AudioCodecTests PRIVATE cxx_std_20)
-    set_target_properties(AudioCodecTests PROPERTIES
-        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
-    )
-    add_test(NAME AudioCodecTests COMMAND AudioCodecTests
-             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    # build reports (WAV always; FLAC/OGG/Opus/MP3 with their codec libs), and
+    # every format it says it opens on a sample file. Both link the full
+    # library but run headless - no window or device needed.
+    include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/AudioDecodeTests.cmake)
 
     # ISO-BMFF audio demuxer (the M4A half of the AAC decode path). Builds the
     # MP4 buffers it parses in memory, so it needs neither media assets nor the
@@ -3776,7 +3842,7 @@ if(WIN32 AND CMAKE_BUILD_TYPE STREQUAL "Release")
             UltraCanvasDemo Texter UltraFiler UltraViewer UltraPaint ArtCreator
             UCFileManager UltraAIApp EmailCleaner UltraSocial UOSSettings
             UltraClipboard UltraNotifications UltraSnip UltraAuthenticator UltraPassword UltraVideo
-            UltraDBAdmin FontFinder UltraCharMap UltraNewsAdmin UltraFeedback UltraFeedbackAdmin
+            UltraDBAdmin FontFinder UltraCharMap QRreader UltraNewsAdmin UltraCloudAdmin UltraFeedback UltraFeedbackAdmin
             UltraAccount UltraAffiliates UltraAlbum UltraOffice UltraToDo UltraWinManager UOSLocalisation ChatCube)
         if(TARGET ${_uc_gui_app})
             ultracanvas_windows_gui_app(${_uc_gui_app})
@@ -3891,6 +3957,20 @@ endif()
 # Tests/Fuzz/README.md. The HTMLReader's own targets are in Tests/Fuzz.
 option(ULTRACANVAS_BUILD_FUZZERS "Build the libFuzzer targets with the sanitizers (clang)" OFF)
 include(${CMAKE_CURRENT_SOURCE_DIR}/Tests/Fuzz/ReaderFuzzers.cmake)
+
+# ===== ANOTHER PROJECT'S FOLDERS =====
+# Applications and modules kept outside this repository, built as part of it:
+# each folder's CMakeLists.txt is added after everything above, so it can use
+# every target and every variable of this file. Another edition of an
+# application lives in one (Docs/UltraCanvas/UltraCanvasAppExtension.md).
+set(ULTRACANVAS_EXTRA_DIRS "" CACHE STRING
+    "Folders outside this repository to build with it, absolute, separated by ';'")
+foreach(_uc_extra_dir IN LISTS ULTRACANVAS_EXTRA_DIRS)
+    get_filename_component(_uc_extra_name "${_uc_extra_dir}" NAME)
+    message(STATUS "Extra folder: ${_uc_extra_dir}")
+    add_subdirectory("${_uc_extra_dir}" "${CMAKE_BINARY_DIR}/extra/${_uc_extra_name}")
+endforeach()
+unset(_uc_extra_name)
 
 # ===== FINAL CONFIGURATION SUMMARY =====
 message(STATUS "")

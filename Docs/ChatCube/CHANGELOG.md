@@ -1,3 +1,68 @@
+#### 2026-12-30 *0.1.97*
+- **Another edition of ChatCube can add to the + menu and to a message's
+  menu.** `ChatCubeExtension.h`: a feature in a source file of its own adds
+  the entries. ChatCube itself has none and is unchanged.
+
+#### 2026-12-30 *0.1.96*
+- **Two people who add each other at the same moment can write to each other**: one of
+  them could be left with the other as a request that was never answered - "Accept the
+  request before you write" - or could send text but no files until the next start.
+- **ChatCube closes safely while a message is coming in**: over a direct connection the
+  message could still be worked on when everything it needs was gone already, which could
+  crash the program.
+
+#### 2026-12-29 *0.1.95*
+- **A call finds the device you chose when its ID changed.** The system can
+  give a microphone, speaker or camera another ID - plugged into another
+  socket, or after a restart. Settings found it again by its name, but only
+  when its *Devices* page was opened; until then calls and the ring used the
+  system's default instead. Calls, the ring and the other sounds, and the
+  *Test* page now look for it by its name themselves.
+- **A device that will not open during a call is said.** Choosing another
+  microphone, speaker or camera during a call could end in silence without a
+  word. The *Devices* page and the status line now say which device could not
+  be opened, and whether the call uses the system's choice or goes on with
+  the one before; the call bar's *No microphone: you are not heard* comes and
+  goes with it.
+- **A call that began without a microphone can be given one.** When no
+  microphone, speaker or camera opened at the start of a call, choosing a
+  working one in Settings did nothing until the next call. It is used at once
+  now, and *Look for devices again* tries once more what is missing - also a
+  headset that was unplugged during the call and is back.
+
+#### 2026-12-29 *0.1.94*
+- **The search over the chats and the one in the Forward window ignore capitals in
+  every script, and accents may be left out**: "über" found no "Übersetzer"; now
+  "uber" does too.
+
+#### 2026-12-29 *0.1.93*
+- **Four places where ChatCube's threads could get in each other's way are
+  closed.** Nobody reported a crash from any of them; they were found with a
+  checker, and each was a fault that could have shown up, rarely.
+  - Signing in wrote your ChatCube ID's key while the thread that delivers
+    messages was looking at it.
+  - Leaving the local network, when you sign out or close ChatCube, could
+    finish just before a connection's thread had said its last word.
+  - Changing your name in the profile, while a message was being written or
+    shown with it.
+  - Signing out just as the connection to the relay was starting.
+
+#### 2026-12-29 *0.1.92*
+- **Fixed: a chat you were reading jumped to its newest message while your
+  earlier chats were being copied to this device.** A linked device that
+  copies your chats from another of your devices gets them a page at a time,
+  and with every page the chat that was open was shown anew from its end:
+  whoever had scrolled up lost their place, and the earlier messages they
+  had scrolled to were gone from the list. The chat now stays where you are
+  reading - at its end if you were there - and what was copied is above it
+  when you scroll up, also when you had reached its first message before
+  more of it came. The same holds for what a device that was away for long
+  fetches from your other devices.
+- **Fixed (Greek): "Could not fetch the video: ..." read wrongly.** The
+  sentence put "the video" or "the file" in the genitive after an article of
+  its own; it now reads like the other lines about a file that could not be
+  fetched.
+
 #### 2026-12-29 *0.1.91*
 - **Calls: choose the microphone, the speaker and the camera.** Settings has
   a new section, *Calls and sounds*. Its *Devices* page lists the

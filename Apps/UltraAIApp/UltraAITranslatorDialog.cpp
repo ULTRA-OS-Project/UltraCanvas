@@ -1,4 +1,5 @@
 // Apps/UltraAIApp/UltraAITranslatorDialog.cpp
+// Version: 0.1.3 - the languages in the order of the interface's language, accents with their letter
 // Version: 0.1.2 - its texts go through Tr; its frames follow the theme (FrameWithRule)
 // Version: 0.1.1 - says what a colibri endpoint waits for (WatchColibriWait)
 // Version: 0.1.0
@@ -310,17 +311,12 @@ void UltraAITranslatorDialog::OnEndpointChanged() {
     if (!useDropdowns) return;
 
     // The server returns the languages in its own order; present them sorted
-    // alphabetically by display name (case-insensitive) so the picker is easy
-    // to scan. Source is built from the same sorted list for consistency.
+    // by display name, as a person reads them, so the picker is easy to scan.
+    // Source is built from the same sorted list for consistency.
     std::vector<std::pair<std::string, std::string>> langs = tm->supportedLanguages;
     std::sort(langs.begin(), langs.end(),
               [](const auto& a, const auto& b) {
-                  return std::lexicographical_compare(
-                      a.second.begin(), a.second.end(),
-                      b.second.begin(), b.second.end(),
-                      [](unsigned char x, unsigned char y) {
-                          return std::tolower(x) < std::tolower(y);
-                      });
+                  return UltraLocalisation::CompareText(a.second, b.second) < 0;
               });
 
     // Keep the current target code selected across the rebuild when possible.

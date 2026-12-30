@@ -11,6 +11,7 @@
 // Last Modified: 2026-11-25
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraOfficeSettings.h"
+#include "UltraOfficeExtension.h"
 #include "UltraOfficeWindow.h"
 
 #include "UltraCanvasApplication.h"
@@ -85,7 +86,7 @@ int main(int argc, char** argv) {
 
     auto window = std::make_shared<UltraOffice::UltraOfficeWindow>();
     WindowConfig config;
-    config.title = "UltraOffice";
+    config.title = ULTRAOFFICE_TITLE;
     config.width = 1280;
     config.height = 820;
     config.minWidth = 760;

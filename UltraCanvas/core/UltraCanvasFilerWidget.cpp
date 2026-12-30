@@ -51,6 +51,14 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.77.0 - SelectPaths
+// Version: 1.76.4 - IsBusyForAutoRefresh: a context menu that was closed no longer holds back every later refresh
+// Version: 1.76.3 - GetPreviewableFormats names the audio formats without asking the system what it
+//                   decodes: UltraFiler's settings page stood still while GStreamer started
+// Version: 1.76.2 - names are in the order of the interface's language, accents with their letter; the second of two quick
+//                  clicks on a column title sorts again (it opened the file scrolled under it)
+// Version: 1.76.1 - an audio file is told by the codec registry's names: listing a folder does not start
+//                   the system's media framework to ask what it decodes
 // Version: 1.76.0 - OnWheelTravel: a wheel event's measured travel scrolls the files, a touchpad's fraction as it comes
 // Version: 1.75.5 - a type that is no format's name is described whole and translated ("C++ Source",
 //                   "Text File", "Installer"); the reason a deletion in an archive failed too
@@ -260,7 +268,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -287,6 +295,7 @@
 #include "UltraCanvasShellLink.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasSupportedFormats.h"
+#include "UltraCanvasMediaCodecRegistry.h"
 #include "UltraCanvasSpreadsheetXls.h"   // the .xls preview
 #include "UltraCanvasCSVImport.h"         // CSVDecodeToUtf8 - an .xls that is UTF-16 text
 #include "UltraCanvasUtils.h"
@@ -482,17 +491,6 @@ namespace UltraCanvas {
         }
 
         std::string LowerExtension(const std::string& name);   // defined below
-
-        int CompareNoCase(const std::string& a, const std::string& b) {
-            size_t n = std::min(a.size(), b.size());
-            for (size_t i = 0; i < n; ++i) {
-                int ca = std::tolower(static_cast<unsigned char>(a[i]));
-                int cb = std::tolower(static_cast<unsigned char>(b[i]));
-                if (ca != cb) return ca < cb ? -1 : 1;
-            }
-            if (a.size() == b.size()) return 0;
-            return a.size() < b.size() ? -1 : 1;
-        }
 
         // ===== FILE TYPE COLOUR FAMILIES =====
         // A family is a hue (what kind of file this is) plus a ladder of
@@ -870,9 +868,15 @@ namespace UltraCanvas {
             static std::mutex mutex;
             static bool built = false;
             if (ext.empty()) return false;
+            // Audio by name, played here or not: GetAll would start GStreamer
+            // for a folder with one unknown extension in it.
+            if (IsMediaFileOfKind(MediaCodecKind::Audio, "file." + ext)) {
+                out = FilerFileCategory::Audio;
+                return true;
+            }
             std::lock_guard<std::mutex> lk(mutex);
             if (!built) {
-                for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAll()) {
+                for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAllButAudio()) {
                     const FilerFileCategory c = CategoryFromMediaCategory(f.category);
                     byExtension.emplace(f.extension, c);
                     for (const std::string& alias : f.aliases)
@@ -4786,13 +4790,13 @@ namespace UltraCanvas {
             int cmp = 0;
             switch (field) {
                 case FilerSortField::Name:
-                    cmp = CompareNoCase(a.name, b.name);
+                    cmp = UltraLocalisation::CompareText(a.name, b.name);
                     break;
                 case FilerSortField::Size:
                     cmp = a.size < b.size ? -1 : (a.size > b.size ? 1 : 0);
                     break;
                 case FilerSortField::Type:
-                    cmp = CompareNoCase(a.typeName, b.typeName);
+                    cmp = UltraLocalisation::CompareText(a.typeName, b.typeName);
                     break;
                 case FilerSortField::ModifiedDate:
                     cmp = a.modifiedTime < b.modifiedTime ? -1
@@ -4803,7 +4807,7 @@ namespace UltraCanvas {
                         : (a.createdTime > b.createdTime ? 1 : 0);
                     break;
             }
-            if (cmp == 0) cmp = CompareNoCase(a.name, b.name);
+            if (cmp == 0) cmp = UltraLocalisation::CompareText(a.name, b.name);
             return asc ? cmp < 0 : cmp > 0;
         });
     }
@@ -5093,10 +5097,17 @@ namespace UltraCanvas {
         // format a plugin registered is listed without the widget knowing it.
         for (const auto& [ext, info] : ExtensionTypeMap())
             add(ext, info.description ? info.description() : info.format, info.category);
-        for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAll()) {
+        // Audio by name here too: this is a page of switches, and it should
+        // not wait for GStreamer to start.
+        for (const MediaFormatInfo& f : UltraCanvasSupportedFormats::GetAllButAudio()) {
             const FilerFileCategory c = CategoryFromMediaCategory(f.category);
             add(f.extension, f.description, c);
             for (const std::string& alias : f.aliases) add(alias, f.description, c);
+        }
+        for (const MediaCodecRegistration& f : GetKnownMediaCodecs(MediaCodecKind::Audio)) {
+            add(f.extension, f.description, FilerFileCategory::Audio);
+            for (const std::string& alias : f.aliases)
+                add(alias, f.description, FilerFileCategory::Audio);
         }
         // Then every source-text extension the syntax highlighter knows, so
         // Display > Thumbnails > Text has a switch for each of them. Only
@@ -5549,6 +5560,19 @@ namespace UltraCanvas {
             return true;
         }
         return false;
+    }
+
+    size_t UltraCanvasFilerWidget::SelectPaths(const std::vector<std::string>& paths) {
+        const std::unordered_set<std::string> wanted(paths.begin(), paths.end());
+        std::vector<size_t> found;
+        for (size_t i = 0; i < entries.size(); ++i)
+            if (wanted.count(entries[i].path)) found.push_back(i);
+        selection = std::move(found);
+        lastClickedIndex = selection.empty() ? -1 : static_cast<int>(selection.front());
+        if (!selection.empty()) EnsureSelectionVisible();
+        FireSelectionChanged();
+        RequestRedraw();
+        return selection.size();
     }
 
     void UltraCanvasFilerWidget::FireSelectionChanged() {
@@ -17756,7 +17780,10 @@ namespace UltraCanvas {
         // The dirty flag stays set, so the refresh lands the moment they stop.
         return renamingIndex >= 0 || pendingRenameIndex >= 0 ||
                draggingItems || dragOutArmed || marqueeActive || marqueeArmed ||
-               compressDlg.active || activePopupMenu || archiveJob ||
+               compressDlg.active ||
+               // The menu while it is up: closed, it is kept until the next
+               // one is made.
+               (activePopupMenu && activePopupMenu->IsPopupElement()) || archiveJob ||
                fileOp || pendingPaste || pendingDelete
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
                || pendingExtract
@@ -18243,6 +18270,15 @@ namespace UltraCanvas {
                 return static_cast<int>(i);
         }
         return -1;
+    }
+
+    bool UltraCanvasFilerWidget::ClickDetailsHeader(const Point2Di& localPoint) {
+        const int col = DetailsHeaderColumnAt(localPoint);
+        if (col < 0) return false;
+        const FilerSortField field = detailsColumns[col].field;
+        if (sortField == field) SetSortAscending(!sortAscending);
+        else SetSort(field, true);
+        return true;
     }
 
     // ===== HOVER TOOLTIPS =====
@@ -19624,15 +19660,7 @@ namespace UltraCanvas {
                 }
 
                 // Details header: click toggles / switches the sort column.
-                {
-                    int col = DetailsHeaderColumnAt(local);
-                    if (col >= 0) {
-                        FilerSortField f = detailsColumns[col].field;
-                        if (sortField == f) SetSortAscending(!sortAscending);
-                        else SetSort(f, true);
-                        return true;
-                    }
-                }
+                if (ClickDetailsHeader(local)) return true;
 
                 {
                     Point2Di content = ToContentPoint(local);
@@ -19775,6 +19803,9 @@ namespace UltraCanvas {
                 if (IsInInfoBar(local)) return true;
                 // A double-click on a divider must not open the entry behind it.
                 if (ColumnSplitterAt(local) >= 0) return true;
+                // On a column title it is the second of two quick clicks, and
+                // never one on the entry scrolled under it.
+                if (ClickDetailsHeader(local)) return true;
                 int index = ItemAt(ToContentPoint(local));
                 if (index >= 0) {
                     ActivateEntry(static_cast<size_t>(index));

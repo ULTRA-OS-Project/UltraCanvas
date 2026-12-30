@@ -66,7 +66,7 @@ card and no camera (a CI runner, a container), takes about eight seconds:
 
 ```
 Lifecycle  [8 working / 8 probed]
-  UltraRtc_GetVersion                    WORKING          "0.3.0"
+  UltraRtc_GetVersion                    WORKING          "0.4.0"
   UltraRtc_SetPreferredDevices           WORKING          the microphone, speaker and camera chosen are kept; no call was running to move
   UltraRtc_GetCapabilities               WORKING          libdatachannel 0.24.6; data channels yes, audio yes, video yes
   UltraRtc_Shutdown                      WORKING          closes the open peers and refuses new ones; the engine starts again afterwards

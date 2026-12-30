@@ -99,6 +99,17 @@ jobs:
             python3 scripts/check_changelog.py
           fi
 
+      # A merge commit the pull request carries that leaves out a build-file
+      # line one side added - the resolution that takes the side which moved a
+      # block of CMakeLists.txt into a file of its own loses what main added
+      # to the block meanwhile, and nothing fails at compile time (#1504).
+      # Pull requests only: main takes squash merges, it has none to check.
+      - name: Build-file lines a merge dropped (check_merge_drops.py)
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && github.event_name == 'pull_request' }}
+        run: |
+          git fetch --no-tags origin "${{ github.base_ref }}"
+          python3 scripts/check_merge_drops.py --base FETCH_HEAD --head "${{ github.event.pull_request.head.sha }}"
+
       # --- was llms-txt.yml -------------------------------------------------
       # llms.txt / llms-full.txt are the whole corpus and are written on main
       # after the merge (llms-regenerate.yml); a pull request that carries
@@ -218,6 +229,10 @@ jobs:
       - name: Notification activators (check_notification_activators.py)
         if: *ran
         run: python3 scripts/check_notification_activators.py --strict
+
+      - name: The order of names - the table of letters is current (generate_text_order_letters.py)
+        if: *ran
+        run: python3 scripts/generate_text_order_letters.py --check
 
       # --- was ultravideo-tokens.yml ----------------------------------------
       - name: UltraVideo tokens - the generated files are current (generate_ultravideo_tokens.py)

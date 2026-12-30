@@ -136,7 +136,11 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
-// Version: 0.3.74 - ResumeRecovery, PollRecoveryEvery: a recovery by the phone number waits a day; recoveryWarned_
+// Version: 0.3.77 - ResumeRecovery, PollRecoveryEvery: a recovery by the phone number waits a day; recoveryWarned_
+// Version: 0.3.76 - GetHostWindow: what an extension opens its dialogs over (ChatCubeExtension.h)
+// Version: 0.3.75 - callDeviceNote_: what a call going on made of the devices chosen in Settings
+// Version: 0.3.74 - RefreshMessages, LoadEarlierWhenNear, refreshAtEnd_: an open chat that gets earlier messages keeps
+//                  the reader's place
 // Version: 0.3.73 - sounds_ (ChatCubeSounds): the ring, the calling tone, a call ended, a message in and out;
 //                   AnnounceCall: someone calls - the ring, the window to the front, a notification with
 //                   Accept and Decline (QuietCall takes them away); ApplyCallSettings: the devices and sounds
@@ -299,7 +303,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -378,6 +382,8 @@ public:
     // The window to the taskbar (ChatCube --minimized).
     void Minimize();
     std::function<void()> onClosed;
+    // The parent of a dialog an extension opens (ChatCubeExtension.h).
+    UltraCanvas::UltraCanvasWindow* GetHostWindow() const { return window_.get(); }
 
 private:
     // ---- views ---------------------------------------------------------------
@@ -682,6 +688,8 @@ private:
     // A feature started, from its icon or from the + menu
     void RunFeature(Feature feature);
     void OpenFeatureMenu();
+    // What the registered extensions put under the + (ChatCubeExtension.h)
+    std::vector<UltraCanvas::MenuItemData> ExtensionFeatureItems();
     // Smileys & stickers: the grid of the set chosen last, or the list of
     // sets (the arrow beside it)
     void OpenEmojiGrid();
@@ -1106,6 +1114,19 @@ private:
     // reader stays where they are. Not among a search's matches, one page
     // at a time, and no more once nothing earlier came.
     void LoadEarlierMessages();
+    // ... when the reader is within a screen of the oldest message shown.
+    void LoadEarlierWhenNear();
+    // The open chat got messages it did not have - a history copy brings
+    // the earlier ones a page at a time, and what a device missed lies
+    // between those it has. Its newest page is read again and put in the
+    // place of what is shown (ShowFetchedMessages), and nothing is done
+    // when it brings nothing new: the reader stays where they are - at the
+    // end, or as far from it as before - and the pages they scrolled up to
+    // stay above. Not LoadMessages, which opens a chat: at its end, with
+    // its newest page alone. A page that does not reach what the reader is
+    // looking at further up waits until they are back at the end
+    // (refreshAtEnd_).
+    void RefreshMessages();
     // Messages that came while scrolled up are in sight: the chat marked read.
     void SeeMessagesBelow();
     // The Down button shown while the chat is scrolled away from its end,
@@ -1228,7 +1249,8 @@ private:
     void QuietCall();
     // In front of the other windows (out of the taskbar first), for a call.
     void ShowWindowForCall();
-    // The devices and sounds of Settings > Calls and sounds, handed on.
+    // The devices and sounds of Settings > Calls and sounds, handed on. In a
+    // call, the call bar and the status line say what became of its devices.
     void ApplyCallSettings();
     std::string ContactName(const std::string& contactId) const;
 
@@ -1473,6 +1495,7 @@ private:
     int         earlierLoading_ = -1;
     int         earlierEnd_ = -1;
     int         earlierEmpty_ = 0;
+    bool        refreshAtEnd_ = false; // RefreshMessages: the newest page is to be shown once the reader is at the end
     std::set<std::string> quotedGone_;    // FindQuoted: not in the history, or too far back
     // A click on a quote or a reaction: a second one soon after is no double
     // click on the message, whose rows may have moved.
@@ -1670,6 +1693,7 @@ private:
     bool             callFullWindow_ = false;   // its picture across the window (SetCallFullWindow)
     bool             callNoMicrophone_ = false; // the call's devices that would not open
     bool             callNoSpeaker_ = false;
+    std::string      callDeviceNote_;           // what the last change of the devices could not open (DeviceMoveNote)
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> videoPanel_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> chatBody_;     // under the call's pictures
     std::shared_ptr<UltraCanvas::UltraCanvasVideoTile> remoteVideo_;

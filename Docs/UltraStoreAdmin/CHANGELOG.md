@@ -1,3 +1,7 @@
+#### 2026-12-29 *0.1.30*
+- The setting `account.url` is gone, and a published catalog names no account
+  service (`account_url`): the store signs in with the UltraAccount.
+
 #### 2026-12-28 *0.1.29*
 - **It warns when something waits for you at the UltraStore portal**: ads to
   confirm, releases of apps, new products of the shops, publishers and

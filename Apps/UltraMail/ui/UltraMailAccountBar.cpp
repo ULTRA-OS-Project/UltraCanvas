@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailAccountBar.cpp
+// Version: 0.10.0 - every text goes through Tr
 // Version: 0.9.0 - the tiles, counters and filter card follow a change of the look (Theme::Follow)
 // Version: 0.8.1 - the counters keep their colours: CounterTint / CounterText return the colour, not a reference to the temporary the theme function returned
 // Version: 0.8.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
@@ -17,7 +18,7 @@
 //                  page: initial in a tinted avatar square, local part as the
 //                  name, and the three counters as tinted count · caption
 //                  pills instead of saturated badges.
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailAccountBar.h"
 
@@ -220,12 +221,13 @@ std::shared_ptr<UltraCanvasContainer> AccountBar::MakeCounter(const std::string&
     // first counter), but a click shows all of it, today's too.
     pill->SetTooltip(
         kind == MessageFilterKind::NewToday
-            ? std::to_string(count) + " unread messages from today - click to show only these"
+            ? TrN("{n} unread message from today - click to show only these",
+                  "{n} unread messages from today - click to show only these", count)
         : kind == MessageFilterKind::Unread
-            ? std::to_string(count) + " unread messages from before today - click to show "
-              "all unread mail"
-            : std::to_string(count) + " messages waiting for your reply - click to show only "
-              "these");
+            ? TrN("{n} unread message from before today - click to show all unread mail",
+                  "{n} unread messages from before today - click to show all unread mail", count)
+            : TrN("{n} message waiting for your reply - click to show only these",
+                  "{n} messages waiting for your reply - click to show only these", count));
     counters_[{acc, kind}] = pill;
     return pill;
 }
@@ -252,7 +254,7 @@ void AccountBar::ShowFilter(const std::string& accountId, const MessageFilter& f
     MarkActiveCounter();
     if (!filterRow_) return;
     if (show) {
-        filterTitle_->SetText("Showing: " + Describe(filter));
+        filterTitle_->SetText(TrF("Showing: {0}", Describe(filter)));
         filterAccount_->SetText(account->email);
         filterOffset_ = -1.0f;   // measured again before the next paint
     }
@@ -329,11 +331,11 @@ void AccountBar::BuildSummary(const Account& account, const AccountStatus& statu
     who->SetInteractive(false);
 
     card->AddChild(MakeCounter(acc, MessageFilterKind::NewToday, status.unreadToday,
-                               "New today", kPillHeight));
+                               Tr("New today"), kPillHeight));
     card->AddChild(MakeCounter(acc, MessageFilterKind::Unread, status.unreadOlder,
-                               "Unread", kPillHeight));
+                               Tr("Unread"), kPillHeight));
     card->AddChild(MakeCounter(acc, MessageFilterKind::NeedsAnswer, status.needsAnswer,
-                               "Waiting for reply", kPillHeight));
+                               Tr("Waiting for reply"), kPillHeight));
 
     cardRow_->AddChild(card);
     card->layoutItem.SetFlexGrow(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);
@@ -395,9 +397,9 @@ void AccountBar::BuildTiles(const std::vector<Account>& accounts,
         // what each counter counts.
         TooltipContent tip;
         tip.AddTitle(account.email);
-        tip.AddRow(Theme::NewTodayText(), "New today", std::to_string(st.unreadToday));
-        tip.AddRow(Theme::UnreadText(), "Unread (before today)", std::to_string(st.unreadOlder));
-        tip.AddRow(Theme::WaitingText(), "Waiting for reply", std::to_string(st.needsAnswer));
+        tip.AddRow(Theme::NewTodayText(), Tr("New today"), std::to_string(st.unreadToday));
+        tip.AddRow(Theme::UnreadText(), Tr("Unread (before today)"), std::to_string(st.unreadOlder));
+        tip.AddRow(Theme::WaitingText(), Tr("Waiting for reply"), std::to_string(st.needsAnswer));
         tile->SetTooltipContent(tip);
 
         // Head: avatar beside the name and domain.

@@ -11,6 +11,8 @@
 // start's files all add a tab rather than a window. The class also holds the
 // registry of open windows - File > New Window opens another - and the
 // application exits with the last of them.
+// Version: 1.29.0 - GetActiveDocument, GetSelection, GetHistory, GetHostWindow: what an extension works with
+//                  (ArtCreatorExtension.h)
 // Version: 1.28.0 - CmdSettings: the settings window (how the tabs look); StyleTabStrip, SetTabDesign
 // Version: 1.27.0 - zoomBar: the zoom buttons at the right end of the status bar, no longer on the toolbar
 // Version: 1.26.0 - StartRecording / StopRecording (ArtCreatorScriptRecorder); RunCommand: the panels'
@@ -75,7 +77,7 @@
 // Version: 1.5.0 - SaveToPath takes the bitmap size: Export saves every type through FileLoader
 // Version: 1.4.0 - ToolIconPath / SharedIconPath; MenuIconPath is the app's 16 px menu set
 // Version: 1.3.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -120,7 +122,7 @@
 namespace UltraCanvas {
 
 class ArtCreatorScriptRecorder;
-class ArtCreatorScriptWindow;
+class UltraCanvasScriptWindow;
 class UltraCanvasGalleryPicker;
 namespace SettingsPageKit { class UltraCanvasSettingsWindow; }
 
@@ -173,6 +175,18 @@ public:
     void StartRecording();
     std::string StopRecording();
     bool IsRecording() const { return static_cast<bool>(recorder); }
+
+    // ===== FOR AN EXTENSION (ArtCreatorExtension.h) =====
+    // The drawing in the tab shown, with a text being typed finished first -
+    // it is part of the drawing a command works on - and then what is
+    // selected in it and its undo history: a change made inside
+    // GetHistory().Record() is one undo step and is drawn. For a command,
+    // which runs with a drawing open.
+    std::shared_ptr<VectorStorage::VectorDocument> GetActiveDocument();
+    VectorEdit::VectorSelection& GetSelection() { return *selection; }
+    VectorEdit::VectorHistory& GetHistory() { return *history; }
+    // The parent of a dialog about this window's drawings.
+    UltraCanvasWindow* GetHostWindow() const { return window.get(); }
 
 private:
     friend class ArtCreatorScriptHost;      // what a script reaches of the window
@@ -450,7 +464,7 @@ private:
     std::shared_ptr<ArtCreatorScriptRecorder> recorder;     // while recording
     // A command as its menu item runs it: what the panels' buttons press.
     void RunCommand(const std::string& id);
-    std::shared_ptr<ArtCreatorScriptWindow> scriptWindow;
+    std::shared_ptr<UltraCanvasScriptWindow> scriptWindow;
     bool scriptRunning = false;     // what shows the drawing waits for its end
     int lastStepId = 0;             // of the undo lists (ArtPageStep::id)
     bool CanTraceBitmap() const;

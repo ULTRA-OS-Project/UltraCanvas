@@ -12,6 +12,7 @@
 #     bin/                                                 <- real ELF executables
 #     lib/                                                 <- libUltraCanvas.so + all deps
 #         ImageMagick-<ver>/                               <- ImageMagick coder modules
+#         gstreamer-1.0/                                   <- GStreamer's plug-ins (audio and video codecs)
 #     etc/ImageMagick-6/                                   <- ImageMagick config
 #     share/{media,Docs,DemoApp}/                          <- runtime resources
 #     share/applications/                                  <- desktop entries, for add-to-menu.sh
@@ -63,6 +64,8 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 # installs them for the user; built only with UltraCrypt (libsodium) and UltraNet.
 # UltraCharMap is the character map: every character of any font, inserted
 # into a text or copied.
+# QRreader reads the QR code in a picture and opens its link; built only with
+# the QR decoder (zbar).
 # UltraAccount is the ULTRA OS account: sign-up, email and phone, subscription.
 # UltraAffiliates is the store's affiliate programme: links, numbers, payouts.
 # UltraWeb carries its WebAssembly engine (wasmtime) linked in statically.
@@ -75,7 +78,7 @@ MULTIARCH="$(dpkg-architecture -qDEB_HOST_MULTIARCH 2>/dev/null \
 APPS=(UltraCanvasDemo Texter UltraFiler UltraMail UltraAIApp UltraViewer UltraPaint ArtCreator
       UltraNetMonitor DeviceExplorer ultramsg UOS-Settings UOS-Localisation
       UltraAuthenticator UltraAccount UltraAffiliates UltraPassword UltraClipboard UltraNotifications UltraToDo UltraAlbum UltraWeb UltraCanvasStart UltraPress
-      SmartHomeCenter UltraDBAdmin FontFinder UltraCharMap)
+      SmartHomeCenter UltraDBAdmin FontFinder UltraCharMap QRreader)
 
 # AnchorPoint is peer-to-peer file sharing: the window, and `anchorpoint-cli`,
 # the same transfers from a terminal. Both output to bin/.
@@ -330,6 +333,16 @@ if [ -d "/usr/lib/$MULTIARCH/libheif/plugins" ]; then
     mkdir -p "$PKG/lib/libheif"
     cp -a "/usr/lib/$MULTIARCH/libheif/plugins" "$PKG/lib/libheif/"
     log "  libheif plug-ins ($(ls -1 "$PKG/lib/libheif/plugins"/*.so 2>/dev/null | wc -l))"
+fi
+
+# --- GStreamer's plug-ins ------------------------------------------------------
+# Every audio and video codec. Also opened at run time: the core looks for them
+# beside itself (scripts/gstreamer-plugins.sh, which says why they are carried).
+# No `ldd | grep -q`: under pipefail that reads the status of an ldd grep cut short.
+CORE_LINKS="$(ldd "$PKG"/lib/libUltraCanvas.so* 2>/dev/null || true)"
+if [[ "$CORE_LINKS" == *libgstreamer-1.0.so* ]]; then
+    log "Bundling GStreamer's plug-ins ..."
+    "$PROJECTDIR/scripts/gstreamer-plugins.sh" "$PKG/lib/gstreamer-1.0"
 fi
 
 # --- collect dependent .so (transitive closure) ------------------------------

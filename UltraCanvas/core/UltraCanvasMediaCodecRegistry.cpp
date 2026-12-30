@@ -4,10 +4,14 @@
 // gates CMake sets — and whatever an application or plugin registers on top of
 // it, and answers the "is this that kind of file" / "can we decode it"
 // questions from that one place.
+// Version: 0.5.0 - GetKnownMediaCodecs
+// Version: 0.4.0 - AIFF is read on every platform (miniaudio); AAC, WMA and
+//                  Matroska audio say what this computer decodes, and the
+//                  system is asked when somebody wants to know
 // Version: 0.3.0 - rewrapVideo (merged like convertVideo; it claims nothing about encoding)
 // Version: 0.2.0 - convertVideo (merged like the audio callbacks; it makes the entry canEncode)
 // Version: 0.1.0
-// Last Modified: 2026-11-15
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaCodecRegistry.h"
@@ -16,7 +20,11 @@
 #include <cctype>
 #include <fstream>
 #include <mutex>
+#include <set>
 #include "UltraCanvasPathUtf8.h"
+#ifdef ULTRACANVAS_ENABLE_AUDIO
+#include "../libspecific/Audio/AudioCodecsExtra.h"
+#endif
 
 namespace UltraCanvas {
 
@@ -44,7 +52,11 @@ using Entry = std::shared_ptr<MediaCodecRegistration>;
 struct Registry {
     std::mutex mutex;
     std::vector<Entry> entries;
-    bool builtinsRegistered = false;
+    std::once_flag builtins;
+    // Audio extensions the system's decoder has not been asked about yet
+    // (AskSystemDecoder), under the mutex.
+    std::set<std::string> askSystem;
+    std::once_flag systemAsked;
 };
 
 Registry& Store() {
@@ -131,7 +143,10 @@ MediaCodecRegistration Video(const char* ext, std::vector<std::string> aliases,
 // can decode them: a recognised-but-unsupported entry is what lets the media
 // viewer show an audio transport and the reason it is silent, instead of
 // mistaking an .m4a for a picture. The format inventory skips those entries,
-// so what it advertises stays exactly what the build can do.
+// so what it advertises stays exactly what can be opened here - for the
+// formats the system decodes, on this computer: they are asked for, because a
+// Linux without GStreamer's AAC plugin was offered .m4a and then failed on
+// every one.
 void AddBuiltinAudioCodecs() {
 #ifdef ULTRACANVAS_ENABLE_AUDIO
     RegisterMediaCodec(Audio("wav", {}, "Waveform audio", true, true,
@@ -175,53 +190,32 @@ void AddBuiltinAudioCodecs() {
                                                             : "needs opusfile / libopusenc"));
     }
 
-    // AAC: the MPEG-4 sample table is read in-tree by Mp4AudioDemux, the
-    // bitstream by whichever decoder library CMake found — or by the platform
-    // media plugins, which need no build-time dependency at all.
-    {
-#if defined(ULTRACANVAS_HAS_FAAD)
-        const bool aac = true;
-        const char* aacProvider = "FAAD2";
-#elif defined(ULTRACANVAS_HAS_FDKAAC)
-        const bool aac = true;
-        const char* aacProvider = "fdk-aac";
-#elif defined(ULTRACANVAS_HAS_GST_AUDIO_DECODE)
-        const bool aac = true;
-        const char* aacProvider = "GStreamer (system plugins)";
-#else
-        const bool aac = false;
-        const char* aacProvider = "";
-#endif
-        const char* aacNotes = aac
-            ? "saving is not supported"
-            : "needs FAAD2, fdk-aac, or the GStreamer plugins";
-        RegisterMediaCodec(Audio("m4a", { "m4b" }, "MPEG-4 audio (AAC)",
-                                 aac, false, aacProvider, aacNotes));
-        RegisterMediaCodec(Audio("aac", {}, "Raw AAC bitstream (ADTS)",
-                                 aac, false, aacProvider, aacNotes));
-    }
+    // miniaudio reads AIFF with the reader it has for WAV, on every platform;
+    // a compressed AIFF-C goes on to the system's decoder.
+    RegisterMediaCodec(Audio("aiff", { "aif", "aifc" }, "Audio Interchange File Format", true, false,
+                             "miniaudio (dr_wav)", "saving is not supported"));
 
-    // Formats only the platform media plugins reach. Registered either way so
-    // the viewer classifies them; decodable only where the fallback is built.
-    {
-#ifdef ULTRACANVAS_HAS_GST_AUDIO_DECODE
-        const bool platform = true;
-        const char* platformProvider = "GStreamer (system plugins)";
-        const char* platformNotes = "decode depends on the installed plugins";
-#else
-        const bool platform = false;
-        const char* platformProvider = "";
-        const char* platformNotes = "needs the platform media plugins (GStreamer)";
-#endif
-        RegisterMediaCodec(Audio("wma", {}, "Windows Media Audio",
-                                 platform, false, platformProvider, platformNotes));
-        RegisterMediaCodec(Audio("aiff", { "aif", "aifc" },
-                                 "Audio Interchange File Format",
-                                 platform, false, platformProvider,
-                                 platform ? "saving is not supported" : platformNotes));
-        RegisterMediaCodec(Audio("mka", {}, "Matroska audio",
-                                 platform, false, platformProvider, platformNotes));
+    // Formats only the system's decoder reaches: known by name at once, so the
+    // viewer classifies them; whether it reads them is asked later.
+    const auto addSystemFormat = [](const char* ext, std::vector<std::string> aliases, const char* description) {
+        RegisterMediaCodec(Audio(ext, std::move(aliases), description, false, false, "", ""));
+        std::lock_guard<std::mutex> lock(Store().mutex);
+        Store().askSystem.insert(ext);
+    };
+
+    // AAC: through FAAD2 or fdk-aac where the build has one (the MPEG-4 sample
+    // table is then read in-tree by Mp4AudioDemux), else by the system.
+    const char* library = AudioCodecs::AacLibraryName();
+    if (*library != '\0') {
+        const char* notes = "saving is not supported";
+        RegisterMediaCodec(Audio("m4a", { "m4b" }, "MPEG-4 audio (AAC)", true, false, library, notes));
+        RegisterMediaCodec(Audio("aac", {}, "Raw AAC bitstream (ADTS)", true, false, library, notes));
+    } else {
+        addSystemFormat("m4a", { "m4b" }, "MPEG-4 audio (AAC)");
+        addSystemFormat("aac", {}, "Raw AAC bitstream (ADTS)");
     }
+    addSystemFormat("wma", {}, "Windows Media Audio");
+    addSystemFormat("mka", {}, "Matroska audio");
 #endif  // ULTRACANVAS_ENABLE_AUDIO
 }
 
@@ -292,15 +286,93 @@ void AddBuiltinVideoCodecs() {
 }
 
 // Caller must NOT hold the lock: the Add* helpers go back through the public
-// RegisterMediaCodec, which takes it.
+// RegisterMediaCodec, which takes it (and does not come back here).
 void EnsureBuiltins() {
+    std::call_once(Store().builtins, [] {
+        AddBuiltinAudioCodecs();
+        AddBuiltinVideoCodecs();
+    });
+}
+
+// Fill in what the system's decoder reads. Not part of the built-ins, because
+// asking starts it: GStreamer lists all its plugins the first time on a
+// computer, which takes seconds, and a program that saves a picture or lists
+// a folder has no use for the answer. So only a caller who wants to know
+// whether a sound can be decoded comes here - once; a second thread waits.
+// Caller must not hold the lock.
+void AskSystemDecoder() {
+#ifdef ULTRACANVAS_ENABLE_AUDIO
+    std::call_once(Store().systemAsked, [] {
+        using AudioCodecs::PlatformAudio;
+        const std::string system = AudioCodecs::PlatformDecoderName();
+        const auto answer = [&system](const char* ext, PlatformAudio kind, const std::string& missing) {
+            {
+                std::lock_guard<std::mutex> lock(Store().mutex);
+                if (!Store().askSystem.count(ext)) return;
+            }
+            const bool decodes = AudioCodecs::PlatformDecodes(kind);
+
+            std::lock_guard<std::mutex> lock(Store().mutex);
+            auto& entries = Store().entries;
+            const size_t at = IndexOf(entries, MediaCodecKind::Audio, ext);
+            // Taken out, or replaced, by the application meanwhile.
+            if (!Store().askSystem.erase(ext) || at == static_cast<size_t>(-1)) return;
+            auto known = std::make_shared<MediaCodecRegistration>(*entries[at]);
+            // A codec the application added to the entry keeps its own words.
+            if (decodes && known->provider.empty()) known->provider = system;
+            if (known->notes.empty() && !known->canEncode && (decodes || !known->canDecode))
+                known->notes = decodes ? "saving is not supported" : missing;
+            known->canDecode = known->canDecode || decodes;
+            entries[at] = std::move(known);
+        };
+#if defined(ULTRACANVAS_HAS_GST_AUDIO_DECODE)
+        const std::string noAac = "needs a GStreamer AAC decoder (gst-libav)";
+#elif defined(ULTRACANVAS_HAS_MF_AUDIO_DECODE)
+        const std::string noAac = "needs the Media Feature Pack of Windows";
+#else
+        const std::string noAac = "needs FAAD2 or fdk-aac";
+#endif
+        const std::string none = system.empty() ? "no decoder for it in this build"
+                                                : system + " has no decoder for it on this computer";
+        answer("m4a", PlatformAudio::AAC, noAac);
+        answer("aac", PlatformAudio::AAC, noAac);
+        answer("wma", PlatformAudio::WindowsMedia, none);
+        answer("mka", PlatformAudio::Matroska, none);
+    });
+#endif
+}
+
+// The entry claiming this extension, or null, with what it decodes only when
+// `decodes` says the caller wants to know.
+Entry FindEntry(MediaCodecKind kind, const std::string& ext, bool decodes) {
+    EnsureBuiltins();
+    if (ext.empty()) return nullptr;
+    const auto find = [&]() -> Entry {
+        for (const Entry& e : Store().entries) {
+            if (e->kind == kind && e->MatchesExtension(ext)) return e;
+        }
+        return nullptr;
+    };
     {
         std::lock_guard<std::mutex> lock(Store().mutex);
-        if (Store().builtinsRegistered) return;
-        Store().builtinsRegistered = true;    // set first: the Add* calls re-enter
+        Entry match = find();
+        if (!match || !decodes || match->canDecode || kind != MediaCodecKind::Audio ||
+            !Store().askSystem.count(match->extension)) {
+            return match;
+        }
     }
-    AddBuiltinAudioCodecs();
-    AddBuiltinVideoCodecs();
+    AskSystemDecoder();
+    std::lock_guard<std::mutex> lock(Store().mutex);
+    return find();
+}
+
+// The entry whose content probe, where it has one, takes the file. The probe
+// runs outside the lock: it touches the filesystem, and a codec author's
+// callback must never be able to deadlock the registry.
+Entry FindEntryForFile(MediaCodecKind kind, const std::string& filePath, bool decodes) {
+    Entry match = FindEntry(kind, ExtensionOfPath(filePath), decodes);
+    if (match && match->probeFile && !match->probeFile(filePath)) return nullptr;
+    return match;
 }
 
 } // namespace
@@ -347,6 +419,7 @@ void UnregisterMediaCodec(MediaCodecKind kind, const std::string& extension) {
     const std::string ext = NormalizeExtension(extension);
     if (ext.empty()) return;
     std::lock_guard<std::mutex> lock(Store().mutex);
+    if (kind == MediaCodecKind::Audio) Store().askSystem.erase(ext);
     auto& entries = Store().entries;
     entries.erase(std::remove_if(entries.begin(), entries.end(),
                                  [&](const Entry& e) {
@@ -361,6 +434,12 @@ void RegisterBuiltinMediaCodecs() {
 
 std::vector<MediaCodecRegistration> GetRegisteredMediaCodecs(MediaCodecKind kind) {
     EnsureBuiltins();
+    if (kind == MediaCodecKind::Audio) AskSystemDecoder();
+    return GetKnownMediaCodecs(kind);
+}
+
+std::vector<MediaCodecRegistration> GetKnownMediaCodecs(MediaCodecKind kind) {
+    EnsureBuiltins();
     std::vector<MediaCodecRegistration> out;
     std::lock_guard<std::mutex> lock(Store().mutex);
     for (const Entry& e : Store().entries) {
@@ -371,38 +450,16 @@ std::vector<MediaCodecRegistration> GetRegisteredMediaCodecs(MediaCodecKind kind
 
 std::shared_ptr<const MediaCodecRegistration> FindMediaCodecForFile(
         MediaCodecKind kind, const std::string& filePath) {
-    EnsureBuiltins();
-    const std::string ext = ExtensionOfPath(filePath);
-    if (ext.empty()) return nullptr;
-
-    Entry match;
-    {
-        std::lock_guard<std::mutex> lock(Store().mutex);
-        for (const Entry& e : Store().entries) {
-            if (e->kind == kind && e->MatchesExtension(ext)) { match = e; break; }
-        }
-    }
-    // The probe runs outside the lock: it touches the filesystem, and a codec
-    // author's callback must never be able to deadlock the registry.
-    if (!match) return nullptr;
-    if (match->probeFile && !match->probeFile(filePath)) return nullptr;
-    return match;
+    return FindEntryForFile(kind, filePath, true);
 }
 
 std::shared_ptr<const MediaCodecRegistration> FindMediaCodecByExtension(
         MediaCodecKind kind, const std::string& extension) {
-    EnsureBuiltins();
-    const std::string ext = NormalizeExtension(extension);
-    if (ext.empty()) return nullptr;
-    std::lock_guard<std::mutex> lock(Store().mutex);
-    for (const Entry& e : Store().entries) {
-        if (e->kind == kind && e->MatchesExtension(ext)) return e;
-    }
-    return nullptr;
+    return FindEntry(kind, NormalizeExtension(extension), true);
 }
 
 bool IsMediaFileOfKind(MediaCodecKind kind, const std::string& filePath) {
-    return FindMediaCodecForFile(kind, filePath) != nullptr;
+    return FindEntryForFile(kind, filePath, false) != nullptr;
 }
 
 bool CanDecodeMediaFile(MediaCodecKind kind, const std::string& filePath) {
@@ -411,7 +468,8 @@ bool CanDecodeMediaFile(MediaCodecKind kind, const std::string& filePath) {
 }
 
 bool CanEncodeMediaExtension(MediaCodecKind kind, const std::string& extension) {
-    const auto codec = FindMediaCodecByExtension(kind, extension);
+    // The system is only ever asked about reading.
+    const auto codec = FindEntry(kind, NormalizeExtension(extension), false);
     return codec && codec->canEncode;
 }
 

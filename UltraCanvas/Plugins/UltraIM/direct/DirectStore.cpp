@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectStore.cpp
 // ChatCube Direct - the device's own record (SQLite via UltraDatabase)
+// Version: 0.7.2 - LetIn, AddRequest
 // Version: 0.7.1 - ImportHistory: where a message's large file is stored; UpdateCloudFile: none is kept without its
 //                  message
 // Version: 0.7.0 - schema 11: outbox.list_seq, outbox.list_upto (NoteLeft, LateCopies); a chat that is deleted
@@ -23,7 +24,7 @@
 // Version: 0.1.2 - RemoveMessage, IsReadReported, NoteDeleted / IsDeleted; schema 4: the deleted table
 // Version: 0.1.1 - Search; schema 3: the links table (message ids only) and messages by type
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DirectStore.h"
@@ -652,6 +653,36 @@ void Store::SetTheyAccepted(const std::string& userId, bool accepted) {
     UltraDb_Exec(connection_, "UPDATE contacts SET they_accepted=? WHERE user_id=?", {accepted ? 1 : 0, userId});
 }
 
+void Store::LetIn(const std::string& userId) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDb_Exec(connection_, "UPDATE contacts SET state=? WHERE user_id=?",
+                 {static_cast<int>(ContactState::Accepted), userId});
+    UltraDb_Exec(connection_, "UPDATE conversations SET request=0 WHERE id=? AND request<>0", {userId});
+}
+
+bool Store::AddRequest(const UltraIMConversation& chat, bool& outAdded) {
+    outAdded = false;
+    const std::string& userId = chat.conversationId;
+    std::lock_guard<std::mutex> lock(mutex_);
+    UltraDbResultSet rows;
+    ContactState state = ContactState::Known;
+    if (UltraDb_Query(connection_, "SELECT state FROM contacts WHERE user_id=?", {userId}, rows) && !rows.Empty())
+        state = static_cast<ContactState>(rows.Row(0)["state"].AsInt());
+    if (state == ContactState::Blocked) return false;
+    UltraDbResultSet there;
+    if (UltraDb_Query(connection_, "SELECT id FROM conversations WHERE id=?", {userId}, there) && !there.Empty())
+        return true;
+    if (state != ContactState::Accepted) {
+        UltraDb_Exec(connection_, "UPDATE contacts SET state=? WHERE user_id=?",
+                     {static_cast<int>(ContactState::Request), userId});
+    }
+    UltraIMConversation added = chat;
+    added.isRequest = state != ContactState::Accepted;
+    PutConversationLocked(added);
+    outAdded = true;
+    return true;
+}
+
 // ---- groups' member lists ------------------------------------------------------
 
 bool Store::GetRoster(const std::string& conversationId, StoredRoster& out) {
@@ -683,6 +714,10 @@ void Store::PutRoster(const StoredRoster& x) {
 
 void Store::UpsertConversation(const UltraIMConversation& c) {
     std::lock_guard<std::mutex> lock(mutex_);
+    PutConversationLocked(c);
+}
+
+void Store::PutConversationLocked(const UltraIMConversation& c) {
     UltraDb_Exec(connection_,
                  "INSERT INTO conversations(id, title, is_group, direct_contact, members, last_ts, snippet, unread, "
                  "request) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET title=excluded.title, "

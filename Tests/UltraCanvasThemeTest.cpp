@@ -3,6 +3,7 @@
 // the current theme, and the styles the timeline and the timecode field
 // take from a theme - shared roles mapped, element roles honoured, the
 // palette's colour where a theme is silent.
+// Version: 1.24.0 - the coloured button presets' disabled state under Light and Dark
 // Version: 1.23.0 - UltraCanvasThemeFollow: a colour set by hand is set again on a theme change, per element and slot
 // Version: 1.22.0 - a dropdown's, a spinner's and a checkbox's size set by hand (SetFontSize) through ApplyTheme
 // Version: 1.21.0 - Accented and the presets that wore the fixed blue follow the accent; the plain tree checked under Light and Dark
@@ -1162,7 +1163,22 @@ int main() {
         CHECK(Contrast(ds.disabledTextColor, ds.disabledColor) >= 2.5 && Contrast(ds.disabledTextColor, ds.disabledColor) < Contrast(dark.roles.ink, dark.roles.raised)
               && Luminance(ds.pressedColor) > Luminance(dark.roles.raised) && Luminance(ds.hoverTextColor) >= Luminance(dark.roles.ink),
               "dark: the disabled text quieter but legible, a pressed face lighter, the hovered text no dimmer");
+        // The presets with a coloured face: disabled, never louder than active
+        const auto coloured = {&ButtonStyles::PrimaryStyle, &ButtonStyles::DangerStyle, &ButtonStyles::SuccessStyle};
+        for (const auto& preset : coloured) {
+            const ButtonStyle s = preset();
+            CHECK(Contrast(s.disabledColor, dark.roles.ground) < 1.3 && Contrast(s.disabledColor, dark.roles.ground) < Contrast(s.normalColor, dark.roles.ground),
+                  "dark: a disabled Primary, Danger or Success button sinks to the ground, the active one stands out");
+            CHECK(Contrast(s.disabledTextColor, s.disabledColor) >= 2.5 && Contrast(s.disabledTextColor, s.disabledColor) < Contrast(dark.roles.ink, dark.roles.raised),
+                  "dark: ... its text quieter but legible");
+            CHECK(Same(s.borderColor, dark.roles.lineStrong), "dark: ... its frame that of every other button");
+        }
         UltraCanvasTheme::SetCurrent(light);
+        for (const auto& preset : coloured) {
+            const ButtonStyle s = preset();
+            CHECK(Same(s.disabledColor, Colors::ControlDisabled) && Same(s.disabledTextColor, Colors::TextDisabled) && Same(s.borderColor, Colors::ButtonShadow),
+                  "light: a disabled Primary, Danger or Success button is the light grey, as before");
+        }
     }
 
     std::printf("a size set by hand survives a theme change\n");

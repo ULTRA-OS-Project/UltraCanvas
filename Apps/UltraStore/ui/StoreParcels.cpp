@@ -5,6 +5,7 @@
 // beside the name in the header. Asked for when the store starts, when the
 // account's page is opened and every quarter of an hour, on a thread; a
 // failure is silent, as nobody asked for anything.
+// Version: 0.2.0 - the purchases are asked for with the parcels (StorePurchases.cpp)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "StoreWindow.h"
@@ -33,6 +34,8 @@ void StoreWindow::StartParcels() {
 
 void StoreWindow::ForgetParcels() {
     parcels_.reset();
+    purchases_.reset();
+    allPurchases_ = false;
     parcelBadges_.clear();
     parcelsNeedSignIn_ = false;
     ++parcelAsk_;   // an answer that is still on its way is another person's
@@ -42,7 +45,7 @@ void StoreWindow::ForgetParcels() {
 // new is shown to them with it. An answer that comes by the clock only puts
 // the number beside the name: nobody may be looking.
 void StoreWindow::RefreshParcels(bool opened) {
-    if (!UltraAccountInUse() || !ultraSignedIn_ || !catalog_ || catalog_->paymentUrl.empty()) return;
+    if (!ultraSignedIn_ || !catalog_ || catalog_->paymentUrl.empty()) return;
     const uint64_t ask = ++parcelAsk_;
     std::weak_ptr<int> token = alive_;
     UltraCanvasApplication& app = app_;
@@ -50,12 +53,15 @@ void StoreWindow::RefreshParcels(bool opened) {
         const std::string access = CheckoutToken(store);
         if (access.empty()) return;   // signed out meanwhile, or a store that is not the account's own
         const Result<ParcelList> answer = FetchParcels(store, access, UltraNetAccountCall());
-        app.PostToUIThread([this, token, ask, opened, answer]() {
+        const Result<std::vector<AccountPurchase>> bought = FetchPurchases(store, access, UltraNetAccountCall());
+        app.PostToUIThread([this, token, ask, opened, answer, bought]() {
             if (token.expired() || ask != parcelAsk_) return;
-            bool changed = opened || !parcels_ || parcelsNeedSignIn_ == bool(answer);
+            const bool morePurchases = bought && (!purchases_ || purchases_->size() != bought.Value().size());
+            if (bought) TakePurchases(bought.Value());
+            bool changed = opened || morePurchases || !parcels_ || parcelsNeedSignIn_ == bool(answer);
             if (!answer) {
-                if (answer.error.detail != "insufficient_scope" || parcelsNeedSignIn_) return;
-                parcelsNeedSignIn_ = true;
+                if (answer.error.detail == "insufficient_scope" && !parcelsNeedSignIn_) parcelsNeedSignIn_ = true;
+                else if (!morePurchases) return;
             } else {
                 parcelsNeedSignIn_ = false;
                 parcels_ = answer.Value();
@@ -100,7 +106,7 @@ void StoreWindow::BuildParcels() {
         card->AddChild(Theme::Heading("usP.ask.title", Tr("Your parcels")));
         card->AddChild(Theme::Text("usP.ask.text", Tr("The store can tell you here how far your parcels are. Your sign-in is from before it could: sign in once more to allow it.")));
         auto go = Theme::Button("usP.ask.go", Tr("Sign in with the browser"), 220, Theme::ButtonKind::Primary);
-        go->onClick = [this]() { ShowSignIn("signin"); StartUltraSignIn(false); };
+        go->onClick = [this]() { ShowSignIn(); StartUltraSignIn(false); };
         card->AddChild(go);
         accountBody_->AddChild(card);
         return;

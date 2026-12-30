@@ -1,5 +1,6 @@
 // UltraCloud/core/UltraCloudService.cpp
 // Version: 0.11.0 - GetPlanPass
+// Version: 0.10.3 - an R2 account without a name is called by its bucket
 // Version: 0.10.2 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.10.1 - a token renewed by one thread at a time, and during an upload that
 //                  outlasts it (SetThreadCredentialRenewal)
@@ -16,6 +17,7 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudService.h>
 #include <UltraCloud/UltraCloudLog.h>
+#include <UltraCloud/UltraCloudR2.h>       // R2AddressOf
 #include <UltraCloud/UltraCloudWebDav.h>   // NormalizePath
 
 #include "core/UltraCloudInternal.h"        // UploadReport
@@ -192,8 +194,13 @@ Result CloudService::AddAccount(Account& account, const Credentials& credentials
                              TrBoth("no provider registered for '{0}'", account.providerId));
     if (account.accountId.empty())
         account.accountId = MakeAccountId(account.providerId, account.username, account.serverUrl);
-    if (account.displayName.empty())
-        account.displayName = provider->DisplayName() + " (" + account.username + ")";
+    if (account.displayName.empty()) {
+        // R2's user is a key of 32 digits; what tells its accounts apart to a
+        // person is the bucket.
+        R2Address r2;
+        const bool bucket = account.providerId == "r2" && R2AddressOf(account.serverUrl, r2);
+        account.displayName = provider->DisplayName() + " (" + (bucket ? r2.bucket : account.username) + ")";
+    }
     if (account.remoteFolder.empty()) account.remoteFolder = "/Shared from ULTRA OS";
 
     Credentials creds = credentials;

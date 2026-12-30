@@ -1,0 +1,19 @@
+{
+  "@language": "pt-BR",
+  "@translated-by": "machine draft 2026-12-27, reviewed by -",
+  "Drop a picture of a QR code here": "Solte aqui uma imagem de um código QR",
+  "From the camera": "Da câmera",
+  "Hold the camera over a QR code": "Segure a câmera sobre um código QR",
+  "Let go to read the code": "Solte para ler o código",
+  "Looking for a QR code…": "Procurando um código QR…",
+  "Open link": "Abrir link",
+  "Open settings": "Abrir configurações",
+  "or open a file, or paste a picture you copied": "ou abra um arquivo, ou cole uma imagem que você copiou",
+  "QRreader may not use the camera. You can allow it in the settings.": "O QRreader não pode usar a câmera. Você pode permitir o acesso nas configurações.",
+  "Scan with the camera": "Ler com a câmera",
+  "Showing 1 of {0} files.": "Mostrando 1 de {0} arquivos.",
+  "The camera could not be opened.": "Não foi possível abrir a câmera.",
+  "Try a sharper picture, or one that shows the whole code with the white edge around it.": "Tente uma imagem mais nítida, ou uma que mostre o código inteiro com a margem branca ao redor.",
+  "with the camera or from a picture": "com a câmera ou a partir de uma imagem",
+  "You see the link before it opens in your browser. Your pictures stay on this device.": "Você vê o link antes de ele abrir no navegador. Suas imagens ficam neste dispositivo."
+}

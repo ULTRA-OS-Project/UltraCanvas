@@ -5,6 +5,10 @@
 // Version: 0.20.0 - what an SMS costs (relay 1.18): ShowPlanPass hands the relay the pass for a paid plan; an ID
 //                   back by the link texted to its number (StartRecovery with the number), kept in the start file
 //                   while it waits (GetPendingRecovery), stopped from any of its devices (StopRecovery)
+// Version: 0.19.3 - AddContact: they may be adding the owner in the same moment; SignOut closes calls and links
+//                   once more when nobody can signal any longer
+// Version: 0.19.2 - the worker leaves the identity alone while a sign-in is writing it (identitySettled_); the
+//                   owner's name is a SharedText
 // Version: 0.19.1 - an edit of a message that has not left yet waits for it: a copy of the edit goes to a device
 //                   once the message's own has (Pump), and a large file still being stored takes the new words
 //                   along (LeavesLater)
@@ -84,7 +88,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -752,6 +756,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         finish(UltraIMResult::Error(UltraIMResultCode::PluginError, error));
         return;
     }
+    identitySettled_ = true;    // written, both keys: the worker may look at them
     StartCloudFiles();
     LoadOwnDevices();
     // The ID's list of devices: taken from a recovery that brought the ID
@@ -771,9 +776,10 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
         Emit(event);
     }
     const std::string nameBefore = displayName_;
-    displayName_ = !credentials.displayName.empty() ? credentials.displayName : start_.Get("display_name");
-    if (displayName_.empty()) displayName_ = "ChatCube user";
-    start_.Set("display_name", displayName_);
+    std::string name = !credentials.displayName.empty() ? credentials.displayName : start_.Get("display_name");
+    if (name.empty()) name = "ChatCube user";
+    displayName_ = name;
+    start_.Set("display_name", name);
     // A link is between two devices: this one's address.
     links_.SetLocalUserId(DeviceAddress(identity_.userId, GetDeviceId()));
     calls_.SetLocalUserId(identity_.userId);
@@ -782,7 +788,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     TendSessions(NowMs());      // the local network's first hello has our prekeys
     // Running from a try before, when the relay was not reached: it stays as
     // it is, with its connections - unless it says another name.
-    const bool lanStays = lan_.IsRunning() && displayName_ == nameBefore;
+    const bool lanStays = lan_.IsRunning() && name == nameBefore;
     if (lanOn_ && !lanStays && !StartLan(error)) {
         // Without a relay that is the end of it; with one, the relay still works.
         if (relayUrl.empty()) {
@@ -1539,7 +1545,7 @@ UltraIMResult DirectProvider::StartAuthenticatorSetup(std::string& outOtpAuthUri
 // of the ID so two identities on one phone differ.
 std::string DirectProvider::AuthenticatorAccount() const {
     std::string account;
-    for (const char c : displayName_)
+    for (const char c : displayName_.Get())
         if (c != ':' && static_cast<unsigned char>(c) >= 0x20) account += c;
     account = Trimmed(account);
     return account + (account.empty() ? "" : " ") + ("(" + identity_.userId.substr(0, 8) + ")");
@@ -1710,6 +1716,14 @@ void DirectProvider::SignOut() {
         relay.swap(relay_);
     }
     if (relay) relay->Stop();
+    // Once more, now that nobody can signal any longer: a call or a link that
+    // was begun from there while the ones above were being closed.
+    calls_.EndAll("signed out");
+    links_.CloseAll();
+    {
+        std::lock_guard<std::mutex> lock(letInMutex_);
+        letIn_.clear();
+    }
     std::vector<PendingAdd> unanswered;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -1872,7 +1886,7 @@ void DirectProvider::OnLanFrame(const std::string& address, const JSONValue& fra
         const ContactState state = store_.GetContactState(peerId);
         if (state == ContactState::Blocked) return;
         if (state != ContactState::Accepted) StoreLanContact(peerId, false);
-        store_.SetTheyAccepted(peerId, true);
+        NoteLetIn(peerId);
         if (state == ContactState::Accepted) SharePictureWith(peerId);
         return;
     }
@@ -2087,7 +2101,7 @@ void DirectProvider::FetchUser(const std::string& userId, std::function<void(boo
     });
 }
 
-UltraIMConversation DirectProvider::EnsureDirectConversation(const std::string& userId, bool request) {
+UltraIMConversation DirectProvider::EnsureDirectConversation(const std::string& userId) {
     // A contact has the owner's picture once; someone who asks has not.
     SharePictureWith(userId);
     UltraIMConversation conversation;
@@ -2097,13 +2111,22 @@ UltraIMConversation DirectProvider::EnsureDirectConversation(const std::string& 
         FillPictures(conversation);
         return conversation;
     }
+    store_.UpsertConversation(NewDirectConversation(userId));
+    return TellOfNewConversation(userId);
+}
+
+UltraIMConversation DirectProvider::NewDirectConversation(const std::string& userId) {
+    UltraIMConversation conversation;
     conversation.conversationId = userId;
     conversation.providerId = providerId_;
     conversation.title = NameFor(userId);
-    conversation.isRequest = request;
     conversation.directContactId = userId;
     conversation.memberIds = {identity_.userId, userId};
-    store_.UpsertConversation(conversation);
+    return conversation;
+}
+
+UltraIMConversation DirectProvider::TellOfNewConversation(const std::string& userId) {
+    UltraIMConversation conversation;
     store_.GetConversation(userId, conversation);
     conversation.presence = EffectivePresence(userId);
     conversation.lastSeenMs = EffectiveLastSeen(userId);
@@ -2242,7 +2265,8 @@ void DirectProvider::AddContact(const std::string& address, UltraIMConversationC
             return;
         }
     }
-    relay->Request("PUT", "/v1/contacts/" + userId, nullptr, [this, userId, onResult](const RelayResponse& r) {
+    const uint64_t asked = LetInNews();
+    relay->Request("PUT", "/v1/contacts/" + userId, nullptr, [this, userId, onResult, asked](const RelayResponse& r) {
         if (!r.Ok()) return onResult(RelayError(r, UltraIMResultCode::Unknown), {});
         StoredContact contact;
         contact.userId = r.body["user_id"].GetString();
@@ -2254,11 +2278,19 @@ void DirectProvider::AddContact(const std::string& address, UltraIMConversationC
                                                  "The relay returned a key that does not match the id"), {});
         store_.UpsertContact(contact);
         ForgetNames();
-        store_.SetTheyAccepted(userId, r.body["accepted_you"].GetBoolean(true));    // a relay before 1.8 does not say
+        const bool theyDid = r.body["accepted_you"].GetBoolean(true);               // a relay before 1.8 does not say
+        TakeLetIn(userId, theyDid, asked);
         AcceptLocally(userId);
         TellOwnDevicesAccepted(userId);
         NotePresence(userId, r.body["presence"].GetString(), r.body);
         if (lanOn_) lan_.AddWanted(userId);
+        if (!theyDid && LetInSince(userId, asked)) {
+            // They added the owner at the same moment, and the news of it was
+            // here before this answer: what OnContactAccepted does with it,
+            // and whether they are online asked again.
+            TellRelayAccepted(userId);
+            RefreshDevices(userId, nullptr, true);
+        }
         onResult(UltraIMResult::Ok(), EnsureDirectConversation(userId));
     });
 }
@@ -4418,7 +4450,7 @@ std::shared_ptr<RelayClient> DirectProvider::Relay() const {
 
 void DirectProvider::Pump() {
     std::shared_ptr<RelayClient> relay = Relay();
-    if (!identity_.IsKnown() || (!relay && !lan_.IsRunning())) return;
+    if (!identitySettled_ || (!relay && !lan_.IsRunning())) return;
     const int64_t now = NowMs();
     links_.ExpireStale(now, timings_.linkTimeoutMs);
     calls_.ExpireStale(now);

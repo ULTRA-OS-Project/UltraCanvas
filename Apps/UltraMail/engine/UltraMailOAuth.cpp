@@ -1,4 +1,5 @@
 // Apps/UltraMail/engine/UltraMailOAuth.cpp
+// Version: 0.7.0 - every text goes through Tr
 // Version: 0.6.2 - OAuthSignInFailureText words an unreachable service as FriendlyMessage does
 // Version: 0.6.1 - OAuthSignInFailureText; the trace says which way a sign-in goes
 // Version: 0.6.0 - the sign-in service: no client secret in the application, Yahoo redirects
@@ -9,10 +10,14 @@
 #include "UltraMailOAuth.h"
 #include "UltraMailResultText.h"
 #include "UltraMailTrace.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cctype>
 #include <cstdlib>
 #include <ctime>
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace UltraMail {
 
@@ -221,16 +226,12 @@ std::string OAuthSignInFailureText(const std::string& providerId, const UltraNet
     }
     if (unreachable && OAuthApps::UsesService(providerId)) {
         const std::string url = OAuthApps::ServiceUrl();
-        return FriendlyMessage(result, "the sign-in service") + " It is at " + url
-             + ": check that " + url + "/healthz answers in a browser.";
+        return FriendlyMessage(result, Tr("the sign-in service")) + " " +
+               TrF("It is at {0}: check that {1} answers in a browser.", url, url + "/healthz");
     }
     // The provider's own refusal, or a sign-in straight to the provider with
     // a client of its own: the framework's reason, in sentence case.
-    std::string text = result.message.empty() ? std::string("the sign-in did not complete")
-                                              : result.message;
-    text[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(text[0])));
-    if (text.back() != '.' && text.back() != '!' && text.back() != '?') text += '.';
-    return text;
+    return AsSentence(result.message.empty() ? Tr("the sign-in did not complete") : result.message);
 }
 
 bool OAuthUsesPastedCode(const std::string& redirectUri) {
@@ -301,8 +302,8 @@ namespace {
 
 UltraNetResult NoClientError(const std::string& providerId) {
     return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-        "no OAuth client id is configured for " + OAuthProviderDisplayName(providerId)
-        + " and the sign-in service is off");
+        TrF("no OAuth client id is configured for {0} and the sign-in service is off",
+            OAuthProviderDisplayName(providerId)));
 }
 
 } // namespace
@@ -350,7 +351,7 @@ UltraNetResult MailOAuth::SignIn(const std::string& providerId, const std::strin
                 + (token.refreshToken.empty() ? " (no refresh token)" : ""));
     if (!token.IsValid())
         return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "the sign-in returned no access token");
+                                     Tr("the sign-in returned no access token"));
     out = FromToken(token, now);
     return UltraNetResult::Ok();
 }
@@ -362,7 +363,7 @@ UltraNetResult MailOAuth::BeginOob(const std::string& providerId, const std::str
     const OAuthApp app = OAuthApps::Get(providerId);
     if (!app.IsConfigured())
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-            "no OAuth client id is configured for " + OAuthProviderDisplayName(providerId));
+            TrF("no OAuth client id is configured for {0}", OAuthProviderDisplayName(providerId)));
     const UltraNetOAuth2Config cfg = OAuthConfigFor(providerId, app, email);
     UltraNetOAuth2Pkce pkce;
     if (cfg.usePkce) pkce = UltraNet_OAuth2GeneratePkce();
@@ -380,18 +381,18 @@ UltraNetResult MailOAuth::CompleteOob(const std::string& providerId, const std::
     const std::string authCode = ExtractOAuthCode(code);
     if (authCode.empty())
         return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "no authorization code was entered");
+                                     Tr("no authorization code was entered"));
     const OAuthApp app = OAuthApps::Get(providerId);
     if (!app.IsConfigured())
         return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-            "no OAuth client id is configured for " + OAuthProviderDisplayName(providerId));
+            TrF("no OAuth client id is configured for {0}", OAuthProviderDisplayName(providerId)));
     UltraNetOAuth2Token token;
     UltraNetResult r = UltraNet_OAuth2ExchangeCode(OAuthConfigFor(providerId, app), authCode,
                                                    codeVerifier, token);
     if (!r) return r;
     if (!token.IsValid())
         return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "the sign-in returned no access token");
+                                     Tr("the sign-in returned no access token"));
     out = FromToken(token, now);
     return UltraNetResult::Ok();
 }
@@ -403,8 +404,8 @@ UltraNetResult MailOAuth::EnsureFresh(const std::string& providerId, OAuthTokens
     if (!tokens.NeedsRefresh(now)) return UltraNetResult::Ok();
     if (tokens.refreshToken.empty())
         return UltraNetResult::Error(UltraNetResultCode::AuthenticationRequired,
-                                     "the " + OAuthProviderDisplayName(providerId)
-                                     + " sign-in has expired; sign in again");
+                                     TrF("the {0} sign-in has expired; sign in again",
+                                         OAuthProviderDisplayName(providerId)));
     const std::string name = OAuthProviderDisplayName(providerId);
     UltraNetOAuth2Token token;
     UltraNetResult r;
@@ -426,7 +427,7 @@ UltraNetResult MailOAuth::EnsureFresh(const std::string& providerId, OAuthTokens
     }
     if (!token.IsValid())
         return UltraNetResult::Error(UltraNetResultCode::AuthenticationFailed,
-                                     "the token refresh returned no access token");
+                                     Tr("the token refresh returned no access token"));
     tokens = FromToken(token, now, tokens);
     refreshed = true;
     return UltraNetResult::Ok();
@@ -439,13 +440,13 @@ UltraNetResult MailOAuth::CredentialsFor(CredentialVault& vault, const std::stri
     out.username = email;
     if (!vault.IsUnlocked())
         return UltraNetResult::Error(UltraNetResultCode::AuthenticationRequired,
-                                     "the credential vault is locked");
+                                     Tr("the credential vault is locked"));
 
     OAuthTokens tokens;
     if (vault.RetrieveOAuthTokens(accountId, tokens)) {
         if (providerId.empty())
             return UltraNetResult::Error(UltraNetResultCode::InvalidState,
-                "the account signed in with OAuth2, but its provider is not known");
+                Tr("the account signed in with OAuth2, but its provider is not known"));
         bool refreshed = false;
         UltraNetResult r = EnsureFresh(providerId, tokens, refreshed, now);
         if (!r) return r;
@@ -460,7 +461,7 @@ UltraNetResult MailOAuth::CredentialsFor(CredentialVault& vault, const std::stri
     std::string password;
     if (!vault.Retrieve(accountId, password) || password.empty())
         return UltraNetResult::Error(UltraNetResultCode::AuthenticationRequired,
-                                     "no password or sign-in is stored for this account");
+                                     Tr("no password or sign-in is stored for this account"));
     out.type     = UltraNetAuthType::Basic;
     out.password = password;
     return UltraNetResult::Ok();

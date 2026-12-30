@@ -1,7 +1,14 @@
 // core/UltraCanvasVideoRecorder.cpp
 // Non-visual video capture engine; wraps a backend capture session
-// Version: 0.1.1
-// Last Modified: 2026-07-22
+// Version: 0.2.1
+// Last Modified: 2026-12-29
+// V0.2.1: a recorder destroyed with its camera open closes it first, so a frame
+//   callback that asks the recorder something meanwhile gets an answer instead
+//   of ending the program.
+// V0.2.0: the light and the zoom of the open camera; a session reopened for a
+//   recording keeps them.
+// V0.1.2: the state and the last error may be written from the backend's thread
+//   and the caller's at the same time, as when a camera fails to open.
 // V0.1.1: Start() reopens the capture session when the chosen output path differs
 //   from the one the session was built with, so recording a file after a path-less
 //   preview no longer reuses a stale pipeline (0-byte output / hang on Stop()).
@@ -9,7 +16,10 @@
 
 #include "UltraCanvasVideoRecorder.h"
 #include "../libspecific/Video/IVideoBackend.h"
+#include <atomic>
 #include <mutex>
+#include <algorithm>
+#include <cmath>
 
 namespace UltraCanvas {
 
@@ -33,29 +43,42 @@ VideoCaptureParams ToParams(const VideoCaptureConfig& c) {
 struct UltraCanvasVideoRecorder::Impl {
     VideoCaptureConfig config;
     std::unique_ptr<IVideoCaptureSession> session;
-    VideoRecordingState state = VideoRecordingState::Idle;
-    std::string lastError;
+    // The backend reports on a thread of its own (GStreamer's bus, a capture
+    // queue), also while Open fails on the caller's.
+    std::atomic<VideoRecordingState> state{VideoRecordingState::Idle};
+    mutable std::mutex errorMutex;
+    std::string lastError;                  // under errorMutex
 
     mutable std::mutex frameMutex;
     UCVideoFramePtr previewFrame;
 
+    bool torchOn = false;
+    double zoom = 1.0;
+
     UltraCanvasVideoRecorder* owner = nullptr;
 
     void SetState(VideoRecordingState s) {
-        if (state == s) return;
-        state = s;
+        if (state.exchange(s) == s) return;
         if (owner->onRecordingStateChanged) owner->onRecordingStateChanged(s);
     }
 
+    std::string LastError() const {
+        std::lock_guard<std::mutex> lk(errorMutex);
+        return lastError;
+    }
+
     void Fail(const std::string& msg) {
-        lastError = msg;
+        {
+            std::lock_guard<std::mutex> lk(errorMutex);
+            lastError = msg;
+        }
         SetState(VideoRecordingState::Error);
         if (owner->onError) owner->onError(msg);
     }
 
     bool Open() {
         Close();
-        auto* backend = GetVideoBackend();
+        auto* backend = GetCameraBackend();
         if (!backend) { Fail("No video backend available"); return false; }
 
         SetState(VideoRecordingState::Preparing);
@@ -85,18 +108,39 @@ struct UltraCanvasVideoRecorder::Impl {
         };
         s->onError = [this](const std::string& msg) { Fail(msg); };
 
-        if (!session->Open()) { Fail(lastError.empty() ? "Camera open failed" : lastError); return false; }
+        if (!session->Open()) {
+            const std::string reason = LastError();
+            Fail(reason.empty() ? "Camera open failed" : reason);
+            return false;
+        }
         SetState(VideoRecordingState::Ready);
         return true;
     }
 
     void Close() {
         if (session) { session->Close(); session.reset(); }
+        torchOn = false;
+        zoom = 1.0;
         {
             std::lock_guard<std::mutex> lk(frameMutex);
             previewFrame.reset();
         }
         state = VideoRecordingState::Idle;
+    }
+
+    bool SetTorch(bool on) {
+        if (!session || !session->HasTorch() || !session->SetTorch(on)) return false;
+        torchOn = on;
+        return true;
+    }
+
+    bool SetZoom(double factor) {
+        if (!session || !std::isfinite(factor)) return false;
+        const double wanted = std::clamp(factor, 1.0, std::max(1.0, session->GetMaxZoom()));
+        if (wanted == zoom) return true;
+        if (!session->SetZoom(wanted)) return false;
+        zoom = wanted;
+        return true;
     }
 };
 
@@ -108,7 +152,10 @@ UltraCanvasVideoRecorder::UltraCanvasVideoRecorder(const VideoCaptureConfig& cfg
     impl->owner = this;
     impl->config = cfg;
 }
-UltraCanvasVideoRecorder::~UltraCanvasVideoRecorder() = default;
+// The camera goes first, with everything else still in place: until it has
+// stopped, a callback on the backend's thread stores its frame here and may
+// ask this recorder for its state.
+UltraCanvasVideoRecorder::~UltraCanvasVideoRecorder() { impl->Close(); }
 
 bool UltraCanvasVideoRecorder::Open() { return impl->Open(); }
 bool UltraCanvasVideoRecorder::Open(const VideoCaptureConfig& cfg) {
@@ -127,7 +174,14 @@ bool UltraCanvasVideoRecorder::Start() {
     // would silently record nothing (0-byte output).
     bool needReopen = !IsOpen() ||
                       impl->session->GetParams().outputPath != impl->config.outputPath;
-    if (needReopen && !impl->Open()) return false;
+    if (needReopen) {
+        // The same camera, as far as the person can tell
+        const bool torchOn = impl->torchOn;
+        const double zoom = impl->zoom;
+        if (!impl->Open()) return false;
+        if (torchOn) impl->SetTorch(true);
+        impl->SetZoom(zoom);
+    }
     return impl->session->Start();
 }
 bool UltraCanvasVideoRecorder::Pause() {
@@ -152,11 +206,20 @@ UCVideoFramePtr UltraCanvasVideoRecorder::GetPreviewFrame() const {
     return impl->previewFrame;
 }
 
+bool UltraCanvasVideoRecorder::HasTorch() const { return impl->session && impl->session->HasTorch(); }
+bool UltraCanvasVideoRecorder::SetTorch(bool on) { return impl->SetTorch(on); }
+bool UltraCanvasVideoRecorder::IsTorchOn() const { return impl->torchOn; }
+double UltraCanvasVideoRecorder::GetMaxZoom() const {
+    return impl->session ? std::max(1.0, impl->session->GetMaxZoom()) : 1.0;
+}
+bool UltraCanvasVideoRecorder::SetZoom(double factor) { return impl->SetZoom(factor); }
+double UltraCanvasVideoRecorder::GetZoom() const { return impl->zoom; }
+
 VideoRecordingState UltraCanvasVideoRecorder::GetState() const { return impl->state; }
 double UltraCanvasVideoRecorder::GetElapsed() const {
     return impl->session ? impl->session->GetElapsed() : 0.0;
 }
-const std::string& UltraCanvasVideoRecorder::GetLastError() const { return impl->lastError; }
+std::string UltraCanvasVideoRecorder::GetLastError() const { return impl->LastError(); }
 const VideoCaptureConfig& UltraCanvasVideoRecorder::GetConfig() const { return impl->config; }
 
 void UltraCanvasVideoRecorder::SetConfig(const VideoCaptureConfig& cfg) { impl->config = cfg; }

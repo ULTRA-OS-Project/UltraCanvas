@@ -1,5 +1,7 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.31.0 - SetOpenFilesHandler / DeliverOpenFiles: files another app hands over wait for the
+//                  application and its handler
 // Version: 1.30.0 - a wheel event that measured its travel (UCEvent::wheelNotches) goes to the elements
 //                  that take travel as it is (OnWheelTravel) and to every other one as whole steps,
 //                  each time the travel adds up to one (DispatchMeasuredWheel); a sideways one goes
@@ -103,6 +105,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasUtils.h"
+#include "UltraCanvasLaunchScreen.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasEmojiSettings.h"
 #include "UltraCanvasFontCoverage.h"     // GetFontFamilySubstitutes
@@ -123,6 +126,7 @@
 #include "../libspecific/Cairo/RenderContextCairo.h"   // the text caches, after the font set changed
 #endif
 #include <condition_variable>
+#include <iterator>
 #include <mutex>
 #include <thread>
 
@@ -235,6 +239,39 @@ namespace UltraCanvas {
                              "non-std exception" << std::endl;
             }
         }
+    }
+
+    // ===== FILES FROM ANOTHER APP =====
+    namespace {
+        // Not a member: Android's activity has the first files before
+        // android_main() has made the application.
+        std::mutex g_openFilesMutex;
+        std::vector<std::string> g_openFiles;
+    }
+
+    void UltraCanvasApplicationBase::SetOpenFilesHandler(OpenFilesHandler handler) {
+        openFilesHandler_ = std::move(handler);
+        if (openFilesHandler_) PostToUIThread([this]() { HandOverOpenFiles(); });
+    }
+
+    void UltraCanvasApplicationBase::DeliverOpenFiles(std::vector<std::string> paths) {
+        if (paths.empty()) return;
+        {
+            std::lock_guard<std::mutex> lock(g_openFilesMutex);
+            g_openFiles.insert(g_openFiles.end(), std::make_move_iterator(paths.begin()),
+                               std::make_move_iterator(paths.end()));
+        }
+        if (auto* app = GetCurrent()) app->PostToUIThread([app]() { app->HandOverOpenFiles(); });
+    }
+
+    void UltraCanvasApplicationBase::HandOverOpenFiles() {
+        if (!openFilesHandler_) return;
+        std::vector<std::string> paths;
+        {
+            std::lock_guard<std::mutex> lock(g_openFilesMutex);
+            paths.swap(g_openFiles);
+        }
+        if (!paths.empty()) openFilesHandler_(paths);
     }
 
     // ===== FILE-DESCRIPTOR WATCHES =====
@@ -1425,6 +1462,22 @@ namespace UltraCanvas {
 
     bool UltraCanvasApplicationBase::Initialize(const std::string& app) {
         appName = app;
+
+        // Read now, so no program started from here inherits it.
+        LaunchScreen startedOn;
+        if (GetStartScreen(startedOn)) {
+            debugOutput << "UltraCanvas: started from the monitor " << LaunchScreenToText(startedOn) << std::endl;
+        }
+        // What this application starts opens on the monitor the person is
+        // working on in it; a desktop sets a provider of its own.
+        if (!HasLaunchScreenProvider()) {
+            SetLaunchScreenProvider([](LaunchScreen& screen) {
+                UltraCanvasWindowBase* active = UltraCanvasWindowBase::FindActiveWindow();
+                if (!active || !active->IsCreated()) return false;
+                active->GetScreenBounds(screen.x, screen.y, screen.width, screen.height);
+                return screen.IsValid();
+            });
+        }
 
         // A theme change reaches every element of every window (the ones
         // that follow the theme re-style themselves) and the tooltips

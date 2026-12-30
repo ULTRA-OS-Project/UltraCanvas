@@ -1,6 +1,9 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.41.0 - Desktop > Keyboard shortcuts: the desktop's key combinations, each taken by pressing it
+// Version: 0.40.1 - the logo over the page tree with its lettering, the version for the look in force;
+//                  no frame around the tree
 // Version: 0.40.0 - eight sections by subject, each with its icon, in place of ten: Appearance, Desktop, Apps,
 //                  Files, Power, Language, Notifications, Network; one subject to a page - the long
 //                  Desktop page is seven now - and the old page ids still open theirs (PageFor). What
@@ -123,6 +126,7 @@
 #include "UltraCanvasProxySettingsDialog.h"   // the shared Proxy page
 #include "UltraCanvasScreenPicture.h"   // a screen as a monitor, a laptop, a tablet
 #include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasShortcutInput.h"
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasWindow.h"
 
@@ -182,9 +186,17 @@ namespace {
     constexpr int kSidebarWidth = 264;
     constexpr int kSidebarRow = 28;
     constexpr int kSidebarIndent = 26;   // a page's name under its section's, past the icon
-    // The ULTRA OS logo over the page tree: ultraos-logo-light.png, 384 x 200.
+    // The ULTRA OS logo over the page tree, with its lettering under the
+    // emblem as the desktop's taskbar shows it: ultraos-logo-text-*.png,
+    // 384 x 234.
     constexpr int kLogoWidth = 132;
-    constexpr int kLogoHeight = 132 * 200 / 384;
+    constexpr int kLogoHeight = 132 * 234 / 384;
+    // The version drawn for the ground it stands on: the lettering is black
+    // in the one for a light look, white in the one for a dark look.
+    std::string LogoFile() {
+        return GetResourcesDir() + (UltraCanvasTheme::Current().dark ? "media/icons/desktop/ultraos-logo-text-dark.png"
+                                                                     : "media/icons/desktop/ultraos-logo-text-light.png");
+    }
     using SettingsPageKit::kPagePadding;
     constexpr int kWindowWidth  = 978;
     constexpr int kWindowHeight = 660;
@@ -197,6 +209,7 @@ namespace {
     constexpr int kColumnGap   = 14;
     constexpr int kFieldWidth  = 260;
     constexpr int kNumberWidth = 120;
+    constexpr int kShortcutWidth = 210;   // "Super+Ctrl+Alt+Shift+Backspace" is the longest there is
     // The pictures: three to a card, and a bar's five places.
     constexpr int kThirdTile   = 192;
     constexpr int kPlaceTile   = 112;
@@ -224,6 +237,7 @@ namespace {
     constexpr const char* kPageToolbar       = "desktop/toolbar";
     constexpr const char* kPageWidgets       = "desktop/widgets";
     constexpr const char* kPageBoard         = "desktop/sticker-board";
+    constexpr const char* kPageShortcuts     = "desktop/shortcuts";
     constexpr const char* kSectionApps       = "apps";
     constexpr const char* kPageAppsWindow    = "apps/window";
     constexpr const char* kPageStartup       = "apps/startup";
@@ -695,14 +709,19 @@ namespace {
 
 UOSSettingsWindow::UOSSettingsWindow(std::string version) : version_(std::move(version)) {}
 
-UOSSettingsWindow::~UOSSettingsWindow() = default;
+UOSSettingsWindow::~UOSSettingsWindow() {
+    HoldDesktopShortcuts(false);   // closed while a field was listening
+}
 
 bool UOSSettingsWindow::Create() {
-    // The ULTRA OS logo over the page tree - the version drawn for a light
-    // ground, as the desktop's taskbar shows the one for a dark ground.
+    // The ULTRA OS logo over the page tree, the other version of it when the
+    // look changes between light and dark.
     auto logo = std::make_shared<UltraCanvasImageElement>("uos-logo", 0, 0, kLogoWidth, kLogoHeight);
     logo->SetFitMode(ImageFitMode::Contain);
-    logo->LoadFromFile(GetResourcesDir() + "media/icons/desktop/ultraos-logo-light.png");
+    logo->LoadFromFile(LogoFile());
+    SettingsPageKit::FollowKitLook(logo, [](UltraCanvasUIElement& e) {
+        static_cast<UltraCanvasImageElement&>(e).LoadFromFile(LogoFile());
+    });
     logo->SetElementSize(Size2Df(static_cast<float>(kLogoWidth), static_cast<float>(kLogoHeight)));
     logo->layoutItem.SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Center);
     logo->SetMargin(14, 0, 10, 0);
@@ -717,7 +736,8 @@ bool UOSSettingsWindow::Create() {
     options.closeLabel = Tr("Close");
     // Every app shows its version in its main window title (AGENTS.md).
     if (!UltraCanvasSettingsWindow::Create(nullptr, "UOS-Settings " + version_, options)) return false;
-
+    // No frame around the page tree: with the logo above it, it is one sidebar.
+    tree->SetBorders(0);
 
     // By subject, the most often changed first, as the settings of other
     // systems are. A section with its icon; a page under it by name.
@@ -734,6 +754,7 @@ bool UOSSettingsWindow::Create() {
     AddTreeNode(kSectionDesktop, kPageToolbar, Tr("Toolbar"));
     AddTreeNode(kSectionDesktop, kPageWidgets, Tr("Widgets"));
     AddTreeNode(kSectionDesktop, kPageBoard, Tr("Sticker board"));
+    AddTreeNode(kSectionDesktop, kPageShortcuts, Tr("Keyboard shortcuts"));
     AddSection(kSectionApps, Tr("Apps"), "settings/apps.svg");
     AddTreeNode(kSectionApps, kPageAppsWindow, Tr("Apps window"));
     AddTreeNode(kSectionApps, kPageStartup, Tr("Startup"));
@@ -755,6 +776,7 @@ bool UOSSettingsWindow::Create() {
     BuildToolbarPage();
     BuildWidgetsPage();
     BuildBoardPage();
+    BuildShortcutsPage();
     BuildAppsWindowPage();
     BuildStartupPage();
     BuildFilerPage();
@@ -776,6 +798,7 @@ bool UOSSettingsWindow::Create() {
         if (pageId == kPageToolbar) RefreshToolbarPage();
         if (pageId == kPageWidgets) RefreshWidgetsPage();
         if (pageId == kPageBoard) RefreshBoardPage();
+        if (pageId == kPageShortcuts) RefreshShortcutsPage();
         if (pageId == kPageAppsWindow) RefreshAppsWindowPage();
         if (pageId == kPageStartup) RefreshStartupPage();
         if (pageId == kPageFiler) RefreshFilerPage();
@@ -1393,6 +1416,123 @@ void UOSSettingsWindow::RefreshBoardPage() {
     const std::string& preview = settings.categoryBoard.hoverPreview;
     boardPreview_->SetValue(preview == "small" || preview == "large" ? preview : "medium");
     dropFiles_->SetValue(settings.dropFilesOn == "desktop" ? "desktop" : "board");
+}
+
+// ===== DESKTOP > KEYBOARD SHORTCUTS =====
+
+namespace {
+    // Whether the desktop is the session's own - always on Linux, on Windows
+    // where it takes Explorer's place - and with it the Super key, Alt+Tab
+    // and Super+L (ShortcutAction::sessionKey).
+    bool DesktopOwnsSession() {
+        return !UltraCanvasDesktopShell::CanReplaceSystemDesktop() ||
+               UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead;
+    }
+
+    // Whether a program other than the desktop holds `keys`: asked by taking
+    // the combination for a moment, which the desktop itself has not got yet.
+    bool HeldByAnotherProgram(const std::string& action, const std::string& keys) {
+        if (keys.empty() || UltraCanvasGlobalShortcut::IsSessionManaged()) return false;
+        UltraCanvasGlobalShortcut probe;
+        const auto nothing = [] {};
+        // As the desktop asks for it (UltraDesktopWindow::ApplyShortcuts).
+        return action == "switch-windows" ? !probe.StartExclusive(keys, nothing) : !probe.Start(keys, nothing);
+    }
+} // namespace
+
+void UOSSettingsWindow::BuildShortcutsPage() {
+    auto page = MakeScrollPage("uos-page-shortcuts", Tr("Keyboard shortcuts"),
+            Tr("The key combinations that open something of the desktop from any program. "
+               "Click one, then press the new combination."));
+    auto card = AddGroup(*page, "uos-sc-group", "");
+    shortcutRows_.clear();
+    for (const UltraDesktop::ShortcutAction& action : UltraDesktop::DesktopSettings::ShortcutActions()) {
+        const std::string id = action.id;
+        if (id == "lock" && !UltraCanvasDesktopShell::CanLockSession()) continue;
+        ShortcutRow row;
+        row.action = id;
+        const std::string label = UltraDesktop::ShortcutActionLabel(action);
+        row.field = CreateShortcutInput("uos-sc-" + id, 0, 0, kShortcutWidth, 28);
+        row.field->SetAccessibleName(label);
+        row.field->onAccept = [this, id](const KeyShortcut& shortcut) { return AcceptShortcut(id, shortcut); };
+        row.field->onChanged = [this, id](const KeyShortcut& shortcut) { SaveShortcut(id, shortcut.ToString()); };
+        row.field->onListening = [this](bool listening) {
+            if (listening) ShowStatus(kPageShortcuts, "");
+            HoldDesktopShortcuts(listening);
+        };
+        row.reset = CreateButton("uos-sc-reset-" + id, 0, 0, 100, 28, Tr("Reset"));
+        row.reset->onClick = [this, id]() {
+            const std::string usual = UltraDesktop::DesktopSettings::DefaultShortcut(id, DesktopOwnsSession());
+            if (AcceptShortcut(id, KeyShortcut::Parse(usual))) SaveShortcut(id, usual);
+        };
+        AddRow(*card, "uos-sc-row-" + id, label, row.field, kShortcutWidth, row.reset);
+        shortcutRows_.push_back(std::move(row));
+    }
+    AddStatus(page, kPageShortcuts);
+
+    std::vector<std::string> notes = {
+            Tr("A shortcut has the Super key (the one with the Windows logo), Ctrl or Alt in it, or is a "
+               "function key, Print or Pause by itself; the Super key alone counts too. While a field "
+               "waits, Backspace takes its shortcut away and Escape keeps it."),
+            Tr("Switching between windows: with Shift added the combination goes backwards, and the chosen "
+               "window comes to the front when the keys are let go.")};
+    // Whose keys come first: Explorer's, the compositor's or the window manager's.
+    if (!DesktopOwnsSession()) {
+        notes.push_back(Tr("Beside Explorer the Windows key by itself, Alt+Tab and Windows+L stay Windows' own: "
+                           "what they open here has no shortcut until one is chosen."));
+    }
+    if (UltraCanvasGlobalShortcut::IsSessionManaged()) {
+        notes.push_back(Tr("In a Wayland session the compositor gives out the shortcuts: it may ask before a "
+                           "change works, and it keeps the combinations it uses itself."));
+    } else if (!UltraCanvasDesktopShell::CanReplaceSystemDesktop()) {
+        notes.push_back(Tr("A combination that the window manager or another program has already - Alt+Tab, with "
+                           "many window managers - stays theirs, and does not arrive here to be chosen."));
+    }
+    notes.push_back(SettingsFileNote());
+    AddNotes(page, "uos-sc-note", notes);
+    AddPage(kPageShortcuts, page);
+}
+
+void UOSSettingsWindow::RefreshShortcutsPage() {
+    const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageShortcuts);
+    const bool owns = DesktopOwnsSession();
+    for (ShortcutRow& row : shortcutRows_) {
+        const std::string usual = UltraDesktop::DesktopSettings::DefaultShortcut(row.action, owns);
+        const std::string now = settings.Shortcut(row.action, owns);
+        row.field->SetShortcut(KeyShortcut::Parse(now));
+        row.reset->SetDisabled(now == usual);
+        row.reset->SetTooltip(TrF("Back to {0}", usual.empty() ? Tr("None") : usual));
+    }
+}
+
+bool UOSSettingsWindow::AcceptShortcut(const std::string& action, const KeyShortcut& shortcut) {
+    const std::string keys = shortcut.ToString();
+    const std::string user = ReadDesktop(kPageShortcuts).ShortcutUsedBy(keys, action, DesktopOwnsSession());
+    for (const UltraDesktop::ShortcutAction& other : UltraDesktop::DesktopSettings::ShortcutActions()) {
+        if (user != other.id) continue;
+        ShowStatus(kPageShortcuts, TrF("{0} is used already: {1}", keys, UltraDesktop::ShortcutActionLabel(other)));
+        return false;
+    }
+    return true;
+}
+
+void UOSSettingsWindow::SaveShortcut(const std::string& action, const std::string& shortcut) {
+    const bool held = HeldByAnotherProgram(action, shortcut);
+    const bool saved = ChangeDesktop(kPageShortcuts, [&](UltraDesktop::DesktopSettings& s) {
+        s.SetShortcut(action, shortcut, DesktopOwnsSession());
+    });
+    if (!saved) return;
+    RefreshShortcutsPage();
+    if (held) {
+        ShowStatus(kPageShortcuts, TrF("{0} belongs to another program at the moment, and does nothing here until "
+                                       "that program lets go of it.", shortcut));
+    }
+}
+
+void UOSSettingsWindow::HoldDesktopShortcuts(bool hold) {
+    if (hold == holdsShortcuts_) return;
+    holdsShortcuts_ = hold;
+    UltraDesktop::DesktopSettings::HoldShortcuts(UltraDesktop::DesktopSettings::DefaultPath(), hold);
 }
 
 // ===== APPEARANCE > WALLPAPER =====

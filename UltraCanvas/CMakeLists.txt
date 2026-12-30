@@ -1,5 +1,7 @@
 # UltraCanvas/CMakeLists.txt
 # UltraCanvas Core Library - Builds as separate static library with optional plugins
+# Version: 1.5.9 - uc-localisation: UltraLocalisationOrder.cpp
+# Version: 1.5.8 - the system's audio decoder on Windows, macOS, iOS and Android; libopusenc without a pkg-config file
 # Version: 1.5.7 - uc-audiofx: the time stretch
 # Version: 1.5.6 - uc-audiofx: loudness, noise reduction; KissFFT is compiled there, once
 # Version: 1.5.5 - uc-audiofx: the AudioFX module, effects on decoded sound, in every build
@@ -14,7 +16,7 @@
 #                  without the core (ultradbadmin-relay) resolves Trim and Base64Encode
 # Version: 1.4.8 - the static link cycle between the core and UltraRTC is declared, so a static build links
 # Version: 1.4.7
-# Last Modified: 2026-11-01
+# Last Modified: 2026-12-28
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)
@@ -674,6 +676,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasEvent.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasConfig.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasUtils.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLaunchScreen.cpp
         # Kept out of UltraCanvasUtils.cpp so that file stays linkable on
         # its own; this one needs UltraCanvasJSON for the Dropbox
         # configuration. (The plain text helpers live in the
@@ -763,6 +766,8 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasListSelection.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTabbedContainer.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasButton.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasKeyShortcut.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasShortcutInput.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasBreadcrumb.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasLabel.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasTextSelection.cpp
@@ -1041,6 +1046,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptExchange.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptInterface.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraScript/UltraScriptApplications.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasScriptWindow.cpp
 
         # eBook foundation: chapter-oriented engine interface + ZIP/DEFLATE
         # container access (format engines register themselves here).
@@ -1321,6 +1327,7 @@ set(ULTRACANVAS_CORE_SOURCES
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetChart.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetChartIO.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetChartGallery.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetPicture.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetPivot.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetPivotIO.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraCanvasSpreadsheetPivotDialog.cpp
@@ -2264,6 +2271,21 @@ if(ULTRACANVAS_ENABLE_AUDIO)
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioCodecsAAC.cpp
         ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/Mp4AudioDemux.cpp
     )
+    # The system's own decoder, for AAC (.m4a, .aac) and whatever else no
+    # library here reads: Media Foundation on Windows, AudioToolbox on macOS and
+    # iOS, MediaCodec on Android. Part of the system, so nothing is added to a
+    # package. Linux has GStreamer for it, further down, once the video section
+    # has found it.
+    if(ULTRACANVAS_PLATFORM STREQUAL "Windows")
+        list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
+            ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioDecoderWindows.cpp)
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS" OR ULTRACANVAS_PLATFORM STREQUAL "iOS")
+        list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
+            ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioDecoderApple.cpp)
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "Android")
+        list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
+            ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Audio/AudioDecoderAndroid.cpp)
+    endif()
     # On iOS miniaudio's Core Audio backend talks to AVAudioSession, so the
     # file that holds its implementation is Objective-C++ there (miniaudio.h,
     # "macOS and iOS"); ARC, as the rest of the iOS backend.
@@ -2292,7 +2314,8 @@ if(ULTRACANVAS_ENABLE_AUDIO)
     # required. Linking one in imposes that library's terms on the resulting
     # binary, which is why this is opt-out-by-default: the libraries are used
     # only when the build host already has them. A build with neither still
-    # plays M4A wherever the GStreamer plugins below are installed.
+    # plays M4A through the system's decoder (Windows, macOS, iOS), and on
+    # Linux wherever GStreamer's AAC plugin is installed.
     find_package(PkgConfig)
     if(PkgConfig_FOUND)
         pkg_check_modules(UC_FLAC flac)
@@ -2300,6 +2323,20 @@ if(ULTRACANVAS_ENABLE_AUDIO)
         pkg_check_modules(UC_OPUSENC libopusenc)
         pkg_check_modules(UC_OPUSFILE opusfile)
         pkg_check_modules(UC_FDKAAC fdk-aac)
+    endif()
+    # vcpkg's libopusenc (the macOS packages) comes without a pkg-config file:
+    # the library was built and bundled for nothing, and the Mac apps could not
+    # save Opus. Look for the files then.
+    if(NOT UC_OPUSENC_FOUND)
+        find_library(UC_OPUSENC_LIBRARY opusenc)
+        find_library(UC_OPUS_LIBRARY opus)
+        find_path(UC_OPUSENC_INCLUDE_DIR opusenc.h PATH_SUFFIXES opus)
+        if(UC_OPUSENC_LIBRARY AND UC_OPUS_LIBRARY AND UC_OPUSENC_INCLUDE_DIR)
+            get_filename_component(UC_OPUSENC_LIBRARY_DIRS "${UC_OPUSENC_LIBRARY}" DIRECTORY)
+            set(UC_OPUSENC_INCLUDE_DIRS "${UC_OPUSENC_INCLUDE_DIR}")
+            set(UC_OPUSENC_LIBRARIES opusenc opus)
+            set(UC_OPUSENC_FOUND TRUE)
+        endif()
     endif()
     find_library(UC_MP3LAME_LIBRARY mp3lame)
     find_path(UC_MP3LAME_INCLUDE_DIR lame/lame.h)
@@ -2334,6 +2371,7 @@ if(ULTRACANVAS_ENABLE_VIDEO)
         if(GSTREAMER_FOUND)
             list(APPEND ULTRACANVAS_LIBSPECIFIC_SOURCES
                 ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Video/VideoBackendGStreamer.cpp
+                ${CMAKE_CURRENT_SOURCE_DIR}/libspecific/Video/GStreamerStart.cpp
             )
             set(ULTRACANVAS_VIDEO_BACKEND_FOUND ON)
             message(STATUS "Video backend: GStreamer (${GSTREAMER_VERSION})")
@@ -3208,6 +3246,7 @@ elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
             "-framework CoreText"
             "-framework Security"
             "-framework UniformTypeIdentifiers"
+            "-framework PhotosUI"
             "-framework AVFoundation"
             ${FONTCONFIG_LIBRARIES}
     )
@@ -3492,10 +3531,15 @@ if(ULTRACANVAS_ENABLE_AUDIO)
     if(ULTRACANVAS_PLATFORM STREQUAL "Linux")
         target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC dl pthread m)
     elseif(ULTRACANVAS_PLATFORM STREQUAL "Android")
-        # Nothing to add: bionic bundles pthread and the maths functions, and
-        # miniaudio reaches AAudio and OpenSL ES through dlopen rather than a
-        # link line - `dl` is already on the Android platform link list above.
-        # Playback needs no manifest permission; capture needs RECORD_AUDIO.
+        # Nothing to add for miniaudio: bionic bundles pthread and the maths
+        # functions, and it reaches AAudio and OpenSL ES through dlopen rather
+        # than a link line - `dl` is already on the Android platform link list
+        # above. Playback needs no manifest permission; capture needs
+        # RECORD_AUDIO. mediandk is the NDK's, for the system decoder; the
+        # video backend links it too, but it can be off.
+        target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC mediandk)
+        target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_ANDROID_AUDIO_DECODE=1)
+        message(STATUS "Audio codec: system decoder (MediaCodec)")
     elseif(ULTRACANVAS_PLATFORM STREQUAL "MacOS")
         find_library(AUDIOTOOLBOX_FRAMEWORK AudioToolbox REQUIRED)
         find_library(COREAUDIO_FRAMEWORK CoreAudio REQUIRED)
@@ -3505,6 +3549,13 @@ if(ULTRACANVAS_ENABLE_AUDIO)
             ${COREAUDIO_FRAMEWORK}
             ${COREFOUNDATION_FRAMEWORK}
         )
+        target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_AUDIOTOOLBOX_DECODE=1)
+        message(STATUS "Audio codec: system decoder (AudioToolbox)")
+    elseif(ULTRACANVAS_PLATFORM STREQUAL "Windows")
+        # The video backend links these too, but it can be off
+        target_link_libraries(${ULTRACANVAS_LIB_NAME} PUBLIC mfplat mfreadwrite mfuuid ole32)
+        target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_MF_AUDIO_DECODE=1)
+        message(STATUS "Audio codec: system decoder (Media Foundation)")
     elseif(ULTRACANVAS_PLATFORM STREQUAL "iOS")
         # No run-time linking on iOS (miniaudio links Core Audio directly
         # there); AVFoundation for the audio session. Named as the iOS link
@@ -3513,6 +3564,8 @@ if(ULTRACANVAS_ENABLE_AUDIO)
             "-framework AudioToolbox"
             "-framework CoreAudio"
             "-framework AVFoundation")
+        target_compile_definitions(${ULTRACANVAS_LIB_NAME} PRIVATE ULTRACANVAS_HAS_AUDIOTOOLBOX_DECODE=1)
+        message(STATUS "Audio codec: system decoder (AudioToolbox)")
     endif()
 
     # Optional codec libraries found above. The ULTRACANVAS_HAS_* defines are
@@ -3570,14 +3623,15 @@ if(ULTRACANVAS_ENABLE_AUDIO)
     endif()
 
     # Catch-all decode through the media framework already linked for video.
-    # This is what makes M4A (AAC *and* ALAC), WMA and AIFF play on a desktop
-    # that has the GStreamer plugins but no AAC development library, so it is
-    # wired up whether or not one of the two above was found.
+    # This is what makes M4A (AAC *and* ALAC) and WMA play on a desktop that has
+    # the GStreamer plugins but no AAC development library, so it is wired up
+    # whether or not one of the two above was found.
     if(GSTREAMER_FOUND AND ULTRACANVAS_ENABLE_VIDEO AND ULTRACANVAS_VIDEO_BACKEND_FOUND)
         target_compile_definitions(${ULTRACANVAS_LIB_NAME}
                                    PRIVATE ULTRACANVAS_HAS_GST_AUDIO_DECODE=1)
-        message(STATUS "Audio codec: platform decode fallback (GStreamer ${GSTREAMER_VERSION})")
-    elseif(NOT (UC_FAAD_LIBRARY AND UC_FAAD_INCLUDE_DIR) AND NOT UC_FDKAAC_FOUND)
+        message(STATUS "Audio codec: system decoder (GStreamer ${GSTREAMER_VERSION})")
+    elseif(NOT (UC_FAAD_LIBRARY AND UC_FAAD_INCLUDE_DIR) AND NOT UC_FDKAAC_FOUND
+           AND NOT ULTRACANVAS_PLATFORM MATCHES "^(Windows|MacOS|iOS|Android)$")
         message(STATUS "Audio codec: AAC/M4A decode unavailable (install libfaad-dev, "
                        "fdk-aac, or the GStreamer plugins)")
     endif()
@@ -3772,7 +3826,8 @@ endif()
 # UltraWin). UI-free and free of the core, so a headless engine links it as
 # it links UltraVault; the shared core absorbs it whole below.
 add_library(uc-localisation STATIC
-    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraLocalisation/UltraLocalisation.cpp)
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraLocalisation/UltraLocalisation.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/core/UltraLocalisation/UltraLocalisationOrder.cpp)
 set_target_properties(uc-localisation PROPERTIES OUTPUT_NAME "UltraLocalisation")
 target_include_directories(uc-localisation PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -4671,6 +4726,13 @@ if(ULTRACANVAS_ENABLE_DATABASE)
             string(APPEND ULTRADATABASE_DRIVERS_NOTE " + MongoDB")
         else()
             string(APPEND ULTRADATABASE_DRIVERS_NOTE " (no libmongoc)")
+        endif()
+        # DuckDB is found by the running program, not by the build: its driver
+        # is always there and says so when the library is not
+        # (UltraDatabaseDuckdb.h). It takes dlopen, no more.
+        if(NOT EMSCRIPTEN)
+            target_link_libraries(uc-database PRIVATE ${CMAKE_DL_LIBS})
+            string(APPEND ULTRADATABASE_DRIVERS_NOTE " + DuckDB (at run time)")
         endif()
         # A server connection's `credentials` is an UltraVault key ("vault:…"),
         # never a literal password, so the drivers read it from the vault.

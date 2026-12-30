@@ -444,6 +444,9 @@ PROMOTE_CURRENCY = (env("PROMOTE_CURRENCY") or "EUR").upper()
 # mail to the log, which is what a developer's machine wants.
 DEFAULT_FROM_EMAIL = env("MAIL_FROM", "UltraStore <noreply@localhost>")
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
+# Where a person writes who does not agree with something, or has a question:
+# named where the portal tells them of a decision about their account.
+SUPPORT_EMAIL = env("SUPPORT_EMAIL", "support@ultraos.eu") or "support@ultraos.eu"
 _smtp = env("SMTP_URL")
 if _smtp:
     _mail = urlsplit(_smtp)

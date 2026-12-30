@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeViews.cpp
 // The conversation list and the message list of the ChatCube window
+// Version: 0.2.47 - the words typed over the chats: capitals in every script, an accent may be left out
+// Version: 0.2.46 - MessageListModel::FitOf
 // Version: 0.2.45 - LastOwnMessage: the newest of our messages that can be changed
 // Version: 0.2.44 - a message's translation under its words (translationOf)
 // Version: 0.2.43 - OldestMessageId, OlderOf
@@ -741,6 +743,24 @@ bool MessageListModel::OlderOf(const std::vector<UltraIMMessage>& page, const st
         older.push_back(m);
     }
     return true;
+}
+
+MessageListModel::PageFit MessageListModel::FitOf(const std::vector<UltraIMMessage>& page) const {
+    if (page.empty()) return PageFit::Same;
+    // The list's messages against the page's, from the newest back.
+    size_t left = page.size();
+    for (auto row = rows_.rbegin(); row != rows_.rend() && left > 0; ++row) {
+        if (row->kind != MessageRow::Kind::Message) continue;
+        const UltraIMMessage& shown = row->message;
+        const UltraIMMessage& fetched = page[left - 1];
+        const bool one = (!fetched.messageId.empty() && fetched.messageId == shown.messageId) ||
+                         (!fetched.clientMessageId.empty() && fetched.clientMessageId == shown.clientMessageId);
+        if (!one) break;
+        --left;
+    }
+    if (left == 0) return PageFit::Same;
+    const UltraIMMessage& first = page.front();
+    return RowOfId(first.messageId) >= 0 || RowOfId(first.clientMessageId) >= 0 ? PageFit::Meets : PageFit::Apart;
 }
 
 void MessageListModel::ResolveReply(UltraIMMessage& message) const {
@@ -2504,8 +2524,8 @@ bool ConversationListModel::Before(const UltraIMConversation& a, const UltraIMCo
 
 bool ConversationListModel::Shows(const UltraIMConversation& c) const {
     if (!filter_.empty() && filter_.count(c.providerId) == 0) return false;
-    return textFilter_.empty() || ToLowerCase(c.title).find(textFilter_) != std::string::npos ||
-           ToLowerCase(c.lastMessageSnippet).find(textFilter_) != std::string::npos;
+    return UltraLocalisation::ContainsText(c.title, textFilter_) ||
+           UltraLocalisation::ContainsText(c.lastMessageSnippet, textFilter_);
 }
 
 void ConversationListModel::RowsChanged() {
@@ -2514,9 +2534,8 @@ void ConversationListModel::RowsChanged() {
 }
 
 void ConversationListModel::SetTextFilter(const std::string& text) {
-    const std::string lower = ToLowerCase(text);
-    if (lower == textFilter_) return;
-    textFilter_ = lower;
+    if (text == textFilter_) return;
+    textFilter_ = text;
     Sort();
     RowsChanged();
 }

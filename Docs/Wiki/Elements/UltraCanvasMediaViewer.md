@@ -120,6 +120,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetVideoPreviewMode` | `VideoPreviewMode GetVideoPreviewMode() const` |  |
 | `GetVideoPreviewClipSeconds` | `float GetVideoPreviewClipSeconds() const` |  |
 | `IsPlayingMedia` | `bool IsPlayingMedia() const` | True while the shown file is a video or a sound that is playing (the muted PreviewClip included); false when it is paused, stopped, ended or not a video or sound at all. For a host deciding whether it may reopen the shown file - reopening restarts playback from the start. |
+| `GetSoundDuration` | `double GetSoundDuration() const` | The length in seconds of the sound on show; 0 when what is shown is not a sound, or is one no decoder here could open. |
 | `GetSurface` | `UltraCanvasMediaSurface* GetSurface() const` |  |
 | `GetTransparentBackground` | `TransparentImageBackground GetTransparentBackground() const` |  |
 | `GetTransparentColor` | `Color GetTransparentColor() const` |  |

@@ -12,6 +12,11 @@
 //
 // It is built once and given new pictures in place (Show), so a drag or a
 // movie goes on while the hub's next answer comes in.
+//
+// A click on the picture opens it in large in UltraViewer (OpenLarge). The
+// player does not take the press: the board does, which moves the card with
+// it, and says so when the press moved nothing (IsOnPicture).
+// Version: 0.2.0 - the picture in large in UltraViewer (OpenLarge)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
@@ -63,6 +68,14 @@ public:
     void Pause();
     bool IsPlaying() const { return playing_; }
 
+    // The picture on show in UltraViewer: the large one from the service, or
+    // the kept one without it (EarthPictureToOpen). Where there is no
+    // UltraViewer, in the program for pictures. One at a time: asked again
+    // while a large one is being fetched, it does nothing.
+    void OpenLarge();
+    // A place in the window is on a picture that can be opened.
+    bool IsOnPicture(const UltraCanvas::Point2Df& inWindow) const;
+
     // Another picture is on show (or the first one turned out unreadable).
     std::function<void()> onShown;
 
@@ -80,6 +93,7 @@ private:
     void Took(Drawn drawn);
     void Tick();                    // the movie's clock
     void ShowControls();
+    void ShowInViewer(const std::filesystem::path& file, const std::string& error);
     void SaveMovie();
     void StartMovie(const std::string& path);
     void MovieChanged();
@@ -100,6 +114,7 @@ private:
     std::string fetching_;               // "" : nothing is being decoded
     std::string unreadableTime_;         // not tried again
     bool unreadable_ = false;
+    bool opening_ = false;               // the large picture is being fetched
 
     bool playing_ = false;
     size_t playedFrom_ = 0;

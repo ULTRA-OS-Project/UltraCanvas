@@ -6,6 +6,7 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.21.1 - the applications: names are in the order of the interface's language, accents with their letter
 // Version: 1.21.0 - MonitorSizeFromEdid, SetMonitorSize, DesktopScreenInfo::DiagonalInches and Dpi: how
 //                  large a monitor is
 // Version: 1.20.0 - MonitorModelFromEdid, MonitorModelFromMakeAndModel, IsBuiltInConnection: what
@@ -55,6 +56,7 @@
 #include "UltraCanvasHostedApps.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasUtils.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cairo.h>
 
@@ -190,15 +192,12 @@ namespace {
         return true;
     }
 
-    std::string LowerCase(std::string text) {
-        std::transform(text.begin(), text.end(), text.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return text;
-    }
-
     void SortByName(std::vector<UCDesktopEntry>& apps) {
-        std::sort(apps.begin(), apps.end(), [](const UCDesktopEntry& a, const UCDesktopEntry& b) {
-            return LowerCase(a.name) < LowerCase(b.name);
+        // The language is read once: the list may be made on a worker, and one
+        // chosen meanwhile must not change the order under the sort.
+        const std::string language = UltraLocalisation::CurrentLanguage();
+        std::sort(apps.begin(), apps.end(), [&language](const UCDesktopEntry& a, const UCDesktopEntry& b) {
+            return UltraLocalisation::CompareText(a.name, b.name, language) < 0;
         });
     }
 
@@ -1436,6 +1435,14 @@ UltraCanvasGlobalShortcut::UltraCanvasGlobalShortcut() : impl(std::make_unique<I
 
 UltraCanvasGlobalShortcut::~UltraCanvasGlobalShortcut() {
     Stop();
+}
+
+bool UltraCanvasGlobalShortcut::IsSessionManaged() {
+#ifdef ULTRACANVAS_DISPLAY_WAYLAND
+    return true;
+#else
+    return false;
+#endif
 }
 
 bool UltraCanvasGlobalShortcut::Start(const std::string& accelerator, PressedCallback onPressed, std::string* error) {

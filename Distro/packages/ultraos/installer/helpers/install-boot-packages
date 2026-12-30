@@ -1,0 +1,38 @@
+#!/bin/sh
+# install-boot-packages <root of the new system>
+#
+# Installs GRUB for the way this computer starts. The live medium carries both
+# kinds in its package pool, since the two exclude each other: no network is
+# needed.
+set -eu
+
+root=${1:?the folder of the new system}
+medium=/run/live/medium
+list=/etc/apt/sources.list.d/ultraos-live-medium.list
+codename=$(. /etc/os-release && echo "$VERSION_CODENAME")
+
+if [ -d /sys/firmware/efi ]; then
+    packages="grub-efi-amd64 grub-efi-amd64-signed shim-signed efibootmgr"
+    # GRUB's updates keep the copy in EFI/BOOT current as well.
+    echo "grub-efi-amd64 grub2/force_efi_extra_removable boolean true" | chroot "$root" debconf-set-selections
+else
+    packages="grub-pc"
+fi
+
+clean_up() {
+    rm -f "$root$list"
+    if mountpoint -q "$root$medium"; then umount "$root$medium"; fi
+    rmdir -p "$root$medium" 2>/dev/null || true
+}
+trap clean_up EXIT
+
+mkdir -p "$root$medium"
+mount --bind "$medium" "$root$medium"
+echo "deb [trusted=yes] file:$medium $codename main" > "$root$list"
+
+# Only the medium: a slow or missing network must not matter here.
+only_medium="-o Dir::Etc::sourcelist=$list -o Dir::Etc::sourceparts=- -o APT::Get::List-Cleanup=0"
+# shellcheck disable=SC2086 # options and names, meant to be split
+chroot "$root" apt-get $only_medium update
+# shellcheck disable=SC2086
+DEBIAN_FRONTEND=noninteractive chroot "$root" apt-get $only_medium install -y --no-install-recommends $packages

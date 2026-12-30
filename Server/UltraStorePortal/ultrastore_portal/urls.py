@@ -2,6 +2,9 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.17.0 - v1/storage/admin/: the offers
+Version: 0.16.0 - v1/storage/admin/: the figures UltraCloud Admin shows, the hosters and their prices
+Version: 0.15.0 - v1/purchases; admin/login/ leads somebody who is no operator to the account chooser
 Version: 0.14.0 - operator products/<id>/, promote/policy/; v1/operators/waiting
 Version: 0.13.0 - v1/storage/share, unshare, shared; operator storage/shared/
 Version: 0.12.0 - the cloud storage's files: v1/storage/list, folder, upload, finish, cancel, download, move, delete
@@ -23,9 +26,8 @@ Version: 0.1.0
 """
 
 from django.conf import settings
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.views import redirect_to_login
-from django.core.exceptions import PermissionDenied
 from django.shortcuts import redirect
 from django.urls import include, path, re_path, register_converter, reverse
 from django.views.static import serve
@@ -37,13 +39,15 @@ from .api import feedback, operators
 from .api import news as news_api
 from .api import parcels as parcels_api
 from .api import promote as ads
+from .api import purchases as purchases_api
 from .api import recovery as recovery_keys
 from .api import storage as storage_api
+from .api import storage_admin
 from .api import views as api
 from .identity import sso
 from .identity import views as oidc
-from .identity.hosts import account_page
-from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, shops, shops_console, storage, storefront
+from .identity.hosts import account_page, on_account_host
+from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, shops, shops_console, storage, storage_accounts, storefront
 
 
 class AppId:
@@ -222,6 +226,8 @@ operator_patterns = ([
     path("promote/ads/", direct_ads.operator_ads, name="ads"),
     path("promote/ads/<int:pk>/", direct_ads.operator_ads, name="ad"),
     path("storage/", storage.operator_storage, name="storage"),
+    path("storage/accounts/", storage_accounts.operator_accounts, name="storage_accounts"),
+    path("storage/accounts/<int:pk>/", storage_accounts.operator_account, name="storage_account"),
     path("storage/shared/", storage.operator_shared, name="storage_shared"),
     path("audit/", operator.audit, name="audit"),
     path("news/", news.operator_news, name="news"),
@@ -269,6 +275,16 @@ api_patterns = ([
     path("storage/share", storage_api.share, name="storage_share"),
     path("storage/unshare", storage_api.unshare, name="storage_unshare"),
     path("storage/shared", storage_api.shared, name="storage_shared"),
+    # The team's application UltraCloud Admin (api/storage_admin.py).
+    path("storage/admin/economics", storage_admin.route(GET=storage_admin.figures), name="storage_economics"),
+    path("storage/admin/hosters", storage_admin.route(GET=storage_admin.hosters, POST=storage_admin.hoster_add), name="storage_hosters"),
+    path("storage/admin/hosters/<int:pk>", storage_admin.route(PUT=storage_admin.hoster_put, DELETE=storage_admin.hoster_delete), name="storage_hoster"),
+    path("storage/admin/hosters/<int:pk>/prices", storage_admin.route(POST=storage_admin.price_put), name="storage_hoster_prices"),
+    path("storage/admin/hosters/<int:pk>/prices/<int:price>", storage_admin.route(DELETE=storage_admin.price_delete), name="storage_hoster_price"),
+    path("storage/admin/payments", storage_admin.route(PUT=storage_admin.payments), name="storage_payments"),
+    path("storage/admin/plans", storage_admin.route(GET=storage_admin.plans, POST=storage_admin.plan_add), name="storage_admin_plans"),
+    path("storage/admin/plans/<int:pk>", storage_admin.route(PUT=storage_admin.plan_put, DELETE=storage_admin.plan_delete), name="storage_admin_plan"),
+    path("storage/admin/settings", storage_admin.route(PUT=storage_admin.settings_put), name="storage_admin_settings"),
     path("affiliates/click", referrals.click, name="affiliate_click"),
     path("affiliates/programme", referrals.programme_route(GET=referrals.programme), name="affiliate_programme"),
     path("affiliates/me", referrals.programme_route(GET=referrals.me, POST=referrals.apply, PUT=referrals.edit), name="affiliate_me"),
@@ -285,6 +301,7 @@ api_patterns = ([
     path("affiliates/me/payouts/<int:pk>/csv", referrals.programme_route(GET=referrals.payout_csv), name="affiliate_payout_csv"),
     path("parcels", parcels_api.parcels, name="parcels"),
     path("parcels/seen", parcels_api.parcels_seen, name="parcels_seen"),
+    path("purchases", purchases_api.purchases, name="purchases"),
     path("promote/decide", ads.decide, name="promote_decide"),
     path("promote/events", ads.events, name="promote_events"),
     path("promote/why/<str:token>", ads.why, name="promote_why"),
@@ -399,11 +416,18 @@ operators_patterns = ([
 
 
 def admin_signin(request):
+    target = request.GET.get("next") or reverse("admin:index")
     if not request.user.is_authenticated:
-        return redirect_to_login(request.GET.get("next") or reverse("admin:index"))
-    if not request.user.is_staff:
-        raise PermissionDenied   # signed in, and not an operator: signing in again changes nothing
-    return redirect("admin:index")
+        return redirect_to_login(target)
+    if request.user.is_staff:
+        return redirect("admin:index")
+    # Signed in, and not an operator: another of their accounts may be one.
+    # They pick it, or add it, on the chooser; nothing goes on by itself, so
+    # a wrong pick comes back here once and does not go round.
+    if not on_account_host(request):
+        return sso.start(request, target=target, choose=True)
+    messages.warning(request, f"{request.user.email} is not an operator's account. Choose one that is.")
+    return redirect_to_login(target, reverse("account:choose"))
 
 
 urlpatterns = [

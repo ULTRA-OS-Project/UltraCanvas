@@ -5,13 +5,14 @@
 // The relay is a real one (Server/ChatCubeRelay) on this computer; what its
 // operator could do is done in its database. The stranger is a client of its
 // own making (Stranger), so it sends what ChatCube would not.
-// Version: 0.2.1 - the stranger solves the relay's puzzle for a new ID, as anybody can (UltraShield)
+// Version: 0.2.2 - the stranger solves the relay's puzzle for a new ID, as anybody can (UltraShield)
+// Version: 0.2.1 - two people who add each other in the same moment
 // Version: 0.2.0 - the security code two people compare
 // Version: 0.2.0 - the stranger's client is a device too: its own key, signed in with it, its copies sealed in
 //                  sessions for the main device of whom it writes to
 // Version: 0.1.1 - what DirectSessionTests.cpp needs too moved to DirectTestSupport.h
 // Version: 0.1.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -74,7 +75,7 @@ void TestStoreRules() {
         chat.conversationId = chat.directContactId = chat.title = id;
         store.UpsertConversation(chat);
     }
-    // Only SetContactState changes how far someone is let in.
+    // Only SetContactState, LetIn and AddRequest change how far someone is let in.
     CHECK(store.GetContactState("bob") == ContactState::Known && store.GetContactState("nobody") == ContactState::Known);
     store.SetContactState("bob", ContactState::Accepted);
     StoredContact again;
@@ -146,6 +147,68 @@ void TestStoreRules() {
           back.members == roster.members && back.unconfirmed == roster.unconfirmed && !back.isPublic);
     store.Close();
     CHECK(!store.IsOpen() && store.GetContactState("bob") == ContactState::Known);
+}
+
+// Somebody asks to be let in, and the owner lets them in: in either order, and
+// in the same moment, they are in, and their chat is no request.
+void TestAskingAndLettingIn() {
+    Store store;
+    std::string error;
+    CHECK(store.Open(":memory:", "direct", error));
+    const auto chatWith = [&](const std::string& id) {
+        StoredContact c;
+        c.userId = id;
+        store.UpsertContact(c);
+        UltraIMConversation chat;
+        chat.conversationId = chat.directContactId = chat.title = id;
+        return chat;
+    };
+    const auto isRequest = [&](const std::string& id) {
+        UltraIMConversation chat;
+        CHECK(store.GetConversation(id, chat));
+        return chat.isRequest;
+    };
+    bool added = false;
+    CHECK(store.AddRequest(chatWith("asks"), added) && added);
+    CHECK(store.GetContactState("asks") == ContactState::Request && isRequest("asks") && store.CountRequests() == 1);
+    CHECK(store.AddRequest(chatWith("asks"), added) && !added);
+    store.LetIn("asks");
+    CHECK(store.GetContactState("asks") == ContactState::Accepted && !isRequest("asks"));
+
+    const UltraIMConversation first = chatWith("in first");
+    store.LetIn("in first");
+    CHECK(store.AddRequest(first, added) && added);
+    CHECK(store.GetContactState("in first") == ContactState::Accepted && !isRequest("in first"));
+
+    const UltraIMConversation mal = chatWith("mal");
+    store.SetContactState("mal", ContactState::Blocked);
+    CHECK(!store.AddRequest(mal, added) && !added);
+    UltraIMConversation none;
+    CHECK(store.GetContactState("mal") == ContactState::Blocked && !store.GetConversation("mal", none));
+
+    std::vector<UltraIMConversation> chats;
+    for (int i = 0; i < 400; ++i) chats.push_back(chatWith("both " + std::to_string(i)));
+    std::atomic<size_t> asking{0}, letting{0};
+    // (Each waits for the other before every one of them, so that the two are in it together.)
+    std::thread asks([&]() {
+        for (size_t i = 0; i < chats.size(); ++i) {
+            asking = i + 1;
+            while (letting < i + 1) std::this_thread::yield();
+            bool isNew = false;
+            store.AddRequest(chats[i], isNew);
+        }
+    });
+    for (size_t i = 0; i < chats.size(); ++i) {
+        letting = i + 1;
+        while (asking < i + 1) std::this_thread::yield();
+        store.LetIn(chats[i].conversationId);
+    }
+    asks.join();
+    int kept = 0;
+    for (const UltraIMConversation& chat : chats)
+        kept += store.GetContactState(chat.conversationId) == ContactState::Accepted && !isRequest(chat.conversationId);
+    CHECK(kept == static_cast<int>(chats.size()) && store.CountRequests() == 0);
+    store.Close();
 }
 
 // The database file: encrypted; one from before made so, with everything in
@@ -656,6 +719,47 @@ void TestCompared(Person& alice, Person& bob) {
     CHECK(CodeWith(bob, alice.id, atBob) && atBob.hasForwardSecrecy);
 }
 
+// Two people add each other in the same moment. What tells each of them of the
+// other - the relay's answer, and its news - comes on two threads, in either
+// order: both are contacts of each other all the same, write, and send files,
+// which only goes to somebody who has let one in.
+void TestAddingEachOther(const std::string& url, const fs::path& base) {
+    const std::vector<uint8_t> bytes = WritePattern(base / "note.bin", 900, 5);
+    const auto sendsFile = [&](Person& from, const std::string& to) {
+        UltraIMSendOptions options;
+        options.clientMessageId = "file from " + from.id;
+        return static_cast<bool>(from.provider->SendFile(to, UltraCanvas::PathToUtf8(base / "note.bin"), options));
+    };
+    const auto hasAll = [](Person& who, const std::string& from) {
+        bool text = false, file = false;
+        for (const UltraIMMessage& m : History(who, from)) {
+            if (m.text == "written at once") text = true;
+            if (m.clientMessageId == "file from " + from) file = m.attachment.isDownloaded;
+        }
+        return text && file;
+    };
+    for (int pair = 0; pair < 6; ++pair) {
+        const std::string n = std::to_string(pair);
+        Person ann, ben;
+        CHECK(ann.Join("AnnMeets" + n, url, base, Quick()) && ben.Join("BenMeets" + n, url, base, Quick()));
+        const auto adds = [](Person& who, const std::string& whom) {
+            UltraIMConversation chat;
+            return WaitConversation([&](UltraIMConversationCallback cb) { who.provider->AddContact(whom, cb); }, chat) &&
+                   !chat.isRequest;
+        };
+        bool annDid = false;
+        std::thread other([&]() { annDid = adds(ann, ben.id); });
+        const bool benDid = adds(ben, ann.id);
+        other.join();
+        CHECK(annDid && benDid);
+        CHECK(Say(ann, ben.id, "written at once") && Say(ben, ann.id, "written at once"));
+        CHECK(WaitUntil([&]() { return sendsFile(ann, ben.id); }) && WaitUntil([&]() { return sendsFile(ben, ann.id); }));
+        CHECK(WaitUntil([&]() { return hasAll(ann, ben.id) && hasAll(ben, ann.id); }));
+        CHECK(!ChatOf(ann, ben.id).isRequest && !ChatOf(ben, ann.id).isRequest);
+    }
+    std::printf("  two people who add each other in the same moment are both let in\n");
+}
+
 // Mal knows Bob's ID, and calls himself Alice, as Bob's contact is called.
 // The relay lets him through: its own list says Bob accepted him, which Bob
 // did not.
@@ -983,7 +1087,7 @@ void TestReplayedAndForged(const std::string& url, const fs::path& base) {
 
 } // namespace
 
-// With names, only those parts run ("strangers", "members", "replays"): each
+// With names, only those parts run ("adding", "strangers", "members", "replays"): each
 // has a relay of its own, so they can run side by side.
 int main(int argc, char** argv) {
     const auto wanted = [&](const std::string& part) {
@@ -994,6 +1098,7 @@ int main(int argc, char** argv) {
     };
     if (wanted("units")) {
         TestStoreRules();
+        TestAskingAndLettingIn();
         TestSecurityCode();
         TestStoreAtRest();
         TestRoster();
@@ -1006,6 +1111,7 @@ int main(int argc, char** argv) {
     Relay relay;
     if (relay.Start(base)) {
         CHECK(UltraRtc_Initialize());
+        if (wanted("adding")) TestAddingEachOther(relay.url, base);
         if (wanted("strangers")) TestStrangers(relay.url, base);
         if (wanted("members")) TestHiddenMember(relay.url, base);
         if (wanted("replays")) TestReplayedAndForged(relay.url, base);

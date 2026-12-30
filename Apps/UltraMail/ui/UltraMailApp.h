@@ -3,6 +3,13 @@
 // the main window, and wires the start page, the account bar, the mail view
 // (inbox table + message details) and the account-setup wizard together.
 // Texter-style app-composition class.
+// Version: 0.20.0 - RunMailboxAction and RunMessagesAction take the whole failure sentence
+// Version: 0.19.0 - AskFolderDownload: once an account just added is connected, whether its other
+//                  folders are downloaded in the background too (ContinueFolders);
+//                  StopDownloads for the program's end
+// Version: 0.18.0 - PrefetchBodies: the messages around the one being read are downloaded before
+//                  they are opened; ContinueHistory: a folder's older mail in the background,
+//                  beside the checks for new mail
 // Version: 0.17.0 - messages kept instead of sent (drafts.db): KeepDraft, EditLocalDraft,
 //                  DeleteLocalDrafts; the compose window's spelling settings
 // Version: 0.16.0 - RunMailboxAction's onStart / onFailure and RunMessagesAction's eachDone: a
@@ -57,7 +64,7 @@
 //                   (RunOutboxJob)
 // Version: 0.9.0 - server settings per account (provider table, autoconfig
 //                  lookup, manual page with a login check); stored on the account.
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -88,6 +95,7 @@
 #include "UltraMailSyncScheduler.h"
 #include "UltraMailFeedPublisher.h"
 #include "UltraMailNewMail.h"
+#include "UltraMailPrefetch.h"
 #include "UltraCanvasNotificationActivation.h"
 #include "UltraMailCredentialVault.h"
 #include "UltraMailOAuth.h"
@@ -164,6 +172,10 @@ public:
     // Hand the Settings' waiting-for-reply rules to the store; true when they
     // changed (the counts and the list's reply marks then need a refresh).
     bool ApplyNeedsAnswerRules();
+
+    // UltraMail is ending: the downloads of older mail and of folders stop
+    // where they are (they go on after the next start).
+    void StopDownloads();
 
 private:
     // The start page, built the first time there is no account to show.
@@ -436,14 +448,15 @@ private:
     // reconcile agrees the server later).
     void HandleMarkRead(const MessageEnvelope& env);
     // Run one IMAP mailbox op on a worker (credentials resolved off the UI
-    // thread), then Refresh() on success or alert `actionName` on failure.
+    // thread), then Refresh() on success or alert on failure, headed `failure` (a
+    // whole sentence: "The message could not be deleted.").
     // `onStart` runs on the UI thread as the op is handed to the worker (not
     // when it could not be started - no server, no sign-in); `onFailure` when
     // the op failed, before the alert - so what `onStart` showed is undone.
     void RunMailboxAction(const std::string& accountId,
                           std::function<SyncOutcome(SyncEngine&, const std::string& serverUrl,
                                                     const UltraNetMailOptions&)> op,
-                          const std::string& actionName,
+                          const std::string& failure,
                           std::function<void()> onSuccess = nullptr,
                           std::function<void()> onStart = nullptr,
                           std::function<void()> onFailure = nullptr);
@@ -466,14 +479,14 @@ private:
     // The same for several messages selected in the list (all of one account
     // and folder): one connection does them in turn, and the list is
     // refreshed once. `each` is the server step for one message; the first
-    // that fails ends the run and is reported under `actionName`. `eachDone`
+    // that fails ends the run and is reported under `failure`. `eachDone`
     // runs on the UI thread for every message the server has done, as it is
     // done; `onStart` and `onFailure` as for RunMailboxAction.
     void RunMessagesAction(const std::vector<MessageEnvelope>& mail,
                            std::function<SyncOutcome(SyncEngine&, const MessageEnvelope&,
                                                      const std::string& serverUrl,
                                                      const UltraNetMailOptions&)> each,
-                           const std::string& actionName,
+                           const std::string& failure,
                            std::function<void(const MessageEnvelope&)> eachDone = nullptr,
                            std::function<void()> onStart = nullptr,
                            std::function<void()> onFailure = nullptr);
@@ -494,8 +507,9 @@ private:
     // Refresh() on success (so the list selection is not bounced to the top) and
     // it stays silent on failure. Used by mark-read-on-open.
     // `onDone`, when given, runs on the UI thread with the outcome (a failed
-    // sign-in included); it does not run when the op could not be started.
-    void RunMailboxActionQuiet(const std::string& accountId,
+    // sign-in included). False when the op could not be started (no server, no
+    // sign-in, no plug-in): `onDone` does not run then.
+    bool RunMailboxActionQuiet(const std::string& accountId,
                                std::function<SyncOutcome(SyncEngine&, const std::string& serverUrl,
                                                          const UltraNetMailOptions&)> op,
                                std::function<void(const SyncOutcome&)> onDone = nullptr);
@@ -659,20 +673,68 @@ private:
     // Fetch one folder's messages now (envelopes + bodies), on a worker. Backs
     // the lazy load when a non-inbox folder is first opened and the Reload of a
     // folder other than the inbox. No-op without the IMAP plug-in / an unlocked
-    // vault / known servers. `userInitiated` is Reload; opening a folder is a
-    // passive refresh, so a server it cannot reach gets the same grace period
-    // as a background sync instead of an alert.
-    void SyncFolder(const std::string& accountId, const std::string& folder,
-                    bool userInitiated);
+    // vault / known servers. False when it was not started.
+    enum class FolderFetch {
+        Asked,       // Reload: a failure is reported at once
+        Opened,      // the folder was opened: a server that cannot be reached
+                     // gets the grace period of a background sync
+        Background   // nobody waits for it (ContinueFolders): no alert, and
+                     // the status line only once there is something to fetch
+    };
+    bool SyncFolder(const std::string& accountId, const std::string& folder, FolderFetch cause);
+    // Download the bodies of `folder` that are not here yet, on a worker of
+    // its own: those the check just finished left (`bodiesLeft`), and what an
+    // earlier run was closed or cut off from. Checks for new mail go on
+    // beside it. Once per folder at a time, and not again in this run when
+    // everything is here; called after every check, so one that broke off
+    // goes on after the next.
+    void ContinueHistory(const std::string& accountId, const std::string& folder, int bodiesLeft);
+    // The account was removed, or has another server: its downloads end.
+    void StopHistory(const std::string& accountId);
+    // An account just added (FolderDownload::Ask) is connected and its inbox
+    // is on its way: ask whether the other folders are to be downloaded as
+    // well. Beside the window, not over it: the account can be used, and the
+    // question answered later. Closed without an answer it is a no; UltraMail
+    // quit before that asks again after its next check.
+    void AskFolderDownload(const std::string& accountId);
+    // Saves the choice; a "no" ends a download of the folders that is running.
+    // It does not start one: ContinueFolders.
+    void SetFolderDownload(const std::string& accountId, FolderDownload choice);
+    // Goes on with the folders beside the inbox of an account that wants them
+    // all (FoldersToDownload), one at a time and after the inbox: the list of
+    // messages with the newest texts (SyncFolder), then the older texts
+    // (ContinueHistory). Once per run each, so mail sorted into a folder
+    // elsewhere is there after a start too. Called after every check and
+    // whenever a folder is through; does nothing while one is running.
+    void ContinueFolders(const std::string& accountId);
+    // The list of a folder ContinueFolders fetched is back.
+    void FolderListed(const std::string& accountId, const std::string& folder,
+                      const SyncOutcome& outcome);
+    // A folder's download has ended, one way or the other: on to the next.
+    void FolderEnded(const std::string& accountId, const std::string& folder,
+                     const SyncOutcome& outcome);
+    // The folder of the account ContinueFolders is at; null while it is at none.
+    struct FolderPass;
+    FolderPass* PassAt(const std::string& accountId, const std::string& folder);
+    // How many messages of the account its downloads still have to bring.
+    int HistoryLeft(const std::string& accountId) const;
     // The throttle in front of SyncFolder for a passive refresh (a folder
     // opened, an account switched to): skipped while that folder is being
-    // fetched or was fetched less than kFolderResyncSec ago.
+    // fetched or was fetched less than kFolderResyncSec ago. The inbox is also
+    // being fetched while the account's own check runs.
     void RefreshFolderSoon(const std::string& accountId, const std::string& folder);
     // The reading pane shows a message whose body is not downloaded (its
     // download failed, or the sync has not got to it): fetch it now, on a
     // worker, and show it when it arrives. Quiet - no prompt, no alert.
     void FetchMissingBody(const MessageEnvelope& env);
-    std::set<std::string> bodyFetchInFlight_;   // account \n folder \n uid
+    std::set<std::string> bodyFetchInFlight_;   // MessageKey
+    // The messages around the one being read that are not downloaded
+    // (MailView::onPrefetchBodies): downloaded one after another, on one
+    // connection beside whatever sync is running. A message opened meanwhile
+    // does not wait for them: FetchMissingBody has its own.
+    void PrefetchBodies(std::vector<MessageEnvelope> messages);
+    void PrefetchNext();
+    PrefetchQueue prefetch_;
     // Run the given accounts through the SyncService on worker threads and
     // report the outcome on the UI thread. `userInitiated` syncs (Reload, a new
     // account) always say why nothing was fetched; timer syncs say so once.
@@ -826,6 +888,24 @@ private:
     // folder already being fetched is not fetched again.
     std::map<std::string, int64_t> folderSyncedAt_;      // key -> monotonic seconds
     std::set<std::string>          folderSyncInFlight_;  // key currently fetching
+    // The older mail of a folder being downloaded (ContinueHistory), and the
+    // folders whose mail is all here, for this run; keyed like the above.
+    struct HistoryDownload {
+        std::atomic<bool> stop{false};   // set on the UI thread, asked on the worker
+        int  left  = 0;                  // messages still to come; 0 = none, or not known yet
+        bool again = false;              // a check left more meanwhile
+    };
+    std::map<std::string, std::shared_ptr<HistoryDownload>> history_;
+    std::set<std::string>                                   historyComplete_;
+    // Where ContinueFolders is, per account.
+    struct FolderPass {
+        std::string           current;          // the folder being downloaded; "" = none
+        std::string           label;            // its name as a person reads it
+        bool                  working = false;  // something was fetched: the status line says so
+        std::set<std::string> failed;           // not tried again before the next check
+    };
+    std::map<std::string, FolderPass> folderPass_;
+    std::set<std::string>             folderQuestionOpen_;   // accounts being asked about
     // Do not re-hit the server for a folder opened again within this window.
     static constexpr int64_t kFolderResyncSec = 15;
     // Seconds on a steady clock (wall-clock jumps must not affect the throttle).

@@ -27,6 +27,9 @@
 // Version: 0.21.0 - RegisterWithPuzzle: the puzzle a relay (1.19, UltraShield) asks before it makes an ID
 // Version: 0.20.0 - what an SMS costs (relay 1.18): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by
 //                   the phone number is kept in the start file while it waits (KeepRecovery, ResumeRecovery)
+// Version: 0.19.3 - NoteLetIn, LetInNews, LetInSince, TakeLetIn; NewDirectConversation, TellOfNewConversation
+// Version: 0.19.2 - identitySettled_: the worker leaves the identity alone while a sign-in is writing it;
+//                   SharedText, for the owner's name
 // Version: 0.19.1 - an edit of a message that has not left yet waits for it, or goes along with its large file
 //                   (LeavesLater); GetEditSupport
 // Version: 0.19.0 - an ID that is on this device, and does not let it in, is recovered or linked here: mainElsewhere_,
@@ -125,7 +128,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -158,6 +161,31 @@
 #include <vector>
 
 namespace UltraIMDirect {
+
+// A text that one thread changes while others read it: what is read is a copy
+// of its own, made under the lock. Used like a std::string that is only
+// assigned and copied; anything else goes through Get().
+class SharedText {
+public:
+    SharedText() = default;
+    SharedText(const SharedText&) = delete;
+    SharedText& operator=(const SharedText&) = delete;
+
+    SharedText& operator=(const std::string& text) {
+        std::lock_guard<std::mutex> lock(mutex_);
+        text_ = text;
+        return *this;
+    }
+    std::string Get() const {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return text_;
+    }
+    operator std::string() const { return Get(); }
+
+private:
+    mutable std::mutex mutex_;      // nothing else is locked under it
+    std::string text_;
+};
 
 // Timings, overridable for tests.
 struct ProviderTimings {
@@ -589,15 +617,26 @@ private:
     void AfterLogin();
     void FetchUser(const std::string& userId, std::function<void(bool known)> onDone);
     std::vector<uint8_t> KeyOf(const std::string& userId);
-    UltraIMConversation EnsureDirectConversation(const std::string& userId, bool request = false);
+    UltraIMConversation EnsureDirectConversation(const std::string& userId);
+    // The chat with somebody as it is stored first, and what is said of it to the host once it is.
+    UltraIMConversation NewDirectConversation(const std::string& userId);
+    UltraIMConversation TellOfNewConversation(const std::string& userId);
 
     // ---- who is let in (DirectPeople.cpp) -----------------------------------------
     bool IsAccepted(const std::string& userId) const;
     // Contact: from now on, and their request, if there is one, answered.
     void AcceptLocally(const std::string& userId);
     void TellOwnDevicesAccepted(const std::string& userId);
-    // Their conversation as a request; empty when too many wait already.
+    // Their conversation as a request - a contact's, when the owner lets them
+    // in just then; empty when too many wait already.
     UltraIMConversation MakeRequest(const std::string& userId);
+    // Whether they let the owner in: the news that they did; how much news
+    // there is, asked before a question goes to the relay; whether that of
+    // somebody came since; and the answer, which the news may have overtaken.
+    void NoteLetIn(const std::string& userId);
+    uint64_t LetInNews();
+    bool LetInSince(const std::string& userId, uint64_t asked);
+    void TakeLetIn(const std::string& userId, bool theyDid, uint64_t asked);
     // A row for someone known only by their connection on the local network.
     bool EnsureContactRow(const std::string& userId);
     bool ReadContact(const UltraCanvas::JSONValue& json, StoredContact& contact);
@@ -1127,12 +1166,19 @@ private:
     std::atomic<bool> relayPassesOwnSignals_{false};    // relay 1.15: signalling between the owner's own devices
     std::atomic<int64_t> relayKeepsMs_{0};              // relay 1.15: how long a message waits for a device (0: not said)
     std::atomic<int64_t> lastOnlineNotedMs_{0};         // when "connected" was last written down (NoteOnline)
+    std::mutex      letInMutex_;                        // only the store is used under it
+    uint64_t        letInNews_ = 0;
+    std::map<std::string, uint64_t> letIn_;             // user id -> which news said that they let the owner in
     std::mutex      namesMutex_;
     bool            namesRead_ = false;
     std::map<std::string, std::set<std::string>> contactNames_;    // how a name looks -> the contacts with it
     UltraVault::DeviceKeyVault vault_;
     bool            vaultOpen_ = false;
     Identity        identity_;
+    // identity_ and device_ are there and written: sign-in writes them on its
+    // caller's thread, and the worker, which runs from Initialize on, asks
+    // this before it looks at either.
+    std::atomic<bool> identitySettled_{false};
     // This device's own key (DirectDevices.h), and the owner's device list
     // as this device follows it (devicesMutex_).
     Identity        device_;
@@ -1205,7 +1251,7 @@ private:
     };
     std::map<std::string, DeviceListState> peerDevices_;
     std::map<std::string, DevicesAsk>      devicesAsks_;
-    std::string     displayName_;
+    SharedText      displayName_;       // read wherever a message is written or shown, changed with the profile
     // The account (accountMutex_): what was read from the vault, the
     // password it was opened with ("" : the device key), the authenticator's
     // secret (empty: no code asked) and one being set up.

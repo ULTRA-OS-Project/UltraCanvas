@@ -1154,6 +1154,9 @@ void ShowTablePropertiesDialog(UltraCanvasRichTextEdit& edit, RichDialogClosed o
     UltraCanvasModalDialog* dialogRaw = built.dialog.get();
     UltraCanvasContainer* formRaw = form.get();
     auto bordersShown = std::make_shared<int>(borderKind);
+    // Until a colour is chosen, the lines keep theirs (one the list does not
+    // name too); a table that had no lines of its own takes the list's.
+    auto colourChosen = std::make_shared<bool>(borderKind != 2);
     auto refresh = [state, shareRaw, widthCmRaw, rowIndent, rowLineWidth, rowColour, rowStyle, bordersShown, dialogRaw,
                     formRaw]() {
         shareRaw->SetVisible(state->widthKind == 1);
@@ -1169,14 +1172,18 @@ void ShowTablePropertiesDialog(UltraCanvasRichTextEdit& edit, RichDialogClosed o
         state->values.widthPercent = state->widthKind == 1 ? static_cast<float>(state->share) : 0.0f;
         state->values.widthPt = state->widthKind == 2 ? PointsOfCentimetres(state->widthCm) : 0.0f;
     };
-    // The lines the choice, width and colour give.
-    auto setBorders = [state, bordersShown, lineWidthRaw, colourRaw]() {
+    // The lines the choice, width and colour give. A width or a colour left
+    // untouched keeps the table's lines as they are (each its own, where they
+    // differ); one chosen here goes to every line.
+    auto setBorders = [state, now, bordersShown, colourChosen, lineWidthRaw, colourRaw]() {
         if (*bordersShown == 0) state->values.borderWidthPt = -1.0f;
         else if (*bordersShown == 1) state->values.borderWidthPt = 0.0f;
         else state->values.borderWidthPt = static_cast<float>(std::max(0.25, lineWidthRaw->GetValue()));
         const int c = colourRaw->GetSelectedIndex();
-        state->values.borderColor = *bordersShown == 2 && c >= 0 && c < static_cast<int>(BorderColours().size())
-                                        ? BorderColours()[static_cast<size_t>(c)] : std::string();
+        if (*bordersShown != 2) state->values.borderColor.clear();
+        else if (!*colourChosen) state->values.borderColor = now.borderColor;
+        else state->values.borderColor = c >= 0 && c < static_cast<int>(BorderColours().size())
+                                             ? BorderColours()[static_cast<size_t>(c)] : std::string();
     };
     refresh();
 
@@ -1194,13 +1201,21 @@ void ShowTablePropertiesDialog(UltraCanvasRichTextEdit& edit, RichDialogClosed o
     indent->onValueChanged = [state](double v) { state->values.indentPt = PointsOfCentimetres(v); };
     header->onStateChanged = [state](CheckedState, CheckedState now) { state->values.headerRow = now == CheckedState::Checked; };
     autoFit->onStateChanged = [state](CheckedState, CheckedState now) { state->values.autoFit = now == CheckedState::Checked; };
-    borders->onSelectionChanged = [bordersShown, setBorders, refresh](int index, const DropdownItem&) {
+    borders->onSelectionChanged = [state, bordersShown, setBorders, refresh](int index, const DropdownItem&) {
         *bordersShown = index;
         setBorders();
+        state->values.borderWidthMixed = state->values.borderColorMixed = false;
         refresh();
     };
-    lineWidth->onValueChanged = [setBorders](double) { setBorders(); };
-    colour->onSelectionChanged = [setBorders](int, const DropdownItem&) { setBorders(); };
+    lineWidth->onValueChanged = [state, setBorders](double) {
+        setBorders();
+        state->values.borderWidthMixed = false;
+    };
+    colour->onSelectionChanged = [state, colourChosen, setBorders](int, const DropdownItem&) {
+        *colourChosen = true;
+        setBorders();
+        state->values.borderColorMixed = false;
+    };
     lineStyle->onSelectionChanged = [state, now](int index, const DropdownItem&) {
         if (index >= 0 && index < static_cast<int>(BorderStyles().size())) {
             state->values.borderStyle = BorderStyles()[static_cast<size_t>(index)];
@@ -1210,9 +1225,13 @@ void ShowTablePropertiesDialog(UltraCanvasRichTextEdit& edit, RichDialogClosed o
             state->values.borderStyleMixed = now.borderStyleMixed;
         }
     };
-    padding->onValueChanged = [state](double v) { state->values.cellPaddingPt = v < 0.0 ? -1.0f : static_cast<float>(v); };
+    padding->onValueChanged = [state](double v) {
+        state->values.cellPaddingPt = v < 0.0 ? -1.0f : static_cast<float>(v);
+        state->values.cellPaddingMixed = false;
+    };
     vertical->onSelectionChanged = [state](int index, const DropdownItem&) {
         state->values.verticalAlign = static_cast<RichVerticalAlign>(std::clamp(index, 0, 2));
+        state->values.verticalAlignMixed = false;
     };
 
     ShowForm(built, edit, [state](UltraCanvasRichTextEdit& target) {
