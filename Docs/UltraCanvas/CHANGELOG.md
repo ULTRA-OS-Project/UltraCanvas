@@ -1,3 +1,22 @@
+#### 2026-12-30 *0.9.814*
+- **A click on "Open with" opens the file in its default program again.** In the
+  file display (UltraFiler) that entry has a list of programs and an action of
+  its own. Pointing at it opens the list, which as the topmost popup got the
+  click on the entry and dropped it, so nothing happened. A click on such a row
+  now runs its action and closes the menu, in every menu and at any depth
+  (`MenuItemData::Submenu` with an `onClick`).
+- **The scrollbar of a long menu can be used again when its rows have
+  submenus.** The pointer over the scrollbar counted as over the row beside it
+  and opened that row's submenu; the submenu, as the topmost popup, then got
+  the press on the scrollbar and the wheel and did nothing with either, so the
+  list could not be moved with the mouse. The pointer over the scrollbar is now
+  over no row, and a press or the wheel over a menu reaches that menu with a
+  submenu open beside it. The submenu closes when the rows move; pointing at a
+  row opens one again.
+- **A notch of the wheel turns a long menu by a row.** The list glides there, and
+  the glide stopped at its first step, a quarter of a row on: the thumb it moved
+  reported a drag, which stops a glide.
+
 #### 2026-12-30 *0.9.813*
 - **UltraDatabase speaks DuckDB: `driver = "duckdb"`, for analytics on local
   data.** DuckDB is an embedded engine like SQLite, built for questions about
