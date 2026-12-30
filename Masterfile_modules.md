@@ -1255,6 +1255,21 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   (Settings, Tab style).
   `TabDesignTest` covers it. See `Docs/UltraCanvas/UltraCanvasTabDesign.md`.
 
+  Every scrollbar is one: `UltraCanvasTheme::shape` (`ThemeShape`,
+  `ThemeScrollbar`: thumb, distance, ends, when it shows), filled from the
+  host and the three choices of `Appearance.conf` (`scrollbar`,
+  `scrollbarshow`, `corners`; UOS-Settings > Appearance > Look > Shape), an
+  Own theme's by `TakeHostShape`. `UltraCanvasScrollbarPainter.h` holds
+  `ScrollbarStyle` (its `Gutter()` is the room a layout keeps beside the
+  content), `ScrollbarPainter` (place, geometry, drawing, hit test) and
+  `PaintedScrollbar`, one bar of an element that paints its whole view itself
+  (file view, album, text area, rich text edit, spreadsheet, Markdown view,
+  calendar, video timeline); `UltraCanvasScrollbar` is the element everything
+  else uses. `scripts/check_ui_reuse.py` refuses a bar drawn otherwise and
+  `ScrollbarShapeTest` measures them all. See *The shape* in
+  `Docs/UltraCanvas/UltraCanvasTheme.md` and
+  `Docs/UltraCanvas/UltraCanvasScrollbarExamples.md`.
+
   Colours an application sets by hand follow a change of look through
   `UltraCanvasThemeFollow.h`: `Fill`, `Ink`, `Frame` (a role, or a function
   of the application's that returns a colour) and `Style(element, slot,

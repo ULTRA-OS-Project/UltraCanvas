@@ -36,6 +36,7 @@ those elements, the tabbed container and the text area
   - [Colours chosen for the light look](#colours-chosen-for-the-light-look)
   - [Colours set by hand that follow the look](#colours-set-by-hand-that-follow-the-look)
 - [Fonts and text roles](#fonts-and-text-roles)
+- [The shape](#the-shape)
 - [The theme from the host](#the-theme-from-the-host)
   - [The stock blue is the accent](#the-stock-blue-is-the-accent)
 - [The policy](#the-policy)

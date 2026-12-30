@@ -436,18 +436,21 @@ bool UltraCanvasVectorCanvas::ScrollbarEvent(const UCEvent& event) {
 
 void UltraCanvasVectorCanvas::DrawScrollbars(IRenderContext* ctx, const Rect2Df& dirtyRect) {
     if (!horizontalScrollbar || !verticalScrollbar) return;
+    // The drawing ends at the bars: their tracks are translucent.
+    ctx->SetFillPaint(pasteboardColor);
+    if (horizontalScrollbar->IsVisible() && verticalScrollbar->IsVisible()) {
+        const Rect2Df h = horizontalScrollbar->GetBounds(), v = verticalScrollbar->GetBounds();
+        ctx->FillRectangle(Rect2Dd(v.x, h.y, v.width, h.height));
+    }
     for (UltraCanvasScrollbar* bar : { horizontalScrollbar.get(), verticalScrollbar.get() }) {
         if (!bar->IsVisible()) continue;
         const Rect2Df bounds = bar->GetBounds();
+        ctx->SetFillPaint(pasteboardColor);
+        ctx->FillRectangle(Rect2Dd(bounds.x, bounds.y, bounds.width, bounds.height));
         ctx->PushState();
         ctx->Translate(bounds.x, bounds.y);
         bar->Render(ctx, dirtyRect);
         ctx->PopState();
-    }
-    if (horizontalScrollbar->IsVisible() && verticalScrollbar->IsVisible()) {
-        const Rect2Df h = horizontalScrollbar->GetBounds(), v = verticalScrollbar->GetBounds();
-        ctx->SetFillPaint(horizontalScrollbar->GetStyle().trackColor);
-        ctx->FillRectangle(Rect2Dd(v.x, h.y, v.width, h.height));
     }
 }
 

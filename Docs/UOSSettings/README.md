@@ -84,15 +84,18 @@ The look every UltraCanvas application takes, over what the computer says:
 | **Text scale** | 100 % to 200 %, over the computer's own text scale |
 | **Contrast** | *System*, *High*, *Normal* |
 | **Light text** | *Firm* (light text on a dark ground drawn a little stronger, the default) or *Plain* |
+| **Scrollbars** | *Slim* (6 px), *Normal* (8 px, the default), *Wide* (12 px: for a touch screen, or a hand that is not steady) |
+| **Show scrollbars** | *Always* (the default), *While pointing at the view* (and for a second after it scrolled), *System*: as the computer does - hidden on a Mac with a trackpad, on Windows 11 unless *Always show scrollbars* is on, and where GNOME's overlay scrolling is |
+| **Corners** | *Square*, *Soft* (the default) or *Round*; for now they shape the scrollbars' ends |
 
 *System* follows the computer - Windows' and macOS' light or dark mode and
 accent, the desktop's theme and fonts on Linux; a choice here comes before
 it for every application. Under the rows a preview strip - a label, a
-button, a field and a dropdown on the panel colour - is styled from the
-theme the choices give, so the page shows the result. Every change is
-written at once to `Appearance.conf` in the settings folder below, through
-`UltraCanvas::AppearanceSettings` (`UltraCanvasAppearanceSettings.h`; the
-file and the watcher are *The setting* in
+button, a field, a dropdown and a list that scrolls, on the panel colour - is
+styled from the theme the choices give, so the page shows the result. Every
+change is written at once to `Appearance.conf` in the settings folder below,
+through `UltraCanvas::AppearanceSettings` (`UltraCanvasAppearanceSettings.h`;
+the file and the watcher are *The setting* in
 [`UltraCanvasTheme.md`](../UltraCanvas/UltraCanvasTheme.md)), and a running
 application follows it within a moment, as it follows a change of the
 desktop. `ULTRACANVAS_HOST_APPEARANCE` still overrules it for one run.
@@ -105,7 +108,12 @@ fontsize=system
 scale=1.25
 contrast=system
 lighttext=firm
+scrollbar=wide
 ```
+
+The three lines of the shape (`scrollbar`, `scrollbarshow`, `corners`) are
+written once they differ from the default. Lines this version does not know
+are kept.
 
 ### Appearance > Wallpaper
 

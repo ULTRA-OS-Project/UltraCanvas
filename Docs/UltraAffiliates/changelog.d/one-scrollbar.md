@@ -1,0 +1,1 @@
+- The tables' last column ends at the scrollbar, however wide it is.
