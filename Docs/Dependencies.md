@@ -158,6 +158,7 @@ their *License* is likewise marked **—** (OS component).
 | libcurl | [curl.se/libcurl](https://curl.se/libcurl/) | [github.com/curl/curl](https://github.com/curl/curl) | [curl](https://spdx.org/licenses/curl.html) |
 | libdatachannel (bundled) | [libdatachannel.org](https://libdatachannel.org/) | [github.com/paullouisageneau/libdatachannel](https://github.com/paullouisageneau/libdatachannel) | [MPL 2.0](https://spdx.org/licenses/MPL-2.0.html) |
 | libde265 | [github.com/strukturag/libde265](https://github.com/strukturag/libde265) | [github.com/strukturag/libde265](https://github.com/strukturag/libde265) | [LGPL 3](https://spdx.org/licenses/LGPL-3.0-or-later.html) |
+| libduckdb (the DuckDB driver; loaded at run time, not distributed) | [duckdb.org](https://duckdb.org/) | [github.com/duckdb/duckdb](https://github.com/duckdb/duckdb) | [MIT](https://spdx.org/licenses/MIT.html) |
 | libheif | [github.com/strukturag/libheif](https://github.com/strukturag/libheif) | [github.com/strukturag/libheif](https://github.com/strukturag/libheif) | [LGPL 3](https://spdx.org/licenses/LGPL-3.0-or-later.html) |
 | libiconv | [gnu.org/software/libiconv](https://www.gnu.org/software/libiconv/) | [git.savannah.gnu.org/cgit/libiconv.git](https://git.savannah.gnu.org/cgit/libiconv.git) | [LGPL 2.1](https://spdx.org/licenses/LGPL-2.1-or-later.html) |
 | libimagequant (through libvips) | [pngquant.org/lib](https://pngquant.org/lib/) | [github.com/ImageOptim/libimagequant](https://github.com/ImageOptim/libimagequant) | [GPL 3](https://spdx.org/licenses/GPL-3.0-or-later.html) |
@@ -590,6 +591,7 @@ bundled file of code and one of data (the last row).
 | MySQL / MariaDB driver | MariaDB Connector/C (`libmariadb-dev`), the shared library | Connector/C when found (not in CI's vcpkg set) | Connector/C when found (not in CI's MSYS2 set) |
 | ODBC driver (SQL Server and any other ODBC source) | unixODBC (`unixodbc-dev`); the database's own ODBC driver - Microsoft's or FreeTDS for SQL Server - is the user's to install | unixODBC or iODBC when found | ODBC (system, `odbc32`) |
 | MongoDB driver | libmongoc 1.x with libbson (`libmongoc-dev`) | libmongoc when found | libmongoc when found |
+| DuckDB driver | libduckdb 1.4 or later, loaded at run time (no Ubuntu package: [duckdb.org](https://duckdb.org/docs/installation/)) | the same (Homebrew `duckdb`) | the same, `duckdb.dll` (MSYS2 `duckdb`) |
 
 > The build prefers the system libsqlite3 (pkg-config, then a plain
 > `find_library`); when it is missing the `UltraDatabase` target is simply not
@@ -597,7 +599,11 @@ bundled file of code and one of data (the last row).
 > are optional the same way: without its client library a connection to that
 > engine reports its driver missing. Connector/C is LGPL-2.1 and linked only as
 > the shared library - CMake asks for it by name and leaves the driver out
-> when only `libmariadb.a` is there (`THIRD_PARTY_LICENSES.md`).
+> when only `libmariadb.a` is there (`THIRD_PARTY_LICENSES.md`). DuckDB is no
+> build dependency at all: the driver declares the C functions it calls itself
+> (`UltraDatabaseDuckdbApi.h`) and looks for the library when the first
+> connection opens. No package brings it - it is about 70 MB; CI fetches it
+> for the tests (`scripts/ci-fetch-duckdb.sh`).
 
 ### UltraIM module
 

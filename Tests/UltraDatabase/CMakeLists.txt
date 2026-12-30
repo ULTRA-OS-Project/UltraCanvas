@@ -19,6 +19,7 @@ set(ULTRADATABASE_TEST_SOURCES
     test_mssql.cpp
     test_mongo.cpp
     test_async.cpp
+    test_duckdb.cpp
 )
 
 add_executable(UltraDatabaseTests ${ULTRADATABASE_TEST_SOURCES})
@@ -28,6 +29,24 @@ target_compile_features(UltraDatabaseTests PRIVATE cxx_std_20)
 # memory vault, as every server password is handed to the drivers.
 target_link_libraries(UltraDatabaseTests PRIVATE UltraDatabase UltraCrypt UltraVault)
 target_include_directories(UltraDatabaseTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+
+# DuckDB's own header, where there is one: the driver's declarations of its C
+# interface are checked against it (duckdb_abi_check.cpp). Beside the library
+# the tests are to use (ULTRADATABASE_DUCKDB_LIBRARY), or installed.
+set(_ultradb_duckdb_hints)
+if(DEFINED ENV{ULTRADATABASE_DUCKDB_LIBRARY})
+    file(TO_CMAKE_PATH "$ENV{ULTRADATABASE_DUCKDB_LIBRARY}" _ultradb_duckdb_library)
+    get_filename_component(_ultradb_duckdb_folder "${_ultradb_duckdb_library}" DIRECTORY)
+    set(_ultradb_duckdb_hints
+        "${_ultradb_duckdb_library}" "${_ultradb_duckdb_folder}" "${_ultradb_duckdb_folder}/../include")
+endif()
+find_path(ULTRADB_TEST_DUCKDB_INCLUDE duckdb.h HINTS ${_ultradb_duckdb_hints})
+if(ULTRADB_TEST_DUCKDB_INCLUDE)
+    message(STATUS "  UltraDatabase tests: DuckDB's C interface checked against ${ULTRADB_TEST_DUCKDB_INCLUDE}/duckdb.h")
+    target_sources(UltraDatabaseTests PRIVATE duckdb_abi_check.cpp)
+    set_source_files_properties(duckdb_abi_check.cpp PROPERTIES
+        INCLUDE_DIRECTORIES "${ULTRADB_TEST_DUCKDB_INCLUDE}")
+endif()
 
 include(CTest)
 add_test(NAME UltraDatabase COMMAND UltraDatabaseTests)
@@ -43,3 +62,15 @@ add_test(NAME UltraDatabaseExitClose COMMAND UltraDatabaseExitClose)
 set_tests_properties(UltraDatabaseExitClose PROPERTIES
     ENVIRONMENT "MALLOC_CHECK_=3;MALLOC_PERTURB_=165"
     PASS_REGULAR_EXPRESSION "closed at exit")
+
+# A program that ends with DuckDB in full use, and one that closes its
+# databases from an exit handler (test_duckdb_exit.cpp); 77 where there is no
+# DuckDB.
+add_executable(UltraDatabaseDuckdbExit test_duckdb_exit.cpp)
+target_compile_features(UltraDatabaseDuckdbExit PRIVATE cxx_std_20)
+target_link_libraries(UltraDatabaseDuckdbExit PRIVATE UltraDatabase)
+add_test(NAME UltraDatabaseDuckdbExit COMMAND UltraDatabaseDuckdbExit)
+add_test(NAME UltraDatabaseDuckdbExitHandler COMMAND UltraDatabaseDuckdbExit handler)
+add_test(NAME UltraDatabaseDuckdbExitBeginning COMMAND UltraDatabaseDuckdbExit beginning)
+set_tests_properties(UltraDatabaseDuckdbExit UltraDatabaseDuckdbExitHandler UltraDatabaseDuckdbExitBeginning PROPERTIES
+    SKIP_RETURN_CODE 77 TIMEOUT 120)
