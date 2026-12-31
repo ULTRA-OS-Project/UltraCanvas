@@ -951,12 +951,10 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
     if (sent & ProfileName) body.Set("display_name", JSONValue(name));
     if (sent & ProfileEmail) body.Set("email", JSONValue(email));
     if (sent & ProfilePhone) body.Set("phone", JSONValue(phone));
-    if (sent == 0) {
-        if (onDone) onDone(UltraIMResult::Ok());
-        return;
-    }
+    // Nothing to send: what the relay has is read instead - whether the
+    // address's link went out, and whether another device changed it.
     const std::string url = relay->GetBaseUrl();
-    relay->Request("PUT", "/v1/profile", &body, [this, onDone, sent, name, email, phone, url](const RelayResponse& r) {
+    relay->Request(sent ? "PUT" : "GET", "/v1/profile", sent ? &body : nullptr, [this, onDone, sent, name, email, phone, url](const RelayResponse& r) {
         if (r.Ok()) {
             {
                 // Taken - unless it was changed again meanwhile: that is still to go.

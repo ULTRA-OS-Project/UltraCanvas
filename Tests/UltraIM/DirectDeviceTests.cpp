@@ -3410,7 +3410,7 @@ void TestAComputerThatHasTheIdIsRecovered(const std::string& relayUrl, const fs:
 
     // Another ID's address is not this one's: it is said, and nothing is e-mailed there.
     const UltraIMResult another = StartRecovering(twin, relayUrl, "emil@example.org", answer);
-    CHECK(!another && another.message.find("not the confirmed e-mail address") != std::string::npos);
+    CHECK(!another && another.message.find("not the e-mail address of this device's ChatCube ID") != std::string::npos);
     CHECK(twin.provider->GetLocalUserId() == dora.id && twin.provider->GetDeviceSafety().isNotListedHere);
     CHECK(Has(twin, bob.id, "on both computers"));
 
