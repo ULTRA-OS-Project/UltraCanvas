@@ -1,3 +1,6 @@
+#### 2026-12-31 *0.1.2*
+- The scrollbars follow the width chosen in UOS-Settings.
+
 #### 2026-12-28 *0.1.1*
 - **Selected photos can be shared, marked as favourites and deleted.** The
   buttons stand below the grid while photos are selected; before there were

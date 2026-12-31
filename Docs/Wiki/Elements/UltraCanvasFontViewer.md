@@ -19,6 +19,7 @@ The component documentation with explained, compiled C++ examples:
 - [UltraCanvasFilerWidget](../../UltraCanvas/UltraCanvasFilerWidget.md)
 - [UltraCanvasMediaViewerWindow](../../UltraCanvas/UltraCanvasMediaViewerWindow.md)
 - [UltraCanvasSmoothScroll](../../UltraCanvas/UltraCanvasSmoothScroll.md)
+- [UltraCanvasThemeShapeProposal](../../UltraCanvas/UltraCanvasThemeShapeProposal.md)
 
 ## Creating it
 

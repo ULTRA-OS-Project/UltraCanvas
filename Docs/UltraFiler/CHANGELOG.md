@@ -1,3 +1,7 @@
+#### 2026-12-31 *1.107.67*
+- The folder tree and the file view have the same scrollbar, 8 px wide, as
+  every other view; the tree's was a thinner one of its own.
+
 #### 2026-12-30 *1.107.66*
 - **iOS: iCloud files not on the device can be opened in another app and
   copied.** *Open with* another application downloads the selected files

@@ -1010,17 +1010,53 @@ codesign_bundle() {
 # each have a budget of their own, STAPLE_ATTEMPTS tries (default 8), and
 # the pause grows from 20 s by 15 s a try to 60 s - about six minutes for
 # each. A staple that worked is not repeated, only its validate; only a
-# lookup that fails every time ends the run.
+# lookup that fails every time ends the run. A lookup without an answer after
+# STAPLE_LIMIT seconds (default 300, where half a second is normal) is a
+# failed one.
 staple_bundle() {
     local target="$1"
     retry_stapler staple "$target" && retry_stapler validate "$target"
 }
 
+# run_limited SECONDS COMMAND... - runs COMMAND and stops it when it has not
+# ended after SECONDS, with status 124; macOS has no timeout(1). For the calls
+# to Apple: one that hangs would hold the Mac until GitHub ends the job after
+# six hours, and the macOS build of every newer version waits behind it
+# (0.9.816 on 2026-12-30: notarytool sat at "initiating connection to the
+# Apple notary service" for three hours). A subshell, so that `set +x` keeps
+# the wait out of the log and out of the caller.
+run_limited() (
+    set +x
+    limit="$1"
+    shift
+    "$@" &
+    pid=$!
+    waited=0
+    while kill -0 "$pid" 2>/dev/null; do
+        if [ "$waited" -ge "$limit" ]; then
+            # Not the whole command: its arguments hold the password.
+            echo "  No end after $limit s, so it is stopped: $1 $2 $3"
+            # xcrun's child as well, should it have one: it would hold the
+            # pipe to tee open.
+            pkill -P "$pid" 2>/dev/null || true
+            kill "$pid" 2>/dev/null || true
+            sleep 2
+            pkill -9 -P "$pid" 2>/dev/null || true
+            kill -9 "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            exit 124
+        fi
+        sleep 1
+        waited=$((waited + 1))
+    done
+    wait "$pid"
+)
+
 retry_stapler() {
     local action="$1" target="$2" attempt wait
     local attempts="${STAPLE_ATTEMPTS:-8}"
     for attempt in $(seq 1 "$attempts"); do
-        if xcrun stapler "$action" "$target"; then
+        if run_limited "${STAPLE_LIMIT:-300}" xcrun stapler "$action" "$target"; then
             return 0
         fi
         if [ "$attempt" -lt "$attempts" ]; then
@@ -1056,20 +1092,34 @@ notarize_bundle() {
     # the wait is resumed rather than failed: the submission id is kept from
     # the submit, and while the status is not final the wait is taken up
     # again on that id, up to NOTARY_WAIT_ATTEMPTS times (default 6) with a
-    # pause between, which asks Apple nothing new. Only a submit that gave
-    # no id at all - the upload itself failed - is submitted a second time.
+    # pause between, which asks Apple nothing new. Only a submit whose upload
+    # did not go through is submitted again, twice at most: one that says
+    # nothing of an uploaded file - the id comes before the upload, and a wait
+    # on it alone would never end.
+    #
+    # The submit and each wait have a time limit (run_limited), as either can
+    # hang for good: NOTARY_SUBMIT_LIMIT seconds (default 1800) for a submit,
+    # which takes up to 14 minutes with Apple's verdict, and five minutes more
+    # than notarytool's own for a wait. A submit stopped after its upload
+    # loses nothing: the wait goes on with its id.
     local submission_id="" status="" attempt
     local notary=(--apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD")
-    for attempt in 1 2; do
+    for attempt in 1 2 3; do
         echo "  Submitting to Apple notary service (this may take a few minutes)..."
         # Tee to a temp file so we keep live progress output AND can parse
         # the result; a failed wait must not end the run here (set -e).
-        xcrun notarytool submit "$submit_path" "${notary[@]}" --wait 2>&1 | tee "$submit_log" || true
-        submission_id=$(awk '/^  id:/ {print $2; exit}' "$submit_log")
+        run_limited "${NOTARY_SUBMIT_LIMIT:-1800}" \
+            xcrun notarytool submit "$submit_path" "${notary[@]}" --wait 2>&1 | tee "$submit_log" || true
+        submission_id=""
+        if grep -q 'Successfully uploaded file' "$submit_log"; then
+            submission_id=$(awk '/^  id:/ {print $2; exit}' "$submit_log")
+        fi
         status=$(awk '/^  status:/ {print $2}' "$submit_log" | tail -n 1)
         [ -n "$submission_id" ] && break
-        echo "  No submission id received, so the upload itself failed; submitting again in 30 s"
-        sleep 30
+        if [ "$attempt" -lt 3 ]; then
+            echo "  The upload did not go through; submitting again in 30 s"
+            sleep 30
+        fi
     done
     [ -n "$zip_path" ] && rm -f "$zip_path"
     if [ -z "$submission_id" ]; then
@@ -1088,7 +1138,8 @@ notarize_bundle() {
         fi
         echo "  The wait on submission $submission_id ended without a final status ('${status:-none}'); resuming it in 30 s ($attempt of ${NOTARY_WAIT_ATTEMPTS:-6})"
         sleep 30
-        xcrun notarytool wait "$submission_id" "${notary[@]}" --timeout 30m 2>&1 | tee "$submit_log" || true
+        run_limited 2100 \
+            xcrun notarytool wait "$submission_id" "${notary[@]}" --timeout 30m 2>&1 | tee "$submit_log" || true
         status=$(awk '/^  status:/ {print $2}' "$submit_log" | tail -n 1)
     done
     rm -f "$submit_log"
@@ -1096,7 +1147,7 @@ notarize_bundle() {
     if [ "$status" != "Accepted" ]; then
         echo "  ERROR: Notarization status is '$status' (expected 'Accepted')"
         echo "  Fetching notarization log for submission $submission_id..."
-        xcrun notarytool log "$submission_id" "${notary[@]}" || true
+        run_limited 300 xcrun notarytool log "$submission_id" "${notary[@]}" || true
         exit 1
     fi
 

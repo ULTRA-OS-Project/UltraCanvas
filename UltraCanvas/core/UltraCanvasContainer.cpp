@@ -2,6 +2,8 @@
 // Container with scrollbars and child management. Child storage lives on
 // CSSLayout::Element (via UltraCanvasUIElement); we iterate it through
 // Children() and static_pointer_cast each element to UltraCanvasUIElement.
+// Version: 4.13.0 - the room beside a scrollbar is ScrollbarStyle::Gutter(); a move off the bar reaches it;
+//                  the corner between two bars stays empty
 // Version: 4.12.0 - OnWheelTravel, ScrollByWheelTravel: a wheel event's measured travel scrolls by the
 //                   container's scrollbars
 // Version: 4.11.2 - a child of an unclipped container (clipChildren = false) is found under the pointer
@@ -26,7 +28,7 @@
 //                 scrolled text, slivers below it); FinishArrange
 // Version: 4.3.0 - clipChildren = false draws children unclipped (overflow: visible)
 // Version: 4.2.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -100,7 +102,7 @@ namespace UltraCanvas {
         // second pass is the last.
         if (verticalScrollbar && verticalScrollbar->IsVisible()) {
             const CSSLayout::Dimension savedRight = box.padding.right;
-            box.padding.right = CSSLayout::Dimension::Px(GetPaddingRight() + style.scrollbarStyle.trackSize);
+            box.padding.right = CSSLayout::Dimension::Px(GetPaddingRight() + style.scrollbarStyle.Gutter());
             UltraCanvasUIElement::Arrange(finalRect, ctx);
             box.padding.right = savedRight;
             FinishArrange();   // the ranges and the bars, against the real padding
@@ -199,10 +201,6 @@ namespace UltraCanvas {
         if (horizontalScrollbar->IsVisible()) {
             renderScrollbar(horizontalScrollbar.get());
         }
-
-        if (verticalScrollbar->IsVisible() && horizontalScrollbar->IsVisible()) {
-            RenderCorner(ctx);
-        }
     }
 
 // ===== EVENT HANDLING IMPLEMENTATION =====
@@ -269,7 +267,7 @@ namespace UltraCanvas {
 
         // The scroll ranges are set once, for the FINAL content area (with the
         // final scrollbar visibility applied), so each range matches what
-        // GetContentArea() returns at render time: the last trackSize px of
+        // GetContentArea() returns at render time: the last pixels of
         // content can scroll out from behind the opposite scrollbar instead
         // of staying hidden under it. Setting a range also clamps the scroll
         // position to it, which is why the provisional viewports above are
@@ -281,33 +279,33 @@ namespace UltraCanvas {
         horizontalScrollbar->SetScrollDimensions(finalRect.width, maxRight);
         verticalScrollbar->SetScrollDimensions(finalRect.height, maxBottom);
 
-        int trackSize = style.scrollbarStyle.trackSize;
+        const int gutter = style.scrollbarStyle.Gutter();   // the bar's width, from the theme
         int contentWidth  = GetWidth()  - GetTotalBorderHorizontal() - GetTotalPaddingHorizontal();
         int contentHeight = GetHeight() - GetTotalBorderVertical()   - GetTotalPaddingVertical();
         int padAreaWidth  = GetWidth()  - GetTotalBorderHorizontal();
         int padAreaHeight = GetHeight() - GetTotalBorderVertical();
 
         if (verticalScrollbar->IsVisible()) {
-            int sbX = contentWidth + GetPaddingRight() - trackSize;
+            int sbX = contentWidth + GetPaddingRight() - gutter;
             int sbY = -GetPaddingTop();
             int sbHeight = padAreaHeight;
 
             if (horizontalScrollbar->IsVisible()) {
-                sbHeight -= trackSize;
+                sbHeight -= gutter;
             }
 
-            verticalScrollbar->SetBounds(Rect2Di(sbX, sbY, trackSize, sbHeight));
+            verticalScrollbar->SetBounds(Rect2Di(sbX, sbY, gutter, sbHeight));
         }
         if (horizontalScrollbar->IsVisible()) {
             int sbX = -GetPaddingLeft();
-            int sbY = contentHeight + GetPaddingBottom() - trackSize;
+            int sbY = contentHeight + GetPaddingBottom() - gutter;
             int sbWidth = padAreaWidth;
 
             if (verticalScrollbar->IsVisible()) {
-                sbWidth -= trackSize;
+                sbWidth -= gutter;
             }
 
-            horizontalScrollbar->SetBounds(Rect2Di(sbX, sbY, sbWidth, trackSize));
+            horizontalScrollbar->SetBounds(Rect2Di(sbX, sbY, sbWidth, gutter));
         }
     }
 
@@ -316,11 +314,11 @@ namespace UltraCanvas {
         auto rect = GetLocalContentRect();
 
         if (verticalScrollbar->IsVisible()) {
-            rect.width -= style.scrollbarStyle.trackSize;
+            rect.width -= style.scrollbarStyle.Gutter();
         }
 
         if (horizontalScrollbar->IsVisible()) {
-            rect.height -= style.scrollbarStyle.trackSize;
+            rect.height -= style.scrollbarStyle.Gutter();
         }
 
         rect.width  = std::max(0.0f, rect.width);
@@ -366,7 +364,8 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasContainer::HandleScrollbarEvents(const UCEvent& event) {
-        if (!Contains(event.pointer) && !verticalScrollbar->IsDragging() && !horizontalScrollbar->IsDragging()) {
+        if (event.type != UCEventType::MouseLeave && !Contains(event.pointer) &&
+            !verticalScrollbar->IsDragging() && !horizontalScrollbar->IsDragging()) {
             return false;
         }
         bool handled = false;
@@ -389,6 +388,7 @@ namespace UltraCanvas {
         if (verticalScrollbar->IsVisible()) {
             if (scrollbarLocalBounds(verticalScrollbar.get()).Contains(event.pointer) ||
                 verticalScrollbar->IsDragging() ||
+                (event.type == UCEventType::MouseMove && verticalScrollbar->IsPointedAt()) ||   // it leaves the bar
                 event.type == UCEventType::MouseWheel || event.type == UCEventType::MouseLeave) {
                 if (dispatchToScrollbar(verticalScrollbar.get())) {
                     handled = true;
@@ -399,6 +399,7 @@ namespace UltraCanvas {
         if (!handled && horizontalScrollbar->IsVisible()) {
             if (scrollbarLocalBounds(horizontalScrollbar.get()).Contains(event.pointer) ||
                 horizontalScrollbar->IsDragging() ||
+                (event.type == UCEventType::MouseMove && horizontalScrollbar->IsPointedAt()) ||   // it leaves the bar
                 event.type == UCEventType::MouseWheel || event.type == UCEventType::MouseLeave) {
                 if (dispatchToScrollbar(horizontalScrollbar.get())) {
                     handled = true;
@@ -738,21 +739,9 @@ namespace UltraCanvas {
         InvalidateLayout();
     }
 
-    void UltraCanvasContainer::RenderCorner(IRenderContext *ctx) {
-        // The scrollbars' bounds are kept in the content box (see
-        // RenderScrollbars): the corner is the vertical track's column
-        // crossed with the horizontal track's row.
-        const int localContentX = GetBorderLeftWidth() + GetPaddingLeft();
-        const int localContentY = GetBorderTopWidth()  + GetPaddingTop();
-        const Rect2Df v = verticalScrollbar->GetBounds();
-        const Rect2Df h = horizontalScrollbar->GetBounds();
-        ctx->SetFillPaint(style.scrollbarStyle.trackColor);
-        ctx->FillRectangle(Rect2Dd(v.x + localContentX, h.y + localContentY, v.width, h.height));
-    }
-
     void UltraCanvasContainer::CreateScrollbars() {
         verticalScrollbar = std::make_unique<UltraCanvasScrollbar>(
-                GetIdentifier() + "_vscroll", 0, 0, style.scrollbarStyle.trackSize, 100,
+                GetIdentifier() + "_vscroll", 0, 0, style.scrollbarStyle.Gutter(), 100,
                 ScrollbarOrientation::Vertical);
 
         verticalScrollbar->onScrollChange = [this](int pos) {
@@ -769,7 +758,7 @@ namespace UltraCanvas {
         verticalScrollbar->SetFixedInParentContentBox(true);
 
         horizontalScrollbar = std::make_unique<UltraCanvasScrollbar>(
-                GetIdentifier() + "_hscroll", 0, 0, 100, style.scrollbarStyle.trackSize,
+                GetIdentifier() + "_hscroll", 0, 0, 100, style.scrollbarStyle.Gutter(),
                 ScrollbarOrientation::Horizontal);
 
         horizontalScrollbar->onScrollChange = [this](int pos) {

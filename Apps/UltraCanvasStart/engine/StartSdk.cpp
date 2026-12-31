@@ -1,4 +1,6 @@
 // Apps/UltraCanvasStart/engine/StartSdk.cpp
+// Version: 0.5.0 - CheckSdkUpdate falls back to LATEST-<OS>-<arch>, the newest
+//                  version with this machine's archive; SdkVersionToOffer
 // Version: 0.4.0 - CheckSdkUpdate (pub/LATEST), SdkPrefixVersion, StartAppDownloadUrl
 // Version: 0.3.0 - DownloadSdk from start.ultraos.eu/pub, checked against SHA256SUMS
 // Version: 0.2.0 - SdkDownloadPage is the UltraOS download page; no download here
@@ -236,6 +238,17 @@ std::string SdkLatestUrl(const std::string& base) {
     return base + "LATEST";
 }
 
+std::string SdkPlatformLatestUrl(Platform platform, const std::string& architecture,
+                                 const std::string& base) {
+    return SdkLatestUrl(base) + "-" + SdkOsName(platform) + "-" + architecture;
+}
+
+std::string SdkVersionToOffer(const SdkUpdateCheck& check, const std::string& installed) {
+    if (!check.ok || check.available.empty()) return {};
+    return installed.empty() || CompareVersions(check.available, installed) > 0 ? check.available
+                                                                                : std::string();
+}
+
 std::string ParseLatestVersion(const std::string& text) {
     std::string body = text;
     if (body.rfind("\xEF\xBB\xBF", 0) == 0) body.erase(0, 3);
@@ -310,10 +323,27 @@ SdkUpdateCheck CheckSdkUpdate(Platform platform, const std::string& installed,
     // 2. Its SHA256SUMS: is there an archive for this machine? Asked even
     // when it is not newer, so a caller that later compares it with another
     // installed version (the window, after a Find...) still knows.
-    UltraNetResponse sumsResponse;
-    const UltraNetResult sums = UltraNet_HttpGet(SdkChecksumsUrl(out.latest, base), sumsResponse, options);
-    out.archiveListed = sums.success &&
-                        !ChecksumFor(sumsResponse.GetBodyAsString(), out.archive).empty();
+    const auto hasArchive = [&](const std::string& version) {
+        UltraNetResponse response;
+        const UltraNetResult sums = UltraNet_HttpGet(SdkChecksumsUrl(version, base), response, options);
+        return sums.success && !ChecksumFor(response.GetBodyAsString(),
+                                            SdkArchiveName(platform, version, architecture)).empty();
+    };
+    if (hasArchive(out.latest)) {
+        out.available = out.latest;
+        return out;
+    }
+
+    // 3. No: the newest version that has one. Never one above LATEST - that
+    // was set back from it, so it is not to be offered.
+    UltraNetResponse platformResponse;
+    const UltraNetResult named =
+        UltraNet_HttpGet(SdkPlatformLatestUrl(platform, architecture, base), platformResponse, options);
+    const std::string version = named.success ? ParseLatestVersion(platformResponse.GetBodyAsString())
+                                              : std::string();
+    if (!version.empty() && CompareVersions(version, out.latest) <= 0 && hasArchive(version)) {
+        out.available = version;
+    }
     return out;
 #else
     (void)platform;

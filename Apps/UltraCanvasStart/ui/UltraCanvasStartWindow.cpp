@@ -1,4 +1,7 @@
 // Apps/UltraCanvasStart/ui/UltraCanvasStartWindow.cpp
+// Version: 0.7.2 - the checks' scrollbar is the theme's
+// Version: 0.7.1 - "Newest SDK" offers the newest version that has this machine's
+//                  archive while the newest of all lacks it (a Mac's, mostly)
 // Version: 0.7.0 - a dark look: the window, the panes, the stepper, the dialogs and the Tools step's rows
 //                  take the look in force (UltraCanvasStartTheme.h) and follow a change of it
 // Version: 0.6.0 - a Theme button in the header: System, Light or Dark for UltraCanvasStart alone
@@ -614,9 +617,6 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildToolsStep() {
     ContainerStyle listStyle = checksList_->GetContainerStyle();
     listStyle.autoShowScrollbars = true;
     listStyle.autoShowHorizontalScrollbar = false;
-    listStyle.scrollbarStyle.trackSize = Theme::kScrollbarWidth;
-    listStyle.scrollbarStyle.thumbCornerRadius = Theme::kScrollbarWidth / 2;
-    listStyle.scrollbarStyle.trackCornerRadius = Theme::kScrollbarWidth / 2;
     checksList_->SetContainerStyle(listStyle);
     checksList_->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     Theme::Grow(checksList_);
@@ -677,7 +677,8 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildFrameworkStep
         // Secondary: the step's one accent button stays Download.
         updateDownloadButton_ = Theme::MakeButton("ucsFwUpdateDownload", "Download", false, 150);
         updateDownloadButton_->onClick = [this]() {
-            if (update_.ok && !update_.latest.empty()) DownloadSdkArchive(update_.latest);
+            const std::string version = SdkVersionToOffer(update_, InstalledSdkVersion());
+            if (!version.empty()) DownloadSdkArchive(version);
         };
         updateDownloadButton_->SetVisible(false);
         row->AddChild(updateDownloadButton_);
@@ -1292,7 +1293,7 @@ std::string UltraCanvasStartWindow::InstalledSdkVersion() const {
 
 void UltraCanvasStartWindow::RefreshUpdateRow() {
     if (!updateText_) return;
-    bool offer = false;
+    std::string offered;   // the version to download; empty: none
     std::string text;
     if (updateChecking_) {
         text = "asking " + SdkLatestUrl() + "...";
@@ -1308,18 +1309,22 @@ void UltraCanvasStartWindow::RefreshUpdateRow() {
         const bool newer = CompareVersions(update_.latest, installed) > 0;
         if (!newer) {
             text = update_.latest + " - the SDK in use (" + installed + ") is the newest";
-        } else if (!update_.archiveListed) {
-            text = update_.latest + " is out, without " + update_.archive + " yet";
         } else {
-            text = update_.latest + " is newer than " + installed;
-            offer = true;
+            offered = SdkVersionToOffer(update_, installed);
+            if (offered.empty()) {
+                text = update_.latest + " is out, without " + update_.archive + " yet";
+            } else {
+                text = offered + " is newer than " + installed;
+                if (offered != update_.latest) text += "; " + update_.latest + " has no SDK for this machine yet";
+            }
         }
     }
+    const bool offer = !offered.empty();
     updateText_->SetText(text);
     if (updateDownloadButton_) {
         updateDownloadButton_->SetVisible(offer);
         if (offer) {
-            updateDownloadButton_->SetText("Download " + update_.latest);
+            updateDownloadButton_->SetText("Download " + offered);
             Theme::FitToLabel(updateDownloadButton_, 150);
             updateDownloadButton_->SetDisabled(working_);
         }
@@ -1327,8 +1332,8 @@ void UltraCanvasStartWindow::RefreshUpdateRow() {
     if (updateStartRow_) {
         updateStartRow_->SetVisible(offer);
         if (offer && updateStartLink_) {
-            const std::string url = StartAppDownloadUrl(profile_.platform, update_.latest, profile_.architecture);
-            const std::string label = StartAppArchiveName(profile_.platform, update_.latest, profile_.architecture) +
+            const std::string url = StartAppDownloadUrl(profile_.platform, offered, profile_.architecture);
+            const std::string label = StartAppArchiveName(profile_.platform, offered, profile_.architecture) +
                                       " - its checks know what the new SDK needs";
             updateStartLink_->SetText("<u>" + Theme::EscapeMarkup(label) + "</u>");
             LabelTextLink link;
@@ -1714,7 +1719,8 @@ void UltraCanvasStartWindow::RefreshFrameworkStep() {
                     "(from the address above, or from the GitHub release).\n";
             text += "3. Or unpack it yourself and use **Find...** to point at the folder.\n";
             text += "4. The prefix goes into the project's `CMakePresets.json` as `CMAKE_PREFIX_PATH`.\n";
-            text += "5. **Newest SDK** asks " + SdkLatestUrl() + " for the newest release. When it is newer "
+            text += "5. **Newest SDK** asks " + SdkLatestUrl() + " for the newest release (or, while that "
+                    "has no SDK for this machine, the newest one that has). When it is newer "
                     "than the SDK in use, **Download** it, then **Move a project...** points an existing "
                     "project at it. The UltraCanvasStart of that release is linked too: its Tools step "
                     "knows what the newer SDK needs.\n";

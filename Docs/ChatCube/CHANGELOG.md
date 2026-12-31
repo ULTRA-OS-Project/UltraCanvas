@@ -1,3 +1,6 @@
+#### 2026-12-31 *0.1.100*
+- The scrollbars follow the width chosen in UOS-Settings.
+
 #### 2026-12-31 *0.1.99*
 - **Making a ChatCube ID shows the terms, and the house rules to tick one by
   one.** Two new steps after the name: the terms of service and the privacy

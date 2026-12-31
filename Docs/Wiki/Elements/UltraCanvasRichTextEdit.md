@@ -383,7 +383,7 @@ Fields set directly (often the element's style or state struct).
 | `defaultTabStop` | `float defaultTabStop = 36.0f` | tab interval when the document states none |
 | `paragraphLeading` | `float paragraphLeading = 0.0f` | extra leading inside a paragraph |
 | `letterSpacing` | `float letterSpacing = 0.0f` | Extra room between every two letters, in pixels at 100% (CSS letter-spacing, a drawing's tracking): the whole text, under what its runs set (a run with a letterSpacingPt of its own keeps that). 0, the default, is the font's own spacing. |
-| `scrollbarWidth` | `float scrollbarWidth = 15.0f` |  |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` |  |
 | `pageGap` | `float pageGap = 16.0f` | page view: desk between and around pages |
 | `drawBorder` | `bool drawBorder = true` |  |
 | `adaptDocumentColors` | `bool adaptDocumentColors = true` | A document states its colours for white paper. On a dark page (a dark theme) they are fitted to it: lightness turned over, hue kept - black text reads in the view's ink, a pale cell fill becomes a dark one. false = always the document's own colours. Pictures are never changed, and print and PDF export are on white … |

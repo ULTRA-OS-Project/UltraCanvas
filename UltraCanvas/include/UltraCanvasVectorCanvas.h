@@ -13,6 +13,7 @@
 //
 // The raster twin is UltraCanvasPaintSurface; the read-only viewer is
 // UltraCanvasVectorElement. This one edits.
+// Version: 1.8.0 - the scrollbars in the theme's shape
 // Version: 1.7.0 - scrollbars: one along the bottom and one down the right, each while the page is
 //                  not all in view on its axis (SetShowScrollbars, GetHorizontalScrollbar,
 //                  GetVerticalScrollbar); CanvasArea leaves them out
@@ -30,7 +31,7 @@
 //                  onRotationCenterChanged; a moved centre stays while the same objects stay
 //                  selected
 // Version: 1.0.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -397,8 +398,8 @@ private:
     UltraCanvasScrollbar* draggedScrollbar = nullptr;   // its thumb is being dragged
     bool pointerOnScrollbar = false;
     // What the bars were last set for; Render sets them again when it moved.
-    std::array<double, 9> scrollbarsSetFor{};
-    std::array<double, 9> ScrollbarInputs() const;
+    std::array<double, 10> scrollbarsSetFor{};
+    std::array<double, 10> ScrollbarInputs() const;
 
     // workspace
     bool showRulers = true;

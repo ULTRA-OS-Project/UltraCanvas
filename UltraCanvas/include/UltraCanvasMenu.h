@@ -1,5 +1,6 @@
 // include/UltraCanvasMenu.h
 // Interactive menu component with styling options and submenu support
+// Version: 1.25.0 - the scrollbar in the theme's shape
 // Version: 1.24.2 - a click on a row with a submenu and an action of its own runs the action
 // Version: 1.24.1 - the scroll bar of a menu too long for the screen answers with a submenu open beside it
 // Version: 1.24.0 - a context menu opened by a key: IsContextMenuKey, ContextMenuEventAt,
@@ -29,7 +30,7 @@
 // Version: 1.10.0 - enableAnimations fades the entries in when a popup opens; the
 //                  MenuItemData::Input() declarations, never defined, are gone
 // Version: 1.9.0 - round Checkbox indicators, aligned check and icon columns
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 

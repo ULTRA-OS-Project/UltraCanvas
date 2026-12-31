@@ -151,6 +151,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `IsVisible` | `bool IsVisible() const` |  |
 | `IsDisabled` | `bool IsDisabled() const` |  |
 | `IsHovered` | `bool IsHovered() const` |  |
+| `IsPointerOver` | `bool IsPointerOver() const` | The pointer is over this element or over one inside it - what a view asks that shows its scrollbars only while it is pointed at (IsHovered is the state an element keeps for itself). |
 | `IsPressed` | `bool IsPressed() const` |  |
 | `IsInteractive` | `bool IsInteractive() const` |  |
 | `IsFocused` | `bool IsFocused() const` |  |

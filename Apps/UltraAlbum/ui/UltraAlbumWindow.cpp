@@ -1,7 +1,8 @@
 // Apps/UltraAlbum/ui/UltraAlbumWindow.cpp
 // See UltraAlbumWindow.h.
+// Version: 0.3.1 - the scrollbars the person chose (TakeHostShape)
 // Version: 0.3.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraAlbumWindow.h"
 
@@ -137,6 +138,7 @@ UltraCanvasTheme ThemeFor(const HostAppearance& host) {
     }
     r.focus = r.accent;
     theme.TakeHostFonts(host);
+    theme.TakeHostShape(host);
     return theme;
 }
 

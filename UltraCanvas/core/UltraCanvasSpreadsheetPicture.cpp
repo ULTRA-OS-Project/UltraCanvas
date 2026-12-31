@@ -9,8 +9,9 @@
 // UltraCanvasSpreadsheetChartIO.cpp, beside the charts' they share a drawing
 // with.
 //
+// Version: 1.1.0 - the selection's frame and handles in the grid's own style (SpreadsheetStyle)
 // Version: 1.0.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetPicture.h"
@@ -478,7 +479,7 @@ void UltraCanvasSpreadsheet::RenderPictureSelection(IRenderContext* ctx) {
     ctx->ClipRect(CellAreaRect());
     {
         const Rect2Di box = PictureScreenRect(sheet->GetPictures()[static_cast<size_t>(selected)]);
-        ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
+        ctx->SetStrokePaint(UltraCanvasTheme::Accented(style_.selectionBorderColor));
         ctx->SetStrokeWidth(1.5f);
         ctx->DrawRectangle(Rect2Dd(box.x, box.y, box.width, box.height));
         const double l = box.x, r = box.x + box.width, t = box.y, b = box.y + box.height;
@@ -489,7 +490,7 @@ void UltraCanvasSpreadsheet::RenderPictureSelection(IRenderContext* ctx) {
             const Rect2Dd handle(p.x - kHandleSize / 2, p.y - kHandleSize / 2, kHandleSize, kHandleSize);
             ctx->SetFillPaint(Colors::White);
             ctx->FillRectangle(handle);
-            ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
+            ctx->SetStrokePaint(UltraCanvasTheme::Accented(style_.selectionBorderColor));
             ctx->DrawRectangle(handle);
         }
     }

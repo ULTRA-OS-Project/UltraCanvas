@@ -2,6 +2,7 @@
 // Photo / video / music album widget: a self-rendered media grid with selectable
 // layout designs, per-item crop / zoom / stretch fitting, action icons and
 // visitor / user-edit / admin modes. A companion to UltraCanvasSlideshow.
+// Version: 1.21.0 - the scrollbar is the theme's (AlbumConfig::scrollbarStyle) and no tile lies under it
 // Version: 1.20.0 - OnWheelTravel: a wheel event's measured travel scrolls the pictures
 // Version: 1.19.0 - AlbumConfig::decodeInBackground: a scroll that never waits for a picture
 // Version: 1.18.0 - one item per row can show each picture whole (AlbumConfig::wholeAtOnePerRow); a
@@ -25,7 +26,7 @@
 // Version: 1.11.0 - onItemPressed and ReleaseDrag: an owner carrying a tile's drag itself; onItemDraggedOut (1.9.0) gone
 // Version: 1.10.0 - AlbumConfig::FromTheme, ApplyTheme
 // Version: 1.9.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // V1.7.0: Automatic video poster frames (AlbumConfig::videoPosterFrames, on by
 //   default) — a Video item with no thumbnailPath now has its cover extracted
 //   from the clip itself on a background thread and cached in memory, so video
@@ -63,6 +64,7 @@
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasEvent.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasTimer.h"
 #include "UltraCanvasSmoothScroll.h"
 #include "UltraCanvasImageFileWatch.h"
@@ -370,8 +372,11 @@ namespace UltraCanvas {
         int   sectionSpacing       = 8;     // px between a section and the next header
         bool  stickySectionHeaders = true;  // the current one stays at the top while scrolling
 
+        // ----- Scrolling -----
+        ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
+
         // ----- Fast scrolling -----
-        // In place of the thin scrollbar, a handle a finger can take hold of
+        // In place of the scrollbar, a handle a finger can take hold of
         // (the layouts that scroll down). It shows while the album scrolls and
         // for fastScrollHideMs after (0 = always), and while it is dragged a
         // label beside it says where: what fastScrollLabel answers, or the
@@ -382,7 +387,7 @@ namespace UltraCanvas {
         // The theme's roles over a config's own layout (the sizes, the mode,
         // the gaps stay): the panel behind the grid, the raised surface for a
         // tile, hairlines, ink and muted ink for the captions, the accent for
-        // links and the selection
+        // links and the selection, the scrollbar's own
         static AlbumConfig FromTheme(const UltraCanvasTheme& theme, const AlbumConfig& base);
         static AlbumConfig FromTheme(const UltraCanvasTheme& theme) { return FromTheme(theme, AlbumConfig()); }
         static AlbumConfig FromTheme() { return FromTheme(UltraCanvasTheme::Current()); }
@@ -621,6 +626,10 @@ namespace UltraCanvas {
         // react to resize; instead EnsureLayout() reflows when this changes.
         int  lastAreaW = -1;
         int  lastAreaH = -1;
+        // The scrollbar's room that was left free, where the album scrolls and
+        // its padding is narrower; and the gutter the tiles were laid out for.
+        int  scrollbarRoom = 0;
+        int  lastGutter = -1;
 
         // Scrolling — handled manually so the self-render is independent of the
         // container's child-driven scrollbars (the album has no child elements).
@@ -632,14 +641,13 @@ namespace UltraCanvas {
         UltraCanvasSmoothScroll scrollAnimX;
         UltraCanvasSmoothScroll scrollAnimY;
 
-        // Scrollbar drag state: while the thumb is grabbed, `scrollbarGrabOffset`
-        // is the distance from the cursor to the thumb's leading edge so the thumb
-        // tracks the cursor without jumping.
-        bool draggingScrollbar = false;
-        int  scrollbarGrabOffset = 0;
+        PaintedScrollbar scrollbar;
 
-        // The fast-scroll handle (config.fastScrollHandle) shows until this
-        // one-shot fires.
+        // The fast-scroll handle (config.fastScrollHandle): held or not, the
+        // distance from the pointer to its top then, and whether it shows -
+        // until this one-shot fires.
+        bool draggingHandle = false;
+        int  handleGrabOffset = 0;
         bool    fastScrollShown = false;
         TimerId fastScrollHideTimerId = InvalidTimerId;
 
@@ -767,6 +775,7 @@ namespace UltraCanvas {
         void InvalidateAlbumLayout();
         void EnsureLayout();
         void RecomputeLayout();
+        void LayoutTiles();           // for the room as it is
         Rect2Di ContentBounds() const;     // inner rect (local) minus outer padding
         int  ResolveColumnCount(int availWidth) const;
         // Layouts whose tile size follows from a number of columns.
@@ -805,28 +814,33 @@ namespace UltraCanvas {
         void   BindScrollAnimators();
         void   CancelScrollAnimations();
 
-        // Scrollbar geometry (vertical for the scrolling layouts, horizontal for
-        // the filmstrip), shared by the renderer and the event handler so a click
-        // hits exactly what is drawn. `active` is false when nothing overflows.
-        struct ScrollbarGeom {
-            bool    active = false;
-            bool    horizontal = false;
-            Rect2Di track;   // clickable track region
-            Rect2Di thumb;   // draggable thumb
-            int     travel = 0;   // pixels the thumb can move
+        // The scrollbar: down the right side for the scrolling layouts, along
+        // the bottom for the filmstrip; none where the handle stands for it.
+        void   LayoutScrollbar();
+        bool   HoldsScrollbar() const { return draggingHandle || scrollbar.IsHeld(); }
+        // The finger-sized handle in its place.
+        struct FastScrollHandle {
+            bool    active = false;   // the album has one now
+            bool    shown = false;    // it hides while nothing scrolls
+            Rect2Di rect;
+            int     travel = 0;       // pixels it can move
             int     maxScroll = 0;
-            bool    handle = false;   // the finger-sized handle, not the thin bar
-            bool    shown = true;     // the handle hides while nothing scrolls
+            // A little larger than drawn: the tiles above and below stay theirs.
+            bool Hit(const Point2Di& p) const {
+                return active && shown && Rect2Di(rect.x - 12, rect.y - 4, rect.width + 16, rect.height + 8).Contains(p);
+            }
         };
-        ScrollbarGeom ScrollbarGeometry() const;
-        // The thin visual track widened into a target a pointer can hit.
-        static Rect2Di ScrollbarHitRect(const ScrollbarGeom& g);
+        bool   UsesFastScrollHandle() const;
+        FastScrollHandle FastScrollHandleNow() const;
         // Keeps the fast-scroll handle up for a while after a scroll.
         void   NoteScrolled();
         void   CancelFastScrollTimer();
         std::string FastScrollLabelText() const;
-        // Map a thumb leading-edge pixel back to a scroll offset and apply it.
-        void   ScrollThumbTo(int thumbLeadPx);
+        // A press on the scrollbar or the handle: the thumb is held, the track
+        // turns a page. False where the press is on neither.
+        bool   PressScrollbar(const Point2Di& local);
+        // The view where the held thumb or handle is, at this point.
+        void   ScrollToPointer(const Point2Di& local);
 
         // ===== HOVER PREVIEWS (video + animated image) =====
         // React to a hovered-item change: arm the matching preview for a newly
@@ -870,7 +884,7 @@ namespace UltraCanvas {
         void DrawIconGlyph(IRenderContext* ctx, const AlbumAction* action,
                            const Rect2Di& button);
         void DrawScrollbar(IRenderContext* ctx);
-        void DrawFastScrollHandle(IRenderContext* ctx, const ScrollbarGeom& g);
+        void DrawFastScrollHandle(IRenderContext* ctx, const FastScrollHandle& handle);
         void DrawSectionHeaders(IRenderContext* ctx, const Rect2Di& bounds);
         void DrawSectionHeader(IRenderContext* ctx, const SectionLayout& section, const Rect2Di& at);
         void DrawCheckMark(IRenderContext* ctx, const TileLayout& tile);
