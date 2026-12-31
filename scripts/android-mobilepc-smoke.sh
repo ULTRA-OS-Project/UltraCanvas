@@ -7,7 +7,10 @@
 # decoded) and a sound recorded as an iPhone does (AAC in .m4a, which the
 # system's own decoder reads), Texter a JSON file (its lines) - and each must report having read
 # it, and the desktop moves back to the phone's screen when the display
-# goes - with the process alive throughout.
+# goes - with the process alive throughout. There, on the phone's own screen,
+# a finger presses a window's title-bar buttons: maximize (the window is
+# maximized, and restored by a second press), minimize (it is minimized) and
+# close on the window that then has the focus (it closes).
 #
 # The second display is the emulator's simulated one (Settings > Developer
 # options > Simulate secondary displays, set here through
@@ -18,7 +21,13 @@
 # That code logs (tag UltraCanvas) where the desktop is and its first frame
 # there; MobilePC logs each application its --open arguments started, and
 # what each made of what it was handed: the picture's size, the folder's
-# entries, the drawing's objects, the lines of the text.
+# entries, the drawing's objects, the lines of the text. The desktop mode also
+# logs what a window became (minimized, maximized, restored, closed) and,
+# after each frame in which they moved, where the buttons of the focused
+# window's title bar are in the screen's pixels: the taps go where the last
+# such line says. (Until 2026-12-06 a press on one of them was taken for a
+# press on the title - the window began to move and the button did nothing -
+# and no test pressed them.)
 #
 # Whatever happens it leaves the evidence in OUT_DIR: screenshots of the
 # phone and of the second display where screencap can reach it, the whole
@@ -153,4 +162,89 @@ if [ -z "$(adb shell pidof "$package" | tr -d '\r')" ]; then
     exit 1
 fi
 adb exec-out screencap -p > "$out/screenshot-phone-desktop.png" || true
+
+# ===== The title bar's buttons, pressed with a finger =====
+# The desktop is on the phone's own screen now, where a tap is a press at
+# that place (on the external display the phone is a touchpad).
+count_of() { app_lines | grep -cE "$1" || true; }
+last_line() { app_lines | grep -E "$1" | tail -n 1 || true; }
+
+# wait_more PATTERN COUNT SECONDS: one more app line matching PATTERN than
+# the COUNT there were, or fail.
+wait_more() {
+    local pattern="$1" before="$2" seconds="$3" line=""
+    for ((waited = 0; waited < seconds; waited += 1)); do
+        if [ "$(count_of "$pattern")" -gt "$before" ]; then
+            line="$(last_line "$pattern")"
+            echo "android-mobilepc-smoke: ${line#*: }"
+            return 0
+        fi
+        if [ -z "$(adb shell pidof "$package" | tr -d '\r')" ]; then
+            echo "::error::MobilePC is no longer running (waiting for: $pattern)"
+            adb logcat -d -b crash | tail -30 || true
+            exit 1
+        fi
+        sleep 1
+    done
+    echo "::error::no new '$pattern' line within ${seconds}s"
+    app_lines | tail -30 || true
+    exit 1
+}
+
+screen="$(adb shell wm size | tr -d '\r' | sed -n 's/.*: *\([0-9][0-9]*x[0-9][0-9]*\)$/\1/p' | tail -n 1)"
+screen_w="${screen%x*}"
+screen_h="${screen#*x}"
+
+# press_title_button NAME SHOT: a tap on that button of the title bar the
+# last "desktop title bar of" line describes; a screenshot before it.
+press_title_button() {
+    local name="$1" shot="$2" bar at x y
+    bar="$(last_line 'desktop title bar of ')"
+    at="$(echo "$bar" | sed -n "s/.* $name at \([0-9][0-9]*\),\([0-9][0-9]*\).*/\1 \2/p")"
+    if [ -z "$at" ]; then
+        echo "::error::the title bar has no $name button to press: ${bar#*: }"
+        exit 1
+    fi
+    x="${at% *}"
+    y="${at#* }"
+    if [ -n "$screen_w" ] && { [ "$x" -ge "$screen_w" ] || [ "$y" -ge "$screen_h" ]; }; then
+        echo "::error::the $name button is at $x,$y px, outside the ${screen} screen: ${bar#*: }"
+        exit 1
+    fi
+    adb exec-out screencap -p > "$out/$shot" || true
+    echo "android-mobilepc-smoke: a tap on $name at $x,$y px (${bar#*: })"
+    adb shell input tap "$x" "$y"
+}
+
+wait_for 'desktop title bar of ' 30
+sleep 2   # the bar as it is once the desktop has settled on this screen
+
+# Maximize, twice: there and back. A window that came up maximized on so
+# small a screen goes the other way round, so either line counts.
+toggled="desktop window '.*': (maximized|restored)"
+before="$(count_of "$toggled")"
+press_title_button maximize screenshot-titlebar-1-before-maximize.png
+wait_more "$toggled" "$before" 20
+sleep 2   # not a double click; and the bar is where the window is now
+before="$(count_of "$toggled")"
+press_title_button maximize screenshot-titlebar-2-before-restore.png
+wait_more "$toggled" "$before" 20
+sleep 2
+
+minimized="desktop window '.*': minimized"
+before="$(count_of "$minimized")"
+press_title_button minimize screenshot-titlebar-3-before-minimize.png
+wait_more "$minimized" "$before" 20
+sleep 2   # another window has the focus, and its title bar is the last line
+
+closed="desktop window '.*' closed"
+before="$(count_of "$closed")"
+press_title_button close screenshot-titlebar-4-before-close.png
+wait_more "$closed" "$before" 30
+sleep 2
+if [ -z "$(adb shell pidof "$package" | tr -d '\r')" ]; then
+    echo "::error::MobilePC died after a window was closed from its title bar"
+    exit 1
+fi
+adb exec-out screencap -p > "$out/screenshot-titlebar-5-after-close.png" || true
 echo "android-mobilepc-smoke: passed"

@@ -1,8 +1,10 @@
 // UltraCanvasDemoInfoWindow.cpp
 // Implementation of info window shown at application startup
+// Version: 1.1.0 - fits a small screen: the text scrolls above an OK button that stays in view, and its
+//                 lines wrap to the window's width (a phone turned on its side cut the button off)
 // Version: 1.0.4 - Android: says where its OK button is, for the emulator test
 // Version: 1.0.3 - event.targetWindow read via weak_ptr lock()
-// Last Modified: 2026-12-06
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -94,14 +96,14 @@ namespace UltraCanvas {
         // Cleanup
     }
 
-    bool InfoWindow::Initialize(UltraCanvasWindowBase* parent) {
+    bool InfoWindow::Initialize(UltraCanvasWindowBase* parent, int width, int height) {
         debugOutput << "Initializing Info Window..." << std::endl;
 
         // Configure the info window
         WindowConfig config;
         config.title = Tr("UltraCanvas Demo - Information");
-        config.width = 630;
-        config.height = 625;
+        config.width = width;
+        config.height = height;
         config.resizable = false;
         config.type = WindowType::Dialog;
         config.modal = true;
@@ -121,8 +123,29 @@ namespace UltraCanvas {
     }
 
     void InfoWindow::CreateInfoContent() {
-        // Create title label
+        // Two rows: the text, which scrolls when the window is shorter than
+        // it, and below it the OK button, which is always in view. A phone
+        // gives the window its screen whatever size was asked for: turned on
+        // its side, or simply small, it left the button below the bottom
+        // edge with nothing to scroll.
         layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+
+        auto body = CreateContainer("InfoBody");
+        ContainerStyle scrolling = body->GetContainerStyle();
+        scrolling.autoShowScrollbars = true;
+        scrolling.autoShowHorizontalScrollbar = false;   // the lines wrap instead
+        body->SetContainerStyle(scrolling);
+        body->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
+        body->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
+                        .SetFlexBasis(CSSLayout::Dimension::Px(0.0f))
+                        .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
+        AddChild(body);
+        // A row of the text keeps its height: in a window shorter than the
+        // text the rows are scrolled, not squeezed into what is left.
+        auto addRow = [&body](const std::shared_ptr<UltraCanvasUIElement>& row) {
+            row->layoutItem.SetFlexShrink(0);
+            body->AddChild(row);
+        };
 
         // Example code icon and label
         auto exampleAppIcon = CreateImageElement("AppIcon", 130, 130);
@@ -132,24 +155,25 @@ namespace UltraCanvas {
         // align-self: center centers the icon on the cross (horizontal) axis of the
         // flex column. justify-self is grid-only and would wipe this FlexItem.
         exampleAppIcon->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
-        AddChild(exampleAppIcon);
+        addRow(exampleAppIcon);
 
         titleLabel = std::make_shared<UltraCanvasLabel>("InfoTitle");
         titleLabel->SetText("UltraCanvas Demo");
         titleLabel->SetFontSize(16);
         titleLabel->SetFontWeight(FontWeight::Bold);
         titleLabel->SetAlignment(TextAlignment::Center);
+        titleLabel->SetWrap(TextWrap::WrapWord);
         titleLabel->SetTextColor(DemoKit::Themed(Color(0, 60, 120, 255)));
         titleLabel->SetMargin(10);
         titleLabel->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
-        AddChild(titleLabel);
+        addRow(titleLabel);
 
         // Create divider line 1
-        auto divider = std::make_shared<UltraCanvasUIElement>("Divider", 600, 2);
+        auto divider = std::make_shared<UltraCanvasUIElement>("Divider", 0, 2);   // as wide as the window
         divider->SetBackgroundColor(DemoKit::Themed(Color(200, 200, 200, 255)));
         divider->SetMargin(0,10,0,10);
         divider->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        AddChild(divider);
+        addRow(divider);
 
         infoLabel1 = std::make_shared<UltraCanvasLabel>("InfoText1");
         infoLabel1->SetText(Tr("UltraCanvas is a comprehensive, open source, cross-platform,\n"
@@ -158,23 +182,25 @@ namespace UltraCanvas {
                                "UltraCanvas will be available for both desktop and mobile platforms."));
         infoLabel1->SetFontSize(11);
         infoLabel1->SetAlignment(TextAlignment::Center);
+        infoLabel1->SetWrap(TextWrap::WrapWord);
         infoLabel1->SetTextColor(DemoKit::Themed(Color(60, 60, 60, 255)));
         infoLabel1->SetMargin(10,20,10,20);
-        AddChild(infoLabel1);
+        addRow(infoLabel1);
 
         // Create divider line 2
-        auto divider2 = std::make_shared<UltraCanvasUIElement>("Divider", 600, 2);
+        auto divider2 = std::make_shared<UltraCanvasUIElement>("Divider", 0, 2);   // as wide as the window
         divider2->SetBackgroundColor(DemoKit::Themed(Color(200, 200, 200, 255)));
         divider2->SetMargin(0,10,0,10);
         divider2->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
-        AddChild(divider2);
+        addRow(divider2);
 
 
         infoLabel1_4 = CreateLabel("InfoIconsIntro", Tr("On the right side of the title of each UC element you can find these icons:"));
         infoLabel1_4->SetFontSize(12);
+        infoLabel1_4->SetWrap(TextWrap::WrapWord);
         infoLabel1_4->SetTextColor(DemoKit::Themed(Color(60, 60, 60, 255)));
         infoLabel1_4->SetMargin(12,20,5,20);
-        AddChild(infoLabel1_4);
+        addRow(infoLabel1_4);
 
         // Create icon descriptions with actual icons
         int iconSize = 24;
@@ -192,11 +218,13 @@ namespace UltraCanvas {
         infoLabel2->SetFontSize(12);
         infoLabel2->SetFontWeight(FontWeight::Bold);
         infoLabel2->SetAlignment(TextAlignment::Left);
+        infoLabel2->SetWrap(TextWrap::WrapWord);
+        infoLabel2->layoutItem.SetFlexShrink(1);   // beside its icon, in what the row has left
         infoLabel2->SetTextColor(DemoKit::Themed(Color(60, 60, 60, 255)));
         infoLabel2->SetMargin(3,0,0,10);
         infoLabel2->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
         doccontainer->AddChild(infoLabel2);
-        AddChild(doccontainer);
+        addRow(doccontainer);
 
         // Example code icon and label
         auto codeContainer = CreateContainer("codecont1");
@@ -212,11 +240,13 @@ namespace UltraCanvas {
         infoLabel3->SetFontSize(12);
         infoLabel3->SetFontWeight(FontWeight::Bold);
         infoLabel3->SetAlignment(TextAlignment::Left);
+        infoLabel3->SetWrap(TextWrap::WrapWord);
+        infoLabel3->layoutItem.SetFlexShrink(1);
         infoLabel3->SetTextColor(DemoKit::Themed(Color(60, 60, 60, 255)));
         infoLabel3->SetMargin(3,0,0,10);
         infoLabel2->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Center);
         codeContainer->AddChild(infoLabel3);
-        AddChild(codeContainer);
+        addRow(codeContainer);
 
         // Create additional info
         auto additionalInfo = std::make_shared<UltraCanvasLabel>("AdditionalInfo");
@@ -226,7 +256,7 @@ namespace UltraCanvas {
         additionalInfo->SetTextColor(DemoKit::Themed(Color(100, 100, 100, 255)));
         additionalInfo->SetWrap(TextWrap::WrapWord);
         additionalInfo->SetMargin(10,20);
-        AddChild(additionalInfo);
+        addRow(additionalInfo);
 
         // link ultraos.eu
         auto openUltraosCallback = []() {
@@ -235,16 +265,18 @@ namespace UltraCanvas {
         infoLabel1_1 = std::make_shared<UltraCanvasLabel>();
         infoLabel1_1->SetText(TrF("URL {0}", "<span color=\"blue\">www.ultraos.eu</span>"));
         infoLabel1_1->SetFontSize(10);
+        infoLabel1_1->SetWrap(TextWrap::WrapWordChar);   // an address has no spaces to break at
         infoLabel1_1->SetTextColor(DemoKit::Themed(Color(60, 60, 60, 255)));
         infoLabel1_1->SetTextIsMarkup(true);
         infoLabel1_1->SetMargin(2,20);
         infoLabel1_1->onClick = openUltraosCallback;
-        AddChild(infoLabel1_1);
+        addRow(infoLabel1_1);
 
         // link ULTRA OS Github
         infoLabel1_2 = std::make_shared<UltraCanvasLabel>();
         infoLabel1_2->SetText(TrF("Github: {0}", "<span color=\"blue\">github.com/ULTRA-OS-Project/UltraCanvas</span>"));
         infoLabel1_2->SetFontSize(10);
+        infoLabel1_2->SetWrap(TextWrap::WrapWordChar);   // an address has no spaces to break at
         infoLabel1_2->SetTextColor(DemoKit::Themed(Color(60, 60, 60, 255)));
         infoLabel1_2->SetMargin(2,20);
         infoLabel1_2->SetTextIsMarkup(true);
@@ -252,12 +284,13 @@ namespace UltraCanvas {
             OpenURL("https://github.com/ULTRA-OS-Project/UltraCanvas");
         };
         infoLabel1_2->onClick = openGitHubCallback;
-        AddChild(infoLabel1_2);
+        addRow(infoLabel1_2);
 
         // link Changelog
         infoLabel1_3 = std::make_shared<UltraCanvasLabel>();
         infoLabel1_3->SetText(TrF("Changelog: {0}", "<span color=\"blue\">" + Tr("view what's new in this version") + "</span>"));
         infoLabel1_3->SetFontSize(10);
+        infoLabel1_3->SetWrap(TextWrap::WrapWordChar);   // an address has no spaces to break at
         infoLabel1_3->SetTextColor(DemoKit::Themed(Color(60, 60, 60, 255)));
         infoLabel1_3->SetMargin(2,20);
         infoLabel1_3->SetTextIsMarkup(true);
@@ -271,9 +304,9 @@ namespace UltraCanvas {
             ShowChangelogPopup(NormalizePath(GetResourcesDir() + "Docs/UltraCanvas/CHANGELOG.md"), this);
         };
         infoLabel1_3->onClick = openChangelogCallback;
-        AddChild(infoLabel1_3);
+        addRow(infoLabel1_3);
 
-        // Create OK button
+        // Create OK button: below the scrolling text, never scrolled away
         okButton = std::make_shared<UltraCanvasButton>("OkButton", 100, 35);
         okButton->SetText(Tr("OK"));
         okButton->SetStyle(ButtonStyles::SuccessStyle());

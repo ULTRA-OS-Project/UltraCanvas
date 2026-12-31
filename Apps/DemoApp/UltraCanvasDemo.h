@@ -1,5 +1,6 @@
 // Apps/DemoApp/UltraCanvasDemo.h
 // Comprehensive demonstration program showing all UltraCanvas display elements
+// Version: 1.0.19 - InfoWindow::Initialize takes the window's size (the layout audit asks for a phone's)
 // Version: 1.0.18 - CreateTranslationExamples, and what the page keeps while the demo runs
 // Version: 1.0.17 - CreateSpellCheckerExamples
 // Version: 1.0.16 - CreateSpiralChartExamples
@@ -21,7 +22,7 @@
 // Version: 1.0.3 - CreateDomainTableDemo is gone with UltraCanvasTableDemo.cpp, which
 //                 was in no build
 // Version: 1.0.2
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 //
 // One rule that every example file here follows, because the demo is the
@@ -121,7 +122,9 @@ namespace UltraCanvas {
         InfoWindow();
         ~InfoWindow();
 
-        bool Initialize(UltraCanvasWindowBase* parent = nullptr);
+        // The size is what a desktop gives it; a phone gives it the screen.
+        // The layout audit asks for a phone's sizes.
+        bool Initialize(UltraCanvasWindowBase* parent = nullptr, int width = 630, int height = 625);
         void SetOkCallback(std::function<void()> callback);
 
     private:

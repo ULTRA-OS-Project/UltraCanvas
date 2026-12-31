@@ -14,8 +14,9 @@
 // Without Enable() nothing here runs and the backend is the one-window phone
 // backend it always was.
 //
+// Version: 1.1.0 - LogTitleBar
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -211,6 +212,9 @@ namespace UltraCanvas {
         float ScaleFor(const OutputSurface& surface, bool isPhone) const;
         void RebuildComposedSurface();
         void ComposeAndPresent();
+        // The last "desktop title bar of" line written, and writing it.
+        std::string titleBarLine;
+        void LogTitleBar();
         void ApplyPending(const PendingOp& op);
         void UpdatePointerCapture();
 
