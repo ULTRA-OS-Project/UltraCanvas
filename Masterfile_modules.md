@@ -2579,7 +2579,11 @@ a website, a post, an AI model: `UltraCanvasFileLoader::LoadPictureAs(path,
 FilePictureFormats, FilePictureFile&, error)`. A file of an accepted type goes
 through byte for byte, any other becomes PNG or JPEG bytes with name and MIME
 type, within a size and a number of bytes. UltraMail, UltraPress, UltraSocial,
-UltraAI's chat and UltraNewsAdmin choose their pictures this way.
+UltraAI's chat and UltraNewsAdmin choose their pictures this way; the picture of
+an office document is `LoadOfficePicture` (`UltraCanvasOfficeClipboard.h`), which
+calls it for what no office file keeps, and `UltraCanvasProfilePicture` takes any
+such file too. `LoadInBackground(load, loaded)` runs such a load on a worker
+thread and what it is for on the UI thread.
 
 The words in a file, as plain text: `UltraCanvasFileLoader::ExtractText(path,
 password)` (`TextExtractionResult`: text, `TextExtractionMethod`, error) reads

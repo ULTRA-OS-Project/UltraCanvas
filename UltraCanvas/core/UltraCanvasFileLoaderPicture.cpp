@@ -7,12 +7,14 @@
 // UltraCanvasVectorRaster and the vector preview seam, 3D models through
 // UltraCanvasModelRaster, layered pictures through UCRasterDocument.
 // LoadPictureAs is the same picture as a file of a type its receiver takes.
+// Version: 1.2.0 - LoadInBackground
 // Version: 1.1.0 - LoadPictureAs: the picture as PNG or JPEG bytes for a receiver of a few types
 // Version: 1.0.0
 // Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasApplication.h"
 #include "UltraCanvasClipboardDib.h"         // PNG where there is no libvips
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasEmbeddedPreview.h"
@@ -38,6 +40,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
+#include <thread>
 #include <utility>
 
 namespace UltraCanvas {
@@ -710,6 +713,23 @@ namespace UltraCanvas {
             return false;
         }
         return finish(type, std::move(bytes), true);
+    }
+
+    void UltraCanvasFileLoader::LoadInBackground(std::function<void()> load, std::function<void()> loaded) {
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+        const bool here = true;
+#else
+        const bool here = !UltraCanvasApplicationBase::GetCurrent();
+#endif
+        if (here) {
+            load();
+            loaded();
+            return;
+        }
+        std::thread([load = std::move(load), loaded = std::move(loaded)]() mutable {
+            load();
+            if (auto* app = UltraCanvasApplicationBase::GetCurrent()) app->PostToUIThread(std::move(loaded));
+        }).detach();
     }
 
 } // namespace UltraCanvas

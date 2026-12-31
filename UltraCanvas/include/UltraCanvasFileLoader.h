@@ -5,6 +5,7 @@
 // implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.33.0 - LoadInBackground: a load on a worker thread, what it is for on the UI thread
 // Version: 1.32.0 - LoadPictureAs: any file as a picture *file* of a type its receiver takes - a mail,
 //                  a website, a social network, a model: PNG or JPEG bytes, or the file itself
 // Version: 1.31.0 - any file as a picture for one place - a desktop's background - at exactly its
@@ -862,6 +863,12 @@ namespace UltraCanvas {
         // be read as a picture. Thread-safe, and as slow as LoadPicture.
         static bool LoadPictureAs(const std::string& path, const FilePictureFormats& formats,
                                   FilePictureFile& outPicture, std::string& outError);
+        // Runs `load` - a LoadPicture, a LoadPictureAs - on a worker thread,
+        // then `loaded` on the UI thread, so that the window goes on working
+        // meanwhile. The caller may be gone by then: capture a weak_ptr and
+        // look at it first. Without threads (a single-threaded web page) or
+        // without a running application both run here and now.
+        static void LoadInBackground(std::function<void()> load, std::function<void()> loaded);
 
         // ===== TEXT FROM A FILE =====
         // The words in a file, as plain text a person can paste: a word

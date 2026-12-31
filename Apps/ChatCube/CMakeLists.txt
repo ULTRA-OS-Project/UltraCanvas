@@ -4,6 +4,8 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.24 - the format plugins (UltraCanvasAllFormats) on a desktop: a drawing or a 3D model as the
+#                   profile picture
 # Version: 0.1.23 - the terms and the privacy declaration compiled in (cmake/ChatCubeLegalTexts.cmake), and what shows
 #                   them: ChatCubeRules.cpp, ChatCubeTermsPage.cpp, ChatCubeLegalWindow.cpp; ChatCubeReportWindow.cpp
 # Version: 0.1.22 - rlottie's target is known outside this folder too, for a program made from ChatCube's target
@@ -178,6 +180,11 @@ else()
     message(STATUS "  ChatCube: UltraCloud not built (no files larger than 64 MB)")
 endif()
 target_link_libraries(ChatCube PRIVATE ${ULTRACANVAS_LIBRARY} UltraIM UltraRTC UltraNet)
+# The profile picture may be any drawing or 3D model a format plugin reads. A
+# phone, where the picture is a photo, is spared their size.
+if(TARGET UltraCanvasAllFormats AND NOT ANDROID AND NOT IOS)
+    target_link_libraries(ChatCube PRIVATE ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+endif()
 # A new message's notification on the desktop goes on the UltraMessage bus,
 # which hands it to the desktop's notification service (ChatCubeAlerts.h);
 # without it the chime and the taskbar still tell.

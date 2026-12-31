@@ -268,11 +268,18 @@ else
   dark window behind black lines would hide them). `maxBytes` makes the picture
   smaller until it fits what a service allows.
 - It is thread-safe and takes as long as `LoadPicture`: call it on a worker
-  thread.
+  thread. `LoadInBackground(load, loaded)` does that - `load` on the worker,
+  then `loaded` on the UI thread, where the window may be gone by then: hold a
+  `weak_ptr` and look at it first.
 
 UltraMail's *Insert picture*, UltraPress' media library, UltraSocial's *Add
 image...*, UltraAI's chat and ULTRA OS News Admin's *Add a picture...* are these
-two calls, each with its own `types`.
+two calls, each with its own `types`. *Insert picture* of a document, a
+spreadsheet or a presentation (UltraTexter, UltraOffice) is
+`AddPictureLoadTypes` and `LoadOfficePictureInBackground`
+(`UltraCanvasOfficeClipboard.h`), which knows the types the office formats
+carry; `UltraCanvasProfilePicture` hands what is no bitmap to `LoadPictureAs`
+before its crop dialog.
 
 ### Text From Any File
 

@@ -8147,6 +8147,7 @@ if(TARGET UltraCanvas)
     target_include_directories(OfficeClipboardTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
     target_compile_features(OfficeClipboardTest PRIVATE cxx_std_20)
     target_link_libraries(OfficeClipboardTest PRIVATE UltraCanvas)
+    target_compile_definitions(OfficeClipboardTest PRIVATE UC_MEDIA_DIR="${ULTRACANVAS_ROOT}/media")
     set_target_properties(OfficeClipboardTest PROPERTIES
         RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
     )
