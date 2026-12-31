@@ -4310,9 +4310,16 @@ jobs:
   # and, with --keep-latest, leaves LATEST to the version's full release
   # build - LATEST must not name a version whose folder holds one platform's
   # SDK.
+  #
+  # The `if` is what lets such a release get here. Without a status function
+  # in it GitHub skips a job when any job before it was skipped, not only the
+  # one it needs - and a release without a Linux row skips sdk-linux. From
+  # 0.9.811 to 0.9.818 no macOS archive reached the website for it, in
+  # runs that ended green.
   publish-sdk-website:
     name: Upload the SDKs to the UltraOS website
     needs: publish-sdk
+    if: ${{ !cancelled() && needs.publish-sdk.result == 'success' }}
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     # Six archives of a few hundred MB in all; a stalled connection is cut
     # by ServerAliveInterval, this is the backstop.

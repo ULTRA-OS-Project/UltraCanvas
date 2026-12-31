@@ -261,6 +261,39 @@ class Rows(unittest.TestCase):
                              {MACOS} if len(picked) == 1 else {MACOS, MACOS_INTEL})
             self.assertIsNone(self.started(release=True, **picked))
 
+    def runs(self, job, results, **inputs):
+        """Whether `job` runs after jobs that ended with `results`. As on
+        GitHub, an `if` without a status function, and none at all, asks that
+        every job before it, however far, succeeded."""
+        def before(name):
+            needs = self.jobs[name].get("needs", [])
+            for one in [needs] if isinstance(needs, str) else needs:
+                yield one
+                yield from before(one)
+        condition = re.sub(r"^\$\{\{|\}\}$", "", str(self.jobs[job].get("if", "true")).strip())
+        if not re.search(r"\b(always|cancelled|failure|success)\(\)", condition):
+            if any(results[one] != "success" for one in before(job)):
+                return False
+        condition = re.sub(r"needs\.([\w-]+)\.result", lambda m: repr(results[m.group(1)]), condition)
+        condition = condition.replace("needs.gate.outputs.sdk_linux", "'[]'").replace("cancelled()", "false")
+        inputs = {name.replace("__", "-"): on for name, on in inputs.items()}
+        return evaluate("${{" + condition + "}}", "workflow_dispatch", "refs/heads/main", [], inputs) == "true"
+
+    def test_the_archives_of_every_release_reach_the_website(self):
+        # 0.9.811 to 0.9.818: the macOS run skips sdk-linux, and with it went the upload.
+        full = {"gate": "success", "build": "success", "sdk-linux": "success", "publish-sdk": "success"}
+        picked = {**full, "sdk-linux": "skipped"}
+        mac = {"release": True, "macos__arm64": True}
+        self.assertTrue(self.runs("publish-sdk", picked, **mac))
+        for results, inputs in ((full, {"release": True}), (picked, mac)):
+            self.assertTrue(self.runs("publish-sdk-website", results, **inputs), results)
+        for publish in ("failure", "skipped", "cancelled"):
+            self.assertFalse(self.runs("publish-sdk-website", {**full, "publish-sdk": publish}, release=True), publish)
+        # A full release starts the others; one of picked rows does not.
+        for job in ("release-macos", "release-apks"):
+            self.assertTrue(self.runs(job, full, release=True), job)
+            self.assertFalse(self.runs(job, picked, **mac), job)
+
     def test_a_dispatch_by_hand_has_macos_when_it_asks(self):
         branch = {"ref": "refs/heads/claude/some-branch"}
         self.assertEqual(self.rows("workflow_dispatch", **branch), {LINUX, LINUX_ARM, WINDOWS})
