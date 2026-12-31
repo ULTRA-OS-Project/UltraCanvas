@@ -5,8 +5,8 @@
 // pages, the same apps in the other technology. The catalog is fetched and
 // verified the way the store does it (CatalogClient.h): a signature by a
 // trusted key, never an older one than before. A folder that already shows
-// that catalog, built with the same settings, is left as it is, so a timer
-// can run this every few minutes.
+// that catalog, built with the same settings, is left as it is, so a job
+// that runs every few minutes writes only when something is new.
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once

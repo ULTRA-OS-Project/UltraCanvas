@@ -217,7 +217,7 @@ std::fputs(result.SizeReport().c_str(), stdout);
 
 | Call | What it does |
 |---|---|
-| `Builder(SiteConfig)` | The site: URL, name, language, tokens, navbar, footer, `extraCss`, budgets, `labels`, `search`, `languageNames` |
+| `Builder(SiteConfig)` | The site: URL, name, language, tokens, navbar, footer, `extraCss`, budgets, `labels`, `search`, `languageNames`, `noindex` (every page of it: a preview, a second copy; the site's own search keeps them, which a route's `noindex` takes out) |
 | `AddRoute(Route)` | One page: `path` (`/`, `/a/b/`, `/x.html`), `layout` (`page`, `post`, `doc`), `title`, `documentTitle`, `description`, `image` (+ size), `bodyHtml`, `date`, `modified` (a later change: the sitemap's `lastmod`), `kind` (`og:type`), `jsonLd`, `alternates` (language → path), `extraHead`, `noindex`, `searchable`; for `doc`: `sidebar`, `toc`, `editUrl` |
 | `AddLayout(name, fn)` | A layout of the app's own: `fn(route)` returns what goes into `<main>` |
 | `AddScript(behaviour, source)` | A behaviour module (below) |
@@ -420,7 +420,8 @@ assets, files written with `AddFile`, and files under an `AddDirectory`
 folder. It also checks that an anchor (`/about/#team`, `#top`) names an
 `id` on the target page. Relative links are resolved against the page's
 folder, and `/about` finds `/about/`. Links to another origin, `mailto:`,
-`tel:` and `data:` are not checked.
+`tel:` and `data:` are not checked. A full address behind a slash
+(`/https://host/x`) is a path of the site, and reported.
 
 ---
 

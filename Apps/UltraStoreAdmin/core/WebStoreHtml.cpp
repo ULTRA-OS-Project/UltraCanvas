@@ -83,6 +83,9 @@ const char* kStoreCss = R"CSS(
 }
 @media (min-width: 60rem) { .store-hero:has(.store-shot) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); } }
 .store-eyebrow { font-size: .75rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--us-accent-ink); margin: 0; }
+/* A catalog that does not say a picture's height: a frame of a window's
+   shape, so that nothing below it moves when the picture is there. */
+.store-shot img:not([width]) { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: contain; }
 .store-hero h2 { display: flex; align-items: center; gap: .75rem; font-size: clamp(1.75rem, 1.3rem + 1.6vw, 2.4rem); margin: .4rem 0; }
 .store-hero h2 a { color: var(--us-fg); text-decoration: none; }
 .store-hero p { color: var(--us-body); }
