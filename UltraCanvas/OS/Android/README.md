@@ -131,7 +131,10 @@ MobilePC (`Apps/MobilePC`) is built on it. Without `Enable()` none of it runs.
   screen, taps maximize twice, minimize, and close on the window that then
   has the focus, and requires each line. Until 2026-12-06 a press on one of
   these buttons was taken for a press on the title, and nothing pressed them
-  in a test.
+  in a test. Its first run found the buttons off the phone's 320-point
+  screen: squeezed past the bar's edge by a long title, on windows that kept
+  their cascade from the TV - both fixed in the core (the title bar, and the
+  window manager's `SetOutputSize`).
 - **The desktop shell** (`UltraCanvasDesktopShell`) is answered from here
   through its embedded host: the window list, activating, minimising and
   closing, window bounds, the one screen, reserved bar strips, the shell

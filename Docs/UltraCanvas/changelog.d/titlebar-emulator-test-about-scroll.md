@@ -22,3 +22,23 @@
   window that then has the focus, and requires each to happen. The title
   bar's buttons, which did nothing on Android until 0.9.662, had only a
   Linux test.
+- **A window on a small screen can be closed.** The emulator test above found
+  two more faults in what a phone's 320-point screen does to windows, both in
+  the framework:
+  - **A long title squeezed the title bar's buttons.** The title asked for
+    its text's width and the buttons gave way: each a few points wide, and
+    past the bar's right edge. `UltraCanvasEmbeddedWindowFrame` now gives the
+    title what the buttons leave; the buttons keep their size.
+  - **Windows kept their place from the bigger output.** Cascaded on a TV,
+    they lay half past the phone's right edge when the desktop moved there,
+    their close buttons out of reach, and a window opened on the phone was
+    centred with the size it had asked for, not the one it got.
+    `UltraCanvasEmbeddedWindowManager` now puts a window it places wholly in
+    the work area where it fits, and brings every window onto the output when
+    `SetOutputSize` changes it; one too big to fit (UltraPaint's and
+    ArtCreator's smallest size is 900 points wide) has its title bar at the
+    top and its right end - the buttons - on the screen. A window re-maximized
+    into a new work area keeps the rectangle it is restored to (it was
+    replaced by the old maximized one).
+  - `Tests/EmbeddedWindowFrameTest` and `Tests/EmbeddedWindowManagerTest`
+    cover both.
