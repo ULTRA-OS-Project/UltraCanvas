@@ -392,17 +392,24 @@ int main(int argc, char** argv) {
         UCRasterDocument noise(1500, 1100);
         auto grain = std::make_shared<UCRasterLayer>(1500, 1100, "grain");
         uint32_t seed = 7;
-        for (int y = 0; y < 1100; ++y) {
-            for (int x = 0; x < 1500; ++x) {
+        // Grains of 2 x 2 pixels in every channel: made smaller it is still far
+        // over what PNG may take, whichever libvips writes it.
+        for (int y = 0; y < 1100; y += 2) {
+            for (int x = 0; x < 1500; x += 2) {
                 seed = seed * 1664525u + 1013904223u;
-                grain->SetPixel(x, y, RasterPixel(static_cast<uint8_t>(x / 8 + (seed >> 28)),
-                                                  static_cast<uint8_t>(y / 6 + ((seed >> 24) & 15)), 90, 255));
+                const RasterPixel dot(static_cast<uint8_t>(x / 8 + (seed >> 26)), static_cast<uint8_t>(y / 6 + ((seed >> 20) & 63)),
+                                      static_cast<uint8_t>(90 + ((seed >> 14) & 63)), 255);
+                for (int i = 0; i < 4; ++i) grain->SetPixel(x + i % 2, y + i / 2, dot);
             }
         }
         noise.AddLayer(grain);
         Check(noise.SaveToFile(written("photo.ucd"), error), "a picture as busy as a photo: " + error);
         converts(written("photo.ucd"), "photo.jpg", "jpg", 1500, "a photo");
         mail.maxSide = 1000;
+        FilePictureFormats onlyPng = mail;
+        onlyPng.types = {"png"};
+        Check(UltraCanvasFileLoader::LoadPictureAs(written("photo.ucd"), onlyPng, file, error) && file.bytes.size() > 1024 * 1024,
+              "a photo as PNG for a receiver of 1000 pixels: " + std::to_string(file.bytes.size()) + " bytes " + error);
         converts(written("photo.ucd"), "photo.jpg", "jpg", 1000, "a photo for a receiver of 1000 pixels");
         mail.maxBytes = 60000;
         Check(UltraCanvasFileLoader::LoadPictureAs(written("photo.ucd"), mail, file, error) &&
