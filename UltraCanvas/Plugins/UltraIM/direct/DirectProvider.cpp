@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.21.0 - "history-wait": the history given later than at linking is the owner's to allow
 // Version: 0.20.1 - Shutdown ends a connection begun after an earlier Shutdown too: it did nothing the second
 //                   time, and the provider was destroyed under the answers still coming in
 // Version: 0.20.0 - the terms the owner accepted, reports to the operator of the relay, deleting the ID (relay 1.18;
@@ -2593,6 +2594,10 @@ void DirectProvider::HandleOwnBody(const Envelope& envelope, const JSONValue& bo
         HandleHistoryAnswer(envelope, body);
         return;
     }
+    if (type == "history-wait") {
+        HandleHistoryWait(envelope, body);
+        return;
+    }
     // A file of an earlier message, asked for and given (DirectOwnFiles.cpp).
     if (type == "file-request") {
         HandleFileRequest(envelope, body);
@@ -4414,6 +4419,7 @@ void DirectProvider::WorkerLoop() {
         TendSession(NowMs());
         if (HasRelaySession()) NoteOnline(NowMs(), false);
         TendHistory(NowMs());
+        TendHistoryAsks(NowMs());
         TendFiles(NowMs());
         Pump();
     }

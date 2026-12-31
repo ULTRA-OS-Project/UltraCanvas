@@ -138,7 +138,7 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
-// Version: 0.3.77 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
+// Version: 0.3.78 - ShowHistoryAsks, AskAboutHistory: a device that asks for the earlier chats later than at linking\n// Version: 0.3.77 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
 // Version: 0.3.76 - GetHostWindow: what an extension opens its dialogs over (ChatCubeExtension.h)
 // Version: 0.3.75 - callDeviceNote_: what a call going on made of the devices chosen in Settings
 // Version: 0.3.74 - RefreshMessages, LoadEarlierWhenNear, refreshAtEnd_: an open chat that gets earlier messages keeps
@@ -358,6 +358,7 @@ class UltraCanvasImageElement;
 class UltraCanvasLabel;
 class UltraCanvasListView;
 class UltraCanvasMenu;
+class UltraCanvasModalDialog;
 class UltraCanvasProfilePicture;
 class UltraCanvasSegmentedControl;
 class UltraCanvasSplitPane;
@@ -522,6 +523,11 @@ private:
     // chat: it got earlier messages).
     void AskForHistory();
     void OnHistoryChanged(const std::string& conversationId);
+    // Another of the owner's devices asks this one for the chats from before
+    // it was linked, later than at linking: the owner is asked here - once
+    // for each time it asks - and a question nobody waits for any more goes.
+    void ShowHistoryAsks(const UltraIMHistoryState& state);
+    void AskAboutHistory(const UltraIMHistoryAsk& ask, const std::string& deviceName);
     // The ChatCube ID is on this device no more: the first page again.
     void OnAccountGone(const std::string& why);
     // The relay says something new of the profile: whether the e-mail with the
@@ -1311,6 +1317,10 @@ private:
     std::string        historyStatus_;              // what the status line said of them last
     bool               historyRunning_ = false;     // seen on their way: "copied" is said when they are here
     bool               historyWaited_ = false;      // ... or waited for, with nothing asked: that line goes again
+    // The devices that ask this one for the earlier chats: since when each
+    // asks (the question was put for that), and its question while it is open.
+    std::map<std::string, int64_t> historyAsksPut_;
+    std::map<std::string, std::weak_ptr<UltraCanvas::UltraCanvasModalDialog>> historyAskDialogs_;
     UltraIMDeviceLink  deviceLink_;        // where the pairing stands
     // Making an ID: 0 - the name (Next); then the terms and the house rules,
     // pages of their own (termsPage_); 1 - recovery, network and protection

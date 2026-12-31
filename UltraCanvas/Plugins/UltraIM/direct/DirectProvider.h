@@ -24,6 +24,9 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.21.0 - the history given later than at linking is the owner's to allow: AnswerHistoryAsk,
+//                   HandleHistoryWait, MayGiveHistory, the grant kept per device; historyAllowMs,
+//                   historyApprovalAskMs, historyRefusedMs
 // Version: 0.20.0 - AcceptTerms, Report, DeleteAccount (DirectAccount.cpp)
 // Version: 0.19.3 - NoteLetIn, LetInNews, LetInSince, TakeLetIn; NewDirectConversation, TellOfNewConversation
 // Version: 0.19.2 - identitySettled_: the worker leaves the identity alone while a sign-in is writing it;
@@ -134,6 +137,7 @@
 #include "DirectCloudFiles.h"
 #include "DirectCrypto.h"
 #include "DirectDevices.h"
+#include "DirectHistory.h"
 #include "DirectLan.h"
 #include "DirectLinking.h"
 #include "DirectLinks.h"
@@ -204,6 +208,10 @@ struct ProviderTimings {
     int64_t catchUpAfterMs = 0;         // away for longer than this, a device asks the others for what it missed
                                         // (0: for as long as the relay keeps a message, less a day)
     int64_t catchUpMarginMs = 60 * 60 * 1000;   // ... from this much before it went away
+    int64_t historyAllowMs = 15 * 60 * 1000;    // the main device gives a device it linked the earlier chats
+                                                // unasked for this long after linking it (DirectHistory.h)
+    int64_t historyApprovalAskMs = 15000;       // a device that waits for the owner's word on another asks it again this often
+    int64_t historyRefusedMs = 60 * 60 * 1000;  // a refusal holds this long for a device that cannot be told of it
     int64_t fileWaitMs = 8000;          // a file asked of the owner's other devices: none reachable by then, said so
     int64_t fileLinkRetryMs = 2000;     // ... and while it waits, a link with one of them is tried this often
     int64_t fileFreshMs = 10 * 60 * 1000;   // a message this young may get its file from its sender still
@@ -408,6 +416,7 @@ public:
     UltraIMDeviceSafety GetDeviceSafety() const override;
     void RequestHistory(UltraIMHistoryScope scope, UltraIMResultCallback onResult) override;
     UltraIMHistoryState GetHistoryState() const override;
+    void AnswerHistoryAsk(const std::string& deviceId, bool allow, UltraIMResultCallback onResult) override;
     void RemoveDevice(const std::string& deviceId, bool eraseHistory, UltraIMResultCallback onResult) override;
     void LeaveDevice(bool eraseHistory, UltraIMResultCallback onResult) override;
     void LogOutDevice(const std::string& deviceId, const std::string& code, UltraIMResultCallback onResult) override;
@@ -1117,6 +1126,37 @@ private:
     void NoteOnline(int64_t nowMs, bool signedIn);
     void HandleHistoryRequest(const Envelope& envelope, const UltraCanvas::JSONValue& body);
     void HandleHistoryAnswer(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // The device that was asked does not give it now: its owner is asked
+    // first ("approval"), said no ("refused"), or has just allowed it
+    // ("allowed" - asked again at once).
+    void HandleHistoryWait(const Envelope& envelope, const UltraCanvas::JSONValue& body);
+    // On the device that has the chats: a device that asks for more than it
+    // is given unasked (DirectHistory.h: HistoryGivingFor) and waits for the
+    // owner's word; one the owner refused; and how far back one was allowed
+    // (kept in the record, "history-grant/<device>" - forgotten when the
+    // device is logged out or taken off the list).
+    struct HistoryPending {
+        std::string deviceId;
+        std::string ask;        // the asking device's word for what it began ("": a device that says none)
+        int64_t     since = 0;
+        int64_t     askedMs = 0;
+        int64_t     seenMs = 0;     // when it last asked: one that stopped asking is dropped (TendHistoryAsks)
+    };
+    struct HistoryRefusal {
+        std::string ask;
+        int64_t     untilMs = 0;    // 0: for as long as that device asks with this word
+    };
+    HistoryAsker HistoryAskerOf(const std::string& deviceId, int64_t since) const;
+    // False: it is not given now - noted, and told when it understands that.
+    bool MayGiveHistory(const Envelope& envelope, const UltraCanvas::JSONValue& body, int64_t since, bool& allowed);
+    void SendHistoryWait(const std::string& address, const std::string& id, const std::string& what,
+                         const std::string& why, const std::string& ask);
+    void ForgetHistoryGrant(const std::string& deviceId);
+    // A question for a device that asks no more - it was given the chats
+    // by another device, or is gone - is not the owner's to answer.
+    void TendHistoryAsks(int64_t nowMs);
+    // When this device came on the owner's list (0: not known).
+    int64_t OwnLinkedMs() const;
     // A body for another of the owner's devices that goes over the direct
     // link with it or not at all. False while there is no link, or nothing
     // to seal it with yet (the keys are asked for then).
@@ -1126,13 +1166,23 @@ private:
     // A message's small preview picture: read to go along, and kept when it came.
     std::string ReadHistoryPreview(const std::string& path) const;
     std::string KeepHistoryPreview(const std::string& sender, const std::string& fileId, const std::string& bytes) const;
-    std::mutex       historyMutex_;
+    mutable std::mutex historyMutex_;
     HistoryAsk       historyAsk_;                   // (historyMutex_)
     std::atomic<bool> historyWaiting_{false};       // wanted, and no device to ask can be reached now
     std::atomic<int>  historyWanted_{-1};           // 0: nothing is wanted (so the record is not asked each tick)
     std::atomic<int64_t> historyAnsweredMs_{0};     // when the last answer came
     std::vector<FileWant> fileWants_;               // (historyMutex_) the first is being fetched
     std::function<void(UltraCanvas::JSONValue&)> historyAnswerFilter_;    // (historyMutex_; tests)
+    std::vector<HistoryPending> historyPending_;                    // (historyMutex_)
+    std::map<std::string, HistoryRefusal> historyRefused_;          // (historyMutex_) by device
+    // The devices this one waits on for their owner's word - each asks its
+    // owner, and is asked again now and then, the others meanwhile: when it
+    // was last asked, by its id; for which round; which said so last - and
+    // the device whose owner said no.
+    std::map<std::string, int64_t> historyWaitsOn_; // (historyMutex_)
+    std::string      historyApprovalRound_;         // (historyMutex_)
+    std::string      historyApprovalFrom_;          // (historyMutex_) "" none
+    std::string      historyRefusedBy_;             // (historyMutex_) "" none
     // The chat such a body names ("": none).
     std::string StateChat(const UltraCanvas::JSONValue& said) const;
     // Somebody blocked, as far as this device goes: no chat, no link, nothing

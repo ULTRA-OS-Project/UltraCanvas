@@ -36,7 +36,7 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
-// Version: 0.12.0 - the hooks deleteId (kDeleteIdPage) and openLink
+// Version: 0.13.0 - the hook answerHistoryAsk\n// Version: 0.12.0 - the hooks deleteId (kDeleteIdPage) and openLink
 // Version: 0.11.1 - the hook deviceNote: the Devices page says when a call could not take the device chosen
 // Version: 0.11.0 - Calls and sounds: the microphone, speaker and camera chosen and tried (Devices, Test), what
 //                   an incoming call does, and each event's sound - the hooks sounds, inCall, mediaPermission
@@ -155,6 +155,10 @@ public:
         std::function<UltraIMHistoryState()> historyState;
         std::function<void(UltraIMHistoryScope scope, std::function<void(const std::string& error)> done)>
             requestHistory;
+        // A device that asks this one for the earlier chats, later than at
+        // linking, waits for the owner's word (historyState().asks): given.
+        std::function<void(const std::string& deviceId, bool allow, std::function<void(const std::string& error)> done)>
+            answerHistoryAsk;
         // A device taken out: removed on the main device, this (linked)
         // device signed out, another one logged out at the relay - asked for,
         // and done once the owner confirmed by e-mail - or let back in.

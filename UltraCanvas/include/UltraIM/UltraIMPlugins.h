@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.32 - ABI 29: AnswerHistoryAsk - the history given later than at linking is the owner's to allow
 // Version: 0.1.31 - ABI 28: the service's terms accepted (AcceptTerms), the account deleted (CanDeleteAccount,
 //                   DeleteAccount)
 // Version: 0.1.30 - ABI 27: GetEditSupport (UltraIMEditSupport), the MessageEditFailed event: changing a message
@@ -524,6 +525,13 @@ public:
         if (onResult) onResult(Unsupported("the history from another device"));
     }
     virtual UltraIMHistoryState GetHistoryState() const { return UltraIMHistoryState(); }
+    // The owner's answer to a device that asks for the history and waits
+    // (UltraIMHistoryState::asks).
+    virtual void AnswerHistoryAsk(const std::string& deviceId, bool allow, UltraIMResultCallback onResult) {
+        (void)deviceId;
+        (void)allow;
+        if (onResult) onResult(Unsupported("the history from another device"));
+    }
     // The spare key. MakeSpareKey, on the main device, draws the passphrase
     // for a copy that `deviceId` is to keep and answers its words, to show
     // once; GiveSpareKey takes them typed back - only then is the copy made
@@ -794,9 +802,12 @@ protected:
 // (AcceptTerms, CanDeleteAccount, DeleteAccount; UltraIMAccountProfile::
 // acceptedTerms, UltraIMProviderInfo::accountDeletion,
 // UltraIMDeviceSafety::isDeletedAtService).
+// Version 29 (2026-12): the history given later than at linking is the
+// owner's to allow (AnswerHistoryAsk; UltraIMHistoryAsk, UltraIMHistoryState::
+// awaitsApproval, refused, approvalDeviceId, asks).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 28;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 29;
 
 struct UltraIMPluginHost {
     int abiVersion;
