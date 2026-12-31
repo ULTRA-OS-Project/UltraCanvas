@@ -1,5 +1,6 @@
 // UltraCanvasDemoInfoWindow.cpp
 // Implementation of info window shown at application startup
+// Version: 1.1.1 - Android: says where its OK button is again when it has moved (the display turned)
 // Version: 1.1.0 - fits a small screen: the text scrolls above an OK button that stays in view, and its
 //                 lines wrap to the window's width (a phone turned on its side cut the button off)
 // Version: 1.0.4 - Android: says where its OK button is, for the emulator test
@@ -378,21 +379,26 @@ namespace UltraCanvas {
 #ifdef __ANDROID__
         // The emulator test (scripts/android-emulator-smoke.sh) taps OK to
         // close this window - the second on the phone's one surface, over the
-        // main window: say where the button is, once it has been laid out.
+        // main window: say where the button is, once it has been laid out,
+        // and again whenever it has moved (the display turned under it: a
+        // phone starts the demo upright and turns it a moment later).
         if (auto* app = UltraCanvasApplication::GetInstance()) {
-            app->StartTimer(250, true, [this, app](TimerId id) {
+            auto said = std::make_shared<Rect2Di>(0, 0, 0, 0);
+            app->StartTimer(250, true, [this, app, said](TimerId id) {
                 UltraCanvasUIElement* ok = infoWindow ? infoWindow->FindChildById("OkButton") : nullptr;
                 if (!ok) {
-                    app->StopTimer(id);   // closed before it was ever laid out
+                    app->StopTimer(id);   // the window is closed
                     return;
                 }
                 const Rect2Df bounds = ok->GetBoundsInWindow();
                 if (bounds.width <= 0 || bounds.height <= 0) return;
-                debugOutput << "Demo: About OK button at "
-                            << static_cast<int>(bounds.x) << "," << static_cast<int>(bounds.y) << " "
-                            << static_cast<int>(bounds.width) << "x" << static_cast<int>(bounds.height)
-                            << std::endl;
-                app->StopTimer(id);
+                const Rect2Di now(static_cast<int>(bounds.x), static_cast<int>(bounds.y),
+                                  static_cast<int>(bounds.width), static_cast<int>(bounds.height));
+                if (now.x == said->x && now.y == said->y && now.width == said->width &&
+                    now.height == said->height) return;
+                *said = now;
+                debugOutput << "Demo: About OK button at " << now.x << "," << now.y << " "
+                            << now.width << "x" << now.height << std::endl;
             });
         }
 #endif

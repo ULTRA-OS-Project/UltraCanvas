@@ -71,17 +71,30 @@ trap collect EXIT
 about_window_check() {
     local rotation="$1" name="$2"
     local ok="" first="" scale="" window="" screens=0 frames=0 now_screens=0 now_frames=0
-    local bx="" by="" bw="" bh="" tx="" ty="" bottom="" right="" how="" tap="" last="" waited
+    local bx="" by="" bw="" bh="" tx="" ty="" bottom="" right="" how="" tap="" last="" turned="" waited
 
     adb shell settings put system user_rotation "$rotation"
     adb shell am force-stop "$package"
     sleep 3   # the display has turned before the app measures it
     adb logcat -c
     adb shell am start -W -n "$package/$activity"
+    # The frame the About window shows now: its first, or the one after the
+    # display turned under it. A phone's launcher is upright whatever
+    # user_rotation says, so the demo can start upright and be turned a
+    # moment later (seen at 420 dpi): the frame and the OK button's place
+    # that count are the last ones, once the frame has the orientation asked
+    # for.
     for ((waited = 0; waited < 90; waited += 2)); do
-        ok="$(adb logcat -d -s UltraCanvas:V | grep -m1 'Demo: About OK button at' || true)"
-        first="$(adb logcat -d -s UltraCanvas:V | grep -m1 'first frame presented' || true)"
-        [ -n "$ok" ] && [ -n "$first" ] && break
+        ok="$(adb logcat -d -s UltraCanvas:V | grep 'Demo: About OK button at' | tail -n 1 || true)"
+        first="$(adb logcat -d -s UltraCanvas:V | grep -E '(first|resized) frame presented' | tail -n 1 || true)"
+        window="$(sed -n 's/.*, window \([0-9]*x[0-9]*\).*/\1/p' <<<"$first")"
+        turned=""
+        if [ -n "$window" ] && [ "$rotation" = 1 ] && [ "${window%x*}" -gt "${window#*x}" ]; then
+            turned=1
+        elif [ -n "$window" ] && [ "$rotation" != 1 ] && [ "${window%x*}" -lt "${window#*x}" ]; then
+            turned=1
+        fi
+        [ -n "$ok" ] && [ -n "$turned" ] && break
         if [ "$waited" -ge 10 ] && [ -z "$(adb shell pidof "$package" | tr -d '\r')" ]; then
             echo "::error::$package died when started with its About window (see logcat-crash.txt)"
             adb logcat -d -b crash | tail -40 || true
@@ -93,8 +106,15 @@ about_window_check() {
         echo "::error::started with its About window, the demo did not present it within 90s (frame: ${first:-none}; OK button: ${ok:-not reported})"
         exit 1
     fi
+    if [ -z "$turned" ]; then
+        echo "::error::the display was turned $name, but after 90s the About window is ${window}"
+        exit 1
+    fi
     sleep 3   # the screenshot shows the About window, settled
     adb exec-out screencap -p > "$out/screenshot-about-$name.png" || true
+    # Settled: the button's place in the frame that is on the screen now.
+    ok="$(adb logcat -d -s UltraCanvas:V | grep 'Demo: About OK button at' | tail -n 1 || true)"
+    first="$(adb logcat -d -s UltraCanvas:V | grep -E '(first|resized) frame presented' | tail -n 1 || true)"
 
     # The screen went to the main window when it was shown and to the About
     # window after it; only the About window, on top, has presented a frame.
@@ -111,10 +131,6 @@ about_window_check() {
     read -r bx by bw bh < <(sed -n 's/.*Demo: About OK button at \(-\{0,1\}[0-9]*\),\(-\{0,1\}[0-9]*\) \([0-9]*\)x\([0-9]*\).*/\1 \2 \3 \4/p' <<<"$ok") || true
     if [ -z "$scale" ] || [ -z "$window" ] || [ -z "$bh" ]; then
         echo "::error::could not read the About window's frame or its OK button's place (frame: $first; button: $ok)"
-        exit 1
-    fi
-    if [ "$rotation" = 1 ] && [ "${window%x*}" -le "${window#*x}" ]; then
-        echo "::error::the display was turned on its side, but the About window is ${window}"
         exit 1
     fi
     read -r tx ty < <(awk -v x="$bx" -v y="$by" -v w="$bw" -v h="$bh" -v s="$scale" \
