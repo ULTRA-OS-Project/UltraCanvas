@@ -175,6 +175,60 @@
       ]
     },
     {
+      "id": "qwen4-35b-a3b-q4",
+      "displayName": "Qwen4 35B A3B (Q4_K_M, vision)",
+      "description": "The newest and largest Qwen here. It uses only a part of itself for each word, so it stays quick without a big GPU. Reasons well, calls tools and looks at pictures; for a computer with 64 GB of memory.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [
+        {
+          "name": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+          "sha256": "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c",
+          "size": 10948032
+        },
+        {
+          "name": "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+          "sha256": "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634",
+          "size": 27989660224
+        },
+        {
+          "name": "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+          "sha256": "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7",
+          "size": 4897230240
+        },
+        {
+          "name": "mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-Q8_0.gguf",
+          "sha256": "a9a7a9f782a7865bf7df063814d0c7914d4c726979c397f9bcad7bd8a79cc491",
+          "size": 614194208
+        }
+      ],
+      "requires": {
+        "memoryBytes": 37000000000,
+        "gpuMemoryBytes": 36500000000
+      },
+      "features": {
+        "contextWindow": 1048576,
+        "tools": true,
+        "vision": true
+      },
+      "engineArgs": [
+        "--ctx-size",
+        "8192"
+      ],
+      "tags": [
+        "chat",
+        "tools",
+        "multilingual",
+        "vision",
+        "large"
+      ]
+    },
+    {
       "id": "qwen3.8-27b-q4",
       "displayName": "Qwen3.8 27B (Q4_K_M, vision)",
       "description": "The strongest Qwen model here, for hard questions and long texts. It also looks at pictures. Best on a GPU with 24 GB or more; slow on a computer without one.",

@@ -253,7 +253,7 @@ void TestBuiltinData() {
     }
     // Qwen for pictures, and the larger Qwen models: pinned hashes.
     for (const char* id : {"qwen3-vl-2b-q4", "qwen3-vl-4b-q4", "qwen3-vl-8b-q4", "qwen3-14b-q4",
-                           "qwen3.6-35b-a3b-q4", "qwen3.8-27b-q4", "qwen3-coder-30b-a3b-q4"}) {
+                           "qwen3.6-35b-a3b-q4", "qwen4-35b-a3b-q4", "qwen3.8-27b-q4", "qwen3-coder-30b-a3b-q4"}) {
         const LocalModelInfo* q = catalogue.Find(id);
         EXPECT_TRUE(q != nullptr);
         if (!q) continue;
@@ -263,6 +263,18 @@ void TestBuiltinData() {
             EXPECT_TRUE(f.url.size() > f.name.size() &&
                         f.url.compare(f.url.size() - f.name.size(), f.name.size(), f.name) == 0);
         }
+    }
+
+    // Qwen4 comes in three parts: the engine is started on the first and finds
+    // the others beside it. For 64 GB of memory, not for 48.
+    if (const LocalModelInfo* q = catalogue.Find("qwen4-35b-a3b-q4")) {
+        EXPECT_EQ(q->files.size(), size_t(4));
+        EXPECT_EQ(q->files[0].name, std::string("Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf"));
+        HardwareProfile computer;
+        computer.memoryBytes = 64ull << 30;
+        EXPECT_TRUE(ComputeFit(*q, computer) == ModelFit::RunsOnCpu);
+        computer.memoryBytes = 48ull << 30;
+        EXPECT_TRUE(ComputeFit(*q, computer) == ModelFit::TooLarge);
     }
 
     // A bad document says what is wrong.

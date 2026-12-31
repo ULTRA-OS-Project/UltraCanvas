@@ -55,7 +55,7 @@ recommends and ask.
 
 | Part | What it is | Where |
 |---|---|---|
-| **Engine gallery** | An index of prebuilt engine bundles: one per (engine, platform, accelerator), with URL, SHA-256 and size. The copy shipped with the framework is llama.cpp's release b11669 for Linux, macOS and Windows on x64 and arm64, CPU and Vulkan (Metal on macOS), hashed on 2026-10-20, and whisper.cpp's server v1.9.0 for Linux, macOS and Windows on x64 and arm64 - upstream's CPU builds for Linux and Windows x64, and the rest (Metal on Apple silicon, CPU on Intel Macs, Windows on ARM, Vulkan) built here (*Engines built here*), hashed on 2026-11-13. There is no default gallery address: `RefreshGallery()` fetches a model server's when the settings name one (`galleryUrl`), and does nothing otherwise. | `LocalRuntimeBuiltinData.cpp`, `<root>/gallery/index.json` |
+| **Engine gallery** | An index of prebuilt engine bundles: one per (engine, platform, accelerator), with URL, SHA-256 and size. The copy shipped with the framework is llama.cpp's release b13171 for Linux, macOS and Windows on x64 and arm64, CPU and Vulkan (Metal on macOS), hashed on 2026-12-31, and whisper.cpp's server v1.9.0 for Linux, macOS and Windows on x64 and arm64 - upstream's CPU builds for Linux and Windows x64, and the rest (Metal on Apple silicon, CPU on Intel Macs, Windows on ARM, Vulkan) built here (*Engines built here*), hashed on 2026-11-13. There is no default gallery address: `RefreshGallery()` fetches a model server's when the settings name one (`galleryUrl`), and does nothing otherwise. | `LocalRuntimeBuiltinData.cpp`, `<root>/gallery/index.json` |
 | **Model catalogue** | The short curated list: models with capability, engine, licence, files, memory needs and features. Shipped with the framework; a model server's replaces it. It is what `Recommend()` and the topics choose from. A model whose engine has no build for this platform (and is not installed or overridden) is left out of `ListModels`. | `LocalRuntimeBuiltinData.cpp`, `<root>/gallery/catalogue.json` |
 | **Catalogue sources** | The wider list, downloaded as LocalAI downloads its galleries: each source is an index at an address - a LocalAI model gallery, or a `catalogue.json` of ours - whose models the two engines can run are offered beside the curated ones. LocalAI's own gallery is the source a new installation starts with. See *Catalogue sources*. | `RefreshCatalogueSources`, `ListCatalogueSources`, `<root>/catalogues/<source id>.json` |
 | **Hugging Face** | A live search of huggingface.co's repositories and the list of one repository's runnable files (GGUFs, whisper.cpp models) with size, hash, quantisation and fit. See *Hugging Face*. | `SearchHuggingFace`, `ListHuggingFaceFiles` |
@@ -103,7 +103,7 @@ on Windows, `~/Library/Application Support` on macOS, `$XDG_DATA_HOME` or
 | `catalogueSources` | LocalAI's model gallery | where the wider list of models is downloaded from: `{id, name, url, enabled}` each (see *Catalogue sources*). A settings file written before the sources existed keeps the default; one that lists them, even none, is taken at its word |
 | `trustedKeys` | `[]` | Ed25519 public keys (hex) the gallery's documents must be signed with; pinned from `keys.json` on the first refresh (see *Signed galleries*) |
 | `idleMinutes` | 15 | stop an engine nobody used for this long (0 stops at the next sweep) |
-| `diskCapBytes` | 20 GB | an install that would exceed it fails with `QuotaExceeded` |
+| `diskCapBytes` | 20 GB | an install that would exceed it fails with `QuotaExceeded`; 0 is no limit. *Disk limit* on UltraAI's Local models page sets it |
 | `startTimeoutSeconds` | 0 | how long a start may take; 0 scales it with the model's size (about 100 MB/s plus 20 s, at least 30 s) |
 
 ### The engine's command line
@@ -184,15 +184,15 @@ The engine's `version` stays the whisper.cpp tag.
   "published": "2026-10-20",
   "engines": [{
     "id": "llama-server",
-    "version": "b11669",
+    "version": "b13171",
     "license": "MIT",
     "executable": "llama-server",
     "serves": ["textllm", "embeddings"],
     "defaultArgs": ["--jinja"],
     "bundles": [
-      {"platform": "linux-x64",   "accel": "cpu",    "url": "https://...", "sha256": "...", "size": 17851611},
-      {"platform": "linux-x64",   "accel": "vulkan", "url": "https://...", "sha256": "...", "size": 30497889},
-      {"platform": "macos-arm64", "accel": "metal",  "url": "https://...", "sha256": "...", "size": 12191582, "minOs": "13.3"},
+      {"platform": "linux-x64",   "accel": "cpu",    "url": "https://...", "sha256": "...", "size": 23947989},
+      {"platform": "linux-x64",   "accel": "vulkan", "url": "https://...", "sha256": "...", "size": 36947787},
+      {"platform": "macos-arm64", "accel": "metal",  "url": "https://...", "sha256": "...", "size": 17281988, "minOs": "13.3"},
       {"platform": "win-x64",     "accel": "cuda12", "url": "https://...", "sha256": "...", "size": 254000000, "optional": true}
     ]
   }]
@@ -244,7 +244,7 @@ without saying so. A file's `name` is a plain file name: an install refuses
 one with a separator in it, whatever catalogue it came from.
 
 The built-in catalogue (2026-12-31): Qwen3 4B, 1.7B, 8B and 14B, Qwen3.6
-35B A3B and Qwen3.8 27B for chat, Qwen3 Coder 30B A3B for source code,
+35B A3B, Qwen4 35B A3B and Qwen3.8 27B for chat, Qwen3 Coder 30B A3B for source code,
 Qwen3-VL 2B, 4B and 8B and Gemma 3 4B for pictures, Gemma 4 E2B, E4B and 12B
 for translation, Qwen3 Embedding 0.6B and Nomic Embed Text v1.5 for
 embeddings, Whisper Base, Small and Large v3 Turbo for speech to text. The file names and
@@ -269,7 +269,7 @@ They are offered in the `translation` topic after its default; the default
 has not changed.
 
 The Qwen3-VL and larger Qwen entries (Apache-2.0) carry their SHA-256 too.
-On 2026-12-31 each was loaded with llama.cpp b11669 without a GPU, context
+On 2026-12-31 each was loaded with llama.cpp b13171 without a GPU, context
 8192, and asked for a translation, a tool call and, where it looks at
 pictures, the text in one. "Holds" is the memory the engine keeps for itself:
 
@@ -282,19 +282,27 @@ pictures, the text in one. "Holds" is the memory the engine keeps for itself:
 | Qwen3.8 27B | 17.7 GB | about 20 GB | yes |
 | Qwen3 Coder 30B A3B | 18.0 GB | about 19 GB | no |
 | Qwen3.6 35B A3B | 21.2 GB | about 22 GB | yes |
+| Qwen4 35B A3B | 33.5 GB | about 35 GB | yes |
 
-The last three are larger than the memory of the computer they were tried on
+The last four are larger than the memory of the computer they were tried on
 (15 GB), which read them from the disk; their figure is the files plus what
 the engine held beside them.
 
-Qwen3, Qwen3.6 and Qwen3.8 think before they answer, which takes time without
-a GPU; Qwen3-VL Instruct and Qwen3 Coder answer at once. The entries are
-offered in the `chat`, `code` and `vision` topics after each topic's default,
-and no default has changed.
+Qwen3, Qwen3.6, Qwen3.8 and Qwen4 think before they answer, which takes time
+without a GPU; Qwen3-VL Instruct and Qwen3 Coder answer at once. The entries
+are offered in the `chat`, `code` and `vision` topics after each topic's
+default, and no default has changed.
 
-A GGUF newer than the engine may not load on it: `ggml-org`'s own Qwen3.6 27B
-and Qwen3.8 27B store two tensors as one, which b11669 does not read. The
-catalogue's 27B is `lmstudio-community`'s conversion of the same model.
+Qwen4 35B A3B is `ggml-org`'s conversion, in three parts: the engine is
+started on the first and finds the others beside it. It is for a computer with
+64 GB of memory, and it is larger than the default disk limit of 20 GB, so
+raise that first (*Disk limit* on the Local models page, or `diskCapBytes`).
+
+A GGUF newer than the engine may not load on it: llama.cpp b11669, which the
+gallery had until 2026-12-31, does not know Qwen4's vocabulary, so the gallery
+moved to b13171. A computer that has the older engine downloads the new one
+with the next model it starts. b13171 is also the last build upstream made for
+Intel Macs.
 
 ---
 

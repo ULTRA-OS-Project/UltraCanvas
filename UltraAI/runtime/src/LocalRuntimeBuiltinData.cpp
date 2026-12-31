@@ -3,9 +3,9 @@
 // a machine that has never been online knows what exists. RefreshGallery()
 // replaces them with the published copies when those verify.
 //
-// The engine bundles are llama.cpp's own release archives for build b11669
-// (https://github.com/ggml-org/llama.cpp/releases/tag/b11669), hashed on
-// 2026-10-20, and whisper.cpp v1.9.0's server: upstream's CPU builds for
+// The engine bundles are llama.cpp's own release archives for build b13171
+// (https://github.com/ggml-org/llama.cpp/releases/tag/b13171), hashed on
+// 2026-12-31, and whisper.cpp v1.9.0's server: upstream's CPU builds for
 // Linux and Windows x64, hashed on 2026-11-10, and the rest built by this
 // repository's .github/workflows/whisper-server.yml (release
 // whisper-server-v1.9.0-r1, 2026-11-13). Its Linux Vulkan builds need glibc
@@ -21,10 +21,13 @@
 // the curation step the proposal describes (§6.3); sizes are approximate
 // until then and are corrected from the host at install time.
 //
+// b13171 is the last build with an archive for Intel Macs (upstream stopped
+// making them on 2026-12-11): a newer one has to do without, or with a build
+// of our own, as whisper-server's are.
+//
 // Try a new entry on the pinned engine before it goes in: a GGUF newer than
-// the engine may not load on it. ggml-org's own Qwen3.6 27B and Qwen3.8 27B
-// store two tensors as one, which b11669 does not read, so the 27B here is
-// lmstudio-community's conversion of the same model.
+// the engine may not load on it, as Qwen4's did not on b11669.
+// Version: 0.7.0 - llama-server b13171, which reads Qwen4; Qwen4 35B A3B
 // Version: 0.6.0 - Qwen3-VL 2B, 4B and 8B for pictures; Qwen3 14B, Qwen3.6 35B A3B,
 //                  Qwen3.8 27B and Qwen3 Coder 30B (hashes pinned)
 // Version: 0.5.0 - Gemma 4 E2B, E4B and 12B, for translation (hashes pinned, run on b11669)
@@ -43,26 +46,26 @@ namespace local_detail {
 const char* BuiltinGalleryJson() {
     return R"json({
   "formatVersion": 1,
-  "published": "2026-10-20",
+  "published": "2026-12-31",
   "engines": [
     {
       "id": "llama-server",
-      "version": "b11669",
+      "version": "b13171",
       "license": "MIT",
       "executable": "llama-server",
       "serves": ["textllm", "embeddings"],
       "defaultArgs": ["--jinja"],
       "bundles": [
-        {"platform": "linux-x64",   "accel": "cpu",    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-ubuntu-x64.tar.gz",        "sha256": "cf07c1c112d709bd67e522017471de57ed0ec8bea031d732c5422351c07f65ac", "size": 17851611},
-        {"platform": "linux-x64",   "accel": "vulkan", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-ubuntu-vulkan-x64.tar.gz", "sha256": "e8709e5ba6c1b093dea7f3de57f4aba842f9a188fba6b465782d65d6fcfa4d9f", "size": 30497889},
-        {"platform": "linux-arm64", "accel": "cpu",    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-ubuntu-arm64.tar.gz",        "sha256": "9ac6fda2058d35677608a06f751a50122ddfa4ce0ddb7f084466b8e79b6d4a99", "size": 13900160},
-        {"platform": "linux-arm64", "accel": "vulkan", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-ubuntu-vulkan-arm64.tar.gz", "sha256": "d283522e479c0d532e3a04d715dd852ffb2d95925caa6d41ef2ba53a65e46a51", "size": 24187561},
-        {"platform": "macos-arm64", "accel": "metal",  "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-macos-arm64.tar.gz",        "sha256": "dbed55493d72bc1ba2babc8770d669c2289b5bc4ee9fb2a4dfc158d45b7d13fd", "size": 12191582, "minOs": "13.3"},
-        {"platform": "macos-x64",   "accel": "cpu",    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-macos-x64.tar.gz",          "sha256": "cab28238d78158109b48deb27b05d50e0dcef56275d2e76da9ca8281526c7532", "size": 11677404, "minOs": "13.3"},
-        {"platform": "win-x64",     "accel": "cpu",    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-win-cpu-x64.zip",            "sha256": "37b3efcf962847ca869745fd4ccf7f5e7e8dacfeff9fa3523b4ca8cdc66d632b", "size": 19537886},
-        {"platform": "win-x64",     "accel": "vulkan", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-win-vulkan-x64.zip",         "sha256": "2c07574e7bde71321cb785282b20cc821e951132149eeceeea32ddebdbf0598e", "size": 32182350},
-        {"platform": "win-arm64",   "accel": "cpu",    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-win-cpu-arm64.zip",          "sha256": "9cff39ffed17edcd03a7d876073f74d7b48cd43a1e5eafdd59ee094185ad871b", "size": 12442177},
-        {"platform": "win-arm64",   "accel": "vulkan", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b11669/llama-b11669-bin-win-vulkan-arm64.zip",       "sha256": "963d3b185362cadca3de643409f916a5ce95dd0f7fd8617ba9ee5d8833ac1ef3", "size": 24817965}
+        {"platform": "linux-x64",   "accel": "cpu",    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-x64.tar.gz",        "sha256": "9dfd06783e12d2d03db426fa77497f380acea847b8b3ce1c24b9d6b11b401e9b", "size": 23947989},
+        {"platform": "linux-x64",   "accel": "vulkan", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-vulkan-x64.tar.gz", "sha256": "40233e459624654c2d05cc4e43df51c3072be4ac255e3d83e69380fe1a2708b0", "size": 36947787},
+        {"platform": "linux-arm64", "accel": "cpu",    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-arm64.tar.gz",        "sha256": "3e4742f96a224d3e28f5eddb9e35dbe69927e63f9abde50fd42231038c4e237d", "size": 19460825},
+        {"platform": "linux-arm64", "accel": "vulkan", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-ubuntu-vulkan-arm64.tar.gz", "sha256": "ca976ee4314b0555021d4592864b46f0529731bb13defbcd88d3b035d03c139f", "size": 29674076},
+        {"platform": "macos-arm64", "accel": "metal",  "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-arm64.tar.gz",        "sha256": "2aabc6be47f7287c30c734c6af2118a765b8e1db17bde84af3a34c134561d84b", "size": 17281988, "minOs": "13.3"},
+        {"platform": "macos-x64",   "accel": "cpu",    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-macos-x64.tar.gz",          "sha256": "bae9cd399cb4d676a85c736edbc7c0ef4e186a5be615efd0b8d17bdaaff04b86", "size": 12864698, "minOs": "13.3"},
+        {"platform": "win-x64",     "accel": "cpu",    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-x64.zip",            "sha256": "5d91f747a77f5418ba825ec7f6b7a51c31fdbada720a51ad6ba3c3982525fbef", "size": 25741203},
+        {"platform": "win-x64",     "accel": "vulkan", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-vulkan-x64.zip",         "sha256": "71436f810fce3195ce5f90603184cc14da31f5401c60d1624ef8c723ff74a0cd", "size": 39010051},
+        {"platform": "win-arm64",   "accel": "cpu",    "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-cpu-arm64.zip",          "sha256": "ce9979d10ef19cda45ffcec16fe32ccb390ab25b3316ddf2ccf4246cbbd12c98", "size": 13681975},
+        {"platform": "win-arm64",   "accel": "vulkan", "url": "https://github.com/ggml-org/llama.cpp/releases/download/b13171/llama-b13171-bin-win-vulkan-arm64.zip",       "sha256": "4c2ad3b5f810514ab27c8ff7de22aa9d43df7abda6717867481056d79605c225", "size": 26506542}
       ]
     },
     {
@@ -163,6 +166,24 @@ const char* BuiltinCatalogueJson() {
       ],
       "requires": {"memoryBytes": 23000000000, "gpuMemoryBytes": 22500000000},
       "features": {"contextWindow": 262144, "tools": true, "vision": true},
+      "engineArgs": ["--ctx-size", "8192"],
+      "tags": ["chat", "tools", "multilingual", "vision", "large"]
+    },
+    {
+      "id": "qwen4-35b-a3b-q4",
+      "displayName": "Qwen4 35B A3B (Q4_K_M, vision)",
+      "description": "The newest and largest Qwen here. It uses only a part of itself for each word, so it stays quick without a big GPU. Reasons well, calls tools and looks at pictures; for a computer with 64 GB of memory.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [
+        {"name": "Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf", "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf", "sha256": "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c", "size": 10948032},
+        {"name": "Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf", "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf", "sha256": "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634", "size": 27989660224},
+        {"name": "Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf", "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf", "sha256": "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7", "size": 4897230240},
+        {"name": "mmproj-Qwen4-35B-A3B-Q8_0.gguf", "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/main/mmproj-Qwen4-35B-A3B-Q8_0.gguf", "sha256": "a9a7a9f782a7865bf7df063814d0c7914d4c726979c397f9bcad7bd8a79cc491", "size": 614194208}
+      ],
+      "requires": {"memoryBytes": 37000000000, "gpuMemoryBytes": 36500000000},
+      "features": {"contextWindow": 1048576, "tools": true, "vision": true},
       "engineArgs": ["--ctx-size", "8192"],
       "tags": ["chat", "tools", "multilingual", "vision", "large"]
     },
@@ -373,7 +394,7 @@ const char* BuiltinTopicsJson() {
       "name": "General chat",
       "description": "Conversations, questions and answers, writing help.",
       "capability": "textllm",
-      "models": [{"id": "qwen3-4b-q4", "default": true}, {"id": "qwen3-8b-q4"}, {"id": "qwen3-14b-q4"}, {"id": "qwen3.6-35b-a3b-q4"}, {"id": "qwen3.8-27b-q4"}, {"id": "qwen3-1.7b-q8"}, {"id": "gemma-3-4b-it-q4"}]
+      "models": [{"id": "qwen3-4b-q4", "default": true}, {"id": "qwen3-8b-q4"}, {"id": "qwen3-14b-q4"}, {"id": "qwen3.6-35b-a3b-q4"}, {"id": "qwen4-35b-a3b-q4"}, {"id": "qwen3.8-27b-q4"}, {"id": "qwen3-1.7b-q8"}, {"id": "gemma-3-4b-it-q4"}]
     },
     {
       "id": "code",
@@ -401,7 +422,7 @@ const char* BuiltinTopicsJson() {
       "name": "Pictures and documents",
       "description": "Describing pictures and reading scanned pages.",
       "capability": "textllm",
-      "models": [{"id": "gemma-3-4b-it-q4", "default": true}, {"id": "qwen3-vl-4b-q4"}, {"id": "qwen3-vl-8b-q4"}, {"id": "qwen3-vl-2b-q4"}, {"id": "qwen3.6-35b-a3b-q4"}, {"id": "qwen3.8-27b-q4"}]
+      "models": [{"id": "gemma-3-4b-it-q4", "default": true}, {"id": "qwen3-vl-4b-q4"}, {"id": "qwen3-vl-8b-q4"}, {"id": "qwen3-vl-2b-q4"}, {"id": "qwen3.6-35b-a3b-q4"}, {"id": "qwen4-35b-a3b-q4"}, {"id": "qwen3.8-27b-q4"}]
     },
     {
       "id": "search",
