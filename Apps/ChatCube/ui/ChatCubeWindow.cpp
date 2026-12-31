@@ -1,14 +1,16 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
-// Version: 0.3.85 - a recovery by phone number, which takes about a day, goes on with its window closed: the notice above
+// Version: 0.3.86 - a recovery by phone number, which takes about a day, goes on with its window closed: the notice above
 //                   the chats says when the ID arrives, and Cancel the recovery is a button of its own
-// Version: 0.3.84 - recovering the ID and linking this device in a window of their own beside the chats, with Cancel
+// Version: 0.3.85 - recovering the ID and linking this device in a window of their own beside the chats, with Cancel
 //                   at every step (OpenIdWindow, LeaveSignInForm); a device without an ID shows the other
 //                   messengers' chats (ShowChatsWithoutId); the call bar's buttons as icons where their words do
 //                   not fit, Hang up last (FitCallBar)
-// Version: 0.3.83 - an ID back by the link texted to its phone number: the recovery form takes the number, says
+// Version: 0.3.84 - an ID back by the link texted to its phone number: the recovery form takes the number, says
 //                   when the ID is handed over and asks again after a restart (ResumeRecovery); every device of
 //                   the ID asks its owner whether to stop such a recovery (OnProfileChanged)
+// Version: 0.3.83 - Translate is in a message's menu before it is turned on: it opens Settings > Handling >
+//                   Translation then
 // Version: 0.3.82 - the message field's scrollbar is the theme's
 // Version: 0.3.81 - a new ID in four steps: the terms of service and the house rules, each one ticked, between the
 //                   name and the rest (ChatCubeTermsPage); an ID that is here already is asked once the terms are
@@ -237,7 +239,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -9278,7 +9280,7 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
 }
 
 int ChatCubeWindow::AddTranslationItems(UltraCanvasMenu& menu, const UltraIMMessage& message) {
-    if (!translation_ || !settings_.translateMessages || Translation::WordsOf(message).empty()) return 0;
+    if (!translation_ || Translation::WordsOf(message).empty()) return 0;
     const std::string id = message.clientMessageId;
     if (translation_->IsWaiting(message)) {
         menu.AddItem(MenuItemData::Action(Tr("Cancel the download"), MenuIconPath("translate"),
@@ -9305,6 +9307,13 @@ int ChatCubeWindow::AddTranslationItems(UltraCanvasMenu& menu, const UltraIMMess
         }
         menu.AddItem(MenuItemData::Submenu(Tr("It is written in"), MenuIconPath("translate"), LanguageItems(message)));
         return entries;
+    }
+    if (!settings_.translateMessages) {
+        // Not turned on yet: where that is done, and what it takes. In every
+        // message with words, or it would seem missing in the reader's own.
+        menu.AddItem(MenuItemData::Action(Tr("Translate"), MenuIconPath("translate"),
+                                          [this]() { OpenSettings(ChatCubeSettingsWindow::kTranslationPage); }));
+        return 1;
     }
     // What else this person wrote here says which language an "ok, bis
     // morgen" is in.

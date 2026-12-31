@@ -7,8 +7,9 @@
 // The pieces a vocabulary marks as user-defined ("__source__", "__start__")
 // are signals for the model, not words: text that contains them is read as
 // ordinary letters, and a translation never prints them.
+// Version: 0.2.0 - EndsClause
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 #pragma once
 
@@ -34,6 +35,9 @@ public:
 
     // The piece starts a word (its text begins with a space).
     bool StartsWord(int32_t id) const;
+
+    // The piece ends in a Chinese or Japanese comma, or is one.
+    bool EndsClause(int32_t id) const;
 
     // The piece may appear in a translation: not a signal, not "unknown".
     bool IsText(int32_t id) const;

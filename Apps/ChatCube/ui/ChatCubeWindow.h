@@ -1055,9 +1055,10 @@ private:
     // ("Show the whole message"), or one written in Markdown.
     void ShowWholeMessage(const UltraIMMessage& m);
     // A message translated on this device (Settings > Handling >
-    // Translation, off until turned on). Its menu's items for that - how many
-    // they are; what Translate does: finds out the language, or asks it when
-    // that is not clear, and asks before it downloads one.
+    // Translation, off until turned on: Translate opens that page until then).
+    // Its menu's items for that - how many they are; what Translate does:
+    // finds out the language, or asks it when that is not clear, and asks
+    // before it downloads one.
     int  AddTranslationItems(UltraCanvas::UltraCanvasMenu& menu, const UltraIMMessage& message);
     std::vector<UltraCanvas::MenuItemData> LanguageItems(const UltraIMMessage& message);
     void TranslateMessage(const UltraIMMessage& message, const std::string& source);
