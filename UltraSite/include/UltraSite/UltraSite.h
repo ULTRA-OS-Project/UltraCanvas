@@ -167,6 +167,11 @@ struct SiteConfig {
     // Paths that are never prefetched or prerendered: downloads, endpoints.
     // "/assets/" is always among them.
     std::vector<std::string> noPrefetch;
+    // The whole site is noindex: a preview, or a second copy of a site search
+    // engines know. Every page says so, sitemap.xml is empty and robots.txt
+    // names none; the site's own search keeps its pages, which a route's
+    // `noindex` takes out of it.
+    bool noindex = false;
     // Sources added to the Content-Security-Policy, per directive
     // ({"frame-src", "https://www.youtube-nocookie.com"}).
     std::vector<std::pair<std::string, std::string>> cspAdditions;

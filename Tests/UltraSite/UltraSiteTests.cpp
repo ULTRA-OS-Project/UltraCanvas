@@ -283,7 +283,8 @@ static void TestChecks() {
     broken.title = "Broken";
     broken.bodyHtml = "<p><a href=\"/missing/\">x</a> <a href=\"/about/#nobody\">y</a> <a href=\"/about#team\">z</a>"
                       " <img src=\"/media/none.png\" alt=\"\"> <a href=\"https://elsewhere.example/\">w</a>"
-                      " <a href=\"mailto:a@example.org\">m</a></p><div data-us=\"carousel\"></div>\n";
+                      " <a href=\"mailto:a@example.org\">m</a> <a href=\"ultrastore://app/x\">s</a>"
+                      " <img src=\"/https://pictures.example/a.webp\" alt=\"\"></p><div data-us=\"carousel\"></div>\n";
     builder.AddRoute(broken);
     const BuildResult result = builder.Build(UltraCanvas::PathToUtf8(dir / "out"));
     Check(!result.ok, "a site with broken links does not build");
@@ -292,7 +293,22 @@ static void TestChecks() {
     Check(!HasError(result, "/about#team"), "a page without its trailing slash and an anchor that exists pass");
     Check(HasError(result, "broken link to /media/none.png") && !HasError(result, "/media/pic.png"),
           "a missing picture is reported, one in the copied folder is not");
-    Check(!HasError(result, "elsewhere") && !HasError(result, "mailto"), "outside links are not checked");
+    Check(!HasError(result, "elsewhere") && !HasError(result, "mailto") && !HasError(result, "ultrastore://"), "outside links are not checked");
+    Check(HasError(result, "broken link to /https://pictures.example/a.webp"), "a full address behind a slash is a path of the site, and reported");
+
+    // A noindex site: every page says so, no list names one, the search has them.
+    SiteConfig hidden = FixtureConfig();
+    hidden.noindex = true;
+    hidden.search = true;
+    Builder second(hidden);
+    second.AddDirectory(UltraCanvas::PathToUtf8(media), "media");
+    second.AddScript("tabs", "1;\n");
+    AddFixtureRoutes(second);
+    const BuildResult quiet = second.Build(UltraCanvas::PathToUtf8(dir / "quiet"));
+    PrintErrors(quiet);
+    Check(quiet.ok && Contains(Read(dir / "quiet" / "about" / "index.html"), "<meta name=\"robots\" content=\"noindex\">"), "every page of a noindex site says so");
+    Check(!Contains(Read(dir / "quiet" / "sitemap.xml"), "<loc>") && !Contains(Read(dir / "quiet" / "robots.txt"), "Sitemap"), "its sitemap names no page");
+    Check(Contains(Read(dir / "quiet" / "search" / "index.html"), "href=\"/about/\""), "its own search still has them");
     Check(HasError(result, "data-us=\"carousel\" names a behaviour no module provides"), "an unknown behaviour is reported");
 
     SiteConfig tight = FixtureConfig();

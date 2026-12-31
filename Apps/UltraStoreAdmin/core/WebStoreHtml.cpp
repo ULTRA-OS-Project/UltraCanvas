@@ -1,6 +1,9 @@
 // Apps/UltraStoreAdmin/core/WebStoreHtml.cpp
 // The web store as HTML + JavaScript (WebStoreHtml.h): the catalog's apps
 // as UltraSite routes, in every language of the catalog's texts.
+// Version: 0.4.0 - a catalog whose media have full addresses (the portal's) keeps them; a page per publisher, a row per category on Discover,
+//                  other publishers' apps of the category on an app's page, its reviews and *Report a problem* at the marketplace, *Sign in*;
+//                  a site of its own (ownFolder), noindex, direct downloads
 // Version: 0.3.0 - an app's rating from the marketplace, on the card, on its page and in the structured data; the category under the name Google knows
 // Version: 0.2.1 - the viewer's Previous / Next from the standard set; a regional language falls back to its parent (pt-BR to pt)
 // Version: 0.2.0 - pictures: srcset in widths for the slot, WebP fallback, the zoom module (a screenshot's detail view)
@@ -11,6 +14,7 @@
 
 #include "DataFormats/UltraCanvasJSON.h"
 #include "HTMLReader/HTMLDocument.h"
+#include "StoreQuery.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -56,9 +60,23 @@ const std::vector<std::pair<std::string, std::string>> kDarkTokens = {
 
 const char* kStoreCss = R"CSS(
 .us-main h1, .us-main h2 { letter-spacing: -.01em; }
+.us-brand::before { content: "U"; content: "U" / ""; display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: .55rem; background: var(--us-accent); color: var(--us-accent-fg); font: 800 1.15rem/1 var(--us-font-heading); }
 .store-sub { color: var(--us-muted); margin: -.25rem 0 1.25rem; }
 .store-section { margin: 0 0 3rem; }
 .store-section > h2 { margin: 0 0 .25rem; font-size: 1.6rem; }
+.store-row { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; margin: 0 0 1rem; }
+.store-row h2 { margin: 0; font-size: 1.6rem; }
+.store-row a { flex: none; padding: .6rem 0; font-weight: 600; text-decoration: none; }
+.store-row a:hover { text-decoration: underline; }
+.store-table { overflow-x: auto; }
+.store-table table { display: table; width: 100%; margin: 0; }
+.store-table th { text-align: start; color: var(--us-muted); font-size: .85rem; font-weight: 600; }
+.store-table th, .store-table td { padding: .6rem .75rem .6rem 0; border: 0; }
+.store-table tbody tr:not(.store-sum) td { border-top: 1px solid var(--us-border); }
+.store-table td:last-child { text-align: end; }
+.store-table td .store-button { white-space: nowrap; }
+.store-table .store-button span { opacity: .75; margin-inline-start: .3rem; }
+.store-table .store-sum td { padding-top: 0; text-align: start; color: var(--us-muted); font-size: .8rem; overflow-wrap: anywhere; }
 .store-hero {
   display: grid; gap: 2rem; align-items: center; margin: 0 0 2.5rem; padding: clamp(1.5rem, 4vw, 2.5rem);
   background: var(--us-faint); border: 1px solid var(--us-accent-soft); border-radius: 20px;
@@ -82,6 +100,7 @@ a.store-rating:hover { text-decoration: underline; }
 .store-card { display: flex; flex-direction: column; gap: .75rem; height: 100%; padding: 1.25rem; background: var(--us-bg); border: 1px solid var(--us-border); border-radius: 20px; transition: box-shadow .2s, transform .2s; }
 .store-card:hover { box-shadow: 0 12px 32px rgb(15 23 42 / .08); transform: translateY(-2px); }
 .store-card-head { display: flex; gap: .9rem; align-items: flex-start; }
+.store-card-head picture { flex: none; }
 .store-card-head a { font: 800 1.05rem/1.3 var(--us-font-heading); color: var(--us-fg); text-decoration: none; }
 .store-card-head a:hover { color: var(--us-accent); }
 .store-card p { margin: 0; color: var(--us-body); font-size: .95rem; }
@@ -128,6 +147,8 @@ a.store-rating:hover { text-decoration: underline; }
 .store-zoom-next { left: auto; right: 1rem; }
 .store-columns { display: grid; gap: 2.5rem; }
 @media (min-width: 60rem) { .store-columns { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+.store-columns h2 { margin: 2rem 0 .75rem; font-size: 1.6rem; }
+.store-columns > div > h2:first-child { margin-top: 0; }
 .store-columns p { color: var(--us-body); }
 .store-info { align-self: start; padding: 1.25rem; background: var(--us-surface); border: 1px solid var(--us-border); border-radius: 20px; }
 .store-info h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
@@ -350,6 +371,17 @@ const char* SchemaCategory(const std::string& id) {
     return "UtilitiesApplication";
 }
 
+bool IsFullAddress(const std::string& address) { return address.rfind("https://", 0) == 0 || address.rfind("http://", 0) == 0; }
+
+const char* SystemName(UltraStore::OS os) {
+    switch (os) {
+        case UltraStore::OS::Linux:   return "Linux";
+        case UltraStore::OS::Windows: return "Windows";
+        case UltraStore::OS::MacOS:   return "macOS";
+        default:                      return "";
+    }
+}
+
 bool Free(const Component& app) { return app.pricing.model == UltraStore::PricingModel::Free; }
 
 std::vector<std::string> CategoriesOf(const Component& app) {
@@ -376,7 +408,9 @@ struct View {
     std::function<std::string(const std::string&)> url;   // a site path as the pages write it
 
     std::string Page(const std::string& path) const { return url(prefix + path); }
-    std::string Media(const std::string& relative) const { return url("/" + relative); }
+    // A media file: beside the catalog, or wherever its full address says
+    // (the portal's catalog names every file so).
+    std::string Media(const std::string& address) const { return IsFullAddress(address) ? address : url("/" + address); }
 
     std::string Text(const UltraStore::LocalizedText& text, const Component& app) const {
         std::string out = text.Text(language);
@@ -403,6 +437,17 @@ struct View {
     std::string Publisher(const Component& app) const {
         for (const UltraStore::Publisher& p : catalog.publishers) if (p.id == app.publisher) return p.name;
         return app.publisher;
+    }
+    // The publisher's name, leading to its page.
+    std::string PublisherLink(const Component& app) const {
+        return "<a href=\"" + Esc(Page("/publisher/" + app.publisher + "/")) + "\">" + Esc(Publisher(app)) + "</a>";
+    }
+    // An address of the marketplace - what needs an account or the server:
+    // signing in, the reviews, a report. Empty without one.
+    std::string Market(const std::string& path) const {
+        std::string base = catalog.marketUrl;
+        while (!base.empty() && base.back() == '/') base.pop_back();
+        return base.empty() ? base : base + path;
     }
     std::string Action(const Component& app) const {
         if (Free(app)) return words("Install");
@@ -485,7 +530,7 @@ struct View {
         if (!whole) return "<div class=\"store-rating\">" + star + Esc(app.rating.average) + "</div>";
         const std::string text = star + Esc(app.rating.average) + " / 5 (" + std::to_string(app.rating.count) + ")";
         if (catalog.marketUrl.empty()) return "<p class=\"store-rating\">" + text + "</p>";
-        return "<a class=\"store-rating\" href=\"" + Esc(catalog.marketUrl + "/apps/" + app.id + "/reviews/") + "\" rel=\"noopener\">" + text + "</a>";
+        return "<a class=\"store-rating\" href=\"" + Esc(Market("/apps/" + app.id + "/reviews/")) + "\" rel=\"noopener\">" + text + "</a>";
     }
 
     // Install / Try / Buy - the page's main action when `main` - and, with
@@ -518,6 +563,32 @@ struct View {
         std::string html = "<ul class=\"store-grid\">\n";
         for (const Component* app : apps) html += Card(*app);
         return html + "</ul>\n";
+    }
+
+    // A section of cards under its heading, with the way to all of them.
+    std::string Row(const std::string& title, const std::vector<const Component*>& apps, const std::string& all) const {
+        std::string html = "<section class=\"store-section\"><div class=\"store-row\"><h2>" + Esc(title) + "</h2>";
+        if (!all.empty()) html += "<a href=\"" + Esc(Page(all)) + "\">" + Esc(words("See all")) + "</a>";
+        return html + "</div>\n" + Grid(apps) + "</section>\n";
+    }
+
+    // The packages of a free app's release, for a machine without the store.
+    std::string Downloads(const UltraStore::Release& release) const {
+        std::string rows;
+        for (const UltraStore::Package& package : release.packages) {
+            const std::string system = SystemName(package.target.os);
+            if (system.empty() || !IsFullAddress(package.url)) continue;
+            rows += "<tr><td>" + Esc(system + (package.minOs.empty() ? "" : " " + package.minOs + "+")) + "</td><td>" +
+                    Esc(UltraStore::ArchName(package.target.arch)) + "</td><td>" + (package.size ? Esc(UltraStore::FormatBytes(package.size)) : std::string()) +
+                    "</td><td><a class=\"store-button\" href=\"" + Esc(package.url) + "\" rel=\"nofollow\" download>" + Esc(words("Download")) +
+                    " <span>." + Esc(package.format) + "</span></a></td></tr>\n<tr class=\"store-sum\"><td colspan=\"4\">SHA-256 <code>" + Esc(package.sha256) +
+                    "</code></td></tr>\n";
+        }
+        if (rows.empty()) return rows;
+        return "<h2>" + Esc(words("Downloads")) + "</h2>\n<div class=\"store-table\"><table><thead><tr><th scope=\"col\">" + Esc(words("System")) +
+               "</th><th scope=\"col\">" + Esc(words.In("hardware", "Processor")) + "</th><th scope=\"col\">" + Esc(words("Size")) +
+               "</th><th scope=\"col\"><span class=\"us-visually-hidden\">" + Esc(words("Download")) + "</span></th></tr></thead><tbody>\n" + rows +
+               "</tbody></table></div>\n";
     }
 };
 
@@ -575,6 +646,16 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
     const std::string localeDir = options.localeDirUtf8.empty() ? UltraCanvas::UltraLocalisation::ShippedFolder() : options.localeDirUtf8;
     report.languages = Languages(catalog);
 
+    // A site of its own is swept: only a new or empty folder, or one this
+    // wrote before - never somebody's other files.
+    if (options.ownFolder) {
+        std::error_code ec;
+        const fs::path folder = UltraCanvas::PathFromUtf8(outDirUtf8);
+        if (fs::exists(folder, ec) && !(fs::is_directory(folder, ec) && (fs::is_empty(folder, ec) || fs::is_regular_file(folder / kWebSiteMark, ec)))) {
+            return R::Failure(ErrorCode::InvalidArgument, "The folder holds other files, which a build of the site would delete", outDirUtf8);
+        }
+    }
+
     UltraSite::SiteConfig config;
     config.url = base;
     config.name = options.storeName;
@@ -584,6 +665,7 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
     config.extraCss = kStoreCss;
     config.generator = "UltraStore";
     config.search = true;
+    config.noindex = options.noindex;
     if (options.navigation == "swap") config.navigation = UltraSite::Navigation::Swap;
     // The catalog's own files are never prerendered.
     config.noPrefetch = {"/media/", "/packages/", "/restricted/", "/catalog.json"};
@@ -598,6 +680,12 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
         if (!options.storeDownloadUrl.empty()) {
             frame.navbar.push_back({words("Get UltraStore"), options.storeDownloadUrl, {}});
             frame.footer.push_back({words("Get UltraStore"), options.storeDownloadUrl, {}});
+        }
+        // Signing in is the marketplace's: nothing here has a server behind it.
+        if (!catalog.marketUrl.empty()) {
+            std::string market = catalog.marketUrl;
+            while (!market.empty() && market.back() == '/') market.pop_back();
+            frame.navbar.push_back({words("Sign in"), market + "/account/signin/", {}});
         }
         if (!options.contactUrl.empty()) {
             std::string href = options.contactUrl;
@@ -628,7 +716,12 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
     const std::vector<const Component*> listed = ListedApps(catalog);
     const std::vector<const Component*> newest = NewestFirst(listed);
     std::set<std::string> usedCategories;
+    std::set<std::string> usedPublishers;
     for (const Component* app : listed) for (const std::string& c : CategoriesOf(*app)) usedCategories.insert(c);
+    // Every app that has a page, the unlisted among them: its publisher's name is a link.
+    for (const Component& app : catalog.apps) {
+        if (app.visibility != UltraStore::Visibility::Hidden && !app.publisher.empty()) usedPublishers.insert(app.publisher);
+    }
 
     // Every page in every language: a site path -> the language -> the
     // path of that page in it, for the alternates.
@@ -688,7 +781,16 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
                     Esc(words("Fresh releases from the signed catalog, newest first.")) + "</p>\n" + view.Grid(fresh) + "</section>\n";
             std::vector<const Component*> free;
             for (const Component* app : listed) if (Free(*app) && free.size() < 8) free.push_back(app);
-            if (!free.empty()) body += "<section class=\"store-section\"><h2>" + Esc(words("Free essentials")) + "</h2>\n" + view.Grid(free) + "</section>\n";
+            if (!free.empty()) body += view.Row(words("Free essentials"), free, "/categories/free/");
+            for (const std::string& id : UltraStore::StoreCategories()) {
+                if (!usedCategories.count(id)) continue;
+                std::vector<const Component*> row;
+                for (const Component* app : newest) {
+                    const std::vector<std::string> c = CategoriesOf(*app);
+                    if (std::find(c.begin(), c.end(), id) != c.end() && row.size() < 8) row.push_back(app);
+                }
+                body += view.Row(view.Category(id), row, "/category/" + id + "/");
+            }
             route.bodyHtml = body;
             add("/", std::move(route));
         }
@@ -736,6 +838,24 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
         listing("/categories/paid/", "", "paid");
         for (const std::string& id : usedCategories) listing("/category/" + id + "/", id, "");
 
+        // Each publisher with a page to show: its website and its apps.
+        for (const std::string& id : usedPublishers) {
+            const UltraStore::Publisher* publisher = nullptr;
+            for (const UltraStore::Publisher& p : catalog.publishers) if (p.id == id) publisher = &p;
+            const std::string name = publisher && !publisher->name.empty() ? publisher->name : id;
+            std::vector<const Component*> apps;
+            for (const Component* app : listed) if (app->publisher == id) apps.push_back(app);
+            UltraSite::Route route;
+            route.title = name;
+            route.description = words.Fill("More from {0}", name);
+            route.bodyHtml = "<h1>" + Esc(name) + "</h1>\n";
+            if (publisher && IsFullAddress(publisher->url)) {
+                route.bodyHtml += "<p class=\"store-sub\"><a href=\"" + Esc(publisher->url) + "\" rel=\"noopener\">" + Esc(publisher->url) + "</a></p>\n";
+            }
+            route.bodyHtml += view.Grid(apps);
+            add("/publisher/" + id + "/", std::move(route));
+        }
+
         // Each app; an unlisted one gets its page too (a link handed out),
         // a hidden one none.
         for (const Component& app : catalog.apps) {
@@ -749,13 +869,14 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
             route.searchable = Listed(app);
             route.noindex = !Listed(app);
             const MediaVariant* preview = VariantFor(app.iconVariants, "webp", 256);   // a link's preview picture: WebP too
-            route.image = base + "/" + (preview ? preview->url : app.icon);
+            const std::string picture = preview ? preview->url : app.icon;
+            route.image = IsFullAddress(picture) ? picture : base + "/" + picture;
             if (app.icon.empty() && !preview) route.image.clear();
             std::string body = "<article class=\"store-app\"><div class=\"store-app-head\">" +
                                view.Icon(app, 112, "store-icon store-icon-large", true) + "<div>";
             body += "<h1>" + Esc(app.name) + "</h1>";
             if (!summary.empty()) body += "<p class=\"store-summary\">" + Esc(summary) + "</p>";
-            body += "<p class=\"store-meta\">" + Esc(view.Publisher(app)) + "</p>" + view.Rating(app, true) + "<ul class=\"store-badges\">";
+            body += "<p class=\"store-meta\">" + (app.publisher.empty() ? std::string() : view.PublisherLink(app)) + "</p>" + view.Rating(app, true) + "<ul class=\"store-badges\">";
             if (!Free(app) && app.pricing.trialDays > 0) {
                 body += "<li class=\"trial\">" + Esc(words.Fill("{n}-day free trial", std::to_string(app.pricing.trialDays))) + "</li>";
             }
@@ -776,6 +897,11 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
             if (!categories.empty()) {
                 body += "<div><a href=\"" + Esc(view.Page("/category/" + categories.front() + "/")) + "\">" + Esc(view.Category(categories.front())) +
                         "</a><small>" + Esc(words("Category")) + "</small></div>";
+            }
+            // What people wrote is the marketplace's, on its page of the app: read and written there, the first one too.
+            if (const std::string reviews = view.Market("/apps/" + app.id + "/#reviews"); !reviews.empty()) {
+                body += "<div><a href=\"" + Esc(reviews) + "\" rel=\"noopener\">" + std::to_string(app.rating.Empty() ? 0 : app.rating.count) + "</a><small>" +
+                        Esc(words("Reviews")) + "</small></div>";
             }
             body += "</div>\n";
             if (!app.screenshots.empty()) {
@@ -809,8 +935,9 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
             if (release && !release->notes.Empty()) {
                 body += "<h2>" + Esc(words("Updates")) + " \xC2\xB7 " + Esc(release->version) + "</h2><p>" + Esc(view.Text(release->notes, app)) + "</p>";
             }
+            if (options.directDownloads && release && Free(app)) body += view.Downloads(*release);
             body += "</div><aside class=\"store-info\"><h2>" + Esc(words("Information")) + "</h2><dl><dt>" + Esc(words("Publisher")) + "</dt><dd>" +
-                    Esc(view.Publisher(app)) + "</dd>";
+                    (app.publisher.empty() ? std::string() : view.PublisherLink(app)) + "</dd>";
             if (!app.license.empty()) body += "<dt>" + Esc(words("Licence")) + "</dt><dd>" + Esc(app.license) + "</dd>";
             body += "<dt>" + Esc(words("Price")) + "</dt><dd>" + Esc(view.Price(app)) + "</dd>";
             auto link = [&](const char* label, const std::string& href) {
@@ -820,12 +947,26 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
             link("Support", app.supportUrl);
             link("Source code", app.sourceUrl);
             link("Privacy policy", app.privacyUrl);
-            body += "<dt>" + Esc(words("App id")) + "</dt><dd>" + Esc(app.id) + "</dd></dl></aside></div>\n";
+            body += "<dt>" + Esc(words("App id")) + "</dt><dd>" + Esc(app.id) + "</dd></dl>";
+            if (const std::string report = view.Market("/apps/" + app.id + "/report/"); !report.empty()) {
+                body += "<p><a href=\"" + Esc(report) + "\" rel=\"nofollow noopener\">" + Esc(words("Report a problem")) + "</a></p>";
+            }
+            body += "</aside></div>\n";
             // More from the publisher.
             std::vector<const Component*> more;
             for (const Component* other : listed) if (other->publisher == app.publisher && other->id != app.id && more.size() < 4) more.push_back(other);
             if (!more.empty()) {
-                body += "<section class=\"store-section\"><h2>" + Esc(words.Fill("More from {0}", view.Publisher(app))) + "</h2>\n" + view.Grid(more) + "</section>\n";
+                body += view.Row(words.Fill("More from {0}", view.Publisher(app)), more, "/publisher/" + app.publisher + "/");
+            }
+            // The category's other apps, those of other publishers.
+            if (!categories.empty()) {
+                std::vector<const Component*> similar;
+                for (const Component* other : listed) {
+                    if (other->id == app.id || other->publisher == app.publisher || similar.size() >= 4) continue;
+                    const std::vector<std::string> c = CategoriesOf(*other);
+                    if (std::find(c.begin(), c.end(), categories.front()) != c.end()) similar.push_back(other);
+                }
+                if (!similar.empty()) body += view.Row(view.Category(categories.front()), similar, "/category/" + categories.front() + "/");
             }
             body += "</article>\n";
             route.bodyHtml = body;
@@ -856,8 +997,10 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
         builder.AddRoute(std::move(route));
     }
 
+    if (options.ownFolder) builder.AddFile(kWebSiteMark, options.mark.empty() ? "catalog " + std::to_string(catalog.sequence) + "\n" : options.mark);
     UltraSite::BuildOptions build;
-    build.removeStale = false;          // the folder holds the catalog, its media and packages, the partner pages
+    build.removeStale = options.ownFolder;   // else the folder holds the catalog, its media and packages, the partner pages
+    build.precompress = options.ownFolder;
     build.brokenLinksWarn = true;       // a missing picture is reported, the catalog published
     build.enforceBudgets = false;
     const UltraSite::BuildResult built = builder.Build(outDirUtf8, build);
@@ -867,6 +1010,7 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
         if (file.size() > 10 && file.compare(file.size() - 10, 10, "index.html") == 0) ++report.pages;
     }
     report.sizeReport = built.SizeReport();
+    report.removed = built.removed.size();
     if (!built.ok && built.files.empty()) return R::Failure(ErrorCode::IoError, "The web store's pages could not be written", built.errors.empty() ? "" : built.errors.front());
     return R::Succeed(std::move(report));
 #else

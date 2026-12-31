@@ -4,6 +4,7 @@
 // by reading every page back through the HTMLReader, the budgets measured,
 // and the folder written - with what an earlier build left and this one did
 // not removed.
+// Version: 0.1.4 - SiteConfig::noindex; the link check reads "/https://host/x" as the path it is
 // Version: 0.1.3 - Route::modified in the sitemap
 // Version: 0.1.2 - the stylesheet, the modules and the search index named uc-...
 // Version: 0.1.1 - the swap navigation: data-us-nav, data-us-swap, the swap module
@@ -57,7 +58,16 @@ std::string Resource(const unsigned char* bytes, size_t size) {
 
 std::string Attr(const std::string& value) { return EscapeText(value); }
 
-bool IsAbsoluteUrl(const std::string& url) { return url.find("://") != std::string::npos; }
+// "https://host/..." and "ultrastore://app/x": a scheme, then "://". A site
+// path that carries one further on ("/https://host/x", "/go/?to=https://...")
+// is a path, and the link check looks for it like any other.
+bool IsAbsoluteUrl(const std::string& url) {
+    const size_t scheme = url.find("://");
+    if (scheme == std::string::npos || scheme == 0) return false;
+    return std::all_of(url.begin(), url.begin() + static_cast<std::ptrdiff_t>(scheme), [](unsigned char c) {
+        return std::isalnum(c) || c == '+' || c == '-' || c == '.';
+    });
+}
 
 bool IsBehaviourName(const std::string& name) {
     if (name.empty()) return false;
@@ -637,7 +647,7 @@ std::string Builder::Head(const Route& route, const Prepared& prepared, const st
     out += "<title>" + EscapeText(documentTitle) + "</title>\n";
     if (!route.description.empty()) out += "<meta name=\"description\" content=\"" + Attr(route.description) + "\">\n";
     if (!config.generator.empty()) out += "<meta name=\"generator\" content=\"" + Attr(config.generator) + "\">\n";
-    if (route.noindex) out += "<meta name=\"robots\" content=\"noindex\">\n";
+    if (route.noindex || config.noindex) out += "<meta name=\"robots\" content=\"noindex\">\n";
     out += "<meta name=\"color-scheme\" content=\"" + std::string(prepared.themeScript.empty() ? "light" : "light dark") + "\">\n";
     out += "<link rel=\"canonical\" href=\"" + Attr(url) + "\">\n";
     for (const auto& [otherLanguage, path] : route.alternates) {
@@ -1040,7 +1050,7 @@ BuildResult Builder::Build(const std::string& outputDirectory, const BuildOption
     // sitemap.xml and robots.txt.
     std::string sitemap = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
     for (const Route& route : all) {
-        if (route.noindex || !fileOfRoute.count(route.path)) continue;
+        if (config.noindex || route.noindex || !fileOfRoute.count(route.path)) continue;
         sitemap += "<url><loc>" + EscapeText(config.url + route.path) + "</loc>";
         const std::string& changed = std::max(route.date, route.modified);   // ISO dates compare as text
         if (!changed.empty()) sitemap += "<lastmod>" + EscapeText(changed) + "</lastmod>";
@@ -1048,7 +1058,9 @@ BuildResult Builder::Build(const std::string& outputDirectory, const BuildOption
     }
     sitemap += "</urlset>\n";
     output["sitemap.xml"] = sitemap;
-    output["robots.txt"] = "User-agent: *\nAllow: /\nSitemap: " + config.url + "/sitemap.xml\n";
+    // Of a noindex site too every page may be fetched: a crawler that is kept
+    // out never reads that it should not list it.
+    output["robots.txt"] = "User-agent: *\nAllow: /\n" + (config.noindex ? std::string() : "Sitemap: " + config.url + "/sitemap.xml\n");
 
     // The host's rules: Apache (.htaccess) and Netlify / Cloudflare Pages
     // (_headers). Hashed files are immutable; pages are checked every visit.

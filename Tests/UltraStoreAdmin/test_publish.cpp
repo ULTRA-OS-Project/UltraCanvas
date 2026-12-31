@@ -6,6 +6,7 @@
 #include "admin_helpers.h"
 
 #include "CatalogPublisher.h"
+#include "CatalogSite.h"
 #include "WebStoreHtml.h"
 #include "KeyVault.h"
 #include "PackageStore.h"
@@ -458,6 +459,93 @@ TEST(the_fixture_store_as_html_within_its_budget) {
         std::filesystem::copy(UltraCanvas::PathFromUtf8(out), UltraCanvas::PathFromUtf8(keep),
                               std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing, ec);
     }
+    RemoveDir(dir);
+}
+
+// The HTML store as a site of its own, from a catalog as the portal writes
+// it - every file by its full address - fetched, verified, and built again
+// only when it changed; the folder is swept, and somebody else's refused.
+TEST(a_published_catalog_as_a_site_of_its_own) {
+    if (!HasHtmlWebStore()) SKIP("no UltraSite in this build");
+    std::vector<uint8_t> seed, publicKey;
+    REQUIRE(UltraStore::GenerateSigningKey(seed, publicKey).Ok());
+    const std::string dir = TempDir("catalog-site");
+    const std::string source = Join(dir, "v1"), out = Join(dir, "site");
+    std::filesystem::create_directories(UltraCanvas::PathFromUtf8(source));
+    auto write = [&](int sequence, const std::string& secondApp) {
+        const std::string media = "https://store.example/media/";
+        const std::string app = "{\"id\":\"org.example.hello\",\"publisher\":\"us\",\"name\":\"Hello\",\"summary\":{\"en\":\"Says hello\"},\"categories\":[\"utilities\"],"
+            "\"icon\":\"" + media + "hello.webp\",\"icon_variants\":[{\"format\":\"webp\",\"width\":64,\"url\":\"" + media + "hello-64.webp\"}],"
+            "\"rating\":{\"average\":\"4.5\",\"count\":2},\"releases\":[{\"version\":\"1.0.0\",\"channel\":\"stable\",\"date\":\"2026-12-01\",\"packages\":["
+            "{\"os\":\"linux\",\"arch\":\"x86_64\",\"format\":\"tar.xz\",\"url\":\"https://store.example/v1/packages/a.tar.xz\",\"size\":1048576,\"sha256\":\"" +
+            std::string(64, 'a') + "\",\"entry\":\"hello\"}]}]}";
+        const std::string catalog = "{\"schema\":2,\"sequence\":" + std::to_string(sequence) + ",\"generated\":\"2026-12-31T00:00:00Z\",\"market_url\":\"https://store.example/\","
+            "\"publishers\":[{\"id\":\"us\",\"name\":\"Us & Co\",\"url\":\"https://us.example\"},{\"id\":\"them\",\"name\":\"Them\"}],\"apps\":[" + app + secondApp + "]}";
+        const auto signature = UltraStore::SignCatalog(catalog, seed);
+        return signature.Ok() && WriteFile(Join(source, "catalog.json"), catalog) && WriteFile(Join(source, "catalog.json.sig"), UltraStore::ToHex(signature.Value()));
+    };
+    const std::string other = ",{\"id\":\"org.example.other\",\"publisher\":\"them\",\"name\":\"Other\",\"summary\":{\"en\":\"Another\"},\"categories\":[\"utilities\"],\"releases\":[]}";
+    REQUIRE(write(7, other));
+
+    CatalogSiteOptions options;
+    options.source = source;
+    options.outDirUtf8 = out;
+    options.cacheDirUtf8 = Join(dir, "cache");
+    options.builder = "test 1";
+    options.web.catalogBaseUrl = "https://store.example/ultrasite";
+    options.web.noindex = true;
+    options.web.directDownloads = true;
+    REQUIRE(!BuildCatalogSite(options).Ok());                        // nobody is trusted
+    std::vector<uint8_t> strangerSeed, strangerKey;
+    REQUIRE(UltraStore::GenerateSigningKey(strangerSeed, strangerKey).Ok());
+    options.keys = {strangerKey};                                    // somebody who did not sign it
+    REQUIRE(BuildCatalogSite(options).error.code == UltraStore::ErrorCode::SignatureInvalid);
+    REQUIRE(!std::filesystem::exists(UltraCanvas::PathFromUtf8(out)));
+    options.keys = {publicKey};
+    const auto built = BuildCatalogSite(options);
+    REQUIRE(built.Ok());
+    for (const std::string& w : built.Value().site.warnings) std::printf("         warning: %s\n", w.c_str());
+    REQUIRE(built.Value().site.warnings.empty() && !built.Value().unchanged);
+    REQUIRE_EQ(built.Value().sequence, uint64_t(7));
+
+    // The pictures where the catalog says they are, not under this site.
+    const std::string app = ReadFile(Join(out, "app/org.example.hello/index.html"));
+    REQUIRE(app.find("src=\"https://store.example/media/hello-64.webp\"") != std::string::npos);
+    REQUIRE(app.find("/https://") == std::string::npos);
+    REQUIRE(app.find("property=\"og:image\" content=\"https://store.example/media/hello.webp\"") != std::string::npos ||
+            app.find("property=\"og:image\" content=\"https://store.example/media/hello-64.webp\"") != std::string::npos);
+    REQUIRE(app.find("<meta name=\"robots\" content=\"noindex\">") != std::string::npos);
+    // The download with its sum; the publisher's page; the other publisher's app of the category.
+    REQUIRE(app.find("href=\"https://store.example/v1/packages/a.tar.xz\"") != std::string::npos && app.find(std::string(64, 'a')) != std::string::npos);
+    REQUIRE(app.find("href=\"/ultrasite/publisher/us/\">Us &amp; Co</a>") != std::string::npos);
+    REQUIRE(app.find("href=\"/ultrasite/app/org.example.other/\"") != std::string::npos);
+    // What needs the server is the marketplace's, without a second slash.
+    for (const char* there : {"https://store.example/account/signin/", "https://store.example/apps/org.example.hello/#reviews",
+                              "https://store.example/apps/org.example.hello/reviews/", "https://store.example/apps/org.example.hello/report/"}) {
+        REQUIRE(app.find("href=\"" + std::string(there) + "\"") != std::string::npos);
+    }
+    const std::string publisher = ReadFile(Join(out, "publisher/us/index.html"));
+    REQUIRE(publisher.find("<h1>Us &amp; Co</h1>") != std::string::npos && publisher.find("Says hello") != std::string::npos && publisher.find("Another") == std::string::npos);
+    REQUIRE(std::filesystem::exists(UltraCanvas::PathFromUtf8(Join(out, "index.html.gz"))));
+
+    // The same catalog again: nothing written. Another builder: built again.
+    REQUIRE(BuildCatalogSite(options).Value().unchanged);
+    options.builder = "test 2";
+    REQUIRE(!BuildCatalogSite(options).Value().unchanged);
+    // An app gone from the catalog: its page goes too. An older catalog: refused.
+    REQUIRE(write(8, ""));
+    const auto less = BuildCatalogSite(options);
+    REQUIRE(less.Ok() && less.Value().site.removed > 0);
+    REQUIRE(!std::filesystem::exists(UltraCanvas::PathFromUtf8(Join(out, "app/org.example.other/index.html"))));
+    REQUIRE(write(6, other));
+    REQUIRE(BuildCatalogSite(options).error.code == UltraStore::ErrorCode::SequenceRollback);
+    // A folder with other files in it is never swept.
+    REQUIRE(write(9, other));
+    options.outDirUtf8 = Join(dir, "mine");
+    std::filesystem::create_directories(UltraCanvas::PathFromUtf8(options.outDirUtf8));
+    REQUIRE(WriteFile(Join(options.outDirUtf8, "letter.txt"), "mine"));
+    REQUIRE(BuildCatalogSite(options).error.code == UltraStore::ErrorCode::InvalidArgument);
+    REQUIRE_EQ(ReadFile(Join(options.outDirUtf8, "letter.txt")), std::string("mine"));
     RemoveDir(dir);
 }
 #endif
