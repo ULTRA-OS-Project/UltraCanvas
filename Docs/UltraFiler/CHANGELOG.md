@@ -1,3 +1,6 @@
+#### 2026-12-31 *1.107.68*
+- The copyright line in the program's file properties on Windows says 2027.
+
 #### 2026-12-31 *1.107.67*
 - The folder tree and the file view have the same scrollbar, 8 px wide, as
   every other view; the tree's was a thinner one of its own.
