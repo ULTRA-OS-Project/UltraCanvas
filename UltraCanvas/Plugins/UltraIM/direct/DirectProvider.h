@@ -502,6 +502,12 @@ public:
         std::lock_guard<std::mutex> lock(historyMutex_);
         historyAnswerFilter_ = std::move(filter);
     }
+    // What this device asks another for, changed on its way out: a
+    // ChatCube from before a request said how far back it reaches (tests).
+    void SetHistoryRequestFilter(std::function<void(UltraCanvas::JSONValue& request)> filter) {
+        std::lock_guard<std::mutex> lock(historyMutex_);
+        historyRequestFilter_ = std::move(filter);
+    }
     // As if the relay kept no authenticator for logging a device out (false);
     // and as if this device had not heard yet what confirms a logout.
     void SetRelayKeepsLogoutCode(bool keeps) { logoutCodeOffered_ = keeps; }
@@ -1173,6 +1179,7 @@ private:
     std::atomic<int64_t> historyAnsweredMs_{0};     // when the last answer came
     std::vector<FileWant> fileWants_;               // (historyMutex_) the first is being fetched
     std::function<void(UltraCanvas::JSONValue&)> historyAnswerFilter_;    // (historyMutex_; tests)
+    std::function<void(UltraCanvas::JSONValue&)> historyRequestFilter_;   // (historyMutex_; tests)
     std::vector<HistoryPending> historyPending_;                    // (historyMutex_)
     std::map<std::string, HistoryRefusal> historyRefused_;          // (historyMutex_) by device
     // The devices this one waits on for their owner's word - each asks its

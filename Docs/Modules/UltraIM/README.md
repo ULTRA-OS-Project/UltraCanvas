@@ -645,6 +645,23 @@ devices, and answers `NotConnected` when none of them can be reached and
 longer than its service keeps a message fetches what it missed the same
 way, by itself (`UltraIMHistoryState::catchingUp`).
 
+**The earlier chats are the owner's to give.** What was written since a
+device was linked is given to it whenever it asks. What was written before
+is given unasked only by the main device, to a device it linked a moment
+ago; otherwise the device that has the messages asks its owner first. On
+that device `UltraIMHistoryState::asks` lists who asks and waits
+(`UltraIMHistoryAsk`: the device, how far back it asks - `sinceMs`, 0 for
+everything - and since when), a `HistoryChange` event says that the list
+changed, and `UltraIM_AnswerHistoryAsk(provider, deviceId, allow, cb)` is
+the owner's answer: allowed, the device is given the messages as far back
+as it asked, from then on without a question; refused, it is told so
+(`NotFound`: that device does not ask). An application asks the owner when
+an entry appears - by the device's name from `UltraIM_FetchDevices` - and
+makes "no" the answer of a careless Enter. On the device that asked,
+`awaitsApproval` says that it waits for that answer and `approvalDeviceId`
+on which device; `refused` that the owner said no there, after which
+nothing more is asked for until `UltraIM_RequestHistory` is called again.
+
 **Online, and when last.** A contact and a 1:1 conversation carry the other
 person's `presence` and `lastSeenMs`, when they were last online in
 milliseconds since the Unix epoch; a `PresenceChange` event brings both. It
@@ -1063,7 +1080,14 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     had logged out is neither given the history nor asked for it. An answer
     is taken only for the question that was asked, and one that does not
     get on is taken for the end. `RequestHistory`, `GetHistoryState`, the
-    `HistoryChange` event.
+    `HistoryChange` event. Who is given how much is one rule
+    (`DirectHistory.h`: `HistoryGivingFor`): what was written since the
+    asking device was linked, always; what was written before, unasked only
+    by the main device within `historyAllowMs` of linking it, else after
+    the owner allowed it there (`AnswerHistoryAsk`; kept as
+    `history-grant/<device>`, forgotten at a logout). A request that is not
+    given is answered `{"type": "history-wait"}` - `approval`, and later
+    `allowed` or `refused` - to a device that says it understands that.
   - *A file of an earlier message* (`DirectOwnFiles.cpp`): the history
     brings a message's preview, not its file. `DownloadAttachment` asks
     another of the owner's devices for it (`{"type": "file-request"}`: the

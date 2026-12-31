@@ -450,6 +450,10 @@ void DirectProvider::TendHistory(int64_t nowMs) {
     request.Set("since", JSONValue(Number(store_.GetSetting(K(round, kSince)))));
     request.Set("ask", JSONValue(store_.GetSetting(K(round, kWord))));
     request.Set("waits", JSONValue(true));
+    {
+        std::lock_guard<std::mutex> lock(historyMutex_);
+        if (historyRequestFilter_) historyRequestFilter_(request);
+    }
     if (!SendOverLinkOnly(address, "h-" + ask.id, UltraCanvas::JSON::Serialize(request))) return;
     std::lock_guard<std::mutex> lock(historyMutex_);
     historyAsk_ = ask;

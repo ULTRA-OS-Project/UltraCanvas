@@ -5899,6 +5899,8 @@ void TestTheHistoryComesAlong(const std::string& relayUrl, const fs::path& base)
 // in the wrong hands cannot fetch the chats from before it had a part.
 // ============================================================================
 
+bool RelayForgets(const fs::path& base, const std::string& user, const std::string& device);
+
 void TestTheHistoryIsTheOwnersToGive(const std::string& relayUrl, const fs::path& base) {
     std::printf("  the history is the owner's to give: from before a device was linked, by their word alone\n");
     Person alice, bob, carol, phone, tablet, laptop, watch;
@@ -5974,11 +5976,18 @@ void TestTheHistoryIsTheOwnersToGive(const std::string& relayUrl, const fs::path
     CHECK(AskHistory(tablet, UltraIMHistoryScope::Everything));
     // Every device that has the chats asks her: the tablet does not wait on one while another might give.
     CHECK(WaitUntil([&]() { return Asks(alice, second) && Asks(phone, second); }, 60));
+    // She says no while the tablet is off: it is told when it is back and asks again.
+    const std::string toTablet = DeviceAddress(alice.id, second);
+    tablet.provider->SignOut();
+    CHECK(WaitUntil([&]() { return !alice.provider->IsLinkOpenTo(toTablet); }, 30));
     CHECK(AnswerHistory(alice, second, false));
+    CHECK(!Asks(alice, second));
+    CHECK(tablet.Back());
     CHECK(WaitUntil([&]() {
         const UltraIMHistoryState at = tablet.provider->GetHistoryState();
         return at.refused && at.approvalDeviceId == desk;
-    }, 30));
+    }, 60));
+    CHECK(!Asks(alice, second));
     CHECK(tablet.provider->GetHistoryState().scope == UltraIMHistoryScope::Nothing &&
           !tablet.provider->GetHistoryState().awaitsApproval && HowMany(tablet, bob.id) == 0);
     Nap(2500);
@@ -6032,16 +6041,54 @@ void TestTheHistoryIsTheOwnersToGive(const std::string& relayUrl, const fs::path
     }
     alice.provider->SetHistoryAnswerFilter(nullptr);
 
+    // ---- a ChatCube from before this: it does not say how far back it asks, nor understand "not now" ---
+    // (Her desk alone is there to be asked - where a no to a ChatCube that cannot be told of it holds for five
+    // seconds, here.)
+    for (Person* p : {&phone, &tablet, &laptop}) p->provider->SignOut();
+    ProviderTimings forAWhile = later;
+    forAWhile.historyRefusedMs = 5000;
+    alice.provider->SetTimings(forAWhile);
+    Person old;
+    CHECK(LinkByCode(alice, old, "AskOld", base, relayUrl));
+    old.provider->SetTimings(asking());
+    old.provider->SetHistoryRequestFilter([](UltraCanvas::JSONValue& request) {
+        request.Remove("waits");
+        request.Remove("ask");
+        if (request["what"].GetString() == "chats") request.Remove("since");
+    });
+    const std::string fifth = old.provider->GetDeviceId();
+    CHECK(WaitUntil([&]() { return IsContactAt(old, bob.id) && DevicesOfOwner(old).size() == 5; }));
+    CHECK(AskHistory(old, UltraIMHistoryScope::Everything));
+    // She is asked - and it is told nothing, which it takes for an answer that got lost: it asks again.
+    CHECK(WaitUntil([&]() { return Asks(alice, fifth); }, 60));
+    Nap(3000);
+    {
+        const UltraIMHistoryState at = old.provider->GetHistoryState();
+        CHECK(Asks(alice, fifth) && !at.awaitsApproval && !at.refused && !at.finished && at.messages == 0);
+    }
+    // No - for a while, since it cannot be told and goes on asking: neither is it given, nor she asked again ...
+    CHECK(AnswerHistory(alice, fifth, false));
+    Nap(2500);
+    CHECK(!Asks(alice, fifth) && old.provider->GetHistoryState().messages == 0);
+    // ... until that while is over (here: five seconds). Then she is, and allows it: given at its next ask.
+    CHECK(AnswerHistory(alice, fifth, true, 30));
+    CHECK(HistoryIsHere(old, 60) && HowMany(old, bob.id) == early + 1);
+    old.provider->SetHistoryRequestFilter(nullptr);
+    alice.provider->SetTimings(later);
+    CHECK(phone.Back() && tablet.Back() && laptop.Back());
+
     // ---- just linked: her main device gives it unasked - any other device asks her all the same -------
     alice.provider->SetTimings(LinkTimings());          // (a quarter of an hour, as it is)
     CHECK(LinkByCode(alice, watch, "AskWatch", base, relayUrl));
     watch.provider->SetTimings(asking());
     const std::string fourth = watch.provider->GetDeviceId();
-    CHECK(WaitUntil([&]() { return IsContactAt(watch, bob.id) && DevicesOfOwner(watch).size() == 5; }));
+    CHECK(WaitUntil([&]() { return IsContactAt(watch, bob.id) && DevicesOfOwner(watch).size() == 6; }));
     // Her desk is off: the others have the chats too - they did not link the watch, and ask her.
     alice.provider->SignOut();
     CHECK(AskHistory(watch, UltraIMHistoryScope::Everything));
-    CHECK(WaitUntil([&]() { return Asks(phone, fourth) || Asks(tablet, fourth) || Asks(laptop, fourth); }, 60));
+    CHECK(WaitUntil([&]() {
+        return Asks(phone, fourth) || Asks(tablet, fourth) || Asks(laptop, fourth) || Asks(old, fourth);
+    }, 60));
     CHECK(WaitUntil([&]() { return watch.provider->GetHistoryState().awaitsApproval; }, 30));
     Nap(1500);
     CHECK(watch.provider->GetHistoryState().messages == 0 && HowMany(watch, bob.id) == 0);
@@ -6054,9 +6101,30 @@ void TestTheHistoryIsTheOwnersToGive(const std::string& relayUrl, const fs::path
     CHECK(AskHistory(watch, UltraIMHistoryScope::Nothing) && AskHistory(watch, UltraIMHistoryScope::Everything));
     CHECK(HistoryIsHere(watch, 60) && !Asks(alice, fourth));
     // And the questions on the other devices are gone, unanswered.
-    CHECK(WaitUntil([&]() { return !Asks(phone, fourth) && !Asks(tablet, fourth) && !Asks(laptop, fourth); }, 40));
+    CHECK(WaitUntil([&]() {
+        return !Asks(phone, fourth) && !Asks(tablet, fourth) && !Asks(laptop, fourth) && !Asks(old, fourth);
+    }, 40));
 
-    for (Person* p : {&alice, &bob, &carol, &phone, &tablet, &laptop, &watch}) p->provider->Shutdown();
+    // ---- a device that was away for long asks for what it missed - and for nothing of before it was linked ----
+    // (An hour before it went away, as a device does: here, that is before the tablet was linked at all. Her
+    // desk, which she allowed it on, is off: the others have no word of hers for the tablet.)
+    ProviderTimings away = asking();
+    away.catchUpAfterMs = 1500;
+    tablet.provider->SetTimings(away);
+    tablet.provider->SignOut();
+    CHECK(Say(bob, alice.id, "missed by the tablet") && WaitUntil([&]() { return Has(phone, bob.id, "missed by the tablet"); }));
+    Nap(2000);
+    CHECK(RelayForgets(base, alice.id, second));
+    alice.provider->SignOut();
+    CHECK(tablet.Back());
+    // One of them gives it that, without a question: it is what was sent to the tablet, too.
+    CHECK(WaitUntil([&]() { return Has(tablet, bob.id, "missed by the tablet"); }, 90));
+    CHECK(WaitUntil([&]() { return !tablet.provider->GetHistoryState().catchingUp; }, 60));
+    CHECK(!Asks(phone, second) && !Asks(laptop, second) && !Asks(old, second) && !Asks(watch, second) &&
+          !tablet.provider->GetHistoryState().awaitsApproval);
+    CHECK(alice.Back());
+
+    for (Person* p : {&alice, &bob, &carol, &phone, &tablet, &laptop, &old, &watch}) p->provider->Shutdown();
 }
 
 // What comes is the word of one of the owner's own devices - but a device
