@@ -46,7 +46,12 @@ class Heads(unittest.TestCase):
         for path, text, want in (
                 ("a.cmake", f"# a.cmake\n# {V}: 0.2 - x\n#    more\nset(A 1)\n", "# a.cmake\nset(A 1)\n"),
                 ("a.sh", f"#!/bin/sh\n# {V}: 1.0.1 - x\necho\n", "#!/bin/sh\necho\n"),
+                ("a.rs", f"// a.rs\n// {V}: 0.1.0\nuse std;\n", "// a.rs\nuse std;\n"),
+                ("a.nsi", f"; a.nsi\n;\n; {V}: 0.2 - x\n;   more\nUnicode true\n", "; a.nsi\n;\nUnicode true\n"),
                 ("a.mjs", f"#!/usr/bin/env node\n// {V}: 1.0.1 - x\nrun();\n", "#!/usr/bin/env node\nrun();\n"),
+                ("a.py", f'#!/usr/bin/env python3\n"""a\n{V}: 9\n"""\n# {V}: 1.0.1 - x\nrun()\n',
+                 f'#!/usr/bin/env python3\n"""a\n{V}: 9\n"""\nrun()\n'),
+                ("b.py", f'"""b"""\n\n# {V}: 1.0.1 - x\n#    more\nrun()\n', '"""b"""\n\nrun()\n'),
                 ("a.h", f"#pragma once\n// {V}: 1.0.1 - x\nint a;\n", "#pragma once\nint a;\n"),
                 ("a.c", f"/* a.c\n * {V}: 0.1.0\n * Author: U\n */\nint a;\n", "/* a.c\n * Author: U\n */\nint a;\n"),
                 ("a.cpp", f"// a.cpp\r\n// {V}: 1.0.1 - x\r\nint a;\r\n", "// a.cpp\r\nint a;\r\n")):
@@ -57,7 +62,9 @@ class Heads(unittest.TestCase):
     def test_what_is_no_head_is_left_alone(self):
         for path, text in (("a.md", f"# {V}: 1.0\n"), ("notes.txt", f"# {V}: 1.0\n"),
                            ("a.cpp", f"int a;\n// {V}: 1.0.0 - x\n"),
-                           ("a.py", f'"""a\n{V}: 1.0.0\n"""\n')):
+                           ("a.py", f'"""a\n{V}: 1.0.0\n"""\n'),
+                           ("b.py", f'"""a\n# {V}: 1.0.0\n'),
+                           ("c.py", f'run()\n"""a"""\n# {V}: 1.0.0\n')):
             self.assertEqual(fh.split_head(path, text), (text, [], None), path)
 
 

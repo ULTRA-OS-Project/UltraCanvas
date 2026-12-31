@@ -50,8 +50,9 @@ FOLDER = "FileHistory"
 PENDING = f"{FOLDER}/pending"
 README = f"{FOLDER}/README.md"
 
-SLASHES = (".cpp", ".h", ".hpp", ".c", ".cc", ".mm", ".m", ".mjs", ".js", ".java", ".kt", ".swift")
+SLASHES = (".cpp", ".h", ".hpp", ".c", ".cc", ".mm", ".m", ".mjs", ".js", ".java", ".kt", ".swift", ".rs")
 HASHES = (".cmake", ".sh", ".py", ".txt")
+SEMICOLONS = (".nsi", ".nsh")       # the Windows installer
 
 FIRST = "1.0.0"         # the file as it was created: needs no note, so it has no entry
 BULLET = re.compile(r"^- \*\*(\d+(?:\.\d+)*)\*\*(?: \((\d{4}-\d{2}-\d{2})\))?(?: (.*))?$")
@@ -66,6 +67,8 @@ def prefix_of(path):
     if path.endswith(HASHES) and (not path.endswith(".txt") or
                                   os.path.basename(path) == "CMakeLists.txt"):
         return "#"
+    if path.endswith(SEMICOLONS):
+        return ";"
     return None
 
 
@@ -85,8 +88,19 @@ def split_head(path, text):
     field = re.compile(rf"^{mark}\s*(?:Version|Last Modified|Author|Copyright|License)\s*:")
     lines = text.splitlines(keepends=True)
     kept, entries, explained, date, i = [], [], [], None, 0
+    said = False                    # a Python file says what it is in a string before its comment
     while i < len(lines):
         line = lines[i].rstrip("\r\n")
+        opened = None if said or not path.endswith(".py") else re.match(r'[rR]?("""|\'\'\')', line)
+        if opened:
+            said, quote, rest = True, opened.group(1), line[opened.end():]
+            while quote not in rest and i + 1 < len(lines):
+                kept.append(lines[i])
+                i += 1
+                rest = lines[i]
+            kept.append(lines[i])
+            i += 1
+            continue
         if block:
             if i and not re.match(mark, line) and line.strip():
                 break                                   # the block's end
