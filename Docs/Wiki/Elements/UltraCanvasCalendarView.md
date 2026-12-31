@@ -215,6 +215,7 @@ Methods: `IsValid`, `IsEmpty`, `DayOfWeek`, `ISOWeek`, `ToOrdinal`, `FromOrdinal
 | `fontFamily` | `std::string fontFamily` | Fonts |
 | `fontSize` | `float fontSize = 12.0f` |  |
 | `headerFontSize` | `float headerFontSize = 13.0f` |  |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` | The bar beside the scrolling strip of months |
 
 Methods: `FromTheme`
 
@@ -252,7 +253,7 @@ Methods: `FromTheme`
 |---|---|---|
 | `panelsArea` | `Rect2Df panelsArea` |  |
 | `clearButton` | `Rect2Df footer, todayButton, clearButton` |  |
-| `scrollTrack` | `Rect2Df scrollTrack` |  |
+| `scrollStrip` | `Rect2Df scrollStrip` | the scrollbar's room beside the months |
 | `hasScrollbar` | `bool hasScrollbar = false` |  |
 | `panelMain` | `float panelMain = 0` |  |
 

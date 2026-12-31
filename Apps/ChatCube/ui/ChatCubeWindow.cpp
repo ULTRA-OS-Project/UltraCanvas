@@ -1,14 +1,15 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
-// Version: 0.3.84 - a recovery by phone number, which takes about a day, goes on with its window closed: the notice above
+// Version: 0.3.85 - a recovery by phone number, which takes about a day, goes on with its window closed: the notice above
 //                   the chats says when the ID arrives, and Cancel the recovery is a button of its own
-// Version: 0.3.83 - recovering the ID and linking this device in a window of their own beside the chats, with Cancel
+// Version: 0.3.84 - recovering the ID and linking this device in a window of their own beside the chats, with Cancel
 //                   at every step (OpenIdWindow, LeaveSignInForm); a device without an ID shows the other
 //                   messengers' chats (ShowChatsWithoutId); the call bar's buttons as icons where their words do
 //                   not fit, Hang up last (FitCallBar)
-// Version: 0.3.82 - an ID back by the link texted to its phone number: the recovery form takes the number, says
+// Version: 0.3.83 - an ID back by the link texted to its phone number: the recovery form takes the number, says
 //                   when the ID is handed over and asks again after a restart (ResumeRecovery); every device of
 //                   the ID asks its owner whether to stop such a recovery (OnProfileChanged)
+// Version: 0.3.82 - the message field's scrollbar is the theme's
 // Version: 0.3.81 - a new ID in four steps: the terms of service and the house rules, each one ticked, between the
 //                   name and the rest (ChatCubeTermsPage); an ID that is here already is asked once the terms are
 //                   in force (AskForTerms). Report on ChatCube's own network goes to the relay's operator, from a
@@ -2443,7 +2444,6 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         st.cursorColor = L().ink;
         st.selectionColor = Color(L().accent.r, L().accent.g, L().accent.b, 90);
         st.currentLineHighlightColor = Colors::Transparent;
-        st.scrollbarCornerRadius = 4.0f;
         area.SetStyle(st);
         area.SetBackgroundColor(L().well);
         area.SetBorders(0, Colors::Transparent);

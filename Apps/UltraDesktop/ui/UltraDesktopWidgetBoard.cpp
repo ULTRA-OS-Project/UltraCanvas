@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.17.2 - a card's scrollbar is the theme's
 // Version: 0.17.1 - a click on the Earth card's picture opens the large one in UltraViewer, and so does its
 //                  menu, which opened the browser
 // Version: 0.17.0 - the Earth card keeps its pictures: a slider over the last day, week or month, played as
@@ -114,7 +115,6 @@ constexpr float kGripReach = 17;                // the size grip: how near the c
 constexpr float kGripInset = 3;                 // its picture's distance from the card's edges
 constexpr float kBarButton = 32;
 constexpr float kCardButton = 28;
-constexpr float kDataScrollbar = 8;             // the scrollbar of a card given a height
 constexpr float kMemoryShareWidth = 280;        // the memory card's rows leave the share out below it
 constexpr float kIndexTileWidth = 280;          // a wider card puts the indexes side by side
 constexpr float kIndexGap = 6;
@@ -1117,7 +1117,7 @@ void UltraDesktopWidgetBoard::SizeCard(const DesktopWidget& widget, CardView& vi
     const float width = CardWidthOf(widget);
     const bool tall = widget.height > 0;
     // Built clear of the scrollbar a card given a height may show.
-    view.inner = width - kCardPadding - (tall ? kDataScrollbar : 0.0f);
+    view.inner = width - kCardPadding - (tall ? static_cast<float>(ScrollbarStyle().Gutter()) : 0.0f);
     if (widget.IsPlaced()) {
         view.card->SetElementAbsolutePosition(Point2Df(widget.x, widget.y));
     } else {
@@ -1520,13 +1520,12 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     view.data = CreateContainer(id + ".Data", 0, 0, 0, 0);
     view.data->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     view.data->layoutItem.SetFlexShrink(0.0f);
-    // A card given a height scrolls what does not fit in it, on a thin bar
-    // the contents are built clear of (SizeCard).
+    // A card given a height scrolls what does not fit in it, beside a bar the
+    // contents are built clear of (SizeCard).
     ContainerStyle scrolling = view.data->GetContainerStyle();
     scrolling.autoShowScrollbars = true;
     scrolling.autoShowVerticalScrollbar = true;
     scrolling.autoShowHorizontalScrollbar = false;
-    scrolling.scrollbarStyle.trackSize = static_cast<int>(kDataScrollbar);
     view.data->SetContainerStyle(scrolling);
     view.card->AddContent(view.data);
 

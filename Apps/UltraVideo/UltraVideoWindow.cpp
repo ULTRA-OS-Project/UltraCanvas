@@ -1,5 +1,6 @@
 // Apps/UltraVideo/UltraVideoWindow.cpp
 // The editor window (UltraVideoWindow.h).
+// Version: 0.16.2 - the scrollbars the person chose (TakeHostShape)
 // Version: 0.16.1 - the zoom slider is reached by Tab; dragging it leaves the keys with the timeline
 // Version: 0.16.0 - the eye opens the Theme choice - System, Light or Dark for UltraVideo alone
 //                  (the application's own look, kept across starts) - where it only flipped light and dark
@@ -23,7 +24,7 @@
 // Version: 0.6.0 - OpenFiles: files handed over by a second start
 // Version: 0.5.0 - Import, the overlay and a sound on A2 offer FileLoader's types the engine reads
 // Version: 0.4.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraVideoWindow.h"
 #include "UltraVideoFormats.h"
@@ -207,6 +208,7 @@ bool UltraVideoWindow::Create(const std::vector<std::string>& paths) {
         palette_ = &PaletteFor(dark_);
         UltraCanvasTheme theme = ThemeFor(*palette_);
         theme.TakeHostFonts(host);
+        theme.TakeHostShape(host);
         return theme;
     });
     themeHandler_ = UltraCanvasTheme::AddChangeHandler([this](const UltraCanvasTheme&) {

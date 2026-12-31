@@ -4617,7 +4617,6 @@ void UltraCanvasTextEditor::SetDocumentModified(int index, bool modified) {
             TextAreaStyle& style = textArea.GetStyle();
             style.currentLineColor = Color(210, 210, 210, 255);
             style.lineNumbersBackgroundColor = Color(212, 212, 212, 255);
-            style.scrollbarTrackColor = Color(212, 212, 212, 255);
             textArea.RequestRedraw();
             return;
         }

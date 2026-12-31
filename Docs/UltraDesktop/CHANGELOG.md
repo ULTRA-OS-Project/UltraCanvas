@@ -1,3 +1,7 @@
+#### 2026-12-31 *0.4.67*
+- The widget board and the apps window keep the room the scrollbar takes, in
+  whatever width is chosen in UOS-Settings.
+
 #### 2026-12-30 *0.4.66*
 - **The loudspeaker's symbol shows what you hear through.** While the sound goes
   to headphones, a headset or earphones - by cable or by Bluetooth - it is a

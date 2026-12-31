@@ -390,7 +390,7 @@ UltraFiler preview) uses the `Overlay` style.
 search-hit fill, selection fill, thumbnail overlay number, scrollbar) and
 metrics (`thumbStripWidth`, `thumbStripWidthFraction`, `thumbWidth`,
 `thumbMargin`, `thumbMaxHeight`, `thumbSpacing`, `pageMargin`,
-`pageShadowSize`, `scrollbarWidth`, `defaultDpi`, `thumbOverlayNumberHeight`,
+`pageShadowSize`, `defaultDpi`, `thumbOverlayNumberHeight`,
 `thumbLabelHeight`).
 
 The inventory is laid out from its width, and the width mode decides where that

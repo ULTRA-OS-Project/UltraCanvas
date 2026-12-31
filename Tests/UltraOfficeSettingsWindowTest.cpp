@@ -86,7 +86,7 @@ float PageOnScreen(const UltraCanvasRichTextEdit& edit) {
     return edit.GetEffectivePageSetup().widthPt * (96.0f / 72.0f) * edit.GetZoom();
 }
 float ViewWidth(const UltraCanvasRichTextEdit& edit) {
-    return edit.GetWidth() - 2.0f * edit.GetStyle().padding - edit.GetStyle().scrollbarWidth;
+    return edit.GetWidth() - 2.0f * edit.GetStyle().padding - edit.GetStyle().scrollbarStyle.Gutter();
 }
 
 // The view group sits at the right end of the toolbar, its tools all on it.

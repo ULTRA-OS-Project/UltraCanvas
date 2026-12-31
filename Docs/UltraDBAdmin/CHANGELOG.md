@@ -1,3 +1,6 @@
+#### 2026-12-31 *0.21*
+- The scrollbars follow the width chosen in UOS-Settings.
+
 #### 2026-12-30 *0.20*
 - **DuckDB files, beside SQLite's.** **Add connection** has the type *DuckDB
   file*: its schemas, tables, views, sequences and macros are browsed,

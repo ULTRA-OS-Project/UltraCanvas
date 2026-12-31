@@ -41,6 +41,7 @@
 - [Column widths](#column-widths)
 - [Text over the edge of its cell](#text-over-the-edge-of-its-cell)
 - [Number formats](#number-formats)
+- [Following the theme](#following-the-theme)
 - [Row and column headers](#row-and-column-headers)
 - [Spell checking](#spell-checking)
 - [Cell formatting menu](#cell-formatting-menu)
@@ -1271,6 +1272,30 @@ std::string error;
 bool good = CheckNumberFormatCode("0.00 \"kg", error);   // false: the quotation mark is not closed
 
 NumberFormat weight = NumberFormatFromCode("0.0 \"kg\"");
+```
+
+## Following the theme
+
+The grid's own colours - the sheet behind the cells, the headers, the lines,
+the selection, the formula bar, the sheet tabs - are a `SpreadsheetStyle`.
+`SpreadsheetStyle::FromTheme` takes them from the theme's roles, and a new grid
+follows the theme by itself: under a dark theme the sheet is dark. A style set
+by hand (`SetStyle`) stops that; `SetFollowTheme(true)` after it starts it
+again. A theme can name the sheet's page with the element role
+`spreadsheet.page`; otherwise it is the lighter of the well and the panel.
+
+What a cell states itself is the document's and is not in the style. On a dark
+sheet it is fitted to it as the rich text edit fits a document
+(`AdaptDocumentColorToPage`): black text reads in the ink, a white fill is the
+sheet, dark blue text a light blue, pale fills dark ones with their text still
+readable. The file is not touched, and printing and PDF export stay on white
+paper in the document's own colours. A chart keeps the colours it states.
+
+```cpp
+auto grid = std::make_shared<UltraCanvasSpreadsheet>("grid", 0, 0, 800, 600);
+SpreadsheetStyle style = SpreadsheetStyle::FromTheme();
+style.gridlineColor = UltraCanvasTheme::Current().roles.lineStrong;   // stronger lines, the rest the theme's
+grid->SetStyle(style);
 ```
 
 ## Row and column headers

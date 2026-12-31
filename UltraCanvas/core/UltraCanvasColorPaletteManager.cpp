@@ -1,12 +1,13 @@
 // core/UltraCanvasColorPaletteManager.cpp
 // The palette rows under a colour picker, the palette manager (the gallery),
 // the palette-entry editor and the palette creator.
+// Version: 1.2.1 - the cards end before the theme's scrollbar, whatever its width
 // Version: 1.2.0 - Make/Register descriptor: "color-palette-manager" in the element registry, bundled or as a runtime module
 // Version: 1.1.0 - popups with a title bar to drag them by; the palette
 //                  creator and the user's own palettes; the hovered swatch
 //                  floods the rows; fuller presets
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasColorPaletteManager.h"
@@ -46,7 +47,8 @@ namespace {
     constexpr float kSectionHeight = 16.0f;
     constexpr float kFooterHeight = 26.0f;
     constexpr float kFieldHeight = 24.0f;
-    constexpr float kListScrollbarRoom = 14.0f;
+    // The room the cards leave for the list's bar, and two pixels
+    float ListScrollbarRoom() { return static_cast<float>(ScrollbarStyle().Gutter() + 2); }
     constexpr float kEditorWidth = 236.0f;
     constexpr float kCreatorWidth = 260.0f;
     // A palette is a GIF palette at most.
@@ -441,7 +443,7 @@ public:
     std::vector<std::pair<std::string, UltraCanvasButton*>> addButtons;
 
 private:
-    float CardWidth() const { return ContentWidth() - kListScrollbarRoom; }
+    float CardWidth() const { return ContentWidth() - ListScrollbarRoom(); }
 
     void AddSection(const std::string& id, const std::string& category) {
         const ColorPaletteManagerStyle& st = owner->GetManagerStyle();

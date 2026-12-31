@@ -1,3 +1,7 @@
+#### 2026-12-31 *0.7.13*
+- The timeline and the panels have one scrollbar, in the width chosen in
+  UOS-Settings.
+
 #### 2026-12-12 *0.7.12*
 - **The eye opens a Theme choice: System, Light or Dark for UltraVideo alone.** It only flipped
   between light and dark, the choice belonged to the project, and a new project went back to the
