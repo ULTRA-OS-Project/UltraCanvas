@@ -6083,23 +6083,32 @@ void TestTheHistoryIsTheOwnersToGive(const std::string& relayUrl, const fs::path
     watch.provider->SetTimings(asking());
     const std::string fourth = watch.provider->GetDeviceId();
     CHECK(WaitUntil([&]() { return IsContactAt(watch, bob.id) && DevicesOfOwner(watch).size() == 6; }));
+    // The watch has a link with her phone, and none with her desk. It turns to the desk first all the same,
+    // which linked it a moment ago and gives it unasked: the phone, which would ask her, is not asked at all.
+    CHECK(watch.provider->AskLinkWithOwnDevice(hers));
+    CHECK(WaitUntil([&]() { return watch.provider->IsLinkOpenTo(DeviceAddress(alice.id, hers)); }, 30));
+    CHECK(!watch.provider->IsLinkOpenTo(DeviceAddress(alice.id, desk)));
+    CHECK(AskHistory(watch, UltraIMHistoryScope::Everything));
+    CHECK(HistoryIsHere(watch, 90) && HowMany(watch, bob.id) == early + 1);
+    CHECK(!Asks(alice, fourth) && !Asks(phone, fourth) && !Asks(tablet, fourth) && !Asks(laptop, fourth) &&
+          !Asks(old, fourth));
+    // That is kept as her word: asked later, the watch is given it again without a question.
+    alice.provider->SetTimings(later);
+    CHECK(AskHistory(watch, UltraIMHistoryScope::Nothing) && AskHistory(watch, UltraIMHistoryScope::Everything));
+    CHECK(HistoryIsHere(watch, 60) && !Asks(alice, fourth));
     // Her desk is off: the others have the chats too - they did not link the watch, and ask her.
     alice.provider->SignOut();
-    CHECK(AskHistory(watch, UltraIMHistoryScope::Everything));
+    CHECK(AskHistory(watch, UltraIMHistoryScope::Nothing) && AskHistory(watch, UltraIMHistoryScope::Everything));
     CHECK(WaitUntil([&]() {
         return Asks(phone, fourth) || Asks(tablet, fourth) || Asks(laptop, fourth) || Asks(old, fourth);
     }, 60));
     CHECK(WaitUntil([&]() { return watch.provider->GetHistoryState().awaitsApproval; }, 30));
     Nap(1500);
-    CHECK(watch.provider->GetHistoryState().messages == 0 && HowMany(watch, bob.id) == 0);
-    // Her desk is back: it linked the watch a moment ago, and gives it unasked - while the others still ask.
+    CHECK(!watch.provider->GetHistoryState().finished);
+    // Her desk is back, where the watch is allowed: it gives - while the others still ask.
     CHECK(alice.Back());
     CHECK(HistoryIsHere(watch, 90));
-    CHECK(!Asks(alice, fourth) && HowMany(watch, bob.id) == early + 1);
-    // That is kept as her word: asked later, the watch is given it again without a question.
-    alice.provider->SetTimings(later);
-    CHECK(AskHistory(watch, UltraIMHistoryScope::Nothing) && AskHistory(watch, UltraIMHistoryScope::Everything));
-    CHECK(HistoryIsHere(watch, 60) && !Asks(alice, fourth));
+    CHECK(!Asks(alice, fourth) && !watch.provider->GetHistoryState().awaitsApproval);
     // And the questions on the other devices are gone, unanswered.
     CHECK(WaitUntil([&]() {
         return !Asks(phone, fourth) && !Asks(tablet, fourth) && !Asks(laptop, fourth) && !Asks(old, fourth);

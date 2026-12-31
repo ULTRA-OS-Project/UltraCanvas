@@ -1180,6 +1180,7 @@ private:
     std::vector<FileWant> fileWants_;               // (historyMutex_) the first is being fetched
     std::function<void(UltraCanvas::JSONValue&)> historyAnswerFilter_;    // (historyMutex_; tests)
     std::function<void(UltraCanvas::JSONValue&)> historyRequestFilter_;   // (historyMutex_; tests)
+    std::string historyMainFirst_;      // the word of what was asked for, once the main device had its turn first (historyMutex_)
     std::vector<HistoryPending> historyPending_;                    // (historyMutex_)
     std::map<std::string, HistoryRefusal> historyRefused_;          // (historyMutex_) by device
     // The devices this one waits on for their owner's word - each asks its

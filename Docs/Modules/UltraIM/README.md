@@ -1088,6 +1088,8 @@ server: [`Server/ChatCubeRelay`](../../../Server/ChatCubeRelay/README.md).
     `history-grant/<device>`, forgotten at a logout). A request that is not
     given is answered `{"type": "history-wait"}` - `approval`, and later
     `allowed` or `refused` - to a device that says it understands that.
+    A device that asks turns to the main device first, so that no other
+    device asks its owner about what that one gives unasked.
   - *A file of an earlier message* (`DirectOwnFiles.cpp`): the history
     brings a message's preview, not its file. `DownloadAttachment` asks
     another of the owner's devices for it (`{"type": "file-request"}`: the

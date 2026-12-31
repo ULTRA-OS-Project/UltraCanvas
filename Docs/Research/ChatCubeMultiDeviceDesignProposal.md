@@ -1044,6 +1044,11 @@ Step 3g, as built:
   told nothing, which it takes for a lost answer, and asks again - so it
   is given the history as soon as the owner allowed it, and a no holds for
   an hour.
+- **The device that asks turns to the main device first**, where there is
+  a way to it - also when it has a link with another device already and
+  none with that one: the main device may give unasked what another would
+  ask the owner about, and a question that needs no answer is not put. It
+  waits for that link once, for as long as it takes to open or to fail.
 - **The device that asked** says that it waits (`awaitsApproval`, and on
   which device), asks that device again every quarter of a minute, and
   meanwhile tries the owner's other devices - the main one may give it

@@ -312,12 +312,37 @@ void DirectProvider::TendHistory(int64_t nowMs) {
         return;
     }
     historyWanted_ = 1;
-    // From which device: any other of the owner's, in the order they came -
-    // the main one first, as a rule - and never one the owner had logged
-    // out: what that would give is not the owner's word any more.
+    // From which device: any other of the owner's - the main one first, then
+    // in the order they came - and never one the owner had logged out: what
+    // that would give is not the owner's word any more.
     std::vector<std::string> candidates;
-    for (const ListedDevice& device : GetOwnDevices().devices) {
-        if (!IsSkipped(identity_.userId, device.id)) candidates.push_back(device.id);
+    const DeviceListState own = GetOwnDevices();
+    for (const ListedDevice& device : own.devices) {
+        if (IsSkipped(identity_.userId, device.id)) continue;
+        if (device.id == own.mainDevice) candidates.insert(candidates.begin(), device.id);
+        else candidates.push_back(device.id);
+    }
+    // The main device is asked first, where there is a way to it: it gives a
+    // device it linked a moment ago unasked what another would ask the owner
+    // about. So what the owner asked for starts with a link to it - once,
+    // and for as long as that takes to open or to fail.
+    const std::string word = store_.GetSetting(K(round, kWord));
+    if (round == kAsked && !own.mainDevice.empty() && own.mainDevice != GetDeviceId() &&
+        !candidates.empty() && candidates.front() == own.mainDevice && store_.GetSetting(K(round, kFrom)).empty()) {
+        bool first = false;
+        {
+            std::lock_guard<std::mutex> lock(historyMutex_);
+            first = historyMainFirst_ != word;
+        }
+        if (first) {
+            const std::string address = DeviceAddress(identity_.userId, own.mainDevice);
+            if (!links_.IsOpen(address) && LinkWithOwnDevice(address, nowMs)) {
+                SetHistoryWaiting(false);
+                return;
+            }
+            std::lock_guard<std::mutex> lock(historyMutex_);
+            historyMainFirst_ = word;
+        }
     }
     // (A device that asks its owner first is asked again now and then, and
     // not meanwhile: the others are tried - the main device, which linked
