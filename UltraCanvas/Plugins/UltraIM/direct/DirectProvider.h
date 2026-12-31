@@ -781,7 +781,14 @@ private:
     // What a relay record says of someone's presence, and since when
     // ("last_seen", Unix seconds): one without a time takes away the time we
     // had, for they stopped sharing it. Answers whether anything changed.
+    // This is news, by the socket; an answer to a question is TakePresence:
+    // `asked` is how much news there was then (PresenceNews), and what came
+    // of them since is newer than the answer, and stays.
     bool NotePresence(const std::string& userId, const std::string& status, const UltraCanvas::JSONValue& record);
+    uint64_t PresenceNews();
+    bool TakePresence(const std::string& userId, const std::string& status, const UltraCanvas::JSONValue& record,
+                      uint64_t asked);
+    bool SetPresenceLocked(const std::string& userId, const std::string& status, const UltraCanvas::JSONValue& record);
     void EmitPresence(const std::string& userId);
     bool StartLan(std::string& error);
     // A device nearby proved its key and its ID's certificate for it
@@ -1333,6 +1340,8 @@ private:
     std::map<std::string, int64_t> linkFailedMs_;       // a device's address -> when its link last closed
     std::map<std::string, int> linkAttempts_;           // a device's address -> links begun with it (for tests)
     std::map<std::string, UltraIMPresence> presence_;   // user id -> presence
+    uint64_t presenceNews_ = 0;
+    std::map<std::string, uint64_t> presenceTold_;      // user id -> which news said their presence last
     std::map<std::string, int64_t> lastSeen_;           // user id -> last online, ms (in memory only)
     std::map<std::string, std::string> groupOwners_;    // group conversation -> its owner's user id
     std::set<std::string> publicGroups_;                // group conversations that are public

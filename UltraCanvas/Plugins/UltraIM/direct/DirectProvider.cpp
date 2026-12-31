@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.27.3 - somebody who let the owner in while the contacts were being read stays online: the older list no
+//                   longer undoes the news (PresenceNews, TakePresence)
 // Version: 0.27.2 - a file is put together once (assembleMutex_): opened as its last part came, it was written by
 //                   both threads, and read while the second had just emptied it (TryAssemble); a part whose message
 //                   came in the same moment by another way looks for it too (HandleChunkBody)
@@ -1820,6 +1822,7 @@ void DirectProvider::SignOut() {
         std::lock_guard<std::mutex> lock(mutex_);
         attempts_.clear();
         presence_.clear();
+        presenceTold_.clear();
         lastSeen_.clear();
         lanKeys_.clear();
         pictureRefused_.clear();
@@ -1878,10 +1881,34 @@ int64_t DirectProvider::EffectiveLastSeen(const std::string& userId) {
     return it == lastSeen_.end() ? 0 : it->second;
 }
 
+// Whether somebody is online comes by the socket the moment it changes, and
+// with the answers about contacts, on a thread of its own: a list asked for
+// before they let the owner in ("unknown") can be dealt with after the news
+// that they did and are online. It would hold until they come or go again -
+// and nobody writes over a direct link to somebody who is not online.
+
 bool DirectProvider::NotePresence(const std::string& userId, const std::string& status, const JSONValue& record) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    presenceTold_[userId] = ++presenceNews_;
+    return SetPresenceLocked(userId, status, record);
+}
+
+uint64_t DirectProvider::PresenceNews() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return presenceNews_;
+}
+
+bool DirectProvider::TakePresence(const std::string& userId, const std::string& status, const JSONValue& record,
+                                  uint64_t asked) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto told = presenceTold_.find(userId);
+    if (told != presenceTold_.end() && told->second > asked) return false;
+    return SetPresenceLocked(userId, status, record);
+}
+
+bool DirectProvider::SetPresenceLocked(const std::string& userId, const std::string& status, const JSONValue& record) {
     const UltraIMPresence presence = PresenceFrom(status);
     const int64_t lastSeen = std::max<int64_t>(0, record["last_seen"].GetInteger(0)) * 1000;
-    std::lock_guard<std::mutex> lock(mutex_);
     UltraIMPresence& known = presence_[userId];
     int64_t& seen = lastSeen_[userId];
     const bool changed = known != presence || seen != lastSeen;
@@ -2357,8 +2384,9 @@ void DirectProvider::AddContact(const std::string& address, UltraIMConversationC
             return;
         }
     }
-    const uint64_t asked = LetInNews();
-    relay->Request("PUT", "/v1/contacts/" + userId, nullptr, [this, userId, onResult, asked](const RelayResponse& r) {
+    const uint64_t asked = LetInNews(), presenceAsked = PresenceNews();
+    relay->Request("PUT", "/v1/contacts/" + userId, nullptr,
+                   [this, userId, onResult, asked, presenceAsked](const RelayResponse& r) {
         if (!r.Ok()) return onResult(RelayError(r, UltraIMResultCode::Unknown), {});
         StoredContact contact;
         contact.userId = r.body["user_id"].GetString();
@@ -2374,7 +2402,7 @@ void DirectProvider::AddContact(const std::string& address, UltraIMConversationC
         TakeLetIn(userId, theyDid, asked);
         AcceptLocally(userId);
         TellOwnDevicesAccepted(userId);
-        NotePresence(userId, r.body["presence"].GetString(), r.body);
+        TakePresence(userId, r.body["presence"].GetString(), r.body, presenceAsked);
         if (lanOn_) lan_.AddWanted(userId);
         if (!theyDid && LetInSince(userId, asked)) {
             // They added the owner at the same moment, and the news of it was

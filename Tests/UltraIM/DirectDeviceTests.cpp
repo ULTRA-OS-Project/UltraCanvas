@@ -5,6 +5,7 @@
 // the ID adds a device - not the relay, not another ID, not a device - a
 // device that was taken out stays out, a list is only ever continued, and
 // each ChatCube begins its ID's list and keeps it in step with the relay's.
+// Version: 0.17.2 - part "links": a device is left alone as long as it is, not eight seconds
 // Version: 0.17.1 - a device that was shut down, came back and is shut down again is signed out (part "out")
 // Version: 0.17.0 - the terms accepted, a report to the relay's operator, an ID deleted - in the app, on the
 //                   relay's web page - and one its operator blocked (part "end", a go of its own)
@@ -4331,6 +4332,7 @@ void TestALinkIsBetweenTwoDevices(const std::string& relayUrl, const fs::path& b
     laptop.provider->Shutdown();
     CHECK(WaitUntil([&]() { return !carol.provider->IsLinkOpenTo(toLaptop); }, 30));
     Nap(8000);      // whatever was tried at the laptop has been given up, and its time of rest is over
+    CHECK(WaitUntil([&]() { return carol.provider->MayLinkTo(toLaptop); }));    // (on a slow computer a little later)
     const int tried = carol.provider->CountLinkAttemptsTo(toLaptop);
     CHECK(Say(carol, bob.id, "one try"));
     CHECK(WaitUntil([&]() { return carol.provider->CountLinkAttemptsTo(toLaptop) == tried + 1; }));
