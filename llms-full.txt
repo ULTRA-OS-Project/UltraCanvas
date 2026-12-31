@@ -1010,9 +1010,13 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `Forget` ends it. Elsewhere `Supported()` is false and nothing is kept
   (`core/UltraCanvasFolderAccess.cpp`). Files a provider has not put on the
   device: `ReadCloudPlaceholder` (an iCloud `.<name>.icloud` stand-in read as
-  its file, every platform), `NeedsDownload` and `Download` (a coordinated
-  read on iOS, done on the UI thread) - the file display lists and fetches
-  them on open (`FilerEntry::notDownloaded`). Test: `FolderAccessTest`.
+  its file, every platform), `CloudPlaceholderPath`, `NeedsDownload`,
+  `Download` (a coordinated read on iOS, done on the UI thread) and
+  `DownloadNow` (the same, waited for on a worker, with Cancel) - the file
+  display lists them (`FilerEntry::notDownloaded`) and fetches them before an
+  open, an *Open with* another application, a copy or a move, and for a
+  thumbnail or text page up to `SetPreviewDownloadLimit` (50 MB). Test:
+  `FolderAccessTest`.
   See `Docs/UltraCanvas/UltraCanvasFolderAccess.md`.
 
 - **UltraCanvasCompoundFile** (`UltraCanvasCompoundFile.h`) — read-only OLE2
@@ -1709,7 +1713,7 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
     display settings (`ms-settings:display`; System Settings > Displays;
     the desktop's display tool on Linux).
   - `ReadAudioOutput` → `DesktopAudioOutput` (the default output's name,
-    volume and mute), `SetAudioOutputVolume`, `SetAudioOutputMuted` - the
+    volume and mute, whether it is a headset, whether it is on Bluetooth), `SetAudioOutputVolume`, `SetAudioOutputMuted` - the
     loudspeaker through the sound server (libpulse loaded at run time:
     PulseAudio or PipeWire; Core Audio's `IAudioEndpointVolume` on Windows).
   - `PublishNotice` / `RemoveNotice` / `ReadNotices` / `ReadNotice` /
@@ -4048,7 +4052,8 @@ Also: `UltraRtc_IsAvailable`, `UltraRtc_GetVersion`, `UltraRtc_GetLocalDescripti
 `UltraRtc_SetPreferredDevices` / `UltraRtc_GetPreferredDevices` (the
 microphone, speaker and camera an application chose: what a Start call
 opens when it names none - by id, then by name - moved during a call too,
-with what became of each answered).
+with what became of each answered); `UltraRtc_GetSilentDevices` (a
+microphone or speaker of a call that was unplugged).
 
 **Phase 3 — video:** `UltraRtc_AddVideoTrack`, `UltraRtc_SendVideoFrame`,
 `UltraRtc_SetVideoConfig` (another size mid-call: a shared screen),
@@ -7254,7 +7259,9 @@ label), as a workflow artifact, and every release build of `main`
 attaches the same archives to a GitHub release. Linux x86_64 and arm64 and
 Windows x86_64 are in every release; macOS arm64 is built in a run of its own
 that starts when the others are out, so it joins the release some hours
-later - and is missing from a version whose macOS build failed; Windows arm64
+later. It is built for the newest version alone: a version that a newer one
+follows before its macOS build has started has none, nor has one whose macOS
+build failed; Windows arm64
 is in a release dispatched by the changelog fold (nearly all of them - not one
 made by a plain push to `main`); macOS x86_64 (Intel) only when a release is
 dispatched with the Build workflow's `intel` input, or added to a release
@@ -7309,9 +7316,9 @@ https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v<version>/<ar
 ```
 
 Only the newest five versions, and the newest two that begin a series
-(`x.y.0`), keep their release there; `.github/workflows/release-prune.yml`
-deletes the others every six hours. For an address that has to last, use the
-website's.
+(`x.y.0`), keep their release there, and the newest that has macOS archives
+when none of those does; `.github/workflows/release-prune.yml` deletes the
+others every six hours. For an address that has to last, use the website's.
 
 UltraCanvasStart's Framework step names the archive for the platform and
 architecture it runs on and the version it was built from. *Download* fetches
@@ -31049,7 +31056,7 @@ if (speaker.available) {
 
 | Call | Meaning |
 |---|---|
-| `ReadAudioOutput()` | A `DesktopAudioOutput { available, volumePercent, muted, device, error }`: the sound server's default output - its name as the server gives it, its volume as a percentage (PulseAudio allows more than 100, which is reported as it is) and whether it is muted. `available` is false with `error` saying why when no sound server answers. A few milliseconds: fine when a panel opens or every few seconds, not every frame. |
+| `ReadAudioOutput()` | A `DesktopAudioOutput { available, volumePercent, muted, device, headphones, bluetooth, error }`: the sound server's default output - its name as the server gives it, its volume as a percentage (PulseAudio allows more than 100, which is reported as it is) and whether it is muted; whether it is headphones, a headset or earphones rather than a loudspeaker, and whether it is connected by Bluetooth. `available` is false with `error` saying why when no sound server answers. A few milliseconds: fine when a panel opens or every few seconds, not every frame. |
 | `SetAudioOutputVolume(percent, &error)` | Every channel to that level; 0 to 100 on Windows, up to 150 where PulseAudio allows it. |
 | `SetAudioOutputMuted(muted, &error)` | Mute or unmute. |
 
@@ -31060,6 +31067,16 @@ desktop, whose panel then says so - connecting, asking and disconnecting for
 each call with a two-second deadline, and never starting a server (no
 autospawn). On Windows it is the default render endpoint's
 `IAudioEndpointVolume`; the device name is its friendly name.
+
+`headphones` comes from the active port on Linux (a laptop's jack is another
+port of the same sound card: `analog-output-headphones`), then from the
+device's form factor (`device.form_factor`; on Windows the endpoint's
+`PKEY_AudioEndpoint_FormFactor`), and where neither says headphones, from the
+name - "Speakers (G733 Gaming Headset)" is a headset. `bluetooth` is the sound
+server's `device.bus` / `device.api`, on Windows the Bluetooth enumerator of
+the sound card behind the endpoint. Both stay false where the system does not
+say and the name does not give it away: a Windows driver that plays the jack
+under the loudspeaker's own endpoint cannot be told from the loudspeaker.
 
 ### Notices
 
@@ -38940,8 +38957,26 @@ double-click, Enter, *Open with* the default application — downloads it first
 then opens it, through `onFileActivated` as any file; the entry the host
 receives has `notDownloaded` false. A file some other provider lists under
 its own name before fetching it (`FolderAccess::NeedsDownload`) is fetched the
-same way. A failure goes to `onError`. See
-[`UltraCanvasFolderAccess`](UltraCanvasFolderAccess.md).
+same way.
+
+*Open with* another application — one the system lists, an `AddOpenWithApp`
+entry, *Other application…* — fetches every selected file that is not here
+first, side by side (`FetchEntriesThen`), and hands them over once the last
+has arrived; such a file no longer switches the submenu's applications off.
+Copy, paste, a drop and a move fetch on the operation's worker
+(`FolderAccess::DownloadNow`): the file chosen, and every file inside a chosen
+folder, whose stand-in is copied as the file it stands for. The progress
+window names the file being fetched and its Cancel stops the wait. A failure
+goes to `onError`, or into the operation's problems.
+
+A thumbnail or text page of such a file downloads it first, on the thumbnail
+worker, when its stand-in records at most `SetPreviewDownloadLimit` bytes
+(default 50 MB; 0 downloads nothing for a preview). Only the tiles on screen
+and in the prefetch band ask, and a download stops when its tile scrolls away,
+the folder changes or the view closes - that tile asks again when it is back
+in view. A bigger file, or one that could not be delivered, keeps its type's
+icon until the folder is read again. A folder's own icon never downloads the
+pictures it shows. See [`UltraCanvasFolderAccess`](UltraCanvasFolderAccess.md).
 
 Because an icon is the file's identity rather than a courtesy preview, it is
 held apart from the content thumbnails: the two have **separate memory
@@ -42810,33 +42845,89 @@ void OpenDocument(const std::string& path) {
   the file can be read, false with the provider's reason (offline, the
   account signed out), or after five minutes without an answer. Elsewhere it
   calls `done(true, "")` at once and `NeedsDownload` is false.
+- `CloudPlaceholderPath(path)` is where the stand-in for `path` would be
+  (`.<name>.icloud` beside it) - only the path, on every platform.
 
-The file display (`UltraCanvasFilerWidget`) does this on iOS: a stand-in is
-listed under the file's name and size with `FilerEntry::notDownloaded` set,
-and opening it - double-click, Enter, *Open with* the default application -
-fetches it first, with the busy pointer, and opens it once it is here. A
-failure goes to `onError`.
+### On a worker thread
+
+A copy runs on a worker, and waits there for each file that is not on the
+device: `DownloadNow` makes the same coordinated read and returns once the
+file is here, or with the reason it could not come. Its third argument is
+asked a few times a second while it waits - the operation's Cancel - and
+stops the read when it answers true:
+
+```cpp
+#include "UltraCanvasFolderAccess.h"
+
+#include <atomic>
+#include <string>
+
+using namespace UltraCanvas;
+
+// On a worker thread, never the UI thread.
+bool FetchForCopy(const std::string& source, const std::atomic<bool>& cancel,
+                  std::string& why) {
+    if (!FolderAccess::NeedsDownload(source)) return true;
+    return FolderAccess::DownloadNow(source, why, [&cancel]() { return cancel.load(); });
+}
+```
+
+Five minutes without an answer stop it too. Elsewhere it returns true at once.
+
+### In the file display
+
+The file display (`UltraCanvasFilerWidget`) does all of this on iOS. A
+stand-in is listed under the file's name and size, with
+`FilerEntry::notDownloaded` set. Everything that reads a file fetches it
+first:
+
+- **Opening** - double-click, Enter, *Open with* the default application -
+  fetches it with the busy pointer, and opens it once it is here.
+- **Open with another application** - one the system lists, the host's own
+  entries, *Other application…* - fetches every selected file that is not
+  here, side by side, and hands them all over once the last has arrived.
+- **Copy, paste, a drop, a move** fetch on the operation's worker: a file
+  chosen itself, and every file inside a chosen folder (a stand-in found
+  there is fetched and copied in its place - no stand-in reaches the
+  destination). The progress window names the file being fetched, its
+  Cancel stops the wait, and the count before a copy takes each stand-in at
+  the size of its file.
+- **Thumbnails and text pages** fetch on the thumbnail workers, for a file
+  whose stand-in records at most `SetPreviewDownloadLimit` bytes (50 MB
+  unless the host says otherwise; 0 fetches nothing for a preview). Only
+  tiles on screen or about to scroll in ask, and a download stops when its
+  tile scrolls away, the folder changes or the view closes. A bigger file,
+  or one the provider could not deliver, keeps its type's icon, and is not
+  tried again until the folder is read again.
+
+A failure goes to `onError`, or into the operation's list of problems.
 
 ## Notes
 
 - **The program's own state.** The bookmarks are in the app's user defaults
   (`UltraCanvasFolderAccess`), not in a file the person sees: nothing to load
   or save through `UltraCanvasFileLoader`.
-- **The UI thread.** Every call belongs there, as the picker does.
-- **Not downloaded is not opened.** Only opening fetches: a thumbnail, a
-  copy or *Open with* another application of a file not on the device reads
-  nothing until it has been opened once (or fetched in the Files app).
+- **The UI thread.** `Remember`, `Forget`, `Restore` and `Download` belong
+  there, as the picker does; `DownloadNow` never does. `ReadCloudPlaceholder`,
+  `CloudPlaceholderPath` and `NeedsDownload` answer on any thread.
+- **What a thumbnail costs.** Browsing an iCloud folder in a thumbnail view
+  downloads the whole of each picture and document in view (within the
+  limit): a host on a metered connection can lower the limit, or set it
+  to 0. The pictures a folder's own icon shows are never downloaded
+  for it - a folder of folders would download them all.
 - **Implementation.** `core/UltraCanvasFolderAccess.cpp` (the stand-in
   reader; nothing to keep or fetch elsewhere) and
   `OS/iOS/UltraCanvasiOSFolderAccess.mm` (bookmarks, the coordinated read),
   after Apple's *Providing access to directories* and *File Coordination*.
-- **Test.** `Tests/FolderAccessTest.cpp`: the stand-in reader and the
-  answers off iOS.
+- **Test.** `Tests/FolderAccessTest.cpp`: the stand-in reader, the stand-in's
+  path, and the answers off iOS.
 
 ## Used by
 
 UltraFiler on iOS: *+ Drive > Folder from the Files app...* and the tree's
-*Files app* section; the file display's download of an iCloud file on open.
+*Files app* section; the file display's download of an iCloud file before it
+is opened, opened with another application, copied or moved, or drawn as a
+thumbnail.
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasFolderWatcher.md
@@ -127124,8 +127215,8 @@ A Linux build with OpenSSL, libopus and FFmpeg, on a machine with no sound
 card and no camera (a CI runner, a container), takes about eight seconds:
 
 ```
-Lifecycle  [8 working / 8 probed]
-  UltraRtc_GetVersion                    WORKING          "0.4.0"
+Lifecycle  [8 working / 9 probed]
+  UltraRtc_GetVersion                    WORKING          "0.5.0"
   UltraRtc_SetPreferredDevices           WORKING          the microphone, speaker and camera chosen are kept; no call was running to move
   UltraRtc_GetCapabilities               WORKING          libdatachannel 0.24.6; data channels yes, audio yes, video yes
   UltraRtc_Shutdown                      WORKING          closes the open peers and refuses new ones; the engine starts again afterwards
@@ -127134,10 +127225,11 @@ Audio  [5 working / 9 probed]
   UltraRtc_SetAudioFrameCallback         WORKING          decoded 20 ms frames at 48 kHz mono: a 660 Hz tone arrived as 660 Hz; nullptr stops the delivery
   UltraRtc_StartMicrophone               IMPLEMENTED      no microphone could be opened on this machine: failed to open input stream
   ...
-TOTAL 43 API entries probed:  36 working, 7 implemented (unverified here), 0 not implemented, 0 broken
+TOTAL 44 API entries probed:  36 working, 8 implemented (unverified here), 0 not implemented, 0 broken
 ```
 
-The seven are the four device functions for audio, the two for the camera,
+The eight are the four device functions for audio, the two for the camera,
+`UltraRtc_GetSilentDevices`, which takes a headset unplugged during a call,
 and `UltraRtc_RequestKeyFrame`, whose effect the API has no accessor for. On
 a machine with a microphone and a camera the device entries turn `WORKING`
 (the microphone's audio is counted at the other peer, the camera's pictures
@@ -127148,7 +127240,7 @@ In a build without OpenSSL the module is the stub: `UltraRtc_GetVersion`,
 `UltraRtc_IsAvailable` and `UltraRtc_GetCapabilities` are `WORKING` (they
 answer truthfully that there is no engine), so are
 `UltraRtc_SetPreferredDevices` and `UltraRtc_GetPreferredDevices` (the
-choice is kept whatever the build), and the other 38 are `NOT IMPLEMENTED`.
+choice is kept whatever the build), and the other 39 are `NOT IMPLEMENTED`.
 
 ---
 
@@ -127278,7 +127370,7 @@ engine choice and phases: [`Docs/Research/ChatCubeDirectPlan.md`](../../Research
 ## What this build can do
 
 ```cpp
-std::string version = UltraRtc_GetVersion();        // the API's version, "0.4.0"; engine or not
+std::string version = UltraRtc_GetVersion();        // the API's version, "0.5.0"; engine or not
 UltraRtcCapabilities caps = UltraRtc_GetCapabilities();
 if (!caps.available) { /* no engine in this build: every call answers Unsupported */ }
 // caps.engine "libdatachannel 0.24.6"; caps.dataChannels, caps.audio (Opus), caps.video (VP8)
@@ -127394,6 +127486,22 @@ It waits for the devices it opens. `UltraRtc_GetPreferredDevices` reads the
 choice back; it is kept before `UltraRtc_Initialize`, across
 `UltraRtc_Shutdown` and in a build without an engine. A `deviceId` given
 outright is opened as given, and fails when it is not there.
+
+A headset unplugged during a call ends nothing and answers no error: the
+sound just stops. Ask once a second or so, and say it:
+
+```cpp
+UltraRtcSilentDevices silent = UltraRtc_GetSilentDevices();
+if (silent.microphone) { /* nobody hears us any more */ }
+if (silent.speaker)    { /* we hear nothing any more */ }
+UltraRtc_SetPreferredDevices(UltraRtc_GetPreferredDevices());   // look again: it is back, or the default
+```
+
+It is told from the sound, two seconds after the last: a microphone delivers
+in a quiet room too, and a speaker takes what is pushed - so one is missed
+only while the other side is heard. Where the system moves the sound to
+another device by itself (one that was opened as the system's default), it
+goes on, and nothing is silent.
 
 `UltraRtc_SendAudioFrame` / `UltraRtc_SetAudioFrameCallback` feed and read
 the track directly (tests, an application with its own audio): PCM of any
@@ -135380,13 +135488,6 @@ or undo are refused, with the reason.
 alpha of 0 to 255, `hsl(32, 100, 50)`.
 
 ==============================================================================
-FILE: Docs/ArtCreator/changelog.d/shared-script-window.md
-==============================================================================
-
-- **The Script Editor is the framework's now** (`UltraCanvasScriptWindow`). It
-  looks and works as before; the output is emptied when a script starts.
-
-==============================================================================
 FILE: Docs/DeviceExplorer/README.md
 ==============================================================================
 
@@ -136009,11 +136110,26 @@ Click the loudspeaker icon on the info panel for the volume panel: the
 output's name, a slider for its volume and a **Mute** switch. The icon's
 tooltip names the volume ("Loudspeaker: 63%"), says when something is
 playing, and the icon shows a red dot while muted. A change made elsewhere -
-the keyboard's volume keys, another program - shows within ten seconds.
+the keyboard's volume keys, another program - shows within two seconds.
+
+The icon shows what you hear through:
+
+| Icon | The sound goes to |
+|---|---|
+| loudspeaker | a loudspeaker or a monitor |
+| headset | headphones, a headset or earphones, by cable or by Bluetooth |
+| either one in blue | it is connected by Bluetooth |
+
+It changes when the sound moves: plug a headset in, or connect your Bluetooth
+earphones, and the icon turns into the headset as soon as the system plays
+through it. The tooltip then says "Headphones: 63%", and over Bluetooth the
+device's name with it.
 
 On Linux this talks to PulseAudio or PipeWire; on Windows to the default
 output. When no sound server answers, the panel says so and the slider is
-greyed out.
+greyed out. Whether it is a headset is what the device says about itself, and
+where it says nothing, its name. Some laptops play through the headphone jack
+under the loudspeaker's name on Windows; the icon then stays a loudspeaker.
 
 ### 4.10 The info panel
 
@@ -137379,8 +137495,10 @@ stands for all UltraFiler windows.
   volume on a slider, its mute on a switch - through the sound server
   (PulseAudio or PipeWire on Linux, Core Audio on Windows; the panel says so
   when none answers). The icon shows a red dot while muted and reads the
-  volume again every ten seconds, so a change made with the keyboard's
-  volume keys shows.
+  output again every two seconds, so a change made with the keyboard's
+  volume keys shows. It is a headset instead of a loudspeaker while the sound
+  goes to headphones, a headset or earphones, and blue while the output -
+  either kind - is connected by Bluetooth; the tooltip says both in words.
 - **Tray icons**: where the desktop hosts the notification area - as the
   shell on Windows, and on Linux, where it is the StatusNotifierWatcher the
   tray programs register with - the programs' icons are reached from the
@@ -138304,6 +138422,18 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
+FILE: Docs/UltraDesktop/changelog.d/headset-symbol.md
+==============================================================================
+
+- **The loudspeaker's symbol shows what you hear through.** While the sound goes
+  to headphones, a headset or earphones - by cable or by Bluetooth - it is a
+  headset instead of a loudspeaker, and it is blue while the output, headset or
+  loudspeaker, is connected by Bluetooth. The tooltip says it in words
+  ("Headphones: 63%", with the Bluetooth device's name), and the volume panel is
+  headed *Headphones*. A change shows within two seconds, volume and mute
+  included; it was ten.
+
+==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
 ==============================================================================
 
@@ -138400,7 +138530,8 @@ framework build first.
 | `UltraCanvas-SDK-MacOS-<version>-arm64.tar.gz`, `-x86_64` | macOS, Apple silicon and Intel |
 
 Linux x86_64 and arm64 and Windows x86_64 are in every release. macOS arm64
-joins a release some hours after the others, Windows arm64 is in nearly every
+joins a release some hours after the others, unless a newer version came out
+before its build started; Windows arm64 is in nearly every
 release and macOS Intel only in some.
 
 Each package contains:

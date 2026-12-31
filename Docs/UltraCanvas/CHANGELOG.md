@@ -1,3 +1,45 @@
+#### 2026-12-30 *0.9.818*
+- **`UltraCanvasDesktopShell::ReadAudioOutput` says what the sound is played
+  through.** `DesktopAudioOutput::headphones` is true for headphones, a headset
+  or earphones, `bluetooth` for an output connected by Bluetooth: from the
+  active port, the form factor and the bus on Linux (PulseAudio and PipeWire),
+  the endpoint's form factor and the sound card behind it on Windows, and the
+  device's name where they do not say headphones.
+- **UltraRTC: `UltraRtc_GetSilentDevices` tells of a headset unplugged during
+  a call** (API 0.5.0). No error says that a microphone or speaker in use is
+  gone; the call answers it now from the sound that stopped, two seconds after
+  the last: `UltraRtcSilentDevices` for the microphone and the speaker, cheap
+  enough to ask once a second.
+
+#### 2026-12-30 *0.9.817*
+- **iOS: a file iCloud has not put on the device is fetched before Open with
+  and before a copy.** *Open with* another application (one the system
+  lists, an `AddOpenWithApp` entry, *Other application…*) fetches every
+  selected file that is not here, side by side, and hands them over once the
+  last has arrived (`UltraCanvasFilerWidget::FetchEntriesThen`); such a file
+  no longer switches the submenu's applications off. Copy, paste, a drop and
+  a move fetch on the operation's worker: the file chosen - which was
+  skipped without a word - and every file inside a chosen folder, whose
+  hidden stand-in (`.Name.icloud`) is copied as the file it stands for
+  instead of as itself. The progress window names the file being fetched,
+  its Cancel stops the wait, and the count before a copy takes a stand-in at
+  its file's size. `UltraCanvasFolderAccess` 1.2.0 adds `DownloadNow` (the
+  coordinated read waited for on a worker, stopped by Cancel or after five
+  minutes) and `CloudPlaceholderPath`; `Download` is built on `DownloadNow`,
+  and its reasons are in the user's language. A folder's entries are now
+  read before they are copied, on every platform, so a copy that changes the
+  folder as it goes does not change what it copies.
+- **iOS: thumbnails of iCloud files not on the device.** A thumbnail or text
+  page of a file iCloud keeps as a stand-in downloads the file first, on the
+  thumbnail worker, when the stand-in records at most
+  `UltraCanvasFilerWidget::SetPreviewDownloadLimit` bytes (default 50 MB; 0
+  downloads nothing for a preview). Only tiles on screen or in the prefetch
+  band ask; a download stops when its tile scrolls away, the folder changes
+  or the view closes, and that tile asks again when it is back in view. A
+  bigger file, or one the provider could not deliver, keeps its type's icon
+  and is not retried until the folder is read again. A folder's own icon
+  never downloads the pictures it shows.
+
 #### 2026-12-30 *0.9.816*
 - **`UltraCanvasScriptWindow`: the Script Editor for every application with
   scripts.** ArtCreator's moved into the library, with the list of script
