@@ -1,5 +1,7 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.27.1 - a file asked for in the moment it became whole is told of too: it was here, and whoever had asked
+//                   waited for good (DownloadAttachment)
 // Version: 0.27.0 - an ID whose e-mail address is not confirmed does not chat (relay 1.20): what is for others stays in
 //                   the outbox until it is (Pump, PostToRelay), and the relay says at once when it was
 //                   ("profile.update"); the ID's e-mail address and phone number are the relay's: a device sends
@@ -3781,6 +3783,13 @@ void DirectProvider::DownloadAttachment(const std::string& conversationId, const
     {
         std::lock_guard<std::mutex> lock(mutex_);
         mediaWaiters_[FileKey(message.senderId, message.attachment.remoteUrl)].push_back(finish);
+    }
+    // Looked at once more: it can have become whole since the look above, and
+    // whoever waited by then was told before this one did.
+    if (store_.FindMessage(conversationId, messageId, message) && message.attachment.isDownloaded &&
+        !message.attachment.localPath.empty()) {
+        for (const auto& waiter : TakeMediaWaiters(message)) waiter(UltraIMResult::Ok(), message.attachment);
+        return;
     }
     // In a storage: fetched from there, now that it is asked for.
     if (cloudFiles_.Fetch(message.senderId, message.attachment.remoteUrl)) return;
