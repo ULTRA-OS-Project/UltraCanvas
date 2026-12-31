@@ -324,8 +324,8 @@ A messenger that allows one reaction per person puts a new one in place of
 the last by itself.
 
 **Reporting to the moderators.** A provider whose `UltraIMProviderInfo::reporting`
-is true (Telegram, so far) takes a report of a chat, or of messages in it,
-with `UltraIM_Report`. The network leads, a step at a time. The first call
+is true (Telegram, and ChatCube Direct with relay 1.18.0) takes a report of a
+chat, or of messages in it, with `UltraIM_Report`. The network leads, a step at a time. The first call
 names no reason, and each answer (`UltraIMReportState`) says what the next
 call must bring, until it says `Done`:
 
@@ -348,6 +348,38 @@ void ReportStep(const std::string& chat, const std::vector<std::string>& message
         // Done: made; ChooseMessages: report a message instead
     });
 }
+```
+
+ChatCube Direct's report goes to whoever runs the relay. Its options are the
+reasons the relay takes (`violence`, `fraud`, ...); a `+` after the one chosen
+says that the words were asked for already, so an empty text is an answer and
+not a reason to ask. Of the messages named, up to 20 go with it: sender, time,
+kind and text - never a picture or a file, since the relay cannot read what it
+carries. A public group can be reported by its id without being in it.
+
+**The terms, and the end of an account.** Which version of its service's terms
+the owner accepted is kept with `UltraIM_AcceptTerms(provider, "1.0", cb)`:
+before there is an account, the provider remembers it and tells the service at
+the first sign-in. `UltraIMAccountProfile::acceptedTerms` is the version
+accepted last, on any of the account's devices; an older one never replaces it.
+
+`UltraIM_DeleteAccount(provider, code, cb)` deletes the account for good, where
+`UltraIMProviderInfo::accountDeletion` is set (ChatCube Direct with relay
+1.18.0): at the service with everything kept there about it, and on this device
+with its chats. An `AccountGone` event follows, and the account's other devices
+do the same when they hear of it. Only the main device can (`PermissionDenied`
+elsewhere). `NeedsInput` asks for the authenticator's code when one confirms
+such things, `AuthFailed` says it was wrong, `NotConnected` that nothing was
+deleted because the service could not be reached. An account that was deleted
+elsewhere without the key's word for it - on the relay's web page - only shows
+in `UltraIMDeviceSafety::isDeletedAtService`: this device keeps its chats until
+the owner deletes them with the same call.
+
+```cpp
+UltraIM_DeleteAccount("direct", "", [](const UltraIMResult& result) {
+    if (result.code == UltraIMResultCode::NeedsInput) { /* ask for the authenticator's code, call again with it */ }
+    else if (!result) { /* result.message says why; nothing was deleted */ }
+});
 ```
 
 **Searching the history.** `UltraIM_SearchMessages(provider, search, cb)`
@@ -1326,6 +1358,13 @@ A fifth go of `DirectDeviceTests` is about a computer that has the ID and is
 none of its devices, because another one began the ID's list
 (`DirectDeviceTwinTests`, `go:twin`): it is linked, and the ID is recovered
 on it, and its chats and what was written on it meanwhile stay and go out.
+
+A sixth (`DirectDeviceEndTests`, `go:end`) is about the end of an ID: the terms
+accepted reach the relay and the owner's other device; reports of a person, a
+message, a group; the ID deleted by its main device, which the linked one, a
+contact and a group all see; not by a linked one, not without the
+authenticator's code; and deleted on the relay's web page, where the device
+only says so.
 
 ## Provider: Matrix
 

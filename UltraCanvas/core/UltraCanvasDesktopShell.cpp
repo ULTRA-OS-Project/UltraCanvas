@@ -6,6 +6,7 @@
 // UltraCanvasHardwareInfo), the monitor's thread - and the fallback backend
 // for platforms that have none. The window system itself is in
 // OS/<Platform>/UltraCanvas*DesktopShell.cpp.
+// Version: 1.22.0 - DescribeAudioOutput: a headset or a loudspeaker, by Bluetooth or not
 // Version: 1.21.1 - the applications: names are in the order of the interface's language, accents with their letter
 // Version: 1.21.0 - MonitorSizeFromEdid, SetMonitorSize, DesktopScreenInfo::DiagonalInches and Dpi: how
 //                  large a monitor is
@@ -40,7 +41,7 @@
 // Version: 1.4.0 - Microsoft Store applications launch (appUserModelId), ListScreens
 // Version: 1.3.0 - DesktopReplacement::Instead, the tray host's thread, EndSession
 // Version: 1.2.0 - the platform's own application list; shortcut entries launch
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -1287,6 +1288,78 @@ bool UltraCanvasDesktopShell::OpenDisplaySettings(std::string* error) {
 }
 
 // ===== THE LOUDSPEAKER =====
+
+namespace DesktopShellBackend {
+
+namespace {
+    std::string LowerAscii(std::string text) {
+        for (char& c : text) {
+            if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+        }
+        return text;
+    }
+
+    bool HasAny(const std::string& text, std::initializer_list<const char*> words) {
+        for (const char* word : words) {
+            if (text.find(word) != std::string::npos) return true;
+        }
+        return false;
+    }
+
+    // The word on its own: "Galaxy Buds2 Pro" has "buds", "Budster" has not.
+    bool HasWord(const std::string& text, const std::string& word) {
+        const auto letter = [](char c) { return c >= 'a' && c <= 'z'; };
+        for (size_t at = text.find(word); at != std::string::npos; at = text.find(word, at + 1)) {
+            const size_t end = at + word.size();
+            if ((at == 0 || !letter(text[at - 1])) && (end >= text.size() || !letter(text[end]))) return true;
+        }
+        return false;
+    }
+
+    // A name that says so itself, in the languages systems and makers write
+    // it in ("Kopfhörer (Realtek Audio)" on a German Windows).
+    bool NameIsHeadphones(const std::string& name) {
+        const std::string n = LowerAscii(name);
+        // "Speakers / Headphones": one output for the loudspeaker and the
+        // jack, which does not say which of them is heard.
+        if (HasAny(n, {"speaker/h", "speakers/h", "speaker / h", "speakers / h", "speaker + h", "speakers + h",
+                       "phone/s", "phones/s", "phone / s", "phones / s"})) {
+            return false;
+        }
+        return HasAny(n, {"headphone", "headset", "earphone", "earbud", "earplug", "ear plug", "airpod", "earpod",
+                          "kopfh", "ohrh", "casque", "couteur", "auricular", "cuffie", "koptelefoon",
+                          "hoofdtelefoon", "h\xC3\xB6rlur", "hovedtelefon", "hodetelefon", "kuulokke", "s\xC5\x82uchawk",
+                          "sluch\xC3\xA1t", "fejhallgat", "fones de ouvido", "auscultador", "kulakl",
+                          "\xD0\xBD\xD0\xB0\xD1\x83\xD1\x88\xD0\xBD\xD0\xB8\xD0\xBA",          // Russian "naushnik"
+                          "\xE3\x83\x98\xE3\x83\x83\xE3\x83\x89",                              // Japanese "heddo"
+                          "\xE8\x80\xB3\xE6\x9C\xBA", "\xE8\x80\xB3\xE6\xA9\x9F"})              // Chinese "erji", both scripts
+               || HasWord(n, "buds");
+    }
+} // namespace
+
+void DescribeAudioOutput(DesktopAudioOutput& out, const AudioOutputHints& hints) {
+    const std::string port = LowerAscii(hints.port);
+    const std::string form = LowerAscii(hints.formFactor);
+    const std::string id = LowerAscii(hints.id);
+    if (HasAny(port, {"headphone", "headset", "earpiece"})) {
+        out.headphones = true;
+    } else if (HasAny(port, {"speaker", "hdmi", "displayport", "iec958", "lineout"})) {
+        out.headphones = false;
+    } else if (form == "headphone" || form == "headset") {
+        out.headphones = true;
+    } else if (form == "tv" || form == "car" || form == "hifi") {
+        out.headphones = false;
+    } else {
+        // "internal", "hands-free", nothing - and "speaker", which is what
+        // the radio stick of many a headset calls itself: "Speakers (G733
+        // Gaming Headset)". The name knows better.
+        out.headphones = NameIsHeadphones(out.device);
+    }
+    out.bluetooth = LowerAscii(hints.bus) == "bluetooth" || LowerAscii(hints.api).rfind("bluez", 0) == 0 ||
+                    id.rfind("bluez", 0) == 0;
+}
+
+} // namespace DesktopShellBackend
 
 DesktopAudioOutput UltraCanvasDesktopShell::ReadAudioOutput() {
     return DesktopShellBackend::ReadAudioOutput();

@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminValueTypes.cpp
+// Version: 0.5.0 - DuckDB; lists, structs, intervals and points take any text (integer[] took one whole number)
 // Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.3.0 - SQL Server: bit, uniqueidentifier, datetime2, binary types; GETDATE(), NEWID()
 // Version: 0.2.0 - MySQL / MariaDB: UTC_TIMESTAMP(), UUID()
@@ -77,6 +78,13 @@ ValueKind KindOfColumn(const UltraDbColumnSchema& column) {
             default:                   return ValueKind::Any;
         }
     }
+    // A list, a struct, a map, an enum's labels - integer[], STRUCT(x INTEGER)
+    // - and an interval or a point, whose names have an "int" in them, are
+    // none of the kinds below.
+    if (type.back() == ']' || type.back() == '}' || StartsWith(type, "struct(") || StartsWith(type, "map(") ||
+        StartsWith(type, "union(") || StartsWith(type, "enum(") || StartsWith(type, "set(") ||
+        StartsWith(type, "interval") || Has(type, "point"))
+        return ValueKind::Any;
     if (type == "bool" || type == "boolean" || type == "bit") return ValueKind::Boolean;
     if (Has(type, "blob") || type == "bytea" || Has(type, "binary") || type == "image") return ValueKind::Blob;
     if (type == "uuid" || type == "uniqueidentifier") return ValueKind::Uuid;
@@ -195,7 +203,8 @@ std::vector<ValueFunction> ValueFunctions(SqlEngine engine, ValueKind kind) {
 }
 
 bool IsValueFunction(const std::string& sql) {
-    for (const SqlEngine engine : {SqlEngine::Sqlite, SqlEngine::Postgres, SqlEngine::MySql, SqlEngine::SqlServer})
+    for (const SqlEngine engine : {SqlEngine::Sqlite, SqlEngine::Postgres, SqlEngine::MySql, SqlEngine::SqlServer,
+                                   SqlEngine::DuckDb})
         for (const ValueKind kind : {ValueKind::Any, ValueKind::Timestamp, ValueKind::Date, ValueKind::Time, ValueKind::Uuid})
             for (const auto& function : ValueFunctions(engine, kind))
                 if (function.sql == sql) return true;

@@ -382,11 +382,26 @@ Click the loudspeaker icon on the info panel for the volume panel: the
 output's name, a slider for its volume and a **Mute** switch. The icon's
 tooltip names the volume ("Loudspeaker: 63%"), says when something is
 playing, and the icon shows a red dot while muted. A change made elsewhere -
-the keyboard's volume keys, another program - shows within ten seconds.
+the keyboard's volume keys, another program - shows within two seconds.
+
+The icon shows what you hear through:
+
+| Icon | The sound goes to |
+|---|---|
+| loudspeaker | a loudspeaker or a monitor |
+| headset | headphones, a headset or earphones, by cable or by Bluetooth |
+| either one in blue | it is connected by Bluetooth |
+
+It changes when the sound moves: plug a headset in, or connect your Bluetooth
+earphones, and the icon turns into the headset as soon as the system plays
+through it. The tooltip then says "Headphones: 63%", and over Bluetooth the
+device's name with it.
 
 On Linux this talks to PulseAudio or PipeWire; on Windows to the default
 output. When no sound server answers, the panel says so and the slider is
-greyed out.
+greyed out. Whether it is a headset is what the device says about itself, and
+where it says nothing, its name. Some laptops play through the headphone jack
+under the loudspeaker's name on Windows; the icon then stays a loudspeaker.
 
 ### 4.10 The info panel
 
