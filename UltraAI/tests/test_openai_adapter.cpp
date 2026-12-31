@@ -459,6 +459,276 @@ void TestInvalidUtf8() {
     EXPECT_EQ(json::parse(transport->Requests()[1].body)["input"][0], replaced);
 }
 
+// ---------------------------------------------------------------------
+// Ollama: draft_num_predict (OllamaChat.h). Its /v1/chat/completions drops
+// the parameter, so a request that needs it goes to /api/chat.
+// ---------------------------------------------------------------------
+
+TextLLMConfig OllamaConfig(const std::string& model) {
+    TextLLMConfig cfg;
+    cfg.providerId   = "openai";
+    cfg.baseUrl      = "http://localhost:11434/v1";
+    cfg.defaultModel = model;
+    return cfg;
+}
+
+json OllamaVersion() { return json{{"version", "0.40.26"}}; }
+
+ChatRequest Ask(const std::string& text) {
+    ChatRequest req;
+    Message m; m.role = Role::User; m.text = text;
+    req.messages.push_back(m);
+    return req;
+}
+
+void TestOllamaQwen4DraftsNothing() {
+    auto transport = std::make_shared<ScriptedTransport>();
+    transport->ScriptResponse(JsonResponse(200, OllamaVersion()));
+    const json reply = {
+        {"model", "qwen4:35b-a3b"},
+        {"message", {{"role", "assistant"}, {"content", "hello"},
+                     {"thinking", "they greet me"}}},
+        {"done", true}, {"done_reason", "stop"},
+        {"prompt_eval_count", 11}, {"prompt_eval_cached_count", 4},
+        {"eval_count", 7}};
+    transport->ScriptResponse(JsonResponse(200, reply));
+    transport->ScriptResponse(JsonResponse(200, reply));
+
+    auto llm = CreateOpenAITextLLM(OllamaConfig("qwen4:35b-a3b"), nullptr, transport);
+    ChatRequest req = Ask("hi");
+    req.sampling.temperature     = 0.5;
+    req.sampling.maxOutputTokens = 64;
+    req.sampling.stopSequences   = {"END"};
+    ChatResponse resp = llm->Chat(req);
+    EXPECT_TRUE(resp.error.IsOk());
+    EXPECT_EQ(resp.text, std::string("hello"));
+    EXPECT_EQ(resp.finishReason, FinishReason::Stop);
+    EXPECT_EQ(resp.usage.inputTokens, 11);
+    EXPECT_EQ(resp.usage.cachedInputTokens, 4);
+    EXPECT_EQ(resp.usage.outputTokens, 7);
+
+    const auto& requests = transport->Requests();
+    EXPECT_EQ(requests.size(), size_t(2));
+    EXPECT_EQ(requests[0].method, std::string("GET"));
+    EXPECT_EQ(requests[0].url, std::string("http://localhost:11434/api/version"));
+    EXPECT_EQ(requests[1].url, std::string("http://localhost:11434/api/chat"));
+    const json body = json::parse(requests[1].body);
+    EXPECT_EQ(body["stream"], false);
+    EXPECT_EQ(body["messages"][0]["content"], "hi");
+    EXPECT_EQ(body["options"]["draft_num_predict"], 0);
+    EXPECT_EQ(body["options"]["temperature"], 0.5);
+    EXPECT_EQ(body["options"]["num_predict"], 64);
+    EXPECT_EQ(body["options"]["stop"], json::array({"END"}));
+    EXPECT_TRUE(!body.contains("think"));
+
+    // Asked once whether it is Ollama; the parameter goes with every request.
+    EXPECT_TRUE(llm->Chat(req).error.IsOk());
+    EXPECT_EQ(requests.size(), size_t(3));
+    EXPECT_EQ(json::parse(requests[2].body)["options"]["draft_num_predict"], 0);
+}
+
+void TestOllamaDraftOption() {
+    const json reply = {{"message", {{"role", "assistant"}, {"content", "ok"}}},
+                        {"done", true}};
+    // The caller's number wins over the one for Qwen4, the request's over the
+    // configuration's; other parameters travel along, and what /api/chat has
+    // a field for goes there.
+    auto transport = std::make_shared<ScriptedTransport>();
+    transport->ScriptResponse(JsonResponse(200, OllamaVersion()));
+    for (int i = 0; i < 2; ++i) transport->ScriptResponse(JsonResponse(200, reply));
+    TextLLMConfig cfg = OllamaConfig("hf.co/unsloth/Qwen4-35B-A3B-GGUF:Q4_K_M");
+    cfg.providerOptions["draft_num_predict"] = int64_t{4};
+    cfg.providerOptions["num_ctx"]           = int64_t{16384};
+    cfg.providerOptions["keep_alive"]        = std::string("30m");
+    cfg.providerOptions["reasoning_effort"]  = std::string("none");
+    auto llm = CreateOpenAITextLLM(cfg, nullptr, transport);
+    ChatRequest req = Ask("hi");
+    EXPECT_EQ(llm->Chat(req).text, std::string("ok"));
+    req.options["draft_num_predict"] = int64_t{2};
+    EXPECT_EQ(llm->Chat(req).text, std::string("ok"));
+    json body = json::parse(transport->Requests()[1].body);
+    EXPECT_EQ(body["options"]["draft_num_predict"], 4);
+    EXPECT_EQ(body["options"]["num_ctx"], 16384);
+    EXPECT_EQ(body["keep_alive"], "30m");
+    EXPECT_EQ(body["think"], false);
+    EXPECT_TRUE(!body["options"].contains("keep_alive"));
+    body = json::parse(transport->Requests()[2].body);
+    EXPECT_EQ(body["options"]["draft_num_predict"], 2);
+
+    // Any model, once the caller sets it.
+    auto other = std::make_shared<ScriptedTransport>();
+    other->ScriptResponse(JsonResponse(200, OllamaVersion()));
+    other->ScriptResponse(JsonResponse(200, reply));
+    TextLLMConfig gemma = OllamaConfig("gemma4:26b");
+    gemma.providerOptions["draft_num_predict"] = int64_t{0};
+    EXPECT_TRUE(CreateOpenAITextLLM(gemma, nullptr, other)->Chat(req).error.IsOk());
+    EXPECT_EQ(other->Requests()[1].url, std::string("http://localhost:11434/api/chat"));
+}
+
+void TestDraftOnlyWhereItApplies() {
+    const json completion = ChatCompletion(
+        "c", json{{"role", "assistant"}, {"content", "hi"}}, "stop");
+    // Another model on Ollama: /v1 as before, and nothing is asked first.
+    auto plain = std::make_shared<ScriptedTransport>();
+    plain->ScriptResponse(JsonResponse(200, completion));
+    EXPECT_TRUE(CreateOpenAITextLLM(OllamaConfig("qwen3:8b"), nullptr, plain)
+                    ->Chat(Ask("hi")).error.IsOk());
+    EXPECT_EQ(plain->Requests().size(), size_t(1));
+    EXPECT_EQ(plain->Requests()[0].url,
+              std::string("http://localhost:11434/v1/chat/completions"));
+
+    // Qwen4 on a server that is not Ollama (vLLM, llama.cpp): /v1, asked once.
+    auto vllm = std::make_shared<ScriptedTransport>();
+    vllm->ScriptResponse(JsonResponse(404, json{{"detail", "Not Found"}}));
+    vllm->ScriptResponse(JsonResponse(200, completion));
+    vllm->ScriptResponse(JsonResponse(200, completion));
+    auto llm = CreateOpenAITextLLM(OllamaConfig("Qwen/Qwen4-35B-A3B"), nullptr, vllm);
+    EXPECT_TRUE(llm->Chat(Ask("hi")).error.IsOk());
+    EXPECT_TRUE(llm->Chat(Ask("hi")).error.IsOk());
+    EXPECT_EQ(vllm->Requests().size(), size_t(3));
+    EXPECT_EQ(vllm->Requests()[2].url,
+              std::string("http://localhost:11434/v1/chat/completions"));
+    EXPECT_TRUE(!json::parse(vllm->Requests()[2].body).contains("draft_num_predict"));
+
+    // The hosted API is never asked.
+    auto hosted = std::make_shared<ScriptedTransport>();
+    hosted->ScriptResponse(JsonResponse(200, completion));
+    ChatRequest req = Ask("hi");
+    req.model = "qwen4";
+    EXPECT_TRUE(CreateOpenAITextLLM(TestConfig(), nullptr, hosted)->Chat(req).error.IsOk());
+    EXPECT_EQ(hosted->Requests().size(), size_t(1));
+}
+
+void TestOllamaToolsAndPictures() {
+    auto transport = std::make_shared<ScriptedTransport>();
+    transport->ScriptResponse(JsonResponse(200, OllamaVersion()));
+    transport->ScriptResponse(JsonResponse(200, json{
+        {"message", {{"role", "assistant"}, {"content", ""},
+                     {"tool_calls", json::array({json{
+                         {"id", "call_x"},
+                         {"function", {{"index", 0}, {"name", "get_weather"},
+                                       {"arguments", {{"city", "Berlin"}}}}}}})}}},
+        {"done", true}, {"done_reason", "stop"}}));
+    auto llm = CreateOpenAITextLLM(OllamaConfig("qwen4"), nullptr, transport);
+
+    ChatRequest req = Ask("What is this?");
+    ImagePart image;
+    image.bytes    = {'a', 'b', 'c'};
+    image.mimeType = "image/png";
+    req.messages[0].parts.push_back(image);
+    Message call; call.role = Role::Assistant;
+    call.toolCalls.push_back(ToolCall{"call_1", "look", R"({"zoom":2})"});
+    req.messages.push_back(call);
+    Message result; result.role = Role::Tool;
+    result.toolCallId = "call_1"; result.text = "a map";
+    req.messages.push_back(result);
+    req.tools.push_back(ToolDefinition{"get_weather", "Weather",
+        R"({"type":"object","properties":{"city":{"type":"string"}}})"});
+    req.responseFormat = ResponseFormat::JsonSchema;
+    req.jsonSchema     = R"({"type":"object"})";
+
+    ChatResponse resp = llm->Chat(req);
+    EXPECT_TRUE(resp.error.IsOk());
+    EXPECT_EQ(resp.finishReason, FinishReason::ToolCalls);
+    EXPECT_EQ(resp.toolCalls.size(), size_t(1));
+    EXPECT_EQ(resp.toolCalls[0].id, std::string("call_x"));
+    EXPECT_EQ(resp.toolCalls[0].argumentsJson, std::string(R"({"city":"Berlin"})"));
+
+    const json body = json::parse(transport->Requests()[1].body);
+    EXPECT_EQ(body["messages"][0]["content"], "What is this?");
+    EXPECT_EQ(body["messages"][0]["images"], json::array({"YWJj"}));
+    EXPECT_EQ(body["messages"][1]["tool_calls"][0]["function"]["arguments"]["zoom"], 2);
+    EXPECT_EQ(body["messages"][2]["tool_name"], "look");
+    EXPECT_EQ(body["messages"][2]["tool_call_id"], "call_1");
+    EXPECT_EQ(body["tools"][0]["function"]["name"], "get_weather");
+    EXPECT_EQ(body["format"]["type"], "object");
+
+    // A picture by its address is refused before anything is sent.
+    ChatRequest byUrl = Ask("What is this?");
+    ImagePart remote; remote.url = "https://example.com/a.png";
+    byUrl.messages[0].parts.push_back(remote);
+    EXPECT_EQ(llm->Chat(byUrl).error.code, ErrorCode::InvalidRequest);
+    EXPECT_EQ(transport->Requests().size(), size_t(2));
+}
+
+TransportResponse RawResponse(int status, const std::string& body) {
+    TransportResponse r;
+    r.statusCode = status;
+    r.body       = body;
+    return r;
+}
+
+// Hands a reply over in pieces of a few bytes, as a network may.
+class ChoppingTransport : public ScriptedTransport {
+public:
+    CancelFn ByteStream(const TransportRequest& request, ByteChunkCallback onChunk,
+                        SseCompleteCallback onComplete) override {
+        return ScriptedTransport::ByteStream(
+            request,
+            [onChunk](const std::string& body) {
+                for (size_t i = 0; i < body.size(); i += 5) onChunk(body.substr(i, 5));
+            },
+            std::move(onComplete));
+    }
+};
+
+void TestOllamaStreaming() {
+    auto transport = std::make_shared<ChoppingTransport>();
+    transport->ScriptResponse(JsonResponse(200, OllamaVersion()));
+    // The last line without its newline.
+    transport->ScriptResponse(RawResponse(200,
+        "{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"thinking\":\"hm\"},\"done\":false}\n"
+        "{\"message\":{\"role\":\"assistant\",\"content\":\"Gr\xC3\xBC\"},\"done\":false}\n"
+        "{\"message\":{\"role\":\"assistant\",\"content\":\" dich\"},\"done\":false}\n"
+        "{\"message\":{\"role\":\"assistant\",\"content\":\"\",\"tool_calls\":[{\"function\":"
+        "{\"name\":\"look\",\"arguments\":{\"zoom\":2}}}]},\"done\":false}\n"
+        "{\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"done\":true,"
+        "\"done_reason\":\"stop\",\"prompt_eval_count\":3,\"eval_count\":9}"));
+    // Refused; broken off by an error; broken off without one.
+    transport->ScriptResponse(JsonResponse(404, json{{"error", "model 'qwen4' not found"}}));
+    transport->ScriptResponse(RawResponse(200,
+        "{\"message\":{\"content\":\"a\"},\"done\":false}\n{\"error\":\"out of memory\"}\n"));
+    transport->ScriptResponse(RawResponse(200,
+        "{\"message\":{\"content\":\"a\"},\"done\":false}\n"));
+
+    auto llm = CreateOpenAITextLLM(OllamaConfig("qwen4"), nullptr, transport);
+    std::string text;
+    std::vector<StreamEvent> events;
+    const auto collect = [&](const StreamEvent& ev) {
+        text += ev.textDelta;
+        events.push_back(ev);
+    };
+    StreamHandle handle = llm->ChatStream(Ask("hi"), collect);
+    EXPECT_TRUE(handle->IsDone());
+    EXPECT_EQ(text, std::string("Gr\xC3\xBC dich"));
+    EXPECT_EQ(json::parse(transport->Requests()[1].body)["stream"], true);
+    EXPECT_EQ(json::parse(transport->Requests()[1].body)["options"]["draft_num_predict"], 0);
+    EXPECT_EQ(events.back().kind, StreamEventKind::Done);
+    EXPECT_EQ(events.back().finishReason, FinishReason::ToolCalls);
+    EXPECT_EQ(events.back().usage.outputTokens, 9);
+    int ended = 0;
+    for (const auto& ev : events) {
+        if (ev.kind != StreamEventKind::ToolCallEnd) continue;
+        ++ended;
+        EXPECT_EQ(ev.toolCallDelta.name, std::string("look"));
+        EXPECT_EQ(ev.toolCallDelta.argumentsJson, std::string(R"({"zoom":2})"));
+        EXPECT_TRUE(!ev.toolCallDelta.id.empty());
+    }
+    EXPECT_EQ(ended, 1);
+
+    const auto lastError = [&] {
+        events.clear();
+        llm->ChatStream(Ask("hi"), collect);
+        EXPECT_EQ(events.back().kind, StreamEventKind::Error);
+        return events.back().error;
+    };
+    Error error = lastError();
+    EXPECT_EQ(error.code, ErrorCode::ModelNotFound);
+    EXPECT_TRUE(error.message.find("'qwen4' not found") != std::string::npos);
+    EXPECT_EQ(lastError().message, std::string("out of memory"));
+    EXPECT_EQ(lastError().code, ErrorCode::ProviderError);
+}
+
 void TestStreamTerminalError() {
     auto transport = std::make_shared<ScriptedTransport>();
     Error rate;
@@ -645,6 +915,11 @@ int main() {
     TestStreamedToolCallKeepsItsId();
     TestBaseUrlWithVersion();
     TestInvalidUtf8();
+    TestOllamaQwen4DraftsNothing();
+    TestOllamaDraftOption();
+    TestDraftOnlyWhereItApplies();
+    TestOllamaToolsAndPictures();
+    TestOllamaStreaming();
     TestStreamTerminalError();
     TestMissingCredentials();
     TestKeylessSelfHosted();

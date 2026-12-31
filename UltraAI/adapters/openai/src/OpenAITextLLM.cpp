@@ -3,6 +3,8 @@
 // response parsing, SSE chunk assembly, error mapping. The same wire format
 // is served by self-hosted OpenAI-compatible servers (Ollama, vLLM,
 // llama.cpp server), which the adapter supports via a custom baseUrl.
+// Version: 0.2.3 - a request to Ollama that sets draft_num_predict (Qwen4: 0)
+//                  goes to its /api/chat, which honours it (OllamaChat.h)
 // Version: 0.2.2 - a streamed tool call keeps its id and name when later chunks
 //                  send them empty; a prompt that is not valid UTF-8 no longer
 //                  throws
@@ -16,6 +18,7 @@
 
 #include "UltraAIOpenAI.h"
 
+#include "OllamaChat.h"
 #include "OpenAIInternal.h"
 #include "UltraAIBase64.h"
 #include "UltraAIMessageHistory.h"
@@ -31,6 +34,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -41,6 +45,9 @@ namespace {
 
 using nlohmann::json;
 using namespace openai_detail;
+
+// Asking a server whether it is Ollama must not hold up the request itself.
+constexpr int kOllamaProbeTimeoutMs = 2000;
 
 // ---------------------------------------------------------------------
 // Request serialization
@@ -287,7 +294,9 @@ public:
     ChatResponse Chat(const ChatRequest& request) override {
         ChatResponse out;
         TransportRequest net;
-        if (!PrepareRequest(request, /*stream=*/false, net, &out.error)) {
+        const auto draft = OllamaDraft(request);
+        if (!(draft ? PrepareOllama(request, *draft, /*stream=*/false, net, &out.error)
+                    : PrepareRequest(request, /*stream=*/false, net, &out.error))) {
             return out;
         }
         Error transportError;
@@ -297,10 +306,12 @@ public:
             return out;
         }
         if (resp.statusCode >= 400) {
-            out.error = MapOpenAIError(resp.statusCode, resp.body);
+            out.error = draft ? MapOllamaError(resp.statusCode, resp.body)
+                              : MapOpenAIError(resp.statusCode, resp.body);
             return out;
         }
-        return ParseChatResponse(resp.body);
+        return draft ? ParseOllamaResponse(resp.body)
+                     : ParseChatResponse(resp.body);
     }
 
     std::future<ChatResponse> ChatAsync(const ChatRequest& request) override {
@@ -314,12 +325,37 @@ public:
 
         TransportRequest net;
         Error prepError;
-        if (!PrepareRequest(request, /*stream=*/true, net, &prepError)) {
+        const auto draft = OllamaDraft(request);
+        if (!(draft ? PrepareOllama(request, *draft, /*stream=*/true, net, &prepError)
+                    : PrepareRequest(request, /*stream=*/true, net, &prepError))) {
             StreamEvent ev;
             ev.kind  = StreamEventKind::Error;
             ev.error = prepError;
             onEvent(ev);
             handle->MarkDone();
+            return handle;
+        }
+
+        if (draft) {
+            auto stream = std::make_shared<OllamaStream>();
+            CancelFn cancel = transport_->ByteStream(
+                net,
+                [handle, stream, onEvent](const std::string& chunk) {
+                    if (!handle->IsCancelled()) stream->Feed(chunk, onEvent);
+                },
+                [handle, stream, onEvent](const Error& error, int statusCode) {
+                    StreamEvent ev;
+                    if (handle->IsCancelled()) {
+                        ev.kind          = StreamEventKind::Error;
+                        ev.error.code    = ErrorCode::Cancelled;
+                        ev.error.message = "stream cancelled";
+                    } else {
+                        ev = stream->Finish(error, statusCode, onEvent);
+                    }
+                    onEvent(ev);
+                    handle->MarkDone();
+                });
+            handle->SetCancelHook(std::move(cancel));
             return handle;
         }
 
@@ -465,6 +501,41 @@ private:
         }
     }
 
+    // The draft_num_predict this request needs, when the server is an Ollama
+    // to give it to.
+    std::optional<int64_t> OllamaDraft(const ChatRequest& request) {
+        if (baseUrl_ == kDefaultBaseUrl) return std::nullopt;
+        const auto draft = DraftNumPredictFor(request, config_);
+        return draft && ServerIsOllama() ? draft : std::nullopt;
+    }
+
+    // Asked once; a server that did not answer is asked again next time.
+    bool ServerIsOllama() {
+        std::lock_guard<std::mutex> lock(ollamaMutex_);
+        if (!isOllama_) {
+            std::string key;
+            TransportRequest net;
+            net.method    = "GET";
+            net.url       = baseUrl_ + "/api/version";
+            net.timeoutMs = kOllamaProbeTimeoutMs;
+            if (ResolveKey(key, nullptr) && !key.empty()) {
+                net.headers.push_back({"authorization", "Bearer " + key});
+            }
+            Error error;
+            const TransportResponse resp = transport_->Request(net, &error);
+            if (!error.IsOk()) return false;
+            isOllama_ = IsOllamaVersion(resp.statusCode, resp.body);
+        }
+        return *isOllama_;
+    }
+
+    bool PrepareOllama(const ChatRequest& request, int64_t draftNumPredict,
+                       bool stream, TransportRequest& outNet, Error* outError) {
+        const json body = BuildOllamaRequest(request, config_, draftNumPredict,
+                                             stream, outError);
+        return !body.is_null() && PreparePost("/api/chat", body, outNet, outError);
+    }
+
     bool PrepareRequest(const ChatRequest& request, bool stream,
                         TransportRequest& outNet, Error* outError) {
         json body = BuildRequestBody(request, config_, outError);
@@ -473,11 +544,16 @@ private:
             body["stream"] = true;
             body["stream_options"] = {{"include_usage", true}};
         }
+        return PreparePost("/v1/chat/completions", body, outNet, outError);
+    }
+
+    bool PreparePost(const char* path, const json& body,
+                     TransportRequest& outNet, Error* outError) {
         std::string key;
         if (!ResolveKey(key, outError)) return false;
 
         outNet.method    = "POST";
-        outNet.url       = baseUrl_ + "/v1/chat/completions";
+        outNet.url       = baseUrl_ + path;
         outNet.timeoutMs = config_.timeoutMs;
         outNet.headers   = {{"content-type", "application/json"}};
         if (!key.empty()) {
@@ -505,6 +581,8 @@ private:
     std::mutex keyMutex_;
     std::string resolvedKey_;
     bool keyResolved_ = false;
+    std::mutex ollamaMutex_;
+    std::optional<bool> isOllama_;
 };
 
 // ---------------------------------------------------------------------

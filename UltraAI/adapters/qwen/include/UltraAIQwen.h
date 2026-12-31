@@ -9,8 +9,9 @@
 // It registers as provider id "qwen" and reports runsLocally = true, which
 // is what puts it ahead of cloud providers in UltraAI's local-first routing
 // (UltraAIRouting.h).
+// Version: 0.1.1 - Qwen4 on Ollama is asked without drafting
 // Version: 0.1.0
-// Last Modified: 2026-08-24
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 #pragma once
 
@@ -45,7 +46,9 @@ std::vector<std::string> QwenDefaultEndpoints();
 //       absent key is not an error; when present it is sent as
 //       "Authorization: Bearer <key>" (LM Studio and locked-down vLLM
 //       deployments want one).
-//   timeoutMs, providerOptions — passed through to the OpenAI adapter.
+//   timeoutMs, providerOptions — passed through to the OpenAI adapter,
+//       which asks a Qwen4 model on Ollama with "draft_num_predict" 0 unless
+//       the option says otherwise (UltraAIOpenAI.h).
 //
 // Discovery happens lazily on first use, not in this factory: constructing
 // an adapter never performs network I/O. When no server answers, calls fail

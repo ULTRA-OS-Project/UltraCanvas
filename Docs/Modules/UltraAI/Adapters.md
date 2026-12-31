@@ -444,6 +444,27 @@ and a set-up colibri, then a local Qwen server, then cloud providers.
 An explicitly configured `baseUrl` that refuses `/v1/models` is still used:
 requests that name a model work, and the model list is simply empty.
 
+**Drafting (`draft_num_predict`) on Ollama.** Some models, Qwen4 among them,
+have extra layers that guess the next few tokens ahead. They take memory of
+their own, and a model that only just fits the graphics card can lose layers to
+the processor with them and answer far more slowly. Every request for a Qwen4
+model on an Ollama server therefore goes out with `draft_num_predict` 0, which
+is `/set parameter draft_num_predict 0` in `ollama run`. Where the card has room
+to spare, drafting can be faster; set the number yourself, for any model:
+
+```cpp
+cfg.providerOptions["draft_num_predict"] = int64_t{4};   // 0 turns it off
+```
+
+`ChatRequest::options` takes it for one request. Ollama drops the parameter
+without a word on `/v1/chat/completions`, so these requests go to its own
+`/api/chat`, with everything else in `options` passed on as a model parameter
+(`num_ctx`, `top_k`, ...); all others keep the `/v1` way. A model is known as
+Qwen4 by its name. The `openai` provider with an Ollama `baseUrl` does the same.
+Pictures go to `/api/chat` as bytes, not as an address. vLLM and llama.cpp's
+server decide about drafting when they start, and the `local` runtime's engine
+does not draft unless a catalogue entry's `engineArgs` ask for it.
+
 For the Qwen models Alibaba Cloud hosts, use `qwen-cloud`, below. For Qwen
 models UltraAI downloads and runs itself, use `local`: its catalogue has them
 from 1.7B to 35B, with Qwen3-VL for pictures.

@@ -7,6 +7,7 @@
 // keyless, which the adapter allows for any non-default baseUrl.
 // Network I/O goes through the UltraAI transport seam: production wiring
 // uses UltraNetTransport, unit tests inject a ScriptedTransport.
+// Version: 0.3.2 - draft_num_predict on an Ollama server; 0 for Qwen4
 // Version: 0.3.1 - a baseUrl that ends in "/v1" works as well
 // Version: 0.3.0 - CreateOpenAISpeechToText (the audio API)
 // Version: 0.2.0 - CreateOpenAITextBatch
@@ -43,6 +44,12 @@ namespace UltraAI {
 //   providerOptions / ChatRequest::options — passed through as top-level
 //       request fields (string values that parse as JSON objects/arrays are
 //       embedded structurally).
+//       "draft_num_predict" (int64): how many tokens an Ollama server guesses
+//       ahead with the model's drafting layers, 0 for none. Unset, it is 0
+//       for a model named Qwen4 and the model's own setting for the others.
+//       Ollama's /v1 drops it, so a request that has it goes to {baseUrl}/api/chat
+//       when GET {baseUrl}/api/version says the server is Ollama; the other
+//       options are then Ollama model parameters ("num_ctx", "top_k", ...).
 //
 // `transport` is the network seam. Pass nullptr to use the production
 // UltraNetTransport (requires a build with ULTRAAI_USE_ULTRANET=ON;
