@@ -421,7 +421,7 @@ struct SegmentDisplay {
     Color frame;            // round the ground; as the ground where there is none
     Color ground, foot;     // the ground at the top and at the foot
     Color lit, unlit;
-    Color small;            // `lit` where a segment is hardly wider than a pixel
+    Color fine;             // `lit` where a segment is hardly wider than a pixel
     double padding;         // round the figures, in digits' widths, the frame with it
 };
 
@@ -545,24 +545,24 @@ void DrawSmallSegments(IRenderContext* ctx, const Rect2Dd& box, const std::tm& t
     double x = panel.x + padding;
     const double y = panel.y + padding;
     const std::string hours = figures.hours.size() < 2 ? " " + figures.hours : figures.hours;
-    SmallSegmentDigit(ctx, x, y, digit, high, line, DigitOf(hours[0]), display.small);
+    SmallSegmentDigit(ctx, x, y, digit, high, line, DigitOf(hours[0]), display.fine);
     x += digit + gap;
-    SmallSegmentDigit(ctx, x, y, digit, high, line, DigitOf(hours[1]), display.small);
+    SmallSegmentDigit(ctx, x, y, digit, high, line, DigitOf(hours[1]), display.fine);
     x += digit;
     const double dot = 2;
     for (const double at : {0.3, 0.7}) {
         ctx->FillRectangle(Rect2Dd(x + (colon - dot) / 2, y + std::round((high - dot) * at), dot, dot));
     }
     x += colon;
-    SmallSegmentDigit(ctx, x, y, digit, high, line, DigitOf(figures.minutes[0]), display.small);
+    SmallSegmentDigit(ctx, x, y, digit, high, line, DigitOf(figures.minutes[0]), display.fine);
     x += digit + gap;
-    SmallSegmentDigit(ctx, x, y, digit, high, line, DigitOf(figures.minutes[1]), display.small);
+    SmallSegmentDigit(ctx, x, y, digit, high, line, DigitOf(figures.minutes[1]), display.fine);
     x += digit + gap + apart;
     if (halves && t.tm_hour >= 12) ctx->FillRectangle(Rect2Dd(x, y, dot, dot));
     if (!seconds) return;
     const double low = little == 3 ? 5 : std::round(little * 1.8);
-    SmallSegmentDigit(ctx, x, y + high - low, little, low, 1, DigitOf(figures.seconds[0]), display.small);
-    SmallSegmentDigit(ctx, x + little + 1, y + high - low, little, low, 1, DigitOf(figures.seconds[1]), display.small);
+    SmallSegmentDigit(ctx, x, y + high - low, little, low, 1, DigitOf(figures.seconds[0]), display.fine);
+    SmallSegmentDigit(ctx, x + little + 1, y + high - low, little, low, 1, DigitOf(figures.seconds[1]), display.fine);
 }
 
 void DrawSevenSegments(IRenderContext* ctx, const Rect2Dd& box, const std::tm& t, const GaugeClockLook& look,
@@ -580,7 +580,7 @@ void DrawSevenSegments(IRenderContext* ctx, const Rect2Dd& box, const std::tm& t
     SegmentPanel(ctx, panel, unit * 0.3, std::max(1.0, unit * 0.14), display);
     // Between the two sizes the figures go from the one colour to the other.
     const auto thin = static_cast<float>(std::clamp((2 * kSmallDigit - unit) / kSmallDigit, 0.0, 1.0));
-    const Color lit = display.lit.Blend(display.small, thin);
+    const Color lit = display.lit.Blend(display.fine, thin);
     double x = panel.x + unit * display.padding;
     const double y = panel.y + unit * display.padding;
     const std::string hours = figures.hours.size() < 2 ? " " + figures.hours : figures.hours;
