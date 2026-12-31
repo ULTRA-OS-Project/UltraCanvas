@@ -27,6 +27,7 @@
 #include "UltraCanvasCADConverters.h"
 #endif
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -295,6 +296,26 @@ void TestMeasuredText() {
         fits(two, 400, 100, 2, 6, "a small word and a large one on one line");
         two->Spans[1].Position = Point2Dd(20, 120);
         fits(two, 400, 160, 2, 6, "the same on two lines");
+    }
+
+    // Ten thousand sizes take no longer than one: the font engine keeps a
+    // font for every size it is asked for, so a text is measured at one size.
+    {
+        auto t = MakeText("Every size", 0, 0, 10);
+        const double ten = t->GetBoundingBox().width;
+        const auto start = std::chrono::steady_clock::now();
+        bool inStep = true;
+        for (int i = 1; i <= 10000; ++i) {
+            const float size = 0.01f * i;
+            t->Spans[0].Style.FontSize = size;
+            inStep = inStep && Near(t->GetBoundingBox().width, ten * size / 10, 1e-4 * size);
+        }
+        const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+        Check(inStep, "the width grows with the size");
+        Check(took < 5000, "ten thousand sizes are measured in " + std::to_string(took) + " ms");
+        t->Spans[0].Style.FontSize = 1e-30f;
+        t->Spans[0].Style.LetterSpacing = 5;
+        Check(std::isfinite(t->GetBoundingBox().width), "letters next to nothing high, far apart, have a width");
     }
 
     // Measured on several threads at once, as thumbnails are drawn: the same

@@ -136,7 +136,13 @@ namespace UltraCanvas {
         // they are measured with: fonts are a thread's own. A box is asked
         // for all the time - every text of a drawing at every redraw, to see
         // whether it is in view - so each width is kept: until the fonts
-        // change, or there are more than a very large drawing has.
+        // change, or they take more room than a very large drawing's.
+        //
+        // Every text is measured at one size and its width scaled: letters
+        // that stand where the font puts them grow in step with their size.
+        // The font engine takes some milliseconds and keeps some 25 KB for
+        // each size it meets, so a drawing with ten thousand sizes would take
+        // half a minute to read.
         class TextRunWidths {
         public:
             ~TextRunWidths() { Gone() = true; }
@@ -153,48 +159,69 @@ namespace UltraCanvas {
                 if (fonts != generation) {
                     generation = fonts;
                     known.clear();
+                    bytes = 0;
                     context.reset();           // its font map is the old fonts'
                 }
-                const size_t key = KeyOf(text, style);
-                Known &slot = known[key];
-                if (slot.width >= 0 && slot.Is(text, style)) return slot.width;
+                const double scale = static_cast<double>(style.FontSize) / kMeasuredAt;
+                const float spacing = style.LetterSpacing == 0 ? 0.0f : static_cast<float>(style.LetterSpacing / scale);
+                if (!(std::fabs(spacing) < kWidestSpacing)) return -1;   // nor a number, for a size next to nothing
+
+                const size_t key = KeyOf(text, style, spacing);
+                if (auto it = known.find(key); it != known.end()) {
+                    if (it->second.Is(text, style, spacing)) return it->second.width * scale;
+                    Forget(it);                // another text of the same hash
+                }
 
                 if (!context) context = CreateRenderContext(Size2Di(4, 4), nullptr);
-                const auto layout = context ? LayOutTextRun(*context, text, style) : nullptr;
+                if (!context) return -1;
+                VectorTextStyle at;
+                at.FontFamily = style.FontFamily;
+                at.FontSize = kMeasuredAt;
+                at.Weight = style.Weight;
+                at.Slant = style.Slant;
+                at.LetterSpacing = spacing;
+                const auto layout = LayOutTextRun(*context, text, at);
                 const double width = layout ? layout->GetLayoutWidth() : -1;
-                if (!(width > 0)) {            // no font to be had: the model's estimate
-                    known.erase(key);
-                    return -1;
-                }
-                if (known.size() > kMostKept) {
+                if (!(width > 0)) return -1;   // no font to be had: the model's estimate
+                Known entry{text, at.FontFamily, at.Weight, at.Slant, spacing, width};
+                if (bytes + entry.Bytes() > kMostBytes) {
                     known.clear();
-                    known.emplace(key, Known{text, style, width});
-                } else {
-                    slot = Known{text, style, width};
+                    bytes = 0;
                 }
-                return width;
+                bytes += entry.Bytes();
+                known.emplace(key, std::move(entry));
+                return width * scale;
             }
 
         private:
-            static constexpr size_t kMostKept = 250000;
+            static constexpr float kMeasuredAt = 100.0f;
+            static constexpr float kWidestSpacing = 1e6f;
+            static constexpr size_t kMostBytes = size_t(32) << 20;   // some 200,000 short texts
 
             struct Known {
                 std::string text;
-                VectorTextStyle style;
-                double width = -1;
+                std::string family;
+                FontWeight weight;
+                FontSlant slant;
+                float spacing;
+                double width;
 
-                bool Is(const std::string &t, const VectorTextStyle &s) const {
-                    return style.FontSize == s.FontSize && style.Weight == s.Weight && style.Slant == s.Slant &&
-                           style.LetterSpacing == s.LetterSpacing && text == t && style.FontFamily == s.FontFamily;
+                bool Is(const std::string &t, const VectorTextStyle &s, float sp) const {
+                    return weight == s.Weight && slant == s.Slant && spacing == sp && text == t && family == s.FontFamily;
                 }
+                size_t Bytes() const { return sizeof(Known) + 32 + text.size() + family.size(); }
             };
 
-            static size_t KeyOf(const std::string &text, const VectorTextStyle &s) {
+            void Forget(std::unordered_map<size_t, Known>::iterator it) {
+                bytes -= it->second.Bytes();
+                known.erase(it);
+            }
+
+            static size_t KeyOf(const std::string &text, const VectorTextStyle &s, float spacing) {
                 size_t h = std::hash<std::string_view>{}(text);
                 auto mix = [&h](size_t v) { h ^= v + 0x9e3779b9u + (h << 6) + (h >> 2); };
                 mix(std::hash<std::string_view>{}(s.FontFamily));
-                mix(std::hash<float>{}(s.FontSize));
-                mix(std::hash<float>{}(s.LetterSpacing));
+                mix(std::hash<float>{}(spacing));
                 mix(static_cast<size_t>(s.Weight) * 8 + static_cast<size_t>(s.Slant));
                 return h;
             }
@@ -206,6 +233,7 @@ namespace UltraCanvas {
 
             std::unique_ptr<IRenderContext> context;
             std::unordered_map<size_t, Known> known;
+            size_t bytes = 0;                  // what `known` takes, about
             unsigned long generation = 0;
         };
 

@@ -10,7 +10,9 @@
   selected or clicked by its box was off. The renderer now measures each span as
   it sets it - its font, weight, size and letter spacing - through
   `VectorStorage::SetTextRunMeasurer`; widths are kept per thread until the fonts
-  change (`GetFontSetGeneration`). A program with the model and no renderer keeps
+  change (`GetFontSetGeneration`). A text is measured at one size and its width
+  scaled, so a drawing with thousands of sizes costs no more than one with a
+  few. A program with the model and no renderer keeps
   the estimate.
 - `IRenderContext::GetOrCreateDocumentTextLayout`: `CreateDocumentTextLayout`'s
   layout out of the context's cache.
