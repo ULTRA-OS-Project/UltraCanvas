@@ -1,6 +1,7 @@
 // Apps/UltraStoreAdmin/core/WebStoreHtml.cpp
 // The web store as HTML + JavaScript (WebStoreHtml.h): the catalog's apps
 // as UltraSite routes, in every language of the catalog's texts.
+// Version: 0.3.0 - an app's rating from the marketplace, on the card, on its page and in the structured data; the category under the name Google knows
 // Version: 0.2.1 - the viewer's Previous / Next from the standard set; a regional language falls back to its parent (pt-BR to pt)
 // Version: 0.2.0 - pictures: srcset in widths for the slot, WebP fallback, the zoom module (a screenshot's detail view)
 // Version: 0.1.1 - web.navigation "swap": the swap navigation; the install module starts again on us:page
@@ -68,6 +69,10 @@ const char* kStoreCss = R"CSS(
 .store-hero h2 a { color: var(--us-fg); text-decoration: none; }
 .store-hero p { color: var(--us-body); }
 .store-meta { color: var(--us-muted); font-size: .9rem; }
+.store-rating { display: inline-flex; align-items: center; gap: .3rem; color: var(--us-body); font-size: .9rem; font-weight: 700; text-decoration: none; }
+a.store-rating { min-height: 2.75rem; }
+a.store-rating:hover { text-decoration: underline; }
+.store-rating span { color: #d97706; }
 .store-chips { display: flex; flex-wrap: wrap; gap: .6rem; list-style: none; padding: 0; margin: 0 0 2rem; }
 .store-chips a { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--us-border); border-radius: 999px; color: var(--us-fg); text-decoration: none; }
 .store-chips a:hover { border-color: var(--us-accent); }
@@ -329,6 +334,22 @@ bool Listed(const Component& app) {
     return app.visibility == UltraStore::Visibility::Listed && app.lifecycle != UltraStore::Lifecycle::Withdrawn;
 }
 
+// The categories Google lists for an app's structured data (Software app
+// markup): an app under any other name is no app to it.
+const char* SchemaCategory(const std::string& id) {
+    if (id == "audio" || id == "video") return "MultimediaApplication";
+    if (id == "graphics") return "DesignApplication";
+    if (id == "office") return "BusinessApplication";
+    if (id == "communication") return "CommunicationApplication";
+    if (id == "internet") return "BrowserApplication";
+    if (id == "development") return "DeveloperApplication";
+    if (id == "education" || id == "science") return "EducationalApplication";
+    if (id == "finance") return "FinanceApplication";
+    if (id == "security") return "SecurityApplication";
+    if (id == "games") return "GameApplication";
+    return "UtilitiesApplication";
+}
+
 bool Free(const Component& app) { return app.pricing.model == UltraStore::PricingModel::Free; }
 
 std::vector<std::string> CategoriesOf(const Component& app) {
@@ -456,6 +477,17 @@ struct View {
         return html + " title=\"" + Esc(label) + "\">";
     }
 
+    // The stars an app has, for a card, or for its page with how many gave
+    // them and the way to what they wrote; nothing while nobody has.
+    std::string Rating(const Component& app, bool whole) const {
+        if (app.rating.Empty()) return std::string();
+        const std::string star = "<span aria-hidden=\"true\">\xE2\x98\x85</span>";
+        if (!whole) return "<div class=\"store-rating\">" + star + Esc(app.rating.average) + "</div>";
+        const std::string text = star + Esc(app.rating.average) + " / 5 (" + std::to_string(app.rating.count) + ")";
+        if (catalog.marketUrl.empty()) return "<p class=\"store-rating\">" + text + "</p>";
+        return "<a class=\"store-rating\" href=\"" + Esc(catalog.marketUrl + "/apps/" + app.id + "/reviews/") + "\" rel=\"noopener\">" + text + "</a>";
+    }
+
     // Install / Try / Buy - the page's main action when `main` - and, with
     // `note`, the store's download beside them.
     std::string Actions(const Component& app, bool main, bool note) const {
@@ -476,7 +508,7 @@ struct View {
         if (!categories.empty()) meta += " \xC2\xB7 " + Category(categories.front());
         return "<li class=\"store-card\"><div class=\"store-card-head\">" +
                Icon(app, 64, "store-icon", false) + "<div><a href=\"" + Esc(Page("/app/" + app.id + "/")) +
-               "\">" + Esc(app.name) + "</a><div class=\"store-meta\">" + Esc(meta) + "</div></div></div><p>" +
+               "\">" + Esc(app.name) + "</a><div class=\"store-meta\">" + Esc(meta) + "</div>" + Rating(app, false) + "</div></div><p>" +
                Esc(Text(app.summary, app)) + "</p><div class=\"store-card-foot\"><span class=\"store-price" +
                std::string(Free(app) ? " free" : "") + "\">" + Esc(Price(app)) + "</span><a class=\"store-button\" href=\"ultrastore://app/" +
                Esc(app.id) + "\" data-us=\"install\">" + Esc(Action(app)) + "</a></div></li>\n";
@@ -723,7 +755,7 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
                                view.Icon(app, 112, "store-icon store-icon-large", true) + "<div>";
             body += "<h1>" + Esc(app.name) + "</h1>";
             if (!summary.empty()) body += "<p class=\"store-summary\">" + Esc(summary) + "</p>";
-            body += "<p class=\"store-meta\">" + Esc(view.Publisher(app)) + "</p><ul class=\"store-badges\">";
+            body += "<p class=\"store-meta\">" + Esc(view.Publisher(app)) + "</p>" + view.Rating(app, true) + "<ul class=\"store-badges\">";
             if (!Free(app) && app.pricing.trialDays > 0) {
                 body += "<li class=\"trial\">" + Esc(words.Fill("{n}-day free trial", std::to_string(app.pricing.trialDays))) + "</li>";
             }
@@ -797,14 +829,20 @@ Result<WebSiteReport> WriteHtmlWebSite(const Catalog& catalog, const std::string
             }
             body += "</article>\n";
             route.bodyHtml = body;
-            // Structured data: the app and its offer.
+            // Structured data: the app, its offer, and the rating when the
+            // page shows one - Google shows no stars without it, and none
+            // may be claimed that nobody gave.
             std::string data = "{\"@context\":\"https://schema.org\",\"@type\":\"SoftwareApplication\",\"name\":" + UltraCanvas::JSON::EscapeString(app.name) +
                                ",\"description\":" + UltraCanvas::JSON::EscapeString(summary) +
                                ",\"url\":" + UltraCanvas::JSON::EscapeString(base + view.prefix + "/app/" + app.id + "/") +
                                ",\"offers\":{\"@type\":\"Offer\",\"price\":" + UltraCanvas::JSON::EscapeString(Free(app) ? "0" : app.pricing.price) +
                                (app.pricing.currency.empty() ? std::string() : ",\"priceCurrency\":" + UltraCanvas::JSON::EscapeString(app.pricing.currency)) + "}";
-            if (!categories.empty()) data += ",\"applicationCategory\":" + UltraCanvas::JSON::EscapeString(CategoryEnglish(categories.front()));
+            if (!categories.empty()) data += ",\"applicationCategory\":" + UltraCanvas::JSON::EscapeString(SchemaCategory(categories.front()));
             if (release) data += ",\"softwareVersion\":" + UltraCanvas::JSON::EscapeString(release->version);
+            if (!app.rating.Empty()) {
+                data += ",\"aggregateRating\":{\"@type\":\"AggregateRating\",\"ratingValue\":" + UltraCanvas::JSON::EscapeString(app.rating.average) +
+                        ",\"ratingCount\":" + std::to_string(app.rating.count) + ",\"bestRating\":5,\"worstRating\":1}";
+            }
             route.jsonLd.push_back(data + "}");
             add("/app/" + app.id + "/", std::move(route));
         }

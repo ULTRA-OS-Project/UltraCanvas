@@ -361,7 +361,7 @@ A page:
 ```json
 {
   "slug": "the-plan", "title": "The development plan", "kind": "page",
-  "status": "published", "date": "2026-10-13", "pinned": false,
+  "status": "published", "date": "2026-10-13", "modified": "2026-11-02", "pinned": false,
   "seo": {"description": "…", "image": "media/plan.png", "noindex": false},
   "blocks": [
     {"type": "hero", "props": {"kicker": "…", "title": "…", "text": "…",
@@ -424,7 +424,10 @@ against it.
   `PublishOptions::output`), `PublishDocsFolder` (`UltraPress docs`),
   `ThemeTokens`, `BlockStylesheet`, `HasHtmlOutput`. `HtmlEmitter::Parts`
   gives it each page's body, title, description, social picture and
-  structured data.
+  structured data: a post's `Article` names its title, picture (the social
+  card's, else the first in its body), `date` and `modified`, its author (the
+  post's `author` as a person, else the site's owner as an organisation), the
+  publisher and the language.
 - `UltraPressPublish.h` - `PublishStatic`, the WebAssembly output (the output mirrors the site:
   what an earlier publish wrote and this one does not is removed, the
   deploy manifest excepted; `removeStale` turns it off) and
