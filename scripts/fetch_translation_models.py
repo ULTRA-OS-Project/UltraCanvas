@@ -6,8 +6,8 @@
     python3 scripts/fetch_translation_models.py --copy <folder>
     python3 scripts/fetch_translation_models.py --release-tag
 
-A language is both its directions, to and from English: de, es, fr, pt, ru.
-Any two of them are translated through English. One direction alone is written
+A language is both its directions, to and from English: de, fr, it, ko ...
+(a name it does not know prints them all). Any two of them are translated through English. One direction alone is written
 source-target. Nothing is fetched that is not named. Each direction lands in
 <folder>/<direction>/ as model.bin and vocab.spm, the layout the adapter
 expects. A file already there with the right SHA-256 is kept.

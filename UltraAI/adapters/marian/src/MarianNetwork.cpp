@@ -1,6 +1,7 @@
 // UltraAI/adapters/marian/src/MarianNetwork.cpp
+// Version: 0.2.0 - the older of Mozilla's two shapes too
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "MarianNetwork.h"

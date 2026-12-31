@@ -800,6 +800,7 @@ void TestClockPhrases() {
         {"vi", "Tôi đến lúc bảy giờ kém mười.", "Tôi đến lúc 6:50."},
         {"vi", "Hẹn 6h30 nhé.", "Hẹn 6:30 nhé."},
         {"vi", "Tôi đợi nửa tiếng rồi.", ""},
+        {"vi", "Token mỗi giây, 24 giờ qua", ""},
         {"vi", "Mua hai cân rưỡi.", ""},
         {"vi", "Bạn rảnh lúc 18h không?", "Bạn rảnh lúc 18:00 không?"},
         {"vi", "12h30 hoặc 7 giờ rưỡi", "12:30 hoặc 7:30"},

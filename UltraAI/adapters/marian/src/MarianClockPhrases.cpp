@@ -328,7 +328,7 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"<lúc/khoảng/tầm/trước/sau/đến/từ H rưỡi", 30},
       {"H giờ/h/g kém m ?phút", 0, -1},
       {"H giờ/h/g M ?phút/p", 0, 1},
-      {"E giờ/h/g", 0}},
+      {"<lúc/khoảng/tầm/đến/từ E giờ/h/g", 0}},
      "người ngày tuần tháng năm tiếng cái con kg cân lít đồng nghìn triệu mét km lần"},
     {"tr", Script::Latin,
      {{' ', 1, "bir iki uc dort bes alti yedi sekiz dokuz on on_bir on_iki"},
