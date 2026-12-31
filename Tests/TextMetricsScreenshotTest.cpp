@@ -36,6 +36,8 @@
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasWindow.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
@@ -135,6 +137,11 @@ Extent InkExtent(const std::shared_ptr<UltraCanvasWindow>& window, const Rect2Di
 // Anything that is not the surrounding background: a box, a ring, a mark.
 Extent DrawnExtent(const std::shared_ptr<UltraCanvasWindow>& window, const Rect2Di& area, const Color& background) {
     return ExtentOf(window, area, [&](const Color& px) { return DiffersFrom(px, background, 40); });
+}
+
+// How far in from a field's side its rounded corners reach.
+int CornerInset(const TextInputStyle& style) {
+    return std::max(2, static_cast<int>(std::ceil(ThemeCorners(static_cast<float>(style.borderRadius)))));
 }
 
 // Width, in pixels, of the first run of non-background pixels met when
@@ -290,10 +297,13 @@ int main() {
         std::cerr << "   caret at " << caretRect.x << "," << caretRect.y << " "
                   << caretRect.width << "x" << caretRect.height << std::endl;
         // The field's interior up to the caret column, so the caret's own
-        // pixels never count as ink.
+        // pixels never count as ink; past the rounded corner, where the
+        // focus line comes further in than along the edge.
         Rect2Di fieldRect = WindowRect(field);
-        Rect2Di fieldInterior(fieldRect.x + 2, fieldRect.y + 2, caretRect.x - fieldRect.x - 3, fieldRect.height - 4);
         const TextInputStyle& fs = field->GetStyle();
+        const int fieldCorner = CornerInset(fs);
+        Rect2Di fieldInterior(fieldRect.x + fieldCorner, fieldRect.y + 2,
+                              caretRect.x - 1 - fieldRect.x - fieldCorner, fieldRect.height - 4);
         Extent ink = InkExtent(window, fieldInterior, fs.textColor, fs.backgroundColor);
         TEST("The field's text is on screen", ink.found);
         TEST("The caret spans the text's line box: at or above the ink's top",
@@ -306,8 +316,9 @@ int main() {
              AnyPixel(window, fieldInterior, [&](const Color& px) { return Distance(px, selectionOnScreen) <= 24; }));
 
         Rect2Di capsRect = WindowRect(capsField);
-        Rect2Di capsInterior(capsRect.x + 2, capsRect.y + 2, capsRect.width - 4, capsRect.height - 4);
         const TextInputStyle& cs = capsField->GetStyle();
+        const int capsCorner = CornerInset(cs);
+        Rect2Di capsInterior(capsRect.x + capsCorner, capsRect.y + 2, capsRect.width - 2 * capsCorner, capsRect.height - 4);
         Extent caps = InkExtent(window, capsInterior, cs.textColor, cs.backgroundColor);
         double capsCentre = capsRect.y + capsRect.height / 2.0;
         std::cerr << "   caps ink rows " << caps.top << ".." << caps.bottom
