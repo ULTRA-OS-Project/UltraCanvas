@@ -570,26 +570,6 @@ fetched again at an interval (*New picture*: every 10 or 30 minutes, every
 hour, every 3 - the default - or 6 hours, once a day).
 `UltraDesktopLiveWallpaper` does it on a worker thread.
 
-The picture file is any FileLoader makes a picture of:
-
-- a **photo** or other bitmap is scaled to the screen as it is decoded, and an
-  animated GIF or WebP plays;
-- a **drawing** (SVG, DXF, DWG, CorelDRAW, Xara, Illustrator, EPS, EMF, WMF,
-  ODG), a PDF's first page, a **layered image** (`.ucd`, `.ucraster`) and a
-  **3D model** (STL, OBJ, STEP, 3DS, COLLADA, ...) are converted for each
-  screen: `UltraDesktopWallpaperPictures` has `UltraCanvasFileLoader::LoadPicture`
-  draw them on a worker thread in the screen's own pixels and by *Wallpaper
-  size*, on white paper for a drawing and before a dark backdrop for a model.
-  What the screen showed stays until the picture is there. It is made again when
-  the screen's size changes, and kept in the thumbnail cache, so it is there at
-  once at the next start.
-
-Which types those are depends on the format plugins, all of which the desktop
-links (`UltraCanvasAllFormats`); inside MobilePC, which links none, it is
-bitmaps, layered images, SVG, STL and what else the framework itself reads. A
-file nothing reads shows the framework's landscape; `ULTRACANVAS_DEBUG_LOG=1`
-says why.
-
 - *High resolution* (the default) asks for as many pixels as the largest screen
   shows of it, at most those of a 4K screen: a few hundred kilobytes on a Full HD
   screen, up to a few megabytes on a 4K one, for which EUMETSAT's servers take
@@ -612,6 +592,26 @@ says why.
   source; *About the picture...* on the menu has the credit in full. *Look for a
   new one now* does not wait for the interval.
 - *Change wallpaper...* and *Default wallpaper* end it.
+
+The picture file is any FileLoader makes a picture of:
+
+- a **photo** or other bitmap is scaled to the screen as it is decoded, and an
+  animated GIF or WebP plays;
+- a **drawing** (SVG, DXF, DWG, CorelDRAW, Xara, Illustrator, EPS, EMF, WMF,
+  ODG), a PDF's first page, a **layered image** (`.ucd`, `.ucraster`) and a
+  **3D model** (STL, OBJ, STEP, 3DS, COLLADA, ...) are converted for each
+  screen: `UltraDesktopWallpaperPictures` has `UltraCanvasFileLoader::LoadPicture`
+  draw them on a worker thread in the screen's own pixels and by *Wallpaper
+  size*, on white paper for a drawing and before a dark backdrop for a model.
+  What the screen showed stays until the picture is there. It is made again when
+  the screen's size changes, and kept in the thumbnail cache, so it is there at
+  once at the next start.
+
+Which types those are depends on the format plugins, all of which the desktop
+links (`UltraCanvasAllFormats`); inside MobilePC, which links none, it is
+bitmaps, layered images, SVG, STL and what else the framework itself reads. A
+file nothing reads shows the framework's landscape; `ULTRACANVAS_DEBUG_LOG=1`
+says why.
 
 *Wallpaper size* (`wallpaperFit`) is for both kinds: *Fill the screen, edges cut
 off* (the default), *Show the whole picture* (bars where the proportions differ,
