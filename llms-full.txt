@@ -20630,7 +20630,8 @@ disabledBtn->SetDisabled(true);
 ## Keyboard Support
 
 Buttons support keyboard interaction:
-- **Space/Enter**: Activates the button when focused
+- **Space/Enter**: Activates the button when focused - not with Super, Ctrl or
+  Alt held, which is a shortcut (Super+Space: the next keyboard layout)
 - **Tab**: Navigate to button (if focus enabled)
 - **A click takes the keyboard** unless `SetFocusOnClick(false)`: then Tab
   still reaches the button, but a click leaves the focus where it was. A
@@ -23360,6 +23361,7 @@ std::function<bool(const std::string&)> validator;   // return false to reject
 |-----|--------|
 | printable | Type into the inline editor |
 | `Enter` / `,` | Commit the typed text as a tag |
+| a key with Super, Ctrl or Alt held | A shortcut: types nothing (Option on a Mac may, it makes characters) |
 | `Backspace` (text present) | Delete a character |
 | `Backspace` (empty field) | Remove the last tag |
 
@@ -29781,7 +29783,7 @@ internal calendars.
 | PageUp / PageDown | Previous / next month |
 | Shift+PageUp / PageDown | Previous / next year |
 | Home / End | First / last day of the focused week |
-| Enter / Space | Select the focused date |
+| Enter / Space | Select the focused date (Space not with Super, Ctrl or Alt held: a shortcut) |
 | Esc | Close the pop-up (date picker) |
 | Mouse wheel | Step the visible month |
 
@@ -33196,6 +33198,8 @@ dropdown, drawn with `focusBorderColor`.
 - **Return** (open): Chooses the highlighted item and closes the list (toggles
   it in multi-selection mode)
 - **Space** (open, multi-selection): Toggles the highlighted item
+- Space with Super, Ctrl or Alt held does nothing here: it is a shortcut, the
+  next keyboard layout most of all
 - **Escape**: Closes the list and keeps the chosen item
 - **Tab / Shift+Tab**: Move the focus on; an open list closes
 - `onKeyDown` sees every key the focused dropdown gets first; returning true
@@ -56035,7 +56039,7 @@ field, a slider), use a container of elements instead, for a short list.
 | End                | Jump to the last row                |
 | Left / Right Arrow | Scroll the columns a step (consumed even when they fit) |
 | Enter              | Activate the focused row            |
-| Space              | Toggle selection on the focused row |
+| Space              | Toggle selection on the focused row (not with Super, Ctrl or Alt held: a shortcut) |
 | Ctrl + Click       | Toggle row in multi-selection mode  |
 | Shift + Click      | Range-select in multi-selection mode|
 
@@ -60039,7 +60043,7 @@ The menu system handles the following events:
 
 - **Up/Down Arrows**: Navigate vertical menus
 - **Left/Right Arrows**: Navigate horizontal menus or open/close submenus
-- **Enter/Space**: Execute selected item
+- **Enter/Space**: Execute selected item (Space not with Super, Ctrl or Alt held: a shortcut)
 - **Escape**: Close menu (when `PopupElementSettings::closeByEscapeKey` is set, the default).
   The application closes the topmost popup before the key reaches any element,
   so an open submenu closes first and its parent stays open. It does so on the
@@ -81860,7 +81864,7 @@ row->AddChild(nav);   // the parent is a flex row; the sidebar is PreferredWidth
 | Input | Effect |
 |---|---|
 | click | selects the item; the sidebar takes the focus |
-| double-click, Return, Space | `onItemActivated` for the selected item |
+| double-click, Return, Space | `onItemActivated` for the selected item (the keys not with Super, Ctrl or Alt held: a shortcut) |
 | Up / Down | the previous / next enabled item, across sections |
 | Home / End | the first / last enabled item |
 | wheel | scrolls when the content is taller than the element |
@@ -93102,7 +93106,7 @@ whether opening it should move the caret.
 The text area handles the following events:
 
 ### Keyboard Events
-- **Text Input**: Character insertion
+- **Text Input**: Character insertion; a key with Super (Command on a Mac), Ctrl or Alt held is a shortcut and types nothing
 - **Arrow Keys**: Cursor navigation
 - **Home/End**: Line navigation
 - **Page Up/Down**: Page scrolling
@@ -94603,7 +94607,11 @@ textInput->SetCaretPosition(textInput->GetText().size());
 
 The control handles various keyboard inputs:
 
-- **Character Input**: Regular text entry
+- **Character Input**: Regular text entry. A key with Super (Command on a Mac),
+  Ctrl or Alt held is a shortcut and types nothing - Super+Space is the next
+  keyboard layout, not a space. On a Mac and in the browser Alt may type: it is
+  Option there, which makes characters. AltGr types everywhere.
+  `UCEvent::MayTypeText()` is this rule, for an element of your own
 - **Backspace/Delete**: Text deletion
 - **Arrow Keys**: Cursor movement (Ctrl+Left/Right jump a word)
 - **Home/End**: Jump to beginning/end
@@ -97726,7 +97734,8 @@ because X11's headers `#define` those two words.
   on its way from one to the other.
 - The bar's buttons do not take the keyboard focus: the canvas keeps it while
   a tool is picked.
-- A focused slot picks its tool with Space or Return.
+- A focused slot picks its tool with Space or Return - not with Super, Ctrl or
+  Alt held, which is somebody's shortcut.
 
 ## See Also
 
@@ -101771,7 +101780,8 @@ row it lands on, scrolls it into view, fires `onNodeSelected`, and - with
 | **←** (Left Arrow) | Collapse an open parent; on a closed row or a leaf, go to the parent |
 | **→** (Right Arrow) | Expand a closed parent; on an open one, go to its first child |
 | **Enter** | Toggle a parent's expansion and fire `onNodeDoubleClicked` |
-| **Space** | Toggle the row's check flag, or select the row when the tree has none |
+| **Space** | Toggle the row's check flag, or select the row when the tree has none (not with Super, Ctrl or Alt held: a shortcut) |
+| **Ctrl+Space** | Add the row to a multi-selection, in a tree without check flags |
 | **Home** | Select the first row |
 | **End** | Select the last visible row |
 | **Page Up** | Select the row one page of rows up (clamped to the first) |
@@ -138614,17 +138624,6 @@ same.
 | Notifications | beside Explorer other programs' notifications are drawn by Windows, as before; instead of Explorer the tray icons' balloons are drawn by UltraDesktop |
 
 ==============================================================================
-FILE: Docs/UltraDesktop/changelog.d/layout-at-setup.md
-==============================================================================
-
-- **The Windows installer asks which layout the desktop starts with**: *Taskbar
-  and toolbar*, *Top strip and dock* or *One panel with labels*, each with its
-  picture. Installed over an earlier version, *Keep the layout I have* is
-  chosen.
-- `UltraDesktop --set-layout bars`, `dock` or `panel` puts the layout into the
-  settings and exits; a running desktop changes to it.
-
-==============================================================================
 FILE: Docs/UltraCanvasStart/Info.md
 ==============================================================================
 
@@ -141704,17 +141703,6 @@ and its reference from the shadow, the newsletter's e-mail mode of the
 emitter, the Markdown block, and
 everything of the server tier (Phase 2): forms and newsletter sign-ups on a
 static site need a form service until then.
-
-==============================================================================
-FILE: Docs/UltraPress/changelog.d/article-author-picture-change.md
-==============================================================================
-
-- **A post's structured data names its author, picture and last change.** The `Article` had a title, a date and an address only. It now carries the author, the
-  publisher, the social card's picture (or the first in the post), `dateModified`, the description and the language.
-  - A post has an **Author**, in the property pane and as `author` in its file; the name stands under the post's title too. Without one the site's owner is
-    named, as an organisation.
-  - A page or post that is saved with a change keeps the day of it (`modified`), and the sitemap's `lastmod` says it.
-  - The WordPress import takes both from the export: the author by the name readers see, not the sign-in name.
 
 ==============================================================================
 FILE: Docs/Legal/Privacy/ChatCube.de.md
