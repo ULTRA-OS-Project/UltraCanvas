@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "서식 있는 텍스트로 유지한 블록: {0}",
   "BLOCKS OF {0}": "{0}의 블록",
   "Blocks side by side; each child is one column.": "나란히 놓인 블록입니다. 하위 블록 하나가 열 하나가 됩니다.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "브라우저는 페이지에서 {0}을(를) 표시하지 않습니다. 페이지용 이미지로 만들까요? 아니요를 선택하면 다운로드용으로 그대로 추가됩니다.",
   "Buttons": "버튼",
   "Buttons: title, url or page, primary": "버튼: title, url 또는 page, primary",
   "cannot copy media: {0}": "미디어를 복사할 수 없습니다: {0}",

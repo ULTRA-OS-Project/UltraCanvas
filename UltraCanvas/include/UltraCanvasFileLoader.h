@@ -5,6 +5,8 @@
 // implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.32.0 - LoadPictureAs: any file as a picture *file* of a type its receiver takes - a mail,
+//                  a website, a social network, a model: PNG or JPEG bytes, or the file itself
 // Version: 1.31.0 - any file as a picture for one place - a desktop's background - at exactly its
 //                  size: LoadPicture (bitmaps, layered images, drawings, 3D models), AddPictureLoadTypes,
 //                  GetPictureLoadExtensions, GetPictureCategory, CanLoadPicture
@@ -233,6 +235,36 @@ namespace UltraCanvas {
         // Painted under what the file leaves open: white paper under a
         // drawing, a backdrop behind a 3D model. Transparent: left open.
         Color background = Color(0, 0, 0, 0);
+    };
+
+    // What the receiver of a picture file takes (UltraCanvasFileLoader::
+    // LoadPictureAs): a mail program, a browser, a social network, a model.
+    struct FilePictureFormats {
+        // The types it shows, undotted: {"png", "jpg", "gif"}. A file that is
+        // one of them goes through as it is; any other becomes the best of
+        // PNG, JPEG and WebP among them.
+        std::vector<std::string> types;
+        // A converted picture is no larger: a bitmap's longer side in pixels,
+        // and the longer side a drawing or a 3D model, which has no pixels of
+        // its own, is drawn at.
+        int maxSide = 4096;
+        int drawnSide = 1600;
+        // The most bytes a converted picture may have (0: any number). It is
+        // made smaller until it fits.
+        size_t maxBytes = 0;
+        // Under a drawing or a 3D model: a receiver with a dark window, or
+        // one that drops the transparency, would show black lines on black.
+        // Color(0, 0, 0, 0) leaves it open. A bitmap keeps its transparency.
+        Color paper = Color(255, 255, 255, 255);
+    };
+
+    // The picture file LoadPictureAs made.
+    struct FilePictureFile {
+        std::vector<uint8_t> bytes;
+        std::string type;        // "png", "jpg", "gif" ...
+        std::string mimeType;    // "image/png" ...
+        std::string name;        // the file's name with the type's extension: "plan.dxf" is "plan.png"
+        bool converted = false;  // false: the bytes are the file's own
     };
 
     class UltraCanvasFileLoader {
@@ -811,6 +843,25 @@ namespace UltraCanvas {
         // file into an UltraCanvasImageElement.
         static std::shared_ptr<UCPixmap> LoadPicture(const std::string& path, const FilePictureRequest& request,
                                                      std::string& outError);
+        // The same for a picture that leaves the program as a file - put in a
+        // mail, on a website, in a post, sent to a model - whose receiver
+        // shows a few types only. The dialog still offers every type
+        // (AddPictureLoadTypes); a file of a type the receiver takes goes
+        // through byte for byte (an animated GIF stays one), and any other is
+        // converted: PNG where that is small or something is transparent,
+        // else JPEG.
+        //
+        //     FilePictureFormats mail;
+        //     mail.types = {"png", "jpg", "gif"};
+        //     FilePictureFile picture;
+        //     if (UltraCanvasFileLoader::LoadPictureAs(path, mail, picture, error))
+        //         edit->InsertInlineImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+        //
+        // What a file is, its bytes say, not its name: a HEIC called
+        // photo.jpg is converted. False with `outError` when the file cannot
+        // be read as a picture. Thread-safe, and as slow as LoadPicture.
+        static bool LoadPictureAs(const std::string& path, const FilePictureFormats& formats,
+                                  FilePictureFile& outPicture, std::string& outError);
 
         // ===== TEXT FROM A FILE =====
         // The words in a file, as plain text a person can paste: a word

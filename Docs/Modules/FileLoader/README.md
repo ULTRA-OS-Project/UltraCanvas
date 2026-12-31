@@ -238,6 +238,42 @@ Wallpaper* work this way (`UltraDesktopWallpaperPictures`): the desktop loads a
 photo into its image element, which scales it to the screen itself and plays an
 animation, and has everything else made for each screen's own size.
 
+#### A Picture File for a Receiver of a Few Types
+
+A picture that leaves the program as a *file* - put in a mail, on a website, in
+a post, sent to an AI model - has a receiver that shows a few types only. The
+dialog offers every type all the same, and `LoadPictureAs` gives the bytes in
+one the receiver takes:
+
+<!-- doc-check: UltraCanvasRichTextEdit* edit; std::string path; void ShowError(const std::string& message); -->
+```cpp
+FilePictureFormats mail;
+mail.types = {"png", "jpg", "gif"};                        // what every mail program shows
+FilePictureFile picture;
+std::string error;
+if (UltraCanvasFileLoader::LoadPictureAs(path, mail, picture, error))
+    edit->InsertInlineImageFromMemory(picture.name, picture.mimeType, picture.bytes);
+else
+    ShowError(error);
+```
+
+- **A file of a type in `types` goes through byte for byte** (`converted` is
+  false): nothing is encoded twice, and an animated GIF still moves. What a
+  file is, its bytes say, not its name - a HEIC called `photo.jpg` is converted.
+- **Anything else is made PNG or JPEG**: PNG where that is small or something
+  is transparent, JPEG for a photo; WebP where only that is taken. `name` has
+  the new extension: `plan.dxf` becomes `plan.png`.
+- `maxSide` (4096) limits a converted bitmap's longer side; `drawnSide` (1600)
+  is the longer side a drawing or a 3D model is drawn at, on `paper` (white: a
+  dark window behind black lines would hide them). `maxBytes` makes the picture
+  smaller until it fits what a service allows.
+- It is thread-safe and takes as long as `LoadPicture`: call it on a worker
+  thread.
+
+UltraMail's *Insert picture*, UltraPress' media library, UltraSocial's *Add
+image...*, UltraAI's chat and ULTRA OS News Admin's *Add a picture...* are these
+two calls, each with its own `types`.
+
 ### Text From Any File
 
 `ExtractText(path)` gives the words in a file as plain text a person can

@@ -11,10 +11,14 @@
 //     HiDPI one too; Contain keeps the shape; the background is under what is
 //     left open; the middle of the picture is what a crop shows, and a
 //     drawing is drawn at the size, not enlarged to it;
+//   - LoadPictureAs: a file of a type the receiver takes goes through byte for
+//     byte, whatever it is called; any other becomes PNG, or JPEG when it is a
+//     photo, within the size and the bytes asked for;
 //   - a file that is no picture, or is not there, is refused with a reason.
 //
 // Headless. The drawing and 3D readers come from the format plugins
 // (UltraCanvasAllFormats); without them only SVG and STL are checked.
+// Version: 1.1.0 - LoadPictureAs
 // Version: 1.0.0
 // Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
@@ -324,6 +328,96 @@ int main(int argc, char** argv) {
     StandsInTheMiddle(media + "/3D/torusknot.obj", 640, 360, "an OBJ model");
     StandsInTheMiddle(media + "/3D/STEP/Pin.step", 640, 360, "a STEP model");
 #endif
+
+    // ===== A PICTURE FILE FOR A RECEIVER OF A FEW TYPES =====
+    {
+        FilePictureFormats mail;
+        mail.types = {"png", "jpeg", "gif"};
+        const std::string gif = media + "/images/charlie-chaplin-run.gif", photo = media + "/images/ship.jpg";
+        const auto bytesOf = [](const std::string& path) { return UltraCanvasFileLoader::LoadFile(path, false).bytes; };
+        FilePictureFile file;
+        Check(UltraCanvasFileLoader::LoadPictureAs(gif, mail, file, error) && !file.converted &&
+              file.bytes == bytesOf(gif) && file.name == "charlie-chaplin-run.gif" && file.mimeType == "image/gif",
+              "a GIF goes through byte for byte, so it still moves: " + file.name + " " + error);
+        Check(UltraCanvasFileLoader::LoadPictureAs(photo, mail, file, error) && !file.converted &&
+              file.bytes == bytesOf(photo) && file.name == "ship.jpg" && file.type == "jpg",
+              "a JPEG too: " + file.name + " " + error);
+
+        // What it holds decides, not what it is called
+        fs::copy_file(PathFromUtf8(media + "/images/test_small.bmp"), dir / "called.png", ec);
+        Check(UltraCanvasFileLoader::LoadPictureAs(written("called.png"), mail, file, error) && file.converted &&
+              file.type == "png" && file.name == "called.png" && file.bytes != bytesOf(written("called.png")),
+              "a BMP called .png is converted: " + file.name + " " + error);
+        fs::copy_file(PathFromUtf8(photo), dir / "photo.jfif", ec);
+        Check(UltraCanvasFileLoader::LoadPictureAs(written("photo.jfif"), mail, file, error) && !file.converted &&
+              file.name == "photo.jpg", "a .jfif goes through as .jpg: " + file.name + " " + error);
+
+        const auto decoded = [&file]() { return UCImage::LoadFromMemory(file.bytes); };
+        const auto converts = [&](const std::string& path, const std::string& name, const std::string& type,
+                                  int longerSide, const std::string& what) {
+            const bool made = UltraCanvasFileLoader::LoadPictureAs(path, mail, file, error);
+            const auto image = made ? decoded() : nullptr;
+            const int longer = image && image->IsValid() ? std::max(image->GetWidth(), image->GetHeight()) : 0;
+            Check(made && file.converted && file.name == name && file.type == type &&
+                  file.mimeType == (type == "jpg" ? "image/jpeg" : "image/" + type) &&
+                  (longerSide > 0 ? longer == longerSide : longer > 0),
+                  what + " becomes " + file.name + ", " + std::to_string(longer) + " pixels, " +
+                  std::to_string(file.bytes.size()) + " bytes " + error);
+        };
+        for (const char* ext : {"bmp", "tiff", "webp", "avif", "heic"}) {
+            if (!UltraCanvasFileLoader::CanLoadPicture(ext)) {
+                std::cout << "  [skip] " << ext << ": no reader in this build\n";
+                continue;
+            }
+            converts(media + "/images/dice." + ext, "dice.png", "png", 0, std::string("a ") + ext);
+        }
+        converts(written("flag.svg"), "flag.png", "png", 1600, "an SVG");
+        Check(file.converted && Near(PixelAt(*decoded()->CreatePixmap(1600, 800, ImageFitMode::Fill), 40, 400), 255, 255, 255),
+              "... on white paper");
+        converts(written("layers.ucd"), "layers.png", "png", 300, "a layered image");
+        converts(written("tetra.stl"), "tetra.png", "png", 1600, "a 3D model");
+#ifdef UC_ALL_FORMATS
+        converts(media + "/vector/DXF/cable-stayed-bridge.dxf", "cable-stayed-bridge.png", "png", 1600, "a DXF");
+#endif
+        // An open ground where it is asked for, and where a bitmap has one
+        FilePictureFormats web = mail;
+        web.types = {"png", "webp"};
+        web.paper = Color(0, 0, 0, 0);
+        web.drawnSide = 400;
+        Check(UltraCanvasFileLoader::LoadPictureAs(written("flag.svg"), web, file, error) &&
+              PixelAt(*decoded()->CreatePixmap(400, 200, ImageFitMode::Fill), 10, 100).a == 0,
+              "without paper what a drawing leaves open stays open " + error);
+
+        // A photo of no such type: JPEG, within the size and the bytes
+        UCRasterDocument noise(1500, 1100);
+        auto grain = std::make_shared<UCRasterLayer>(1500, 1100, "grain");
+        uint32_t seed = 7;
+        for (int y = 0; y < 1100; ++y) {
+            for (int x = 0; x < 1500; ++x) {
+                seed = seed * 1664525u + 1013904223u;
+                grain->SetPixel(x, y, RasterPixel(static_cast<uint8_t>(x / 8 + (seed >> 28)),
+                                                  static_cast<uint8_t>(y / 6 + ((seed >> 24) & 15)), 90, 255));
+            }
+        }
+        noise.AddLayer(grain);
+        Check(noise.SaveToFile(written("photo.ucd"), error), "a picture as busy as a photo: " + error);
+        converts(written("photo.ucd"), "photo.jpg", "jpg", 1500, "a photo");
+        mail.maxSide = 1000;
+        converts(written("photo.ucd"), "photo.jpg", "jpg", 1000, "a photo for a receiver of 1000 pixels");
+        mail.maxBytes = 60000;
+        Check(UltraCanvasFileLoader::LoadPictureAs(written("photo.ucd"), mail, file, error) &&
+              file.bytes.size() <= 60000 && decoded()->GetWidth() > 200,
+              "... and of 60000 bytes: " + std::to_string(file.bytes.size()) + " " + error);
+        mail.types = {"png"};
+        Check(UltraCanvasFileLoader::LoadPictureAs(written("photo.ucd"), mail, file, error) && file.type == "png" &&
+              file.bytes.size() <= 60000, "... as PNG where it takes no other: " + std::to_string(file.bytes.size()) + " " + error);
+
+        Write(dir / "words.png", "words");
+        for (const char* name : {"words.png", "missing.jpg"}) {
+            Check(!UltraCanvasFileLoader::LoadPictureAs(written(name), mail, file, error) && !error.empty() && file.bytes.empty(),
+                  std::string(name) + " is refused: " + error);
+        }
+    }
 
     // ===== KEPT, AND MADE AGAIN WHEN THE FILE CHANGES =====
     Write(dir / "one.svg", "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'>"

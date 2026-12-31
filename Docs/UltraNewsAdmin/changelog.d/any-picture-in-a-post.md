@@ -1,0 +1,1 @@
+- **Any picture, drawing or 3D model for a post.** *Add a picture...* offered PNG, JPEG and WebP only. It now offers everything FileLoader makes a picture of; what the portal does not take is sent as a PNG or JPEG made of it.

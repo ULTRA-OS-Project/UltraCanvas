@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "το μπλοκ διατηρήθηκε ως μορφοποιημένο κείμενο: {0}",
   "BLOCKS OF {0}": "ΜΠΛΟΚ: {0}",
   "Blocks side by side; each child is one column.": "Μπλοκ το ένα δίπλα στο άλλο· κάθε θυγατρικό είναι μία στήλη.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "Τα προγράμματα περιήγησης δεν εμφανίζουν το {0} σε μια σελίδα. Να δημιουργηθεί μια εικόνα του για τις σελίδες; Με το Όχι προστίθεται όπως είναι, για λήψη.",
   "Buttons": "Κουμπιά",
   "Buttons: title, url or page, primary": "Κουμπιά: title, url ή page, primary",
   "cannot copy media: {0}": "δεν είναι δυνατή η αντιγραφή των πολυμέσων: {0}",

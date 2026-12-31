@@ -6,11 +6,14 @@
 // parses a format: bitmaps go through UCImage, drawings through
 // UltraCanvasVectorRaster and the vector preview seam, 3D models through
 // UltraCanvasModelRaster, layered pictures through UCRasterDocument.
+// LoadPictureAs is the same picture as a file of a type its receiver takes.
+// Version: 1.1.0 - LoadPictureAs: the picture as PNG or JPEG bytes for a receiver of a few types
 // Version: 1.0.0
 // Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"
+#include "UltraCanvasClipboardDib.h"         // PNG where there is no libvips
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasEmbeddedPreview.h"
 #include "UltraCanvasFilePreviews.h"         // a PDF's page where libvips has no PDF loader
@@ -19,6 +22,7 @@
 #include "UltraCanvasModelRaster.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRasterDocument.h"
+#include "UltraCanvasRasterLayer.h"
 #include "UltraCanvasSupportedFormats.h"
 #include "UltraCanvasThumbnailDiskCache.h"
 #include "UltraCanvasUCDContainer.h"         // whether a .ucd holds an image
@@ -373,6 +377,132 @@ namespace UltraCanvas {
             return std::find(types.begin(), types.end(), ext) != types.end();
         }
 
+        // ----- a picture as a file -----
+        // The types a receiver may take as they are: the name each goes by,
+        // the others a file has, its MIME type.
+        struct FileType {
+            const char* type;
+            std::vector<std::string> alsoCalled;
+            const char* mimeType;
+        };
+        const std::vector<FileType>& FileTypes() {
+            static const std::vector<FileType> types = {
+                {"png", {}, "image/png"},   {"jpg", {"jpeg", "jpe", "jfif"}, "image/jpeg"},
+                {"gif", {}, "image/gif"},   {"webp", {}, "image/webp"},
+                {"svg", {}, "image/svg+xml"}, {"avif", {}, "image/avif"},
+                {"bmp", {"dib"}, "image/bmp"}, {"tif", {"tiff"}, "image/tiff"},
+            };
+            return types;
+        }
+        const FileType* FindFileType(const std::string& ext) {
+            for (const FileType& known : FileTypes()) {
+                if (ext == known.type || OneOfTypes(known.alsoCalled, ext)) return &known;
+            }
+            return nullptr;
+        }
+
+        // What the bytes of a file called .`ext` are: one of those types, by
+        // its magic number; `ext` where that says a type not in the list; ""
+        // for a file that is not what its name says (a HEIC called .jpg).
+        std::string FileTypeOf(const std::vector<uint8_t>& bytes, const std::string& ext) {
+            const std::string head(reinterpret_cast<const char*>(bytes.data()), std::min<size_t>(bytes.size(), 16));
+            const auto has = [&head](const std::string& magic, size_t at = 0) {
+                return head.compare(std::min(at, head.size()), magic.size(), magic) == 0;
+            };
+            if (has("\x89PNG")) return "png";
+            if (has("\xFF\xD8\xFF")) return "jpg";
+            if (has("GIF8")) return "gif";
+            if (has("RIFF") && has("WEBP", 8)) return "webp";
+            if (has("ftypavif", 4) || has("ftypavis", 4)) return "avif";
+            const FileType* named = FindFileType(ext);
+            // Many a camera's raw file is a TIFF by its first bytes.
+            if (named && (has(std::string("II*\0", 4)) || has(std::string("MM\0*", 4)))) return "tif";
+            if (named && has("BM")) return "bmp";
+            if (ext == "svg") return has("\x1F\x8B") ? "svgz" : ext;
+            return named ? std::string() : ext;
+        }
+
+        // Straight RGBA, as a file has it: Cairo's pixels are premultiplied.
+        UCRasterLayer StraightPixels(UCPixmap& pixmap) {
+            UCRasterLayer layer(pixmap.GetRawWidth(), pixmap.GetRawHeight());
+            const uint32_t* from = pixmap.GetPixelData();
+            if (!from || !layer.IsValid()) return UCRasterLayer();
+            const uint32_t solid = pixmap.IsOpaque() ? 0xFF000000u : 0u;
+            uint8_t* to = layer.Row(0);
+            const size_t count = static_cast<size_t>(layer.GetWidth()) * layer.GetHeight();
+            for (size_t i = 0; i < count; ++i, to += 4) {
+                const uint32_t pixel = from[i] | solid, a = pixel >> 24;
+                const auto straight = [pixel, a](int shift) {
+                    const uint32_t value = (pixel >> shift) & 0xFF;
+                    return static_cast<uint8_t>(a == 0 || a == 255 ? value : std::min(255u, (value * 255u + a / 2) / a));
+                };
+                to[0] = straight(16);
+                to[1] = straight(8);
+                to[2] = straight(0);
+                to[3] = static_cast<uint8_t>(a);
+            }
+            return layer;
+        }
+
+        bool SeeThrough(const UCRasterLayer& layer) {
+            const uint8_t* pixel = layer.Row(0);
+            const size_t count = static_cast<size_t>(layer.GetWidth()) * layer.GetHeight();
+            for (size_t i = 0; i < count; ++i, pixel += 4) {
+                if (pixel[3] != 255) return true;
+            }
+            return false;
+        }
+
+        // The pixels as the bytes of a PNG, JPEG or WebP file; none when this
+        // build does not write it.
+        std::vector<uint8_t> FileBytes(const UCRasterLayer& layer, const std::string& type, bool seeThrough) {
+#ifdef HAS_LIBVIPS
+            try {
+                PixelFX::PFXImage image = layer.ToPixelFX();
+                if (!seeThrough) {
+                    image = PixelFX::PFXImage(image.extract_band(0, vips::VImage::option()->set("n", 3)));
+                }
+                const std::string format = type == "png" ? ".png" : type == "jpg" ? ".jpg[Q=90,optimize_coding=true]"
+                                                                                 : ".webp[Q=90]";
+                return PixelFX::FileIO::SaveToBuffer(image, format);
+            } catch (const std::exception& e) {
+                debugOutput << "LoadPictureAs: " << type << ": " << e.what() << std::endl;
+            }
+#else
+            (void)seeThrough;
+#endif
+            std::vector<uint8_t> bytes;
+            if (type == "png") {
+                ClipboardDib::RgbaImage image;
+                image.width = layer.GetWidth();
+                image.height = layer.GetHeight();
+                image.pixels.assign(layer.Row(0), layer.Row(0) + static_cast<size_t>(image.width) * image.height * 4);
+                if (!ClipboardDib::EncodePng(image, bytes)) bytes.clear();
+            }
+            return bytes;
+        }
+
+        // The best of the types the receiver takes: PNG, which keeps every
+        // pixel, and JPEG for an opaque picture that is large as PNG - a
+        // photo. WebP where neither is taken.
+        std::vector<uint8_t> BestFileBytes(const UCRasterLayer& layer, const std::vector<std::string>& types,
+                                           size_t maxBytes, std::string& outType) {
+            constexpr size_t kLargePng = 1024 * 1024;
+            const bool seeThrough = SeeThrough(layer);
+            std::vector<uint8_t> best;
+            const auto take = [&](const char* type, bool alpha) {
+                std::vector<uint8_t> made = FileBytes(layer, type, alpha);
+                if (made.empty() || (!best.empty() && made.size() >= best.size())) return;
+                best = std::move(made);
+                outType = type;
+            };
+            if (OneOfTypes(types, "png")) take("png", seeThrough);
+            const bool large = best.empty() || best.size() > (maxBytes > 0 ? std::min(maxBytes, kLargePng) : kLargePng);
+            if (large && !seeThrough && OneOfTypes(types, "jpg")) take("jpg", false);
+            if (best.empty() && OneOfTypes(types, "webp")) take("webp", seeThrough);
+            return best;
+        }
+
         // Every type LoadPicture reads, by its kind.
         std::vector<std::string> PictureTypes(std::initializer_list<MediaFormatCategory> kinds) {
             std::vector<std::string> candidates;
@@ -510,6 +640,76 @@ namespace UltraCanvas {
         }
         if (scale != 1.0f) pixmap->SetDeviceScale(scale);
         return pixmap;
+    }
+
+    bool UltraCanvasFileLoader::LoadPictureAs(const std::string& path, const FilePictureFormats& formats,
+                                              FilePictureFile& outPicture, std::string& outError) {
+        outPicture = FilePictureFile();
+        outError.clear();
+        std::vector<std::string> types;
+        for (const std::string& given : formats.types) {
+            const std::string ext = PictureTypeOf(given);
+            const FileType* known = FindFileType(ext);
+            types.push_back(known ? known->type : ext);
+        }
+        const std::string fileName = PathToUtf8(PathFromUtf8(path).filename());
+        const std::string stem = PathToUtf8(PathFromUtf8(path).stem());
+        const std::string ext = PictureTypeOf(path);
+        const auto finish = [&](std::string type, std::vector<uint8_t> bytes, bool converted) {
+            const FileType* known = FindFileType(type);
+            outPicture.mimeType = known ? known->mimeType : "application/octet-stream";
+            // A file that goes through keeps its name, unless that says
+            // something else than its bytes, or few know it (.jfif).
+            const bool rightName = ext == type || (type == "jpg" && ext == "jpeg") || (type == "tif" && ext == "tiff");
+            outPicture.name = rightName ? fileName : (stem.empty() ? std::string("picture") : stem) + "." + type;
+            outPicture.type = std::move(type);
+            outPicture.bytes = std::move(bytes);
+            outPicture.converted = converted;
+            return true;
+        };
+
+        FileBytesResult file = LoadFile(path, false);
+        if (!file.success || file.bytes.empty()) {
+            outError = TrF("Could not read {0}", path);
+            return false;
+        }
+        const std::string held = FileTypeOf(file.bytes, ext);
+        if (!held.empty() && OneOfTypes(types, held)) return finish(held, std::move(file.bytes), false);
+        file.bytes = std::vector<uint8_t>();
+
+        const auto kind = GetPictureCategory(path);
+        const bool drawn = kind && (*kind == MediaFormatCategory::Vector || *kind == MediaFormatCategory::Model3D);
+        FilePictureRequest place;
+        place.width = place.height = std::max(1, drawn ? formats.drawnSide : formats.maxSide);
+        if (kind && *kind == MediaFormatCategory::Model3D) place.height = std::max(1, place.width * 3 / 4);
+        place.fit = drawn ? ImageFitMode::Contain : ImageFitMode::ScaleDown;
+        if (drawn) place.background = formats.paper;
+        const auto pixmap = LoadPicture(path, place, outError);
+        if (!pixmap) return false;
+
+        UCRasterLayer pixels = StraightPixels(*pixmap);
+        std::string type;
+        std::vector<uint8_t> bytes = pixels.IsValid() ? BestFileBytes(pixels, types, formats.maxBytes, type)
+                                                      : std::vector<uint8_t>();
+        // Too many bytes: smaller, by about as much as it takes.
+        while (formats.maxBytes > 0 && bytes.size() > formats.maxBytes &&
+               std::max(pixels.GetWidth(), pixels.GetHeight()) > 64) {
+            const double by = std::clamp(0.95 * std::sqrt(static_cast<double>(formats.maxBytes) / bytes.size()), 0.4, 0.9);
+            const auto image = UCImage::FromRgba(pixels.Row(0), pixels.GetWidth(), pixels.GetHeight());
+            const auto smaller = image ? image->CreatePixmap(std::max(1, static_cast<int>(pixels.GetWidth() * by)),
+                                                             std::max(1, static_cast<int>(pixels.GetHeight() * by)),
+                                                             ImageFitMode::Fill, 1.0f)
+                                       : nullptr;
+            if (!smaller || !smaller->IsValid()) break;
+            pixels = StraightPixels(*smaller);
+            if (!pixels.IsValid()) break;
+            bytes = BestFileBytes(pixels, types, formats.maxBytes, type);
+        }
+        if (bytes.empty() || (formats.maxBytes > 0 && bytes.size() > formats.maxBytes)) {
+            outError = Tr("The picture could not be read.");
+            return false;
+        }
+        return finish(type, std::move(bytes), true);
     }
 
 } // namespace UltraCanvas

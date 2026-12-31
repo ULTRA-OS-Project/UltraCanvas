@@ -2574,6 +2574,13 @@ file is as a picture and whether. UltraDesktop's wallpaper and UOS-Settings'
 wallpaper page are these calls. Never a list of picture types, or the Bitmap
 category alone, for such a place.
 
+The same picture as a file for a receiver that shows a few types only - a mail,
+a website, a post, an AI model: `UltraCanvasFileLoader::LoadPictureAs(path,
+FilePictureFormats, FilePictureFile&, error)`. A file of an accepted type goes
+through byte for byte, any other becomes PNG or JPEG bytes with name and MIME
+type, within a size and a number of bytes. UltraMail, UltraPress, UltraSocial,
+UltraAI's chat and UltraNewsAdmin choose their pictures this way.
+
 The words in a file, as plain text: `UltraCanvasFileLoader::ExtractText(path,
 password)` (`TextExtractionResult`: text, `TextExtractionMethod`, error) reads
 documents and decks (`LoadTextDocument`), PDFs (page text; a scan by text

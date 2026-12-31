@@ -25,7 +25,9 @@ framework was compiled and which plugins the application registers.
 > bitmap, layered image, vector and 3D format below that this build loads, and a
 > PDF's first page: `UltraCanvasFileLoader::LoadPicture` converts the file to
 > pixels of exactly the size the place needs, and `AddPictureLoadTypes` lists the
-> types in its Open dialog. See *Any File as a Picture for a Place* in
+> types in its Open dialog. For a picture that leaves the program as a file - in a
+> mail, on a website - `LoadPictureAs` converts it to a type the receiver shows.
+> See *Any File as a Picture for a Place* in
 > [README.md](README.md#any-file-as-a-picture-for-a-place).
 
 Legend: ✅ supported · — not supported · † depends on the installed libvips

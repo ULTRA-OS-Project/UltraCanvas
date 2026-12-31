@@ -3033,6 +3033,13 @@ if(BUILD_ULTRAAI_APP AND TARGET UltraAI_Core)
     if(TARGET UltraAI_UI)
         target_link_libraries(UltraAIApp PRIVATE UltraAI_UI)
     endif()
+    # Every format plugin of this build, registered before main() with no
+    # code here: the picture attached to a chat may be a drawing or a 3D model
+    # (UltraCanvasFileLoader::LoadPictureAs).
+    if(TARGET UltraCanvasAllFormats)
+        target_link_libraries(UltraAIApp PRIVATE
+                ${ULTRACANVAS_PLUGIN_TARGETS} UltraCanvasAllFormats)
+    endif()
 
     if(TARGET fmt::fmt)
         target_link_libraries(UltraAIApp PRIVATE fmt::fmt)

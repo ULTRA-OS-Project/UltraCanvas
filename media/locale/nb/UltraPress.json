@@ -41,6 +41,7 @@
   "block kept as rich text: {0}": "blokk beholdt som formatert tekst: {0}",
   "BLOCKS OF {0}": "BLOKKER I {0}",
   "Blocks side by side; each child is one column.": "Blokker side om side; hvert barn er én kolonne.",
+  "Browsers do not show {0} in a page. Make a picture of it for the pages? With No it is added as it is, for a download.": "Nettlesere viser ikke {0} på en side. Lage et bilde av den til sidene? Med Nei legges den til som den er, for nedlasting.",
   "Buttons": "Knapper",
   "Buttons: title, url or page, primary": "Knapper: title, url eller page, primary",
   "cannot copy media: {0}": "kan ikke kopiere medier: {0}",
