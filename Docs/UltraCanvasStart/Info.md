@@ -91,7 +91,8 @@ framework build first.
 | `UltraCanvas-SDK-MacOS-<version>-arm64.tar.gz`, `-x86_64` | macOS, Apple silicon and Intel |
 
 Linux x86_64 and arm64 and Windows x86_64 are in every release. macOS arm64
-joins a release some hours after the others, Windows arm64 is in nearly every
+joins a release some hours after the others, unless a newer version came out
+before its build started; Windows arm64 is in nearly every
 release and macOS Intel only in some.
 
 Each package contains:

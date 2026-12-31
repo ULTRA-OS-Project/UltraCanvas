@@ -2,9 +2,10 @@
 // UltraRtcApiStatus: the lifecycle functions - version, availability,
 // capabilities, bringing the engine up and down, the event dispatcher, the
 // devices an application chose.
+// Version: 0.3.0 - UltraRtc_GetSilentDevices
 // Version: 0.2.0 - UltraRtc_SetPreferredDevices, UltraRtc_GetPreferredDevices
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraRtcApiStatus.h"
@@ -65,6 +66,13 @@ ULTRARTC_PROBE("Lifecycle", UltraRtc_GetPreferredDevices) {
     PROBE_EXPECT_MSG(read, "a changed speaker was not read back, or the microphone changed with it");
     PROBE_EXPECT(UltraRtc_GetPreferredDevices().speaker == before.speaker);
     return Working("answers the last choice set (\"\" = the system's default)");
+}
+
+ULTRARTC_PROBE("Lifecycle", UltraRtc_GetSilentDevices) {
+    const UltraRtcSilentDevices silent = UltraRtc_GetSilentDevices();
+    PROBE_EXPECT_MSG(!silent.microphone && !silent.speaker, "a device is said to be silent, and none is in use");
+    REQUIRE_ENGINE();
+    return Implemented("none is silent while none is in use; a headset would have to be unplugged during a call");
 }
 
 ULTRARTC_PROBE("Lifecycle", UltraRtc_IsAvailable) {

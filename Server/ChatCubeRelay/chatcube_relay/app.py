@@ -34,10 +34,11 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from . import devices, pages, plans, roster, shield, totp
-from .identity import decode_b64, login_message, prekeys_hold, recover_message, register_message, user_id_for, verify
+from . import devices, pages, plans, reports, roster, shield, totp
+from .identity import (decode_b64, delete_message, login_message, prekeys_hold, recover_message, register_message,
+                       user_id_for, verify)
 from .notify import Notifier
-from .store import GROUP_PREFIX, Store, hash_token, normalize_email, normalize_phone
+from .store import GROUP_PREFIX, Report, Store, hash_token, normalize_email, normalize_phone
 
 log = logging.getLogger("chatcube_relay")
 
@@ -156,6 +157,11 @@ class Hub:
             except Exception:
                 pass
 
+    async def close_user(self, user_id: str) -> None:
+        """An ID that was deleted, or blocked: all of its connections end."""
+        for device in list(self._sockets.get(user_id, {})):
+            await self.close_device(user_id, device)
+
 
 @dataclass(frozen=True)
 class Session:
@@ -257,6 +263,38 @@ class RecoveryStartBody(BaseModel):
     signature: str = Field(default="", max_length=128)
 
 
+class TermsBody(BaseModel):
+    """The version of the terms of service the owner accepted ("1.0")."""
+    version: str = Field(pattern=r"^[0-9]{1,4}(\.[0-9]{1,4}){0,3}$")
+
+
+class DeleteBody(BaseModel):
+    """Deleting the ID: a challenge (/v1/login/challenge) signed with the ID's
+    own key, as identity.delete_message says, and - for an owner who has one -
+    the code of their authenticator."""
+    nonce: str = Field(max_length=128)
+    signature: str = Field(max_length=128)
+    code: str | None = Field(default=None, max_length=16)
+
+
+class ReportedMessage(BaseModel):
+    """A message the reporter chose to show, as they have it. Of a picture or
+    a file there is its kind and what was written with it, never the thing."""
+    message_id: str = Field(default="", max_length=64)
+    sender: str = Field(default="", max_length=64)
+    at: int = Field(default=0, ge=0, le=2 ** 53)           # milliseconds
+    kind: str = Field(default="text", max_length=16)
+    text: str = Field(default="", max_length=reports.MAX_TEXT)
+
+
+class ReportBody(BaseModel):
+    user_id: str | None = Field(default=None, max_length=64)
+    group_id: str | None = Field(default=None, max_length=64)
+    reason: str = Field(max_length=32)
+    note: str = Field(default="", max_length=reports.MAX_NOTE)
+    messages: list[ReportedMessage] = Field(default=[], max_length=reports.MAX_MESSAGES)
+
+
 class RecoveryPollBody(BaseModel):
     recovery_id: str = Field(min_length=8, max_length=128)
     poll_token: str = Field(min_length=16, max_length=128)
@@ -277,6 +315,14 @@ class PrekeysBody(BaseModel):
 
 class PrekeysQueryBody(BaseModel):
     ids: list[str] = Field(min_length=1, max_length=100)
+
+
+def version_key(version: str) -> tuple[int, ...]:
+    """"1.10" after "1.9", and "1" the same as "1.0"; "" before all."""
+    parts = [int(p) for p in version.split(".")] if version else []
+    while parts and parts[-1] == 0:
+        parts.pop()
+    return tuple(parts)
 
 
 def new_code() -> str:
@@ -474,7 +520,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     async def lifespan(_app: FastAPI):
         def tidy():
             store.expire(settings.queue_ttl_seconds)
-            pruned = {table: n for table, n in store.prune().items() if n}
+            pruned = {table: n for table, n in store.prune(settings.reports_kept_seconds).items() if n}
             if pruned:
                 log.info("housekeeping: deleted %s", ", ".join(f"{n} from {t}" for t, n in pruned.items()))
 
@@ -486,11 +532,22 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if not (settings.turn_urls and settings.turn_secret):
             log.warning("no TURN server (CHATCUBE_RELAY_TURN_URLS, CHATCUBE_RELAY_TURN_SECRET): "
                         "calls between two different networks will not connect")
-        task = asyncio.create_task(housekeeping())
+
+        async def watch_blocked():
+            # The operator blocks an ID with a program of its own
+            # (moderate.py), which ends its sign-ins; the connections it has
+            # open are this process's to close.
+            while True:
+                await asyncio.sleep(settings.blocked_check_seconds)
+                for blocked, *_ in store.suspended():
+                    if hub.is_online(blocked):
+                        await hub.close_user(blocked)
+        tasks = [asyncio.create_task(housekeeping()), asyncio.create_task(watch_blocked())]
         try:
             yield
         finally:
-            task.cancel()
+            for task in tasks:
+                task.cancel()
             store.close()
 
     app = FastAPI(title="ChatCube relay", version=__version__, lifespan=lifespan)
@@ -521,6 +578,19 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
 
     def current_user(session: Session = Depends(current_session)) -> str:
         return session.user_id
+
+    def deleted(user_id: str) -> HTTPException:
+        """What a device of a deleted ID is told, with what the ID's key
+        signed for it: the device checks that before it forgets the ID."""
+        gone = store.deletion(user_id)
+        return HTTPException(status_code=410, detail={
+            "error": "id_deleted", "error_description": "This ChatCube ID was deleted",
+            "deletion": {"user_id": user_id, "at": gone["deleted_at"], "nonce": gone["nonce"],
+                         "signature": gone["signature"]}})
+
+    def no_such_user(user_id: str, otherwise: str = "No such user") -> HTTPException:
+        """404 for an ID that is not here - said as it is when it was deleted."""
+        return error(404, "unknown_user", "This ChatCube ID was deleted" if store.deletion(user_id) else otherwise)
 
     async def push_devices(user_id: str, state) -> None:
         """Tells the owner's devices, and whoever seals for the ID, that its
@@ -611,6 +681,9 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if not verify(public_key, register_message(body.public_key, body.display_name), signature):
             raise error(400, "invalid_signature", "The signature does not prove the key")
         user_id = user_id_for(public_key)
+        # A deleted ID stays deleted: no device of it brings it back.
+        if store.deletion(user_id):
+            raise deleted(user_id)
         if not store.get_user(user_id):
             # A new ID costs nothing to ask for, so it costs something to get.
             client = request.client.host if request.client else "?"
@@ -628,6 +701,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     @app.post("/v1/login/challenge")
     async def login_challenge(body: ChallengeBody):
         if not store.get_user(body.user_id):
+            if store.deletion(body.user_id):
+                raise deleted(body.user_id)
             raise error(404, "unknown_user", "No such user")
         return {"nonce": challenges.new(body.user_id), "expires_in": settings.challenge_ttl_seconds}
 
@@ -661,6 +736,10 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             raise error(401, "invalid_signature", "The signature does not match the device's key")
         if body.device in store.logged_out(user.user_id):
             raise error(403, "logged_out", "This device was logged out from another device of the ID")
+        why = store.suspension(user.user_id)
+        if why is not None:
+            raise HTTPException(status_code=403, detail={
+                "error": "id_blocked", "error_description": blocked_text(why), "reason": why})
         token = secrets.token_urlsafe(32)
         expires = store.add_session(token, user.user_id, body.device, settings.token_ttl_seconds)
         # Once a client of this user asks, it stays so: an older one on another
@@ -675,14 +754,40 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         # "keeps_seconds": how long a message waits here for a device that is
         # away (1.15) - one that was away for longer asks the ID's other
         # devices for what it missed.
+        # "terms": the version of the terms the owner accepted, "" for none;
+        # "delete_id", "reports": the relay deletes an ID, and takes reports (1.18).
         return {"token": token, "expires_at": expires, "user_id": user.user_id, "device": body.device,
                 "display_name": user.display_name, "requests": True, "devices": True, "device_entries": True,
-                "own_signals": True, "keeps_seconds": settings.queue_ttl_seconds}
+                "own_signals": True, "keeps_seconds": settings.queue_ttl_seconds,
+                "terms": store.accepted_terms(user.user_id), "delete_id": True, "reports": True}
 
     @app.post("/v1/logout")
     async def logout(authorization: str = Header(default=""), user_id: str = Depends(current_user)):
         store.remove_session(authorization[7:])
         return {"status": "ok", "user_id": user_id}
+
+    def blocked_text(why: str) -> str:
+        """What the owner of a blocked ID reads when they sign in."""
+        text = "This ChatCube ID was blocked by the operator of the relay"
+        if why:
+            text += ": " + why
+        if text[-1] not in ".!?":
+            text += "."
+        if settings.support_address:
+            text += f" If you think that is wrong, write to {settings.support_address}."
+        return text
+
+    # ---- the terms of service (1.18.0) ----------------------------------------
+    # ChatCube shows them, with the house rules, before an ID is made, and
+    # again when they change; that the owner accepted a version, and when, is
+    # kept here. An older version never takes the place of a newer one: a
+    # ChatCube that was not updated asks with the version it knows.
+
+    @app.put("/v1/terms")
+    async def accept_terms(body: TermsBody, user_id: str = Depends(current_user)):
+        if version_key(body.version) > version_key(store.accepted_terms(user_id)):
+            store.accept_terms(user_id, body.version)
+        return {"terms": store.accepted_terms(user_id)}
 
     # ---- the owner's e-mail and phone; account recovery ---------------------
     #
@@ -1447,11 +1552,209 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 "phone": contacts.phone, "main_token": main_token,
                 "devices": devices_json(user, store.device_state(user.user_id))}
 
+    # ---- deleting an ID (1.18.0; README: "Deleting an ID") -----------------------
+    # Two ways. In ChatCube, on the ID's main device: signed with the ID's own
+    # key, so that no linked device - one may be stolen - can do it, and with
+    # the code of the authenticator for an owner who has one. And without
+    # ChatCube, on the page /delete-id: a link e-mailed to the ID's confirmed
+    # address, as for a recovery.
+
+    async def delete_now(user_id: str, nonce: str, signature: str, where: str) -> bool:
+        """The deletion itself, once the owner confirmed it. False when the ID
+        is gone already."""
+        contacts, watchers = store.get_contacts(user_id), store.watchers(user_id)
+        was_online = hub.is_online(user_id)
+        left = store.delete_user(user_id, nonce, signature)
+        if left is None:
+            return False
+        log.info("an ID was deleted %s", where)
+        for known in (known for known in list(confirming) if known[0] == user_id):
+            del confirming[known]
+        for known in (known for known in list(public_posts) if known[0] == user_id):
+            del public_posts[known]
+        for link_id in [link_id for link_id, p in pairings.items() if p.user_id == user_id]:
+            del pairings[link_id]
+        await hub.close_user(user_id)
+        if was_online:
+            for watcher in watchers:
+                await hub.send(watcher, {"type": "presence", "from": user_id, "status": "offline"})
+        for group_id in left:
+            await push_group(store.get_group(group_id))
+        if notifier.can_email and contacts.email_verified:
+            when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+            send_later(lambda: notifier.send_email(
+                contacts.email, "ChatCube: your ID was deleted",
+                f"Your ChatCube ID was deleted at {when}, as was asked for {where}. Your name, your addresses, "
+                "your contacts, your devices and the messages waiting for you were deleted from the relay. This "
+                "cannot be undone; you can make a new ID at any time.\n\n"
+                "This is the last message we send to this address."))
+        return True
+
+    @app.post("/v1/account/delete")
+    async def delete_account(body: DeleteBody, session: Session = Depends(current_session)):
+        user_id = session.user_id
+        if not is_main(session):
+            raise error(403, "not_main", "Only the ID's main device deletes the ID")
+        entry = challenges.pop(body.nonce, None)
+        if not entry or entry[0] != user_id or entry[1] < time.time():
+            raise error(401, "invalid_challenge", "Unknown or expired challenge")
+        signature = decode_b64(body.signature)
+        if not signature or not verify(store.get_user(user_id).public_key, delete_message(body.nonce, user_id),
+                                       signature):
+            raise error(403, "invalid_signature", "The signature does not match the ID's key")
+        if store.has_authenticator(user_id):
+            confirm_by_code(user_id, session.device, body.code)
+        await delete_now(user_id, body.nonce, body.signature, "in ChatCube")
+        return {"status": "deleted", "user_id": user_id}
+
+    WHAT_IS_DELETED = ("Your name, e-mail address, phone number, contacts, devices and the messages waiting for you "
+                       "are deleted from the relay, at once and for good. Messages you sent stay with the people "
+                       "who received them.")
+
+    def delete_link(token: str) -> str | None:
+        """Whose ID the link deletes, while it does: not used, not expired,
+        and sent to the address the ID still has."""
+        link = store.find_link(token, "delete") if token else None
+        if not link:
+            return None
+        contacts = store.get_contacts(link["user_id"])
+        return link["user_id"] if contacts.email_verified and contacts.email == link["email"] else None
+
+    def spent_delete_link() -> HTMLResponse:
+        return HTMLResponse(pages.page(
+            "This link does not work any more",
+            ["It has expired or was used already. Ask for a new one on the page you began on."],
+            bad=True), status_code=410)
+
+    def ask_deletion(token: str, user_id: str, refused: str = "") -> str:
+        """The page that asks. `refused`: why the last try did not do."""
+        return pages.page(
+            f"Delete the ChatCube ID of {store.get_user(user_id).display_name}?",
+            [*([refused] if refused else []), WHAT_IS_DELETED,
+             "This cannot be undone. If you did not ask for this, close this page: nothing happens without this "
+             "confirmation."],
+            bad=bool(refused),
+            form=pages.approve_form(token, "delete-id", "Delete my ChatCube ID for good",
+                                    ask_code=store.has_authenticator(user_id), danger=True))
+
+    @app.get("/delete-id", response_class=HTMLResponse)
+    async def delete_page(token: str = ""):
+        if token:
+            # Opening the link only asks: a mail scanner opening it deletes nothing.
+            user_id = delete_link(token)
+            return HTMLResponse(ask_deletion(token, user_id)) if user_id else spent_delete_link()
+        in_app = ("In ChatCube, on your main device: open Settings, choose Extras, then Delete my ID.")
+        if not notifier.can_email:
+            return HTMLResponse(pages.page("Delete your ChatCube ID", [in_app, WHAT_IS_DELETED]))
+        return HTMLResponse(pages.page(
+            "Delete your ChatCube ID",
+            [in_app, "Without ChatCube: type the e-mail address you confirmed for your ID. We send a link to it, "
+                     "and you confirm there.", WHAT_IS_DELETED], form=pages.ask_deletion_form()))
+
+    @app.post("/delete-id", response_class=HTMLResponse)
+    async def delete_confirm(request: Request):
+        if from_another_site(request):
+            return HTMLResponse(pages.page(
+                "Not confirmed",
+                ["The confirmation did not come from this relay's own page. Open the page again and press the "
+                 "button there."], bad=True), status_code=403)
+        form = urllib.parse.parse_qs((await request.body()).decode("utf-8", "replace"))
+        token = (form.get("token") or [""])[0]
+        if not token:
+            return await send_delete_link(request, normalize_email((form.get("email") or [""])[0]))
+        user_id = delete_link(token)
+        if not user_id:
+            return spent_delete_link()
+        if store.has_authenticator(user_id):
+            try:
+                confirm_by_code(user_id, "delete", (form.get("code") or [""])[0])
+            except HTTPException as wrong:
+                return HTMLResponse(ask_deletion(token, user_id, wrong.detail["error_description"] + "."),
+                                    status_code=403)
+        if not store.use_link(token) or not await delete_now(user_id, "", "", "through the link e-mailed to you"):
+            return spent_delete_link()
+        return HTMLResponse(pages.page(
+            "Your ChatCube ID is deleted",
+            ["Nothing of it is left on the relay but the fact that it was deleted, and the entries it signed in "
+             "the member lists of groups that others are still in.",
+             "ChatCube on your devices signs in with it no more; you can remove the application, or make a new ID. "
+             "You can close this page."]))
+
+    async def send_delete_link(request: Request, address: str) -> HTMLResponse:
+        if not notifier.can_email or not EMAIL_PATTERN.fullmatch(address) or len(address) > 254:
+            return HTMLResponse(pages.page(
+                "That is not an e-mail address", ["Go back and type the address you confirmed for your ID."],
+                bad=True), status_code=400)
+        client = request.client.host if request.client else "?"
+        if rate_limited(("delete:" + address, settings.sends_per_hour),
+                        ("delete-from:" + client, settings.recovery_starts_per_client)):
+            return HTMLResponse(pages.page("Too many links were sent", ["Try again in an hour."], bad=True),
+                                status_code=429)
+        user_id = store.find_verified(address)
+        if user_id:
+            token = secrets.token_urlsafe(32)
+            email = store.get_contacts(user_id).email
+            store.put_link(token, "delete", user_id, email, settings.recovery_ttl_seconds)
+            link = f"{public_base(request)}/delete-id?token={token}"
+            minutes = settings.recovery_ttl_seconds // 60
+            when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime())
+            send_later(lambda: notifier.send_email(
+                email, "ChatCube: delete your ID",
+                f"Someone - you, we hope - asked at {when} to delete your ChatCube ID.\n\n"
+                f"To delete it for good, open this link and confirm:\n\n{link}\n\n"
+                f"It works for {minutes} minutes, once. If this was not you, ignore this message: nothing is "
+                "deleted without the link."))
+        # The same page whether the address belongs to anyone.
+        return HTMLResponse(pages.page(
+            "Look at your e-mail",
+            ["If a ChatCube ID has this confirmed address, a link is on its way to it. Nothing is deleted before you "
+             "open the link and confirm.",
+             "No e-mail? The address may not have been confirmed. Then delete the ID in ChatCube, on your main "
+             "device." + (f" Or write to {settings.support_address}." if settings.support_address else "")]))
+
+    # ---- reports (1.18.0; reports.py) ---------------------------------------------
+
+    @app.post("/v1/reports", status_code=201)
+    async def make_report(body: ReportBody, user_id: str = Depends(current_user)):
+        if body.reason not in reports.REASONS:
+            raise error(400, "unknown_reason", "A report's reason is one of: " + ", ".join(reports.REASONS))
+        note = body.note.strip()
+        if body.reason == "other" and not note:
+            raise error(400, "note_required", "Say in a few words what is wrong")
+        reported, group_id = body.user_id or "", body.group_id or ""
+        if not reported and not group_id:
+            raise error(400, "invalid_request", "A report is about a user, a group, or both")
+        if reported == user_id:
+            raise error(400, "invalid_request", "You cannot report yourself")
+        if reported and not store.get_user(reported):
+            raise no_such_user(reported)
+        if group_id:
+            # A group the reporter can see: their own, or a public one.
+            group = store.get_group(group_id)
+            if not group or (user_id not in group.members and not group.public):
+                raise error(404, "unknown_group", "No such group")
+        if store.count_sends(f"report:{user_id}", DAY) >= settings.reports_per_day:
+            raise error(429, "too_many_reports", "You made %d reports today - more tomorrow"
+                        % settings.reports_per_day)
+        store.note_send(f"report:{user_id}")
+        report = Report(reports.new_report_id(), int(time.time()), user_id, reported, group_id, body.reason, note,
+                        [m.model_dump() for m in body.messages])
+        store.add_report(report)
+        log.info("report %s: %s", report.report_id, report.reason)
+        if settings.reports_to and notifier.can_email:
+            urgent = "URGENT - " if report.reason in reports.URGENT else ""
+            # (What it says stays here: e-mail is read on the way.)
+            send_later(lambda: notifier.send_email(
+                settings.reports_to, f"{urgent}ChatCube report {report.report_id}: {reports.REASONS[report.reason]}",
+                f"Somebody reported {'a group' if group_id else 'a user'}: {reports.REASONS[report.reason]}.\n\n"
+                f"To read it, on the relay's server: python -m chatcube_relay.moderate show {report.report_id}"))
+        return {"report_id": report.report_id}
+
     @app.get("/v1/users/{other}")
     async def get_user(other: str, user_id: str = Depends(current_user)):
         user = store.get_user(other)
         if not user:
-            raise error(404, "unknown_user", "No such user")
+            raise no_such_user(other)
         return user_json(user)
 
     # ---- the devices of an ID (devices.py) ------------------------------------
@@ -2072,7 +2375,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     async def add_contact(other: str, user_id: str = Depends(current_user)):
         user = store.get_user(other)
         if not user:
-            raise error(404, "unknown_user", "No such user")
+            raise no_such_user(other)
         if other == user_id:
             raise error(400, "invalid_request", "You cannot add yourself")
         store.unblock(user_id, other)
@@ -2203,6 +2506,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         entry, state = checked_entry(group_id, body.entry, group.roster, user_id, session.device)
         subject = entry["subject"]
         limit = settings.max_public_group_members if group.public else settings.max_group_members
+        if group.state and action in ("add", "join", "public"):
+            raise closed_group(group)
         if action == "adopt":
             # The list as it is, not as someone would like it.
             if set(state.members) != set(group.members) or state.owner != group.owner or \
@@ -2224,6 +2529,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 return removed_json(group, updated)
         return group_record(updated)
 
+    def closed_group(group) -> HTTPException:
+        """Nobody new comes into it: its owner deleted their ID, or the
+        operator closed it - then nothing is sent in it either."""
+        if group.state == "unlisted":
+            return error(403, "group_closed", "This group takes no new members: its owner deleted their ChatCube ID")
+        return error(403, "group_closed", "This group was closed by the operator of the relay"
+                     + (": " + group.closed_why if group.closed_why else ""))
+
     # ---- public groups -------------------------------------------------------
     # A group its owner made public is listed for everyone signed in and
     # joined by anyone who wants to - its messages stay sealed for each
@@ -2242,6 +2555,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if group.owner != user_id:
             raise error(403, "forbidden", "Only the owner makes a group public or private")
         needs_signature(group)
+        if body.public and group.state:
+            raise closed_group(group)
         store.set_group_public(group_id, body.public)
         group = store.get_group(group_id)
         await push_group(group)
@@ -2255,6 +2570,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         if store.is_banned(group_id, user_id):
             raise error(403, "banned", "The group's owner took you out of this group")
         if user_id not in group.members:
+            if group.state:
+                raise closed_group(group)
             needs_signature(group)
             if len(group.members) >= settings.max_public_group_members:
                 raise error(400, "too_many_members", "The group is full")
@@ -2292,6 +2609,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     async def add_member(group_id: str, body: MemberBody, user_id: str = Depends(current_user)):
         group = member_group(group_id, user_id)
         needs_signature(group)
+        if group.state:
+            raise closed_group(group)
         may_bring(user_id, body.user_id)
         limit = settings.max_public_group_members if group.public else settings.max_group_members
         if len(group.members) >= limit:
@@ -2413,8 +2732,10 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 group = groups[gid]
                 if not group or user_id not in group.members or m.to not in group.members:
                     raise error(403, "forbidden", "Sender and recipient must both be in the group")
+                if group.state == "closed":
+                    raise closed_group(group)
             elif not store.get_user(m.to):
-                raise error(404, "unknown_user", "No such user: " + m.to)
+                raise no_such_user(m.to, "No such user: " + m.to)
         check_strangers(body.messages, user_id)
         # A public group: so many messages a minute from one member (the
         # copies of one message, and a file's parts, count as one).

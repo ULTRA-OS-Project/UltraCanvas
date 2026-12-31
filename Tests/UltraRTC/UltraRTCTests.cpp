@@ -1,12 +1,13 @@
 // Tests/UltraRTC/UltraRTCTests.cpp
 // UltraRTC: peers, signalling pass-through, data channels, audio and video
 // tracks, closing
+// Version: 0.5.0 - UltraRtc_GetSilentDevices: a device in use, or none, is not a silent one
 // Version: 0.4.0 - UltraRtc_SetPreferredDevices: what became of the devices in use, a device found by its name,
 //                  a track whose device would not open given one at the next choice
 // Version: 0.3.0 - UltraRtc_SetPreferredDevices: kept, the default when the preferred device is gone
 // Version: 0.2.0 - UltraRtc_SetVideoConfig: the pictures change size mid-call
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioDevices.h"
@@ -134,10 +135,21 @@ void TestPreferredDevicesInUse() {
     CHECK(open);
     if (!open) return;
 
+    // No device in use, one just opened, one that would not open, one stopped:
+    // none of them went silent. (One that is unplugged takes a sound server
+    // to unplug it from.)
+    auto silent = []() {
+        const UltraRtcSilentDevices now = UltraRtc_GetSilentDevices();
+        return now.microphone || now.speaker;
+    };
+    CHECK(!silent());
     const bool defaultMicrophone = static_cast<bool>(UltraRtc_StartMicrophone(trackA));
+    CHECK(!silent());
     CHECK(UltraRtc_StopMicrophone(trackA));
     const bool defaultSpeaker = static_cast<bool>(UltraRtc_StartPlayback(trackA));
+    CHECK(!silent());
     CHECK(UltraRtc_StopPlayback(trackA));
+    CHECK(!silent());
 
     UltraRtcDevices gone;
     gone.microphone = "in:no-such-device";

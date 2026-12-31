@@ -1,10 +1,14 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
-// Version: 0.21.0 - UltraShield (relay 1.19): a relay that asks a puzzle before it makes an ID gets it solved
+// Version: 0.22.0 - UltraShield (relay 1.19): a relay that asks a puzzle before it makes an ID gets it solved
 //                   (RegisterWithPuzzle, DirectPuzzle.h), on the worker thread and once
-// Version: 0.20.0 - what an SMS costs (relay 1.19): ShowPlanPass hands the relay the pass for a paid plan; an ID
+// Version: 0.21.0 - what an SMS costs (relay 1.19): ShowPlanPass hands the relay the pass for a paid plan; an ID
 //                   back by the link texted to its number (StartRecovery with the number), kept in the start file
 //                   while it waits (GetPendingRecovery), stopped from any of its devices (StopRecovery)
+// Version: 0.20.1 - Shutdown ends a connection begun after an earlier Shutdown too: it did nothing the second
+//                   time, and the provider was destroyed under the answers still coming in
+// Version: 0.20.0 - the terms the owner accepted, reports to the operator of the relay, deleting the ID (relay 1.18;
+//                   DirectAccount.cpp): FetchAccountProfile, SignInNow
 // Version: 0.19.3 - AddContact: they may be adding the owner in the same moment; SignOut closes calls and links
 //                   once more when nobody can signal any longer
 // Version: 0.19.2 - the worker leaves the identity alone while a sign-in is writing it (identitySettled_); the
@@ -88,7 +92,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"
@@ -138,13 +142,6 @@ int64_t NowSeconds() {
 
 long long SettingNumber(const std::string& text) {
     return text.empty() ? 0 : std::strtoll(text.c_str(), nullptr, 10);
-}
-
-std::string Trimmed(const std::string& text) {
-    size_t first = 0, last = text.size();
-    while (first < last && std::isspace(static_cast<unsigned char>(text[first]))) ++first;
-    while (last > first && std::isspace(static_cast<unsigned char>(text[last - 1]))) --last;
-    return text.substr(first, last - first);
 }
 
 // The same rules as the relay's (chatcube_relay/app.py): plausible, not
@@ -361,9 +358,11 @@ bool DirectProvider::SendSignal(const std::string& to, const std::string& kind, 
 }
 
 void DirectProvider::Shutdown() {
+    // Every step again when it was shut down before: a sign-in after that has
+    // a connection without there being a worker, and its answers must not
+    // find a provider that is being destroyed (the destructor comes here).
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        if (stopping_ && !worker_.joinable()) return;
         stopping_ = true;
         wake_.notify_all();
     }
@@ -868,6 +867,7 @@ void DirectProvider::SignInNow(const UltraIMCredentials& credentials, UltraIMRes
     // The ID is registered with its own key; who signs in is this device,
     // with the device's (LoginToRelay, DirectOwnDevices.cpp).
     relay->Request("POST", "/v1/register", &reg, [this, relay, reg, finish, fail](const RelayResponse& r) {
+        if (r.status == 410) return OnIdDeleted(r, finish);
         // A relay that was asked for many IDs from this network makes one
         // only for a computer that solves its puzzle first (UltraShield,
         // relay 1.19; DirectPuzzle.h).
@@ -1016,6 +1016,7 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
         profile.email = email_;
         profile.phoneNumber = phone_;
     }
+    profile.acceptedTerms = GetAcceptedTerms();
     profile.pictureSupported = true;
     profile.picturePath = store_.GetSetting("picture_path");
     // What only the relay knows: whether the codes came back, and recovery.

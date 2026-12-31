@@ -4,6 +4,7 @@
 // separators, delivery ticks). Models adapt UltraIM data to
 // UltraCanvasListView; delegates paint one row's content - the list view
 // paints selection, hover and scrolling.
+// Version: 0.2.39 - MessageListModel::NewestOfOthers: what a stranger wrote, for a report of their request
 // Version: 0.2.38 - MessageListModel::FitOf: what the newest page, fetched again, is to the messages shown
 // Version: 0.2.37 - MessageListModel::LastOwnMessage: the newest of our messages that can be changed
 // Version: 0.2.36 - MessageBubbleDelegate::translationOf: a message's translation under its words
@@ -193,6 +194,8 @@ public:
     const UltraIMMessage* FindMessage(const std::string& id) const;
     // The newest message of our own that `takes` says yes to; nullptr: none shown.
     const UltraIMMessage* LastOwnMessage(const std::function<bool(const UltraIMMessage&)>& takes) const;
+    // The ids of the newest `most` messages others wrote, oldest first.
+    std::vector<std::string> NewestOfOthers(size_t most) const;
     // The row of the message with that id (or client id); -1 when it is not shown.
     int RowOfId(const std::string& id) const;
     // The date line a row stands under - the row itself when it is one; -1

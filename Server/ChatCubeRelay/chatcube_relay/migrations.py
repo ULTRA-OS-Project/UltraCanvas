@@ -360,6 +360,53 @@ def _v16_recovery_with_the_key(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE recoveries ADD COLUMN by_key INTEGER NOT NULL DEFAULT 0")
 
 
+def _v17_terms_deletions_and_reports(db: sqlite3.Connection) -> None:
+    # Which version of the terms of service an ID's owner accepted, and when;
+    # an ID the operator blocked, with the reason its owner is told.
+    columns = _columns(db, "users")
+    if "terms" not in columns:
+        db.execute("ALTER TABLE users ADD COLUMN terms TEXT NOT NULL DEFAULT ''")
+    if "terms_at" not in columns:
+        db.execute("ALTER TABLE users ADD COLUMN terms_at INTEGER NOT NULL DEFAULT 0")
+    if "suspended_at" not in columns:
+        db.execute("ALTER TABLE users ADD COLUMN suspended_at INTEGER")
+    if "suspended_why" not in columns:
+        db.execute("ALTER TABLE users ADD COLUMN suspended_why TEXT NOT NULL DEFAULT ''")
+    # A public group that is not offered any more: 'unlisted' when its owner
+    # deleted their ID (nobody could moderate who joins), 'closed' when the
+    # operator closed it (nothing is sent in it either).
+    columns = _columns(db, "groups")
+    if "state" not in columns:
+        db.execute("ALTER TABLE groups ADD COLUMN state TEXT NOT NULL DEFAULT ''")
+    if "closed_why" not in columns:
+        db.execute("ALTER TABLE groups ADD COLUMN closed_why TEXT NOT NULL DEFAULT ''")
+    # An ID that was deleted: only that it was, and what its key signed to
+    # have it so - which its other devices check before they forget it. The
+    # reports are what users told the operator, each with the messages the
+    # reporter chose to show.
+    _run(db, """
+CREATE TABLE IF NOT EXISTS deleted_ids (
+    user_id    TEXT PRIMARY KEY,
+    deleted_at INTEGER NOT NULL,
+    nonce      TEXT NOT NULL DEFAULT '',
+    signature  TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS reports (
+    report_id   TEXT PRIMARY KEY,
+    created_at  INTEGER NOT NULL,
+    reporter    TEXT NOT NULL,
+    reported    TEXT NOT NULL,
+    group_id    TEXT NOT NULL,
+    reason      TEXT NOT NULL,
+    note        TEXT NOT NULL,
+    messages    TEXT NOT NULL,
+    decision    TEXT NOT NULL DEFAULT '',
+    decided_at  INTEGER,
+    decided_why TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS reports_by_reported ON reports(reported)""")
+
+
 def _v18_plans_and_phone_recovery(db: sqlite3.Connection) -> None:
     # The paid plan an ID's owner showed a pass for (plans.py): which account
     # pays - one account vouches for one ID - and until when. And a recovery
@@ -399,6 +446,8 @@ MIGRATIONS: list[Migration] = [
     Migration(14, "whether the phone number's code could not be sent (relay 1.16)", _v14_phone_code_failed),
     Migration(15, "whether the e-mail address's link could not be sent (relay 1.16)", _v15_email_link_failed),
     Migration(16, "a recovery by a computer that has the ID's key (relay 1.17)", _v16_recovery_with_the_key),
+    Migration(17, "the accepted terms, deleted and blocked IDs, reports (relay 1.18)",
+              _v17_terms_deletions_and_reports),
     Migration(18, "the paid plan of an ID; a recovery by the link texted to the phone (relay 1.19)",
               _v18_plans_and_phone_recovery),
 ]

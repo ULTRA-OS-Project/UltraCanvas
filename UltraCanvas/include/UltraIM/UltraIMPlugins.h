@@ -1,7 +1,9 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
-// Version: 0.1.31 - ABI 29: ShowPlanPass, StopRecovery, GetPendingRecovery; the profile's paid plan and waiting
+// Version: 0.1.32 - ABI 29: ShowPlanPass, StopRecovery, GetPendingRecovery; the profile's paid plan and waiting
 //                   recovery, a recovery by the phone number (UltraIMRecoveryChallenge::byPhone)
+// Version: 0.1.31 - ABI 28: the service's terms accepted (AcceptTerms), the account deleted (CanDeleteAccount,
+//                   DeleteAccount)
 // Version: 0.1.30 - ABI 27: GetEditSupport (UltraIMEditSupport), the MessageEditFailed event: changing a message
 //                   while it is still being sent
 // Version: 0.1.29 - UltraIMDeviceSafety::isNotListedHere, UltraIMRecoveryChallenge::linkSent (plug-in interface 26)
@@ -577,6 +579,23 @@ public:
         if (onResult) onResult(Unsupported("searching messages"), UltraIMSearchPage());
     }
 
+    // ---- The service's terms; deleting the account ---------------------------------
+    // (UltraIMCore.h says how they go.) AcceptTerms keeps which version of the
+    // service's terms the owner accepted - also before the account is made,
+    // where they are shown - and tells the service once it is signed in.
+    // DeleteAccount deletes the account at the service and on this device, for
+    // good: AccountGone follows. `code`: what the owner's authenticator shows,
+    // for one who has such things confirmed by it (NeedsInput asks for it).
+    virtual void AcceptTerms(const std::string& version, UltraIMResultCallback onResult) {
+        (void)version;
+        if (onResult) onResult(Unsupported("terms of its service"));
+    }
+    virtual bool CanDeleteAccount() const { return false; }
+    virtual void DeleteAccount(const std::string& code, UltraIMResultCallback onResult) {
+        (void)code;
+        if (onResult) onResult(Unsupported("deleting the account"));
+    }
+
     // ---- A group after it is made; leaving a conversation -----------------------
     // (ManageGroups and LeaveConversation capabilities.) Each finishes through
     // the callback; the changed conversation also arrives for everyone
@@ -790,6 +809,10 @@ protected:
 // (UltraIMRecoveryChallenge::linkSent).
 // Version 27 (2026-12): changing a message while it is still being sent
 // (GetEditSupport, UltraIMEditSupport, the MessageEditFailed event).
+// Version 28 (2026-12): the service's terms accepted, the account deleted
+// (AcceptTerms, CanDeleteAccount, DeleteAccount; UltraIMAccountProfile::
+// acceptedTerms, UltraIMProviderInfo::accountDeletion,
+// UltraIMDeviceSafety::isDeletedAtService).
 // Version 29 (2026-12): a phone number confirmed only with a paid plan
 // (ShowPlanPass; UltraIMAccountProfile::paidPlan, paidUntil), an account back
 // by a link texted to it (UltraIMRecoveryChallenge::byPhone, waitSeconds;

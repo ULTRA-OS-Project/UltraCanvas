@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """What scripts/prune_releases.py deletes: the releases of old versions -
-never one of the newest five, never one of the newest two x.y.0, never a
-release that is not a version, a draft or a pre-release. Run with
+never one of the newest five, never one of the newest two x.y.0, never the
+newest with macOS archives, never a release that is not a version, a draft or
+a pre-release. Run with
 
     python3 -m unittest discover -s scripts/tests -v
 
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parent.parent / "prune_releases.py"
@@ -24,9 +26,11 @@ sys.modules["prune_releases"] = prune
 spec.loader.exec_module(prune)
 
 
-def release(tag, draft=False, prerelease=False, id=None):
+def release(tag, draft=False, prerelease=False, id=None, macos=False):
+    systems = ["Linux", "Windows"] + ["MacOS"] * macos
     return {"id": id or abs(hash(tag)) % 10**9, "tag_name": tag, "draft": draft,
-            "prerelease": prerelease, "size": 1000}
+            "prerelease": prerelease, "size": 1000,
+            "assets": [f"UltraCanvas-SDK-{system}-{tag[1:]}-arm64.tar.gz" for system in systems]}
 
 
 def deleted(tags, **kwargs):
@@ -56,6 +60,18 @@ class Plan(unittest.TestCase):
     def test_the_first_of_a_series_is_counted_on_its_own(self):
         tags = ["v0.8.0", "v0.9.0", "v0.10.0"] + [f"v0.10.{n}" for n in range(1, 8)]
         self.assertEqual(deleted(tags), ["v0.8.0", "v0.10.1", "v0.10.2"])
+
+    def test_the_newest_with_macos_archives_stays(self):
+        # macOS is built for the newest version alone (build.yml, release-macos):
+        # on a busy day the newest five can all be without.
+        def tags(*macos):
+            return [release(f"v0.9.{n}", macos=n in macos) for n in range(1, 10)]
+        self.assertEqual(deleted(tags(1, 2, 3)), ["v0.9.1", "v0.9.2", "v0.9.4"])
+        # One of the five has them: no other is kept for it.
+        self.assertEqual(deleted(tags(2, 3, 6)), ["v0.9.1", "v0.9.2", "v0.9.3", "v0.9.4"])
+        # A draft's do not count, nor do those of what is not a version.
+        self.assertEqual(deleted([release("v0.9.8", draft=True, macos=True), release("v1-models", macos=True),
+                                  *tags(2)[:7]]), ["v0.9.1"])
 
     def test_a_release_that_is_not_a_version_stays(self):
         tags = ["translation-models-r1", "whisper-server-v1.9.0-r1", "v1.0", "v0.9.1-rc1", "0.9.1", "xv0.9.1"]
@@ -110,6 +126,13 @@ class Run(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(gone, [f"repos/o/r/releases/{n}" for n in (1, 2, 3)])
         self.assertIn("staying: v0.9.4, v0.9.5, v0.9.6, v0.9.7, v0.9.8, translation-models-r1", done.stdout)
+
+    def test_it_asks_for_the_names_of_the_files(self):
+        # plan_deletions goes by them, and would keep nothing without.
+        with unittest.mock.patch.object(prune, "_gh") as gh:
+            gh.return_value = ""
+            self.assertEqual(prune._list_releases("o/r"), [])
+        self.assertIn("assets: [.assets[].name]", gh.call_args.args[-1])
 
     def test_a_dry_run_deletes_nothing(self):
         done, gone = self.run_script("--dry-run")

@@ -19,6 +19,7 @@ REGISTER_CONTEXT = b"chatcube-register-v1\n"
 LOGIN_CONTEXT = b"chatcube-login-v2\n"
 PREKEY_CONTEXT = b"chatcube-prekey-v1\n"
 RECOVER_CONTEXT = b"chatcube-recover-v1\n"
+DELETE_CONTEXT = b"chatcube-delete-v1\n"
 
 
 def decode_b64(value: str) -> bytes | None:
@@ -55,6 +56,12 @@ def recover_message(nonce_b64: str, address: str) -> bytes:
     """What a computer that has the ID's key, and is none of the ID's
     devices, signs with it to ask for the link that makes it the main one."""
     return RECOVER_CONTEXT + nonce_b64.encode() + b"\n" + address.encode("utf-8")
+
+
+def delete_message(nonce_b64: str, user_id: str) -> bytes:
+    """What the ID's own key signs to have the ID deleted. The relay keeps the
+    signature: the ID's other devices check it before they forget the ID."""
+    return DELETE_CONTEXT + nonce_b64.encode() + b"\n" + user_id.encode()
 
 
 def prekey_message(user_id: str, prekeys: dict) -> bytes:

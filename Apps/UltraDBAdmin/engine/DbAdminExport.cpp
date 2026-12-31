@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminExport.cpp
+// Version: 0.7.0 - DuckDB literals: from_hex, infinite and not-a-number doubles
 // Version: 0.6.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.5.0 - SQL Server: [names], N'text', 0x blobs, bits as 1 / 0, BEGIN TRANSACTION
 // Version: 0.4.0 - MySQL: names in backticks, strings escaped as mysqldump escapes them; MysqlPreamble
@@ -96,8 +97,15 @@ std::string SqlLiteral(const UltraDbValue& value, SqlEngine engine) {
             if (engine == SqlEngine::SqlServer) return value.AsBool() ? "1" : "0";   // bit: T-SQL has no TRUE
             return value.AsBool() ? "TRUE" : "FALSE";
         case UltraDbType::Int:    return value.AsString();
-        case UltraDbType::Double: return Finite(value) ? value.AsString() : "NULL";
+        case UltraDbType::Double:
+            if (Finite(value)) return value.AsString();
+            if (engine != SqlEngine::DuckDb) return "NULL";
+            return std::isnan(value.AsDouble()) ? "'NaN'::DOUBLE"
+                   : value.AsDouble() < 0       ? "'-Infinity'::DOUBLE"
+                                                : "'Infinity'::DOUBLE";
         case UltraDbType::Blob:
+            // DuckDB before 2.0 reads X'..' as text.
+            if (engine == SqlEngine::DuckDb) return "from_hex('" + Hex(value.AsBlob()) + "')";
             if (engine == SqlEngine::SqlServer) return "0x" + Hex(value.AsBlob());
             return engine != SqlEngine::Postgres ? "X'" + Hex(value.AsBlob()) + "'"
                                                  : "decode('" + Hex(value.AsBlob()) + "', 'hex')";
