@@ -36,6 +36,7 @@ and friends report what this build actually has.
 | `elevenlabs` | `ITextToSpeech` | cloud, direct or through a hosted relay |
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads and supervises |
 | `qwen` | `ITextLLM`, `IEmbeddings` | local server |
+| `qwen-cloud` | `ITextLLM`, `IEmbeddings`, `IImageGen`, `ITextToSpeech`, `ISpeechToText` | cloud |
 | `colibri` | `ITextLLM` | local — a colibri server, installed by the user or by UltraAI on request |
 | `comfyui` | `IImageGen`, `IVideoGen` | local server |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process |
@@ -442,6 +443,116 @@ and a set-up colibri, then a local Qwen server, then cloud providers.
 
 An explicitly configured `baseUrl` that refuses `/v1/models` is still used:
 requests that name a model work, and the model list is simply empty.
+
+For the Qwen models Alibaba Cloud hosts, use `qwen-cloud`, below. For Qwen
+models UltraAI downloads and runs itself, use `local`: its catalogue has them
+from 1.7B to 35B, with Qwen3-VL for pictures.
+
+---
+
+## `qwen-cloud` — hosted Qwen (Alibaba Cloud Model Studio)
+
+Header: `UltraAIQwenCloud.h`. The Qwen models Alibaba Cloud serves through
+its DashScope API: chat, embeddings, images and speech. Cloud provider; a key
+is required, and the canonical vault reference `ai.qwen-cloud.api_key` is used
+when the config names neither a key nor a reference. The text-LLM translator
+is available under the same id.
+
+```cpp
+TextLLMConfig cfg;
+cfg.providerId = "qwen-cloud";   // key: ai.qwen-cloud.api_key
+auto llm = CreateTextLLM(cfg);
+
+ChatRequest req;
+Message m; m.role = Role::User; m.text = "summarise this changelog";
+req.messages.push_back(std::move(m));
+ChatResponse resp = llm->Chat(req);
+```
+
+**Region.** A key belongs to the region it was made in and is refused in
+another. `baseUrl` chooses the region:
+
+| `baseUrl` | Region |
+|---|---|
+| empty, or `https://dashscope-intl.aliyuncs.com` | Singapore (international) |
+| `https://dashscope-us.aliyuncs.com` | United States |
+| `https://dashscope.aliyuncs.com` | mainland China |
+| `https://cn-hongkong.dashscope.aliyuncs.com` | Hong Kong |
+| `https://<workspace>.<region>.maas.aliyuncs.com` | a workspace's own address |
+
+An address copied from the service's documentation works as it stands: a
+trailing `/compatible-mode/v1` or `/api/v1` is taken off.
+
+**Models.** Any model id of the service can be named; these are the defaults:
+
+| Capability | Default model | Others `GetCapabilities()` lists |
+|---|---|---|
+| `ITextLLM` | `qwen3.8-flash` | `qwen3.8-max`, `qwen4-max`, `qwen3.7-plus`, `qwen3.7-flash` |
+| `IEmbeddings` | `text-embedding-v4` | |
+| `IImageGen` | `qwen-image-3.0` | `qwen-image-3.0-pro`, `qwen-image-2.0`, `qwen-image-2.0-pro` |
+| `ITextToSpeech` | `qwen-audio-3.1-tts-flash` | `qwen-audio-3.1-tts-plus`, `qwen-audio-3.0-tts-flash`, `qwen-audio-3.0-tts-plus`, `qwen3-tts-flash` |
+| `ISpeechToText` | `qwen-audio-3.1-asr-flash` | `qwen-audio-3.0-asr-flash` |
+
+**Option keys** (provider options or per request) go into the request as they
+are, so whatever the service adds later is reachable too:
+
+| Capability | Keys |
+|---|---|
+| `ITextLLM` | `enable_thinking` (bool), `thinking_budget` (int), `enable_search` (bool) |
+| `IImageGen` | `prompt_extend` (bool: the service rewrites a short prompt), `watermark` (bool) |
+| `ITextToSpeech` | any field of the request's `input` object |
+| `ISpeechToText` | `speaker_diarization_enabled` (bool), `keep_dialect` (bool), `vocabulary` (a JSON object of words and weights) |
+
+**Chat and embeddings** go over the service's OpenAI-compatible surface, so
+streaming, tools, structured output and pictures in a message work as with
+`openai`. The service takes ten texts per embedding request; `Embed()` splits
+a longer batch.
+
+**Images** (`TextToImage`, `ImageToImage`, `Variation`). The last two edit
+`sourceImage` as the prompt says; `ControlImage` entries of type `Reference`
+go along as further pictures. A mask, the other modes and the other control
+types return `ErrorCode::UnsupportedFormat`. `steps`, `guidanceScale`,
+`strength` and `outputFormat` have no equivalent and are ignored. The service
+answers with addresses that expire after a day, so the adapter downloads the
+pictures unless `returnAsUrl` is set. The request is answered when the
+pictures are finished: an untouched `timeoutMs` counts as five minutes here.
+
+```cpp
+ImageGenConfig cfg;
+cfg.providerId = "qwen-cloud";
+auto gen = CreateImageGen(cfg);
+
+ImageGenRequest req;
+req.prompt = "a lighthouse at dusk, watercolour";
+req.width  = 1792;
+req.height = 1024;
+ImageGenResponse resp = gen->Generate(req);   // resp.images[0].image.bytes
+```
+
+**Speech synthesis.** The `qwen-audio` (and `cosyvoice`) models answer in MP3,
+WAV, Opus and 16-bit PCM, one-shot or streamed. `speed` and `pitch` are held
+within the service's half to double, `style` is an instruction such as "speak
+calmly" and `language` is a hint. `qwen3-tts` models answer in WAV and stream
+24 kHz PCM; `speed`, `pitch`, `volume` and `style` do not reach them. A format
+the model cannot answer in, and SSML, return `ErrorCode::UnsupportedFormat`.
+The service has no call that lists its voices: `ListVoices()` returns the
+known ones of the configured model, its default first, and any other voice id
+can be passed as `voiceId`. `CloneVoice()` is not supported.
+
+**Speech recognition** takes a recording: MP3, WAV, FLAC, Opus, Ogg, M4A, WebM,
+AAC or AMR, as bytes or by address. The answer is the text alone, without
+segments or word timings. Raw PCM and `translateToEnglish` return
+`ErrorCode::UnsupportedFormat`; `StartLiveTranscribe()` reports an error, as
+live recognition is a separate WebSocket API.
+
+**Errors.** The service's own code is in `Error::providerCode`
+(`DataInspectionFailed`, `Arrearage`, `Throttling.RateQuota`), and
+`Error::code` is chosen by it: a refused text or picture is `ContentFiltered`,
+an unpaid account `QuotaExceeded`. That holds for errors the service sends
+inside an HTTP 200 as well.
+
+**Routing.** The provider is a cloud one: an empty `providerId` reaches it
+only where cloud fallback is allowed.
 
 ---
 
