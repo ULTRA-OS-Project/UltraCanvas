@@ -183,6 +183,8 @@ def app_object(app: App) -> dict:
         out["age_rating"] = app.age_rating
     if app.game_facts:
         out["game"] = app.game_facts
+    if app.rating_count:   # what people gave it (reviews/), as it was when this catalog was made
+        out["rating"] = {"average": f"{app.rating_avg:.1f}", "count": app.rating_count}
     for key in ("requires_account", "open_source", "featured"):
         if getattr(app, key):
             out[key] = True

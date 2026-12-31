@@ -2,6 +2,7 @@
 which are here too while the account has no host of its own, and in
 urls_account.py when it has (identity/hosts.py).
 
+Version: 0.18.0 - an app's reviews (web/reviews.py)
 Version: 0.17.0 - v1/storage/admin/: the offers
 Version: 0.16.0 - v1/storage/admin/: the figures UltraCloud Admin shows, the hosters and their prices
 Version: 0.15.0 - v1/purchases; admin/login/ leads somebody who is no operator to the account chooser
@@ -47,7 +48,7 @@ from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page, on_account_host
-from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, shops, shops_console, storage, storage_accounts, storefront
+from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, reviews, shops, shops_console, storage, storage_accounts, storefront
 
 
 class AppId:
@@ -76,6 +77,10 @@ store_patterns = ([
     path("apps/<appid:app_id>/download/<int:pk>/", storefront.download, name="download"),
     path("apps/<appid:app_id>/report/", storefront.report, name="report"),
     path("apps/<appid:app_id>/buy/", pay.buy, name="buy"),
+    path("apps/<appid:app_id>/reviews/", reviews.all_reviews, name="app_reviews"),
+    path("apps/<appid:app_id>/reviews/<int:pk>/helpful/", reviews.helpful, name="review_helpful"),
+    path("apps/<appid:app_id>/reviews/<int:pk>/report/", reviews.report, name="review_report"),
+    path("apps/<appid:app_id>/review/", reviews.write, name="review_write"),
     path("reports/<str:public_id>/", storefront.report_outcome, name="report_outcome"),
     path("publisher/<slug:slug>/", storefront.publisher_page, name="publisher"),
     path("terms/", storefront.terms, name="terms"),
@@ -188,6 +193,7 @@ console_patterns = ([
     path("quotes/<int:pk>/", shops_console.quote_answer, name="quote_answer"),
     path("reviews/", shops_console.reviews, name="reviews"),
     path("reviews/<int:pk>/reply/", shops_console.review_reply, name="review_reply"),
+    path("reviews/apps/<int:pk>/reply/", reviews.answer, name="app_review_reply"),
     path("apps/<appid:app_id>/", console.app_overview, name="app"),
     path("apps/<appid:app_id>/listing/", console.app_listing, name="listing"),
     path("apps/<appid:app_id>/icon/", console.icon_upload, name="icon_upload"),
@@ -212,6 +218,7 @@ operator_patterns = ([
     path("apps/<appid:app_id>/<slug:action>/", operator.app_action, name="app_action"),
     path("products/<appid:app_id>/", operator.product, name="product"),
     path("reports/<int:pk>/", operator.report, name="report"),
+    path("reviews/<int:pk>/", reviews.operator_review, name="review"),
     path("orders/", operator.orders, name="orders"),
     path("orders/<int:pk>/", operator.order, name="order"),
     path("tax/", operator.tax_page, name="tax"),

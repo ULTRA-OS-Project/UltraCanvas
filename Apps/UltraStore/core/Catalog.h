@@ -4,6 +4,7 @@
 // one shape - releases with packages per target - and a release names the
 // component versions it was built against (depends), so an install is the
 // app plus whatever of those the machine does not have yet.
+// Version: 0.10.0 - rating: what the app's reviews say, as the marketplace counted them
 // Version: 0.9.1 - account_url is gone: Sign in is the UltraAccount's
 // Version: 0.9.0 - promote_url: the service that says which advertisements the pages show
 // Version: 0.8.1 - MediaVariant::height (a variant's "height", optional)
@@ -155,6 +156,16 @@ struct GameFacts {
     }
 };
 
+// What the people who use an app gave it, as the marketplace counted their
+// reviews (Server/UltraStorePortal, reviews/). Nobody types it: it comes with
+// the marketplace's app object or it is not there.
+struct Rating {
+    std::string average;                  // "4.6", out of five
+    int64_t count = 0;
+    bool Empty() const { return count <= 0 || average.empty(); }
+    double Value() const;                 // 4.6; 0 when Empty()
+};
+
 struct Component {
     ComponentKind kind = ComponentKind::App;
     std::string id;
@@ -189,6 +200,7 @@ struct Component {
     bool openSource = false;              // sourceUrl shows where
     bool featured = false;                // the admin's pick: the store's hero and its Editor's picks
     std::string sourceUrl, supportUrl, privacyUrl;
+    Rating rating;                        // an app's stars; Empty() until somebody reviewed it
     std::vector<std::string> tags;        // free-form, for search ("accounting", "german")
     std::vector<Release> releases;        // newest first after parsing
 

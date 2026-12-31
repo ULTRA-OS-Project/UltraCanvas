@@ -1,12 +1,17 @@
 {% extends "base.html" %}
-{% load portal_pictures portal_take_part %}
+{% load portal_pictures portal_seo portal_take_part %}
+{% block title %}UltraStore - apps for Linux, Windows and macOS{% endblock %}
+{% block description %}The app store of ULTRA OS: native apps and games for Linux, Windows and macOS, each release checked before it is listed, many of them free.{% endblock %}
+{% block meta %}{% ld website %}{% endblock %}
 {% block content %}
+{# What the page is about, for who does not see it: the big words below are an app's name, another one every week. #}
+<h1 class="visually-hidden">UltraStore: apps for Linux, Windows and macOS</h1>
 {% if hero %}
 <section class="hero">
   <div class="row align-items-center g-4">
     <div class="col-lg">
       <span class="badge bg-primary-subtle text-primary-emphasis">{% if hero.featured %}Editor's pick{% else %}New in the store{% endif %}</span>
-      <h1>{{ hero.name }}</h1>
+      <h2 class="h1">{{ hero.name }}</h2>
       <p>{{ hero.summary }}</p>
       <div class="d-flex flex-wrap align-items-center gap-3 mt-4">
         <a class="btn btn-primary btn-lg" href="{{ hero.get_absolute_url }}">{% if hero.is_free %}Get it free{% else %}{{ hero.price_label }}{% endif %}</a>

@@ -3439,13 +3439,25 @@ jobs:
         if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
         run: ./package-win.sh --no-sign --installer
 
+      # A setup marked arm64, of one program: the next step starts it on this
+      # Intel / AMD machine, which it must refuse
+      # (Windows/Installer/UltraCanvasCheckMachine.nsh). The arm64 row installs
+      # the real one.
+      - name: Build a setup for the other processor (Windows x86_64)
+        if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true' && matrix.arch_label == 'x86_64'
+        run: |
+          mkdir -p wrong-cpu/dist
+          cp dist/UltraDesktop.exe wrong-cpu/dist/
+          scripts/build-windows-installer.sh wrong-cpu/dist 0.0.1 arm64 wrong-cpu/setup.exe
+
       # The installer, run as a user would - silently, into a folder of its
       # own - and taken out again: everything it installs is where it
       # belongs, the shell guard has no Start-menu entry, UltraDesktop is
       # registered for Run boxes, the command-line apps come with their
       # console companions, and the uninstaller removes exactly what it put
       # there. /D= and _?= must be last and unquoted, hence a path
-      # without spaces.
+      # without spaces. /LAYOUT= is the desktop layout page's choice, which
+      # UltraDesktop must have kept.
       - name: Install and uninstall the installer (Windows)
         if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
         shell: pwsh
@@ -3455,8 +3467,20 @@ jobs:
           if (-not $setup) { throw 'package-win.sh --installer built no installer' }
           "Installer: $($setup.Name), $([math]::Round($setup.Length / 1MB, 1)) MB"
           $dir = Join-Path $env:RUNNER_TEMP 'UltraCanvasInstallTest'
-          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+          if ('${{ matrix.arch_label }}' -eq 'x86_64') {
+            $p = Start-Process -FilePath (Resolve-Path 'wrong-cpu/setup.exe') -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+            if ($p.ExitCode -ne 216) { throw "The arm64 setup on this machine exited with $($p.ExitCode), not 216" }
+            if (Test-Path $dir) { throw 'The arm64 setup installed on this machine' }
+            Remove-Item -Recurse -Force 'wrong-cpu'
+            'The arm64 setup refuses this machine'
+          }
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S', '/LAYOUT=dock', "/D=$dir" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "The installer exited with $($p.ExitCode)" }
+          $desktopSettings = Join-Path $env:APPDATA 'ultraos\desktop.json'
+          if (-not (Test-Path $desktopSettings)) { throw 'UltraDesktop kept no layout: /LAYOUT=dock made no settings file' }
+          $layout = (Get-Content $desktopSettings -Raw | ConvertFrom-Json).layout
+          if ($layout -ne 'dock') { throw "UltraDesktop's layout is '$layout' after /LAYOUT=dock" }
+          "Desktop layout: $layout"
           foreach ($file in 'UltraDesktop.exe', 'UOS-Settings.exe', 'UltraCanvasShellGuard.exe', 'Uninstall.exe') {
             if (-not (Test-Path (Join-Path $dir $file))) { throw "$file was not installed" }
           }
@@ -4102,11 +4126,13 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-  # ===== THE SDKS AND ULTRACANVASSTART AS RELEASE ASSETS =====
+  # ===== THE SDKS, ULTRACANVASSTART AND THE WINDOWS INSTALLER AS RELEASE ASSETS =====
   # Workflow artifacts last seven days and need a signed-in browser. Each
   # release build of main - the dispatch changelog-fold.yml sends for its
   # version commit, or a direct push - also attaches the SDK and the
-  # UltraCanvasStart archives of its rows to a GitHub release tagged
+  # UltraCanvasStart archives of its rows, and the suite's installer of its
+  # Windows rows (the one the row installed and uninstalled), to a GitHub
+  # release tagged
   # v<version> (the macOS ones follow, from the run release-macos starts),
   # where a fixed URL serves them to anyone:
   # https://github.com/<repo>/releases/download/v<version>/<archive>.
@@ -4126,7 +4152,7 @@ jobs:
   # its own (PARTIAL_MARK below); the full build then writes its notes over
   # them, as it never does over notes it did not write that way.
   publish-sdk:
-    name: Publish the SDKs and UltraCanvasStart as release assets
+    name: Publish the SDKs, UltraCanvasStart and the Windows installer as release assets
     # sdk-linux: the Linux SDKs it replaced, with the run-time libraries a
     # machine set up by UltraCanvasStart lacks - or skipped because no Linux
     # row was built (a release of picked rows without one).
@@ -4168,6 +4194,9 @@ jobs:
           {
             echo "UltraCanvas $VERSION."
             echo
+            echo "- **UltraCanvas-Setup-Windows-$VERSION-<arch>.exe**: the ULTRA OS applications for Windows -"
+            echo "  UltraDesktop, UltraFiler, UltraMail and the others - in one installer. It installs for"
+            echo "  your account and needs no administrator rights."
             echo "- **UltraCanvasStart-<OS>-$VERSION-<arch>**: the setup application on its own, for a"
             echo "  computer that has nothing yet. It checks and installs the development packages,"
             echo "  downloads the SDK below, writes a project skeleton and prepares the first prompt"
@@ -4175,6 +4204,9 @@ jobs:
             echo "- **UltraCanvas-SDK-<OS>-$VERSION-<arch>**: the framework built and installed for each"
             echo "  platform, with the CMake package and, on Windows and macOS, the dependency"
             echo "  development files (Docs/UltraCanvasSDK.md). Unpack one and point CMAKE_PREFIX_PATH at it."
+            echo "- Which **Windows** file: **x86_64** for a computer with an Intel or AMD processor,"
+            echo "  **arm64** for one with an ARM processor (Snapdragon). With the other one Windows says"
+            echo "  *This app can't run on your PC*; Settings, System, About names the processor."
             echo "- The **MacOS** archives come from a build of their own and are added here when it ends,"
             echo "  some hours after the others. A version that a newer one follows before that build"
             echo "  starts gets none: the newer one has them."
@@ -4213,7 +4245,17 @@ jobs:
           path: sdk-release
           merge-multiple: true
 
-      - name: Create the release and attach the SDKs and UltraCanvasStart
+      # The suite's installer, of the Windows rows: a release of picked rows
+      # can have none (the macOS run of every release).
+      - name: Download the Windows installers
+        if: contains(needs.gate.outputs.os, 'windows')
+        uses: actions/download-artifact@v6
+        with:
+          pattern: UltraCanvas-Setup-Windows-*
+          path: sdk-release
+          merge-multiple: true
+
+      - name: Create the release and attach the SDKs, UltraCanvasStart and the installers
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -4234,6 +4276,10 @@ jobs:
           [ "$count" -ge "$expected" ] || echo "::warning::$count SDK archives instead of $expected"
           count=$(ls sdk-release | grep -c '^UltraCanvasStart-' || true)
           [ "$count" -ge "$expected" ] || echo "::warning::$count UltraCanvasStart archives instead of $expected"
+          # And the suite's installer per Windows row.
+          expected=$(jq '[.[] | select(startswith("windows"))] | length' <<< "$ROWS")
+          count=$(ls sdk-release | grep -c '^UltraCanvas-Setup-Windows-' || true)
+          [ "$count" -ge "$expected" ] || echo "::warning::$count Windows installers instead of $expected"
           tag="v$VERSION"
           repo="${{ github.repository }}"
           # The notes a release of picked rows writes when it makes the

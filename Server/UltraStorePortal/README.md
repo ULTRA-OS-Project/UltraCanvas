@@ -206,6 +206,7 @@ the catalog's `payment_url` is the root):
 ([the store's README](../../Docs/UltraStore/README.md), *Catalog*): `schema`
 2, `sequence`, `generated`, `trusted_keys`, `market_url` (the root),
 `payment_url` (the root) and `licence_key` once the store can sell,
+an app's `rating` once somebody reviewed it (*Ratings and reviews*),
 `publishers`, `components` (runtimes and libraries) and `apps`, each with its
 texts, category, pictures, pricing, visibility and its published `releases`
 with their `packages` (`os`, `arch`, `variant`, `min_os`, `format`, `url`,
@@ -333,6 +334,28 @@ is an addition to a page that works without it:
 | `GET, POST .../packages/<n>/edit/` | a package's fields: the dialog's form for the script, a page of its own without it |
 | `POST .../packages/<n>/delete/` | a package and its archive removed |
 
+### What a search engine reads
+
+`web/seo.py` says it for every page, in one place, so that a new page is
+private until somebody lists it as public:
+
+- **One address for a page.** `{% page_links %}` in `base.html` writes the
+  canonical link: the page's own address without a filter, a sort order or an
+  affiliate's mark. The pages of a list (`?page=2`) are pages of their own.
+  A page that is nobody else's business (the account, the console, the
+  checkout), a search, a filtered list, an unlisted app and a page of nothing
+  carry `noindex` instead.
+- **The name.** The store's pages are *UltraStore* in the title, with a
+  description of their own; only the account's host calls itself *ULTRA OS*.
+- **`/sitemap.xml`**: the front page, the categories and genres that hold
+  something, every listed app and its reviews, the publishers, the shops and
+  their products, the news - each with the day it last changed.
+- **Structured data**: the front page as a `WebSite`; an app's page as a
+  `SoftwareApplication` (a game as a `VideoGame` too) with its category under
+  Google's name for it, systems, version, publisher, price, and the rating
+  and the reviews **that stand on the page**. Without a review none is claimed:
+  Google then shows the page without stars, which is what is true.
+
 ### The pictures
 
 **Nothing a page or the catalog publishes is the file that was uploaded,
@@ -394,6 +417,42 @@ store's catalog already reads ([the store's README](../../Docs/UltraStore/README
 pictures`, which publishes the catalog afterwards; it does nothing for a
 picture converted already, and `--again` makes every picture's variants
 anew (after the sizes changed), keeping the masters.
+
+## Ratings and reviews
+
+An app has stars and what people say about it (`reviews/`, `web/reviews.py`):
+on its page the average, how many gave how many stars and the most helpful
+reviews; all of them on `/apps/<id>/reviews/`, by helpfulness, newest first or
+the critical ones (three stars and fewer), one star's rows with `?stars=`; the
+average on the cards, and *Best rated* among a list's orders.
+
+- **Who.** A signed-in account, once for each app; it changes or deletes its
+  review whenever it likes. Not the app's own publisher and not the store's
+  staff. An app that is only for buyers is reviewed by who paid for it.
+  Whoever paid is marked *Verified purchase*; whether somebody used a free app
+  is not checked, and the page says so beside the figures - European law
+  wants the reader told.
+- **What.** One to five stars; a line, a text and the name to sign with,
+  which starts as the first name and an initial. Never the address. The app's
+  version of that day stands beside it.
+- **The figures are counted, never typed.** `App.rating_avg` and
+  `rating_count` are written by `reviews/services.py` from the reviews on the
+  page and by nothing else: no form, no command, and the admin site only shows
+  them.
+- **The publisher answers** on the console's *Reviews* page, beside those of
+  its products, and can change or empty the reply. It cannot take a review
+  away; it can report it, as anybody can.
+- **A reported review** is a report like any other (`target_kind` `review`,
+  *What waits for the operator*) and leads to `/operator/reviews/<n>/`. Who
+  handles reports takes a review off the page with a reason, and puts it back.
+  The writer gets the reason by mail and reads it on the app's page, and
+  neither writes a second one nor deletes it to start over. Both decisions are
+  in the audit log.
+- **An account erased** leaves its stars, signed *Former user*.
+- **The catalog** gets the ratings once a day (`reviews maintain`, *The
+  timers*), not with every star: each new catalog is one every machine
+  fetches. `GET /v1/apps/<id>` says today's. The desktop store shows them and
+  opens the page here to read or write a review.
 
 ## Buying
 
@@ -2323,7 +2382,7 @@ for the review queue's menu and for an application that warns
 | `products` | new products of the shops | `review.decide` |
 | `publishers` | publishers who applied | `review.decide` |
 | `affiliates` | affiliates who applied, with the programme switched on | `programmes.manage` |
-| `reports` | problems somebody reported | `reports.handle` |
+| `reports` | problems somebody reported, with an app or with a review of one | `reports.handle` |
 
 Every role reads all of it; `yours` says what the role may decide, so an
 application warns a person of their own. An entry's `id` stays the same
@@ -2403,7 +2462,7 @@ erased when its days are over. Two systemd timers do it (0.30.0, `deploy/`):
 `maintain` is every module's own maintenance in one run, in this order:
 `money maintain`, `affiliates maintain`, `shops remind` (*The seller is
 told*), `accounts maintain`, `storage maintain` (once there is a bucket),
-`oidc cleanup`, `promote cleanup`. Each is still a command of its own, and
+`reviews maintain`, `oidc cleanup`, `promote cleanup`. Each is still a command of its own, and
 safe to run again. A part that fails keeps
 none of the others from running; the run ends as failed, for `systemctl
 --failed` and whatever watches it. The payouts start the day's maintenance
@@ -2510,6 +2569,8 @@ ultrastore_portal/
     queries.py     the one search the pages and the JSON service share
     constants.py   the fixed lists the catalog is written from (categories, systems, formats)
     admin.py       the admin site
+  reviews/         an app's ratings and reviews: models.py (AppReview, Helpful), services.py (who may, the figures counted,
+                   the reply, the votes, taken off the page), management/commands/reviews.py (the figures into the catalog)
   billing/         buying
     models.py      Order, Payment, VatRate, Invoice, Payout
     services.py    an order opened, the provider's report believed or not, the licence, renewals, refunds, the signed link
@@ -2532,7 +2593,8 @@ ultrastore_portal/
                    products.json, reply_texts.json, mail_texts.json
   web/             the pages: storefront.py, account.py, console.py, operator.py, pay.py, promote.py, direct_ads.py (the form of a
                    direct ad, the places and prices, Ads to confirm), take_part.py (the invitations to publish and to
-                   advertise), news.py, storage.py, storage_accounts.py, forms.py,
+                   advertise), news.py, reviews.py (an app's reviews), storage.py, storage_accounts.py, forms.py,
+                   seo.py (what a search engine reads: canonical links, noindex, structured data),
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   waiting.py       what waits for the operator, for the pages and the team's application
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
