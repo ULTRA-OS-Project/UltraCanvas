@@ -27,6 +27,13 @@
    - A product's gallery (data-gallery): a thumbnail shows its picture as
      the main one, which opens the detail view.
 
+   - The account's doors: a form with data-shield (making an account, the
+     confirmation link again, a new password) asks, when it is sent, whether
+     this network has to solve a puzzle first (accounts/shield.py), solves it
+     (shield.js) and sends the form with the solution. Mostly there is none,
+     and the form goes as it would without the script.
+
+   Version: 0.5.0 - the account's doors: the puzzle solved before the form goes
    Version: 0.4.0 - the detail view of the pictures, the gallery */
 (function () {
   "use strict";
@@ -502,7 +509,64 @@
     });
   }
 
+  /* The account's doors. Asked when the form is sent, not when the page
+     opens: the puzzle is for the address typed. Anything that goes wrong
+     here sends the form as it is - the server says what it needs. */
+  function setUpShield() {
+    Array.prototype.forEach.call(document.querySelectorAll("form[data-shield]"), function (form) {
+      var busy = false;
+      form.addEventListener("submit", function (event) {
+        var email = form.querySelector("input[name=email]");
+        var token = form.querySelector("input[name=csrfmiddlewaretoken]");
+        if (busy || form.dataset.shieldSolved || !window.UltraShield || !window.fetch || !email || !email.value || !token) return;
+        event.preventDefault();
+        busy = true;
+        var button = form.querySelector("button[type=submit]");
+        function send() {
+          form.dataset.shieldSolved = "1";
+          if (button) button.disabled = false;
+          form.submit();
+        }
+        function field(name, value) {
+          var input = form.querySelector("input[name=" + name + "]");
+          if (!input) {
+            input = document.createElement("input");
+            input.type = "hidden";
+            input.name = name;
+            form.appendChild(input);
+          }
+          input.value = value;
+        }
+        var body = new URLSearchParams();
+        body.set("door", form.dataset.shield);
+        body.set("email", email.value);
+        body.set("csrfmiddlewaretoken", token.value);
+        fetch(form.dataset.shieldUrl, { method: "POST", body: body, credentials: "same-origin" })
+          .then(function (answer) { return answer.ok ? answer.json() : { bits: 0 }; })
+          .then(function (puzzle) {
+            if (!puzzle.bits || !puzzle.challenge || puzzle.algorithm !== "sha256" || puzzle.bits > 32) return send();
+            // Said under the button, which waits: a status line, not a label.
+            if (button) {
+              button.disabled = true;
+              var status = document.createElement("div");
+              status.className = "form-text";
+              status.setAttribute("role", "status");
+              status.textContent = "One moment: your browser is doing a short calculation\u2026";
+              button.insertAdjacentElement("afterend", status);
+            }
+            window.UltraShield.solve(puzzle.challenge, puzzle.bits, function (nonce) {
+              field("shield_challenge", puzzle.challenge);
+              field("shield_nonce", nonce);
+              send();
+            });
+          })
+          .catch(send);
+      });
+    });
+  }
+
   setUpFields(document);
+  setUpShield();
   setUpUploads();
   setUpAdForm();
   setUpAds();

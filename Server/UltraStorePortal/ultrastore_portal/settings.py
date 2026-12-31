@@ -256,6 +256,25 @@ RECOVERY_CODE_MINUTES = int(env("RECOVERY_CODE_MINUTES", "10"))
 RECOVERY_CODES_PER_DAY = int(env("RECOVERY_CODES_PER_DAY", "5"))
 if RECOVERY_CODE_MINUTES < 1 or RECOVERY_CODES_PER_DAY < 1:
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_RECOVERY_CODE_MINUTES and ULTRASTORE_PORTAL_RECOVERY_CODES_PER_DAY are at least 1")
+# UltraShield at the account's doors (accounts/shield.py): making an account,
+# the confirmation link again, a new password. So many mails to one address in
+# a day; so many requests free for one network in an hour, then a puzzle
+# ("auto"; "always": every request; "off": none) that starts at
+# ACCOUNT_PUZZLE_BITS and gets a bit harder each time the network's requests
+# double; and no more than ACCOUNT_REQUESTS_MOST_PER_HOUR for one network.
+ACCOUNT_PUZZLE = env("ACCOUNT_PUZZLE", "auto").strip().lower()
+ACCOUNT_MAILS_PER_ADDRESS_PER_DAY = int(env("ACCOUNT_MAILS_PER_ADDRESS_PER_DAY", "5"))
+ACCOUNT_REQUESTS_FREE_PER_HOUR = int(env("ACCOUNT_REQUESTS_FREE_PER_HOUR", "5"))
+ACCOUNT_REQUESTS_FREE_PER_HOUR_TOTAL = int(env("ACCOUNT_REQUESTS_FREE_PER_HOUR_TOTAL", "300"))
+ACCOUNT_REQUESTS_MOST_PER_HOUR = int(env("ACCOUNT_REQUESTS_MOST_PER_HOUR", "60"))
+ACCOUNT_PUZZLE_BITS = int(env("ACCOUNT_PUZZLE_BITS", "18"))
+ACCOUNT_PUZZLE_MAX_BITS = int(env("ACCOUNT_PUZZLE_MAX_BITS", "24"))
+if ACCOUNT_PUZZLE not in ("auto", "always", "off"):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_ACCOUNT_PUZZLE is auto, always or off")
+if (ACCOUNT_MAILS_PER_ADDRESS_PER_DAY < 1 or ACCOUNT_REQUESTS_MOST_PER_HOUR < 1 or ACCOUNT_REQUESTS_FREE_PER_HOUR < 0
+        or not 1 <= ACCOUNT_PUZZLE_BITS <= ACCOUNT_PUZZLE_MAX_BITS <= 32):
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_ACCOUNT_MAILS_PER_ADDRESS_PER_DAY and _ACCOUNT_REQUESTS_MOST_PER_HOUR are at least 1, "
+                               "_ACCOUNT_PUZZLE_BITS from 1 to _ACCOUNT_PUZZLE_MAX_BITS, which is 32 at most")
 
 LANGUAGE_CODE = "en"
 TIME_ZONE = "UTC"
