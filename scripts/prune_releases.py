@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Keeps the repository's GitHub releases to the newest versions.
 
-Every version of main becomes a GitHub release with about 1 GB of SDK and
-UltraCanvasStart archives (build.yml's publish-sdk), several a day. Nothing
+Every version of main becomes a GitHub release with about 1.5 GB of SDK and
+UltraCanvasStart archives and Windows installers (build.yml's publish-sdk),
+several a day. Nothing
 removed the old ones: on 2026-12-27 there were 365 of them, 342 GB, and the
 releases page was no help to anyone looking for the current one.
 
