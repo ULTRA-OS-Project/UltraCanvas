@@ -117,11 +117,14 @@ class Rows(unittest.TestCase):
             self.assertEqual(self.rows("workflow_dispatch", release=True, **more),
                              {LINUX, LINUX_ARM, WINDOWS, WINDOWS_ARM})
 
-    def started(self, event="workflow_dispatch", files=None, on="main", out=("v1.2.3",), **inputs):
+    def started(self, event="workflow_dispatch", files=None, on="main", out=("v1.2.3",), tagged="abc",
+                compared="ahead", builds=(), assets=(), **inputs):
         """The inputs of the macOS run a release build of v1.2.3 starts, or
         None. `files` is which build.yml main, the version's commit (abc) and
         its tag have; `on` is the ref the run has to be started on; `out` are
-        the releases there are."""
+        the releases there are. The tag is on the commit `tagged`, which is
+        `compared` to abc and had the Build runs `builds`: (title, who
+        started it, status, conclusion); `assets` are in the release."""
         job = self.jobs["release-macos"]
         files = files or {"main": "same", "abc": "same", "v1.2.3": "same"}
         value = lambda text: evaluate(text, event, "refs/heads/main", [], inputs)
@@ -134,12 +137,21 @@ class Rows(unittest.TestCase):
             gh = Path(bin_dir) / "gh"
             answers = "".join(f"*'/contents/.github/workflows/build.yml?ref={ref} --jq .sha') echo {file};;\n"
                               for ref, file in files.items())
+            (Path(bin_dir) / "runs").write_text(json.dumps({"workflow_runs": [
+                {"display_title": title, "actor": {"login": who}, "status": status, "conclusion": conclusion}
+                for title, who, status, conclusion in builds]}))
+            answers += f"*/commits/v1.2.3*) echo {tagged};;\n" if tagged else ""
+            answers += f"*/compare/abc...{tagged}*) echo {compared};;\n"
+            answers += (f"*/runs?*head_sha={tagged}*) for query; do :; done; "
+                        f"jq -r \"$query\" {bin_dir}/runs;;\n")
+            answers += f"*/releases/tags/v1.2.3*) printf '%s\\n' {' '.join(assets)};;\n"
             answers += f"*/releases*) printf '%s\\n' {' '.join(out)};;\n"
             gh.write_text(f'#!/bin/sh\ncase "$*" in\n{answers}api*) exit 1;;\n*) echo "gh $*";;\nesac\n')
             gh.chmod(0o755)
             done = subprocess.run(["bash", "-e", "-c", step["run"]], capture_output=True, text=True, check=True,
                                   env=dict(os.environ, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}",
-                                           REPO="owner/repo", SHA="abc", TAG="v1.2.3", **env))
+                                           REPO="owner/repo", SHA="abc", TAG="v1.2.3", GITHUB_EVENT_NAME=event,
+                                           **env))
         command = next((line for line in done.stdout.splitlines() if line.startswith("gh ")), None)
         if not command:
             return None
@@ -176,6 +188,35 @@ class Rows(unittest.TestCase):
         # One that was asked for: the newer version has no Intel archives.
         self.assertEqual(self.started(release=True, intel=True, out=("v1.2.4", "v1.2.3")),
                          {"macos-arm64", "macos-intel"})
+
+    def test_a_version_built_again_from_a_newer_commit_has_one_macos_run(self):
+        # 0.9.817, 2026-12-30: UltraDBAdmin 0.20 was folded while it was built.
+        bot = "github-actions[bot]"
+        going, done = ("Build", bot, "in_progress", None), ("Build", bot, "completed", "success")
+        for build in (going, ("Build", bot, "queued", None), done):
+            self.assertIsNone(self.started(release=True, tagged="def", builds=[build]), build)
+        # The newer commit's own build starts it.
+        self.assertEqual(self.started(release=True, tagged="abc", builds=[going]), {"macos-arm64"})
+        # Nothing takes over: that build failed, was never started, or is no release build.
+        for builds in ([("Build", bot, "completed", "failure")], [("Build", bot, "completed", "cancelled")], [],
+                       [("Build - macos-arm64 (release)", bot, "in_progress", None)],
+                       [("Build", "somebody", "in_progress", None)]):
+            self.assertEqual(self.started(release=True, tagged="def", builds=builds), {"macos-arm64"}, builds)
+        # A tag on an older commit, and none at all.
+        self.assertEqual(self.started(release=True, tagged="def", compared="behind", builds=[done]), {"macos-arm64"})
+        self.assertEqual(self.started(release=True, tagged="", builds=[done]), {"macos-arm64"})
+        self.assertEqual(self.started(release=True, intel=True, tagged="def", builds=[going]),
+                         {"macos-arm64", "macos-intel"})
+
+    def test_a_push_without_a_new_version_repeats_no_macos_run(self):
+        # c9757f148 released 0.9.816 once more, five minutes after its macOS run.
+        archive = "UltraCanvas-SDK-MacOS-1.2.3-arm64.tar.gz"
+        older = {"tagged": "def", "compared": "behind"}
+        self.assertIsNone(self.started("push", assets=(archive,), **older))
+        self.assertEqual(self.started("push", assets=("UltraCanvas-SDK-Linux-1.2.3-x86_64.tar.xz",), **older),
+                         {"macos-arm64"})
+        # A fold of applications after the version came out: they are new.
+        self.assertEqual(self.started(release=True, assets=(archive,), **older), {"macos-arm64"})
 
     def group(self, event="workflow_dispatch", ref="refs/heads/main", actor="github-actions[bot]", **inputs):
         """The run's concurrency group, and whether it cancels the one running."""

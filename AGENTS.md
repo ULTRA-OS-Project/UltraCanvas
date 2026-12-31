@@ -578,7 +578,10 @@ fixed; look at the newest of those runs in the Actions list, because no
 commit status speaks for them. It runs on `main`, or on the version's tag
 once `main`'s `build.yml` is no longer that version's. Only the newest version
 is built: one of those runs builds, the newest waits, and a version that a newer
-one follows meanwhile gets no macOS archives. A Build dispatched by
+one follows meanwhile gets no macOS archives. A version that is built twice -
+a fold of applications alone keeps the framework's number - gets its macOS run
+from the later build, and a push without a new number none when the release has
+its macOS archives. A Build dispatched by
 hand has no macOS row either unless it is a release or ticks one of the macOS
 inputs below. Windows ARM is built on a release
 dispatch (changelog-fold.yml's, the run that makes nearly every release -
