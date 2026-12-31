@@ -23,6 +23,7 @@
 #include "DbAdminRelations.h"
 #include "DbAdminRoutines.h"
 #include "DbAdminSearch.h"
+#include "DbAdminSequence.h"
 #include "DbAdminServer.h"
 #include "DbAdminSqlScript.h"
 #include "DbAdminStructureEdit.h"
@@ -666,10 +667,10 @@ void TestDump(const TempDir& dir) {
         if (after != before) std::printf("--- before\n%.6000s\n--- after\n%.6000s\n", before.c_str(), after.c_str());
         Check(Count(to, "SELECT nextval('\"My Schema\".z_seq')") >= 5, "the sequence goes on");
         UltraDbResultSet state;
-        const UltraDbResult shown = ReadDuckdbSequence(to, "My Schema", "z_seq", state);
+        const UltraDbResult shown = ReadSequence(to, SqlEngine::DuckDb, "My Schema", "z_seq", state);
         Check(shown.success && state.Size() == 1 && state.Row(0)["start_value"].AsInt64() == 5 &&
                   state.Row(0)["last_value"].AsInt64() >= 5, "its state, a row: " + shown.message);
-        Check(!ReadDuckdbSequence(to, "main", "z_seq", state).success, "and none of another schema's");
+        Check(!ReadSequence(to, SqlEngine::DuckDb, "main", "z_seq", state).success, "and none of another schema's");
         if (!loaded) UltraDb_Exec(to, "ROLLBACK", {});
     }
     UltraDb_CloseConnection("dbadmin-duck-back");
