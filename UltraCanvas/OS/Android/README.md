@@ -20,9 +20,9 @@ on the demo's tree filter field landing on it, a word typed into that field
 reaching it, and an in-place rotation to landscape. The smoke test also
 starts the demo as a person does - with its About window over the main one -
 and requires a tap on that window's OK button to land on it and to bring the
-main window back (seen passing at 160 and 420 dpi since 2026-12-06), with the
-display on its side and upright: the button must be wholly on the screen
-both ways. Dialogs,
+main window back (seen passing at 160 and 420 dpi since 2026-12-06), also
+after the display was turned on its side with that window open: the button
+must be wholly on the screen both ways. Dialogs,
 the IME's own composing path, gestures and everything else past that are
 still designed and reviewed, not seen working. See
 [`packaging/`](packaging/README.md), and
@@ -184,7 +184,8 @@ and key, whatever was shown over it. The core's modal check then discarded
 the tap, because it was not aimed at the modal window: the demo's About
 window was drawn and its OK button could not be pressed. The emulator smoke
 test had always started the demo with `--no-about`; its last step now starts
-it without - with the display on its side, then upright. The About window
+it without - once turning the display on its side while the About window
+is open, once upright. The About window
 scrolls its text above an OK button that stays in view (2026-12-31): a
 phone gives the window its screen, and on one turned on its side the button
 lay below the bottom edge.

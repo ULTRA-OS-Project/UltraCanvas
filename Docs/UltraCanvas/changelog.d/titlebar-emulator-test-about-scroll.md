@@ -9,9 +9,10 @@
     gives it, 640x320 and 320x640, nothing may be cut and the OK button must
     lie wholly inside the window - with texts 40% longer too (`--pseudo-loc`).
   - The emulator test (`scripts/android-emulator-smoke.sh`) starts the demo
-    with its About window twice, the display on its side and upright; a
-    button not wholly on the screen fails it (it pressed the back button
-    instead before).
+    with its About window twice: once the display is turned on its side
+    while the window is open - both windows on the surface are resized in
+    place - and once it stays upright. A button not wholly on the screen
+    fails it (it pressed the back button instead before).
 - **Android desktop mode says in logcat what a window became**:
   `desktop window '<title>': minimized | maximized | restored`,
   `desktop window '<title>' closed, N window(s)`, and where the buttons of the
@@ -50,6 +51,4 @@
   - `Tests/EmbeddedWindowFrameTest` and `Tests/EmbeddedWindowManagerTest`
     cover all three.
   - The emulator test closes a dialog that has the focus by its title bar's
-    close button before it presses the buttons of the window behind, and its
-    About step waits for the display to have turned (at 420 dpi the demo
-    comes up upright and is turned a moment later).
+    close button before it presses the buttons of the window behind.
