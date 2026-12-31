@@ -68,7 +68,7 @@ const char* kStoreCss = R"CSS(
 .store-row h2 { margin: 0; font-size: 1.6rem; }
 .store-row a { flex: none; padding: .6rem 0; font-weight: 600; text-decoration: none; }
 .store-row a:hover { text-decoration: underline; }
-.store-table { overflow-x: auto; }
+.store-table { overflow-x: auto; margin: 0 0 2.5rem; }
 .store-table table { display: table; width: 100%; margin: 0; }
 .store-table th { text-align: start; color: var(--us-muted); font-size: .85rem; font-weight: 600; }
 .store-table th, .store-table td { padding: .6rem .75rem .6rem 0; border: 0; }
