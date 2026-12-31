@@ -1,3 +1,24 @@
+#### 2026-12-31 *0.9.819*
+- **A checkbox, a radio button or a switch with the keyboard focus no longer
+  looks ticked.** The focus ring was painted filled, half transparent, over the
+  control: an empty box had the colour of a marked one. It is the outline now
+  that the documentation describes, in the colour and width of
+  `focusRingColor` and `focusRingWidth`.
+- **ChatCube Direct: a provider shut down a second time kept its connection.**
+  After a shutdown, a new sign-in and another shutdown, the last one did
+  nothing: the connection to the relay stayed up while the provider was
+  destroyed, and an answer coming in at that moment hung the process or damaged
+  its memory. `Shutdown` now ends whatever is there, however often it is called.
+  (`DirectDeviceTests` hung on it now and then in CI.)
+- **UltraIM: reports and the end of an account on ChatCube Direct.** Plug-in
+  modules have to be rebuilt (ABI 28).
+  - `UltraIM_DeleteAccount` deletes an account at its service and on this device
+    (`UltraIMProviderInfo::accountDeletion`);
+    `UltraIMDeviceSafety::isDeletedAtService` says that it was deleted elsewhere.
+  - `UltraIM_AcceptTerms` keeps which version of the service's terms the owner
+    accepted; `UltraIMAccountProfile::acceptedTerms` is the last one.
+  - `UltraIM_Report` works for ChatCube Direct too, with relay 1.18.0.
+
 #### 2026-12-30 *0.9.818*
 - **`UltraCanvasDesktopShell::ReadAudioOutput` says what the sound is played
   through.** `DesktopAudioOutput::headphones` is true for headphones, a headset
