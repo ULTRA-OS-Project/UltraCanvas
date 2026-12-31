@@ -35537,7 +35537,16 @@ Every rectangle is the window's **content** in the output's logical pixels.
 - **Placement.** A window whose `rect` has `x` or `y` below 0 is placed: a
   dialog (`transientFor`) centred over its window, anything else cascaded from
   the work area's top left - centred when it is too big to step. Nothing is
-  larger than the work area, and part of every window stays on the output.
+  larger than the work area unless its smallest size is, and part of every
+  window stays on the output. A placed window is **wholly** in the work area
+  where it fits; one too big to fit has its title bar at the top and its
+  right end on the output, where the bar's buttons are, so it can always be
+  closed. A window its program positions itself, or its person moves, is only
+  kept reachable.
+- **The output changing** (`SetOutputSize`: a TV unplugged, the desktop on a
+  phone's screen) brings every window onto the new one by the same rule;
+  windows that fill it follow and maximized ones are maximized again, keeping
+  the rectangle they are restored to.
 - **The work area** is the output less the strips windows reserve with
   `ReserveEdges` - a desktop's bars. Maximize fills it (title bar included).
 - **Focus.** Showing a window focuses it; a press in a window raises and
@@ -35576,7 +35585,14 @@ backend draws it like any window; the framework's is
 `UltraCanvasEmbeddedWindowFrame` - an `UltraCanvasLabel` and three
 `UltraCanvasButton`s in a borderless window, so it behaves and looks like
 every other control (hover, theme, scale). A press on its title calls
-`BeginMove(clientId)`; a double click there maximizes or restores.
+`BeginMove(clientId)`; a double click there maximizes or restores. The title
+has the room the buttons leave: a long one is cut, the buttons keep their size.
+
+A backend that makes these title bars overrides
+`UltraCanvasApplicationBase::WindowDecoratedBy(window)` to return the window a
+title bar belongs to: while a modal window is open the application blocks
+presses on every other window, and without it that includes the dialog's own
+title bar - it could be neither closed nor moved.
 
 Resizing needs no window: the edges and corners just **outside** a decorated,
 resizable, unmaximized window take the pointer (`resizeGrip`, 6 px), with the
@@ -35619,7 +35635,7 @@ it drew, which is what a backend copies to the screen.
 
 | Call | Meaning |
 |---|---|
-| `SetOutputSize(w, h)` / `GetOutputSize()` | the output, logical px; windows that fill it follow, maximized ones re-maximize, the rest are kept on it |
+| `SetOutputSize(w, h)` / `GetOutputSize()` | the output, logical px; windows that fill it follow, maximized ones re-maximize, the rest are brought wholly onto it where they fit |
 | `ReserveEdges(id, l, r, t, b)` / `GetWorkArea()` | strips kept free for a window; four zeros release them |
 | `AddWindow(id, spec)` → `Rect2Di` | joins hidden; the rectangle it was placed at |
 | `RemoveWindow(id)`, `HasWindow(id)`, `GetInfo(id, out)` | |
@@ -73986,7 +74002,11 @@ puts them, to a fraction of a pixel. An ordinary layout sets them on whole
 pixels, which suits an interface but makes a word a per cent or two narrower
 than the font says - enough for a paragraph to break its lines elsewhere than
 in the program that wrote the document. `UltraCanvasRichTextEdit` lays its
-text out this way. `TextAttributeFactory::CreateFontFeatures` sets OpenType
+text out this way, and so does a vector drawing, whose unit may be a metre:
+on whole units the letters of a word would all lie on one spot.
+`GetOrCreateDocumentTextLayout(text)` gives the same layout in the current
+font out of the context's cache, for text drawn again and again.
+`TextAttributeFactory::CreateFontFeatures` sets OpenType
 features over a range, spelled as CSS `font-feature-settings` does
 (`"kern=0"`, `"liga=0"`).
 
@@ -135751,7 +135771,7 @@ panels show (or plain, with `plainStyle`), and is what the command returns:
 |---|---|
 | `name` | its name, one of its kind on the page and saved with the drawing |
 | `kind` *r*, `layer` *r* | `"rectangle"`, `"ellipse"`, `"path"`, `"text"`, `"picture"`, `"group"` ...; the layer it is on |
-| `x`, `y`, `width`, `height`, `centerX`, `centerY`, `bounds` *r* | without the thickness of its line; `paintBounds` *r* has the line in it, as the option bar's fields |
+| `x`, `y`, `width`, `height`, `centerX`, `centerY`, `bounds` *r* | without the thickness of its line; `paintBounds` *r* has the line in it, as the option bar's fields. A text is as wide as its letters are drawn, so `t.centerX = 300` puts its middle there |
 | `rotation` | in degrees, anticlockwise |
 | `fill`, `line` | a colour, or `null` for none; `fillKind` *r* tells a gradient or a pattern |
 | `lineWidth`, `opacity`, `visible`, `selected` | the opacity goes from 0 to 1 |
@@ -135797,6 +135817,19 @@ or undo are refused, with the reason.
 
 `"red"`, `"#FF8800"`, `rgb(255, 136, 0)`, `rgb(255, 136, 0, 128)` with an
 alpha of 0 to 255, `hsl(32, 100, 50)`.
+
+==============================================================================
+FILE: Docs/ArtCreator/changelog.d/text-width.md
+==============================================================================
+
+- **A text is as wide as its letters, so centring one puts it in the middle.**
+  ArtCreator counted every letter as equally wide: "iiii" had the same frame as
+  "WWWW". The frame now follows the letters in the font they are drawn in, and
+  with it everything that uses it: *Align*, the width in the option bar, the
+  handles round a selected text, clicking one, and `centerX`, `x` and `width`
+  in a script.
+- **Letters are spaced evenly at every size.** Small letters stood too close
+  together or too far apart, because each one was put on a whole point.
 
 ==============================================================================
 FILE: Docs/DeviceExplorer/README.md
