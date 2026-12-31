@@ -62,6 +62,10 @@ jobs:
           ULTRASTORE_PORTAL_DEBUG: '1'
       - name: Tests on SQLite
         run: python manage.py test
+      - name: UltraVerify with a database of its own
+        run: python manage.py test tests.test_verify
+        env:
+          ULTRASTORE_PORTAL_VERIFY_DB: sqlite:///verify.sqlite3
       - name: MySQL and PostgreSQL are ready
         run: |
           set -euo pipefail

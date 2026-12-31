@@ -1,8 +1,12 @@
 # UltraVerify — verifying people and organisations across ULTRA OS (Investigation and Proposal)
 
 **Date:** 2026-12-29
-**Status:** Proposal. Nothing is built. §9 lists the owner's decisions, each
-with a recommended answer; §7 is the list for a lawyer.
+**Status:** Phase 1 is built (2026-12-31, portal 0.35.0) and switched off
+until the lawyer's answers of §7 are there; phases 2 to 5 are proposed. The
+owner accepted every recommended answer of §9. How phase 1 works
+and is set up: the portal's
+[README, *UltraVerify*](../../Server/UltraStorePortal/README.md#ultraverify).
+Where it differs from this text: §12.
 **Scope:** one service and one application that check who somebody is - an
 adult, a child, a pupil, a student, a company, an association, a school, a
 university, a public authority - and tell the other ULTRA OS services the
@@ -692,3 +696,35 @@ Where the outside facts come from:
   [GLEIF](https://www.gleif.org/en/lei-data/gleif-api),
   [ROR](https://ror.org/about/),
   [German school directories](https://www.bildungsserver.de/schuladressverzeichnisse-der-statistischen-landesaemter-11341-de.html)
+
+---
+
+## 12. Phase 1 as built
+
+What was decided while building, where this document said nothing or something
+else:
+
+- **After the six months of V9 only what is new waits.** A publisher who is
+  not verified by then keeps everything on sale and goes on publishing updates;
+  a new app or product waits. The months count from the first day UltraVerify
+  was on.
+- **The letter goes out in every case**, for universities and authorities too.
+- **VIES names nobody for some countries**, Germany among them. *Valid* alone
+  proves nothing then; an operator can accept the VAT id and writes down why.
+- **Notes about people are sealed** like names: what an entry says of who may
+  act, and who signed an authority. §5.8 had the first in clear text.
+- **A mark needs somebody.** An organisation nobody acts for any more is not
+  confirmed; a publisher shows the mark while one of its owners acts for the
+  organisation.
+- **The shops' *Verified* badge** meant that a VAT id had been typed in. With
+  UltraVerify on, the mark takes its place.
+- **Affiliates are not moved yet.** §6.3 needs identity checks for everybody,
+  which are phase 2; until then the affiliate programme checks them itself.
+  The same goes for the scopes of §5.6 and the calls of §6.2 other than
+  `GET /v1/verify/organisations/<id>`.
+- **The tables can have a database of their own** from the start
+  (`ULTRASTORE_PORTAL_VERIFY_DB`), the first step of moving out (V1).
+
+**Still to be seen:** VIES's real answers (no outside address could be reached
+from the build environment; `ultrastore-portal verify vat <id>` shows them), and
+how many checks an operator gets through in a day (V2 depends on it).

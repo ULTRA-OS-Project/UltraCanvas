@@ -181,7 +181,7 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `GET /v1/purchases` | everything an account bought and paid for, with a token that was granted the scope `purchases` (*A person's purchases*): `{purchases: [{order_id, secret, app, name, kind, seller, quantity, amount, currency, status, paid_on, receipt_no, licence_id, licence, cycle, paid_until, valid_until, subscription_status, revoked, revoked_reason, url}], next}`, the newest first, 100 at a time; `before=<next>` is the page after. Never cached |
 | `POST /v1/purchases` | `{order_id, secret}` with such a token: a paid order that is on no account yet becomes this account's → `{purchase}`; `not_paid`, `taken` (409) |
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
-| `GET /v1/verify/organisations/<id>` | a confirmed organisation, what its public page says: `{id, kind, name, mark, country, register, number, domain, since, until, checked: [text], url}`; 404 for one that is not confirmed, or not any more. It names no person and no address (*UltraVerify*) |
+| `GET /v1/verify/organisations/<id>` | a confirmed organisation, what its public page says: `{id, kind, kind_name, name, mark, country, country_name, register, number, domain, since, until, checked: [text], url}`; 404 for one that is not confirmed, or not any more. No address, and nobody who acts for it (*UltraVerify*) |
 | `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, connected, chatcube: {free_file_bytes, paid_file_bytes}, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
 | `GET /v1/storage` | what one account may keep and keeps, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, used_bytes, free_bytes, url, connected, chatcube: {file_bytes}, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
 | `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
@@ -2325,9 +2325,14 @@ they move here with the second phase.
 
 ### What is kept, and who opens it
 
-- The name and the birthday of a person, and their papers, are sealed with
-  `VERIFY_KEY` (AES-256-GCM, bound to the person and the field). The database
-  alone, or a copy of it, shows neither.
+- The name and the birthday of a person, their papers, and what a verifier
+  notes about people (what the entry says, who signed the authority) are
+  sealed with `VERIFY_KEY` (AES-256-GCM, bound to what they belong to). The
+  database alone, or a copy of it, shows none of them.
+- Not sealed, because it is public or typed by the person themselves: the
+  organisation's entry - and **a sole trader's name is the organisation's
+  name** - with the address the letter goes to, and the text of questions,
+  answers and refusals.
 - Only an operator with the role **`verifier`** and **two-factor sign-in**
   opens them, only for a check that is open and about that person, and every
   time is a line in the audit log. An `admin` cannot: the role gives it to
