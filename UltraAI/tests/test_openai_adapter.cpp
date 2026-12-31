@@ -590,6 +590,17 @@ void TestDraftOnlyWhereItApplies() {
               std::string("http://localhost:11434/v1/chat/completions"));
     EXPECT_TRUE(!json::parse(vllm->Requests()[2].body).contains("draft_num_predict"));
 
+    // Nor is a number of the caller's own sent there: OpenAI's API refuses a
+    // field it does not know.
+    auto own = std::make_shared<ScriptedTransport>();
+    own->ScriptResponse(JsonResponse(404, json{{"detail", "Not Found"}}));
+    own->ScriptResponse(JsonResponse(200, completion));
+    auto four = OllamaConfig("qwen3:8b");
+    four.providerOptions["draft_num_predict"] = int64_t{4};
+    EXPECT_TRUE(CreateOpenAITextLLM(four, nullptr, own)->Chat(Ask("hi")).error.IsOk());
+    EXPECT_EQ(own->Requests().size(), size_t(2));
+    EXPECT_TRUE(!json::parse(own->Requests()[1].body).contains("draft_num_predict"));
+
     // The hosted API is never asked.
     auto hosted = std::make_shared<ScriptedTransport>();
     hosted->ScriptResponse(JsonResponse(200, completion));

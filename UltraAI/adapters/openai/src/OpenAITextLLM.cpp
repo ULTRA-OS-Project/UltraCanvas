@@ -3,6 +3,7 @@
 // response parsing, SSE chunk assembly, error mapping. The same wire format
 // is served by self-hosted OpenAI-compatible servers (Ollama, vLLM,
 // llama.cpp server), which the adapter supports via a custom baseUrl.
+// Version: 0.2.4 - draft_num_predict is never sent on /v1/chat/completions
 // Version: 0.2.3 - a request to Ollama that sets draft_num_predict (Qwen4: 0)
 //                  goes to its /api/chat, which honours it (OllamaChat.h)
 // Version: 0.2.2 - a streamed tool call keeps its id and name when later chunks
@@ -197,6 +198,9 @@ json BuildRequestBody(const ChatRequest& request, const TextLLMConfig& config,
 
     ApplyOptions(body, config.providerOptions);
     ApplyOptions(body, request.options);
+    // Ollama's own, and Ollama takes it on /api/chat only (OllamaChat.h): any
+    // other server does not know it, and OpenAI's refuses a field it does not know.
+    body.erase("draft_num_predict");
     return body;
 }
 

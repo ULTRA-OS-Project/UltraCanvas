@@ -456,6 +456,9 @@ to spare, drafting can be faster; set the number yourself, for any model:
 cfg.providerOptions["draft_num_predict"] = int64_t{4};   // 0 turns it off
 ```
 
+In UltraAI it is a field of the endpoint (*Accounts > New endpoint*, *Tokens
+drafted ahead*, 0 to 64): left empty, the rule above holds.
+
 `ChatRequest::options` takes it for one request. Ollama drops the parameter
 without a word on `/v1/chat/completions`, so these requests go to its own
 `/api/chat`, with everything else in `options` passed on as a model parameter
@@ -467,7 +470,7 @@ does not draft unless a catalogue entry's `engineArgs` ask for it.
 
 For the Qwen models Alibaba Cloud hosts, use `qwen-cloud`, below. For Qwen
 models UltraAI downloads and runs itself, use `local`: its catalogue has them
-from 1.7B to 35B, with Qwen3-VL for pictures.
+from 1.7B to 35B, Qwen4 among them, with Qwen3-VL for pictures.
 
 ---
 
