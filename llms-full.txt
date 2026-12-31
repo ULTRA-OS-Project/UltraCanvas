@@ -128355,6 +128355,14 @@ The `<body>` is a skip link, the navbar (the brand, the links with the
 current page marked `aria-current`, and the theme toggle), then
 `<main id="main">` with the layout's output, then the footer.
 
+With `SiteConfig::navbarMenu` the search box comes before the links, and on
+a screen under 62 rem both move, with the switches, into a panel that a
+button in the navbar opens. The panel is the browser's own popover, so it
+needs no script, closes on Escape or a press beside it, and tells a screen
+reader whether it is open. A browser without popovers wraps the links under
+the brand instead. A `NavItem` with `button` set is drawn as the navbar's
+main action (*Sign in*).
+
 The theme script is under 200 bytes. It applies a look the visitor chose
 before the first paint, so the page never flashes the wrong colours.
 Without a stored choice the CSS follows `prefers-color-scheme`. The toggle
@@ -128473,7 +128481,7 @@ std::fputs(result.SizeReport().c_str(), stdout);
 
 | Call | What it does |
 |---|---|
-| `Builder(SiteConfig)` | The site: URL, name, language, tokens, navbar, footer, `extraCss`, budgets, `labels`, `search`, `languageNames` |
+| `Builder(SiteConfig)` | The site: URL, name, language, tokens, navbar, footer, `extraCss`, budgets, `labels`, `search`, `languageNames`, `noindex` (every page of it: a preview, a second copy; the site's own search keeps them, which a route's `noindex` takes out), `navbarMenu` (below) |
 | `AddRoute(Route)` | One page: `path` (`/`, `/a/b/`, `/x.html`), `layout` (`page`, `post`, `doc`), `title`, `documentTitle`, `description`, `image` (+ size), `bodyHtml`, `date`, `modified` (a later change: the sitemap's `lastmod`), `kind` (`og:type`), `jsonLd`, `alternates` (language → path), `extraHead`, `noindex`, `searchable`; for `doc`: `sidebar`, `toc`, `editUrl` |
 | `AddLayout(name, fn)` | A layout of the app's own: `fn(route)` returns what goes into `<main>` |
 | `AddScript(behaviour, source)` | A behaviour module (below) |
@@ -128676,7 +128684,8 @@ assets, files written with `AddFile`, and files under an `AddDirectory`
 folder. It also checks that an anchor (`/about/#team`, `#top`) names an
 `id` on the target page. Relative links are resolved against the page's
 folder, and `/about` finds `/about/`. Links to another origin, `mailto:`,
-`tel:` and `data:` are not checked.
+`tel:` and `data:` are not checked. A full address behind a slash
+(`/https://host/x`) is a path of the site, and reported.
 
 ---
 

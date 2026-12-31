@@ -5,6 +5,7 @@
 // Version: 0.9.0 - promote_url
 // Version: 0.8.0 - the picture variants; a price set on a free entry is kept
 // Version: 0.6.2 - account_url
+// Version: 0.6.2 - Release::published
 // Version: 0.6.1 - market_url
 // Version: 0.6.0 - categories from one fixed list: StoreCategories, CategoryId, CheckCategories; read case-insensitively
 // Version: 0.5.1 - the messages a person reads through Tr, as whole sentences
@@ -181,6 +182,7 @@ Result<Release> ReadRelease(const JSONValue& v, const std::string& where, bool r
         return Result<Release>::Failure(ErrorCode::ParseError, Tr("A release's channel is neither stable nor beta"), where + ": " + r.channel);
     }
     r.date = v.Get("date").GetString();
+    r.published = v.Get("published").GetString();
     r.notes = ReadText(v.Get("notes"));
     for (const JSONValue& d : v.Get("depends").GetElements()) {
         Dependency dep;
@@ -331,6 +333,7 @@ JSONValue WriteRelease(const Release& r) {
     o.Set("version", r.version);
     o.Set("channel", r.channel.empty() ? std::string("stable") : r.channel);
     if (!r.date.empty()) o.Set("date", r.date);
+    if (!r.published.empty()) o.Set("published", r.published);
     if (!r.notes.Empty()) o.Set("notes", WriteText(r.notes));
     if (!r.depends.empty()) {
         JSONValue deps = JSONValue::MakeArray();

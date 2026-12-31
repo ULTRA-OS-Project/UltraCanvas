@@ -283,7 +283,8 @@ static void TestChecks() {
     broken.title = "Broken";
     broken.bodyHtml = "<p><a href=\"/missing/\">x</a> <a href=\"/about/#nobody\">y</a> <a href=\"/about#team\">z</a>"
                       " <img src=\"/media/none.png\" alt=\"\"> <a href=\"https://elsewhere.example/\">w</a>"
-                      " <a href=\"mailto:a@example.org\">m</a></p><div data-us=\"carousel\"></div>\n";
+                      " <a href=\"mailto:a@example.org\">m</a> <a href=\"ultrastore://app/x\">s</a>"
+                      " <img src=\"/https://pictures.example/a.webp\" alt=\"\"></p><div data-us=\"carousel\"></div>\n";
     builder.AddRoute(broken);
     const BuildResult result = builder.Build(UltraCanvas::PathToUtf8(dir / "out"));
     Check(!result.ok, "a site with broken links does not build");
@@ -292,7 +293,22 @@ static void TestChecks() {
     Check(!HasError(result, "/about#team"), "a page without its trailing slash and an anchor that exists pass");
     Check(HasError(result, "broken link to /media/none.png") && !HasError(result, "/media/pic.png"),
           "a missing picture is reported, one in the copied folder is not");
-    Check(!HasError(result, "elsewhere") && !HasError(result, "mailto"), "outside links are not checked");
+    Check(!HasError(result, "elsewhere") && !HasError(result, "mailto") && !HasError(result, "ultrastore://"), "outside links are not checked");
+    Check(HasError(result, "broken link to /https://pictures.example/a.webp"), "a full address behind a slash is a path of the site, and reported");
+
+    // A noindex site: every page says so, no list names one, the search has them.
+    SiteConfig hidden = FixtureConfig();
+    hidden.noindex = true;
+    hidden.search = true;
+    Builder second(hidden);
+    second.AddDirectory(UltraCanvas::PathToUtf8(media), "media");
+    second.AddScript("tabs", "1;\n");
+    AddFixtureRoutes(second);
+    const BuildResult quiet = second.Build(UltraCanvas::PathToUtf8(dir / "quiet"));
+    PrintErrors(quiet);
+    Check(quiet.ok && Contains(Read(dir / "quiet" / "about" / "index.html"), "<meta name=\"robots\" content=\"noindex\">"), "every page of a noindex site says so");
+    Check(!Contains(Read(dir / "quiet" / "sitemap.xml"), "<loc>") && !Contains(Read(dir / "quiet" / "robots.txt"), "Sitemap"), "its sitemap names no page");
+    Check(Contains(Read(dir / "quiet" / "search" / "index.html"), "href=\"/about/\""), "its own search still has them");
     Check(HasError(result, "data-us=\"carousel\" names a behaviour no module provides"), "an unknown behaviour is reported");
 
     SiteConfig tight = FixtureConfig();
@@ -491,6 +507,38 @@ static void TestDocs() {
     Check(broken.Build(UltraCanvas::PathToUtf8(dir / "broken"), warn).ok, "brokenLinksWarn makes it a warning");
     std::error_code ec;
     fs::remove_all(dir, ec);
+}
+
+static void TestNavbarMenu() {
+    std::printf("The navbar as a menu on a phone\n");
+    const fs::path dir = TempDir("menu");
+    SiteConfig config = FixtureConfig();
+    config.search = true;
+    config.navbar = {{"Home", "/", {}}, {"Sign in", "https://example.org/signin", {}, true}};
+    config.footer.clear();
+    config.labels.menu = "Men\xC3\xBC";
+    for (const bool menu : {false, true}) {
+        config.navbarMenu = menu;
+        Builder builder(config);
+        Route home;
+        home.path = "/";
+        home.title = "Example";
+        home.bodyHtml = "<h1>Home</h1>";
+        builder.AddRoute(home);
+        const fs::path out = dir / (menu ? "menu" : "plain");
+        const BuildResult result = builder.Build(out.string());
+        PrintErrors(result);
+        const std::string html = Read(out / "index.html");
+        const size_t button = html.find("<button type=\"button\" class=\"us-menu-toggle\" popovertarget=\"us-menu\" aria-label=\"Men\xC3\xBC\">");
+        const size_t panel = html.find("<div class=\"us-menu\" id=\"us-menu\" popover>"), search = html.find("data-us=\"search\""), links = html.find("class=\"us-nav\"");
+        if (menu) {
+            Check(result.ok && button != std::string::npos && button < panel && panel < search && search < links, "navbarMenu: a button, and the panel with the search box before the links");
+            Check(html.find("data-us=\"search\"", search + 1) == std::string::npos, "one search box, not a second for the phone");
+        } else {
+            Check(result.ok && !Contains(html, "us-menu") && links < search, "without navbarMenu the page is as it was");
+        }
+        Check(Contains(html, "class=\"us-nav-button\"") && Contains(html, ">Sign in</a>"), "an entry of the navbar may be its button");
+    }
 }
 
 static void TestBasePath() {
@@ -772,6 +820,7 @@ int main() {
     TestChecks();
     TestMarkdown();
     TestDocs();
+    TestNavbarMenu();
     TestBasePath();
     TestPhaseD();
     TestVersions();

@@ -1,3 +1,8 @@
+#### 2026-12-31 *0.9.824*
+- **Applications start in Chinese on a Chinese system.** Linux and Windows call
+  the language `zh_TW` and `zh-CN`; the translations are named `zh-Hant` and
+  `zh-Hans`, and were not found, so everything was in English.
+
 #### 2026-12-31 *0.9.823*
 - **`UltraLocalisation::LanguageName(tag)`** gives a language's name in the
   interface's language ("Italienisch" for `it` in German), for 31 languages; for

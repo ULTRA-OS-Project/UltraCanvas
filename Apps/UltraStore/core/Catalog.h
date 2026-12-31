@@ -4,6 +4,7 @@
 // one shape - releases with packages per target - and a release names the
 // component versions it was built against (depends), so an install is the
 // app plus whatever of those the machine does not have yet.
+// Version: 0.10.1 - Release::published: the moment, beside the day
 // Version: 0.10.0 - rating: what the app's reviews say, as the marketplace counted them
 // Version: 0.9.1 - account_url is gone: Sign in is the UltraAccount's
 // Version: 0.9.0 - promote_url: the service that says which advertisements the pages show
@@ -65,6 +66,7 @@ struct Release {
     LocalizedText notes;
     std::vector<Dependency> depends;
     std::vector<Package> packages;
+    std::string published; // "2026-10-01T14:26:37Z", for the order of two releases of one day; empty: the catalog says the day only
 };
 
 // ===== COMMERCIAL TERMS =====
