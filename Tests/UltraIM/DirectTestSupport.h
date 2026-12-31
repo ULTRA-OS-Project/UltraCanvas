@@ -4,8 +4,9 @@
 // (Server/ChatCubeRelay, started with the python3 it finds), people signed in
 // at it. One test program includes it once.
 // Version: 0.2.5 - the test relay texts four recovery links a day (DirectProviderTests asks for a third)
-// Version: 0.2.3 - the test relay asks a puzzle for every new ID (UltraShield), so the tests' IDs solve one
-// Version: 0.2.2 - PlanPortal, PlanPassFor: the test relay takes the passes of Server/ChatCubeRelay/tests/plan_passes.py
+// Version: 0.2.4 - the test relay asks a puzzle for every new ID (UltraShield), so the tests' IDs solve one
+// Version: 0.2.3 - PlanPortal, PlanPassFor: the test relay takes the passes of Server/ChatCubeRelay/tests/plan_passes.py
+// Version: 0.2.2 - a relay that lets nobody chat before their e-mail address is confirmed (requireEmail)
 // Version: 0.2.1 - OutboxLink, MailsTo: a line the relay is still writing is no mail yet; OutboxLinkTo: a mail's
 //                  link by what it leads to
 // Version: 0.2.4 - WaitUntil, Nap: on Windows too (DirectLinkTests.cpp)
@@ -346,6 +347,9 @@ struct Relay {
     pid_t pid = -1;
     std::string url;
     std::string problem;   // why Start failed, for the one line that reports it
+    // An ID chats once its e-mail address is confirmed. Off for the suites
+    // that are about something else: their people give no address.
+    bool requireEmail = false;
 
     bool Start(const fs::path& dataDir) {
         if (std::system("python3 -c 'import fastapi, uvicorn, cryptography' >/dev/null 2>&1") != 0) {
@@ -393,6 +397,7 @@ struct Relay {
                 // Every test's devices pair from this one address: more in a
                 // run than one client may begin in an hour (30).
                 setenv("CHATCUBE_RELAY_LINK_STARTS_PER_CLIENT", "1000", 1);
+                setenv("CHATCUBE_RELAY_REQUIRE_EMAIL", requireEmail ? "1" : "0", 1);
                 execlp("python3", "python3", "-m", "chatcube_relay", static_cast<char*>(nullptr));
                 _exit(127);
             }

@@ -1,6 +1,7 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
-// Version: 0.1.32 - a phone number confirmed only with a paid plan, and an account back by a link texted to it:
+// Version: 0.1.35 - UltraIMAccountProfile::waitsForEmail: no chat before the e-mail address is confirmed
+// Version: 0.1.34 - a phone number confirmed only with a paid plan, and an account back by a link texted to it:
 //                   UltraIMAccountProfile::paidPlan, paidUntil, phoneRecoveryAvailable, recoveryWaitingUntil;
 //                   UltraIMRecoveryChallenge::byPhone, waitSeconds; UltraIMPendingRecovery
 // Version: 0.1.31 - UltraIMAccountProfile::acceptedTerms; UltraIMProviderInfo::accountDeletion;
@@ -464,6 +465,13 @@ struct UltraIMAccountProfile {
     // signed in to it (UltraIM_StopRecovery). A ProfileChange event says when
     // this changes.
     int64_t recoveryWaitingUntil = 0;
+    // The account cannot chat yet: the service takes no message, call,
+    // contact or group from it before its e-mail address is confirmed
+    // (ChatCube Direct, relay 1.20). What was written meanwhile is refused
+    // (PermissionDenied); what others send arrives. True as well when there
+    // is no address to confirm. A ProfileChange event says when it changes -
+    // at once when the e-mailed link is opened.
+    bool waitsForEmail = false;
     // The owner's profile picture: a square picture file (UTF-8 path, JPEG,
     // PNG or WebP) that the contacts see beside the name, "" for none.
     // FetchAccountProfile fills it and says whether the service takes one at

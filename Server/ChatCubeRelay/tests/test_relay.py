@@ -770,6 +770,14 @@ def confirmed(client, person: Person, email: str) -> None:
     assert client.get("/v1/profile", headers=person.auth).json()["email_verified"]
 
 
+def chatting(client, name: str, **more) -> Person:
+    """An ID that confirmed its e-mail address: on a relay that sends e-mail,
+    only such a one chats."""
+    person = Person(client, name).join(**more)
+    confirmed(client, person, re.sub(r"\W+", "", name).lower() + "@example.net")
+    return person
+
+
 def with_recovery(client, person: Person, email: str = "erin@example.org") -> None:
     confirmed(client, person, email)
     r = client.put("/v1/recovery/escrow", headers=person.auth, json={"secret_key": secret_of(person)})
@@ -1163,7 +1171,7 @@ def test_what_cannot_be_used_any_more_is_deleted(tmp_path):
     store = Store(path)
     long_ago = int(_time.time()) - 40 * 24 * 3600    # send counts are kept for the limits of a month
     db = store._db
-    db.execute("INSERT INTO users(user_id, public_key, display_name, created_at) VALUES ('u1', x'00', 'Erin', 1)")
+    store.add_user("u1", bytes(32), "Erin")
     store.put_link("live", "confirm", "u1", "e@example.org", 3600)
     store.put_link("used", "recover", "u1", "e@example.org", 3600, "r-used")
     store.use_link("used")

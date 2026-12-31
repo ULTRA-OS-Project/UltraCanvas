@@ -551,6 +551,14 @@ private:
     // address's link, or the SMS with the phone number's code, could not be
     // sent, which the status line then says.
     void OnProfileChanged();
+    // An ID does not chat before its e-mail address is confirmed (the
+    // profile's waitsForEmail): the notice over the chats asks for it, with
+    // Send again and Edit profile, and nothing is written, called, added or
+    // joined on ChatCube's own network - the other messengers go on.
+    void NoteProfile(const UltraIMAccountProfile& profile);
+    void SendConfirmationAgain();
+    std::string WhyNoChat(const std::string& providerId) const;    // "" when it may
+    bool MayChat(const std::string& providerId);                   // and says why not
     void ShowSignUpStep(int step);     // a new ID's step on the form: 0 the name, 1 the rest
     // Between the two, and once for an ID that is here already: the terms and
     // the house rules (ChatCubeTermsPage), in the place of what is shown.
@@ -1382,6 +1390,10 @@ private:
     std::string ownProblem_;           // why it could not connect ("" nothing to say)
     bool        ownNotListed_ = false; // ... because this device is none of the ID's (BringIdHere)
     bool        ownDeleted_ = false;   // ... because the ID was deleted at the relay, on its web page
+    bool        emailWaits_ = false;   // connected, and no chat before the e-mail address is confirmed
+    bool        emailLinkFailed_ = false;      // ... and the last link could not be sent
+    std::string emailToConfirm_;       // the address ("" none yet)
+    bool        bannerAsksEmail_ = false;      // what the notice says now
     bool        othersStarted_ = false;
     int         ownRetryMs_ = 0;       // the wait before the last retry (0 none yet)
     uint64_t    ownRetryTimer_ = 0;
@@ -1419,6 +1431,8 @@ private:
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerLink_;       // these two instead: ownNotListed_
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerRecover_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerNew_;        // WithoutId
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerSend_;       // the address's link once more
+    std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerProfile_;    // the address, to give or to correct
     std::shared_ptr<UltraCanvas::UltraCanvasButton>    bannerDelete_;      // the ID is gone at the relay: here too
     // Compact, over Me, New chat and Messengers: the way back and the page's name.
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> pageHeader_;

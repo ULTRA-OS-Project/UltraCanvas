@@ -572,6 +572,14 @@ confirmed one is refused with the reason (ChatCube Direct with relay 1.17.0;
 an older relay sends a link only to an account with recovery on, and leaves
 `linkSent` false).
 
+An account may not be able to chat before its e-mail address is confirmed
+(ChatCube Direct with relay 1.20): `waitsForEmail` says so. Sending, calling,
+adding a contact, accepting a request and making or joining a group are then
+refused with `PermissionDenied`; what others send arrives, and what waits in
+the outbox leaves once the address is confirmed. A `ProfileChange` event says
+when it changes - at once when the e-mailed link is opened. A host shows why,
+and offers `UltraIM_ResendContactCode` and the profile.
+
 **What an SMS costs.** A code by SMS is paid for by whoever runs the service,
 so a service may text one only for an account whose owner pays for a plan
 (ChatCube Direct with relay 1.19.0: the plan of the owner's ULTRA OS
@@ -1398,6 +1406,13 @@ message, a group; the ID deleted by its main device, which the linked one, a
 contact and a group all see; not by a linked one, not without the
 authenticator's code; and deleted on the relay's web page, where the device
 only says so.
+
+A seventh (`DirectDeviceEmailTests`, `go:email`) has a relay of its own, one
+that lets nobody chat before their e-mail address is confirmed: what is
+refused until the link is opened and what waits and goes then, the address
+changed on one of the ID's devices, and an ID recovered by an address nobody
+had confirmed. The other suites' relay does not ask
+(`CHATCUBE_RELAY_REQUIRE_EMAIL=0`): their people give no address.
 
 ## Provider: Matrix
 

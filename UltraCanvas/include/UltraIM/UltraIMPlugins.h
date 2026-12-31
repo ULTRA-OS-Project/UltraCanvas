@@ -1,7 +1,8 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
-// Version: 0.1.33 - ABI 30: CancelRecovery: a recovery given up by the computer that asked for it
-// Version: 0.1.32 - ABI 29: ShowPlanPass, StopRecovery, GetPendingRecovery; the profile's paid plan and waiting
+// Version: 0.1.36 - ABI 31: UltraIMAccountProfile::waitsForEmail
+// Version: 0.1.35 - ABI 30: CancelRecovery: a recovery given up by the computer that asked for it
+// Version: 0.1.34 - ABI 29: ShowPlanPass, StopRecovery, GetPendingRecovery; the profile's paid plan and waiting
 //                   recovery, a recovery by the phone number (UltraIMRecoveryChallenge::byPhone)
 // Version: 0.1.31 - ABI 28: the service's terms accepted (AcceptTerms), the account deleted (CanDeleteAccount,
 //                   DeleteAccount)
@@ -824,9 +825,11 @@ protected:
 // phoneRecoveryAvailable, recoveryWaitingUntil).
 // Version 30 (2026-12): a recovery given up by the computer that asked for it
 // (CancelRecovery).
+// Version 31 (2026-12): an account that cannot chat before its e-mail address
+// is confirmed (UltraIMAccountProfile::waitsForEmail).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 30;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 31;
 
 struct UltraIMPluginHost {
     int abiVersion;

@@ -915,6 +915,8 @@ void DirectProvider::ForgetIdentityNow(bool erase, bool keepSpare) {
         codeAccepted_ = false;
         email_.clear();
         phone_.clear();
+        profileUnsent_ = 0;
+        profileRelay_.clear();
         logoutAddress_.clear();
         spareWords_.clear();
         spareFor_.clear();
@@ -922,6 +924,7 @@ void DirectProvider::ForgetIdentityNow(bool erase, bool keepSpare) {
     }
     logoutOffered_ = false;
     loggedOutHere_ = false;
+    waitsForEmail_ = false;
     mainElsewhere_ = false;
     for (const char* key : {"device_name", "device_name_sent", "spare_device", "spare_pending"})
         start_.Set(key, std::string());

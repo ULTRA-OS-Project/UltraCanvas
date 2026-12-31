@@ -24,10 +24,11 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
-// Version: 0.23.0 - CancelRecovery: the computer that asked for a recovery gives it up
-// Version: 0.22.0 - RegisterWithPuzzle: the puzzle a relay (1.19, UltraShield) asks before it makes an ID
-// Version: 0.21.0 - what an SMS costs (relay 1.19): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by
+// Version: 0.26.0 - CancelRecovery: the computer that asked for a recovery gives it up
+// Version: 0.25.0 - RegisterWithPuzzle: the puzzle a relay (1.19, UltraShield) asks before it makes an ID
+// Version: 0.24.0 - what an SMS costs (relay 1.19): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by
 //                   the phone number is kept in the start file while it waits (KeepRecovery, ResumeRecovery)
+// Version: 0.23.0 - WaitsForEmail, NoteWaitsForEmail: no chat before the ID's e-mail address is confirmed (relay 1.20)
 // Version: 0.20.0 - AcceptTerms, Report, DeleteAccount (DirectAccount.cpp)
 // Version: 0.19.3 - NoteLetIn, LetInNews, LetInSince, TakeLetIn; NewDirectConversation, TellOfNewConversation
 // Version: 0.19.2 - identitySettled_: the worker leaves the identity alone while a sign-in is writing it;
@@ -601,7 +602,15 @@ private:
                    uint64_t& outStep, std::string& error);
     void SignInNow(const UltraIMCredentials& credentials, UltraIMResultCallback onResult);
     void ChangeProtection(const UltraIMProtectionChange& change, UltraIMResultCallback onResult);
+    // The e-mail address and the phone number are the ID's, not a device's:
+    // the relay's are what counts, and this device sends only what its owner
+    // changed here (profileUnsent_), or what a relay that is new to this ID
+    // does not have yet. A device that sent all it knows would take the
+    // address back that was changed on another one - and an address that
+    // changes is to be confirmed again before the ID chats.
+    enum ProfileField : unsigned { ProfileName = 1, ProfileEmail = 2, ProfilePhone = 4 };
     void SendProfileToRelay(std::function<void(const UltraIMResult&)> onDone);
+    void TakeRelayProfile(const UltraCanvas::JSONValue& body, const std::string& relayUrl);
     // Signed in to the relay (Connected, or the socket Reconnecting).
     bool HasRelaySession() const;
     // Whether this computer holds an ID already (in the vault, behind a password or not).
@@ -682,6 +691,16 @@ private:
     void HandleRequestBody(const Envelope& envelope, const UltraCanvas::JSONValue& body);
     // Not into a request; no file to someone who has not let us in.
     UltraIMResult MayWrite(const UltraIMConversation& conversation, bool file);
+    // The ID does not chat before its e-mail address is confirmed (relay
+    // 1.20, "waits_for_email" in what it answers and pushes): nothing is
+    // written, called, added or joined, on the local network either, and
+    // what is in the outbox for others stays there. Kept across restarts,
+    // for a start without the relay. NoteWaitsForEmail tells the host of a
+    // change (ProfileChange) and sends what waited.
+    bool WaitsForEmail() const { return waitsForEmail_; }
+    void NoteWaitsForEmail(bool waits);
+    // Ok, or why the ID cannot chat yet.
+    UltraIMResult MayChat() const;
     // The name to show for someone; with the beginning of their ID when it is
     // a contact's name, or the owner's, and they are not that contact.
     std::string NameFor(const std::string& userId, const std::string& otherwise = std::string());
@@ -1195,6 +1214,7 @@ private:
     std::atomic<bool> relayKnowsDevices_{false};    // relay 1.10: it keeps the IDs' device lists
     std::atomic<bool> relayTakesDeviceEntries_{false};  // relay 1.14: a group's entry signed by a device
     std::atomic<bool> relayPassesOwnSignals_{false};    // relay 1.15: signalling between the owner's own devices
+    std::atomic<bool> waitsForEmail_{false};            // relay 1.20: no chat before the address is confirmed
     std::atomic<int64_t> relayKeepsMs_{0};              // relay 1.15: how long a message waits for a device (0: not said)
     std::atomic<int64_t> lastOnlineNotedMs_{0};         // when "connected" was last written down (NoteOnline)
     std::mutex      letInMutex_;                        // only the store is used under it
@@ -1292,6 +1312,8 @@ private:
     UltraCryptSecureBuffer totpSecret_;
     UltraCryptSecureBuffer pendingTotp_;
     bool            codeAccepted_ = false;      // this start's code was right
+    unsigned    profileUnsent_ = 0;     // ProfileField: changed here, and not taken by the relay yet
+    std::string profileRelay_;          // the relay whose profile this device follows
     std::string     email_;
     std::string     phone_;
     std::string     authHint_;

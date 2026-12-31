@@ -434,6 +434,40 @@ def test_a_plan_that_ends_takes_nothing_away(recovering, monkeypatch):
     assert resend(recovering, erin).status_code == 402
 
 
+def test_the_texted_link_is_dead_once_the_number_was_changed(recovering):
+    erin = Person(recovering, "Erin").join()
+    with_phone_recovery(recovering, erin)
+    started = recovering.post("/v1/recovery/start", json={"address": NUMBER}).json()
+    token = token_of(link_in(texts(recovering, NUMBER)[-1]))
+    assert recovering.get("/recover", params={"token": token}).status_code == 200
+    # Its owner took the number out: it is not theirs any more, and whoever
+    # reads its SMS confirms nothing.
+    assert not set_phone(recovering, erin, "").json()["phone_verified"]
+    for answer in (recovering.get("/recover", params={"token": token}),
+                   recovering.post("/recover", data={"token": token}, headers=OWN_PAGE)):
+        assert answer.status_code == 410 and "does not work any more" in answer.text
+    poll = recovering.post("/v1/recovery/poll", json={k: started[k] for k in ("recovery_id", "poll_token")})
+    assert poll.status_code == 202 and poll.json()["status"] == "pending"
+    assert recovering.get("/v1/profile", headers=erin.auth).json()["recovery_waiting"] is None
+
+
+def test_an_address_changed_and_not_confirmed_leaves_the_number_its_way(tmp_path):
+    """1.20: what the texted link brings back is the ID, not the address -
+    the ID waits for that one's own link, before and after."""
+    with relay(tmp_path, phone_recovery_wait_seconds=0) as client:
+        erin = Person(client, "Erin").join()
+        with_phone_recovery(client, erin)
+        r = client.put("/v1/profile", headers=erin.auth, json={"email": "erin@example.net"})
+        assert r.json()["waits_for_email"] and not r.json()["email_verified"]
+        started = client.post("/v1/recovery/start", json={"address": NUMBER}).json()
+        token = token_of(link_in(texts(client, NUMBER)[-1]))
+        assert client.post("/recover", data={"token": token}, headers=OWN_PAGE).status_code == 200
+        poll = client.post("/v1/recovery/poll", json={k: started[k] for k in ("recovery_id", "poll_token")})
+        assert poll.status_code == 200 and poll.json()["user_id"] == erin.user_id, poll.text
+        profile = client.get("/v1/profile", headers=erin.auth).json()
+        assert profile["waits_for_email"] and not profile["email_verified"] and profile["phone_verified"]
+
+
 def test_a_relay_without_a_wait_hands_over_at_once(tmp_path):
     with relay(tmp_path, phone_recovery_wait_seconds=0) as c:
         erin = Person(c, "Erin").join()
@@ -455,6 +489,7 @@ def test_recovery_by_phone_needs_a_relay_that_texts(tmp_path):
 
 # ---- the database -----------------------------------------------------------------------------
 
+@pytest.mark.on_file
 def test_a_relay_1_18_database_is_brought_along(tmp_path):
     path = tmp_path / "r118.sqlite3"
     db = sqlite3.connect(path, isolation_level=None)

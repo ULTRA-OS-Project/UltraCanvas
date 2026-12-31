@@ -11,6 +11,13 @@ def _list(name: str) -> list[str]:
     return [item.strip() for item in raw.split(",") if item.strip()]
 
 
+def _on(name: str, default: bool) -> bool:
+    """A switch: 0, no, off and false turn it off, anything else on; left
+    out or empty is the default."""
+    raw = os.environ.get(name, "").strip().lower()
+    return raw not in ("0", "no", "off", "false") if raw else default
+
+
 @dataclass
 class Settings:
     database: str = "chatcube-relay.sqlite3"
@@ -71,6 +78,11 @@ class Settings:
     # day, and so many such people a day. A request, not a flood.
     messages_before_accepted: int = 30
     strangers_per_day: int = 50
+    # An ID chats once its e-mail address is confirmed (README: "Chatting
+    # waits for the e-mail address"): until then it sends, calls, adds and
+    # joins nothing. Only on a relay that can send e-mail - on one that
+    # cannot, nobody could confirm an address.
+    require_email: bool = True
     queue_ttl_seconds: int = 30 * 24 * 3600
     # Reports (README: "Reports, and what the operator does about them"): how
     # many one ID may make in a day, how long one is kept once it was decided,
@@ -199,6 +211,7 @@ class Settings:
         s.messages_before_accepted = int(os.environ.get("CHATCUBE_RELAY_MESSAGES_BEFORE_ACCEPTED",
                                                         s.messages_before_accepted))
         s.strangers_per_day = int(os.environ.get("CHATCUBE_RELAY_STRANGERS_PER_DAY", s.strangers_per_day))
+        s.require_email = _on("CHATCUBE_RELAY_REQUIRE_EMAIL", s.require_email)
         s.reports_per_day = int(os.environ.get("CHATCUBE_RELAY_REPORTS_PER_DAY", s.reports_per_day))
         s.reports_kept_seconds = int(os.environ.get("CHATCUBE_RELAY_REPORTS_KEPT", s.reports_kept_seconds))
         s.reports_to = os.environ.get("CHATCUBE_RELAY_REPORTS_TO", "").strip()

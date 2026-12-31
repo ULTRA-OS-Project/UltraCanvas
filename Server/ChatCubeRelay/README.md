@@ -1,8 +1,9 @@
 # The ChatCube relay
 
 The server side of **ChatCube Direct**, the ULTRA OS native messenger. A
-small [FastAPI](https://fastapi.tiangolo.com/) service on SQLite that does
-what two peers cannot do for themselves over the internet:
+small [FastAPI](https://fastapi.tiangolo.com/) service - its data in a file
+(SQLite) or on a PostgreSQL server - that does what two peers cannot do for
+themselves over the internet:
 
 - **accounts** without passwords: an Ed25519 key pair made on the device is
   the identity; login is challenge–response;
@@ -74,21 +75,21 @@ too, in its upgrade request).
 |---|---|
 | `POST /v1/register` | `{public_key, display_name, signature}` → `{user_id}` (idempotent for the same key). A **new** ID may cost a puzzle (1.19.0, *UltraShield*): 428 `puzzle_required` with `puzzle: {challenge, bits, algorithm, expires_in}`, and the same request again with `puzzle: {challenge, nonce}` makes the ID; 429 `too_many_ids` past sixty new IDs for one network in an hour |
 | `POST /v1/login/challenge` | `{user_id}` → `{nonce, expires_in}` |
-| `POST /v1/login` | `{user_id, device, nonce, signature, requests?}` → `{token, expires_at, user_id, device, display_name, requests, devices, device_entries, own_signals, keeps_seconds, terms, delete_id, reports}` — the device's signature, by its own key (1.11.0); `device_entries`: a group's entry may be signed by a device (1.14.0); `own_signals`: signalling between the ID's own devices is passed on (1.15.0); `keeps_seconds`: how long a message waits here for a device that is away (30 days; 1.15.0) - a device that was away for longer asks the ID's other devices for what it missed. 403 `unknown_device` for one that is not on the ID's list; 403 `device_removed`, with `devices` - the ID's list - for one that was on it and proved its key, and 403 `logged_out` for one its owner had logged out (1.13.0; see *A device that is out*); 426 `upgrade_required` for a ChatCube from before devices, which names none. `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups. `devices: true`: the relay keeps device lists (1.10.0) |
+| `POST /v1/login` | `{user_id, device, nonce, signature, requests?}` → `{token, expires_at, user_id, device, display_name, requests, devices, device_entries, own_signals, keeps_seconds, terms, delete_id, reports, waits_for_email}` — the device's signature, by its own key (1.11.0); `device_entries`: a group's entry may be signed by a device (1.14.0); `own_signals`: signalling between the ID's own devices is passed on (1.15.0); `keeps_seconds`: how long a message waits here for a device that is away (30 days; 1.15.0) - a device that was away for longer asks the ID's other devices for what it missed. 403 `unknown_device` for one that is not on the ID's list; 403 `device_removed`, with `devices` - the ID's list - for one that was on it and proved its key, and 403 `logged_out` for one its owner had logged out (1.13.0; see *A device that is out*); 426 `upgrade_required` for a ChatCube from before devices, which names none. `requests: true` from both sides (1.8.0): the client asks its owner before someone new is a contact, and the relay knows contact requests, blocks and signed groups. `devices: true`: the relay keeps device lists (1.10.0) |
 | `POST /v1/logout` | ends this session |
 | `PUT /v1/terms` | `{version}` ("1.0") → `{terms}` — which version of the terms of service the owner accepted; the sign-in's answer carries it as `terms` ("" for none) to the ID's other devices. An older version than the one kept changes nothing (1.18.0) |
 | `POST /v1/account/delete` | `{nonce, signature, code?}` from the ID's **main** device → `{status: "deleted", user_id}` — the ID and all that is kept of it, for good (1.18.0; see *Deleting an ID*). 403 `not_main`, `invalid_signature`, `code_required`, `wrong_code`; 401 `invalid_challenge` |
 | `GET` / `POST /delete-id` | the same from a browser, for an owner without the app: a page that takes the ID's e-mail address, and the page its link opens (1.18.0) |
 | `POST /v1/reports` | `{user_id?, group_id?, reason, note?, messages?}` → 201 `{report_id}` — somebody, or a group, reported to the operator (1.18.0; see *Reports, and what the operator does about them*). 400 `unknown_reason`, `note_required`, `invalid_request`; 404 `unknown_user`, `unknown_group`; 429 `too_many_reports` |
 | `PUT /v1/profile` | `{display_name?, email?, phone?, share_last_seen?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). The answer waits, 20 seconds at most, until the mail server and the SMS gateway have taken them (1.16.0); what could not be sent is not in `sent`, and `email_link_failed` or `phone_code_failed` is true - the profile is saved all the same. ChatCube sends them right after an ID is made, so a new user gets the link at registration. Since 1.19.0 a number gets its code only when the ID has a paid plan (`paid_plan`): without one it is saved, not in `sent`, and not confirmed - see *Phone numbers and what an SMS costs*; 429 `too_many_codes` past three codes a day to one number or ten in thirty days for one paid account, 503 `sms_paused` when the relay's SMS of the day are used up |
-| `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, emergency_logout_available, emergency_logout, authenticator_available, recovery_available, phone_codes_available, email_link_failed, phone_code_failed, recovery_enabled, share_last_seen, paid_plan, paid_until, phone_recovery_available, recovery_waiting, sent}` — the caller's own. `email_link_failed`, `phone_code_failed`: the last link for the address, the last code for the number, there now could not be sent (1.16.0). `phone_codes_available`: the relay can text a code *and* tell a paid plan. `paid_plan`, `paid_until` (seconds, 0 for none): the plan the relay knows for this ID, from the last pass; `phone_recovery_available`: the relay texts recovery links; `recovery_waiting`: `{confirmed_at, release_at}` while a recovery by the phone was confirmed and is not yet handed over, else `null` (1.19.0) |
+| `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, waits_for_email, emergency_logout_available, emergency_logout, authenticator_available, recovery_available, phone_codes_available, email_link_failed, phone_code_failed, recovery_enabled, share_last_seen, paid_plan, paid_until, phone_recovery_available, recovery_waiting, sent}` — the caller's own. `email_link_failed`, `phone_code_failed`: the last link for the address, the last code for the number, there now could not be sent (1.16.0). `phone_codes_available`: the relay can text a code *and* tell a paid plan. `paid_plan`, `paid_until` (seconds, 0 for none): the plan the relay knows for this ID, from the last pass; `phone_recovery_available`: the relay texts recovery links; `recovery_waiting`: `{confirmed_at, release_at}` while a recovery by the phone was confirmed and is not yet handed over, else `null` (1.19.0) |
 | `GET /confirm-email?token=` | the page the confirmation link opens: the address confirmed (`email_verified`), or 410 when the link expired (a day), was used, was replaced by a newer one, or the address changed since |
 | `POST /v1/profile/verify` | `{channel: "phone", code}` → the profile, the number confirmed. 400 `invalid_code`; 400 `use_the_link` for `"email"` |
 | `POST /v1/profile/verify/resend` | `{channel: "email" \| "phone"}` → a new link (the one before stops working) or code. 503 `not_sent` when the e-mail or the SMS could not be sent (1.16.0), 503 `not_configured` when the relay has no way to send one; 429 past five an hour; for the phone 402 `plan_required` without a paid plan, and the limits of `PUT /v1/profile` (1.19.0) |
 | `PUT /v1/profile/plan` | `{plan_pass}` — the pass the store's portal signed for this ID (*Phone numbers and what an SMS costs*) → the profile, with `paid_plan: true`. 403 `not_a_pass` (not the portal's, not for this relay, run out), 403 `other_id`, 402 `plan_required` for a plan that has ended, 503 `not_configured` on a relay that knows no portal. The account stands for this ID alone from then on: the ID it stood for before loses its phone number (1.19.0) |
 | `PUT /v1/recovery/escrow` | `{secret_key}` — the caller's own 64-byte Ed25519 key, base64: recovery on (the address confirmed: else 409 `not_verified`; another key: 400 `wrong_key`) |
 | `DELETE /v1/recovery/escrow` | recovery off: the copy is deleted |
-| `POST /v1/recovery/start` | `{address}` (the ID's e-mail address, any capitals), no session → `{recovery_id, poll_token, expires_in}`, the same for an address nobody has; a recovery link to the address only when an ID with recovery on has it confirmed. 429 past five an hour per address and per client. With `{user_id, nonce, signature}` as well - from a computer that has the ID's key, the signature by that key over `chatcube-recover-v1\n<nonce>\n<address>`, the nonce from `POST /v1/login/challenge` (1.17.0) - see *With the ID's key*: the answer has `by_key: true` and the link was sent, or says why not: 401 `invalid_challenge` / `invalid_signature`, 403 `other_address`, 409 `not_verified` / `devices_in_use`, 429 past five an hour per ID, 503 `not_configured`, 503 `not_sent` when the e-mail could not be sent. With a phone number as `address` (`+` and the digits, 1.19.0) the link goes by SMS to the ID that has the number confirmed and recovery on: the answer adds `by_phone: true` and `wait`, the seconds between the link's confirmation and the ID being handed over; 429 past two a day and five in thirty days per number, 503 `sms_paused`, 503 `not_configured` on a relay that texts nothing - see *By the phone number* |
+| `POST /v1/recovery/start` | `{address}` (the ID's e-mail address, any capitals), no session → `{recovery_id, poll_token, expires_in}`, the same for an address nobody has; a recovery link to the address when an ID with recovery on has it (one that confirmed it before one that did not, 1.20.0). 429 past five an hour per address and per client. With `{user_id, nonce, signature}` as well - from a computer that has the ID's key, the signature by that key over `chatcube-recover-v1\n<nonce>\n<address>`, the nonce from `POST /v1/login/challenge` (1.17.0) - see *With the ID's key*: the answer has `by_key: true` and the link was sent, or says why not: 401 `invalid_challenge` / `invalid_signature`, 403 `other_address`, 409 `not_verified` / `devices_in_use`, 429 past five an hour per ID, 503 `not_configured`, 503 `not_sent` when the e-mail could not be sent. With a phone number as `address` (`+` and the digits, 1.19.0) the link goes by SMS to the ID that has the number confirmed and recovery on: the answer adds `by_phone: true` and `wait`, the seconds between the link's confirmation and the ID being handed over; 429 past two a day and five in thirty days per number, 503 `sms_paused`, 503 `not_configured` on a relay that texts nothing - see *By the phone number* |
 | `GET /recover?token=` | the page the recovery link opens: who asked and when, and a button (a form `POST`) to approve - opening the link alone approves nothing. 410 when it expired (30 minutes) or was used |
 | `POST /recover` | form `token=` → the recovery approved, the link spent; the page says to go back to the computer that asked. `code=` as well where the page asks for the authenticator's code (*With the ID's key*): a wrong one is 403, and the link still works. 403 when the browser says the form came from another site (`Origin` not the relay's own, `null`, or `Sec-Fetch-Site` not `same-origin`) |
 | `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone, main_token, devices}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token). `devices` is the ID's device list and `main_token` what lets the computer that has the key now write itself there as the main device (`POST /v1/devices`), once, within 30 minutes (1.11.0). A recovery with the ID's key answers `by_key: true` and no `secret_key` (1.17.0). A recovery by the phone answers 202 `{status: "waiting", release_in, expires_in}` between the confirmation and the hand-over, and 410 `stopped` once its owner stopped it (1.19.0) |
@@ -136,7 +137,8 @@ WebSocket `/v1/ws`, JSON frames:
 
 | Direction | Frame |
 |---|---|
-| server → | `hello {user_id, device}` on connect |
+| server → | `hello {user_id, device, waits_for_email}` on connect |
+| server → | `profile.update {waits_for_email}` — to the owner's devices: the ID may chat now, or not any more (1.20.0; see *Chatting waits for the e-mail address*) |
 | server → | `presence {from, status: online\|offline, last_seen?}` — for the contacts who accepted you and fellow members of private groups; `last_seen` with `offline` only, as in `GET /v1/contacts` (1.7.0) |
 | server → | `message.new {message}` — a queued copy for this device, as `GET /v1/messages` returns it |
 | server → | `group.update {group}` (`removed: true` when you left or were removed, at the revision the removal made) |
@@ -172,6 +174,45 @@ time it had. A relay before 1.7.0 never sends one, and has no
 `share_last_seen` in the profile: that is how a client tells that the relay
 has no such switch.
 
+## Chatting waits for the e-mail address
+
+An ID chats once its e-mail address is confirmed (1.20.0): the link e-mailed
+to it was opened. Until then - with no address at all, with one nobody
+confirmed, and with one that was changed and not confirmed again - the relay
+answers 403 `email_not_confirmed` to what reaches others: a message
+(`POST /v1/messages` with a copy for anybody but the ID's own devices), a
+contact added or let in, a group made, joined, renamed, opened to the public
+or given a member. A `typing` is dropped, and a `signal` to somebody else is
+answered `signal.undeliverable` - as is one *to* such an ID, which could not
+answer the call.
+
+What gets it there stays open: the profile, another link
+(`POST /v1/profile/verify/resend`), its devices, a recovery. So does what
+protects its owner or ends it: blocks, reports, leaving a group, taking
+somebody out of one, deleting the ID. And it gets what others send it: no
+message is lost to an ID that confirms its address later.
+
+`waits_for_email` in the sign-in's answer, in the profile and in the
+WebSocket's `hello` says so to the client, and `profile.update` the moment it
+changes - the link is opened in a browser, and the ChatCube beside it goes on
+by itself. A ChatCube from before 1.20.0 shows the refusal at the message.
+
+**It holds for IDs from before as well:** one that never confirmed its address
+cannot write after the update until its owner opens a link. How many that are:
+
+```bash
+sudo sqlite3 /home/chatcube-relay/data/relay.sqlite3 \
+  "SELECT COUNT(*) FROM users u LEFT JOIN recovery r ON r.user_id=u.user_id
+   WHERE COALESCE(r.email_verified, 0)=0"
+```
+
+(On PostgreSQL the same question goes to `sudo -u chatcube-relay psql
+'postgresql:///chatcube_relay?host=/var/run/postgresql' -c "..."`.)
+
+It needs a relay that can send e-mail; on one that cannot, nobody could
+confirm anything, and everybody chats as before. `CHATCUBE_RELAY_REQUIRE_EMAIL=0`
+switches it off.
+
 ## Account recovery
 
 A ChatCube ID is its key, and the key lives on the computer that made it.
@@ -196,9 +237,8 @@ words:
   an SMS costs*); recovery does not need it, and an owner who cannot read
   the address any more gets the ID back by it (*By the phone number*).
 - **Recovery is by a link too.** A new computer asks with the ID's address
-  (`POST /v1/recovery/start`). If an ID with recovery on has that address
-  confirmed, the relay e-mails it a link to `/recover`, good for 30 minutes
-  and once. The page asks before it approves: a button that sends a form
+  (`POST /v1/recovery/start`). If an ID with recovery on has that address,
+  the relay e-mails it a link to `/recover`, good for 30 minutes and once. The page asks before it approves: a button that sends a form
   `POST`, so a mail scanner that opens links by itself approves nothing,
   and the relay takes that `POST` only from its own page: a form on another
   site, which a browser marks with its `Origin`, is refused.
@@ -211,6 +251,16 @@ words:
   tells. Starts are limited to five an hour per address and thirty per
   client (network address - many people can share one), the one refused not
   counted against the other.
+- **The address may not be confirmed** (1.20.0): an owner who changed it, or
+  never opened the first link, gets the e-mails all the same. An ID that
+  confirmed the address always comes first - whoever writes somebody else's
+  address into their own ID takes nothing from its owner. Without one, the
+  link goes to an ID that gave the address and did not confirm it; the e-mail
+  names that ID, and approving the recovery confirms the address, because the
+  link was opened in its mailbox - as the confirmation's own link would have
+  been. When such an ID has no recovery copy, there is no key to hand out: the
+  e-mail says that, and carries the link that confirms the address. A link
+  dies when the ID's address is changed after it was sent.
 - When an ID is recovered, its owner is e-mailed a notice. A recovered key
   cannot be taken back: an owner who did not do it secures the mailbox and
   makes a new ID. Whoever controls the mailbox controls a recovery-enabled
@@ -244,6 +294,12 @@ owner still has. An owner who has nothing else - the case this is for - waits
 a day. Setting the wait to 0 hands the ID over at once, as the e-mailed link
 does: only for a relay whose operator knows why.
 
+A texted link dies when the number is taken out of the profile or changed
+after it was sent, as an e-mailed one does with the address. The address says
+nothing about the number: an ID whose new address is not confirmed yet comes
+back by its number as well, and waits for the address's link afterwards as it
+did before (*Chatting waits for the e-mail address*).
+
 Two links a day and five in thirty days are texted to one number
 (`CHATCUBE_RELAY_RECOVERY_TEXTS_PER_DAY`, `_PER_MONTH`), counted by the
 number asked for, whoever has it.
@@ -259,8 +315,7 @@ together, with recovery off:
 
 1. the computer signs a challenge and the ID's address with the ID's key, and
    asks (`POST /v1/recovery/start`);
-2. the owner opens the link e-mailed to the ID's **confirmed** address and
-   confirms - the same page, the same half hour, the same `POST` from the
+2. the owner opens the link e-mailed to the ID's address and confirms - the same page, the same half hour, the same `POST` from the
    relay's own page only;
 3. the computer gets the leave to write itself into the device list as the
    main device (`main_token`), and **no key**: it has it, and the relay does
@@ -284,8 +339,10 @@ recovery on: there the mailbox alone is enough by the owner's own choice.
 
 Whoever asks here has shown the ID's key, so they are told why it does not
 work, unlike somebody who only knows an address: the address is not the ID's,
-or it was never confirmed (then there is nowhere to send a link, and only the
-main device can link this computer). Five an hour per ID, and the limit per
+or the ID has none (409 `not_verified`: then there is nowhere to send a link,
+and only the main device can link this computer). An address that was given
+and never confirmed takes the link too (1.20.0) - it is the one a device of
+the ID gave, not one typed here - and opening it there confirms it. Five an hour per ID, and the limit per
 client above.
 
 It needs an e-mail sender and no recovery key.
@@ -295,8 +352,8 @@ At every start and every hour the relay deletes what can no longer be used:
 expired or used links, expired recoveries and codes, send counts older than
 31 days (the limits of a month count by them), expired sessions.
 Turning recovery off deletes the copy. Changing the address takes the
-confirmation away until the link sent to the new one is opened, and
-recovery waits for it.
+confirmation away until the link sent to the new one is opened: until then
+the ID does not chat, and a recovery's link goes to the new address.
 
 **Configuring it.** The relay offers recovery when it has a recovery key and
 can send e-mail; SMS confirms the phone number and texts the recovery link
@@ -717,8 +774,11 @@ read and decided on the server; `deploy/moderate.sh` runs
 settings:
 
 ```bash
-sudo /opt/chatcube-relay/deploy/moderate.sh reports
+sudo /home/chatcube-relay/ChatCubeRelay/deploy/moderate.sh reports
 ```
+
+It looks for the relay in the same folders as `deploy/update.sh`, and is told
+another layout the same way (*Updating a running relay*).
 
 | Command | |
 |---|---|
@@ -828,13 +888,24 @@ client then applies every record as it comes.
 
 ## The database and its migrations
 
-One SQLite file (`CHATCUBE_RELAY_DB`). Its schema has a version - SQLite's
-`PRAGMA user_version` - and every start brings it to the newest one, a step
-at a time (`chatcube_relay/migrations.py`). Each step runs in a transaction
-of its own that also records its number, so a step that fails leaves the
-database as it was, at the version before, and the relay does not start. A
-database written by a newer relay is refused rather than used: run that
-relay, or a newer one.
+`CHATCUBE_RELAY_DB` names it: the `postgresql://` address of a database on a
+PostgreSQL server (14 or later; from relay 1.21.0), or the path of a file
+(SQLite). Both hold the same and the relay does the same with either; the
+file needs nothing beside the relay and is right for trying it out and for a
+small network, PostgreSQL is for a relay many people depend on - it is made
+for tables of many millions of rows, is backed up while the relay runs, and
+can be on a server of its own. *Moving to PostgreSQL* below says how a relay
+gets there with its data. `GET /healthz` says which one a relay runs on
+(`database`: `postgresql` or `sqlite`).
+
+Its schema has a version - SQLite's `PRAGMA user_version`, or the one row of
+the table `relay_schema` on a server - and every start brings it to the
+newest one, a step at a time (`chatcube_relay/migrations.py`; the steps are
+the same for both, `chatcube_relay/database.py` has what differs). Each step
+runs in a transaction of its own that also records its number, so a step that
+fails leaves the database as it was, at the version before, and the relay
+does not start. A database written by a newer relay is refused rather than
+used: run that relay, or a newer one.
 
 | Version | Relay | What it adds |
 |---|---|---|
@@ -860,8 +931,82 @@ relay, or a newer one.
 Relays before 1.2 did not record a version: their databases are recognised
 by their tables (no `recovery` table: version 1) and brought forward with
 their data. Take a copy of the file before upgrading all the same - after
-the upgrade, the older relay refuses it. To change the schema, append a
-migration; never edit one that has shipped.
+the upgrade, the older relay refuses it (`deploy/update.sh` does that). To
+change the schema, append a migration; never edit one that has shipped.
+
+The indexes that keep a relay quick at any size (`INDEXES` in `database.py`)
+are no part of the version: a start that finds one missing makes it. The
+first start of 1.21.0 on a large database therefore takes longer, once.
+
+A PostgreSQL server that is restarted - a system update does that - is no
+reason to restart the relay: it connects again with the next question. While
+the server is away, the relay answers `503 unavailable`, and what a client
+sends then is sent again. At a start the relay waits up to a minute for the
+server to be there.
+
+### Moving to PostgreSQL
+
+On a server set up as *Updating a running relay* describes, once
+`deploy/update.sh` has installed 1.21.0 or later:
+
+```bash
+sudo Server/ChatCubeRelay/deploy/to-postgres.sh
+```
+
+It installs PostgreSQL when there is none (Debian and Ubuntu), makes the
+database `chatcube_relay` and a login for the user the relay runs as - no
+password: the server knows the user -, stops the relay, carries its data
+over, writes the new address into the settings and starts the relay again.
+Every row is read back from the server and compared before anything is
+switched, and when a step fails the settings are put back and the relay runs
+on its file as before. Sessions, contacts, groups and what waits for someone
+who is away all go over, so nobody signs in again. The file is only read:
+delete it when the relay has run on PostgreSQL for a while. The relay's
+folders and user are given as for `update.sh`.
+
+A database that is there already, on this server or another, is named instead
+(it must be empty, in UTF-8, and belong to the login in the address):
+
+```bash
+sudo CHATCUBE_RELAY_POSTGRES='postgresql://relay@db.example.org/chatcube_relay?sslmode=require' \
+     Server/ChatCubeRelay/deploy/to-postgres.sh
+```
+
+A password goes into the relay user's `~/.pgpass` rather than into the
+address, which other users of the server can see while a script runs. The move
+alone, for another layout: stop the relay, then `python -m
+chatcube_relay.transfer relay.sqlite3 postgresql://...`.
+
+A new relay needs no move: give it the address of an empty database.
+
+From then on the data is not in one file any more. `deploy/update.sh` backs it
+up before every update as before (`relay.dump` in the backup's folder); a copy
+each night is a line in the relay user's crontab (`sudo crontab -u
+chatcube-relay -e`), one for each day of the week. Keep a copy on another
+machine too: a disk that fails takes both.
+
+```bash
+15 3 * * * umask 077; mkdir -p ~/nightly; pg_dump -Fc -Z1 'postgresql:///chatcube_relay?host=/var/run/postgresql' > ~/nightly/$(date +\%u).dump
+```
+
+`pg_restore --clean --if-exists --no-owner -d 'postgresql:///chatcube_relay?host=/var/run/postgresql' FILE`
+puts one back, with the relay stopped.
+
+**How much it holds.** Measured on 2026-12-31 with PostgreSQL 16 as it is
+installed, on 4 cores, with ten million IDs (each with a confirmed address, a
+device and a session), ten million messages waiting, about ten million
+contacts and half a million groups, some 25 GB: finding an ID, its contacts,
+its groups or what waits for it, and keeping a message each take less than a
+millisecond, because none of the tables that grow with the IDs is read whole.
+The slowest was the list of public groups, 30 ms with 5,000 of them. 400,000
+messages past their time are deleted in about a second, during which others
+wait less than 10 ms. A backup takes a minute and a half, moving a million
+IDs from the file about a minute.
+
+That is what is stored, not who is connected at once. The relay itself is one
+process: there it answered between 630 and 780 requests a second, and the
+780 are those that ask the database nothing - so it is the process, not the
+database, that decides how many people one relay serves at a time.
 
 ## Running it
 
@@ -869,11 +1014,14 @@ migration; never edit one that has shipped.
 cd Server/ChatCubeRelay
 python3 -m venv .venv && .venv/bin/pip install -e '.[test]'
 .venv/bin/python -m pytest -q          # the test suite
+# the same tests on a PostgreSQL server (in schemas of their own, dropped afterwards):
+CHATCUBE_RELAY_TEST_POSTGRES=postgresql:///relaytest .venv/bin/python -m pytest -q
 CHATCUBE_RELAY_DB=/tmp/relay.sqlite3 .venv/bin/chatcube-relay   # http://127.0.0.1:8790
 ```
 
 Settings come from the environment (`.env.example` lists them). Deployment:
-`deploy/chatcube-relay.service` (systemd), `deploy/nginx.conf` (TLS and the
+`deploy/chatcube-relay.service` (systemd), `deploy/to-postgres.sh` (its data
+on a PostgreSQL server: *Moving to PostgreSQL*), `deploy/nginx.conf` (TLS and the
 WebSocket upgrade in front of it), `deploy/turnserver.conf` (coturn, sharing
 `CHATCUBE_RELAY_TURN_SECRET`).
 
@@ -902,7 +1050,7 @@ keeps the accepted terms on the device alone.
 
 Becoming the main device of an ID on a computer that has its key, with
 recovery off, needs relay 1.17.0 (*With the ID's key*; it adds schema version
-14). An older relay takes the same request for a recovery with the address
+16). An older relay takes the same request for a recovery with the address
 alone, and e-mails a link only when the ID has recovery on.
 The history going from one of an owner's devices to another when the two
 are not on one local network needs relay 1.15.0: it passes the signalling
@@ -954,33 +1102,51 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.19.1","calls":{"stun":true,"turn":true}}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.21.0","database":"sqlite","calls":{"stun":true,"turn":true}}
 ```
 
-(The database's file is whatever `CHATCUBE_RELAY_DB` names in
-`/etc/chatcube-relay.env`.) Clients stay signed in across the restart: their
+(The database is whatever `CHATCUBE_RELAY_DB` names in
+`/etc/chatcube-relay.env`; one on PostgreSQL is copied with `pg_dump`, see
+*Moving to PostgreSQL*.) Clients stay signed in across the restart: their
 sessions are in the database, and they reconnect by themselves.
 
 `deploy/update.sh` does all of that in one go and safely: it backs up the
-database and the installed code (into `/var/lib/chatcube-relay/backups`, the
+database and the installed code (into `/home/chatcube-relay/backups`, the
 last five kept), installs the code it is given, restarts the relay and asks
 it for its version - and when the relay does not come back with the new
 version, it puts the previous code and database back and starts that again
-(exit 1). Run on the same version, it does nothing.
+(exit 1). Run on the same version, it does nothing, and when it does not find
+the database it changes nothing and says where it looked.
 
 ```bash
 sudo Server/ChatCubeRelay/deploy/update.sh /path/to/Server/ChatCubeRelay
 ```
 
-Another layout than `deploy/chatcube-relay.service`'s is given through its
-settings, each named with a `CHATCUBE_` prefix: `CHATCUBE_RELAY_HOME` (the
-installed code, `/opt/chatcube-relay`), `CHATCUBE_RELAY_USER`,
-`CHATCUBE_RELAY_SERVICE`, `CHATCUBE_RELAY_ENV_FILE`, `CHATCUBE_RELAY_BACKUPS`,
+Unless it is told otherwise, the script expects the layout of the live
+server, which is not the one of `deploy/chatcube-relay.service`:
+
+| | Setting | `update.sh`, `to-postgres.sh` and `moderate.sh` | `chatcube-relay.service` |
+|---|---|---|---|
+| the installed code | `CHATCUBE_RELAY_HOME` | `/home/chatcube-relay/ChatCubeRelay` | `/opt/chatcube-relay` |
+| the settings | `CHATCUBE_RELAY_ENV_FILE` | `/home/chatcube-relay/conf/.env` | `/etc/chatcube-relay.env` |
+| the database | `CHATCUBE_RELAY_DB` in the settings (a path, or a `postgresql://` address) | `/home/chatcube-relay/data/relay.sqlite3`, when they name none | `/var/lib/chatcube-relay/relay.sqlite3` (`.env.example`) |
+| the backups | `CHATCUBE_RELAY_BACKUPS` | `/home/chatcube-relay/backups` | none of its own |
+
+Another layout is given with the first two and the backups' folder. sudo
+clears the environment, so they go on its command line - for the service
+file's layout:
+
+```bash
+sudo CHATCUBE_RELAY_HOME=/opt/chatcube-relay \
+     CHATCUBE_RELAY_ENV_FILE=/etc/chatcube-relay.env \
+     CHATCUBE_RELAY_BACKUPS=/var/lib/chatcube-relay/backups \
+     Server/ChatCubeRelay/deploy/update.sh /path/to/Server/ChatCubeRelay
+```
+
+The other settings are `CHATCUBE_RELAY_USER`, `CHATCUBE_RELAY_SERVICE`,
 `CHATCUBE_KEEP_BACKUPS`, `CHATCUBE_SYSTEMCTL`, `CHATCUBE_RUN_AS` and
 `CHATCUBE_FORCE=1` (install even the version that runs) - the defaults and
-what each is for are at the top of the script. sudo clears the environment,
-so they go on its command line:
-`sudo CHATCUBE_RELAY_HOME=/srv/relay Server/ChatCubeRelay/deploy/update.sh ...`.
+what each is for are at the top of the script.
 Before update.sh 0.2.0 they had no prefix (`RELAY_HOME`, `KEEP_BACKUPS`, ...);
 an old name is still read when the new one is not set, and the script warns.
 

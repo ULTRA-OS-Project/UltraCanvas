@@ -574,7 +574,7 @@ void ChatCubeProfileWindow::UpdateVerification() {
         const std::string& value = email ? profile_.email : profile_.phoneNumber;
         const bool confirmed = email ? profile_.emailVerified : profile_.phoneVerified;
         // Nothing to say without a value, or without a relay that confirms it.
-        const bool confirms = email ? profile_.recoveryAvailable : profile_.phoneCodesAvailable;
+        const bool confirms = email ? profile_.recoveryAvailable || profile_.waitsForEmail : profile_.phoneCodesAvailable;
         v.row->SetVisible(!value.empty() && confirms);
         // Nothing went out: there is no link to open and no code to type, only
         // another to ask for.
