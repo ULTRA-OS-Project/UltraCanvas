@@ -1,5 +1,7 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.32.3 - a modal window's own title bar is not blocked (WindowDecoratedBy): where title bars are
+//                  windows of their own, a modal dialog could not be closed by its close button or moved
 // Version: 1.32.2 - the bundled fonts of the start count as a change of the fonts (GetFontSetGeneration)
 // Version: 1.32.1 - an application that never ran its main loop stops watching the settings folder before its
 //                  platform part goes: a change reported while it was destroyed ended the program with
@@ -89,7 +91,7 @@
 //                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
 //                  Initialize() times each of its steps (GetStartupTimings)
 // Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -1947,6 +1949,13 @@ namespace UltraCanvas {
     bool UltraCanvasApplicationBase::HandleModalWindowEvents(const UCEvent& event, UltraCanvasWindow*& targetWindow) {
         auto* modalWindow = GetCurrentModalWindow();
         if (!modalWindow) return false;
+        // The modal window's own title bar, where that is a window of its
+        // own (an embedded window manager's), is part of it: a press there
+        // closes or moves the dialog. It was swallowed like a press on any
+        // other window, so a modal dialog could be neither closed by its
+        // close button nor moved.
+        const bool toModal = targetWindow == modalWindow ||
+                             (targetWindow && WindowDecoratedBy(targetWindow) == modalWindow);
 
         switch (event.type) {
             case UCEventType::MouseDown:
@@ -1956,7 +1965,7 @@ namespace UltraCanvas {
                 // application instead of the click being swallowed silently
                 // (the modal can be buried when the WM restacks windows, e.g.
                 // after its transient parent went away).
-                if (targetWindow != modalWindow) {
+                if (!toModal) {
                     modalWindow->RaiseAndFocus();
                     return true;
                 }
@@ -1966,7 +1975,7 @@ namespace UltraCanvas {
             case UCEventType::MouseWheel:
             case UCEventType::MouseEnter:
             case UCEventType::MouseLeave:
-                if (targetWindow != modalWindow) return true;
+                if (!toModal) return true;
                 break;
             case UCEventType::KeyDown:
             case UCEventType::KeyUp:
@@ -1983,7 +1992,7 @@ namespace UltraCanvas {
                 }
                 break;
             case UCEventType::WindowFocus:
-                if (targetWindow && targetWindow != modalWindow) {
+                if (targetWindow && !toModal) {
                     modalWindow->RaiseAndFocus();
                     return true;
                 }
