@@ -8,7 +8,6 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="{{ base_url }}{{ app.get_absolute_url }}">
 {% if app.icon %}<meta property="og:image" content="{{ base_url }}{% picture_url app.icon_picture 320 %}">{% endif %}
-{% if app.visibility != "listed" %}<meta name="robots" content="noindex">{% endif %}
 {% endblock %}
 {% block content %}
 <section class="d-flex flex-wrap gap-4 align-items-start app-head">

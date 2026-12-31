@@ -186,7 +186,9 @@ TEMPLATES = [
             # {% load portal_ui %}: a form's field drawn with Bootstrap's classes (web/ui.py).
             "libraries": {"portal_ui": "ultrastore_portal.web.ui", "portal_pictures": "ultrastore_portal.web.pictures",
                           # {% load portal_take_part %}: the invitations to publish and to advertise (web/take_part.py).
-                          "portal_take_part": "ultrastore_portal.web.take_part"},
+                          "portal_take_part": "ultrastore_portal.web.take_part",
+                          # {% load portal_seo %}: a page's one address, and what stays out of an index (web/seo.py).
+                          "portal_seo": "ultrastore_portal.web.seo"},
         },
     },
 ]
