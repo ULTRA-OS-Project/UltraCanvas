@@ -4,7 +4,7 @@
 {% block description %}{% if publisher.description %}{{ publisher.description|truncatechars:160 }}{% else %}The apps {{ publisher.name }} publishes in UltraStore, for Linux, Windows and macOS.{% endif %}{% endblock %}
 {% block content %}
 <h1>{{ publisher.name }}</h1>
-{% verified_mark publisher as mark %}{% if mark %}<p class="mt-2 mb-0">{{ mark }}</p>{% endif %}
+{% verified_mark publisher as mark %}{% if mark %}<p class="mt-2">{{ mark }}</p>{% endif %}
 {% if publisher.website %}<p class="mt-2"><a href="{{ publisher.website }}" rel="nofollow noopener">{{ publisher.website }}</a></p>{% endif %}
 {% if publisher.description %}<div class="prose mt-3">{{ publisher.description|linebreaks }}</div>{% endif %}
 <section>

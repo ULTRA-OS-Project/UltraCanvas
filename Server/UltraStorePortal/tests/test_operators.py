@@ -64,9 +64,12 @@ class OperatorsCase(TestCase):
 
     # -- the roles ---------------------------------------------------------
     def test_the_roles_and_what_each_may_change(self):
-        self.assertEqual(ROLES, ("admin", "reviewer", "support", "auditor"))
+        self.assertEqual(ROLES, ("admin", "reviewer", "support", "verifier", "auditor"))
         self.assertEqual(PERMISSIONS["auditor"], frozenset())
-        self.assertTrue(all(PERMISSIONS[role] <= PERMISSIONS["admin"] for role in ROLES))
+        self.assertTrue(all(PERMISSIONS[role] <= PERMISSIONS["admin"] for role in ROLES if role != "verifier"))
+        # UltraVerify's checks are the verifier's and nobody else's, an admin's neither (tests/test_verify.py, SealedTests).
+        self.assertEqual([role for role in ROLES if allowed(role, "verify.decide")], ["verifier"])
+        self.assertEqual(PERMISSIONS["verifier"], frozenset({"verify.decide"}))
         self.assertTrue(allowed("reviewer", "review.decide") and not allowed("support", "review.decide"))
         self.assertTrue(allowed("support", "reports.handle") and not allowed("reviewer", "reports.handle"))
         self.assertFalse(allowed("nobody", "publish") or allowed("", "publish"))

@@ -23,7 +23,7 @@ from ..verify import services
 def organisation(request, public_id: str):
     shown = services.mark(public_id)
     if shown is None:
-        response = JsonResponse({"error": "not_confirmed", "message": "No organisation with this id is confirmed today."}, status=404)
+        response = JsonResponse({"error": "not_confirmed", "error_description": "No organisation with this id is confirmed today."}, status=404)
     else:
         response = JsonResponse(shown)
         response["Cache-Control"] = "public, max-age=300"

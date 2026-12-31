@@ -47,7 +47,7 @@
 <section class="card mb-4" id="paper"><div class="card-body">
   <h2 class="h5">The written authority</h2>
   <p>On the organisation's paper: that you may act for it at ULTRA OS, signed by somebody its register names, with their name and the date. We encrypt it, look at it and delete it - after {{ evidence_days }} days at the latest.</p>
-  {% if papers %}<ul class="list-group mb-3">{% for paper in papers %}<li class="list-group-item d-flex align-items-center gap-2"><span class="me-auto">{{ paper.media_type }}, {{ paper.size|filesizeformat }}, sent {{ paper.created|date:"j F Y" }}</span>
+  {% if papers %}<ul class="list-group mb-3">{% for paper in papers %}<li class="list-group-item d-flex align-items-center gap-2"><span class="me-auto">{{ paper.kind_name }}, {{ paper.size|filesizeformat }}, sent {{ paper.created|date:"j F Y" }}</span>
     <form method="post" action="{% url 'verify:paper_remove' case.public_id paper.pk %}">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Delete</button></form></li>{% endfor %}</ul>{% endif %}
   <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="paper">{% include "_form.html" with form=forms.paper %}<button class="btn {% if papers %}btn-outline-secondary{% else %}btn-primary{% endif %}">Send the paper</button></form>
 </div></section>

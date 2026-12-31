@@ -366,7 +366,7 @@ class Migration(migrations.Migration):
                         max_length=16,
                     ),
                 ),
-                ("note", models.TextField(blank=True, max_length=1000)),
+                ("sealed", models.TextField(blank=True)),
                 ("by", models.BigIntegerField(blank=True, null=True)),
                 ("created", models.DateTimeField(default=django.utils.timezone.now)),
                 ("ended_at", models.DateTimeField(blank=True, null=True)),

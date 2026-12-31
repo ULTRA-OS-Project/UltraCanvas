@@ -124,7 +124,7 @@ ACTIONS = {"record": (forms.RecordForm, _record), "set_call": (forms.SetCallForm
 
 def _form(name: str, case: Case, data=None):
     kind = ACTIONS[name][0]
-    extra = {"organisation": case.organisation} if name == "acts" else {}
+    extra = {"organisation": case.organisation, "initial": {"basis": case.said.get("how", "")}} if name == "acts" else {}
     if name == "record" and case.organisation is not None:
         # What was written down before, to be read against the entry again;
         # from the application only what says where the entry is.
@@ -161,7 +161,7 @@ def case(request, public_id: str):
     return _show_case(request, case, why_not, bound_name, bound)
 
 
-def _show_case(request, case: Case, why_not: str, bound_name: str = "", bound=None, person: dict | None = None):
+def _show_case(request, case: Case, why_not: str, bound_name: str = "", bound=None, person: dict | None = None, notes: dict | None = None):
     organisation = case.organisation
     shown = {name: _form(name, case) for name, (form, _) in ACTIONS.items() if form and (organisation is not None or name not in ("acts", "record"))}
     if bound is not None:
@@ -181,7 +181,7 @@ def _show_case(request, case: Case, why_not: str, bound_name: str = "", bound=No
         "similar": services.similar(organisation) if organisation and case.is_open else [], "twin": services.twin(organisation) if organisation and case.is_open else None,
         "representative": organisation.representatives.filter(account=case.account, ended_at__isnull=True).first() if organisation and case.account else None,
         "how": dict(Representative.BASES).get(case.said.get("how", ""), ""), "identity": identity, "document": dict(constants.DOCUMENTS).get(identity.facts.get("document")) if identity else "",
-        "same_person": services.same_person(identity) if identity else [], "person": person, "call": call, "call_set": call is not None and call.state == Call.SET,
+        "same_person": services.same_person(identity) if identity else [], "person": person, "notes": notes, "call": call, "call_set": call is not None and call.state == Call.SET,
         "letters": case.letters.all(), "papers": case.evidence.all(), "talk": case.messages.all(), "countries": forms.COUNTRY_LIST,
         "first": get_user_model().objects.filter(pk=case.first_by).first() if case.first_by else None})
 
@@ -221,6 +221,20 @@ def person(request, public_id: str):
         messages.error(request, "It does not open: it was sealed with another key.")
         return redirect("operator:verify_case", case.public_id)
     return _show_case(request, _case(public_id), "", person=opened)
+
+
+@verify_operator
+@never_cache
+@require_POST
+def notes(request, public_id: str):
+    """What was noted about people, shown on this one page."""
+    case = _case(public_id)
+    try:
+        opened = services.open_notes(case, request.user)
+    except services.Refused as refused:
+        messages.error(request, str(refused))
+        return redirect("operator:verify_case", case.public_id)
+    return _show_case(request, _case(public_id), "", notes=opened)
 
 
 @verify_operator

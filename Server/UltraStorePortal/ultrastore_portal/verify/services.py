@@ -20,8 +20,9 @@ What no call here gets around:
   decides then.
 - **A letter goes to the record's address.** The application has no field for
   one; a record that changes ends the letter and the proof of the address.
-- **Names and birthdays are sealed** (seal.py), opened one at a time for an
-  open case, each time with a row in the audit log. The log holds numbers and
+- **Names and birthdays are sealed** (seal.py), and so is what an operator
+  notes about people; opened one at a time for an open case, each time with a
+  row in the audit log. The log holds numbers and
   public ids, never a person's name.
 
 Everything another module may ask is here too - `acts_for`, `may_act`,
@@ -496,20 +497,30 @@ def reply(case: Case, user, text: str) -> None:
 
 # ------------------------------------------------------ what can be looked up
 
-def _prove(kind: str, method: str, answer: methods.Answer, *, organisation=None, account=None, case=None, by=None) -> Proof:
-    """A proof, and the one of its kind before it over."""
+def _prove(kind: str, method: str, answer: methods.Answer, *, organisation=None, account=None, case=None, by=None, text: str = "") -> Proof:
+    """A proof, and the one of its kind before it over. `text` is what an
+    operator noted beside it: sealed, because it can name people."""
     proof = Proof(kind=kind, method=method, organisation=organisation, account=account, case=case, facts=answer.facts, strength=answer.strength,
                   valid_until=answer.until, by=by.pk if by is not None else None)
     if answer.person is not None:
         proof.sealed = seal.seal("person " + proof.seal_id, json.dumps(answer.person).encode())
         proof.person_hash = seal.person_hash(answer.person["name"], dt.date.fromisoformat(answer.person["birthday"]), answer.facts["country"])
+    if text:
+        proof.sealed = _seal_text("record " + proof.seal_id, text)
     before = Proof.objects.filter(kind=kind, organisation=organisation, account=account)
     if kind == Proof.IDENTITY:   # what was sealed before is not kept beside the new one
         before.delete()
     else:
-        before.filter(withdrawn_at__isnull=True).update(withdrawn_at=timezone.now(), withdrawn_why="replaced by a newer one")
+        before.filter(withdrawn_at__isnull=True).update(withdrawn_at=timezone.now(), withdrawn_why="replaced by a newer one", sealed="")
     proof.save()
     return proof
+
+
+def _seal_text(belongs_to: str, text: str) -> str:
+    try:
+        return seal.seal(belongs_to, text.encode())
+    except seal.SealError as error:
+        raise Refused(f"{error}. What you noted can name people, so it is not kept unsealed.") from error
 
 
 def _latest(organisation: Organisation, kind: str) -> Proof | None:
@@ -606,8 +617,8 @@ def record_entry(case: Case, operator, *, register: str, number: str, name: str,
         organisation = Organisation.objects.select_for_update().get(pk=case.organisation_id)
         before = organisation.record
         proof = _prove(Proof.REGISTERED, "operator", methods.Answer(True, facts={
-            "register": register, "number": number, "name": name, "address": address, "said": said.strip()[:4000], "link": link[:500],
-            "country": organisation.country}), organisation=organisation, case=case, by=operator)
+            "register": register, "number": number, "name": name, "address": address, "link": link[:500],
+            "country": organisation.country}), organisation=organisation, case=case, by=operator, text=said.strip()[:4000])
         if before is None or before.facts.get("address") != address:
             # Another address: what was proven for the old one is worth nothing.
             letters.void(case)
@@ -740,6 +751,10 @@ def _identity_changed(case: Case) -> None:
     case.refresh_from_db()
 
 
+def _acts_seal(organisation: Organisation, account: int) -> str:
+    return f"acts {organisation.public_id} {account}"
+
+
 def decide_acting(case: Case, operator, basis: str, note: str) -> Representative:
     """The authority was looked at: this person may act for it."""
     note = (note or "").strip()
@@ -756,7 +771,8 @@ def decide_acting(case: Case, operator, basis: str, note: str) -> Representative
             raise Refused("The name in the record is compared with the name of the identity check: both come first.")
         if _representative(organisation, case.account) is not None:
             raise Refused("That is decided already.")
-        row = Representative.objects.create(organisation=organisation, account=case.account, basis=basis, note=note[:1000], by=operator.pk)
+        row = Representative.objects.create(organisation=organisation, account=case.account, basis=basis, by=operator.pk,
+                                            sealed=_seal_text(_acts_seal(organisation, case.account), note[:1000]))
         papers.remove(case.evidence.all())   # what was decided on is written down; the paper goes
         audit(operator, "verify.acts", "verify_case", case.public_id, organisation=organisation.public_id, account=case.account, basis=basis)
         _settle(case)
@@ -904,6 +920,34 @@ def open_person(case: Case, operator, proof: Proof) -> dict | None:
     return json.loads(opened) if opened is not None else None
 
 
+def open_notes(case: Case, operator) -> dict:
+    """What an operator noted about people beside the entry and beside the
+    decision who may act, for an open case: {"record", "acts"}, each "" when
+    there is none or it does not open with the key there is."""
+    with atomic():
+        _verifier(operator, case)
+        case = _locked(case)
+        if case.organisation is None:
+            raise Refused("There is no organisation in this case.")
+        audit(operator, "verify.open_notes", "verify_case", case.public_id, organisation=case.organisation.public_id)
+    record = case.organisation.record
+    acting = _representative(case.organisation, case.account) if case.account else None
+    try:
+        opened = {"record": seal.unseal("record " + record.seal_id, record.sealed) if record is not None else None,
+                  "acts": seal.unseal(_acts_seal(case.organisation, case.account), acting.sealed) if acting is not None else None}
+    except seal.SealError as error:
+        raise Refused(str(error)) from error
+    return {what: (said or b"").decode() for what, said in opened.items()}
+
+
+def _forget_notes(user) -> None:
+    """What operators noted beside the organisations this person acted for
+    can name them: it goes with their identity check."""
+    theirs = Representative.objects.filter(account=user.pk)
+    Proof.objects.filter(kind=Proof.REGISTERED, organisation__in=list(theirs.values_list("organisation_id", flat=True))).update(sealed="")
+    theirs.update(sealed="")
+
+
 def open_paper(case: Case, operator, pk: int) -> tuple[Evidence, bytes | None]:
     with atomic():
         _verifier(operator, case)
@@ -1042,6 +1086,7 @@ def withdraw_identity(user) -> None:
         Proof.objects.filter(account=user.pk, kind=Proof.IDENTITY).delete()
         for row in Representative.objects.filter(account=user.pk, ended_at__isnull=True).select_related("organisation"):
             _step_out(row, "nobody whose identity is checked acts for it any more")
+        _forget_notes(user)
         for case in Case.objects.select_for_update().filter(account=user.pk, state__in=Case.OPEN):
             _settle(case)
         audit(user, "verify.identity_withdraw", "account", str(user.pk))
@@ -1130,6 +1175,7 @@ def account_erased(user) -> None:
     with atomic():
         for row in Representative.objects.filter(account=user.pk, ended_at__isnull=True).select_related("organisation"):
             _step_out(row, "nobody acts for it any more")
+        _forget_notes(user)
         touched = Organisation.objects.filter(pk__in=[
             *Case.objects.filter(account=user.pk, organisation__isnull=False).values_list("organisation_id", flat=True),
             *Representative.objects.filter(account=user.pk).values_list("organisation_id", flat=True)])

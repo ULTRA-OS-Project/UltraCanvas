@@ -153,6 +153,8 @@ def case(request, public_id: str):
                 bound.add_error(None, str(refused))
         shown[action] = bound
         case = _case(request, public_id)
+        if action not in services.todo(case).applicant and bound.non_field_errors():   # the last wrong try: its form is gone, and what was wrong is still to be said
+            messages.error(request, " ".join(bound.non_field_errors()))
     todo = services.todo(case)
     call = services.current_call(case)
     letter = case.letters.first() if case.organisation_id else None

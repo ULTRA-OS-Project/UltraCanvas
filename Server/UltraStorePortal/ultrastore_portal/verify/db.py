@@ -30,7 +30,8 @@ class Router:
     db_for_write = db_for_read
 
     def allow_relation(self, first, second, **hints):
-        return first._meta.app_label == APP if (first._meta.app_label == APP) == (second._meta.app_label == APP) else False
+        ours = (first._meta.app_label == APP, second._meta.app_label == APP)
+        return True if all(ours) else False if any(ours) else None   # None: not ours to say
 
     def allow_migrate(self, db, app_label, **hints):
         return (db == OWN) == (app_label == APP)

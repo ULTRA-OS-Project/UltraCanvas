@@ -15,9 +15,12 @@ until when it holds.
 - **An account is named by its number and by nothing else**: no foreign key,
   so the tables can be moved to a database of their own (db.py) or to
   another server.
-- **No table holds a person's name or birthday in clear text**: they are in
-  `Proof.sealed` (seal.py). No table holds a document's number at all.
-- An organisation's register entry is public and kept as it was read.
+- **No table holds a checked person's name or birthday in clear text**: they
+  are in `Proof.sealed` (seal.py), and so is what an operator noted about who
+  may act (`Representative.sealed`, the record's). No table holds a document's
+  number at all.
+- An organisation's register entry - number, name, address - is public and
+  kept as it was read. A sole trader's name is the organisation's.
 
 Only services.py writes here; other modules call it and never read these
 tables.
@@ -178,7 +181,7 @@ class Proof(models.Model):
     method = models.CharField(max_length=16)
     strength = models.CharField(max_length=8, choices=STRENGTHS, blank=True)
     facts = models.JSONField(default=dict, blank=True)            # never a person's name or birthday
-    sealed = models.TextField(blank=True)                         # those (seal.py)
+    sealed = models.TextField(blank=True)                         # those, or what a register entry says about people (seal.py)
     seal_id = models.CharField(max_length=32, default=new_token, editable=False)   # what the sealed value belongs to
     person_hash = models.CharField(max_length=64, blank=True, db_index=True)
     by = models.BigIntegerField(null=True, blank=True)            # the operator; None: the portal
@@ -211,7 +214,7 @@ class Representative(models.Model):
     organisation = models.ForeignKey(Organisation, on_delete=models.CASCADE, related_name="representatives")
     account = models.BigIntegerField(db_index=True)
     basis = models.CharField(max_length=16, choices=BASES)
-    note = models.TextField(blank=True, max_length=1000)         # the text of the decision
+    sealed = models.TextField(blank=True)                        # what the operator saw: it names who signed (seal.py)
     by = models.BigIntegerField(null=True, blank=True)           # the operator, or the representative who added them
     created = models.DateTimeField(default=timezone.now)
     ended_at = models.DateTimeField(null=True, blank=True)
@@ -297,6 +300,10 @@ class Evidence(models.Model):
     class Meta:
         ordering = ["id"]
         verbose_name_plural = "evidence"
+
+    @property
+    def kind_name(self) -> str:
+        return self.media_type.rpartition("/")[2].upper()   # PDF, PNG, JPEG
 
     def __str__(self) -> str:
         return f"paper {self.pk}"

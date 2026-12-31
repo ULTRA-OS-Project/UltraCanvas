@@ -46,7 +46,12 @@ project that is, in one place, what a store like Google Play is in two:
 - **cloud storage** - the files an account keeps online, in an object
   storage behind the portal (Cloudflare R2 first), and how much of it: a
   free amount for everybody and larger ones sold by the month or the year,
-  all of them the operator's to set (*Cloud storage*).
+  all of them the operator's to set (*Cloud storage*);
+- **UltraVerify** - who is behind a publisher: a company, a sole trader, an
+  association, a school, a university or a public authority is checked by the
+  operator's staff, and a public page says what was checked. It can have an
+  address of its own, `https://verify.ultraos.eu` (*UltraVerify*). Off until
+  it is switched on.
 
 It has replaced the store's small services - `Server/UltraStoreAccount`
 (removed from the repository 2026-12-02), `Server/UltraStoreMarket` and
@@ -105,6 +110,10 @@ UltraCloud Admin (*What it earns and costs*).
 ready before its day, and lets the team make, change, end and delete the
 offers from UltraCloud Admin (*The amounts*).
 
+0.35.0 is UltraVerify's first phase, the organisations (*UltraVerify*): the
+three questions, the letter, the video call, the role of the verifier, the
+public page and the mark, and the publishers, who have to be verified.
+
 ## Decisions
 
 | Question | Decision |
@@ -147,6 +156,7 @@ offers from UltraCloud Admin (*The amounts*).
 | `/feedback/v1/…`, `/feedback/healthz` | the feedback board's JSON service, for the UltraFeedback applications (*Feedback*) |
 | `/news/`, `/news/<slug>/`, `/news/feed.atom`, `/news/v1/posts` | ULTRA OS News: the posts, one post, the Atom feed and the JSON service the desktop's widget reads; `/operator/news/` where the staff write them (*ULTRA OS News*) |
 | `/storage/`, `/storage/<GB>/monthly/`, `.../yearly/` | cloud storage: the free amount, how much of it is used, the offers and what the account pays for; buying one. Not there until a storage is connected. `/operator/storage/` where they are set, `/operator/storage/accounts/` who keeps how much and what is decided for one account (*Cloud storage*) |
+| `/verify/`, `/verify/new/`, `/verify/case/<id>/`, `/verify/manage/<id>/` | UltraVerify: what is checked and what one's own checks wait for; an application; one check; a confirmed organisation's website and the people who act for it. `/verify/o/<id>/` is an organisation's **public page**. With an address of its own these are that host's root (`https://verify.ultraos.eu/o/<id>/`), and the store's `/verify/…` leads there. `/console/verification/` says who is behind a publisher; `/operator/verify/` is the verifiers' queue (*UltraVerify*) |
 | `/v1/packages/<sha256>.<format>` | the packages of published releases, served by nginx |
 | `/v1/restricted/<sha256>.<format>?md5=&expires=` | a paid app's package, served by nginx to a signed link only |
 | `/media/…`, `/static/…` | pictures and the stylesheet, served by nginx |
@@ -171,6 +181,7 @@ Errors are `{"error", "error_description"}` with a 4xx status.
 | `GET /v1/purchases` | everything an account bought and paid for, with a token that was granted the scope `purchases` (*A person's purchases*): `{purchases: [{order_id, secret, app, name, kind, seller, quantity, amount, currency, status, paid_on, receipt_no, licence_id, licence, cycle, paid_until, valid_until, subscription_status, revoked, revoked_reason, url}], next}`, the newest first, 100 at a time; `before=<next>` is the page after. Never cached |
 | `POST /v1/purchases` | `{order_id, secret}` with such a token: a paid order that is on no account yet becomes this account's → `{purchase}`; `not_paid`, `taken` (409) |
 | `GET /v1/publishers/<id>` | `{id, name, url, description, web_url, apps: [card]}` |
+| `GET /v1/verify/organisations/<id>` | a confirmed organisation, what its public page says: `{id, kind, name, mark, country, register, number, domain, since, until, checked: [text], url}`; 404 for one that is not confirmed, or not any more. It names no person and no address (*UltraVerify*) |
 | `GET /v1/storage/plans` | what every account has free and what can be bought: `{free_bytes, currency, url, connected, chatcube: {free_file_bytes, paid_file_bytes}, plans: [{gigabytes, bytes, name, monthly?, yearly?}]}` (*Cloud storage*) |
 | `GET /v1/storage` | what one account may keep and keeps, with `Authorization: Bearer <access token>` of its sign-in: `{limit_bytes, used_bytes, free_bytes, url, connected, chatcube: {file_bytes}, paid: [{gigabytes, bytes, cycle, paid_until, renews}]}`; 401 without one. Never cached |
 | `POST /v1/storage/list`, `folder`, `upload`, `finish`, `cancel`, `download`, `move`, `delete` | an account's files, with a token that was granted the scope `cloud_storage` (*Cloud storage*, *The files*) |
@@ -1024,7 +1035,7 @@ different things, and one end:
 |---|---|---|---|
 | **Closed** | *Close the account* on `/account/leave/`, with the password | Signed out everywhere, every service's access ended, nothing signs in to it. Kept whole for `ULTRASTORE_PORTAL_ACCOUNT_CLOSED_DAYS` (**365**) | Signing in with the right password in that time shows *This account is closed* with **Reactivate my account**; it is then as it was left, and the services need signing in again. A forgotten password can still be reset |
 | **Deleting** | *Delete the account* on the same page, with the password | It stays usable for `ULTRASTORE_PORTAL_ACCOUNT_DELETION_GRACE_DAYS` (**90**); the account's page says the day it goes | **Keep my account** on the account's page takes the request back |
-| **Erased** | nothing: the end of both, when the days are over | The row stays under its id with the address replaced (`erased-<id>@erased.invalid`, so the address is free again), the name and the password gone, every grant, token, sign-in and consent removed, everything it kept in the cloud storage deleted, the memberships removed, and the audit rows it acted in naming `account <id>` in place of the address | None. The same person signing up again is somebody new |
+| **Erased** | nothing: the end of both, when the days are over | The row stays under its id with the address replaced (`erased-<id>@erased.invalid`, so the address is free again), the name and the password gone, every grant, token, sign-in and consent removed, everything it kept in the cloud storage deleted, its checks, proofs and papers at UltraVerify deleted, the memberships removed, and the audit rows it acted in naming `account <id>` in place of the address | None. The same person signing up again is somebody new |
 
 A mail goes out when an account is closed and when a deletion is asked for,
 with the day and the way back - which is also how the owner learns of it if
@@ -2210,6 +2221,168 @@ top of `api/storage_admin.py`.
   that nobody entered is entered by itself under that name, without a price;
   what it costs is then marked as not complete until a price is there.
 
+## UltraVerify
+
+Is this publisher really that company? UltraVerify answers it: the first
+phase of
+[`UltraVerifyDesignProposal.md`](../../Docs/Research/UltraVerifyDesignProposal.md),
+which has the reasons and what comes after (`verify/`, 0.35.0). It is **off**
+until `ULTRASTORE_PORTAL_VERIFY=1`; off, no page, no link and no answer of it
+exists, and nothing else of the store is different. *Before it goes live* are
+the questions a lawyer answers first.
+
+### The three questions
+
+An organisation is confirmed when three questions are answered, and a person
+decides on each: no program refuses or confirms anybody.
+
+| Question | What answers it |
+|---|---|
+| **Does it exist?** | An operator looks up its entry in the official register or directory and writes down its register, number, name and address |
+| **Is it really them?** | A **letter** with a code, to the address **in that entry** - the application is not asked for an address, so it cannot name one |
+| **May this person act for it?** | They are named in the entry, or send a written authority; and an operator meets them in a **video call** with their identity document |
+
+| Kind | Where it is looked up | Confirmed by |
+|---|---|---|
+| Company in a register | the company register | one verifier |
+| Sole trader, freelancer | the trade licence, or VIES | one; the name in the entry is the name of the person who was met |
+| Association, foundation, charity, church | the register of associations or foundations | one |
+| School | the school directory of its state | one |
+| University | the state's list of recognised universities | **two different ones** |
+| Public authority | the state's directory of authorities | **two different ones** |
+
+Beside the three questions, two things are looked up by the portal itself.
+Neither confirms anything alone:
+
+- a **VAT id** at VIES, the EU's service. *Valid* counts only when VIES also
+  names the same organisation; another name is shown to the operator as a
+  mismatch; a country that says no name (Germany is one) leaves it to the
+  operator. No answer means *ask again tomorrow* and refuses nobody;
+- a **website**, by a line in `/.well-known/ultraverify.txt` on it. The portal
+  fetches it over https from public addresses only, follows no redirect and
+  reads no more than a few lines.
+
+### A check, from the application to the mark
+
+1. The applicant says what it is, its name, country, register and number, and
+   how they may act for it (`/verify/new/`).
+2. A verifier writes down the entry, and **prints the letter**. The code is on
+   that page once and nowhere else - the database has its hash. Printing again
+   makes another code, and the one before is worth nothing. The letter is
+   German and English for German-speaking countries, English elsewhere.
+3. The applicant enters the code: good for 60 days, for this check alone;
+   after five wrong tries it is dead and another letter is asked for (three
+   for one check).
+4. The applicant says when a call suits them, the verifier sets the time and
+   the address of a call (any video call; a room for this one alone). It is
+   not recorded. Written down are the name, the birthday, the kind and country
+   of the document and its last day - **never its number**, and no picture.
+5. A written authority is a PDF, PNG or JPEG, encrypted as it arrives. It is
+   deleted when the verifier has decided on it, after 14 days at the latest.
+6. The verifier confirms. A name that is easily taken for one confirmed
+   already is shown first (*Nordfertigunq* for *Nordfertigung*).
+
+A **refusal** has a reason, which the applicant reads and may answer once;
+another verifier decides then, and a second refusal is final. A check that
+waits for the applicant for 90 days lapses. Nobody decides on a check of
+their own.
+
+**How long it holds.** A confirmation holds for 24 months; 60 days before its
+end it is put before a verifier again, who reads the entry anew - a new letter
+only when the address is another one. A VAT id and a website are looked up
+again within 6 months. An identity check holds until the document ends, ten
+years at most; the person is told in time.
+
+**Who acts for it.** Somebody whose authority was checked can ask others by
+mail to act for it as well (*Manage*): they need a video call and no
+authority. When nobody is left who acts for it, it is not confirmed any more.
+
+### What the public sees
+
+`/verify/o/<id>/`: the name, the kind, the register entry, since when and
+until when, and what was checked, in words. Not the address and no person.
+A publisher's pages and its shops carry the mark, which leads there. *An
+organisation has it always, an adult who sells alone if they want to* -
+"Identified person", without the name.
+
+With UltraVerify on, this mark takes the place of the *Verified* badge that
+the shops showed for every seller with **something typed into the VAT id
+field**. With it off that badge is as it was.
+
+### Publishers have to be verified
+
+- **A new publisher** is approved once it points at a confirmed organisation
+  one of its owners acts for, or at an owner whose identity was checked
+  (*Verification* in the console).
+- **One that was there before** has `VERIFY_PUBLISHER_MONTHS` (6) from the day
+  UltraVerify was switched on, and is told by mail then and once more a month
+  before the end. After that its **new** apps and products wait. What is on
+  sale stays on sale, and updates of it are published as before.
+- **An advertiser without a shop** is not asked.
+
+Affiliates are still checked by the affiliate programme itself (*Affiliates*);
+they move here with the second phase.
+
+### What is kept, and who opens it
+
+- The name and the birthday of a person, and their papers, are sealed with
+  `VERIFY_KEY` (AES-256-GCM, bound to the person and the field). The database
+  alone, or a copy of it, shows neither.
+- Only an operator with the role **`verifier`** and **two-factor sign-in**
+  opens them, only for a check that is open and about that person, and every
+  time is a line in the audit log. An `admin` cannot: the role gives it to
+  nobody else, and the admin site does not have these tables.
+- The audit log and the server's log hold ids, never a name.
+- What services learn is `services.mark`, `acts_for`, `may_act` and
+  `identified`: whether, not who.
+- An erased account takes its checks, proofs, papers and messages with it. An
+  organisation stays confirmed while somebody else acts for it. A closed
+  account keeps its proofs and loses its open checks.
+
+### A database of its own
+
+The tables have no foreign key into the rest of the portal: an account is a
+number there. With `ULTRASTORE_PORTAL_VERIFY_DB` they are in a database of
+their own, so that whoever may read the store's database does not hold these:
+
+```
+ultrastore-portal migrate --database verify
+```
+
+There is no command that moves them later: decide before the first check.
+
+### Setting it up
+
+```
+openssl rand -hex 32                             # ULTRASTORE_PORTAL_VERIFY_KEY, backed up apart from the database
+ultrastore-portal migrate                        # and --database verify, with one of its own
+ultrastore-portal verify check                   # what is still missing
+ultrastore-portal verify vat DE123456789 "Name"  # does VIES answer, and is it understood?
+```
+
+- **Two verifiers**: in the admin site (`/admin/`, *Users*), *Operator* ticked
+  and the role `verifier`; each sets up two-factor sign-in on their account's
+  page. One alone cannot confirm a university or an authority, and cannot
+  settle a refusal that was answered.
+- **`SELLER_NAME` and `SELLER_ADDRESS`**: the sender on the letters.
+- An address of its own: DNS and a certificate for `verify.ultraos.eu`, the
+  server in `deploy/nginx.conf`, `VERIFY_URL`.
+- The daily timer (*The timers*) runs `verify maintain`; without it no paper
+  is deleted on its 14th day and nothing is looked up again.
+
+VIES's answers were written from its documentation and are read leniently;
+nobody has seen a live one through this code yet. `verify vat` shows what
+came and how it was understood.
+
+### Before it goes live
+
+From the proposal's §7, for a lawyer: the data-protection impact assessment
+(L1), the video call with an identity document (L3), what the word
+*Confirmed* promises (L7), what the Digital Services Act asks of a marketplace
+about its sellers (L4) and how long the record of a check is kept (L10). The
+privacy declaration is a draft
+([`UltraVerify.md`](../../Docs/Legal/Privacy/UltraVerify.md)).
+
 ## The operator's staff
 
 An operator is a portal account with `is_staff` - the account a person
@@ -2223,9 +2396,10 @@ operator with none named is an admin, which every operator was before):
 
 | Role | May |
 |---|---|
-| `admin` | everything |
+| `admin` | everything but UltraVerify's checks |
 | `reviewer` | decide on publishers and releases, choose the editor's picks, publish the catalog, answer the feedback, write ULTRA OS News |
 | `support` | handle the reports, suspend and reinstate an app, stop an account's cloud storage, answer the feedback |
+| `verifier` | decide UltraVerify's checks, and open what is sealed there - with two-factor sign-in only (*UltraVerify*) |
 | `auditor` | read everything, change nothing |
 
 Money - refunds, the tax rates, the payouts, cloud storage's free amount,
@@ -2300,6 +2474,7 @@ for the review queue's menu and for an application that warns
 | `publishers` | publishers who applied | `review.decide` |
 | `affiliates` | affiliates who applied, with the programme switched on | `programmes.manage` |
 | `reports` | problems somebody reported, with an app or with a review of one | `reports.handle` |
+| `verify` | UltraVerify's checks in which an operator has something to do, while it is switched on; no entry names a person | `verify.decide` |
 
 Every role reads all of it; `yours` says what the role may decide, so an
 application warns a person of their own. An entry's `id` stays the same
@@ -2307,7 +2482,8 @@ while it waits and is another when it is sent again: an application that
 remembers the ids it told of tells of each once. `url` is the portal's page
 where it is decided - nothing is decided over the JSON service. `notices`
 are what no entry stands for: advertising switched on with no policy in
-force. **UltraStoreAdmin** (`Apps/UltraStoreAdmin`, its *Waiting* page)
+force, and UltraVerify switched on without its key, a sender for its letters
+or two verifiers. **UltraStoreAdmin** (`Apps/UltraStoreAdmin`, its *Waiting* page)
 asks every five minutes.
 
 ## What is where on disk
@@ -2322,6 +2498,7 @@ Under `ULTRASTORE_PORTAL_DATA_DIR` (`./var` on a developer's machine):
 | `public/v1/` | the publish folder: `catalog.json`, `catalog.json.sig`, `packages/` (hard links into the package store), `restricted/` (a paid app's packages without a trial - served to a signed link only) |
 | `static/` | `collectstatic`'s output |
 | `feedback/<2 hex>/<sha256>` | the attachments of feedback items; **never served** - the portal hands one to its sender and the team |
+| `verify/<id>` | the papers sent to UltraVerify, each encrypted under a key of its own; **never served**, and gone with the decision, after 14 days at the latest |
 
 ## Running
 
@@ -2379,7 +2556,8 @@ erased when its days are over. Two systemd timers do it (0.30.0, `deploy/`):
 `maintain` is every module's own maintenance in one run, in this order:
 `money maintain`, `affiliates maintain`, `shops remind` (*The seller is
 told*), `accounts maintain`, `storage maintain` (once there is a bucket),
-`reviews maintain`, `oidc cleanup`, `promote cleanup`. Each is still a command of its own, and
+`reviews maintain`, `oidc cleanup`, `promote cleanup`, `verify maintain` (with
+UltraVerify switched on). Each is still a command of its own, and
 safe to run again. A part that fails keeps
 none of the others from running; the run ends as failed, for `systemctl
 --failed` and whatever watches it. The payouts start the day's maintenance
@@ -2438,6 +2616,11 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `OPERATOR_SESSION_HOURS` (12) | how long an operator's sign-in at one of the team's applications lasts (*The operator's staff*) |
 | `FEEDBACK_STAFF_TOKEN` | a static token that is the feedback team's admin with no person behind it, for a script (*Feedback*); unset, only signed-in operators are the team |
 | `FEEDBACK_MAX_ATTACHMENT_MB` (10), `FEEDBACK_MAX_ATTACHMENTS` (8), `FEEDBACK_ITEMS_PER_HOUR` (20), `FEEDBACK_COMMENTS_PER_HOUR` (60) | the largest attachment and how many an item carries; what one person may write in an hour |
+| `VERIFY`, `VERIFY_URL` | UltraVerify on (`1`); its own root (`https://verify.ultraos.eu`), unset: it lives under the store's root at `/verify/` |
+| `VERIFY_KEY` | the key names, birthdays and papers are sealed with: 64 hex digits (`openssl rand -hex 32`), not `ESCROW_KEY`, kept out of the database, **never changed** and backed up apart from the database - without it what is sealed is lost; unset, no person can be checked |
+| `VERIFY_DB` | a database of its own for UltraVerify's tables, like `DB`; unset, they are in the portal's. Set it before the first check (*UltraVerify*, *A database of its own*) |
+| `VERIFY_PUBLISHER_MONTHS` (6) | the months a publisher who was there before has to be verified |
+| `VERIFY_VIES_URL` | the EU's service for VAT ids |
 | `ALLOWED_HOSTS`, `LOG_LEVEL`, `DEBUG` | |
 
 ## The code
@@ -2447,6 +2630,7 @@ ultrastore_portal/
   settings.py, urls.py, wsgi.py
   qr.py            a QR code from a text: the modules, and a picture of them as SVG or PNG
   urls_account.py  the addresses of the account's own host
+  urls_verify.py   the addresses of UltraVerify's own host
   accounts/        the person: email as the sign-in name, the mailed proof; closure.py: closed, deleting, erased;
                    the operator's staff: roles.py (what each role may change), totp.py and two_factor.py (the second
                    factor), operators.py (the team's applications signing in)
@@ -2456,7 +2640,7 @@ ultrastore_portal/
     recovery.py    the recovery keys: sealed, listed, a code mailed, released
     keys.py        the RSA keys, the tokens' signatures, the subject secret
     views.py       the endpoints
-    hosts.py       two hosts, one service: which addresses exist on which
+    hosts.py       several hosts, one service: which addresses exist on which
     sessions.py    a sign-in as a record; the store's session ends with it; several accounts on one browser
     sso.py         the store signing in through the account
     management/commands/oidc.py   clients, keys, cleanup
@@ -2499,6 +2683,11 @@ ultrastore_portal/
                    recurring API), dummy.py (the test provider)
   news/            ULTRA OS News: models.py (Post: draft, scheduled, live, ended), services.py (the JSON card,
                    the Atom feed, the ETag, publish and withdraw - audited)
+  verify/          UltraVerify: models.py (Organisation, Case, Proof, Representative, Invitation, Letter, Call, Evidence,
+                   Message), services.py (every rule: the three questions, who decides, what ends when), constants.py (the kinds,
+                   the days), seal.py (what is kept sealed), names.py (the same name, and one easily taken for it), db.py (a
+                   database of its own), methods/ (letter, call, document, vies, domain), urls.py,
+                   management/commands/verify.py (maintain, check, vat, domain)
   storage/         cloud storage: models.py (StoragePlan, StoragePurchase; AccountStorage; StoredItem, StoredContent; SharedFile; StorageHoster, HosterPrice, StorageDay), services.py (the
                    variables, an account's limit, buying, what follows a payment), files.py (the tree, uploads, the limit
                    held, what is deleted), sharing.py (a file for somebody without an account), accounts.py (who keeps how much, one account's amount, a stopped one), hosters.py (who keeps the files for the store, their prices, what was kept each day), economics.py (what it earns and costs over a range), objects.py (the bucket: signed links and requests of the S3 API)
@@ -2509,13 +2698,15 @@ ultrastore_portal/
                    direct ad, the places and prices, Ads to confirm), take_part.py (the invitations to publish and to
                    advertise), news.py, reviews.py (an app's reviews), storage.py, storage_accounts.py, forms.py,
                    seo.py (what a search engine reads: canonical links, noindex, structured data),
+                   verify.py, operator_verify.py, verification.py, verify_forms.py, verify_mark.py (UltraVerify: the applicant's and
+                   the public pages, the verifiers', a publisher's, the forms, {% verified_mark %}),
                    ui.py (a form's field with Bootstrap's classes), pictures.py ({% picture %}, {% zoom %})
   waiting.py       what waits for the operator, for the pages and the team's application
   api/             the JSON service: views.py (the catalog, the apps), billing.py (the checkout), promote.py (advertising),
                    affiliates.py (the UltraAffiliates application), parcels.py (the buyer's parcels) and purchases.py (their purchases, with the licences),
                    both for the UltraStore application,
                    recovery.py (the account's: the recovery keys), feedback.py (the feedback board, under /feedback/),
-                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), storage_admin.py (what it earns and costs, for UltraCloud Admin)
+                   operators.py (the team's applications signing in, and what waits), news.py (ULTRA OS News, under /news/), storage.py (cloud storage), verify.py (a confirmed organisation), storage_admin.py (what it earns and costs, for UltraCloud Admin)
   templates/       the pages; console/_*.html are the parts a page draws again in place
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
@@ -2563,8 +2754,8 @@ In the order the store needs it:
    back-channel logout. A recovery code by text message, once the account has a verified phone number; a
    subscription on the account for the paid services beside cloud storage.
 8. **The operator's staff, what is left** (*The operator's staff*): a rule
-   that an operator must have a second factor before the operator's pages
-   open; a page for an admin to make operators and set roles without the
+   that every operator must have a second factor before the operator's pages
+   open - today a verifier needs one to decide, and nobody else; a page for an admin to make operators and set roles without the
    admin site; a page for an operator to see and end their own sessions.
 9. **More people per publisher** - the membership table has the roles
    (Owner, Developer, and advertising's Marketing, Billing, Analyst, which
@@ -2578,6 +2769,10 @@ In the order the store needs it:
    real bucket (`ultrastore-portal storage check`); files of 5 GB and more,
    links to share a file in a browser - with a way for whoever opens one to
    report it - and a page for a person's files.
-13. Discount and affiliate codes (a `code` sent with a checkout is kept on
+13. **UltraVerify, its next phases** (*UltraVerify*): a person's identity and
+   age for everybody, the application, the affiliates moved over; then
+   schools and universities vouching for their own people; then children and
+   their guardians; then the state's identity wallet.
+14. Discount and affiliate codes (a `code` sent with a checkout is kept on
    the order and takes nothing off), strikes and notices to publishers, a
    hash chain over the audit log, statistics for publishers.

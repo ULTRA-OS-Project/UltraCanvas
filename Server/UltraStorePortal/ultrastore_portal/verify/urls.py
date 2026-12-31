@@ -34,5 +34,6 @@ operator_verify_patterns = [
     path("verify/<slug:public_id>/", operator_verify.case, name="verify_case"),
     path("verify/<slug:public_id>/letter/", operator_verify.letter, name="verify_letter"),
     path("verify/<slug:public_id>/person/", operator_verify.person, name="verify_person"),
+    path("verify/<slug:public_id>/notes/", operator_verify.notes, name="verify_notes"),
     path("verify/<slug:public_id>/paper/<int:pk>/", operator_verify.paper, name="verify_paper"),
 ]

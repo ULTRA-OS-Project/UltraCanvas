@@ -123,7 +123,7 @@ class RecordForm(forms.Form):
                               help_text="As the entry has it, line by line, with the country. The letter goes here and nowhere else: never take it from the applicant.")
     link = forms.URLField(max_length=500, required=False, assume_scheme="https")
     said = forms.CharField(label="What the entry says", max_length=4000, required=False, widget=forms.Textarea(attrs={"rows": 4}),
-                           help_text="What the decision rests on: who may act for it, since when. Public facts only.")
+                           help_text="What the decision rests on: who may act for it, since when. Sealed.")
 
 
 class SetCallForm(forms.Form):
@@ -152,7 +152,7 @@ class PersonForm(CountryMixin, forms.Form):
 class ActingForm(forms.Form):
     basis = forms.ChoiceField(label="What shows it?")
     note = forms.CharField(label="What you saw", max_length=1000, widget=forms.Textarea(attrs={"rows": 3}),
-                           help_text="The line of the entry, or the authority's date and who signed it. The paper itself is deleted now.")
+                           help_text="The line of the entry, or the authority's date and who signed it. Sealed. The paper itself is deleted now.")
 
     def __init__(self, *args, organisation, **kwargs):
         super().__init__(*args, **kwargs)
