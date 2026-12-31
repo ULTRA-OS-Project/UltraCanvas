@@ -218,7 +218,7 @@ std::fputs(result.SizeReport().c_str(), stdout);
 | Call | What it does |
 |---|---|
 | `Builder(SiteConfig)` | The site: URL, name, language, tokens, navbar, footer, `extraCss`, budgets, `labels`, `search`, `languageNames` |
-| `AddRoute(Route)` | One page: `path` (`/`, `/a/b/`, `/x.html`), `layout` (`page`, `post`, `doc`), `title`, `documentTitle`, `description`, `image` (+ size), `bodyHtml`, `date`, `kind` (`og:type`), `jsonLd`, `alternates` (language → path), `extraHead`, `noindex`, `searchable`; for `doc`: `sidebar`, `toc`, `editUrl` |
+| `AddRoute(Route)` | One page: `path` (`/`, `/a/b/`, `/x.html`), `layout` (`page`, `post`, `doc`), `title`, `documentTitle`, `description`, `image` (+ size), `bodyHtml`, `date`, `modified` (a later change: the sitemap's `lastmod`), `kind` (`og:type`), `jsonLd`, `alternates` (language → path), `extraHead`, `noindex`, `searchable`; for `doc`: `sidebar`, `toc`, `editUrl` |
 | `AddLayout(name, fn)` | A layout of the app's own: `fn(route)` returns what goes into `<main>` |
 | `AddScript(behaviour, source)` | A behaviour module (below) |
 | `Asset(path)`, `AssetFromText(name, text)` | A file under its hash in `assets/`; returns its URL |

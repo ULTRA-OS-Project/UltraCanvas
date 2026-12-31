@@ -15,7 +15,6 @@ from django.db.models import F
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
 
 from ..news.models import Post
 from ..billing import services as billing
@@ -24,6 +23,8 @@ from ..promote.decide import for_page as ads_for
 from ..store import constants
 from ..store.models import App, Package, Publisher, Release, Report, TermsVersion
 from ..store.queries import listed_apps, search_apps
+from ..shops.models import Product
+from . import seo
 from .forms import ReportForm
 from .utils import too_many
 
@@ -45,7 +46,7 @@ def home(request):
         "free": [a for a in apps if a.is_free][:8],
         "by_category": by_category,
         "categories_in_use": [(c, n) for c, n, _ in by_category],
-        "ads": ads_for("store-home") if apps else [],
+        "ads": ads_for("store-home") if apps else [], "website": seo.website(),
     })
 
 
@@ -120,7 +121,10 @@ def app_detail(request, app_id: str):
     similar = [a for a in listed_apps().filter(category=app.category).exclude(pk=app.pk).exclude(publisher=app.publisher)[:4]] if app.category else []
     trailer = app.game_trailer
     trailer_file = trailer.lower().rsplit("?", 1)[0].endswith((".mp4", ".webm", ".ogv")) if trailer else False
+    from . import reviews   # built upon this page's app
+    said = list(reviews.services.listed(app)[:reviews.ON_THE_APPS_PAGE]) if app.rating_count else []
     return render(request, "store/app_detail.html", {
+        **reviews.section(request, app), "reviews": said, "structured": seo.software(app, release, packages, said),
         "app": app, "release": release, "packages": packages, "game": app.game_facts, "trailer_file": trailer_file,
         "systems": sorted({p.os_name for p in packages}),
         "direct_download": not app.restricted_packages,
@@ -147,7 +151,8 @@ def download(request, app_id: str, pk: int):
 
 def publisher_page(request, slug: str):
     publisher = get_object_or_404(Publisher, slug=slug, state=Publisher.APPROVED, advertiser_only=False)
-    return render(request, "store/publisher.html", {"publisher": publisher, "apps": listed_apps().filter(publisher=publisher)})
+    apps = list(listed_apps().filter(publisher=publisher))
+    return render(request, "store/publisher.html", {"publisher": publisher, "apps": apps, "count": len(apps)})
 
 
 def report(request, app_id: str):
@@ -182,11 +187,43 @@ def robots(request):
     return HttpResponse("\n".join(lines), content_type="text/plain")
 
 
+def _newest(rows: list[tuple[str, object]]) -> list[tuple[str, object]]:
+    """The lists with the day the newest thing in each came: a list with
+    nothing in it is not named."""
+    out: dict[str, object] = {}
+    for path, when in rows:
+        out[path] = max(out.get(path, when), when)
+    return list(out.items())
+
+
 def sitemap(request):
-    urls = [(settings.BASE_URL + "/", timezone.now())]
-    urls += [(settings.BASE_URL + a.get_absolute_url(), a.last_published or a.updated) for a in listed_apps()]
-    urls += [(settings.BASE_URL + p.get_absolute_url(), p.updated) for p in Post.objects.readable()]
+    """Every page an index should have (web/seo.py), each with the day its
+    content changed - never today's for all of them: a date that is always
+    new is one a search engine stops reading."""
+    lists, pages = [], []
+    for app in listed_apps():
+        when = app.last_published or app.updated
+        pages.append((app.get_absolute_url(), when))
+        lists += [(reverse("store:home"), when), (reverse("store:browse"), when), (app.publisher.get_absolute_url(), when)]
+        if app.category:
+            lists.append((reverse("store:category", args=[app.category]), when))
+        if app.is_game:
+            lists.append((reverse("store:games"), when))
+            if app.game_genre:
+                lists.append((reverse("store:genre", args=[app.game_genre]), when))
+    for product in Product.objects.live():
+        pages.append((product.get_absolute_url(), product.published_at))
+        lists += [(reverse(f"shops:{page}", args=[product.shop]), product.published_at) for page in ("home", "browse")]
+        lists.append((reverse("shops:seller", args=[product.shop, product.app.publisher.slug]), product.published_at))
+        if product.genre:
+            lists.append((reverse("shops:genre", args=[product.shop, product.genre]), product.published_at))
+    for post in Post.objects.readable():
+        pages.append((post.get_absolute_url(), post.updated))
+        lists.append((reverse("news:list"), post.published_at))
+    terms = TermsVersion.current()
+    if terms:
+        pages.append((reverse("store:terms"), terms.in_force_from))
     body = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
-    body += [f"<url><loc>{loc}</loc><lastmod>{when:%Y-%m-%d}</lastmod></url>" for loc, when in urls]
+    body += [f"<url><loc>{settings.BASE_URL}{path}</loc><lastmod>{when:%Y-%m-%d}</lastmod></url>" for path, when in _newest(lists) + pages]
     body.append("</urlset>")
     return HttpResponse("\n".join(body), content_type="application/xml")

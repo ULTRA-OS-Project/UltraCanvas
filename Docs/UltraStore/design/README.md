@@ -153,8 +153,9 @@ UltraVideo's price, trial, update period, dependencies and package sizes
 are the example catalog in [the store's README](../README.md). Everything
 else that looks like a number — other apps' prices (`[PRICE]`), release
 dates, order counts, revenue, partner credits, VAT, fees — is sample data
-for the layout. The store shows no star ratings because the catalog has no
-rating field. VAT by country and the statements archive on the Finance
+for the layout. The mockups show no star ratings on an app: they were drawn
+before the catalog had a `rating`. The portal's reviews follow
+`MarketProduct.dc.html`. VAT by country and the statements archive on the Finance
 page are proposals beyond the admin backend's README; the rest of the admin
 pages follow its *The window* table.
 

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load portal_pictures portal_ui %}
+{% block title %}{% if mine %}Your review of {{ app.name }}{% else %}Review {{ app.name }}{% endif %} - UltraStore{% endblock %}
+{% block content %}
+<div class="review-page">
+  <div class="card"><div class="card-body">
+    <div class="d-flex align-items-center gap-3 mb-4">
+      {% if app.icon %}{% picture app.icon_picture "64px" class="app-icon" width=64 height=64 lazy=False %}{% else %}<span class="app-icon">{{ app.name|slice:":1" }}</span>{% endif %}
+      <div class="min-w-0"><h1 class="h2 mb-0">{% if mine %}Your review of {{ app.name }}{% else %}How do you like {{ app.name }}?{% endif %}</h1><span class="text-secondary">by {{ app.publisher.name }}</span></div>
+    </div>
+    {% if why_not %}
+    <p>{{ why_not }}</p>
+    <a class="btn btn-outline-secondary" href="{{ back }}">Back to {{ app.name }}</a>
+    {% else %}
+    <form method="post">
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-danger">{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+      <fieldset class="star-pick mb-4">
+        <legend class="visually-hidden">How many stars</legend>
+        <div class="stars-row">{% for value, word in words %}<label title="{{ word }}"><input type="radio" name="rating" value="{{ value }}"{% if chosen == value %} checked{% endif %} required><span class="star" aria-hidden="true"></span><span class="visually-hidden">{{ value }} star{{ value|pluralize }}: {{ word }}</span></label>{% endfor %}</div>
+        <div class="star-words" aria-hidden="true"><span>Choose your stars</span>{% for value, word in words %}<span>{{ word }}</span>{% endfor %}</div>
+        {% for error in form.rating.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+      </fieldset>
+      {% include "_field.html" with field=form.title %}
+      {% include "_field.html" with field=form.text %}
+      {% include "_field.html" with field=form.name %}
+      <div class="d-flex flex-wrap gap-2 mt-4"><button class="btn btn-primary btn-lg">{% if mine %}Save the changes{% else %}Publish the review{% endif %}</button><a class="btn btn-outline-secondary btn-lg" href="{{ back }}">Cancel</a></div>
+    </form>
+    {% if mine %}<form method="post" class="mt-3">{% csrf_token %}<input type="hidden" name="action" value="delete"><button class="btn btn-link text-danger">Delete my review</button></form>{% endif %}
+    {% endif %}
+  </div></div>
+  <aside class="review-help">
+    <h2 class="h3">What helps others</h2>
+    <ul>
+      <li>What you use the app for, and for how long.</li>
+      <li>What works well and what does not, on which system.</li>
+      <li>Does something not work at all? <a href="{% url 'store:report' app.app_id %}">Report a problem</a>, so that it is looked into.</li>
+      <li>No names, addresses or other private data.</li>
+    </ul>
+  </aside>
+</div>
+{% endblock %}

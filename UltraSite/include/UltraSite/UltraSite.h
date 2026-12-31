@@ -21,6 +21,7 @@
 // Headless: links the core library (JSON, HTMLReader, UltraCrypt) and zlib,
 // opens no window.
 //
+// Version: 0.5.1 - Route::modified: the sitemap's lastmod of a post changed after its date
 // Version: 0.5.0 - SiteConfig::navigation: the swap navigation (resources/swap.js); AddScript's swapReady;
 //                  the library's modules start again on the us:page event
 // Version: 0.4.0 - BuildOptions::precompress (.gz, and .br with Brotli), GzipBytes, BrotliBytes; the preview
@@ -33,7 +34,7 @@
 //                  modules, the language switcher, Labels
 // Version: 0.1.0 - Phase A: routes, page and post layouts, tokens, hashed assets,
 //                  the core script, behaviour modules, link check, budgets
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -197,6 +198,7 @@ struct Route {
     int imageWidth = 0, imageHeight = 0;     // its size, when known
     std::string bodyHtml;                    // what goes into <main>, written by the app; data-us="..." asks for behaviours
     std::string date;                        // YYYY-MM-DD: the post layout's date, the sitemap's lastmod
+    std::string modified;                    // YYYY-MM-DD: a change after `date`, then the sitemap's lastmod
     std::string kind = "website";            // og:type: "website" or "article"
     std::vector<std::string> jsonLd;         // each a JSON object, written as <script type="application/ld+json">
     std::map<std::string, std::string> alternates;   // language -> path of this page in that language (hreflang)

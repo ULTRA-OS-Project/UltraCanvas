@@ -1,8 +1,23 @@
 {% extends "console/base.html" %}
 {% block title %}Reviews - Developer console{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Reviews</h1><a class="btn btn-outline-secondary ms-auto" href="{% url 'console:products' %}">Products</a></div>
+<div class="page-head"><h1>Reviews</h1></div>
+<div class="panels">
+{% if app_rows or not rows %}
 <div class="card"><div class="card-body">
+<h2>Your apps</h2>
+{% for review in app_rows %}
+<div class="review" id="review-{{ review.pk }}">
+  <div class="d-flex flex-wrap align-items-center gap-2">{% include "reviews/_stars.html" with rating=review.rating %}<b class="text-ink">{{ review.title }}</b><span>on <a href="{{ review.app.get_absolute_url }}#review-{{ review.pk }}">{{ review.app.name }}</a></span><span class="small text-secondary">{{ review.name }}, {{ review.written|date:"j M Y" }}{% if review.version %}, version {{ review.version }}{% endif %}{% if review.bought %}, bought it{% endif %}</span></div>
+  {% if review.text %}<p class="review-text">{{ review.text|linebreaksbr }}</p>{% endif %}
+  <form method="post" action="{% url 'console:app_review_reply' review.pk %}" class="d-flex flex-wrap align-items-start gap-2">{% csrf_token %}<textarea class="form-control form-control-sm flex-grow-1" style="flex-basis:260px" name="reply" rows="{% if review.reply %}3{% else %}1{% endif %}" maxlength="2000" placeholder="Reply in public" aria-label="Your reply to {{ review.name }}">{{ review.reply }}</textarea><button class="btn btn-outline-secondary btn-sm">{% if review.reply %}Save the reply{% else %}Reply{% endif %}</button></form>
+</div>
+{% empty %}<div class="empty">No review of your apps yet.</div>{% endfor %}
+</div></div>
+{% endif %}
+{% if rows %}
+<div class="card"><div class="card-body">
+<h2>Your products in the shops</h2>
 {% for review in rows %}
 <div class="py-3{% if not forloop.first %} border-top{% endif %}">
   <div>{% include "shops/_stars.html" with stars=review.stars rating_avg=review.rating rating_count=1 %} <b>{{ review.title }}</b> on <a href="{% url 'console:product' review.product.app.app_id %}">{{ review.product.app.name }}</a> <span class="small text-secondary">{{ review.signed }}, {{ review.created|date:"j M Y" }}</span></div>
@@ -10,6 +25,8 @@
   {% if review.reply %}<div class="small"><b>Your reply:</b> {{ review.reply }}</div>
   {% else %}<form method="post" action="{% url 'console:review_reply' review.pk %}" class="d-flex gap-2">{% csrf_token %}<input class="form-control form-control-sm" name="reply" placeholder="Reply in public" required><button class="btn btn-outline-secondary btn-sm">Reply</button></form>{% endif %}
 </div>
-{% empty %}<div class="empty">No review yet.</div>{% endfor %}
+{% endfor %}
 </div></div>
+{% endif %}
+</div>
 {% endblock %}
