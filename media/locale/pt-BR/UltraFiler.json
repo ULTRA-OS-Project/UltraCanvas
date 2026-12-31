@@ -399,7 +399,6 @@
   "Wine is not installed — install it (e.g. 'sudo apt install wine') to run Windows applications": "O Wine não está instalado — instale-o (ex.: 'sudo apt install wine') para executar aplicativos do Windows",
   "With the extension hidden, \"UltraFiler.exe\" is listed as \"UltraFiler\". Only the drawn name changes - renaming, sorting and every file operation keep using the real name.": "Com a extensão oculta, \"UltraFiler.exe\" é listado como \"UltraFiler\". Só o nome exibido muda - renomear, classificar e todas as operações com arquivos continuam usando o nome real.",
   "xdg-email was not found - install xdg-utils (or a desktop environment) to share files by e-mail.": "O xdg-email não foi encontrado - instale o xdg-utils (ou um ambiente de área de trabalho) para compartilhar arquivos por e-mail.",
-  "{0} (default)": "{0} (padrão)",
   "{0} (files only)": "{0} (apenas arquivos)",
   "{0} - asked again once the transfer under way ends": "{0} - será solicitado novamente quando a transferência em andamento terminar",
   "{0} - not supported by this build": "{0} - sem suporte nesta compilação",

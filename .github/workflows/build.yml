@@ -3213,6 +3213,7 @@ jobs:
             TextInputSpellCheckTest
             TextAreaSyntaxStateTest TextAreaUndoStepsTest
             TextMetricsScreenshotTest UltraAlbumWindowTest UltraScriptApplicationsTest
+            UltraAuthenticatorWindowTest
             TimecodeFieldElementTest ToolGroupButtonTest
             ToolPanelStackElementTest TooltipOwnWindowTest TouchHoldTest TouchScrollTest
             VideoTimelineElementTest WindowCurrentDesktopTest WindowExposeTest WindowPositionX11Test

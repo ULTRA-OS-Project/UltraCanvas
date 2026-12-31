@@ -850,5 +850,6 @@
     "one": "{n} não lida",
     "other": "{n} não lidas"
   },
-  "Fit to screen": "Ajustar à tela"
+  "Fit to screen": "Ajustar à tela",
+  "{0} (default)": "{0} (padrão)"
 }

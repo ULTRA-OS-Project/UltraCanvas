@@ -21,7 +21,7 @@
     "other": "Đã sao lưu {n} tài khoản vào {0}"
   },
   "Backup passphrase": "Cụm mật khẩu của bản sao lưu",
-  "Camera access was refused. You can still read the code from an image or from the screen, or type its setup key.": "Quyền truy cập máy ảnh bị từ chối. Bạn vẫn có thể đọc mã từ ảnh hoặc từ màn hình, hoặc nhập khóa thiết lập.",
+  "Camera access was refused. You can still read the code from an image or from the screen, or type its setup key.": "Quyền truy cập camera bị từ chối. Bạn vẫn có thể đọc mã từ ảnh hoặc từ màn hình, hoặc nhập khóa thiết lập.",
   "Choose a new master password.": "Chọn mật khẩu chính mới.",
   "click to show": "bấm để hiện",
   "Click to show the code": "Bấm để hiện mã",
@@ -83,7 +83,7 @@
   "New master password again": "Nhập lại mật khẩu chính mới",
   "Next code": "Mã tiếp theo",
   "No accounts yet": "Chưa có tài khoản nào",
-  "No camera is available. Read the code from an image or from the screen instead, or type its setup key.": "Không có máy ảnh nào. Hãy đọc mã từ ảnh hoặc từ màn hình, hoặc nhập khóa thiết lập.",
+  "No camera is available. Read the code from an image or from the screen instead, or type its setup key.": "Không có camera nào. Hãy đọc mã từ ảnh hoặc từ màn hình, hoặc nhập khóa thiết lập.",
   "No QR code is visible on the screen. Put the page showing the code beside this window, where nothing covers it, and try again.": "Không thấy mã QR nào trên màn hình. Hãy đặt trang hiển thị mã cạnh cửa sổ này, nơi không có gì che, rồi thử lại.",
   "No QR code was found in that image.": "Không tìm thấy mã QR nào trong ảnh đó.",
   "No vault is open.": "Không có kho nào đang mở.",
@@ -94,7 +94,7 @@
   "Or the recovery code you wrote down:": "Hoặc mã khôi phục bạn đã ghi lại:",
   "Password…": "Mật khẩu…",
   "Period (seconds)": "Chu kỳ (giây)",
-  "Point the camera at the QR code the service showed you, or read it from an image file or from this screen. Nothing is recorded — no picture is ever saved.": "Hướng máy ảnh vào mã QR mà dịch vụ hiển thị, hoặc đọc mã từ tệp ảnh hoặc từ màn hình này. Không có gì được ghi lại — không ảnh nào được lưu.",
+  "Point the camera at the QR code the service showed you, or read it from an image file or from this screen. Nothing is recorded — no picture is ever saved.": "Hướng camera vào mã QR mà dịch vụ hiển thị, hoặc đọc mã từ tệp ảnh hoặc từ màn hình này. Không có gì được ghi lại — không ảnh nào được lưu.",
   "Press \"{0}\" first: a counter-based code is only made when it is needed.": "Trước tiên hãy bấm \"{0}\": mã dựa trên bộ đếm chỉ được tạo khi cần.",
   "Recover": "Khôi phục",
   "Recover the vault": "Khôi phục kho",
@@ -117,7 +117,7 @@
   "Restored {n} account.": {
     "other": "Đã khôi phục {n} tài khoản."
   },
-  "Restore…": "Khôi phục…",
+  "Restore…": "Khôi phục từ bản sao lưu…",
   "Save account backup": "Lưu bản sao lưu tài khoản",
   "Save every account to an encrypted backup file": "Lưu mọi tài khoản vào một tệp sao lưu được mã hóa",
   "Saved \"{0}\".": "Đã lưu \"{0}\".",

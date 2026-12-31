@@ -126,7 +126,7 @@
     "many": "{n} חשבונות שוחזרו.",
     "other": "{n} חשבונות שוחזרו."
   },
-  "Restore…": "שחזור…",
+  "Restore…": "שחזור מגיבוי…",
   "Save account backup": "שמירת גיבוי חשבונות",
   "Save every account to an encrypted backup file": "שמירת כל החשבונות בקובץ גיבוי מוצפן",
   "Saved \"{0}\".": "\"{0}\" נשמר.",

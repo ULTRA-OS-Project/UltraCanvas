@@ -21,7 +21,7 @@
     "other": "已将 {n} 个账户备份到 {0}"
   },
   "Backup passphrase": "备份口令",
-  "Camera access was refused. You can still read the code from an image or from the screen, or type its setup key.": "相机访问被拒绝。您仍可以从图片或屏幕读取二维码，或输入设置密钥。",
+  "Camera access was refused. You can still read the code from an image or from the screen, or type its setup key.": "摄像头访问被拒绝。您仍可以从图片或屏幕读取二维码，或输入设置密钥。",
   "Choose a new master password.": "请选择新的主密码。",
   "click to show": "点击显示",
   "Click to show the code": "点击以显示验证码",
@@ -83,7 +83,7 @@
   "New master password again": "再次输入新主密码",
   "Next code": "下一个验证码",
   "No accounts yet": "还没有账户",
-  "No camera is available. Read the code from an image or from the screen instead, or type its setup key.": "没有可用的相机。请改为从图片或屏幕读取二维码，或输入设置密钥。",
+  "No camera is available. Read the code from an image or from the screen instead, or type its setup key.": "没有可用的摄像头。请改为从图片或屏幕读取二维码，或输入设置密钥。",
   "No QR code is visible on the screen. Put the page showing the code beside this window, where nothing covers it, and try again.": "屏幕上看不到二维码。请将显示二维码的页面放在此窗口旁边不被遮挡的位置，然后重试。",
   "No QR code was found in that image.": "在该图片中未找到二维码。",
   "No vault is open.": "没有打开的保险库。",
@@ -94,7 +94,7 @@
   "Or the recovery code you wrote down:": "或您记下的恢复码：",
   "Password…": "密码…",
   "Period (seconds)": "周期（秒）",
-  "Point the camera at the QR code the service showed you, or read it from an image file or from this screen. Nothing is recorded — no picture is ever saved.": "将相机对准服务显示的二维码，或从图片文件或此屏幕读取。不会录制任何内容，也绝不会保存任何图片。",
+  "Point the camera at the QR code the service showed you, or read it from an image file or from this screen. Nothing is recorded — no picture is ever saved.": "将摄像头对准服务显示的二维码，或从图片文件或此屏幕读取。不会录制任何内容，也绝不会保存任何图片。",
   "Press \"{0}\" first: a counter-based code is only made when it is needed.": "请先按“{0}”：基于计数器的验证码只在需要时生成。",
   "Recover": "恢复",
   "Recover the vault": "恢复保险库",
@@ -117,7 +117,7 @@
   "Restored {n} account.": {
     "other": "已恢复 {n} 个账户。"
   },
-  "Restore…": "恢复…",
+  "Restore…": "从备份恢复…",
   "Save account backup": "保存账户备份",
   "Save every account to an encrypted backup file": "将所有账户保存到加密的备份文件",
   "Saved \"{0}\".": "已保存“{0}”。",

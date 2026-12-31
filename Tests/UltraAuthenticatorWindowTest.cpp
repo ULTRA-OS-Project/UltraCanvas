@@ -35,6 +35,7 @@
 #include "UltraCanvasPasswordRuleLegend.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasTextInput.h"
+#include "UltraCanvasVideoRecorderElement.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 
 #include <algorithm>
@@ -152,6 +153,8 @@ private:
             Note(input->GetPlaceholder());
         } else if (auto* list = dynamic_cast<UltraCanvasDropdown*>(&element)) {
             for (const auto& item : list->GetItems()) Note(item.text);
+        } else if (auto* camera = dynamic_cast<UltraCanvasVideoRecorderElement*>(&element)) {
+            Note(camera->GetCameraLabel());
         }
     }
 

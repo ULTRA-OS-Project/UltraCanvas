@@ -1,11 +1,13 @@
 // core/UltraCanvasVideoRecorderElement.cpp
 // Composite UI control wrapping UltraCanvasVideoRecorder: camera preview + REC controls
+// Version: 0.3.2 - the camera selector and its list in the person's language ("Default camera", "No camera found"),
+//                  the selector wider on a wide bar
 // Version: 0.3.1 - an element destroyed with its camera open closes it while it is still whole
 // Version: 0.3.0 - two fingers on the preview zoom the camera (HandlePinch)
 // Version: 0.2.0 - the preview can fill the element (previewFit) with rounded corners; "Starting camera…"
 //                  and "Camera off" in the person's language, centred; no bar with nothing in it
 // Version: 0.1.5
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-31
 // V0.1.5: the camera list opens anchored to the camera selector: above it when there
 //   is no room below (a recorder at the foot of a window), never over it.
 // V0.1.4: CloseCamera() now clears the last preview frame so the surface shows
@@ -152,9 +154,13 @@ const VideoCaptureConfig& UltraCanvasVideoRecorderElement::GetConfig() const { r
 void UltraCanvasVideoRecorderElement::SetOutputPath(const std::string& path) { recorder->SetOutputPath(path); }
 void UltraCanvasVideoRecorderElement::SetCamera(const std::string& deviceId) { recorder->SetCamera(deviceId); }
 
+std::string UltraCanvasVideoRecorderElement::GetCameraLabel() const {
+    return currentCameraLabel.empty() ? Tr("Default camera") : currentCameraLabel;
+}
+
 void UltraCanvasVideoRecorderElement::SelectCamera(const std::string& deviceId,
                                                    const std::string& displayLabel) {
-    currentCameraLabel = displayLabel.empty() ? "Default camera" : displayLabel;
+    currentCameraLabel = displayLabel;
     recorder->SetCamera(deviceId);
     // SetCamera only takes effect on the next Open(); restart a running preview
     // so the switch is visible immediately (but never interrupt a recording).
@@ -302,7 +308,9 @@ void UltraCanvasVideoRecorderElement::Relayout() {
 
     int rightX = controlBarRect.x + controlBarRect.width - kPadding;
     if (style.showCameraSelect) {
-        cameraSelectRect = Rect2Di(rightX - kCamSelWidth, cy - 12, kCamSelWidth, 24);
+        // A wide bar has room for a longer camera name than a narrow one.
+        const int selWidth = std::clamp(controlBarRect.width / 3, kCamSelWidth, kCamSelWidth * 3 / 2);
+        cameraSelectRect = Rect2Di(rightX - selWidth, cy - 12, selWidth, 24);
         rightX = cameraSelectRect.x - kGap;
     } else {
         cameraSelectRect = Rect2Di();
@@ -412,7 +420,7 @@ void UltraCanvasVideoRecorderElement::DrawControlBar(IRenderContext* ctx) {
         ctx->SetTextPaint(style.textColor);
         ctx->SetTextAlignment(TextAlignment::Left);
         ctx->SetTextVerticalAlignment(VerticalAlignment::Middle);
-        ctx->DrawTextInRect(currentCameraLabel,
+        ctx->DrawTextInRect(GetCameraLabel(),
                             Rect2Dd(cameraSelectRect.x + 8, cameraSelectRect.y,
                                     cameraSelectRect.width - 8, cameraSelectRect.height));
         ctx->SetTextVerticalAlignment(VerticalAlignment::Top);
@@ -427,15 +435,15 @@ void UltraCanvasVideoRecorderElement::OpenCameraPicker() {
     auto menu = std::make_shared<UltraCanvasMenu>(
         GetIdentifier() + ".CameraPicker", 0, 0, 220, 0);
     auto self = this;
-    menu->AddItem(MenuItemData("System default", [self]() {
-        self->SelectCamera("", "Default camera");
+    menu->AddItem(MenuItemData(Tr("Default camera"), [self]() {
+        self->SelectCamera("", "");
     }));
     if (cameras.empty()) {
-        menu->AddItem(MenuItemData("(no cameras found)", []() {}));
+        menu->AddItem(MenuItemData(Tr("No camera found"), []() {}));
     }
     for (const auto& cam : cameras) {
         std::string id = cam.id, display = cam.name;
-        menu->AddItem(MenuItemData(cam.name + (cam.isDefault ? "  (default)" : ""),
+        menu->AddItem(MenuItemData(cam.isDefault ? TrF("{0} (default)", cam.name) : cam.name,
             [self, id, display]() {
                 self->SelectCamera(id, display);
             }));

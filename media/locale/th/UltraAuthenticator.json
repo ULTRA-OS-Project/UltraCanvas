@@ -117,7 +117,7 @@
   "Restored {n} account.": {
     "other": "กู้คืน {n} บัญชีแล้ว"
   },
-  "Restore…": "กู้คืน…",
+  "Restore…": "กู้คืนจากข้อมูลสำรอง…",
   "Save account backup": "บันทึกข้อมูลสำรองของบัญชี",
   "Save every account to an encrypted backup file": "บันทึกทุกบัญชีลงในไฟล์สำรองที่เข้ารหัส",
   "Saved \"{0}\".": "บันทึก “{0}” แล้ว",

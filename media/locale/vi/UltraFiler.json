@@ -758,7 +758,6 @@
   "Work": "Công việc",
   "xdg-email was not found - install xdg-utils (or a desktop environment) to share files by e-mail.": "Không tìm thấy xdg-email - hãy cài xdg-utils (hoặc một môi trường desktop) để chia sẻ tệp qua email.",
   "Zstandard long mode: matches across 128 MB (zstd --long=27)": "Chế độ dài Zstandard: so khớp trong phạm vi 128 MB (zstd --long=27)",
-  "{0} (default)": "{0} (mặc định)",
   "{0} (files only)": "{0} (chỉ tính tệp)",
   "{0} (UltraCloud code {1})": "{0} (mã UltraCloud {1})",
   "{0} - asked again once the transfer under way ends": "{0} - sẽ yêu cầu lại khi lượt truyền đang chạy kết thúc",

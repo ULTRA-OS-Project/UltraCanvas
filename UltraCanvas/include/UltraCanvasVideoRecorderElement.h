@@ -1,5 +1,6 @@
 // include/UltraCanvasVideoRecorderElement.h
 // Composite UI control wrapping UltraCanvasVideoRecorder: camera preview + REC controls
+// Version: 0.4.1 - GetCameraLabel says "Default camera" in the person's language
 // Version: 0.4.0 - two fingers on the preview zoom a camera that can (VideoRecorderStyle::pinchZoomLimit,
 //                  onZoomChanged)
 // Version: 0.3.0 - VideoRecorderStyle::previewFit (the camera filling the element) and cornerRadius; no bar
@@ -7,7 +8,7 @@
 // Version: 0.2.0 - VideoRecorderStyle::FromTheme, ApplyTheme: the recorder takes the theme's danger; a SetStyle
 //                  by hand stops the following
 // Version: 0.1.1
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // V0.1.1: Expose onError so hosts can surface camera/pipeline failures (a silent
 //   backend error otherwise leaves a stale status message on screen).
 // Author: UltraCanvas Framework
@@ -113,7 +114,8 @@ public:
     // on-screen label. If the preview is already live (and not mid-recording),
     // it is restarted on the newly chosen device.
     void SelectCamera(const std::string& deviceId, const std::string& displayLabel);
-    const std::string& GetCameraLabel() const { return currentCameraLabel; }
+    // The camera's name as the selector shows it.
+    std::string GetCameraLabel() const;
 
     // ===== STYLE =====
     void SetStyle(const VideoRecorderStyle& s);
@@ -160,7 +162,7 @@ private:
     Rect2Di timeLabelRect;
     Rect2Di cameraSelectRect;
 
-    std::string currentCameraLabel = "Default camera";
+    std::string currentCameraLabel;                 // empty: the default camera
     std::shared_ptr<class UltraCanvasMenu> cameraPopupMenu;
 
     void HookRecorderCallbacks();

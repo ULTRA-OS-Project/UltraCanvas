@@ -117,7 +117,7 @@
   "Restored {n} account.": {
     "other": "{n} 件のアカウントを復元しました。"
   },
-  "Restore…": "復元…",
+  "Restore…": "バックアップから復元…",
   "Save account backup": "アカウントのバックアップを保存",
   "Save every account to an encrypted backup file": "すべてのアカウントを暗号化したバックアップファイルに保存します",
   "Saved \"{0}\".": "「{0}」を保存しました。",
