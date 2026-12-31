@@ -318,6 +318,62 @@
     });
   }
 
+  /* The account's doors. Asked when the form is sent, not when the page
+     opens: the puzzle is for the address typed. Anything that goes wrong
+     here sends the form as it is - the server says what it needs. */
+  function setUpShield() {
+    Array.prototype.forEach.call(document.querySelectorAll("form[data-shield]"), function (form) {
+      var busy = false;
+      form.addEventListener("submit", function (event) {
+        var email = form.querySelector("input[name=email]");
+        var token = form.querySelector("input[name=csrfmiddlewaretoken]");
+        if (busy || form.dataset.shieldSolved || !window.UltraShield || !window.fetch || !email || !email.value || !token) return;
+        event.preventDefault();
+        busy = true;
+        var button = form.querySelector("button[type=submit]");
+        function send() {
+          form.dataset.shieldSolved = "1";
+          if (button) button.disabled = false;
+          form.submit();
+        }
+        function field(name, value) {
+          var input = form.querySelector("input[name=" + name + "]");
+          if (!input) {
+            input = document.createElement("input");
+            input.type = "hidden";
+            input.name = name;
+            form.appendChild(input);
+          }
+          input.value = value;
+        }
+        var body = new URLSearchParams();
+        body.set("door", form.dataset.shield);
+        body.set("email", email.value);
+        body.set("csrfmiddlewaretoken", token.value);
+        fetch(form.dataset.shieldUrl, { method: "POST", body: body, credentials: "same-origin" })
+          .then(function (answer) { return answer.ok ? answer.json() : { bits: 0 }; })
+          .then(function (puzzle) {
+            if (!puzzle.bits || !puzzle.challenge || puzzle.algorithm !== "sha256" || puzzle.bits > 32) return send();
+            // Said under the button, which waits: a status line, not a label.
+            if (button) {
+              button.disabled = true;
+              var status = document.createElement("div");
+              status.className = "form-text";
+              status.setAttribute("role", "status");
+              status.textContent = "One moment: your browser is doing a short calculation\u2026";
+              button.insertAdjacentElement("afterend", status);
+            }
+            window.UltraShield.solve(puzzle.challenge, puzzle.bits, function (nonce) {
+              field("shield_challenge", puzzle.challenge);
+              field("shield_nonce", nonce);
+              send();
+            });
+          })
+          .catch(send);
+      });
+    });
+  }
+
   // "Hide this ad" on an advertisement: remembered in this browser
   // and nowhere else. The store is not told, so it cannot know who hid what;
   // it is this page that leaves the card out.
@@ -506,62 +562,6 @@
       img.src = address;
       frame.textContent = "";
       frame.appendChild(img);
-    });
-  }
-
-  /* The account's doors. Asked when the form is sent, not when the page
-     opens: the puzzle is for the address typed. Anything that goes wrong
-     here sends the form as it is - the server says what it needs. */
-  function setUpShield() {
-    Array.prototype.forEach.call(document.querySelectorAll("form[data-shield]"), function (form) {
-      var busy = false;
-      form.addEventListener("submit", function (event) {
-        var email = form.querySelector("input[name=email]");
-        var token = form.querySelector("input[name=csrfmiddlewaretoken]");
-        if (busy || form.dataset.shieldSolved || !window.UltraShield || !window.fetch || !email || !email.value || !token) return;
-        event.preventDefault();
-        busy = true;
-        var button = form.querySelector("button[type=submit]");
-        function send() {
-          form.dataset.shieldSolved = "1";
-          if (button) button.disabled = false;
-          form.submit();
-        }
-        function field(name, value) {
-          var input = form.querySelector("input[name=" + name + "]");
-          if (!input) {
-            input = document.createElement("input");
-            input.type = "hidden";
-            input.name = name;
-            form.appendChild(input);
-          }
-          input.value = value;
-        }
-        var body = new URLSearchParams();
-        body.set("door", form.dataset.shield);
-        body.set("email", email.value);
-        body.set("csrfmiddlewaretoken", token.value);
-        fetch(form.dataset.shieldUrl, { method: "POST", body: body, credentials: "same-origin" })
-          .then(function (answer) { return answer.ok ? answer.json() : { bits: 0 }; })
-          .then(function (puzzle) {
-            if (!puzzle.bits || !puzzle.challenge || puzzle.algorithm !== "sha256" || puzzle.bits > 32) return send();
-            // Said under the button, which waits: a status line, not a label.
-            if (button) {
-              button.disabled = true;
-              var status = document.createElement("div");
-              status.className = "form-text";
-              status.setAttribute("role", "status");
-              status.textContent = "One moment: your browser is doing a short calculation\u2026";
-              button.insertAdjacentElement("afterend", status);
-            }
-            window.UltraShield.solve(puzzle.challenge, puzzle.bits, function (nonce) {
-              field("shield_challenge", puzzle.challenge);
-              field("shield_nonce", nonce);
-              send();
-            });
-          })
-          .catch(send);
-      });
     });
   }
 
