@@ -21,6 +21,13 @@ framework was compiled and which plugins the application registers.
 >                 MediaFormatCategory::Bitmap);
 > ```
 
+> A place that shows one picture - a desktop's background, a card - takes every
+> bitmap, layered image, vector and 3D format below that this build loads, and a
+> PDF's first page: `UltraCanvasFileLoader::LoadPicture` converts the file to
+> pixels of exactly the size the place needs, and `AddPictureLoadTypes` lists the
+> types in its Open dialog. See *Any File as a Picture for a Place* in
+> [README.md](README.md#any-file-as-a-picture-for-a-place).
+
 Legend: ✅ supported · — not supported · † depends on the installed libvips
 build · ‡ requires the matching plugin to be compiled and registered ·
 § depends on the platform backend and installed codecs · ¶ also

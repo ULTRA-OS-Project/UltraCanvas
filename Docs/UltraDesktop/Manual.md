@@ -484,7 +484,10 @@ The Task Manager icon at the foot of the info panel opens it.
 Right-click the **wallpaper** for the desktop's menu:
 
 - **Change wallpaper...** picks a picture; **Default wallpaper** goes back
-  to ULTRA OS's own picture.
+  to ULTRA OS's own picture. Any picture will do: a photo in every usual
+  format, a moving GIF, a drawing (SVG, PDF, DXF, CorelDRAW and more) or a 3D
+  model (STL, OBJ, STEP and more). A drawing or a model is made into a picture
+  as sharp as your screen, which can take a few seconds the first time.
 - **Live Earth** puts a picture of the Earth from space behind the desktop, and
   keeps it new. Choose the picture: the ones of the **Earth** widget (section
   4.14), or **Off**.

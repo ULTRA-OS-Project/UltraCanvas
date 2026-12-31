@@ -5,6 +5,9 @@
 // implemented per-platform.
 // Save settings (SAVE SETTINGS below): what each format's writer can be
 // told, described and kept per format - see UltraCanvasFileSaveSettings.h.
+// Version: 1.31.0 - any file as a picture for one place - a desktop's background - at exactly its
+//                  size: LoadPicture (bitmaps, layered images, drawings, 3D models), AddPictureLoadTypes,
+//                  GetPictureLoadExtensions, GetPictureCategory, CanLoadPicture
 // Version: 1.30.0 - a file of any kind saved as a similar type: ConvertFile, CanConvertFile,
 //                  GetConversionExtensions, AddConversionSaveTypes (a document, a page, a text, a
 //                  deck, a PDF, a workbook, an e-book, a 3D model, a picture, a drawing, a recording,
@@ -61,7 +64,7 @@
 //                  GetVectorDocumentPixelSize, CanSaveImage, AddVectorDocumentSaveTypes,
 //                  AddImageSaveTypes
 // Version: 1.3.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -75,6 +78,7 @@
 #include <memory>
 #include <functional>
 #include <initializer_list>
+#include <optional>
 #ifdef HAS_LIBVIPS
 // OrientDecodedImage takes and gives libvips' image. Declared, not included:
 // a file that calls it has libvips already, and the others stay without it.
@@ -85,6 +89,8 @@ namespace UltraCanvas {
 
     class UCImageRaster;
     using UCImage = UCImageRaster;
+    class UCPixmapCairo;
+    using UCPixmap = UCPixmapCairo;
     class UCAudio;
     class UCRichDocument;
     class UltraCanvasSpreadsheet;
@@ -209,6 +215,24 @@ namespace UltraCanvas {
         std::string path;            // absolute, UTF-8, in the platform's own form
         std::time_t lastUsed = 0;    // seconds since the epoch
         bool        isDirectory = false;   // a folder (Windows lists those opened in Explorer)
+    };
+
+    // The place a picture is for (UltraCanvasFileLoader::LoadPicture).
+    struct FilePictureRequest {
+        // Its size in logical pixels, `scale` device pixels to each (a
+        // window's GetDeviceScale). A side left 0 follows the picture's shape;
+        // both 0 give the picture's own size.
+        int width = 0;
+        int height = 0;
+        float scale = 1.0f;
+        // Cover and Fill: exactly that size, the picture cropped evenly or
+        // stretched to it. Contain: the whole picture, as large as fits, so
+        // smaller than the place on one side. A 3D model has no shape of its
+        // own: it is seen whole in a picture of the place's size.
+        ImageFitMode fit = ImageFitMode::Cover;
+        // Painted under what the file leaves open: white paper under a
+        // drawing, a backdrop behind a 3D model. Transparent: left open.
+        Color background = Color(0, 0, 0, 0);
     };
 
     class UltraCanvasFileLoader {
@@ -741,6 +765,52 @@ namespace UltraCanvas {
         // other type with one is refused.
         static bool SaveSpreadsheet(UltraCanvasSpreadsheet& workbook, const std::string& filePath,
                                     std::string& outError, const std::string& password = std::string());
+
+        // ===== ANY FILE AS A PICTURE =====
+        // For a place that shows one picture - a desktop's background, a
+        // slide's backdrop, a card, a cover: whatever file the person picks
+        // that can be looked at, made into pixels of exactly the size the
+        // place needs. A photo is scaled as it is decoded, a drawing drawn
+        // and a 3D model rendered at that size, so all are as sharp as the
+        // screen; a layered image is flattened. An application offers
+        // AddPictureLoadTypes in its Open dialog and shows what LoadPicture
+        // gives - never a list of types of its own, and not
+        // {MediaFormatCategory::Bitmap} alone, which leaves the drawings and
+        // the models out.
+        //
+        //     FileDialogOptions open;
+        //     UltraCanvasFileLoader::AddPictureLoadTypes(open);
+        //     ...
+        //     FilePictureRequest place;
+        //     place.width = 1920; place.height = 1080; place.scale = window->GetDeviceScale();
+        //     place.background = Colors::White;
+        //     auto picture = UltraCanvasFileLoader::LoadPicture(path, place, error);
+        //     if (picture) imageElement->LoadFromPixmap(picture);
+        //
+        // Drawings and 3D models come from the format plugins, as they do for
+        // the rest of FileLoader: an application that links none reads only
+        // SVG, STL and what libvips draws (UltraCanvasAllFormats links all).
+
+        // What `extensionOrPath` is as a picture: Bitmap, LayeredImage,
+        // Vector (a drawing; a PDF, by its first page) or Model3D. nullopt:
+        // nothing this build shows as one. Decided by the type; a path that
+        // exists is looked into where the type leaves it open (a .ucd).
+        static std::optional<MediaFormatCategory> GetPictureCategory(const std::string& extensionOrPath);
+        static bool CanLoadPicture(const std::string& extensionOrPath);
+        // Every extension LoadPicture reads in this build, undotted.
+        static std::vector<std::string> GetPictureLoadExtensions();
+        // The Open dialog's types for it: all of them in one filter, then the
+        // pictures, the drawings and the 3D models by themselves.
+        static void AddPictureLoadTypes(FileDialogOptions& opts);
+        // The file as pixels for `request`; null with `outError` when it
+        // cannot be read. Thread-safe: call it on a worker thread, since a
+        // large model or a drawing of many thousand paths takes seconds. What
+        // took a drawing or a rendering is kept in the thumbnail cache on
+        // disk, so the same file is there at once the next time, until it
+        // changes. An animation is its first frame here; to play it, load the
+        // file into an UltraCanvasImageElement.
+        static std::shared_ptr<UCPixmap> LoadPicture(const std::string& path, const FilePictureRequest& request,
+                                                     std::string& outError);
 
         // ===== TEXT FROM A FILE =====
         // The words in a file, as plain text a person can paste: a word

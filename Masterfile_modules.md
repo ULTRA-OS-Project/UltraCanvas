@@ -2134,8 +2134,10 @@ engine; these classes hold the pixels being edited and hand them to it.
   `IsModelGraphicsPath`, `GetModelRasterExtensions`, `InspectModelFile`
   (triangles, vertices, bounds), `RasterizeModelFile` / `RasterizeMesh` →
   `UCRasterLayer`, and the pixmap level underneath: `RenderMeshPreviewPixmap`
-  (the Filer's fixed three-quarter thumbnail pose) and `RenderMeshPixmap`
-  (any pose and colour). Software throughout — no GL, no window, thread-safe —
+  (the Filer's fixed three-quarter thumbnail pose), `RenderMeshPixmap`
+  (any pose and colour) and `RenderMeshFramed` (that view enlarged and centred
+  until the model fills the picture, as FileLoader's `LoadPicture` shows it).
+  Software throughout — no GL, no window, thread-safe —
   which is what lets the Filer call it from decode workers and makes the still
   identical on every build. Formats are whatever this process reads: STL from
   core, the rest once `RegisterModelFormatsPlugin()` has installed the preview
@@ -2558,6 +2560,19 @@ type `WritableModelExtensions()` lists (`ConvertModelFile`,
 `UltraCanvasModelPreview.h`); pictures, drawings, sounds and videos through the
 calls above. The same type is copied as it is. `CanSaveWithPassword` says which
 types keep a protected file's password. The media viewer's Save as is these calls.
+
+Any file as a picture for one place - a desktop's background, a slide's
+backdrop, a card - in exactly the size the place needs:
+`UltraCanvasFileLoader::LoadPicture(path, FilePictureRequest, error)`
+(`core/UltraCanvasFileLoaderPicture.cpp`; size, device scale, `ImageFitMode`,
+background) gives a `UCPixmap` of a bitmap, a layered image, a drawing or PDF
+page (drawn at the size) or a 3D model (rendered at it, whole in the place),
+on any thread, keeping what it drew in the thumbnail cache.
+`AddPictureLoadTypes(opts)` is the Open dialog's types for it;
+`GetPictureCategory`, `CanLoadPicture`, `GetPictureLoadExtensions` say what a
+file is as a picture and whether. UltraDesktop's wallpaper and UOS-Settings'
+wallpaper page are these calls. Never a list of picture types, or the Bitmap
+category alone, for such a place.
 
 The words in a file, as plain text: `UltraCanvasFileLoader::ExtractText(path,
 password)` (`TextExtractionResult`: text, `TextExtractionMethod`, error) reads
