@@ -650,7 +650,7 @@ namespace UltraCanvas {
 #endif // !__APPLE__ || ULTRACANVAS_IOS
 
     namespace {
-        // GetFontSetGeneration's count; 1 for the fonts of the start.
+        // GetFontSetGeneration's count; the fonts of the start are the second set.
         std::atomic<unsigned long> fontSetGeneration{1};
     }
 
@@ -1471,6 +1471,7 @@ namespace UltraCanvas {
             // detection runs, so platform Detect*FontStyleNative() can return
             // the just-registered families.
             LoadBundledFontsNative();
+            ++fontSetGeneration;   // what was measured before the start knew other fonts
             // The host's look, read once the bundled fonts are registered (a
             // platform's font detector may answer one of them), reported.
             debugOutput << "UltraCanvas: host appearance " << HostAppearanceReport(GetHostAppearance()) << std::endl;
@@ -1856,6 +1857,13 @@ namespace UltraCanvas {
     bool UltraCanvasApplicationBase::HandleModalWindowEvents(const UCEvent& event, UltraCanvasWindow*& targetWindow) {
         auto* modalWindow = GetCurrentModalWindow();
         if (!modalWindow) return false;
+        // The modal window's own title bar, where that is a window of its
+        // own (an embedded window manager's), is part of it: a press there
+        // closes or moves the dialog. It was swallowed like a press on any
+        // other window, so a modal dialog could be neither closed by its
+        // close button nor moved.
+        const bool toModal = targetWindow == modalWindow ||
+                             (targetWindow && WindowDecoratedBy(targetWindow) == modalWindow);
 
         switch (event.type) {
             case UCEventType::MouseDown:
@@ -1865,7 +1873,7 @@ namespace UltraCanvas {
                 // application instead of the click being swallowed silently
                 // (the modal can be buried when the WM restacks windows, e.g.
                 // after its transient parent went away).
-                if (targetWindow != modalWindow) {
+                if (!toModal) {
                     modalWindow->RaiseAndFocus();
                     return true;
                 }
@@ -1875,7 +1883,7 @@ namespace UltraCanvas {
             case UCEventType::MouseWheel:
             case UCEventType::MouseEnter:
             case UCEventType::MouseLeave:
-                if (targetWindow != modalWindow) return true;
+                if (!toModal) return true;
                 break;
             case UCEventType::KeyDown:
             case UCEventType::KeyUp:
@@ -1892,7 +1900,7 @@ namespace UltraCanvas {
                 }
                 break;
             case UCEventType::WindowFocus:
-                if (targetWindow && targetWindow != modalWindow) {
+                if (targetWindow && !toModal) {
                     modalWindow->RaiseAndFocus();
                     return true;
                 }

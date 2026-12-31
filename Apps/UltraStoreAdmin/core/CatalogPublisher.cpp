@@ -415,6 +415,7 @@ Result<PublishReport> Publish(AdminDatabase& db, int64_t keyId, const std::strin
         web.storeDownloadUrl = db.Setting("web.store_download_url");
         web.contactUrl = storeContact;
         if (db.Setting("web.navigation") == "swap") web.navigation = "swap";
+        web.market = {"reviews"};   // the portal of this release takes them
         const auto site = WriteWebSite(catalog, options.outDirUtf8, web);
         if (!site) return R::Failure(site.error.code, site.error.message, site.error.detail);
         report.webPages = site.Value().pages;

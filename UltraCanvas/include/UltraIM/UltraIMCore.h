@@ -369,6 +369,25 @@ void UltraIM_StartRecovery(const std::string& providerId, const std::string& ser
                            UltraIMRecoveryChallengeCallback onResult);
 void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecoveryAnswer& answer,
                             UltraIMResultCallback onResult);
+// What an SMS costs. A service texts the phone's code only for an account
+// whose owner pays for a plan (the profile's paidPlan, paidUntil): the
+// application gets a pass from where the plan is paid (ChatCube: the owner's
+// ULTRA OS account) and UltraIM_ShowPlanPass hands it over - Ok once the
+// service took it, PermissionDenied for a pass it does not take or a plan
+// that has ended, CapabilityMissing for a service that checks none.
+// UltraIM_StartRecovery takes the account's confirmed phone number in place
+// of the address (the challenge says byPhone, and after how many seconds the
+// account is handed over once the texted link was confirmed);
+// UltraIM_FinishRecovery says NeedsInput until then, across restarts, and
+// UltraIM_GetPendingRecovery what the provider kept of it - false for none.
+// On every device signed in to the account the profile says that such a
+// recovery waits (recoveryWaitingUntil), and UltraIM_StopRecovery stops it.
+// UltraIM_CancelRecovery is for the computer that asked: it gives up what it
+// asked for (by address or number), and the account does not come to it.
+void UltraIM_ShowPlanPass(const std::string& providerId, const std::string& pass, UltraIMResultCallback onResult);
+void UltraIM_StopRecovery(const std::string& providerId, UltraIMResultCallback onResult);
+bool UltraIM_GetPendingRecovery(const std::string& providerId, UltraIMPendingRecovery& outRecovery);
+void UltraIM_CancelRecovery(const std::string& providerId);
 
 // ---- The account's devices ----------------------------------------------------
 // For a provider whose UltraIMProviderInfo::deviceLinking is set (ChatCube

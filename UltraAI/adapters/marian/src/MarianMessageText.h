@@ -37,4 +37,8 @@ std::string TranslateAroundProtected(
     const std::string& sentence,
     const std::function<std::string(const std::string&)>& translate);
 
+// `text` in Japanese or Chinese with its own marks beside its characters: the
+// models write "?" and "," for "？" and "，" (Japanese has "、").
+std::string WriteWideMarks(std::string_view text, bool japanese);
+
 } // namespace UltraAI::Marian

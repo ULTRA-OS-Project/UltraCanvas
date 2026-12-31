@@ -1,6 +1,13 @@
 # UltraCanvas/Plugins/UltraIM/direct/DirectProvider.cpp
 
-- **0.20.1** (2026-12-30) Shutdown ends a connection begun after an earlier Shutdown too: it did nothing the second time, and the provider was destroyed under the answers still coming in
+- **0.27.3** (2026-12-30) somebody who let the owner in while the contacts were being read stays online: the older list no longer undoes the news (PresenceNews, TakePresence)
+- **0.27.2** a file is put together once (assembleMutex_): opened as its last part came, it was written by both threads, and read while the second had just emptied it (TryAssemble); a part whose message came in the same moment by another way looks for it too (HandleChunkBody)
+- **0.27.1** a file asked for in the moment it became whole is told of too: it was here, and whoever had asked waited for good (DownloadAttachment)
+- **0.27.0** an ID whose e-mail address is not confirmed does not chat (relay 1.20): what is for others stays in the outbox until it is (Pump, PostToRelay), and the relay says at once when it was ("profile.update"); the ID's e-mail address and phone number are the relay's: a device sends what was changed on it, not all it knows (TakeRelayProfile)
+- **0.26.0** CancelRecovery: the computer that asked for a recovery gives it up and forgets it
+- **0.25.0** UltraShield (relay 1.19): a relay that asks a puzzle before it makes an ID gets it solved (RegisterWithPuzzle, DirectPuzzle.h), on the worker thread and once
+- **0.24.0** what an SMS costs (relay 1.19): ShowPlanPass hands the relay the pass for a paid plan; an ID back by the link texted to its number (StartRecovery with the number), kept in the start file while it waits (GetPendingRecovery), stopped from any of its devices (StopRecovery)
+- **0.20.1** Shutdown ends a connection begun after an earlier Shutdown too: it did nothing the second time, and the provider was destroyed under the answers still coming in
 - **0.20.0** the terms the owner accepted, reports to the operator of the relay, deleting the ID (relay 1.18; DirectAccount.cpp): FetchAccountProfile, SignInNow
 - **0.19.3** AddContact: they may be adding the owner in the same moment; SignOut closes calls and links once more when nobody can signal any longer
 - **0.19.2** the worker leaves the identity alone while a sign-in is writing it (identitySettled_); the owner's name is a SharedText

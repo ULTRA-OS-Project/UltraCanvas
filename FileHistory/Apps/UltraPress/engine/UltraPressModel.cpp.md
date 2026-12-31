@@ -1,6 +1,7 @@
 # Apps/UltraPress/engine/UltraPressModel.cpp
 
-- **0.9.2** (2026-12-12) the messages of LoadSite and SaveSite through Tr
+- **0.10.0** (2026-12-31) a page's "author" and "modified", StampChanges
+- **0.9.2** the messages of LoadSite and SaveSite through Tr
 - **0.9.1** a page's "tags"
 - **0.9.1** "navigation" in site.json
 - **0.9.0** "output" in site.json, "dark" in theme.json

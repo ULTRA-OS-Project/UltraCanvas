@@ -1048,6 +1048,28 @@ namespace UltraCanvas {
         return newLayout;
     }
 
+    std::shared_ptr<ITextLayout> RenderContextCairo::GetOrCreateDocumentTextLayout(const std::string& text) {
+        if (text.empty()) {
+            return nullptr;
+        }
+        // Apart from the interface's layouts of the same words, and by the
+        // exact size: that key counts in tenths of a point, which is all the
+        // size there is in a drawing in metres.
+        std::ostringstream key;
+        key << "document|" << currentState.fontStyle.fontSize << "|" << GenerateTextCacheKey(text, {0, 0}, false);
+        const std::string cacheKey = key.str();
+        if (auto cached = g_TextLayoutsCache.GetFromCache(cacheKey)) {
+            return cached;
+        }
+        auto newLayout = std::make_shared<UCTextLayout>(pangoContext, /*exactGlyphPositions*/ true);
+        newLayout->SetFontStyle(currentState.fontStyle);
+        newLayout->SetAlignment(currentState.textStyle.alignment);
+        newLayout->SetWrap(currentState.textStyle.wrap);
+        newLayout->SetText(text);
+        g_TextLayoutsCache.AddToCache(cacheKey, newLayout);
+        return newLayout;
+    }
+
 
     // Text sits on the pixel grid. Glyphs are hinted only vertically
     // (HINT_STYLE_SLIGHT) and advance by fractional widths (HINT_METRICS_OFF),

@@ -13,6 +13,7 @@
 #include "UltraCanvasMapView.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasRenderContext.h"
+#include "UltraCanvasRichDocumentEditor.h"
 #include "UltraCanvasTextUtils.h"
 #include "UltraCanvasTooltipManager.h"
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -1477,6 +1478,12 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
                                                 std::min(quoteWidth, maxText + textInset), reactionsWidth}));
     // A file on its way gets room for its bar and its words.
     const int bubbleWidth = std::max(transferHeight ? 220 : kBubbleMinWidth, contentWidth + 2 * kBubblePadH);
+    // The width words are laid out in: all there is, as nothing shows where
+    // it ends - but words written from right to left start there, so for them
+    // it is the bubble's own (and a pixel, for what measuring rounded off).
+    const auto wordsRoom = [&](const std::string& shown, int inset) {
+        return UCRichDocumentEditor::ContainsRightToLeft(shown) ? std::min(maxText, contentWidth - inset + 1) : maxText;
+    };
     const int pictureHeight = picture ? pictureSize.height + (text.empty() ? 0 : kPictureGap) : 0;
     const int quoteHeight = quoted ? kQuoteHeight + kQuoteGap : 0;
     const int bodyHeight = std::max(textSize.height + moreHeight, voiceHeight);
@@ -1648,7 +1655,8 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
         // all of them. The text is top-aligned, so the slack draws nothing.
         // Cut words get no slack: the renderer ends them with "..." where
         // the rectangle ends.
-        const Rect2Dd textRect(x + textInset, y + (bodyHeight - moreHeight - textSize.height) / 2.0, maxText,
+        const Rect2Dd textRect(x + textInset, y + (bodyHeight - moreHeight - textSize.height) / 2.0,
+                               wordsRoom(text, textInset),
                                cut ? textSize.height : textSize.height + bodyFont);
         // A message's own words: through a layout of their own, laid out as
         // DrawTextInRect lays them out (formatted, when they are Markdown),
@@ -1775,7 +1783,7 @@ void MessageBubbleDelegate::RenderItem(IRenderContext* ctx, const IListModel* mo
             ctx->SetTextPaint(ink);
             // A line of slack below unless it is cut, as for the words above.
             ctx->DrawTextInRect(translation->text,
-                                Rect2Dd(x, top, maxText,
+                                Rect2Dd(x, top, wordsRoom(translation->text, 0),
                                         translationCut ? translationSize.height : translationSize.height + kBodyFont));
         }
         y += translationHeight;

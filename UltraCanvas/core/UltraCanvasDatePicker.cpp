@@ -834,6 +834,10 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasCalendarView::HandleKeyDown(const UCEvent& event) {
+        // Super+Space and the like are somebody's shortcut (the keyboard
+        // layout's), no choice of a day.
+        if (event.virtualKey == UCKeys::Space && (event.ctrl || event.alt || event.meta)) return false;
+
         if (level != CalendarViewLevel::Days) {
             switch (event.virtualKey) {
                 case UCKeys::Left:

@@ -151,7 +151,8 @@ Translation::~Translation() {
     state_->translating.reset();
 }
 
-std::vector<std::string> Translation::Languages() { return UltraAI::MarianLanguages(); }
+static std::vector<std::string> Offered() { return UltraAI::MarianLanguages(); }
+static std::string Offer(const std::string& tag) { return UltraAI::MarianLanguageOf(tag); }      // "de-AT" is "de"
 
 Translation::LanguageState Translation::StateOf(const std::string& language) const {
     LanguageState state;
@@ -383,7 +384,8 @@ struct Translation::State {};
 bool Translation::IsBuiltIn() { return false; }
 Translation::Translation(ToUI) {}
 Translation::~Translation() = default;
-std::vector<std::string> Translation::Languages() { return {}; }
+static std::vector<std::string> Offered() { return {}; }
+static std::string Offer(const std::string& tag) { return tag; }
 Translation::LanguageState Translation::StateOf(const std::string&) const { return {}; }
 std::string Translation::FetchHost() { return {}; }
 void Translation::Fetch(const std::string&) {}
@@ -401,20 +403,23 @@ std::vector<std::string> Translation::Missing(const std::string&, const std::str
 
 #endif
 
-std::string Translation::NameOf(const std::string& language) {
-    if (language == "de") return TrC("language", "German");
-    if (language == "en") return TrC("language", "English");
-    if (language == "es") return TrC("language", "Spanish");
-    if (language == "fr") return TrC("language", "French");
-    if (language == "pt") return TrC("language", "Portuguese");
-    if (language == "ru") return TrC("language", "Russian");
-    return UltraLocalisation::NativeName(language);
+std::vector<std::string> Translation::Languages() {
+    std::vector<std::pair<std::string, std::string>> named;
+    for (const std::string& language : Offered()) named.emplace_back(NameOf(language), language);
+    std::sort(named.begin(), named.end(), [](const auto& a, const auto& b) {
+        return UltraLocalisation::CompareText(a.first, b.first) < 0;
+    });
+    std::vector<std::string> languages;
+    for (auto& entry : named) languages.push_back(std::move(entry.second));
+    return languages;
 }
 
+std::string Translation::NameOf(const std::string& language) { return UltraLocalisation::LanguageName(language); }
+
 std::string Translation::Target(const std::string& chosen) {
-    const std::vector<std::string> languages = Languages();
+    const std::vector<std::string> languages = Offered();
     for (const std::string& tag : {chosen, UltraLocalisation::CurrentLanguage()}) {
-        const std::string language = tag.substr(0, tag.find('-'));
+        const std::string language = Offer(tag);
         if (std::find(languages.begin(), languages.end(), language) != languages.end()) return language;
     }
     return "en";

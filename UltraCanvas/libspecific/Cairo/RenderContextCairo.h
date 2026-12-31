@@ -292,6 +292,7 @@ namespace UltraCanvas {
         std::unique_ptr<ITextLayout> MakeTextLayout(const std::string& text, bool isMarkup) override;
         std::unique_ptr<ITextLayout> MakeDocumentTextLayout(const std::string& text) override;
         std::shared_ptr<ITextLayout> GetOrCreateTextLayout(const std::string& text, const Size2Di& sz, bool isMarkup) override;
+        std::shared_ptr<ITextLayout> GetOrCreateDocumentTextLayout(const std::string& text) override;
 
         void DrawTextLayout(ITextLayout &layout, const Point2Dd &pos) override;
         void DrawText(const std::string &text, const Point2Dd &pos) override;

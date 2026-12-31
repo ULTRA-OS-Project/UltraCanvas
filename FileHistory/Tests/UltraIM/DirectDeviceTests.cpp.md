@@ -1,6 +1,7 @@
 # Tests/UltraIM/DirectDeviceTests.cpp
 
-- **0.17.1** (2026-12-28) a device that was shut down, came back and is shut down again is signed out (part "out")
+- **0.17.2** (2026-12-28) part "links": a device is left alone as long as it is, not eight seconds
+- **0.17.1** a device that was shut down, came back and is shut down again is signed out (part "out")
 - **0.17.0** the terms accepted, a report to the relay's operator, an ID deleted - in the app, on the relay's web page - and one its operator blocked (part "end", a go of its own)
 - **0.16.1** whether a spare copy says a word is asked of its values: "device", "salt" and "user" are words of the list too, and one run in 430 that drew one failed
 - **0.16.0** a computer that holds the ID and is none of its devices is linked, or the ID recovered on it (part "twin", a go of its own): its chats, its password and what was written on it stay, and the ID comes back there with recovery off

@@ -216,6 +216,10 @@ namespace UltraCanvas {
         return phoneWindows.HasScreen(window);
     }
 
+    UltraCanvasWindowBase* UltraCanvasAndroidApplication::WindowDecoratedBy(UltraCanvasWindowBase* window) {
+        return UltraCanvasAndroidDesktop::Get().ClientOfFrame(window);
+    }
+
     void UltraCanvasAndroidApplication::OnPhoneScreenChanged(UltraCanvasAndroidWindow* top) {
         if (UltraCanvasAndroidDesktop::Get().IsEnabled()) return;
 

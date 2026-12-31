@@ -1635,7 +1635,7 @@ bool UltraCanvasRequirementDiagram::HandleKeyDown(const UCEvent& event) {
                 }
                 return true;
             default:
-                if (event.character >= 32 && event.character != 127) {
+                if (event.MayTypeText() && event.character >= 32 && event.character != 127) {
                     if (renameFresh) { renameBuffer.clear(); renameFresh = false; }
                     renameBuffer += event.character;
                     RequestRedraw();

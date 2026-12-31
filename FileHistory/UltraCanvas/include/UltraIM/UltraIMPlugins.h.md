@@ -1,6 +1,9 @@
 # UltraCanvas/include/UltraIM/UltraIMPlugins.h
 
-- **0.1.31** (2026-12-28) ABI 28: the service's terms accepted (AcceptTerms), the account deleted (CanDeleteAccount, DeleteAccount)
+- **0.1.36** (2026-12-30) ABI 31: UltraIMAccountProfile::waitsForEmail
+- **0.1.35** ABI 30: CancelRecovery: a recovery given up by the computer that asked for it
+- **0.1.34** ABI 29: ShowPlanPass, StopRecovery, GetPendingRecovery; the profile's paid plan and waiting recovery, a recovery by the phone number (UltraIMRecoveryChallenge::byPhone)
+- **0.1.31** ABI 28: the service's terms accepted (AcceptTerms), the account deleted (CanDeleteAccount, DeleteAccount)
 - **0.1.30** ABI 27: GetEditSupport (UltraIMEditSupport), the MessageEditFailed event: changing a message while it is still being sent
 - **0.1.29** UltraIMDeviceSafety::isNotListedHere, UltraIMRecoveryChallenge::linkSent (plug-in interface 26)
 - **0.1.28** ABI 25: UltraIMAccountProfile::emailLinkFailed and phoneCodeFailed, the ProfileChange event

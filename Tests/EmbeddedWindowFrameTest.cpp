@@ -90,6 +90,17 @@ struct Harness {
     }
 };
 
+// The application, told whose title bar a window is - as the Android
+// backend's is by its desktop mode.
+class TestApplication : public UltraCanvasApplication {
+public:
+    UltraCanvasWindowBase* titleBar = nullptr;
+    UltraCanvasWindowBase* itsWindow = nullptr;
+    UltraCanvasWindowBase* WindowDecoratedBy(UltraCanvasWindowBase* window) override {
+        return window && window == titleBar ? itsWindow : nullptr;
+    }
+};
+
 } // namespace
 
 int main() {
@@ -99,7 +110,7 @@ int main() {
 
     if (!std::getenv("DISPLAY")) SKIP_ALL("no DISPLAY");
 
-    UltraCanvasApplication app;
+    TestApplication app;
     if (!app.Initialize("EmbeddedWindowFrameTest")) SKIP_ALL("application would not initialise");
 
     Counts counts;
@@ -190,6 +201,101 @@ int main() {
         fixedFrame->Close();
     } else {
         TEST("a second title bar could be created", false);
+    }
+
+    // A long title on a narrow window - a document's whole path on a phone's
+    // 320 points: the title gives way, the buttons keep their size and stay
+    // on the bar. They were squeezed to a few points each and pushed past its
+    // right edge, where no finger reaches them.
+    counts = Counts{};
+    auto narrowFrame = UltraCanvasEmbeddedWindowFrame::Create(
+            "UltraTexter 1.107 - /data/user/0/org.ultraos.mobilepc/files/share/media/locale/en/MobilePC.json",
+            320, 32, true, true, true, actions);
+    if (narrowFrame && narrowFrame->GetWindow()) {
+        UltraCanvasWindowBase* narrow = narrowFrame->GetWindow();
+        narrow->Show();
+        for (int i = 0; i < 2; ++i) {
+            narrow->RequestRedraw();
+            narrow->UpdateAndRender();
+        }
+        Harness n{app, narrow};
+        bool whole = true, onTheBar = true;
+        float previousRight = 0.0f;
+        for (const char* id : {"FrameMinimize", "FrameMaximize", "FrameClose"}) {
+            UltraCanvasUIElement* button = narrow->FindChildById(id);
+            if (!button) { whole = false; continue; }
+            const Rect2Df b = button->GetBoundsInWindow();
+            std::cerr << "  " << id << ": " << b.x << "," << b.y << " " << b.width << "x" << b.height << std::endl;
+            if (b.width < 30.0f || b.height < 20.0f) whole = false;
+            if (b.x < previousRight || b.x + b.width > 320.5f) onTheBar = false;
+            previousRight = b.x + b.width;
+        }
+        TEST("under a long title the buttons keep their size", whole);
+        TEST("and stay on the bar, side by side", onTheBar);
+        if (UltraCanvasUIElement* label = narrow->FindChildById("FrameTitle")) {
+            const Rect2Df b = label->GetBoundsInWindow();
+            const Point2Di minimizeAt = n.MiddleOf("FrameMinimize");
+            TEST("the title ends where the buttons begin",
+                 b.width > 40.0f && b.x + b.width <= static_cast<float>(minimizeAt.x));
+        } else {
+            TEST("the narrow title bar has a title", false);
+        }
+        n.Click(n.MiddleOf("FrameClose"));
+        TEST("its close button closes", (counts == Counts{0, 0, 0, 1}));
+        narrowFrame->Close();
+    } else {
+        TEST("a narrow title bar could be created", false);
+    }
+
+    // A modal window's title bar. While a modal window is open the
+    // application swallows every press that is not aimed at it - and its
+    // title bar is a window of its own: the dialog could not be closed by its
+    // close button, nor moved (MobilePC's question about the phone's files).
+    counts = Counts{};
+    WindowConfig question;
+    question.title = "A question";
+    question.width = 320;
+    question.height = 160;
+    question.modal = true;
+    auto dialog = CreateWindow(question);
+    auto questionFrame = UltraCanvasEmbeddedWindowFrame::Create("A question", 320, 32, false, false, true, actions);
+    if (dialog && questionFrame && questionFrame->GetWindow()) {
+        dialog->Show();
+        UltraCanvasWindowBase* bar = questionFrame->GetWindow();
+        bar->Show();
+        for (int i = 0; i < 2; ++i) {
+            bar->RequestRedraw();
+            bar->UpdateAndRender();
+        }
+        Harness q{app, bar};
+        const Point2Di barClose = q.MiddleOf("FrameClose");
+
+        q.Click(barClose);
+        TEST("a window the application knows nothing of is blocked by a modal window",
+             (counts == Counts{}));
+
+        app.titleBar = bar;
+        app.itsWindow = dialog.get();
+        q.Click(barClose);
+        TEST("a modal window's own title bar is part of it: its close button closes",
+             (counts == Counts{0, 0, 0, 1}));
+
+        counts = Counts{};
+        q.Send(UCEventType::MouseMove, title, UCMouseButton::NoneButton);
+        q.Send(UCEventType::MouseDown, title);
+        q.Send(UCEventType::MouseUp, title);
+        TEST("and a press on its title takes the window", (counts == Counts{1, 0, 0, 0}));
+
+        counts = Counts{};
+        h.Click(close);
+        TEST("another window's title bar stays blocked while it is open", (counts == Counts{}));
+
+        app.titleBar = nullptr;
+        app.itsWindow = nullptr;
+        questionFrame->Close();
+        dialog->Close();
+    } else {
+        TEST("a modal window and its title bar could be created", false);
     }
 
     frame->Close();

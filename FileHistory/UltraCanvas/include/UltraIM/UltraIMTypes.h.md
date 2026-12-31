@@ -1,6 +1,8 @@
 # UltraCanvas/include/UltraIM/UltraIMTypes.h
 
-- **0.1.31** (2026-12-28) UltraIMAccountProfile::acceptedTerms; UltraIMProviderInfo::accountDeletion; UltraIMDeviceSafety::isDeletedAtService
+- **0.1.35** (2026-12-28) UltraIMAccountProfile::waitsForEmail: no chat before the e-mail address is confirmed
+- **0.1.34** a phone number confirmed only with a paid plan, and an account back by a link texted to it: UltraIMAccountProfile::paidPlan, paidUntil, phoneRecoveryAvailable, recoveryWaitingUntil; UltraIMRecoveryChallenge::byPhone, waitSeconds; UltraIMPendingRecovery
+- **0.1.31** UltraIMAccountProfile::acceptedTerms; UltraIMProviderInfo::accountDeletion; UltraIMDeviceSafety::isDeletedAtService
 - **0.1.30** changing a message while it is still being sent: UltraIMEditSupport, the MessageEditFailed event
 - **0.1.29** UltraIMDeviceSafety::isNotListedHere: the account is on this device, which is none of its devices; UltraIMRecoveryChallenge::linkSent
 - **0.1.28** UltraIMAccountProfile::emailLinkFailed, phoneCodeFailed: the link for the e-mail address, the code for the phone number, could not be sent; the ProfileChange event

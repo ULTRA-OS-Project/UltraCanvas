@@ -2,6 +2,7 @@
 
 - **0.49.2** the first board leaves room for the widest scrollbar
 - **0.49.1** the Earth card's "asia-globe"
+- **0.50.0** ChooseLayoutIn
 - **0.49.0** shortcuts (ShortcutActions), HoldShortcuts
 - **0.48.0** an Earth card's period (DesktopWidget::period), and room for its slider on the first board
 - **0.47.0** ShippedWallpapers, WallpaperFile

@@ -1819,6 +1819,27 @@ void UltraIM_FinishRecovery(const std::string& providerId, const UltraIMRecovery
     });
 }
 
+void UltraIM_ShowPlanPass(const std::string& providerId, const std::string& pass, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.ShowPlanPass(pass, std::move(cb));
+    });
+}
+
+void UltraIM_StopRecovery(const std::string& providerId, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.StopRecovery(std::move(cb));
+    });
+}
+
+bool UltraIM_GetPendingRecovery(const std::string& providerId, UltraIMPendingRecovery& outRecovery) {
+    ProviderPtr provider = FindProvider(providerId);
+    return provider && provider->GetPendingRecovery(outRecovery);
+}
+
+void UltraIM_CancelRecovery(const std::string& providerId) {
+    if (ProviderPtr provider = FindProvider(providerId)) provider->CancelRecovery();
+}
+
 // ---- The account's devices ----------------------------------------------------
 
 void UltraIM_FetchDevices(const std::string& providerId, UltraIMDevicesCallback onResult) {

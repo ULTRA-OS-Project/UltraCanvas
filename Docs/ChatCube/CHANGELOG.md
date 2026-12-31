@@ -1,3 +1,31 @@
+#### 2026-12-31 *0.1.102*
+- **Translate has Japanese and Chinese**, simplified and traditional: 30
+  languages in all. Each is downloaded only when you ask for it, 91 to 106 MB,
+  in *Settings > Handling > Translation*.
+  - ChatCube tells the three apart by the characters a message is written with.
+  - A long language name takes two lines there instead of being cut off.
+
+#### 2026-12-31 *0.1.101*
+- **Translate has 21 more languages.** Arabic, Catalan, Czech, Danish, Dutch,
+  Finnish, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Korean,
+  Norwegian, Polish, Romanian, Swedish, Thai, Turkish, Ukrainian and
+  Vietnamese join German, English, French, Portuguese, Russian and Spanish, 27
+  in all. Each is downloaded only when you ask for it, 36 to 65 MB for most and
+  122 MB for Korean, in *Settings > Handling > Translation*.
+  - The languages are listed by name in your own language's order.
+  - ChatCube tells which of them a message is in, also from what else the same
+    person wrote; *It is written in* corrects it.
+- **Arabic and Hebrew messages stay inside their bubble.** A short one began to
+  the right of it, outside.
+- **Translate is in a message's menu from the start.** It was hidden until it was
+  turned on in *Settings > Handling > Translation*, so few could find it. While it is
+  off, *Translate* now opens that page, where *Translate messages* or the
+  download of a language turns it on.
+  Once it is on, messages already in your language have no *Translate*, as before.
+- **English is in the list of languages there**, as *Loaded*: it comes with every other
+  language, so there is nothing to download. The others say *Loaded* or *Not loaded*
+  too.
+
 #### 2026-12-31 *0.1.100*
 - The scrollbars follow the width chosen in UOS-Settings.
 

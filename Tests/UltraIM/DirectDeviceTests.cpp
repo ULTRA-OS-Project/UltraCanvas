@@ -3162,7 +3162,9 @@ bool JoinWithEmail(Person& p, const std::string& name, const std::string& email,
     p.login.server.clear();
     p.login.email.clear();
     const std::string link = OutboxLink(base / "outbox.jsonl", email, 1);
-    return link.find("/confirm-email?token=") != std::string::npos && OpenLink(link) == 200;
+    // (The relay tells ChatCube a moment later that it may chat now.)
+    return link.find("/confirm-email?token=") != std::string::npos && OpenLink(link) == 200 &&
+           WaitUntil([&]() { return !FetchProfile(*p.provider).waitsForEmail; });
 }
 
 // ============================================================================
@@ -3356,7 +3358,7 @@ void TestAComputerThatHasTheIdIsRecovered(const std::string& relayUrl, const fs:
 
     // Another ID's address is not this one's: it is said, and nothing is e-mailed there.
     const UltraIMResult another = StartRecovering(twin, relayUrl, "emil@example.org", answer);
-    CHECK(!another && another.message.find("not the confirmed e-mail address") != std::string::npos);
+    CHECK(!another && another.message.find("not the e-mail address of this device's ChatCube ID") != std::string::npos);
     CHECK(twin.provider->GetLocalUserId() == dora.id && twin.provider->GetDeviceSafety().isNotListedHere);
     CHECK(Has(twin, bob.id, "on both computers"));
 
@@ -4277,6 +4279,7 @@ void TestALinkIsBetweenTwoDevices(const std::string& relayUrl, const fs::path& b
     laptop.provider->Shutdown();
     CHECK(WaitUntil([&]() { return !carol.provider->IsLinkOpenTo(toLaptop); }, 30));
     Nap(8000);      // whatever was tried at the laptop has been given up, and its time of rest is over
+    CHECK(WaitUntil([&]() { return carol.provider->MayLinkTo(toLaptop); }));    // (on a slow computer a little later)
     const int tried = carol.provider->CountLinkAttemptsTo(toLaptop);
     CHECK(Say(carol, bob.id, "one try"));
     CHECK(WaitUntil([&]() { return carol.provider->CountLinkAttemptsTo(toLaptop) == tried + 1; }));
@@ -6600,6 +6603,167 @@ void TestAnIdWithoutARelayIsDeletedHere(const fs::path& base) {
     alice.provider->Shutdown();
 }
 
+// ============================================================================
+// NO CHAT BEFORE THE E-MAIL ADDRESS IS CONFIRMED
+// ============================================================================
+
+// The address of `p`'s ID, changed on this device.
+UltraIMResult ChangeEmail(Person& p, const std::string& email) {
+    UltraIMAccountProfile profile = FetchProfile(*p.provider);
+    profile.email = email;
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { p.provider->UpdateAccountProfile(profile, cb); }, r));
+    return r;
+}
+
+// What the ID's profile says of it, once it does.
+bool MayChatIs(Person& p, bool may) {
+    return WaitUntil([&]() { return FetchProfile(*p.provider).waitsForEmail != may; });
+}
+
+// Started again where the relay cannot be reached: not signed in, and it has
+// what it had.
+void StartAway(Person& p, const std::string& name, const fs::path& base) {
+    std::string why;
+    CHECK(!Start(p, name, base, "http://127.0.0.1:9", false, &why) && p.id.size() == 32);
+}
+
+bool ConfirmsAddress(const fs::path& base, const std::string& email, int mail) {
+    const std::string link = OutboxLink(base / "outbox.jsonl", email, mail);
+    return link.find("/confirm-email?token=") != std::string::npos && OpenLink(link) == 200;
+}
+
+void TestNobodyChatsBeforeTheAddressIsConfirmed(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  an ID chats once its e-mail address is confirmed, and not before\n");
+    Person bob, erin;
+    CHECK(JoinWithEmail(bob, "MailBob", "mail-bob@example.org", relayUrl, base) && MayChatIs(bob, true));
+    // Without an address at all, then with one nobody has confirmed.
+    CHECK(erin.Join("MailErin", relayUrl, base, Quick()) && MayChatIs(erin, false));
+    CHECK(ChangeEmail(erin, "mail-erin@example.org") && MayChatIs(erin, false));
+    UltraIMConversation chat;
+    UltraIMResult r;
+    const auto refused = [](const UltraIMResult& result) {
+        return result.code == UltraIMResultCode::PermissionDenied &&
+               result.message.find("Confirm your e-mail address") != std::string::npos;
+    };
+    std::mutex mutex;
+    std::vector<UltraIMResult> answers;
+    const UltraIMConversationCallback answer = [&](const UltraIMResult& result, const UltraIMConversation&) {
+        std::lock_guard<std::mutex> lock(mutex);
+        answers.push_back(result);
+    };
+    erin.provider->AddContact(bob.id, answer);
+    erin.provider->CreateGroup("Nobody yet", {bob.id}, answer);
+    CHECK(WaitUntil([&]() { std::lock_guard<std::mutex> lock(mutex); return answers.size() == 2; }));
+    CHECK(answers.size() == 2 && refused(answers[0]) && refused(answers[1]));
+    // Who is let in or written to is told nothing of it: Bob does not know her yet.
+    CHECK(ChatOf(bob, erin.id).conversationId.empty());
+
+    // What others send arrives. It is read, and not answered.
+    CHECK(WaitConversation([&](UltraIMConversationCallback cb) { bob.provider->AddContact(erin.id, cb); }, chat));
+    CHECK(Say(bob, erin.id, "are you there?"));
+    CHECK(WaitUntil([&]() { return Has(erin, bob.id, "are you there?"); }));
+    CHECK(refused(Say(erin, bob.id, "yes")) && !Has(erin, bob.id, "yes"));
+    std::string call;
+    CHECK(!erin.provider->CanCall(bob.id, false) && refused(erin.provider->StartCall(bob.id, false, call)));
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { erin.provider->AcceptRequest(bob.id, cb); }, r) && refused(r));
+
+    // The link is opened in a browser: ChatCube goes on by itself.
+    erin.events.Clear();
+    CHECK(ConfirmsAddress(base, "mail-erin@example.org", 1));
+    CHECK(erin.events.WaitFor([](const UltraIMEvent& e) { return e.type == UltraIMEventType::ProfileChange; }));
+    CHECK(MayChatIs(erin, true) && FetchProfile(*erin.provider).emailVerified);
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { erin.provider->AcceptRequest(bob.id, cb); }, r) && r);
+    CHECK(Say(erin, bob.id, "yes, now"));
+    CHECK(WaitUntil([&]() { return Has(bob, erin.id, "yes, now"); }));
+
+    // Started again without the relay's answer yet, a ChatCube remembers it.
+    CHECK(ChangeEmail(erin, "mail-erin-2@example.org") && MayChatIs(erin, false));
+    CHECK(refused(Say(erin, bob.id, "from an address nobody confirmed")));
+    StartAway(erin, "MailErin", base);
+    CHECK(refused(Say(erin, bob.id, "offline")));
+    CHECK(Start(erin, "MailErin", base, relayUrl) && MayChatIs(erin, false));
+    // A link sent again confirms the new address; the first one is spent.
+    CHECK(WaitResult([&](UltraIMResultCallback cb) {
+        erin.provider->ResendContactCode(UltraIMContactChannel::Email, cb);
+    }, r) && r);
+    CHECK(ConfirmsAddress(base, "mail-erin-2@example.org", 2) && MayChatIs(erin, true));
+    for (Person* p : {&bob, &erin}) p->provider->Shutdown();
+}
+
+void TestWhatWaitsGoesOnceTheAddressIsConfirmed(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  what was written before the address changed goes once the new one is confirmed\n");
+    Person bob, frank;
+    CHECK(JoinWithEmail(bob, "WaitBob", "wait-bob@example.org", relayUrl, base));
+    CHECK(JoinWithEmail(frank, "WaitFrank", "wait-frank@example.org", relayUrl, base) && Befriend(bob, frank));
+    CHECK(Say(frank, bob.id, "first") && WaitUntil([&]() { return Has(bob, frank.id, "first"); }));
+    // Away from the relay: a message waits, and the address is changed.
+    StartAway(frank, "WaitFrank", base);
+    CHECK(Say(frank, bob.id, "written on the train"));
+    ChangeEmail(frank, "wait-frank-2@example.org");
+    CHECK(Start(frank, "WaitFrank", base, relayUrl) && MayChatIs(frank, false));
+    std::this_thread::sleep_for(std::chrono::seconds(2));
+    CHECK(!Has(bob, frank.id, "written on the train"));
+    UltraIMMessage waiting;
+    CHECK(Find(frank, bob.id, "written on the train", waiting) && waiting.deliveryStatus != UltraIMDeliveryStatus::Failed);
+    CHECK(ConfirmsAddress(base, "wait-frank-2@example.org", 1) && MayChatIs(frank, true));
+    CHECK(WaitUntil([&]() { return Has(bob, frank.id, "written on the train"); }));
+    for (Person* p : {&bob, &frank}) p->provider->Shutdown();
+}
+
+void TestALinkedDeviceKeepsTheIdsAddress(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  the ID's address is the same on all its devices, and each may change it\n");
+    Person gina, phone, bob;
+    CHECK(JoinWithEmail(bob, "KeepBob", "keep-bob@example.org", relayUrl, base));
+    CHECK(JoinWithEmail(gina, "KeepGina", "keep-gina@example.org", relayUrl, base) && Befriend(gina, bob));
+    CHECK(LinkByCode(gina, phone, "KeepPhone", base, relayUrl) && MayChatIs(phone, true));
+    CHECK(WaitUntil([&]() { return FetchProfile(*phone.provider).email == "keep-gina@example.org"; }));
+    // Something else saved on the phone, from a form that shows no address yet.
+    UltraIMAccountProfile profile = FetchProfile(*phone.provider);
+    profile.lastSeenShared = !profile.lastSeenShared;
+    UltraIMResult r;
+    CHECK(WaitResult([&](UltraIMResultCallback cb) { phone.provider->UpdateAccountProfile(profile, cb); }, r) && r);
+    CHECK(FetchProfile(*gina.provider).email == "keep-gina@example.org" && FetchProfile(*gina.provider).emailVerified);
+    CHECK(MayChatIs(gina, true) && MayChatIs(phone, true));
+
+    // The address changed on the phone while the main device is off.
+    gina.provider->Shutdown();
+    CHECK(ChangeEmail(phone, "keep-gina-2@example.org") && MayChatIs(phone, false));
+    CHECK(ConfirmsAddress(base, "keep-gina-2@example.org", 1) && MayChatIs(phone, true));
+    // The main device is back, and does not put its old one there again.
+    CHECK(Start(gina, "KeepGina", base, relayUrl) && MayChatIs(gina, true));
+    CHECK(WaitUntil([&]() { return FetchProfile(*gina.provider).email == "keep-gina-2@example.org"; }));
+    CHECK(MayChatIs(phone, true) && Say(gina, bob.id, "from the main device") && Say(phone, bob.id, "from the phone"));
+    CHECK(WaitUntil([&]() { return Has(bob, gina.id, "from the main device") && Has(bob, gina.id, "from the phone"); }));
+
+    // Changed on one device, the other one waits too - and both go on together.
+    CHECK(ChangeEmail(gina, "keep-gina-3@example.org") && MayChatIs(gina, false) && MayChatIs(phone, false));
+    CHECK(ConfirmsAddress(base, "keep-gina-3@example.org", 1) && MayChatIs(gina, true) && MayChatIs(phone, true));
+    for (Person* p : {&gina, &phone, &bob}) p->provider->Shutdown();
+}
+
+void TestAnUnconfirmedAddressRecoversItsId(const std::string& relayUrl, const fs::path& base) {
+    std::printf("  an ID is recovered by an address that was never confirmed, which confirms it\n");
+    const std::string name = "LostHana";
+    const fs::path other = base / "lost-recover", outbox = base / "outbox.jsonl";
+    Person hana, twin;
+    CHECK(hana.Join(name, relayUrl, base, Quick()) && ListSettled(hana, 1));
+    CHECK(ChangeEmail(hana, "lost-hana@example.org") && MayChatIs(hana, false));
+    CHECK(OutboxLink(outbox, "lost-hana@example.org", 1).find("/confirm-email") != std::string::npos);   // never opened
+    hana.provider->Shutdown();
+    CopyFromBeforeDevices(HomeOf(base, name), HomeOf(other, name), name);
+    CHECK(StartsNotListed(twin, name, other, relayUrl));
+    UltraIMRecoveryAnswer answer;
+    bool linkSent = false;
+    CHECK(StartRecovering(twin, relayUrl, "lost-hana@example.org", answer, &linkSent) && linkSent);
+    const std::string link = OutboxLinkTo(outbox, "lost-hana@example.org", "/recover", 1);
+    CHECK(!link.empty() && SendLinkForm(relayUrl + "/recover", link) == 200);
+    CHECK(Recovered(twin, answer) && twin.Back() && twin.id == hana.id);
+    CHECK(MayChatIs(twin, true) && FetchProfile(*twin.provider).emailVerified);
+    CHECK(twin.provider->GetDeviceSafety().isMainDevice);
+    twin.provider->Shutdown();
+}
+
 #endif
 
 } // namespace
@@ -6617,6 +6781,7 @@ int main(int argc, char** argv) {
         {"go:files", {"files", "nofiles", "catchup"}},
         {"go:twin", {"twin"}},
         {"go:end", {"end"}},
+        {"go:email", {"email"}},
     };
     const auto goOf = [&](const std::string& part) {
         for (const auto& go : goes) {
@@ -6753,6 +6918,27 @@ int main(int argc, char** argv) {
             // CI sets the variable: there a skip would read as a pass.
             const bool required = !UltraCanvas::GetEnvUtf8("ULTRAIM_TEST_RELAY_REQUIRED").empty();
             std::printf("DirectDeviceTests: %s end to end (%s)\n", required ? "FAIL" : "SKIP", relay.problem.c_str());
+            CHECK(!required);
+        }
+        std::error_code ec;
+        fs::remove_all(base, ec);
+    }
+    if (wanted("email")) {      // its own relay: one that wants every address confirmed, as a real one does
+        const fs::path base = TempDir("email");
+        UltraNet_Initialize();
+        Relay relay;
+        relay.requireEmail = true;
+        if (relay.Start(base)) {
+            CHECK(UltraRtc_Initialize());
+            TestNobodyChatsBeforeTheAddressIsConfirmed(relay.url, base);
+            TestWhatWaitsGoesOnceTheAddressIsConfirmed(relay.url, base);
+            TestALinkedDeviceKeepsTheIdsAddress(relay.url, base);
+            TestAnUnconfirmedAddressRecoversItsId(relay.url, base);
+            UltraRtc_Shutdown();
+            relay.Stop();
+        } else {
+            const bool required = !UltraCanvas::GetEnvUtf8("ULTRAIM_TEST_RELAY_REQUIRED").empty();
+            std::printf("DirectDeviceTests: %s e-mail (%s)\n", required ? "FAIL" : "SKIP", relay.problem.c_str());
             CHECK(!required);
         }
         std::error_code ec;

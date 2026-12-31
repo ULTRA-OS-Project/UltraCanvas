@@ -1,6 +1,7 @@
 # UltraCanvas/core/UltraCanvasTextInput.cpp
 
-- **1.17.0** (2026-12-26) spell checking (UltraCanvasTextInput_SpellCheck.cpp): its marks, the completed word, the menu and its key, an undone correction
+- **1.17.1** (2026-12-31) a key with Super, Ctrl or Alt held types nothing (Super+Space typed a space)
+- **1.17.0** spell checking (UltraCanvasTextInput_SpellCheck.cpp): its marks, the completed word, the menu and its key, an undone correction
 - **1.16.0** GetTextPositionBounds
 - **1.15.0** SetCompletionHint, SetTextMarks, onRightClick
 - **1.14.0** a right press opens the edit menu (HandleEditMenuPress) and no longer acts as a click; a finger's press on the selection keeps it, its tremor selects nothing

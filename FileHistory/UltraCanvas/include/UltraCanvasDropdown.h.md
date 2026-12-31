@@ -1,6 +1,7 @@
 # UltraCanvas/include/UltraCanvasDropdown.h
 
-- **1.11.0** (2026-12-22) 2026-12-23 - SetAccessibleValueText: assistive technology and scripts choose an item
+- **1.11.1** (2026-12-30) 2026-12-30 - Super+Space, Ctrl+Space and Alt+Space open nothing and tick nothing
+- **1.11.0** 2026-12-23 - SetAccessibleValueText: assistive technology and scripts choose an item
 - **1.10.0** 2026-12-22 - a text the button has no room for ends in "…" instead of being cut through a letter: a button given less than its items need (a narrow toolbar)
 - **1.9.0** 2026-12-15 - an item's picture from memory (DropdownItem::picture) in a box as wide as it needs (DropdownStyle::iconWidth), and a list of pictures alone (DropdownStyle::listShowsText): a line style, an arrowhead, a colour ramp shown as itself rather than named
 - **1.8.0** 2026-12-14 - ForgetDestroyedWindow reaches its popup list, which SetWindow reaches too

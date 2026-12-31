@@ -470,6 +470,15 @@ namespace UltraCanvas {
         // True when the event is swallowed; a key aimed at a blocked window is
         // redirected to the modal (targetWindow changed) and not swallowed
         bool HandleModalWindowEvents(const UCEvent& event, UltraCanvasWindow*& targetWindow);
+        // The window `window` is the title bar of, where title bars are
+        // windows of their own (an embedded window manager's:
+        // UltraCanvasEmbeddedWindowFrame); nullptr for any other window. A
+        // modal window's title bar is part of it: presses on it are not
+        // blocked. The backend that makes the title bars answers.
+        virtual UltraCanvasWindowBase* WindowDecoratedBy(UltraCanvasWindowBase* window) {
+            (void)window;
+            return nullptr;
+        }
         bool HasActiveModalWindow();
         UltraCanvasWindowBase* GetCurrentModalWindow();
         void RegisterModalWindow(const std::shared_ptr<UltraCanvasWindowBase>& window);

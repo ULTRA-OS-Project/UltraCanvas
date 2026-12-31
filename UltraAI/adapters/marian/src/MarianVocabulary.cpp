@@ -328,6 +328,14 @@ bool Vocabulary::StartsWord(int32_t id) const {
            std::string_view(pieces_[static_cast<size_t>(id)].text).substr(0, kSpace.size()) == kSpace;
 }
 
+bool Vocabulary::EndsClause(int32_t id) const {
+    if (id < 0 || static_cast<size_t>(id) >= pieces_.size()) return false;
+    const std::string_view text = pieces_[static_cast<size_t>(id)].text;
+    for (const std::string_view mark : {"\u3001", "\uFF0C", "\uFF1B", ","})
+        if (text.size() >= mark.size() && text.substr(text.size() - mark.size()) == mark) return true;
+    return false;
+}
+
 bool Vocabulary::IsText(int32_t id) const {
     if (id < 0 || static_cast<size_t>(id) >= pieces_.size()) return false;
     const PieceKind kind = pieces_[static_cast<size_t>(id)].kind;

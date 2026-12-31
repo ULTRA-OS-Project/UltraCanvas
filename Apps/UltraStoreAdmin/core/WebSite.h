@@ -40,6 +40,7 @@
 #include "Catalog.h"
 #include "UltraStoreTypes.h"
 
+#include <set>
 #include <string>
 #include <vector>
 
@@ -62,7 +63,27 @@ struct WebSiteOptions {
     // "swap" - pages swapped in place where the browser does not prerender
     // (UltraSite::Navigation::Swap).
     std::string navigation = "load";
+    // The HTML store as a site of its own (`ultrastoreadmin web-site`), not
+    // beside the catalog it was built from: the folder is the site's - what
+    // an earlier build wrote and this one did not is deleted, and a folder
+    // that holds anything else is refused - and every page and script has
+    // its compressed copies for a server that sends them (gzip_static).
+    bool ownFolder = false;
+    std::string mark;                 // what the folder's kWebSiteMark file says (CatalogSite.h compares it)
+    // Every page noindex: a second store beside the one search engines know.
+    bool noindex = false;
+    // A free app's packages on its page, for a machine without the store.
+    bool directDownloads = false;
+    // What the marketplace (the catalog's market_url) has beside its shops,
+    // which the catalog does not say: "reviews" - it takes reviews of apps,
+    // and an app nobody rated invites to -, "ads", "affiliates". The HTML
+    // store links to what is named.
+    std::set<std::string> market;
+    bool dark = true;                 // the HTML store's dark look, and the switch to it
 };
+
+// The file that says a folder is such a site's, and which catalog it shows.
+inline constexpr const char* kWebSiteMark = ".ultrastore-site";
 
 struct WebSiteReport {
     size_t pages = 0;                 // HTML pages written
@@ -72,6 +93,7 @@ struct WebSiteReport {
     std::vector<std::string> warnings;
     std::vector<std::string> languages;   // the HTML store's page trees, the first at the root
     std::string sizeReport;               // the HTML store's: what every page and asset weighs
+    size_t removed = 0;                   // files of an earlier build deleted (ownFolder)
 };
 
 // The media variant of a format and the smallest width at or above `width`,

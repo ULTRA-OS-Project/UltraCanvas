@@ -1,6 +1,7 @@
 # UltraCanvas/include/UltraCanvasTreeView.h
 
-- **1.24.0** (2026-12-30) 2026-12-30 - the scrollbar in the theme's shape
+- **1.24.1** (2026-12-30) 2026-12-30 - Space with Super or Alt held is not the tree's key; Ctrl+Space only adds to a multi-selection
+- **1.24.0** 2026-12-30 - the scrollbar in the theme's shape
 - **1.23.0** 2026-12-27 - OnWheelTravel: a wheel event's measured travel scrolls the rows
 - **1.22.0** 2026-12-14 - ForgetDestroyedWindow reaches its scrollbar, which SetWindow reaches too
 - **1.21.1** 2026-12-12 - ScrollTo measures the rows first, so a row that came on show since the last frame (a parent opened through TreeNode::Expand) is reached

@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasDatePicker.cpp
 
+- **1.7.1** Super+Space, Ctrl+Space and Alt+Space choose no day
 - **1.7.0** the bar beside the scrolling strip of months is UltraCanvasScrollbarPainter's
 - **1.6.1** a right-to-left hint keeps the field's margin from the button
 - **1.6.0** the picker's own hint is translated and follows the language, the range picker's two as well

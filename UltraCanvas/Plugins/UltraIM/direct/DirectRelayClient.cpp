@@ -108,8 +108,15 @@ void InstallRouter() {
     UltraNetWebSocketCallbacks router;
     router.onOpen = [](UltraNetHandle handle) {
         if (auto shared = t_connecting.lock()) {
-            std::lock_guard<std::mutex> routeLock(g_routeMutex);
-            Routes()[handle] = shared;
+            {
+                std::lock_guard<std::mutex> routeLock(g_routeMutex);
+                Routes()[handle] = shared;
+            }
+            // Here, not when the connect has returned: the socket is read as
+            // soon as this returns, so it can be closed (SocketClosed) before
+            // SocketLoop goes on, which then waited on it for good.
+            std::lock_guard<std::mutex> lock(shared->mutex);
+            shared->socket = handle;
             return;
         }
         if (g_previous.onOpen) g_previous.onOpen(handle);
@@ -319,10 +326,7 @@ void RelayClient::SocketLoop() {
         t_connecting.reset();
 
         if (handle != UltraNetInvalidHandle) {
-            {
-                std::lock_guard<std::mutex> lock(shared_->mutex);
-                shared_->socket = handle;
-            }
+            if (afterConnect) afterConnect();
             socketOpen_ = true;
             backoffMs = 1000;
             if (onSocketOpen) onSocketOpen();
@@ -333,12 +337,14 @@ void RelayClient::SocketLoop() {
             const bool stopping = shared_->stopping;
             lock.unlock();
             socketOpen_ = false;
-            if (stopping) {
-                UltraNet_WebSocketClose(handle);
+            // Also the one the relay closed, or that broke: UltraNet keeps a
+            // connection, with its files and its thread, until it is closed here.
+            UltraNet_WebSocketClose(handle);
+            {
                 std::lock_guard<std::mutex> routeLock(g_routeMutex);
                 Routes().erase(handle);
-                return;
             }
+            if (stopping) return;
             if (onSocketClose) onSocketClose();
         }
 

@@ -641,6 +641,7 @@ bool UltraCanvasProfilePicture::OnEvent(const UCEvent& event) {
         case UCEventType::KeyDown:
             if (!IsFocused()) return false;
             if (event.virtualKey == UCKeys::Return || event.virtualKey == UCKeys::Space) {
+                if (event.ctrl || event.alt || event.meta) return false;   // somebody's shortcut
                 ChoosePicture();
                 return true;
             }

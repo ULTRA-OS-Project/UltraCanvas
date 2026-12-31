@@ -17,4 +17,13 @@ namespace UltraAI::Marian {
 // "fr", "pt", "ru").
 std::string WriteClockTimes(std::string_view text, const std::string& language);
 
+// `english`, translated from `sentence` in Japanese or Chinese, without an "am"
+// or "p.m." that no word of it says: the models put one after about one
+// time in three, after "19:00" too.
+std::string DropInventedDayHalf(std::string_view english, std::string_view sentence);
+
+// The same the other way: `chinese` without a "晚上" before a time where the
+// English `sentence` says neither "tonight" nor "20:00".
+std::string DropInventedEvening(std::string_view chinese, std::string_view sentence);
+
 } // namespace UltraAI::Marian

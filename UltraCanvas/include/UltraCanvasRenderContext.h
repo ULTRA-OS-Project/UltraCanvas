@@ -506,6 +506,13 @@ namespace UltraCanvas {
         // "ten draws, one layout".
         unsigned long TextLayoutsCreated() const { return textLayoutsCreated; }
         virtual std::shared_ptr<ITextLayout> GetOrCreateTextLayout(const std::string& text, const Size2Di& sz, bool isMarkup) = 0;
+        // CreateDocumentTextLayout's layout for `text` in the current font,
+        // out of the same cache. For a drawing's text: its units need not be
+        // pixels, and with letters on whole units a word in a drawing in
+        // metres had them all on one spot.
+        virtual std::shared_ptr<ITextLayout> GetOrCreateDocumentTextLayout(const std::string& text) {
+            return GetOrCreateTextLayout(text, Size2Di(0, 0), false);
+        }
 
         virtual void DrawTextLayout(ITextLayout &layout, const Point2Dd &pos) = 0;
 

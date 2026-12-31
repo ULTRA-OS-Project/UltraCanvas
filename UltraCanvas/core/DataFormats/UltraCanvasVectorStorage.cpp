@@ -6,6 +6,7 @@
 #include "UltraCanvasTextUtils.h"   // TryParseFloat / ParseFloatClassic - dot-decimal, non-throwing
 #include "UltraCanvasClipboardDib.h" // EncodePng (diamond fills)
 #include "DataFormats/UltraCanvasVectorPathOps.h"
+#include <atomic>
 #include <cmath>
 #include <cstdlib>
 #include <algorithm>
@@ -743,11 +744,21 @@ std::vector<Point2Dd> VectorPath::Flatten(float tolerance) const {
 
 // ===== TEXT ELEMENTS IMPLEMENTATION =====
 
+namespace {
+    // Set by the renderer before main() runs, so it is ready before any other
+    // file's statics are (constant initialisation).
+    constinit std::atomic<TextRunMeasurer> textRunMeasurer{nullptr};
+}
+
+void SetTextRunMeasurer(TextRunMeasurer measurer) { textRunMeasurer.store(measurer); }
+TextRunMeasurer GetTextRunMeasurer() { return textRunMeasurer.load(); }
+
 // VectorText
 Rect2Dd VectorText::GetBoundingBox() const {
-    // An estimate (no font engine here): each character is taken as 0.6 of
-    // its span's size wide plus its letter spacing, each line 1.2 of the
-    // size tall from an ascent of one size above the baseline. A span with
+    // Each span is as wide as the renderer draws it (TextRunMeasurer);
+    // without a font engine a character is taken as 0.6 of its span's size
+    // wide plus its letter spacing. Each line is 1.2 of the size tall from
+    // an ascent of one size above the baseline. A span with
     // a Position of its own starts a chunk there - a line of a text set over
     // several - which the anchor places on its own start, as the renderer
     // does; so every line counts, not the first one stretched by the
@@ -757,6 +768,7 @@ Rect2Dd VectorText::GetBoundingBox() const {
         for (unsigned char c : s) if ((c & 0xC0) != 0x80) ++n;
         return n;
     };
+    const TextRunMeasurer measure = GetTextRunMeasurer();
     struct Piece { double x, y, width, size; };
     struct Chunk { Point2Dd start; std::vector<Piece> pieces; double width = 0; };
     std::vector<Chunk> chunks(1);
@@ -767,8 +779,20 @@ Rect2Dd VectorText::GetBoundingBox() const {
             chunks.back().start = *span.Position;
         }
         const float size = span.Style.FontSize > 0 ? span.Style.FontSize : BaseStyle.FontSize;
-        const double n = static_cast<double>(glyphs(span.Text));
-        const double width = n * (size * 0.6 + span.Style.LetterSpacing);
+        double width = -1;
+        if (span.Text.empty()) {
+            width = 0;
+        } else if (measure && size > 0) {
+            if (span.Style.FontSize > 0 && !span.Style.FontFamily.empty()) {
+                width = measure(span.Text, span.Style);
+            } else {                       // what the span leaves open is the text's
+                VectorTextStyle style = span.Style;
+                style.FontSize = size;
+                if (style.FontFamily.empty()) style.FontFamily = BaseStyle.FontFamily;
+                width = measure(span.Text, style);
+            }
+        }
+        if (width < 0) width = static_cast<double>(glyphs(span.Text)) * (size * 0.6 + span.Style.LetterSpacing);
         Chunk& c = chunks.back();
         c.pieces.push_back({c.width, c.start.y, std::max(0.0, width), size});
         c.width += width;

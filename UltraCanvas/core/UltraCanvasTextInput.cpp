@@ -1561,8 +1561,10 @@ namespace UltraCanvas {
             OpenSpellSuggestions()) return true;
 
         // Handle printable characters from KeyDown events
-        // UCEvent already has 'character' and 'text' fields populated by X11
-        if (event.character != 0 && event.character >= 32 && event.character < 127) {
+        // UCEvent already has 'character' and 'text' fields populated by X11 -
+        // with Super, Ctrl or Alt held as well, where the key is a shortcut.
+        const bool types = event.MayTypeText();
+        if (types && event.character != 0 && event.character >= 32 && event.character < 127) {
             // One key press, one undo step: InsertText() replaces the
             // selection and saves the state itself, so nothing is saved here.
             std::string charStr(1, event.character);
@@ -1666,6 +1668,7 @@ namespace UltraCanvas {
                 break;
 
             case UCKeys::Space:
+                if (!types) break;
                 // A regular character: InsertText() saves the one undo step.
                 InsertText(" ");
                 CorrectCompletedWord();
@@ -1673,7 +1676,7 @@ namespace UltraCanvas {
 
             default:
                 // Check if it's a printable character using event.text field
-                if (!event.text.empty()) {
+                if (types && !event.text.empty()) {
                     // Strip ASCII control characters; keep everything else,
                     // including multi-byte UTF-8 sequences (bytes >= 128).
                     std::string filteredText;

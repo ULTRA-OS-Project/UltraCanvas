@@ -97,9 +97,11 @@ import datetime as dt
 import hashlib
 import hmac
 import secrets
+import logging
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
+from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Q
 from django.urls import reverse
@@ -109,11 +111,11 @@ from ..billing import paid_to, parcels, split
 from ..billing.providers import skrill
 from ..billing.models import Payment
 from ..store import constants
-from ..store.models import App, PublisherMember
+from ..store.models import App, AuditEntry, PublisherMember
 from ..store.services import audit
 from . import documents, stats, texts
 from .models import (AffiliatePayout, AffiliateProfile, AffiliateReport, Attribution, Binding, Boost, Click, ClickDay, Commission, Holdback,
-                     OrderVisit, Sanction)
+                     OrderVisit, Sanction, TextSent)
 
 CENT = Decimal("0.01")
 ZERO = Decimal("0.00")
@@ -121,9 +123,15 @@ BOOST_MIN, BOOST_MAX = Decimal("1"), Decimal("45")
 CODE_MINUTES = 10
 CODE_TRIES = 5
 
+log = logging.getLogger(__name__)
+
 
 class AffiliateError(Exception):
     pass
+
+
+class TooManyTexts(AffiliateError):
+    """No text now: a limit is used up. Asking again changes nothing until it is not."""
 
 
 def enabled() -> bool:
@@ -175,12 +183,66 @@ def _hash(code: str) -> str:
     return hmac.new(settings.SECRET_KEY.encode(), code.encode(), hashlib.sha256).hexdigest()
 
 
+def _number_digest(number: str) -> str:
+    digits = "".join(c for c in number if c.isdigit())
+    return hmac.new(settings.SECRET_KEY.encode(), ("text to " + digits).encode(), hashlib.sha256).hexdigest()
+
+
+def _texts_paused(sent: int) -> None:
+    """The day's texts are used up: the operator is told, once a day."""
+    since = timezone.now() - dt.timedelta(days=1)
+    if AuditEntry.objects.filter(action="affiliate.texts_paused", created__gt=since).exists():
+        return
+    audit(None, "affiliate.texts_paused", "affiliate", "texts", sent=sent, limit=settings.TEXTS_PER_DAY)
+    log.error("No more texts for now: %d went out in the last 24 hours (ULTRASTORE_PORTAL_TEXTS_PER_DAY)", sent)
+    if settings.TEXTS_ALERT_EMAIL:
+        send_mail("UltraStore: no more text messages for now",
+                  f"The store has sent {sent} text messages in the last 24 hours, which is all it may "
+                  "(ULTRASTORE_PORTAL_TEXTS_PER_DAY). Until some of them are a day old it sends none: an affiliate's "
+                  "phone number is not proven by a code.\n\nIf that many people really asked, raise the number. If "
+                  "not, somebody is making the store send: the audit log has this entry, and the BudgetSMS account "
+                  "the countries the numbers are in.", None, [settings.TEXTS_ALERT_EMAIL], fail_silently=True)
+
+
+def _count_text(profile: AffiliateProfile) -> TextSent:
+    """Writes down that a text goes to the profile's number - or refuses it
+    (TooManyTexts): few to one number in a day whoever asks, few for one
+    profile in thirty days, and all of a day together have an end. Counted in
+    the database, so every worker and every address counts the same."""
+    now = timezone.now()
+    day, month = now - dt.timedelta(days=1), now - dt.timedelta(days=30)
+    digest = _number_digest(profile.phone)
+    paused, row = 0, None
+    with transaction.atomic():
+        AffiliateProfile.objects.select_for_update().get(pk=profile.pk)
+        TextSent.objects.filter(sent__lt=now - dt.timedelta(days=31)).delete()
+        today = TextSent.objects.filter(sent__gt=day)
+        total = today.count()
+        if total >= settings.TEXTS_PER_DAY:
+            paused = total
+        elif today.filter(number_digest=digest).count() >= settings.AFFILIATE_TEXTS_PER_NUMBER_PER_DAY:
+            raise TooManyTexts("Enough texts went to this number today. Try again tomorrow.")
+        elif TextSent.objects.filter(affiliate=profile, sent__gt=month).count() >= settings.AFFILIATE_TEXTS_PER_MONTH:
+            raise TooManyTexts("This month's texts are used up. The operator confirms your number at the review instead.")
+        else:
+            row = TextSent.objects.create(affiliate=profile, number_digest=digest, sent=now)
+    if paused:
+        _texts_paused(paused)       # outside the transaction: what is written of it stays
+        raise TooManyTexts("No text can be sent at the moment. Try again tomorrow.")
+    return row
+
+
 def send_phone_code(profile: AffiliateProfile) -> None:
     """A six-digit code to the profile's number, good for ten minutes."""
     if not profile.phone:
         raise AffiliateError("Give a phone number first")
+    counted = _count_text(profile)
     code = f"{secrets.randbelow(1_000_000):06d}"
-    texts.send_text(profile.phone, f"{code} is your code for UltraStore affiliates. It is good for {CODE_MINUTES} minutes.")
+    try:
+        texts.send_text(profile.phone, f"{code} is your code for UltraStore affiliates. It is good for {CODE_MINUTES} minutes.")
+    except texts.TextError:
+        counted.delete()            # it did not go, and cost nothing: not one of the day's
+        raise
     profile.phone_code_hash = _hash(code)
     profile.phone_code_expires = timezone.now() + dt.timedelta(minutes=CODE_MINUTES)
     profile.phone_code_tries = 0

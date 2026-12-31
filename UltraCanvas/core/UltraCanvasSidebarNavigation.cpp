@@ -487,6 +487,8 @@ namespace UltraCanvas {
                     }
                     case UCKeys::Return:
                     case UCKeys::Space:
+                        // With a modifier it is somebody's shortcut.
+                        if (event.ctrl || event.alt || event.meta) return false;
                         if (!selectedId.empty() && onItemActivated) onItemActivated(selectedId);
                         return true;
                     default:

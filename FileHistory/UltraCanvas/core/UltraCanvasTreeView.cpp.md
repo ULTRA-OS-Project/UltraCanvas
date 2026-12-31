@@ -1,5 +1,6 @@
 # UltraCanvas/core/UltraCanvasTreeView.cpp
 
+- **1.24.1** Space with Super or Alt held is not the tree's key; Ctrl+Space only adds to a multi-selection
 - **1.24.0** the room beside the scrollbar is ScrollbarStyle::Gutter(), placed again when it changed
 - **1.23.1** SortChildNodes: names are in the order of the interface's language, accents with their letter
 - **1.23.0** OnWheelTravel: a wheel event's measured travel scrolls the rows (ScrollByTravel)

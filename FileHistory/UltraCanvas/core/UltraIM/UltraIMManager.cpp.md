@@ -1,6 +1,7 @@
 # UltraCanvas/core/UltraIM/UltraIMManager.cpp
 
-- **0.1.26** (2026-12-28) UltraIM_AcceptTerms, UltraIM_DeleteAccount; UltraIMProviderInfo::accountDeletion
+- **0.1.27** (2026-12-30) UltraIM_CancelRecovery
+- **0.1.26** UltraIM_AcceptTerms, UltraIM_DeleteAccount; UltraIMProviderInfo::accountDeletion
 - **0.1.25** UltraIM_EditMessage keeps new words for a message still being sent and gives them to it, or edits it once it was sent; UltraIM_CanEditMessage, _AnnounceMessage, _WordsToSend
 - **0.1.24** UltraIM_SetFileStore, UltraIM_GetFileStore
 - **0.1.23** UltraIM_RequestHistory, _GetHistoryState: the history from another device of the account

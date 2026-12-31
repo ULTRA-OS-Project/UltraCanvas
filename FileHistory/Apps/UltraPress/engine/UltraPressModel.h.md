@@ -1,6 +1,7 @@
 # Apps/UltraPress/engine/UltraPressModel.h
 
-- **0.9.1** (2026-10-16) Page::tags
+- **0.10.0** (2026-12-31) Page::author, Page::modified, StampChanges
+- **0.9.1** Page::tags
 - **0.9.1** Site::navigation ("navigation" in site.json): the swap navigation
 - **0.9.0** Site::output (WebAssembly or HTML + JavaScript), Theme::darkColors
 - **0.8.3** IsSiteAddress: what the site's url has to be

@@ -275,6 +275,8 @@ namespace UltraCanvas {
         void ApplyRect(Window& w, const Rect2Di& rect, bool notify);
         void SyncFrame(Window& client, bool notify);
         Rect2Di ClampToOutput(const Window& w, Rect2Di rect) const;
+        // ClampToOutput, and wholly inside the work area where it fits.
+        Rect2Di FitInWorkArea(const Window& w, Rect2Di rect) const;
         Rect2Di Constrain(const Window& w, Rect2Di rect) const;
         void SetFocus(uint64_t id);
         void FocusSomethingElse(uint64_t leaving);

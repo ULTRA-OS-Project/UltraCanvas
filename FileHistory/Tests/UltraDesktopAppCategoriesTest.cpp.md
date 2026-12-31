@@ -1,6 +1,7 @@
 # Tests/UltraDesktopAppCategoriesTest.cpp
 
-- **1.11.0** (2026-12-12) UltraToDo's board told from its window (IsToDoBoard)
+- **1.12.0** (2026-12-12) a layout put into a settings file (ChooseLayoutIn)
+- **1.11.0** UltraToDo's board told from its window (IsToDoBoard)
 - **1.10.0** no upload and download items on the info bar; the traffic panel's checks went with it
 - **1.9.0** the applications of each screen (TaskbarOfWindow, MergeShownOrder, appsShown)
 - **1.8.0** the running applications by last use (UltraDesktopAppOrder); the bars of each screen (ScreenBars, DesktopScreenKey)

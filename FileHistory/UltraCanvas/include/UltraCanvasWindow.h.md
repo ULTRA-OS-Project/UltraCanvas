@@ -1,6 +1,7 @@
 # UltraCanvas/include/UltraCanvasWindow.h
 
-- **2.22.0** (2026-12-14) MoveToScreenArea / MoveToScreenOfWindow; the first window opens on the monitor the application was started from (UltraCanvasLaunchScreen.h), SetRequestedScreen
+- **2.22.1** (2026-12-30) the size a window gave itself is told from one a person gave it (_fittedFrom, _fittedTo)
+- **2.22.0** MoveToScreenArea / MoveToScreenOfWindow; the first window opens on the monitor the application was started from (UltraCanvasLaunchScreen.h), SetRequestedScreen
 - **2.21.0** a Standard or Dialog window made with a parentWindow and no position is centred on its parent (it opened at the platform's default, often on another monitor); CenterOnActiveWindow / FindActiveWindow for a window opened from another
 - **2.20.0** RequestAttention (the taskbar button flashes, the panel marks the window, the Dock icon bounces) and SetBadgeCount (a number on the taskbar button or the Dock icon): a window that wants the person without taking the focus
 - **2.19.0** IsAlive: whether a window's destruction has begun, told by the pointer alone, for an element going down with its window

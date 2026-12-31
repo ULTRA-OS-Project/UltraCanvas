@@ -424,6 +424,19 @@ namespace UltraCanvas {
 
 // ===== TEXT (Uses FontWeight, FontSlant from RenderContext.h) =====
 
+        struct VectorTextStyle;
+
+        // How wide `text` - one span of a text - is drawn, in drawing units,
+        // set in `style` (its family and size filled in, the letter spacing
+        // included). Negative when it cannot be told. The model has no font
+        // engine: the renderer (UltraCanvasVectorRenderer.cpp) gives it this
+        // function when the program starts, and VectorText::GetBoundingBox
+        // asks it, from any thread. Without one - a program with the model
+        // alone - a character is taken as 0.6 of the size.
+        using TextRunMeasurer = double (*)(const std::string& text, const VectorTextStyle& style);
+        void SetTextRunMeasurer(TextRunMeasurer measurer);   // null: the estimate
+        TextRunMeasurer GetTextRunMeasurer();
+
         struct VectorTextStyle {
             std::string FontFamily;
             float FontSize = 12.0f;
@@ -717,6 +730,8 @@ namespace UltraCanvas {
 
             VectorText() { Type = VectorElementType::Text; }
 
+            // As wide as the text is drawn (TextRunMeasurer); each line
+            // 1.2 of its size tall, from one size above the baseline.
             Rect2Dd GetBoundingBox() const override;
 
             std::shared_ptr<VectorElement> Clone() const override;

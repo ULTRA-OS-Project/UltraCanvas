@@ -103,6 +103,22 @@ public:
                             StorageUsage& out) = 0;
 };
 
+// ---- A pass that says an account pays for a plan ------------------------------
+// Another service of the same people gives something only to who pays - the
+// ChatCube relay texts the code that confirms a phone number only then - and
+// knows no accounts. The storage's service does, and says it in a **pass** it
+// signs for one `subject` (ChatCube: the ChatCube ID), which the application
+// carries over. A provider whose service signs such passes implements this
+// beside ICloudProvider; CloudService::GetPlanPass answers Unsupported for
+// one without.
+class IPlanPassProvider {
+public:
+    virtual ~IPlanPassProvider() = default;
+    // NotInPlan when the account pays for nothing now.
+    virtual Result GetPlanPass(const Account& account, const Credentials& credentials,
+                               const std::string& subject, std::string& pass) = 0;
+};
+
 // ---- A stored file for somebody without an account ---------------------------
 // Not a share link (CreateShareLink), which anyone opens in a browser: a
 // **word**, 43 random characters, that an application passes to another copy

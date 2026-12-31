@@ -1,6 +1,7 @@
 # UltraCanvas/core/UltraCanvasRichTextEdit.cpp
 
-- **1.34.0** (2026-12-30) the scrollbars are UltraCanvasScrollbarPainter's
+- **1.34.1** (2026-12-31) a key with Super held types nothing (Super+Space typed a space)
+- **1.34.0** the scrollbars are UltraCanvasScrollbarPainter's
 - **1.33.0** a double-click on a chart selects it and calls onChartActivated; it no longer opens the chart's frame for words
 - **1.32.1** a correction of two words, the space between them having been in the wrong place
 - **1.32.0** the Spelling menu and the suggestions for a host's own (BuildSpellingMenuItems, BuildSpellSuggestionItems, RequestSpellCheck); the words of the replacement list

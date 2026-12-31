@@ -379,6 +379,20 @@ namespace UltraCanvas {
         // Modifier keys
         bool ctrl = false, shift = false, alt = false, meta = false;
 
+        // Whether this key press may type its text. With Super (a Mac's
+        // Command) or Ctrl held it is a shortcut - Super+Space is the next
+        // keyboard layout, not a space - and so it is with Alt, but on a Mac:
+        // Option makes characters there (@, the Euro sign), in the browser
+        // too, which does not say what it runs on. AltGr is reported as no
+        // modifier at all.
+        bool MayTypeText() const {
+#if defined(__APPLE__) || defined(__EMSCRIPTEN__)
+            return !ctrl && !meta;
+#else
+            return !ctrl && !meta && !alt;
+#endif
+        }
+
         // Timing (useful for double-click detection, animations)
         std::chrono::steady_clock::time_point timestamp = std::chrono::steady_clock::now();
 

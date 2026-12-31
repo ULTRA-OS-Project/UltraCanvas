@@ -92,9 +92,10 @@ cleanup() {
 trap cleanup EXIT
 
 # A relay of our own - offering recovery, its e-mail and SMS to an outbox
-# file, so Edit profile shows the confirmation rows - and Bob, who answers
-# everything.
+# file, so Edit profile shows the confirmation rows, and letting an ID chat
+# whose address nobody confirmed - and Bob, who answers everything.
 CHATCUBE_RELAY_PORT=$port CHATCUBE_RELAY_DB="$work/relay.sqlite3" CHATCUBE_RELAY_OUTBOX="$work/outbox.jsonl" \
+CHATCUBE_RELAY_REQUIRE_EMAIL=0 \
 CHATCUBE_RELAY_RECOVERY_KEY="$(head -c 32 /dev/urandom | base64)" "$relay" > "$work/relay.log" 2>&1 &
 pids+=($!)
 for _ in $(seq 1 50); do

@@ -382,6 +382,26 @@ public:
         (void)answer;
         if (onResult) onResult(Unsupported("account recovery"));
     }
+    // What an SMS costs (UltraIMAccountProfile::paidPlan). ShowPlanPass hands
+    // the service the pass the owner's paying account gave for this account -
+    // the application fetches it, a provider only carries it. StopRecovery
+    // stops a recovery by the phone number that waits to be handed over
+    // (recoveryWaitingUntil). GetPendingRecovery: the recovery by the phone
+    // this computer asked for and has not got yet; false for none.
+    virtual void ShowPlanPass(const std::string& pass, UltraIMResultCallback onResult) {
+        (void)pass;
+        if (onResult) onResult(Unsupported("a paid plan"));
+    }
+    virtual void StopRecovery(UltraIMResultCallback onResult) {
+        if (onResult) onResult(Unsupported("account recovery"));
+    }
+    virtual bool GetPendingRecovery(UltraIMPendingRecovery& outRecovery) {
+        (void)outRecovery;
+        return false;
+    }
+    // The other side of StopRecovery: this computer gives up the recovery it
+    // asked for, by either way. Nothing of it is kept, nothing comes.
+    virtual void CancelRecovery() {}
 
     // ---- The account's devices ----------------------------------------------------
     // (HasDeviceLinking.) FetchDevices lists the devices the account is on;
@@ -745,9 +765,18 @@ protected:
 // (AcceptTerms, CanDeleteAccount, DeleteAccount; UltraIMAccountProfile::
 // acceptedTerms, UltraIMProviderInfo::accountDeletion,
 // UltraIMDeviceSafety::isDeletedAtService).
+// Version 29 (2026-12): a phone number confirmed only with a paid plan
+// (ShowPlanPass; UltraIMAccountProfile::paidPlan, paidUntil), an account back
+// by a link texted to it (UltraIMRecoveryChallenge::byPhone, waitSeconds;
+// GetPendingRecovery), which its owner can stop (StopRecovery;
+// phoneRecoveryAvailable, recoveryWaitingUntil).
+// Version 30 (2026-12): a recovery given up by the computer that asked for it
+// (CancelRecovery).
+// Version 31 (2026-12): an account that cannot chat before its e-mail address
+// is confirmed (UltraIMAccountProfile::waitsForEmail).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 28;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 31;
 
 struct UltraIMPluginHost {
     int abiVersion;

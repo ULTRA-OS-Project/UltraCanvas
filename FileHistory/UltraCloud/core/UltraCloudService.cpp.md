@@ -1,6 +1,7 @@
 # UltraCloud/core/UltraCloudService.cpp
 
-- **0.10.3** (2026-12-27) an R2 account without a name is called by its bucket
+- **0.11.0** (2026-12-27) GetPlanPass
+- **0.10.3** an R2 account without a name is called by its bucket
 - **0.10.2** a failure's reason in the person's language too (Result::localMessage)
 - **0.10.1** a token renewed by one thread at a time, and during an upload that outlasts it (SetThreadCredentialRenewal)
 - **0.10.0** HandOver, TakeBack, FetchHandedOver

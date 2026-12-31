@@ -74,7 +74,11 @@ namespace UltraCanvas {
         win->SetPadding(0);
 
         titleLabel = std::make_shared<UltraCanvasLabel>("FrameTitle", title);
-        titleLabel->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+        // The title has what the buttons leave, however long it is: from
+        // nothing up, not from its text's width down (which, on a bar
+        // narrower than the text, the buttons paid for).
+        titleLabel->layoutItem.SetFlexGrow(1).SetFlexShrink(1)
+                              .SetFlexBasis(CSSLayout::Dimension::Px(0.0f));
         titleLabel->SetAlignment(TextAlignment::Left);
         titleLabel->SetFontWeight(FontWeight::Bold);
         titleLabel->SetMargin(0, 0, 0, 10);
@@ -90,6 +94,7 @@ namespace UltraCanvas {
             button->SetIcon(TitleBarIcon(icon));
             button->SetIconSize(side - 8, side - 8);
             button->onClick = std::move(click);
+            button->layoutItem.SetFlexShrink(0);   // a button is never squeezed
             win->AddChild(button);
             return button;
         };

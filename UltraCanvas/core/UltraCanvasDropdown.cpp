@@ -1114,8 +1114,10 @@ namespace UltraCanvas {
 
     bool UltraCanvasDropdown::HandleKeyDown(const UCEvent &event) {
         if (!dropdownOpen || items.empty()) {
-            // Open on Down/Space when closed
-            if (event.virtualKey == UCKeys::Down || event.virtualKey == UCKeys::Space) {
+            // Open on Down/Space when closed; Super+Space, Ctrl+Space and
+            // Alt+Space are somebody's shortcut (the keyboard layout's).
+            if (event.virtualKey == UCKeys::Down ||
+                (event.virtualKey == UCKeys::Space && !event.ctrl && !event.alt && !event.meta)) {
                 OpenDropdown();
                 return true;
             }
@@ -1140,6 +1142,7 @@ namespace UltraCanvas {
             }
 
             case UCKeys::Space:
+                if (event.ctrl || event.alt || event.meta) return false;
                 if (multiSelectEnabled) {
                     auto* sel = popupListView->GetSelection();
                     int focusedRow = sel ? sel->GetCurrentRow() : -1;

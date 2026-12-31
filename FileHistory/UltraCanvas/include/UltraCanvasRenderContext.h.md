@@ -1,6 +1,7 @@
 # UltraCanvas/include/UltraCanvasRenderContext.h
 
-- **2.16.1** (2026-11-03) DrawPartOfImage draws nothing for a picture with no pixmap (gone, or its pixels undecodable), where it dereferenced the null pixmap and crashed
+- **2.17.0** (2026-12-31) GetOrCreateDocumentTextLayout: CreateDocumentTextLayout's layout, kept
+- **2.16.1** DrawPartOfImage draws nothing for a picture with no pixmap (gone, or its pixels undecodable), where it dereferenced the null pixmap and crashed
 - **2.16.0** ITextLayout::SetBaseDirection: a paragraph laid out right to left whatever its first letter
 - **2.15.0** ITextLayout::GetCursorRect: the strong cursor in fractional pixels (GetCursorPos rounds toward zero)
 - **2.14.0** LayoutLineExtent::fontHeight: the height of a line's fonts, line gap included, which a line spacing factor multiplies

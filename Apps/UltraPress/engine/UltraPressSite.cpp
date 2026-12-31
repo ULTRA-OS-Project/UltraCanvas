@@ -370,6 +370,7 @@ PublishResult PublishHtml(const Site& site, const std::string& siteDirectory,
         route.imageWidth = parts.imageWidth;
         route.imageHeight = parts.imageHeight;
         route.date = page.date;
+        route.modified = page.modified;
         route.noindex = page.seo.noindex;
         route.jsonLd = parts.jsonLd;
         route.extraHead = feedLink;
@@ -379,6 +380,9 @@ PublishResult PublishHtml(const Site& site, const std::string& siteDirectory,
         route.bodyHtml = route.layout == "page" && page.slug != "home" && !heroFirst
                              ? "<h1>" + UltraCanvas::HTML::EscapeText(page.title) + "</h1>\n" + parts.body
                              : parts.body;
+        if (page.kind == "post" && !page.author.empty()) {   // what the structured data says stands on the page
+            route.bodyHtml = "<p class=\"us-post-date\">" + UltraCanvas::HTML::EscapeText(page.author) + "</p>\n" + route.bodyHtml;
+        }
         if (page.kind == "post" && !page.tags.empty()) {
             route.bodyHtml += "<p class=\"up-tags\">";
             for (const std::string& tag : page.tags) {

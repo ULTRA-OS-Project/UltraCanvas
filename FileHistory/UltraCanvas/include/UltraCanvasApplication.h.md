@@ -1,6 +1,7 @@
 # UltraCanvas/include/UltraCanvasApplication.h
 
-- **1.25.0** (2026-12-30) the views the pointer enters and leaves are drawn again (RedrawPointedViews); another shape of the theme lays the windows out again
+- **1.26.0** (2026-12-31) WindowDecoratedBy: whose title bar a window is, so a modal window's is not blocked
+- **1.25.0** the views the pointer enters and leaves are drawn again (RedrawPointedViews); another shape of the theme lays the windows out again
 - **1.24.0** SetOpenFilesHandler / DeliverOpenFiles: the files another app opens with this one or shares with it (Android, iOS)
 - **1.23.0** DispatchMeasuredWheel: a wheel event that measured its travel goes to the elements that take travel as it is, to the others as whole steps
 - **1.22.1** EndTouchPressForGesture: a second finger ends the first one's press, no click; IsTouchHeld: a finger's hold that an element took is still down

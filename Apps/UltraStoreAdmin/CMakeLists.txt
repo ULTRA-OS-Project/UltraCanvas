@@ -32,6 +32,7 @@ add_library(UltraStoreAdminCore STATIC
     core/PageFrame.cpp
     core/WebSite.cpp
     core/WebStoreHtml.cpp
+    core/CatalogSite.cpp
     core/Finance.cpp
     core/PortalQueue.cpp
 )

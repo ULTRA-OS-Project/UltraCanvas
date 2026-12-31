@@ -96,8 +96,9 @@ struct Settings {
     // in its menu.
     bool      copyChoosesFromBar = true;
     bool      copyChoosesFromMenu = true;
-    // Translate in a message's menu, off until the owner turns it on, and
-    // the language it translates into ("de"; "" for the one ChatCube speaks).
+    // Translate in a message's menu translates: off until the owner turns it
+    // on, and Translate opens Handling > Translation until then. And the
+    // language it translates into ("de"; "" for the one ChatCube speaks).
     bool        translateMessages = false;
     std::string translateInto;
     // Networks

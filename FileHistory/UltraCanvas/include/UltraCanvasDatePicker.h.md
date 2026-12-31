@@ -1,6 +1,7 @@
 # UltraCanvas/include/UltraCanvasDatePicker.h
 
-- **1.7.0** (2026-12-30) 2026-12-30 - the bar beside the scrolling strip of months is the theme's (CalendarStyle::scrollbarStyle)
+- **1.7.1** (2026-12-30) 2026-12-30 - Super+Space, Ctrl+Space and Alt+Space choose no day
+- **1.7.0** 2026-12-30 - the bar beside the scrolling strip of months is the theme's (CalendarStyle::scrollbarStyle)
 - **1.6.1** 2026-12-24 - a right-to-left hint (Arabic, Hebrew) keeps the field's margin from the line beside the button; it touched it
 - **1.6.0** 2026-12-24 - the picker's own hint ("Select a date") is translated and follows a language switched at run time; one set with SetPlaceholder stays. The range picker's "Check-in" and "Check-out" too, until SetFieldLabels
 - **1.3.0** 2026-12-14 - ForgetDestroyedWindow reaches its calendar, which SetWindow reaches too

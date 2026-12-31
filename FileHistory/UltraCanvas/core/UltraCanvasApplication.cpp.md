@@ -1,6 +1,8 @@
 # UltraCanvas/core/UltraCanvasApplication.cpp
 
-- **1.32.1** (2026-12-30) an application that never ran its main loop stops watching the settings folder before its platform part goes: a change reported while it was destroyed ended the program with "pure virtual method called"
+- **1.32.3** (2026-12-31) a modal window's own title bar is not blocked (WindowDecoratedBy): where title bars are windows of their own, a modal dialog could not be closed by its close button or moved
+- **1.32.2** the bundled fonts of the start count as a change of the fonts (GetFontSetGeneration)
+- **1.32.1** an application that never ran its main loop stops watching the settings folder before its platform part goes: a change reported while it was destroyed ended the program with "pure virtual method called"
 - **1.32.0** a theme with another shape lays the windows out again; the views the pointer enters and leaves are drawn again where scrollbars show only while pointed at
 - **1.31.0** SetOpenFilesHandler / DeliverOpenFiles: files another app hands over wait for the application and its handler
 - **1.30.0** a wheel event that measured its travel (UCEvent::wheelNotches) goes to the elements that take travel as it is (OnWheelTravel) and to every other one as whole steps, each time the travel adds up to one (DispatchMeasuredWheel); a sideways one goes on as whole steps

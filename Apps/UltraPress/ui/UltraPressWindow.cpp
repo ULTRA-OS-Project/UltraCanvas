@@ -359,6 +359,7 @@ void EditorWindow::RemoveBlock(int index) {
 
 bool EditorWindow::Save() {
     std::vector<std::string> errors;
+    StampChanges(siteDir, site, Today());
     const bool ok = SaveSite(siteDir, site, errors);
     for (const std::string& error : errors) std::fprintf(stderr, "%s\n", error.c_str());
     if (ok) dirty = false;
@@ -1042,6 +1043,12 @@ void EditorWindow::RebuildProperties() {
         area("PageDescription", page->seo.description, 80, [this](const std::string& text) {
             if (Page* p = CurrentPageMutable()) { p->seo.description = text; dirty = true; }
         });
+        if (page->kind == "post") {
+            field("PageAuthor", Tr("Author"));
+            input("PageAuthor", page->author, [this](const std::string& text) {
+                if (Page* p = CurrentPageMutable()) { p->author = text; dirty = true; }
+            });
+        }
         field("PageStatus", Tr("Status"));
         auto statusPick = CreateDropdown("PageStatus", 0, 0, 0, 30);
         statusPick->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(30));

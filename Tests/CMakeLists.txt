@@ -3018,6 +3018,29 @@ else()
     message(STATUS "  DropdownKeyboardTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== SPACE WITH A MODIFIER TEST =====
+# Super+Space (the next keyboard layout), Ctrl+Space and Alt+Space leave the
+# focused element alone; Space alone still ticks, opens and picks. Every
+# element that acts on Space.
+# Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SpaceWithModifierTest...")
+    add_executable(SpaceWithModifierTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SpaceWithModifierTest.cpp
+    )
+    target_include_directories(SpaceWithModifierTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SpaceWithModifierTest PRIVATE cxx_std_20)
+    target_link_libraries(SpaceWithModifierTest PRIVATE UltraCanvas)
+    set_target_properties(SpaceWithModifierTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SpaceWithModifierTest COMMAND SpaceWithModifierTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SpaceWithModifierTest")
+else()
+    message(STATUS "  SpaceWithModifierTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== SPINNER DROPDOWN TEST =====
 # The spinner as an editable combo box (SpinnerLayout::DropdownRight): its
 # arrow and Alt+Down open the list of values given, the field takes any other

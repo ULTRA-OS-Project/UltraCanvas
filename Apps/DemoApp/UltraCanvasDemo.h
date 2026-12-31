@@ -99,7 +99,9 @@ namespace UltraCanvas {
         InfoWindow();
         ~InfoWindow();
 
-        bool Initialize(UltraCanvasWindowBase* parent = nullptr);
+        // The size is what a desktop gives it; a phone gives it the screen.
+        // The layout audit asks for a phone's sizes.
+        bool Initialize(UltraCanvasWindowBase* parent = nullptr, int width = 630, int height = 625);
         void SetOkCallback(std::function<void()> callback);
 
     private:

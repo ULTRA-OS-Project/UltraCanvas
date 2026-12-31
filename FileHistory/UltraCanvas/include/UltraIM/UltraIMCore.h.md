@@ -1,6 +1,8 @@
 # UltraCanvas/include/UltraIM/UltraIMCore.h
 
-- **0.1.24** (2026-12-28) UltraIM_AcceptTerms, UltraIM_DeleteAccount
+- **0.1.26** (2026-12-30) UltraIM_CancelRecovery: a recovery given up by the computer that asked for it
+- **0.1.25** UltraIM_ShowPlanPass, UltraIM_StopRecovery, UltraIM_GetPendingRecovery: a phone number is confirmed only with a paid plan, and an account comes back by a link texted to it
+- **0.1.24** UltraIM_AcceptTerms, UltraIM_DeleteAccount
 - **0.1.23** UltraIM_EditMessage takes a message that is still being sent; UltraIM_CanEditMessage, UltraIM_AnnounceMessage; for providers: UltraIM_WordsToSend
 - **0.1.22** UltraIM_SetFileStore, UltraIM_GetFileStore: a storage for files too large for a network's own way
 - **0.1.13** the history from another device of the account: UltraIM_RequestHistory, _GetHistoryState

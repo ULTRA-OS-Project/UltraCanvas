@@ -82,6 +82,7 @@ std::string Rfc822Date(const std::string& isoDate) {
 struct HtmlEmitter::PageContext {
     std::string body;
     std::vector<std::pair<std::string, std::string>> faq;   // for the FAQPage structured data
+    std::string picture;                                     // the first picture of the body, for a post without a social card
     const UltraPress::Page* page = nullptr;
     int faqBlocks = 0;                                       // the styled accordions' names
 };
@@ -180,11 +181,13 @@ void HtmlEmitter::EmitBlock(const UltraPress::Block& block, PageContext& context
         out += "<h1>" + EscapeText(block.Text("title")) + "</h1>\n";
         out += Paragraphs(block.Text("text"));
         if (!block.Text("picture").empty()) {
+            if (context.picture.empty()) context.picture = block.Text("picture");
             out += "<figure>" + Img(block.Text("picture"), "", "hero") + "</figure>\n";
         }
         EmitLinks(site, block.Items("buttons"), out);
         out += "</section>\n";
     } else if (type == "picture") {
+        if (context.picture.empty()) context.picture = block.Text("src");
         out += "<figure>" + Img(block.Text("src"), block.Text("alt"), "picture");
         if (!block.Text("caption").empty()) out += "<figcaption>" + EscapeText(block.Text("caption")) + "</figcaption>";
         out += "</figure>\n";
@@ -333,8 +336,21 @@ std::vector<std::string> HtmlEmitter::StructuredData(const UltraPress::Page& pag
                       (site.owner.empty() ? "" : ",\"publisher\":{\"@type\":\"Organization\",\"name\":" + JsonString(site.owner) + "}") +
                       "}");
     } else if (page.kind == "post") {
+        // What Google reads of an article: its title, picture, dates and
+        // author - the post's own, else the organisation that owns the site.
+        const std::string owner = "{\"@type\":\"Organization\",\"name\":" + JsonString(site.owner.empty() ? site.name : site.owner) +
+                                  ",\"url\":" + JsonString(site.url + "/") + "}";
+        int width = 0, height = 0;
+        std::string image = SocialImage(page, width, height);
+        if (image.empty() && !context.picture.empty()) image = IsAbsoluteUrl(context.picture) ? context.picture : site.url + MediaSrc(context.picture);
         out.push_back("{\"@context\":\"https://schema.org\",\"@type\":\"Article\",\"headline\":" + JsonString(page.title) +
+                      (page.seo.description.empty() ? "" : ",\"description\":" + JsonString(page.seo.description)) +
+                      (image.empty() ? "" : ",\"image\":" + JsonString(image)) +
                       (page.date.empty() ? "" : ",\"datePublished\":" + JsonString(page.date)) +
+                      (page.LastChange().empty() ? "" : ",\"dateModified\":" + JsonString(page.LastChange())) +
+                      ",\"author\":" + (page.author.empty() ? owner : "{\"@type\":\"Person\",\"name\":" + JsonString(page.author) + "}") +
+                      ",\"publisher\":" + owner +
+                      ",\"inLanguage\":" + JsonString(page.language.empty() ? site.language : page.language) +
                       ",\"url\":" + JsonString(PageUrl(site, page)) + "}");
     }
     if (!context.faq.empty()) {
@@ -423,6 +439,7 @@ std::string HtmlEmitter::Page(const UltraPress::Page& page) const {
     if (page.slug != "home" && page.kind == "post") {
         out += "<article>\n<h1>" + EscapeText(page.title) + "</h1>\n";
         if (!page.date.empty()) out += "<p><time datetime=\"" + Attr(page.date) + "\">" + EscapeText(page.date) + "</time></p>\n";
+        if (!page.author.empty()) out += "<p>" + EscapeText(page.author) + "</p>\n";
     } else if (page.slug != "home") {
         bool heroFirst = !page.blocks.empty() && page.blocks.front().type == "hero";
         if (!heroFirst) out += "<h1>" + EscapeText(page.title) + "</h1>\n";
@@ -441,7 +458,7 @@ std::string HtmlEmitter::Sitemap() const {
     for (const UltraPress::Page& page : site.pages) {
         if (!page.IsPublished() || page.seo.noindex) continue;
         out += "<url><loc>" + EscapeText(PageUrl(site, page)) + "</loc>";
-        if (!page.date.empty()) out += "<lastmod>" + EscapeText(page.date) + "</lastmod>";
+        if (!page.LastChange().empty()) out += "<lastmod>" + EscapeText(page.LastChange()) + "</lastmod>";
         out += "</url>\n";
     }
     out += "</urlset>\n";

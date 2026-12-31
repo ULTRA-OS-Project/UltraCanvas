@@ -1,6 +1,7 @@
 # Apps/ChatCube/ui/ChatCubeViews.cpp
 
-- **0.2.47** (2026-12-28) the words typed over the chats: capitals in every script, an accent may be left out
+- **0.2.48** (2026-12-31) Arabic and Hebrew words inside their bubble
+- **0.2.47** the words typed over the chats: capitals in every script, an accent may be left out
 - **0.2.46** MessageListModel::FitOf
 - **0.2.46** NewestOfOthers: what a stranger wrote, for a report of their request
 - **0.2.45** LastOwnMessage: the newest of our messages that can be changed

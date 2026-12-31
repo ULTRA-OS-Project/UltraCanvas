@@ -1,6 +1,8 @@
 # Apps/ChatCube/ui/ChatCubeSettingsWindow.cpp
 
-- **0.20.0** (2026-12-28) Extras > Delete my ID; Extras > About opens the terms of service and the privacy declaration
+- **0.20.2** (2026-12-31) Handling > Translation: a long language name takes two lines
+- **0.20.1** Handling > Translation: English is in the list too, as Loaded; the switch says Translate messages, and Download turns it on
+- **0.20.0** Extras > Delete my ID; Extras > About opens the terms of service and the privacy declaration
 - **0.19.1** Calls and sounds > Devices says when a call going on could not open a device chosen, and what it uses instead (ShowDeviceNote); the tests find a device by its name once its id changed
 - **0.19.0** Calls and sounds: Devices (the microphone, the speaker, where the ring plays, the camera), Test (five seconds of the microphone played back, the speaker, the camera's picture), Incoming calls (to the front, a notification) and Sounds (each event's: ChatCube's, none, or a file); Messages > New messages' sound switch is the Sounds page's choice
 - **0.18.1** Networks > Devices: says when the e-mail whose link logs a device out, or lets this one back in, could not be sent, and that it is being sent

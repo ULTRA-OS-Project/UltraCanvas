@@ -1,6 +1,7 @@
 # UltraCanvas/core/UltraCanvasListView.cpp
 
-- **1.14.0** (2026-12-30) the room beside a scrollbar is ScrollbarStyle::Gutter(); the corner between two bars stays empty
+- **1.14.1** (2026-12-30) Super+Space, Ctrl+Space and Alt+Space do not activate the row
+- **1.14.0** the room beside a scrollbar is ScrollbarStyle::Gutter(); the corner between two bars stays empty
 - **1.13.1** the second of two quick clicks on a column heading counts, as a click and as a border's drag
 - **1.13.0** OnWheelTravel: a wheel event's measured travel scrolls the rows (ScrollByTravel)
 - **1.12.1** a finger resting on a cell whose drag is the owner's (claimsTouchDragInCell) asks for no context menu, and its drag goes on being the owner's

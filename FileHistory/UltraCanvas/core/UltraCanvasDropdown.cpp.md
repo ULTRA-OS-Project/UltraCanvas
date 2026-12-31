@@ -1,6 +1,7 @@
 # UltraCanvas/core/UltraCanvasDropdown.cpp
 
-- **1.7.0** (2026-12-22) the button's text ends in "…" where it does not fit
+- **1.7.1** (2026-12-30) Super+Space, Ctrl+Space and Alt+Space open nothing and tick nothing
+- **1.7.0** the button's text ends in "…" where it does not fit
 - **1.6.0** ForgetDestroyedWindow reaches its popup list, which SetWindow reaches too
 - **1.5.0** SetFontSize: a size set by hand, kept through ApplyTheme
 - **1.4.2** SetSelectedIndex redraws the box: a choice set from outside showed the old one until another redraw

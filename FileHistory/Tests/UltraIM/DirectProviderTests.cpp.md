@@ -1,6 +1,10 @@
 # Tests/UltraIM/DirectProviderTests.cpp
 
-- **0.2.6** (2026-12-28) a message changed before it left, and a caption: the edit comes after its message
+- **0.2.10** (2026-12-31) a recovery by the phone number given up by the computer that asked (CancelRecovery)
+- **0.2.9** TestPuzzle: UltraShield's puzzle, with the relay's own answers; every ID the tests make solves one
+- **0.2.8** what an SMS costs (relay 1.19): no code for a phone number without a paid plan's pass, and the ID back by the link texted to its number - stopped by its owner's device, and handed over after the wait to a computer that was closed meanwhile
+- **0.2.7** TestASocketClosedAtOnce: a relay that closes the socket in the moment it is connected
+- **0.2.6** a message changed before it left, and a caption: the edit comes after its message
 - **0.2.5** TestCodeNotSent: an e-mail and an SMS the relay could not send are in the profile, told by an event, and an error when asked for again
 - **0.2.4** TestRelayOutOfReach: started with no relay to reach, the chats are there, the local network stays through every try again, and what was written goes once the relay is back
 - **0.2.3** TestCallOtherDevices: one account on two ChatCubes - the other stops ringing

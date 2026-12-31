@@ -52,7 +52,8 @@ function(ultracanvas_add_reader_fuzz name source corpus)
     endif()
 
     if(ULTRACANVAS_BUILD_FUZZERS)
-        add_executable(${name}ReaderFuzzer ${UC_FUZZ_DIR}/${source} ${F_READER})
+        add_executable(${name}ReaderFuzzer ${UC_FUZZ_DIR}/${source}
+                       ${UC_FUZZ_DIR}/FuzzLeakSuppressions.cpp ${F_READER})
         foreach(obj IN LISTS F_OBJECTS)
             target_sources(${name}ReaderFuzzer PRIVATE $<TARGET_OBJECTS:${obj}>)
         endforeach()

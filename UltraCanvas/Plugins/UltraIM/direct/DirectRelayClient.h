@@ -64,6 +64,9 @@ public:
     void StartSocket();
     bool SendFrame(const UltraCanvas::JSONValue& frame);
     bool IsSocketOpen() const { return socketOpen_.load(); }
+    // For tests: called on the socket's thread as soon as it is connected,
+    // while what comes in on it is being read already.
+    std::function<void()> afterConnect;
 
     // Closes the socket, cancels every request, and waits for the socket thread.
     void Stop();

@@ -622,6 +622,14 @@ struct DesktopSettings {
     bool Load(const std::string& path, std::string* error = nullptr);
     bool Save(const std::string& path, std::string* error = nullptr) const;
 
+    // Puts the main screen's bars into `layout` in the settings file at
+    // `path`, everything else in it kept; a missing file is made, with the
+    // defaults. What the Windows installer's choice of a layout runs
+    // (`UltraDesktop --set-layout`), before the desktop first opens. False
+    // with the reason in `error` for an unknown layout, and for a file that
+    // cannot be read, which is left as it is.
+    static bool ChooseLayoutIn(const std::string& path, const std::string& layout, std::string* error = nullptr);
+
     std::string ToJson() const;
     bool FromJson(const std::string& json, std::string* error = nullptr);
 

@@ -32,6 +32,8 @@
 #include <cmath>
 #include <cstdlib>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace UltraCanvas {
 
@@ -298,6 +300,14 @@ namespace UltraCanvas {
 
     // ===== OUTPUTS =====
 
+    UltraCanvasAndroidWindow* UltraCanvasAndroidDesktop::ClientOfFrame(const UltraCanvasWindowBase* frameWindow) const {
+        if (!frameWindow) return nullptr;
+        for (const auto& [id, frame] : frames) {
+            if (frame && frame->GetWindow() == frameWindow) return WindowOf(id);
+        }
+        return nullptr;
+    }
+
     float UltraCanvasAndroidDesktop::ScaleFor(const OutputSurface& surface, bool isPhone) const {
         if (isPhone) return PhoneScale();
         if (externalScaleSetting > 0.0f) return externalScaleSetting;
@@ -358,6 +368,7 @@ namespace UltraCanvas {
         }
         wm.DamageAll();
         presentedOnce = false;
+        titleBarLine.clear();   // said again for this output
 
         if (previous != wanted) {
             std::string where = wanted == Output::External ? "the external display" :
@@ -449,6 +460,56 @@ namespace UltraCanvas {
                     std::to_string(surfW) + "x" + std::to_string(surfH) + ", " +
                     std::to_string(wm.ListApplicationWindows().size()) + " window(s)");
         }
+        LogTitleBar();
+    }
+
+    // Where the buttons of a title bar are, in the output's pixels - the
+    // focused window's, else the topmost one's that has a title bar. Written
+    // after a frame was presented (the bar is laid out by then) and only
+    // when it differs from the last line, so the last line in logcat is the
+    // bar as it is on screen: the emulator test taps where it says
+    // (scripts/android-mobilepc-smoke.sh).
+    void UltraCanvasAndroidDesktop::LogTitleBar() {
+        if (wm.IsMovingOrResizing()) return;   // a drag would be a line a frame
+        auto shownWithBar = [this](uint64_t id, EmbeddedWindowInfo& client) {
+            return frames.count(id) && wm.GetInfo(id, client) && client.visible &&
+                   !client.minimized && client.frameId;
+        };
+        EmbeddedWindowInfo client;
+        uint64_t id = wm.GetFocused();
+        if (!shownWithBar(id, client)) {
+            id = 0;
+            const std::vector<EmbeddedWindowInfo> listed = wm.ListApplicationWindows();   // bottom first
+            for (auto it = listed.rbegin(); it != listed.rend(); ++it) {
+                if (shownWithBar(it->id, client)) {
+                    id = it->id;
+                    break;
+                }
+            }
+        }
+        if (!id) return;
+        EmbeddedWindowInfo bar;
+        const std::shared_ptr<UltraCanvasEmbeddedWindowFrame> frame = frames.find(id)->second;
+        UltraCanvasAndroidWindow* window = WindowOf(id);
+        if (!frame || !frame->GetWindow() || !window || !wm.GetInfo(client.frameId, bar) || !bar.visible) return;
+
+        std::string buttons;
+        const std::pair<const char*, const char*> names[] = {
+            {"minimize", "FrameMinimize"}, {"maximize", "FrameMaximize"}, {"close", "FrameClose"}};
+        for (const auto& [name, elementId] : names) {
+            UltraCanvasUIElement* button = frame->GetWindow()->FindChildById(elementId);
+            if (!button || !button->IsVisible()) continue;
+            const Rect2Df b = button->GetBoundsInWindow();
+            if (b.width <= 0 || b.height <= 0) continue;
+            const long x = std::lround((bar.rect.x + b.x + b.width / 2.0f) * outputScale);
+            const long y = std::lround((bar.rect.y + b.y + b.height / 2.0f) * outputScale);
+            buttons += std::string(" ") + name + " at " + std::to_string(x) + "," + std::to_string(y);
+        }
+        if (buttons.empty()) return;
+        const std::string line = "desktop title bar of '" + window->GetConfig().title + "':" + buttons + " px";
+        if (line == titleBarLine) return;
+        titleBarLine = line;
+        Log(ANDROID_LOG_INFO, line);
     }
 
     void UltraCanvasAndroidDesktop::UpdatePointerCapture() {
@@ -677,11 +738,19 @@ namespace UltraCanvas {
                 break;
             }
         }
+        // A window with a title bar is one a person closed, or its program
+        // did: said in logcat (a menu or a tooltip going is not).
+        EmbeddedWindowInfo leaving;
+        const bool decorated = wm.GetInfo(id, leaving) && leaving.decorated;
         destroyingId = id;
         wm.RemoveWindow(id);
         destroyingId = 0;
         windows.erase(id);
         appOf.erase(id);
+        if (decorated) {
+            Log(ANDROID_LOG_INFO, "desktop window '" + window->GetConfig().title + "' closed, " +
+                                  std::to_string(wm.ListApplicationWindows().size()) + " window(s)");
+        }
         WindowsChanged();
     }
 
@@ -780,6 +849,11 @@ namespace UltraCanvas {
         }
         auto it = frames.find(id);
         if (it != frames.end() && it->second) it->second->SetMaximized(info.maximized);
+        UltraCanvasAndroidWindow* w = WindowOf(id);
+        if (w && !w->IsDesktopFrame()) {
+            Log(ANDROID_LOG_INFO, "desktop window '" + w->GetConfig().title + "': " +
+                                  (info.minimized ? "minimized" : info.maximized ? "maximized" : "restored"));
+        }
         WindowsChanged();
     }
 

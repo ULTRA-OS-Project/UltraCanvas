@@ -51,6 +51,7 @@ struct Release {
     LocalizedText notes;
     std::vector<Dependency> depends;
     std::vector<Package> packages;
+    std::string published; // "2026-10-01T14:26:37Z", for the order of two releases of one day; empty: the catalog says the day only
 };
 
 // ===== COMMERCIAL TERMS =====
@@ -142,6 +143,16 @@ struct GameFacts {
     }
 };
 
+// What the people who use an app gave it, as the marketplace counted their
+// reviews (Server/UltraStorePortal, reviews/). Nobody types it: it comes with
+// the marketplace's app object or it is not there.
+struct Rating {
+    std::string average;                  // "4.6", out of five
+    int64_t count = 0;
+    bool Empty() const { return count <= 0 || average.empty(); }
+    double Value() const;                 // 4.6; 0 when Empty()
+};
+
 struct Component {
     ComponentKind kind = ComponentKind::App;
     std::string id;
@@ -176,6 +187,7 @@ struct Component {
     bool openSource = false;              // sourceUrl shows where
     bool featured = false;                // the admin's pick: the store's hero and its Editor's picks
     std::string sourceUrl, supportUrl, privacyUrl;
+    Rating rating;                        // an app's stars; Empty() until somebody reviewed it
     std::vector<std::string> tags;        // free-form, for search ("accounting", "german")
     std::vector<Release> releases;        // newest first after parsing
 

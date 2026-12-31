@@ -1,6 +1,7 @@
 # UltraCanvas/core/UltraCanvasTextArea.cpp
 
-- **3.25.0** (2026-12-30) the scrollbars are UltraCanvasScrollbarPainter's, in the text views and in hex mode; the arrow pointer over them
+- **3.25.1** (2026-12-31) a key with Super held types nothing (Super+Space typed a space), in the hex view too
+- **3.25.0** the scrollbars are UltraCanvasScrollbarPainter's, in the text views and in hex mode; the arrow pointer over them
 - **3.24.0** OnWheelTravel: a wheel event's measured travel scrolls the text, a touchpad's fraction as it comes
 - **3.23.1** lines are laid out again whenever the visible width is another one than they were laid out for (FitLinesToVisibleArea): an area a container resized through SetBounds kept the old line breaks, and the ends of the lines were cut off. The line at the top of the view stays there
 - **3.23.0** a Markdown task list shows checkboxes, ticked when a press is let go on one; a press dragged off it selects text; they are read as part of the line

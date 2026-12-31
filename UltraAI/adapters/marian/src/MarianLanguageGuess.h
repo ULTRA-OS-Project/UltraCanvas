@@ -1,7 +1,7 @@
 // UltraAI/adapters/marian/src/MarianLanguageGuess.h
 // Which language a chat message is written in, from its letters and words
-// alone. Knows the languages there are models for and sixteen more, so that
-// an Italian message is not taken for a Spanish one.
+// alone. Knows the languages there are models for and 14 more, so that a
+// Slovak message is not taken for a Czech one.
 // Author: UltraAI Module
 #pragma once
 

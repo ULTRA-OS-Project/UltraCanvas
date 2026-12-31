@@ -93,6 +93,10 @@ namespace UltraCanvas {
         // Whether this window is the one that presents onto the surface.
         bool HasPhoneScreen(const UltraCanvasAndroidWindow* window) const;
 
+        // Desktop mode: the window a title bar belongs to, so that a modal
+        // window's own title bar takes presses (UltraCanvasApplicationBase).
+        UltraCanvasWindowBase* WindowDecoratedBy(UltraCanvasWindowBase* window) override;
+
         // Run a nested pump until `isResolved()` returns true, for a modal
         // Java dialog whose answer arrives on the Java UI thread. Returns
         // false if the activity is being destroyed instead (no answer will

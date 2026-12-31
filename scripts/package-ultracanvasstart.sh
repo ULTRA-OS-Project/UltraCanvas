@@ -102,7 +102,8 @@ echo "=== $APP on its own ($OS $ARCH, UltraCanvas $VERSION) ==="
 # The top of the archive: the third-party notices, and the read-me with what
 # this is and how to start it.
 write_readme() {
-    local start="$1"
+    local start="$1" processor="an Intel or AMD processor (64-bit)"
+    [ "$ARCH" = "arm64" ] && processor="an ARM processor (64-bit)"
     cp "$PROJECT_DIR/THIRD_PARTY_LICENSES.md" "$PKG/THIRD_PARTY_LICENSES.md"
     cat > "$PKG/README.txt" <<EOF
 UltraCanvasStart - the setup application of UltraCanvas $VERSION ($OS, $ARCH)
@@ -111,6 +112,9 @@ UltraCanvasStart sets this computer up for writing UltraCanvas applications:
 it finds out what is installed, installs the development packages that are
 missing, downloads the matching UltraCanvas SDK, writes a project skeleton
 and explains how to work on it with an AI assistant.
+
+This one is for a computer with $processor. On another
+one it does not start (Windows: "This app can't run on your PC").
 
 Start it:  $start
 Headless:  $start --check      what is installed and what is missing

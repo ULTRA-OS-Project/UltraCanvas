@@ -6418,7 +6418,9 @@ bool UltraCanvasRichTextEdit::HandleKeyDown(const UCEvent& event) {
             break;
     }
 
-    if (!handled && !event.ctrl && !event.alt && !event.text.empty()) {
+    // With Super held the key is a shortcut too (Super+Space: the next
+    // keyboard layout).
+    if (!handled && !event.ctrl && !event.alt && !event.meta && !event.text.empty()) {
         editor.TypeText(event.text);
         handled = true;
         // At a block's start the text became something else ("- ", a list).

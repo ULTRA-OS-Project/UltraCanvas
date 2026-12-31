@@ -7,6 +7,7 @@
 //   <out>/index.html                         Discover
 //   <out>/categories/index.html              every app; free/ and paid/ the same, filtered
 //   <out>/category/<id>/index.html           one category
+//   <out>/publisher/<id>/index.html          one publisher's apps
 //   <out>/app/<id>/index.html                one app
 //   <out>/<language>/...                     the same pages in every language the catalog's
 //                                            texts are in, joined by hreflang and a switcher
@@ -23,7 +24,10 @@
 // the catalog's. The pages are written only from the catalog the same
 // publish has just built; the native store verifies it again before it
 // installs anything. Nothing in the folder is swept: it holds the catalog,
-// its media and packages, and the partner pages too.
+// its media and packages, and the partner pages too - unless the site has a
+// folder of its own (WebSiteOptions::ownFolder, CatalogSite.h). What needs
+// an account or a server - signing in, the reviews, a report - leads to the
+// catalog's marketplace.
 //
 // The pictures are the catalog's AVIF and WebP variants as a <picture>,
 // every width in the srcset and `sizes` the slot the layout gives it, the

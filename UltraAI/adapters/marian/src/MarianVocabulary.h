@@ -33,6 +33,9 @@ public:
     // The piece starts a word (its text begins with a space).
     bool StartsWord(int32_t id) const;
 
+    // The piece ends in a Chinese or Japanese comma, or is one.
+    bool EndsClause(int32_t id) const;
+
     // The piece may appear in a translation: not a signal, not "unknown".
     bool IsText(int32_t id) const;
 

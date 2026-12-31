@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <cstdlib>
+#include <ctime>
 #include <set>
 #include <sstream>
 
@@ -203,6 +204,8 @@ JSONValue PageToJson(const Page& page) {
     json.Set("kind", page.kind);
     json.Set("status", page.status);
     if (!page.date.empty()) json.Set("date", page.date);
+    if (!page.modified.empty()) json.Set("modified", page.modified);
+    if (!page.author.empty()) json.Set("author", page.author);
     if (!page.language.empty()) json.Set("language", page.language);
     json.Set("template", page.templateName);
     json.Set("pinned", page.pinned);
@@ -229,6 +232,8 @@ Page PageFromJson(const JSONValue& json) {
     page.kind = json["kind"].GetString("page");
     page.status = json["status"].GetString("published");
     page.date = json["date"].GetString();
+    page.modified = json["modified"].GetString();
+    page.author = json["author"].GetString();
     page.language = json["language"].GetString();
     page.templateName = json["template"].GetString("default");
     page.pinned = json["pinned"].GetBoolean(false);
@@ -442,6 +447,35 @@ bool SaveSite(const std::string& directory, const Site& site, std::vector<std::s
         if (!written.count(UltraCanvas::PathToUtf8(entry.path().filename()))) fs::remove(entry.path(), ec);
     }
     return ok;
+}
+
+void StampChanges(const std::string& directory, Site& site, const std::string& today) {
+    const fs::path pages = UltraCanvas::PathFromUtf8(directory) / "pages";
+    for (Page& page : site.pages) {
+        const fs::path file = pages / UltraCanvas::PathFromUtf8(page.slug + ".json");
+        std::error_code ec;
+        if (!fs::exists(file, ec)) continue;
+        JSONValue json;
+        std::vector<std::string> unread;   // a file that does not read is SaveSite's to replace, not a change to date
+        if (!ParseJsonFile(file, json, unread)) continue;
+        Page before = PageFromJson(json);
+        if (before.slug.empty()) before.slug = page.slug;
+        before.modified = page.modified;
+        if (UltraCanvas::JSON::Serialize(PageToJson(before)) != UltraCanvas::JSON::Serialize(PageToJson(page))) page.modified = today;
+    }
+}
+
+std::string Today() {
+    const std::time_t now = std::time(nullptr);
+    std::tm local{};
+#if defined(_WIN32)
+    localtime_s(&local, &now);
+#else
+    localtime_r(&now, &local);
+#endif
+    char text[16];
+    std::strftime(text, sizeof text, "%Y-%m-%d", &local);
+    return text;
 }
 
 // ----- Addresses -----------------------------------------------------------------------

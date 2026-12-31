@@ -1,5 +1,7 @@
 # Apps/UltraStore/core/Catalog.h
 
+- **0.10.1** Release::published: the moment, beside the day
+- **0.10.0** rating: what the app's reviews say, as the marketplace counted them
 - **0.9.1** account_url is gone: Sign in is the UltraAccount's
 - **0.9.0** promote_url: the service that says which advertisements the pages show
 - **0.8.1** MediaVariant::height (a variant's "height", optional)

@@ -215,6 +215,79 @@ static void TestShadowPage() {
     Check(Contains(postHtml, "<article>") && Contains(postHtml, "<time datetime=\"2026-10-13\">") &&
               Contains(postHtml, "\"@type\":\"Article\"") && Contains(postHtml, "<p class=\"own\">kept &amp; as is</p>"),
           "a post is an article with its date, and an html block passes through");
+
+    // What search engines read of it. Without an author of its own it is the
+    // owner's, and without a picture none is named.
+    Check(Contains(postHtml, "\"author\":{\"@type\":\"Organization\",\"name\":"),
+          "a post without an author is the organisation's");
+    Check(Contains(postHtml, "\"dateModified\":\"2026-10-13\"") && !Contains(postHtml, "\"image\"") && Contains(postHtml, "\"inLanguage\":\"en\""),
+          "a post never changed was last changed on its date; no picture is claimed");
+    post.author = "Anna Berg";
+    post.modified = "2026-11-02";
+    Block picture{"picture"};
+    picture.Set("src", "media/launch.png");
+    post.blocks.push_back(picture);
+    const std::string signedHtml = HtmlEmitter(site).Page(post);
+    Check(Contains(signedHtml, "\"author\":{\"@type\":\"Person\",\"name\":\"Anna Berg\"}") && Contains(signedHtml, "<p>Anna Berg</p>"),
+          "the author is in the structured data and on the page");
+    Check(Contains(signedHtml, "\"datePublished\":\"2026-10-13\",\"dateModified\":\"2026-11-02\""), "a changed post says when");
+    Check(Contains(signedHtml, "\"image\":\"https://shadow.example/media/launch.png\""), "the first picture stands for a post without a social card");
+    post.seo.image = "media/card.png";
+    Check(Contains(HtmlEmitter(site).Page(post), "\"image\":\"https://shadow.example/media/card.png\""), "the social card's picture goes first");
+}
+
+static void TestChangeDates() {
+    std::printf("The date of a change\n");
+    const fs::path dir = TempDir("change-dates");
+    const std::string folder = UltraCanvas::PathToUtf8(dir);
+    std::vector<std::string> errors;
+    Site site = CreateStarterSite("Dates", "https://dates.example");
+    Page post;
+    post.slug = "news";
+    post.title = "News";
+    post.kind = "post";
+    post.date = "2026-10-13";
+    post.author = "Anna Berg";
+    StampChanges(folder, site, "2026-11-01");
+    site.pages.push_back(post);
+    StampChanges(folder, site, "2026-11-01");
+    bool none = true;
+    for (const Page& page : site.pages) none = none && page.modified.empty();
+    Check(none, "a page that is new has no change");
+    Check(SaveSite(folder, site, errors), "the site saves");
+    StampChanges(folder, site, "2026-11-02");
+    Check(site.FindPage("news")->modified.empty(), "saving without a change is none");
+    site.pages.back().title = "News, corrected";
+    StampChanges(folder, site, "2026-11-03");
+    Check(site.pages.back().modified == "2026-11-03" && site.pages.front().modified.empty(), "only the changed page gets the date");
+    SaveSite(folder, site, errors);
+    StampChanges(folder, site, "2026-12-24");
+    Check(site.pages.back().modified == "2026-11-03", "the date is the change's, not the last save's");
+    Site read;
+    Check(LoadSite(folder, read, errors) && read.FindPage("news") && read.FindPage("news")->author == "Anna Berg" && read.FindPage("news")->modified == "2026-11-03",
+          "author and date come back from the file");
+    Check(Contains(HtmlEmitter(read).Sitemap(), "<loc>https://dates.example/news/</loc><lastmod>2026-11-03</lastmod>"), "the sitemap says it too");
+    Check(Today().size() == 10 && Today()[4] == '-' && Today()[7] == '-', "today is an ISO date");
+}
+
+static void TestImportedAuthor() {
+    std::printf("An imported post's author\n");
+    Site site;
+    ImportReport report;
+    const std::string wxr = "<rss><channel><title>Old blog</title><link>https://oldblog.example</link><wp:wxr_version>1.2</wp:wxr_version>"
+                            "<wp:author><wp:author_login>admin</wp:author_login><wp:author_display_name>The Editors</wp:author_display_name></wp:author>"
+                            "<wp:author><wp:author_login>aberg</wp:author_login><wp:author_display_name>Anna Berg</wp:author_display_name></wp:author>"
+                            "<item><title>Hello</title><dc:creator>aberg</dc:creator><wp:post_type>post</wp:post_type><wp:post_name>hello</wp:post_name>"
+                            "<wp:post_date>2025-03-01 10:00:00</wp:post_date><wp:post_modified>2025-04-02 09:00:00</wp:post_modified>"
+                            "<wp:status>publish</wp:status><content:encoded>Hi</content:encoded></item>"
+                            "<item><title>Second</title><dc:creator>gone</dc:creator><wp:post_type>post</wp:post_type><wp:post_name>second</wp:post_name>"
+                            "<wp:post_date>2025-03-05 10:00:00</wp:post_date><wp:post_modified>2025-03-05 11:00:00</wp:post_modified>"
+                            "<wp:status>publish</wp:status><content:encoded>Hi</content:encoded></item></channel></rss>";
+    Check(ImportWordPress(wxr, {}, site, report), "the export imports");
+    const Page* hello = site.FindPage("hello");
+    const Page* second = site.FindPage("second");
+    Check(hello && hello->author == "Anna Berg" && hello->modified == "2025-04-02", "the display name, not the sign-in name, and the last change");
+    Check(second && second->author.empty() && second->modified.empty(), "an author the export does not name is not invented; the same day is no change");
 }
 
 static void TestSitemapAndFeed() {
@@ -1387,8 +1460,10 @@ int main() {
     TestValidation();
     TestShadowPage();
     TestSitemapAndFeed();
+    TestChangeDates();
     TestPublishAndExample();
     TestWordPressImport();
+    TestImportedAuthor();
     TestDeploy();
     TestAddress();
     TestMedia();

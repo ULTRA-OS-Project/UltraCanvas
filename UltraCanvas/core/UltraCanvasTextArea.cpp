@@ -2727,8 +2727,9 @@ namespace UltraCanvas {
                 break;
         }
 
-        // Handle UTF-8 text input
-        if (!handled && !event.ctrl && !event.alt) {
+        // Handle UTF-8 text input; with Super held the key is a shortcut too
+        // (Super+Space: the next keyboard layout).
+        if (!handled && !event.ctrl && !event.alt && !event.meta) {
             std::string insertTxt = event.text;
             if (insertTxt.empty() && event.character != 0 && std::isprint(event.character)) {
                 std::string charStr(1, event.character);

@@ -40,6 +40,7 @@ struct NavItem {
     std::string label;
     std::string href;
     std::vector<NavItem> children;
+    bool button = false;                     // the navbar's main action ("Sign in"), drawn as a button
 };
 
 // The design tokens, written as CSS custom properties `--us-<name>` on
@@ -84,7 +85,7 @@ struct Labels {
     std::string searchNothing = "Nothing found for";
     std::string toc = "On this page";
     std::string docsNav = "Pages";                   // the doc layout's sidebar <nav aria-label>
-    std::string menu = "Menu";                       // opens the sidebar on a phone
+    std::string menu = "Menu";                       // opens the sidebar on a phone, and the navbar's panel (SiteConfig::navbarMenu)
     std::string close = "Close";
     std::string breadcrumbs = "Breadcrumbs";
     std::string pagination = "More pages";
@@ -153,6 +154,11 @@ struct SiteConfig {
     // Paths that are never prefetched or prerendered: downloads, endpoints.
     // "/assets/" is always among them.
     std::vector<std::string> noPrefetch;
+    // The whole site is noindex: a preview, or a second copy of a site search
+    // engines know. Every page says so, sitemap.xml is empty and robots.txt
+    // names none; the site's own search keeps its pages, which a route's
+    // `noindex` takes out of it.
+    bool noindex = false;
     // Sources added to the Content-Security-Policy, per directive
     // ({"frame-src", "https://www.youtube-nocookie.com"}).
     std::vector<std::pair<std::string, std::string>> cspAdditions;
@@ -160,6 +166,12 @@ struct SiteConfig {
     // A search box in the navbar, an index per language and a /search/
     // page that lists every page (what a visitor without script gets).
     bool search = false;
+    // On a screen under 62 rem the search box, the links and the switches move
+    // into a panel that a button in the navbar opens (Labels::menu) - the
+    // browser's own popover, no script; a browser without popovers shows them
+    // under the brand, as every site without this does. The search box comes
+    // before the links, on every screen.
+    bool navbarMenu = false;
     // The language switcher's names: "de" -> "Deutsch". A language not
     // named shows its code.
     std::map<std::string, std::string> languageNames;
@@ -184,6 +196,7 @@ struct Route {
     int imageWidth = 0, imageHeight = 0;     // its size, when known
     std::string bodyHtml;                    // what goes into <main>, written by the app; data-us="..." asks for behaviours
     std::string date;                        // YYYY-MM-DD: the post layout's date, the sitemap's lastmod
+    std::string modified;                    // YYYY-MM-DD: a change after `date`, then the sitemap's lastmod
     std::string kind = "website";            // og:type: "website" or "article"
     std::vector<std::string> jsonLd;         // each a JSON object, written as <script type="application/ld+json">
     std::map<std::string, std::string> alternates;   // language -> path of this page in that language (hreflang)

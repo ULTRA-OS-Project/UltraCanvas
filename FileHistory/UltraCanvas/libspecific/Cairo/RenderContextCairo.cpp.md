@@ -1,6 +1,7 @@
 # UltraCanvas/libspecific/Cairo/RenderContextCairo.cpp
 
-- **1.0.22** (2026-12-27) a rounded border in one dash pattern all round goes round its corners; they were left open between the four dashed sides (every drop zone)
+- **1.0.23** (2026-12-31) GetOrCreateDocumentTextLayout: a document's layout out of the layout cache
+- **1.0.22** a rounded border in one dash pattern all round goes round its corners; they were left open between the four dashed sides (every drop zone)
 - **1.0.21** DrawPartOfPixmap measures the pixmap unrounded and draws the part of a source rectangle on it: at a fractional device scale the whole picture read one pixel past GetWidth() and nothing was drawn (the profile picture cropper stayed black)
 - **1.0.20** the list of live contexts (g_Instances) is locked: contexts are made and destroyed on any thread, and two threads growing and shrinking the vector at once corrupted the heap (TextRenderThreadsTest aborted in malloc now and then)
 - **1.0.19** the text-layout cache is per thread: a Pango layout is never used by a thread other than the one that made it (UltraFiler's crash in cairo's glyph lookup while thumbnail workers drew document pages)

@@ -1,6 +1,9 @@
 # Apps/ChatCube/ui/ChatCubeWindow.h
 
-- **0.3.77** (2026-12-29) WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
+- **0.3.80** (2026-12-30) RecoveryWaits, WaitingRecoveryText, ShowWaitingRecovery, WatchRecovery, CancelRecovery: a recovery by phone number goes on with its window closed
+- **0.3.79** idWindow_, OpenIdWindow, LeaveSignInForm, ShowChatsWithoutId; FitCallBar
+- **0.3.78** ResumeRecovery, PollRecoveryEvery: a recovery by the phone number waits a day; recoveryWarned_
+- **0.3.77** WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
 - **0.3.76** GetHostWindow: what an extension opens its dialogs over (ChatCubeExtension.h)
 - **0.3.75** callDeviceNote_: what a call going on made of the devices chosen in Settings
 - **0.3.74** RefreshMessages, LoadEarlierWhenNear, refreshAtEnd_: an open chat that gets earlier messages keeps the reader's place

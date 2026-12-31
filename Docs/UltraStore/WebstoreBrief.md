@@ -173,7 +173,8 @@ never resized in the browser or in the store's code.
   language (`navigator.language`), falling back to the app's source
   language, as the native store does. Categories are the fixed list's
   names in the person's language.
-- No star ratings and no install counts: the catalog has none.
+- Star ratings only where the catalog carries an app's `rating`; no
+  install counts: the catalog has none.
 - A page is reachable by URL (`?page=app/org.ultraos.ultravideo`,
   `?page=category/video`), the back button works, a reload keeps the
   page: the front-page demo's History API pattern.

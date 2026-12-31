@@ -22,6 +22,11 @@ namespace UltraAI {
 // The languages there are models for, English with them: "de", "en", "es", ...
 std::vector<std::string> MarianLanguages();
 
+// A language tag the way the models are named: "de" for "de-AT" and "DE". The
+// two ways of writing Chinese have models of their own: "zh-Hans" for "zh",
+// "zh-CN" and "zh-SG", "zh-Hant" for "zh-TW", "zh-HK" and "zh-Hant-MO".
+std::string MarianLanguageOf(const std::string& tag);
+
 // The folder the applications of this user share (UTF-8), under the
 // machine-local data folder: <root>/UltraAI/translation. The environment
 // variable ULTRAAI_MARIAN_MODELS names another.

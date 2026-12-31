@@ -217,6 +217,12 @@ namespace UltraCanvas {
         // Set around our own SetWindowSize() call so the native resize event it
         // provokes is not mistaken for a user drag (see HandleResizeEvent).
         bool _expectProgrammaticResize = false;
+        // Our last resize to the content, from and to (logical), and how often
+        // it was asked for without that size having come: its reports arrive
+        // late, and are no user drag either.
+        Size2Di _fittedFrom{0, 0};
+        Size2Di _fittedTo{0, 0};
+        int _fitTries = 0;
 
         // Measure the window's content with unbounded space and, when
         // config_.autoResizeToContent is set, resize the window to fit it,

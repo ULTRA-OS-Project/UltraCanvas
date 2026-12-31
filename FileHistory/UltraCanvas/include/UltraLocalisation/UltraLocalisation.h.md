@@ -1,6 +1,7 @@
 # UltraCanvas/include/UltraLocalisation/UltraLocalisation.h
 
-- **1.6.0** (2026-12-28) ContainsText, StartsWithText: a list's filter
+- **1.7.0** (2026-12-31) LanguageName: a language's name in the person's language
+- **1.6.0** ContainsText, StartsWithText: a list's filter
 - **1.5.0** CompareText, CompareNatural: the order of names in the person's language
 - **1.4.0** TrBoth, LocalisedText: a message in English for the log and in the person's language for the screen
 - **1.3.0** TrNC: a plural text with a context

@@ -1,6 +1,7 @@
 # UltraCanvas/OS/Android/UltraCanvasAndroidApplication.cpp
 
-- **1.9.0** (2026-12-27) OpenAppSettingsAndroid; the files another app hands over (nativeOnOpenFiles)
+- **1.6.0** (2026-12-31) WindowDecoratedBy: a modal window's title bar in desktop mode takes presses
+- **1.9.0** OpenAppSettingsAndroid; the files another app hands over (nativeOnOpenFiles)
 - **1.8.0** the phone's dark mode and text size (DetectHostAppearanceNative), read again when they change
 - **1.7.1** a tap on the field that has the caret asks for the soft keyboard again: one put away with the back button stayed away (ShowKeyboardForTapOnCaret)
 - **1.7.0** OpenURLAndroid: an address opened by UltraCanvasActivity.openUrl (ACTION_VIEW)

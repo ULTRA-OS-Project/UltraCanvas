@@ -115,6 +115,19 @@ bool DesktopSettings::Save(const std::string& path, std::string* error) const {
     return true;
 }
 
+bool DesktopSettings::ChooseLayoutIn(const std::string& path, const std::string& layout, std::string* error) {
+    if (!IsLayout(layout)) {
+        if (error) *error = "\"" + layout + "\" is not a layout";   // a command line's mistake, printed in English as its usage is
+        return false;
+    }
+    DesktopSettings settings;
+    if (!settings.Load(path, error)) return false;
+    ScreenBars bars = settings.MainBars();
+    bars.ChooseLayout(layout);
+    settings.SetBarsOn(bars);
+    return settings.Save(path, error);
+}
+
 std::string DesktopSettings::ToJson() const {
     JSONValue root = JSONValue::MakeObject();
     root.Set("layout", layout);

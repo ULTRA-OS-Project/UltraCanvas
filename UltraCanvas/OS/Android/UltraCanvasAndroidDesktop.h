@@ -90,6 +90,9 @@ namespace UltraCanvas {
         UltraCanvasEmbeddedWindowManager& GetWindowManager() { return wm; }
         // The window behind a window-manager id, or null.
         UltraCanvasAndroidWindow* WindowOf(uint64_t id) const;
+        // The window `frameWindow` is the title bar of; nullptr when it is
+        // no title bar of this desktop's.
+        UltraCanvasAndroidWindow* ClientOfFrame(const UltraCanvasWindowBase* frameWindow) const;
         static uint64_t IdOf(const UltraCanvasWindowBase* window) {
             return static_cast<uint64_t>(reinterpret_cast<uintptr_t>(window));
         }
@@ -209,6 +212,9 @@ namespace UltraCanvas {
         float ScaleFor(const OutputSurface& surface, bool isPhone) const;
         void RebuildComposedSurface();
         void ComposeAndPresent();
+        // The last "desktop title bar of" line written, and writing it.
+        std::string titleBarLine;
+        void LogTitleBar();
         void ApplyPending(const PendingOp& op);
         void UpdatePointerCapture();
 

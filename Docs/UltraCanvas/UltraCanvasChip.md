@@ -139,6 +139,7 @@ std::function<bool(const std::string&)> validator;   // return false to reject
 |-----|--------|
 | printable | Type into the inline editor |
 | `Enter` / `,` | Commit the typed text as a tag |
+| a key with Super, Ctrl or Alt held | A shortcut: types nothing (Option on a Mac may, it makes characters) |
 | `Backspace` (text present) | Delete a character |
 | `Backspace` (empty field) | Remove the last tag |
 

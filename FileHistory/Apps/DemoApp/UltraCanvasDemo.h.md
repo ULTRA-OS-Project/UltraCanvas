@@ -1,6 +1,7 @@
 # Apps/DemoApp/UltraCanvasDemo.h
 
-- **1.0.18** (2026-12-26) CreateTranslationExamples, and what the page keeps while the demo runs
+- **1.0.19** (2026-12-31) InfoWindow::Initialize takes the window's size (the layout audit asks for a phone's)
+- **1.0.18** CreateTranslationExamples, and what the page keeps while the demo runs
 - **1.0.17** CreateSpellCheckerExamples
 - **1.0.16** CreateSpiralChartExamples
 - **1.0.15** pageRebuildPending: the page shown is rebuilt on a theme switch

@@ -23,9 +23,12 @@
 #include "UltraDesktopProgramNumbers.h"
 #include "UltraDesktopSettings.h"
 
+#include "UltraCanvasPathUtf8.h"
+
 #include <algorithm>
 #include <chrono>
-
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <iterator>
 #include <string>
@@ -710,6 +713,56 @@ void TestLayout() {
     Check(whole, "each layout has a name and its own picture");
 }
 
+// `UltraDesktop --set-layout`, which the Windows installer runs: a missing
+// file is made, another choice in an existing one stays, and a file that
+// cannot be read is not replaced.
+void TestChooseLayoutIn() {
+    std::cout << "\nA layout put into the settings file\n";
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path folder = fs::temp_directory_path(ec) / "UltraDesktopChooseLayoutTest";
+    fs::remove_all(folder, ec);
+    const std::string file = UltraCanvas::PathToUtf8(folder / "new" / "desktop.json");
+
+    std::string error;
+    DesktopSettings made;
+    Check(DesktopSettings::ChooseLayoutIn(file, "dock", &error) && made.Load(file) && made.layout == "dock",
+          "a missing file is made with the layout");
+    DesktopSettings expected;
+    expected.layout = "dock";
+    Check(made.ToJson() == expected.ToJson(), "and is the defaults otherwise");
+
+    made.wallpaper = "ULTRA OS B";
+    made.taskbarEdge = TaskbarEdge::Top;
+    made.taskbarShown = made.toolbarShown = false;
+    DesktopSettings changed;
+    Check(made.Save(file) && DesktopSettings::ChooseLayoutIn(file, "panel", &error) && changed.Load(file) &&
+              changed.layout == "panel" && changed.wallpaper == "ULTRA OS B" &&
+              changed.taskbarEdge == TaskbarEdge::Top,
+          "another layout leaves the other choices");
+    Check(changed.taskbarShown && changed.toolbarShown, "and shows the bars, where there were none");
+
+    error.clear();
+    DesktopSettings after;
+    Check(!DesktopSettings::ChooseLayoutIn(file, "cube", &error) && !error.empty() && after.Load(file) &&
+              after.layout == "panel",
+          "an unknown layout changes nothing, and says so");
+
+    const std::string damaged = "{ this is not JSON";
+    {
+        std::ofstream out(folder / "new" / "desktop.json", std::ios::binary | std::ios::trunc);
+        out << damaged;
+    }
+    std::string kept;
+    const bool refused = !DesktopSettings::ChooseLayoutIn(file, "bars", &error);
+    {
+        std::ifstream in(folder / "new" / "desktop.json", std::ios::binary);
+        std::getline(in, kept);
+    }
+    Check(refused && kept == damaged, "a file that cannot be read is left as it is");
+    fs::remove_all(folder, ec);
+}
+
 // The running applications by last use: at the end the settings name, those
 // never used beyond the oldest one, and the choice kept across a save.
 void TestAppOrder() {
@@ -1184,6 +1237,7 @@ int main() {
     TestPinnedAndSuite();
     TestStartupDefaults();
     TestLayout();
+    TestChooseLayoutIn();
     TestAppOrder();
     TestScreenBars();
     TestBatteryAndRamDisc();

@@ -1,6 +1,10 @@
 # UltraCanvas/Plugins/UltraIM/direct/DirectProvider.h
 
-- **0.20.0** (2026-12-29) AcceptTerms, Report, DeleteAccount (DirectAccount.cpp)
+- **0.26.0** (2026-12-30) CancelRecovery: the computer that asked for a recovery gives it up
+- **0.25.0** RegisterWithPuzzle: the puzzle a relay (1.19, UltraShield) asks before it makes an ID
+- **0.24.0** what an SMS costs (relay 1.19): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by the phone number is kept in the start file while it waits (KeepRecovery, ResumeRecovery)
+- **0.23.0** WaitsForEmail, NoteWaitsForEmail: no chat before the ID's e-mail address is confirmed (relay 1.20)
+- **0.20.0** AcceptTerms, Report, DeleteAccount (DirectAccount.cpp)
 - **0.19.3** NoteLetIn, LetInNews, LetInSince, TakeLetIn; NewDirectConversation, TellOfNewConversation
 - **0.19.2** identitySettled_: the worker leaves the identity alone while a sign-in is writing it; SharedText, for the owner's name
 - **0.19.1** an edit of a message that has not left yet waits for it, or goes along with its large file (LeavesLater); GetEditSupport

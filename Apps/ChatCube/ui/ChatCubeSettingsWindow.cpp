@@ -129,7 +129,7 @@ constexpr const char* kPageHandling    = "handling";
 constexpr const char* kPageTransfer    = "handling/transfer-images";
 constexpr const char* kPageVideoPreviews = "handling/video-previews";
 constexpr const char* kPageCopyMessages = "handling/copy-messages";
-constexpr const char* kPageTranslation = "handling/translation";
+constexpr const char* kPageTranslation = ChatCubeSettingsWindow::kTranslationPage;
 constexpr const char* kPageNetworks    = "networks";
 constexpr const char* kPageAccounts    = "networks/accounts";
 constexpr const char* kPageLocal       = "networks/local";
@@ -212,7 +212,7 @@ struct ChatCubeSettingsWindow::State : std::enable_shared_from_this<ChatCubeSett
     struct LanguageRow {
         std::string                        language;
         std::shared_ptr<UltraCanvasLabel>  state;
-        std::shared_ptr<UltraCanvasButton> button;
+        std::shared_ptr<UltraCanvasButton> button;      // null: English, which there is nothing to do about
     };
     std::shared_ptr<UltraCanvasSwitch>   translateSwitch;
     std::shared_ptr<UltraCanvasDropdown> translateInto;
@@ -979,7 +979,11 @@ void FillLanguages(State* d) {
         const std::string size = FormatSize(now.bytes);
         switch (now.stage) {
             case Translation::Stage::Here:
-                row.state->SetText(TrF("On this device, {0}", size));
+                if (!row.button) {
+                    row.state->SetText(Tr("Loaded, nothing to download"));
+                    break;
+                }
+                row.state->SetText(TrF("Loaded, {0}", size));
                 row.button->SetText(Tr("Remove"));
                 break;
             case Translation::Stage::Waiting:
@@ -991,7 +995,7 @@ void FillLanguages(State* d) {
                 row.button->SetText(Tr("Cancel"));
                 break;
             case Translation::Stage::Missing:
-                row.state->SetText(now.error.empty() ? TrF("Not on this device, {0}", size)
+                row.state->SetText(now.error.empty() ? TrF("Not loaded, {0}", size)
                                                      : TrF("Not downloaded: {0}", now.error));
                 row.button->SetText(Tr("Download"));
                 break;
@@ -1015,7 +1019,11 @@ void PressLanguage(State* d, const std::string& language) {
             break;
         case Translation::Stage::Waiting:
         case Translation::Stage::Fetching: translation->StopFetching(language); break;
-        case Translation::Stage::Missing:  translation->Fetch(language); break;
+        case Translation::Stage::Missing:
+            translation->Fetch(language);
+            // Who loads a language wants messages translated.
+            d->translateSwitch->SetChecked(true);
+            break;
     }
 }
 
@@ -1028,7 +1036,7 @@ std::shared_ptr<UltraCanvasContainer> BuildTranslationPage(State* d) {
     scrolls.autoShowScrollbars = true;
     scrolls.autoShowHorizontalScrollbar = false;
     parts.page->SetContainerStyle(scrolls);
-    d->translateSwitch = MakeSwitch("cc-set-translate", Tr("Offer Translate in a message's menu"),
+    d->translateSwitch = MakeSwitch("cc-set-translate", Tr("Translate messages"),
                                     d->settings->translateMessages, [d](bool on) {
         d->settings->translateMessages = on;
         ApplyAndSave(d);
@@ -1073,7 +1081,6 @@ std::shared_ptr<UltraCanvasContainer> BuildTranslationPage(State* d) {
     rows->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     rows->SetMargin(0, 0, 10, 0);
     for (const std::string& language : Translation::Languages()) {
-        if (language == "en") continue;         // in each of the others
         const std::string id = "cc-set-language-" + language;
         auto row = std::make_shared<UltraCanvasContainer>(id);
         row->layout.SetFlexRow().SetFlexGap(10).SetFlexAlignItems(CSSLayout::AlignItems::Center);
@@ -1086,8 +1093,7 @@ std::shared_ptr<UltraCanvasContainer> BuildTranslationPage(State* d) {
             .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         words->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         words->size.width = CSSLayout::Dimension::Px(330);
-        auto name = MakeLabel(id + "-name", Translation::NameOf(language));
-        name->size.width = CSSLayout::Dimension::Px(120);
+        auto name = MakeText(id + "-name", Translation::NameOf(language), 120);      // "Chinesisch (traditionell)"
         name->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         words->AddChild(name);
         State::LanguageRow entry;
@@ -1096,8 +1102,14 @@ std::shared_ptr<UltraCanvasContainer> BuildTranslationPage(State* d) {
         entry.state->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         words->AddChild(entry.state);
         row->AddChild(words);
-        entry.button = MakeButton(id + "-button", Tr("Download"), 120, [d, language]() { PressLanguage(d, language); });
-        row->AddChild(entry.button);
+        // English is in each of the others: always here, with nothing to download or remove.
+        if (d->hooks->translation->StateOf(language).bytes > 0) {
+            entry.button = MakeButton(id + "-button", Tr("Download"), 120,
+                                      [d, language]() { PressLanguage(d, language); });
+            row->AddChild(entry.button);
+        } else {
+            row->size.height = CSSLayout::Dimension::Px(30);        // as the rows with a button
+        }
         d->languageRows.push_back(entry);
         rows->AddChild(row);
     }

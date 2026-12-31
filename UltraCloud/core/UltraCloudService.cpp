@@ -246,6 +246,16 @@ Result CloudService::GetUsage(const std::string& accountId, StorageUsage& out) {
     });
 }
 
+Result CloudService::GetPlanPass(const std::string& accountId, const std::string& subject, std::string& pass) {
+    pass.clear();
+    return Run(accountId, [&](const Account& a, const Credentials& c, ICloudProvider& p) {
+        auto* passes = dynamic_cast<IPlanPassProvider*>(&p);
+        if (!passes)
+            return Result::Error(ResultCode::Unsupported, p.DisplayName() + " gives no pass for a paid plan");
+        return passes->GetPlanPass(a, c, subject, pass);
+    });
+}
+
 Result CloudService::HandOver(const std::string& accountId, const std::string& remotePath,
                               std::string& word) {
     word.clear();

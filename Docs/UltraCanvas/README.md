@@ -183,7 +183,7 @@ The following features are planned for future releases:
 
 ## License
 
-MIT License - Copyright 2025 ULTRA OS Development GmbH (contributions welcome)
+MIT License - Copyright 2027 ULTRA OS Development GmbH (contributions welcome)
 
 ----------
 

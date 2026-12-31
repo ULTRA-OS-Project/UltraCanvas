@@ -658,6 +658,9 @@ class CatalogTests(PortalCase):
         self.make_release(app, "1.1.0", channel="beta")
         versions = [r["version"] for r in self.catalog()["apps"][0]["releases"]]
         self.assertEqual(versions, ["1.1.0", "1.0.0"])
+        first.refresh_from_db()
+        entry = self.catalog()["apps"][0]["releases"][1]
+        self.assertEqual((entry["date"], entry["published"]), (first.published_at.date().isoformat(), first.published_at.strftime("%Y-%m-%dT%H:%M:%SZ")))
         self.assertContains(self.client.get(f"/apps/{app.app_id}/"), "Version 1.0.0")   # the stable one is the store page's
         self.sign_in("dev@example.org")
         self.post(f"/console/apps/{app.app_id}/releases/{first.pk}/withdraw/")

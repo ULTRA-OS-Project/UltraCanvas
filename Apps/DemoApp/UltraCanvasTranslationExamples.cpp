@@ -269,23 +269,30 @@ namespace {
         const char* text;
     };
     // Not for Tr: each is in the language it is an example of.
-    constexpr std::array<Sample, 6> kSamples = {{
+    constexpr std::array<Sample, 12> kSamples = {{
         { "de", "Kannst du auf dem Rückweg noch Milch und Brot mitbringen? Wir essen um halb acht." },
         { "en", "The meeting has been moved to Thursday. Please bring the signed papers with you." },
         { "es", "¿Dónde está la estación más cercana? El tren sale a las siete y media." },
         { "fr", "Le musée est fermé le lundi, mais le jardin reste ouvert toute la semaine." },
         { "pt", "Amanhã vamos visitar os meus avós, que moram numa pequena aldeia perto do mar." },
         { "ru", "Спасибо за помощь! Документы уже пришли, завтра я их подпишу." },
+        { "ar", "وصلت الطلبية اليوم. هل يمكنك أن تفتح الباب للسائق؟" },
+        { "it", "Il treno è in ritardo, arrivo alle otto meno un quarto. Mi aspettate?" },
+        { "ja", "電車が遅れているので、8時15分に着きます。先に始めてください。" },
+        { "ko", "내일 비가 온대요. 우산 꼭 챙기세요!" },
+        { "pl", "Spotkajmy się w sobotę o wpół do ósmej przed kinem. Kupiłam już bilety." },
+        { "zh-Hans", "明天可能会下雨，别忘了带伞。我们七点三刻在车站见。" },
     }};
 
-    std::string NameOf(const std::string& language) {
-        if (language == "de") return TrC("language", "German");
-        if (language == "en") return TrC("language", "English");
-        if (language == "es") return TrC("language", "Spanish");
-        if (language == "fr") return TrC("language", "French");
-        if (language == "pt") return TrC("language", "Portuguese");
-        if (language == "ru") return TrC("language", "Russian");
-        return UltraLocalisation::NativeName(language);
+    std::string NameOf(const std::string& language) { return UltraLocalisation::LanguageName(language); }
+
+    // The languages there are, in the order of their names.
+    std::vector<std::string> Languages() {
+        std::vector<std::string> languages = UltraAI::MarianLanguages();
+        std::sort(languages.begin(), languages.end(), [](const std::string& a, const std::string& b) {
+            return UltraLocalisation::CompareText(NameOf(a), NameOf(b)) < 0;
+        });
+        return languages;
     }
 
     bool IsOffered(const std::string& language) {
@@ -363,7 +370,7 @@ namespace {
             auto swap = std::make_shared<UltraCanvasButton>("TranslationSwap", 0, 0, 0, 28, TrC("translation", "Swap"));
             DemoKit::Add(row, swap);
             auto to = AddLanguageChoice(row, "TranslationTo", TrC("translation", "To"));
-            for (const std::string& language : UltraAI::MarianLanguages()) {
+            for (const std::string& language : Languages()) {
                 from->AddItem(NameOf(language), language);
                 to->AddItem(NameOf(language), language);
             }
@@ -441,7 +448,7 @@ namespace {
             auto card = DemoKit::AddCard(page, "TranslationLanguages", Tr("Languages on this computer"),
                     TrF("A language is downloaded once, when you press its button and never before. It comes from {0}.",
                         UltraAI::MarianDownloadHost()));
-            for (const std::string& language : UltraAI::MarianLanguages()) {
+            for (const std::string& language : Languages()) {
                 if (language == "en") continue;   // in each of the others
                 const std::string id = "TranslationLanguage_" + language;
                 auto row = DemoKit::AddRow(card, id, 12.0f);
@@ -505,7 +512,7 @@ namespace {
             const auto select = [](const std::weak_ptr<UltraCanvasDropdown>& weak, const std::string& language, int first) {
                 const auto choice = weak.lock();
                 if (!choice) return;
-                const std::vector<std::string> languages = UltraAI::MarianLanguages();
+                const std::vector<std::string> languages = Languages();
                 const auto at = std::find(languages.begin(), languages.end(), language);
                 choice->SetSelectedIndex(at == languages.end() ? 0 : first + static_cast<int>(at - languages.begin()), false);
             };
@@ -651,8 +658,7 @@ namespace {
     // Into the user's own language where there are models for it, from another.
     std::shared_ptr<DemoTranslation> CreateSession() {
         auto session = std::make_shared<DemoTranslation>();
-        const std::string language = UltraLocalisation::CurrentLanguage();
-        session->to = language.substr(0, language.find('-'));
+        session->to = UltraAI::MarianLanguageOf(UltraLocalisation::CurrentLanguage());
         if (!IsOffered(session->to)) session->to = "en";
         session->text = kSamples[session->to == "de" ? 1 : 0].text;
         return session;

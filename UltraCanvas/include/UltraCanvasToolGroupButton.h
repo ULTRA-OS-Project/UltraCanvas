@@ -141,6 +141,9 @@ namespace UltraCanvas {
         // pointer has left the slot, instead of folding out again under a
         // pointer that merely rests there after the click.
         bool foldOutHeldBack = false;
+        // Space or Return went down on the slot with no modifier held: its
+        // release picks the tool.
+        bool picksOnKeyUp = false;
         std::shared_ptr<UltraCanvasToolGroupFoldOut> foldOut;
 
         // The index of the item the slot shows, -1 for none.

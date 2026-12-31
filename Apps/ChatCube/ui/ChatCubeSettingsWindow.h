@@ -65,6 +65,8 @@ public:
     static constexpr const char* kCloudPage = "networks/cloud";
     // Extras > Delete my ID.
     static constexpr const char* kDeleteIdPage = "extras/delete-id";
+    // Handling > Translation.
+    static constexpr const char* kTranslationPage = "handling/translation";
 
     // One network on the Accounts page.
     struct Account {

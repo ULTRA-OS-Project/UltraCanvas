@@ -33,10 +33,13 @@ namespace {
 constexpr const char* kProviderId = "marian";
 constexpr const char* kBridgeLanguage = "en";
 constexpr const char* kModelFileName = "model.bin";
-constexpr const char* kVocabularyFileName = "vocab.spm";
+constexpr const char* kVocabularyFileName = "vocab.spm";         // of both languages; or one each:
+constexpr const char* kSourceVocabularyFileName = "srcvocab.spm";
+constexpr const char* kTargetVocabularyFileName = "trgvocab.spm";
 constexpr const char* kUnknownLanguage = "unknown-language";
 
-// The models were trained on sentences; a longer one is cut between words.
+// The models were trained on sentences; a longer one is cut between words, or
+// at a comma where there is nothing between them.
 constexpr size_t kLongestSentence = 128;
 
 Error MakeError(ErrorCode code, std::string message, std::string providerCode = {}) {
@@ -47,16 +50,15 @@ Error MakeError(ErrorCode code, std::string message, std::string providerCode = 
     return e;
 }
 
-// "de-AT" and "DE" are "de": there is one model for a language.
-std::string BaseLanguage(const std::string& tag) {
-    std::string base = tag.substr(0, tag.find_first_of("-_"));
-    for (char& c : base) if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
-    return base;
-}
-
 bool IsLanguageCode(const std::string& code) {
+    if (code == "zh-Hans" || code == "zh-Hant") return true;
     return (code.size() == 2 || code.size() == 3) &&
            std::all_of(code.begin(), code.end(), [](char c) { return c >= 'a' && c <= 'z'; });
+}
+
+// Whether spaces stand between the sentences of a language, and its words.
+bool WritesSpaces(const std::string& language) {
+    return language != "ja" && language != "zh-Hans" && language != "zh-Hant";
 }
 
 fs::path ModelFolder(const std::string& root, const std::string& source, const std::string& target) {
@@ -66,33 +68,43 @@ fs::path ModelFolder(const std::string& root, const std::string& source, const s
 bool HasModel(const std::string& root, const std::string& source, const std::string& target) {
     std::error_code ec;
     const fs::path folder = ModelFolder(root, source, target);
-    return fs::is_regular_file(folder / kModelFileName, ec) &&
-           fs::is_regular_file(folder / kVocabularyFileName, ec);
+    const auto there = [&](const char* name) { return fs::is_regular_file(folder / name, ec); };
+    return there(kModelFileName) &&
+           (there(kVocabularyFileName) || (there(kSourceVocabularyFileName) && there(kTargetVocabularyFileName)));
 }
 
 // One direction, loaded.
 class Direction {
 public:
-    static std::shared_ptr<Direction> Load(const fs::path& folder, const std::string& source, std::string& error) {
+    static std::shared_ptr<Direction> Load(const fs::path& folder, const std::string& source,
+                                           const std::string& target, std::string& error) {
         auto direction = std::make_shared<Direction>();
         direction->source_ = source;
+        direction->target_ = target;
+        std::error_code ec;
+        const bool shared = fs::is_regular_file(folder / kVocabularyFileName, ec);
+        const auto vocabulary = [&](const char* name) {
+            auto read = std::make_shared<Vocabulary>();
+            return read->Read(UltraCanvas::PathToUtf8(folder / name), error) ? read : nullptr;
+        };
+        direction->reads_ = vocabulary(shared ? kVocabularyFileName : kSourceVocabularyFileName);
+        direction->writes_ = shared || !direction->reads_ ? direction->reads_ : vocabulary(kTargetVocabularyFileName);
         ModelFile file;
-        if (!direction->vocabulary_.Read(UltraCanvas::PathToUtf8(folder / kVocabularyFileName), error) ||
+        if (!direction->writes_ ||
             !file.Read(UltraCanvas::PathToUtf8(folder / kModelFileName), error) ||
             !direction->network_.Build(file, error)) {
             return nullptr;
         }
-        const size_t pieces = direction->vocabulary_.Size();
-        if (pieces != direction->network_.VocabularySize()) {
+        const Vocabulary& writes = *direction->writes_;
+        if (direction->reads_->Size() != direction->network_.SourceSize() ||
+            writes.Size() != direction->network_.TargetSize()) {
             error = "the model and the vocabulary do not belong together";
             return nullptr;
         }
         std::vector<int32_t> notText;
-        for (size_t i = 0; i < pieces; ++i) {
+        for (size_t i = 0; i < writes.Size(); ++i) {
             const int32_t id = static_cast<int32_t>(i);
-            if (!direction->vocabulary_.IsText(id) && id != direction->vocabulary_.EndOfSentence()) {
-                notText.push_back(id);
-            }
+            if (!writes.IsText(id) && id != writes.EndOfSentence()) notText.push_back(id);
         }
         direction->network_.ForbidPieces(notText);
         return direction;
@@ -100,32 +112,38 @@ public:
 
     // `confidence` is lowered to this sentence's when that is lower.
     std::string Translate(const std::string& sentence, double& confidence) const {
-        const std::vector<int32_t> ids = vocabulary_.Encode(WriteClockTimes(sentence, source_));
+        const std::vector<int32_t> ids = reads_->Encode(WriteClockTimes(sentence, source_));
         std::string result;
         for (size_t start = 0; start < ids.size();) {
             size_t end = std::min(ids.size(), start + kLongestSentence);
             if (end < ids.size()) {
                 size_t word = end;
-                while (word > start + 1 && !vocabulary_.StartsWord(ids[word])) --word;
+                const auto cuts = [&](size_t at) {
+                    return WritesSpaces(source_) ? reads_->StartsWord(ids[at]) : reads_->EndsClause(ids[at - 1]);
+                };
+                while (word > start + 1 && !cuts(word)) --word;
                 if (word > start + 1) end = word;
             }
             std::vector<int32_t> source(ids.begin() + static_cast<long>(start),
                                         ids.begin() + static_cast<long>(end));
-            source.push_back(vocabulary_.EndOfSentence());
+            source.push_back(reads_->EndOfSentence());
             const Network::Output out =
-                network_.Translate(source, vocabulary_.EndOfSentence(), 2 * source.size() + 10);
+                network_.Translate(source, writes_->EndOfSentence(), 2 * source.size() + 10);
             // One that never ended is a model repeating itself.
             confidence = std::min(confidence, out.cutOff ? 0.0 : std::exp(out.averageLogProbability));
-            if (!result.empty()) result += ' ';
-            result += vocabulary_.Decode(out.ids);
+            if (!result.empty() && WritesSpaces(target_)) result += ' ';
+            result += writes_->Decode(out.ids);
             start = end;
         }
-        return result;
+        if (target_ == "ja") return WriteWideMarks(result, true);
+        if (!WritesSpaces(target_)) return DropInventedEvening(WriteWideMarks(result, false), WriteClockTimes(sentence, source_));
+        return target_ == kBridgeLanguage && !WritesSpaces(source_) ? DropInventedDayHalf(result, sentence) : result;
     }
 
 private:
-    std::string source_;            // the language it translates from
-    Vocabulary vocabulary_;
+    std::string source_, target_;   // the languages it translates from and to
+    std::shared_ptr<const Vocabulary> reads_;
+    std::shared_ptr<const Vocabulary> writes_;      // the same one, where both languages share it
     Network network_;
 };
 
@@ -163,8 +181,8 @@ public:
     TranslateResponse Translate(const TranslateRequest& request) override {
         TranslateResponse response;
         response.model = kProviderId;
-        const std::string source = BaseLanguage(request.sourceLanguage);
-        const std::string target = BaseLanguage(request.targetLanguage);
+        const std::string source = MarianLanguageOf(request.sourceLanguage);
+        const std::string target = MarianLanguageOf(request.targetLanguage);
         if (!IsLanguageCode(target)) {
             response.error = MakeError(ErrorCode::InvalidRequest,
                                        "TranslateRequest::targetLanguage is required");
@@ -206,7 +224,7 @@ public:
             TranslateResult result;
             result.detectedSourceLanguage = task.source;
             result.confidence = 1.0;
-            result.text = task.route.empty() ? text : TranslateText(text, task.source, task.route, result.confidence);
+            result.text = task.route.empty() ? text : TranslateText(text, task.source, target, task.route, result.confidence);
             response.usage.units += static_cast<int32_t>(text.size());
             response.results.push_back(std::move(result));
         }
@@ -237,15 +255,21 @@ public:
     }
 
 private:
-    static std::string TranslateText(const std::string& text, const std::string& source,
+    static std::string TranslateText(const std::string& text, const std::string& source, const std::string& target,
                                      const std::vector<std::shared_ptr<Direction>>& route,
                                      double& confidence) {
         std::string result;
-        for (const MessagePart& part : SplitSentences(WriteClockTimes(text, source), source)) {
+        const std::vector<MessagePart> parts = SplitSentences(WriteClockTimes(text, source), source);
+        for (size_t i = 0; i < parts.size(); ++i) {
+            const MessagePart& part = parts[i];
+            const bool afterSentence = i > 0 && parts[i - 1].translate;
             if (!part.translate) {
-                result += part.text;
+                // Between two sentences, a space is the reader's language's.
+                const bool between = afterSentence && i + 1 < parts.size() && parts[i + 1].translate;
+                if (!between || part.text != " " || WritesSpaces(target)) result += part.text;
                 continue;
             }
+            if (afterSentence && WritesSpaces(target)) result += ' ';
             result += TranslateAroundProtected(part.text, [&](const std::string& sentence) {
                 std::string translated = sentence;
                 for (const auto& direction : route) {
@@ -279,7 +303,7 @@ private:
             std::shared_ptr<Direction>& direction = loaded_[from + "-" + to];
             if (!direction) {
                 std::string why;
-                direction = Direction::Load(ModelFolder(root_, from, to), from, why);
+                direction = Direction::Load(ModelFolder(root_, from, to), from, to, why);
                 if (!direction) {
                     error = MakeError(ErrorCode::ProviderError,
                                       "The offline translation model cannot be used: " + why);
@@ -304,12 +328,12 @@ std::vector<LanguagePairInfo> ListMarianModels(const std::string& modelRoot) {
     for (fs::directory_iterator it(UltraCanvas::PathFromUtf8(modelRoot), ec), end; !ec && it != end;
          it.increment(ec)) {
         const std::string name = UltraCanvas::PathToUtf8(it->path().filename());
-        const size_t dash = name.find('-');
-        if (dash == std::string::npos) continue;
-        const std::string source = name.substr(0, dash);
-        const std::string target = name.substr(dash + 1);
-        if (IsLanguageCode(source) && IsLanguageCode(target) && HasModel(modelRoot, source, target)) {
-            pairs.push_back({source, target, false});
+        // The dash between the two: "zh-Hans-en" has another one.
+        for (size_t dash = name.find('-'); dash != std::string::npos; dash = name.find('-', dash + 1)) {
+            const std::string source = name.substr(0, dash);
+            const std::string target = name.substr(dash + 1);
+            if (IsLanguageCode(source) && IsLanguageCode(target) && HasModel(modelRoot, source, target))
+                pairs.push_back({source, target, false});
         }
     }
     std::sort(pairs.begin(), pairs.end(), [](const LanguagePairInfo& a, const LanguagePairInfo& b) {

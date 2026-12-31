@@ -209,7 +209,7 @@ namespace UltraCanvas {
                 RequestRedraw();
                 return true;
             case UCEventType::KeyDown:
-                if (selectable && IsFocused() &&
+                if (selectable && IsFocused() && !event.ctrl && !event.alt && !event.meta &&
                     (event.virtualKey == UCKeys::Space || event.virtualKey == UCKeys::Return)) {
                     SetSelected(!selected);
                     return true;
@@ -481,7 +481,8 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasTagInput::HandleCharacterInput(const UCEvent& event) {
-        if (!IsFocused()) return false;
+        // With Super, Ctrl or Alt held the key is a shortcut, not text.
+        if (!IsFocused() || !event.MayTypeText()) return false;
         char c = event.character;
         if (c == '\n' || c == '\r' || c == ',') {   // commit separators
             CommitBuffer();

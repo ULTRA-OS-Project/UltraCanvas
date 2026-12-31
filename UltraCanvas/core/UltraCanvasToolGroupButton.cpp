@@ -474,12 +474,18 @@ namespace UltraCanvas {
 
             case UCEventType::KeyDown:
                 if (IsFocused() && (event.virtualKey == UCKeys::Space || event.virtualKey == UCKeys::Return)) {
-                    return true;
+                    // With a modifier it is somebody's shortcut, as on every
+                    // button - and its release, which may come after the
+                    // modifier's, picks nothing either.
+                    picksOnKeyUp = !event.ctrl && !event.alt && !event.meta;
+                    return picksOnKeyUp;
                 }
                 break;
 
             case UCEventType::KeyUp:
-                if (IsFocused() && (event.virtualKey == UCKeys::Space || event.virtualKey == UCKeys::Return)) {
+                if (IsFocused() && picksOnKeyUp &&
+                    (event.virtualKey == UCKeys::Space || event.virtualKey == UCKeys::Return)) {
+                    picksOnKeyUp = false;
                     PickItem(SlotIndex());
                     return true;
                 }

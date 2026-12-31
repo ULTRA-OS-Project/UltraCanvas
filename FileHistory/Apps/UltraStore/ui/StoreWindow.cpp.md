@@ -1,5 +1,6 @@
 # Apps/UltraStore/ui/StoreWindow.cpp
 
+- **0.11.0** an app's stars on its card and its page, and the way to its reviews
 - **0.10.1** the earlier account service's session is taken away; the pill names the UltraAccount's person
 - **0.10.0** the Sponsored tiles (StoreAds.cpp); the cards' look is in StoreCards.h
 - **0.9.1** the featured app's description in the middle of the hero, About this app and Read more, under the text and the screenshot when the window has no room for three columns

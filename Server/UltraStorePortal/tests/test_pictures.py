@@ -194,7 +194,7 @@ class PageTests(PortalCase):
         self.assertTrue(all(url.endswith(".webp") for url in entry["screenshots"]), entry["screenshots"])
         self.assertEqual({v["format"] for v in entry["icon_variants"]}, FORMATS)
         self.assertTrue(all(v["url"].startswith("https://store.ultraos.eu/media/") for v in entry["icon_variants"]))
-        self.assertTrue(all(set(v) == {"format", "width", "url"} for v in entry["icon_variants"]))
+        self.assertTrue(all(set(v) == {"format", "width", "height", "url"} and v["height"] == v["width"] for v in entry["icon_variants"]))
         self.assertEqual(len(entry["screenshot_variants"]), len(entry["screenshots"]))
         # The icon is the smallest WebP at least 256 wide: here the 256 px master.
         self.assertIn(f"/media/{self.app.icon.name}", entry["icon"])

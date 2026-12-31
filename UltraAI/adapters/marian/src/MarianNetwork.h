@@ -25,7 +25,9 @@ public:
     // a reason when the model's shape is not the one described above.
     bool Build(const ModelFile& file, std::string& error);
 
-    size_t VocabularySize() const { return embeddingRows_; }
+    // The pieces it can read, and those it can write.
+    size_t SourceSize() const { return source_.empty() ? TargetSize() : source_.size() / width_; }
+    size_t TargetSize() const { return output_.outputs; }
 
     // Pieces never written into a translation (signals, "unknown").
     void ForbidPieces(const std::vector<int32_t>& ids);
@@ -35,7 +37,8 @@ public:
         double averageLogProbability = 0.0;
         bool cutOff = false;            // reached `maximumLength` first
     };
-    // `source` ends with `endOfSentence`. Always takes the likeliest piece.
+    // `source` ends with its own end of a sentence; `endOfSentence` is the
+    // target's. Always takes the likeliest piece.
     Output Translate(const std::vector<int32_t>& source, int32_t endOfSentence,
                      size_t maximumLength) const;
 
@@ -76,17 +79,19 @@ private:
     void Attend(const Attention& a, const float* keys, const float* values, size_t length,
                 const float* in, size_t rows, float* out) const;
     void ApplyFeedForward(const FeedForward& f, size_t rows, float* x) const;
-    void Embed(int32_t id, size_t position, float* out) const;
+    void Embed(const std::vector<int8_t>& matrix, float factor, int32_t id, size_t position, float* out) const;
 
     size_t width_ = 0;
     size_t heads_ = 0;
     std::vector<EncoderLayer> encoder_;
     std::vector<DecoderLayer> decoder_;
 
-    // The embeddings, which are the output layer's weights as well.
+    // The target's embeddings are the output layer's weights; the source's are
+    // the same unless `source_` has some.
     Layer output_;
-    size_t embeddingRows_ = 0;
-    float embeddingFactor_ = 0.0f;      // int8 value to float, times sqrt(width)
+    std::vector<int8_t> source_;
+    float sourceFactor_ = 0.0f;         // int8 value to float, times sqrt(width)
+    float targetFactor_ = 0.0f;
     std::vector<float> frequencies_;
 
     DotRowsFunction dotRows_ = &DotRowsPortable;

@@ -1,6 +1,11 @@
 # Apps/ChatCube/ui/ChatCubeWindow.cpp
 
-- **0.3.82** (2026-12-30) the message field's scrollbar is the theme's
+- **0.3.87** (2026-12-31) an ID whose e-mail address is not confirmed cannot chat yet: said over the chats, with Send again and Edit profile (UpdateBanner, WhyNoChat); the notice about an ID that is not here comes first
+- **0.3.86** a recovery by phone number, which takes about a day, goes on with its window closed: the notice above the chats says when the ID arrives, and Cancel the recovery is a button of its own
+- **0.3.85** recovering the ID and linking this device in a window of their own beside the chats, with Cancel at every step (OpenIdWindow, LeaveSignInForm); a device without an ID shows the other messengers' chats (ShowChatsWithoutId); the call bar's buttons as icons where their words do not fit, Hang up last (FitCallBar)
+- **0.3.84** an ID back by the link texted to its phone number: the recovery form takes the number, says when the ID is handed over and asks again after a restart (ResumeRecovery); every device of the ID asks its owner whether to stop such a recovery (OnProfileChanged)
+- **0.3.83** Translate is in a message's menu before it is turned on: it opens Settings > Handling > Translation then
+- **0.3.82** the message field's scrollbar is the theme's
 - **0.3.81** a new ID in four steps: the terms of service and the house rules, each one ticked, between the name and the rest (ChatCubeTermsPage); an ID that is here already is asked once the terms are in force (AskForTerms). Report on ChatCube's own network goes to the relay's operator, from a chat, a message, a request or a public group (ReportToRelay). An ID deleted at the relay says so over the chats, with the way to delete it here
 - **0.3.80** a headset unplugged during a call is said at once: a strip under the call bar tells that nobody hears us, or that we hear nothing, and its button looks for the devices again (WatchCallDevices); what would not open at the start of a call is said there too
 - **0.3.79** the + menu and a message's menu take the registered extensions' entries (ChatCubeExtension.h), of which ChatCube has none

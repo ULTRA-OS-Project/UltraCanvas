@@ -1368,8 +1368,12 @@ namespace UltraCanvas {
                 RequestRedraw();
                 return true;
 
-            case UCKeys::Return:
             case UCKeys::Space:
+                // With a modifier it is somebody's shortcut (Super+Space is
+                // the next keyboard layout), not the choice of this entry.
+                if (event.ctrl || event.alt || event.meta) return false;
+                [[fallthrough]];
+            case UCKeys::Return:
                 if (activeIndex >= 0) {
                     auto selfGuard = shared_from_this();   // ExecuteItem may destroy *this
                     ExecuteItem(activeIndex);

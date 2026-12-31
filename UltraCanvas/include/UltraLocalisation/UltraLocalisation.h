@@ -238,6 +238,11 @@ namespace UltraCanvas {
         // The language's own name for itself from its standard set's
         // "@name"; the tag when it has none.
         static std::string NativeName(const std::string& language);
+        // The language's name in the person's language, for a list to choose
+        // from: "de" is "German", or "Alemán". Of the languages the
+        // framework is translated into; NativeName of any other. Sort such a
+        // list with CompareText.
+        static std::string LanguageName(const std::string& language);
 
         // The base sets the application takes, most specific first - set
         // here for an application without a catalogue, read from its

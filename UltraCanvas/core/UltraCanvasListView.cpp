@@ -1459,6 +1459,10 @@ namespace UltraCanvas {
             case UCKeys::Home:     NavigateHome(); return true;
             case UCKeys::End:      NavigateEnd(); return true;
             case UCKeys::Space:
+                // With a modifier it is somebody's shortcut: the keyboard
+                // layout's, most of all.
+                if (event.ctrl || event.alt || event.meta) return false;
+                [[fallthrough]];
             case UCKeys::Return:
                 if (focusedRow >= 0) {
                     if (selection) selection->Select(focusedRow);

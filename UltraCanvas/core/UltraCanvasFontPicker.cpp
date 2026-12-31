@@ -896,7 +896,8 @@ bool UltraCanvasFontPicker::OnEvent(const UCEvent& event) {
         case UCEventType::KeyDown:
             if (stylesOpen) return HandleStylesKey(event) || (stylesView && stylesView->OnEvent(event));
             if (listOpen) return HandleListKey(event);
-            if (event.virtualKey == UCKeys::Down || event.virtualKey == UCKeys::Space ||
+            if (event.virtualKey == UCKeys::Down ||
+                (event.virtualKey == UCKeys::Space && !event.ctrl && !event.alt && !event.meta) ||
                 (event.virtualKey == UCKeys::Return && event.alt)) {
                 OpenList();
                 return true;

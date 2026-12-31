@@ -1,6 +1,7 @@
 # UltraCanvas/core/UltraCanvasWindow.cpp
 
-- **1.17.0** (2026-12-15) the first window on the monitor the application was started from (OpenOnStartScreen); MoveToScreenArea, MoveToScreenOfWindow, FollowRequestedScreen
+- **1.17.1** (2026-12-30) a window that follows its content (autoResizeToContent) goes on doing so on X11: the late report of the size before its own resize was taken for a person's drag, and its next, taller content was cut off; a size the window manager refuses is asked for a few times, not at every frame
+- **1.17.0** the first window on the monitor the application was started from (OpenOnStartScreen); MoveToScreenArea, MoveToScreenOfWindow, FollowRequestedScreen
 - **1.16.0** Create() centres a Standard or Dialog window that has a parentWindow and no position on that parent: unplaced, it opened at the platform's default (the primary monitor on Windows, the main screen on macOS), not on the parent's monitor; FindActiveWindow and CenterOnActiveWindow
 - **1.15.1** a popup's own window at a negative place on the screen (its window on a monitor left of or above the primary one) is put there when made: Windows and macOS read a negative configured position as none given, and the menu opened elsewhere
 - **1.15.0** IsAlive: the registry of live windows, asked by pointer; the destructor has its elements forget the window before it releases them (ForgetDestroyedWindow)

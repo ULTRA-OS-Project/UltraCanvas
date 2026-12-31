@@ -18,7 +18,7 @@ and the password gone, every grant, token, sign-in and consent removed, the
 second factor removed, the
 recovery keys applications left with it removed, everything it kept in the
 cloud storage deleted, the memberships removed, the name taken off what it wrote on the
-feedback board, and the audit rows it acted in naming "account <id>"
+feedback board and from its reviews of apps, and the audit rows it acted in naming "account <id>"
 in place of the address. Orders are not the account's (a purchase is
 reached by its order's secret) and stay as the law asks.
 
@@ -172,6 +172,7 @@ def erase(user) -> User:
     from ..feedback import services as feedback
     from ..identity import recovery
     from ..identity.models import Consent, Grant, SignIn
+    from ..reviews import services as reviews
     from ..storage import files
     from ..store.models import AuditEntry, PublisherMember
     from ..store.services import audit
@@ -198,6 +199,7 @@ def erase(user) -> User:
     storage.end_renewals(storage.renewed_for(user), "the account was erased")
     files.erase(user)                             # what it kept in the cloud storage
     feedback.account_erased(user)                 # what they wrote stays, without their name
+    reviews.account_erased(user)
     AuditEntry.objects.filter(actor=user).update(actor_name=f"account {user.pk}")
     user.email = f"erased-{user.pk}@erased.invalid"
     user.name = ""

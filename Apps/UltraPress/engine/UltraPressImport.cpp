@@ -523,6 +523,11 @@ bool ImportWordPress(const std::string& wxrXml, const ImportOptions& options, Si
         site.owner = Trim(ChildText(author, "wp:author_display_name"));
     }
     if (site.owner.empty()) site.owner = site.name;
+    // A post names its author by the sign-in name; readers know the display name.
+    std::map<std::string, std::string> authors;   // sign-in name -> display name
+    for (const tinyxml2::XMLElement* author = channel->FirstChildElement("wp:author"); author; author = author->NextSiblingElement("wp:author")) {
+        authors[Trim(ChildText(author, "wp:author_login"))] = Trim(ChildText(author, "wp:author_display_name"));
+    }
     site.theme = CreateStarterSite(site.name, site.url, site.language).theme;
 
     // Menus by their term slug, with their display names.
@@ -534,7 +539,7 @@ bool ImportWordPress(const std::string& wxrXml, const ImportOptions& options, Si
     }
 
     struct Item {
-        std::string id, type, status, title, link, slug, content, excerpt, date, parent, menuOrder;
+        std::string id, type, status, title, link, slug, content, excerpt, date, modified, author, parent, menuOrder;
         std::string attachmentUrl;
         std::map<std::string, std::string> meta;
         std::string menuSlug;
@@ -551,6 +556,8 @@ bool ImportWordPress(const std::string& wxrXml, const ImportOptions& options, Si
         item.content = ChildText(el, "content:encoded");
         item.excerpt = ChildText(el, "excerpt:encoded");
         item.date = Trim(ChildText(el, "wp:post_date")).substr(0, 10);
+        item.modified = Trim(ChildText(el, "wp:post_modified")).substr(0, 10);   // since WordPress 5.7
+        if (const auto known = authors.find(Trim(ChildText(el, "dc:creator"))); known != authors.end()) item.author = known->second;
         item.parent = Trim(ChildText(el, "wp:post_parent"));
         item.menuOrder = Trim(ChildText(el, "wp:menu_order"));
         item.attachmentUrl = Trim(ChildText(el, "wp:attachment_url"));
@@ -631,6 +638,8 @@ bool ImportWordPress(const std::string& wxrXml, const ImportOptions& options, Si
         page.kind = item.type;
         page.status = status;
         page.date = item.date;
+        if (item.modified > item.date) page.modified = item.modified;
+        if (page.kind == "post") page.author = item.author;
         page.seo.description = PlainText(item.excerpt);
         page.language = "";
         if (status == "draft") ++report.drafts;
