@@ -1170,7 +1170,7 @@ def test_what_cannot_be_used_any_more_is_deleted(tmp_path):
     store = Store(path)
     long_ago = int(_time.time()) - 2 * 24 * 3600
     db = store._db
-    db.execute("INSERT INTO users(user_id, public_key, display_name, created_at) VALUES ('u1', x'00', 'Erin', 1)")
+    store.add_user("u1", bytes(32), "Erin")
     store.put_link("live", "confirm", "u1", "e@example.org", 3600)
     store.put_link("used", "recover", "u1", "e@example.org", 3600, "r-used")
     store.use_link("used")

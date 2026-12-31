@@ -133,6 +133,7 @@ def test_the_main_device_registers_the_authenticator(mailing):
     ask_logout(mailing, as_phone, alice.device_id, "alice@example.org", 4)
 
 
+@pytest.mark.on_file
 def test_the_secret_is_kept_sealed(mailing, tmp_path):
     alice, _, _ = owner_with_phone(mailing)
     registered(mailing, alice)

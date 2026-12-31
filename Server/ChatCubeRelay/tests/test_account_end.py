@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from chatcube_relay import moderate
+from chatcube_relay.migrations import _tables
 from chatcube_relay.app import create_app, version_key
 from chatcube_relay.config import Settings
 from chatcube_relay.identity import decode_b64, delete_message, verify
@@ -45,7 +46,7 @@ def where_named(client, what: str) -> set[str]:
     """Every table and column that holds `what`, anywhere in it."""
     db = client.app.state.store._db
     found = set()
-    for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall():
+    for table in _tables(db):
         for row in db.execute(f"SELECT * FROM {table}").fetchall():
             for column in row.keys():
                 value = row[column]

@@ -1,8 +1,10 @@
-"""SQLite storage: users, sessions, contacts, groups and the offline queue.
+"""Storage: users, sessions, contacts, groups and the offline queue - on a
+PostgreSQL server or in a file (database.py; the SQL here is what both know).
 
-One connection, one lock: the relay is a small service and SQLite answers
-these queries in microseconds. Tokens are stored as their SHA-256 only, so
-a copy of the database opens no session. Envelopes are stored exactly as
+One connection, one lock: the relay is one process, and what it asks is
+answered in a fraction of a millisecond - from an index, whatever the size of
+the table. Tokens are stored as their SHA-256 only, so a copy of the database
+opens no session. Envelopes are stored exactly as
 the client sent them; nothing here can read them."""
 
 from __future__ import annotations
@@ -10,13 +12,13 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
-import sqlite3
 import threading
 import time
 import uuid
 from dataclasses import dataclass, field
 
 from . import devices, roster
+from .database import PHONE_DIGITS, make_indexes, open_database
 from .migrations import migrate
 
 
@@ -115,15 +117,23 @@ class Group:
 
 
 class Store:
-    def __init__(self, path: str) -> None:
-        self._db = sqlite3.connect(path, check_same_thread=False, isolation_level=None)
-        self._db.row_factory = sqlite3.Row
+    def __init__(self, database: str, indexes: bool = True) -> None:
+        """`database`: a file's path or a server's postgresql:// URL.
+        `indexes=False` leaves out the ones of database.py (transfer.py makes
+        them when the tables are full, which is quicker)."""
+        self._db = open_database(database)
         self._lock = threading.Lock()
         with self._lock:
-            self._db.execute("PRAGMA journal_mode=WAL")
-            self._db.execute("PRAGMA foreign_keys=ON")
             # The schema, brought to this relay's version (migrations.py).
             self.migrations_applied = migrate(self._db)
+            if self.kind == "postgresql":
+                self._db.number_rows()
+            self.indexes_made = make_indexes(self._db) if indexes else []
+
+    @property
+    def kind(self) -> str:
+        """"postgresql" or "sqlite"."""
+        return self._db.kind
 
     def close(self) -> None:
         with self._lock:
@@ -133,13 +143,10 @@ class Store:
 
     def add_user(self, user_id: str, public_key: bytes, display_name: str) -> bool:
         with self._lock:
-            try:
-                self._db.execute(
-                    "INSERT INTO users(user_id, public_key, display_name, created_at) VALUES (?,?,?,?)",
-                    (user_id, public_key, display_name, int(time.time())))
-                return True
-            except sqlite3.IntegrityError:
-                return False
+            return self._db.execute(
+                "INSERT INTO users(user_id, public_key, display_name, created_at) VALUES (?,?,?,?) "
+                "ON CONFLICT DO NOTHING",
+                (user_id, public_key, display_name, int(time.time()))).rowcount == 1
 
     def get_user(self, user_id: str) -> User | None:
         with self._lock:
@@ -184,7 +191,7 @@ class Store:
         whether that changed anything."""
         with self._lock:
             cur = self._db.execute(
-                "UPDATE users SET share_last_seen=?, last_seen=CASE WHEN ? THEN last_seen ELSE 0 END "
+                "UPDATE users SET share_last_seen=?, last_seen=CASE WHEN ?=1 THEN last_seen ELSE 0 END "
                 "WHERE user_id=? AND share_last_seen<>?", (int(share), int(share), user_id, int(share)))
         return cur.rowcount > 0
 
@@ -251,8 +258,8 @@ class Store:
                                        (normalize_email(address),)).fetchone()
             else:
                 wanted = normalize_phone(address)
-                rows = self._db.execute("SELECT user_id, phone FROM recovery WHERE phone_verified=1").fetchall()
-                row = next((r for r in rows if wanted and normalize_phone(r["phone"]) == wanted), None)
+                row = self._db.execute(f"SELECT user_id FROM recovery WHERE phone_verified=1 AND {PHONE_DIGITS}=?",
+                                       (wanted[1:],)).fetchone() if wanted else None
         return row["user_id"] if row else None
 
     def find_unconfirmed(self, address: str) -> str | None:
@@ -443,11 +450,13 @@ class Store:
                         self._db.execute(f"DELETE FROM {table} WHERE {column}=?", (user_id,))
                 # Codes and send counts are kept under names that hold the ID.
                 for table in ("codes", "sends"):
-                    self._db.execute(f"DELETE FROM {table} WHERE instr(key, ?) > 0", (user_id,))
+                    self._db.execute(f"DELETE FROM {table} WHERE key LIKE ?", (f"%{user_id}%",))
                 self._db.execute("UPDATE reports SET reporter='' WHERE reporter=?", (user_id,))
                 self._db.execute("DELETE FROM users WHERE user_id=?", (user_id,))
                 self._db.execute(
-                    "INSERT OR REPLACE INTO deleted_ids(user_id, deleted_at, nonce, signature) VALUES (?,?,?,?)",
+                    "INSERT INTO deleted_ids(user_id, deleted_at, nonce, signature) VALUES (?,?,?,?) "
+                    "ON CONFLICT(user_id) DO UPDATE SET deleted_at=excluded.deleted_at, nonce=excluded.nonce, "
+                    "signature=excluded.signature",
                     (user_id, int(time.time()), nonce, signature))
                 self._db.execute("COMMIT")
             except Exception:
@@ -512,7 +521,7 @@ class Store:
                  report.reason, report.note, json.dumps(report.messages, ensure_ascii=False)))
 
     @staticmethod
-    def _report(r: sqlite3.Row) -> Report:
+    def _report(r) -> Report:
         return Report(r["report_id"], r["created_at"], r["reporter"], r["reported"], r["group_id"], r["reason"],
                       r["note"], json.loads(r["messages"]), r["decision"], r["decided_at"], r["decided_why"])
 
@@ -524,7 +533,7 @@ class Store:
     def reports(self, everything: bool = False, reported: str = "") -> list[Report]:
         """The ones nobody decided yet - or all of them -, oldest first."""
         with self._lock:
-            rows = self._db.execute("SELECT * FROM reports WHERE (? OR decision='') AND (?='' OR reported=?) "
+            rows = self._db.execute("SELECT * FROM reports WHERE (?=1 OR decision='') AND (?='' OR reported=?) "
                                     "ORDER BY created_at, rowid", (int(everything), reported, reported)).fetchall()
         return [self._report(r) for r in rows]
 
@@ -548,15 +557,28 @@ class Store:
         table."""
         now = int(time.time())
         steps = {
-            "links": ("DELETE FROM links WHERE expires_at<? OR used_at IS NOT NULL", (now,)),
-            "recoveries": ("DELETE FROM recoveries WHERE expires_at<?", (now,)),
-            "codes": ("DELETE FROM codes WHERE expires_at<?", (now,)),
-            "sends": ("DELETE FROM sends WHERE at<?", (now - self.SENDS_KEPT_SECONDS,)),
-            "sessions": ("DELETE FROM sessions WHERE expires_at<?", (now,)),
-            "reports": ("DELETE FROM reports WHERE decided_at<?", (now - reports_kept_seconds,)),
+            "links": ("expires_at<? OR used_at IS NOT NULL", (now,)),
+            "recoveries": ("expires_at<?", (now,)),
+            "codes": ("expires_at<?", (now,)),
+            "sends": ("at<?", (now - self.SENDS_KEPT_SECONDS,)),
+            "sessions": ("expires_at<?", (now,)),
+            "reports": ("decided_at<?", (now - reports_kept_seconds,)),
         }
-        with self._lock:
-            return {table: self._db.execute(sql, args).rowcount for table, (sql, args) in steps.items()}
+        return {table: self._delete_in_steps(table, where, args) for table, (where, args) in steps.items()}
+
+    STEP = 2000
+
+    def _delete_in_steps(self, table: str, where: str, args: tuple) -> int:
+        """Some rows at a time, so that whoever waits for the database gets
+        their turn in between: there may be millions."""
+        row, deleted = self._db.row_id, 0
+        while True:
+            with self._lock:
+                n = self._db.execute(f"DELETE FROM {table} WHERE {row} IN "
+                                     f"(SELECT {row} FROM {table} WHERE {where} LIMIT {self.STEP})", args).rowcount
+            deleted += n
+            if n < self.STEP:
+                return deleted
 
     # ---- sessions ------------------------------------------------------------
 
@@ -600,7 +622,7 @@ class Store:
         with self._lock:
             cur = self._db.execute(
                 "INSERT INTO contacts(owner, contact, created_at, accepted) VALUES (?,?,?,?) "
-                "ON CONFLICT(owner, contact) DO UPDATE SET accepted=1 WHERE accepted=0 AND excluded.accepted=1",
+                "ON CONFLICT(owner, contact) DO UPDATE SET accepted=1 WHERE contacts.accepted=0 AND excluded.accepted=1",
                 (owner, contact, int(time.time()), int(accepted)))
             return cur.rowcount > 0
 
@@ -638,7 +660,7 @@ class Store:
                 "JOIN groups g ON g.group_id = m1.group_id AND g.public = 0 "
                 "JOIN group_members m2 ON m1.group_id = m2.group_id "
                 "WHERE m1.user_id=? AND m2.user_id<>?) "
-                "WHERE uid NOT IN (SELECT blocked FROM blocks WHERE owner=?)",
+                "AS seen WHERE uid NOT IN (SELECT blocked FROM blocks WHERE owner=?)",
                 (user_id, user_id, user_id, user_id)).fetchall()
         return [r["uid"] for r in rows]
 
@@ -668,9 +690,10 @@ class Store:
                 self._db.execute("INSERT INTO device_log(user_id, seq, entry) VALUES (?,?,?)",
                                  (user_id, entry["seq"], json.dumps(entry, separators=(",", ":"))))
                 self._db.executemany(
-                    "INSERT OR IGNORE INTO devices(user_id, device, public_key, added_at) VALUES (?,?,?,?)",
+                    "INSERT INTO devices(user_id, device, public_key, added_at) VALUES (?,?,?,?) "
+                    "ON CONFLICT DO NOTHING",
                     [(user_id, device, key, now) for device, key in state.devices.items()])
-                self._db.execute("UPDATE devices SET main=(device=?) WHERE user_id=?", (state.main, user_id))
+                self._db.execute("UPDATE devices SET main=CASE WHEN device=? THEN 1 ELSE 0 END WHERE user_id=?", (state.main, user_id))
                 self._db.executemany(
                     "UPDATE devices SET removed_at=COALESCE(removed_at, ?), main=0 WHERE user_id=? AND device=?",
                     [(now, user_id, device) for device in state.removed])
@@ -835,7 +858,7 @@ class Store:
     def block(self, owner: str, blocked: str) -> None:
         """Nothing from `blocked` reaches `owner`; they are off the list too."""
         with self._lock:
-            self._db.execute("INSERT OR IGNORE INTO blocks(owner, blocked, created_at) VALUES (?,?,?)",
+            self._db.execute("INSERT INTO blocks(owner, blocked, created_at) VALUES (?,?,?) ON CONFLICT DO NOTHING",
                              (owner, blocked, int(time.time())))
             self._db.execute("DELETE FROM contacts WHERE owner=? AND contact=?", (owner, blocked))
             self._db.execute("DELETE FROM messages WHERE recipient=? AND sender=? AND conversation NOT LIKE ?",
@@ -910,7 +933,7 @@ class Store:
                 named = {m for m in before["log_members"].split(",") if m}
                 self._db.execute("INSERT INTO group_log(group_id, seq, entry) VALUES (?,?,?)",
                                  (group_id, entry["seq"], json.dumps(entry, separators=(",", ":"))))
-                self._db.executemany("INSERT OR IGNORE INTO group_members(group_id, user_id) VALUES (?,?)",
+                self._db.executemany("INSERT INTO group_members(group_id, user_id) VALUES (?,?) ON CONFLICT DO NOTHING",
                                      [(group_id, m) for m in state.members if m not in named]
                                      + ([(group_id, entry["subject"])] if entry["action"] in ("add", "join") else []))
                 gone = (named - set(state.members)) | (
@@ -953,8 +976,8 @@ class Store:
                 raise
 
     def add_member(self, group_id: str, user_id: str) -> None:
-        self._change_members(group_id, "INSERT OR IGNORE INTO group_members(group_id, user_id) VALUES (?,?)",
-                             user_id)
+        self._change_members(group_id, "INSERT INTO group_members(group_id, user_id) VALUES (?,?) "
+                                       "ON CONFLICT DO NOTHING", user_id)
 
     def remove_member(self, group_id: str, user_id: str) -> None:
         self._change_members(group_id, "DELETE FROM group_members WHERE group_id=? AND user_id=?", user_id)
@@ -972,15 +995,15 @@ class Store:
             rows = self._db.execute(
                 "SELECT g.group_id, g.title, g.owner, g.description, COUNT(m.user_id) AS members FROM groups g "
                 "LEFT JOIN group_members m ON m.group_id = g.group_id "
-                "WHERE g.public=1 AND g.state='' AND g.title LIKE ? ESCAPE '!' "
-                "GROUP BY g.group_id ORDER BY members DESC, g.title COLLATE NOCASE LIMIT ?",
+                "WHERE g.public=1 AND g.state='' AND lower(g.title) LIKE lower(?) ESCAPE '!' "
+                "GROUP BY g.group_id ORDER BY members DESC, lower(g.title) LIMIT ?",
                 (like, limit)).fetchall()
         return [{"group_id": r["group_id"], "title": r["title"], "owner": r["owner"],
                  "description": r["description"], "member_count": r["members"]} for r in rows]
 
     def ban(self, group_id: str, user_id: str) -> None:
         with self._lock:
-            self._db.execute("INSERT OR IGNORE INTO group_bans(group_id, user_id) VALUES (?,?)",
+            self._db.execute("INSERT INTO group_bans(group_id, user_id) VALUES (?,?) ON CONFLICT DO NOTHING",
                              (group_id, user_id))
 
     def unban(self, group_id: str, user_id: str) -> None:
@@ -1010,14 +1033,10 @@ class Store:
         """Queues one copy. Returns its id, or None when that device already
         holds this message id (a resend after a lost answer)."""
         with self._lock:
-            try:
-                cur = self._db.execute(
-                    "INSERT INTO messages(recipient, device, sender, message_id, conversation, envelope, created_at) "
-                    "VALUES (?,?,?,?,?,?,?)",
-                    (recipient, device, sender, message_id, conversation, envelope, int(time.time())))
-                return cur.lastrowid
-            except sqlite3.IntegrityError:
-                return None
+            return self._db.insert(
+                "INSERT INTO messages(recipient, device, sender, message_id, conversation, envelope, created_at) "
+                "VALUES (?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+                (recipient, device, sender, message_id, conversation, envelope, int(time.time())))
 
     @staticmethod
     def _devices_of(device: str, is_main: bool) -> tuple[str, ...]:
@@ -1049,7 +1068,6 @@ class Store:
 
     def expire(self, max_age_seconds: int) -> int:
         cutoff = int(time.time()) - max_age_seconds
-        with self._lock:
-            n = self._db.execute("DELETE FROM messages WHERE created_at<?", (cutoff,)).rowcount
-            self._db.execute("DELETE FROM sessions WHERE expires_at<?", (int(time.time()),))
+        n = self._delete_in_steps("messages", "created_at<?", (cutoff,))
+        self._delete_in_steps("sessions", "expires_at<?", (int(time.time()),))
         return n

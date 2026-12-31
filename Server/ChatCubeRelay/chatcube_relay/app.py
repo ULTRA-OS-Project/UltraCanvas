@@ -38,6 +38,7 @@ from . import devices, pages, reports, roster, totp
 from .identity import (decode_b64, delete_message, login_message, prekeys_hold, recover_message, register_message,
                        user_id_for, verify)
 from .notify import Notifier
+from .database import Unavailable, Unstorable
 from .store import GROUP_PREFIX, Report, Store, hash_token, normalize_email, normalize_phone
 
 log = logging.getLogger("chatcube_relay")
@@ -475,7 +476,10 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         async def housekeeping():
             while True:
                 await asyncio.sleep(3600)
-                tidy()
+                try:
+                    await asyncio.to_thread(tidy)
+                except Unavailable as e:
+                    log.warning("housekeeping: %s - again in an hour", e)
         tidy()                                  # what expired while the relay was down
         if not (settings.turn_urls and settings.turn_secret):
             log.warning("no TURN server (CHATCUBE_RELAY_TURN_URLS, CHATCUBE_RELAY_TURN_SECRET): "
@@ -487,7 +491,11 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             # open are this process's to close.
             while True:
                 await asyncio.sleep(settings.blocked_check_seconds)
-                for blocked, *_ in store.suspended():
+                try:
+                    suspended = store.suspended()
+                except Unavailable:
+                    continue
+                for blocked, *_ in suspended:
                     if hub.is_online(blocked):
                         await hub.close_user(blocked)
         tasks = [asyncio.create_task(housekeeping()), asyncio.create_task(watch_blocked())]
@@ -507,6 +515,19 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         # Errors are {"error", "error_description"} at the top level.
         content = exc.detail if isinstance(exc.detail, dict) else {"error": "error", "error_description": str(exc.detail)}
         return JSONResponse(status_code=exc.status_code, content=content)
+
+    # A database server that is being restarted: the client asks again, as it
+    # does when the relay is.
+    @app.exception_handler(Unavailable)
+    async def database_away(_request: Request, exc: Unavailable):
+        log.error("%s", exc)
+        return JSONResponse(status_code=503, content={
+            "error": "unavailable", "error_description": "The relay's database does not answer - try again in a moment"})
+
+    @app.exception_handler(Unstorable)
+    async def not_a_text(_request: Request, _exc: Unstorable):
+        return JSONResponse(status_code=400, content={
+            "error": "invalid_text", "error_description": "A text cannot hold a NUL character"})
 
     def error(status: int, code: str, description: str) -> HTTPException:
         return HTTPException(status_code=status, detail={"error": code, "error_description": description})
@@ -613,7 +634,8 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
     async def healthz():
         # Whether calls get a STUN and a TURN server (no address, no secret):
         # between two networks a call needs TURN, and this is where to see it.
-        return {"status": "ok", "version": __version__,
+        # And which database it runs on, for whoever moves it (README).
+        return {"status": "ok", "version": __version__, "database": store.kind,
                 "calls": {"stun": bool(settings.stun_urls),
                           "turn": bool(settings.turn_urls and settings.turn_secret)}}
 
@@ -2562,15 +2584,16 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             return
         user_id, device = session.user_id, session.device
         await ws.accept()
-        store.note_device_seen(user_id, device)
-        if hub.add(user_id, device, ws):
-            # Kept now too: should this relay stop without a goodbye, the
-            # time is from this connection, not from the one before.
-            store.note_seen(user_id)
-            await push_presence(user_id, True)
-        await ws.send_json({"type": "hello", "user_id": user_id, "device": device,
-                            "waits_for_email": waits_for_email(user_id)})
+        first = hub.add(user_id, device, ws)
         try:
+            store.note_device_seen(user_id, device)
+            if first:
+                # Kept now too: should this relay stop without a goodbye, the
+                # time is from this connection, not from the one before.
+                store.note_seen(user_id)
+                await push_presence(user_id, True)
+            await ws.send_json({"type": "hello", "user_id": user_id, "device": device,
+                                "waits_for_email": waits_for_email(user_id)})
             while True:
                 frame = await ws.receive_json()
                 if not isinstance(frame, dict):
@@ -2608,8 +2631,14 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
         except Exception:
             pass
         finally:
-            store.note_device_seen(user_id, device)
-            if hub.remove(user_id, device, ws):
-                await push_presence(user_id, False, store.note_seen(user_id))
+            # Out of the hub first: with the database away, nobody is to
+            # look online whose connection has ended.
+            last = hub.remove(user_id, device, ws)
+            try:
+                store.note_device_seen(user_id, device)
+                if last:
+                    await push_presence(user_id, False, store.note_seen(user_id))
+            except Unavailable as e:
+                log.warning("%s", e)
 
     return app

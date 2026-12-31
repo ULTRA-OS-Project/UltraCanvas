@@ -11,6 +11,8 @@ from chatcube_relay import migrations
 from chatcube_relay.migrations import LATEST, Migration, SchemaTooNew, migrate
 from chatcube_relay.store import Store
 
+pytestmark = pytest.mark.on_file        # (on a server: test_postgres.py)
+
 # What relay 1.0 created (its SCHEMA, as it shipped).
 RELAY_1_0 = """
 CREATE TABLE users (user_id TEXT PRIMARY KEY, public_key BLOB NOT NULL, display_name TEXT NOT NULL,
