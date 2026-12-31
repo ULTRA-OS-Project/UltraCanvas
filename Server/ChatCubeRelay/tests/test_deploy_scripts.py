@@ -72,3 +72,11 @@ def test_nothing_is_updated_without_the_database(tmp_path, settings):
     assert "backed up" not in ran.stdout
     assert not calls.exists() and not (tmp_path / "backups").exists()       # nothing stopped, installed or copied
     assert (home / "kept.txt").read_text(encoding="utf-8") == "the code that runs"
+
+
+def test_the_package_and_the_relay_say_the_same_version():
+    """update.sh reads the package's version and asks the running relay for
+    its own: two that differ are an update that is rolled back."""
+    import chatcube_relay
+    package = re.search(r'^version *= *"([^"]*)"', (RELAY / "pyproject.toml").read_text(encoding="utf-8"), re.M)
+    assert package and package.group(1) == chatcube_relay.__version__
