@@ -138,7 +138,8 @@
 // MessageDelivered events move its ticks (✓ in the relay's queue, ✓✓ on the
 // other device, green ✓✓ read).
 //
-// Version: 0.3.78 - ShowHistoryAsks, AskAboutHistory: a device that asks for the earlier chats later than at linking\n// Version: 0.3.77 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
+// Version: 0.3.78 - ShowHistoryAsks, AskAboutHistory: a device that asks for the earlier chats later than at linking
+// Version: 0.3.77 - WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
 // Version: 0.3.76 - GetHostWindow: what an extension opens its dialogs over (ChatCubeExtension.h)
 // Version: 0.3.75 - callDeviceNote_: what a call going on made of the devices chosen in Settings
 // Version: 0.3.74 - RefreshMessages, LoadEarlierWhenNear, refreshAtEnd_: an open chat that gets earlier messages keeps
@@ -1025,9 +1026,10 @@ private:
     // ("Show the whole message"), or one written in Markdown.
     void ShowWholeMessage(const UltraIMMessage& m);
     // A message translated on this device (Settings > Handling >
-    // Translation, off until turned on). Its menu's items for that - how many
-    // they are; what Translate does: finds out the language, or asks it when
-    // that is not clear, and asks before it downloads one.
+    // Translation, off until turned on: Translate opens that page until then).
+    // Its menu's items for that - how many they are; what Translate does:
+    // finds out the language, or asks it when that is not clear, and asks
+    // before it downloads one.
     int  AddTranslationItems(UltraCanvas::UltraCanvasMenu& menu, const UltraIMMessage& message);
     std::vector<UltraCanvas::MenuItemData> LanguageItems(const UltraIMMessage& message);
     void TranslateMessage(const UltraIMMessage& message, const std::string& source);

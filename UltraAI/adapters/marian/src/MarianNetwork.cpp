@@ -1,6 +1,7 @@
 // UltraAI/adapters/marian/src/MarianNetwork.cpp
+// Version: 0.2.0 - the older of Mozilla's two shapes too
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "MarianNetwork.h"
@@ -115,7 +116,9 @@ bool Network::Build(const ModelFile& file, std::string& error) {
     };
     for (const auto& e : expected) {
         const std::string value = file.ConfigValue(e.key);
-        if (value != e.value) {
+        // Older ones say nothing of what they could not have had yet.
+        const bool notSaid = value.empty() && std::string(e.value) == "false";
+        if (value != e.value && !notSaid) {
             error = std::string("the engine does not support a model with ") + e.key + ": " + value;
             return false;
         }
