@@ -63,7 +63,7 @@ row->AddChild(nav);   // the parent is a flex row; the sidebar is PreferredWidth
 | Input | Effect |
 |---|---|
 | click | selects the item; the sidebar takes the focus |
-| double-click, Return, Space | `onItemActivated` for the selected item |
+| double-click, Return, Space | `onItemActivated` for the selected item (the keys not with Super, Ctrl or Alt held: a shortcut) |
 | Up / Down | the previous / next enabled item, across sections |
 | Home / End | the first / last enabled item |
 | wheel | scrolls when the content is taller than the element |

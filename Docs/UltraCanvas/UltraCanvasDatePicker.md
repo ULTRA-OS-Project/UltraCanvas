@@ -290,7 +290,7 @@ internal calendars.
 | PageUp / PageDown | Previous / next month |
 | Shift+PageUp / PageDown | Previous / next year |
 | Home / End | First / last day of the focused week |
-| Enter / Space | Select the focused date |
+| Enter / Space | Select the focused date (Space not with Super, Ctrl or Alt held: a shortcut) |
 | Esc | Close the pop-up (date picker) |
 | Mouse wheel | Step the visible month |
 
