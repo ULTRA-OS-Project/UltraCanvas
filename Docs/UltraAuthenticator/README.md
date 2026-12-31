@@ -34,8 +34,9 @@ cryptography is [UltraCrypt](../Modules/UltraCrypt/README.md).
 - **The band at the top** names the app and how many accounts it holds, with
   *Recovery* (below), *Settings* (the sliders) and **Lock** at its right.
 - **Under it**, the ways to add an account — **Scan QR code**, then *Enter
-  key* — and, to the right, what acts on the whole vault: *Password…*
-  (change the master password), *Back up…* and *Restore…*.
+  key* — and after them, in a second line where the window is too narrow for
+  both, what acts on the whole vault: *Password…* (change the master
+  password), *Back up…* and *Restore…*.
 - **One card per account**: a coloured circle with the service's first
   letter — in the service's own brand colour for about eighty well-known
   services (the colour only: their logos are trademarks and are not shown;
@@ -53,6 +54,11 @@ cryptography is [UltraCrypt](../Modules/UltraCrypt/README.md).
 - **Light or dark** as the desktop is, or as *Settings > Theme* says for
   UltraAuthenticator alone; an open window changes at once. A dark or a
   high-contrast look takes the framework theme's colours (`Theme.h`).
+
+- **In your language.** Every text - the window, the dialogs, what is wrong
+  with a code, a file or a password - is shown in the language ULTRA OS is
+  set to, in thirty of them; the buttons and the dialogs are as large as their
+  texts need.
 
 ## What the secret is
 
@@ -257,3 +263,29 @@ values are clamped, never trusted.
   device shows the same code.
 - Lock the app when you leave the desk. The button is at the top right for
   exactly that moment.
+
+## Building and testing
+
+`Apps/UltraAuthenticator` builds three targets: `UltraAuthenticatorCore`
+(vault, accounts, backup, settings, the wait after wrong passwords; no GUI),
+`UltraAuthenticatorUi` (the window and its dialogs) and the program, which is
+`main.cpp` alone. The dialogs lay themselves out with `FormDialog.h`: columns
+and rows, buttons as wide as their text (`Theme::FitToLabel`), and a dialog
+that is as tall as what it holds. A new text goes through `Tr`, whole
+sentences with `{0}` for what is filled in, and into every language.
+
+`-DBUILD_TESTS=ON` adds `UltraAuthenticatorStoreTests`,
+`UltraAuthenticatorExportTests`, `UltraAuthenticatorAccountTests`,
+`UltraAuthenticatorLockTests` and `UltraAuthenticatorBrandColorTests`, which
+need no display, and `UltraAuthenticatorWindowTest`, which opens the window
+and every dialog in every language and fails on a text that is cut off, on two
+elements that overlap, and on a text that is still English in German. Two
+variables help while working on a page:
+
+```bash
+AUTHENTICATOR_TEST_LANGUAGES="de el" AUTHENTICATOR_TEST_SHOTS=/tmp/shots \
+    xvfb-run -a -s "-screen 0 1280x800x24" ./UltraAuthenticatorWindowTest
+```
+
+The first names the languages to look at, the second a folder for a picture
+of each page (ImageMagick's `import` takes them).
