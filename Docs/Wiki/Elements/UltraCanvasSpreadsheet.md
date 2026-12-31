@@ -202,6 +202,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetShowFormulaBar` | `void SetShowFormulaBar(bool show)` |  |
 | `SetShowSheetTabs` | `void SetShowSheetTabs(bool show)` |  |
 | `SetZoomLevel` | `void SetZoomLevel(int percent)` |  |
+| `SetStyle` | `void SetStyle(const SpreadsheetStyle& style)` |  |
 | `SetGridlineColor` | `void SetGridlineColor(const Color& color)` |  |
 | `SetHeaderBackgroundColor` | `void SetHeaderBackgroundColor(const Color& color)` |  |
 | `SetSelectionColor` | `void SetSelectionColor(const Color& color)` |  |
@@ -303,6 +304,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetShowFormulaBar` | `bool GetShowFormulaBar() const` |  |
 | `GetShowSheetTabs` | `bool GetShowSheetTabs() const` |  |
 | `GetZoomLevel` | `int GetZoomLevel() const` |  |
+| `GetStyle` | `const SpreadsheetStyle& GetStyle() const` | The grid follows the theme (ApplyTheme) until a style is set by hand; one colour set by hand lasts until the theme changes. |
 | `GetCellAtPosition` | `CellAddress GetCellAtPosition(int x, int y) const` |  |
 | `GetCellBounds` | `Rect2Di GetCellBounds(int row, int col) const` |  |
 | `GetMemorySize` | `size_t GetMemorySize() const` |  |
@@ -423,6 +425,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SaveCSV` | `bool SaveCSV(const std::string& filePath, int sheetIndex = -1)` |  |
 | `SaveCSVWithOptions` | `bool SaveCSVWithOptions(const std::string& filePath, const CSVExportOptions& options, int sheetIndex = -1)` | Save a sheet as CSV/TSV using explicit export settings (separator, quote character, quoting policy, encoding and line ending). sheetIndex &lt; 0 saves the active sheet. |
 | `ExportCSVToString` | `std::string ExportCSVToString(const CSVExportOptions& options, int sheetIndex = -1) const` | Build the CSV/TSV text for a sheet (UTF-8, before charset encoding) using the given options. Used by the export dialog for a live preview. |
+| `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
 | `Invalidate` | `void Invalidate()` |  |
 
 ## Option types in this header
@@ -469,6 +472,34 @@ Everything that configures the element: appearance, behaviour and content.
 | `Resizing` |  |
 | `AutoFilling` |  |
 
+### struct `SpreadsheetStyle`
+
+The colours of the grid itself. What a cell states of its own - its text colour, fill, borders, a conditional format - is the document's and is not in here; on a dark page it is fitted to it (AdaptDocumentColorToPage), so black text reads as the ink and a white fill as the page. Print and PDF draw on white paper whatever the grid looks like.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `pageColor` | `Color pageColor = Colors::White` | behind the cells, and in the formula bar's fields |
+| `textColor` | `Color textColor = Colors::Black` | a cell's text with no colour of its own; the bars' text |
+| `gridlineColor` | `Color gridlineColor = Color(200, 200, 200)` | between the cells, and around the headers and bars |
+| `headerBackgroundColor` | `Color headerBackgroundColor = Color(240, 240, 240)` |  |
+| `headerTextColor` | `Color headerTextColor = Colors::Black` |  |
+| `activeHeaderColor` | `Color activeHeaderColor = Color(0, 120, 215)` | the header of a selected column or row |
+| `activeHeaderTextColor` | `Color activeHeaderTextColor = Colors::White` |  |
+| `selectionColor` | `Color selectionColor = Color(0, 120, 215, 40)` |  |
+| `selectionBorderColor` | `Color selectionBorderColor = Color(0, 120, 215)` |  |
+| `frozenPaneLineColor` | `Color frozenPaneLineColor = Color(100, 100, 100)` |  |
+| `sheetTabActiveColor` | `Color sheetTabActiveColor = Colors::White` |  |
+| `sheetTabInactiveColor` | `Color sheetTabInactiveColor = Color(230, 230, 230)` |  |
+| `formulaBarBackgroundColor` | `Color formulaBarBackgroundColor = Colors::White` |  |
+| `controlBorderColor` | `Color controlBorderColor = Color(160, 160, 160)` | a list rule's button, the function hint's box |
+| `disabledColor` | `Color disabledColor = Color(190, 190, 190)` | a tab arrow with nothing more that way |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` |  |
+| `hintBackgroundColor` | `Color hintBackgroundColor = Color(255, 255, 225)` | the function hint while a formula is typed |
+| `hintMutedColor` | `Color hintMutedColor = Color(90, 90, 90)` |  |
+| `hintArgumentColor` | `Color hintArgumentColor = Color(30, 60, 120)` | the argument at the caret |
+
+Methods: `FromTheme`
+
 ### struct `OverflowingText`
 
 The texts of the visible rows that reach over other cells, as RenderCells laid them out: RenderSelection paints the active cell again, and with it what a neighbour's text shows there.
@@ -512,6 +543,8 @@ What PaintCell draws of a cell, and how. The grid and the print pages draw the f
 | `overflowLeft` | `int overflowLeft = 0` | pixels the text may reach beyond the cell |
 | `overflowRight` | `int overflowRight = 0` |  |
 | `faded` | `bool faded = false` | cut, not pasted yet: the value in a pale tone |
+| `page` | `Color page = Colors::White` | what is behind the cells, and the ink on it: on a dark page |
+| `ink` | `Color ink = Colors::Black` | the cell's own colours are fitted to the two |
 | `text` | `std::optional<std::string> text` | in place of the value: what is being typed |
 | `misspelled` | `std::vector<std::pair<size_t, size_t>> misspelled` | byte offset and length of words to underline |
 | `misspelledAt` | `std::vector<Rect2Df>* misspelledAt = nullptr` | takes where each of them was drawn |

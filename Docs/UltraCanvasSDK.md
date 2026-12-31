@@ -46,13 +46,17 @@ version in the name is the framework's, from the first line of
 https://start.ultraos.eu/pub/<version>/<archive>
 https://start.ultraos.eu/pub/<version>/SHA256SUMS
 https://start.ultraos.eu/pub/LATEST
+https://start.ultraos.eu/pub/LATEST-<OS>-<arch>
 https://start.ultraos.eu/pub/0.9.465/UltraCanvas-SDK-Windows-0.9.465-x86_64.zip
 ```
 
 `LATEST` is one line, the newest version on the server. The upload writes
 it once that version's files are all in place, and never moves it back to
 an older version; UltraCanvasStart reads it to offer a newer SDK
-(`Apps/UltraCanvasStart/README.md`, *Updating the SDK*).
+(`Apps/UltraCanvasStart/README.md`, *Updating the SDK*). `LATEST-<OS>-<arch>`
+(`LATEST-MacOS-arm64`) is the same for one platform: the newest version with
+an archive for it, which UltraCanvasStart offers while the newest of all has
+none.
 
 The `publish-sdk-website` job of `.github/workflows/build.yml` uploads them
 there over SFTP, into `<ULTRAOS_SFTP_DIR>/<version>/`, which the web server
@@ -63,7 +67,8 @@ other settings. The *SDK website check* workflow
 (`.github/workflows/sdk-website-check.yml`, *Run workflow* in the Actions tab)
 tests those settings without a release: it logs in, writes, renames and
 removes a probe file in the directory. Run with a version in its `latest`
-input, it sets `LATEST` to that version instead, after checking that the
+input, it sets `LATEST` (and that of each platform the version has an
+archive for) to that version instead, after checking that the
 version's `SHA256SUMS` is there. Each version of `main` also has a GitHub release tagged
 `v<version>` (the `publish-sdk` job of `.github/workflows/build.yml` creates
 it from the release build that `changelog-fold.yml` dispatches, with the

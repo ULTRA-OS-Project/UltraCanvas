@@ -1,3 +1,10 @@
+#### 2026-12-31 *0.47.0*
+- **Scrollbars, chosen once for every application.** *Appearance > Look* has
+  three new choices under *Shape*: how wide scrollbars are (*Slim*, *Normal*,
+  *Wide*), when they show (*Always*, *While pointing at the view*, *System*)
+  and how round corners are, which shapes the scrollbars' ends for now. The
+  preview has a small list that shows them.
+
 #### 2026-12-30 *0.46.0*
 - **Desktop > Keyboard shortcuts**, a new page: the key combinations with which
   UltraDesktop opens Applications, switches between windows, shows the

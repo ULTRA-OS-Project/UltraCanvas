@@ -1585,7 +1585,7 @@ int main() {
         // of the view's width, and stays so when the element is resized.
         const auto pageOnScreen = [&]() { return edit->GetEffectivePageSetup().widthPt * (96.0f / 72.0f) * edit->GetZoom(); };
         const auto viewWidth = [&]() {
-            return edit->GetWidth() - 2.0f * edit->GetStyle().padding - edit->GetStyle().scrollbarWidth;
+            return edit->GetWidth() - 2.0f * edit->GetStyle().padding - edit->GetStyle().scrollbarStyle.Gutter();
         };
         edit->ZoomToWidthShare(0.6f);
         window->UpdateAndRender();

@@ -22,15 +22,25 @@
 #                                      every archive of the version - also
 #                                      one an earlier run put there
 #     LATEST                           one line, the newest version uploaded
+#     LATEST-<OS>-<arch>               one line, the newest version with an
+#                                      archive for that platform
+#                                      (LATEST-MacOS-arm64)
 #
-# LATEST is how UltraCanvasStart's "Newest SDK" row and --update-check learn
-# that a newer SDK exists. It is written after the version's files are all
-# in place, and only when the version is not older than the one LATEST
-# names already (sort -V): a re-run of an old release does not move it
-# back. --latest <version> sets it by hand - to go back to a version after a
-# bad release, say - once it has checked that <version>/SHA256SUMS is there.
+# LATEST and LATEST-<OS>-<arch> are how UltraCanvasStart's "Newest SDK" row
+# and --update-check learn that a newer SDK exists. A release can lack an
+# archive: macOS is built after the others, and only for the newest version.
+# When the version LATEST names has none for its machine, UltraCanvasStart
+# offers the one its platform's file names. Each is written after the
+# version's files are all in place, and only when the version is not older
+# than the one it names already (sort -V): a re-run of an old release does
+# not move it back. --latest <version> sets them by hand - to go back to a
+# version after a bad release, say - once it has checked that
+# <version>/SHA256SUMS is there: LATEST, and that of each platform the
+# version has an archive for. One of another platform that names a newer
+# version, the bad one, is removed, until an upload writes it again.
 #
-# --keep-latest adds archives to a version without touching LATEST: the
+# --keep-latest adds archives to a version without touching LATEST - only
+# LATEST-<OS>-<arch> of what it adds: the
 # release of picked rows in build.yml (the macOS SDK, which every
 # release gets from a run of its own) uploads that way, and leaves LATEST to the
 # version's full release build - LATEST must not send UltraCanvasStart to
@@ -93,6 +103,7 @@
 # accepted on first sight: a runner that connects to whatever answers would
 # hand the archives - and the account - to an impostor.
 #
+# Version: 0.6.0 - LATEST-<OS>-<arch>, the newest version of each platform
 # Version: 0.5.0 - SHA256SUMS keeps the version's other archives' lines;
 #                  --keep-latest adds archives without moving LATEST
 # Version: 0.4.0 - --app <App>: one application's Windows installers under
@@ -216,31 +227,44 @@ if [ "$CHECK" = 1 ]; then
     exit 0
 fi
 
-# Writes $VERSION into LATEST in DIR ($REMOTE_DIR unless given): put as
-# LATEST.part, renamed over LATEST, the way the archives go up, so a reader
-# never sees half a line.
+# write_latest DIR NAME... - writes $VERSION into each NAME (LATEST,
+# LATEST-<OS>-<arch>) in DIR: put as NAME.part, renamed over NAME, the way
+# the archives go up, so a reader never sees half a line.
 write_latest() {
-    local dir=${1:-$REMOTE_DIR}
+    local dir=$1 name
+    shift
     printf '%s\n' "$VERSION" > "$WORK/LATEST"
     chmod og+r "$WORK/LATEST"
-    {
-        echo "put \"$WORK/LATEST\" \"$dir/LATEST.part\""
-        echo "-rm \"$dir/LATEST\""
-        echo "rename \"$dir/LATEST.part\" \"$dir/LATEST\""
-    } > "$WORK/batch"
+    for name in "$@"; do
+        echo "put \"$WORK/LATEST\" \"$dir/$name.part\""
+        echo "-rm \"$dir/$name\""
+        echo "rename \"$dir/$name.part\" \"$dir/$name\""
+    done > "$WORK/batch"
     run_sftp
-    echo "LATEST: $VERSION"
+    for name in "$@"; do echo "$name: $VERSION"; done
 }
 
-# The version LATEST in DIR names, or nothing (none there yet - the first
-# run - or not a version). A missing LATEST is no error: '-get'.
+# latest_there DIR NAME... - what each NAME in DIR names, "NAME VERSION" a
+# line; no line for one that is not there (yet) or names no version. A
+# missing file is no error: '-get'.
 latest_there() {
-    rm -f "$WORK/LATEST.there"
-    echo "-get \"$1/LATEST\" \"$WORK/LATEST.there\"" > "$WORK/batch"
+    local dir=$1 name version
+    shift
+    rm -f "$WORK"/*.there
+    for name in "$@"; do
+        echo "-get \"$dir/$name\" \"$WORK/$name.there\""
+    done > "$WORK/batch"
     run_sftp >/dev/null || true
-    if [ -s "$WORK/LATEST.there" ]; then
-        sed -n '1{s/^\xEF\xBB\xBF//;s/[[:space:]]//g;p;q}' "$WORK/LATEST.there"
-    fi
+    for name in "$@"; do
+        [ -s "$WORK/$name.there" ] || continue
+        version=$(sed -n '1{s/^\xEF\xBB\xBF//;s/[[:space:]]//g;p;q}' "$WORK/$name.there")
+        [[ "$version" =~ ^[0-9]+(\.[0-9]+)+$ ]] && echo "$name $version"
+    done
+    return 0
+}
+# The LATEST-<OS>-<arch> of each SDK archive of $VERSION named on stdin.
+platform_files() {
+    sed -nE "s/^(.*[ *])?UltraCanvas-SDK-([A-Za-z]+)-${VERSION//./\\.}-([A-Za-z0-9_]+)\.(tar\.xz|tar\.gz|zip)\$/LATEST-\2-\3/p" | sort -u
 }
 # True when version $1 is newer than $VERSION.
 newer_than_this() {
@@ -295,7 +319,7 @@ if [ -n "$APP" ]; then
     echo "Done: $target"
 
     # The fixed names and LATEST, unless LATEST names a newer version.
-    current=$(latest_there "$base")
+    current=$(latest_there "$base" LATEST | cut -d' ' -f2)
     if newer_than_this "$current"; then
         echo "The fixed names stay at $current, and LATEST: it is newer than $VERSION"
         exit 0
@@ -312,7 +336,7 @@ if [ -n "$APP" ]; then
         echo "ls -l $base"
     } > "$WORK/batch"
     run_sftp
-    write_latest "$base"
+    write_latest "$base" LATEST
     exit 0
 fi
 
@@ -324,7 +348,24 @@ if [ "$SET_LATEST" = 1 ]; then
         echo "error: $REMOTE_DIR/$VERSION/SHA256SUMS is not on the server - upload $VERSION first" >&2
         exit 1
     fi
-    write_latest
+    mapfile -t own < <(platform_files < "$WORK/SHA256SUMS.there")
+    # The other platforms' files that name a newer version: that is the one
+    # to get away from.
+    echo "-ls -1 $REMOTE_DIR" > "$WORK/batch"
+    mapfile -t others < <(run_sftp | sed -nE 's#^(.*/)?(LATEST-[A-Za-z]+-[A-Za-z0-9_]+)[[:space:]]*$#\2#p' \
+                          | sort -u | grep -vxF -f <(printf '%s\n' LATEST "${own[@]}") || true)
+    gone=()
+    if [ ${#others[@]} -gt 0 ]; then
+        while read -r name current; do
+            if newer_than_this "$current"; then gone+=("$name"); fi
+        done < <(latest_there "$REMOTE_DIR" "${others[@]}")
+    fi
+    write_latest "$REMOTE_DIR" LATEST "${own[@]}"
+    if [ ${#gone[@]} -gt 0 ]; then
+        printf "rm \"$REMOTE_DIR/%s\"\n" "${gone[@]}" > "$WORK/batch"
+        run_sftp
+        echo "Removed, newer than $VERSION, which has no such archive: ${gone[*]}"
+    fi
     exit 0
 fi
 
@@ -396,16 +437,22 @@ fi
 run_sftp
 echo "Done: $target"
 
+# LATEST and the platforms' own, once the version is complete - but for one
+# that names a newer version already.
+mapfile -t names < <(printf '%s\n' "${archives[@]}" | platform_files)
 if [ "$KEEP_LATEST" = 1 ]; then
     echo "LATEST is left as it is (--keep-latest): the version's full release build moves it"
-    exit 0
-fi
-
-# LATEST, once the version is complete - unless it names a newer one
-# already.
-current=$(latest_there "$REMOTE_DIR")
-if [[ "$current" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && newer_than_this "$current"; then
-    echo "LATEST stays $current: it is newer than $VERSION"
 else
-    write_latest
+    names+=(LATEST)
 fi
+declare -A there=()
+while read -r name current; do there[$name]=$current; done < <(latest_there "$REMOTE_DIR" "${names[@]}")
+move=()
+for name in "${names[@]}"; do
+    if newer_than_this "${there[$name]:-}"; then
+        echo "$name stays ${there[$name]}: it is newer than $VERSION"
+    else
+        move+=("$name")
+    fi
+done
+if [ ${#move[@]} -gt 0 ]; then write_latest "$REMOTE_DIR" "${move[@]}"; fi

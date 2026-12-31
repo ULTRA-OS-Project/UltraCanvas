@@ -3,6 +3,7 @@
 # formatting, the Browse pager, the SQL runner - without a window. Compiles
 # the engine sources directly, as Tests/UltraFIBU does, so it runs where the
 # UI library cannot be built. Enabled by ULTRACANVAS_BUILD_ULTRADBADMIN_TESTS.
+# Version: 0.8.2 - DbAdminSequence.cpp
 # Version: 0.8.1 - on Windows the suites are beside the core's DLL, or none of them starts
 # Version: 0.8.0 - the DuckDB suite (UltraDBAdminDuckdbTests)
 # Version: 0.7.0 - UltraLocalisation: the engine's messages go through Tr
@@ -37,6 +38,7 @@ set(_dbadmin_engine
     ${_dbadmin}/engine/DbAdminRelations.cpp
     ${_dbadmin}/engine/DbAdminRoutines.cpp
     ${_dbadmin}/engine/DbAdminSearch.cpp
+    ${_dbadmin}/engine/DbAdminSequence.cpp
     ${_dbadmin}/engine/DbAdminServer.cpp
     ${_dbadmin}/engine/DbAdminSnippets.cpp
     ${_dbadmin}/engine/DbAdminSqlLog.cpp

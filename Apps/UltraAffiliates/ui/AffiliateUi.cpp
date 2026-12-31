@@ -1,4 +1,5 @@
 // Apps/UltraAffiliates/ui/AffiliateUi.cpp
+// Version: 0.1.1 - the room beside the scrollbar is ScrollbarStyle::Gutter()
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AffiliateUi.h"
@@ -302,7 +303,7 @@ void Table::SetRows(const std::vector<std::vector<std::string>>& rows, const std
 
 void Table::FitHeight() {
     const int shown = std::clamp(rows_->GetItemCount(), 1, mostRows_);
-    const int bar = sideways_ ? static_cast<int>(GetStyle().scrollbarStyle.trackSize) : 0;
+    const int bar = sideways_ ? static_cast<int>(GetStyle().scrollbarStyle.Gutter()) : 0;
     SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(static_cast<float>(kHeaderHeight + shown * kRowHeight + 2 + bar)));
     InvalidateLayout();
 }
@@ -315,7 +316,7 @@ void Table::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
         // the widths of the last time.
         const int inner = static_cast<int>(GetHeight() - GetTotalBorderVertical() - GetTotalPaddingVertical()) - kHeaderHeight;
         int rest = static_cast<int>(GetWidth() - GetTotalBorderHorizontal() - GetTotalPaddingHorizontal());
-        if (rows_->GetRowCount() * kRowHeight > inner) rest -= static_cast<int>(GetStyle().scrollbarStyle.trackSize);
+        if (rows_->GetRowCount() * kRowHeight > inner) rest -= static_cast<int>(GetStyle().scrollbarStyle.Gutter());
         std::vector<int> widths(static_cast<size_t>(rows_->GetColumnCount()), 0);
         for (int column = 0; column < rows_->GetColumnCount(); ++column) {
             if (column == fillColumn_) continue;

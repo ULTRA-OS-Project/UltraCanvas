@@ -1,7 +1,8 @@
 // UltraCanvasDendrogram.cpp
 // Interactive dendrogram / phylogenetic tree diagram element
+// Version: 1.5.2 - without the two scrollbars that were drawn over its top left corner and scrolled nothing
 // Version: 1.5.1
-// Last Modified: 2026-08-01
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 //
 // Changelog:
@@ -36,10 +37,6 @@ static constexpr float kPi = 3.14159265f;
             int x, int y, int width, int height)
         : UltraCanvasUIElement(id, x, y, width, height)
     {
-        vertScrollbar = std::make_shared<UltraCanvasScrollbar>(
-            id + "_vsb", 0, 0, 12, 200, ScrollbarOrientation::Vertical);
-        horzScrollbar = std::make_shared<UltraCanvasScrollbar>(
-            id + "_hsb", 0, 0, 200, 12, ScrollbarOrientation::Horizontal);
     }
 
 // =============================================================================
@@ -53,7 +50,6 @@ static constexpr float kPi = 3.14159265f;
         selectedLeafIds.clear();
         hoveredNodeId.clear();
         hoveredGroupId.clear();
-        scrollX = scrollY = 0;
         zoom = 1.0f;
         panOffset = {0.0f, 0.0f};
 
@@ -351,7 +347,6 @@ static constexpr float kPi = 3.14159265f;
     {
         zoom = 1.0;
         panOffset = {0.0, 0.0};
-        scrollX = scrollY = 0;
         RequestRedraw();
     }
 
@@ -484,7 +479,7 @@ static constexpr float kPi = 3.14159265f;
             RenderBackground(ctx);
 
             ctx->PushState();
-            ctx->Translate(panOffset.x - scrollX, panOffset.y - scrollY);
+            ctx->Translate(panOffset.x, panOffset.y);
             ctx->Scale(zoom, zoom);
 
             RenderGroupFills(ctx);
@@ -502,7 +497,6 @@ static constexpr float kPi = 3.14159265f;
             ctx->PopState(); // zoom/pan
 
             RenderGroupLabels(ctx); // After zoom pop — labels are in screen space
-            RenderScrollbars(ctx);
             ctx->PopState(); // clip
         } catch (const std::exception& e) {
             // Silently ignore render errors to prevent crashes
@@ -1750,17 +1744,6 @@ static constexpr float kPi = 3.14159265f;
             ctx->DrawText(g->label, {-tw * 0.5, g->groupLabelFontSize * 0.35});
             ctx->PopState();
         }
-    }
-
-// =============================================================================
-// RENDER — SCROLLBARS
-// =============================================================================
-
-    void UltraCanvasDendrogram::RenderScrollbars(IRenderContext* ctx)
-    {
-        Rect2Di local = GetLocalBounds();
-        if (vertScrollbar && vertScrollbar->IsVisible()) vertScrollbar->Render(ctx, local);
-        if (horzScrollbar && horzScrollbar->IsVisible()) horzScrollbar->Render(ctx, local);
     }
 
 // =============================================================================

@@ -253,7 +253,8 @@ private:
     // An SSH bastion's host key not known yet: shown, and kept with the
     // connection once the user trusts it; then `nodeId` is read again.
     void TrustHostKey(const std::string& nodeId, const std::string& fingerprint);
-    void ResetNode(const std::string& nodeId);   // forget the children; load again on expand
+    // Forget the children; load again on expand. The row takes over a selection below it.
+    void ResetNode(const std::string& nodeId);
     void OnNodeSelected(UltraCanvas::TreeNode* node);
     const NodeRef* RefOf(const std::string& nodeId) const;
     const ConnectionSpec* SelectedConnection() const;

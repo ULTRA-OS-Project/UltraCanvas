@@ -84,12 +84,14 @@ function - and it builds; projects written by 0.3.2 and later have it so.
 ## Updating the SDK
 
 A build of UltraCanvasStart downloads the SDK of its own version. A newer
-release is found through one file on the server, written by
+release is found through two files on the server, written by
 `scripts/upload-sdk-website.sh` after every release it uploads:
 
 ```
-https://start.ultraos.eu/pub/LATEST        one line: the newest version, e.g. 0.9.604
-https://start.ultraos.eu/pub/<version>/    that version's archives and SHA256SUMS
+https://start.ultraos.eu/pub/LATEST              one line: the newest version, e.g. 0.9.604
+https://start.ultraos.eu/pub/LATEST-MacOS-arm64  the newest one with an archive for that
+                                                 platform (LATEST-<OS>-<arch>, one for each)
+https://start.ultraos.eu/pub/<version>/          that version's archives and SHA256SUMS
 ```
 
 The first visit to the Framework step asks for it in the background
@@ -103,8 +105,12 @@ or this build's version when no prefix is set:
   a folder you pick, and fills the prefix in. The row under it links the
   UltraCanvasStart of that release: a newer SDK can need a package this
   build's Tools step does not know, and that one does.
-- **newer, without this machine's archive** (macOS Intel is not in every
-  release): it says so and offers nothing.
+- **newer, without this machine's archive** (macOS is built after the other
+  platforms, and only for the newest version; macOS Intel only now and
+  then): it offers the newest version that has one, which
+  `LATEST-<OS>-<arch>` names, the same way, and says that the newest of all
+  has none yet. Only when that version is not newer than the SDK in use
+  either, or the server names none, it offers nothing.
 - **not newer**: it says the SDK in use is the newest.
 
 *Move a project...* then points an existing project at the SDK in the
@@ -117,11 +123,13 @@ file beside the old one and renames it over it, and removes
 the new headers change. On the command line the same is
 `--update-check`, `--update-sdk <folder>` and `--update-project <folder> --sdk <prefix>`.
 
-LATEST is written only after the version's files are all on the server, and
-never moved back by a re-run of an older release. The *SDK website check*
-workflow, run by hand with a version in `latest`, sets it to that version
-(`upload-sdk-website.sh --latest <version>`) - the way back after a bad
-release.
+LATEST and each platform's own are written only after the version's files
+are all on the server, and never moved back by a re-run of an older release.
+The *SDK website check* workflow, run by hand with a version in `latest`,
+sets them to that version (`upload-sdk-website.sh --latest <version>`) - the
+way back after a bad release. A platform that version has no archive for
+loses its file if it names a newer version, so the bad one is not offered
+there either.
 
 ## Command line
 
@@ -182,7 +190,8 @@ shell ever sees a string. The dependency table mirrors step 1 of
 target `UltraCanvasStartEngineTests`): os-release parsing, version
 comparison, the table, the install command, SDK names, the plan, the
 scaffold over a temporary folder with a non-ASCII name, the update (LATEST's
-format, an SDK's version, a project moved to another SDK), and the guides
+format, the version offered by a server with and without this machine's
+archive, an SDK's version, a project moved to another SDK), and the guides
 (one action per numbered step, the SDK named for real, the report plain).
 
 ## Versioning
