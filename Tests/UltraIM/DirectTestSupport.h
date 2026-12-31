@@ -3,6 +3,8 @@
 // provider to wait for, a relay of their own on this computer
 // (Server/ChatCubeRelay, started with the python3 it finds), people signed in
 // at it. One test program includes it once.
+// Version: 0.2.6 - FreePort can hold the port against the other test programs: two that ran at once started their
+//                  relays on one port, and the second took the first one's relay for its own (Relay::Start)
 // Version: 0.2.5 - the test relay texts four recovery links a day (DirectProviderTests asks for a third)
 // Version: 0.2.4 - the test relay asks a puzzle for every new ID (UltraShield), so the tests' IDs solve one
 // Version: 0.2.3 - PlanPortal, PlanPassFor: the test relay takes the passes of Server/ChatCubeRelay/tests/plan_passes.py
@@ -55,6 +57,7 @@
 #include <process.h>
 #else
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <signal.h>
 #include <sys/socket.h>
@@ -266,7 +269,11 @@ inline void Nap(int ms) { std::this_thread::sleep_for(std::chrono::milliseconds(
 // alone chose the port before, and a build's test rows run several suites
 // at once: another process held the port now and then, the relay's bind
 // failed, and the end-to-end part failed with it.
-inline int FreePort(int from) {
+// `held` keeps it from the other test programs until it is closed: a server
+// started on the port takes a while to bind it, and a second program that
+// finds it free in between starts its own there. A UDP socket on the same
+// number says so - the server itself needs the TCP port alone.
+inline int FreePort(int from, int* held = nullptr) {
     for (int port = from; port < from + 100; ++port) {
         const int fd = ::socket(AF_INET, SOCK_STREAM, 0);
         if (fd < 0) return port;
@@ -276,7 +283,16 @@ inline int FreePort(int from) {
         addr.sin_port = htons(static_cast<uint16_t>(port));
         const bool isFree = ::bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0;
         ::close(fd);
-        if (isFree) return port;
+        if (!isFree) continue;
+        if (!held) return port;
+        const int hold = ::socket(AF_INET, SOCK_DGRAM, 0);
+        if (hold < 0) return port;
+        if (::bind(hold, reinterpret_cast<sockaddr*>(&addr), sizeof addr) == 0) {
+            ::fcntl(hold, F_SETFD, FD_CLOEXEC);     // this program's, not its server's
+            *held = hold;
+            return port;
+        }
+        ::close(hold);
     }
     return from;
 }
@@ -345,6 +361,7 @@ inline std::string PlanPassFor(const fs::path& relayData, const std::string& use
 
 struct Relay {
     pid_t pid = -1;
+    int heldPort = -1;     // FreePort: no other test program starts its relay on this one's port
     std::string url;
     std::string problem;   // why Start failed, for the one line that reports it
     // An ID chats once its e-mail address is confirmed. Off for the suites
@@ -364,9 +381,10 @@ struct Relay {
             return false;
         }
         // Three tries: the port is probed free, but another process can
-        // still take it between the probe and the relay's bind.
+        // still take it between the probe and the relay's bind. (Another
+        // test program cannot: its relay would answer in this one's place.)
         for (int attempt = 0; attempt < 3; ++attempt) {
-            const int port = FreePort(20000 + static_cast<int>(::getpid() % 20000) + attempt * 101);
+            const int port = FreePort(20000 + static_cast<int>(::getpid() % 20000) + attempt * 101, &heldPort);
             url = "http://127.0.0.1:" + std::to_string(port);
             pid = fork();
             if (pid == 0) {
@@ -427,6 +445,8 @@ struct Relay {
             waitpid(pid, nullptr, 0);
             pid = -1;
         }
+        if (heldPort >= 0) ::close(heldPort);
+        heldPort = -1;
     }
 };
 
