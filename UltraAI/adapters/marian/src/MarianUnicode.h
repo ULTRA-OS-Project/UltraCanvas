@@ -40,7 +40,7 @@ inline char32_t DecodeUtf8(std::string_view text, size_t at, size_t& used) {
     return value;
 }
 
-// Small letters of the Latin and Cyrillic alphabets.
+// Small letters of the Latin, Greek and Cyrillic alphabets.
 inline bool IsSmallLetter(char32_t c) {
     if (c >= 'a' && c <= 'z') return true;
     if (c >= 0xDF && c <= 0xFF) return c != 0xF7;
@@ -50,13 +50,44 @@ inline bool IsSmallLetter(char32_t c) {
         const bool capitalIsOdd = (c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17E);
         return capitalIsOdd ? c % 2 == 0 : c % 2 == 1;
     }
-    return c >= 0x430 && c <= 0x45F;
+    if (c >= 0x1E00 && c <= 0x1EFF) return c % 2 == 1;             // Vietnamese
+    if (c == 0x1A1 || c == 0x1B0) return true;                      // its o and u with a horn
+    return (c >= 0x430 && c <= 0x45F) || (c >= 0x3AC && c <= 0x3CE && c != 0x3B0) || c == 0x390 || c == 0x3B0;
 }
 
+// The small letter of a capital, in the same alphabets; any other character
+// as it is.
+inline char32_t SmallLetter(char32_t c) {
+    if (c < 0x80) return c >= 'A' && c <= 'Z' ? c + 32 : c;
+    if (c >= 0xC0 && c <= 0xDE && c != 0xD7) return c + 32;
+    if (c == 0x130) return 'i';
+    if (c == 0x178) return 0xFF;
+    if ((c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17E)) return c % 2 == 1 ? c + 1 : c;
+    if ((c >= 0x100 && c <= 0x177) || (c >= 0x218 && c <= 0x21B) || c == 0x490) return c % 2 == 0 ? c + 1 : c;
+    if (c == 0x1A0 || c == 0x1AF) return c + 1;
+    if (c == 0x386) return 0x3AC;
+    if (c >= 0x388 && c <= 0x38A) return c + 37;
+    if (c == 0x38C) return 0x3CC;
+    if (c == 0x38E || c == 0x38F) return c + 63;
+    if (c >= 0x391 && c <= 0x3AB && c != 0x3A2) return c + 32;
+    if (c >= 0x410 && c <= 0x42F) return c + 32;
+    if (c >= 0x400 && c <= 0x40F) return c + 80;
+    if (c >= 0x1E00 && c <= 0x1EFF && c != 0x1E9E) return c % 2 == 0 && (c < 0x1E96 || c > 0x1E9F) ? c + 1 : c;
+    return c;
+}
+
+// Letters, and the signs that are written on and around them: the vowels of
+// Arabic, Hebrew, Hindi and Thai.
 inline bool IsLetter(char32_t c) {
     return IsSmallLetter(c) || (c >= 'A' && c <= 'Z') ||
            (c >= 0xC0 && c <= 0x24F && c != 0xD7 && c != 0xF7) ||
-           (c >= 0x370 && c <= 0x52F);
+           (c >= 0x370 && c <= 0x52F && c != 0x37E && c != 0x387) ||
+           (c >= 0x591 && c <= 0x5F2 && c != 0x5BE && c != 0x5C0 && c != 0x5C3 && c != 0x5C6) ||
+           (c >= 0x620 && c <= 0x65F) || (c >= 0x66E && c <= 0x6D3) || (c >= 0x750 && c <= 0x77F) ||
+           (c >= 0x900 && c <= 0x963) || (c >= 0x971 && c <= 0x97F) ||
+           (c >= 0xE01 && c <= 0xE3A) || (c >= 0xE40 && c <= 0xE4E) ||
+           (c >= 0x1100 && c <= 0x11FF) || (c >= 0x3131 && c <= 0x318E) || (c >= 0xAC00 && c <= 0xD7A3) ||
+           (c >= 0x1E00 && c <= 0x1FFF);
 }
 
 inline bool IsDigit(char32_t c) { return c >= '0' && c <= '9'; }

@@ -5,6 +5,7 @@
 
 #include "MarianClockTimes.h"
 
+#include "MarianClockPhrases.h"
 #include "MarianMessageText.h"
 #include "MarianUnicode.h"
 
@@ -886,10 +887,10 @@ std::string WriteClockTimes(std::string_view text, const std::string& language) 
     const Find find = language == "de" ? FindGerman : language == "en" ? FindEnglish
                     : language == "ru" ? FindRussian : language == "es" ? FindSpanish
                     : language == "pt" ? FindPortuguese : language == "fr" ? FindFrench : nullptr;
-    if (!find) return std::string(text);
     std::string result;
     for (const MessagePart& part : SplitProtected(text)) {
-        result += part.translate ? Rewrite(part.text, find) : part.text;
+        if (!part.translate) result += part.text;
+        else result += find ? Rewrite(part.text, find) : WriteClockPhrases(part.text, language);
     }
     return result;
 }

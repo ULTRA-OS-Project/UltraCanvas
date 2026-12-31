@@ -213,19 +213,6 @@ constexpr EverydayLanguage kEveryday[] = {
      "хвала хоћу шта ја је још јој јуче њега ћао ће ћеш ћу"},
 };
 
-// Small letters, for the scripts the languages above are written in.
-char32_t Lowered(char32_t c) {
-    if (c < 0x80) return c >= 'A' && c <= 'Z' ? c + 32 : c;
-    if (c >= 0xC0 && c <= 0xDE && c != 0xD7) return c + 32;
-    if (c == 0x130) return 'i';
-    if (c == 0x178) return 0xFF;
-    if ((c >= 0x139 && c <= 0x148) || (c >= 0x179 && c <= 0x17E)) return c % 2 == 1 ? c + 1 : c;
-    if ((c >= 0x100 && c <= 0x177) || (c >= 0x218 && c <= 0x21B) || c == 0x490) return c % 2 == 0 ? c + 1 : c;
-    if (c >= 0x410 && c <= 0x42F) return c + 32;
-    if (c >= 0x400 && c <= 0x40F) return c + 80;
-    return c;
-}
-
 bool IsKnownLetter(char32_t c) {
     return (c >= 'a' && c <= 'z') || (c >= 0xDF && c <= 0x24F && c != 0xF7) || (c >= 0x430 && c <= 0x52F);
 }
@@ -267,7 +254,7 @@ Message WordsOf(std::string_view text) {
             word.clear();
         };
         for (size_t at = 0, used = 0; at < part.text.size(); at += used) {
-            char32_t c = Lowered(DecodeUtf8(part.text, at, used));
+            char32_t c = SmallLetter(DecodeUtf8(part.text, at, used));
             if (c >= 0x300 && c <= 0x36F) continue;         // an accent on its own
             if (c == 0x2019) c = '\'';
             if (IsKnownLetter(c)) {
