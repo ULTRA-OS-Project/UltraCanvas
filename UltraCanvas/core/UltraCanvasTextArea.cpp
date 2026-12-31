@@ -1,5 +1,6 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.24.1 - a key with Super held types nothing (Super+Space typed a space), in the hex view too
 // Version: 3.24.0 - OnWheelTravel: a wheel event's measured travel scrolls the text, a touchpad's fraction as it comes
 // Version: 3.23.1 - lines are laid out again whenever the visible width is another one than they were
 //                 laid out for (FitLinesToVisibleArea): an area a container resized through
@@ -62,7 +63,7 @@
 //                 says "Remote image:" / "Missing image:" instead of "🌐" / "⚠"
 // Version: 3.7.3 - style.scrollbarWidth / scrollbarCornerRadius / scrollbarThumbInset
 //                 replace the fixed 15px square scrollbar
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"
@@ -2866,8 +2867,9 @@ namespace UltraCanvas {
                 break;
         }
 
-        // Handle UTF-8 text input
-        if (!handled && !event.ctrl && !event.alt) {
+        // Handle UTF-8 text input; with Super held the key is a shortcut too
+        // (Super+Space: the next keyboard layout).
+        if (!handled && !event.ctrl && !event.alt && !event.meta) {
             std::string insertTxt = event.text;
             if (insertTxt.empty() && event.character != 0 && std::isprint(event.character)) {
                 std::string charStr(1, event.character);

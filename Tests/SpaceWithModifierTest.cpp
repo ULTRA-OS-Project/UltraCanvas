@@ -12,6 +12,9 @@
 // "nothing happened" is never just an element the key does not reach. One
 // exception is meant: Ctrl+Space adds a row to a tree's multi-selection.
 //
+// The fields one types in are here as well: they typed the space of
+// Super+Space, and the letter or digit of any other such shortcut.
+//
 // Every event goes through the application's own dispatch. Opens a real
 // window, so it runs under Xvfb (xvfb-run -a) and skips itself without a
 // DISPLAY - unless ULTRACANVAS_TEST_DISPLAY_REQUIRED=1, where that fails.
@@ -31,8 +34,11 @@
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasProfilePicture.h"
 #include "UltraCanvasRadio.h"
+#include "UltraCanvasRichTextEdit.h"
 #include "UltraCanvasSidebarNavigation.h"
 #include "UltraCanvasSwitch.h"
+#include "UltraCanvasTextArea.h"
+#include "UltraCanvasTextInput.h"
 #include "UltraCanvasToolGroupButton.h"
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasWindow.h"
@@ -42,6 +48,7 @@
 #include <iostream>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace UltraCanvas;
@@ -94,6 +101,17 @@ struct Fixture {
     void Space(Modifier held = nullptr, bool modifierUpFirst = false) const {
         app.DispatchEvent(Event(UCEventType::KeyDown, held));
         app.DispatchEvent(Event(UCEventType::KeyUp, modifierUpFirst ? nullptr : held));
+    }
+
+    // A key that types `text`, with a modifier held or without.
+    void Type(UCKeys key, const std::string& text, Modifier held = nullptr) const {
+        UCEvent e = Event(UCEventType::KeyDown, held);
+        e.virtualKey = key;
+        e.text = text;
+        e.character = text.size() == 1 ? text[0] : 0;
+        app.DispatchEvent(e);
+        e.type = UCEventType::KeyUp;
+        app.DispatchEvent(e);
     }
 
     void Down() const {
@@ -267,6 +285,64 @@ void TestMenu(const Fixture& f) {
     if (menu->IsVisible()) menu->CloseMenu();
 }
 
+// `content` is what stands in the field.
+void CheckTyping(const Fixture& f, const std::string& name, const std::shared_ptr<UltraCanvasUIElement>& field,
+                 const std::function<std::string()>& content) {
+    f.With(name, field, [&] {
+        const std::pair<const char*, Modifier> modifiers[] = {
+            {"Super", &UCEvent::meta}, {"Ctrl", &UCEvent::ctrl}, {"Alt", &UCEvent::alt}};
+        for (const auto& [modifier, held] : modifiers) {
+            const std::string before = content();
+            f.Space(held);
+            f.Type(UCKeys::Key1, "1", held);
+            // As X11 sends Ctrl+Space: no space, but a NUL.
+            f.Type(UCKeys::Space, std::string(1, '\0'), held);
+            TEST(name + ": " + modifier + " with Space or a digit types nothing", content() == before);
+        }
+        // AltGr is no modifier in an event: its character is typed.
+        const std::string before = content();
+        f.Type(UCKeys::Key1, "1");
+        f.Space();
+        f.Type(UCKeys::Q, "@");
+        f.Type(UCKeys::E, "\xE2\x82\xAC");
+        TEST(name + ": a digit, a space, @ and the Euro sign are typed",
+             content() == before + "1 @\xE2\x82\xAC");
+    });
+}
+
+void TestTextFields(const Fixture& f) {
+    auto line = std::make_shared<UltraCanvasTextInput>("line", 10, 10, 200, 24);
+    CheckTyping(f, "text field", line, [&] { return line->GetText(); });
+
+    auto area = std::make_shared<UltraCanvasTextArea>("area", 10, 10, 200, 100);
+    CheckTyping(f, "text area", area, [&] { return area->GetText(); });
+
+    auto rich = std::make_shared<UltraCanvasRichTextEdit>("rich", 10, 10, 300, 200);
+    CheckTyping(f, "rich text editor", rich, [&] {
+        std::string text = rich->GetPlainText();
+        while (!text.empty() && text.back() == '\n') text.pop_back();
+        return text;
+    });
+
+    auto tags = CreateTagInput("tags", 10, 10, 200, 36);
+    CheckTyping(f, "tag input", tags, [&] { return tags->GetInputText(); });
+
+    // The bytes of a file: a digit writes over half of one.
+    auto bytes = std::make_shared<UltraCanvasTextArea>("bytes", 10, 10, 380, 100);
+    bytes->SetText("ABC");
+    bytes->SetEditingMode(TextAreaEditingMode::Hex);
+    f.With("bytes", bytes, [&] {
+        const auto content = [&] {
+            const std::vector<uint8_t> raw = bytes->GetRawBytes();
+            return std::string(raw.begin(), raw.end());
+        };
+        for (const Modifier held : {&UCEvent::meta, &UCEvent::ctrl, &UCEvent::alt}) f.Type(UCKeys::Key5, "5", held);
+        TEST("bytes: a digit with a modifier writes nothing", content() == "ABC");
+        f.Type(UCKeys::Key5, "5");
+        TEST("bytes: a digit alone writes", content() == "QBC");
+    });
+}
+
 void TestProfilePicture(const Fixture& f) {
     // Space alone opens the file dialog, which nobody would answer here: that
     // the element does not take the key says as much.
@@ -308,6 +384,7 @@ int main() {
     TestLists(f);
     TestTree(f);
     TestMenu(f);
+    TestTextFields(f);
     TestProfilePicture(f);
 
     std::cerr << "========================================" << std::endl;

@@ -7,6 +7,7 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.33.1 - a key with Super held types nothing (Super+Space typed a space)
 // Version: 1.33.0 - a double-click on a chart selects it and calls onChartActivated; it no longer opens
 //                   the chart's frame for words
 // Version: 1.32.1 - a correction of two words, the space between them having been in the wrong place
@@ -99,7 +100,7 @@
 // Version: 1.3.0 - the font report and its notice: the fonts the document needs that the
 //                  computer lacks, each a link to its download page
 // Version: 1.2.1 - list bullets "•" "◦" "▪" are drawn as shapes
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichTextEdit.h"
@@ -6561,7 +6562,9 @@ bool UltraCanvasRichTextEdit::HandleKeyDown(const UCEvent& event) {
             break;
     }
 
-    if (!handled && !event.ctrl && !event.alt && !event.text.empty()) {
+    // With Super held the key is a shortcut too (Super+Space: the next
+    // keyboard layout).
+    if (!handled && !event.ctrl && !event.alt && !event.meta && !event.text.empty()) {
         editor.TypeText(event.text);
         handled = true;
         // At a block's start the text became something else ("- ", a list).
