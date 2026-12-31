@@ -1,7 +1,7 @@
 # Offline translation: the `marian` provider
 
 **Status (2026-12-31): used by ChatCube and the demo app, off by default.** It translates between
-[27 languages](#the-models) on the device, with
+[30 languages](#the-models) on the device, with
 small models made for nothing but translation: no chat model, no server, no
 account, and no text leaves the device. In ChatCube it is *Translate* in a
 message's menu, which opens *Settings > Handling > Translation* until it is
@@ -28,6 +28,7 @@ chat, answer or follow instructions.
 - [What it does well and what not](#what-it-does-well-and-what-not)
   - [The first six languages](#the-first-six-languages)
   - [The other 21](#the-other-21)
+  - [Japanese and Chinese](#japanese-and-chinese)
 - [Clock times](#clock-times)
 - [How a message is translated](#how-a-message-is-translated)
 - [How it was checked](#how-it-was-checked)
@@ -55,8 +56,8 @@ For every application that offers it:
 - **It is off until the user turns it on.** No setting, update or arriving
   message turns it on for them.
 - **A model is downloaded only when the user asks for that language**, and the
-  application says before that how large it is (36 to 65 MB for most, 122 MB
-  for Korean).
+  application says before that how large it is (36 to 65 MB for most, up to
+  122 MB for Chinese, Japanese and Korean).
   Nothing is fetched at the start, in the background or "to be ready".
 - **What was downloaded can be deleted again** in the same place.
 
@@ -114,12 +115,13 @@ folder and `ULTRAAI_MARIAN_MODEL_URL` other addresses, separated by semicolons.
 
 A chat does not say it, so `GuessMarianLanguage` finds out, from three things:
 how frequent the message's letter triples are in a language, its everyday
-words, and letters the language does not have. It knows 41 languages, not only
-the 27 there are models for, so that Slovak is not taken for Czech.
+words, and letters the language does not have. It knows 44 languages, not only
+the 30 there are models for, so that Slovak is not taken for Czech.
 
 ```cpp
 UltraAI::GuessMarianLanguage("Dónde estás?");           // "es"
 UltraAI::GuessMarianLanguage("Tak");                    // "": Polish, Danish or Indonesian
+UltraAI::GuessMarianLanguage("我睡著了");                // "zh-Hant"
 UltraAI::GuessMarianLanguage("Tak", {"Gdzie jesteś?"}); // "pl": the same person's other messages
 ```
 
@@ -128,7 +130,7 @@ lists and written after them:
 
 | | Right | Not clear | Taken for another language |
 |---|---|---|---|
-| 136 in the 27 languages, each by itself | 118 | 10 | 8 |
+| 136 in 27 of the languages, each by itself | 118 | 10 | 8 |
 | The same, with up to six more of the same person | 133 | 0 | 3 |
 | 17 in the 14 languages without a model, each by itself | 6 | 3 | 8 |
 
@@ -140,6 +142,14 @@ is: ChatCube's menu lists them where it is not clear, and has *It is written
 in* under a translation. Somebody who writes in two near languages is the
 hardest: of 49 such messages 13 were taken for the language of the others.
 
+Japanese and Chinese are told apart by the characters instead: kana, and the
+Chinese characters that not all three write with (你 is Chinese, 吗 simplified,
+嗎 traditional, 駅 Japanese), about 5500 of them. Of 32 messages written after
+these rules 29 were right. The other three were traditional ones such as
+"等我一下" (wait for me), which are the same in simplified Chinese and are
+taken for it, unless the person's other messages say otherwise.
+`MarianLanguageOf` gives the code used here for a system's `zh_TW` or `zh-CN`.
+
 A guess takes less than 0.1 ms, the first 9 ms.
 
 `Translate` with an empty `sourceLanguage` does the same for each text, and
@@ -147,7 +157,8 @@ A guess takes less than 0.1 ms, the first 9 ms.
 
 The letter triples (`MarianLanguageProfiles.h`) are counted in this
 repository's own interface translations by
-`scripts/build_language_profiles.py`.
+`scripts/build_language_profiles.py`, which takes the characters from the
+national standards GB 2312, Big5 and JIS X 0208.
 
 ## Using it from code
 
@@ -187,26 +198,28 @@ They are the ones Firefox translates web pages with: Mozilla's Firefox
 Translations models, made by the Bergamot project's method, under the Mozilla
 Public License 2.0. Every model goes to or from English, so German to Russian
 is German to English to Russian. Mozilla has both directions for 55
-languages; the 26 below are the ones offered, with English 27.
+languages; the 29 below are the ones offered, with English 30.
 [Another language](#another-language) says what a further one takes.
 
 | Language | Both directions | | Language | Both directions |
 |---|---|---|---|---|
 | Arabic `ar` | 65 MB | | Italian `it` | 65 MB |
-| Catalan `ca` | 65 MB | | Korean `ko` | 122 MB |
-| Czech `cs` | 65 MB | | Norwegian (Bokmål) `nb` | 36 MB |
-| Danish `da` | 36 MB | | Polish `pl` | 65 MB |
-| Dutch `nl` | 65 MB | | Portuguese `pt` | 65 MB |
-| Finnish `fi` | 65 MB | | Romanian `ro` | 36 MB |
-| French `fr` | 65 MB | | Russian `ru` | 76 MB |
-| German `de` | 65 MB | | Spanish `es` | 65 MB |
-| Greek `el` | 36 MB | | Swedish `sv` | 36 MB |
-| Hebrew `he` | 36 MB | | Thai `th` | 65 MB |
-| Hindi `hi` | 36 MB | | Turkish `tr` | 36 MB |
-| Hungarian `hu` | 65 MB | | Ukrainian `uk` | 51 MB |
-| Indonesian `id` | 36 MB | | Vietnamese `vi` | 50 MB |
+| Catalan `ca` | 65 MB | | Japanese `ja` | 106 MB |
+| Chinese, simplified `zh-Hans` | 106 MB | | Korean `ko` | 122 MB |
+| Chinese, traditional `zh-Hant` | 91 MB | | Norwegian (Bokmål) `nb` | 36 MB |
+| Czech `cs` | 65 MB | | Polish `pl` | 65 MB |
+| Danish `da` | 36 MB | | Portuguese `pt` | 65 MB |
+| Dutch `nl` | 65 MB | | Romanian `ro` | 36 MB |
+| Finnish `fi` | 65 MB | | Russian `ru` | 76 MB |
+| French `fr` | 65 MB | | Spanish `es` | 65 MB |
+| German `de` | 65 MB | | Swedish `sv` | 36 MB |
+| Greek `el` | 36 MB | | Thai `th` | 65 MB |
+| Hebrew `he` | 36 MB | | Turkish `tr` | 36 MB |
+| Hindi `hi` | 36 MB | | Ukrainian `uk` | 51 MB |
+| Hungarian `hu` | 65 MB | | Vietnamese `vi` | 50 MB |
+| Indonesian `id` | 36 MB | | | |
 
-All of them are 104 files, 1465 MB. Two languages besides English need both of
+All of them are 120 files, 1768 MB. Two languages besides English need both of
 theirs: German and Spanish is 130 MB.
 `InstallMarianLanguage` and `scripts/fetch_translation_models.py` check each
 file against the SHA-256 of the one Mozilla publishes; the one table of files,
@@ -216,21 +229,21 @@ and the addresses they are read from (`kMirrors`), are in `MarianModels.cpp`.
 
 Mozilla's own host serves Firefox and is not meant for other programs. The first
 address is therefore a release of the UltraCanvas repository with the same files,
-`translation-models-r2`. The second, for the day that one cannot be reached, is
+`translation-models-r3`. The second, for the day that one cannot be reached, is
 somebody else's copy on Hugging Face, at a fixed revision; it limits how often it
 answers.
 
 `.github/workflows/translation-models.yml` makes the release. It takes its name
 and the files from `MarianModels.cpp`, and publishes when `main` names a release
 that is not there. A published one is never changed, since applications in use
-read it: after a change in the list of files, name the next one (`-r3`) in
-`kMirrors`, and the merge does the rest. `-r1` has the first five languages, and
-the applications of that time go on reading it.
+read it: after a change in the list of files, name the next one (`-r4`) in
+`kMirrors`, and the merge does the rest. The earlier ones have fewer languages,
+and the applications of their time go on reading them.
 
 An application outside ULTRA OS that ships this should have a copy of its own:
 
 1. `python3 scripts/fetch_translation_models.py --copy <folder>` makes it: one
-   flat folder with the 104 files (1465 MB) under the names the engine asks for,
+   flat folder with the 120 files (1768 MB) under the names the engine asks for,
    `SHA256SUMS`, and a `README.txt` with the licence. `--from <folder>` takes
    what the script has fetched before instead of downloading it.
 2. Put its contents where they can be read over HTTPS at `<address>/<file>`: a
@@ -315,6 +328,36 @@ wrong:
 | **Words with two meanings** | "Are you free tomorrow?" becomes "free of charge" in Indonesian and Korean |
 | **Arabic as it is spoken** | "مين جاي السينما؟" (who is coming to the cinema?) becomes "Min Jae Cinema?"; the model knows the written language |
 
+### Japanese and Chinese
+
+14 chat messages of each into English and ten English ones into each, read by
+the same assistant:
+
+| Direction | Messages | Usable | Wrong |
+|---|---|---|---|
+| Japanese to English | 14 | 11 | 3 |
+| Simplified Chinese to English | 14 | 9 | 5 |
+| Traditional Chinese to English | 14 | 11 | 3 |
+| English to Japanese | 10 | 8 | 2 |
+| English to simplified Chinese | 10 | 9 | 1 |
+| English to traditional Chinese | 10 | 10 | 0 |
+
+| Kind | Example |
+|---|---|
+| **Set phrases** | "お大事に" (get well soon) becomes "you're important", "真的假的？" (really?) "Really fake?" |
+| **Who does it** | Neither language has to say it: "回来的路上能带点牛奶和面包吗？" (can *you* bring) becomes "Can I bring" |
+| **Laughter** | "ウケるwww" becomes "Ugly www"; "哈哈哈" is fine |
+| **Words with two meanings** | "Are you free tomorrow evening?" becomes "at liberty" in Japanese and "free of charge" in simplified Chinese |
+
+Two things about them are put right after the model has answered:
+
+- It adds "am" or "p.m." to about one time in three, whatever the hour: "7:30に会おう"
+  came out as "See you at 7:30am", 19:00 as "19:00am". What no word of the message
+  says is taken away. The same goes for a "晚上" (in the evening) in
+  traditional Chinese that the English did not say.
+- It writes "?", "!" and "," between their characters; the translation has "？",
+  "！" and "，" ("、" in Japanese).
+
 ## Clock times
 
 The models get times wrong as soon as they are not plain digits: "halb drei"
@@ -338,6 +381,8 @@ writes them that way before a model reads the sentence:
 | Greek, Arabic, Hebrew | στις επτάμισι, οκτώ παρά τέταρτο; الساعة السابعة والنصف; בשבע וחצי, רבע לשמונה |
 | Hindi, Korean, Thai | साढ़े सात बजे, पौने आठ बजे; 저녁 일곱 시 반; ทุ่มครึ่ง, บ่ายสามโมง |
 | Indonesian, Vietnamese | jam setengah delapan, jam delapan kurang seperempat; bảy giờ rưỡi, tám giờ kém mười lăm |
+| Japanese | 19時, 7時45分, 20時半, 8時5分前, 七時四十五分 |
+| Chinese, both ways | 七点半, 八点三刻, 差五分八点, 七点四十五分, 19点30分; 六點一刻 |
 | Russian | полвосьмого, в половине восьмого, четверть восьмого, десять минут девятого, без четверти восемь, без двадцати шесть, в 7, завтра в час, в половине второго дня (13:30) |
 
 - A time that does not say which half of the day it means does not say so in
@@ -352,6 +397,9 @@ writes them that way before a model reads the sentence:
   8:00": Finnish and Hebrew had made an age of it.
 - "24 giờ qua", "the last 24 hours", is no time; Vietnamese has one word for both,
   so a bare hour there needs a word such as "lúc" before it.
+- "这一点十分重要" (this point is very important) has the characters of 1:10 in it
+  and stays; so do "3時間" (three hours) and "两点建议" (two suggestions).
+- "7時半" is left to the Japanese model, which knows it.
 - Not read in the first six languages: hours in words by themselves ("um acht",
   "at seven"), which the models translate correctly, and times of day such as
   "noon".
@@ -360,8 +408,9 @@ writes them that way before a model reads the sentence:
 
 1. It is cut into sentences (`MarianMessageText`), as the models translate one
    at a time and drop a second. Abbreviations ("z.B.", "Mr.", "ул.") and dates
-   ("3. Mai") do not end one; "؟", "।" and the Greek ";" do. Line breaks stay
-   where they are.
+   ("3. Mai") do not end one; "؟", "।" and the Greek ";" do. "。", "！" and "？"
+   need no space after them, and between Japanese or Chinese sentences there is
+   none in the translation. Line breaks stay where they are.
 2. Links, e-mail addresses, @mentions, #hashtags, `` `code` `` and emoji are
    kept out of it. One in the middle of a sentence is shown to the model; when
    the translation does not repeat it exactly, the text on either side is
@@ -369,7 +418,8 @@ writes them that way before a model reads the sentence:
 3. Clock times are written in digits (`MarianClockTimes`) - before the first
    step, and in the English that the second model of German to Russian reads.
 4. The sentence becomes numbers with the model's own vocabulary
-   (`MarianVocabulary`, the SentencePiece format).
+   (`MarianVocabulary`, the SentencePiece format). Some of the Japanese and Chinese
+   models have two, one for what they read and one for what they write.
 5. The network (`MarianNetwork`) reads the sentence and writes the translation
    piece by piece: a transformer with 8-bit integer weights and a small
    recurrent decoder. `MarianInt8Kernel` has the integer product for AVX2, for
@@ -387,7 +437,8 @@ refuses any other by name.
   Russian, English and Japanese with each of the four vocabularies of German
   and Russian, 24900 encodings, no difference; and 3554 lines with each of the
   Spanish, Portuguese and French ones, no difference either. For the other 21
-  languages, 1500 lines of each with its own vocabulary: no difference.
+  languages, 1500 lines of each with its own vocabulary: no difference. The
+  same for Japanese and Chinese, with the vocabularies of both directions.
 - **The network** against a second version written in Python with ordinary
   floating-point numbers: 104 of 120 sentences the same to the letter, the other
   16 with a word or two of nearly the same meaning ("bill", "invoice"), as
@@ -403,6 +454,8 @@ refuses any other by name.
   In the other 21, 205 sentences with a time or something like one: all right.
   They were written while the rules were, so they are no blind test. Of 458000
   lines of the interface texts about 25 are changed, nearly all real times.
+  In Japanese and Chinese, 54 sentences, all right; of 63000 lines of their
+  interface texts none is changed.
 - **`ultraai_test_marian_adapter`**, which needs no download: the parts, and a
   made-up model with every length of truncated file and thousands of damaged
   ones. It ran clean under the address and undefined-behaviour checkers. With
@@ -412,15 +465,16 @@ refuses any other by name.
 ## Another language
 
 A language is two models, to and from English; every pair of languages goes
-through English. The engine read those of all 26 languages here, in the two
-shapes Mozilla has made them in. Another one needs:
+through English. The engine read those of all 29 languages here, in the
+shapes Mozilla has made them in: two sizes of network, with one vocabulary for
+both languages or one for each. Another one needs:
 
 1. its files and their SHA-256 in `MarianModels.cpp`, and the next release name
    beside them;
 2. its abbreviations in `MarianMessageText`, for where a sentence ends;
 3. its clock times, a table of phrases in `MarianClockPhrases.cpp`, such as "alle
    sette e mezza" for Italian;
-4. its everyday words in `MarianLanguageGuess.cpp`, when it is none of the 41
+4. its everyday words in `MarianLanguageGuess.cpp`, when it is none of the 44
    there, or without the mark `neighbour` when it is;
 5. the test of this page: chat messages read by somebody who speaks it, and
    times with the answer written down first.
@@ -432,5 +486,5 @@ Its name comes from `UltraLocalisation::LanguageName`. Without 2 and 3 it transl
 - "du" or "Sie": `TranslateRequest::formality` is not looked at.
 - iPhone and iPad, where ChatCube is built without UltraAI.
 - A reading by native speakers, of any of the languages.
-- Japanese and Chinese: their models have one vocabulary for reading and another
-  for writing, which the engine does not know yet.
+- Cantonese as it is written in a chat ("你喺邊度") is found to be traditional
+  Chinese, but the model knows the standard language.

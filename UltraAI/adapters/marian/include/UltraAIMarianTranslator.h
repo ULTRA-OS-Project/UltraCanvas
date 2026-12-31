@@ -5,15 +5,17 @@
 // format, made with Marian), about 18 to 61 MB for one direction. The engine
 // is UltraAI's own C++ and links no library.
 //
-// Provider id "marian". 27 languages; any two of them besides English go
+// Provider id "marian". 30 languages; any two of them besides English go
 // through it.
 //
 // Models are folders under one root, named source-target, each with the files
-// model.bin and vocab.spm. UltraAIMarianModels.h fetches them for an
+// model.bin and vocab.spm (or srcvocab.spm and trgvocab.spm, where each
+// language has its own). UltraAIMarianModels.h fetches them for an
 // application, scripts/fetch_translation_models.py for a developer.
 //
 // Not yet there: a choice between "du" and "Sie".
 // See Docs/Modules/UltraAI/OfflineTranslation.md.
+// Version: 0.4.0 - Japanese, and Chinese in both its ways of writing
 // Version: 0.3.0 - 21 more languages
 // Version: 0.2.0 - finds out which language a text is in
 // Version: 0.1.0

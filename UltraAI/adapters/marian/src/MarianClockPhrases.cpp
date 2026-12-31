@@ -1,4 +1,5 @@
 // UltraAI/adapters/marian/src/MarianClockPhrases.cpp
+// Version: 0.2.0 - Japanese and Chinese
 // Version: 0.1.0
 // Last Modified: 2026-12-31
 // Author: UltraAI Module
@@ -45,12 +46,14 @@ struct HourForm {
 //   <om/tot      stands before it, and stays
 //   >बजे          stands after it, and stays
 //   !malam       does not stand after it
+//   ^这           does not stand before it
 //   H, Hd        an hour in any form, or in form d; in digits too
 //   hd           the same, and in words only: "o 10 px" is no time
 //   M            minutes up to 59: in words or two digits
 //   m            up to 29: in digits without "minutes" only 5, 10 ...:
 //                "2 voor 1" is an offer
 //   w            the same as m, and in words only: "15 на 20" is a size
+//   W            10 to 59, in words or two digits: "三点五" is 3.5
 //   T            a whole time in digits: "19.30", which the models leave so
 //   E            an hour in digits after noon, 13 to 24: "at 18"
 //   $            the clause ends here: "v 18 případech" is no time
@@ -80,7 +83,26 @@ constexpr const char* kSwedishHours = "ett/en tva tre fyra fem sex sju atta nio 
 constexpr const char* kDanishHours = "et/en to tre fire fem seks syv otte ni ti elleve tolv";
 constexpr const char* kNorwegianHours = "ett/en to tre fire fem seks sju/syv atte ni ti elleve/elve tolv";
 
+// The Chinese numbers from `first` to `last`, as the table writes hours (" "
+// between) or minutes ("十五=15").
+std::string HanNumbers(int first, int last, bool minutes) {
+    static constexpr const char* digits[] = {"", "一", "二", "三", "四", "五", "六", "七", "八", "九"};
+    std::string list;
+    for (int n = first; n <= last; ++n) {
+        std::string name = n >= 20 ? digits[n / 10] : "";
+        if (n >= 10) name += "十";
+        name += digits[n % 10];
+        if (!list.empty()) list += ' ';
+        list += name;
+        if (minutes) list += '=' + std::to_string(n);
+        else if (n == 2) list += "/两/兩";
+    }
+    return list;
+}
+
 std::vector<ClockLanguage> ClockLanguages() {
+    static const std::string hanHours = HanNumbers(1, 24, false);
+    static const std::string hanMinutes = HanNumbers(1, 59, true) + " 零五=5 〇五=5";
     return {
     {"nl", Script::Latin,
      {{' ', 1, "een twee drie vier vijf zes zeven acht negen tien elf twaalf"}},
@@ -416,6 +438,44 @@ std::vector<ClockLanguage> ClockLanguages() {
       {"H โมง เช้า", 0},
       {"T >น", 0}},
      ""},
+    // Only what the models get wrong: they know "7時半", and make 19時 a nine.
+    {"ja", Script::Glued,
+     {{' ', 1, hanHours.c_str()}, {'E', 13, "十三 十四 十五 十六 十七 十八 十九 二十 二十一 二十二 二十三 二十四"}},
+     hanMinutes.c_str(),
+     {{"H 時 m 分 前", 0, -1},
+      {"H 時 m 分", 0, 1},
+      {"H 時 M 分", 0, 1},
+      {"E 時 半", 30},
+      {"E 時", 0}},
+     "時間 時間半"},
+    {"zh-Hans", Script::Glued,
+     {{' ', 1, hanHours.c_str()}},
+     hanMinutes.c_str(),
+     {{"差 m 分 H 点 ?钟", 0, -1},
+      {"差 一刻 H 点 ?钟", -15},
+      {"H 点 差 m 分", 0, -1},
+      {"H 点 差 一刻", -15},
+      {"H 点 一刻", 15},
+      {"H 点 三刻", 45},
+      {"H 点 半", 30},
+      {"^这/那/有/每/哪/同 H 点 ?过 m 分", 0, 1},
+      {"^这/那/有/每/哪/同 H 点 ?过 M 分", 0, 1},
+      {"^这/那/有/每/哪/同 H 点 W !分", 0, 1}},
+     "重要 关键 明显 清楚 有趣 必要 有用 公里 公斤 米 元 块 倍 个 度 岁 万 亿"},
+    {"zh-Hant", Script::Glued,
+     {{' ', 1, hanHours.c_str()}},
+     hanMinutes.c_str(),
+     {{"差 m 分 H 點 ?鐘/鍾", 0, -1},
+      {"差 一刻 H 點 ?鐘/鍾", -15},
+      {"H 點 差 m 分", 0, -1},
+      {"H 點 差 一刻", -15},
+      {"H 點 一刻", 15},
+      {"H 點 三刻", 45},
+      {"H 點 半", 30},
+      {"^這/那/有/每/哪/同 H 點 ?過 m 分", 0, 1},
+      {"^這/那/有/每/哪/同 H 點 ?過 M 分", 0, 1},
+      {"^這/那/有/每/哪/同 H 點 W !分", 0, 1}},
+     "重要 關鍵 明顯 清楚 有趣 必要 有用 公里 公斤 米 元 塊 倍 個 度 歲 萬 億"},
     };
 }
 
@@ -424,11 +484,15 @@ struct Fixed {
     const char* code;
     const char* pattern;
     int minutes;
+    int each = 0;                   // as in Phrase
 };
 constexpr Fixed kFixed[] = {
     {"hi", "डेढ >बजे", 90}, {"hi", "ढाई >बजे", 150}, {"hi", "अढाई >बजे", 150}, {"hi", "सवा >बजे", 75},
     {"hi", "पौन >बजे", 12 * 60 + 45},
     {"it", "mezzogiorno e mezzo/mezza", 12 * 60 + 30},
+    {"ja", "0/零 時 m 分", 0, 1}, {"ja", "0/零 時 M 分", 0, 1}, {"ja", "0/零 時 半", 30},
+    {"zh-Hans", "0/零 点 m 分", 0, 1}, {"zh-Hans", "0/零 点 M 分", 0, 1}, {"zh-Hans", "0/零 点 半", 30},
+    {"zh-Hant", "0/零 點 m 分", 0, 1}, {"zh-Hant", "0/零 點 M 分", 0, 1}, {"zh-Hant", "0/零 點 半", 30},
     {"th", "บ่ายโมง ครึ่ง", 13 * 60 + 30}, {"th", "บ่ายโมง", 13 * 60}, {"th", "เที่ยงคืน ครึ่ง", 30},
     {"th", "เที่ยง ครึ่ง", 12 * 60 + 30}, {"th", "ทุ่ม ครึ่ง", 19 * 60 + 30},
 };
@@ -449,6 +513,7 @@ const char* PlainLatin(char32_t c) {
 // The way the table is written: small, and without what a chat leaves out.
 void AppendFolded(std::string& out, char32_t c, Script script) {
     c = SmallLetter(c);
+    if (c >= 0xFF10 && c <= 0xFF19) c = c - 0xFF10 + '0';       // the wide digits of a Japanese keyboard
     if (script == Script::Latin) {
         if (const char* plain = PlainLatin(c)) { out += plain; return; }
     }
@@ -498,12 +563,12 @@ struct Named {
 };
 
 struct Item {
-    enum class Kind { Words, Hour, Minutes, Time, Before, After, NotAfter, End } kind = Kind::Words;
+    enum class Kind { Words, Hour, Minutes, Time, Before, After, NotBefore, NotAfter, End } kind = Kind::Words;
     std::vector<std::string> words;
     bool optional = false;
     char form = 0;                  // Hour: 0 for any
     int least = 1;                  // Hour, in digits
-    int most = 59;                  // Minutes
+    int fewest = 0, most = 59;      // Minutes
     bool digits = true;             // Hour, Minutes: in digits too
 };
 
@@ -538,6 +603,7 @@ Rule MakeRule(const char* pattern, int offset, int each, const char* before, con
         if (text[0] == '<') item.kind = Item::Kind::Before;
         else if (text[0] == '>') item.kind = Item::Kind::After;
         else if (text[0] == '!') item.kind = Item::Kind::NotAfter;
+        else if (text[0] == '^') item.kind = Item::Kind::NotBefore;
         else if (text[0] == '?') item.optional = true;
         else if (text == "T") item.kind = Item::Kind::Time;
         else if (text == "$") item.kind = Item::Kind::End;
@@ -547,13 +613,14 @@ Rule MakeRule(const char* pattern, int offset, int each, const char* before, con
             item.form = text.size() > 1 ? text[1] : '\0';
             item.digits = text[0] == 'H';
         }
-        else if (text == "M" || text == "m" || text == "w") {
+        else if (text == "M" || text == "m" || text == "w" || text == "W") {
             item.kind = Item::Kind::Minutes;
-            item.most = text == "M" ? 59 : 29;
+            item.fewest = text == "W" ? 10 : 0;
+            item.most = text == "M" || text == "W" ? 59 : 29;
             item.digits = text != "w";
         }
         if (item.kind == Item::Kind::Words || item.kind == Item::Kind::Before || item.kind == Item::Kind::After ||
-            item.kind == Item::Kind::NotAfter) {
+            item.kind == Item::Kind::NotAfter || item.kind == Item::Kind::NotBefore) {
             if (item.kind != Item::Kind::Words || item.optional) text.erase(0, 1);
             item.words = Split(text, '/');
         }
@@ -586,7 +653,7 @@ Language ReadLanguage(const ClockLanguage& table) {
     for (const Phrase& p : table.phrases) language.rules.push_back(MakeRule(p.pattern, p.offset, p.each, p.before, p.after));
     for (const Fixed& f : kFixed) {
         if (std::string_view(f.code) != table.code) continue;
-        language.rules.push_back(MakeRule(f.pattern, f.minutes, 0, "", ""));
+        language.rules.push_back(MakeRule(f.pattern, f.minutes, f.each, "", ""));
         language.rules.back().fixed = true;
     }
     language.counted = Split(table.counted, ' ');
@@ -630,7 +697,8 @@ public:
         const Script script = language.table->script;
         for (size_t at = 0, used = 0; at < text.size();) {
             char32_t c = DecodeUtf8(text, at, used);
-            const bool digits = c != kInvalidCharacter && IsDigit(c);
+            const auto isDigit = [](char32_t d) { return IsDigit(d) || (d >= 0xFF10 && d <= 0xFF19); };
+            const bool digits = c != kInvalidCharacter && isDigit(c);
             if (!digits && (c == kInvalidCharacter || !IsLetter(c))) { at += used; continue; }
             Word word;
             word.begin = at;
@@ -658,7 +726,7 @@ public:
                     at += used;
                     continue;
                 }
-                if (digits ? !IsDigit(c) : !IsLetter(c)) break;
+                if (digits ? !isDigit(c) : !IsLetter(c)) break;
                 AppendFolded(word.text, c, script);
                 at += used;
             }
@@ -738,6 +806,9 @@ private:
                 case Item::Kind::Before:
                     if (start == 0 || !Joined(start - 1) || !In(words_[start - 1].text, item.words)) return std::nullopt;
                     break;
+                case Item::Kind::NotBefore:
+                    if (start > 0 && Joined(start - 1) && In(words_[start - 1].text, item.words)) return std::nullopt;
+                    break;
                 case Item::Kind::After:
                     if (at >= words_.size() || !joined() || !In(words_[at].text, item.words)) return std::nullopt;
                     break;
@@ -805,7 +876,7 @@ private:
                         minutes = name->value;
                         at += name->words.size();
                     }
-                    if (minutes > item.most) return std::nullopt;
+                    if (minutes < item.fewest || minutes > item.most) return std::nullopt;
                     any = true;
                     break;
                 }

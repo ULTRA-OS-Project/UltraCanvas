@@ -4,6 +4,8 @@
 // by reading every page back through the HTMLReader, the budgets measured,
 // and the folder written - with what an earlier build left and this one did
 // not removed.
+// Version: 0.1.5 - SiteConfig::navbarMenu, NavItem::button
+// Version: 0.1.4 - SiteConfig::noindex; the link check reads "/https://host/x" as the path it is
 // Version: 0.1.3 - Route::modified in the sitemap
 // Version: 0.1.2 - the stylesheet, the modules and the search index named uc-...
 // Version: 0.1.1 - the swap navigation: data-us-nav, data-us-swap, the swap module
@@ -50,6 +52,9 @@ constexpr const char* kMoonIcon =
     "<svg class=\"us-moon\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" "
     "stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\" focusable=\"false\">"
     "<path d=\"M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z\"/></svg>";
+constexpr const char* kMenuIcon =
+    "<svg width=\"30\" height=\"30\" viewBox=\"0 0 30 30\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" "
+    "aria-hidden=\"true\" focusable=\"false\"><path d=\"M4 7h22M4 15h22M4 23h22\"/></svg>";
 
 std::string Resource(const unsigned char* bytes, size_t size) {
     return std::string(reinterpret_cast<const char*>(bytes), size);
@@ -57,7 +62,16 @@ std::string Resource(const unsigned char* bytes, size_t size) {
 
 std::string Attr(const std::string& value) { return EscapeText(value); }
 
-bool IsAbsoluteUrl(const std::string& url) { return url.find("://") != std::string::npos; }
+// "https://host/..." and "ultrastore://app/x": a scheme, then "://". A site
+// path that carries one further on ("/https://host/x", "/go/?to=https://...")
+// is a path, and the link check looks for it like any other.
+bool IsAbsoluteUrl(const std::string& url) {
+    const size_t scheme = url.find("://");
+    if (scheme == std::string::npos || scheme == 0) return false;
+    return std::all_of(url.begin(), url.begin() + static_cast<std::ptrdiff_t>(scheme), [](unsigned char c) {
+        return std::isalnum(c) || c == '+' || c == '-' || c == '.';
+    });
+}
 
 bool IsBehaviourName(const std::string& name) {
     if (name.empty()) return false;
@@ -637,7 +651,7 @@ std::string Builder::Head(const Route& route, const Prepared& prepared, const st
     out += "<title>" + EscapeText(documentTitle) + "</title>\n";
     if (!route.description.empty()) out += "<meta name=\"description\" content=\"" + Attr(route.description) + "\">\n";
     if (!config.generator.empty()) out += "<meta name=\"generator\" content=\"" + Attr(config.generator) + "\">\n";
-    if (route.noindex) out += "<meta name=\"robots\" content=\"noindex\">\n";
+    if (route.noindex || config.noindex) out += "<meta name=\"robots\" content=\"noindex\">\n";
     out += "<meta name=\"color-scheme\" content=\"" + std::string(prepared.themeScript.empty() ? "light" : "light dark") + "\">\n";
     out += "<link rel=\"canonical\" href=\"" + Attr(url) + "\">\n";
     for (const auto& [otherLanguage, path] : route.alternates) {
@@ -888,6 +902,7 @@ std::string Builder::Page(const Route& route, const Prepared& prepared, std::vec
             } else {
                 out += "<a href=\"" + Attr(Url(item.href)) + "\"";
                 if (item.href == route.path) out += " aria-current=\"page\"";
+                if (item.button) out += " class=\"us-nav-button\"";
                 if (IsAbsoluteUrl(item.href)) out += " rel=\"noopener\"";
                 out += ">" + EscapeText(item.label) + "</a>";
             }
@@ -901,12 +916,17 @@ std::string Builder::Page(const Route& route, const Prepared& prepared, std::vec
     body += "<header class=\"us-navbar\">\n<div class=\"us-container\">\n<a class=\"us-brand\" href=\"" + Url("/") + "\">";
     if (!prepared.logoUrl.empty()) body += "<img src=\"" + prepared.logoUrl + "\" alt=\"\" width=\"32\" height=\"32\">";
     body += "<span>" + EscapeText(config.name) + "</span></a>\n";
+    if (config.navbarMenu) {
+        body += "<button type=\"button\" class=\"us-menu-toggle\" popovertarget=\"us-menu\" aria-label=\"" + Attr(labels.menu) + "\">" + kMenuIcon +
+                "</button>\n<div class=\"us-menu\" id=\"us-menu\" popover>\n";
+        if (config.search) body += SearchForm(route, prepared, false) + "\n";
+    }
     if (!frame.navbar.empty()) {
         body += "<nav class=\"us-nav\" aria-label=\"" + Attr(labels.mainNav) + "\">";
         list(frame.navbar, body);
         body += "</nav>\n";
     }
-    if (config.search) body += SearchForm(route, prepared, false) + "\n";
+    if (config.search && !config.navbarMenu) body += SearchForm(route, prepared, false) + "\n";
     if (!route.alternates.empty()) {
         // The same page in the site's other languages.
         std::map<std::string, std::string> languages = route.alternates;
@@ -927,6 +947,7 @@ std::string Builder::Page(const Route& route, const Prepared& prepared, std::vec
         body += "<button type=\"button\" class=\"us-theme-toggle\" data-us-theme-toggle hidden aria-pressed=\"false\" aria-label=\"" +
                 Attr(labels.themeToggle) + "\" title=\"" + Attr(labels.themeToggle) + "\">" + kSunIcon + kMoonIcon + "</button>\n";
     }
+    if (config.navbarMenu) body += "</div>\n";
     body += "</div>\n</header>\n<main id=\"main\" class=\"us-main\" tabindex=\"-1\">\n";
     body += main;
     if (!main.empty() && main.back() != '\n') body += "\n";
@@ -1040,7 +1061,7 @@ BuildResult Builder::Build(const std::string& outputDirectory, const BuildOption
     // sitemap.xml and robots.txt.
     std::string sitemap = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n";
     for (const Route& route : all) {
-        if (route.noindex || !fileOfRoute.count(route.path)) continue;
+        if (config.noindex || route.noindex || !fileOfRoute.count(route.path)) continue;
         sitemap += "<url><loc>" + EscapeText(config.url + route.path) + "</loc>";
         const std::string& changed = std::max(route.date, route.modified);   // ISO dates compare as text
         if (!changed.empty()) sitemap += "<lastmod>" + EscapeText(changed) + "</lastmod>";
@@ -1048,7 +1069,9 @@ BuildResult Builder::Build(const std::string& outputDirectory, const BuildOption
     }
     sitemap += "</urlset>\n";
     output["sitemap.xml"] = sitemap;
-    output["robots.txt"] = "User-agent: *\nAllow: /\nSitemap: " + config.url + "/sitemap.xml\n";
+    // Of a noindex site too every page may be fetched: a crawler that is kept
+    // out never reads that it should not list it.
+    output["robots.txt"] = "User-agent: *\nAllow: /\n" + (config.noindex ? std::string() : "Sitemap: " + config.url + "/sitemap.xml\n");
 
     // The host's rules: Apache (.htaccess) and Netlify / Cloudflare Pages
     // (_headers). Hashed files are immutable; pages are checked every visit.
