@@ -809,7 +809,9 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `DownloadNow` (the same, waited for on a worker, with Cancel) - the file
   display lists them (`FilerEntry::notDownloaded`) and fetches them before an
   open, an *Open with* another application, a copy or a move, and for a
-  thumbnail or text page up to `SetPreviewDownloadLimit` (50 MB). Test:
+  thumbnail or text page up to `SetPreviewDownloadLimit` (50 MB); the media
+  viewer lists them among a folder's files and fetches the one it reaches
+  (`onFileDownloaded`). Test:
   `FolderAccessTest`.
   See `Docs/UltraCanvas/UltraCanvasFolderAccess.md`.
 

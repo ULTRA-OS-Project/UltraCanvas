@@ -175,6 +175,11 @@ first:
 
 A failure goes to `onError`, or into the operation's list of problems.
 
+`UltraCanvasMediaViewer` lists the same stand-ins among a folder's files, and
+downloads the one the arrow keys, a swipe or the slideshow reach under its
+loading ring before it shows it (*Files iCloud has not put on the device* in
+[UltraCanvasMediaViewer](UltraCanvasMediaViewer.md)).
+
 ## Notes
 
 - **The program's own state.** The bookmarks are in the app's user defaults
@@ -200,4 +205,5 @@ A failure goes to `onError`, or into the operation's list of problems.
 UltraFiler on iOS: *+ Drive > Folder from the Files app...* and the tree's
 *Files app* section; the file display's download of an iCloud file before it
 is opened, opened with another application, copied or moved, or drawn as a
-thumbnail.
+thumbnail; the media viewer's, before the preview pane or the full-size
+viewer shows it.

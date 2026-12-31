@@ -81,8 +81,6 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
-// Version: 1.61.0 - FetchCloudPreview: a file iCloud has not put on the device is downloaded
-//                  before the preview pane shows it (iOS)
 // Version: 1.60.0 - VisibleFiler is public: what an extension works with
 // Version: 1.59.0 - GetHostWindow: what an extension opens its dialogs over (UltraFilerExtension.h)
 // Version: 1.58.0 - FitScanButton: the search field's button gives way to the text typed beside it
@@ -157,7 +155,7 @@
 // Version: 1.27.1 - the connection log button on every remote drive
 // Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
 // Version: 1.26.0
-// Last Modified: 2026-12-31
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -1344,12 +1342,6 @@ private:
     // the selected file is kept scrolled into view when the pane narrows the
     // folder display.
     void UpdatePreviewPane();
-    // The selected file is one iCloud (or another provider) keeps elsewhere
-    // and has not put on the device (FolderAccess::NeedsDownload): fetches it
-    // for the preview pane, once however often the pane is brought up to
-    // date meanwhile, and brings the pane up to date again when it is here -
-    // or could not come - if it is still the file selected.
-    void FetchCloudPreview(const std::string& path);
     // True while the selection change being handled came from a click, a
     // marquee drag or Ctrl+A with Ctrl held - a multiple selection being
     // gathered, which leaves the detail pane as it is.
@@ -1784,21 +1776,6 @@ private:
     // again each time would make the dialog impossible to get rid of. Cleared
     // once the selection moves off it, so choosing the file again asks again.
     std::string remoteFileAlertPath;
-    // Files iCloud has not put on the device, being downloaded for the
-    // preview pane (FetchCloudPreview).
-    std::set<std::string> cloudPreviewFetching;
-    // The last of them that could not come, and why: said on the status line
-    // while it stays selected, rather than asked for again at every update of
-    // the pane. Cleared once the selection moves off it, so choosing the file
-    // again tries again.
-    std::string cloudPreviewFailedPath;
-    std::string cloudPreviewFailure;
-    // The last of them that came while still selected: readable now, even
-    // where the provider goes on calling it out of date (an older copy is on
-    // the device and the newest could not be had), which would otherwise
-    // fetch it again at every update of the pane. Cleared, as the failure
-    // is, once the selection moves off it.
-    std::string cloudPreviewArrivedPath;
     // Files being fetched to be opened (OpenRemoteFile), by the local folder
     // each lands in - the folder onOperationFinished names when it is in.
     struct RemoteOpenWaiting {
