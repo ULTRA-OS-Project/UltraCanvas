@@ -1,5 +1,6 @@
 // include/UltraCanvasButton.h
 // Interactive button component with styling options
+// Version: 2.19.0 - the corners are the theme's while the style states none (ThemeRadius::Control)
 // Version: 2.18.1 - PrimaryStyle / DangerStyle / SuccessStyle under a dark theme: a disabled button is the
 //                  panel with faint ink, not a near-white block louder than the active one
 // Version: 2.18.0 - SetFocusOnClick: a button the Tab key still reaches, but that a click leaves the
@@ -26,7 +27,7 @@
 // Version: 2.7.1 - GetIconWidth / GetIconHeight
 // Version: 2.7.0 - onDoubleClick
 // Version: 2.6.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -142,7 +143,7 @@ namespace UltraCanvas {
         TextWrap wrap = TextWrap::WrapNone;
 
         int iconSpacing = 4;  // Space between icon and text
-        float cornerRadius = 3.0f;
+        float cornerRadius = ThemeRadius::Control;   // or a number of pixels
 
         bool useIconAsMask = false;
         // Explicit tint applied when the icon is drawn as a mask. Transparent
@@ -695,7 +696,6 @@ namespace UltraCanvas {
             style.splitStyle.secondaryTextColor = Colors::White;
             style.splitStyle.secondaryHoverColor = Colors::LightGray;
             style.splitStyle.secondaryPressedColor = Colors::Gray;
-            style.cornerRadius = 5.0f;
             return style;
         }
 

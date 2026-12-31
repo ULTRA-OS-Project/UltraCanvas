@@ -1,5 +1,6 @@
 // core/UltraCanvasSpinner.cpp
 // Platform-independent spinner / spin-button component implementation.
+// Version: 1.9.0 - one frame around the field and its buttons, with the theme's corners and focus line
 // Version: 1.8.0 - SpinnerLayout::DropdownRight, SetDropdownValues, SetUpdateWhileTyping; a double click
 //                  types into a numeric field whose click opens the list, as documented
 // Version: 1.7.1 - the step buttons' glyph follows the text size (glyphSize is its extent at a
@@ -12,11 +13,12 @@
 // Version: 1.3.0 - the value list opens anchored to the field: above it when there is
 //                  no room below, never over it
 // Version: 1.2.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpinner.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasMenu.h"
 #include "UltraLocalisation/UltraLocalisation.h"
 #include <algorithm>
@@ -455,19 +457,32 @@ namespace UltraCanvas {
     void UltraCanvasSpinner::Render(IRenderContext* ctx, const Rect2Df& /*dirtyRect*/) {
         Rect2Di bounds = GetLocalBounds();
 
-        Rect2Di fieldRect = GetFieldRect(bounds);
-        RenderField(fieldRect, ctx);
+        // One box: the field and its buttons lie side by side inside one
+        // frame, cut to its corners, with a hairline between them.
+        const Rect2Dd box(bounds.x, bounds.y, bounds.width, bounds.height);
+        const double radius = ThemeCorners(style.cornerRadius, box.width, box.height);
+        ctx->PushState();
+        if (radius > 0) ctx->ClipRoundedRectangle(box, radius, radius, radius, radius);
+        RenderField(GetFieldRect(bounds), ctx);
         if (HasDropButton()) RenderDropButton(GetDropButtonRect(bounds), ctx);
-        if (!HasButtons()) return;
+        if (HasButtons()) {
+            RenderButton(GetIncButtonRect(bounds), Part::IncButton, true,  ctx);
+            RenderButton(GetDecButtonRect(bounds), Part::DecButton, false, ctx);
+        }
+        ctx->PopState();
 
-        RenderButton(GetIncButtonRect(bounds), Part::IncButton, true,  ctx);
-        RenderButton(GetDecButtonRect(bounds), Part::DecButton, false, ctx);
+        ControlFrame frame;
+        frame.border = style.borderColor;
+        frame.borderWidth = style.borderWidth;
+        frame.radius = style.cornerRadius;
+        frame.focused = IsFocused();
+        frame.focusColor = style.focusBorderColor;
+        DrawControlFrame(ctx, box, frame);
     }
 
     void UltraCanvasSpinner::RenderField(const Rect2Di& fieldRect, IRenderContext* ctx) {
         Color bg = IsDisabled() ? style.disabledBackgroundColor : style.backgroundColor;
-        Color border = IsFocused() ? style.focusBorderColor : style.borderColor;
-        ctx->DrawFilledRectangle(fieldRect, bg, style.borderWidth, border, style.cornerRadius);
+        ctx->DrawFilledRectangle(fieldRect, bg, 0.0f);
 
         // Text to draw: live edit buffer while editing, otherwise formatted value.
         std::string text = editing ? editBuffer : GetDisplayText();
@@ -524,10 +539,22 @@ namespace UltraCanvas {
         return style.buttonColor;
     }
 
+    // A button's face, with the hairline that parts it from the field and
+    // from the button above it; the spinner's own frame is its outer edge.
+    void UltraCanvasSpinner::RenderButtonFace(const Rect2Di& rect, Part part, IRenderContext* ctx) {
+        ctx->DrawFilledRectangle(rect, CurrentButtonColor(part), 0.0f);
+        const double line = style.borderWidth;
+        if (line <= 0) return;
+        const double side = rect.x > 0 ? rect.x : rect.x + rect.width - line;
+        ctx->DrawFilledRectangle(Rect2Dd(side, rect.y, line, rect.height), style.buttonBorderColor, 0.0f);
+        if (rect.y > 0) {
+            ctx->DrawFilledRectangle(Rect2Dd(rect.x, rect.y, rect.width, line), style.buttonBorderColor, 0.0f);
+        }
+    }
+
     void UltraCanvasSpinner::RenderButton(const Rect2Di& rect, Part part,
                                           bool isIncrement, IRenderContext* ctx) {
-        ctx->DrawFilledRectangle(rect, CurrentButtonColor(part),
-                                 style.borderWidth, style.buttonBorderColor);
+        RenderButtonFace(rect, part, ctx);
 
         bool atLimit = !wrap &&
                        ((isIncrement && value >= maxValue) ||
@@ -539,8 +566,7 @@ namespace UltraCanvas {
     // The arrow that opens the value list: the step buttons' downward glyph,
     // whichever glyph they have (a "-" would say something else).
     void UltraCanvasSpinner::RenderDropButton(const Rect2Di& rect, IRenderContext* ctx) {
-        ctx->DrawFilledRectangle(rect, CurrentButtonColor(Part::DropButton),
-                                 style.borderWidth, style.buttonBorderColor);
+        RenderButtonFace(rect, Part::DropButton, ctx);
         const SpinnerButtonGlyph steps = style.glyph;
         if (steps == SpinnerButtonGlyph::PlusMinus) style.glyph = SpinnerButtonGlyph::Triangle;
         RenderGlyph(rect, false, IsDisabled() ? style.glyphDisabledColor : style.glyphColor, ctx);

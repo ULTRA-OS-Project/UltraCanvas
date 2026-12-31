@@ -1,5 +1,6 @@
 // include/UltraCanvasSegmentedControl.h
 // Segmented control component for mutually exclusive selection between options
+// Version: 1.12.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 1.11.0 - SegmentedControlStyle::minFontSize: captions that do not fit are drawn
 //                  smaller, down to that size, before they are shortened
 // Version: 1.10.0 - SegmentedControlStyle::iconAbove: a segment's icon above its caption
@@ -15,7 +16,7 @@
 //                 an icon and a centred caption are centred together
 // Version: 1.3.0 - SetSegmentTextColor: one segment's own text colour
 // Version: 1.2.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -95,7 +96,7 @@ namespace UltraCanvas {
         double separatorWidth = 1.0f;
 
         // Layout
-        double cornerRadius = 5.0f;
+        double cornerRadius = ThemeRadius::Control;   // or a number of pixels
         int paddingHorizontal = 10;
         int paddingVertical = 6;
         int iconSpacing = 6;
@@ -150,7 +151,6 @@ namespace UltraCanvas {
             style.normalTextColor = accent;
             style.selectedTextColor = accent;
             style.borderWidth = 1.0f;
-            style.cornerRadius = 8.0f;
             return style;
         }
 
@@ -164,7 +164,6 @@ namespace UltraCanvas {
             style.borderWidth = 0.0f;
             style.separatorWidth = 0.0f;
             style.segmentSpacing = 4;
-            style.cornerRadius = 4.0f;
             return style;
         }
 

@@ -1,14 +1,16 @@
 // core/UltraCanvasChip.cpp
 // Platform-independent chip and tag-input implementation.
+// Version: 1.2.0 - the tag input's corners and focus line are the theme's (ControlFrame)
 // Version: 1.1.0 - a chip, and a row of a tag input, as tall as its text needs (ChipStyle::RowHeight)
 // Version: 1.0.3 - TagInput made without a height starts at OneRowHeight(), in the
 //                  layout's size.height too
 // Version: 1.0.2 - TagInput grows inside a layout: its height in the layout too
 // Version: 1.0.1
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasChip.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasUtils.h"
 #include <algorithm>
@@ -349,9 +351,14 @@ namespace UltraCanvas {
         ComputeLayout(ctx);
         Rect2Df b = GetLocalBounds();
 
-        Color border = IsFocused() ? style.focusBorderColor : style.borderColor;
-        ctx->DrawFilledRectangle(b, style.backgroundColor, style.borderWidth,
-                                 border, style.cornerRadius);
+        ControlFrame frame;
+        frame.face = style.backgroundColor;
+        frame.border = style.borderColor;
+        frame.borderWidth = style.borderWidth;
+        frame.radius = style.cornerRadius;
+        frame.focused = IsFocused();
+        frame.focusColor = style.focusBorderColor;
+        DrawControlFrame(ctx, b, frame);
 
         const ChipStyle& cs = style.chipStyle;
         for (const auto& box : chipBoxes) {

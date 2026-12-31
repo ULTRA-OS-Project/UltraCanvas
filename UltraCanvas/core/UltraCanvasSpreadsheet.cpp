@@ -1,5 +1,7 @@
 // core/UltraCanvasSpreadsheet.cpp
 // Main spreadsheet UI component implementation
+// Version: 1.21.0 - the function names' list has the one row height; the sort button's corners are the
+//   theme's
 // Version: 1.20.0 - the grid's colours from the theme (SpreadsheetStyle::FromTheme): the page, headers, bars,
 //                   tabs, scrollbars (the theme's own, ScrollbarPainter) and editor; a cell's own colours fitted to a dark page and kept readable
 // Version: 1.19.0 - pictures: drawn above the cells and under the charts, handled after them; Copy, Cut
@@ -32,7 +34,7 @@
 // Version: 1.4.0 - every line of text (cells, headers, formula bar, tabs) is centred
 //                 on its capitals rather than its line box
 // Version: 1.3.0
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include <stdexcept>
@@ -476,7 +478,8 @@ void UltraCanvasSpreadsheet::RenderHeaderSortButton(IRenderContext* ctx, const R
                                                     bool sorted, bool ascending, const Color& color) {
     ctx->SetStrokePaint(Color(color.r, color.g, color.b, 140));
     ctx->SetStrokeWidth(1.0f);
-    ctx->DrawRoundedRectangle(Rect2Dd(button.x + 0.5, button.y + 0.5, button.width - 1, button.height - 1), 2.0);
+    ctx->DrawRoundedRectangle(Rect2Dd(button.x + 0.5, button.y + 0.5, button.width - 1, button.height - 1),
+                              ThemeCorners(ThemeRadius::Mark, button.width, button.height));
 
     const double cx = button.x + button.width * 0.5;
     const double cy = button.y + button.height * 0.5;
@@ -2503,7 +2506,6 @@ void UltraCanvasSpreadsheet::StyleCellEditor() {
     AutoCompleteStyle names = AutoCompleteStyle::FromTheme();
     names.minPopupWidth = 340;
     names.maxPopupWidth = 520;
-    names.itemHeight = 22.0f;
     cellEditor->SetAutocompleteStyle(names);
     TextInputStyle ts;
     // The sheet paints the cell (or the formula bar) behind it; the editor

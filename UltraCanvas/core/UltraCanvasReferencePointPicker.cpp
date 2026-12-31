@@ -1,11 +1,13 @@
 // core/UltraCanvasReferencePointPicker.cpp
 // The 3 x 3 reference point picker.
+// Version: 1.2.0 - the corners and the focus line are the theme's
 // Version: 1.1.0 - the free point
 // Version: 1.0.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasReferencePointPicker.h"
+#include "UltraCanvasControlFrame.h"
 #include <algorithm>
 #include <cmath>
 
@@ -92,9 +94,14 @@ namespace UltraCanvas {
     void UltraCanvasReferencePointPicker::Render(IRenderContext* ctx, const Rect2Df& /*dirtyRect*/) {
         const Rect2Df g = GridRect();
         const bool disabled = IsDisabled();
-        const Color frame = disabled ? style.disabledColor : (IsFocused() ? style.focusColor : style.frameColor);
-        ctx->DrawFilledRectangle(Rect2Dd(g.x, g.y, g.width, g.height), style.backgroundColor,
-                                 style.frameWidth, frame, style.cornerRadius);
+        ControlFrame frame;
+        frame.face = style.backgroundColor;
+        frame.border = disabled ? style.disabledColor : style.frameColor;
+        frame.borderWidth = style.frameWidth;
+        frame.radius = style.cornerRadius;
+        frame.focused = IsFocused() && !disabled;
+        frame.focusColor = style.focusColor;
+        DrawControlFrame(ctx, Rect2Dd(g.x, g.y, g.width, g.height), frame);
 
         // Thin lines joining the points: the box the points stand for.
         const Point2Df tl = PointCentre(0), br = PointCentre(8);

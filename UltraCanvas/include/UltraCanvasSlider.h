@@ -1,5 +1,7 @@
 // include/UltraCanvasSlider.h
 // Interactive slider control with multiple styles, value display options, and dual-handle range support
+// Version: 3.13.0 - cornerRadius is the theme's unless a number is set: a Field slider as the fields beside
+//   it
 // Version: 3.12.0 - takes the keyboard focus, on a click and by Tab, and shows it: AcceptsFocus,
 //                   SetAcceptsFocus, SetFocusOnClick, hasFocusRing / focusRingColor; with two
 //                   handles Tab goes from the one to the other and then on
@@ -18,7 +20,7 @@
 // Version: 3.6.0 - SliderVisualStyle::FromTheme, ApplyTheme
 // Version: 3.5.0 - a slider to screen readers, with a value they can read and set
 // Version: 3.3.1
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -168,8 +170,10 @@ namespace UltraCanvas {
         float handleSize = 16.0f;
         float borderWidth = 1.0f;
         // Rounds the track, its fill and the Progress / Field bar (capped at
-        // half the thickness, so 3 on a 6 px track gives round ends); 0 is square.
-        float cornerRadius = 3.0f;
+        // half the thickness, so 3 on a 6 px track gives round ends); 0 is
+        // square. ThemeRadius::Control: a track is round by nature, a Field
+        // slider has the corners of the fields beside it.
+        float cornerRadius = ThemeRadius::Control;
         SliderHandleShape handleShape = SliderHandleShape::Circle;
         // A soft shadow under the handle
         bool handleShadow = false;

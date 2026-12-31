@@ -2,6 +2,7 @@
 // The desktop window: bars, wallpaper, and the live data behind the items.
 // See the header for the shape; the comments here say why each piece is
 // wired the way it is.
+// Version: 0.30.1 - the corners are the theme's
 // Version: 0.30.0 - the loudspeaker's symbol is a headset while the sound goes to one, and blue over Bluetooth;
 //                  the output is read with every device poll
 // Version: 0.29.0 - the shortcuts are the settings' (ApplyShortcuts; DesktopSettings::shortcuts), taken over
@@ -2466,7 +2467,7 @@ std::shared_ptr<UltraCanvasToolbar> UltraDesktopWindow::BuildOrganiserGroup(bool
         if (!desktopsApart) {
             ButtonStyle style = button->GetStyle();
             style.fontSize = kDesktopNumberSize;
-            style.cornerRadius = 6;
+            style.cornerRadius = ThemeRadius::Control;
             button->SetStyle(style);
             const float across = static_cast<float>(kBarButton);
             const float along = static_cast<float>(kDesktopButtonShort);

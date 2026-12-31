@@ -378,9 +378,9 @@ int main() {
         const int rowLeft = static_cast<int>(mb.x) + menuStyle.borderWidth + menuStyle.itemInset;
         const int rowWidth = static_cast<int>(mb.width) - 2 * (menuStyle.borderWidth + menuStyle.itemInset);
         Rect2Di indicatorArea(rowLeft + menuStyle.paddingLeft - 1, rowTop,
-                              menuStyle.iconSize + 2, menuStyle.itemHeight);
+                              menuStyle.iconSize + 2, menuStyle.RowHeight());
         Rect2Di menuLabelArea(indicatorArea.x + indicatorArea.width + menuStyle.iconSpacing, rowTop,
-                              rowWidth - indicatorArea.width - menuStyle.paddingLeft - menuStyle.paddingRight, menuStyle.itemHeight);
+                              rowWidth - indicatorArea.width - menuStyle.paddingLeft - menuStyle.paddingRight, menuStyle.RowHeight());
         Extent indicator = DrawnExtent(window, indicatorArea, menuBg);
         Extent menuLabel = InkExtent(window, menuLabelArea, menuStyle.textColor, menuBg);
         std::cerr << "   radio rows " << indicator.top << ".." << indicator.bottom

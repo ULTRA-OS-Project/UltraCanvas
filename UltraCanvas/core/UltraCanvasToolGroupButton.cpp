@@ -1,11 +1,12 @@
 // core/UltraCanvasToolGroupButton.cpp
 // A tool group: several tools sharing one slot of a tool palette or toolbar,
 // with a bar of all of them folding out while the pointer rests on the slot.
+// Version: 1.3.0 - the corners are the theme's
 // Version: 1.2.0 - the fold-out bar takes its ground, hairline and shadow from the current
 //                  theme: it was a fixed light grey, white under a dark palette's white icons
 // Version: 1.1.0 - SelectItem
 // Version: 1.0.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolGroupButton.h"
@@ -24,7 +25,7 @@ namespace UltraCanvas {
         constexpr float kFoldOutBorder = 1.0f;
         constexpr float kFoldOutPadding = 4.0f;
         constexpr float kFoldOutGap = 2.0f;
-        constexpr float kFoldOutRadius = 6.0f;
+        constexpr float kFoldOutRadius = ThemeRadius::Surface;
 
         bool IsRow(ToolGroupFoldOutSide side) {
             return side == ToolGroupFoldOutSide::Right || side == ToolGroupFoldOutSide::Left;
@@ -88,7 +89,7 @@ namespace UltraCanvas {
             shadow.color = shadowColor;
             shadow.blur = 12;
             shadow.offset = Point2Di(0, 3);
-            shadow.cornerRadius = kFoldOutRadius;
+            shadow.cornerRadius = ThemeCorners(kFoldOutRadius);
             return shadow;
         }
 

@@ -21,8 +21,9 @@
 // (onCancel) - a click outside it, Escape, the button clicked again. It can
 // also be placed in a layout like any element.
 //
+// Version: 1.1.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 1.0.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -55,7 +56,7 @@ namespace UltraCanvas {
         float padding        = 6.0f;    // round the grid
         float labelHeight    = 22.0f;   // the label's line under the grid
         float borderWidth    = 1.0f;
-        float cornerRadius   = 6.0f;
+        float cornerRadius   = ThemeRadius::Surface;   // or a number of pixels
 
         // The theme's roles over a base's own metrics: a raised surface with
         // the control border, the squares in the well with the control

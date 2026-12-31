@@ -1,4 +1,5 @@
 // Apps/UltraCleaner/ui/UltraCleanerWindow.cpp
+// Version: 0.2.1 - the corners are the theme's
 // Version: 0.2.0 - a Theme button beside the title: System, Light or Dark for UltraCleaner alone
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -132,7 +133,7 @@ void ApplySectionStyle(const std::shared_ptr<UltraCanvasGroupBox>& box) {
     GroupBoxVisualStyle style = GroupBoxVisualStyle::Default();
     style.backgroundColor       = Colors::White;
     style.borderColor           = Color(203, 203, 210);
-    style.cornerRadius          = 6.0f;
+    style.cornerRadius          = ThemeRadius::Control;
     style.titleColor            = Color(52, 52, 60);
     style.titleFont.fontWeight  = FontWeight::Bold;
     style.headerBackgroundColor = Color(242, 242, 246);

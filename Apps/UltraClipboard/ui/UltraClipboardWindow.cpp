@@ -1,5 +1,6 @@
 // Apps/UltraClipboard/ui/UltraClipboardWindow.cpp
 // UltraClipboard's main window. See UltraClipboardWindow.h.
+// Version: 0.2.11 - the corners are the theme's
 // Version: 0.2.10 - Save image as: its Settings show a preview of the file
 // Version: 0.2.9 - after a Copy from the list the window stays, minimizes or closes
 //                  (Settings, "After copying an entry"; CopyFromList)
@@ -127,7 +128,7 @@ void StyleIconButton(UltraCanvasButton& button) {
     style.hoverColor = r.hover;
     style.pressedColor = r.pressed;
     style.borderColor = Colors::Transparent;
-    style.cornerRadius = 6;
+    style.cornerRadius = ThemeRadius::Control;
     style.useIconAsMask = true;
     // A mask icon takes the text colour.
     style.normalTextColor = r.inkMuted;
@@ -555,7 +556,7 @@ std::shared_ptr<UltraCanvasContainer> UltraClipboardWindow::BuildToolbar() {
     search_->SetPlaceholder(Tr("Search clipboard history   (Ctrl+F)"));
     search_->SetShowPlaceholderAlways(true);
     TextInputStyle searchStyle = search_->GetStyle();
-    searchStyle.borderRadius = 6;
+    searchStyle.borderRadius = static_cast<int>(ThemeRadius::Control);
     searchStyle.paddingLeft = 10;
     search_->SetStyle(searchStyle);
     search_->SetFollowTheme(true);   // the theme's colours over this shape, now and on a change
@@ -621,7 +622,7 @@ void UltraClipboardWindow::StyleUndo() {
     undoStyle.hoverTextColor = r.accent;
     undoStyle.pressedTextColor = r.accent;
     undoStyle.borderColor = Colors::Transparent;
-    undoStyle.cornerRadius = 5;
+    undoStyle.cornerRadius = ThemeRadius::Control;
     undoStyle.fontSize = 9;
     undo_->SetStyle(undoStyle);
 }

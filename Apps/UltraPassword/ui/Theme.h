@@ -6,6 +6,7 @@
 //
 // Nothing here paints anything: these are values handed to catalogue elements
 // through their own SetStyle / SetTextColor / SetBorders APIs.
+// Version: 0.2.1 - the corners are the theme's
 // Version: 0.2.0 - the colours and type sizes are the framework theme's roles and text roles, read as
 //                  functions: a dark desktop gives a dark UltraPassword (T6 of the host theme proposal)
 // Version: 0.1.0
@@ -91,8 +92,8 @@ inline float SizeSmall()     { return static_cast<float>(UltraCanvas::UltraCanva
 constexpr float kPagePadding   = 10.0f;
 constexpr float kGap           = 8.0f;
 constexpr float kInnerGap      = 6.0f;
-constexpr float kCardRadius    = 8.0f;
-constexpr float kControlRadius = 5.0f;
+constexpr float kCardRadius    = UltraCanvas::ThemeRadius::Surface;
+constexpr float kControlRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kControlHeight = 24.0f;
 constexpr float kToolbarHeight = 28.0f;
 

@@ -2,12 +2,14 @@
 // Interactive checkbox component with multiple states and customizable appearance.
 // Visual variants only (Standard/Rounded/Material). Radio and Switch are now
 // separate classes — see UltraCanvasRadio.h and UltraCanvasSwitch.h.
+// Version: 2.6.0 - cornerRadius is the theme's (ThemeRadius::Mark) unless a number is set, in the Standard
+//   style too
 // Version: 2.5.0 - SetFont / SetFontSize: a family and size set by hand, kept when the theme changes
 // Version: 2.4.0 - one string is the identifier, as on every element (it was the label's text)
 // Version: 2.3.0 - CheckboxVisualStyle::FromTheme, ApplyTheme: the checkbox follows the theme;
 //                  a SetVisualStyle by hand stops the following
 // Version: 2.2.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -18,8 +20,8 @@ namespace UltraCanvas {
 
 // ===== CHECKBOX VISUAL VARIANT =====
     enum class CheckboxStyle {
-        Standard,   // Default square checkbox
-        Rounded,    // Rounded corners
+        Standard,   // The theme's corners for a mark (CheckboxVisualStyle::cornerRadius)
+        Rounded,    // Rounded corners, under the square look too
         Material    // Material Design (rounded with material colors)
     };
 
@@ -45,7 +47,7 @@ namespace UltraCanvas {
         // Layout
         float boxSize = 16.0f;
         float borderWidth = 1.0f;
-        float cornerRadius = 2.0f;
+        float cornerRadius = ThemeRadius::Mark;   // or a number of pixels
         float checkmarkThickness = 2.0f;
 
         // The theme's roles: the well for the box with the control border,
@@ -68,7 +70,6 @@ namespace UltraCanvas {
         Color GetCurrentBoxColor() const;
         Color GetCurrentBoxBorderColor() const;
         Color GetCurrentCheckmarkColor() const;
-        float GetEffectiveCornerRadius() const;
 
         void DrawCheckmark(IRenderContext* ctx);
         void DrawIndeterminateMark(IRenderContext* ctx);
@@ -77,6 +78,7 @@ namespace UltraCanvas {
         bool fontSizeByHand = false;     // SetFont / SetFontSize: ApplyTheme keeps them
         bool fontFamilyByHand = false;
         void DrawIndicator(IRenderContext* ctx) override;
+        float GetIndicatorCornerRadius() const override;
         Size2Df GetIndicatorSize() const override { return {visualStyle.boxSize, visualStyle.boxSize}; }
         void OnActivate() override { Toggle(); }
         const LabeledToggleVisualStyle& GetBaseVisualStyle() const override { return visualStyle.base; }

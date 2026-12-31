@@ -13,6 +13,7 @@
 // UltraPassword's (Apps/UltraPassword/ui/Theme.h), so the two vault apps read
 // as one family.
 //
+// Version: 0.4.1 - the corners are the theme's
 // Version: 0.4.0 - StyleSwitch: on-off switches in the accent blue
 // Version: 0.3.0 - a known service's monogram takes its brand colour
 // Version: 0.2.0 - button, input and card helpers; icons; monogram colours
@@ -168,11 +169,11 @@ constexpr long kCardGap     = 10;
 // its own padding. At 86 the code label ran flush into the bottom border and
 // the HOTP button was clipped against it.
 constexpr long kCardHeight  = 104;
-constexpr float kCardRadius = 10.0f;
+constexpr float kCardRadius = UltraCanvas::ThemeRadius::Surface;
 
 constexpr long  kButtonHeight  = 32;
 constexpr long  kButtonGap     = 8;
-constexpr float kButtonRadius  = 6.0f;
+constexpr float kButtonRadius  = UltraCanvas::ThemeRadius::Control;
 constexpr long  kIconButton    = 30;   // square, icon-only (a card's actions)
 constexpr int   kIconSize      = 16;
 constexpr long  kMonogramSize  = 40;

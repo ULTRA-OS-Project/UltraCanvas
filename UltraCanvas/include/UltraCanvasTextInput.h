@@ -1,5 +1,6 @@
 // include/UltraCanvasTextInput.h
 // Advanced text input component with validation, formatting, and feedback systems
+// Version: 1.21.0 - TextInputStyle::borderRadius is drawn, the theme's while the style states none
 // Version: 1.20.0 - spell checking: SetSpellCheckEnabled marks misspelled words, the right-click menu
 //                  and F7 offer what was meant, SetAutoCorrectEnabled corrects them as they are typed
 // Version: 1.19.0 - GetTextPositionBounds
@@ -298,7 +299,7 @@ struct TextInputStyle {
     
     // Dimensions
     int borderWidth = 1;
-    int borderRadius = 4;
+    int borderRadius = static_cast<int>(ThemeRadius::Control);   // or a number of pixels
     int paddingLeft = 8;
     int paddingRight = 8;
     int paddingTop = 2;
@@ -932,7 +933,6 @@ inline TextInputStyle TextInputStyle::Default() {
 inline TextInputStyle TextInputStyle::Material() {
     TextInputStyle style;
     style.focusBorderColor = Color(25, 118, 210);
-    style.borderRadius = 4;
     style.paddingLeft = 12;
     style.paddingRight = 12;
     style.enableFocusAnimation = true;
@@ -952,7 +952,6 @@ inline TextInputStyle TextInputStyle::Outlined() {
     style.backgroundColor = Colors::Transparent;
     style.disabledBackgroundColor = Colors::Transparent;   // no face to grey
     style.borderWidth = 2;
-    style.borderRadius = 4;
     return style;
 }
 

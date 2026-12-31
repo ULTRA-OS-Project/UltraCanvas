@@ -1,8 +1,9 @@
 // plugins/Diagrams/UltraCanvasFlowChartPalette.cpp
 // Shape palette for FlowChart diagram creation
+// Version: 1.0.2 - the corners are the theme's
 // Version: 1.0.1 - a shape button's click handler no longer owns the button
 // Version: 1.0.0
-// Last Modified: 2026-10-07
+// Last Modified: 2026-12-31
 
 #include "Plugins/Diagrams/UltraCanvasFlowChartPalette.h"
 
@@ -80,7 +81,6 @@ void UltraCanvasFlowChartPalette::CreateShapeButton(FlowChartShape shape, const 
     button->SetText(label);
     button->SetColors(Color(255, 255, 255, 255), Color(240, 245, 250, 255));
     button->SetBorder(1.0f, Color(200, 200, 200, 255));
-    button->SetCornerRadius(4.0f);
     button->SetTextAlign(TextAlignment::Left);
     
     // The handler is stored on the button, so it names the button raw: a

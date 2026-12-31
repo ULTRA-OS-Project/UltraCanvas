@@ -3,6 +3,7 @@
 // toolbars, paint surface, colour picker, option / layer panels, status
 // bar) and every command the menus and shortcuts run, plus the open-window
 // registry and the import path a dropped or opened file takes.
+// Version: 2.19.1 - the corners are the theme's
 // Version: 2.19.0 - a window built is shown to the registered extensions (UltraPaintExtension.h); UltraPaint has none
 // Version: 2.18.0 - the Adjust panel's Tint: its picker as the Colour card's, its colour the foreground's
 // Version: 2.17.1 - the layer opacity slider is reached by Tab; dragging it leaves the keys with the canvas
@@ -110,7 +111,7 @@
 //                  buttons in the palette and the toolbar; every menu entry has an
 //                  icon from the 16 px menu set (media/icons/ultrapaint/16)
 // Version: 1.1.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraPaintWindow.h"
@@ -372,7 +373,7 @@ namespace {
         for (auto& c : bar.Children()) {
             if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(c)) {
                 ButtonStyle flat = b->GetStyle();
-                flat.cornerRadius = 6.0f;
+                flat.cornerRadius = ThemeRadius::Control;
                 flat.pressedColor = pressed;
                 b->SetStyle(flat);
             }
@@ -386,7 +387,7 @@ namespace {
         ButtonStyle flat = b.GetStyle();
         flat.normalColor = Colors::Transparent;
         flat.borderWidth = 0;
-        flat.cornerRadius = 6.0f;
+        flat.cornerRadius = ThemeRadius::Control;
         flat.hoverColor = LookColor(Color(0, 0, 0, 18), &ThemeRoles::hover);
         flat.pressedColor = UltraCanvasTheme::Current().roles.accent.WithAlpha(46);
         b.SetStyle(flat);
@@ -3037,7 +3038,7 @@ void UltraPaintWindow::RebuildLayerPanel() {
             st.hoverColor        = LookColor(Colors::ListRowHover, &ThemeRoles::hover);
             st.pressedColor      = LookColor(Colors::ListRowSelected, &ThemeRoles::accentSoft);
             st.borderWidth       = 0.0f;
-            st.cornerRadius      = 5.0f;
+            st.cornerRadius      = ThemeRadius::Control;
             btn->SetStyle(st);
             btn->onToggle = [this, i](bool) {
                 document->SetActiveLayerIndex(i);

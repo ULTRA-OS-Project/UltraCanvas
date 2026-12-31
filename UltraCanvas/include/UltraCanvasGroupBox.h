@@ -5,6 +5,7 @@
 // titled frame, an optional activator (checkbox or switch, on either side of
 // the title bar) that enables/disables the contents, an optional info icon
 // with help text, an optional close button, and optional collapsible behaviour.
+// Version: 1.9.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 1.8.0 - a title too long for the box ends in "…" before the frame or the first button at its right
 //                  (it was cut off mid-letter, or ran under the close button), and the whole of it is the
 //                  tooltip under the pointer; GetShownTitle
@@ -24,7 +25,7 @@
 //                  card on the light Colors::SectionPage (UltraMail's panes, UltraPaint's
 //                  side panel), shared instead of copied per app
 // Version: 1.2.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -70,7 +71,7 @@ namespace UltraCanvas {
         Color backgroundColor = Colors::Transparent;     // fill behind the content
         Color borderColor     = Color(180, 180, 180, 255);
         float borderWidth     = 1.0f;
-        float cornerRadius     = 4.0f;
+        float cornerRadius     = ThemeRadius::Control;       // or a number of pixels
 
         // ----- Title -----
         FontStyle titleFont;                              // family/size/weight/slant of the caption

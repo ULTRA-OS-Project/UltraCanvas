@@ -1,5 +1,6 @@
 // core/UltraCanvasTextFormatBar.cpp
 // The text formatting bar: see include/UltraCanvasTextFormatBar.h.
+// Version: 1.3.0 - no corners or row height of its own: they are the theme's
 // Version: 1.2.1 - the line-spacing and letter-spacing icons show under a dark theme: a mask in the
 //                  muted ink there (a tint cannot lighten dark line art)
 // Version: 1.2.0 - the Font list is an UltraCanvasFontPicker: the document's fonts, the recent
@@ -9,7 +10,7 @@
 //                  TextFormatAtCaret); HasKeyboardFocus; the Font list made again when the
 //                  fonts change (GetFontSetGeneration)
 // Version: 1.0.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextFormatBar.h"
@@ -141,7 +142,6 @@ void UltraCanvasTextFormatBar::Build(float height) {
     fontBox = CreateFontPicker(GetIdentifier() + "-font", 0, 0, 210, kField);
     FontPickerStyle fontStyle = fontBox->GetStyle();
     fontStyle.maxVisibleRows = 18;
-    fontStyle.rowHeight = 26.0f;
     fontStyle.fontSize = 12.0f;
     fontBox->SetStyle(fontStyle);
     // A toolbar's list: the keyboard stays with the text being typed (the
@@ -202,7 +202,6 @@ void UltraCanvasTextFormatBar::Build(float height) {
         b->SetCanToggled(true);
         b->SetTooltip(tooltip);
         ButtonStyle st = b->GetStyle();
-        st.cornerRadius = 6.0f;
         b->SetStyle(st);
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         b->onToggle = [this, set = std::move(set), attribute](bool on) {
@@ -227,7 +226,6 @@ void UltraCanvasTextFormatBar::Build(float height) {
     // ----- Alignment -----
     alignSwitch = CreateSegmentedControl(GetIdentifier() + "-align", 0, 0, 108, kButton);
     SegmentedControlStyle alignStyle = alignSwitch->GetStyle();
-    alignStyle.cornerRadius = 6.0f;
     alignStyle.iconAsMask = true;
     alignStyle.iconSize = 20;
     alignSwitch->SetStyle(alignStyle);
@@ -489,7 +487,6 @@ void UltraCanvasTextFormatBar::ApplyTheme(const UltraCanvasTheme& theme) {
         if (!b) continue;
         ButtonStyle st = ButtonStyle::FromTheme(theme, b->GetStyle(), ButtonVariant::Standard);
         st.useIconAsMask = true;
-        st.cornerRadius = 6.0f;
         b->SetStyle(st);
     }
     for (auto* s : { sizeBox.get(), lineSpacingBox.get(), letterSpacingBox.get() }) {

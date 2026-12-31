@@ -2,11 +2,12 @@
 // Composite UI control wrapping UltraCanvasAudioRecorder, built from child widgets
 // (icon buttons, level meter, label, dropdown, buttons) arranged by a flex row
 // layout so the framework owns alignment/centering.
+// Version: 0.5.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 0.4.0 - AudioRecorderStyle::FromTheme, ApplyTheme: the bar follows the theme; a SetStyle by hand
 //                  stops the following
 // Version: 0.3.1 - default bodies mark unused parameters (void): no -Wunused-parameter
 // Version: 0.3.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -131,7 +132,7 @@ struct AudioRecorderStyle {
     Color iconColor = Color(60, 60, 60);
     Color disabledColor = Color(180, 180, 180);
 
-    int   cornerRadius = 4;
+    int   cornerRadius = static_cast<int>(ThemeRadius::Control);   // or a number of pixels
     int   buttonSize = 36;
     int   meterHeight = 10;
 

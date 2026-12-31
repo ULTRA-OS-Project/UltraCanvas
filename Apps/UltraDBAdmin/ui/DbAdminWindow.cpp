@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminWindow.cpp
+// Version: 0.10.1 - the corners are the theme's
 // Version: 0.10.0 - DuckDB files
 // Version: 0.9.1 - the strip of open objects stays one line; the button bars wrap (MakeToolbar)
 // Version: 0.9.0 - the dark look: the window's colours follow it (UltraCanvasThemeFollow), the tree's
@@ -461,7 +462,7 @@ std::shared_ptr<UltraCanvasContainer> DbAdminWindow::BuildBrowsePage() {
         TextInputStyle editorStyle = TextInputStyle::FromTheme(theme, editor.GetStyle());
         editorStyle.borderColor = editorStyle.focusBorderColor = theme.roles.accent;
         editorStyle.borderWidth = 2;
-        editorStyle.borderRadius = 2;
+        editorStyle.borderRadius = static_cast<int>(ThemeRadius::Control);
         editorStyle.paddingLeft = editorStyle.paddingRight = 4;
         editorStyle.paddingTop = editorStyle.paddingBottom = 1;
         editor.SetStyle(editorStyle);

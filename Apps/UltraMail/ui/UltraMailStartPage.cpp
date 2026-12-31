@@ -1,9 +1,10 @@
 // Apps/UltraMail/ui/UltraMailStartPage.cpp
+// Version: 0.6.1 - the corners are the theme's
 // Version: 0.6.0 - the colours follow a change of the look
 // Version: 0.5.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (UltraMailTheme.h)
 // Version: 0.4.0 - the Settings gear in the top-right corner
 // Version: 0.3.0 - themed title colour and primary button
-// Last Modified: 2026-11-14
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailStartPage.h"
 
@@ -27,7 +28,7 @@ constexpr float kButtonWidth  = 200.0f;
 constexpr float kButtonHeight = 34.0f;
 constexpr float kButtonFont   = 11.0f;
 constexpr int   kButtonIcon   = 16;
-constexpr float kButtonRadius = 6.0f;
+constexpr float kButtonRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kCornerInset  = 10.0f;   // the gear's distance from the top-right corner
 } // namespace
 

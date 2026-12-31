@@ -1,5 +1,6 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasNotificationToast.cpp
 // See include/Plugins/UltraMessage/UltraCanvasNotificationToast.h.
+// Version: 0.4.1 - the corners are the theme's
 // Version: 0.4.0 - the sending application's icon: an icon-theme name and a file:// URI are
 //                  resolved, and a notification that names no icon shows its application's
 //                  (UltraCanvasDesktopShell::FindApplicationIcon by appId / sender / name); 18 px
@@ -320,7 +321,6 @@ void UltraCanvasNotificationToast::ApplyContent() {
         auto button = std::make_shared<UltraCanvasButton>(
             GetIdentifier() + "-action-" + std::to_string(actionButtons_.size()), width, 24.0f, label);
         button->SetFontSize(10.0f);
-        button->SetCornerRadius(4.0f);
         button->SetColors(s.buttonColor, s.buttonHoverColor);
         button->SetTextColors(s.textPrimary);
         button->SetBorder(1.0f, s.buttonBorderColor);

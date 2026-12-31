@@ -10,6 +10,7 @@
 // background (right/Adjust mouse) colour — the button used on the icon selects
 // the target swatch, which live-previews the pixel under the pointer as the
 // mouse moves.
+// Version: 1.16.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 1.15.0 - while the alpha channel is hidden (SetShowAlpha(false)) the picker offers no
 //                  transparent colour: no transparent tile, and the hex code is #RRGGBB
 // Version: 1.14.0 - SetSaveSpace: on the colour circle (Ring) design the swatch / hex
@@ -43,7 +44,7 @@
 // Version: 1.5.1 - the SV / hue x lightness marker is grabbed where it
 //                  overhangs the area; every drag captures the mouse
 // Version: 1.5.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -158,7 +159,7 @@ namespace UltraCanvas {
         float padding = 10.0f;
         float ringThickness = 26.0f;     // hue ring thickness (Ring style)
         float hueBarHeight = 18.0f;      // hue bar height (Bar style)
-        float cornerRadius = 4.0f;
+        float cornerRadius = ThemeRadius::Control;   // or a number of pixels, scaled with uiScale
         float rowHeight = 22.0f;
         float rowGap = 6.0f;
         float tabHeight = 24.0f;
@@ -639,6 +640,7 @@ namespace UltraCanvas {
 
         // ----- Layout -----
         void RecalculateLayout();
+        float CornerRadius() const { return Scaled(ThemeCorners(style.cornerRadius)); }
         float Scaled(float v) const { return v * std::max(0.1f, style.uiScale); }
         bool SlidersVisible() const { return !slidersCollapsible || slidersExpanded; }
         // The HSV/HSL/RGB tab bar belongs to the channel section: shown in

@@ -1,10 +1,11 @@
 // Apps/UltraSocial/ui/UltraSocialStartPage.cpp
+// Version: 0.3.1 - the corners are the theme's
 // Version: 0.3.0 - a dark look: the texts take their colours from the look
 //                  in force (UltraSocialTheme.h)
 // Version: 0.2.0 - a gear in the top-right corner opens Settings (the
 //                  sign-in settings that come set as standard)
 // Version: 0.1.0 - UltraMail's start page for UltraSocial
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialStartPage.h"
 
@@ -26,7 +27,7 @@ constexpr float kButtonWidth  = 200.0f;
 constexpr float kButtonHeight = 34.0f;
 constexpr float kButtonFont   = 11.0f;
 constexpr int   kButtonIcon   = 16;
-constexpr float kButtonRadius = 6.0f;
+constexpr float kButtonRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kSettingsSide = 32.0f;   // the square gear button, top right
 
 // The networks the add-account wizard offers, in its order.

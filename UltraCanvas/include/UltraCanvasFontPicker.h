@@ -41,11 +41,12 @@
 //   };
 //   bar->AddWidget("FontList", font);
 //
+// Version: 1.2.0 - corners, the focus line, rows and lists as the theme's (cornerRadius, RowHeight())
 // Version: 1.1.0 - ForgetDestroyedWindow reaches its two lists, which SetWindow reaches too
 // Version: 1.0.0 - the font list: sections (the document's fonts, recent fonts, all fonts), every
 //                  name in its own font, format icons, symbol fonts with a sample, a styles list
 //                  beside it, type-ahead, missing fonts marked, the closed box in the current font
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -119,7 +120,12 @@ namespace UltraCanvas {
         std::string fontFamily;      // the interface's font: "" the system's
         float fontSize = 11.0f;      // ... and its size (the captions, the box)
         float previewSize = 14.0f;   // every name drawn in its own font at this size
-        float rowHeight = 26.0f;
+        // A row of the two lists. 0: UltraCanvasTheme::RowHeight, one height
+        // for every list and menu, growing with the text; RowHeight() is
+        // the height either way.
+        float rowHeight = 0.0f;
+        float RowHeight() const;
+        float cornerRadius = ThemeRadius::Control;   // of the box
         float listWidth = 300.0f;    // the open list; at least the box's width
         float stylesWidth = 220.0f;  // the styles list, at least
         int maxVisibleRows = 18;

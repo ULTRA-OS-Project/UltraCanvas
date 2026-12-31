@@ -1,8 +1,9 @@
 // core/UltraCanvasTableSizePicker.cpp
 // The grid a new table's size is picked on: hover to light rows × columns,
 // click to pick; shown as a popup under a button.
+// Version: 1.1.0 - the corners are the theme's
 // Version: 1.0.0
-// Last Modified: 2026-12-05
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTableSizePicker.h"
@@ -246,7 +247,7 @@ namespace UltraCanvas {
         shadow.color = Color(0, 0, 0, 56);
         shadow.blur = 12;
         shadow.offset = Point2Di(0, 3);
-        shadow.cornerRadius = style.cornerRadius;
+        shadow.cornerRadius = ThemeCorners(style.cornerRadius);
         return shadow;
     }
 
@@ -298,7 +299,7 @@ namespace UltraCanvas {
         const Rect2Df b(0, 0, GetWidth(), GetHeight());
         ctx->PushState();
         ctx->DrawFilledRectangle(Rect2Dd(b.x, b.y, b.width, b.height), style.background, style.borderWidth,
-                                 style.border, style.cornerRadius);
+                                 style.border, ThemeCorners(style.cornerRadius, b.width, b.height));
         for (int row = 0; row < gridRows; ++row) {
             for (int column = 0; column < gridColumns; ++column) {
                 const Rect2Df r = CellRect(row, column);

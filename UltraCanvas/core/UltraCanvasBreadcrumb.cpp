@@ -1,5 +1,6 @@
 // core/UltraCanvasBreadcrumb.cpp
 // Hierarchical breadcrumb navigation control implementation
+// Version: 1.11.0 - the corners are the theme's
 // Version: 1.10.0 - a right-click opens the item's contextMenuProvider menu (OpenContextMenu);
 //                  FolderPathMenu: Open folder and Copy path, for every folder path strip
 // Version: 1.9.0 - Pills / Arrow / Steps: the current item in the theme's accent, the text that reads on it
@@ -9,7 +10,7 @@
 // Version: 1.7.0 - drop-downs open anchored to their crumb: above it when there is no
 //                  room below, never over it
 // Version: 1.6.1
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasBreadcrumb.h"
@@ -127,12 +128,11 @@ namespace UltraCanvas {
         s.itemPressedBackgroundColor = Color(195, 215, 240, 255);
         s.itemPaddingHorizontal = 6;
         s.itemPaddingVertical = 3;
-        s.itemCornerRadius = 2;
         s.currentItemBold = false;
         s.backgroundColor = Color(250, 250, 252, 255);
         s.borderColor = Color(210, 210, 215, 255);
         s.borderWidth = 1.0f;
-        s.cornerRadius = 3.0f;
+        s.cornerRadius = ThemeRadius::Control;
         return s;
     }
 
@@ -187,7 +187,7 @@ namespace UltraCanvas {
         BreadcrumbStyle s = BreadcrumbStyle::Arrow();
         // Dark "wizard step" strip with round numbered badges.
         s.backgroundColor = Color(32, 33, 36, 255);
-        s.cornerRadius = 6.0f;
+        s.cornerRadius = ThemeRadius::Control;
         s.itemBackgroundColor = Color(60, 63, 68, 255);
         s.itemHoverBackgroundColor = Color(80, 84, 90, 255);
         s.itemPressedBackgroundColor = Color(50, 53, 58, 255);
@@ -1115,7 +1115,7 @@ namespace UltraCanvas {
                                  style.backgroundColor,
                                  style.borderWidth,
                                  style.borderColor,
-                                 style.cornerRadius);
+                                 ThemeCorners(style.cornerRadius, b.width, b.height));
     }
 
     void UltraCanvasBreadcrumb::RenderSlot(IRenderContext* ctx, const ItemSlot& slot, int slotIdx) {
@@ -1206,7 +1206,7 @@ namespace UltraCanvas {
                 Rect2Di r = slot.rect;
                 ctx->DrawFilledRectangle(Rect2Dd(r.x, r.y, r.width, r.height),
                                          bgColor, 0.0f, Colors::Transparent,
-                                         static_cast<float>(style.itemCornerRadius));
+                                         ThemeCorners(static_cast<float>(style.itemCornerRadius), r.width, r.height));
             }
         }
 

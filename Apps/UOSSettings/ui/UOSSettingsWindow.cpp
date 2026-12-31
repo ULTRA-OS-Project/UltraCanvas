@@ -1,6 +1,7 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.42.1 - the corners are the theme's
 // Version: 0.42.0 - Look > Shape: the scrollbars' width, when they show, the corners; a list in the preview;
 //                  lines of Appearance.conf this version does not know are kept
 // Version: 0.41.0 - Desktop > Keyboard shortcuts: the desktop's key combinations, each taken by pressing it
@@ -88,7 +89,7 @@
 // Version: 0.3.0 - Desktop: the Windows desktop, beside Explorer, or instead of it
 // Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
 // Version: 0.1.0
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UOSSettingsWindow.h"
@@ -3062,7 +3063,7 @@ void UOSSettingsWindow::RefreshLookPreview() {
     AppearanceSettings::Load().ApplyTo(host);
     const UltraCanvasTheme theme = UltraCanvasTheme::FromHost(host);
     lookPreview_->SetBackgroundColor(theme.roles.panel);
-    lookPreview_->SetBorders(1, theme.roles.line, 6);
+    lookPreview_->SetBorders(1, theme.roles.line, ThemeRadius::Surface);
     previewLabel_->SetStyle(LabelStyle::FromTheme(theme, previewLabel_->GetStyle()));
     previewButton_->SetStyle(ButtonStyle::FromTheme(theme, previewButton_->GetStyle(), ButtonVariant::Primary));
     previewInput_->SetStyle(TextInputStyle::FromTheme(theme, previewInput_->GetStyle()));

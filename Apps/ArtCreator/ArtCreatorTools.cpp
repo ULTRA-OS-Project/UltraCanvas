@@ -3,6 +3,7 @@
 // line, rectangle, ellipse, quick shape, spiral, wave, speech bubble, crop, text, fill, transparency, shadow,
 // feather, zoom, push - the line gallery's named choices, and the option
 // widget helpers they share with the window.
+// Version: 1.14.2 - the corners are the theme's
 // Version: 1.14.1 - a slider of the options is reached by Tab; dragging it leaves the keys with the canvas
 // Version: 1.14.0 - the Selector's arrange, align and distribute buttons are the menus' commands
 // Version: 1.13.0 - the line width field is a list of widths (0 to 36 pt) and a field to type any other in,
@@ -55,7 +56,7 @@
 // Version: 1.2.2 - the arrow keys nudge by one icon pixel in icon mode
 // Version: 1.2.1 - the Shape Editor button reads "Line / curve", not "Line ⇄ curve"
 // Version: 1.2.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorTools.h"
@@ -364,7 +365,7 @@ void AddButtonRow(UltraCanvasContainer& panel, const std::string& id,
         auto btn = std::make_shared<UltraCanvasButton>(id + "-" + std::to_string(i++), 0, 0, 0, inBar ? kCellH : kButtonH, b.first);
         ButtonStyle st = btn->GetStyle();
         st.fontSize = 11.0f;
-        st.cornerRadius = 5.0f;
+        st.cornerRadius = ThemeRadius::Control;
         btn->SetStyle(st);
         if (inBar) btn->SetPadding(1, 8);
         btn->onClick = b.second;
@@ -409,7 +410,7 @@ std::vector<std::shared_ptr<UltraCanvasButton>> AddIconBar(UltraCanvasContainer&
             ButtonStyle flat = b->GetStyle();
             flat.normalColor = Colors::Transparent;
             flat.borderWidth = 0;
-            flat.cornerRadius = 5.0f;
+            flat.cornerRadius = ThemeRadius::Control;
             flat.hoverColor = look.dark ? Color(255, 255, 255, 24) : Color(0, 0, 0, 18);
             flat.pressedColor = look.dark ? Color(255, 255, 255, 40) : Color(0, 0, 0, 30);
             b->SetStyle(flat);
@@ -456,7 +457,7 @@ std::vector<std::shared_ptr<UltraCanvasButton>> AddIconBar(UltraCanvasContainer&
         b->SetElementSize(Size2Df(kIconButton, kIconButton));
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         ButtonStyle flat = b->GetStyle();
-        flat.cornerRadius = 6.0f;
+        flat.cornerRadius = ThemeRadius::Control;
         flat.pressedColor = ArtLook(Colors::ListRowSelected);
         b->SetStyle(flat);
         // The icons are drawn dark grey: under a dark look, in the ink.
@@ -492,7 +493,7 @@ std::shared_ptr<UltraCanvasContainer> AddSection(UltraCanvasContainer& panel, co
     // right.
     box->SetFrameStyle(GroupBoxFrameStyle::Framed);
     box->SetTitleAlignment(GroupBoxTitleAlignment::Right);
-    st.cornerRadius = 10.0f;
+    st.cornerRadius = ThemeRadius::Surface;
     st.backgroundColor = GroupBoxVisualStyle::SectionPageColor();
     st.titleIndent = 10.0f;
     st.titleGap = 3.0f;
@@ -666,7 +667,7 @@ std::shared_ptr<UltraCanvasSegmentedControl> AddSwitch(UltraCanvasContainer& pan
     auto sw = CreateSegmentedControl(id, 0, 0, 0, inBar ? kCellH : kButtonH);
     SegmentedControlStyle st = sw->GetStyle();
     st.fontSize = 11.0f;
-    st.cornerRadius = 5.0f;
+    st.cornerRadius = ThemeRadius::Control;
     st.paddingVertical = inBar ? 2 : 3;
     st.iconAsMask = true;
     st.iconSpacing = 5;
@@ -735,7 +736,7 @@ std::shared_ptr<UltraCanvasSegmentedControl> AddIconSwitch(UltraCanvasContainer&
     auto sw = CreateSegmentedControl(id, 0, 0, width, inBar ? kCellH : kButtonH);
     SegmentedControlStyle st = sw->GetStyle();
     st.fontSize = 11.0f;
-    st.cornerRadius = 5.0f;
+    st.cornerRadius = ThemeRadius::Control;
     st.paddingVertical = inBar ? 2 : 3;
     st.iconAsMask = true;
     sw->SetStyle(st);
@@ -773,7 +774,7 @@ std::vector<std::shared_ptr<UltraCanvasButton>> AddIconToggles(UltraCanvasContai
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         // On is the accent, as a wash: as the tool in use in the palette.
         ButtonStyle st = b->GetStyle();
-        st.cornerRadius = 5.0f;
+        st.cornerRadius = ThemeRadius::Control;
         st.hoverColor = look.dark ? Color(255, 255, 255, 24) : Color(0, 0, 0, 18);
         st.pressedColor = look.roles.accent.WithAlpha(look.dark ? 110 : 70);
         b->SetStyle(st);
@@ -2280,7 +2281,7 @@ protected:
         toggle->SetPressed(o.roundCorners);
         toggle->SetTooltip(Tr("Round the corners of rectangles, polygons and stars"));
         ButtonStyle st = toggle->GetStyle();
-        st.cornerRadius = 6.0f;
+        st.cornerRadius = ThemeRadius::Control;
         st.pressedColor = ArtLook(Colors::ListRowSelected);
         toggle->SetStyle(st);
         const UltraCanvasTheme& look = UltraCanvasTheme::Current();

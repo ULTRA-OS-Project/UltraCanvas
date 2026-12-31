@@ -31,6 +31,7 @@
 // at the foot of the page in its own tinted block - the notes that explain
 // the setting. A page's "Restore default ..." button sits at the left end of
 // the bottom bar, opposite Close. Changes apply live and are saved at once.
+// Version: 1.24.1 - the corners are the theme's
 // Version: 1.24.0 - every text goes through Tr
 // Version: 1.23.0 - Spam/scam warnings: "Re:" or "Fw:" from a sender never written to
 //                   (strangerReplies)
@@ -73,7 +74,7 @@
 // Version: 1.2.0 - Reading > Layout: the folder tree's width (fit to the names,
 //                  or fixed pixels)
 // Version: 1.1.0 - MakeGearButton: the one gear, for the toolbar and the start page
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMailSettingsDialog.h"
@@ -414,7 +415,6 @@ namespace {
                                                   std::function<void()> onClick) {
         auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
         b->SetFontSize(kTextFontSize);
-        b->SetCornerRadius(4.0f);
         StyleQuietButton(b, /*withText=*/true);
         if (onClick) b->SetOnClick(std::move(onClick));
         b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
@@ -1735,7 +1735,6 @@ void SettingsDialog::Show(UltraCanvasWindowBase* parent, Preferences* prefs,
 std::shared_ptr<UltraCanvasButton> SettingsDialog::MakeGearButton(
         const std::string& id, float height, std::function<void()> onClick) {
     auto gear = std::make_shared<UltraCanvasButton>(id, 0, 0, 30, height, "");
-    gear->SetCornerRadius(4.0f);
     StyleQuietButton(gear, /*withText=*/false);
     gear->SetIcon(NormalizePath(GetResourcesDir() + "media/icons/settings.svg"));
     gear->SetIconSize(15, 15);

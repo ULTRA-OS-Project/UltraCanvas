@@ -1,6 +1,7 @@
 // Apps/UltraDesktop/ui/UltraDesktopTrayPanel.cpp
 // The other programs' tray icons, behind the info bar's "Other" button.
 // See the header.
+// Version: 0.1.1 - the corners are the theme's
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -88,7 +89,7 @@ void UltraDesktopTrayPanel::Refresh() {
         row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(kRowHeight));
         row->layoutItem.SetFlexShrink(0.0f);
         row->SetBackgroundColor(PanelColors().row);
-        row->SetBorders(0, Colors::Transparent, 6);
+        row->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
         row->SetPadding(3, 8, 3, 3);
 
         // The icon and the program's name: the row's click, as the icon's
@@ -113,7 +114,7 @@ void UltraDesktopTrayPanel::Refresh() {
         style.hoverTextColor = PanelColors().text;
         style.pressedTextColor = PanelColors().text;
         style.borderWidth = 0;
-        style.cornerRadius = 6;
+        style.cornerRadius = ThemeRadius::Control;
         style.fontSize = 10;
         style.textAlign = TextAlignment::Left;
         style.iconSpacing = 8;

@@ -7,6 +7,7 @@
 // whose shortcut a key press is; and the menus and toolbars read each
 // command's state - Undo with its step, what needs a selection, the active
 // tool - from the command itself (RefreshCommandStates).
+// Version: 1.9.1 - the corners are the theme's
 // Version: 1.9.0 - the registered extensions add their commands and menu entries (ArtCreatorExtension.h);
 //                  ArtCreator has none
 // Version: 1.8.1 - the display quality slider is reached by Tab; dragging it leaves the keys with the canvas
@@ -23,7 +24,7 @@
 // Version: 1.1.0 - the menus are saved with ArtCreator's and merged with a newer version's
 //                  (a command it adds appears); the toolbar's commands have their own 24 px icons
 // Version: 1.0.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -701,7 +702,7 @@ void ArtCreatorWindow::StyleBarButtons(UltraCanvasToolbar& bar) {
         if (auto b = std::dynamic_pointer_cast<UltraCanvasButton>(item)) {
             const UltraCanvasTheme& look = UltraCanvasTheme::Current();
             ButtonStyle flat = b->GetStyle();
-            flat.cornerRadius = 6.0f;
+            flat.cornerRadius = ThemeRadius::Control;
             flat.pressedColor = look.dark ? Color(255, 255, 255, 40) : Color(0, 0, 0, 30);
             b->SetStyle(flat);
             // The icons are drawn dark grey: under a dark look, in the ink.
@@ -727,7 +728,7 @@ void ArtCreatorWindow::ApplyPaletteLayout() {
         ButtonStyle flat = b->GetStyle();
         flat.normalColor = Colors::Transparent;
         flat.borderWidth = 0;
-        flat.cornerRadius = 6.0f;
+        flat.cornerRadius = ThemeRadius::Control;
         flat.hoverColor = look.dark ? Color(255, 255, 255, 24) : Color(0, 0, 0, 18);
         flat.pressedColor = look.roles.accent.WithAlpha(look.dark ? 70 : 46);   // the accent, as a wash
         b->SetStyle(flat);

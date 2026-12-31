@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopAppStarter.cpp
 // The Apps window. See the header.
+// Version: 0.10.7 - the corners are the theme's
 // Version: 0.10.6 - the room beside the scrollbar is ScrollbarStyle::Gutter()
 // Version: 0.10.5 - the search ignores capitals in every script; an accent may be left out
 // Version: 0.10.4 - added programs among the installed ones: names are in the order of the interface's language, accents with their letter
@@ -400,7 +401,7 @@ void UltraDesktopAppStarter::Open(UltraCanvasWindowBase* over) {
         style.hoverColor = Roles().hover;
         style.pressedColor = Roles().pressed;
         style.borderWidth = 0;
-        style.cornerRadius = 6;
+        style.cornerRadius = ThemeRadius::Control;
         settingsButton_->SetStyle(style);
         settingsButton_->SetTooltip(Tr("Settings of the Apps window"));
         settingsButton_->layoutItem.SetFlexShrink(0.0f);
@@ -806,7 +807,7 @@ float UltraDesktopAppStarter::BuildGroupBoxes(UltraCanvasContainer* scroll, cons
     const UltraCanvasTheme& theme = UltraCanvasTheme::Current();
     GroupBoxVisualStyle look = GroupBoxVisualStyle::FromTheme(theme);
     look.contentPadding = kBoxPadding;
-    look.cornerRadius = 4.0f;
+    look.cornerRadius = ThemeRadius::Control;
     look.titleFont.fontSize = 12.0f;
 
     // One grid of columns for every box: a box across the window holds

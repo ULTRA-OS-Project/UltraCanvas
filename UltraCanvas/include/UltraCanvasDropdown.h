@@ -1,5 +1,8 @@
 // include/UltraCanvasDropdown.h
 // Interactive dropdown/combobox component with icon support and multi-selection
+// Version: 1.12.0 - 2026-12-31 - the button's corners are drawn, the theme's (ThemeRadius); one focus line
+//                  instead of a second, square frame; the open list is a panel like a menu's, its rows
+//                  the theme's height (DropdownStyle::RowHeight)
 // Version: 1.11.0 - 2026-12-23 - SetAccessibleValueText: assistive technology and scripts choose an item
 // Version: 1.10.0 - 2026-12-22 - a text the button has no room for ends in "…" instead of being cut
 //                  through a letter: a button given less than its items need (a narrow toolbar)
@@ -142,10 +145,16 @@ namespace UltraCanvas {
 
         // Dimensions
         float borderWidth = 1.0f;
-        float cornerRadius = 2.0f;
+        float cornerRadius = ThemeRadius::Control;   // of the button; the open list has a menu's
         float paddingLeft = 8.0f;
         float paddingRight = 20.0f;
-        float itemHeight = 24.0f;
+        // A row of the open list. 0: UltraCanvasTheme::RowHeight, one height
+        // for every list and menu, growing with the text; RowHeight() is
+        // the height either way.
+        float itemHeight = 0.0f;
+        float RowHeight() const {
+            return itemHeight > 0.0f ? itemHeight : static_cast<float>(UltraCanvasTheme::Current().RowHeight());
+        }
         float maxItemWidth = 400;
         int maxVisibleItems = 8;
         float arrowSize = 8.0f;

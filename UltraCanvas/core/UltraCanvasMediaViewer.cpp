@@ -1,6 +1,7 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.47.0 - the corners are the theme's
 // Version: 1.46.1 - the picture adjustments' sliders are reached by Tab; after a drag Left / Right still browse
 // Version: 1.46.0 - the Details panel's text and the note view keep their dark colours under a light
 //                   theme (they followed it and turned into a white page inside the dark frame);
@@ -130,7 +131,7 @@
 // Version: 1.9.1 - *.ucd: header and thumbnail through the UCD container engine; the
 //                  encryption line names the key source the spec defines
 // Version: 1.9.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // V1.9.0: Save image as offers FileLoader's types - every bitmap type this
 //   build writes - instead of six of its own; and another size in a bitmap
 //   type's Settings - the
@@ -2672,7 +2673,7 @@ void UltraCanvasMediaViewer::BuildUI(float w, float h) {
         look.backgroundColor       = panelBg;
         look.headerBackgroundColor = Color(34, 34, 42, 255);
         look.borderColor           = Color(255, 255, 255, 50);
-        look.cornerRadius          = 8.0f;
+        look.cornerRadius          = ThemeRadius::Surface;
         look.titleFont.fontSize    = 12.0f;
         look.titleFont.fontWeight  = FontWeight::Bold;
         look.titleColor            = Color(232, 232, 238, 255);

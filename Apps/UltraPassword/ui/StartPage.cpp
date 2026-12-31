@@ -1,4 +1,5 @@
 // Apps/UltraPassword/ui/StartPage.cpp
+// Version: 0.2.1 - the corners are the theme's
 // Version: 0.2.0 - the interface texts go through Tr / TrF / TrN (UltraLocalisation); the colours and sizes are the theme's (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -22,7 +23,7 @@ constexpr float kGap           = 16.0f;
 constexpr float kButtonWidth   = 220.0f;
 constexpr float kButtonHeight  = 34.0f;
 constexpr float kButtonFont    = 11.0f;
-constexpr float kButtonRadius  = 6.0f;
+constexpr float kButtonRadius  = UltraCanvas::ThemeRadius::Control;
 constexpr int   kButtonIcon    = 16;
 constexpr float kPasswordWidth = 260.0f;
 constexpr float kPageTextWidth = 420.0f;

@@ -1,6 +1,7 @@
 // core/UltraCanvasModalDialog.cpp
 // Implementation of cross-platform modal dialog system - Window-based
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.15.0 - the corners are the theme's
 // Version: 3.14.1 - the file dialog's folders: names are in the order of the interface's language, accents with their letter
 // Version: 3.14.0 - the file dialog's path has UltraCanvas' right-click menu: Open folder, Copy path
 // Version: 3.13.0 - the file dialog hands the picture's pixels (FileDialogConfig::picturePixels) to the
@@ -31,7 +32,7 @@
 // Version: 3.9.1 - a dialog without a parent is not placed by the tooltip's window
 // Version: 3.9.0 - ModalDialogStyle::FromTheme, ApplyTheme
 // Version: 3.8.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasModalDialog.h"
@@ -1779,8 +1780,8 @@ namespace UltraCanvas {
         constexpr int kFileDialogLabelHeight = 18;
         constexpr int kFileDialogLabelGap = 4;
         constexpr int kFileDialogPadding = 20;
-        constexpr float kFileDialogCornerRadius = 4.0f;
-        constexpr float kFileDialogFrameRadius = 8.0f;
+        constexpr float kFileDialogCornerRadius = ThemeRadius::Control;
+        constexpr float kFileDialogFrameRadius = ThemeRadius::Surface;
         constexpr int kFileDialogMaxColumn = 2000;
 
         // The name the running application registered with

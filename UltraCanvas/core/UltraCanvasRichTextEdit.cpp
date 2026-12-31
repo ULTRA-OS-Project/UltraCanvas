@@ -7,6 +7,7 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
+// Version: 1.35.0 - a to-do's box has the theme's corners for a mark
 // Version: 1.34.0 - the scrollbars are UltraCanvasScrollbarPainter's
 // Version: 1.33.0 - a double-click on a chart selects it and calls onChartActivated; it no longer opens
 //                   the chart's frame for words
@@ -100,7 +101,7 @@
 // Version: 1.3.0 - the font report and its notice: the fonts the document needs that the
 //                  computer lacks, each a link to its download page
 // Version: 1.2.1 - list bullets "•" "◦" "▪" are drawn as shapes
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRichTextEdit.h"
@@ -4115,7 +4116,8 @@ void UltraCanvasRichTextEdit::RenderBlock(IRenderContext* ctx, const std::vector
     if (bl.checkbox) {
         const Rect2Df box = CheckboxRect(block, bl);
         const Rect2Dd rect(originX + box.x, originY + box.y, box.width, box.height);
-        ctx->DrawFilledRectangle(rect, style.backgroundColor, 1.0f, style.listMarkerColor, 2.0f);
+        ctx->DrawFilledRectangle(rect, style.backgroundColor, 1.0f, style.listMarkerColor,
+                                 ThemeCorners(ThemeRadius::Mark, rect.width, rect.height));
         if (bl.checked) {
             // A tick: down to the lower third, then up to the far corner.
             ctx->PushState();

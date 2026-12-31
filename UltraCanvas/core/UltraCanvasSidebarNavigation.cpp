@@ -1,12 +1,14 @@
 // core/UltraCanvasSidebarNavigation.cpp
 // The navigation column: sections, items, selection, keyboard, scrolling,
 // compact mode (UltraCanvasSidebarNavigation.h).
+// Version: 1.3.0 - the corners and the focus line are the theme's
 // Version: 1.2.0 - rows, section headers and badges as tall as their text needs (SidebarStyle::ItemHeight ...)
 // Version: 1.1.0 - icons as a mask in the item's text colour (SidebarStyle::iconsAsMask), but an item's whose
 //                  iconInOwnColors is set
 // Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasSidebarNavigation.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasTooltipManager.h"
 #include <algorithm>
 #include <cmath>
@@ -336,12 +338,12 @@ namespace UltraCanvas {
         const bool pressed = pressedId == item.id;
         if (selected) {
             ctx->DrawFilledRectangle(Rect2Dd(r.x, r.y, r.width, r.height), style.selectedBackgroundColor, 0.0f,
-                                     Colors::Transparent, style.cornerRadius);
+                                     Colors::Transparent, ThemeCorners(style.cornerRadius, r.width, r.height));
             ctx->DrawFilledRectangle(Rect2Dd(r.x, r.y + r.height * 0.2f, style.indicatorWidth, r.height * 0.6f),
                                      style.indicatorColor, 0.0f, Colors::Transparent, style.indicatorWidth / 2.0f);
         } else if ((hovered || pressed) && item.enabled) {
             ctx->DrawFilledRectangle(Rect2Dd(r.x, r.y, r.width, r.height), style.hoverBackgroundColor, 0.0f,
-                                     Colors::Transparent, style.cornerRadius);
+                                     Colors::Transparent, ThemeCorners(style.cornerRadius, r.width, r.height));
         }
         const Color text = !item.enabled ? style.disabledTextColor : (selected ? style.selectedTextColor : style.textColor);
         const float cy = r.y + r.height / 2.0f;
@@ -401,8 +403,7 @@ namespace UltraCanvas {
         if (IsFocused() && !selectedId.empty()) {
             const Rect2Df r = ItemRect(selectedId);
             if (r.width > 0) {
-                ctx->DrawFilledRectangle(Rect2Dd(r.x + 0.5, r.y + 0.5, r.width - 1.0, r.height - 1.0), Colors::Transparent,
-                                         1.0f, style.focusColor, style.cornerRadius);
+                DrawFocusLine(ctx, Rect2Dd(r.x, r.y, r.width, r.height), style.focusColor, style.cornerRadius);
             }
         }
     }

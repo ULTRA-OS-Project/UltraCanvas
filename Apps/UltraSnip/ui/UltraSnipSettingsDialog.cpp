@@ -2,6 +2,7 @@
 // See the header. The window, the page skeleton and the controls come from
 // the framework's UltraCanvasSettingsPageKit, which UltraFiler's settings
 // window is built on too, so the two read as one family.
+// Version: 0.8.2 - the corners are the theme's
 // Version: 0.8.1 - the checkboxes and choices wrap a long text onto more lines and grow with it:
 //                  "Starts a snip while UltraSnip runs, instead of the system's screenshot tool" was
 //                  cut off at the page's width (a translation, longer still); a page longer than
@@ -251,7 +252,6 @@ std::shared_ptr<UltraCanvasButton> MakeButton(const std::string& id, const std::
                                               std::function<void()> onClick, const std::string& iconFile = "") {
     auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
     b->SetFontSize(TextFontSize());
-    b->SetCornerRadius(4.0f);
     // every state named: the two-colour forms lighten the disabled face, which suits only a light look
     const ThemeRoles& roles = UltraCanvasTheme::Current().roles;
     b->SetColors(roles.raised, roles.hover, roles.pressed, roles.panel);

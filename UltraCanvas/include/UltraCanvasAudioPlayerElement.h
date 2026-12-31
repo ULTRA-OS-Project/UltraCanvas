@@ -2,10 +2,11 @@
 // Composite UI control wrapping UltraCanvasAudioPlayer, built from child widgets
 // (icon buttons, sliders, label) arranged by a flex row layout so the framework
 // owns alignment/centering instead of hand-computed draw offsets.
+// Version: 0.5.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 0.4.0 - AudioPlayerStyle::FromTheme, ApplyTheme: the bar follows the theme; a SetStyle by hand stops
 //                  the following
 // Version: 0.3.1
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -70,7 +71,7 @@ struct AudioPlayerStyle {
     Color iconColor = Color(60, 60, 60);
     Color iconHoverColor = Color(0, 120, 215);
 
-    int   cornerRadius = 4;
+    int   cornerRadius = static_cast<int>(ThemeRadius::Control);   // or a number of pixels
     int   buttonSize = 32;
     int   sliderHeight = 6;
     bool  showVolumeSlider = true;

@@ -1,11 +1,12 @@
 // include/UltraCanvasSplitPane.h
 // Split pane container that divides content into N draggable panes along one axis
+// Version: 1.7.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 1.6.0 - SplitPaneStyle::FromTheme themes the handle and the icons on the bar too under a dark
 //                  theme (they kept their light greys: a bright square on a dark ground)
 // Version: 1.5.0 - the SetSplitPaneStyle rule and the constructor tail of a pane that follows by default
 // Version: 1.4.0 - SplitPaneStyle::FromTheme, ApplyTheme
 // Version: 1.3.0
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -50,7 +51,7 @@ namespace UltraCanvas {
         // handle, or just enough to wrap the icon group when containsIcons is set.
         int axisLength = 0;
         // Corner radius for SplitterHandleShape::RoundedSquare.
-        float cornerRadius = 4.0f;
+        float cornerRadius = ThemeRadius::Control;   // or a number of pixels
         // Position along the split line, 0 = start, 0.5 = centred, 1 = end.
         float position = 0.5f;
 
@@ -107,7 +108,7 @@ namespace UltraCanvas {
         float position = 0.5f;
 
         int   hoverPadding      = 2;     // hover/press background grows the icon box by this
-        float hoverCornerRadius = 3.0f;
+        float hoverCornerRadius = ThemeRadius::Mark;   // or a number of pixels
 
         bool  useIconAsMask = true;      // tint monochrome icons with the colors below
         Color iconColor         = Color(70, 70, 70, 255);
@@ -242,7 +243,7 @@ namespace UltraCanvas {
         const SplitterHandleStyle& GetSplitterHandleStyle() const { return splitStyle.handle; }
         // Shorthand for the common case: pick a shape and its across-the-line size.
         void SetSplitterHandleShape(SplitterHandleShape shape, int crossSize = 16,
-                                    int axisLength = 0, float cornerRadius = 4.0f);
+                                    int axisLength = 0, float cornerRadius = ThemeRadius::Control);
         // Shorthand for an image handle (SplitterHandleShape::Image). Pass an
         // asset sized for the orientation - tall for a Horizontal split pane,
         // wide for a Vertical one.

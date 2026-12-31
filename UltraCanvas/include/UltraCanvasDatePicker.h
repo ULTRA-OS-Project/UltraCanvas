@@ -1,4 +1,5 @@
 // include/UltraCanvasDatePicker.h
+// Version: 1.8.0 - 2026-12-31 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 1.7.0 - 2026-12-30 - the bar beside the scrolling strip of months is the theme's (CalendarStyle::scrollbarStyle)
 // Version: 1.6.1 - 2026-12-24 - a right-to-left hint (Arabic, Hebrew) keeps the field's margin from the line
 //                  beside the button; it touched it
@@ -42,7 +43,7 @@
 // Version: 1.1.0 - 2026-06-17 - several months per view, stacked or side by side (SetMonthsPerView,
 //                  CalendarOrientation)
 // Version: 1.0.0 - 2026-06-14 - UltraCanvasCalendarView and UltraCanvasDatePicker
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -150,7 +151,7 @@ namespace UltraCanvas {
         Color backgroundColor       = Colors::White;
         Color borderColor           = Color(180, 180, 180, 255);
         float borderWidth           = 1.0f;
-        float cornerRadius          = 4.0f;
+        float cornerRadius          = ThemeRadius::Surface;   // or a number of pixels, as the cells'
 
         // Header / navigation bar
         Color headerBackgroundColor = Colors::White;
@@ -190,7 +191,7 @@ namespace UltraCanvas {
         float footerHeight          = 32.0f;
         float panelPadding          = 8.0f;
         float weekNumberColumnWidth = 26.0f;
-        float cellCornerRadius      = 4.0f;
+        float cellCornerRadius      = ThemeRadius::Mark;
 
         // Fonts
         std::string fontFamily;
@@ -500,7 +501,7 @@ namespace UltraCanvas {
         Color caretColor        = Colors::Black;
 
         float borderWidth   = 1.0f;
-        float cornerRadius   = 3.0f;
+        float cornerRadius   = ThemeRadius::Control;   // or a number of pixels
         float paddingLeft    = 8.0f;
         float buttonWidth    = 28.0f;
 

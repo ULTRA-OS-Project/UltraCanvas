@@ -66,6 +66,7 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.74.2 - the corners are the theme's
 // Version: 1.74.1 - the folder tree's scrollbar is the theme's, as the file view's beside it
 // Version: 1.74.0 - extensions are told of the built window and take part in Extras (UltraFilerExtension.h)
 // Version: 1.73.0 - a file's context menu takes the registered extensions' entries (UltraFilerExtension.h), of
@@ -252,7 +253,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -1009,7 +1010,6 @@ namespace {
             const std::string& iconFile, int width, std::function<void()> onClick) {
         auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
         b->SetFontSize(UiFontSize());
-        b->SetCornerRadius(4.0f);
         ApplyToolLook(*b, Look());
         Remember(b, LookKind::ToolButton);
         if (!iconFile.empty()) {
@@ -2140,7 +2140,7 @@ void UltraFilerWindow::ApplyLook() {
     ApplyScanButtonColors();
     if (searchBox) {
         searchBox->SetBackgroundColor(look.panel);
-        searchBox->SetBorders(1.0f, look.line, 4.0f);
+        searchBox->SetBorders(1.0f, look.line, ThemeRadius::Control);
     }
     if (folderTree) {
         folderTree->SetLineColor(look.inkFaint);
@@ -5374,7 +5374,6 @@ std::shared_ptr<UltraCanvasContainer> UltraFilerWindow::BuildCommandBar() {
     scanButton->SetIconSize(14, 14);
     scanButton->SetIconSpacing(0);
     scanButton->SetUseIconAsMask(true);   // in the words' colour
-    scanButton->SetCornerRadius(3.0f);
     ApplyScanButtonColors();
     scanButton->SetBorder(0.0f, Colors::Transparent);
     // The user is typing in the field next to it; clicking must not take the

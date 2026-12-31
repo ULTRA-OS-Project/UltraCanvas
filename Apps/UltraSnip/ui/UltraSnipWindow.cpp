@@ -1,5 +1,6 @@
 // Apps/UltraSnip/ui/UltraSnipWindow.cpp
 // See the header.
+// Version: 0.12.3 - the corners are the theme's
 // Version: 0.12.2 - Save as: its Settings show a preview of the file
 // Version: 0.12.1 - the Print Screen key brings the bar up with Full screen as the shape too (it took
 //                   the screen at once: with several monitors the chooser over the dimmed screen,
@@ -229,7 +230,7 @@ std::shared_ptr<UltraCanvasSegmentedControl> MakeIconChoice(const std::string& i
     look.iconAsMask = true;
     look.paddingHorizontal = 6;
     look.paddingVertical = 4;
-    look.cornerRadius = 4.0f;
+    look.cornerRadius = ThemeRadius::Control;
     control->SetStyle(look);
     control->SetFollowTheme(true);   // the sizes above, the theme's colours over them
     for (const auto& segment : segments) control->AddSegment("", SettingsPageKit::IconPath(segment.first));
@@ -295,7 +296,7 @@ std::shared_ptr<UltraCanvasContainer> UltraSnipWindow::BuildToolbar() {
     delayLook.fontSize = SettingsPageKit::TextFontSize();
     delayLook.paddingHorizontal = 6;
     delayLook.paddingVertical = 4;
-    delayLook.cornerRadius = 4.0f;
+    delayLook.cornerRadius = ThemeRadius::Control;
     delays_->SetStyle(delayLook);
     delays_->SetFollowTheme(true);
     IRenderContext* measure = window_ ? window_->GetRenderContext() : nullptr;

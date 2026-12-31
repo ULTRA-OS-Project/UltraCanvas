@@ -5,6 +5,7 @@
 // border *visual* properties, render context, window, tooltip) stay on
 // this class; geometry, box model, identifier, parent link, z-index live
 // on the engine base.
+// Version: 4.15.0 - a border's radius may be ThemeRadius::Control, Surface or Mark: the theme's
 // Version: 4.14.0 - IsPointerOver: the pointer is over this element or one inside it
 // Version: 4.13.0 - OnWheelTravel: an element that scrolls or zooms takes a wheel event's measured
 //                   travel; every other one keeps getting whole steps through OnEvent
@@ -27,7 +28,7 @@
 // Version: 4.3.0 - accessible name/description overrides, toggle state, range value, value text and default action
 // Version: 4.2.0 - ArrangeOwnBox: take a box without laying the children out
 // Version: 4.1.0 - SetBorderRadius: rounded corners without a border
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -353,6 +354,8 @@ namespace UltraCanvas {
         }
 
         // ===== BORDER SETTERS =====
+        // A radius is a number of pixels, or one of ThemeRadius for the
+        // corners the theme gives a control, a surface or a mark.
         void SetBorders(float width, const Color& color = Colors::Black, float borderRadius = 0.0f, const UCDashPattern& dash = UCDashPattern()) {
             SetBorderLeft(width, color, borderRadius, dash);
             SetBorderRight(width, color, borderRadius, dash);

@@ -1,5 +1,6 @@
 // core/UltraCanvasLocalisationEditor.cpp
 // See UltraCanvasLocalisationEditor.h.
+// Version: 1.4.0 - the corners are the theme's
 // Version: 1.3.1 - the search ignores capitals in every script; an accent may be left out
 // Version: 1.3.0 - two arrangements (LocalisationEditorLayout): Compact, as before,
 //                 for a page or a dialog; Window, for UOS-Localisation - the choices
@@ -11,7 +12,7 @@
 // Version: 1.1.0 - MarkColors: the grid's marks and the status line in the
 //                 theme's colours in a dark look; ApplyTheme fills the rows again
 // Version: 1.0.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #include "UltraCanvasLocalisationEditor.h"
 #include "UltraCanvasConfig.h"           // GetResourcesDir
@@ -1216,7 +1217,7 @@ void UltraCanvasLocalisationEditor::ArrangeWindow() {
 void UltraCanvasLocalisationEditor::ApplyDetailLook(const UltraCanvasTheme& theme) {
     if (!detailPanel) return;
     detailPanel->SetBackgroundColor(theme.roles.well);
-    detailPanel->SetBorders(1.0f, theme.roles.line, 4.0f);
+    detailPanel->SetBorders(1.0f, theme.roles.line, ThemeRadius::Control);
     const Color muted = MarkColorsFor(theme).muted;
     if (detailSets) detailSets->SetTextColor(muted);
 }

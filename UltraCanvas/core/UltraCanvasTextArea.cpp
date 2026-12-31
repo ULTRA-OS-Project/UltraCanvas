@@ -1,5 +1,6 @@
 // core/UltraCanvasTextArea.cpp
 // Advanced text area component with syntax highlighting and full UTF-8 support
+// Version: 3.26.0 - the completion list has an opened list's corners and rows
 // Version: 3.25.0 - the scrollbars are UltraCanvasScrollbarPainter's, in the text views and in hex mode; the arrow
 //                  pointer over them
 // Version: 3.24.0 - OnWheelTravel: a wheel event's measured travel scrolls the text, a touchpad's fraction as it comes
@@ -64,7 +65,7 @@
 //                 says "Remote image:" / "Missing image:" instead of "🌐" / "⚠"
 // Version: 3.7.3 - style.scrollbarWidth / scrollbarCornerRadius / scrollbarThumbInset
 //                 replace the fixed 15px square scrollbar
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTextArea.h"
@@ -4365,7 +4366,7 @@ namespace UltraCanvas {
             listStyle.selectionBackgroundColor = theme.roles.accentSoft;
             listStyle.hoverBackgroundColor = theme.roles.hover;
             autoCompleteList->SetStyle(listStyle);
-            autoCompleteList->SetBorders(1, theme.roles.lineStrong);
+            autoCompleteList->SetOpenedLook(1, theme.roles.lineStrong);
             autoCompleteList->onItemClicked = [this](int row) { AcceptAutoCompleteRow(row); };
             autoCompleteList->onItemActivated = [this](int row) { AcceptAutoCompleteRow(row); };
             autoCompleteList->onPopupClosed = [this](ClosePopupReason) { autoCompleteOpen = false; };
@@ -4383,8 +4384,9 @@ namespace UltraCanvas {
         size_t longest = 0;
         for (const std::string& suggestion : suggestions) longest = std::max(longest, suggestion.size());
         const int rowHeight = autoCompleteList->GetStyle().rowHeight;
-        const int width = std::clamp(static_cast<int>(longest * style.fontStyle.fontSize * 0.62f) + 24, 160, 420);
-        const int height = static_cast<int>(std::min<size_t>(suggestions.size(), 10)) * rowHeight + 2;
+        const int width = std::clamp(static_cast<int>(longest * style.fontStyle.fontSize * 0.62f) + 32, 160, 420);
+        const int height = static_cast<int>(std::min<size_t>(suggestions.size(), 10)) * rowHeight +
+                           static_cast<int>(UltraCanvasListView::OpenedFrame(1));
         autoCompleteList->SetElementSize(Size2Df(static_cast<float>(width), static_cast<float>(height)));
         const Rect2Di caret = LineColumnToCursorPos(cursorPosition);
         const Point2Df origin = GetPositionInWindow();

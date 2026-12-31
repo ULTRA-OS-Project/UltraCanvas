@@ -51,6 +51,7 @@
 // itself is never touched, so renaming and every file operation still work on
 // the real one. A name that is not UTF-8 — written in a legacy code page by an
 // old tool or an unconverting unzip — is drawn decoded rather than as U+FFFD.
+// Version: 1.81.0 - the tiles', notices' and buttons' corners are the theme's
 // Version: 1.80.0 - the scrollbars are UltraCanvasScrollbarPainter's (LayoutScrollbars), the files end six pixels
 //                  before the bar whatever its width
 // Version: 1.79.0 - a thumbnail or text page of a file iCloud has not put on the device downloads
@@ -276,7 +277,7 @@
 //                  (HTML::DecodeEntities): every named and numeric reference, where
 //                  a numeric one was a blank before
 // Version: 1.36.0 - an icon on every entry of the context menu and its Display submenu
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VIRTUALFS
@@ -391,11 +392,9 @@ namespace UltraCanvas {
         // that follows the theme keeps its buttons following it: a theme
         // change while they are on show re-styles them, keeping their size.
         void StyleThemedButton(UltraCanvasButton& button, ButtonVariant variant,
-                               float cornerRadius, const std::string& fontFamily,
-                               float fontSize, bool followTheme) {
+                               const std::string& fontFamily, float fontSize, bool followTheme) {
             ButtonStyle shape = button.GetStyle();
             shape.borderWidth = variant == ButtonVariant::Standard ? 1.0f : 0.0f;
-            shape.cornerRadius = cornerRadius;
             shape.fontWeight = FontWeight::Bold;
             button.SetStyle(ButtonStyle::FromTheme(UltraCanvasTheme::Current(), shape, variant));
             button.SetThemeVariant(variant);
@@ -3408,7 +3407,7 @@ namespace UltraCanvas {
             filterEmptyButton = CreateButton(
                     GetIdentifier() + "-filter-empty", 0, 0, 160, 30,
                     filterEmptyLabel);
-            StyleThemedButton(*filterEmptyButton, ButtonVariant::Primary, 5.0f,
+            StyleThemedButton(*filterEmptyButton, ButtonVariant::Primary,
                               style.fontFamily, style.fontSize, GetFollowTheme());
             // The search field keeps the keyboard while the user types the
             // filter; the click must not pull the focus away from it.
@@ -3515,7 +3514,6 @@ namespace UltraCanvas {
         gs.hoverColor   = style.toolHoverColor;
         gs.pressedColor = style.toolPressedColor;
         gs.borderWidth = 0.0f;
-        gs.cornerRadius = 4.0f;
         gs.useIconAsMask = true;
         gs.iconMaskColor = style.toolGlyphColor;
         hiddenNoticeSettingsButton->SetStyle(gs);
@@ -3536,7 +3534,7 @@ namespace UltraCanvas {
             hiddenNoticeButton = CreateButton(
                     GetIdentifier() + "-hidden-notice", 0, 0, 140, 24,
                     Tr("Show hidden files"));
-            StyleThemedButton(*hiddenNoticeButton, ButtonVariant::Primary, 4.0f,
+            StyleThemedButton(*hiddenNoticeButton, ButtonVariant::Primary,
                               style.fontFamily, style.smallFontSize, GetFollowTheme());
             // The strip is a notice, not a stop on the way through the
             // window: Tab must not land on it.
@@ -6529,7 +6527,7 @@ namespace UltraCanvas {
         auto places = std::make_shared<UltraCanvasContainer>(
                 "FilerOpPlaces", 0.0f, 2.0f * rowHeight + 6.0f + 20.0f);
         places->SetBackgroundColor(MixColors(style.backgroundColor, style.textColor, 0.05f));
-        places->SetBorderRadius(6.0f);
+        places->SetBorderRadius(ThemeRadius::Control);
         places->SetPadding(10.0f, 12.0f);
         places->layout.SetFlexColumn().SetFlexGap(6.0f)
                       .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
@@ -6569,7 +6567,7 @@ namespace UltraCanvas {
         auto card = [&](const std::string& id, const FilerEntry& pictured,
                         const std::string& name, const std::string& under, bool target) {
             auto box = std::make_shared<UltraCanvasContainer>(id, 0.0f, cardHeight);
-            box->SetBorders(1.0f, target ? accent : edge, 6.0f);
+            box->SetBorders(1.0f, target ? accent : edge, ThemeRadius::Control);
             if (target)
                 box->SetBackgroundColor(MixColors(style.backgroundColor, style.selectionColor, 0.45f));
             box->SetPadding(12.0f, 10.0f);
@@ -6880,7 +6878,7 @@ namespace UltraCanvas {
         strip->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
                          .SetAlignSelf(CSSLayout::AlignSelf::Stretch);
         strip->SetBackgroundColor(roles.well);
-        strip->SetBorders(1.0f, roles.line, 8.0f);
+        strip->SetBorders(1.0f, roles.line, ThemeRadius::Surface);
         auto values = std::make_shared<std::vector<std::shared_ptr<UltraCanvasLabel>>>();
         for (size_t i = 0; i < initial.size(); ++i) {
             const std::string id = "FilerOpFigure" + std::to_string(i);
@@ -12126,7 +12124,7 @@ namespace UltraCanvas {
             std::function<void()> action) {
         auto button = CreateButton(identifier, 0, 0, 104, 30, label);
         StyleThemedButton(*button, primary ? ButtonVariant::Primary : ButtonVariant::Standard,
-                          5.0f, style.fontFamily, style.fontSize, GetFollowTheme());
+                          style.fontFamily, style.fontSize, GetFollowTheme());
         // The name editor keeps the keyboard: a click on Compress / Cancel must
         // not pull the focus out of the field it is about to act on.
         button->SetAcceptsFocus(false);
@@ -12439,10 +12437,10 @@ namespace UltraCanvas {
                               it.rect.width, it.rect.height);
                     Color fillc = style.selectionColor; fillc.a = 130;
                     ctx->SetFillPaint(fillc);
-                    ctx->FillRoundedRectangle(Rect2Dd(r), 6);
+                    ctx->FillRoundedRectangle(Rect2Dd(r), ThemeCorners(ThemeRadius::Control));
                     ctx->SetStrokePaint(style.selectionBorderColor);
                     ctx->SetStrokeWidth(2.5f);
-                    ctx->DrawRoundedRectangle(Rect2Dd(r), 6);
+                    ctx->DrawRoundedRectangle(Rect2Dd(r), ThemeCorners(ThemeRadius::Control));
                     break;
                 }
             }
@@ -13906,7 +13904,7 @@ namespace UltraCanvas {
                 Color wash = style.backgroundColor;
                 wash.a = 150;
                 ctx->SetFillPaint(wash);
-                ctx->FillRoundedRectangle(Rect2Dd(item.rect), 5);
+                ctx->FillRoundedRectangle(Rect2Dd(item.rect), ThemeCorners(ThemeRadius::Control));
             }
         }
         ctx->PopState();
@@ -13969,10 +13967,10 @@ namespace UltraCanvas {
                           it.rect.width, it.rect.height);
                 Color fillc = style.selectionColor; fillc.a = 130;
                 ctx->SetFillPaint(fillc);
-                ctx->FillRoundedRectangle(Rect2Dd(r), 6);
+                ctx->FillRoundedRectangle(Rect2Dd(r), ThemeCorners(ThemeRadius::Control));
                 ctx->SetStrokePaint(style.selectionBorderColor);
                 ctx->SetStrokeWidth(2.5f);
-                ctx->DrawRoundedRectangle(Rect2Dd(r), 6);
+                ctx->DrawRoundedRectangle(Rect2Dd(r), ThemeCorners(ThemeRadius::Control));
                 break;
             }
         } else if (incomingDropActive && !draggingItems) {
@@ -13983,7 +13981,7 @@ namespace UltraCanvas {
                           std::max(0, bounds.width - 3), std::max(0, bounds.height - 3));
             ctx->SetStrokePaint(style.selectionBorderColor);
             ctx->SetStrokeWidth(2.5f);
-            ctx->DrawRoundedRectangle(frame, 6);
+            ctx->DrawRoundedRectangle(frame, ThemeCorners(ThemeRadius::Control));
         }
 
         // The badge that follows the cursor is NOT drawn here: it has to stay
@@ -14009,10 +14007,10 @@ namespace UltraCanvas {
 
         Color back = style.backgroundColor; back.a = 235;
         ctx->SetFillPaint(back);
-        ctx->FillRoundedRectangle(Rect2Dd(badgeRect), 5);
+        ctx->FillRoundedRectangle(Rect2Dd(badgeRect), ThemeCorners(ThemeRadius::Control));
         ctx->SetStrokePaint(style.selectionBorderColor);
         ctx->SetStrokeWidth(1.0f);
-        ctx->DrawRoundedRectangle(Rect2Dd(badgeRect), 5);
+        ctx->DrawRoundedRectangle(Rect2Dd(badgeRect), ThemeCorners(ThemeRadius::Control));
 
         DrawEntryIcon(ctx, dragLeadEntry,
                       Rect2Di(badgeRect.x + padX,
@@ -16394,7 +16392,7 @@ namespace UltraCanvas {
         const Rect2Dd box(item.rect);
         if (favoriteHighlight == FilerFavoriteHighlight::Fill) {
             ctx->SetFillPaint(c);
-            ctx->FillRoundedRectangle(box, 5);
+            ctx->FillRoundedRectangle(box, ThemeCorners(ThemeRadius::Control));
             // The name and columns in white or dark, whichever reads on the
             // colour - unless the style's own already does.
             if (UltraCanvasTheme::Contrast(style.textColor, c) < 4.5) {
@@ -16703,7 +16701,7 @@ namespace UltraCanvas {
                         frameSelected[item.entryIndex];
         if (selected || hovered) {
             ctx->SetFillPaint(selected ? style.selectionColor : style.hoverColor);
-            ctx->FillRoundedRectangle(Rect2Dd(item.rect), 5);
+            ctx->FillRoundedRectangle(Rect2Dd(item.rect), ThemeCorners(ThemeRadius::Control));
         }
         // Same geometry the prefetch requests, so the cache keys line up -
         // and the same the badge hit tests use (a folder glyph shrunk inside
@@ -16759,7 +16757,7 @@ namespace UltraCanvas {
         if (selected) {
             ctx->SetStrokePaint(style.selectionBorderColor);
             ctx->SetStrokeWidth(2.0f);
-            ctx->DrawRoundedRectangle(Rect2Dd(item.rect), 5);
+            ctx->DrawRoundedRectangle(Rect2Dd(item.rect), ThemeCorners(ThemeRadius::Control));
         }
     }
 
@@ -16918,7 +16916,7 @@ namespace UltraCanvas {
             const double phase = IconMenuFeedbackPhase(a, item.entryIndex);
             if (phase < 0) {
                 ctx->SetFillPaint(style.iconMenuBackground);
-                ctx->FillRoundedRectangle(Rect2Dd(button), 4);
+                ctx->FillRoundedRectangle(Rect2Dd(button), ThemeCorners(ThemeRadius::Control));
                 DrawIconMenuGlyph(ctx, a, button, IconMenuActionEnabled(a));
             } else {
                 // The done colour holds for the first 60 %, then blends back.
@@ -16930,7 +16928,7 @@ namespace UltraCanvas {
                 const Color& b1 = style.iconMenuDoneColor;
                 ctx->SetFillPaint(Color(mix(b0.r, b1.r), mix(b0.g, b1.g),
                                         mix(b0.b, b1.b), mix(b0.a, b1.a)));
-                ctx->FillRoundedRectangle(Rect2Dd(button), 4);
+                ctx->FillRoundedRectangle(Rect2Dd(button), ThemeCorners(ThemeRadius::Control));
                 if (phase < 0.75) {
                     // A checkmark that pops: up to 1.3x over the first 30 %,
                     // settling back to its size.

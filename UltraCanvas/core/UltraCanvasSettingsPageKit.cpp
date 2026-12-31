@@ -2,13 +2,14 @@
 // See the header. The look came from UltraFiler's settings window
 // (Apps/UltraFiler/UltraFilerSettingsDialog.cpp), where it was written
 // first; UltraSnip copied it, and the copy became this kit.
+// Version: 1.5.0 - no corners of its own: the buttons have the theme's
 // Version: 1.4.0 - AddSection with an icon; MakeCard; SelectPage scrolls the row into view
 // Version: 1.3.0 - FollowKitLook: every element built here takes its roles again on a theme change
 // Version: 1.2.1 - a scrolling page keeps the theme's scroll bar (MakePage built a fresh ContainerStyle)
 // Version: 1.2.0 - the colours and sizes are the theme's (UltraCanvasSettingsPageKit.h)
 // Version: 1.1.0 - ShowSaveSettingsDialog
 // Version: 1.0.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSettingsPageKit.h"
@@ -240,7 +241,6 @@ std::shared_ptr<UltraCanvasButton> MakeButton(const std::string& id, const std::
                                               std::function<void()> onClick, const std::string& iconFile) {
     auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, width, 28, label);
     b->SetFontSize(TextFontSize());
-    b->SetCornerRadius(4.0f);
     b->SetColors(ButtonFace(), ButtonHover());
     b->SetTextColors(TextColor());
     b->SetBorder(1.0f, Rule());
@@ -398,7 +398,6 @@ std::shared_ptr<UltraCanvasContainer> MakeSliderRow(const std::string& id, const
 std::shared_ptr<UltraCanvasButton> MakeColorBox(const std::string& id, const Color& color, const std::string& tooltip,
                                                 std::function<void()> onClick) {
     auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, 56, 24, "");
-    b->SetCornerRadius(3.0f);
     // Same colour in every state: a colour box that changes shade under the
     // pointer no longer shows the colour it stands for.
     b->SetColors(color, color, color, color);

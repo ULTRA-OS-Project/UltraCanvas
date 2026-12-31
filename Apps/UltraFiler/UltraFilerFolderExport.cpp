@@ -1,6 +1,7 @@
 // Apps/UltraFiler/UltraFilerFolderExport.cpp
 // "Extras > Export": the folder content / folder tree as text, and the window
 // that shows it with a Save button.
+// Version: 1.2.1 - the corners are the theme's
 // Version: 1.2.0 - the window, the listing, the tree and the CSV table's headings are in the user's
 //                  language, sizes as the person's formats write them; the listing's columns line
 //                  up for a name in any script (UltraFilerTextColumns.h)
@@ -576,7 +577,6 @@ void UltraFilerFolderExportWindow::Open(const std::string& folder, FolderExportK
     auto makeButton = [](const std::string& id, const std::string& label) {
         auto b = std::make_shared<UltraCanvasButton>(id, 0, 0, 90, 28, label);
         b->SetFontSize(kFontSize);
-        b->SetCornerRadius(4.0f);
         b->SetColors(Look().button, Look().hover, Look().pressed, Look().panel);
         b->SetTextColors(Look().ink, Look().ink, Look().ink, Look().inkFaint);
         b->SetBorder(1.0f, Look().border);

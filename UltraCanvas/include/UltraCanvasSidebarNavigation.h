@@ -17,6 +17,7 @@
 //
 // Self-rendered (no child widgets), like UltraCanvasToolbar and the chips.
 //
+// Version: 1.4.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 1.3.0 - a row is as tall as its text needs: SidebarStyle's itemHeight, sectionHeight and badgeHeight
 //                  are the least (ItemHeight, SectionHeight, BadgeHeight), so the list grows with the desktop's
 //                  font size and text scale instead of clipping its labels
@@ -80,7 +81,7 @@ namespace UltraCanvas {
         // Icons drawn as a mask in the item's text colour, not as pictures:
         // for a set of black line icons, which would not show on a dark look
         bool iconsAsMask           = false;
-        float cornerRadius         = 6.0f;
+        float cornerRadius         = ThemeRadius::Mark;   // of a row's highlight, or a number of pixels
         float indicatorWidth       = 3.0f;
         float badgeHeight          = 18.0f;
         float badgeMinWidth        = 18.0f;

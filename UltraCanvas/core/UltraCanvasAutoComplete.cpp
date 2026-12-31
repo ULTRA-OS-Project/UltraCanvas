@@ -1,10 +1,12 @@
 // core/UltraCanvasAutoComplete.cpp
 // AutoComplete text input with popup suggestion list (inherits TextInput, uses ListView popup)
+// Version: 4.3.0 - the suggestions in a panel like a menu's (ListView::SetOpenedLook), their rows the
+//                  theme's height (AutoCompleteStyle::RowHeight)
 // Version: 4.2.1 - the suggestions ignore capitals in every script; an accent may be left out
 // Version: 4.2.0 - onApplyItem, SetTabCompletes, minPopupWidth
 // Version: 4.1.0 - ForgetDestroyedWindow reaches its suggestion list, which SetWindow reaches too
 // Version: 4.0.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #include "UltraCanvasAutoComplete.h"
 #include "UltraCanvasWindow.h"
@@ -364,7 +366,7 @@ namespace UltraCanvas {
 
         ListViewStyle lvStyle;
         lvStyle.backgroundColor = acStyle.listBackgroundColor;
-        lvStyle.rowHeight = static_cast<int>(acStyle.itemHeight);
+        lvStyle.rowHeight = static_cast<int>(acStyle.RowHeight());
         lvStyle.showHeader = false;
         lvStyle.showGridLines = false;
         lvStyle.alternateRowColors = false;
@@ -373,7 +375,7 @@ namespace UltraCanvas {
         lvStyle.scrollbarStyle = acStyle.scrollbarStyle;
 
         popupListView->SetStyle(lvStyle);
-        popupListView->SetBorders(static_cast<int>(acStyle.borderWidth), acStyle.listBorderColor);
+        popupListView->SetOpenedLook(acStyle.borderWidth, acStyle.listBorderColor);
 
         auto* delegate = dynamic_cast<UltraCanvasDefaultListDelegate*>(popupListView->GetDelegate());
         if (delegate) {
@@ -381,7 +383,7 @@ namespace UltraCanvas {
             delegate->SetTextColor(acStyle.itemTextColor);
             delegate->SetSelectedTextColor(acStyle.itemTextColor);
             delegate->SetTextPadding(8);
-            delegate->SetRowHeight(static_cast<int>(acStyle.itemHeight));
+            delegate->SetRowHeight(static_cast<int>(acStyle.RowHeight()));
         }
     }
 
@@ -406,8 +408,8 @@ namespace UltraCanvas {
     void UltraCanvasAutoComplete::CalculateAndSetPopupSize() {
         int itemCount = static_cast<int>(filteredItems.size());
         int visibleItems = std::min(itemCount, acStyle.maxVisibleItems);
-        int itemHeight = std::max(1, static_cast<int>(acStyle.itemHeight));
-        int borders = static_cast<int>(acStyle.borderWidth) * 2;
+        int itemHeight = std::max(1, static_cast<int>(acStyle.RowHeight()));
+        int borders = static_cast<int>(UltraCanvasListView::OpenedFrame(acStyle.borderWidth));
         int listHeight = visibleItems * itemHeight + borders;
 
         // The popup is composited into the window surface, so whatever does not fit in

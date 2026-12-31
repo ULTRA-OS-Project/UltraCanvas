@@ -1,6 +1,8 @@
 // core/UltraCanvasDatePicker.cpp
 // Implementation of UCDate, UltraCanvasCalendarView and UltraCanvasDatePicker.
 // The history is in the header (include/UltraCanvasDatePicker.h).
+// Version: 1.8.0 - the corners and the focus line are the theme's (ControlFrame), shown while its field is
+//   typed in too
 // Version: 1.7.0 - the bar beside the scrolling strip of months is UltraCanvasScrollbarPainter's
 // Version: 1.6.1 - a right-to-left hint keeps the field's margin from the button
 // Version: 1.6.0 - the picker's own hint is translated and follows the language, the range picker's two as well
@@ -12,6 +14,7 @@
 // Author: UltraCanvas Framework
 #include "UltraCanvasDatePicker.h"
 #include "UltraCanvasApplication.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextInput.h"
@@ -518,7 +521,7 @@ namespace UltraCanvas {
     void UltraCanvasCalendarView::DrawHeader(IRenderContext* ctx, const Layout& l) {
         // Title (with hover background)
         if (hoverNavRegion == 3) {
-            ctx->DrawFilledRectangle(l.titleButton, style.headerHoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            ctx->DrawFilledRectangle(l.titleButton, style.headerHoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
         }
         DrawCenteredText(ctx, HeaderTitle(), l.titleButton, style.headerTextColor,
                          style.headerFontSize, FontWeight::Bold);
@@ -551,9 +554,9 @@ namespace UltraCanvas {
         ctx->DrawLine(Point2Dd(l.footer.x, l.footer.y), Point2Dd(l.footer.Right(), l.footer.y));
 
         if (hoverNavRegion == 4)
-            ctx->DrawFilledRectangle(l.todayButton, style.footerHoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            ctx->DrawFilledRectangle(l.todayButton, style.footerHoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
         if (hoverNavRegion == 5)
-            ctx->DrawFilledRectangle(l.clearButton, style.footerHoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            ctx->DrawFilledRectangle(l.clearButton, style.footerHoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
 
         DrawCenteredText(ctx, Tr("Today"), l.todayButton, style.footerTextColor, style.fontSize, FontWeight::Normal);
         DrawCenteredText(ctx, Tr("Clear"), l.clearButton, style.footerTextColor, style.fontSize, FontWeight::Normal);
@@ -619,15 +622,15 @@ namespace UltraCanvas {
         Rect2Df hi(cell.x + (cell.width - side) / 2.0f, cell.y + (cell.height - side) / 2.0f, side, side);
 
         if (selected) {
-            ctx->DrawFilledRectangle(hi, style.selectedColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            ctx->DrawFilledRectangle(hi, style.selectedColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
         } else if (isHover && selectable) {
-            ctx->DrawFilledRectangle(hi, style.hoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            ctx->DrawFilledRectangle(hi, style.hoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
         }
         if (isToday && !selected) {
-            ctx->DrawFilledRectangle(hi, Colors::Transparent, 1.0f, style.todayBorderColor, style.cellCornerRadius);
+            ctx->DrawFilledRectangle(hi, Colors::Transparent, 1.0f, style.todayBorderColor, ThemeCorners(style.cellCornerRadius));
         }
         if (isFocus && !selected) {
-            ctx->DrawFilledRectangle(hi, Colors::Transparent, 1.0f, style.focusBorderColor, style.cellCornerRadius);
+            DrawFocusLine(ctx, hi, style.focusBorderColor, style.cellCornerRadius);
         }
 
         Color tc;
@@ -658,8 +661,8 @@ namespace UltraCanvas {
 
             float padX = 6.0f, padY = 5.0f;
             Rect2Df hi(cell.x + padX, cell.y + padY, cell.width - padX * 2, cell.height - padY * 2);
-            if (current)      ctx->DrawFilledRectangle(hi, style.selectedColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
-            else if (hover)   ctx->DrawFilledRectangle(hi, style.hoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            if (current)      ctx->DrawFilledRectangle(hi, style.selectedColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
+            else if (hover)   ctx->DrawFilledRectangle(hi, style.hoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
 
             Color tc = current ? style.selectedTextColor : style.cellTextColor;
             DrawCenteredText(ctx, monthNamesShort[i], cell, tc, style.fontSize, FontWeight::Normal);
@@ -678,8 +681,8 @@ namespace UltraCanvas {
 
             float padX = 6.0f, padY = 5.0f;
             Rect2Df hi(cell.x + padX, cell.y + padY, cell.width - padX * 2, cell.height - padY * 2);
-            if (current)      ctx->DrawFilledRectangle(hi, style.selectedColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
-            else if (hover)   ctx->DrawFilledRectangle(hi, style.hoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+            if (current)      ctx->DrawFilledRectangle(hi, style.selectedColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
+            else if (hover)   ctx->DrawFilledRectangle(hi, style.hoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
 
             Color tc = current ? style.selectedTextColor
                                : (outside ? style.adjacentMonthColor : style.cellTextColor);
@@ -705,7 +708,9 @@ namespace UltraCanvas {
 
     void UltraCanvasCalendarView::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
         Rect2Df b = GetLocalBounds();
-        ctx->DrawFilledRectangle(b, style.backgroundColor, style.borderWidth, style.borderColor, style.cornerRadius);
+        if (IsPopupElement()) ctx->Clear(Colors::Transparent);   // round corners show what lies under them
+        ctx->DrawFilledRectangle(b, style.backgroundColor, style.borderWidth, style.borderColor,
+                                 ThemeCorners(style.cornerRadius, b.width, b.height));
 
         if (UsesMultiMonth()) {
             DrawMultiMonth(ctx);
@@ -1245,9 +1250,9 @@ namespace UltraCanvas {
             ctx->SetStrokeWidth(1.0f);
             ctx->DrawLine(Point2Dd(ml.footer.x, ml.footer.y), Point2Dd(ml.footer.Right(), ml.footer.y));
             if (hoverNavRegion == 4)
-                ctx->DrawFilledRectangle(ml.todayButton, style.footerHoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+                ctx->DrawFilledRectangle(ml.todayButton, style.footerHoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
             if (hoverNavRegion == 5)
-                ctx->DrawFilledRectangle(ml.clearButton, style.footerHoverColor, 0.0f, Colors::Transparent, style.cellCornerRadius);
+                ctx->DrawFilledRectangle(ml.clearButton, style.footerHoverColor, 0.0f, Colors::Transparent, ThemeCorners(style.cellCornerRadius));
             DrawCenteredText(ctx, Tr("Today"), ml.todayButton, style.footerTextColor, style.fontSize, FontWeight::Normal);
             DrawCenteredText(ctx, Tr("Clear"), ml.clearButton, style.footerTextColor, style.fontSize, FontWeight::Normal);
         }
@@ -1516,7 +1521,9 @@ namespace UltraCanvas {
             CommitTextInput();
             return true;
         };
-        textInput->onFocusLost = [this]() { CommitTextInput(); };
+        // The picker's frame shows that the field in it has the keyboard.
+        textInput->onFocusGained = [this]() { RequestRedraw(); };
+        textInput->onFocusLost = [this]() { CommitTextInput(); RequestRedraw(); };
         AddChild(textInput);
     }
 
@@ -1708,12 +1715,17 @@ namespace UltraCanvas {
         Rect2Df b = GetLocalBounds();
 
         Color bg = style.backgroundColor;
-        Color border = style.borderColor;
         if (IsDisabled()) bg = style.disabledColor;
         else if (IsHovered()) bg = style.hoverColor;
-        if ((IsFocused() || calendarOpen)) border = style.focusBorderColor;
 
-        ctx->DrawFilledRectangle(b, bg, style.borderWidth, border, style.cornerRadius);
+        ControlFrame frame;
+        frame.face = bg;
+        frame.border = style.borderColor;
+        frame.borderWidth = style.borderWidth;
+        frame.radius = style.cornerRadius;
+        frame.focused = IsFocused() || (textInput && textInput->IsFocused()) || calendarOpen;
+        frame.focusColor = style.focusBorderColor;
+        DrawControlFrame(ctx, b, frame);
 
         // The text, caret and selection belong to the editor child; this
         // widget renders its own content, so it draws the child itself.

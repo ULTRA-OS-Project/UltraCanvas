@@ -12,6 +12,7 @@
 // links that open in the browser (the pages' prose), a console (command
 // output and generated files), a key/value row, a link label and a status
 // badge for the key/value cards (step 1, step 4).
+// Version: 0.4.2 - the corners are the theme's
 // Version: 0.4.1 - the scrollbars are the theme's, as in every application
 // Version: 0.4.0 - a dark look: each colour is read through a function (CardBackground(), TextSecondary() ...)
 //                  - the design's constant under a light look, the theme's role under a dark one - and every
@@ -177,8 +178,8 @@ constexpr float kSizeSecondary = 8.5f;
 constexpr float kPagePadding   = 10.0f;
 constexpr float kGap           = 8.0f;
 constexpr float kInnerGap      = 6.0f;
-constexpr float kCardRadius    = 8.0f;
-constexpr float kControlRadius = 5.0f;
+constexpr float kCardRadius    = UltraCanvas::ThemeRadius::Surface;
+constexpr float kControlRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kControlHeight = 24.0f;
 constexpr float kRowHeight     = 20.0f;   // one key/value line
 constexpr float kKeyWidth      = 150.0f;  // the key column of a key/value row

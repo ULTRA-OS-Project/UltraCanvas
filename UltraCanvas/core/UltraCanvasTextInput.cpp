@@ -1,5 +1,7 @@
 // UltraCanvasTextInput.cpp
 // Advanced text input component with validation, formatting, and feedback systems
+// Version: 1.18.0 - the field's corners are drawn, the theme's (TextInputStyle::borderRadius was never
+//                  read), and the focus is the one focus line (UltraCanvasControlFrame.h)
 // Version: 1.17.0 - spell checking (UltraCanvasTextInput_SpellCheck.cpp): its marks, the
 //                  completed word, the menu and its key, an undone correction
 // Version: 1.16.0 - GetTextPositionBounds
@@ -63,6 +65,7 @@
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasCaret.h"
 #include "UltraCanvasClipboard.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasEditMenu.h"
 #include "UltraCanvasMenu.h"
 #include "UltraCanvasUtilsUtf8.h"
@@ -617,15 +620,18 @@ namespace UltraCanvas {
         Rect2Di bounds = GetLocalBounds();
 
         // Draw background and frame. The frame shows the state: the lighter
-        // disabled border, the focus colour while the field has the keyboard
-        // (as the dropdown, spinner, pickers and chip do - it used to stay
-        // in the normal colour, so a focused field looked like any other),
-        // else the normal border. Validation draws its own coloured border
-        // over this one (RenderValidationFeedback).
-        const Color frameColor = IsDisabled() ? style.disabledBorderColor
-                               : IsFocused()  ? style.focusBorderColor
-                                              : style.borderColor;
-        ctx->DrawFilledRectangle(bounds, backgroundColor, style.borderWidth, frameColor);
+        // disabled border, the focus line while the field has the keyboard,
+        // else the normal border. A field without a border has none to show
+        // the focus with: the element it sits in draws it. Validation draws
+        // its own coloured border over this one (RenderValidationFeedback).
+        ControlFrame frame;
+        frame.face = backgroundColor;
+        frame.border = IsDisabled() ? style.disabledBorderColor : style.borderColor;
+        frame.borderWidth = static_cast<float>(style.borderWidth);
+        frame.radius = static_cast<float>(style.borderRadius);
+        frame.focused = IsFocused() && !IsDisabled() && style.borderWidth > 0;
+        frame.focusColor = style.focusBorderColor;
+        DrawControlFrame(ctx, bounds, frame);
 
         // Get text area (excluding padding)
         Rect2Dd textArea = GetTextArea();
@@ -1195,10 +1201,11 @@ namespace UltraCanvas {
                 return;
         }
 
-        // Draw validation border
-        ctx->SetStrokePaint(feedbackColor);
-        ctx->SetStrokeWidth(2.0f);
-        ctx->DrawRectangle(bounds);
+        // The validation border, as wide as the focus line and along the
+        // same corners. A valid field in the border's own colour has nothing
+        // to say: the focus line under it would be painted over.
+        if (lastValidationResult.state != ValidationState::Valid || (!IsFocused() && feedbackColor != style.borderColor))
+            DrawFocusLine(ctx, bounds, feedbackColor, static_cast<float>(style.borderRadius));
 
         // Draw validation icon (simplified) — element-local coordinates (the ctx is
         // already translated to our origin, so use bounds, not finalBounds.x/y).

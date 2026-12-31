@@ -1,5 +1,6 @@
 // UltraCanvasTooltipManager.cpp
 // Implementation of tooltip system for UltraCanvas
+// Version: 2.6.0 - the corners are the theme's
 // Version: 2.5.4 - no crash for a tooltip asked of a window closing: a window not created is no
 //                  target, the layout stops without a render context, and a text layout that
 //                  could not be made measures 0
@@ -19,7 +20,7 @@
 //                  clear of the line under it (below the pointer's arrow only
 //                  when there is no room above)
 // Version: 2.3.0
-// Last Modified: 2026-11-18
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTooltipManager.h"
@@ -276,12 +277,13 @@ namespace UltraCanvas {
     // corners outside a rounded body would be painted on it in black, not
     // blended over what is beneath. (A compositing window manager gives a
     // tooltip window a shadow of its own.)
-    static TooltipStyle DrawnStyle(const TooltipStyle& style, bool inOwnWindow) {
+    static TooltipStyle DrawnStyle(const TooltipStyle& style, bool inOwnWindow, double width, double height) {
         TooltipStyle drawn = style;
         if (inOwnWindow) {
             drawn.hasShadow = false;
             drawn.cornerRadius = 0.0f;
         }
+        drawn.cornerRadius = ThemeCorners(drawn.cornerRadius, width, height);
         return drawn;
     }
 
@@ -691,7 +693,7 @@ namespace UltraCanvas {
             return renderCtx.get();
         }
 
-        const TooltipStyle drawn = DrawnStyle(style, shownInOwnWindow);
+        const TooltipStyle drawn = DrawnStyle(style, shownInOwnWindow, tooltipRect.width, tooltipRect.height);
         int marginLeft, marginTop, marginRight, marginBottom;
         GetShadowMargins(drawn, marginLeft, marginTop, marginRight, marginBottom);
 

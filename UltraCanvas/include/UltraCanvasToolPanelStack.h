@@ -38,8 +38,9 @@
 //     panels->onOrderChanged = [](const std::vector<std::string>& order) { (void)order; };
 //     window->AddChild(panels);
 //
+// Version: 1.1.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 1.0.0
-// Last Modified: 2026-11-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -117,7 +118,7 @@ namespace UltraCanvas {
         float railIconSize    = 20.0f;
         float padding         = 6.0f;     // around the panels
         float panelGap        = 6.0f;     // between them
-        float cornerRadius    = 6.0f;
+        float cornerRadius    = ThemeRadius::Control;   // or a number of pixels
         float contentPadding  = 8.0f;     // inside a panel, around its content
         float flyoutWidth     = 286.0f;
         FontStyle titleFont;              // bold, the body size

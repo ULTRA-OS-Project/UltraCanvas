@@ -1,5 +1,6 @@
 // Apps/Texter/UltraCanvasTextEditor.cpp
 // Complete text editor implementation with multi-file tabs and autosave
+// Version: 2.19.1 - the corners are the theme's
 // Version: 2.19.0 - bold, italic, super- and subscript of a Markdown tab format the selection or the word
 //                   at the caret and take the format away again; the sample text goes on an empty
 //                   line only, and is selected exactly in every language; a code block encloses whole
@@ -59,7 +60,7 @@
 // Version: 2.3.4 - Dark-theme menus take the dark menu style's separators, outline
 //                  and shortcut colours
 // Version: 2.3.3 - The profile folder and comment author read as UTF-8
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"
@@ -1427,7 +1428,6 @@ namespace {
                 "SpellLanguageButton", -1, statusBarHeight - 4, Tr("Spelling: off"));
         spellLanguageButton->SetFontSize(10);
         spellLanguageButton->SetPadding(0, 6);
-        spellLanguageButton->SetCornerRadius(2);
         spellLanguageButton->SetAcceptsFocus(false);
         spellLanguageButton->SetTooltip(Tr("Spell Check Language"));
         spellLanguageButton->SetOnClick([this]() { ShowSpellLanguageMenu(); });

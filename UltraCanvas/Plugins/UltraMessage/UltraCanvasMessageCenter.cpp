@@ -1,5 +1,6 @@
 // UltraCanvas/Plugins/UltraMessage/UltraCanvasMessageCenter.cpp
 // See include/Plugins/UltraMessage/UltraCanvasMessageCenter.h.
+// Version: 0.4.5 - the corners are the theme's
 // Version: 0.4.4 - the theme's scrollbars, as everywhere
 // Version: 0.4.3 - the search ignores capitals in every script; an accent may be left out
 // Version: 0.4.2 - the messengers: names are in the order of the interface's language, accents with their letter
@@ -580,7 +581,6 @@ std::shared_ptr<UltraCanvasButton> UltraCanvasMessageCenter::MakeIconButton(cons
     button->SetIconPosition(ButtonIconPosition::Center);
     button->SetIconSize(17, 17);
     button->SetUseIconAsMask(true);
-    button->SetCornerRadius(6.0f);
     button->SetTooltip(name);
     FixedInRow(button);
     return button;
@@ -688,7 +688,7 @@ void UltraCanvasMessageCenter::ApplyStyle() {
         st.placeholderColor = style_.textSecondary;
         detailBody_->SetStyle(st);
         detailBody_->SetBackgroundColor(style_.background);
-        detailBody_->SetBorders(1.0f, theme.roles.lineStrong, 6.0f);
+        detailBody_->SetBorders(1.0f, theme.roles.lineStrong, ThemeRadius::Control);
     }
     if (status_) {
         status_->SetFontSize(style_.fontSize - 1);

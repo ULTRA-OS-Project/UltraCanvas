@@ -14,6 +14,7 @@
 //   * FieldOnly      - the field alone; the arrow keys and the wheel still step
 //   * DropdownRight  - editable field with one arrow on the right that opens the list of values
 //
+// Version: 1.11.0 - the corners are the theme's; the field and its buttons are one frame
 // Version: 1.10.0 - SpinnerLayout::DropdownRight: a field to type in with an arrow that opens the list of
 //                  values (an editable combo box; Alt+Down opens it too); SetDropdownValues: the values
 //                  the list offers; SetUpdateWhileTyping: a typed value applies with every key
@@ -29,7 +30,7 @@
 //                  released, the wheel at rest), not on every step
 // Version: 1.3.0 - SetSnapToStep: a Decimal value off the step grid
 // Version: 1.2.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -93,7 +94,7 @@ namespace UltraCanvas {
         // ----- metrics -----
         float buttonThickness = 18.0f;   // width of the button column / side buttons
         float borderWidth     = 1.0f;
-        float cornerRadius     = 3.0f;
+        float cornerRadius     = ThemeRadius::Control;   // of the whole spinner, or a number of pixels
         // The glyph's extent in px at a 12-size text; it is drawn in
         // proportion to the field's text size (6 px at 9, 8 px at 12), in
         // whole pixels and inside its button.
@@ -405,6 +406,7 @@ namespace UltraCanvas {
 
         // ===== RENDER HELPERS =====
         void RenderField(const Rect2Di& fieldRect, IRenderContext* ctx);
+        void RenderButtonFace(const Rect2Di& rect, Part part, IRenderContext* ctx);
         void RenderButton(const Rect2Di& rect, Part part, bool isIncrement, IRenderContext* ctx);
         void RenderDropButton(const Rect2Di& rect, IRenderContext* ctx);
         void RenderGlyph(const Rect2Di& rect, bool isIncrement, const Color& color, IRenderContext* ctx);

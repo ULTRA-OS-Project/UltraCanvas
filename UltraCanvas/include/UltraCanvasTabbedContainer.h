@@ -1,5 +1,6 @@
 // include/UltraCanvasTabbedContainer.h
 // Enhanced tabbed container component with overflow dropdown, search, drag-out, drag-in
+// Version: 2.17.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 2.16.0 - SetActiveTabIndicatorEdge: the Modern style's line at the page (as before) or at the
 //                   strip's outer edge; SetActiveTabMarkerColor: the open tab's own modified dot;
 //                   SetActiveTabIconPlateColor: a plate behind the open tab's icon
@@ -17,7 +18,7 @@
 // Version: 2.7.0 - a truncated title fills its width, one X weight, the open tab's own X colour
 // Version: 2.6.0 - TabStyle::Pill, capsule tabs floating in the bar
 // Version: 2.5.0 - a tab list to screen readers, named after the open tab
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -189,7 +190,7 @@ namespace UltraCanvas {
         int contentLeftPadding = 0;
 
         // ===== TAB STYLING =====
-        float tabCornerRadius = 8.0f;
+        float tabCornerRadius = ThemeRadius::Surface;   // or a number of pixels
         float tabElevation = 1.0f;
         int fontSize = 11;
         int iconSize = 16;
@@ -300,7 +301,7 @@ namespace UltraCanvas {
         int newTabButtonGap = 4;
         NewTabButtonShape newTabButtonShape = NewTabButtonShape::RoundedSquare;
         int newTabButtonSize = 24;               // Side of the shape, centred in the slot (clamped to fit)
-        float newTabButtonCornerRadius = 6.0f;   // RoundedSquare only
+        float newTabButtonCornerRadius = ThemeRadius::Control;   // RoundedSquare only
         bool hoveredNewTabButton = false;
         Color newTabButtonColor = Color(240, 240, 240);
         Color newTabButtonHoverColor = Color(220, 220, 255);
@@ -416,7 +417,7 @@ namespace UltraCanvas {
         NewTabButtonShape GetNewTabButtonShape() const { return newTabButtonShape; }
         void SetNewTabButtonSize(int size) { newTabButtonSize = std::max(0, size); InvalidateTabbar(); }
         int GetNewTabButtonSize() const { return newTabButtonSize; }
-        void SetNewTabButtonCornerRadius(float radius) { newTabButtonCornerRadius = std::max(0.0f, radius); InvalidateTabbar(); }
+        void SetNewTabButtonCornerRadius(float radius) { newTabButtonCornerRadius = radius; InvalidateTabbar(); }
         float GetNewTabButtonCornerRadius() const { return newTabButtonCornerRadius; }
         void SetInactiveTabBackgroundColor(const Color& c) { inactiveTabColor = c; }
         void SetActiveTabBackgroundColor(const Color& c) { activeTabColor = c; }

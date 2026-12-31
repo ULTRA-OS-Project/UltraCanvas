@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopDevicePanel.cpp
 // The device panel. See the header.
+// Version: 0.4.1 - the corners are the theme's
 // Version: 0.4.0 - a row with a button keeps its detail on a line of its own,
 //   under the name and the button (beside the button it was cut off where
 //   the button began); the status line grows with its text; an entry's
@@ -248,7 +249,7 @@ void UltraDesktopDevicePanel::Apply(const DevicePanelContent& content) {
             row->SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(height));
             row->layoutItem.SetFlexShrink(0.0f);
             row->SetBackgroundColor(entry.highlighted ? PanelColors().rowHighlighted : PanelColors().row);
-            row->SetBorders(0, Colors::Transparent, 6);
+            row->SetBorders(0, Colors::Transparent, ThemeRadius::Control);
             row->SetPadding(4, 8);
             auto texts = std::make_shared<UltraCanvasContainer>(id + ".texts");
             texts->layout.SetFlexColumn().SetFlexGap(1).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);

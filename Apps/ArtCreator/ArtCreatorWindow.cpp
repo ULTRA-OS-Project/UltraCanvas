@@ -3,6 +3,7 @@
 // bar, shortcuts, file open / save through the Vector plugin's converters,
 // and every command; the drawings' tabs (one canvas each) and their pages
 // (a selection and history each).
+// Version: 1.30.1 - the corners are the theme's
 // Version: 1.30.0 - GetActiveDocument: the drawing shown, for an extension (ArtCreatorExtension.h)
 // Version: 1.29.0 - the drawings' tabs in one of the framework's designs (UltraCanvasTabDesign), chosen in
 //                  Edit > Settings > Display > Tab style; the open one was hard to tell
@@ -102,7 +103,7 @@
 //                 and edit commands (was the black Texter set), and an icon on
 //                 most menu items
 // Version: 1.3.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "ArtCreatorWindow.h"
@@ -1013,7 +1014,7 @@ void ArtCreatorWindow::BuildTransformBar() {
     ratioLockButton->SetPressed(lockAspectRatio);
     ratioLockButton->SetTooltip(Tr("Lock the aspect ratio: width and height scale together"));
     ButtonStyle lockStyle = ratioLockButton->GetStyle();
-    lockStyle.cornerRadius = 6.0f;
+    lockStyle.cornerRadius = ThemeRadius::Control;
     ratioLockButton->SetStyle(lockStyle);
     ratioLockButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     // The lock holds for the selector's handles too: dragging one scales
@@ -1047,7 +1048,7 @@ void ArtCreatorWindow::BuildTransformBar() {
     centreModeButton = std::make_shared<UltraCanvasButton>("ac-tf-centre-mode", 0, 0, 30, 30, "");
     centreModeButton->SetIconSize(22, 22);
     ButtonStyle modeStyle = centreModeButton->GetStyle();
-    modeStyle.cornerRadius = 6.0f;
+    modeStyle.cornerRadius = ThemeRadius::Control;
     centreModeButton->SetStyle(modeStyle);
     centreModeButton->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
     centreModeButton->onClick = [this]() {
@@ -3136,7 +3137,7 @@ void ArtCreatorWindow::ApplyLook() {
     for (const auto& button : { ratioLockButton, centreModeButton }) {
         if (!button) continue;
         ButtonStyle style = ButtonStyle::FromTheme(look, button->GetStyle());
-        style.cornerRadius = 6.0f;
+        style.cornerRadius = ThemeRadius::Control;
         if (look.dark) style.pressedColor = look.roles.accent.WithAlpha(110);
         button->SetStyle(style);
         if (look.dark) button->SetIconMaskColor(look.roles.ink);

@@ -1,5 +1,7 @@
 // core/UltraCanvasButton.cpp
 // Interactive button component implementation with secondary icon support
+// Version: 2.19.0 - the theme's corners and focus line (UltraCanvasControlFrame.h); a split button's
+//                  sections are cut to its corners
 // Version: 2.18.1 - Super+Space, Ctrl+Return and the like are no press of the button: a keyboard layout
 //                  switched with Super+Space clicked whichever button had the focus
 // Version: 2.18.0 - a wrapped text's height is that of all its lines when the button is given no height
@@ -32,6 +34,7 @@
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasButton.h"
+#include "UltraCanvasControlFrame.h"
 #include "UltraCanvasTheme.h"
 #include "UltraCanvasImage.h"
 #include "CSSLayout/LayoutUtils.h"
@@ -1078,6 +1081,8 @@ namespace UltraCanvas {
         bounds.width  -= style.shadowOffset.x;
         bounds.height -= style.shadowOffset.y;
 
+        const float radius = ThemeCorners(style.cornerRadius, bounds.width, bounds.height);
+
         // Get colors for both sections
         Color primaryBg, primaryText, secondaryBg, secondaryText;
         GetSplitColors(primaryBg, primaryText, secondaryBg, secondaryText);
@@ -1089,10 +1094,18 @@ namespace UltraCanvas {
             shadowBounds.y += style.shadowOffset.y;
 
             ctx->DrawFilledRectangle(shadowBounds, style.shadowColor, 0,
-                                     Colors::Transparent, style.cornerRadius);
+                                     Colors::Transparent, radius);
         }
 
         Rect2Df drawBounds = bounds;
+
+        // The sections are cut to the button's corners, so a corner shows no
+        // section behind the border's.
+        ctx->PushState();
+        if (radius > 0) {
+            ctx->ClipRoundedRectangle(Rect2Dd(drawBounds.x, drawBounds.y, drawBounds.width, drawBounds.height),
+                                      radius, radius, radius, radius);
+        }
 
         // Draw primary and secondary sections
         if (split.horizontal) {
@@ -1110,13 +1123,12 @@ namespace UltraCanvas {
                 primaryDraw.x += 1;
                 primaryDraw.y += 1;
             }
-            ctx->DrawFilledRectangle(primaryDraw, primaryBg, 0, Colors::Transparent,
-                                     style.cornerRadius);
+            ctx->DrawFilledRectangle(primaryDraw, primaryBg, 0, Colors::Transparent);
 
             Rect2Df secondaryDraw = secondarySectionRect;
-            ctx->DrawFilledRectangle(secondaryDraw, secondaryBg, 0, Colors::Transparent,
-                                     style.cornerRadius);
+            ctx->DrawFilledRectangle(secondaryDraw, secondaryBg, 0, Colors::Transparent);
         }
+        ctx->PopState();
 
         // Draw separator if enabled
         if (split.showSeparator) {
@@ -1203,12 +1215,13 @@ namespace UltraCanvas {
         }
 
         // Draw border around entire button
-        if (style.borderWidth > 0) {
-            ctx->SetStrokePaint(IsFocused() ? style.focusedColor : style.borderColor);
-            ctx->SetStrokeWidth(IsFocused() ? style.borderWidth + 1 : style.borderWidth);
-            ctx->DrawRoundedRectangle(drawBounds, style.cornerRadius);
-        }
-
+        ControlFrame frame;
+        frame.border = style.borderColor;
+        frame.borderWidth = style.borderWidth;
+        frame.radius = style.cornerRadius;
+        frame.focused = IsFocused();
+        frame.focusColor = style.focusedColor;
+        DrawControlFrame(ctx, Rect2Dd(drawBounds.x, drawBounds.y, drawBounds.width, drawBounds.height), frame);
     }
 
     void UltraCanvasButton::Arrange(const Rect2Df& finalRect, const CSSLayout::LayoutContext& ctx) {
@@ -1251,6 +1264,7 @@ namespace UltraCanvas {
             Rect2Df bounds = GetLocalBounds();
             bounds.width  -= style.shadowOffset.x;
             bounds.height -= style.shadowOffset.y;
+            const float radius = ThemeCorners(style.cornerRadius, bounds.width, bounds.height);
 
             // Draw shadow if enabled and not pressed
             if (style.hasShadow && GetPrimaryState() != ElementState::Pressed) {
@@ -1259,12 +1273,18 @@ namespace UltraCanvas {
                 shadowBounds.y += style.shadowOffset.y;
 
                 ctx->DrawFilledRectangle(shadowBounds, style.shadowColor, 0,
-                                         Colors::Transparent, style.cornerRadius);
+                                         Colors::Transparent, radius);
             }
 
             // Draw button background
-            ctx->DrawFilledRectangle(bounds, bgColor, IsFocused() ? style.borderWidth + 1 : style.borderWidth,
-                                     (IsFocused() ? style.focusedColor : style.borderColor), style.cornerRadius);
+            ControlFrame frame;
+            frame.face = bgColor;
+            frame.border = style.borderColor;
+            frame.borderWidth = style.borderWidth;
+            frame.radius = style.cornerRadius;
+            frame.focused = IsFocused();
+            frame.focusColor = style.focusedColor;
+            DrawControlFrame(ctx, Rect2Dd(bounds.x, bounds.y, bounds.width, bounds.height), frame);
 
             // Optional background gradient overlay (e.g. "unsaved" indicator)
             if (!style.backgroundGradient.empty()) {
@@ -1272,8 +1292,8 @@ namespace UltraCanvas {
                 auto pattern = ctx->CreateLinearGradientPattern(
                         bounds.x, bounds.y, bounds.x, bounds.y + bounds.height,
                         style.backgroundGradient);
-                if (style.cornerRadius > 0) {
-                    ctx->RoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, style.cornerRadius);
+                if (radius > 0) {
+                    ctx->RoundedRect(bounds.x, bounds.y, bounds.width, bounds.height, radius);
                 } else {
                     ctx->Rect(bounds.x, bounds.y, bounds.width, bounds.height);
                 }

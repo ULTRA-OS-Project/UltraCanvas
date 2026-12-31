@@ -13,13 +13,14 @@
 // circular clock-face dial (UltraCanvasTimeClockView) with a Windows-10-style
 // dual-ring 24-hour face.
 //
+// Version: 1.6.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 1.5.0 - the picker's own hint ("Select time") is translated and follows a language switched at run
 //                  time; SetPlaceholder reaches the field, which kept "Select time" whatever was set
 // Version: 1.4.0 - ForgetDestroyedWindow reaches its popup, which SetWindow reaches too
 // Version: 1.3.0 - TimePickerStyle::FromTheme, ApplyTheme on the picker and the clock view: they follow the
 //                  theme; a SetStyle by hand stops the following; SetStyle reaches the field's editor
 // Version: 1.2.0
-// Last Modified: 2026-12-24
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -103,7 +104,7 @@ namespace UltraCanvas {
         Color caretColor        = Colors::Black;
 
         float borderWidth  = 1.0f;
-        float cornerRadius  = 3.0f;
+        float cornerRadius  = ThemeRadius::Control;   // or a number of pixels
         float paddingLeft   = 8.0f;
         float buttonWidth   = 28.0f;
 

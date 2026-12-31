@@ -1,5 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeProfileWindow.cpp
 // The Edit profile window - see the header.
+// Version: 0.1.11 - the corners are the theme's
 // Version: 0.1.10 - an e-mail with the address's link, or an SMS with the phone number's code, that could not
 //                   be sent is said: under the field, in place of what to do with it (UpdateVerification), after
 //                   Save profile and after Send again
@@ -20,7 +21,7 @@
 //                  by an e-mailed link, on once the address is confirmed
 // Version: 0.1.1 - confirming the e-mail and phone with the relay's codes; account recovery on or off
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeProfileWindow.h"
@@ -343,7 +344,6 @@ void ChatCubeProfileWindow::Build(UltraCanvasWindowBase* host) {
         DropdownStyle dropStyle = DropdownStyle::FromTheme(UltraCanvasTheme::Current(), drop.GetStyle());
         dropStyle.fontSize = kTextFont;
         dropStyle.cornerRadius = kControlRadius;
-        dropStyle.itemHeight = 28.0f;
         dropStyle.maxItemWidth = static_cast<float>(kFieldWidth + 60);
         drop.SetStyle(dropStyle);
     });

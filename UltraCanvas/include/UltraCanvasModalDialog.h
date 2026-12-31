@@ -1,6 +1,7 @@
 // include/UltraCanvasModalDialog.h
 // Cross-platform modal dialog system - Window-based implementation with layout managers
 // Supports switching between native OS dialogs and internal UltraCanvas dialogs
+// Version: 3.18.0 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
 // Version: 3.17.0 - FileDialogConfig::picturePixels: the Settings of a picture type show what the file
 //                  will look like
 // Version: 3.16.2 - AutoSizeToContent: the widened width sticks and maxWidth caps it.
@@ -32,7 +33,7 @@
 // Version: 3.9.0 - ModalDialogStyle::FromTheme; ApplyTheme colours the dialog's surface, message
 //                  and footer buttons (by role) from the theme, so a dialog can follow it
 // Version: 3.8.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -133,7 +134,7 @@ namespace UltraCanvas {
         float buttonWidth = 84.0f;
         float buttonHeight = 32.0f;
         float buttonAreaHeight = 56.0f;
-        float buttonCornerRadius = 7.0f;
+        float buttonCornerRadius = ThemeRadius::Control;   // or a number of pixels
 
         // Colors
         Color headingTextColor = Color(27, 31, 36);

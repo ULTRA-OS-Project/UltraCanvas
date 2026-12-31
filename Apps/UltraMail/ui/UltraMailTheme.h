@@ -8,6 +8,7 @@
 // Nothing here paints anything. These are values handed to catalogue elements
 // through their own SetStyle / SetTextColor / SetBorders APIs, per the
 // framework rule that applications never hand-roll a widget.
+// Version: 0.12.1 - the corners are the theme's
 // Version: 0.12.0 - every language fits: FitCaptions (the captions of a form as wide as the widest),
 //                  FitWrapped and FitDialogHeader (a text as tall as its lines, and by how much
 //                  its dialog grows); a dialog's title wraps
@@ -36,7 +37,7 @@
 //                  surface's text and icons reaches the surface
 // Version: 0.4.0 - StyleSegmented (the signature editor, the compose window)
 // Version: 0.3.0 - sender-badge colours (kTrust*) and the badge metric
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -284,7 +285,7 @@ constexpr float kPagePadding   = 10.0f;   // gutter between the window edge and 
 constexpr float kGap           = 8.0f;    // gap between cards / rows
 constexpr float kInnerGap      = 6.0f;    // gap inside a row
 inline const float kCardRadius = UltraCanvas::GroupBoxVisualStyle::SectionCard().cornerRadius;
-constexpr float kControlRadius = 5.0f;
+constexpr float kControlRadius = UltraCanvas::ThemeRadius::Control;
 constexpr float kControlHeight = 24.0f;   // buttons and inputs (UltraFiler: 22)
 constexpr float kToolbarHeight = 28.0f;
 constexpr float kAvatarSize    = 28.0f;   // the provider / contact initial square
