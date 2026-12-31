@@ -40,7 +40,7 @@ namespace UltraCanvas {
 
         // Layout settings
         float textPadding = 4.0f;
-        float cornerRadius = 3.0f;
+        float cornerRadius = 3.0f;   // own corners: a marking, no control
         bool multilineText = true;
 
         // Advanced debug options

@@ -99,7 +99,7 @@ struct ColorPaletteManagerStyle {
     Color cardBorder       = Color(229, 231, 235, 255);
     Color titleText        = Color(17, 24, 39, 255);
     Color mutedText        = Color(107, 114, 128, 255);
-    float popupRadius      = 8.0f;
+    float popupRadius      = ThemeRadius::Surface;
     float fontSize         = 11.0f;
 
     // The entry editor's picker; the host's own picker style fits best.

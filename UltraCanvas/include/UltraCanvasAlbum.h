@@ -323,7 +323,7 @@ namespace UltraCanvas {
         bool  showBorder   = true;
         Color borderColor  = Color(208, 208, 214, 255);
         float borderWidth  = 1.0f;
-        float cornerRadius = 6.0f;        // tile (frame / background) corner radius
+        float cornerRadius = 6.0f;        // of a tile (own corners: a picture's frame)
         // Image corner rounding, independent of the tile frame:
         //   < 0  -> follow cornerRadius (the image inherits the tile rounding)
         //   == 0 -> square image corners

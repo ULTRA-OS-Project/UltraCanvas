@@ -1283,6 +1283,15 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   `Docs/UltraCanvas/UltraCanvasTheme.md` and
   `Docs/UltraCanvas/UltraCanvasScrollbarExamples.md`.
 
+  Corners, the focus line and the rows of an opened list are the theme's as
+  well: `ThemeShape::controlRadius`, `surfaceRadius`, `markRadius` and
+  `focusWidth`, set by the person's `corners`; a style's radius is one of
+  `ThemeRadius` unless it states a number (`ThemeCorners` resolves it), its row
+  height 0 means `UltraCanvasTheme::RowHeight`. `UltraCanvasControlFrame.h`
+  (`DrawControlFrame`, `DrawFocusLine`) draws the face, border and focus line
+  of every control. `check_ui_reuse.py` refuses corners that start at a number
+  and a focus line stroked by hand; `ControlShapeTest` measures them.
+
   Colours an application sets by hand follow a change of look through
   `UltraCanvasThemeFollow.h`: `Fill`, `Ink`, `Frame` (a role, or a function
   of the application's that returns a colour) and `Style(element, slot,

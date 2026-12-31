@@ -2,6 +2,7 @@
 // See the header. The look came from UltraFiler's settings window
 // (Apps/UltraFiler/UltraFilerSettingsDialog.cpp), where it was written
 // first; UltraSnip copied it, and the copy became this kit.
+// Version: 1.5.1 - the corners are the theme's
 // Version: 1.5.0 - no corners of its own: the buttons have the theme's
 // Version: 1.4.0 - AddSection with an icon; MakeCard; SelectPage scrolls the row into view
 // Version: 1.3.0 - FollowKitLook: every element built here takes its roles again on a theme change
@@ -224,7 +225,7 @@ std::shared_ptr<UltraCanvasContainer> MakeCard(const std::string& id) {
     card->SetPadding(10, 12, 10, 12);
     const auto look = [](UltraCanvasUIElement& e) {
         e.SetBackgroundColor(NoteBackground());
-        e.SetBorders(1.0f, Rule(), 8.0f);
+        e.SetBorders(1.0f, Rule(), ThemeRadius::Surface);
     };
     look(*card);
     FollowKitLook(card, look);

@@ -30,7 +30,7 @@ namespace UltraCanvas {
         bool showPercentage = false;            // Show "45%" text
         bool animateTransitions = false;         // Smooth color transitions
         float animationDuration = 0.3f;         // Animation duration in seconds
-        int borderRadius = 4;                   // Border radius in pixels
+        int borderRadius = 4;                   // Own corners: the bar's round ends, in pixels
         int height = 8;                         // Height for bar styles
 
         // Thresholds for strength levels (0-100)

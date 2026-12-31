@@ -681,7 +681,7 @@ struct TextInputStyle {
     
     // Dimensions
     int borderWidth;
-    int borderRadius;
+    int borderRadius;      // ThemeRadius::Control: the theme's; or a number of pixels
     int paddingLeft;
     int paddingRight;
     int paddingTop;

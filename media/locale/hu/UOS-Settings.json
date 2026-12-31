@@ -180,7 +180,7 @@
   "Screens": "Képernyők",
   "Screens and layout": "Képernyők és elrendezés",
   "Scrollbars": "Görgetősávok",
-  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners shape the scrollbars' ends for now; buttons and fields keep theirs.": "A csak rámutatáskor látható görgetősávok akkor jelennek meg, amikor a mutató egy nézet fölött van, és amíg a nézet görög; a Rendszer úgy tesz, ahogy ez a számítógép. A sarkok egyelőre a görgetősávok végeit formálják; a gombok és a mezők megtartják a sajátjukat.",
+  "Scrollbars shown only while pointing appear when the pointer is over a view and while it scrolls; System does as this computer does. The corners are those of buttons, fields, lists and menus, and of the scrollbars' ends.": "A csak rámutatáskor látható görgetősávok akkor jelennek meg, amikor a mutató egy nézet fölött van, és amíg a nézet görög; a Rendszer úgy tesz, ahogy ez a számítógép. A sarkok a gombokra, mezőkre, listákra és menükre, valamint a görgetősávok végeire érvényesek.",
   "Search first, then choose the place here": "Előbb keressen, majd itt válassza ki a helyet",
   "Searching...": "Keresés...",
   "Second battery warning": "Második akkumulátor-figyelmeztetés",

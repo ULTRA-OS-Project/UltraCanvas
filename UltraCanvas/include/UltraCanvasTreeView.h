@@ -149,7 +149,7 @@ struct TreeScrollToTopStyle {
     int   size            = 24;    // button width/height in px
     int   margin          = 8;     // gap between a button and the content edges / the other button
     int   minHiddenRows   = 3;     // top button: show only when MORE than this many rows are out of view
-    float cornerRadius    = 12.0f; // 0 => square; >= size/2 => fully rounded
+    float cornerRadius    = 12.0f; // own corners: 0 => square; >= size/2 => fully rounded
     Color background      = Color(0x3C, 0x3C, 0x3C, 0xC0);  // translucent so rows stay readable
     Color hoverBackground = Color(0x1E, 0x1E, 0x1E, 0xF0);
     Color borderColor     = Color(0xFF, 0xFF, 0xFF, 0x60);

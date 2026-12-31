@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailContactsView.cpp
+// Version: 0.9.2 - the corners are the theme's
 // Version: 0.9.1 - the filter ignores capitals in every script; an accent may be left out
 // Version: 0.9.0 - every text goes through Tr; captions as wide as their widest word
 // Version: 0.8.0 - the list, the sidebar's rows and the avatars follow a change of the look
@@ -16,7 +17,7 @@
 //                  as a virtualised UltraCanvasListView with a delete icon per
 //                  row; section changes restyle the sidebar instead of
 //                  rebuilding it under the click that asked for it.
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailContactsView.h"
 
@@ -304,7 +305,7 @@ std::shared_ptr<UltraCanvasContainer> ContactsView::Build() {
     d->binIcon  = NormalizePath(GetResourcesDir() + "media/icons/delete.svg");
     delegate_ = d;
     list_->SetDelegate(delegate_);
-    Theme::SetFrame(list_, 1.0f, Theme::CardBorder, 8.0f);
+    Theme::SetFrame(list_, 1.0f, Theme::CardBorder, ThemeRadius::Surface);
 
     list_->onItemDoubleClicked = [this](int row) {
         if (row >= 0 && row < static_cast<int>(shown_.size()))

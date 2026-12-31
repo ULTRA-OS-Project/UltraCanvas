@@ -315,7 +315,7 @@ int main() {
     TEST("shown again, so is its window", MapState(display, menuX) == IsViewable);
 
     // A click in its own window is a click on the menu: the second item
-    const int secondRowY = style.paddingTop + style.itemHeight + style.itemHeight / 2;
+    const int secondRowY = style.paddingTop + style.RowHeight() + style.RowHeight() / 2;
     Click(app, menuWindowPtr, Point2Di(menuSize.width / 2, secondRowY));
     Frames(app);
     TEST("a click in the menu's window runs the item under it", secondRan && !firstRan);
@@ -641,7 +641,7 @@ int main() {
         file->OpenMenu(Point2Di(20, 0), *target, settings);
         Frames(app);
         auto fileWindow = Shared(app, target->GetPopupWindow(*file));
-        const Point2Di row(40, style.paddingTop + style.itemHeight / 2);
+        const Point2Di row(40, style.paddingTop + style.RowHeight() / 2);
         TEST("the menu with \"Open with\" has a window of its own", fileWindow != nullptr);
         if (fileWindow) {
             Pointer(app, fileWindow, UCEventType::MouseMove, row);

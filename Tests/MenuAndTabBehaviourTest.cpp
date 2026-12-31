@@ -639,8 +639,8 @@ void MenuPanelChecks() {
     auto green = [](uint32_t p) { return static_cast<int>((p >> 8) & 0xFF); };
     const int bgGreen = style.backgroundColor.g;
     const int rowsTop = b.y + style.borderWidth + style.paddingTop;
-    const int firstRowMiddle = rowsTop + style.itemHeight / 2;
-    const int panelHeight = 2 * (style.borderWidth + style.paddingTop) + 2 * style.itemHeight + style.separatorHeight;
+    const int firstRowMiddle = rowsTop + style.RowHeight() / 2;
+    const int panelHeight = 2 * (style.borderWidth + style.paddingTop) + 2 * style.RowHeight() + style.separatorHeight;
 
     TEST("the menu's bounds are its panel: border, padding and rows, no room for a shadow",
          b.x == 100 && b.y == 60 && b.height == panelHeight);
@@ -675,7 +675,7 @@ void MenuPanelChecks() {
     TEST("the panel's top padding hovers nothing",
          std::abs(green(px(b.x + inset + 2, firstRowMiddle)) - bgGreen) <= 1);
 
-    const int separatorLine = rowsTop + style.itemHeight + style.separatorHeight / 2;
+    const int separatorLine = rowsTop + style.RowHeight() + style.separatorHeight / 2;
     TEST("a separator runs across the panel, past the rows' inset",
          green(px(b.x + inset - 2, separatorLine)) < bgGreen - 8 &&
          std::abs(green(px(b.x + inset - 2, separatorLine - 2)) - bgGreen) <= 1);
@@ -882,7 +882,7 @@ void SubmenuRowClickChecks() {
     // Row `index` of a menu whose rows are all of one height
     const auto row = [&](UltraCanvasUIElement& of, int index) {
         const Rect2Di at = WindowBounds(of);
-        return Point2Di(at.x + 30, at.y + style.borderWidth + style.paddingTop + style.itemHeight * index + style.itemHeight / 2);
+        return Point2Di(at.x + 30, at.y + style.borderWidth + style.paddingTop + style.RowHeight() * index + style.RowHeight() / 2);
     };
     const auto click = [&](const Point2Di& point) {
         send(UCEventType::MouseMove, point);
@@ -1185,7 +1185,7 @@ void IconTintChecks() {
         const Rect2Di b = WindowBounds(menu);
         const MenuStyle& s = menu.GetStyle();
         const int x = b.x + s.borderWidth + s.itemInset + s.paddingLeft + s.iconSize / 2 + dx;
-        const int y = b.y + s.borderWidth + s.paddingTop + row * s.itemHeight + s.itemHeight / 2;
+        const int y = b.y + s.borderWidth + s.paddingTop + row * s.RowHeight() + s.RowHeight() / 2;
         const uint32_t p = win.Pixels(Rect2Di(x, y, 1, 1))[0];
         return Color(static_cast<uint8_t>((p >> 16) & 0xFF), static_cast<uint8_t>((p >> 8) & 0xFF),
                      static_cast<uint8_t>(p & 0xFF), 255);

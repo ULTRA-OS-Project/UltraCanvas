@@ -207,7 +207,7 @@ inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> Column(const std::stri
 inline std::shared_ptr<UltraCanvas::UltraCanvasContainer> Surface(const std::string& id, float gap = kInnerGap) {
     auto col = Column(id, gap);
     UltraCanvas::UltraCanvasThemeFollow::Fill(col, Panel);
-    UltraCanvas::UltraCanvasThemeFollow::Frame(col, 1.0f, Border, 8.0f);
+    UltraCanvas::UltraCanvasThemeFollow::Frame(col, 1.0f, Border, UltraCanvas::ThemeRadius::Surface);
     col->SetPadding(12.0f);
     return col;
 }
