@@ -23,7 +23,8 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
-// Version: 0.20.1 - Handling > Translation: English is in the list too, as Loaded; the switch says Translate messages
+// Version: 0.20.1 - Handling > Translation: English is in the list too, as Loaded; the switch says Translate messages,
+//                   and Download turns it on
 // Version: 0.20.0 - Extras > Delete my ID; Extras > About opens the terms of service and the privacy declaration
 // Version: 0.19.1 - Calls and sounds > Devices says when a call going on could not open a device chosen, and
 //                   what it uses instead (ShowDeviceNote); the tests find a device by its name once its id changed
@@ -1080,7 +1081,11 @@ void PressLanguage(State* d, const std::string& language) {
             break;
         case Translation::Stage::Waiting:
         case Translation::Stage::Fetching: translation->StopFetching(language); break;
-        case Translation::Stage::Missing:  translation->Fetch(language); break;
+        case Translation::Stage::Missing:
+            translation->Fetch(language);
+            // Who loads a language wants messages translated.
+            d->translateSwitch->SetChecked(true);
+            break;
     }
 }
 

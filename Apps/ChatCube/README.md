@@ -539,8 +539,8 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
 
    **Translate** in a message's menu shows it in your language, under its own
    words. It is off until you turn on *Translate messages* in *Settings >
-   Handling > Translation*; until then *Translate* opens that page. The
-   message is translated on your device - by small
+   Handling > Translation*, or download a language there; until then
+   *Translate* opens that page. The message is translated on your device - by small
    translation models, no AI chat model and no server - so its words are not
    sent anywhere. What is downloaded is a language, once, and only after
    ChatCube has asked: about 65 MB, Russian 76 MB. There are German, English,
@@ -852,7 +852,7 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    one switch for the Copy icon over a message, one for *Copy text* in its
    menu (both on by default). *Handling > Translation*: whether messages are
    translated (off by default; *Translate* in a message's menu opens this
-   page until it is on), the language to translate into, and the languages
+   page until it is on, and downloading a language turns it on), the language to translate into, and the languages
    loaded on this device, each to download or remove - English is always
    loaded.
    *Networks*: where each network stands (and the version of its module),

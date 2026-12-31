@@ -5,11 +5,11 @@
 // under each message.
 //
 // Nothing happens on its own. The switch in Settings > Handling > Translation
-// is off until the owner turns it on, and a message's Translate opens that page
-// until then; after that a message is translated when its menu's Translate is
-// chosen; a language is fetched when the owner says so. No words
-// of a message leave the device: the only thing on the line is the download
-// of a language.
+// is off until the owner turns it on or downloads a language there, and a
+// message's Translate opens that page until then; after that a message is
+// translated when its menu's Translate is chosen; a language is fetched when
+// the owner says so. No words of a message leave the device: the only thing on
+// the line is the download of a language.
 //
 // Translating and fetching run on threads of their own. Everything here is
 // called on the UI thread, and every callback comes on it.

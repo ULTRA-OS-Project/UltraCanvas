@@ -66,7 +66,7 @@ ask the user.
 
 ChatCube does it this way: *Settings > Handling > Translation* has the switch,
 off at first, and the languages with their sizes, each with Download or
-Remove, and English as loaded; *Translate* in a message's menu opens that page
+Remove, and English as loaded. Download there turns the switch on; *Translate* in a message's menu opens that page
 while the switch is off, and asks before it downloads a language. The
 translation stands under the message, never in its place.
 
