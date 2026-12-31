@@ -4,6 +4,7 @@
 // chat model, no server), and the languages it needs, each downloaded when its
 // button is pressed and never before. Only in a build that has the adapter
 // (ULTRACANVAS_DEMO_HAS_TRANSLATION); the entry shows its documentation else.
+// Version: 1.1.0 - Japanese and Chinese
 // Version: 1.0.0
 // Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
@@ -271,7 +272,7 @@ namespace {
         const char* text;
     };
     // Not for Tr: each is in the language it is an example of.
-    constexpr std::array<Sample, 10> kSamples = {{
+    constexpr std::array<Sample, 12> kSamples = {{
         { "de", "Kannst du auf dem Rückweg noch Milch und Brot mitbringen? Wir essen um halb acht." },
         { "en", "The meeting has been moved to Thursday. Please bring the signed papers with you." },
         { "es", "¿Dónde está la estación más cercana? El tren sale a las siete y media." },
@@ -280,8 +281,10 @@ namespace {
         { "ru", "Спасибо за помощь! Документы уже пришли, завтра я их подпишу." },
         { "ar", "وصلت الطلبية اليوم. هل يمكنك أن تفتح الباب للسائق؟" },
         { "it", "Il treno è in ritardo, arrivo alle otto meno un quarto. Mi aspettate?" },
+        { "ja", "電車が遅れているので、8時15分に着きます。先に始めてください。" },
         { "ko", "내일 비가 온대요. 우산 꼭 챙기세요!" },
         { "pl", "Spotkajmy się w sobotę o wpół do ósmej przed kinem. Kupiłam już bilety." },
+        { "zh-Hans", "明天可能会下雨，别忘了带伞。我们七点三刻在车站见。" },
     }};
 
     std::string NameOf(const std::string& language) { return UltraLocalisation::LanguageName(language); }
@@ -658,8 +661,7 @@ namespace {
     // Into the user's own language where there are models for it, from another.
     std::shared_ptr<DemoTranslation> CreateSession() {
         auto session = std::make_shared<DemoTranslation>();
-        const std::string language = UltraLocalisation::CurrentLanguage();
-        session->to = language.substr(0, language.find('-'));
+        session->to = UltraAI::MarianLanguageOf(UltraLocalisation::CurrentLanguage());
         if (!IsOffered(session->to)) session->to = "en";
         session->text = kSamples[session->to == "de" ? 1 : 0].text;
         return session;

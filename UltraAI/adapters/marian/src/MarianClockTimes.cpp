@@ -1,4 +1,5 @@
 // UltraAI/adapters/marian/src/MarianClockTimes.cpp
+// Version: 0.3.0 - Japanese and Chinese; DropInventedDayHalf
 // Version: 0.2.0 - 21 more languages, from MarianClockPhrases; "at 8" is "at 8:00"
 // Version: 0.1.0
 // Last Modified: 2026-12-31
@@ -894,6 +895,62 @@ std::string WriteClockTimes(std::string_view text, const std::string& language) 
     for (const MessagePart& part : SplitProtected(text)) {
         if (!part.translate) result += part.text;
         else result += find ? Rewrite(part.text, find) : WriteClockPhrases(part.text, language);
+    }
+    return result;
+}
+
+std::string DropInventedDayHalf(std::string_view english, std::string_view sentence) {
+    bool said = false;
+    for (const std::string_view word : {"午", "朝", "早", "晨", "昼", "夕", "晚", "晩", "夜", "AM", "PM", "am", "pm", "a.m", "p.m"})
+        said = said || sentence.find(word) != std::string_view::npos;
+    const auto digit = [&](size_t i) { return i < english.size() && IsDigit(static_cast<unsigned char>(english[i])); };
+    std::string result;
+    for (size_t i = 0; i < english.size();) {
+        if (!digit(i)) { result += english[i++]; continue; }
+        // "7", "19:00": the hour, and its minutes.
+        size_t end = i;
+        while (digit(end)) ++end;
+        const int hour = end - i <= 2 ? std::stoi(std::string(english.substr(i, end - i))) : 25;
+        if (end + 2 < english.size() && english[end] == ':' && digit(end + 1) && digit(end + 2)) end += 3;
+        result += english.substr(i, end - i);
+        i = end;
+        if (hour > 24 || (said && hour <= 12)) continue;
+        if (end < english.size() && english[end] == ' ') ++end;
+        size_t next = 0;
+        for (const std::string_view half : {"a.m.", "p.m.", "am", "pm"})
+            if (next == 0 && english.substr(end, half.size()) == half) next = end + half.size();
+        size_t used = 0;
+        const char32_t after = next < english.size() ? DecodeUtf8(english, next, used) : U' ';
+        if (next == 0 || (after != kInvalidCharacter && IsLetter(after)) || digit(next)) continue;
+        i = next;
+        // The stop of "p.m." was the sentence's own.
+        if (i == english.size() && english[i - 1] == '.') result += '.';
+    }
+    return result;
+}
+
+std::string DropInventedEvening(std::string_view chinese, std::string_view sentence) {
+    std::string folded(sentence);
+    for (char& c : folded) if (c >= 'A' && c <= 'Z') c += 32;
+    for (const std::string_view word : {"morning", "noon", "evening", "night", "dinner", "supper", "breakfast", " am", " pm", "a.m", "p.m"})
+        if (folded.find(word) != std::string::npos) return std::string(chinese);
+    // "19:30" is in the evening.
+    for (size_t i = 0; i + 2 < folded.size(); ++i) {
+        const auto digit = [&](size_t at) { return IsDigit(static_cast<unsigned char>(folded[at])); };
+        if (digit(i) && digit(i + 1) && folded[i + 2] == ':' && (folded[i] == '2' || (folded[i] == '1' && folded[i + 1] > '2'))) return std::string(chinese);
+    }
+    std::string result;
+    for (size_t i = 0; i < chinese.size();) {
+        size_t skip = 0;
+        for (const std::string_view half : {"晚上", "早上", "上午", "下午", "凌晨", "傍晚"}) {
+            if (chinese.substr(i, half.size()) != half) continue;
+            // An hour is next.
+            size_t used = 0;
+            const char32_t after = i + half.size() < chinese.size() ? DecodeUtf8(chinese, i + half.size(), used) : U' ';
+            if (IsDigit(after) || std::u32string_view(U"一二三四五六七八九十两兩").find(after) != std::u32string_view::npos) skip = half.size();
+        }
+        if (skip == 0) result += chinese[i++];
+        i += skip;
     }
     return result;
 }

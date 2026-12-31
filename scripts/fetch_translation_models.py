@@ -6,11 +6,13 @@
     python3 scripts/fetch_translation_models.py --copy <folder>
     python3 scripts/fetch_translation_models.py --release-tag
 
-A language is both its directions, to and from English: de, fr, it, ko ...
-(a name it does not know prints them all). Any two of them are translated through English. One direction alone is written
-source-target. Nothing is fetched that is not named. Each direction lands in
-<folder>/<direction>/ as model.bin and vocab.spm, the layout the adapter
-expects. A file already there with the right SHA-256 is kept.
+A language is both its directions, to and from English: de, fr, ja, zh-Hans ...
+(a name it does not know prints them all). Any two of them are translated
+through English. One direction alone is written source-target. Nothing is
+fetched that is not named. Each direction lands in <folder>/<direction>/ as
+model.bin and vocab.spm (or srcvocab.spm and trgvocab.spm, where each language
+has its own), the layout the adapter expects. A file already there with the
+right SHA-256 is kept.
 
 The models are Mozilla's Firefox Translations models (MPL-2.0). The list of
 them and the addresses they are read from, asked in turn, are the engine's own
@@ -48,7 +50,7 @@ def read_models(path=SOURCE):
         text = handle.read()
     models = {}
     for direction, name, remote, size, sha256 in re.findall(
-            r'\{"([a-z]+-[a-z]+)",\s*"([^"]+)",\s*"([^"]+)",\s*(\d+),\s*"([0-9a-f]{64})"\}', text):
+            r'\{"([A-Za-z-]+)",\s*"([^"]+)",\s*"([^"]+)",\s*(\d+),\s*"([0-9a-f]{64})"\}', text):
         models.setdefault(direction, []).append((name, remote, int(size), sha256))
     listed = re.search(r'kMirrors\[\] = \{\n(.*?)\n\};', text, re.DOTALL)
     # An address may be written in several pieces; a comma ends it.
@@ -134,7 +136,7 @@ def make_copy(folder, addresses, models, have=None):
         out.writelines(sums)
     with open(os.path.join(folder, "README.txt"), "w", encoding="utf-8", newline="\n") as out:
         out.write(COPY_README + "".join(
-            f"  {direction}  {name:<10} {remote}\n"
+            f"  {direction}  {name:<12} {remote}\n"
             for direction in sorted(models) for name, remote, _, _ in models[direction]))
     return len(sums), total
 
@@ -178,7 +180,8 @@ def main():
         print(f"{args.folder}: {files} files, {total / 1e6:.0f} MB")
         return 0
 
-    languages = sorted({code for direction in models for code in direction.split("-")} - {"en"})
+    # "zh-Hans-en": English is on one side of every direction.
+    languages = sorted({re.sub(r"^en-|-en$", "", direction) for direction in models})
     directions = []
     for wanted in args.wanted:
         found = [f"{wanted}-en", f"en-{wanted}"] if wanted in languages else [wanted]
