@@ -21,6 +21,7 @@
 // by a recovery (StartRecovery), or links it (StartDeviceLink) - with the ID
 // and the chats it has.
 //
+// Version: 0.4.1 - LoginToRelay: an ID that was deleted (OnIdDeleted); the terms the owner accepted (NoteTerms)
 // Version: 0.4.0 - a device that holds the ID and is not on its list says so (mainElsewhere_), and only when the
 //                  relay has another list; the ID's list taken in the place of one begun here is no news
 // Version: 0.3.3 - what waited for a device that is out goes to those that came (KeepOwnDevices)
@@ -88,6 +89,7 @@ void DirectProvider::LoginToRelay(RelayClient* relay, std::function<void(const U
     challenge.Set("user_id", JSONValue(identity_.userId));
     relay->Request("POST", "/v1/login/challenge", &challenge,
                    [this, relay, finish, fail, enrolled](const RelayResponse& c) {
+        if (c.status == 410) return OnIdDeleted(c, finish);
         if (!c.Ok()) return fail(c, std::string());
         const std::string nonce = c.body["nonce"].GetString();
         const std::string device = GetDeviceId();
@@ -142,6 +144,7 @@ void DirectProvider::LoginToRelay(RelayClient* relay, std::function<void(const U
             // target of a redirect - so the next start goes straight there.
             start_.Set("relay_url", relay->GetBaseUrl());
             NoteRelay(l.body, relay->GetBaseUrl());
+            NoteTerms(l.body);
             SetState(UltraIMConnectionState::Connected);
             finish(UltraIMResult::Ok());
             AfterLogin();

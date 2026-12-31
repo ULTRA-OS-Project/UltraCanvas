@@ -5237,6 +5237,7 @@ endif()
 if(TARGET UltraIM AND TARGET UltraRTC AND TARGET UltraNet AND TARGET UltraDatabase AND TARGET UltraVault)
     set(_ultraim_direct_dir ${CMAKE_CURRENT_SOURCE_DIR}/Plugins/UltraIM/direct)
     add_library(UltraIMDirectCore STATIC
+        ${_ultraim_direct_dir}/DirectAccount.cpp
         ${_ultraim_direct_dir}/DirectCloudFiles.cpp
         ${_ultraim_direct_dir}/DirectCrypto.cpp
         ${_ultraim_direct_dir}/DirectDevices.cpp

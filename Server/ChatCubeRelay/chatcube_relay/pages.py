@@ -1,5 +1,5 @@
 """The pages the e-mailed links open: confirming an address, approving a
-recovery, and what came of it. One small HTML page in ChatCube's look,
+recovery, deleting an ID, and what came of it. One small HTML page in ChatCube's look,
 self-contained (no script, no font or picture from elsewhere - the relay may
 sit on a network that reaches nothing else), light or dark as the browser is.
 Every text put in is escaped. The referrer policy is same-origin, not
@@ -40,6 +40,7 @@ input {{ font:inherit; display:block; width:100%; margin-top:6px; padding:10px 1
         background:var(--ground); border:1px solid var(--line); border-radius:8px; letter-spacing:.12em; }}
 button {{ font:inherit; font-weight:600; width:100%; margin-top:8px; padding:11px 16px; border:0;
          border-radius:8px; background:var(--accent); color:var(--onaccent); cursor:pointer; }}
+button.danger {{ background:var(--danger); color:var(--panel); }}
 button:focus-visible, input:focus-visible {{ outline:3px solid var(--ink); outline-offset:2px; }}
 </style>
 </head>
@@ -62,9 +63,11 @@ def page(title: str, paragraphs: list[str], bad: bool = False, form: str = "") -
 
 
 def approve_form(token: str, action: str = "recover",
-                 label: str = "Yes - sign that computer in as my ChatCube ID", ask_code: bool = False) -> str:
+                 label: str = "Yes - sign that computer in as my ChatCube ID", ask_code: bool = False,
+                 danger: bool = False) -> str:
     """The button of a page an e-mailed link opens. `ask_code`: with a field
-    for the code of the owner's authenticator."""
+    for the code of the owner's authenticator. `danger`: what it does cannot
+    be undone."""
     # A POST, so that opening the link - which mail scanners do by themselves
     # - approves nothing.
     code = ('<label>The code your authenticator shows for ChatCube'
@@ -72,4 +75,13 @@ def approve_form(token: str, action: str = "recover",
             if ask_code else "")
     return (f'<form method="post" action="{escape(action, quote=True)}">'
             f'<input type="hidden" name="token" value="{escape(token, quote=True)}">'
-            f'{code}<button type="submit">{escape(label)}</button></form>')
+            f'{code}<button type="submit"{" class=danger" if danger else ""}>{escape(label)}</button></form>')
+
+
+def ask_deletion_form() -> str:
+    """Where the owner of an ID types its e-mail address to have it deleted."""
+    return ('<form method="post" action="delete-id">'
+            '<label>The confirmed e-mail address of your ChatCube ID'
+            '<input name="email" type="email" autocomplete="email" maxlength="254" required '
+            'style="letter-spacing:normal"></label>'
+            '<button type="submit">Send me the link</button></form>')
