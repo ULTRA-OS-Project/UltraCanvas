@@ -187,7 +187,7 @@ Colours, sizes and fonts. The defaults are the light palette of the UltraVideo d
 | `dropSoft` | `Color dropSoft = Color(11, 106, 166, 31)` |  |
 | `rangeFill` | `Color rangeFill = Color(166, 90, 0, 36)` |  |
 | `mutedHatch` | `Color mutedHatch = Color(244, 245, 247, 153)` |  |
-| `scrollbar` | `Color scrollbar = Color(122, 130, 139, 120)` |  |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = ScrollbarStyle::FromTheme(UltraCanvasTheme::Light())` | the bar under the tracks |
 | `rulerHeight` | `float rulerHeight = 28.0f` | sizes |
 | `headerWidth` | `float headerWidth = 200.0f` |  |
 | `trackHeightVideo` | `float trackHeightVideo = 64.0f` |  |
@@ -197,7 +197,6 @@ Colours, sizes and fonts. The defaults are the light palette of the UltraVideo d
 | `clipBandHeight` | `float clipBandHeight = 16.0f` |  |
 | `handleWidth` | `float handleWidth = 8.0f` | hit width of a trim handle; drawn 3 px wide |
 | `playheadWidth` | `float playheadWidth = 2.0f` |  |
-| `scrollbarHeight` | `float scrollbarHeight = 8.0f` |  |
 | `snapTolerancePx` | `float snapTolerancePx = 8.0f` |  |
 | `minTransitionPx` | `float minTransitionPx = 22.0f` |  |
 | `cornerRadius` | `float cornerRadius = 4.0f` |  |
