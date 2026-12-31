@@ -465,7 +465,7 @@ void TestNetwork() {
         std::abort();
     }
     EXPECT_TRUE(file.ConfigValue("dim-emb") == "8" && file.ConfigValue("transformer-preprocess").empty());
-    EXPECT_TRUE(network.VocabularySize() == kVocabularySize);
+    EXPECT_TRUE(network.TargetSize() == kVocabularySize);
     network.ForbidPieces({1, 2});
     const Network::Output out = network.Translate({6, 7, 0}, 0, 20);
     EXPECT_TRUE(out.ids.size() <= 20 && out.averageLogProbability <= 0.0);

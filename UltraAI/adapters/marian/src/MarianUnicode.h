@@ -1,6 +1,7 @@
 // UltraAI/adapters/marian/src/MarianUnicode.h
 // The little of Unicode the Marian adapter needs: reading UTF-8 one
 // character at a time, letters' case, and what counts as an emoji.
+// Version: 0.3.0 - Japanese and Chinese
 // Version: 0.2.0 - small letters and writing UTF-8
 // Version: 0.1.0
 // Last Modified: 2026-12-31
@@ -97,6 +98,19 @@ inline char32_t SmallLetter(char32_t c) {
     return c;
 }
 
+// What Japanese and Chinese are written with: the two kana, and Chinese
+// characters. No spaces stand between words, nor after a sentence.
+inline bool IsKana(char32_t c) { return (c >= 0x3041 && c <= 0x3096) || (c >= 0x30A1 && c <= 0x30FA) || (c >= 0xFF66 && c <= 0xFF9F); }
+inline bool IsHan(char32_t c) {
+    return (c >= 0x3400 && c <= 0x9FFF) || (c >= 0xF900 && c <= 0xFAFF) || (c >= 0x20000 && c <= 0x3FFFF) || c == 0x3005;
+}
+inline bool IsEastAsian(char32_t c) { return IsKana(c) || IsHan(c); }
+// And their punctuation: "。", "，", "「", the full-width "？".
+inline bool IsEastAsianMark(char32_t c) {
+    return (c >= 0x3001 && c <= 0x301F && c != 0x3005) || c == 0x30FB || c == 0x30FC || (c >= 0xFF01 && c <= 0xFF0F) ||
+           (c >= 0xFF1A && c <= 0xFF20) || (c >= 0xFF3B && c <= 0xFF40) || (c >= 0xFF5B && c <= 0xFF65);
+}
+
 // Letters, and the signs that are written on and around them: the vowels of
 // Arabic, Hebrew, Hindi and Thai.
 inline bool IsLetter(char32_t c) {
@@ -108,7 +122,7 @@ inline bool IsLetter(char32_t c) {
            (c >= 0x900 && c <= 0x963) || (c >= 0x971 && c <= 0x97F) ||
            (c >= 0xE01 && c <= 0xE3A) || (c >= 0xE40 && c <= 0xE4E) ||
            (c >= 0x1100 && c <= 0x11FF) || (c >= 0x3131 && c <= 0x318E) || (c >= 0xAC00 && c <= 0xD7A3) ||
-           (c >= 0x1E00 && c <= 0x1FFF);
+           (c >= 0x1E00 && c <= 0x1FFF) || IsEastAsian(c);
 }
 
 inline bool IsDigit(char32_t c) { return c >= '0' && c <= '9'; }

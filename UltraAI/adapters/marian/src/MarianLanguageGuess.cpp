@@ -29,6 +29,15 @@ constexpr double kUnknownTriple = -10.0;
 constexpr double kEverydayWord = 7.0;
 constexpr double kForeignLetter = -6.0;
 constexpr double kNeighbour = -4.0;         // a language without a model: rarer in a chat than one with
+// Japanese and Chinese, by the character: neither has kana, but for a の that
+// is in fashion in Chinese; one the language does not write with; a text with
+// no kana at all; and simplified Chinese where nothing says which it is.
+constexpr double kKanaInChinese = -8.0;
+constexpr double kNoInChinese = -2.0;
+constexpr double kForeignHan = -5.0;
+constexpr double kJapaneseWithoutKana = -4.0;
+constexpr double kJapaneseAnswer = 6.0;
+constexpr double kSimplified = 2.5;
 constexpr double kSpanishMarks = 5.0;       // a question mark or exclamation mark turned over
 // How far the first has to be ahead of the second to be sure.
 constexpr double kSure = 2.0;
@@ -601,12 +610,11 @@ bool IsKnownLetter(char32_t c) {
            (c >= 0xE01 && c <= 0xE4E && c != 0xE3F) || (c >= 0xAC00 && c <= 0xD7A3);
 }
 
-// A letter of any other script: Georgian, Chinese. Punctuation, arrows and
+// A letter of any other script: Georgian, Amharic. Punctuation, arrows and
 // emoji lie between.
 bool IsOtherScript(char32_t c) {
     return (c >= 0x530 && c <= 0x58F) || (c >= 0x700 && c <= 0x8FF) || (c >= 0x980 && c <= 0xDFF) ||
-           (c >= 0xE80 && c <= 0x1DFF && !(c >= 0x1100 && c <= 0x11FF)) || (c >= 0x3041 && c <= 0x30FF) ||
-           (c >= 0x3400 && c <= 0x9FFF) || (c >= 0x20000 && c <= 0x3FFFF);
+           (c >= 0xE80 && c <= 0x1DFF && !(c >= 0x1100 && c <= 0x11FF)) ;
 }
 
 using Word = std::u32string;
@@ -627,6 +635,7 @@ bool IsSaidEverywhere(const Word& word) {
 struct Message {
     std::vector<Word> words;            // in small letters, an apostrophe being part of its word
     bool spanishMarks = false;
+    Word eastAsian;                     // a text in Japanese or Chinese, without what else is in it
 };
 
 Message WordsOf(std::string_view text) {
@@ -650,6 +659,7 @@ Message WordsOf(std::string_view text) {
                 word += c;
             } else {
                 finish();
+                if (c != kInvalidCharacter && IsEastAsian(c)) message.eastAsian += c;
                 if (IsOtherScript(c)) ++otherScript;
                 if (c == 0xBF || c == 0xA1) message.spanishMarks = true;
             }
@@ -657,6 +667,10 @@ Message WordsOf(std::string_view text) {
         finish();
     }
     if (otherScript > letters) message.words.clear();
+    // Such a character is about two letters' worth: "明天去KTV吗" is Chinese,
+    // "Let's try the 寿司 place" is not.
+    if (message.eastAsian.size() * 2 >= letters) message.words.clear();
+    else message.eastAsian.clear();
     return message;
 }
 
@@ -751,12 +765,67 @@ std::string Clearly(const std::vector<LanguageScore>& scores, double ahead) {
     return scores[0].language;
 }
 
+// The languages that write with a Chinese character, as bits of
+// kEastAsianLanguages; all of them where kHanCharacters does not say.
+constexpr const char* kEastAsianLanguages[] = {"ja", "zh-Hans", "zh-Hant"};
+
+unsigned WritersOf(char32_t c) {
+    static const std::unordered_map<char32_t, unsigned> known = []() {
+        std::unordered_map<char32_t, unsigned> read;
+        for (const HanCharacters& group : kHanCharacters) {
+            unsigned writers = 0;
+            for (unsigned i = 0; i < 3; ++i)
+                if (std::string_view(group.languages).find(kEastAsianLanguages[i]) != std::string_view::npos) writers |= 1u << i;
+            for (const char32_t character : FromUtf8(group.characters)) read.emplace(character, writers);
+        }
+        return read;
+    }();
+    const auto found = known.find(c);
+    return found == known.end() ? 7u : found->second;
+}
+
+// What Japanese says in Chinese characters alone.
+bool IsJapaneseAnswer(const Word& text) {
+    for (const char32_t* known : {U"了解", U"承知", U"大丈夫", U"最高", U"無理", U"残念", U"乾杯", U"元気", U"本当", U"勿論", U"是非",
+                                  U"御免", U"一緒", U"電話", U"帰宅", U"到着", U"遅刻", U"仕事", U"電車", U"駅", U"何時", U"何処",
+                                  U"多分", U"同感", U"感謝", U"賛成", U"反対", U"結構", U"今晩"})
+        if (text.find(known) != Word::npos) return true;
+    return false;
+}
+
+std::vector<LanguageScore> ScoreEastAsian(const Word& text) {
+    double score[3] = {0.0, kSimplified, 0.0};
+    bool kana = false;
+    for (size_t at = 0; at < text.size(); ++at) {
+        const char32_t c = text[at];
+        // Simplified Chinese has 着 for this one, but in "著名" and "著作"; and
+        // Cantonese is hardly ever written in it.
+        const bool traditional = c == U'\u8457' ? at + 1 == text.size() || (text[at + 1] != U'\u540D' && text[at + 1] != U'\u4F5C')
+                                                : std::u32string_view(U"唔喺嘅咁佢哋冇喎啲嘢").find(c) != std::u32string_view::npos;
+        if (traditional) {
+            score[1] += kForeignHan;
+            continue;
+        }
+        if (IsKana(c)) {
+            kana = true;
+            for (int i : {1, 2}) score[i] += c == U'\u306E' ? kNoInChinese : kKanaInChinese;
+            continue;
+        }
+        const unsigned writers = WritersOf(c);
+        for (unsigned i = 0; i < 3; ++i) if (!(writers & (1u << i))) score[i] += kForeignHan;
+    }
+    if (!kana) score[0] += IsJapaneseAnswer(text) ? kJapaneseAnswer : kJapaneseWithoutKana;
+    std::vector<LanguageScore> scores;
+    for (int i = 0; i < 3; ++i) scores.push_back({kEastAsianLanguages[i], score[i]});
+    return scores;
+}
+
 } // namespace
 
 static std::vector<LanguageScore> Score(const Message& message) {
-    std::vector<LanguageScore> scores;
-    if (message.words.empty()) return scores;
+    std::vector<LanguageScore> scores = message.eastAsian.empty() ? std::vector<LanguageScore>{} : ScoreEastAsian(message.eastAsian);
     for (const Language& language : Languages()) {
+        if (message.words.empty()) break;
         double score = message.spanishMarks && language.code == "es" ? kSpanishMarks : 0.0;
         if (language.neighbour) score += kNeighbour;
         for (const Word& word : message.words) {

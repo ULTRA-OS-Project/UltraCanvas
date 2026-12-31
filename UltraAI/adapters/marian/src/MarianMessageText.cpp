@@ -106,15 +106,25 @@ bool StopBelongsToWord(std::string_view before, const std::string& language) {
 // The bytes of a closing quote or bracket at `at`; 0 when there is none.
 size_t CloserAt(std::string_view text, size_t at) {
     static constexpr std::string_view closers[] = {
-        "\"", "'", ")", "]", "\xE2\x80\x9C", "\xE2\x80\x9D", "\xE2\x80\x99", "\xC2\xBB", "\xC2\xAB"};
+        "\"", "'", ")", "]", "\u300D", "\u300F", "\uFF09", "\xE2\x80\x9C", "\xE2\x80\x9D", "\xE2\x80\x99", "\xC2\xBB", "\xC2\xAB"};
     for (std::string_view c : closers) if (StartsWith(text.substr(at), c)) return c.size();
     return 0;
+}
+
+// Whether the character before `at` is one of Japanese or Chinese.
+bool IsEastAsianBefore(std::string_view text, size_t at) {
+    size_t start = at - 1;
+    while (start > 0 && at - start < 4 && (static_cast<unsigned char>(text[start]) & 0xC0) == 0x80) --start;
+    size_t used = 0;
+    const char32_t c = DecodeUtf8(text, start, used);
+    return start + used == at && c != kInvalidCharacter && (IsEastAsian(c) || IsEastAsianMark(c));
 }
 
 // The end of the protected stretch that starts at `at`; `at` when none does.
 size_t ProtectedEnd(std::string_view text, size_t at) {
     const std::string_view rest = text.substr(at);
-    const bool wordStarts = at == 0 || IsSpace(text[at - 1]) || text[at - 1] == '(';
+    // Japanese and Chinese put no space before a link, nor after it.
+    const bool wordStarts = at == 0 || IsSpace(text[at - 1]) || text[at - 1] == '(' || IsEastAsianBefore(text, at);
 
     size_t used = 0;
     const char32_t c = DecodeUtf8(text, at, used);
@@ -136,6 +146,15 @@ size_t ProtectedEnd(std::string_view text, size_t at) {
     size_t end = at;
     while (end < text.size() && !IsSpace(text[end])) ++end;
     std::string_view word = text.substr(at, end - at);
+    if (word.front() != '@' && word.front() != '#') {
+        for (size_t i = 0, bytes = 0; i < word.size(); i += bytes) {
+            const char32_t inside = DecodeUtf8(word, i, bytes);
+            if (inside == kInvalidCharacter || !(IsEastAsian(inside) || IsEastAsianMark(inside))) continue;
+            word = word.substr(0, i);
+            break;
+        }
+        if (word.empty()) return at;
+    }
     const bool link = StartsWith(word, "http://") || StartsWith(word, "https://") ||
                       StartsWith(word, "www.") || StartsWith(word, "mailto:");
     const bool tag = word.size() > 1 && (word.front() == '@' || word.front() == '#') &&
@@ -216,13 +235,19 @@ std::vector<MessagePart> SplitSentences(std::string_view text, const std::string
         // The marks that can end a sentence, and quotes or brackets after them.
         size_t end = at;
         bool onlyStops = true;
-        bool danda = false;                             // Hindi's own full stop
+        bool noSpace = false;                           // a mark that needs no space after it
         while (end < text.size()) {
             if (text[end] == '.') ++end;
             else if (text[end] == '!' || text[end] == '?') { onlyStops = false; ++end; }
             else if (StartsWith(text.substr(end), "\xE2\x80\xA6")) end += 3;    // the ellipsis
             else if (StartsWith(text.substr(end), "\u061F")) { onlyStops = false; end += 2; }     // the Arabic question mark
-            else if (StartsWith(text.substr(end), "\u0964")) { danda = true; end += 3; }
+            else if (StartsWith(text.substr(end), "\u0964")) { noSpace = true; end += 3; }    // Hindi's full stop
+            else if (StartsWith(text.substr(end), "\u3002") || StartsWith(text.substr(end), "\uFF61")) { noSpace = true; end += 3; }
+            else if (StartsWith(text.substr(end), "\uFF01") || StartsWith(text.substr(end), "\uFF1F")) {
+                noSpace = true;
+                onlyStops = false;
+                end += 3;
+            }
             // Greek asks with a semicolon.
             else if (language == "el" && text[end] == ';') { onlyStops = false; ++end; }
             else if (StartsWith(text.substr(end), "\u037E")) { onlyStops = false; end += 2; }
@@ -243,7 +268,14 @@ std::vector<MessagePart> SplitSentences(std::string_view text, const std::string
 
         size_t next = end;
         while (next < text.size() && (text[next] == ' ' || text[next] == '\t')) ++next;
-        bool ends = danda || next > end || next == text.size() || IsLineBreak(text[next]);
+        // "来る?7時だよ" has the marks of a keyboard for English.
+        if (!noSpace && !onlyStops && next == end && next < text.size()) {
+            size_t used = 0;
+            const char32_t after = DecodeUtf8(text, next, used);
+            noSpace = after != kInvalidCharacter && (IsEastAsian(after) || (IsDigit(after) && at > 0 && IsEastAsianBefore(text, at)));
+        }
+        // "「本当？」と聞いた" goes on.
+        bool ends = (noSpace && !closed) || next > end || next == text.size() || IsLineBreak(text[next]);
         if (ends && next < text.size() && !IsLineBreak(text[next])) {
             size_t used = 0;
             const bool smallNext = IsSmallLetter(DecodeUtf8(text, next, used));

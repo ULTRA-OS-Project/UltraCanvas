@@ -1,4 +1,5 @@
 // UltraAI/adapters/marian/src/MarianModels.cpp
+// Version: 0.4.0 - Japanese and Chinese; MarianLanguageOf
 // Version: 0.3.0 - 21 more languages
 // Version: 0.2.0 - several addresses, tried in order, a release of UltraCanvas first; waits when a server asks to come back later
 // Version: 0.1.0
@@ -156,6 +157,15 @@ constexpr ModelFileEntry kModelFiles[] = {
     {"en-it", "vocab.spm",
      "d9d5ffa9-b919-4491-9ab6-3dec34459768.spm",
      812724, "3ef0211d4ae6db21440892f180f2019fe2bfc110a330ffa9d2eca9665e4f2bc5"},
+    {"en-ja", "model.bin",
+     "4e19636e-4644-4072-8a05-9ef695d4a3ae.bin",
+     43849787, "59ae659f9bb63e4f81f474fe3c03d3f4499434b5f9e779fab7c12a45f31fd562"},
+    {"en-ja", "srcvocab.spm",
+     "cdea5422-fe0d-4941-a653-ca090423e8f8.spm",
+     796275, "970c98d174fc01e0339fbabbf45af36a4be3f26f819ec1a5ea1189f71e091889"},
+    {"en-ja", "trgvocab.spm",
+     "5c1a663f-5736-4100-b681-c6737fe79cb5.spm",
+     827144, "3b3d9f8f3a034d98d0a476f1794fa79c01e4e98a967ceb6777a66ba2d03ec1e1"},
     {"en-ko", "model.bin",
      "4041be52-9e75-41f1-9d4f-04801f112553.bin",
      59504955, "1c310a79b61b8824b2eb26b045db043d92722f3e66ea06998f7c89f48da9f6bc"},
@@ -228,6 +238,24 @@ constexpr ModelFileEntry kModelFiles[] = {
     {"en-vi", "vocab.spm",
      "20260522192839--8cf85580-732e-484a-8b75-7417bbef3c69--a5f5c4c0-3c8f-452d-ba95-68948247d1a4.spm",
      785200, "76daa9a49e393e50c865c889290e4dc36e9453e5e1ec9df7b9f3bc39ea782537"},
+    {"en-zh-Hans", "model.bin",
+     "a7ff7d5e-e67e-406c-a34b-a7edea35b10e.bin",
+     43849787, "4e5accc141373565ddc8fa1565bceaa8d0c3482a82cab8131c719ebcc6c2157c"},
+    {"en-zh-Hans", "srcvocab.spm",
+     "ea98c52c-58dc-45d5-af23-38f2b029d020.spm",
+     806952, "bd9b65504acc6d9726dd281f7defc2adb7c2c22d0688fe2f84697de25197c8c5"},
+    {"en-zh-Hans", "trgvocab.spm",
+     "bddbda68-d4d2-4317-a0a1-119caa47525e.spm",
+     772004, "aded6993c36e440284d11cec3f6b8aef9c0e43188a772d80be342a713adf223d"},
+    {"en-zh-Hant", "model.bin",
+     "20260522194155--76d2a34e-7ef2-4829-ac1a-a1319b852dc5--72be7771-db83-4218-bec5-44f021cbf00b.bin",
+     43849787, "559ab90d723a58c1f1e2ab7cc12137bc667af5ba3e325e3eb30b5cdc930db520"},
+    {"en-zh-Hant", "srcvocab.spm",
+     "20260522194144--b93467f8-2c0b-43f4-a662-19cae5c7f899--ae44a945-6ed0-44d2-88ac-d4b9c25f6c3a.spm",
+     803694, "2266df70492162a249ab1c0154f929bd6098b246544c666c1a0d5a24dde7d2ea"},
+    {"en-zh-Hant", "trgvocab.spm",
+     "20260522194157--52f509a0-ac8b-48bf-ba9f-0c61a064a00a--85418cc0-208e-440b-ac6f-c56d242ca430.spm",
+     751671, "22b91a4436d70b91ab8777c677252ab5fae2bc284d71f977df5206c110e3444c"},
     {"es-en", "model.bin",
      "d7256ea9-7731-4f15-866c-62998eef93b9.bin",
      31561787, "4aed7734152ae0045d1a69ae49c86cfda18f53c61f90e95e1d1de1c7c7c3b033"},
@@ -276,6 +304,12 @@ constexpr ModelFileEntry kModelFiles[] = {
     {"it-en", "vocab.spm",
      "51b5a437-9daa-481e-a9bc-311f2b3f490c.spm",
      812724, "3ef0211d4ae6db21440892f180f2019fe2bfc110a330ffa9d2eca9665e4f2bc5"},
+    {"ja-en", "model.bin",
+     "48d2ba29-c156-44b6-be26-d7ae1192a01b.bin",
+     59504955, "a9bf800679bba570520e1161d7b4fbfcb957add32ca35812134add85689752ad"},
+    {"ja-en", "vocab.spm",
+     "ca178452-791a-489e-ba83-b90b9bfe6665.spm",
+     1443222, "5cb217758bae05877bb3f0c2f612e4e7c1e4cb03c10db11f4a47098d7ae62919"},
     {"ko-en", "model.bin",
      "df186f1f-866e-4a67-af59-6470c3677938.bin",
      59504955, "1c902d6f7a8d7e3efe6ff4f7d4960a369957bca4ce2ce4a6e8572c231d525090"},
@@ -348,6 +382,21 @@ constexpr ModelFileEntry kModelFiles[] = {
     {"vi-en", "vocab.spm",
      "e182522d-4844-453c-81ba-7360522f7c1d.spm",
      757250, "cb152765d1e71ea3cf96fdb339c764b7201be7b9ab32e20cfebcf16a20fc0939"},
+    {"zh-Hans-en", "model.bin",
+     "052699bf-6f88-4c74-bb14-e49a943b4f59.bin",
+     59504955, "3535442962ec8f4a553cc19b206befcac689ee9cddaea44fa91e21527fc30ac2"},
+    {"zh-Hans-en", "vocab.spm",
+     "88a4925d-ff4a-4c76-8813-95e2ac600b14.spm",
+     1359697, "dff594318ab7d8b7b60b844ab98ebe6b932ae8045fab15235404c787715965b3"},
+    {"zh-Hant-en", "model.bin",
+     "20260522194230--6ca6db97-6bce-4110-981f-350e15965675--8323efd2-43e9-4886-9f60-35870d1744ea.bin",
+     43849787, "0aee91790894458f5d367551f6edcd4c9cb97852c34f221bcbf9f4701ebcf0cd"},
+    {"zh-Hant-en", "srcvocab.spm",
+     "20260522194213--ad6a9ed2-06ed-4c72-b6ba-aa4492bd582f--72fab356-41da-4bd6-a22c-aa5456ba3ea1.spm",
+     769669, "5cc6a76611dbf86219f109141533606b15ecb34eee83673bb86b2c16b14734db"},
+    {"zh-Hant-en", "trgvocab.spm",
+     "20260522194217--5e1d7df1-80a8-4142-ae9d-0ff51b8c2fbc--5e39a274-9805-4d87-a950-39b3d95aac93.spm",
+     812572, "7bf002db37c10d3b114cc5588d7fdcb16c57d0fd1e2c34354c22cc9f0b6c3c29"},
 };
 
 // Where the files are, asked in this order: each address followed by "/" and
@@ -357,8 +406,8 @@ constexpr ModelFileEntry kModelFiles[] = {
 constexpr const char* kMirrors[] = {
     // Our own copy. .github/workflows/translation-models.yml makes the release
     // named here from the list above when `main` has none of that name. It is
-    // never changed: with other files above, name the next one here (-r2 ...).
-    "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/translation-models-r2",
+    // never changed: with other files above, name the next one here (-r4 ...).
+    "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/translation-models-r3",
     // Somebody else's byte-identical copy, pinned to one revision.
     "https://huggingface.co/seungduk/bergamot-translation-models/resolve/"
     "04f683efab044e5679099c73099dbef92e778dde/main-workspace/translations-models",
@@ -569,10 +618,26 @@ Error Marian::InstallModelFile(const std::string&, const ModelFileEntry&, Mirror
 }
 #endif
 
+std::string MarianLanguageOf(const std::string& tag) {
+    std::string small = tag;
+    for (char& c : small) c = c == '_' ? '-' : c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+    std::vector<std::string> parts;
+    std::istringstream read(small);
+    for (std::string part; std::getline(read, part, '-');) parts.push_back(part);
+    if (parts.empty()) return {};
+    if (parts[0] != "zh") return parts[0];
+    const auto says = [&](const char* part) { return std::find(parts.begin() + 1, parts.end(), part) != parts.end(); };
+    if (says("hans")) return "zh-Hans";
+    return says("hant") || says("tw") || says("hk") || says("mo") ? "zh-Hant" : "zh-Hans";
+}
+
 std::vector<std::string> MarianLanguages() {
     std::vector<std::string> languages = {kBridgeLanguage};
     for (const ModelFileEntry& entry : kModelFiles) {
-        const std::string source = std::string(entry.direction).substr(0, 2);
+        // From "zh-Hans-en" to its last dash; one from English says nothing new.
+        const std::string direction = entry.direction;
+        const std::string source = direction.substr(0, direction.rfind('-'));
+        if (direction.rfind(std::string(kBridgeLanguage) + "-", 0) == 0) continue;
         if (std::find(languages.begin(), languages.end(), source) == languages.end()) languages.push_back(source);
     }
     std::sort(languages.begin(), languages.end());
