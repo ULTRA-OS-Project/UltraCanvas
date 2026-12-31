@@ -6,7 +6,9 @@ by its whole address then.
 
 Version: 0.25.0 - the account's doors (accounts/shield.py): making an account, the
                   confirmation link again and a new password are counted in the
-                  database and cost a network that asks often a puzzle (shield_ask)
+                  database and cost a network that asks often a puzzle (shield_ask);
+                  signing in is counted there too, and an account that has had
+                  wrong passwords costs every further try the puzzle
 Version: 0.24.0 - and how much of it is used; leaving says that the files go too
 Version: 0.22.0 - the profile says how much cloud storage the account has
 Version: 0.12.0 - the second factor: a sign-in with the password of an account
@@ -40,6 +42,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from django.contrib.auth import get_user_model, views as auth_views
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.core.mail import send_mail
 from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect, render
@@ -57,7 +60,7 @@ from ..accounts import closure, shield, two_factor
 from ..identity import hosts, provider, recovery, sessions
 from ..identity.models import Client
 from .forms import ClosedAccountResetForm, CodeForm, EmailForm, LeaveForm, PasswordForm, ProfileForm, SignInForm, SignUpForm
-from .utils import client_address, too_many
+from .utils import client_address
 
 User = get_user_model()
 BACKEND = "django.contrib.auth.backends.ModelBackend"
@@ -172,9 +175,9 @@ def shield_ask(request):
     puzzle this request will need - `{bits: 0}` for none, which is the rule."""
     door = request.POST.get("door", "")
     email = request.POST.get("email", "").strip().lower()
-    if door not in shield.DOORS or not 3 <= len(email) <= 254 or "@" not in email:
+    if door not in (*shield.DOORS, shield.SIGN_IN) or not 3 <= len(email) <= 254 or "@" not in email:
         return JsonResponse({"bits": 0})          # the form says what is wrong with it
-    answer = shield.ask(door, email, client_address(request))
+    answer = shield.ask_sign_in(email, client_address(request)) if door == shield.SIGN_IN else shield.ask(door, email, client_address(request))
     return JsonResponse(answer.puzzle or {"bits": 0})
 
 
@@ -247,7 +250,8 @@ class SignIn(auth_views.LoginView):
     template_name = "form_page.html"
     authentication_form = SignInForm
     redirect_authenticated_user = True
-    extra_context = {"title": "Sign in", "submit": "Sign in"}
+    extra_context = {"title": "Sign in", "submit": "Sign in", "shield": shield.SIGN_IN}
+    judged = False      # this request's password was looked at
 
     def dispatch(self, request, *args, **kwargs):
         # A service asked for the password again (prompt=login, max_age), or
@@ -290,17 +294,30 @@ class SignIn(auth_views.LoginView):
         return HttpResponseRedirect(self.get_success_url())
 
     def post(self, request, *args, **kwargs):
-        if too_many(request, "signin", 10, 900, key=request.POST.get("username", "").strip().lower()):
+        # Counted before the password is looked at - for the network at this
+        # account, and with the puzzle an account that has had wrong passwords
+        # costs every further try (accounts/shield.py).
+        door = shield.sign_in(request.POST.get("username", ""), client_address(request),
+                              request.POST.get("shield_challenge", ""), request.POST.get("shield_nonce", ""))
+        if not door.open:
             form = self.get_form()
             form.is_valid()
-            form.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
+            form.add_error(None, door.refused)
             return self.form_invalid(form)
+        self.judged = True
         # A closed account does not sign in; its owner, with the right
         # password, is offered it back.
         closed = closure.closed_account(request.POST.get("username", ""), request.POST.get("password", ""))
         if closed is not None:
             return render(request, "account/reactivate.html", {"token": closure.reactivation_token(closed), "erase_after": closed.erase_after})
         return super().post(request, *args, **kwargs)
+
+
+    def form_invalid(self, form):
+        # A wrong password counts against the account, wherever it came from.
+        if self.judged and form.has_error(NON_FIELD_ERRORS, code="invalid_login"):
+            shield.sign_in_failed(self.request.POST.get("username", ""), client_address(self.request))
+        return super().form_invalid(form)
 
 
 def _owe_second_factor(request, user, target: str):
@@ -321,9 +338,9 @@ def signin_code(request):
         return redirect("account:signin")
     form = CodeForm(request.POST or None)
     if request.method == "POST":
-        if too_many(request, "signin-code", 10, 900, key=str(user.pk)):
+        if shield.tries("signin-code", str(user.pk), client_address(request), 10, shield.QUARTER):
             form.is_valid()
-            form.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
+            form.add_error(None, shield.TOO_MANY_TRIES)
         elif form.is_valid():
             if two_factor.check(user, form.cleaned_data["code"]):
                 del request.session[SECOND_FACTOR]
@@ -440,7 +457,7 @@ def two_factor_page(request):
         action = request.POST.get("action", "")
         if action == "enable":
             code = CodeForm(request.POST, prefix="code")
-            if too_many(request, "two-factor", 10, 900, key=str(user.pk)):
+            if shield.tries("two-factor", str(user.pk), client_address(request), 10, shield.QUARTER):
                 code.is_valid()
                 code.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
             elif code.is_valid():
@@ -449,7 +466,7 @@ def two_factor_page(request):
                     code.add_error("code", "That is not the code the app shows now. Check the clock of the phone, and try the next code.")
         elif action in ("setup", "disable", "codes"):
             password = PasswordForm(request.POST, user=user, prefix="password")
-            if too_many(request, "two-factor", 10, 900, key=str(user.pk)):
+            if shield.tries("two-factor", str(user.pk), client_address(request), 10, shield.QUARTER):
                 password.is_valid()
                 password.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
             elif password.is_valid():
@@ -490,7 +507,7 @@ def leave(request):
     refused = closure.refusal(user)
     form = LeaveForm(request.POST or None, user=user, closed_days=settings.ACCOUNT_CLOSED_DAYS, grace_days=settings.ACCOUNT_DELETION_GRACE_DAYS)
     if request.method == "POST" and not refused:
-        if too_many(request, "leave", 5, 900, key=str(user.pk)):
+        if shield.tries("leave", str(user.pk), client_address(request), 5, shield.QUARTER):
             form.is_valid()
             form.add_error(None, "Too many attempts. Wait fifteen minutes and try again.")
         elif form.is_valid():
