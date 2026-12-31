@@ -1,5 +1,7 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.25.0 - a modal window's own title bar is not blocked (WindowDecoratedBy): where title bars are
+//                  windows of their own, a modal dialog could not be closed by its close button or moved
 // Version: 1.31.0 - SetOpenFilesHandler / DeliverOpenFiles: files another app hands over wait for the
 //                  application and its handler
 // Version: 1.30.0 - a wheel event that measured its travel (UCEvent::wheelNotches) goes to the elements
@@ -83,7 +85,7 @@
 //                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
 //                  Initialize() times each of its steps (GetStartupTimings)
 // Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -1915,6 +1917,13 @@ namespace UltraCanvas {
     bool UltraCanvasApplicationBase::HandleModalWindowEvents(const UCEvent& event, UltraCanvasWindow*& targetWindow) {
         auto* modalWindow = GetCurrentModalWindow();
         if (!modalWindow) return false;
+        // The modal window's own title bar, where that is a window of its
+        // own (an embedded window manager's), is part of it: a press there
+        // closes or moves the dialog. It was swallowed like a press on any
+        // other window, so a modal dialog could be neither closed by its
+        // close button nor moved.
+        const bool toModal = targetWindow == modalWindow ||
+                             (targetWindow && WindowDecoratedBy(targetWindow) == modalWindow);
 
         switch (event.type) {
             case UCEventType::MouseDown:
@@ -1924,7 +1933,7 @@ namespace UltraCanvas {
                 // application instead of the click being swallowed silently
                 // (the modal can be buried when the WM restacks windows, e.g.
                 // after its transient parent went away).
-                if (targetWindow != modalWindow) {
+                if (!toModal) {
                     modalWindow->RaiseAndFocus();
                     return true;
                 }
@@ -1934,7 +1943,7 @@ namespace UltraCanvas {
             case UCEventType::MouseWheel:
             case UCEventType::MouseEnter:
             case UCEventType::MouseLeave:
-                if (targetWindow != modalWindow) return true;
+                if (!toModal) return true;
                 break;
             case UCEventType::KeyDown:
             case UCEventType::KeyUp:
@@ -1951,7 +1960,7 @@ namespace UltraCanvas {
                 }
                 break;
             case UCEventType::WindowFocus:
-                if (targetWindow && targetWindow != modalWindow) {
+                if (targetWindow && !toModal) {
                     modalWindow->RaiseAndFocus();
                     return true;
                 }

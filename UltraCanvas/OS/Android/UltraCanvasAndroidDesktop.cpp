@@ -3,7 +3,8 @@
 // external display, the pointer driven by a mouse or a touchpad, and the
 // composite presented onto the output's ANativeWindow.
 // Version: 1.1.0 - logcat says what a window became (minimized, maximized, restored, closed) and where
-//                 the title bar's buttons are, so the emulator test can press them with a finger
+//                 the title bar's buttons are, so the emulator test can press them with a finger;
+//                 ClientOfFrame: whose title bar a window is (a modal window's takes presses)
 // Version: 1.0.0
 // Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
@@ -303,6 +304,14 @@ namespace UltraCanvas {
     }
 
     // ===== OUTPUTS =====
+
+    UltraCanvasAndroidWindow* UltraCanvasAndroidDesktop::ClientOfFrame(const UltraCanvasWindowBase* frameWindow) const {
+        if (!frameWindow) return nullptr;
+        for (const auto& [id, frame] : frames) {
+            if (frame && frame->GetWindow() == frameWindow) return WindowOf(id);
+        }
+        return nullptr;
+    }
 
     float UltraCanvasAndroidDesktop::ScaleFor(const OutputSurface& surface, bool isPhone) const {
         if (isPhone) return PhoneScale();

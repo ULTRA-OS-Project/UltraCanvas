@@ -9,3 +9,6 @@
   edge when the display was unplugged. Both are fixed in the framework: the
   buttons keep their size, and every window is brought onto the screen - one
   too big for it (UltraPaint, ArtCreator) with its title bar's buttons on it.
+- **A dialog can be closed by its close button, and moved.** A modal dialog
+  (a question, a message) blocked presses on its own title bar. Fixed in the
+  framework.

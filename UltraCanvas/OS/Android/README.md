@@ -134,7 +134,11 @@ MobilePC (`Apps/MobilePC`) is built on it. Without `Enable()` none of it runs.
   in a test. Its first run found the buttons off the phone's 320-point
   screen: squeezed past the bar's edge by a long title, on windows that kept
   their cascade from the TV - both fixed in the core (the title bar, and the
-  window manager's `SetOutputSize`).
+  window manager's `SetOutputSize`). Its second found a modal dialog with the
+  focus whose title bar took no press: the core blocked it like any window
+  that is not the modal one. The application now answers
+  `WindowDecoratedBy` from `ClientOfFrame`, and the test closes such a dialog
+  by its close button first.
 - **The desktop shell** (`UltraCanvasDesktopShell`) is answered from here
   through its embedded host: the window list, activating, minimising and
   closing, window bounds, the one screen, reserved bar strips, the shell

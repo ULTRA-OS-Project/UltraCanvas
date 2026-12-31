@@ -8,9 +8,10 @@
 # system's own decoder reads), Texter a JSON file (its lines) - and each must report having read
 # it, and the desktop moves back to the phone's screen when the display
 # goes - with the process alive throughout. There, on the phone's own screen,
-# a finger presses a window's title-bar buttons: maximize (the window is
-# maximized, and restored by a second press), minimize (it is minimized) and
-# close on the window that then has the focus (it closes).
+# a finger presses a window's title-bar buttons: close on a dialog that has
+# the focus (UltraFiler's question about the phone's files), then maximize
+# (the window is maximized, and restored by a second press), minimize (it is
+# minimized) and close on the window that then has the focus (it closes).
 #
 # The second display is the emulator's simulated one (Settings > Developer
 # options > Simulate secondary displays, set here through
@@ -219,6 +220,19 @@ press_title_button() {
 wait_for 'desktop title bar of ' 30
 sleep 2   # the bar as it is once the desktop has settled on this screen
 
+closed="desktop window '.*' closed"
+# A dialog may have the focus - UltraFiler asks at its first start whether it
+# may see all of the phone's files: its title bar has the close button alone.
+# It is closed by that button, as a person would close it to get at the
+# windows behind: the first press of a title-bar button here.
+for dialog in 1 2 3; do
+    if last_line 'desktop title bar of ' | grep -q ' maximize at '; then break; fi
+    before="$(count_of "$closed")"
+    press_title_button close "screenshot-titlebar-0-dialog-$dialog.png"
+    wait_more "$closed" "$before" 30
+    sleep 2   # the window behind has the focus, and its title bar is the last line
+done
+
 # Maximize, twice: there and back. A window that came up maximized on so
 # small a screen goes the other way round, so either line counts.
 toggled="desktop window '.*': (maximized|restored)"
@@ -237,7 +251,6 @@ press_title_button minimize screenshot-titlebar-3-before-minimize.png
 wait_more "$minimized" "$before" 20
 sleep 2   # another window has the focus, and its title bar is the last line
 
-closed="desktop window '.*' closed"
 before="$(count_of "$closed")"
 press_title_button close screenshot-titlebar-4-before-close.png
 wait_more "$closed" "$before" 30

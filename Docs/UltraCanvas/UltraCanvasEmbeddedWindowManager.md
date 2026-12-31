@@ -108,6 +108,12 @@ every other control (hover, theme, scale). A press on its title calls
 `BeginMove(clientId)`; a double click there maximizes or restores. The title
 has the room the buttons leave: a long one is cut, the buttons keep their size.
 
+A backend that makes these title bars overrides
+`UltraCanvasApplicationBase::WindowDecoratedBy(window)` to return the window a
+title bar belongs to: while a modal window is open the application blocks
+presses on every other window, and without it that includes the dialog's own
+title bar - it could be neither closed nor moved.
+
 Resizing needs no window: the edges and corners just **outside** a decorated,
 resizable, unmaximized window take the pointer (`resizeGrip`, 6 px), with the
 resize pointer shapes.
