@@ -1,8 +1,9 @@
 # The ChatCube relay
 
 The server side of **ChatCube Direct**, the ULTRA OS native messenger. A
-small [FastAPI](https://fastapi.tiangolo.com/) service on SQLite that does
-what two peers cannot do for themselves over the internet:
+small [FastAPI](https://fastapi.tiangolo.com/) service - its data in a file
+(SQLite) or on a PostgreSQL server - that does what two peers cannot do for
+themselves over the internet:
 
 - **accounts** without passwords: an Ed25519 key pair made on the device is
   the identity; login is challenge–response;
@@ -201,6 +202,9 @@ sudo sqlite3 /home/chatcube-relay/data/relay.sqlite3 \
   "SELECT COUNT(*) FROM users u LEFT JOIN recovery r ON r.user_id=u.user_id
    WHERE COALESCE(r.email_verified, 0)=0"
 ```
+
+(On PostgreSQL the same question goes to `sudo -u chatcube-relay psql
+'postgresql:///chatcube_relay?host=/var/run/postgresql' -c "..."`.)
 
 It needs a relay that can send e-mail; on one that cannot, nobody could
 confirm anything, and everybody chats as before. `CHATCUBE_RELAY_REQUIRE_EMAIL=0`
@@ -734,11 +738,11 @@ gets there with its data. `GET /healthz` says which one a relay runs on
 Its schema has a version - SQLite's `PRAGMA user_version`, or the one row of
 the table `relay_schema` on a server - and every start brings it to the
 newest one, a step at a time (`chatcube_relay/migrations.py`; the steps are
-the same for both, `chatcube_relay/database.py` has what differs). Each step runs in a transaction
-of its own that also records its number, so a step that fails leaves the
-database as it was, at the version before, and the relay does not start. A
-database written by a newer relay is refused rather than used: run that
-relay, or a newer one.
+the same for both, `chatcube_relay/database.py` has what differs). Each step
+runs in a transaction of its own that also records its number, so a step that
+fails leaves the database as it was, at the version before, and the relay
+does not start. A database written by a newer relay is refused rather than
+used: run that relay, or a newer one.
 
 | Version | Relay | What it adds |
 |---|---|---|
@@ -824,6 +828,21 @@ machine too: a disk that fails takes both.
 `pg_restore --clean --if-exists --no-owner -d 'postgresql:///chatcube_relay?host=/var/run/postgresql' FILE`
 puts one back, with the relay stopped.
 
+**How much it holds.** Measured on 2026-12-31 with PostgreSQL 16 as it is
+installed, on 4 cores, with ten million IDs (each with a confirmed address, a
+device and a session), ten million messages waiting, about ten million
+contacts and half a million groups, some 25 GB: finding an ID, its contacts,
+its groups or what waits for it, and keeping a message each take less than a
+millisecond, because none of the tables that grow with the IDs is read whole.
+The slowest was the list of public groups, 30 ms with 5,000 of them. 400,000
+messages past their time are deleted in about a second, during which others
+wait less than 10 ms. A backup takes a minute and a half, moving a million
+IDs from the file about a minute.
+
+That is what is stored, not who is connected at once. The relay itself is one
+process: there it answered between 630 and 780 requests a second, and the
+780 are those that ask the database nothing - so it is the process, not the
+database, that decides how many people one relay serves at a time.
 
 ## Running it
 

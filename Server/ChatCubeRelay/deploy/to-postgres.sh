@@ -9,8 +9,8 @@
 # makes the relay's own database there, stops the relay, carries everything
 # over - every row is read back and compared -, writes the database's address
 # into the settings and starts the relay again. People stay signed in; while
-# it is stopped, about a minute for each million rows, ChatCube shows the
-# relay as not reachable and sends what was written afterwards.
+# it is stopped, about a minute for each million IDs, ChatCube shows the relay
+# as not reachable and sends what was written afterwards.
 #
 # When anything goes wrong the settings are put back and the relay runs on its
 # file as before. The file is only read, never changed or deleted: once the

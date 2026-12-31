@@ -157,8 +157,9 @@ def _carry(source: sqlite3.Connection, store: Store, say) -> dict[str, int]:
             notes = [f"{total - sent[0]} left out, whose ID is gone"] if total != sent[0] else []
             if table.nul:
                 notes.append(f"NUL taken out of {table.nul} text(s)")
-            say(f"{table.name}: {sent[0]} rows, {time.monotonic() - began:.1f} s"
-                + (f" ({'; '.join(notes)})" if notes else ""))
+            if total:
+                say(f"{table.name}: {sent[0]} rows, {time.monotonic() - began:.1f} s"
+                    + (f" ({'; '.join(notes)})" if notes else ""))
             for column, _ in table.columns:         # the next new row's number
                 sequence = connection.execute("SELECT pg_get_serial_sequence(%s, %s)",
                                               (table.name, column)).fetchone()[0]

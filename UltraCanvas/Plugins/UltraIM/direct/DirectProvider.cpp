@@ -1209,7 +1209,8 @@ void DirectProvider::AskForRecovery(RelayClient* relay, const std::string& addre
             if (r.body["error"].GetString() == "not_sent")
                 return finish(UltraIMResult::Error(UltraIMResultCode::PluginError,
                                                    "The e-mail with the link could not be sent - try again later"), {});
-            if (r.status == 503)
+            // ("unavailable" is a relay whose database is away for a moment: it offers it all the same.)
+            if (r.status == 503 && r.body["error"].GetString() != "unavailable")
                 return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
                                                    "This relay offers no account recovery"), {});
             return finish(RelayError(r, UltraIMResultCode::InvalidArgument), {});

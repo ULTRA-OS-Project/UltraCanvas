@@ -86,6 +86,17 @@ def test_a_failing_step_leaves_the_server_as_it_was(server, monkeypatch):
     db.close()
 
 
+def test_a_row_reads_the_same_from_either(server, tmp_path):
+    for db in (open_database(str(tmp_path / "relay.sqlite3")), open_database(server.url("rows"))):
+        migrations.migrate(db)
+        db.execute("INSERT INTO blocks(owner, blocked, created_at) VALUES ('a', '50% ?', 7)")
+        row = db.execute("SELECT owner, blocked, created_at AS at FROM blocks WHERE owner LIKE ?", ("%a%",)).fetchone()
+        owner, blocked, at = row
+        assert (owner, blocked, at) == tuple(row) == ("a", "50% ?", 7) == (row[0], row["blocked"], row[-1])
+        assert dict(row) == {"owner": "a", "blocked": "50% ?", "at": 7} and list(row.keys())[2] == "at"
+        db.close()
+
+
 # ---- a server that is restarted ------------------------------------------------------------
 
 def cut(server, store) -> None:

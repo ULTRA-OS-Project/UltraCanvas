@@ -525,9 +525,10 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             "error": "unavailable", "error_description": "The relay's database does not answer - try again in a moment"})
 
     @app.exception_handler(Unstorable)
-    async def not_a_text(_request: Request, _exc: Unstorable):
+    async def not_a_value(_request: Request, _exc: Unstorable):
         return JSONResponse(status_code=400, content={
-            "error": "invalid_text", "error_description": "A text cannot hold a NUL character"})
+            "error": "invalid_value",
+            "error_description": "A text holds a NUL character, or a number is too large to be kept"})
 
     def error(status: int, code: str, description: str) -> HTTPException:
         return HTTPException(status_code=status, detail={"error": code, "error_description": description})

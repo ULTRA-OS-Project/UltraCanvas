@@ -29,7 +29,8 @@ class Unavailable(RuntimeError):
 
 
 class Unstorable(ValueError):
-    """A text no PostgreSQL column takes: one with a NUL character in it."""
+    """What no PostgreSQL column takes: a text with a NUL character in it, a
+    number of more than 64 bits."""
 
 
 def is_postgres(database: str) -> bool:
@@ -120,6 +121,9 @@ class Row(dict):
 
     def __getitem__(self, key):
         return list(self.values())[key] if isinstance(key, int) else super().__getitem__(key)
+
+    def __iter__(self):             # `a, b = row` gives what is in it, as there
+        return iter(self.values())
 
 
 def _rows(cursor):
