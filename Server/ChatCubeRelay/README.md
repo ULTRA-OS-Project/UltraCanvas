@@ -415,7 +415,7 @@ for an ID the relay does not have yet:
   SHA-256(challenge) || nonce )` starting with `bits` zero bits (the inner
   digest as its 32 bytes, the rest as ASCII: a try is one block). The same
   request with `puzzle: {challenge, nonce}` makes the ID. ChatCube (ChatCube
-  Direct 0.21.0) does that by itself; a ChatCube from before reads
+  Direct 0.22.0) does that by itself; a ChatCube from before reads
   the answer's words - update, or try again in an hour.
 - **Harder as a network asks for more.** `CHATCUBE_RELAY_PUZZLE_BITS` (20: a
   million tries - a third of a second on the computer this was measured on,
@@ -881,7 +881,7 @@ WebSocket upgrade in front of it), `deploy/turnserver.conf` (coturn, sharing
 
 1.19.0 asks a puzzle for a new ID once a network has had three in an hour
 (*UltraShield*). A ChatCube from before the puzzle (ChatCube Direct before
-0.21.0) cannot solve it and says so in the
+0.22.0) cannot solve it and says so in the
 relay's words; where many people make their IDs from one address with older
 ChatCubes - a classroom - set `CHATCUBE_RELAY_REGISTER_PUZZLE=off` until they
 have updated. It needs no change to the database.
