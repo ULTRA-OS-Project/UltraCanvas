@@ -13,8 +13,9 @@
 // Languages would come from an address where nobody listens, into a folder of
 // the test's own. With ULTRAAI_TEST_MARIAN_MODELS naming a folder with real
 // models a message is translated too. Opens no window.
+// Version: 1.0.1 - English is always here, with nothing to download
 // Version: 1.0.0
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "ChatCubeTranslation.h"
@@ -135,7 +136,9 @@ static void States(const std::filesystem::path& folder) {
     const UltraIMMessage hola = Message("hola", "¿Vienes mañana a la fiesta?");
     TEST("missing: Spanish", translation.Missing("es", "en") == std::vector<std::string>{"es"});
     TEST("missing: both, through English", translation.Missing("es", "de") == (std::vector<std::string>{"es", "de"}));
-    TEST("missing: English is always here", translation.StateOf("en").stage == Translation::Stage::Here);
+    // Settings lists English without a button: there is nothing to download or remove.
+    TEST("missing: English is always here", translation.StateOf("en").stage == Translation::Stage::Here &&
+                                                translation.StateOf("en").bytes == 0);
     TEST("missing: what it takes", translation.StateOf("es").bytes > 50000000);
 
     translation.Translate(hola, "es", "en");
