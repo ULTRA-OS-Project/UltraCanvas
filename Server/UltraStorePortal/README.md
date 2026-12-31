@@ -2520,7 +2520,8 @@ ultrastore_portal/
   static/portal/   portal.css (the look of Docs/UltraStore/design/README.md, on Bootstrap),
                    portal.js (dependent fields, forms sent in place, uploads), vendor/ (Bootstrap, Dropzone)
 tests/             the portal end to end, through its pages and its JSON service
-deploy/            the environment file, the systemd units and timers, the nginx server
+deploy/            the environment file, the systemd units and timers, the nginx server;
+                   ultrasite-nginx.conf, a second store built with UltraSite beside these pages (Docs/UltraStoreAdmin/README.md, *A site of its own*)
 ```
 
 ## What comes next

@@ -1,0 +1,2 @@
+- **UltraSite: `SiteConfig::noindex`** keeps a whole site out of search engines - a preview, a second copy - while its own search still finds every page.
+- Fixed in UltraSite: the link check took `/https://host/picture.webp` for an address elsewhere and said nothing; it is a path of the site, and reported as broken.

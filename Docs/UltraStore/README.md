@@ -127,7 +127,7 @@ so a mirror or a proxy serving yesterday's file cannot roll anyone back.
       "pricing": { "model": "one-time", "price": "29.90", "currency": "EUR", "trial_days": 30 },
       "updates": { "period": "until", "until": "2027-12-31" },
       "visibility": "listed", "lifecycle": "active", "age_rating": "3",
-      "releases": [{ "version": "0.2.1", "channel": "stable", "date": "2026-10-22",
+      "releases": [{ "version": "0.2.1", "channel": "stable", "date": "2026-10-22", "published": "2026-10-22T14:26:37Z",
         "depends": [{ "id": "org.ultraos.runtime", "version": "0.9.410" },
                     { "id": "org.ultraos.lib.videofx", "version": "0.12.0" }],
         "packages": [
