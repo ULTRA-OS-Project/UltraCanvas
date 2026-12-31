@@ -16,6 +16,7 @@ The component documentation with explained, compiled C++ examples:
 
 - [UltraCanvasMediaViewer](../../UltraCanvas/UltraCanvasMediaViewer.md)
 - [UltraCanvasHTMLReader](../../UltraCanvas/UltraCanvasHTMLReader.md)
+- [UltraCanvasThemeShapeProposal](../../UltraCanvas/UltraCanvasThemeShapeProposal.md)
 - [WYSIWYGElementInvestigation](../../UltraCanvas/WYSIWYGElementInvestigation.md)
 
 ## Creating it

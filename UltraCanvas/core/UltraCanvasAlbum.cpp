@@ -1,6 +1,8 @@
 // core/UltraCanvasAlbum.cpp
 // Photo / video / music album widget with selectable layout designs, per-item
 // crop / zoom / stretch fitting, action icons and visitor / edit / admin modes.
+// Version: 1.21.0 - the scrollbar is UltraCanvasScrollbarPainter's, and room is left for it where the padding is
+//                  narrower; the fast-scroll handle has a geometry of its own
 // Version: 1.20.0 - OnWheelTravel: a wheel event's measured travel scrolls the pictures
 // Version: 1.19.0 - decodeInBackground (DrawDecodedPicture, OnPixels); a thumbnail made for a tile out of
 //                  reach repaints nothing
@@ -19,7 +21,7 @@
 // Version: 1.11.0 - onItemPressed on a tile's press; ReleaseDrag forgets it for an owner carrying the tile; DragOut gone
 // Version: 1.10.0 - AlbumConfig::FromTheme
 // Version: 1.9.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // V1.8.0: A picture saved over shows its new content. The paths a paint drew
 //   go to an UltraCanvasImageFileWatch, whose worker checks the files and
 //   drops a changed one from the image cache; the album then relayouts and
@@ -462,15 +464,18 @@ namespace UltraCanvas {
             lastAreaH = area.height;
             layoutValid = false;
         }
+        if (lastGutter != config.scrollbarStyle.Gutter()) layoutValid = false;   // another width in the theme
         if (!layoutValid) RecomputeLayout();
     }
 
     Rect2Di UltraCanvasAlbum::ContentBounds() const {
         auto b = GetLocalBounds();
         int p = config.outerPadding;
+        // The bar lies in the padding, which is widened where it is too narrow.
+        const int beside = std::max(p, scrollbarRoom);
         return Rect2Di(static_cast<int>(b.x) + p, static_cast<int>(b.y) + p,
-                       std::max(0, static_cast<int>(b.width)  - 2 * p),
-                       std::max(0, static_cast<int>(b.height) - 2 * p));
+                       std::max(0, static_cast<int>(b.width)  - p - (IsHorizontal() ? p : beside)),
+                       std::max(0, static_cast<int>(b.height) - p - (IsHorizontal() ? beside : p)));
     }
 
     int UltraCanvasAlbum::ResolveColumnCount(int availWidth) const {
@@ -658,10 +663,26 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasAlbum::RecomputeLayout() {
+        layoutValid = true;
+        lastGutter = config.scrollbarStyle.Gutter();
+        scrollbarRoom = 0;
+        LayoutTiles();
+        // The tiles as they lie without a bar decide whether there is one.
+        const bool scrolls = IsHorizontal() ? MaxScrollX() > 0 : MaxScrollY() > 0;
+        if (scrolls && lastGutter > config.outerPadding && !UsesFastScrollHandle()) {
+            scrollbarRoom = lastGutter;
+            LayoutTiles();
+        }
+        const Rect2Di area = ContentBounds();
+        lastAreaW = area.width;
+        lastAreaH = area.height;
+        ClampScroll();
+    }
+
+    void UltraCanvasAlbum::LayoutTiles() {
         tiles.clear();
         sections.clear();
         contentWidth = contentHeight = 0;
-        layoutValid = true;
 
         Rect2Di area = ContentBounds();
         if (area.width <= 0 || area.height <= 0 || items.empty()) return;
@@ -674,7 +695,6 @@ namespace UltraCanvas {
             case AlbumLayout::Mosaic:      LayoutMosaic(area);    break;
             case AlbumLayout::Filmstrip:   LayoutFilmstrip(area); break;
         }
-        ClampScroll();
     }
 
     namespace {
@@ -1012,67 +1032,35 @@ namespace UltraCanvas {
         scrollAnimY.Cancel();
     }
 
-    UltraCanvasAlbum::ScrollbarGeom UltraCanvasAlbum::ScrollbarGeometry() const {
-        ScrollbarGeom g;
-        auto b = GetLocalBounds();
-        constexpr int kBarThickness = 6;
-        constexpr int kMinThumb     = 30;
-        // Of a pixel position times a scroll range: a library of 100,000
-        // photos is millions of pixels tall.
-        auto scaled = [](int travel, int offset, int range) {
-            return range > 0 ? static_cast<int>(static_cast<int64_t>(travel) * offset / range) : 0;
-        };
-        if (IsHorizontal()) {
-            int maxX = MaxScrollX();
-            if (maxX <= 0) return g;
-            int y = static_cast<int>(b.y + b.height) - kBarThickness - 2;
-            double frac = static_cast<double>(b.width) / std::max(1, contentWidth);
-            int thumbW = std::max(kMinThumb, static_cast<int>(b.width * frac));
-            int travel = std::max(0, static_cast<int>(b.width) - thumbW);
-            int tx = static_cast<int>(b.x) + scaled(travel, scrollOffsetX, maxX);
-            g.active = true; g.horizontal = true; g.travel = travel; g.maxScroll = maxX;
-            g.track = Rect2Di(static_cast<int>(b.x), y, static_cast<int>(b.width), kBarThickness);
-            g.thumb = Rect2Di(tx, y, thumbW, kBarThickness);
-        } else {
-            int maxY = MaxScrollY();
-            if (maxY <= 0) return g;
-            // A handle in a view hardly taller than itself is the thin bar.
-            if (config.fastScrollHandle && b.height >= 3 * kHandleHeight) {
-                const int travel = static_cast<int>(b.height) - kHandleHeight;
-                const int hx = static_cast<int>(b.x + b.width) - kHandleWidth - 4;
-                g.active = g.handle = true;
-                g.shown = config.fastScrollHideMs <= 0 || fastScrollShown || draggingScrollbar;
-                g.travel = travel;
-                g.maxScroll = maxY;
-                g.track = Rect2Di(hx, static_cast<int>(b.y), kHandleWidth, static_cast<int>(b.height));
-                g.thumb = Rect2Di(hx, static_cast<int>(b.y) + scaled(travel, scrollOffsetY, maxY),
-                                  kHandleWidth, kHandleHeight);
-                return g;
-            }
-            int x = static_cast<int>(b.x + b.width) - kBarThickness - 2;
-            double frac = static_cast<double>(b.height) / std::max(1, contentHeight);
-            int thumbH = std::max(kMinThumb, static_cast<int>(b.height * frac));
-            int travel = std::max(0, static_cast<int>(b.height) - thumbH);
-            int ty = static_cast<int>(b.y) + scaled(travel, scrollOffsetY, maxY);
-            g.active = true; g.horizontal = false; g.travel = travel; g.maxScroll = maxY;
-            g.track = Rect2Di(x, static_cast<int>(b.y), kBarThickness, static_cast<int>(b.height));
-            g.thumb = Rect2Di(x, ty, kBarThickness, thumbH);
-        }
-        return g;
+    void UltraCanvasAlbum::LayoutScrollbar() {
+        if (UsesFastScrollHandle()) { scrollbar.Hide(); return; }
+        const auto b = GetLocalBounds();
+        const bool across = IsHorizontal();
+        scrollbar.Layout(config.scrollbarStyle, ScrollbarPainter::Strip(b, config.scrollbarStyle, across), across,
+                         across ? b.width : b.height, across ? contentWidth : contentHeight,
+                         across ? scrollOffsetX : scrollOffsetY);
     }
 
-    Rect2Di UltraCanvasAlbum::ScrollbarHitRect(const ScrollbarGeom& g) {
-        // The handle alone, a little larger than drawn: the tiles above and
-        // below it stay theirs.
-        if (g.handle) {
-            return g.shown ? Rect2Di(g.thumb.x - 12, g.thumb.y - 4, g.thumb.width + 16, g.thumb.height + 8)
-                           : Rect2Di(0, 0, 0, 0);
-        }
-        // Expand the thin visual track into a comfortable target.
-        Rect2Di hit = g.track;
-        if (g.horizontal) { hit.y -= 6; hit.height += 8; }
-        else              { hit.x -= 6; hit.width  += 8; }
-        return hit;
+    // A view hardly taller than the handle itself has the bar.
+    bool UltraCanvasAlbum::UsesFastScrollHandle() const {
+        return config.fastScrollHandle && !IsHorizontal() && GetLocalBounds().height >= 3 * kHandleHeight;
+    }
+
+    UltraCanvasAlbum::FastScrollHandle UltraCanvasAlbum::FastScrollHandleNow() const {
+        FastScrollHandle handle;
+        const int maxY = MaxScrollY();
+        if (maxY <= 0 || !UsesFastScrollHandle()) return handle;
+        const auto b = GetLocalBounds();
+        handle.active = true;
+        handle.shown = config.fastScrollHideMs <= 0 || fastScrollShown || draggingHandle;
+        handle.travel = static_cast<int>(b.height) - kHandleHeight;
+        handle.maxScroll = maxY;
+        // Of a pixel position times a scroll range: a library of 100,000
+        // photos is millions of pixels tall.
+        handle.rect = Rect2Di(static_cast<int>(b.x + b.width) - kHandleWidth - 4,
+                              static_cast<int>(b.y) + static_cast<int>(static_cast<int64_t>(handle.travel) * scrollOffsetY / maxY),
+                              kHandleWidth, kHandleHeight);
+        return handle;
     }
 
     // ===== A FINGER'S DRAG =====
@@ -1112,9 +1100,8 @@ namespace UltraCanvas {
         const Point2Di local(pressInWindow.x - static_cast<int>(std::lround(origin.x)),
                              pressInWindow.y - static_cast<int>(std::lround(origin.y)));
         // The scrollbar's thumb follows the finger itself, as it follows the
-        // mouse (MouseDown grabs it on the same widened target).
-        const ScrollbarGeom g = ScrollbarGeometry();
-        if (g.active && ScrollbarHitRect(g).Contains(local)) return true;
+        // mouse.
+        if (scrollbar.Contains(local) || FastScrollHandleNow().Hit(local)) return true;
         // In the edit modes a drag that starts on a tile reorders it.
         // While selecting it scrolls: a drag that selects begins with a hold.
         return config.mode != AlbumMode::Display && !selecting && ItemAt(local) >= 0;
@@ -1198,18 +1185,37 @@ namespace UltraCanvas {
         return true;
     }
 
-    void UltraCanvasAlbum::ScrollThumbTo(int thumbLeadPx) {
-        // The view follows the grabbed thumb exactly; a glide would trail it.
+    bool UltraCanvasAlbum::PressScrollbar(const Point2Di& local) {
+        LayoutScrollbar();
+        const ScrollbarPart part = scrollbar.Press(local);
+        const FastScrollHandle handle = FastScrollHandleNow();
+        if (handle.Hit(local)) {
+            draggingHandle = true;
+            handleGrabOffset = local.y - handle.rect.y;
+        }
+        if (HoldsScrollbar()) {
+            // The drag goes on where the pointer leaves the album.
+            if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
+            RequestRedraw();
+            return true;
+        }
+        if (part == ScrollbarPart::Outside) return false;
+        const double page = part == ScrollbarPart::TrackBefore ? -scrollbar.Page() : scrollbar.Page();
+        if (IsHorizontal()) scrollAnimX.AnimateBy(page, 0, MaxScrollX());
+        else scrollAnimY.AnimateBy(page, 0, MaxScrollY());
+        return true;
+    }
+
+    void UltraCanvasAlbum::ScrollToPointer(const Point2Di& local) {
+        // The view follows the held thumb exactly; a glide would trail it.
         CancelScrollAnimations();
-        ScrollbarGeom g = ScrollbarGeometry();
-        if (!g.active || g.travel <= 0) return;
-        auto b = GetLocalBounds();
-        if (g.horizontal) {
-            int rel = clampi(thumbLeadPx - static_cast<int>(b.x), 0, g.travel);
-            scrollOffsetX = static_cast<int>(static_cast<int64_t>(rel) * g.maxScroll / g.travel);
+        if (draggingHandle) {
+            const FastScrollHandle handle = FastScrollHandleNow();
+            if (!handle.active || handle.travel <= 0) return;
+            const int at = clampi(local.y - handleGrabOffset - static_cast<int>(GetLocalBounds().y), 0, handle.travel);
+            scrollOffsetY = static_cast<int>(static_cast<int64_t>(at) * handle.maxScroll / handle.travel);
         } else {
-            int rel = clampi(thumbLeadPx - static_cast<int>(b.y), 0, g.travel);
-            scrollOffsetY = static_cast<int>(static_cast<int64_t>(rel) * g.maxScroll / g.travel);
+            (IsHorizontal() ? scrollOffsetX : scrollOffsetY) = static_cast<int>(std::lround(scrollbar.OffsetAt(local)));
         }
         ClampScroll();
     }
@@ -2086,40 +2092,25 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasAlbum::DrawScrollbar(IRenderContext* ctx) {
-        ScrollbarGeom g = ScrollbarGeometry();
-        if (!g.active) return;
-        if (g.handle) {
-            if (g.shown) DrawFastScrollHandle(ctx, g);
-            return;
-        }
-        // The thumb brightens while it is being dragged so the grab is visible.
-        Color thumbColor = draggingScrollbar ? Color(70, 70, 78, 220)
-                                             : Color(90, 90, 96, 180);
-        if (g.horizontal) {
-            ctx->SetFillPaint(Color(0, 0, 0, 30));
-            ctx->FillRoundedRectangle(Rect2Dd(g.track.x + 2, g.track.y,
-                                              g.track.width - 4, g.track.height), 3);
-        } else {
-            ctx->SetFillPaint(Color(0, 0, 0, 30));
-            ctx->FillRoundedRectangle(Rect2Dd(g.track.x, g.track.y + 2,
-                                              g.track.width, g.track.height - 4), 3);
-        }
-        ctx->SetFillPaint(thumbColor);
-        ctx->FillRoundedRectangle(Rect2Dd(g.thumb), 3);
+        LayoutScrollbar();
+        scrollbar.Draw(ctx, config.scrollbarStyle, *this);
+        const FastScrollHandle handle = FastScrollHandleNow();
+        if (handle.active && handle.shown) DrawFastScrollHandle(ctx, handle);
     }
 
-    void UltraCanvasAlbum::DrawFastScrollHandle(IRenderContext* ctx, const ScrollbarGeom& g) {
-        const double round = g.thumb.width / 2.0;
+    void UltraCanvasAlbum::DrawFastScrollHandle(IRenderContext* ctx, const FastScrollHandle& handle) {
+        const Rect2Di& at = handle.rect;
+        const double round = at.width / 2.0;
         ctx->SetFillPaint(Color(0, 0, 0, 40));
-        ctx->FillRoundedRectangle(Rect2Dd(g.thumb.x, g.thumb.y + 2, g.thumb.width, g.thumb.height), round);
+        ctx->FillRoundedRectangle(Rect2Dd(at.x, at.y + 2, at.width, at.height), round);
         ctx->SetFillPaint(config.itemBackgroundColor);
-        ctx->FillRoundedRectangle(Rect2Dd(g.thumb), round);
+        ctx->FillRoundedRectangle(Rect2Dd(at), round);
         ctx->SetStrokePaint(config.borderColor);
         ctx->SetStrokeWidth(1.0f);
-        ctx->DrawRoundedRectangle(Rect2Dd(g.thumb), round);
+        ctx->DrawRoundedRectangle(Rect2Dd(at), round);
         // An arrow up and one down.
-        const double cx = g.thumb.x + g.thumb.width / 2.0;
-        const double cy = g.thumb.y + g.thumb.height / 2.0;
+        const double cx = at.x + at.width / 2.0;
+        const double cy = at.y + at.height / 2.0;
         ctx->SetStrokePaint(config.subtitleColor);
         ctx->SetStrokeWidth(2.0f);
         for (double way : {-1.0, 1.0}) {
@@ -2127,7 +2118,7 @@ namespace UltraCanvas {
                                Point2Dd(cx + 4, cy + way * 5)}, false);
         }
 
-        if (!draggingScrollbar) return;
+        if (!draggingHandle) return;
         const std::string text = FastScrollLabelText();
         if (text.empty()) return;
         FontStyle font;
@@ -2140,7 +2131,7 @@ namespace UltraCanvas {
         const double height = size.height + 12;
         const double width = size.width + 20;
         // Clear of the finger that holds the handle.
-        const double x = std::max(static_cast<double>(b.x) + 4, g.thumb.x - 28 - width);
+        const double x = std::max(static_cast<double>(b.x) + 4, at.x - 28 - width);
         const Rect2Dd label(x, cy - height / 2, width, height);
         ctx->SetFillPaint(config.captionColor);
         ctx->FillRoundedRectangle(label, 10);
@@ -2500,8 +2491,10 @@ namespace UltraCanvas {
                     UltraCanvasTooltipManager::HideTooltip();
                 }
                 dragArmed = false;
-                if (draggingScrollbar) {
-                    draggingScrollbar = false;
+                if (scrollbar.PointerLeft()) RequestRedraw();
+                if (HoldsScrollbar()) {
+                    draggingHandle = false;
+                    scrollbar.Release();
                     if (auto* app = UltraCanvasApplication::GetInstance()) app->ReleaseMouse();
                 }
                 return true;
@@ -2524,13 +2517,13 @@ namespace UltraCanvas {
                 Point2Di local(event.pointer.x, event.pointer.y);
                 dragCurrent = local;
 
-                // Dragging the scrollbar thumb tracks the cursor.
-                if (draggingScrollbar) {
-                    ScrollThumbTo((IsHorizontal() ? local.x : local.y)
-                                  - scrollbarGrabOffset);
+                // The held thumb tracks the cursor.
+                if (HoldsScrollbar()) {
+                    ScrollToPointer(local);
                     RequestRedraw();
                     return true;
                 }
+                if (scrollbar.PointAt(local)) RequestRedraw();
 
                 if (dragArmed && !dragging) {
                     int dx = local.x - dragStart.x;
@@ -2581,7 +2574,7 @@ namespace UltraCanvas {
                 if (event.button == UCMouseButton::Right) {
                     // A finger resting on the scrollbar holds the bar, not
                     // the tile behind it.
-                    if (event.fromTouch && draggingScrollbar) return false;
+                    if (event.fromTouch && HoldsScrollbar()) return false;
                     int item = ItemAt(local);
                     // A finger's hold arrives as a right press.
                     if (config.holdToSelect && event.fromTouch) {
@@ -2597,29 +2590,7 @@ namespace UltraCanvas {
                 if (event.button != UCMouseButton::Left) return false;
 
                 // Scrollbar interaction takes precedence over the tiles beneath it.
-                {
-                    ScrollbarGeom g = ScrollbarGeometry();
-                    if (g.active) {
-                        if (ScrollbarHitRect(g).Contains(local)) {
-                            if (g.handle || g.thumb.Contains(local)) {
-                                scrollbarGrabOffset = g.horizontal ? (local.x - g.thumb.x)
-                                                                   : (local.y - g.thumb.y);
-                            } else {
-                                // Clicked the track: centre the thumb on the
-                                // cursor, then keep dragging from there.
-                                scrollbarGrabOffset =
-                                        (g.horizontal ? g.thumb.width : g.thumb.height) / 2;
-                                ScrollThumbTo((g.horizontal ? local.x : local.y)
-                                              - scrollbarGrabOffset);
-                            }
-                            draggingScrollbar = true;
-                            // The drag goes on where the pointer leaves the album.
-                            if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
-                            RequestRedraw();
-                            return true;
-                        }
-                    }
-                }
+                if (PressScrollbar(local)) return true;
 
                 if (selecting) {
                     dragItem = ItemAt(local);   // its release checks or unchecks it
@@ -2658,8 +2629,9 @@ namespace UltraCanvas {
             }
             case UCEventType::MouseUp: {
                 if (event.button != UCMouseButton::Left) return false;
-                if (draggingScrollbar) {
-                    draggingScrollbar = false;
+                if (HoldsScrollbar()) {
+                    draggingHandle = false;
+                    scrollbar.Release();
                     if (auto* app = UltraCanvasApplication::GetInstance()) app->ReleaseMouse();
                     NoteScrolled();
                     RequestRedraw();
@@ -2699,6 +2671,7 @@ namespace UltraCanvas {
             }
             case UCEventType::MouseDoubleClick: {
                 Point2Di local(event.pointer.x, event.pointer.y);
+                if (event.button == UCMouseButton::Left && PressScrollbar(local)) return true;   // the second of two quick presses
                 int item = ItemAt(local);
                 if (selecting) {   // two quick taps are two taps
                     dragItem = item;
@@ -2753,6 +2726,7 @@ namespace UltraCanvas {
         c.subtitleColor = r.inkMuted;
         c.linkColor = r.accent;
         c.selectionColor = r.accent;
+        c.scrollbarStyle = ScrollbarStyle::FromTheme(theme, base.scrollbarStyle);
         return c;
     }
 

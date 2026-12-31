@@ -578,7 +578,10 @@ fixed; look at the newest of those runs in the Actions list, because no
 commit status speaks for them. It runs on `main`, or on the version's tag
 once `main`'s `build.yml` is no longer that version's. Only the newest version
 is built: one of those runs builds, the newest waits, and a version that a newer
-one follows meanwhile gets no macOS archives. A Build dispatched by
+one follows meanwhile gets no macOS archives. A version that is built twice -
+a fold of applications alone keeps the framework's number - gets its macOS run
+from the later build, and a push without a new number none when the release has
+its macOS archives. A Build dispatched by
 hand has no macOS row either unless it is a release or ticks one of the macOS
 inputs below. Windows ARM is built on a release
 dispatch (changelog-fold.yml's, the run that makes nearly every release -
@@ -1695,9 +1698,11 @@ For assistants:
    CMakeLists.txt` shows what `main` added). `scripts/check_merge_drops.py`
    checks it: every code line one side added to a build file (`CMakeLists.txt`,
    `*.cmake`) must be somewhere in the merge's build files - where it was, or
-   in the file its block moved to - unless both sides edited the same statement
-   and one value was chosen, or both edited one line of a list and the merge has
-   it with both edits. `merge_main.py` runs it on the staged merge and
+   in the file its block moved to - unless both sides put another value in the
+   place of the same one and the merge keeps one of them, or both edited one
+   line of a list and the merge has it with both edits. Two lines that each add
+   something (`list(APPEND ...)`, a test, a library of a target) are both
+   needed. `merge_main.py` runs it on the staged merge and
    does not commit one that leaves a line out; *Source checks* runs it on every
    merge commit a pull request carries (`--base FETCH_HEAD --head <the
    pull request's head>`). A line meant to go is named in the merge commit's

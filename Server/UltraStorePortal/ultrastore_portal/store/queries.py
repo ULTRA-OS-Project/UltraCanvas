@@ -11,7 +11,8 @@ from django.db.models import Q
 from . import constants
 from .models import App, Release
 
-SORTS = {"updated": ["-last_published", "name"], "new": ["-first_published", "name"], "name": ["name"], "downloads": ["-downloads", "name"]}
+SORTS = {"updated": ["-last_published", "name"], "new": ["-first_published", "name"], "name": ["name"], "downloads": ["-downloads", "name"],
+         "rating": ["-rating_avg", "-rating_count", "name"]}
 
 
 def listed_apps():
@@ -21,7 +22,8 @@ def listed_apps():
 def search_apps(params):
     """The listed apps the parameters ask for: q (words in the name, the
     summary, the tags, the id, the publisher), category, genre (a game's),
-    publisher, price (free, paid), os, sort (updated, new, name, downloads)."""
+    publisher, price (free, paid), os, sort (updated, new, name, downloads,
+    rating)."""
     apps = listed_apps()
     q = (params.get("q") or "").strip()
     for word in q.split()[:6]:

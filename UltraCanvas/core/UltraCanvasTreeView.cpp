@@ -1,6 +1,7 @@
 // core/UltraCanvasTreeView.cpp
 // Hierarchical tree view with icons and text for each row
 // The history is in the header (include/UltraCanvasTreeView.h).
+// Version: 1.24.0 - the room beside the scrollbar is ScrollbarStyle::Gutter(), placed again when it changed
 // Version: 1.23.1 - SortChildNodes: names are in the order of the interface's language, accents with their letter
 // Version: 1.23.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows (ScrollByTravel)
 // Version: 1.22.0 - ForgetDestroyedWindow reaches its scrollbar, which SetWindow reaches too
@@ -1088,16 +1089,7 @@ namespace UltraCanvas {
             UpdateRowTooltip(event, nullptr);
         }
 
-        if (verticalScrollbar->IsVisible()) {
-            auto sbB = verticalScrollbar->GetBounds();
-            if (sbB.Contains(event.pointer) || verticalScrollbar->IsDragging()) {
-                UCEvent localEvent = event;
-                localEvent.pointer = event.pointer - sbB.TopLeft();
-                if (verticalScrollbar->OnEvent(localEvent)) {
-                    return true;
-                }
-            }
-        }
+        if (verticalScrollbar->TakeFromView(event)) return true;
 
         // The floating scroll buttons sit on top of the rows, so they get first
         // refusal on pointer events inside their rects.
@@ -1246,6 +1238,10 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasTreeView::Render(IRenderContext *ctx, const Rect2Df& dirtyRect) {
+        // Another width of the scrollbars in the theme since they were placed
+        if (verticalScrollbar->IsVisible() && verticalScrollbar->GetWidth() != verticalScrollbar->GetStyle().Gutter()) {
+            UpdateScrollbars();
+        }
         // Draw background / border
         UltraCanvasUIElement::Render(ctx, dirtyRect);
         // Build local-space content rect (ctx is translated to element origin)
@@ -1327,7 +1323,7 @@ namespace UltraCanvas {
             int localPaddingY = GetBorderTopWidth();
             int paddingW = GetWidth() - GetTotalBorderHorizontal();
             int paddingH = GetHeight() - GetTotalBorderVertical();
-            int scrollbarWidth = verticalScrollbar->GetStyle().trackSize;
+            int scrollbarWidth = verticalScrollbar->GetStyle().Gutter();
             int sbX = localPaddingX + paddingW - scrollbarWidth;
             int sbY = localPaddingY + headerHeight;
             int sbHeight = paddingH - headerHeight;
@@ -2405,7 +2401,7 @@ namespace UltraCanvas {
 
     void UltraCanvasTreeView::CreateScrollbar() {
         verticalScrollbar = std::make_shared<UltraCanvasScrollbar>(
-                GetIdentifier() + "_vscroll", 0, 0, scrollbarStyle.trackSize, 100,
+                GetIdentifier() + "_vscroll", 0, 0, scrollbarStyle.Gutter(), 100,
                 ScrollbarOrientation::Vertical);
         verticalScrollbar->onScrollChange = [this](int pos) {
             scrollAnim.Cancel();   // the scrollbar owns the position here
@@ -2413,6 +2409,7 @@ namespace UltraCanvas {
             RequestRedraw();
         };
         verticalScrollbar->SetStyle(scrollbarStyle);
+        verticalScrollbar->SetView(this);
         verticalScrollbar->SetVisible(false);
     }
 
@@ -2421,7 +2418,7 @@ namespace UltraCanvas {
         if (verticalScrollbar) {
             verticalScrollbar->SetStyle(scrollbarStyle);
         }
-        // The track size feeds row width (rows shrink by sbWidth) and the
+        // The bar's width feeds row width (rows shrink by sbWidth) and the
         // scrollbar's own bounds, both resolved in UpdateScrollbars().
         UpdateScrollbars();
         RequestRedraw();

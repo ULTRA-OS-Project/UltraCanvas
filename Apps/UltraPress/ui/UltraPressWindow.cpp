@@ -1,5 +1,6 @@
 // Apps/UltraPress/ui/UltraPressWindow.cpp
 // The editor window: lists, preview and the property pane from the registry.
+// Version: 0.12.0 - a post's author in the property pane; a saved page keeps the date of its change
 // Version: 0.11.0 - every text a person reads goes through Tr (UltraLocalisation): captions, buttons,
 //                   tooltips, the status line and a new block's sample text; console lines stay English
 // Version: 0.10.0 - the side column's look button opens the Theme choice: System, Light or Dark
@@ -379,6 +380,7 @@ void EditorWindow::RemoveBlock(int index) {
 
 bool EditorWindow::Save() {
     std::vector<std::string> errors;
+    StampChanges(siteDir, site, Today());
     const bool ok = SaveSite(siteDir, site, errors);
     for (const std::string& error : errors) std::fprintf(stderr, "%s\n", error.c_str());
     if (ok) dirty = false;
@@ -1062,6 +1064,12 @@ void EditorWindow::RebuildProperties() {
         area("PageDescription", page->seo.description, 80, [this](const std::string& text) {
             if (Page* p = CurrentPageMutable()) { p->seo.description = text; dirty = true; }
         });
+        if (page->kind == "post") {
+            field("PageAuthor", Tr("Author"));
+            input("PageAuthor", page->author, [this](const std::string& text) {
+                if (Page* p = CurrentPageMutable()) { p->author = text; dirty = true; }
+            });
+        }
         field("PageStatus", Tr("Status"));
         auto statusPick = CreateDropdown("PageStatus", 0, 0, 0, 30);
         statusPick->SetElementSize(CSSLayout::Dimension::Pct(100), CSSLayout::Dimension::Px(30));

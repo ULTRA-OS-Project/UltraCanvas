@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ publisher.name }} - UltraStore{% endblock %}
+{% block description %}{% if publisher.description %}{{ publisher.description|truncatechars:160 }}{% else %}The apps {{ publisher.name }} publishes in UltraStore, for Linux, Windows and macOS.{% endif %}{% endblock %}
 {% block content %}
 <h1>{{ publisher.name }}</h1>
 {% if publisher.website %}<p class="mt-2"><a href="{{ publisher.website }}" rel="nofollow noopener">{{ publisher.website }}</a></p>{% endif %}

@@ -2,7 +2,9 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.49.2 - the first board leaves room for the widest scrollbar
 // Version: 0.49.1 - the Earth card's "asia-globe"
+// Version: 0.50.0 - ChooseLayoutIn
 // Version: 0.49.0 - shortcuts (ShortcutActions), HoldShortcuts
 // Version: 0.48.0 - an Earth card's period (DesktopWidget::period), and room for its slider on the first board
 // Version: 0.47.0 - ShippedWallpapers, WallpaperFile
@@ -174,6 +176,19 @@ bool DesktopSettings::Save(const std::string& path, std::string* error) const {
         return false;
     }
     return true;
+}
+
+bool DesktopSettings::ChooseLayoutIn(const std::string& path, const std::string& layout, std::string* error) {
+    if (!IsLayout(layout)) {
+        if (error) *error = "\"" + layout + "\" is not a layout";   // a command line's mistake, printed in English as its usage is
+        return false;
+    }
+    DesktopSettings settings;
+    if (!settings.Load(path, error)) return false;
+    ScreenBars bars = settings.MainBars();
+    bars.ChooseLayout(layout);
+    settings.SetBarsOn(bars);
+    return settings.Save(path, error);
 }
 
 std::string DesktopSettings::ToJson() const {
@@ -1340,7 +1355,7 @@ std::vector<DesktopWidget> WidgetSettings::DefaultBoard() {
 
 void WidgetSettings::LayOutFirstBoard(float width, float height) {
     firstBoard = false;
-    constexpr float kScrollbar = 12;   // a board longer than the screen shows one
+    constexpr float kScrollbar = 16;   // a board longer than the screen shows one
     const float step = kCardWidth + kCardGrid;
     const int columns = std::max(1, static_cast<int>(std::floor((width - kCardGrid - kScrollbar) / step)));
     const float bottom = std::floor((height - kCardGrid) / kCardGrid) * kCardGrid;

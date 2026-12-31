@@ -33,7 +33,6 @@ Version: 0.31.0
 
 from __future__ import annotations
 
-from django.db.models import Q
 from django.views.decorators.cache import never_cache
 
 from ..billing import services as billing
@@ -58,13 +57,8 @@ def _purchase(order: Order) -> dict:
             "revoked": order.revoked, "revoked_reason": order.revoked_reason, "url": billing.order_page_url(order)}
 
 
-def bought_by(user):
-    return Order.objects.filter(Q(buyer=user) | Q(buyer__isnull=True, payer_email__iexact=user.email), paid_at__isnull=False) \
-        .select_related("app__publisher").order_by("-pk")
-
-
 def mine(request):
-    rows = bought_by(buyer(request))
+    rows = billing.bought_by(buyer(request))
     before = request.GET.get("before", "")
     if before:
         last = rows.filter(public_id=before).values_list("pk", flat=True).first()

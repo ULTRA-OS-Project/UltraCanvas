@@ -1,3 +1,93 @@
+#### 2026-12-31 *0.9.821*
+- **The macOS SDK is on start.ultraos.eu again.** Since 0.9.811 it was built
+  in a run of its own, joined the GitHub release and never reached the
+  website: the upload job had no condition, and GitHub skips such a job when
+  any job before it was skipped, as the Linux check is in a run that builds
+  macOS alone. The run ended green. UltraCanvasStart on a Mac found no
+  archive of any of those versions there. The next version built for macOS
+  is uploaded; the versions from 0.9.811 until then stay without one there.
+- **A version is built for macOS once.** When only applications get a new
+  version, the framework keeps its number and is released again from the
+  later commit; each of the two release builds started a macOS run of about
+  three hours (0.9.817 on 2026-12-30, with UltraDBAdmin 0.20 after it). The
+  earlier build now leaves it to the later one, unless that one failed. A
+  push that brings no new version releases the last one again and starts no
+  macOS run when that release has its macOS archives already.
+
+#### 2026-12-31 *0.9.820*
+- **A macOS release build no longer hangs on Apple's notary service.**
+  `package-macos.sh` waited without a limit for `notarytool`, which on
+  2026-12-30 sat for three hours at "initiating connection to the Apple
+  notary service", until GitHub ended the job after six; the macOS build of
+  every newer version waits behind such a run. A submit is now stopped after
+  30 minutes (`NOTARY_SUBMIT_LIMIT`; with Apple's verdict it takes up to 14)
+  and made again, up to three times in all, and a wait, a log and a ticket
+  lookup have limits too. An upload that stopped halfway is made again: its
+  submission already had an id, and the script would have waited on that for
+  a verdict that never comes. After a complete upload the wait goes on with
+  the same id, as before.
+- **The Markdown view was blank unless it stood in its parent's top left
+  corner, and its paragraphs lay on top of each other.** `UltraCanvasMarkdownDisplay`
+  placed its blocks in the parent's coordinates and drew them in its own.
+  Blocks, links, hit testing and the scrollbar are now all in the view's own
+  coordinates, one block under the other; a new width wraps the text again,
+  and a shorter text no longer stays scrolled past its end.
+  - `Tests/MarkdownDisplayTest.cpp` draws it at the corner and away from it.
+- **One scrollbar for every element.** The file view's bar - a round, dark
+  thumb on a faint track - is the only one now, 8 px wide instead of 6. The
+  text area, rich text edit, spreadsheet, Markdown view, album, calendar and
+  video timeline painted bars of their own in seven widths, some in greys no
+  theme reached; a rich text edit had a white one in dark mode.
+  - `UltraCanvasTheme` has a `shape` (`ThemeShape`, `ThemeScrollbar`): the
+    bar's width, distance, ends, and when it shows. A `ScrollbarStyle` that
+    states no size takes it each time the bar is drawn, so a change reaches
+    bars that exist.
+  - `UltraCanvasScrollbarPainter.h` draws every bar, sharp at 125 % and 175 %
+    display scaling. Its thumb reaches 3 : 1 on the track in every look.
+  - A click on the track turns a page everywhere; the file view, album,
+    spreadsheet and timeline jumped, the text elements did nothing. The thumb
+    is stronger while pointed at and while held, and a held one follows the
+    pointer outside the view too.
+- **The person chooses the scrollbar.** `Appearance.conf` takes `scrollbar=`
+  (`slim`, `normal`, `wide`), `scrollbarshow=` (`always`, `pointing`, `system`)
+  and `corners=` (`square`, `soft`, `round`), and `ULTRACANVAS_HOST_APPEARANCE`
+  the same. `HostAppearance` says whether the desktop hides scrollbars that
+  are not in use. Lines of the file this version does not know are kept.
+- **For code:** the room beside the content is `ScrollbarStyle::Gutter()`;
+  `trackSize` is 0 while the theme decides. The text area's `scrollbarWidth`,
+  `scrollbarCornerRadius`, `scrollbarThumbInset` and colours, the rich text
+  edit's and the Markdown view's `scrollbarWidth` and the scrollbar colours of
+  the file view, album, spreadsheet and timeline are one `scrollbarStyle`. An
+  application with a theme of its own calls `TakeHostShape` beside
+  `TakeHostFonts`.
+- `scripts/check_ui_reuse.py` finds a scrollbar drawn by hand and a layout that
+  guesses its width; `ScrollbarShapeTest` measures the bar of every element.
+- The hex view's marked line no longer runs on under the scrollbar.
+- **The SDK server names the newest version of each platform.**
+  `scripts/upload-sdk-website.sh` (0.6.0) writes `LATEST-<OS>-<arch>`
+  (`LATEST-MacOS-arm64`) beside `LATEST` for every archive it uploads, also
+  with `--keep-latest`, never back to an older version. `--latest <version>`
+  sets them with `LATEST`, and removes one that names a newer version when
+  `<version>` has no archive for that platform. The script has tests
+  (`scripts/tests/test_upload_sdk_website.py`), against a stand-in for `sftp`.
+- **A program that ends without having run its main loop no longer aborts now
+  and then.** The settings folder is watched on a thread of its own, and that
+  watch was stopped at the end of the main loop only. For an application that
+  never ran it (a test, a command-line call) a settings file changed at the
+  last moment was reported to an application half destroyed: "pure virtual
+  method called". The watch now ends with the windows
+  (`UltraCanvasApplicationBase::DestroyWindows()`), while the application is
+  still whole.
+- **The spreadsheet follows the theme.** `UltraCanvasSpreadsheet` was white in
+  dark mode. Its colours are now a `SpreadsheetStyle` with `FromTheme`; the
+  sheet, headers, formula bar, tabs, selection and hints follow a theme change,
+  and a theme can name the sheet's page (`spreadsheet.page`).
+  - What a cell states itself is fitted to a dark sheet so it stays readable:
+    black text in the ink, a white fill as the sheet, pale fills darker. The
+    file, printing and PDF export keep the document's own colours.
+  - `AdaptDocumentColorToPage` moved from `UltraCanvasRichTextEdit.h` to
+    `UltraCanvasTheme.h`; the rich text edit's header still brings it in.
+
 #### 2026-12-31 *0.9.819*
 - **A checkbox, a radio button or a switch with the keyboard focus no longer
   looks ticked.** The focus ring was painted filled, half transparent, over the

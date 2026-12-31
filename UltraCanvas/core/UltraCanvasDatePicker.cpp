@@ -1,6 +1,7 @@
 // core/UltraCanvasDatePicker.cpp
 // Implementation of UCDate, UltraCanvasCalendarView and UltraCanvasDatePicker.
 // The history is in the header (include/UltraCanvasDatePicker.h).
+// Version: 1.7.0 - the bar beside the scrolling strip of months is UltraCanvasScrollbarPainter's
 // Version: 1.6.1 - a right-to-left hint keeps the field's margin from the button
 // Version: 1.6.0 - the picker's own hint is translated and follows the language, the range picker's two as well
 // Version: 1.5.0 - ForgetDestroyedWindow reaches its calendar, which SetWindow reaches too
@@ -10,6 +11,7 @@
 // Version: 1.3.0 - the typed field is an UltraCanvasTextInput child
 // Author: UltraCanvas Framework
 #include "UltraCanvasDatePicker.h"
+#include "UltraCanvasApplication.h"
 #include "UltraCanvasWindow.h"
 #include "UltraCanvasLabel.h"
 #include "UltraCanvasTextInput.h"
@@ -220,7 +222,7 @@ namespace UltraCanvas {
         }
 
         int n = monthsPerView < 1 ? 1 : monthsPerView;
-        float scrollbar = (navMode == CalendarNavMode::Scrolling) ? 12.0f : 0.0f;
+        float scrollbar = (navMode == CalendarNavMode::Scrolling) ? static_cast<float>(style.scrollbarStyle.Gutter()) : 0.0f;
         if (orientation == CalendarOrientation::Vertical) {
             return Size2Df(panelW + pad + scrollbar, pad + n * panelH + footer);
         }
@@ -1066,13 +1068,13 @@ namespace UltraCanvas {
 
         Rect2Df area(innerX, innerY, innerW, innerH - footerH);
         ml.hasScrollbar = (navMode == CalendarNavMode::Scrolling);
-        float t = 12.0f;
+        const float t = static_cast<float>(style.scrollbarStyle.Gutter());
         if (ml.hasScrollbar) {
             if (orientation == CalendarOrientation::Vertical) {
-                ml.scrollTrack = Rect2Df(area.Right() - t, area.y, t, area.height);
+                ml.scrollStrip = Rect2Df(area.Right() - t, area.y, t, area.height);
                 ml.panelsArea = Rect2Df(area.x, area.y, area.width - t, area.height);
             } else {
-                ml.scrollTrack = Rect2Df(area.x, area.Bottom() - t, area.width, t);
+                ml.scrollStrip = Rect2Df(area.x, area.Bottom() - t, area.width, t);
                 ml.panelsArea = Rect2Df(area.x, area.y, area.width, area.height - t);
             }
         } else {
@@ -1149,16 +1151,10 @@ namespace UltraCanvas {
         return out;
     }
 
-    Rect2Df UltraCanvasCalendarView::ThumbRect(const MultiLayout& ml) const {
-        float vp = ViewportMain(ml), content = ContentMain(ml);
-        float trackLen = (orientation == CalendarOrientation::Vertical) ? ml.scrollTrack.height : ml.scrollTrack.width;
-        if (content <= vp || trackLen <= 0) return ml.scrollTrack;
-        float thumbLen = std::max(24.0f, trackLen * vp / content);
-        float maxOff = content - vp;
-        float t = (maxOff > 0) ? (scrollOffset / maxOff) * (trackLen - thumbLen) : 0.0f;
-        if (orientation == CalendarOrientation::Vertical)
-            return Rect2Df(ml.scrollTrack.x + 1, ml.scrollTrack.y + t, ml.scrollTrack.width - 2, thumbLen);
-        return Rect2Df(ml.scrollTrack.x + t, ml.scrollTrack.y + 1, thumbLen, ml.scrollTrack.height - 2);
+    void UltraCanvasCalendarView::LayoutScrollbar(const MultiLayout& ml) {
+        if (!ml.hasScrollbar) { scrollbar.Hide(); return; }
+        scrollbar.Layout(style.scrollbarStyle, ml.scrollStrip, orientation == CalendarOrientation::Horizontal,
+                         ViewportMain(ml), ContentMain(ml), scrollOffset);
     }
 
     UltraCanvasCalendarView::PanelLayout UltraCanvasCalendarView::PanelLayoutFor(const Rect2Df& panel) const {
@@ -1239,8 +1235,8 @@ namespace UltraCanvas {
 
         // Scrollbar
         if (ml.hasScrollbar) {
-            ctx->DrawFilledRectangle(ml.scrollTrack, style.footerHoverColor, 0.0f, Colors::Transparent, 4.0f);
-            ctx->DrawFilledRectangle(ThumbRect(ml), style.navArrowColor, 0.0f, Colors::Transparent, 4.0f);
+            LayoutScrollbar(ml);
+            scrollbar.Draw(ctx, style.scrollbarStyle, *this);
         }
 
         // Footer
@@ -1339,23 +1335,21 @@ namespace UltraCanvas {
                     }
                 }
 
-                if (ml.hasScrollbar) {
-                    Rect2Df thumb = ThumbRect(ml);
-                    if (thumb.Contains(p)) {
-                        draggingThumb = true;
-                        dragStartPos = p;
-                        // The strip follows the grabbed thumb exactly.
-                        scrollAnim.Cancel();
-                        dragStartOffset = scrollOffset;
+                LayoutScrollbar(ml);
+                switch (scrollbar.Press(p)) {
+                    case ScrollbarPart::Thumb:
+                        scrollAnim.Cancel();   // the strip follows the held thumb exactly
+                        if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
+                        RequestRedraw();
                         return true;
-                    }
-                    if (ml.scrollTrack.Contains(p)) {
-                        float vp = ViewportMain(ml);
-                        bool after = (orientation == CalendarOrientation::Vertical)
-                                     ? (p.y > thumb.y + thumb.height) : (p.x > thumb.x + thumb.width);
-                        AnimateScrollBy(after ? vp : -vp, ml);
+                    case ScrollbarPart::TrackBefore:
+                        AnimateScrollBy(-static_cast<float>(scrollbar.Page()), ml);
                         return true;
-                    }
+                    case ScrollbarPart::TrackAfter:
+                        AnimateScrollBy(static_cast<float>(scrollbar.Page()), ml);
+                        return true;
+                    case ScrollbarPart::Outside:
+                        break;
                 }
 
                 UCDate d;
@@ -1364,21 +1358,13 @@ namespace UltraCanvas {
             }
 
             case UCEventType::MouseMove: {
-                if (draggingThumb) {
-                    float vp = ViewportMain(ml), content = ContentMain(ml);
-                    float trackLen = (orientation == CalendarOrientation::Vertical)
-                                     ? ml.scrollTrack.height : ml.scrollTrack.width;
-                    float thumbLen = std::max(24.0f, trackLen * vp / std::max(vp, content));
-                    float delta = (orientation == CalendarOrientation::Vertical)
-                                  ? (p.y - dragStartPos.y) : (p.x - dragStartPos.x);
-                    float maxOff = std::max(0.0f, content - vp);
-                    float denom = (trackLen - thumbLen);
-                    if (denom <= 0) denom = 1.0f;
-                    scrollOffset = dragStartOffset + delta * (maxOff / denom);
+                if (scrollbar.IsHeld()) {
+                    scrollOffset = static_cast<float>(scrollbar.OffsetAt(p));
                     ClampScroll(ml);
                     RequestRedraw();
                     return true;
                 }
+                const bool onBar = scrollbar.PointAt(p);
 
                 int region = 0;
                 UCDate newHover;
@@ -1396,7 +1382,7 @@ namespace UltraCanvas {
                 }
                 if (region == 0) dateAtPoint(newHover);
 
-                bool changed = (region != hoverNavRegion) || (newHover != hoverDate);
+                bool changed = (region != hoverNavRegion) || (newHover != hoverDate) || onBar;
                 hoverNavRegion = region;
                 hoverDate = newHover;
                 if (selectingRange && newHover.IsValid()) {
@@ -1409,16 +1395,18 @@ namespace UltraCanvas {
             }
 
             case UCEventType::MouseUp:
-                if (draggingThumb) { draggingThumb = false; return true; }
+                if (scrollbar.Release()) { RequestRedraw(); return true; }
                 return false;
 
-            case UCEventType::MouseLeave:
-                if (hoverNavRegion != 0 || hoverDate.IsValid()) {
+            case UCEventType::MouseLeave: {
+                const bool leftBar = scrollbar.PointerLeft();
+                if (hoverNavRegion != 0 || hoverDate.IsValid() || leftBar) {
                     hoverNavRegion = 0;
                     hoverDate = UCDate();
                     RequestRedraw();
                 }
                 return false;
+            }
 
             case UCEventType::MouseWheel:
                 if (navMode == CalendarNavMode::Scrolling) {
@@ -2352,6 +2340,7 @@ namespace UltraCanvas {
         s.footerTextColor = r.accent;
         s.footerHoverColor = r.hover;
         s.footerSeparatorColor = r.line;
+        s.scrollbarStyle = ScrollbarStyle::FromTheme(theme, base.scrollbarStyle);
         return s;
     }
 

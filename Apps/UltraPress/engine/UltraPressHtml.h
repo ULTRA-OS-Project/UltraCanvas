@@ -69,7 +69,7 @@ public:
 
     // The whole document of one page.
     std::string Page(const Page& page) const;
-    // Every published page that is not noindex, with its date as lastmod.
+    // Every published page that is not noindex, with its last change as lastmod.
     std::string Sitemap() const;
     // Allows everything and names the sitemap.
     std::string Robots() const;

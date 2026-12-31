@@ -12,13 +12,14 @@
 // cached by (entry, device-pixel cell edge). Scrolling therefore only costs
 // the cells that newly come into view, and changing the size drops the cache
 // rather than showing stale sizes.
+// Version: 1.2.2 - the scrollbar is as wide as the theme's
 // Version: 1.2.1 - the size slider is reached by Tab; a press on it leaves the focus with the grid
 // Version: 1.2.0 - OnWheelTravel: a wheel event's measured travel scrolls the glyphs
 // Version: 1.1.1 - the range picker lists the ranges by their label, in the person's language
 // Version: 1.1.0 - the information line, the empty state and an unnamed face read in the
 //          person's language (Tr / TrN / TrF): "1194 glyphs" stayed English in every one
 // Version: 1.0.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFontViewer.h"
@@ -42,7 +43,8 @@ namespace UltraCanvas {
         constexpr int kMaxCellSize = 200;
         constexpr int kControlBarHeight = 30;
         constexpr int kInfoBarHeight = 22;
-        constexpr int kScrollbarWidth = 14;
+        // The bar's width, from the theme
+        int BarWidth() { return ScrollbarStyle().Gutter(); }
         constexpr int kWheelStep = 60;
 
         std::string FormatCodepoint(uint32_t cp) {
@@ -107,7 +109,7 @@ namespace UltraCanvas {
         AddChild(infoLabel);
 
         scrollbar = std::make_shared<UltraCanvasScrollbar>(
-                GetIdentifier() + "-scroll", 0, 0, kScrollbarWidth, 100,
+                GetIdentifier() + "-scroll", 0, 0, BarWidth(), 100,
                 ScrollbarOrientation::Vertical);
         scrollbar->onScrollChange = [this](int position) {
             if (syncingControls) return;
@@ -196,7 +198,7 @@ namespace UltraCanvas {
             const Rect2Di grid = GridArea();
             PlaceChild(scrollbar, static_cast<float>(grid.x + grid.width),
                        static_cast<float>(grid.y),
-                       static_cast<float>(kScrollbarWidth),
+                       static_cast<float>(BarWidth()),
                        static_cast<float>(std::max(1, grid.height)));
         }
         SyncScrollbar();
@@ -204,7 +206,8 @@ namespace UltraCanvas {
 
     void UltraCanvasFontViewer::ReflowForSize() {
         const float w = GetWidth(), h = GetHeight();
-        if (w == reflowedWidth && h == reflowedHeight) return;
+        if (w == reflowedWidth && h == reflowedHeight && reflowedBar == BarWidth()) return;
+        reflowedBar = BarWidth();
         reflowedWidth = w;
         reflowedHeight = h;
         // The column count is a function of the width, so everything derived
@@ -321,7 +324,7 @@ namespace UltraCanvas {
         const int top = controlsVisible ? kControlBarHeight : 0;
         const int bottom = controlsVisible ? kInfoBarHeight : 0;
         return Rect2Di(style.contentPadding, top + style.contentPadding,
-                       std::max(0, w - style.contentPadding * 2 - kScrollbarWidth),
+                       std::max(0, w - style.contentPadding * 2 - BarWidth()),
                        std::max(0, h - top - bottom - style.contentPadding * 2));
     }
 

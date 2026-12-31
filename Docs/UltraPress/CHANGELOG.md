@@ -1,3 +1,6 @@
+#### 2026-12-31 *0.8.19*
+- The scrollbars follow the width chosen in UOS-Settings.
+
 #### 2026-12-17 *0.8.18*
 - **The editor opens where the start window is.** A site chosen in the start
   window opened the editor on the primary monitor (Windows, macOS) even when
