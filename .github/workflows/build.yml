@@ -2609,6 +2609,17 @@ jobs:
           ./UltraDatabaseTests duckdb
           ctest --output-on-failure --no-tests=error -R "^(UltraDatabaseDuckdbExit(Handler|Beginning)?|UltraDBAdminDuckdb)$"
 
+      # UltraDBAdmin's other suites on Windows: the connection list and its
+      # vault, the exports, dumps, the SQL log and the import's files under
+      # names and folders spelled the Windows way, on SQLite. No database
+      # server is here, so the parts against one skip; Linux runs those in
+      # its full pass. Left out: the tunnel suite, which without a bastion
+      # would pass on nothing, and the relay's, which is a Unix program.
+      - name: Run UltraDBAdmin's tests (Windows)
+        if: runner.os == 'Windows'
+        working-directory: build
+        run: ctest --output-on-failure --no-tests=error -R "^UltraDBAdmin(Engine|Operations|Schema|Servers)$"
+
       # Trusting a device's self-signed certificate on first use rests on
       # libcurl pinning a public key and handing back the server's
       # certificate, which each TLS library does its own way. Linux runs this

@@ -596,6 +596,11 @@ with other files out of reach until the connection lets SQL use them.
 `ULTRADATABASE_DUCKDB_LIBRARY` names the library;
 `ULTRADB_TEST_DUCKDB_REQUIRED=1` makes a missing one a failure.
 
+CI runs every suite on Linux, with the servers. On Windows it runs the engine,
+operations, schema and server suites without a server - SQLite, files and the
+vault - and the DuckDB suite; the tunnel's needs a bastion and the relay's a
+Unix system.
+
 The browser build is tested end to end by the WebAssembly workflow's
 `dbadmin-browser` job (`Tests/UltraDBAdmin/e2e/run_e2e.sh`): the baseline's
 `UltraDBAdmin.html` in Chrome against a relay built natively and a test
