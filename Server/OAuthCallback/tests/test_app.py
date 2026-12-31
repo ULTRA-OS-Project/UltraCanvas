@@ -290,12 +290,17 @@ def test_rate_limit_counts_per_forwarded_address(provider):
     with TestClient(app) as c:
         _, challenge = pkce()
         data = {"provider": "google", "code_challenge": challenge}
-        a = {"x-forwarded-for": "198.51.100.1, 10.0.0.1"}
+        # What the proxy in front appended counts: the last address. The
+        # ones before it are the caller's own words, and a new one with every
+        # request does not make a new caller.
+        a = {"x-forwarded-for": "198.51.100.1"}
         b = {"x-forwarded-for": "198.51.100.2"}
         assert c.post("/v1/sessions", data=data, headers=a).status_code == 200
-        assert c.post("/v1/sessions", data=data, headers=a).status_code == 200
-        assert c.post("/v1/sessions", data=data, headers=a).status_code == 429
+        assert c.post("/v1/sessions", data=data, headers={"x-forwarded-for": "203.0.113.7, 198.51.100.1"}).status_code == 200
+        assert c.post("/v1/sessions", data=data, headers={"x-forwarded-for": "203.0.113.8, 198.51.100.1"}).status_code == 429
+        assert c.post("/v1/sessions", data=data, headers={"x-forwarded-for": "198.51.100.1, 198.51.100.2"}).status_code == 200
         assert c.post("/v1/sessions", data=data, headers=b).status_code == 200
+        assert c.post("/v1/sessions", data=data, headers=b).status_code == 429
 
 
 def test_sessions_expire_and_a_late_redirect_is_refused():

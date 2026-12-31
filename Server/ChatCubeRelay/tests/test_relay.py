@@ -17,6 +17,7 @@ from chatcube_relay.config import Settings
 from chatcube_relay.identity import login_message, prekey_message, register_message, user_id_for
 from chatcube_relay.notify import Notifier
 from chatcube_relay.store import Store
+from plan_passes import PLANS, with_plan
 
 
 # The main device of everyone who joined: where a test's copy for them goes
@@ -716,7 +717,7 @@ def recovering(tmp_path):
     """A relay that offers recovery, its e-mail and SMS going to an outbox file."""
     outbox = tmp_path / "outbox.jsonl"
     settings = Settings(database=str(tmp_path / "relay.sqlite3"), outbox=str(outbox),
-                        recovery_key=base64.b64encode(os.urandom(32)).decode())
+                        recovery_key=base64.b64encode(os.urandom(32)).decode(), **PLANS)
     with TestClient(create_app(settings)) as c:
         c.outbox = outbox
         yield c
@@ -767,6 +768,14 @@ def confirmed(client, person: Person, email: str) -> None:
     page = client.get(link_in(sent(client, "email", email)[-1]))
     assert page.status_code == 200 and "is confirmed" in page.text, page.text
     assert client.get("/v1/profile", headers=person.auth).json()["email_verified"]
+
+
+def chatting(client, name: str, **more) -> Person:
+    """An ID that confirmed its e-mail address: on a relay that sends e-mail,
+    only such a one chats."""
+    person = Person(client, name).join(**more)
+    confirmed(client, person, re.sub(r"\W+", "", name).lower() + "@example.net")
+    return person
 
 
 def with_recovery(client, person: Person, email: str = "erin@example.org") -> None:
@@ -826,7 +835,7 @@ def test_the_pages_escape_what_they_show(recovering):
 
 
 def test_the_phone_is_confirmed_by_a_code(recovering):
-    erin = Person(recovering, "Erin").join()
+    erin = with_plan(recovering, Person(recovering, "Erin").join())
     r = recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+49 151 2345 6789"})
     assert r.json()["sent"] == ["phone"]
     code = code_in(sent(recovering, "phone", "+4915123456789")[-1])
@@ -840,7 +849,7 @@ def test_the_phone_is_confirmed_by_a_code(recovering):
 
 
 def test_a_code_that_could_not_be_sent_is_said(recovering):
-    erin = Person(recovering, "Erin").join()
+    erin = with_plan(recovering, Person(recovering, "Erin").join())
     # Nothing can be written where the SMS go: none goes out.
     recovering.outbox.mkdir()
     r = recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+49 151 2345 6789"})
@@ -892,7 +901,7 @@ def test_link_and_code_are_waited_for_together(recovering, monkeypatch):
 
     monkeypatch.setattr(Notifier, "send_email", slow)
     monkeypatch.setattr(Notifier, "send_sms", slow)
-    erin = Person(recovering, "Erin").join()
+    erin = with_plan(recovering, Person(recovering, "Erin").join())
     r = recovering.put("/v1/profile", headers=erin.auth, json={"email": "erin@example.org", "phone": "+4915123456789"})
     assert r.json()["sent"] == ["phone"] and r.json()["email_link_failed"] and not r.json()["phone_code_failed"]
 
@@ -939,7 +948,7 @@ def test_a_slow_mail_server_is_no_failure_until_it_is_one(recovering, monkeypatc
 
 
 def test_what_is_kept_of_a_code_is_about_the_number_there_now(recovering):
-    erin = Person(recovering, "Erin").join()
+    erin = with_plan(recovering, Person(recovering, "Erin").join())
     recovering.outbox.mkdir()
     assert recovering.put("/v1/profile", headers=erin.auth, json={"phone": "+4915123456789"}).json()["phone_code_failed"]
     recovering.outbox.rmdir()
@@ -972,9 +981,9 @@ def test_what_budgetsms_refuses_reaches_the_owner(tmp_path, monkeypatch):
 
     monkeypatch.setattr(urllib.request, "urlopen", refuses)
     settings = Settings(database=str(tmp_path / "relay.sqlite3"), sms="budgetsms", budgetsms_username="u",
-                        budgetsms_userid="1", budgetsms_handle="h")
+                        budgetsms_userid="1", budgetsms_handle="h", **PLANS)
     with TestClient(create_app(settings)) as c:
-        erin = Person(c, "Erin").join()
+        erin = with_plan(c, Person(c, "Erin").join())
         r = c.put("/v1/profile", headers=erin.auth, json={"phone": "+4915123456789"})
         assert r.json()["phone_codes_available"] and r.json()["phone_code_failed"] and r.json()["sent"] == []
         # The reason is the operator's, in the log.
@@ -1160,9 +1169,9 @@ def test_the_public_address_is_an_origin_of_its_own(tmp_path):
 def test_what_cannot_be_used_any_more_is_deleted(tmp_path):
     path = str(tmp_path / "relay.sqlite3")
     store = Store(path)
-    long_ago = int(_time.time()) - 2 * 24 * 3600
+    long_ago = int(_time.time()) - 40 * 24 * 3600    # send counts are kept for the limits of a month
     db = store._db
-    db.execute("INSERT INTO users(user_id, public_key, display_name, created_at) VALUES ('u1', x'00', 'Erin', 1)")
+    store.add_user("u1", bytes(32), "Erin")
     store.put_link("live", "confirm", "u1", "e@example.org", 3600)
     store.put_link("used", "recover", "u1", "e@example.org", 3600, "r-used")
     store.use_link("used")
@@ -1183,7 +1192,7 @@ def test_what_cannot_be_used_any_more_is_deleted(tmp_path):
         live = c.app.state.store
         assert live.find_link("live", "confirm") is not None
         assert live.get_recovery("r-live") is not None and live.get_recovery("r-old") is None
-        assert live.count_sends("k", 7 * 24 * 3600) == 1
+        assert live.count_sends("k", 60 * 24 * 3600) == 1
         count = lambda table: live._db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
         assert (count("links"), count("recoveries"), count("codes"), count("sessions")) == (1, 1, 1, 0)
         assert live.prune() == {"links": 0, "recoveries": 0, "codes": 0, "sends": 0, "sessions": 0, "reports": 0}
@@ -1500,3 +1509,31 @@ def test_prekeys_must_be_their_owners(client):
     assert client.put("/v1/prekeys", headers=bob.auth, json={"prekeys": short}).status_code == 400
     assert client.post("/v1/prekeys/query", headers=bob.auth,
                        json={"ids": [bob.user_id]}).json()["prekeys"] == {}
+
+
+# ---- sign-in challenges have an end -----------------------------------------------
+
+def test_the_challenges_waiting_have_an_end(tmp_path):
+    settings = Settings(database=str(tmp_path / "relay.sqlite3"), max_challenges=50)
+    with TestClient(create_app(settings)) as c:
+        alice = Person(c, "Alice").join()
+        waiting = c.app.state.challenges
+        first = c.post("/v1/login/challenge", json={"user_id": alice.user_id}).json()["nonce"]
+        # Anybody asks, as often as they like: the table does not grow with it.
+        for _ in range(500):
+            assert c.post("/v1/login/challenge", json={"user_id": alice.user_id}).status_code == 200
+        assert len(waiting) == 50
+        # The oldest went; the newest signs in.
+        r = c.post("/v1/login", json={"user_id": alice.user_id, "device": alice.device_id, "nonce": first,
+                                      "signature": alice.sign_as_device(login_message(first, alice.device_id))})
+        assert r.status_code == 401 and r.json()["error"] == "invalid_challenge"
+        alice.login()
+
+
+def test_challenges_that_ran_out_are_dropped_without_a_search():
+    waiting = relay_app.Challenges(ttl=120, most=1000)
+    old = [waiting.new("u1", now=1000 + i) for i in range(10)]
+    assert len(waiting) == 10
+    fresh = waiting.new("u1", now=1125)                 # the first five ran out (1000..1004 + 120 < 1125)
+    assert len(waiting) == 6 and waiting.pop(old[0]) is None and waiting.pop(old[5]) is not None
+    assert waiting.pop(fresh) == ("u1", 1245) and waiting.pop(fresh) is None     # one attempt

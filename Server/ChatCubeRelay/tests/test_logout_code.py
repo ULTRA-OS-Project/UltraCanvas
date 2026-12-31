@@ -16,7 +16,7 @@ from chatcube_relay.config import Settings
 
 from test_devices import Device, Holder, signed_in
 from test_logout import OWN_PAGE, ask_logout, mailing, owner_with_phone, try_login  # noqa: F401 (mailing: a fixture)
-from test_relay import Person, link_in, sent, token_of
+from test_relay import Person, chatting, link_in, sent, token_of
 from chatcube_relay.identity import login_message
 
 KEY = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"        # what an authenticator app is given (Base32, 160 bits)
@@ -133,6 +133,7 @@ def test_the_main_device_registers_the_authenticator(mailing):
     ask_logout(mailing, as_phone, alice.device_id, "alice@example.org", 4)
 
 
+@pytest.mark.on_file
 def test_the_secret_is_kept_sealed(mailing, tmp_path):
     alice, _, _ = owner_with_phone(mailing)
     registered(mailing, alice)
@@ -155,7 +156,7 @@ def test_a_relay_without_a_recovery_key_keeps_no_authenticator(tmp_path):
 
 def test_a_logout_is_confirmed_by_the_code_at_once(mailing):
     alice, phone, as_phone = owner_with_phone(mailing)
-    bob = Person(mailing, "Bob").join(requests=True)
+    bob = chatting(mailing, "Bob", requests=True)
     assert alice.add(bob).status_code == 200 and bob.add(alice).status_code == 200
     registered(mailing, alice)
     mails = len(sent(mailing, "email", "alice@example.org", 2))

@@ -1,5 +1,6 @@
 // include/UltraCanvasWindowBase.h
 // Enhanced abstract base window interface inheriting from UltraCanvasContainer
+// Version: 2.22.1 - the size a window gave itself is told from one a person gave it (_fittedFrom, _fittedTo)
 // Version: 2.22.0 - MoveToScreenArea / MoveToScreenOfWindow; the first window opens on the monitor the
 //                   application was started from (UltraCanvasLaunchScreen.h), SetRequestedScreen
 // Version: 2.21.0 - a Standard or Dialog window made with a parentWindow and no position is centred
@@ -53,7 +54,7 @@
 //                  beneath it, so one can fade in or out as a whole
 // Version: 2.3.0 - WindowType::Notification (a toast: above everything, never focused)
 // Version: 2.2.0 - window drag overlay (content drawn above all elements)
-// Last Modified: 2026-12-14
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -271,6 +272,12 @@ namespace UltraCanvas {
         // Set around our own SetWindowSize() call so the native resize event it
         // provokes is not mistaken for a user drag (see HandleResizeEvent).
         bool _expectProgrammaticResize = false;
+        // Our last resize to the content, from and to (logical), and how often
+        // it was asked for without that size having come: its reports arrive
+        // late, and are no user drag either.
+        Size2Di _fittedFrom{0, 0};
+        Size2Di _fittedTo{0, 0};
+        int _fitTries = 0;
 
         // Measure the window's content with unbounded space and, when
         // config_.autoResizeToContent is set, resize the window to fit it,
