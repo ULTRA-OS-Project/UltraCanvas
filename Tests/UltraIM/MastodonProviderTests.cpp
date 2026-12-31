@@ -8,14 +8,6 @@
 // for byte, a file Mastodon does not take, search, read, a group, the
 // accounts' pictures (and none for the server's grey stand-in), leaving.
 // Skips without python3, unless ULTRAIM_TEST_MASTODON_REQUIRED is set.
-// Version: 0.1.5 - a caption changed while the picture goes up, and after it was sent; taken away
-// Version: 0.1.4 - a video's preview picture: the server's frame (preview_url) comes by itself
-// Version: 0.1.3 - reactions: favourites (a star) and Pleroma's emoji reactions on a thread's last status
-// Version: 0.1.2 - the browser sign-in's callback port is a free one below the
-//                  ephemeral range, and a failed sign-in prints its reason
-// Version: 0.1.1 - the accounts' pictures: fetched, on the chat, the contacts and the messages; missing.png none
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "MastodonProvider.h"

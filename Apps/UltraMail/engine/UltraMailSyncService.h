@@ -3,9 +3,6 @@
 // inbox's envelopes + bodies) and can run it on a background worker thread. The
 // completion callback fires on the worker thread — the app marshals it to the
 // UI with UltraCanvasApplication::PostToUIThread.
-// Version: 0.4.0 - onFolders: the folder list is told as soon as it is stored
-// Version: 0.3.0 - every sync refreshes the folder whole (RefreshFolder)
-// Version: 0.2.0 - background sync with a worker-thread prepare step
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

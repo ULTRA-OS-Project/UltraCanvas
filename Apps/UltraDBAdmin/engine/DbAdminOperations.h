@@ -26,11 +26,6 @@
 // copied. Triggers are not copied on either: a trigger names its table in
 // its body, and a copy firing the original's triggers is a surprise. On DuckDB
 // it is the CREATE TABLE and the indexes DuckDB reports (DbAdminDuckdb.h).
-// Version: 0.5.0 - DuckDB
-// Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.3.0 - SQL Server: sp_rename, SELECT ... INTO, IDENTITY, DBCC and statistics
-// Version: 0.2.0 - MySQL / MariaDB
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

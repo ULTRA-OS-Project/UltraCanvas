@@ -9,9 +9,6 @@
 // nlohmann/json (the module is standalone), and the shape to read is three
 // keys deep.
 //
-// Version: 0.1.1 - the JSON reader moved to UltraAIMiniJson.h
-// Version: 0.1.0
-// Last Modified: 2026-11-09
 // Author: UltraAI Module
 
 #include "UltraAITextLLMTranslator.h"

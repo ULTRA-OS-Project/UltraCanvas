@@ -24,13 +24,6 @@
 //     size of test_small.png, and not black).
 //
 // Headless.
-// Version: 1.5.0 - a drawing plugin's unknown save-only type is not offered as an image type
-// Version: 1.4.0 - ... and OpenDocument presentations
-// Version: 1.3.0 - the document Save types end with PowerPoint (SaveTextDocument lays a document out as a deck)
-// Version: 1.2.0 - PixelFX's format lists are FileLoader's
-// Version: 1.1.0 - HEIC and AVIF offered where they decode
-// Version: 1.0.0
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

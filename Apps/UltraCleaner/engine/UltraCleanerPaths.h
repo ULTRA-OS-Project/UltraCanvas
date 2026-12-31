@@ -4,7 +4,6 @@
 // one rule row reads the same on all three platforms and the per-OS
 // differences live here. A token that has no meaning on the running system
 // resolves to the empty string and its rule root is skipped.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

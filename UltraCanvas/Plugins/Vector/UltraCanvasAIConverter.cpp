@@ -11,8 +11,6 @@
 // rather than through the private-data reader. Legacy (v8 and older)
 // EPS-based .ai files are recognized by validation and read by
 // UltraCanvasAIReader.cpp, but are not written.
-// Version: 1.1.0
-// Last Modified: 2026-09-17
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMetafileConverters.h"

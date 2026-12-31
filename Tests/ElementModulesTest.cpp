@@ -11,9 +11,6 @@
 // CMake) lists "type:Widget" / "type:Chart" for what this build provides. No
 // display needed.
 //
-// Version: 2.0.0 - every selectable widget and chart, not only the video timeline (was VideoTimelinePluginTest)
-// Version: 1.0.0
-// Last Modified: 2026-11-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasElementPlugins.h"

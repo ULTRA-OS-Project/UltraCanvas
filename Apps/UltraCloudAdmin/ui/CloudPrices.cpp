@@ -2,7 +2,6 @@
 // The storage hosters with their prices, and what the payment provider keeps
 // of a payment: what the dashboard's costs are reckoned from.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "CloudAdminWindow.h"
 #include "CloudFormDialog.h"

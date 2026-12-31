@@ -1,9 +1,5 @@
 // Apps/UltraVideo/UltraVideoFormats.cpp
 // FileLoader's lists, as the engine reads them (UltraVideoFormats.h).
-// Version: 0.2.0 - the engine reads the picture types FFmpeg does not (HEIC,
-//                  raw files) through the framework's image reader
-// Version: 0.1.0
-// Last Modified: 2026-10-14
 // Author: UltraCanvas Framework
 #include "UltraVideoFormats.h"
 

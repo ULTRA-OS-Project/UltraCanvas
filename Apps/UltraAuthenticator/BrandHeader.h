@@ -6,7 +6,6 @@
 // meets first is recognisably this app's and not some other program's. It is
 // the same media/appicon/UltraAuthenticator.png the window and taskbar use.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef AUTHENTICATOR_BRANDHEADER_H

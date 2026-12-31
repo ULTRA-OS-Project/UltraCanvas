@@ -2,8 +2,6 @@
 # UltraAI module — a sibling of UltraCanvas providing AI capabilities
 # (LLM, embeddings, speech-to-text, text-to-speech, image generation,
 # vision analysis) behind provider-agnostic interfaces.
-# Version: 0.1.0
-# Last Modified: 2026-05-08
 # Author: UltraAI Module
 
 cmake_minimum_required(VERSION 3.16)

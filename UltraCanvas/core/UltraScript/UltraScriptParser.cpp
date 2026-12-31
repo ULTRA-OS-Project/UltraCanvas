@@ -1,9 +1,6 @@
 // core/UltraScript/UltraScriptParser.cpp
 // The Modern syntax of UltraScript, and what tells a script's syntax: see
 // UltraScriptParser.h. Natural and Classic: UltraScriptEnglish.cpp.
-// Version: 1.1.0 - Natural and Classic; the words and signs moved to UltraScriptReading
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraScript/UltraScriptParser.h"

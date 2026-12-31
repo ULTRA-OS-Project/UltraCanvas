@@ -2,8 +2,6 @@
 // The monitor a program is started from (UltraCanvasLaunchScreen.h). Standard
 // library and the platform's environment calls only: UltraCanvasUtils.cpp
 // uses it and is linked on its own by tests.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLaunchScreen.h"

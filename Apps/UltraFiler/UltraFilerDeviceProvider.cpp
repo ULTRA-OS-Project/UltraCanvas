@@ -2,9 +2,6 @@
 // See UltraFilerDeviceProvider.h. UltraCloud's provider calls mapped onto
 // UltraCanvasPortableDevices: the account's serverUrl names the device, the
 // provider path is the path on it.
-// Version: 1.0.1 - the drive's kind and its refusals go through Tr (UltraLocalisation)
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "UltraFilerDeviceProvider.h"

@@ -3,8 +3,6 @@
 // Uses unified DialogType, DialogButtons, DialogResult from UltraCanvasModalDialog.h
 // FileDialogOptions is owned by UltraCanvasFileLoader.h (the public facade);
 // this header re-includes it so existing callers keep compiling.
-// Version: 2.2.0
-// Last Modified: 2026-05-12
 // Author: UltraCanvas Framework
 #pragma once
 

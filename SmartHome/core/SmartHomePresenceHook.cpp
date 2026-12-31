@@ -1,5 +1,4 @@
 // core/SmartHomePresenceHook.cpp
-// Version: 1.0.0
 // Author: UltraCanvas Framework / ULTRA OS
 //
 // One connection at a time, on the listener's own thread: a phone's report

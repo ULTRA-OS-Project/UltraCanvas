@@ -1,7 +1,6 @@
 // Tests/UltraStore/test_catalog.cpp
 // The catalog round-trips through JSON, the field rules hold, and what the
 // store relies on is refused when it is wrong.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "fixtures.h"

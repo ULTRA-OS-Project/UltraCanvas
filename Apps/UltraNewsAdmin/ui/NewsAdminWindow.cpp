@@ -1,5 +1,4 @@
 // Apps/UltraNewsAdmin/ui/NewsAdminWindow.cpp
-// Version: 0.3.1
 // Author: UltraCanvas Framework / ULTRA OS
 #include "NewsAdminWindow.h"
 

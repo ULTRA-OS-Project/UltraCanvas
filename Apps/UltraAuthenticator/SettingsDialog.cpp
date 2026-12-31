@@ -1,6 +1,4 @@
 // Apps/UltraAuthenticator/SettingsDialog.cpp
-// Version: 0.2.0 - Display has a Theme row: System, Light or Dark for UltraAuthenticator alone
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "SettingsDialog.h"

@@ -3,39 +3,7 @@
 // stylesheets (specificity + source order), then inline style="" attributes.
 // Produces one ComputedStyle per element with inherited text properties and
 // resolved-px box properties. Framework-independent.
-// Version: 1.22.0 - BorderLineStyle::Double: border-style double is kept, not read as solid
-// Version: 1.21.0 - ComputedStyle::fontFamilyList: the whole font-family list, for a
-//                  renderer that draws in its first installed entry
-// Version: 1.20.0 - flex and grid containers and items: BoxLayoutMode, flex-*, order,
-//                  gap, justify / align / place-*, grid-template-* (repeat(), minmax(),
-//                  auto-fill / auto-fit, areas), grid-column / -row / -area, grid-auto-flow
-// Version: 1.19.0 - NodeSelectorTraits::TagIs matches a foreign element's camelCase
-//                  name (inline <svg>) against the lower-cased type selector
-// Version: 1.18.0 - selector matching moved to CSSStyleSheet.h; NodeSelectorTraits
-//                  is the DOM's view of it, Matches() the stand-alone test
-// Version: 1.17.0 - merged with main's 1.4.0-1.6.0 (float / clear, box-sizing as
-//                  borderBox)
-// Version: 1.16.0 - letter-spacing
-// Version: 1.15.0 - line-height kept as the author gave it (lineHeightSet / lineHeightPx);
-//                  overflow: hidden
-// Version: 1.14.0 - quirks mode: a table does not inherit text-align
-// Version: 1.13.0 - height in percent
-// Version: 1.12.0 - min-width, min-height, max-height in percent
-// Version: 1.11.0 - max-width in percent
-// Version: 1.10.0 - min-width, min-height, max-height
-// Version: 1.9.0 - box-sizing
-// Version: 1.8.0 - borders per side (width, style, colour): BorderSide
-// Version: 1.7.0 - border-radius in percent; <img border>
-// Version: 1.6.0 - object-fit / object-position
-// Version: 1.5.0 - background-repeat (per layer)
-// Version: 1.4.0 - background-position; background size and position per layer
 // From main:
-// Version: 1.6.0 - clear; <img align="left|right"> floats
-// Version: 1.5.0 - float (floatMode)
-// Version: 1.4.0 - box-sizing (borderBox)
-// Version: 1.3.0 - background images, margin: auto, max-width, @media width
-// Version: 1.2.0 - nowrap, border-collapse / border-spacing, border-radius
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 #pragma once
 

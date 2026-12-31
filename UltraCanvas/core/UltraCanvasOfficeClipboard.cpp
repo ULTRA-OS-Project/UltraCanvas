@@ -1,10 +1,6 @@
 // core/UltraCanvasOfficeClipboard.cpp
 // Copy and paste between the office elements (include/UltraCanvasOfficeClipboard.h).
 //
-// Version: 1.1.0 - pictures: a file or a clipboard image as an office picture (kept in its type, or
-//                  stored as PNG), the clipboard's pictures for a paste
-// Version: 1.0.0 - tables, text and shapes between the flavours; the office clipboard's chart
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #include "UltraCanvasOfficeClipboard.h"
 

@@ -28,10 +28,6 @@
 // Another installation, a developer's machine: ULTRACLOUD_ULTRAOS_ACCOUNT_URL
 // and ULTRACLOUD_ULTRAOS_STORE_URL in the environment (both the same address
 // when the account has no host of its own).
-// Version: 0.2.1 - what a request was doing is a LocalisedText
-// Version: 0.2.0 - HandOver, TakeBack, FetchHandedOver
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

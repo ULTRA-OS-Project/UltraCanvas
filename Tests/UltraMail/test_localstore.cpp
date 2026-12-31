@@ -3,14 +3,6 @@
 // schema/migrations, accounts, folders, message upserts, the needs-answer
 // eligibility rules, flag updates, and the per-account status rollup that
 // drives the info-tile bar.
-// Version: 0.7.0 - which folders an account downloads unopened (schema 14)
-// Version: 0.6.0 - the inbox keeps its role after ClearAccountMail; Open repairs
-//                  a store where it lost it
-// Version: 0.5.0 - the protocol of the incoming server (schema 12)
-// Version: 0.4.0 - the verified sender domain with the verdict; ListStaleVerdicts
-// Version: 0.3.0 - WeighSentRecipients
-// Version: 0.2.0 - the needs-answer rules (age, people written to)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

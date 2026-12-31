@@ -103,15 +103,6 @@
 # accepted on first sight: a runner that connects to whatever answers would
 # hand the archives - and the account - to an impostor.
 #
-# Version: 0.6.0 - LATEST-<OS>-<arch>, the newest version of each platform
-# Version: 0.5.0 - SHA256SUMS keeps the version's other archives' lines;
-#                  --keep-latest adds archives without moving LATEST
-# Version: 0.4.0 - --app <App>: one application's Windows installers under
-#                  apps/<App>/, with a fixed name for the newest
-# Version: 0.3.0 - LATEST, the newest version, for UltraCanvasStart's update
-#                  check; --latest <version> sets it by hand
-# Version: 0.2.0 - --check; the settings may be variables or secrets
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 

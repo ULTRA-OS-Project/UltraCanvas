@@ -1,0 +1,62 @@
+# Apps/UltraDesktop/ui/UltraDesktopWindow.cpp
+
+- **0.30.0** the loudspeaker's symbol is a headset while the sound goes to one, and blue over Bluetooth; the output is read with every device poll
+- **0.29.0** the shortcuts are the settings' (ApplyShortcuts; DesktopSettings::shortcuts), taken over as they change; tooltips and menus name the ones that work
+- **0.28.0** programs open on the monitor clicked on; what is open on another comes over
+- **0.27.0** a wallpaper that ships with ULTRA OS is found by its name (WallpaperPath); the menus open the settings' pages by what they are about
+- **0.26.0** UltraToDo's button shows it as a board, between the bars (ToggleToDoBoard)
+- **0.25.0** the toolbar's clock is UltraDesktopToolbarClock in every place; a right click on it opens its settings window (OpenClockSettings, SetClock)
+- **0.24.0** the first widget board laid out for the screen (ShowWidgetBoard); a place chosen on a widget card is the desktop's (WidgetBoardHooks::setPlace)
+- **0.23.2** the network rates over the time that really passed between two device polls
+- **0.23.1** a globe as the background is shown whole on black (LoadWallpaper, WallpaperFitItems)
+- **0.23.0** the Earth from space as the background (liveWallpaper_), kept up to date; the background whole, filling the screen or stretched to it (wallpaperFit)
+- **0.22.2** the Sticker board, the notes and the widget board show one at a time (PutAwayOtherBoards); a press on the wallpaper between the desktop icons gives the icons the keys
+- **0.22.1** the paste key on the Sticker board's window is the board's (HandlePasteKey)
+- **0.22.0** no upload and download icons, panel-layout traffic row or traffic panel
+- **0.21.0** each taskbar with its own screen's applications (DesktopSettings::appsShown); a window dragged to another screen takes its button along
+- **0.20.0** bars on every screen: each screen's own layout, its taskbar and toolbar shown or not and on any edge (DesktopSettings::BarsOn); what the bars show is put on every screen's, what a click opens opens on that screen; the running applications ordered by last use (DesktopSettings::appOrder)
+- **0.19.1** ProgramNumber's matching in UltraDesktopProgramNumbers (tested); UltraNotifications' notice is not a button's number - the bell has it
+- **0.19.0** a program's desktop notice counts as its number too (ChatCube, UltraMail: on every system); a pinned button shows it while the program has no running button; the info panel's Chat item, ChatCube's unread count
+- **0.18.0** a running button shows the number its program puts on its icon (ChatCube's unread messages; the Unity launcher API on Linux) in red; the count of windows in grey
+- **0.17.2** the Task Manager and Applications open on the desktop's monitor
+- **0.17.1** the settings button's menu: where Windows cannot run a desktop instead of Explorer (Windows 10), "Use instead of Explorer..." says why
+- **0.17.0** the organiser's tools ordered by how often they are used (NoteToolUsed, ArrangeTools; DesktopSettings::toolOrder, toolUses), rearranged once the pointer has left them; "Tools ordered by use" on the wallpaper's menu
+- **0.16.0** the organiser's tools (Sticker board, notes, widgets, UltraClipboard, Snip, UltraToDo) and the pinned UltraFiler show the applications' own icons in their colours (AppIconPath); UltraFiler's windows are off the running bar, its pinned button stands for them (OnFilerToggled, ShowFilerMenu, UpdateFilerButton)
+- **0.15.2** the Apps window: applications dropped on it, removed from it, and how each starts (hiddenApps, addedApps, appStartOptions); removed ones shown again from UOS-Settings
+- **0.15.1** the Apps window: its settings button opens UOS-Settings on Launcher > Display; the cards' style and heading size taken over from there
+- **0.15.0** a taskbar window button acts on the release (SetToggleOnRelease); Alt+Tab opens an overview of the open windows, the most recently used first (SwitchWindows, UltraDesktopWindowSwitcher), where the desktop owns the session
+- **0.14.1** the other monitors get wallpaper windows only where the desktop shell has a backend: macOS lists its displays now and has no desktop window to cover them with; there a display whose size changes leaves the desktop's window as it is (FollowPrimaryScreen made a new one)
+- **0.14.0** while nobody is at the computer the screen is dimmed and the computer suspended, where no other power manager does it (StartIdleWatch, WatchIdle; DesktopSettings::idleDimMinutes / idleSuspendBatteryMinutes / idleSuspendMainsMinutes); the toasts in the bars' theme (ToastStyle); the battery warnings both stay until closed, the first with an amber stripe, and say how long the battery lasts, as does the battery panel
+- **0.13.0** the battery warnings: a toast when the battery, not charging, falls to the first level (25 %) and again, until closed, at the second (5 %) - WatchBattery, DesktopSettings::batteryLowPercent / batteryCriticalPercent; the battery's icon red from the first level down; "Battery warnings..." on its menu
+- **0.12.0** the settings button shows the ULTRA OS logo with its lettering under the emblem (ultraos-logo-text-dark.png / -light.png, 384 x 234) instead of the emblem alone, as large as the bar lets it be (BuildSystemGroup)
+- **0.11.0** the other programs' tray icons wait behind an "Other" button of the info bar (OpenTrayPanel) and only those switched on there have a place on the bar (DesktopSettings::trayOnBar); they stand above the services also when the Email icon is hidden; the organiser's icons 2 px apart, as the info bar's
+- **0.10.5** the Apps window's settings from UOS-Settings (Launcher > Display) taken over live: its display, sub-categories, Recent count and the icons' plate
+- **0.10.4** the widget board's system monitor shows the network's rates (WidgetBoardHooks::traffic)
+- **0.10.3** an info-bar icon's menu is titled with its name ("USB", "Wi-Fi") and has a switch in the title that hides or shows the icon, the menu staying open; "Hide this icon" is gone
+- **0.10.2** the widgets' settings from UOS-Settings (Desktop > Widgets) taken over live; "Widget settings..." on the weather's menu and the board's
+- **0.10.1** the virtual desktops' numbers shorter along the bar (40 x 26, smaller figures), leaving room for the tools
+- **0.10.0** the widgets: the weather beside the clock and its panel, the widget board over the work area (the organiser's widgets button), widgetHub_
+- **0.9.2** ApplyTrafficIcons: the download and upload icons in colour while data moves; the panel layout's traffic row
+- **0.9.1** the download and upload icons open the traffic panel; a rate sample per device poll
+- **0.9.0** the "dock" (top strip and dock) and "panel" (one panel with labels) layouts beside the bars
+- **0.8.5** the Sticker board open on another virtual desktop comes to this one on a click on its button (it was hidden there instead), and when files are dropped
+- **0.8.4** the wallpaper's JPEG beside an AVIF where the AVIF cannot be read (Android); builds without the message centre
+- **0.8.3** the settings button's menu has a title, "UltraDesktop"
+- **0.8.2** the tool group gains UltraToDo; the tool applications' windows stay off the taskbar unless toolAppsOnTaskbar; the organiser offers at least the desktops the settings ask for (Windows' Task View may have fewer); a click on the current desktop 1 shows the wallpaper
+- **0.8.1** the clipboard button opens UltraClipboard (a running one, even in the background, comes forward); Super+V and the button's right-click menu keep the quick panel; without UltraClipboard beside the desktop the button opens the quick panel as before
+- **0.8.0** one look for everything: the bars follow the system look (Appearance.conf, UltraCanvasTheme), the Theme menu sets it for every application (Dark, Light, As the system), and the desktop's earlier choice is handed to it once (FollowLook)
+- **0.7.6** each icon of the info panel can be switched off (hiddenInfoItems): "Hide this icon" on its right-click menu, "Info bar icons..." opening UOS-Settings' page for them
+- **0.7.5** the battery's percentage badge can be switched off: the battery's right-click menu, UOS-Settings (batteryPercent)
+- **0.7.4** the battery's icon shows its level to the pixel, drawn on the icon's own pixel grid; green inside a white outline when full, green with a white bolt while charging, red below 25 % (UpdateBatteryIcon); its badge and the keyboard's grow inward, so "100" is not cut off
+- **0.7.3** running applications that do not fit the bar draw closer together, then in a smaller highlight, before they scroll (FitRunningButtons)
+- **0.7.2** the RAM disc button has UltraFiler show its RAM disc, or open the New RAM disc dialog when there is none (--ram-disc)
+- **0.7.1** the panels get the desktop window as their parent (placed on Wayland)
+- **0.7.0** the running apps grouped: one button per application with the count of its windows, their pictures on a short rest of the pointer (ShowPreviews), the group's own menu
+- **0.5.2** the screenshot button opens UltraSnip: a click snips an area, the right click offers a window, the screen and a recording; Super+Shift+S from any window; TakeScreenshot stays the fallback
+- **0.5.1** the desktop on the primary monitor (area), the others covered on X11 too; panels and toasts placed from it; a primary that moves is followed (FollowPrimaryScreen)
+- **0.5.0** the clock (BuildClock, UpdateClock, the clock panel); pinned applications (PinKey, ShowPinnedMenu); the volume panel and the speaker's words (ReadSpeaker); the lock (LockScreen); sign out, restart and shut down wherever the platform can; the Super tap and Super+L on Linux (StartDesktopShortcuts); tray icons' menus (ShowTrayMenu)
+- **0.4.1** from an MSIX package: the desktop switch says why it is not there, and "Close UltraDesktop" stays
+- **0.4.0** Windows: instead of Explorer - the tray icons (StartTray, RefreshTray), sign out / restart / shut down, the Win key (appsShortcut_); the other screens' wallpaper (CoverOtherScreens, a closed one opened again)
+- **0.3.0** Windows: in place of the Windows desktop and back (the settings button's menu, --session), no RAM disc button without a RAM disc
+- **0.2.0** the notification toasts (StartNotifications, PlaceNotifications)
+- **0.1.0**

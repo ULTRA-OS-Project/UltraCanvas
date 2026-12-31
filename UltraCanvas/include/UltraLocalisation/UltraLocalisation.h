@@ -38,19 +38,6 @@
 //   std::string progress = UltraCanvas::TrF("Deleted {0} of {1}", done, count);      // "1 von 3 gelöscht"
 //   std::string language = UltraCanvas::UltraLocalisation::CurrentLanguage();        // "de"
 //
-// Version: 1.6.0 - ContainsText, StartsWithText: a list's filter
-// Version: 1.5.0 - CompareText, CompareNatural: the order of names in the person's language
-// Version: 1.4.0 - TrBoth, LocalisedText: a message in English for the log and in the person's
-//                  language for the screen
-// Version: 1.3.0 - TrNC: a plural text with a context
-// Version: 1.2.0 - LocaleFormats from the operating system (Windows, macOS, POSIX, the browser) or CLDR's
-//                  for the language (FormatSource, Language.conf's formats=); FormatInteger, FormatPercent,
-//                  FormatFileSize, FormatDate, FormatTime, FormatDateTime, FormatDatePattern
-// Version: 1.1.0 - DecimalSeparator, GroupSeparator, FormatNumber, ParseNumber: numbers as the language
-//                  writes them (CLDR's symbols); TrF's floating point argument with the language's
-//                  decimal separator
-// Version: 1.0.0 - phase L1: the three layers, the fallback walk, plurals, Language.conf
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

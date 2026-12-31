@@ -1,15 +1,5 @@
 // Apps/UltraPress/engine/UltraPressModel.cpp
 // The content model: JSON in and out, the site folder, addresses, the page list.
-// Version: 0.9.2 - the messages of LoadSite and SaveSite through Tr
-// Version: 0.9.1 - a page's "tags"
-// Version: 0.9.1 - "navigation" in site.json
-// Version: 0.9.0 - "output" in site.json, "dark" in theme.json
-// Version: 0.8.3 - IsSiteAddress
-// Version: 0.8.2 - SitePathText
-// Version: 0.7.0 - text in a block: paragraphs, locations, block paths
-// Version: 0.5.0 - "hosting" in site.json
-// Version: 0.1.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressModel.h"
 

@@ -19,9 +19,6 @@
 // unlocked it. Turning recovery off removes the slot and, when signed in, the
 // recovery key from the account.
 //
-// Version: 0.2.0 - the account is signed in to with the UltraAccount app
-//                  (the browser), not with a password typed here
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef RECOVERYDIALOG_H

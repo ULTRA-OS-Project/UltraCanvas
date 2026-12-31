@@ -7,9 +7,6 @@
 // when its user asked for that language, and says before that how large it is
 // and where it comes from. See Docs/Modules/UltraAI/OfflineTranslation.md,
 // "Only on request".
-// Version: 0.2.0 - several addresses, tried in order; waits when a server asks to come back later
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 

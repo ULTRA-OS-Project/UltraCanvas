@@ -17,9 +17,6 @@
 //
 // Usage: TextCentredOnCapsTest
 // Exit code is the number of failed checks.
-// Version: 1.1.0 - a checkbox's label; the cap height of a layout sized by a font attribute
-// Version: 1.0.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCheckbox.h"

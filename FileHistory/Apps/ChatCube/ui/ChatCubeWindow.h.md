@@ -1,0 +1,90 @@
+# Apps/ChatCube/ui/ChatCubeWindow.h
+
+- **0.3.77** (2026-12-29) WatchCallDevices, callWarning_: a headset unplugged during a call is said under the call bar
+- **0.3.76** GetHostWindow: what an extension opens its dialogs over (ChatCubeExtension.h)
+- **0.3.75** callDeviceNote_: what a call going on made of the devices chosen in Settings
+- **0.3.74** RefreshMessages, LoadEarlierWhenNear, refreshAtEnd_: an open chat that gets earlier messages keeps the reader's place
+- **0.3.73** sounds_ (ChatCubeSounds): the ring, the calling tone, a call ended, a message in and out; AnnounceCall: someone calls - the ring, the window to the front, a notification with Accept and Decline (QuietCall takes them away); ApplyCallSettings: the devices and sounds of Settings > Calls and sounds
+- **0.3.72** EditLastMessage: Up in the empty message field changes our last message
+- **0.3.71** BringIdHere: an ID on a device that is none of its devices, linked or recovered there
+- **0.3.70** a file larger than the relay takes goes through the owner's ULTRA OS Cloud (ChatCubeCloud.h), or a question says what it needs (LargeFilesMayGo, AskAboutCloud)
+- **0.3.69** the earlier chats on a device that was linked: AskForHistory, OnHistoryChanged, FetchFailure
+- **0.3.68** ChatCube's own network that cannot connect keeps nobody from the chats and the other messengers (OnOwnOpened, OnOwnFailed), with a notice that says why and tries again
+- **0.3.63** earlier messages come when the reader scrolls up to the oldest ones shown (LoadEarlierMessages)
+- **0.3.62** the people to tick are a PeoplePicker (PeopleToPick says who): the new group's, and Add members' - its own window (ChatCubeAddMembersWindow), the group's network's people not in it
+- **0.3.61** copying several messages: Copy chooses messages as Forward does (StartCopying), and the bar's Copy puts their words on the clipboard (CopyChosenMessages); the choosing is one mechanism for both (Choosing, StartChoosing, EndChoosing, ToggleChoice, UpdateChoosingBar)
+- **0.3.60** a device taken out, and the spare key: Settings > Networks > Devices gets its hooks; the ID gone from this device (OnAccountGone)
+- **0.3.59** linking this device to an ID on another one (ToggleLinkForm, LinkThisDevice, OnDeviceLink)
+- **0.3.58** callNoMicrophone_, callNoSpeaker_: a device that would not open, said in the call bar
+- **0.3.57** SetCallFullWindow: the other side's picture across the whole window; BeginScreenShare with the window picked, which the share follows
+- **0.3.56** sharing the screen in a call: Share screen (a monitor, a window or an area), the other side's screen shown large (ChatCubeScreenShare)
+- **0.3.54** ShowWholeMessage, SaveAsMarkdown: a message cut short in its bubble whole, in a window of its own (messageWindow_); words written in Markdown saved as a .md file
+- **0.3.53** PictureFile, CopyPicture, EditPicture: a message's picture copied, or edited in UltraPaint
+- **0.3.52** AlertNewMessage: called once the message is drawn
+- **0.3.51** Report: a chat or a message reported to the network's moderators, in the network's steps (reportMenu_ for the reason it asks for)
+- **0.3.50** BlocksMembers: a group's Block on Telegram too (its bans), not on ChatCube's network alone
+- **0.3.49** a chat with someone who is no contact yet is a request: Accept, Delete and Block in place of the field; Block in a chat's menu
+- **0.3.48** ShowMessageMenu knows a finger's press from a mouse's (Select text on an iPad)
+- **0.3.47** a video in the chat in a pane of its own under the messages, two thirds of the height, with a bar to drag, and over the whole screen (SetVideoFullScreen)
+- **0.3.46** reacting to a message: CanReact, ToggleReaction, OpenReactionPicker
+- **0.3.45** a reply's quote leads to the message it answers: JumpToMessage (older history fetched for it when it is not shown, LookForMessage), RevealMessage / HoldReveal, and its picture opens (OpenQuoted; of a message older than those loaded: FindQuoted); the picture in the bar over the field; OpenAttachment and PlayVideoInChat take the message, not its row
+- **0.3.44** FetchVideoForPreview / NextVideoFetch: a video without a preview picture fetched in the background for one, as Handling > Video previews allows; IsVideoClip: a preview that is a clip itself is made a picture of
+- **0.3.43** forwarding: the message menu's and the hover bar's Forward chooses messages (a box beside each, the one it was asked on ticked; a bar with the count in the field's place), the bar's Forward opens ChatCubeForwardWindow (the network, then the chats), and ForwardMessages sends them there, with the words typed to go with them
+- **0.3.42** ShowSendFailureSoon: a click on a message that was not sent shows the report once it cannot be a double-click's first any more
+- **0.3.41** a double-click on words we cannot change selects the word under it (SelectMessageWord; a finger's in Select text); OpenLink writes "ChatCube: link opened" to the debug log
+- **0.3.40** links in messages open (OpenLink); part of a message's words selected and copied (PressMessageText, SetMessageSelection, a phone's StartSelectText and selectBar_)
+- **0.3.39** the Chats page's empty-state hint (chatsEmpty_, UpdateChatsEmpty)
+- **0.3.38** a new ID in two steps (signUpStep_): the name and Next, then the e-mail, phone and how this device signs in, with Back; signUpStepLabel_ and signUpBack_
+- **0.3.37** Android: LogTestPlaces, where the controls the emulator test taps are (debug log on)
+- **0.3.36** NetworkRow without the count of chats: the pill says the new messages alone; the drafts on disk with the kept chats (encrypted), back after a restart; DraftLine
+- **0.3.35** drafts_: what a chat had in its composer (words, a reply, files waiting) kept while another is open, and back when it is opened again; textBeforeEdit_; the chat's network beside its name (headerNetwork_)
+- **0.3.34** signInWidths_: the sign-in page's widths as built, for fitting it to a phone
+- **0.3.33** the phone layout: the compact list's pages (Chats, Me, New chat, Messengers), the banner, a search of the chats, the conversation's search behind a button, the composer's microphone turning into Send, the menus as sheets (MenuSheet)
+- **0.3.32** the new group's members ticked from the chat list's people (FillGroupContacts), those of one network at a time; the ID field for anyone else
+- **0.3.31** the new group's form closes: Cancel, Escape, or the Group button again (it reads "Chats" while the form is open) - ShowGroupForm
+- **0.3.31** Handling > Transfer images: a picture goes as an optimized copy, after asking, or as the original file (SendAttachment's `original`, AskPictureTransfer)
+- **0.3.30** Mute / Unmute in the chat list's menu (SetMuted); a call or a muted chat announces nothing
+- **0.3.29** a new message while ChatCube is not in front, or in another chat: the chime, the desktop notification, the taskbar button (AlertNewMessage, alerts_); the number of new messages on the taskbar button and in the title (UpdateUnreadSignals)
+- **0.3.28** a paused sound goes on where it stopped: pausedVoice_, PauseVoicePlayback
+- **0.3.27** the hover action bar's Download on a message with a file (MessageHasFile)
+- **0.3.26** my own profile picture in place of the logo beside my ID (myPicture_, RefreshMyPicture); a click on it, or on the logo, opens Edit profile
+- **0.3.25** a message that was not sent says why: sendFailures_ (the network's words), its report (ShowSendFailure) on a click on its bubble or from its right-click menu
+- **0.3.24** the kept chats saved to disk, encrypted (ChatCubeKeptChats): they open at once after a restart too; none on disk while ChatCube signs in with a password or a code
+- **0.3.23** a chat opens at once: the messages of the chats opened lately and of the newest few are kept (keptChats_, PrefetchChats), a chat not kept shows its newest page first; what is new is fetched behind them (ShowFetchedMessages)
+- **0.3.22** the hover action bar over a message (MessageActionAllowed, OnMessageAction)
+- **0.3.21** the rows of the connected messengers are switches: on, the chat list shows that messenger's chats only (ToggleNetworkFilter); ChatCube's own row beside them, and an arrow at the end of a row for its menu
+- **0.3.20** one "Add messenger" button, its menu the networks not connected yet; a network signs in in a window of its own (ShowAccountForm), which closes once it is signed in - also after Telegram's QR code was scanned; a connected messenger's row above the chat list with its new messages (UpdateNetworkRows), blinking while one is under 30 minutes old
+- **0.3.19** a chat scrolled up stays where it is when a message comes or is sent; a round Down button over the messages' corner goes back to the newest, and blinks while messages arrived below (followEnd_, unseenBelow_, jumpDown_); those stay unread until scrolled down to
+- **0.3.18** the search's kinds a segmented control in the search row (filterControl_); no filter row
+- **0.3.17** a location shows as a map card (its click opens openstreetmap.org); My position in the location window
+- **0.3.16** the feature icons: a + button with a menu of the features put behind it, the smileys & stickers (a grid, and an arrow listing the sets by an example of each), a location from OpenStreetMap; Settings > Display > Feature icons says which are in the field, behind the +, or not shown
+- **0.3.15** a screenshot into the composer: the button beside the paperclip hides the window, an area of the screen is chosen (UltraCanvasScreenAreaPicker) and the picture waits in the strip like a pasted one; the field grows with its text
+- **0.3.14** the compact layout: on a window narrower than kCompactWidth (a phone) the list and the open conversation take turns, with a back arrow; the buttons of networks this build cannot reach are hidden (Telegram and Signal on Android); the microphone and the camera asked for on Android before a recording or a call
+- **0.3.13** who is typing, per conversation: in its row of the list and, named in a group, in the header
+- **0.3.12** a network's module loaded when its button is pressed (LoadNetwork); NetworkName
+- **0.3.11** an IRC account (server, nickname, the password of a registered nick); #channel goes to IRC
+- **0.3.10** an XMPP account (the address and password; the server found from its domain)
+- **0.3.9** Signal: linked to the phone by a QR code (signal-cli); +phone asks Telegram or Signal
+- **0.3.8** Mattermost and Zulip accounts (AccountForm); an address more than one signed-in network takes asks which (ProvidersOfAddress)
+- **0.3.7** the group editor (Group settings): a description, members removed, blocked, messaged
+- **0.3.6** public groups: the "Public groups" list with Join, Make public / Make private
+- **0.3.5** a Mastodon account: ToggleMastodonForm, SignInToMastodon, mastodonProviderId_
+- **0.3.4** sending in the background (SendQueue: the field is free at once, the window never waits on a big file), a file's progress in its bubble, a video's preview picture and length shown as it goes, songs played in their bubble, videos played in the chat (a player over the field), the filter chips over the chat (pictures, videos, audio, files, links)
+- **0.3.3** a reply (the message menu's Reply: a bar over the field, the quote in the bubble), an edit (double click on one's own message, or Edit in its menu), the search field over the chat, voice messages (the microphone: recorded, then sent, played in their bubble) and video messages (the camera button: recorded over the field, then sent)
+- **0.3.2** the look follows a change while ChatCube runs: the desktop turning dark or light under System, or the Settings window's Look page, re-colours every window at once
+- **0.3.1** a right-click on a conversation in the list opens its menu: open it, mark it read or unread, pin it to the top, call, copy the ID, delete the chat; for a group its members (each with their own menu), add members, rename and leave it
+- **0.3.0** the relay from the settings, not the sign-in page; a Connecting page of its own
+- **0.2.9** a message's right-click menu: its file opened or saved, the message deleted for oneself or for everyone, as its messenger allows
+- **0.2.8** recovery by the link e-mailed to the ID's address: ChatCube waits for it to be opened and signs in by itself
+- **0.2.7** "Recover my ChatCube ID" on the sign-in page: the codes sent to the e-mail and phone bring an ID back on a computer without one
+- **0.2.6** an e-mail address and a phone number for every ID; a password and/or an UltraAuthenticator code to sign in, chosen at the start or in Edit profile
+- **0.2.5** a gear beside the copy button opens the Settings window (ChatCubeSettingsWindow); the send key, typing either way, the nearby list and the clock follow its choices
+- **0.2.4** Minimize() (ChatCube --minimized)
+- **0.2.3** a picture or a file waits in the composer, with a x to drop it, until sent; a picture on the clipboard pastes into it; an SVG drawing shows as a picture
+- **0.2.2** pictures: avatars from the person's photo, photos and videos in the bubbles and a viewer for them, a paperclip that sends a picture, a video or a file
+- **0.2.1** Telegram signs in by a QR code too, scanned from the phone's Telegram app
+- **0.2.0** the look from ChatCubeTheme: avatars, icon buttons, a rounded composer, --dark
+- **0.1.3** the Telegram form says where the code went and asks for it another way
+- **0.1.2** the status line shows every network's state, one entry each, beside the last action
+- **0.1.1** the Telegram application's keys from the relay; TDLib's connection on the status line
+- **0.1.0**

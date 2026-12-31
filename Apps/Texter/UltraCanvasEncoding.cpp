@@ -1,7 +1,5 @@
 // Apps/Texter/UltraCanvasEncoding.cpp
 // Text encoding detection and conversion utilities using POSIX iconv
-// Version: 1.1.0 - the display names go through Tr
-// Version: 1.0.0
 
 #include "UltraCanvasEncoding.h"
 #include "UltraLocalisation/UltraLocalisation.h"

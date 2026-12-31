@@ -1,6 +1,4 @@
 // UltraAI/adapters/marian/src/MarianLanguageGuess.cpp
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "MarianLanguageGuess.h"

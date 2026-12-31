@@ -24,10 +24,6 @@
 //
 // Kept per device, on purpose: what the look is, what is notified, and the
 // sign-ins to other networks.
-// Version: 0.1.2 - a device that is being linked right now hears of it too
-// Version: 0.1.1 - told through QueueForOwnDevices: a device that is back a moment longer hears of it too
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"

@@ -52,8 +52,6 @@
 //   the process's reader thread; they are queued and applied on the UI thread
 //   by a timer that runs only while something is pending.
 //
-// Version: 0.1.0
-// Last Modified: 2026-10-02
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -7,35 +7,6 @@
 // Everything but the look applies at once; the look is read when ChatCube
 // starts, since every element of the window takes its colours as it is built.
 //
-// Version: 0.15.0 - devices, sounds, callToFront, callNotify: the microphone, speaker and camera of a call, the
-//                   sound of each event, and what an incoming call does (Calls and sounds); the chime's
-//                   switch is AlertSound() / SetAlertSound()
-// Version: 0.14.0 - cloudFiles, cloudDeleteAfterDays, cloudTold: files over 64 MB through the ULTRA OS Cloud
-//                   (Networks > Cloud storage)
-// Version: 0.13.0 - translateMessages, translateInto: Translate in a message's menu (Handling > Translation)
-// Version: 0.12.0 - copyChoosesFromBar, copyChoosesFromMenu: Copy on a message chooses messages, more of them
-//                   by a click, before it copies - from the bar over a message, from its menu (Handling >
-//                   Copy messages)
-// Version: 0.11.0 - showMarkdown: messages written in Markdown shown formatted
-// Version: 0.10.0 - videoShare: how much of a chat a video played in it takes, as the bar over it was dragged
-// Version: 0.9.0 - videoPreviews: a video the network sends no preview picture of fetched in the
-//                  background for one - never, up to 10 MB, up to 50 MB or always (Handling > Video
-//                  previews)
-// Version: 0.8.0 - pictureTransfer: a picture sent as an optimized copy, after asking, or as the original
-//                  file (Handling > Transfer images)
-// Version: 0.7.0 - ChatMarks::muted: the chats that announce nothing (the list's menu, Mute)
-// Version: 0.6.0 - a new message's alerts: the chime, the desktop notification, the taskbar (Messages >
-//                  New messages)
-// Version: 0.5.0 - the mouse pointer magnification glass of the screenshot's selection: shown or
-//                  not, its factor and size (Display > Mouse pointer magnification glass)
-// Version: 0.4.0 - features: where each feature icon around the message field is (Display > Feature
-//                  icons); emojiSet: the smileys or stickers shown last
-// Version: 0.3.2 - the look applies at once (ChatCube::SetLookChoice / DarkLook replace DarkFor)
-// Version: 0.3.1 - ChatMarks: the conversations pinned to the top and marked unread, kept with the settings
-// Version: 0.3.0 - the relay server is a setting (Networks > Relay), ULTRA OS's own relay by default
-// Version: 0.2.0 - the look is system, light or dark; system follows the desktop
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

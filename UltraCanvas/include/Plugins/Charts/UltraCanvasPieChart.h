@@ -1,7 +1,5 @@
 // include/Plugins/Charts/UltraCanvasPieChart.h
 // Comprehensive pie / donut / 3D chart element for UltraCanvas
-// Version: 1.0.1
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 #pragma once
 

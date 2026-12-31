@@ -8,16 +8,6 @@
 // strength, on main-track clips and overlay clips. Needs the VideoFX engine
 // (FFmpeg) for the probes and the clips it generates; without it the suite
 // skips itself.
-// Version: 0.10.0 - the view's look is the project's once chosen (darkChosen): written then, read back as chosen
-// Version: 0.9.0 - titles typed with the text bar: kept by the file and by the engine's project the
-//                  videofx tool reads, drawn by UltraCanvas as the engine's text renderer
-// Version: 0.8.0 - effects on overlay clips; a slider's drag as one undo step
-// Version: 0.6.1 - runs on Windows too: the file holds '/' between a path's parts
-// Version: 0.7.0 - the palettes' contrast, as the tokens promise it
-// Version: 0.6.0 - a HEIC imported and exported through the framework's image reader
-// Version: 0.5.0 - the files it takes are FileLoader's lists, as the engine reads them
-// Version: 0.4.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework
 #include "UltraVideoDocument.h"
 #include "UltraVideoFormats.h"

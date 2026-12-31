@@ -2,15 +2,6 @@
 // The provider interface every cloud storage backend implements, and the
 // process-wide provider registry. Providers are stateless: every call gets
 // the account and the resolved credentials.
-// Version: 0.7.0 - SetThreadCredentialRenewal / RenewThreadCredentials: a token that runs
-//                  out while a long upload is under way
-// Version: 0.6.0 - IHandOverProvider: a stored file for somebody without an account;
-//                  SetThreadTransferProgress: how far an upload or a download is
-// Version: 0.5.0 - IStorageUsageProvider: how much an account holds and may hold
-// Version: 0.4.0 - SetThreadDownloadContinues / DownloadContinues: a download that
-//                  continues a partial copy
-// Version: 0.3.0 - SetThreadSignInCancel / SignInCancelled
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

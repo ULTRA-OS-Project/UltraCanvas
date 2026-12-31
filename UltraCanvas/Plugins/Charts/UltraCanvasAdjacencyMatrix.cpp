@@ -1,8 +1,6 @@
 // Plugins/Charts/UltraCanvasAdjacencyMatrix.cpp
 // The matrix view of UltraCanvasAdjacencyDiagram: the same rooms and links the
 // bubble view draws, plotted as a half matrix of spaces against themselves.
-// Version: 1.0.0
-// Last Modified: 2026-08-11
 // Author: UltraCanvas Framework
 //
 // This is a second VIEW of one dataset, not a second dataset. Architects draw

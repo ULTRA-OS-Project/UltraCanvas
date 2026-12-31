@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasDiagramRouting.h
 // Shared orthogonal connection routing for the diagram family
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 //
 // This header is the single home of the obstacle-aware orthogonal router that

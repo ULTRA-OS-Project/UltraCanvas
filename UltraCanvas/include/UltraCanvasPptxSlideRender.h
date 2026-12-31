@@ -18,14 +18,6 @@
 //   if (ReadPptxPresentation(path, deck, error, "", true))
 //       auto first = RenderPptxSlide(deck, 0, 1280);   // 1280 x 720 for 16:9
 //
-// Version: 1.4.0 - PptxSlideDrawOptions::background: the shapes alone, over what is drawn already
-// Version: 1.3.0 - PptxBulletText: a paragraph's bullet as drawn
-// Version: 1.2.0 - DrawPptxSlide: a slide on any render context, into a rectangle, with prompt text for
-//                  empty placeholders and a shape's text left to an editor
-// Version: 1.1.0 - outlines, turn, gradients, dashes, arrowheads, connectors, crops, styled and merged
-//                  tables, charts, and the text's fonts, spacing, indents, bullets and effects
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework
 #pragma once
 

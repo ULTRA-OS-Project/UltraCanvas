@@ -1,8 +1,6 @@
 // Tests/UltraRTC/ApiStatus/ProbePeers.cpp
 // UltraRtcApiStatus: peers - creating and closing them, the offer and the
 // answer, ICE candidates, and the three state machines.
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraRtcApiStatus.h"

@@ -19,11 +19,6 @@
 # No Rust toolchain is needed for 1 and 2. Without one for 3, WasmHost
 # builds without an engine and says so.
 #
-# Version: 1.2.0 - the C API built from the source release where no prebuilt
-#                  library fits (MSYS2 CLANG64 / CLANGARM64)
-# Version: 1.1.0 - the system zstd ahead of the archive's own on Linux
-# Version: 1.0.0
-# Last Modified: 2026-10-15
 # Author: UltraCanvas Framework / ULTRA OS
 
 set(ULTRACANVAS_WASMTIME_VERSION "49.0.2")

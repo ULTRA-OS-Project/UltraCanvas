@@ -4,14 +4,6 @@
 // in-memory journal, so it never touches the user's message centre, seeds a
 // few chats, mails and notifications through a second endpoint, and lets the
 // visitor post more with a button — the element updates live.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the button,
-//   readout and feed in one card that fills the area, the button as wide as
-//   its text
-// Version: 1.0.1 - seeds only an empty feed (the journal outlives the page, so
-//   every visit added the samples again); the subtitle's height follows its
-//   lines instead of clipping them at 40 px
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasDemo.h"

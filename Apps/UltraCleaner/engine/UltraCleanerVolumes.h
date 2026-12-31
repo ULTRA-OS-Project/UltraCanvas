@@ -6,7 +6,6 @@
 // second caller ever wants it. Capacity itself comes from
 // std::filesystem::space(), which is portable — only the list of mount
 // points needs a per-platform answer.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

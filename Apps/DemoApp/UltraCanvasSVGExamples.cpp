@@ -1,9 +1,5 @@
 // Apps/DemoApp/UltraCanvasSVGExamples.cpp
 // Demo examples implementation for UltraCanvas Framework components
-// Version: 1.5.0 - the shared page look (UltraCanvasDemoPageKit): the tiles in a
-//                  card and a row that wraps, every text sized to fit
-// Version: 1.4.1
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

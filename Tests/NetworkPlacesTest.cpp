@@ -4,8 +4,6 @@
 // a build without a backend. Built from the core file alone, with no define,
 // so every CI row runs the same checks; the Windows backend needs a network
 // and is not exercised here.
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNetworkPlaces.h"

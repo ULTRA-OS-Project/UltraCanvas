@@ -11,7 +11,6 @@
 //
 // Plain SQL over the connection interface, every value bound, so this file
 // compiles - and stays compiled - in a build without ODBC.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseInternal.h"
 

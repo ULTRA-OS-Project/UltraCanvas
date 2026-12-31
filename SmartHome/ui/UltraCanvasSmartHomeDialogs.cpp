@@ -9,7 +9,6 @@
 // gets a light control and opening a lock gets a lock control without the
 // caller choosing.
 //
-// Version: 2.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSmartHomeDeviceControl.h"

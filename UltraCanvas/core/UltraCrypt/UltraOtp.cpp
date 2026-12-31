@@ -1,8 +1,6 @@
 // core/UltraCrypt/UltraOtp.cpp
 // HOTP / TOTP implementation. See the header for design notes.
 //
-// Version: 0.2.0 - VerifyTotp, NewTotpSecret; in UltraCrypt
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCrypt/UltraOtp.h"
 

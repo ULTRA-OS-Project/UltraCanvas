@@ -2,7 +2,6 @@
 // Tiny zero-dependency test framework for the UltraMessage suite. Each
 // TEST(name) registers itself at static-init time; main() runs the registry
 // and reports pass/fail counts.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

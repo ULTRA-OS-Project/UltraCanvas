@@ -2,8 +2,6 @@
 // ZIP container access + raw DEFLATE helpers for eBook engines, built on the
 // vendored miniz (third_party/miniz). EPUB and packaged OEB/FB2.zip are ZIP
 // archives; LRF/RB carry zlib/deflate streams.
-// Version: 1.0.0
-// Last Modified: 2026-07-02
 // Author: UltraCanvas Framework
 #pragma once
 

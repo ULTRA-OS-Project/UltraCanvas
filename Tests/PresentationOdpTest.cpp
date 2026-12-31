@@ -18,12 +18,6 @@
 //   - a password-protected package and other ODF types refused with a reason
 //   - UltraCanvasFileLoader (LoadTextDocument, the Open dialog's types, text
 //     extraction) and UltraFiler's preview page take the new types
-// Version: 1.1.1 - a prompting placeholder is kept as an empty one (an editor types into it)
-// Version: 1.1.0 - the look as drawn: a flat deck written in the test
-// Version: 1.0.1 - the protected package's manifest is a whole one (it now opens with a password;
-//                  OdfEncryptionTest reads real ones)
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

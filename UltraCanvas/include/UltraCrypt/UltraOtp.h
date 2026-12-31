@@ -26,8 +26,6 @@
 //    accepted and hands it back) and a constant-time comparison of every
 //    candidate, so neither the timing nor the step that matched leaks.
 //
-// Version: 0.2.0 - in UltraCrypt (from Apps/UltraAuthenticator/otp); VerifyTotp, NewTotpSecret
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAOTP_H

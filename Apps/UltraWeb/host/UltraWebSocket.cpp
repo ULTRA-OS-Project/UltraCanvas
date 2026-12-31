@@ -2,8 +2,6 @@
 // An app's WebSockets: the rules (UltraWebSocket.h). The UltraNet service is
 // in UltraWebNetworkSocket.cpp, so the browser runtime, which has no UltraNet,
 // builds the rules alone.
-// Version: 0.1.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebSocket.h"

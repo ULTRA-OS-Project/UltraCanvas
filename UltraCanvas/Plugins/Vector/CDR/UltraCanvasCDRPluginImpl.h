@@ -1,7 +1,5 @@
 // Plugins/Vector/CDR/UltraCanvasCDRPlugin.h
 // CorelDRAW CDR/CMX file format plugin using libcdr and librevenge
-// Version: 1.1.0
-// Last Modified: 2025-12-15
 // Author: UltraCanvas Framework
 #pragma once
 

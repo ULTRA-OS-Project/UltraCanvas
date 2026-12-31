@@ -3,13 +3,6 @@
 // with the vendored yyjson engine directly, as UltraWin's QMP client does,
 // so the archive stands without the core; the format is the one
 // UltraCanvasLocalisationProposal.md §4 shows.
-// Version: 1.4.0 - TrNC: a plural text with a context ("mail|{n} message")
-// Version: 1.3.0 - the operating system's formats (GetLocaleInfoEx, CFLocale, nl_langinfo_l, Intl) or CLDR's for
-//                  the language; FormatInteger, FormatPercent, FormatFileSize, FormatDate / Time / DateTime
-// Version: 1.2.0 - DecimalSeparator, GroupSeparator, FormatNumber, ParseNumber (CLDR symbols); TrF's double in them
-// Version: 1.1.0 - the plural rules of Breton, Scottish Gaelic, Manx, Cornish, Tachelhit, Tamazight, Filipino, Colognian, the Sami languages, Hebrew's many, pt-PT
-// Version: 1.0.0
-// Last Modified: 2026-11-28
 // Author: UltraCanvas Framework
 #include "UltraLocalisation/UltraLocalisation.h"
 

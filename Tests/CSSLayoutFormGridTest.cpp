@@ -18,8 +18,6 @@
 // since the engine stretches nothing by default - and a control with a set
 // width keeps it.
 //
-// Version: 1.3.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "CSSLayout/CSSLayout.h"

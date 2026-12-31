@@ -14,8 +14,6 @@
 //     were saved in the engine's 'Sheet'.A1, which Excel cannot read;
 //   * the function library had 45 functions: no VLOOKUP, SUMIF, COUNTIF, ...
 // and checks the Excel-compatible functions added for the last point.
-// Version: 1.0.0
-// Last Modified: 2026-10-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPathUtf8.h"

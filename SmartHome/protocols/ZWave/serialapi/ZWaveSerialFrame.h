@@ -7,8 +7,6 @@
 // the pure half - encoding, the checksum and a byte-at-a-time reader - with no
 // port and no clock, so every rule can be tested without a stick attached.
 //
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #pragma once

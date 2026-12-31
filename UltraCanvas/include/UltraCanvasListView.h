@@ -1,47 +1,5 @@
 // include/UltraCanvasListView.h
 // Model-View-Delegate ListView widget
-// Version: 1.19.0 - the scrollbars in the theme's shape
-// Version: 1.18.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows
-// Version: 1.17.0 - GetFocusedRow
-// Version: 1.16.1 - a finger resting before it drags across text it selects (claimsTouchDragInCell)
-//                   opens no context menu
-// Version: 1.16.0 - onCellPressed / onCellDragged / onCellReleased: a press in a cell the owner keeps
-//                   (text selected in a row); claimsTouchDragInCell: a finger's drag kept from scrolling
-// Version: 1.15.0 - ForgetDestroyedWindow reaches its scrollbars, which SetWindow reaches too
-// Version: 1.14.0 - a multi-selection from the keyboard: Shift with the arrow, Page, Home and
-//                   End keys extends the range, Ctrl+A (Cmd+A) selects every row; a second
-//                   Shift+click moves the range's end, its start stays;
-//                   GetVerticalScrollOffset / SetVerticalScrollOffset
-// Version: 1.13.0 - a finger's drag scrolls the rows (CanScrollByTouch / ScrollByTouch)
-// Version: 1.12.0 - a focus ring on the focused row while the list holds the focus;
-//                   SetFocusRingColor, ListViewStyle::focusRingOnSelectionColor
-// Version: 1.11.0 - the theme reaches the delegate (IItemDelegate::ApplyTheme): one set with SetDelegate
-//                   after construction takes it too, what the application set on it by hand stays
-// Version: 1.10.0 - SetSelectsOnContextMenu: a right-click menu that leaves the selection alone
-// Version: 1.9.0 - ListViewStyle::FromTheme, ApplyTheme: the list follows the theme, its default
-//                  delegate with it; a SetStyle by hand stops the following
-// Version: 1.8.0 - SetColumnFitting: every column as wide as its widest text
-//                  and its header, measured at the next paint after the rows
-//                  change, until the user drags a border
-// Version: 1.7.0 - a horizontal scrollbar when the columns are wider than the
-//                  view: the header and the rows scroll sideways together,
-//                  Shift+wheel and the Left / Right keys move them,
-//                  ScrollToColumn / EnsureColumnVisible from code
-// Version: 1.6.0 - onCellDoubleClicked: the cell a double-click hit; GetCellRect: where a
-//                  cell is, for an editor laid over it
-// Version: 1.5.0 - onKeyDown: a key reaches the owner first (a dropdown's
-//                  type-ahead); SetFocusedRow: the arrow keys' move, from code
-// Version: 1.4.0 - SetAcceptsFocus: a list inside another element (a dropdown's
-//                  popup) leaves the keyboard focus with that element
-// Version: 1.3.0 - the hover follows the rows when they scroll under a still
-//                  pointer (a wheel scroll, EnsureRowVisible): hoveredRow,
-//                  onItemHovered and onCellHovered are re-reported
-// Version: 1.2.0 - the callbacks the view puts on its model do nothing once the
-//                  view is gone (a model may outlive it); OnModelChanged for
-//                  subclasses, instead of wrapping those callbacks
-// Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth: what fitting a
-//                  column to its title and its rows' text takes
-// Last Modified: 2026-12-30
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"

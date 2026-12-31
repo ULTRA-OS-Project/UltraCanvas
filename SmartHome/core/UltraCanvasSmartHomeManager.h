@@ -1,7 +1,5 @@
 // core/UltraCanvasSmartHomeManager.h
 // Smart Home Manager - Central Singleton for Device and Protocol Management
-// Version: 1.0.0
-// Last Modified: 2025-12-08
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -5,7 +5,6 @@
 // It edits a copy and hands the result back on Save; nothing is applied while
 // the dialog is open, so Cancel is genuinely a no-op.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef SETTINGSDIALOG_H

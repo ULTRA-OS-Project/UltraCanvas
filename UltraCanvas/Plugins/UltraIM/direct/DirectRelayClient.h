@@ -1,10 +1,5 @@
 // Plugins/UltraIM/direct/DirectRelayClient.h
 // ChatCube Direct - the relay's REST API and its WebSocket, over UltraNet
-// Version: 0.1.4 - StartSocket while another thread is in Stop starts nothing
-// Version: 0.1.3 - HasToken
-// Version: 0.1.2 - ReconnectNow
-// Version: 0.1.1 - an address without a scheme is https://; a redirect is followed with its body
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

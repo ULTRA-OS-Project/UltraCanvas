@@ -1,8 +1,6 @@
 // core/UltraCanvasAudioPlayer.cpp
 // Skeleton implementation. Backend wiring (output stream + fill callback) is a
 // TODO; this file holds the public-API contract and state machine.
-// Version: 0.1.2
-// Last Modified: 2026-09-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAudioPlayer.h"

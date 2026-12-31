@@ -13,9 +13,6 @@
 // card's fill, a status line's muted ink - is kept with
 // UltraCanvasThemeFollow and set again when the look changes, so an open
 // window turns dark or light at once.
-// Version: 0.2.0 - a dark look; every colour set here follows the look (UltraCanvasThemeFollow);
-//                  the styling helpers take the element's shared_ptr; MessageInk, AccentInk
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

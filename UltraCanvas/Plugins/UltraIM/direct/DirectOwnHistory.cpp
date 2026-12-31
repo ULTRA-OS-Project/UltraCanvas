@@ -29,9 +29,6 @@
 // The same questions bring a device that was away for longer than the relay
 // keeps a message what it missed (CATCHING UP, below): a round of its own,
 // begun by the device itself.
-// Version: 0.2.0 - a large file's message says where the file is stored
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"

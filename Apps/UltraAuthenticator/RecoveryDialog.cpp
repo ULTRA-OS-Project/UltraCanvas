@@ -1,7 +1,4 @@
 // Apps/UltraAuthenticator/RecoveryDialog.cpp
-// Version: 0.2.0 - the machine's UltraAccount session (the UltraAccount app
-//                  signs in, in the browser); no password is typed here
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "RecoveryDialog.h"

@@ -2,8 +2,6 @@
 // Which language a chat message is written in, from its letters and words
 // alone. Knows the languages there are models for and sixteen more, so that
 // an Italian message is not taken for a Spanish one.
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 

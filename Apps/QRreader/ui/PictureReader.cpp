@@ -1,7 +1,5 @@
 // Apps/QRreader/ui/PictureReader.cpp
 // See PictureReader.h.
-// Version: 0.2.0 - a camera's frames
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "PictureReader.h"
 

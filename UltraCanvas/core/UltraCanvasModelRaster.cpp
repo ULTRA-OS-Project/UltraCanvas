@@ -8,9 +8,6 @@
 // posed still (perspective, matching the GL viewer exactly) differ in nothing
 // but their camera.
 //
-// Version: 2.0.1 - its error messages, which the Import 3D model dialog shows, through Tr
-// Version: 2.0.0
-// Last Modified: 2026-09-13
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasModelRaster.h"

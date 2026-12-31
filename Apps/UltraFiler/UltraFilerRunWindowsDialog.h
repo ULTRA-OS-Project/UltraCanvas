@@ -6,7 +6,6 @@
 // already-associated app default to its environment), and a "remember"
 // checkbox that stores the choice in the UltraWin association store —
 // later launches skip the dialog entirely.
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

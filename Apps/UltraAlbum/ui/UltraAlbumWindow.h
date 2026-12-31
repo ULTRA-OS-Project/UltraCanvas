@@ -5,8 +5,6 @@
 //
 // The look is the design's "photo first": a plain ground, one blue accent,
 // the pictures edge to edge.
-// Version: 0.3.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

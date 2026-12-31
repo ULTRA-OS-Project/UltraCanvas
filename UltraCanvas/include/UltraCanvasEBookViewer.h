@@ -13,8 +13,6 @@
 // Chapters come from an IEBookEngine (EPUB, TXT, ... via the engine
 // registry); the chapter XHTML is converted to native elements, so text is
 // real Labels laid out by CSSLayout — no page images.
-// Version: 2.2.0
-// Last Modified: 2026-07-23
 // Author: UltraCanvas Framework
 #pragma once
 

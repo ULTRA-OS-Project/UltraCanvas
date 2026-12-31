@@ -6,7 +6,6 @@
 // mirror's folder - and leaves out a family that breaks that rather than
 // the whole catalogue. A catalogue newer than this FontFinder understands is
 // refused as a whole.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

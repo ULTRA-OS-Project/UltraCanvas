@@ -3,8 +3,6 @@
 // authentication schemes (ElevenLabs' xi-api-key header, or a bearer token
 // for a relay), option handling with reserved control keys, and mapping of
 // ElevenLabs' {"detail": ...} error bodies.
-// Version: 0.1.0
-// Last Modified: 2026-09-24
 // Author: UltraAI Module
 #pragma once
 

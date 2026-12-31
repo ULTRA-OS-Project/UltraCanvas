@@ -1,6 +1,5 @@
 // core/UltraNet/UltraNetUrl.cpp
 // URL utilities backed by libcurl's curl_url_* API.
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetUrl.h"

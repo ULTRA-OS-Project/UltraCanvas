@@ -1,8 +1,6 @@
 // Plugins/Diagrams/UltraCanvasRequirementDiagramLayout.cpp
 // UltraCanvasRequirementDiagram - layout, visibility, viewport, geometry and
 // connector routing
-// Version: 3.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasRequirementDiagram.h"

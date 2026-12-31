@@ -8,8 +8,6 @@
 // its LinkInfo block, one that only names it through %ProgramFiles%, one
 // with an icon of its own, a link to a folder, and files that end in ".lnk"
 // without being links at all.
-// Version: 1.0.0
-// Last Modified: 2026-09-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasShellLink.h"

@@ -7,10 +7,6 @@
 // keyless, which the adapter allows for any non-default baseUrl.
 // Network I/O goes through the UltraAI transport seam: production wiring
 // uses UltraNetTransport, unit tests inject a ScriptedTransport.
-// Version: 0.3.0 - CreateOpenAISpeechToText (the audio API)
-// Version: 0.2.0 - CreateOpenAITextBatch
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraAI Module
 #pragma once
 

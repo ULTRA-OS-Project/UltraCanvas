@@ -1,10 +1,6 @@
 // core/UltraCanvasSidebarNavigation.cpp
 // The navigation column: sections, items, selection, keyboard, scrolling,
 // compact mode (UltraCanvasSidebarNavigation.h).
-// Version: 1.2.0 - rows, section headers and badges as tall as their text needs (SidebarStyle::ItemHeight ...)
-// Version: 1.1.0 - icons as a mask in the item's text colour (SidebarStyle::iconsAsMask), but an item's whose
-//                  iconInOwnColors is set
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #include "UltraCanvasSidebarNavigation.h"
 #include "UltraCanvasTooltipManager.h"

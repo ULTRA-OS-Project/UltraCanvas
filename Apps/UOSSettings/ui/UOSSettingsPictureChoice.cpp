@@ -1,7 +1,5 @@
 // Apps/UOSSettings/ui/UOSSettingsPictureChoice.cpp
 // A setting chosen by its picture. See UOSSettingsPictureChoice.h.
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UOSSettingsPictureChoice.h"

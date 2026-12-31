@@ -1,7 +1,5 @@
 // UltraCanvasTimeline.h
 // Interactive timeline component with Gantt chart visualization and time capture
-// Version: 1.0.0
-// Last Modified: 2025-08-28
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,6 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminSequence.h
 // A sequence as Browse shows it: one row, its state.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -7,10 +7,6 @@
 // native watch posts and the test drains it, as the UI thread would: every
 // look at the files is on this thread, as in an application, so a change
 // fires once whether the native watch or the poll saw it first.
-// Version: 1.1.0 - the posted checks queued and drained on this thread: a poster that
-//                  ran them on the watcher's thread raced the test's own Poll
-// Version: 1.0.0
-// Last Modified: 2026-11-11
 // Author: UltraCanvas Framework
 #include "UltraCanvasSettingsWatcher.h"
 

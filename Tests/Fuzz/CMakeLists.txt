@@ -22,17 +22,6 @@
 # and UndefinedBehaviorSanitizer, compiled from the sources again so the
 # reader itself is instrumented for coverage. The targets of the readers in
 # the plug-ins and the core library are in ReaderFuzzers.cmake.
-# Version: 1.4.0 - the CorelDRAW, OpenDocument Drawing, Xara, EPS and icon
-#                  targets are ReaderFuzzers.cmake's (they were registered
-#                  here too)
-# Version: 1.3.0 - archives (VirtualFS over libarchive) and the stream
-#                  decompressors; EMF+ records on their own
-# Version: 1.2.0 - EMF, WMF, QOI and zip packages (smoke runs and libFuzzer
-#                  targets)
-# Version: 1.1.0 - the drawing readers: AI, DXF, DWG (smoke runs and libFuzzer
-#                  targets)
-# Version: 1.0.0
-# Last Modified: 2026-12-06
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)

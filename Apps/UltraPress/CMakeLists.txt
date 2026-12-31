@@ -6,17 +6,6 @@
 # emitter and the static publisher - and `UltraPress` on top of it: the
 # commands and, given a site folder, the editor window on the element
 # renderer.
-# Version: 0.10.0 - an existing website's HTML files edited where they lie (engine/UltraPressHtmlSite.cpp,
-#                   ui/UltraPressHtmlSiteWindow.cpp)
-# Version: 0.9.0 - the HTML + JavaScript output (engine/UltraPressSite.cpp, on UltraSite)
-# Version: 0.8.4 - the settings file (ui/UltraPressSettings.cpp), the start window on the framework's page
-# Version: 0.8.2 - the recent sites (ui/UltraPressRecent.cpp)
-# Version: 0.8.1 - the start window (ui/UltraPressStart.cpp)
-# Version: 0.8.0 - the theme (ui/UltraPressTheme.cpp)
-# Version: 0.6.0 - the media library dialog
-# Version: 0.5.0 - UltraPressHosting: the hosts, over UltraCloud
-# Version: 0.4.1 - one program: the commands and the window
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 set(ULTRAPRESS_ENGINE_SOURCES

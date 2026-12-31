@@ -4,8 +4,6 @@
 // at another (a node diagram, a drawing, a map) can trust its measurements.
 // Headless: an offscreen Cairo surface, no window.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRenderContext.h"

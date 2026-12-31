@@ -14,8 +14,6 @@
 // and which scripts/check_label_identifiers.py only sees in a literal.
 //
 // No window and no display: elements are constructed and asked what they are.
-// Version: 1.0.0
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCheckbox.h"

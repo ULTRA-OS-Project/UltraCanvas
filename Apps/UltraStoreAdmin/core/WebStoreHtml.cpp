@@ -1,10 +1,6 @@
 // Apps/UltraStoreAdmin/core/WebStoreHtml.cpp
 // The web store as HTML + JavaScript (WebStoreHtml.h): the catalog's apps
 // as UltraSite routes, in every language of the catalog's texts.
-// Version: 0.2.1 - the viewer's Previous / Next from the standard set; a regional language falls back to its parent (pt-BR to pt)
-// Version: 0.2.0 - pictures: srcset in widths for the slot, WebP fallback, the zoom module (a screenshot's detail view)
-// Version: 0.1.1 - web.navigation "swap": the swap navigation; the install module starts again on us:page
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "WebStoreHtml.h"
 

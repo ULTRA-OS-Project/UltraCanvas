@@ -14,8 +14,6 @@
 // Without Enable() nothing here runs and the backend is the one-window phone
 // backend it always was.
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 #pragma once
 

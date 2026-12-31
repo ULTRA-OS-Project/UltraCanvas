@@ -10,7 +10,6 @@
 #                           builds and tests without the UI stack — which is why
 #                           the test suites in Tests/ can run headless in CI.
 #   UltraAuthenticator      the GUI, built only when the framework is available.
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraCrypt)

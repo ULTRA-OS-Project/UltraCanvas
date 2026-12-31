@@ -12,10 +12,6 @@
 // For a known fraction use UltraCanvasGaugeDiagramElement (GaugeMode::LinearBar)
 // or UltraCanvasProgressDialog; this element has no value.
 //
-// Version: 1.4.0 - BusyIndicatorStyle::FromTheme, ApplyTheme: the indicator follows the theme; a SetStyle by hand
-//                  stops the following
-// Version: 1.3.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

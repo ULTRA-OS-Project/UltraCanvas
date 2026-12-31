@@ -2,8 +2,6 @@
 // Entry point of UltraRtcApiStatus: walks the public UltraRTC surface and
 // prints, per function, whether it is WORKING here, merely IMPLEMENTED, NOT
 // IMPLEMENTED in this build, or BROKEN.
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraRtcApiStatus.h"

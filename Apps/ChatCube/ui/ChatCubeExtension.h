@@ -3,8 +3,6 @@
 // (UltraCanvasAppExtension.h). ChatCube itself registers none. The messages,
 // conversations and people are UltraIM's (UltraIM/UltraIM.h), which such a feature
 // calls directly.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,7 +1,6 @@
 // Apps/UltraFIBU/ui/UltraFIBUTabelle.cpp
 // See the header for why the model answers SortRole and why a row carries its
 // record id rather than trusting its position.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUTabelle.h"
 

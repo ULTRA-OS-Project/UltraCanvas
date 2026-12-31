@@ -12,8 +12,6 @@
 //   3. UltraCanvasFileLoader::LoadFile of a zlib-compressed file over the limit fails with an
 //      error naming the limit and no bytes; under it, it decompresses.
 //   4. The file loader and VirtualFS share one limit; 0 restores 2 GiB.
-// Version: 1.0.0
-// Last Modified: 2026-12-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFileLoader.h"

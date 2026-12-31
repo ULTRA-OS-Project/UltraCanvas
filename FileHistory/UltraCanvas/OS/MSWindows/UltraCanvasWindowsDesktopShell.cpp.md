@@ -1,0 +1,25 @@
+# UltraCanvas/OS/MSWindows/UltraCanvasWindowsDesktopShell.cpp
+
+- **1.19.0** (2026-12-29) ReadAudioOutput says whether it is a headset (the endpoint's form factor) and whether it is connected by Bluetooth (the sound card behind it)
+- **1.18.0** ListScreens says how large a monitor is: its EDID, which Windows keeps in the registry
+- **1.17.0** ListScreens says what a monitor is called ("DELL U2720Q") and whether it is the computer's own panel: the display configuration (QueryDisplayConfig)
+- **1.16.0** ReserveScreenEdges reserves on the monitor the window is on, not always on the primary; ListScreens gives each monitor its device's name ("DISPLAY2")
+- **1.15.2** every reason a call fails with goes through Tr / TrF
+- **1.15.1** the reason an MSIX copy cannot switch desktops goes through Tr
+- **1.15.0** DesktopReplacement::Instead only where Windows has a host for its Store applications without Explorer (ShellAppRuntime.exe, Windows 11): refused with the reason elsewhere, which SystemDesktopSwitchUnavailableReason(how) gives; an account that already runs instead keeps doing so
+- **1.14.0** LaunchPackagedApplication fails with the reason for a Store application whose frame nobody would draw (no one at the shell window, and its manifest makes it no desktop program), instead of reporting a start that shows nothing
+- **1.13.0** LaunchPackageProgram: from an MSIX package a program of the package starts as the application the manifest declares for it
+- **1.13.0** CanOpenDisplaySettings is false, and OpenDisplaySettings fails with the reason, while no one holds the session's shell window: Settings is a Store application, which then never shows (Win32::StoreApplicationsCanShow)
+- **1.12.0** the battery's time to empty (SYSTEM_POWER_STATUS::BatteryLifeTime)
+- **1.11.1** the loudspeaker's messages go through Tr
+- **1.11.0** GetPointerPosition (GetCursorPos)
+- **1.10.0** ShowWindowThumbnail / HideWindowThumbnail: DWM live thumbnails (DwmRegisterThumbnail)
+- **1.9.0** the exclusive global shortcut: a low-level hook that swallows the key (StartExclusive)
+- **1.8.0** OpenDisplaySettings: Settings > Display (ms-settings:display)
+- **1.7.0** CaptureWindowImage (PrintWindow with the full content); DesktopWindowInfo::appUserModelId from the window or its process, and the icon and name of a Store application or a frame (Calculator, Settings, WhatsApp) from the shell's Applications folder
+- **1.6.0** CaptureScreenArea: one rectangle of the virtual screen (a BitBlt of that much); DesktopScreenImage::x / y carry the virtual screen's origin
+- **1.5.0** LockSession; the loudspeaker's volume (ReadAudioOutput, SetAudioOutputVolume, SetAudioOutputMuted)
+- **1.4.0** no desktop switch from an MSIX package: its registry writes are the package's own (UltraCanvasWindowsPackage.h)
+- **1.3.0** Microsoft Store applications (ListPackagedApplications, LaunchPackagedApplication); "Super" alone, a tap of the Win key
+- **1.2.0** DesktopReplacement::Instead, EndSession, LaunchShortcut; our own Shell_TrayWnd is not Explorer's taskbar
+- **1.1.0** ReplaceSystemDesktop / RestoreSystemDesktop

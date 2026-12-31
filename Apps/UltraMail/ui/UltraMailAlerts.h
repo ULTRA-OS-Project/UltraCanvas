@@ -10,8 +10,6 @@
 // implement the error-handling contract in Docs/UltraMail/Concept.md —
 // AuthenticationFailed / TlsCertificateInvalid / HostNotFound and the rest map
 // to friendly text, with a retry option where a retry can succeed.
-// Version: 0.3.0 - the result-to-text helpers moved to the engine, naming the server
-// Version: 0.2.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

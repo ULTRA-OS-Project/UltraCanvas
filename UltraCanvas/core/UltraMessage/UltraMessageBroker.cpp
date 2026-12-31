@@ -3,10 +3,6 @@
 // one mutex so a sender's messages stay in order, journal writes before
 // fan-out, and a housekeeping thread that bounces unacknowledged recorded
 // notices and applies journal retention.
-// Version: 0.3.1 - presented before it is journaled and delivered, so every copy
-//                   says what shows it (body.displayed)
-// Version: 0.3.0 - an application's system.notification is handed to the presenters
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMessageBroker.h"

@@ -20,8 +20,6 @@
 // message of their own, to every chat ticked. The sending itself is the main
 // window's (onSend); the window closes when Send is pressed.
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-18
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

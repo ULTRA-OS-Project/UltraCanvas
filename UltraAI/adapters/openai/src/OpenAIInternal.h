@@ -2,8 +2,6 @@
 // Helpers shared by the OpenAI text and embeddings adapters: base-URL
 // normalization, the keyless-when-self-hosted credential rule, request
 // option pass-through, and error-body refinement.
-// Version: 0.1.0
-// Last Modified: 2026-08-21
 // Author: UltraAI Module
 #pragma once
 

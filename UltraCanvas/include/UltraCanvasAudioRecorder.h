@@ -1,7 +1,5 @@
 // include/UltraCanvasAudioRecorder.h
 // Non-visual cross-platform audio capture (microphone recording) engine
-// Version: 0.1.0
-// Last Modified: 2026-06-12
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASAUDIORECORDER_H

@@ -17,8 +17,6 @@
 //   * ExtractFile refuses a name that is taken unless told to overwrite, and
 //     names an entry that is not there;
 //   * an archive packed by the provider keeps its files' modification dates.
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "VirtualFS/VirtualFS.h"

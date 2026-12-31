@@ -24,9 +24,6 @@
 # stays beside site/ and never enters it (test/stage-store.mjs lays it over
 # the fixture); natively, where the program is a tool to look at a publish
 # folder, they are added to the one program.
-# Version: 0.2.1 - natively built wherever the store's core is, not only with the demos
-# Version: 0.2.0 - the test keys in a module of their own (ultrastore-web-test.wasm): site/'s trusts the store's keys alone
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 include(${CMAKE_SOURCE_DIR}/cmake/UltraStoreKeys.cmake)

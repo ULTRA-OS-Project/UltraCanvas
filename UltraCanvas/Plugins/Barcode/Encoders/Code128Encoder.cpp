@@ -9,8 +9,6 @@
 // additional FNC1 separators by embedding the sentinel "~F" anywhere in the
 // data.
 //
-// Version: 1.0.0
-// Last Modified: 2026-05-19
 // Author: UltraCanvas Framework
 
 #include "../EncoderUtils.h"

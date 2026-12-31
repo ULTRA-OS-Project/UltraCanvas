@@ -10,7 +10,6 @@
 //   CHECK(expr)          - non-fatal assertion
 //   REQUIRE_EQ(a, b)     - REQUIRE that a == b (prints values on failure)
 //   SKIP(reason)         - marks the current test as skipped and returns
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

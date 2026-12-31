@@ -2,7 +2,6 @@
 # UltraCharMap - every character of any font: an installed family or a font
 # file, its glyphs in a grid (UltraCanvasFontViewer), each one described and
 # inserted into a text set in the font, or copied.
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

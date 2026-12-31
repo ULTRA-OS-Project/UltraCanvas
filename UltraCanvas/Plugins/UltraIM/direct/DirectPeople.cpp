@@ -9,22 +9,6 @@
 // is told, so that it stops the same things sooner (relay 1.8), but its word
 // lets nobody in - except the first time, on a device that knows nobody yet.
 //
-// Version: 0.3.4 - two people who add each other in the same moment: whom the owner lets in stays in (LetIn,
-//                  AddRequest), and an answer of the relay's from before they let the owner in does not
-//                  undo that (NoteLetIn, TakeLetIn)
-// Version: 0.3.3 - a stranger's words are passed on through QueueForOwnDevices
-// Version: 0.3.2 - NoteRelay: how long the relay keeps a message (keeps_seconds), and that this device is connected
-//                  again (NoteOnline: after a long absence it catches up)
-// Version: 0.3.1 - a block, and its end, are told to the owner's other devices (BlockLocally,
-//                  TellOwnDevicesBlocked)
-// Version: 0.3.0 - whom the owner lets in is told to their other devices (TellOwnDevicesAccepted); a
-//                  stranger's words are passed on by the main device
-// Version: 0.2.2 - FetchSecurityCode: forward secrecy once any device of theirs is known
-// Version: 0.2.1 - NoteRelay: whether the relay keeps device lists (relay 1.10)
-// Version: 0.2.0 - FetchSecurityCode, SetContactVerified
-// Version: 0.1.1 - blocked: the copies the relay took go too
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"

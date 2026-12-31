@@ -5,9 +5,6 @@
 // CloudService needs to know about uploads across runs: the ones whose
 // leftovers are to be removed if they do not finish, and the accounts whose
 // server would not rename an upload into place (UltraCloudUploads.h).
-// Version: 0.3.0 - AccountStore::Open takes an encryption key for its file
-// Version: 0.2.0 - pending uploads; accounts that upload straight to the name
-// Last Modified: 2026-10-17
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

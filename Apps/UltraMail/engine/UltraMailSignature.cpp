@@ -1,6 +1,4 @@
 // Apps/UltraMail/engine/UltraMailSignature.cpp
-// Version: 0.2.0 - every text goes through Tr
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSignature.h"
 #include "UltraLocalisation/UltraLocalisation.h"

@@ -4,8 +4,6 @@
 // the cancel side effect (e.g. UltraNet_CancelRequest) is injected as a
 // hook, so the same base serves UltraNet, local-inference, and test
 // adapters.
-// Version: 0.1.0
-// Last Modified: 2026-08-21
 // Author: UltraAI Module
 #pragma once
 

@@ -29,8 +29,6 @@
 //
 // Every call belongs to the UI thread, and so does every answer. Destroying
 // the library drops the answers still on their way.
-// Version: 1.1.0 - Perform: share, move to the trash, mark as a favourite
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASPHOTOLIBRARY_H

@@ -2,8 +2,6 @@
 // Desktop mode: the embedded window manager on the phone's screen or on an
 // external display, the pointer driven by a mouse or a touchpad, and the
 // composite presented onto the output's ANativeWindow.
-// Version: 1.0.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

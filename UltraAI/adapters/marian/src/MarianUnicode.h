@@ -1,8 +1,6 @@
 // UltraAI/adapters/marian/src/MarianUnicode.h
 // The little of Unicode the Marian adapter needs: reading UTF-8 one
 // character at a time, letters' case, and what counts as an emoji.
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraAI Module
 #pragma once
 

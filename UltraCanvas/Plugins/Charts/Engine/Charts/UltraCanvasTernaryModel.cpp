@@ -1,13 +1,5 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasTernaryModel.cpp
 // The UI-free model of the ternary chart and its sample models.
-// Version: 1.3.0 - edgeLean (RegionOf, Validate, JSON); the USDA preset leans as the
-//   Soil Survey Manual assigns its class boundaries
-// Version: 1.2.0 - the zoom: minimums, ZoomSpan, ToZoomed / FromZoomed, ticks
-//   over the visible range
-// Version: 1.1.0 - regions and RegionOf, paths, bubble sizes, curves, JSON and
-//   CSV interchange, the SoilTexture / DeFinetti / VoteTrajectories samples
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasTernaryModel.h"

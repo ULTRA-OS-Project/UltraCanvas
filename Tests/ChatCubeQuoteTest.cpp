@@ -27,14 +27,6 @@
 // And the message Up in the empty field goes to (LastOwnMessage): the newest
 // of our own that can be changed.
 // Opens no window.
-// Version: 1.6.0 - the newest page fetched again, against the messages shown (FitOf)
-// Version: 1.5.0 - LastOwnMessage
-// Version: 1.4.0 - the page before the messages shown (OldestMessageId, OlderOf)
-// Version: 1.3.0 - the floating date
-// Version: 1.2.0 - CopiedText: what several messages chosen are copied as
-// Version: 1.1.0 - the chat list: one chat put in its place by Upsert, against a whole sort
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "ChatCubeViews.h"

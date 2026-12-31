@@ -41,10 +41,6 @@
 //       PptxTableCells cells = PptxTableCellsFromRows(rows);   // a slide table's cells
 //   }
 //
-// Version: 1.1.0 - pictures: OfficePicture, IsOfficePictureFile, LoadOfficePicture, MakeOfficePicture,
-//                  GetClipboardPictures (a clipboard image, picture files copied in a file manager)
-// Version: 1.0.0 - tables, text and shapes between the flavours; the office clipboard's chart
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 #pragma once
 

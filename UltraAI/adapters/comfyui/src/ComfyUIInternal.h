@@ -1,8 +1,6 @@
 // UltraAI/adapters/comfyui/src/ComfyUIInternal.h
 // Shared pieces of the ComfyUI adapter: the run context, URL building,
 // option reading, and ComfyUI's node_errors validation format.
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 

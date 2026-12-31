@@ -9,12 +9,6 @@
 //   pdftoppm -r 60 -png letter.pdf letter
 //
 // Needs a display, as the element does. Exit code 0 when the PDF was written.
-// Version: 1.2.0 - DOCUMENT_PROBE_DARK_PNG: the screen view on a dark page, as a picture
-// Version: 1.1.2 - registers the vector readers, so a document's EMF and WMF pictures are drawn
-// Version: 1.1.1 - ...and each cell's side paddings
-// Version: 1.1.0 - DOCUMENT_PROBE_VERBOSE lists each table cell's lines
-// Version: 1.0.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include <cairo.h>

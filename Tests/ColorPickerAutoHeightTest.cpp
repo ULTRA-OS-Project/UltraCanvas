@@ -21,9 +21,6 @@
 // Every press goes through the application's own dispatch. Opens a real
 // window, so it runs under Xvfb (xvfb-run -a) and skips itself without a
 // DISPLAY.
-// Version: 1.1.0 - onSlidersExpandedChanged
-// Version: 1.0.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

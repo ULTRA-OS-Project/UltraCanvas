@@ -2,11 +2,6 @@
 // A toolbar as groups of command ids: building the toolbar from one, merging
 // the user's changes over the program's defaults, and keeping them in the
 // application's settings.
-// Version: 1.2.0 - separateGroups
-// Version: 1.1.0 - a program's group keeps the user's order and additions; the
-//                  toolbar's context menu (InstallToolbarContextMenu)
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasToolbarLayout.h"

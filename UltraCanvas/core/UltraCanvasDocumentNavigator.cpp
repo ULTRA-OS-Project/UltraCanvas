@@ -1,8 +1,6 @@
 // core/UltraCanvasDocumentNavigator.cpp
 // See include/UltraCanvasDocumentNavigator.h.
 //
-// Version: 1.0.0 - headings, tables, pictures, charts, comments, bookmarks, notes, tracked changes; search
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #include "UltraCanvasDocumentNavigator.h"
 

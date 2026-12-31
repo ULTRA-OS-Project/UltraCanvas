@@ -1,7 +1,5 @@
 // Apps/UltraAIApp/UltraAIPoolBackground.cpp
 // See the header.
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #include "UltraAIPoolBackground.h"

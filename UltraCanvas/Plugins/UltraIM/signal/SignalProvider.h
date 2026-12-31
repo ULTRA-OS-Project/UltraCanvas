@@ -76,12 +76,6 @@
 //     LeaveConversation leaves a group (quitGroup), or hides a 1:1 one on
 //     this device until its next message. No calls, stickers or reactions.
 //
-// Version: 0.2.2 - reactions: reactors_ (one per person on a message), from them a message's reactions
-// Version: 0.2.1 - a daemon that cannot be started again says why (Error, once) and is tried less often
-// Version: 0.2.0 - the provider's own daemon follows the shared proxy setting
-// Version: 0.1.1 - a receipt that comes before the send is recorded is kept and applied, not lost
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

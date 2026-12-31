@@ -11,7 +11,6 @@
 #                       Admin does (UltraFeedbackCore's AdminClient::SignIn,
 #                       the same portal session) and uses UltraFeedback's
 #                       element helpers (Apps/UltraFeedback/ui/FeedbackUi).
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT TARGET UltraFeedbackCore)

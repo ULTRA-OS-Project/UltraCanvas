@@ -13,8 +13,6 @@
 // its own, written from the ICCCM rather than from the clipboard's code. When
 // xclip is installed the same is checked against it. Runs headless under
 // Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

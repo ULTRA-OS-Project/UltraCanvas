@@ -5,8 +5,6 @@
 // Exercises the real model/notation/scanner code with no UI stack — the whole
 // point of keeping these units free of widget dependencies.
 //
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasUMLModel.h"

@@ -4,9 +4,6 @@
 // clean name, removed when nothing needs them, and every reference a page
 // makes to one checked against the folder. Headless; the editor's library
 // dialog and `ultrapress media` are two faces of it.
-// Version: 0.7.1 - ImageDimensions from the file's header; PruneMedia; a clean name for an imported file
-// Version: 0.6.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -42,7 +42,6 @@
 //
 // All three converge on the same acceptance path and the same handler.
 //
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef SCANACCOUNTDIALOG_H

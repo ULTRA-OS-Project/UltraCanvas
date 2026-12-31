@@ -24,8 +24,6 @@
 // fontSize / unitsPerEm. The three *PercentScaleDown constants are
 // percentages, not lengths.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-09
 // Author: UltraCanvas Framework
 #pragma once
 

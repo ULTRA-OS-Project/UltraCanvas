@@ -2,8 +2,6 @@
 // The cryptography a Matter controller needs, in-tree: SHA-256, HMAC, HKDF,
 // PBKDF2, AES-128-CCM and NIST P-256 (keys, ECDH, ECDSA, and the point
 // arithmetic SPAKE2+ is built from).
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 //
 // Every primitive is checked in tests/MatterCryptoTest.cpp against published

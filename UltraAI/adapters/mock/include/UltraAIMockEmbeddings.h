@@ -1,6 +1,5 @@
 // UltraAI/adapters/mock/include/UltraAIMockEmbeddings.h
 // In-process mock IEmbeddings: deterministic vectors hashed from input.
-// Version: 0.1.0
 #pragma once
 
 #include "UltraAIEmbeddings.h"

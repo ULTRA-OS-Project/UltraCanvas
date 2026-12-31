@@ -1,11 +1,5 @@
 // UltraCanvasSwitch.cpp
 // Toggle switch rendering with optional orientation, thumb icons, and state labels.
-// Version: 1.6.1 - the focus ring is an outline: filled, it tinted the whole switch
-// Version: 1.6.0 - state and side labels are centred on their capitals, not their line box
-// Version: 1.5.0 - switch.thumb, switch.thumb-border
-// Version: 1.4.0 - SwitchVisualStyle::FromTheme
-// Version: 1.3.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSwitch.h"

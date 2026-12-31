@@ -31,12 +31,6 @@
 // CMake option). The value "off" (or "none") at any tier turns the service
 // off. One setting for the process: UltraCloud's Drive and OneDrive sign-ins
 // read the same one.
-// Version: 0.6.2 - OAuthSignInFailureText words an unreachable service as FriendlyMessage does
-// Version: 0.6.1 - OAuthSignInFailureText; the trace says which way a sign-in goes
-// Version: 0.6.0 - the sign-in service: no client secret in the application, Yahoo redirects
-// Version: 0.5.0 - Yahoo takes an app password again, beside the browser sign-in
-// Version: 0.4.0 - ExtractOAuthCode, OAuthUsesPastedCode (https redirects pasted back)
-// Version: 0.3.0 - OAuthApps is a profile of UltraNet's shared app registry
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

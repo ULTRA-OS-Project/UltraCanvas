@@ -3,8 +3,6 @@
 // normalization, credential resolution, option pass-through with reserved
 // control keys, and the two-layer error mapping MiniMax needs — HTTP status
 // plus the base_resp envelope it returns inside otherwise-200 responses.
-// Version: 0.2.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 

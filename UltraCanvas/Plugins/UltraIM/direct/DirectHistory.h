@@ -17,10 +17,6 @@
 // it is a message at all - of a known kind, of a size the record takes, in
 // the conversation it was asked for - so that a faulty device cannot spoil
 // the record of another.
-// Version: 0.3.0 - where a large file is stored (HistoryRecord::cloud)
-// Version: 0.2.0 - a page of the history: HistoryCut, HistoryGoesOn, HistoryListGoesOn, HistoryLimit
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -10,16 +10,6 @@
 //   chatcube-peer --data /tmp/bob --call <ChatCube ID> --video --echo 60 --devices
 //   chatcube-peer --data /tmp/ben --name Ben --create --echo 600     (no relay: the local network)
 //
-// Version: 0.1.6 - --code: the security code with somebody
-// Version: 0.1.5 - --call-back: calls whoever writes first (calls in the other direction, from a script);
-//                  --decline-calls
-// Version: 0.1.4 - --share: a test screen shared once a call is active; the pictures received and
-//                  the other side's screen sharing printed
-// Version: 0.1.3 - whoever asks is accepted; --no-accept leaves them asking
-// Version: 0.1.2 - --picture: the profile picture set (or removed) and sent to every contact
-// Version: 0.1.1 - --send-file: a video, a picture or a file
-// Version: 0.1.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "DirectProvider.h"

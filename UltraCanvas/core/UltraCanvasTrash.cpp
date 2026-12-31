@@ -3,8 +3,6 @@
 // fallback for platforms without a trash. Every operating system call lives
 // in OS/<Platform>/ (UltraCanvasWindowsTrash.cpp, UltraCanvasMacOSTrash.mm,
 // UltraCanvasLinuxTrash.cpp).
-// Version: 1.0.0
-// Last Modified: 2026-09-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasTrash.h"

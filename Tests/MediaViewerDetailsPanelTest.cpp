@@ -15,8 +15,6 @@
 //
 // Headless: the viewer and the text area sit under a container that owns an
 // offscreen render context, which is what lays out and draws them.
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaViewer.h"

@@ -28,11 +28,6 @@
 // One UltraAuthenticator per user: a second start brings the running one
 // forward and quits (UltraCanvasSingleInstance.h).
 //
-// Version: 0.3.1 - the default vault folder comes from VaultLocation.h: Application
-//                  Support on macOS, %APPDATA% ahead of HOME on Windows, moved there once
-// Version: 0.3.0 - one UltraAuthenticator per user: a second start brings the
-//                  first one's window forward instead of opening another copy
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AccountStore.h"

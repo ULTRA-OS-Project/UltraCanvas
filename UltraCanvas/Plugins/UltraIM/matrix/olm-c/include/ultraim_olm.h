@@ -1,8 +1,6 @@
 /* ultraim_olm.h
  * C ABI for the ultraim_olm Rust shim crate: vodozemac's Olm accounts and
  * sessions and Megolm group sessions, for the UltraIM Matrix provider.
- * Version: 0.1.0
- * Last Modified: 2026-10-21
  * Author: UltraCanvas Framework
  *
  * Conventions:

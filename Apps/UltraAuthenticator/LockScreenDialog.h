@@ -16,7 +16,6 @@
 // AccountStore, not here. This dialog asks how long it must wait, greys the
 // button and counts down, but if it did not, the store would still refuse.
 //
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef LOCKSCREENDIALOG_H

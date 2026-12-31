@@ -2,8 +2,6 @@
 # Encapsulated PostScript (EPS) Plugin - Builds as separate static library.
 # Self-contained: the embedded PostScript interpreter needs no external
 # libraries beyond the UltraCanvas core.
-# Version: 1.0.0
-# Last Modified: 2026-08-26
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)

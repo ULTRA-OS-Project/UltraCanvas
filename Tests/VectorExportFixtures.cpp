@@ -19,8 +19,6 @@
 // Usage: VectorExportFixtures <output folder> [ext...]
 //   with no extensions, every format the Vector plugin writes.
 // Exit code: 0 when every file was written.
-// Version: 1.0.0
-// Last Modified: 2026-11-20
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVectorFormatsPlugin.h"

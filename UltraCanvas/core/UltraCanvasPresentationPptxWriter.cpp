@@ -2,12 +2,6 @@
 // PowerPoint (.pptx) writer - see UltraCanvasPresentationPptx.h: a
 // PptxPresentation written as a package PowerPoint, LibreOffice and the
 // reader open, and a word-processing document laid out as a deck.
-// Version: 1.2.0 - group shapes: p:grpSp round a groupPath's shapes, nested, chOff / chExt the group's box
-// Version: 1.1.0 - the deck's own masters and layouts (names, types, backgrounds, placeholders
-//                  with their look and prompt text), each slide on its layout; transitions
-//                  (p:transition, p14:dur in mc:AlternateContent for a length no speed names)
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #include "UltraCanvasDrawingML.h"
 #include "UltraCanvasOfficeEncryption.h"

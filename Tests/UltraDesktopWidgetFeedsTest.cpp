@@ -22,31 +22,6 @@
 // offers (or those of the country or language `text`, or with it in their address) the way a news
 // card does and names the ones that do not answer with headlines. It fails when more than one in a hundred
 // seems gone.
-// Version: 1.17.0 - Asia and Australia as a map and as a globe: a picture out of a web map's tiles
-//                  (EarthTilesOf, EarthPictureOfTiles); the kept globes move (MoveOldGlobes)
-// Version: 1.16.0 - a picture of the Earth as a file for UltraViewer (EarthPictureToOpen)
-// Version: 1.15.0 - the pictures of the Earth that are kept (EarthArchive) and the period an Earth card shows
-// Version: 1.14.1 - --check-sources: a feed is gone only when something proves it (IsGone); whatever else a
-//                  publisher answers the machine that asks is undecided
-// Version: 1.14.0 - the news feeds by country (NewsCountries, NewsIn), the countries themselves
-// Version: 1.13.0 - the first board laid out (LayOutFirstBoard, FirstNewsSource), a weather card's own
-//                  place, the clock's designs
-// Version: 1.12.0 - the news feeds offered (NewsLanguages, NewsLanguagesFor); --check-sources
-// Version: 1.11.0 - exchange rates, the "currencies" card across a save
-// Version: 1.10.0 - Europe and Africa as a globe; the site of a news feed, how a news card shows its headlines
-// Version: 1.9.0 - a round Earth is shown whole as the background, with black space
-// Version: 1.8.0 - the Earth over Europe alone and over India; the pictures and settings of the live background
-// Version: 1.7.0 - the Earth's pictures of EUMETSAT and JMA
-// Version: 1.6.0 - the CO2 level of every year since 1880
-// Version: 1.5.0 - commodities, the Earth's pictures, the CO2 level; a day whose close is not
-//                  given yet, a future's settlement
-// Version: 1.4.0 - stock indexes: the closes' days, a day listed twice, the "indexes" card
-// Version: 1.3.0 - the memory widget: SharesOfMemory, the "memory" card across a save
-// Version: 1.2.1 - the system monitor's network rates (TrafficBetween)
-// Version: 1.2.0 - ULTRA OS News (ParseUltraNews, NewsDay), the "ultranews" card on the first board
-// Version: 1.1.0 - air quality, the system monitor
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopCountries.h"

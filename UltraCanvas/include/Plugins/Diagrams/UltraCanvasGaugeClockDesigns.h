@@ -21,9 +21,6 @@
 //   SevenSegments  a clock radio's red segments on black, the unlit ones faint
 //   Figures        the time as text, as large as it fits, and nothing else
 //
-// Version: 1.0.0 - the designs, from UltraDesktop's clock card, and Pilot, Bauhaus, DayAndNight,
-//                  SevenSegments and Figures
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

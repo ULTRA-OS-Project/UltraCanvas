@@ -1,5 +1,4 @@
 // Apps/UltraAuthenticator/ScanAccountDialog.cpp
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ScanAccountDialog.h"

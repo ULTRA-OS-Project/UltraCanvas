@@ -6,8 +6,6 @@
 // apartment: RequestAccessAsync, then a Geolocator's GetGeopositionAsync,
 // both waited for there. Windows decides by "Location services" and "Let
 // desktop apps access your location" (Settings > Privacy & security).
-// Version: 1.0.0
-// Last Modified: 2026-11-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGeolocation.h"

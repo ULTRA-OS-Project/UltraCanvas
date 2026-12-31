@@ -12,7 +12,6 @@
 // pictures is the expensive part and does not depend on the level, so the
 // control is instant rather than a rescan.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

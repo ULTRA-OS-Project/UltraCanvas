@@ -5,8 +5,6 @@
 // reports. Before, an upload was dated the moment it arrived and a download
 // the moment it was written. Each test fakes the service's transport and
 // checks the request carried the date, or the local copy got it.
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "test_framework.h"

@@ -5,12 +5,6 @@
 // hash and size are measured, never typed. The entry an app is started by
 // is suggested from the archive's listing (VirtualFS) and confirmed by the
 // admin.
-// Version: 0.4.0 - the variants at the slots of the HTML store and its detail view, within the largest size
-//                  (MediaMaxSize, 1920 x 1440 for a screenshot); MediaVariantWidths, MediaVariantsCurrent, a variant's height
-// Version: 0.3.1 - SuggestEntry: the launcher beside bin/ before the executable under it (Linux)
-// Version: 0.3.0 - ImportMediaVariants: the picture at the web store's sizes in AVIF and WebP, with the budgets
-// Version: 0.2.0 - ImportMedia, AdminStore, DefaultAdminStoreDir (shared by the commands and the window)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

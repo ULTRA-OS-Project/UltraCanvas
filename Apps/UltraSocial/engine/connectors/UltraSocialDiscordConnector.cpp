@@ -1,6 +1,4 @@
 // Apps/UltraSocial/engine/connectors/UltraSocialDiscordConnector.cpp
-// Version: 0.1.0 - Discord via a channel webhook
-// Last Modified: 2026-11-14
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSocialDiscordConnector.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8

@@ -29,7 +29,6 @@
 // The platform-neutral half - what the notification says, which update shows
 // where, what a click publishes - is shared with the other presenters
 // (UltraMessageAdapter.h) and tested on every platform.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #import <Foundation/Foundation.h>

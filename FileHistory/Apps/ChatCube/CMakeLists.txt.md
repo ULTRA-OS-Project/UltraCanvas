@@ -1,0 +1,26 @@
+# Apps/ChatCube/CMakeLists.txt
+
+- **0.1.23** the terms and the privacy declaration compiled in (cmake/ChatCubeLegalTexts.cmake), and what shows them: ChatCubeRules.cpp, ChatCubeTermsPage.cpp, ChatCubeLegalWindow.cpp; ChatCubeReportWindow.cpp
+- **0.1.22** rlottie's target is known outside this folder too, for a program made from ChatCube's target (ULTRACANVAS_EXTRA_DIRS)
+- **0.1.21** ChatCubeCloud.cpp (large files through the ULTRA OS Cloud) and UltraCloud, where there is one
+- **0.1.20** ChatCubeTranslation.cpp (messages translated on this device) and UltraAI's offline translator
+- **0.1.19** ChatCubePeoplePicker.cpp (people to tick) and ChatCubeAddMembersWindow.cpp (Add members)
+- **0.1.18** ChatCubeScreenShare.cpp (the screen shared in a call)
+- **0.1.17** ChatCubeMarkdown.cpp (a message written in Markdown, formatted) and ChatCubeMessageWindow.cpp (a message whole, in a window of its own)
+- **0.1.16** ChatCubeForwardWindow.cpp (where forwarded messages go)
+- **0.1.15** ChatCubeLinks.cpp (the web addresses in a message's words)
+- **0.1.14** ChatCubeSheet.cpp (menus as sheets on a phone); iOS: iPhone and iPad (the iPad-only UIDeviceFamily override is gone)
+- **0.1.13** iPadOS: ChatCube.app, iPad only, with the providers linked in (linked/, as on Android)
+- **0.1.12** ChatCubeAlerts.cpp: the chime and the desktop notification of a new message; UltraMessage (the bus the notification goes on) where there is one
+- **0.1.11** rlottie built from UltraCanvas/third_party/rlottie where the system has none (Windows, macOS)
+- **0.1.10** ChatCubeKeptChats.cpp: the kept chats on disk, encrypted with UltraCrypt
+- **0.1.9** ChatCubeLottie.cpp: Lottie stickers and animated emoji played through rlottie, when found
+- **0.1.8** ChatCubeFeatures.cpp, ChatCubeEmoji.cpp, ChatCubeLocationWindow.cpp: the feature icons
+- **0.1.7** Android: libChatCube.so with the providers linked in (android/)
+- **0.1.6** ChatCubeGroupWindow.cpp (the group editor)
+- **0.1.5** the Mastodon module built with ChatCube
+- **0.1.4** ChatCubeControls.cpp, ChatCubeProfileWindow.cpp (Edit profile)
+- **0.1.3** ChatCubeSettings.cpp and ChatCubeSettingsWindow.cpp: the Settings window
+- **0.1.2** VideoFX, when it is built, for the preview pictures of videos sent
+- **0.1.1** ChatCubeTheme.cpp
+- **0.1.0**

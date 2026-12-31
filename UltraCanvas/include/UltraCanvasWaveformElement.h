@@ -1,7 +1,5 @@
 // UltraCanvasWaveformElement.h
 // Amplitude waveform display with min/max envelope, optional RMS overlay, and playhead
-// Version: 1.1.0
-// Last Modified: 2026-06-26
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -7,8 +7,6 @@
 // itself, and a session that is not there is "not stopped", not an error.
 // Their status: the measures each keeps, a counter growing as work is done
 // and the asking session not counted as running.
-// Version: 0.2.0 - the server's status
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "test_mysql.h"

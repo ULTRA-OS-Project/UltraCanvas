@@ -1,7 +1,5 @@
 // GenerateWindowsCDriveData - Windows C: Drive demo data for UltraCanvasGourceTree
 // Add this function to UltraCanvasGourceTreeExamples.cpp
-// Version: 1.0.0
-// Last Modified: 2025-12-26
 // Author: UltraCanvas Framework
 
 // ===== HELPER: Generate realistic Windows C: drive structure with 6 levels =====

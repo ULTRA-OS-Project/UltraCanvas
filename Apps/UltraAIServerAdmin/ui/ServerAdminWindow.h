@@ -21,7 +21,6 @@
 //
 // Every call goes through ModelServerClient, the same as the command line,
 // on a worker thread; the answer comes back through PostToUIThread.
-// Version: 0.1.0
 // Author: UltraAI Module
 #pragma once
 

@@ -13,8 +13,6 @@
 //     has no entry of its own (as the Internet settings do), and the bypass
 //     list (with "<local>") is the exceptions.
 //
-// Version: 0.2.0 - per scheme, SOCKS, WPAD and PAC through WinHttpGetProxyForUrl
-// Version: 0.1.0 (Stage 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetCore.h"

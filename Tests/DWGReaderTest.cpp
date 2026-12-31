@@ -13,12 +13,6 @@
 // Extra DWG files are decoded and reported (entity histogram, page size);
 // with DWG_TEST_SVG_DIR set, each is also exported as SVG there for a look.
 // Exit code is the number of failed checks.
-// Version: 1.4.0 - a block measured once and placed (TestBlocksMeasuredOnce), an INSERT
-//                  array past 4096 cells is reported (TestArrayPastItsLimit)
-// Version: 1.3.0 - the block reference budget is the caller's (TestBlockReferenceBudget)
-// Version: 1.2.0 - the dwg2dxf fallback with a stand-in program (TestExternalConverter)
-// Version: 1.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "../UltraCanvas/Plugins/Vector/UltraCanvasCADConverters.h"

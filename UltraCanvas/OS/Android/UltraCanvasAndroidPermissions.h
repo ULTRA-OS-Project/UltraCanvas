@@ -4,9 +4,6 @@
 // framework that need a device: the video backend's camera capture, a file
 // manager (MobilePC's UltraFiler).
 //
-// Version: 1.2.0 - HasAllFilesAccess, RequestAllFilesAccess, SharedStoragePath
-// Version: 1.1.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #pragma once

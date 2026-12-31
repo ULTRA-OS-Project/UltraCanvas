@@ -1,8 +1,6 @@
 // Plugins/Charts/Engine/Charts/UltraCanvasEngineDivergingBarChart.cpp
 // Diverging bar chart (Likert / population pyramid / tornado / opposing bars)
 // on the chart engine
-// Version: 1.0.0
-// Last Modified: 2026-10-20
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/Charts/UltraCanvasEngineDivergingBarChart.h"

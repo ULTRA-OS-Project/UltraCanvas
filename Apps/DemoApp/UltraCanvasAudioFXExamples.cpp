@@ -9,18 +9,6 @@
 //                 choose an effect from the category tree in the middle, tune
 //                 its options on the right and hear / see the processed result
 //                 in the waveform + player on the left.
-// Version: 1.6.0 - gate, tempo; says that it is working before a slow effect
-// Version: 1.5.0 - noise reduction, loudness: matched to a target, and shown for
-//                  what is heard
-// Version: 1.4.0 - limiter, treble boost, equalizer and graphic equalizer
-// Version: 1.3.0 - the playground runs the AudioFX module (AudioFX/AudioFX.h)
-//                  instead of effects of its own
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): title and
-//                  description above the tabs in a card that fills the area;
-//                  the playground's texts wrap and none has a fixed size
-// Version: 1.1.0 - the sample tracks are the sound types FileLoader reads
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

@@ -3,10 +3,6 @@
 # the system rather than to one application (first page: where the file
 # dialogs of all applications open).
 #
-# Version: 0.3.0 - the pictures of the choices (UOSSettingsPictures, UOSSettingsPictureChoice)
-# Version: 0.2.0 - the desktop's widget feeds (Desktop > Widgets searches for a place),
-#                  UltraNet for them (ULTRADESKTOP_HAVE_NET)
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

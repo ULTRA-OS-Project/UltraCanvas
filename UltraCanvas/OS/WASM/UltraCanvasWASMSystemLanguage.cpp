@@ -1,8 +1,6 @@
 // OS/WASM/UltraCanvasWASMSystemLanguage.cpp
 // SystemLanguageTagsNative in a browser: navigator.languages, the person's
 // order, else navigator.language. The POSIX variables do not exist here.
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 #include "UltraCanvasSystemLanguage.h"
 

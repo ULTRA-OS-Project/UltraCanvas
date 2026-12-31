@@ -10,8 +10,6 @@
 //
 // Unlike the Linux back end this gives an exactly sized volume, because the
 // device is created with a fixed block count.
-// Version: 1.2.0 - PlatformPreferredBacking; create reads the kept answer
-// Last Modified: 2026-10-13
 // Author: ULTRA OS Framework
 
 #include "VirtualFS/VirtualFSRamDiskPlatform.h"

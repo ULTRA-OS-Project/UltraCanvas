@@ -1,5 +1,4 @@
 // Apps/UltraAuthenticator/AuthenticatorWindow.cpp
-// Version: 0.4.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AuthenticatorWindow.h"

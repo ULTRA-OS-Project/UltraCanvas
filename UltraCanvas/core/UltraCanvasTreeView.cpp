@@ -1,23 +1,6 @@
 // core/UltraCanvasTreeView.cpp
 // Hierarchical tree view with icons and text for each row
 // The history is in the header (include/UltraCanvasTreeView.h).
-// Version: 1.24.0 - the room beside the scrollbar is ScrollbarStyle::Gutter(), placed again when it changed
-// Version: 1.23.1 - SortChildNodes: names are in the order of the interface's language, accents with their letter
-// Version: 1.23.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows (ScrollByTravel)
-// Version: 1.22.0 - ForgetDestroyedWindow reaches its scrollbar, which SetWindow reaches too
-// Version: 1.21.0 - ScrollTo measures the rows first: a row that came on show since the last
-//                  frame (its parent opened through TreeNode::Expand) is reached, not stopped
-//                  short of at the old end of the list
-// Version: 1.20.0 - a finger's drag scrolls the rows; one on the scrollbar is the bar's
-// Version: 1.19.0 - SetNodeVisible: shows / hides a node and measures the rows again
-// Version: 1.18.0 - the stock selection blue drawn as the theme's accent (UltraCanvasTheme::Accented)
-// Version: 1.17.0 - SelectedRowTextColor: a selected row's text contrasts with the selection
-// Version: 1.11.0 - the +/- box in its own border and symbol colours (SetExpandButtonColors)
-// Version: 1.8.0 - TreeExpanderStyle::Chevron, the expand button as an arrow
-// Version: 1.7.0 - a loading row (TreeNodeData::loading) slides a thin bar along its foot
-// Version: 1.6.0 - SetFilterText: rows hidden by a filter (TreeNode::IsShown)
-// Version: 1.5.0 - keys read UCKeys and work once the tree is focused; focus ring
-// Version: 1.3.0 - GetRequiredWidth, the width the widest row on show needs
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasApplication.h"
 #include "UltraCanvasTheme.h"

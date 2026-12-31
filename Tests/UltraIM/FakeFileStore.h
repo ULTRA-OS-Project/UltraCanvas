@@ -3,8 +3,6 @@
 // computer, everybody's at once, for the tests of ChatCube Direct; and the
 // attachment of a message asked for as the window asks for it. Include it
 // after DirectTestSupport.h.
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

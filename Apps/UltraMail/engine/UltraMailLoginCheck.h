@@ -5,8 +5,6 @@
 // open, so what passes here syncs. The server may be IMAP or JMAP: the caller
 // hands in the plug-in for its protocol. SMTP has no sign-in-only operation in
 // the plug-in interface, so the outgoing server is not checked.
-// Version: 0.2.0 - Incoming (was Imap): the server may be a JMAP one
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

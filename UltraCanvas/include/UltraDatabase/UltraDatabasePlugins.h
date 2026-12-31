@@ -3,11 +3,6 @@
 // engine family. The built-in SQLite driver implements these same interfaces;
 // PostgreSQL / MySQL / ... arrive as additional drivers (Stage 2+ ships them
 // as loadable DSOs) without changing the core or any caller.
-// Version: 0.7.0 - IUltraDbDocumentStore::InsertBatch (UltraDb_DocInsertBatch)
-// Version: 0.6.0 - CreateVersionTableSql (SQL Server); Documents (UltraDatabaseDocument.h)
-// Version: 0.5.0 - DefaultPort, ThroughTunnel (SSH tunnels); ServerStatus
-// Version: 0.4.0 - server administration (UltraDatabaseServer.h)
-// Version: 0.3.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

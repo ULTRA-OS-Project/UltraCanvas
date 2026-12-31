@@ -3,7 +3,6 @@
 // FontFinder's downloads, installs and catalogue refreshes. A job never
 // touches the window; it hands its result to the UI thread. Destroying the
 // queue drops the jobs not started and waits for the running ones.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

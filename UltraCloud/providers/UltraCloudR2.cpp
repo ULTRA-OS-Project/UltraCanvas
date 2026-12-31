@@ -1,6 +1,4 @@
 // UltraCloud/providers/UltraCloudR2.cpp
-// Version: 0.1.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudR2.h>
 #include <UltraCloud/UltraCloudAwsSignature.h>

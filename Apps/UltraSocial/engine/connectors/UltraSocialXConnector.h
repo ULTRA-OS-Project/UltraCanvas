@@ -7,7 +7,6 @@
 // Publishing uploads images through the v2 media endpoint and posts via
 // POST /2/tweets with their media ids. Mind the free tier's monthly
 // write cap (Docs/UltraSocial/Concept.md §1). Phase 2 (+ media, Phase 3).
-// Version: 0.1.0 (Phase 2)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

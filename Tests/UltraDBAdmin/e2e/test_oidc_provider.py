@@ -12,7 +12,6 @@
 # token signed RS256 - by the openssl command line, so nothing beyond the
 # standard library and openssl is needed. Its key is made at start-up.
 #
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 import argparse
 import base64

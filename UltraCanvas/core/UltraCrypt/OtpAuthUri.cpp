@@ -1,7 +1,6 @@
 // core/UltraCrypt/OtpAuthUri.cpp
 // otpauth:// Key URI parsing and building. See the header for the threat note.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCrypt/OtpAuthUri.h"
 

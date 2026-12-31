@@ -12,7 +12,6 @@
 //
 // There is no time of day here on purpose. A Belegdatum is a date; the moment
 // a row was entered is a separate epoch-seconds field.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

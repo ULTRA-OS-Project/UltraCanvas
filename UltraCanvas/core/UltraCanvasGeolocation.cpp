@@ -1,8 +1,6 @@
 // core/UltraCanvasGeolocation.cpp
 // See the header: the answer moved to the UI thread, the time limit, and
 // the backend for builds without one.
-// Version: 1.0.0
-// Last Modified: 2026-11-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGeolocation.h"

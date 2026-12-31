@@ -21,7 +21,6 @@
 // The blocking UltraMsg_Request never depends on the dispatcher, so it is safe
 // to call from the UI thread.
 //
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

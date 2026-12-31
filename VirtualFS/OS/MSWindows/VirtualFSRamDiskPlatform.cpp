@@ -23,9 +23,6 @@
 // the disc was then neither found by its name nor listed. The fallback
 // takes the same limit, so a name does not work on one machine and fail on
 // the next only because ImDisk is installed there.
-// Version: 1.4.0 - PlatformPreferredBacking; create reads the kept answer;
-//                  labels are read from local drives only
-// Last Modified: 2026-10-13
 // Author: ULTRA OS Framework
 
 #include "VirtualFS/VirtualFSRamDiskPlatform.h"

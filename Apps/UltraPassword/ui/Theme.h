@@ -6,9 +6,6 @@
 //
 // Nothing here paints anything: these are values handed to catalogue elements
 // through their own SetStyle / SetTextColor / SetBorders APIs.
-// Version: 0.2.0 - the colours and type sizes are the framework theme's roles and text roles, read as
-//                  functions: a dark desktop gives a dark UltraPassword (T6 of the host theme proposal)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

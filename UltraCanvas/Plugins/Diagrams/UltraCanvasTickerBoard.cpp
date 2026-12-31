@@ -1,8 +1,6 @@
 // Plugins/Diagrams/UltraCanvasTickerBoard.cpp
 // Ticker board: a crawling strip of labels, values and changes, set in a font
 // or lit on a 5x7 LED dot grid. Platform-independent.
-// Version: 1.0.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasTickerBoard.h"

@@ -21,8 +21,6 @@
 // The system drops the lock when a program ends, however it ends, so a crash
 // blocks nothing for longer than kQuietSeconds. The file is empty: it says
 // when, never what or by which program.
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 

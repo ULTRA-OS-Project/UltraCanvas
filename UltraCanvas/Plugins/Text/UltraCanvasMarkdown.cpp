@@ -1,14 +1,5 @@
 // Plugins/Text/Markdown.cpp
 // Markdown text display driver with full formatting and rendering support
-// Version: 1.2.0 - the scrollbar is UltraCanvasScrollbarPainter's: the theme's shape, a click on its track
-//                  turns a page
-// Version: 1.1.3 - drawn and hit-tested in the element's own coordinates, every block in its own place: the view
-//                  was blank anywhere but at its parent's top left corner, and there its blocks lay on top
-//                  of each other; heights measured in the font they are drawn in; laid out again when the
-//                  width changes
-// Version: 1.1.2 - OnEvent's switch says the events it ignores (default; -Wswitch)
-// Version: 1.1.1
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "Plugins/Text/UltraCanvasMarkdown.h"
 #include "UltraCanvasUtils.h"

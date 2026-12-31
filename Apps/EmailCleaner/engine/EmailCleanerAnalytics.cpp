@@ -1,7 +1,6 @@
 // Apps/EmailCleaner/engine/EmailCleanerAnalytics.cpp
 // Shaping the store's aggregates into the map / timetable / timeline view
 // models, plus the shared category palette and summary strings.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerAnalytics.h"
 

@@ -1,12 +1,4 @@
 // Apps/UltraDBAdmin/ui/DbAdminModels.cpp
-// Version: 0.7.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.6.0 - RoutineModel
-// Version: 0.5.0 - staged new rows shown after the rows read
-// Version: 0.4.0 - LogModel, SearchHitModel
-// Version: 0.3.0 - a column's width is the view's to measure (SetColumnFitting);
-//                  the model gives the header's estimate only
-// Version: 0.2.0 - a staged blob shows as its size
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminModels.h"
 

@@ -8,9 +8,6 @@
 // C. Plapous, C. Marro and P. Scalart. It looks at the window before as well:
 // deciding on each window alone leaves single bands that flicker, the "musical
 // noise" of simple noise gates.
-// Version: 1.0.1 - the window reader is AudioFXWindows.h's, for the time stretch too
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AudioFXWindows.h"

@@ -12,7 +12,6 @@
 // masked while typing — shoulder-surfing a setup key is as good as stealing
 // the account.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ADDACCOUNTDIALOG_H

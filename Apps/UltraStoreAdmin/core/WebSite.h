@@ -34,9 +34,6 @@
 // that folder. Without the setting nothing of the site is written and the
 // publish folder is what it was; with it and a folder lacking the module,
 // the pages are written without the script and the report warns.
-// Version: 0.2.0 - WebSiteOptions::output and localeDirUtf8, WebSiteReport::languages and sizeReport for the
-//                  HTML + JavaScript store (WebStoreHtml.h)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

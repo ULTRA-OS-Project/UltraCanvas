@@ -17,8 +17,6 @@
 //     a BI_RGB one's fourth byte is never taken for alpha;
 //   * a PNG in a padded memory block is measured to its IEND;
 //   * truncated and absurd headers are refused instead of read past.
-// Version: 1.0.0
-// Last Modified: 2026-10-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasClipboardDib.h"

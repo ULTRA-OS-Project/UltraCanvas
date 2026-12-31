@@ -2,8 +2,6 @@
 // Platform-independent half of the network places: the path rules, and the
 // empty lists of a platform without a backend. Every operating system call
 // lives in OS/<Platform>/.
-// Version: 1.0.0
-// Last Modified: 2026-11-02
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNetworkPlaces.h"

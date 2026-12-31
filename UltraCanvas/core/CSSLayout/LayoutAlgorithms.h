@@ -1,9 +1,6 @@
 // core/CSSLayout/LayoutAlgorithms.h
 // Internal forward declarations for per-display-type algorithms.
 // (Header lives under core/ so it is private to the implementation.)
-// Version: 1.4.0 - declare MinContentWidth (block layout's floats use it).
-// Version: 1.3.0 - declare MeasureTable / ArrangeTable.
-// Last Modified: 2026-10-03
 // Author: UltraCanvas Framework
 #pragma once
 

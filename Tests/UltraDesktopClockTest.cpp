@@ -3,8 +3,6 @@
 // over from a file that still names one of the five types, the date without
 // its year and the name of the day as each region writes them, and which
 // parts the clock puts on an upright bar, a lying one and in the panel.
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraDesktopSettings.h"

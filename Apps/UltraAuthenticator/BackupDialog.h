@@ -17,7 +17,6 @@
 // second prompt; nothing is extracted, so the argument for re-authenticating
 // does not apply.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef BACKUPDIALOG_H

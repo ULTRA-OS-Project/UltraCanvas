@@ -2,11 +2,6 @@
 // The WordPress importer. TinyXML2 reads the export (privately: no XML
 // type reaches the header); the HTML reader's parser and ExtractPlainText
 // read the bodies; the JSON module reads the block editor's attributes.
-// Version: 0.4.3 - the import's warnings through Tr
-// Version: 0.4.2 - the export's site address checked (IsSiteAddress), a warning when it is not one
-// Version: 0.4.1 - attachments land flat in media/ under the library's clean names
-// Version: 0.4.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressImport.h"
 #include "UltraPressMedia.h"

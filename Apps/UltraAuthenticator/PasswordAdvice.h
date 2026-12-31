@@ -10,7 +10,6 @@
 // Built from the catalogue's UltraCanvasPasswordRuleLegend, in two columns so
 // five rules take three rows.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef AUTHENTICATOR_PASSWORDADVICE_H

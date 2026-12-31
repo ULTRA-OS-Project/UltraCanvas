@@ -1,9 +1,6 @@
 // Plugins/LaTeX/UltraCanvasLaTeXBackend.cpp
 // MicroTeX -> UltraCanvas rendering backend implementation.
 // See UltraCanvasLaTeXBackend.h for the design overview.
-// Version: 1.1.1 - MICROTEX_FONTDIR and ULTRACANVAS_LATEX_ENGINE read as UTF-8 (GetEnvUtf8)
-// Version: 1.1.0
-// Last Modified: 2026-09-08
 // Author: UltraCanvas Framework
 
 #include "Plugins/LaTeX/UltraCanvasLaTeXBackend.h"

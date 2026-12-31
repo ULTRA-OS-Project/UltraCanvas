@@ -46,23 +46,6 @@
 // cards back in rows, at the sizes they have. A card follows the pointer
 // freely and settles on a 16 px grid - the board's gap - when it is let go,
 // unless Shift is held then.
-// Version: 0.12.0 - the Earth card looks back at the pictures kept (UltraDesktopEarthPlayer, SetEarthPeriod)
-// Version: 0.11.0 - the radio card (AddRadio, FillRadio, ShowStationMenu)
-// Version: 0.10.0 - SetUpFirstBoard; WidgetBoardHooks::setPlace in place of choosePlace: a place is
-//                  searched for on the card, and a weather card can have its own (AddPlace);
-//                  the clock's designs (ShowClockMenu)
-// Version: 0.9.0 - news feeds chosen on a menu by language and country (FeedItems, ShowFeedMenu)
-// Version: 0.8.0 - the currencies card (FillCurrencies): exchange rates and a converter
-// Version: 0.7.0 - the commodities card (as the stock indexes'), the Earth card (FillEarth) and
-//                  the CO2 card (FillCo2)
-// Version: 0.6.0 - the stock indexes card (FillIndexes): values or graphs, chosen on a menu
-// Version: 0.5.0 - the memory card (BuildMemory, FillMemoryCard)
-// Version: 0.4.0 - the ULTRA OS News card (FillUltraNews)
-// Version: 0.3.1 - a card moved or sized settles on a 16 px grid on release (Shift: where let go)
-// Version: 0.3.0 - the cards dragged to a place of their own and sized at their corner; Arrange
-// Version: 0.2.0 - the system monitor and air quality cards; WidgetBoardHooks::traffic
-// Version: 0.1.1 - WidgetBoardHooks::openSettings (Add widget > Widget settings)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

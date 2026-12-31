@@ -6,7 +6,6 @@
 // grapheme counting some networks (Bluesky) apply; the divergence is rare
 // (ZWJ emoji sequences, combining marks) and errs on the safe side only
 // when the composer truncates.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

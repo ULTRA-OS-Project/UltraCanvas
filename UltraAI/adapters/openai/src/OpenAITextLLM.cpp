@@ -3,12 +3,6 @@
 // response parsing, SSE chunk assembly, error mapping. The same wire format
 // is served by self-hosted OpenAI-compatible servers (Ollama, vLLM,
 // llama.cpp server), which the adapter supports via a custom baseUrl.
-// Version: 0.2.1 - consecutive user turns (or assistant turns) are merged into
-//                  one message (MergeSameRoleTurns), so a server whose chat
-//                  template demands alternating roles never sees two in a row
-// Version: 0.2.0 - the Batch API (ITextBatch)
-// Version: 0.1.0
-// Last Modified: 2026-11-12
 // Author: UltraAI Module
 
 #include "UltraAIOpenAI.h"

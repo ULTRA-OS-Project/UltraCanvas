@@ -2,14 +2,6 @@
 // The codec half of UltraMessageInternal.h: identifiers, base64, the JSON
 // forms of every public type, frame encoding and decoding, topic matching and
 // the per-platform default paths.
-// Version: 0.1.4 - ProgramOfProcess, ApplicationOfEndpoint and the JSON of a permission
-// Version: 0.1.3 - EnsureDirectory makes every folder it creates owner-only, not only the last
-// Version: 0.1.2 - the journal folder is UltraMessage on every platform (the Linux
-//                  ultramessage folder is moved into it once), from the framework's
-//                  machine-local data root
-// Version: 0.1.1 - the journal folder follows the framework's data folder rule
-//                  (UltraCanvasDataFolder.h); $XDG_DATA_HOME wins on every platform
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMessageInternal.h"

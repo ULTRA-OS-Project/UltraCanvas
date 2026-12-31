@@ -5,10 +5,6 @@
 // picture, --delay N waits first. A second start hands its request to the
 // running copy (UltraCanvasSingleInstance), which is how UltraDesktop's
 // screenshot button and Super+Shift+S reach it.
-// Version: 0.2.1 - a running copy that does not answer (no UltraMessage bus): this
-//                  start opens the window itself instead of saying "already running"
-// Version: 0.2.0 - --background: resident for the session, nothing shown (UltraDesktop starts it)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ui/UltraSnipTypes.h"
 #include "ui/UltraSnipWindow.h"

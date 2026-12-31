@@ -28,17 +28,6 @@
 // A passphrase comes from --passphrase, else ULTRASTOREADMIN_PASSPHRASE, else
 // a line on standard input.
 //
-// Version: 0.9.0 - market and sale sync removed with the services they spoke to (the UltraStore portal has both)
-// Version: 0.7.0 - finance report / statement / periods, sale reversal / reversals, sync pulls the reversals, affiliate payout
-// Version: 0.8.0 - market submit uploads the packages into the operator's package store; market upload
-// Version: 0.7.0 - market apply, application, profile: a shop asked for, the profile the merchant edits itself, the key rotated
-// Version: 0.6.0 - market: the marketplace service (submit, notices, terms, standing, reports)
-// Version: 0.5.1 - categories from the store's fixed list only (UltraStore::StoreCategories)
-// Version: 0.5.0 - sale sync
-// Version: 0.4.0 - affiliate, code, sale
-// Version: 0.3.0 - upload
-// Version: 0.2.0 - Run() and Usage() for ui/main.cpp; the window in the usage
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Commands.h"
 

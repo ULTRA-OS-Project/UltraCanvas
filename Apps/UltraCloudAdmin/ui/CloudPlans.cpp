@@ -2,7 +2,6 @@
 // The plans people buy - made, changed, ended and deleted -, and what holds
 // for everybody: the free storage, the currency, ChatCube's large files.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "CloudAdminWindow.h"
 #include "CloudFormDialog.h"

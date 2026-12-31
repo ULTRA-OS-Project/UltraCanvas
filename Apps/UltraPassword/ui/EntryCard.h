@@ -15,7 +15,6 @@
 // copy of it: Show and Copy ask the owner for it by entry id.
 //
 // Built from catalogue elements only (container, labels, badges, buttons).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

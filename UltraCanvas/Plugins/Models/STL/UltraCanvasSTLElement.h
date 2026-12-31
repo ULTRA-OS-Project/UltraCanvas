@@ -5,8 +5,6 @@
 // rasterizer (UltraCanvasModelRaster.h). Either way it orbits with the mouse
 // and reports the view as a ModelViewPose, which is what lets a caller turn
 // the framing the user chose into a bitmap.
-// Version: 1.1.0
-// Last Modified: 2026-09-13
 // Author: UltraCanvas Framework
 #pragma once
 

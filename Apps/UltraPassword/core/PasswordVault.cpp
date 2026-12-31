@@ -13,9 +13,6 @@
 // A reader skips a field tag it does not know and a record kind it does not
 // know, so a later version can add both without this one refusing the file.
 //
-// Version: 0.2.0 - groups and entries in the order of the interface's language, accents with their letter;
-//                  the search ignores capitals in every script
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "PasswordVault.h"
 

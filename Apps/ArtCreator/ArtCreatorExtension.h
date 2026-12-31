@@ -1,8 +1,6 @@
 // Apps/ArtCreator/ArtCreatorExtension.h
 // Where another edition of ArtCreator joins in with features of its own
 // (UltraCanvasAppExtension.h). ArtCreator itself registers none.
-// Version: 1.0.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 

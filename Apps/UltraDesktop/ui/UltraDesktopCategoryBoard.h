@@ -29,19 +29,6 @@
 // and the size of the hover preview - the larger picture of a file that
 // opens beside its card as soon as the pointer comes to rest on it.
 // UOS-Settings offers the same two choices.
-// Version: 0.7.0 - paste on the board with a category to choose, the card dialog for "+ Add card" and
-//                  Edit, a file's path as its card's link with room for a text beside it, a note's
-//                  text on its card
-// Version: 0.6.0 - the ground, the bar and the title from the theme in force,
-//                  again when it changes (ApplyLook)
-// Version: 0.5.0 - the Delete key asks first and does what the menu's Delete
-//                  does (the file to the trash, a note deleted)
-// Version: 0.4.0 - AddFilesToCategory (a drop on the wallpaper: "Unsorted"); MakeFilePicture shared
-// Version: 0.3.0 - the context menu (Open, Copy, Delete, Move to, Display),
-//                  three card displays, the hover preview
-// Version: 0.2.0 - fills its own window; a close button; thumbnails; smaller
-//                  card text; no more panel to drag or resize
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

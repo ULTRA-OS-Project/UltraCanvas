@@ -15,8 +15,6 @@
 // A template over the window type, which needs only IsWindowVisible(), so
 // the order of windows is tested without a device
 // (Tests/ScreenWindowStackTest.cpp). Not thread-safe: the UI thread's.
-// Version: 1.0.0
-// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #pragma once

@@ -1,9 +1,6 @@
 // Apps/UltraPress/engine/UltraPressHtmlSite.cpp
 // See UltraPressHtmlSite.h: an existing website's folder, its links, and a
 // page's text edited in its source.
-// Version: 1.0.1 - the reasons a folder or a page cannot be opened, edited or saved through Tr
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressHtmlSite.h"
 

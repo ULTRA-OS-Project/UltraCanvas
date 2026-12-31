@@ -9,7 +9,6 @@
 // plaintext through - Docs/Modules/UltraCrypt/README.md, 1.1). Nothing
 // here ever reports success without doing the work.
 //
-// Version: 0.4.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCrypt/UltraCryptCore.h"
 #include "UltraCanvasTextUtils.h"

@@ -18,8 +18,6 @@
 //          the relay's web page has no such signature; there the owner says
 //          on each device that it goes (DeleteAccount).
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "DirectProvider.h"

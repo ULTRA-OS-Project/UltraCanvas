@@ -13,8 +13,6 @@
 // Translating and fetching run on threads of their own. Everything here is
 // called on the UI thread, and every callback comes on it.
 //
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

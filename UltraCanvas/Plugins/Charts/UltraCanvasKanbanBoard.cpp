@@ -3,17 +3,6 @@
 // with priorities/due dates/assignees/tags, drag & drop, a built-in card
 // editor, move history for flow metrics, text-definition (Mermaid kanban)
 // and JSON loading, and a preset-based design/palette system.
-// Version: 1.5.1 - "+ Add card" in the user's language
-// Version: 1.5.0 - a card's link, onAddCard, onEditCard, pasting into the editor and a column's
-//                  name, a column's look as a button's (GetColumnButtonStyle)
-// Version: 1.4.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
-// Version: 1.3.0 - onDeleteKey: the application decides what the Delete key does to a card
-// Version: 1.2.0 - pictures beside the text, centred titles, the context
-//                  menu and hover callbacks, the card preview
-// Version: 1.1.0 - card pictures (cardImageProvider)
-// Version: 1.0.1 - a press on the board's background (focus, deselect) is the board's
-// Version: 1.0.0
-// Last Modified: 2026-12-24
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/UltraCanvasKanbanBoard.h"

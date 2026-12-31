@@ -10,7 +10,6 @@
 //     spellings, 0x, \u, bare hex, &#8364; and &#x20AC;, with blanks around;
 //     and what it refuses: an empty box, a word, a number past U+10FFFF, an
 //     overlong UTF-8 sequence.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "core/CharMapText.h"

@@ -1,9 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeLinks.cpp
 // The web addresses in a message's words, and the word a double-click
 // selects (ChatCubeLinks.h).
-// Version: 1.1.0 - WordAt
-// Version: 1.0.0
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "ChatCubeLinks.h"

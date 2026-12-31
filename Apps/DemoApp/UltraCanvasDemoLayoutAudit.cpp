@@ -12,12 +12,6 @@
 // audit measures in the bundled Ubuntu 12 / Ubuntu Mono 12 (main.cpp pins
 // them through SetSystemFontStyle), so a runner's desktop font - or the
 // GNOME schema's default where no desktop runs - cannot move the result.
-// Version: 1.2.0 - a toolbar that scrolls its items (ToolbarOverflowMode::Scroll, with its edge
-//                  chevron) counts as scrolling along its own axis
-// Version: 1.1.1 - the audit runs in the bundled Ubuntu 12, whatever the desktop's font
-// Version: 1.1.0 - --pseudo-loc leaves text without a letter as it is
-// Version: 1.0.0 (--pseudo-loc with --component: the page shown with the longer texts)
-// Last Modified: 2026-12-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

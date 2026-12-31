@@ -1,43 +1,5 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
-// Version: 0.1.26 - UltraIM_AcceptTerms, UltraIM_DeleteAccount; UltraIMProviderInfo::accountDeletion
-// Version: 0.1.25 - UltraIM_EditMessage keeps new words for a message still being sent and gives them to it, or
-//                   edits it once it was sent; UltraIM_CanEditMessage, _AnnounceMessage, _WordsToSend
-// Version: 0.1.24 - UltraIM_SetFileStore, UltraIM_GetFileStore
-// Version: 0.1.23 - UltraIM_RequestHistory, _GetHistoryState: the history from another device of the account
-// Version: 0.1.22 - UltraIM_FetchConversations has the chats of a network without a server for them (PeerToPeer)
-//                   while it is not connected, too: they are on this device
-// Version: 0.1.21 - a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn pass the
-//                   code on; UltraIM_StartLogOutCodeSetup, _FinishLogOutCodeSetup, _RemoveLogOutCode
-// Version: 0.1.20 - UltraIM_GetDeviceSafety, _RemoveDevice, _LeaveDevice, _LogOutDevice, _LetDeviceBackIn,
-//                   _AskBackIn, _MakeSpareKey, _GiveSpareKey, _BecomeMainDevice, _DeleteSpareKey
-// Version: 0.1.19 - UltraIM_FetchDevices, _RenameDevice, _StartDeviceLink, _JoinDeviceLink, _ConfirmDeviceLink,
-//                   _CancelDeviceLink, _GetDeviceLink; UltraIMProviderInfo::deviceLinking
-// Version: 0.1.18 - UltraIM_FetchSecurityCode, UltraIM_SetContactVerified
-// Version: 0.1.17 - UltraIM_CanShareScreen, _SetCallScreenShare, _SendCallScreenFrame
-// Version: 0.1.16 - UltraIM_Report; UltraIMProviderInfo::reporting (CanReport)
-// Version: 0.1.15 - UltraIM_AcceptRequest, _BlockContact, _UnblockContact, _FetchBlockedContacts
-// Version: 0.1.14 - UltraIM_SetLastSeenShared
-// Version: 0.1.13 - UltraIM_SetReaction, UltraIM_FetchReactionChoices
-// Version: 0.1.12 - UltraIM_HasProvider
-// Version: 0.1.11 - providers on demand: UltraIM_LoadProvider, UltraIM_ListProviderModules, the
-//                   networks in use kept (ultraim-providers.txt) and loaded by UltraIM_LoadUsedProviders
-// Version: 0.1.10 - UltraIM_SetGroupDescription, _BlockGroupMember, _UnblockGroupMember, _FetchBlockedMembers
-// Version: 0.1.9 - UltraIM_FetchPublicGroups, _JoinGroup, _SetGroupPublic
-// Version: 0.1.8 - UltraIM_MakePreview makes a file's preview once: the window and the provider ask for
-//                  the same video, and a frame is not grabbed twice
-// Version: 0.1.7 - UltraIM_RenameGroup, _AddGroupMembers, _RemoveGroupMember, _LeaveConversation
-// Version: 0.1.6 - UltraIM_DeleteMessage's scope, UltraIM_GetDeleteChoices
-// Version: 0.1.5 - UltraIM_SearchMessages
-// Version: 0.1.4 - UltraIM_SetPreviewMaker, UltraIM_MakePreview
-// Version: 0.1.3 - UltraIM_SendVideo, UltraIM_DownloadAttachment
-// Version: 0.1.2 - UltraIM_ResendAuthCode
-// Version: 0.1.4 - confirming the e-mail and phone; account recovery
-// Version: 0.1.3 - a module is loaded only when UltraIM_PluginAbiVersion answers this host's version
-// Version: 0.1.2 - the account's profile and its sign-in protection
-// Version: 0.1.1 - UltraIM_FetchSharedCredentials
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraIM/UltraIMCore.h"

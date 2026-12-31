@@ -1,0 +1,32 @@
+# UltraCanvas/core/UltraIM/UltraIMManager.cpp
+
+- **0.1.26** (2026-12-28) UltraIM_AcceptTerms, UltraIM_DeleteAccount; UltraIMProviderInfo::accountDeletion
+- **0.1.25** UltraIM_EditMessage keeps new words for a message still being sent and gives them to it, or edits it once it was sent; UltraIM_CanEditMessage, _AnnounceMessage, _WordsToSend
+- **0.1.24** UltraIM_SetFileStore, UltraIM_GetFileStore
+- **0.1.23** UltraIM_RequestHistory, _GetHistoryState: the history from another device of the account
+- **0.1.22** UltraIM_FetchConversations has the chats of a network without a server for them (PeerToPeer) while it is not connected, too: they are on this device
+- **0.1.21** a logout confirmed by an authenticator's code: UltraIM_LogOutDevice and _AskBackIn pass the code on; UltraIM_StartLogOutCodeSetup, _FinishLogOutCodeSetup, _RemoveLogOutCode
+- **0.1.20** UltraIM_GetDeviceSafety, _RemoveDevice, _LeaveDevice, _LogOutDevice, _LetDeviceBackIn, _AskBackIn, _MakeSpareKey, _GiveSpareKey, _BecomeMainDevice, _DeleteSpareKey
+- **0.1.19** UltraIM_FetchDevices, _RenameDevice, _StartDeviceLink, _JoinDeviceLink, _ConfirmDeviceLink, _CancelDeviceLink, _GetDeviceLink; UltraIMProviderInfo::deviceLinking
+- **0.1.18** UltraIM_FetchSecurityCode, UltraIM_SetContactVerified
+- **0.1.17** UltraIM_CanShareScreen, _SetCallScreenShare, _SendCallScreenFrame
+- **0.1.16** UltraIM_Report; UltraIMProviderInfo::reporting (CanReport)
+- **0.1.15** UltraIM_AcceptRequest, _BlockContact, _UnblockContact, _FetchBlockedContacts
+- **0.1.14** UltraIM_SetLastSeenShared
+- **0.1.13** UltraIM_SetReaction, UltraIM_FetchReactionChoices
+- **0.1.12** UltraIM_HasProvider
+- **0.1.11** providers on demand: UltraIM_LoadProvider, UltraIM_ListProviderModules, the networks in use kept (ultraim-providers.txt) and loaded by UltraIM_LoadUsedProviders
+- **0.1.10** UltraIM_SetGroupDescription, _BlockGroupMember, _UnblockGroupMember, _FetchBlockedMembers
+- **0.1.9** UltraIM_FetchPublicGroups, _JoinGroup, _SetGroupPublic
+- **0.1.8** UltraIM_MakePreview makes a file's preview once: the window and the provider ask for the same video, and a frame is not grabbed twice
+- **0.1.7** UltraIM_RenameGroup, _AddGroupMembers, _RemoveGroupMember, _LeaveConversation
+- **0.1.6** UltraIM_DeleteMessage's scope, UltraIM_GetDeleteChoices
+- **0.1.5** UltraIM_SearchMessages
+- **0.1.4** UltraIM_SetPreviewMaker, UltraIM_MakePreview
+- **0.1.3** UltraIM_SendVideo, UltraIM_DownloadAttachment
+- **0.1.2** UltraIM_ResendAuthCode
+- **0.1.4** confirming the e-mail and phone; account recovery
+- **0.1.3** a module is loaded only when UltraIM_PluginAbiVersion answers this host's version
+- **0.1.2** the account's profile and its sign-in protection
+- **0.1.1** UltraIM_FetchSharedCredentials
+- **0.1.0**

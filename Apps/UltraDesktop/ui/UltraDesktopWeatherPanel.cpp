@@ -1,6 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopWeatherPanel.cpp
 // The weather panel. See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopWeatherPanel.h"

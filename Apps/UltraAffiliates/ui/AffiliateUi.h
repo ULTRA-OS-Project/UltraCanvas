@@ -5,7 +5,6 @@
 // form whose fields can carry what is wrong with them; and the worker that
 // keeps a call to the store off the UI thread.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef ULTRAAFFILIATES_AFFILIATEUI_H

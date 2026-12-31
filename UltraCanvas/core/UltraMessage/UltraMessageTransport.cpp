@@ -2,18 +2,6 @@
 // Local stream transport: Unix domain sockets (Linux, macOS, BSD) and Windows
 // named pipes behind one Connection / Listener pair. Every blocking wait also
 // watches a private wake-up object so Close() from another thread returns it.
-// Version: 0.1.5 - the reasons a person is shown for a bus that cannot be hosted or joined
-//                  go through Tr (UltraLocalisation)
-// Version: 0.1.4 - the bus is hosted and joined only in a folder that is this user's alone
-//                  (BusFolderIsPrivate): in /tmp, without XDG_RUNTIME_DIR, another account
-//                  could make the folder first and have its broker met
-// Version: 0.1.3 - a bus path longer than a Unix socket's address holds is reached through
-//                  its folder on Linux (UltraCanvasUnixSocketAddress.h): a long
-//                  XDG_RUNTIME_DIR left every application without a bus
-// Version: 0.1.2 - Windows listener: a cancelled ConnectNamedPipe is waited for
-//                  before its stack OVERLAPPED goes out of scope
-// Version: 0.1.1 - ProcessIsTerminating
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraMessageTransport.h"

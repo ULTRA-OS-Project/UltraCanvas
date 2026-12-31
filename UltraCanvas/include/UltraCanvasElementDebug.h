@@ -1,8 +1,5 @@
 // include/UltraCanvasElementDebug.h
 // Debug rendering functions for UltraCanvas elements
-// Version: 1.0.1 - default bodies mark unused parameters (void): no -Wunused-parameter
-// Version: 1.0.0
-// Last Modified: 2026-10-08
 // Author: UltraCanvas Framework
 #pragma once
 

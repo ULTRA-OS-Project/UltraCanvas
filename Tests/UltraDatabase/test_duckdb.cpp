@@ -4,7 +4,6 @@
 // saves nothing has to say so -, cursors, cancelling and introspection. The
 // splitter, the version rule and the missing library need no DuckDB; the rest
 // is skipped without one (test_duckdb.h).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_duckdb.h"
 

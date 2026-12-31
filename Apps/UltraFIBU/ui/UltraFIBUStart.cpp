@@ -1,15 +1,6 @@
 // Apps/UltraFIBU/ui/UltraFIBUStart.cpp
 // The start window. See the header for why it asks so little.
 //
-// Version: 0.4.1 - the window takes the page's height again when it changes (a larger text size while it
-//                  is open, a message of more lines); the reason under the form has the room it needs
-// Version: 0.4.0 - the title and the hint in a column at the left; the files opened last as tiles, the name
-//                  under each (its folder's under it where two have the same name); the title "UltraFIBU"
-// Version: 0.3.2 - the form's rows laid out by the page (AddField, AddNote, AddButton)
-// Version: 0.3.1 - SeiteBauen builds the page without a window
-// Version: 0.3.0 - on the framework's UltraCanvasStartPage
-// Version: 0.2.0 - the bookkeepings opened last, offered first
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraFIBUStart.h"
 

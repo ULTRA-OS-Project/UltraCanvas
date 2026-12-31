@@ -1,19 +1,5 @@
 // include/UltraCanvasSpreadsheetTypes.h
 // Core type definitions for UltraCanvas Spreadsheet component
-// Version: 1.5.0 - UndoActionType::PictureChange: a picture inserted, changed, moved or removed
-// Version: 1.4.1 - DateTimeValue::FromDate takes months below 1 and above 12 (DATE(2024,14,1))
-// Version: 1.4.0 - NumberFormat::useFormatCode / UsesFormatCode: a format written by its code
-//                  (UltraCanvasSpreadsheetNumberFormat.h); a new sheet's columns are as wide as
-//                  LibreOffice's (DefaultColumnWidth 85, Excel's 64 stays ExcelColumnWidth)
-// Version: 1.3.1 - UndoActionType::RulesChange: conditional formats and validation rules changed
-// Version: 1.3.0 - conditional formats: ConditionalThreshold (colour scale and data bar points),
-//                  Top10 / AboveAverage settings, ApplyConditionalStyle (what a rule's style sets);
-//                  IsRangeListSource (a list rule taken from cells)
-// Version: 1.2.0 - UndoActionType::ChartChange: a chart inserted, changed, moved or removed
-// Version: 1.1.0 - PrintSettings: the rows and columns repeated on every printed page
-//                  (repeatRowsFirst / Last, repeatColumnsFirst / Last), kept by .xlsx and .ods
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

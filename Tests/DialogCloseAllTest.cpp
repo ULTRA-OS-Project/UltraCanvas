@@ -11,8 +11,6 @@
 // so with more than one dialog open. Without the fix three checks here fail.
 //
 // Runs headless under Xvfb; skips when there is no display.
-// Version: 1.0.0
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

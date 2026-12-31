@@ -1,12 +1,5 @@
 // core/UltraCanvasMediaViewerWindow.cpp
 // One file, full size, in its own window.
-// Version: 1.3.0 - the phone layout; a window closed by the system lets go of its file
-// Version: 1.2.0 - a list of files fetched when reached (requestFile)
-// Version: 1.1.0 - the window appears at once with the loading ring and the file's name,
-//                  and the file opens after that (OpenFileWhenShown); the title follows
-//                  the file shown
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasMediaViewerWindow.h"

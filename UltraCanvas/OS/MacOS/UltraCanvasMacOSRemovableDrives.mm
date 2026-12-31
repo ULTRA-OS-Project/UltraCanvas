@@ -21,15 +21,6 @@
 // DiskArbitration (diskutil unmountDisk force) and ejects it. Finder closes
 // its own windows on a drive that goes, so CloseFileManagerWindows has
 // nothing to do.
-// Version: 1.4.0 - ListHolders (a daemon account's holder is a service), CloseHolder,
-//                  CanCloseHolder, CloseFileManagerWindows, ForceRemove;
-//                  AdministratorWouldSeeMore and CanCloseHolderAsAdministrator are false
-// Version: 1.3.0 - the reasons a drive is not removed, and the labels beside it, go through Tr
-// Version: 1.2.0 - APFS: grouped by the physical disk, not the container
-// Version: 1.1.0 - one entry per drive (DiskArbitration's whole disk), named
-//                  by its vendor and model, with its size and bus
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasRemovableDrivesBackend.h"

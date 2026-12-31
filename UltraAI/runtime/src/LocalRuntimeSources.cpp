@@ -16,8 +16,6 @@
 // reaches further: its files must come over https and land under plain
 // names inside the model's own folder, and the arguments it hands the
 // engine are cut down to a few that name no file.
-// Version: 0.1.0
-// Last Modified: 2026-11-15
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"

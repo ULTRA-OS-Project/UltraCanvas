@@ -1,14 +1,5 @@
 // Tests/UltraCanvasStart/test_plan.cpp
 // The plan, the SDK names and the report.
-// Version: 0.1.7 - the update from a server: the newest version with this machine's archive
-// Version: 0.1.6 - pub/LATEST: ParseLatestVersion, CheckSdkUpdate's failures,
-//                  the matching UltraCanvasStart's name
-// Version: 0.1.5 - the SDK's address on start.ultraos.eu, ChecksumFor, DownloadSdk's failures
-// Version: 0.1.4 - an installed MSYS2 is updated first; RunStep streams its lines
-// Version: 0.1.3 - Windows without MSYS2: winget sets it up before pacman
-// Version: 0.1.2 - a check switched off is left out of the install
-// Version: 0.1.1 - the SDK download page and SdkUnpackedFolder
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

@@ -34,10 +34,6 @@
 # operator logs in and runs this with that folder as SOURCE_DIR. Exit 0: the relay runs the new version. Exit 1: it was rolled back
 # (or nothing was changed) and runs what it ran before.
 #
-# Version: 0.2.0 - its settings are named CHATCUBE_* (CHATCUBE_RELAY_HOME, ...);
-#                 the 0.1 names (RELAY_HOME, ...) are still read, with a warning
-# Version: 0.1.0
-# Last Modified: 2026-11-17
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 

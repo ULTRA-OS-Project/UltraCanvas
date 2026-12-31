@@ -1,7 +1,5 @@
 // core/SpellCheckLanguageNames.cpp
 // Shared language code to display name resolution for all spell check backends
-// Version: 1.0.0
-// Last Modified: 2026-08-25
 // Author: UltraCanvas Framework
 
 #include "ISpellCheckBackend.h"

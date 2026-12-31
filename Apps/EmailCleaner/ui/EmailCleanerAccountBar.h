@@ -5,7 +5,6 @@
 // analysis database.
 //
 // It owns no data — it raises callbacks and the app decides what to do.
-// Version: 0.1.0 (Phase 1)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

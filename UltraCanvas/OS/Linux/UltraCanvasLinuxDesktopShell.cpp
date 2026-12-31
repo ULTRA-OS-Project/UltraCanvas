@@ -24,45 +24,6 @@
 // The monitor keeps a second connection with PropertyChangeMask on the root
 // window and sleeps in poll() on it and on a wake pipe, so Stop() returns
 // promptly and nothing spins.
-// Version: 1.10.0 - a tap of the Super key under a window manager that holds the Super key itself
-//                  (GNOME, Cinnamon, Xfce): XInput 2.2 is asked for, whose raw events come during
-//                  another client's grab. With 2.0 Super+Space counted as the tap and the tap did
-//                  not; Super+click is no tap either. Keys by the names KeyShortcut writes
-//                  ("Space", "PageUp", ";")
-// Version: 1.9.0 - ListScreens says how large a monitor is: its EDID, else RandR's millimetres
-// Version: 1.8.0 - ListScreens says what a monitor is called (its EDID, a property of the RandR
-//                  output) and whether it is the computer's own panel
-// Version: 1.7.1 - ListScreens gives each monitor its RandR name
-// Version: 1.7.0 - GetPointerPosition (XQueryPointer on the root window)
-// Version: 1.6.3 - CaptureWindowImage: the window's rectangle of the screen
-// Version: 1.6.2 - KillProcess moved to UltraCanvasLinuxDesktopShellSession.cpp,
-//                  shared with the Wayland backend
-// Version: 1.6.1 - the procfs and sysfs probes moved to
-//                  UltraCanvasLinuxDeviceProbes.cpp, shared with the Wayland backend
-// Version: 1.6.0 - CaptureScreenArea: one rectangle of the root window (XGetImage of
-//                  that much, not the whole screen and a crop)
-// Version: 1.2.1 - ReserveScreenEdges reserves only the root's edges the window
-//                  lies on, its strips the window's own extent: a desktop on
-//                  one monitor of several claims nothing on the others
-// Version: 1.2.0 - "Super" alone, a tap of the Super key, watched through
-//                  XInput2's raw key events (no grab, so every Super+X
-//                  combination still reaches its owner); the end of the
-//                  session, the lock and the loudspeaker moved to files of
-//                  their own (UltraCanvasLinuxDesktopShellSession.cpp,
-//                  UltraCanvasLinuxDesktopShellAudio.cpp); the notification
-//                  area to UltraCanvasLinuxTrayHost.cpp (StatusNotifierWatcher
-//                  and host over D-Bus), with the pointer's position shared
-//                  through UltraCanvasLinuxDesktopShellInternal.h
-// Version: 1.1.5 - a held shortcut counts once on a server without detectable
-//                  auto-repeat: the release before each repeat is dropped
-// Version: 1.1.4 - ListScreens (RandR monitors); the wake pipes no longer
-//                  block: draining one after the wake hung Stop() for good
-// Version: 1.1.3 - DesktopReplacement, EndSession and the tray host (none of
-//                  them here: the session owns the desktop, the sign-out and
-//                  the tray, which on X11 is a protocol of its own)
-// Version: 1.1.2 - ListNativeApplications (none: desktop entries are the list);
-//                  ReplaceSystemDesktop (none: the session starts the desktop)
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"

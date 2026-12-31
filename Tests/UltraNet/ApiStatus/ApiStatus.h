@@ -19,7 +19,6 @@
 // reassuring "implemented" — a status tool that can only report good news is
 // not worth running.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

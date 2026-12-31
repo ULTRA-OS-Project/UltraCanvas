@@ -1,6 +1,5 @@
 // Tests/UltraCanvasStart/test_system.cpp
 // os-release parsing, the distribution -> package manager mapping, detection.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

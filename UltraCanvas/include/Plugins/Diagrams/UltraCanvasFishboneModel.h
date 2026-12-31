@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasFishboneModel.h
 // Fishbone (Ishikawa) cause-and-effect model: effect, cause categories, causes
-// Version: 1.0.0
-// Last Modified: 2026-08-07
 // Author: UltraCanvas Framework
 //
 // This is the semantic model behind the fishbone feature. Like

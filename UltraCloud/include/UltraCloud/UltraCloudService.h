@@ -1,14 +1,6 @@
 // UltraCloud/include/UltraCloud/UltraCloudService.h
 // The app-facing facade: accounts + secrets + providers behind one object.
 // "Share this file through my default cloud account" is one call.
-// Version: 0.9.1 - two threads whose token ran out renew it once: a refresh token used
-//                  twice signs the account out
-// Version: 0.9.0 - HandOver, TakeBack, FetchHandedOver: a stored file for somebody without an account
-// Version: 0.8.0 - GetUsage: how much an account holds and how much it may
-// Version: 0.7.0 - uploads to FTP / SFTP by way of a part name; what an
-//                  unfinished one left is removed by the next call
-// Version: 0.6.0 - TransfersInProgress: the uploads and downloads under way
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

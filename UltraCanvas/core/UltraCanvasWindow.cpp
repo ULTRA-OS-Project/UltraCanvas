@@ -1,50 +1,5 @@
 // UltraCanvasWindowBase.cpp
 // Fixed implementation of cross-platform window management system
-// Version: 1.17.0 - the first window on the monitor the application was started from (OpenOnStartScreen);
-//                  MoveToScreenArea, MoveToScreenOfWindow, FollowRequestedScreen
-// Version: 1.16.0 - Create() centres a Standard or Dialog window that has a parentWindow and no
-//                  position on that parent: unplaced, it opened at the platform's default (the
-//                  primary monitor on Windows, the main screen on macOS), not on the parent's
-//                  monitor; FindActiveWindow and CenterOnActiveWindow
-// Version: 1.15.1 - a popup's own window at a negative place on the screen (its window on a monitor
-//                  left of or above the primary one) is put there when made: Windows and macOS read a
-//                  negative configured position as none given, and the menu opened elsewhere
-// Version: 1.15.0 - IsAlive: the registry of live windows, asked by pointer; the destructor has
-//                  its elements forget the window before it releases them (ForgetDestroyedWindow)
-// Version: 1.14.1 - a resize event ends with TellMoveWithResize: on X11 a move comes as one, and
-//                  onWindowMove never heard it
-// Version: 1.14.0 - Tab skips the elements inside a hidden container (a closed tool panel's controls)
-// Version: 1.13.0 - HandlePopupEscapeKey: one popup per Escape press; the release closes nothing
-// Version: 1.12.0 - a popup's own window is kept above its window only (its parent), not above every
-//                  window: another program's window put in front covers the menu too; above every
-//                  window still for a desktop's, a notification's, an overlay's or an always-on-top one
-// Version: 1.11.0 - a window that moved with a menu open closes it (ClosePopupsIfWindowMoved: X11, where
-//                  the window manager keeps the title-bar press, and macOS); popups in their own windows
-//                  close when the focus goes to another window of the application too (not only to
-//                  another program), unless to a dialog of their window; and when their window is
-//                  hidden or minimised
-// Version: 1.10.0 - ClosePopupsOnFramePress (a press on the frame is a click outside the popups);
-//                  MovePopupHostsWithWindow puts the popups' windows beside a moved window at once
-// Version: 1.9.0 - a popup in its own window: its outline keeps pixels from a quarter opaque, and they are
-//                  shown at full strength in their own colour (ShowPopupOpaque) - the border round a
-//                  menu's corners no longer breaks off, washed white on Windows or dark on X11
-// Version: 1.8.2 - a layout a frame invalidated while drawing is laid out and drawn at the next frame
-// Version: 1.8.1 - on macOS too
-// Version: 1.8.0 - every popup in a window of its own (WindowType::Popup), above every other
-//                  window: made as it opens, placed, sized and cut to its outline as it is
-//                  drawn, closed with it; the popup stays this window's in every other way
-// Version: 1.7.1 - a change of scale goes to the tooltip manager, which draws the tooltip
-//                  again in its own window rather than hiding it
-// Version: 1.7.0 - Close() kept back by onWindowClosing restores a minimized
-//                  window, so the question it asks is seen
-// Version: 1.6.0 - RefreshAfterFontChange(): a new layout and a full repaint, popups too
-// Version: 1.5.0 - popups are blended over the window with their alpha (rounded corners
-//                  show what is beneath) and a popup's drop shadow is painted under it
-// Version: 1.4.1 - IsWindowFocused() without an application is false, not a crash
-// Version: 1.4.0 - popups composite at their opacity (SetPopupOpacity), mixed with
-//                  the window content beneath, so a popup can fade as a whole
-// Version: 1.3.3 - PerformClose() closes transient child windows so no orphaned modal survives its parent
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWindow.h"

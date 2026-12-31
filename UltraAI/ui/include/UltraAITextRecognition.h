@@ -24,8 +24,6 @@
 //   UltraAI::OcrProviderChoice choice;
 //   if (UltraAI::FindOcrProvider(choice)) { /* choice.providerId reads text */ }
 //
-// Version: 1.0.0
-// Last Modified: 2026-11-06
 // Author: UltraAI Module
 #pragma once
 

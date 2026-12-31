@@ -12,7 +12,6 @@
 // top to bottom and the first key found wins, so a key that must beat a
 // broader one comes before it. German names are folded (ä -> a, ß -> ss)
 // before they are matched, and so are the keys written for them.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

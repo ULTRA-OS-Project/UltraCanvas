@@ -20,7 +20,6 @@
 //   or left (PresenceChanged), not from Evaluate.
 // - More than three runs in ten seconds switches the automation off (it is
 //   triggering itself), through Host::disable, with a log line saying why.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -8,15 +8,6 @@
 # Defines ULTRADESKTOP_UI_DIR and ULTRADESKTOP_UI_SOURCES (absolute paths).
 # A new source goes here, not into either CMakeLists.txt.
 #
-# Version: 0.9.0 - the Earth card's kept pictures, its player and their movie (UltraDesktopEarthArchive, ...Player, ...Movie)
-# Version: 0.8.0 - the countries of the news feeds and the radio card (UltraDesktopCountries, UltraDesktopRadio)
-# Version: 0.7.0 - the live wallpaper (UltraDesktopLiveWallpaper)
-# Version: 0.6.0 - the Sticker board's paste and card dialogs (UltraDesktopCardContent, UltraDesktopCardDialogs)
-# Version: 0.5.0 - a program's number on its taskbar button (UltraDesktopProgramNumbers)
-# Version: 0.4.0 - Alt+Tab's overview of the open windows (UltraDesktopWindowSwitcher)
-# Version: 0.3.0 - the system monitor's readings (UltraDesktopSystemReading)
-# Version: 0.2.0 - the widgets: the weather panel, the widget board and their data
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 set(ULTRADESKTOP_UI_DIR ${CMAKE_CURRENT_LIST_DIR}/ui)

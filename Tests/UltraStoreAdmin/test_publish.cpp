@@ -1,7 +1,6 @@
 // Tests/UltraStoreAdmin/test_publish.cpp
 // The whole way: the database, the package store, the key, the publish
 // folder, and the store's own reader and verifier over the result.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "admin_helpers.h"
 

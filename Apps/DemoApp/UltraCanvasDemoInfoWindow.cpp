@@ -1,8 +1,5 @@
 // UltraCanvasDemoInfoWindow.cpp
 // Implementation of info window shown at application startup
-// Version: 1.0.4 - Android: says where its OK button is, for the emulator test
-// Version: 1.0.3 - event.targetWindow read via weak_ptr lock()
-// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasContainer.h"

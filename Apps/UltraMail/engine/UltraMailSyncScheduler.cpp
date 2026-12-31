@@ -1,7 +1,4 @@
 // Apps/UltraMail/engine/UltraMailSyncScheduler.cpp
-// Version: 0.4.0 - SwitchOnQuiet; the last-connected file
-// Version: 0.3.0 - WakeDetector
-// Version: 0.2.0 - OfflineGrace holds back a not-yet-online failure
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSyncScheduler.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8

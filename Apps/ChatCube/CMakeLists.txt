@@ -4,35 +4,6 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
-# Version: 0.1.23 - the terms and the privacy declaration compiled in (cmake/ChatCubeLegalTexts.cmake), and what shows
-#                   them: ChatCubeRules.cpp, ChatCubeTermsPage.cpp, ChatCubeLegalWindow.cpp; ChatCubeReportWindow.cpp
-# Version: 0.1.22 - rlottie's target is known outside this folder too, for a program made from ChatCube's target
-#                   (ULTRACANVAS_EXTRA_DIRS)
-# Version: 0.1.21 - ChatCubeCloud.cpp (large files through the ULTRA OS Cloud) and UltraCloud, where there is one
-# Version: 0.1.20 - ChatCubeTranslation.cpp (messages translated on this device) and UltraAI's offline translator
-# Version: 0.1.19 - ChatCubePeoplePicker.cpp (people to tick) and ChatCubeAddMembersWindow.cpp (Add members)
-# Version: 0.1.18 - ChatCubeScreenShare.cpp (the screen shared in a call)
-# Version: 0.1.17 - ChatCubeMarkdown.cpp (a message written in Markdown, formatted) and
-#                   ChatCubeMessageWindow.cpp (a message whole, in a window of its own)
-# Version: 0.1.16 - ChatCubeForwardWindow.cpp (where forwarded messages go)
-# Version: 0.1.15 - ChatCubeLinks.cpp (the web addresses in a message's words)
-# Version: 0.1.14 - ChatCubeSheet.cpp (menus as sheets on a phone); iOS: iPhone and iPad (the iPad-only
-#                   UIDeviceFamily override is gone)
-# Version: 0.1.13 - iPadOS: ChatCube.app, iPad only, with the providers linked in (linked/, as on Android)
-# Version: 0.1.12 - ChatCubeAlerts.cpp: the chime and the desktop notification of a new message; UltraMessage
-#                   (the bus the notification goes on) where there is one
-# Version: 0.1.11 - rlottie built from UltraCanvas/third_party/rlottie where the system has none (Windows, macOS)
-# Version: 0.1.10 - ChatCubeKeptChats.cpp: the kept chats on disk, encrypted with UltraCrypt
-# Version: 0.1.9 - ChatCubeLottie.cpp: Lottie stickers and animated emoji played through rlottie, when found
-# Version: 0.1.8 - ChatCubeFeatures.cpp, ChatCubeEmoji.cpp, ChatCubeLocationWindow.cpp: the feature icons
-# Version: 0.1.7 - Android: libChatCube.so with the providers linked in (android/)
-# Version: 0.1.6 - ChatCubeGroupWindow.cpp (the group editor)
-# Version: 0.1.5 - the Mastodon module built with ChatCube
-# Version: 0.1.4 - ChatCubeControls.cpp, ChatCubeProfileWindow.cpp (Edit profile)
-# Version: 0.1.3 - ChatCubeSettings.cpp and ChatCubeSettingsWindow.cpp: the Settings window
-# Version: 0.1.2 - VideoFX, when it is built, for the preview pictures of videos sent
-# Version: 0.1.1 - ChatCubeTheme.cpp
-# Version: 0.1.0
 # Author: UltraCanvas Framework / ULTRA OS
 
 if(NOT ULTRACANVAS_LIBRARY)

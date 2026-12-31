@@ -31,8 +31,6 @@
 // catalog without variants. A screenshot links to its detail view: the
 // largest WebP without script, with the `zoom` module the picture at the
 // window's size in a dialog (arrows, swipe, Escape).
-// Version: 0.2.0 - the pictures at the slot's size, the screenshots' detail view (zoom)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

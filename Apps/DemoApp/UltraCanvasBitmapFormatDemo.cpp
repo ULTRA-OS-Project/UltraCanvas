@@ -1,12 +1,5 @@
 // Apps/DemoApp/UltraCanvasBitmapFormatDemo.cpp
 // Comprehensive bitmap format specifications and capabilities
-// Version: 1.2.0 - JPEG XL, with a JXL-art sample (media/images/jxl_art2.jxl)
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): a title and
-//                  description, About / Format Specification / image /
-//                  properties as kit cards, the spec and property grids as
-//                  wrapping tiles, every text sized to fit
-// Version: 1.0.1
-// Last Modified: 2026-10-27
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

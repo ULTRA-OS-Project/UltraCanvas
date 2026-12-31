@@ -7,8 +7,6 @@
 // The pieces a vocabulary marks as user-defined ("__source__", "__start__")
 // are signals for the model, not words: text that contains them is read as
 // ordinary letters, and a translation never prints them.
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraAI Module
 #pragma once
 

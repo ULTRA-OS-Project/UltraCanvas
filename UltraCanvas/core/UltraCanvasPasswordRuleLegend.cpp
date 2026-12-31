@@ -1,7 +1,5 @@
 // core/UltraCanvasPasswordRuleLegend.cpp
 // Interactive password requirements checklist component
-// Version: 1.3.0
-// Last Modified: 2026-10-11
 // Author: UltraCanvas Framework
 #include "UltraCanvasPasswordRuleLegend.h"
 #include "UltraCanvasDrawnMarks.h"

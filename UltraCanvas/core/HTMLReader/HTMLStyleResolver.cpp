@@ -1,64 +1,6 @@
 // core/HTMLReader/HTMLStyleResolver.cpp
 // CSS cascade: user-agent defaults → author rules → inline styles.
-// Version: 1.23.0 - border-style double is BorderLineStyle::Double (drawn solid; a document keeps it)
-// Version: 1.22.0 - font-family: the whole list kept (fontFamilyList) for the renderer to
-//                  draw in its first installed entry; -apple-system / system-ui /
-//                  BlinkMacSystemFont are the default font, not a name no system has
-// Version: 1.21.0 - form controls are inline-block, as in browsers (the builder
-//                  still draws a display-only control on a line of its own)
-// Version: 1.20.0 - <template> is not rendered (display: none, as in browsers)
-// Version: 1.19.0 - flex and grid: display: flex / grid / inline-flex / inline-grid set
-//                  BoxLayoutMode; flex, flex-*, order, gap, justify-* / align-* /
-//                  place-*, grid-template-columns / -rows / -areas (repeat(),
-//                  minmax(), fit-content(), auto-fill / auto-fit), grid-template,
-//                  grid-column / -row / -area, grid-auto-flow. Counts, lines and
-//                  spans are capped at kMaxGridLines.
-// Version: 1.18.0 - selector matching is CSSStyleSheet.h's (SelectorMatches /
-//                  MatchingRules over NodeSelectorTraits); the copy that lived
-//                  here is gone, so the SVG reader and this resolver match alike
-// Version: 1.17.0 - an inline !important declaration beats a style sheet's
-//                  !important one, as in CSS: style="color:#fff !important" on
-//                  a mail's button link no longer loses to the template's
-//                  a.link{color:#ff4554 !important} (red text on a red button)
-// Version: 1.16.0 - merged with main's 1.2.1-1.4.0 (attribute selectors,
-//                  structural pseudo-classes, float / clear, box-sizing as borderBox)
-// Version: 1.15.0 - letter-spacing (px / em, inherited; normal = 0)
-// Version: 1.14.0 - line-height kept for labels (px for lengths / %, a factor for
-//                  numbers, normal clears it); overflow
-// Version: 1.13.0 - quirks mode (no standards doctype, most mail): a table does not
-//                  inherit text-align, as in browsers
-// Version: 1.12.0 - height in percent (CSS and the height attribute); a later width /
-//                  height replaces an earlier one of either kind
-// Version: 1.11.0 - min-width, min-height, max-height in percent too
-// Version: 1.10.0 - max-width in percent (maxWidthPercent)
-// Version: 1.9.0 - min-width, min-height, max-height (px; none / auto reset them)
-// Version: 1.8.0 - box-sizing (content-box / border-box)
-// Version: 1.7.0 - borders per side: border, border-top/-right/-bottom/-left,
-//                  border-width / -style / -color (1-4 values) and the per-side
-//                  longhands; a border without a style draws nothing, as in CSS;
-//                  dashed and dotted kept. <hr> draws a browser's inset rule.
-// Version: 1.6.0 - border-radius in percent; <img border="N"> (in the image's
-//                  colour); a border shorthand without a colour uses the text
-//                  colour (currentColor).
-// Version: 1.5.0 - object-fit and object-position (the background-position syntax)
-// Version: 1.4.0 - background-repeat: repeat / repeat-x / repeat-y / no-repeat,
-//                  one or two values, per layer (initial: repeat).
-// Version: 1.3.0 - background-position (keywords, %, lengths, edge offsets);
-//                  background size and position kept per layer.
 // From main:
-// Version: 1.4.0 - structural pseudo-classes match; float, and <table
-//                  align="left|right"> / <img align="left|right"> floats;
-//                  clear and <br clear>
-// Version: 1.3.0 - attribute selectors match; box-sizing
-// Version: 1.2.2 - a later width declaration replaces an earlier one (px vs %)
-// Version: 1.2.1 - width/height="auto" on <img>/<table>/<td> is no size, not 0px
-// Version: 1.2.0 - table presentational attributes (nowrap, valign,
-//                  cellpadding, cellspacing, tr align); white-space: nowrap;
-//                  border-collapse / border-spacing / border-radius; cells
-//                  default to a browser's 1px padding; `inherit` for
-//                  color, font and text properties; background images and
-//                  size, margin: auto, max-width.
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework
 
 #include "HTMLReader/HTMLStyleResolver.h"

@@ -6,8 +6,6 @@
 // from the Mac App Store may start at sign-in only with the person's say,
 // which System Settings > General > Login Items gives. macOS starts the
 // bundle as it is, without arguments.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #include "UltraCanvasMacOSLoginItem.h"
 #include "UltraLocalisation/UltraLocalisation.h"

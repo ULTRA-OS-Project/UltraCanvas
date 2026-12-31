@@ -3,8 +3,6 @@
 // resizing, hit testing, and compositing onto one output. No platform code
 // and no element code - the frame windows that carry the title bars are the
 // backend's (UltraCanvasEmbeddedWindowFrame), this keeps their geometry.
-// Version: 1.0.0
-// Last Modified: 2026-11-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEmbeddedWindowManager.h"

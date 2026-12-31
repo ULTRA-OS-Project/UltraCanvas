@@ -11,8 +11,6 @@
 // UI-free on purpose, like the rest of the engine's model layer, so it can be
 // unit tested without a window (Tests/ChartEngineTest.cpp).
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-20
 // Author: UltraCanvas Framework
 #pragma once
 

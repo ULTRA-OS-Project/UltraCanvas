@@ -14,9 +14,6 @@
 //
 // Not yet there: a choice between "du" and "Sie".
 // See Docs/Modules/UltraAI/OfflineTranslation.md.
-// Version: 0.2.0 - finds out which language a text is in
-// Version: 0.1.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 #pragma once
 

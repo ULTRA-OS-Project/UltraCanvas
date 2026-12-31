@@ -20,9 +20,6 @@
 // another name and wrapped. (qoi_read, which nothing here calls, still
 // reaches the unwrapped one.)
 //
-// Version: 1.1.0 - qoi_decode refuses an image larger than its data can hold
-// Version: 1.0.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #define QOI_IMPLEMENTATION

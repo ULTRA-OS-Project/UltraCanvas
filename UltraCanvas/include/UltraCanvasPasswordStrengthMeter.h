@@ -1,8 +1,5 @@
 // include/UltraCanvasPasswordStrengthMeter.h
 // Visual password strength indicator component
-// Version: 1.1.1 - the usage notes drop the numeric id the factories do not take
-// Version: 1.1.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,0 +1,7 @@
+# UltraCanvas/core/UltraCanvasProfilePicture.cpp
+
+- **1.2.1** (2026-12-28) the zoom slider is reached by Tab; after a drag the arrow keys still move the picture
+- **1.2.0** the picture turned a quarter clockwise: the frame's quarterTurns, drawn turned by the cropper and the previews, the crop turned pixel for pixel; "Rotate 90° Clockwise" in the crop dialog, R on the cropper
+- **1.1.1** no identifier named small (a <windows.h> macro: char, from the RPC headers)
+- **1.1.0** CropProfilePictureWithin: lower quality, then fewer pixels, until the file fits
+- **1.0.0**

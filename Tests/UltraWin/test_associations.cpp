@@ -3,7 +3,6 @@
 // selection order (explicit option > owning prefix > association >
 // Default). Uses the stub wine; the recorded $WINEPREFIX proves which
 // environment a launch used.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "test_framework.h"

@@ -3,9 +3,6 @@
 // The cut starts at the video keyframe at or before `start`; the other
 // streams are aligned to it. VideoFX_Rewrap: the whole file copied so, read
 // tolerantly, to repair a damaged container.
-// Version: 0.2.0 - VideoFX_Rewrap (the Remuxer's repair mode)
-// Version: 0.1.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 
 #include "VideoFXBackend.h"

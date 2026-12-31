@@ -6,8 +6,6 @@
 // as Latin-1, CTCP - the server's case folding (CASEMAPPING), server-time,
 // and a long text split into pieces that each fit one 512-byte line.
 // Pure functions: no network, no state.
-// Version: 0.1.0
-// Last Modified: 2026-11-17
 // Author: UltraCanvas Framework
 #pragma once
 

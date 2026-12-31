@@ -2,8 +2,6 @@
 // The MilkShape 3D reader. See UltraCanvasMS3DConverter.h for what the format
 // is and which of its decisions this reader had to make.
 //
-// Version: 1.0.0
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 #include "Models/MS3D/UltraCanvasMS3DConverter.h"

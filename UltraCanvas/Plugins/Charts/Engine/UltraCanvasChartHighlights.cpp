@@ -4,8 +4,6 @@
 // padding and Chaikin smoothing for cluster blobs. Pure math - no UI
 // dependency - so Tests/ChartEngineTest exercises it directly.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-20
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasChartHighlights.h"

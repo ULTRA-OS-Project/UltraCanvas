@@ -26,8 +26,6 @@
 //   a drafter fills the untranslated rows and marks them.
 //
 // Headless: no window.
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #include "UltraCanvasLocalisationEditor.h"
 #include "UltraCanvasPathUtf8.h"

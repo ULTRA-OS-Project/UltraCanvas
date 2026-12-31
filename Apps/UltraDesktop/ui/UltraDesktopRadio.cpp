@@ -1,6 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopRadio.cpp
 // The radio's stations and its player. See the header.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopRadio.h"

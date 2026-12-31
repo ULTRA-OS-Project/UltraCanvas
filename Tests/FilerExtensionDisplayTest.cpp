@@ -10,8 +10,6 @@
 // name nor shown as a type tag. Getting that wrong renames nothing on disk but
 // tells the user that "UCDemo-Windows-0.3.27-x86_64" is a file of type
 // "27-x86_64".
-// Version: 1.0.0
-// Last Modified: 2026-09-04
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFilerWidget.h"

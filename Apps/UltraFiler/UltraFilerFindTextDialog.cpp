@@ -2,9 +2,6 @@
 // Implementation of the Find text dialog and its file-name patterns.
 // Construction follows UltraFilerRunWindowsDialog (flex-column content,
 // custom Find / Cancel buttons).
-// Version: 1.0.2 - the prompt wraps onto a second line instead of being cut in a longer language
-// Version: 1.0.1 - the interface strings go through Tr (UltraLocalisation)
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 
 #include "UltraFilerFindTextDialog.h"

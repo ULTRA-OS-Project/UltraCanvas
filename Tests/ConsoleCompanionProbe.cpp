@@ -12,8 +12,6 @@
 //                   code 130 (its own handler: Windows' default one exits
 //                   with STATUS_CONTROL_C_EXIT, Wine's with 0); 0 when none
 //                   came
-// Version: 1.0.0
-// Last Modified: 2026-10-15
 // Author: UltraCanvas Framework
 
 #include <windows.h>

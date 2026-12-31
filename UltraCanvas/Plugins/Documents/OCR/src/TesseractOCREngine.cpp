@@ -1,10 +1,5 @@
 // TesseractOCREngine.cpp
 // Tier-1 Tesseract 5 backend implementation.
-// Version: 0.1.3 - builds against Tesseract 4.1 (no version.h; GenericVector languages)
-// Version: 0.1.2 - the language files read through OpenFileUtf8 (Tesseract 5's FileReader)
-// Version: 0.1.1 - RecognizeFile reads the file through OpenFileUtf8 (a UTF-8 name on Windows)
-// Version: 0.1.0
-// Last Modified: 2026-11-06
 // Author: UltraCanvas Framework
 
 #include "TesseractOCREngine.h"

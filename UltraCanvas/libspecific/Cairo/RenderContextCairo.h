@@ -1,10 +1,5 @@
 // libspecific/Cairo/RenderContextCairo.h
 // Cairo support implementation for UltraCanvas Framework
-// Version: 1.4.0 - SetLightTextBoost: light text drawn a second time, so it keeps its weight on a dark ground
-// Version: 1.3.0 - CompositeToSurfaceWithOpacity (an OVER composite at an opacity)
-// Version: 1.2.0 - FlushToSurfaceWithOpacity (a flush mixed with the destination)
-// Version: 1.1.0 - blend modes, groups, masks, hit testing, conic / mesh / pixmap patterns, text outlines
-// Last Modified: 2026-11-15
 // Author: UltraCanvas Framework
 //
 

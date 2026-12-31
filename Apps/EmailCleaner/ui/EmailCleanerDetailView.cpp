@@ -1,5 +1,4 @@
 // Apps/EmailCleaner/ui/EmailCleanerDetailView.cpp
-// Version: 0.3.0 (Phase 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "EmailCleanerDetailView.h"
 

@@ -1,6 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopPanelTheme.cpp
 // The panels' colours in the two themes. See UltraDesktopPanelTheme.h.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopPanelTheme.h"

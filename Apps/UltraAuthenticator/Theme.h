@@ -13,10 +13,6 @@
 // UltraPassword's (Apps/UltraPassword/ui/Theme.h), so the two vault apps read
 // as one family.
 //
-// Version: 0.4.0 - StyleSwitch: on-off switches in the accent blue
-// Version: 0.3.0 - a known service's monogram takes its brand colour
-// Version: 0.2.0 - button, input and card helpers; icons; monogram colours
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef AUTHENTICATOR_THEME_H

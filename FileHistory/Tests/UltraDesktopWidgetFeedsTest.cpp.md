@@ -1,0 +1,22 @@
+# Tests/UltraDesktopWidgetFeedsTest.cpp
+
+- **1.17.0** (2026-12-28) Asia and Australia as a map and as a globe: a picture out of a web map's tiles (EarthTilesOf, EarthPictureOfTiles); the kept globes move (MoveOldGlobes)
+- **1.16.0** a picture of the Earth as a file for UltraViewer (EarthPictureToOpen)
+- **1.15.0** the pictures of the Earth that are kept (EarthArchive) and the period an Earth card shows
+- **1.14.1** --check-sources: a feed is gone only when something proves it (IsGone); whatever else a publisher answers the machine that asks is undecided
+- **1.14.0** the news feeds by country (NewsCountries, NewsIn), the countries themselves
+- **1.13.0** the first board laid out (LayOutFirstBoard, FirstNewsSource), a weather card's own place, the clock's designs
+- **1.12.0** the news feeds offered (NewsLanguages, NewsLanguagesFor); --check-sources
+- **1.11.0** exchange rates, the "currencies" card across a save
+- **1.10.0** Europe and Africa as a globe; the site of a news feed, how a news card shows its headlines
+- **1.9.0** a round Earth is shown whole as the background, with black space
+- **1.8.0** the Earth over Europe alone and over India; the pictures and settings of the live background
+- **1.7.0** the Earth's pictures of EUMETSAT and JMA
+- **1.6.0** the CO2 level of every year since 1880
+- **1.5.0** commodities, the Earth's pictures, the CO2 level; a day whose close is not given yet, a future's settlement
+- **1.4.0** stock indexes: the closes' days, a day listed twice, the "indexes" card
+- **1.3.0** the memory widget: SharesOfMemory, the "memory" card across a save
+- **1.2.1** the system monitor's network rates (TrafficBetween)
+- **1.2.0** ULTRA OS News (ParseUltraNews, NewsDay), the "ultranews" card on the first board
+- **1.1.0** air quality, the system monitor
+- **1.0.0**

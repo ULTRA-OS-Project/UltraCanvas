@@ -1,10 +1,4 @@
 // Apps/UltraDBAdmin/ui/DbAdminStructureDialog.cpp
-// Version: 0.6.0 - DuckDB's types
-// Version: 0.5.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.4.0 - SQL Server types
-// Version: 0.3.0 - how a form works under its buttons
-// Version: 0.2.0 - MySQL / MariaDB types
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminStructureDialog.h"
 

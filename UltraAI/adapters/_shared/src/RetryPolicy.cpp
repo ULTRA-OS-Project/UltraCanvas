@@ -1,7 +1,5 @@
 // UltraAI/adapters/_shared/src/RetryPolicy.cpp
 // Implementation of RetryPolicy.
-// Version: 0.1.0
-// Last Modified: 2026-08-21
 // Author: UltraAI Module
 
 #include "UltraAIRetryPolicy.h"

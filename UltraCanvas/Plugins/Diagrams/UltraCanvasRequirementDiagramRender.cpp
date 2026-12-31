@@ -1,8 +1,5 @@
 // Plugins/Diagrams/UltraCanvasRequirementDiagramRender.cpp
 // UltraCanvasRequirementDiagram - rendering, events, editing and serialization
-// Version: 3.1.0 - selection, hover and viewport in the theme's accent where the style keeps the stock blue
-// Version: 3.0.0
-// Last Modified: 2026-07-31
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasRequirementDiagram.h"

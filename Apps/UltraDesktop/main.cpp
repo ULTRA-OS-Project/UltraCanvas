@@ -18,15 +18,6 @@
 // UltraCanvasShellGuard, which brings Explorer back should it fail);
 // --restore-desktop undoes either - the way back the installer's
 // uninstaller and a stuck user (Ctrl+Shift+Esc, Run new task) take.
-// Version: 0.4.0 - --command: a second start asks the running desktop for the
-//                  applications, the clipboard panel, a snip, the lock ... - what a
-//                  Wayland compositor's key bindings run, where no client may take a key
-// Version: 0.3.1 - --use-instead-of-explorer is Windows 11's: on Windows 10 it prints why not
-// Version: 0.3.0 - one desktop per user (UltraCanvasSingleInstance): a second start - the
-//                  sign-in's and one from a menu - quits, and a newer build takes over
-//                  from an older one; two desktops on one screen took turns in front
-// Version: 0.2.0 - --use-instead-of-explorer, --shell
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ui/UltraDesktopSettings.h"

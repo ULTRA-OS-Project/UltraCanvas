@@ -1,8 +1,6 @@
 // VideoFX/core/VideoFXBeats.cpp
 // Beat detection (onset envelope, tempo, beat tracking) and beat-aligned
 // slideshow changes.
-// Version: 0.5.0
-// Last Modified: 2026-10-07
 // Author: UltraCanvas Framework
 
 #include "VideoFXBeats.h"

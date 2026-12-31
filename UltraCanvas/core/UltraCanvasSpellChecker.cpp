@@ -1,29 +1,5 @@
 // core/UltraCanvasSpellChecker.cpp
 // Implementation of the cross-platform spell checking service
-// Version: 1.10.0 - the same letters in another order are one slip ("fliter": "filter", "dymanic":
-//                  "dynamic"); between two as close the far more common word is meant ("wierd":
-//                  "weird")
-// Version: 1.9.1 - a new text's words are not judged by the check of the text it replaced; the
-//                  neighbours of a misspelled word are found without counting through the text
-// Version: 1.9.0 - a space in the wrong place (SpellCheckSpacing.h): two words corrected together,
-//                  one parted, both offered in the menu
-// Version: 1.8.0 - a hyphenated word keeps its other half: "cross-platfrom" is offered "cross-platform"
-// Version: 1.7.0 - suggestions come closest first (SortByCloseness), a capitalised word's from its
-//                  lower-case spelling too; the user's replacement list (SetReplacement), its file
-//                  beside the user dictionary
-// Version: 1.6.0 - words are corrected once they are typed (QueueAutoCorrection), the
-//                  suggestion shortcut; punctuation outside ASCII - curly quotes, dashes,
-//                  the ellipsis - no longer counts as part of the word next to it
-// Version: 1.5.0 - the dictionary generation (RaiseDictionaryGeneration)
-// Version: 1.4.0 - the suggestion menu's labels go through Tr
-// Version: 1.3.0 - DetectPreferredLanguage asks the desktop (UltraCanvasSystemLanguage.h), not the POSIX variables alone
-// Version: 1.2.0 - automatic language detection: DetectLanguage, and the worker
-//                  suggests another dictionary when a check flags most words
-// Version: 1.1.1 - the user dictionary lives in the framework's data folder rule
-//                  (UltraCanvasDataFolder.h): Application Support on macOS, with the
-//                  folder an earlier version left in ~/.local/share moved there once
-// Version: 1.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpellChecker.h"

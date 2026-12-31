@@ -11,9 +11,6 @@
 // libvips that recovers the partial picture instead only has to not crash.
 // Drawn in part (DrawPartOfImage, by image and by path), it and a file that
 // is not there draw nothing instead of dereferencing the missing pixmap.
-// Version: 1.1.0 - DrawPartOfImage of a picture with no pixmap
-// Version: 1.0.0
-// Last Modified: 2026-12-14
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasImage.h"

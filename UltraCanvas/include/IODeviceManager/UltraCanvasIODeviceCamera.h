@@ -1,6 +1,5 @@
 // include/IODeviceManager/UltraCanvasIODeviceCamera.h
 // CameraDevice: the category class for webcams, DSLRs and network cameras.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

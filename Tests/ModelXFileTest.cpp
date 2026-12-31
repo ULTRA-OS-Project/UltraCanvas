@@ -18,8 +18,6 @@
 // suite pins. argv[2] is that demo copy, which TestTheDemoCopy() holds to the
 // whole aircraft, the right way up. Without them only the synthetic cases run.
 //
-// Version: 1.1.0
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 #include "Models/XFile/UltraCanvasXFileConverter.h"

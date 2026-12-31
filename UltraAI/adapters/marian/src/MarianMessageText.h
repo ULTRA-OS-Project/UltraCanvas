@@ -2,8 +2,6 @@
 // Cuts a chat message into what the models can translate - one sentence each -
 // and what must come through as it was written: line breaks, links, mentions,
 // emoji.
-// Version: 0.1.0
-// Last Modified: 2026-12-25
 // Author: UltraAI Module
 #pragma once
 

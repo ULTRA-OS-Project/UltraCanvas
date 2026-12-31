@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasSequenceTextExport.h
 // PlantUML and Mermaid export for the sequence diagram model
-// Version: 1.0.0
-// Last Modified: 2026-08-07
 // Author: UltraCanvas Framework
 //
 // Pure functions of an UltraCanvasSequenceModel, mirroring what

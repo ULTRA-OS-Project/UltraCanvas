@@ -24,11 +24,6 @@
 // select() loop services through an fd watch on that context's wake-up fd, so
 // every call is answered on the UI thread, between events, with no thread of
 // our own and no GLib main loop in the application.
-// Version: 1.3.0 - parts as objects of their own; the Table and TableCell interfaces; the focused part
-//                  is the active descendant
-// Version: 1.2.0 - the roles TableRow, TableCell and Canvas
-// Version: 1.1.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxAccessibility.h"

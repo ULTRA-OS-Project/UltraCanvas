@@ -1,8 +1,5 @@
 // UltraCanvasMarkdownInlineFormat.h
 // Bold, italic and the other formats inside a Markdown line: read, switched on and off
-// Version: 1.0.0 - ReadMarkdownInlineSpan, MarkdownInlineHasFormat, SetMarkdownInlineFormat,
-//                 ToggleMarkdownInlineFormatAt
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 #pragma once
 

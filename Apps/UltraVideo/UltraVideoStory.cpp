@@ -1,10 +1,5 @@
 // Apps/UltraVideo/UltraVideoStory.cpp
 // The story wizard (UltraVideoStory.h).
-// Version: 0.3.1 - Keep faces in shot names the clips too
-// Version: 0.3.0 - the wizard follows the theme (its dialog, tabs, album, labels); no palette parameter
-// Version: 0.2.0 - the photos, clips and songs offered are FileLoader's types the engine reads
-// Version: 0.1.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework
 #include "UltraVideoStory.h"
 #include "UltraVideoFormats.h"

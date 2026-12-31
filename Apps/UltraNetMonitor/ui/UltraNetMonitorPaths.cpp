@@ -1,5 +1,4 @@
 // Apps/UltraNetMonitor/ui/UltraNetMonitorPaths.cpp
-// Version: 0.1.1 - HOME and XDG_DATA_HOME read as UTF-8 too (GetEnvUtf8)
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraNetMonitorPaths.h"
 #include "UltraCanvasPathUtf8.h"   // PathFromUtf8 / PathToUtf8 / GetEnvUtf8

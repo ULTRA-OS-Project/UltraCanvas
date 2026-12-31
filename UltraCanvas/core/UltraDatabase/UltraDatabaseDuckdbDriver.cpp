@@ -14,7 +14,6 @@
 //     else as DuckDB's own text; a type it cannot read is an error naming
 //     the column, never an empty value.
 //   - What is open at exit is closed before the library goes.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseDuckdbApi.h"
 #include "UltraDatabaseInternal.h"

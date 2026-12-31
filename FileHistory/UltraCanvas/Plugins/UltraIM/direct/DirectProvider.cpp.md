@@ -1,0 +1,45 @@
+# UltraCanvas/Plugins/UltraIM/direct/DirectProvider.cpp
+
+- **0.20.1** (2026-12-30) Shutdown ends a connection begun after an earlier Shutdown too: it did nothing the second time, and the provider was destroyed under the answers still coming in
+- **0.20.0** the terms the owner accepted, reports to the operator of the relay, deleting the ID (relay 1.18; DirectAccount.cpp): FetchAccountProfile, SignInNow
+- **0.19.3** AddContact: they may be adding the owner in the same moment; SignOut closes calls and links once more when nobody can signal any longer
+- **0.19.2** the worker leaves the identity alone while a sign-in is writing it (identitySettled_); the owner's name is a SharedText
+- **0.19.1** an edit of a message that has not left yet waits for it: a copy of the edit goes to a device once the message's own has (Pump), and a large file still being stored takes the new words along (LeavesLater)
+- **0.19.0** StartRecovery, FinishRecovery on a device that holds the ID and is not on its list: it becomes the main device and keeps what it has, also with recovery off (AskForRecovery: the ID's key signs what it asks for)
+- **0.18.3** an e-mail address's link and a phone number's code the relay could not send (relay 1.16): in the profile, and told by a ProfileChange event when the profile was sent (SendProfileToRelay)
+- **0.18.2** each copy knows by which list of devices it was written, and what takes it says how far the list is (NoteLeftBy): the relay's answer to a post, "devices" in a link's "ack"
+- **0.18.1** a copy for a device that is logged out as far as is known is held back, not left out (HoldBack: QueueBody, QueueForOwnDevices, Pump); OwnCopyOf
+- **0.18.0** SendMedia looks at a file's size before it reads it, and gives one over 64 MiB to a storage (DirectLargeFiles.cpp); FileArrived, ArrivedPath, TakeMediaWaiters: what TryAssemble shares with it
+- **0.17.3** MayLinkTo (tests)
+- **0.17.2** a signal from a device of the owner's that is not on the list here yet: the own list is read first (ReadOwnDevicesThen), not dropped
+- **0.17.1** TryOwnLinksAfresh
+- **0.17.0** a file of an earlier message is fetched from another of the owner's devices when it is asked for (DirectOwnFiles.cpp): DownloadAttachment, "file-request" / "file-part"; a device that was away for long catches up (NoteOnline at sign-in, sign-out and now and then)
+- **0.16.0** the history from another of the owner's devices (DirectOwnHistory.cpp): its bodies, TendHistory; ReadHistoryPreview, KeepHistoryPreview
+- **0.15.0** LinkWithOwnDevice: two devices of the owner link through the relay too (relay 1.15)
+- **0.10.1** signing in again after the relay was not reached leaves the local network as it is and goes on with the same relay client; what one that is replaced had under way is sent again
+- **0.10.0** a call rings on every device of the person called: a signal to a person names no device ("*", for calls alone), a call is taken from any device of theirs, and a linked device calls (SendSignal, TakeSignal, CanCall)
+- **0.9.0** the local network is between devices (DirectLan 0.2.0): peers by address, a linked device takes part, the owner's own devices link to each other at home (StartLan, OnLanPeerUp, OnLanFrame, AcceptsLanDevice; Pump and TakeSignal know the owner's own devices)
+- **0.8.0** a direct link is between two devices (LinkManager by address): a copy goes over the link to the device it is for; signalling is signed by the device that sends it and names both (SendSignal, TakeSignal); a linked device links directly, too
+- **0.7.1** a chat read here, and a message deleted for oneself, are told to the owner's other devices (MarkRead, DeleteMessage); what they did comes back as "state" (HandleOwnBody)
+- **0.7.0** a device that is out: asked for when the connection ends (CheckSession), not sealed for when its owner had it logged out (IsSkipped); the record knows whose chats it holds (OpenContent); the spare key read from the vault
+- **0.6.0** a linked device: opened from the vault's "linked", signed in without registering, and with no local network, links or calls; what the owner writes goes to their other devices (own copies: QueueOwnCopies, HandleOwnBody); a confirmation that comes before its message
+- **0.5.0** the device signs in, not the ID; copies are kept and sealed by device (an outbox row's recipient is an address); an envelope is for this device, from a device on its sender's list; what was sealed before devices is asked for again
+- **0.4.0** this device's own key, made at the first sign-in and kept in the vault (EnsureDeviceKey); the owner's device list read and tended at sign-in (DirectOwnDevices.cpp)
+- **0.3.1** sharing the screen in a call: CanShareScreen, SetCallScreenShare, SendCallScreenFrame
+- **0.3.0** messages sealed in sessions with forward secrecy (DirectSessions.h, DirectKeys.cpp); what the relay took kept until its arrival is confirmed; PartBody
+- **0.2.0** whoever is no contact asks first: a few words, and nothing goes back until the owner accepts (requests, blocking: DirectPeople.cpp); a group's members are those its signed list names (DirectGroups.cpp); a file's parts count only from who sent it; an old edit changes nothing; the database encrypted with a key from the vault, opened at the sign-in
+- **0.1.14** last online: the relay's last_seen on contacts and presence, SetLastSeenShared; a presence that changed while the relay's socket was closed is told when the contacts are read again
+- **0.1.13** HasStoredSession no longer opens the vault each time (DeviceKeyVault::Holds)
+- **0.1.12** MediaPath with the data, MoveMediaOutOfCache: the files that arrived are no cache
+- **0.1.11** RefreshContacts: the contacts (and the groups) read again whenever the relay's socket opens, so an add pushed while it was closed is not missed; PicturePath, MovePicturesOutOfCache: the profile pictures kept with the data; PlausiblePhone as the relay's rule (at most 25 characters)
+- **0.1.10** the profile picture checked for: a copy counts as sent once it has left (NotePictureLeft), "pv" on what is written and "picture-request" for a newer or lost one (CheckContactPicture, HandlePictureRequest); a conversation handed back by AddContact has its picture; a request the relay refuses is split (Attempt::relaySplit), one bad copy no longer drops the rest
+- **0.1.9** SignOut sets Disconnected before it answers the pending contact adds, outside the lock
+- **0.1.8** the profile picture: SetOwnPicture, SharePicture, HandlePictureBody; the contacts' pictures filled in on every conversation and message the host is given
+- **0.1.7** TransferProgress while a picture, video or file goes out or comes in
+- **0.1.6** a contact added by someone else (the relay's contact.added, the local network's "contact" frame): their chat appears before their first message
+- **0.1.5** the e-mail and phone confirmed by the relay's codes; account recovery
+- **0.1.4** the account's profile (name, e-mail, phone); a password and/or an authenticator code to sign in
+- **0.1.3** a file that is a picture (an SVG drawing) goes with a preview picture, as a photo does
+- **0.1.2** pictures, videos and files sent and received in parts; DownloadAttachment
+- **0.1.1** FetchSharedCredentials: the Telegram application's keys from the relay
+- **0.1.0**

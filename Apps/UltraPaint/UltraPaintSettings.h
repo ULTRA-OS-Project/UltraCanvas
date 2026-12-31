@@ -4,19 +4,6 @@
 // config.ini - ~/.config/UltraCanvas/UltraPaint/config.ini on Linux). The
 // settings window (UltraPaintSettingsDialog) applies a change to the running
 // editor at once and saves it right away, so there is no OK / Cancel.
-// Version: 1.9.0 - the design of the image tabs (display.tabs.design)
-// Version: 1.8.0 - the magnifying glass enlarges five times by default (it was three); a file that
-//                  holds the default of its time follows it (display.magnifier.defaultfactor)
-// Version: 1.7.0 - the Adjust panel's open sections (adjust.sections)
-// Version: 1.6.0 - the magnifying glass enlarges up to six times (kMaxMagnifierFactor; it ended at four)
-// Version: 1.5.0 - the text bar's recent fonts (text.recentfonts)
-// Version: 1.4.0 - the palettes made with "Add palette" (picker.userpalettes)
-// Version: 1.3.0 - the colour palettes under the picker (picker.palettes)
-// Version: 1.2.1 - the designs' names are the framework's (ColorPickerWheelStyleName)
-// Version: 1.2.0 - the colour picker's design and whether its channels are open
-// Version: 1.1.0 - Tool palette: an adaptive or a static toolbar
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -1,9 +1,6 @@
 // VideoFX/core/VideoFXJob.cpp
 // VideoFXExportJob - VideoFX_Export on a worker thread, polled by the UI.
 // Backend-independent: also built when FFmpeg is absent.
-// Version: 0.2.0 - Start draws the text overlays the host renders, on the caller's thread
-// Version: 0.1.0
-// Last Modified: 2026-09-29
 // Author: UltraCanvas Framework
 
 #include "VideoFX/VideoFX.h"

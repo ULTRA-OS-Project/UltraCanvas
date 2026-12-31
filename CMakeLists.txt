@@ -1,7 +1,5 @@
 # CMakeLists.txt (Root)
 # UltraCanvas Demo Application - Links against core library and plugins
-# Version: 1.0.0
-# Last Modified: 2025-12-14
 # Author: UltraCanvas Framework
 
 cmake_minimum_required(VERSION 3.16)

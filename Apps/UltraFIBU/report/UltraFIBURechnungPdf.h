@@ -23,7 +23,6 @@
 // Steuernummer or the tax rate is legally deficient and the recipient cannot
 // deduct the input tax from it, so the mandatory fields are checked and what is
 // missing is reported rather than quietly left off the page.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

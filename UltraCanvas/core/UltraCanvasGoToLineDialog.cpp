@@ -1,8 +1,5 @@
 // UltraCanvas/core/UltraCanvasGoToLineDialog.cpp
 // The Go to Line dialog (UltraCanvasGoToLineDialog.h)
-// Version: 1.0.0 - moved from Apps/Texter/UltraCanvasTextEditorDialogs.cpp;
-//                  reads "line:column"; an unreadable answer keeps it open
-// Last Modified: 2026-12-07
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasGoToLineDialog.h"

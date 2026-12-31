@@ -37,7 +37,6 @@
 // (UltraDb_SqliteEncryptionAvailable); elsewhere a key is refused with
 // Unsupported rather than ignored.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

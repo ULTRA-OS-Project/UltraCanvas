@@ -1,6 +1,4 @@
 // Apps/UltraAuthenticator/AddAccountDialog.cpp
-// Version: 0.2.0 - styled from Theme.h like the other dialogs
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "AddAccountDialog.h"

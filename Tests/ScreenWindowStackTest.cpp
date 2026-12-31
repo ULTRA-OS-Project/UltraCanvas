@@ -8,8 +8,6 @@
 // The stack both backends now keep is a template over the window type, so
 // the order is checked here with windows that are nothing but a visibility
 // flag. Needs no display.
-// Version: 1.0.0
-// Last Modified: 2026-12-06
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasScreenWindowStack.h"

@@ -27,8 +27,6 @@
 // be off by a kilometre or more, and a caller should say so.
 //
 // Docs: Docs/UltraCanvas/UltraCanvasGeolocation.md
-// Version: 1.0.0
-// Last Modified: 2026-11-23
 // Author: UltraCanvas Framework
 #pragma once
 #ifndef ULTRACANVASGEOLOCATION_H

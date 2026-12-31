@@ -43,8 +43,6 @@
 // Reading only. MilkShape's exporters are what feed it, and a document leaving
 // this framework has OBJ, STEP and the rest.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-11
 // Author: UltraCanvas Framework
 #pragma once
 

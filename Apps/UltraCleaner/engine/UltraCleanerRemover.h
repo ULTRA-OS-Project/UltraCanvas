@@ -19,7 +19,6 @@
 // There used to be a limit of fifty failures after which the run stopped; on
 // Windows a temp directory routinely holds more than fifty files in use, so
 // the limit turned a clean of 1400 items into six removed and a warning.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

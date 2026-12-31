@@ -1,13 +1,4 @@
 // UltraCloud/providers/UltraCloudWebDav.cpp
-// Version: 0.7.1 - a failure's reason in the person's language too (Result::localMessage)
-// Version: 0.7.0 - GetUsage (ParseQuota)
-// Version: 0.6.0 - a transfer keeps the file's dates: X-OC-Mtime / X-OC-CTime on
-//                  an upload (Nextcloud, ownCloud), Last-Modified on a download
-// Version: 0.5.0 - a download is written to disk as it arrives (DownloadToFile),
-//                  an upload sent from the file as it goes (bodyFilePath)
-// Version: 0.4.0 - Delete and Rename, so a WebDAV server is a drive and a publish target that can prune
-// Version: 0.3.0 - WebDavErrorMessage: the <s:message> of an error body
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include <UltraCloud/UltraCloudWebDav.h>
 

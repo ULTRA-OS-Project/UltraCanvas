@@ -19,8 +19,6 @@
 // the store picks the format the browser decodes and the smallest width at
 // or above the slot times the device pixel ratio, falling back to the
 // original.
-// Version: 0.1.1 - Badge takes its two colours as functions
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

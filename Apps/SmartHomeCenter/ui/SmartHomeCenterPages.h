@@ -9,10 +9,6 @@
 //
 // Built from framework elements only: containers, labels, buttons, text
 // inputs, dropdowns, checkboxes, list views, a line chart.
-// Version: 0.4.0 - DevicePage: tabs beside the history for linked devices, the other apps a device is shared
-//                  with and its own settings; a failed device's replacement
-// Version: 0.3.0 - FirstRunPage keeps the order of the steps it shows (the demo home skips the rooms)
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

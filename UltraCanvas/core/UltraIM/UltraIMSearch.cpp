@@ -2,10 +2,6 @@
 // UltraIM - what searching messages needs on the device: the matcher the
 // providers share, the links in a text, case folding, and a search answered
 // by reading a conversation's history page by page
-// Version: 0.1.1 - UltraIMSearchKind::Audio: voice messages and sound files (a song sent as a file too,
-//                  which Files then leaves out)
-// Version: 0.1.0
-// Last Modified: 2026-11-16
 // Author: UltraCanvas Framework
 
 #include "UltraIM/UltraIMCore.h"

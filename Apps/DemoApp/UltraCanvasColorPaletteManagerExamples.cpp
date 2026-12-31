@@ -2,10 +2,6 @@
 // Demonstration of the colour palette manager: palette rows under a colour
 // picker, the gallery of ready-made schemes behind "+", "-" on every row
 // once there are several, and the right-click editor for one entry.
-// Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): the three
-//                  examples as kit cards in a wrapping row, notes sized to fit
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"

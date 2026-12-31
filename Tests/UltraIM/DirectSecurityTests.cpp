@@ -5,13 +5,6 @@
 // The relay is a real one (Server/ChatCubeRelay) on this computer; what its
 // operator could do is done in its database. The stranger is a client of its
 // own making (Stranger), so it sends what ChatCube would not.
-// Version: 0.2.1 - two people who add each other in the same moment
-// Version: 0.2.0 - the security code two people compare
-// Version: 0.2.0 - the stranger's client is a device too: its own key, signed in with it, its copies sealed in
-//                  sessions for the main device of whom it writes to
-// Version: 0.1.1 - what DirectSessionTests.cpp needs too moved to DirectTestSupport.h
-// Version: 0.1.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"

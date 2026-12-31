@@ -30,8 +30,6 @@
 // the URL it skips. Tests/ftp_test_server.py is such a server (pyftpdlib).
 // Point XDG_CONFIG_HOME at a scratch folder: the drive is added to
 // UltraFiler's own drive list.
-// Version: 1.0.0
-// Last Modified: 2026-12-12
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"

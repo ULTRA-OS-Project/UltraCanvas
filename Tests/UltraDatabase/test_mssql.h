@@ -13,7 +13,6 @@
 // A password goes where every server password goes - into UltraVault (a
 // memory vault, opened here), the connection naming its key - never into the
 // configuration.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -2,7 +2,6 @@
 // Public TLS-wrap entry points. Delegates the actual TLS work to the
 // per-platform backend in ultranet_tls_platform:: (declared in
 // UltraNetTlsImpl.h; implemented in OS/<Platform>/UltraNetTlsImpl.*).
-// Version: 0.3.1 (Stage 3 hardening)
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraNet/UltraNetTls.h"

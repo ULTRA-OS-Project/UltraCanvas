@@ -16,9 +16,6 @@
 // UI-free in the sense the document is: no window is needed, the element is
 // only used to lay out and draw. Rendering is the host's call; the document
 // (UCRasterDocument) never renders text itself.
-// Version: 1.1.0 - SetTextLineSpacing / GetTextLineSpacing: a text bar's line spacing in rich text
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 #pragma once
 

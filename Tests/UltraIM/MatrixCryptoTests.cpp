@@ -5,8 +5,6 @@
 // room events decrypted with replay and room checks, and room-key export
 // files (a file written here from the format's description, imported; an
 // export imported elsewhere; a wrong passphrase and a changed byte refused).
-// Version: 0.1.0
-// Last Modified: 2026-10-21
 // Author: UltraCanvas Framework
 
 #include "MatrixCrypto.h"

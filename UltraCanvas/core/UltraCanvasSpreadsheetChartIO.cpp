@@ -20,13 +20,6 @@
 // of Pictures/imageN.ext, listed in the manifest. They are written before the
 // charts, so that a chart stands above a picture as it does on screen.
 //
-// Version: 1.2.0 - pictures: .xlsx xdr:pic anchors (two-cell and one-cell) with their xl/media parts, image
-//                   relationships and Default content types, in the drawing the charts share; .ods draw:image
-//                   frames in table:shapes or in a cell, Pictures/ and their manifest entries
-// Version: 1.1.0 - every chart of the framework: the extension; a bubble series' sizes as c:bubbleSize
-//                  references; surface and contour charts as .xlsx's own
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetChart.h"

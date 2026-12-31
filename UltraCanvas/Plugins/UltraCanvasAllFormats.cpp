@@ -28,8 +28,6 @@
 // only it reads (DXF, the DWG family, EMF, WMF) and stays the only writer,
 // since save dispatch matches on GetSaveExtensions instead.
 //
-// Version: 1.0.0
-// Last Modified: 2026-09-17
 // Author: UltraCanvas Framework
 
 #ifdef ULTRACANVAS_HAS_VECTOR_PLUGIN

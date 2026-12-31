@@ -33,7 +33,6 @@
 //   UWS_PLAYWRIGHT  the playwright package when not resolvable from here
 //   UWS_TIMEOUT     ms to wait for the app to start (default 120000)
 //
-// Version: 0.2.0 - serves one staged store (stage-store.mjs, UWS_STORE), not the fixture with the build's files mapped in by the server; the store's module apart from the test module: its keys, its budget, its refusal of the fixture's catalog
 // Author: UltraCanvas Framework / ULTRA OS
 import fs from 'node:fs';
 import http from 'node:http';

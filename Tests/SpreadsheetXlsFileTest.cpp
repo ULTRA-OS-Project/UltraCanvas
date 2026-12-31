@@ -18,8 +18,6 @@
 //     .xlsx.
 // The fixtures are in Tests/fixtures (make-xls-fixtures.py rebuilds the
 // binary ones and says how each was made).
-// Version: 1.0.1
-// Last Modified: 2026-10-09
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasCompoundFile.h"

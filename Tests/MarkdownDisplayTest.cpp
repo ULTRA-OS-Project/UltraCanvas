@@ -7,8 +7,6 @@
 // blank as soon as that place was not the parent's top left corner - and gave
 // every block the rectangle of the whole view, so that at 0,0 a heading, the
 // paragraphs and a list lay on top of each other.
-// Version: 1.0.0
-// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "Plugins/Text/UltraCanvasMarkdown.h"

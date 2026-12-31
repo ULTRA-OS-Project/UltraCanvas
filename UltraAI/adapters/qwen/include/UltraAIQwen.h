@@ -9,8 +9,6 @@
 // It registers as provider id "qwen" and reports runsLocally = true, which
 // is what puts it ahead of cloud providers in UltraAI's local-first routing
 // (UltraAIRouting.h).
-// Version: 0.1.0
-// Last Modified: 2026-08-24
 // Author: UltraAI Module
 #pragma once
 

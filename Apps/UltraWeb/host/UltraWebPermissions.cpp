@@ -3,8 +3,6 @@
 // The file: a first line naming the format, then "allow" or "block", the
 // device and the partition, separated by tabs (a partition is an origin or a
 // file URL: it holds no tab or newline, and one that does is not written).
-// Version: 0.1.0
-// Last Modified: 2026-11-12
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraWebPermissions.h"

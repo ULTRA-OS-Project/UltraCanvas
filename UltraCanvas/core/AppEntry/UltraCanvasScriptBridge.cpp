@@ -3,8 +3,6 @@
 //
 // Compiled into each application by ultracanvas_single_instance()
 // (cmake/UltraCanvasSingleInstance.cmake), never into the core library.
-// Version: 1.0.0
-// Last Modified: 2026-12-23
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasScriptBridge.h"

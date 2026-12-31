@@ -1,7 +1,5 @@
 // Apps/UltraStore/core/Installer.cpp
 // Unpacking and removing installed versions (Installer.h).
-// Version: 0.1.1 - the messages a person reads through Tr, as whole sentences
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "Installer.h"
 #include "CatalogClient.h"   // NowIso8601Utc

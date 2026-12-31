@@ -1,11 +1,4 @@
 // Apps/UltraDBAdmin/ui/DbAdminOperationDialogs.cpp
-// Version: 0.7.0 - DuckDB's types, a sequence for a numbered column
-// Version: 0.6.0 - the texts in the person's language (Tr / TrF / TrN)
-// Version: 0.5.0 - SQL Server types in the new table
-// Version: 0.4.0 - the relay dialog: Sign in, titled "Connect to a DB relay"; the new table's and the compare's notes under their buttons (Note)
-// Version: 0.3.0 - the data compare dialog
-// Version: 0.2.0 - MySQL / MariaDB types
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminOperationDialogs.h"
 

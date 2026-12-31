@@ -23,7 +23,6 @@
 // What this cannot do is stop someone photographing the screen. That is the
 // point of the operation, not a flaw in it.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef REVEALSECRETDIALOG_H

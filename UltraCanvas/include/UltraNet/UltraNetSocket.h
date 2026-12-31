@@ -1,15 +1,6 @@
 // include/UltraNet/UltraNetSocket.h
 // Raw TCP and UDP sockets — POSIX sockets on Linux/macOS, Winsock on Windows.
 // Independent of libcurl. Sync-only in Stage 3.
-// Version: 0.5.1 - a connection tries every address of the name in turn
-// Version: 0.5.0 - sends never raise SIGPIPE; a receive tells a timeout (Timeout) from a
-//                  broken connection (ConnectionReset / ReceiveFailed) and a closed one
-//                  (Ok, no bytes) - over TLS as well
-// Last Modified: 2026-11-17
-// Version: 0.4.0 - a TCP connection through a proxy (UltraNetSocketOptions::proxy /
-//                  useProxySetting: SOCKS 5, 4, 4a or an HTTP CONNECT tunnel),
-//                  UltraNet_TcpOpen with the reason, UltraNet_SocketDetach
-// Version: 0.3.0 (Stage 3)
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

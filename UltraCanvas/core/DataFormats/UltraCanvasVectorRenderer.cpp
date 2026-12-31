@@ -1,23 +1,5 @@
 // UltraCanvasVectorRenderer.cpp
 // Vector Graphics Rendering for UltraCanvas
-// Version: 2.7.0 - RenderImage: a picture is drawn from pixels made for the size it has on the
-//                  device (DrawPicture) - a halving of its own - not from a copy the size of its
-//                  box in the drawing's units, which a zoom stretched
-// Version: 2.6.0 - ApplyStroke: in artwork with fills a stroke thinner than the hairline keeps
-//                  the ink of its own width (VectorRenderOptions::MinStrokeOpacity); line art
-//                  keeps solid hairlines; a moulded element's gradient or picture fill follows
-//                  its handles through the warp (FillHandles), text and pictures in a mould through
-//                  VectorMould::AffineAt (RenderMoulded); a pattern drawn once (PatternData::Extend)
-// Version: 2.5.0 - gradients honour their Transform (SVG gradientTransform, elliptical
-//                  radials) and their spread method (pad / reflect / repeat)
-// Version: 2.4.0 - a shape's fill honours VectorStyle::ShapeFillRule (even-odd)
-// Version: 2.3.0 - RenderText: a span with a colour of its own (VectorTextStyle::FillColor)
-//                  is painted in it
-// Version: 2.2.0 - RenderText: the anchor places each text chunk (a span with a Position of
-//                  its own starts one - a line of a text set over several) on its own start,
-//                  and draws underline, strikethrough and letter spacing
-// Version: 2.1.2
-// Last Modified: 2026-12-15
 // Author: UltraCanvas Framework
 //
 // Draws a VectorStorage::VectorDocument into any IRenderContext. Every

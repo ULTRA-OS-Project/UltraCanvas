@@ -1,9 +1,6 @@
 // UltraAI/adapters/_shared/src/UltraNetTransport.cpp
 // Implementation of UltraNetTransport. Compiled only when the module is
 // built with ULTRAAI_USE_ULTRANET=ON and the UltraNet target is visible.
-// Version: 0.4.0 - the user's own use of AI is marked (UltraAIOwnUse.h)
-// Version: 0.3.0
-// Last Modified: 2026-12-26
 // Author: UltraAI Module
 
 #ifdef ULTRAAI_HAS_ULTRANET

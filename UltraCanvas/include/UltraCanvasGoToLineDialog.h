@@ -1,8 +1,5 @@
 // UltraCanvas/include/UltraCanvasGoToLineDialog.h
 // The Go to Line dialog: a line number (or line:column) for a text editor
-// Version: 1.0.0 - moved from Apps/Texter (UltraCanvasTextEditorDialogs) into
-//                  the library; reads "line:column" when asked to
-// Last Modified: 2026-12-07
 // Author: UltraCanvas Framework
 
 #pragma once

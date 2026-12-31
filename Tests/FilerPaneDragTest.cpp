@@ -19,13 +19,6 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
-// Version: 1.0.1 - FindEntry puts the sort back after a click that changed it:
-//                  its sweep crosses the details view's column header, and
-//                  each click there re-sorted the display, so whether two
-//                  folders of one date swapped between two searches hung on
-//                  how many clicks the font metrics put on each column
-// Version: 1.0.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

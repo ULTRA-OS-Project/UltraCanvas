@@ -6,7 +6,6 @@
 // and in the panel's head. The bars show it, and the clock's settings window
 // shows the same one larger, so what is seen there is what the bar gets.
 // Also the words of a date as the desktop writes them.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

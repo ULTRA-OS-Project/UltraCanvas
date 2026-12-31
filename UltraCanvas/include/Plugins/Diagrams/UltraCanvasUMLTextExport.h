@@ -1,7 +1,5 @@
 // include/Plugins/Diagrams/UltraCanvasUMLTextExport.h
 // Text export of a UML model: PlantUML and Mermaid
-// Version: 1.0.0
-// Last Modified: 2026-07-30
 // Author: UltraCanvas Framework
 //
 // Pure functions over UltraCanvasUMLModel — no UI, no files, no state. They

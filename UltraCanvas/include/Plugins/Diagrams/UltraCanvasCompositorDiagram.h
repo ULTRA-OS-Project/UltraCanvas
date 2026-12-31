@@ -4,10 +4,6 @@
 // widgets + optional preview), as opposed to UltraCanvasNodeDiagram's
 // opaque-shape model used for network/graph visualization.
 //
-// Version: 0.4.1 - Ungroup ignores a non-group node; onNodeDoubleClick fires;
-//                 a saved graph keeps parentId, link labels and link colours
-// Version: 0.4.0
-// Last Modified: 2026-10-16
 // Author: UltraCanvas Framework
 //
 // CHANGELOG 0.4.0 (subgraphs / node groups - React Flow model):

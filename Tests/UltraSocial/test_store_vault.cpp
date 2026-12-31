@@ -2,7 +2,6 @@
 // Store (accounts + history on an in-memory UltraDatabase) and the
 // credential vault: UltraVault's device-key vault with UltraSocial's profile,
 // including the migration of the 0.1 file format UltraSocial used to write.
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 

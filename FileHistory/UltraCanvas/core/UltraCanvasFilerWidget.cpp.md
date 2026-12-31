@@ -1,0 +1,81 @@
+# UltraCanvas/core/UltraCanvasFilerWidget.cpp
+
+- **1.80.0** (2026-12-30) the scrollbars are UltraCanvasScrollbarPainter's (LayoutScrollbars), the files end six pixels before the bar whatever its width
+- **1.79.0** a thumbnail or text page of a file iCloud has not put on the device downloads it first on the thumbnail worker, up to SetPreviewDownloadLimit (iOS)
+- **1.78.0** a file iCloud has not put on the device is fetched before Open with another application (FetchEntriesThen) and on the worker before a copy, paste, drop or move - inside a folder too, its stand-in copied as the file (iOS); a folder's entries are read before they are copied
+- **1.77.0** SelectPaths
+- **1.76.4** IsBusyForAutoRefresh: a context menu that was closed no longer holds back every later refresh
+- **1.76.3** GetPreviewableFormats names the audio formats without asking the system what it decodes: UltraFiler's settings page stood still while GStreamer started
+- **1.76.2** names are in the order of the interface's language, accents with their letter; the second of two quick clicks on a column title sorts again (it opened the file scrolled under it)
+- **1.76.1** an audio file is told by the codec registry's names: listing a folder does not start the system's media framework to ask what it decodes
+- **1.76.0** OnWheelTravel: a wheel event's measured travel scrolls the files, a touchpad's fraction as it comes
+- **1.75.5** a type that is no format's name is described whole and translated ("C++ Source", "Text File", "Installer"); the reason a deletion in an archive failed too
+- **1.75.4** the hover strip's tips and what a Compress entry stores with each file (DescribeCompressParameters) go through Tr
+- **1.75.3** the info bar's counts ("12 items", "3 items selected"), what an empty display says, the hidden-items notice and what a delete reports are in the user's language
+- **1.75.2** RenderFileThumbnail: a text page is the page alone, without the box's empty sides
+- **1.75.1** a spreadsheet preview leaves out a row with nothing in the columns it has room for (a lone value in column F of a three-column tile drew an empty row); the next line takes its place
+- **1.75.0** UpdateFileList: a file list the host read on a worker thread, shown without asking the disk again and without losing the scroll position, the selection or the thumbnails; StatEntryForPath is public and static for it
+- **1.74.0** spreadsheet previews on their grid: a .csv's separator is detected (';' as well as ',', tab, '|', an Excel "sep=" line), a quoted cell keeps its line break; an .ods empty cell, repeated cells and covered cells keep their columns, an .xlsx cell its reference's column; columns as wide as their content with a floor of six characters (fewer columns in a small tile, not one letter of each), lines on whole pixels, every value centred in its row and clipped to its cell or the empty cells after it (DrawPreviewCellGrid, also the rasterized page)
+- **1.73.1** a file operation's window says what it does in whole translated sentences (FileOperationCaption by its verb; the trash's name per platform); the "Open with" chooser's All files through Tr
+- **1.73.0** every file question in the delete question's look (BuildOperationHead, BuildOperationFigures): the paste and delete problems, the name-taken questions, extract, Run or open, the own-folder refusal, the summary; the "apply to all" checkbox on a row of its own (it pushed a German button out); plain notes, list labels and row notes sized to their text; the copy / move list read from disk (icons, dates); the compress location as breadcrumbs
+- **1.72.0** Run or open is translated: its question, note and buttons went past Tr
+- **1.71.0** the destructor forgets a window going down with it (UltraCanvasWindowBase:: IsAlive) and the host's onError: ending an operation still running at exit hid the busy pointer through the half-destroyed window and crashed
+- **1.70.0** StatEntryForPath reads with GetFileAttributesExW on Windows (a Thai / CJK / emoji name had no date); ReadForDisplay fills path-only rows of the delete question; an operation list's Modified column measured to its dates
+- **1.69.0** the delete question in the progress window's look: the entry's icon beside the question and the folder as breadcrumbs, a strip of figures (type / size / date, or size / files / folders as the walks land), the note in a tinted box
+- **1.68.0** a file iCloud has not put on the device lists under its own name (iOS) and is downloaded before it opens (FolderAccess::Download)
+- **1.67.0** onFolderActivated: a folder opened in the display (double-click / Enter) asks the host first, which may take the step over (ActivateEntry)
+- **1.66.0** New Folder on a remote drive goes into rename once the server has made it and it is listed; a pasted, moved or renamed entry takes its thumbnails along (ThumbnailDiskCache::CarryOver) instead of having them decoded again; RevealWhenListed / IsEntryOnScreen, for a host following files as they land; a Refresh while a name is being typed waits for the rename to end
+- **1.65.0** New > and Open with > carry an icon on every entry: Folder and each document kind (NewDocumentIconPath), an application without an icon of its own a plain window, Other application an app grid
+- **1.64.2** the Extras submenu's entries carry icons (share, attributes, copy-path, access of media/icons/menu/), like every other entry of the menu
+- **1.64.1** sizes and dates as the person's formats write them (UltraLocalisation::FormatFileSize, FormatDateTime): "1,5 MB", "28.11.2026 14:05"
+- **1.64.0** a vector document's thumbnail is the preview it carries (Xara, CorelDRAW, ...) where it has one; the Vector plugin's rendering only where it has none
+- **1.63.0** onClipboardSet after Copy / Cut put entries on the clipboard
+- **1.62.0** a copy of several entries counts them before the first is touched: the progress window's items and size read "done / total" (they had no total), and an entry the paste skips comes off them
+- **1.61.1** the Details headings and the type names go through Tr
+- **1.61.0** openMenuProvider: the host's entries after "Open with"
+- **1.60.0** a favorite can stand out by a solid fill, a border or a shade in a colour of the host's (SetFavoriteHighlight), and the heart can be switched off
+- **1.59.1** a rescan of the folder shown keeps the previews of unchanged files: deleting one file no longer redraws the whole folder with type glyphs before the thumbnails
+- **1.59.0** letting a selection rectangle go fires onSelectionChanged once more (IsDragInProgress)
+- **1.57.0** Run in background: the progress window's button, onBackgroundProgress on every tick, BringOperationToFront; queued archive jobs stay in the background
+- **1.56.0** the progress window's figures, route and Pause: copies, moves and deletes count the files and bytes done (totals only from the counting the work does anyway), archive jobs report bytes; the window's titles are translated ("Copying" was English)
+- **1.55.0** Extract into existing: a foldable Options panel says what happens to a file that is there already (replace always / when newer, older, bigger, different / keep both unless identical); the files left as they were are listed when the extract is through
+- **1.54.1** the summary's reason column takes the width the name leaves (a German reason was cut off at 260 px), and the summary is 700 wide like the conflict question
+- **1.54.0** Replace when the pasted file is older; Keep both that skips identical files
+- **1.53.0** the operation lists' "Reason" column header goes through Tr
+- **1.52.0** FilerNewDocumentType::fileName: a new document is named as a whole per kind (TrC("file name", "New spreadsheet")), its fallback TrF("New {0}", label); the default kinds' labels and names are translated
+- **1.51.0** PreviewTypeText: a preview kind's translated name, shared by the Display submenus and an application's settings; the extract-conflict dialog is translated whole (captions, note, apply-to-all and its four buttons), and so is the progress window of a pack, an unpack or an administrator delete (titles and captions)
+- **1.50.4** the context menu is translated whole (every entry, the Display submenu's sort fields, view types, file kinds, dataset fields, badges, icon styles and switches - the public *Label functions stay English names); the default names "New folder", "Pasted image" and "Pasted text" are in the reader's language; every error the widget reports is a translated sentence (paths as {0}), RefuseWriteHere taking the whole refusal per command
+- **1.50.3** the Compress / Extract dialog is translated whole: its title, buttons, "Location: {0}" line and archive count (TrN); the default names ("archive", "Extracted") are in the reader's language, in the dialog and in the direct Compress alike
+- **1.50.2** the hidden-files notice's and the empty filter's buttons are the theme's Primary part, not a fixed blue (StyleThemedButton, shared with the Compress / Extract dialog)
+- **1.50.1** a password-protected .ods keeps its type glyph rather than a page of its ciphertext
+- **1.50.0** an OpenDocument presentation (.odp, .otp, .fodp) is a document named "OpenDocument" and previews its slides' text; .ppsm, .potm and the legacy .ppt are named "PowerPoint"
+- **1.49.2** the Compress / Extract dialog follows the theme: its buttons are the theme's Primary and Standard parts (Cancel was a fixed light-grey face under the theme's ink - blank under a dark theme), and its panel edge, field border and drag placeholder are veils of the ink rather than of black
+- **1.49.1** the move / copy / delete dialogs' entry list follows the theme: its rows and header were the light look's white and grey under a dark theme (a style set by hand had stopped the list following)
+- **1.49.0** a word-processing document (.odt, .docx, .doc) shows its first page as laid out - fonts, pictures, colours, header - drawn on the thumbnail workers by the "word-processing" preview provider, not a page of its text lines; the text page stays as the fallback for a page that cannot be drawn
+- **1.48.0** dark-theme greys: the scroll bars (FilerStyle::scrollbar*), the hidden-items notice's gear (FilerStyle::tool*) and the operation dialogs' list caption and note (LabelVariant::Muted) follow the theme - fixed light-look greys before, near unreadable on a dark well or dialog
+- **1.47.0** a text file's tile: the white page's text is dark ink in either look (it took the theme's ink, near-white on the white page under a dark theme)
+- **1.46.0** a film's media info (the Length line, the info bar) comes from ReadVideoFileInfo, as the viewer's Details do, and names its picture size: "1:23 · 1920 × 1080 · H.264"; the Filer's own MP4 / AVI / Matroska parsers are gone
+- **1.45.0** a copy keeps the original's dates: CopyFileTimes after each file (both the copy_file and the chunked path) and after each folder's contents - paste, drop, Duplicate, a move between drives
+- **1.44.0** Refresh in the context menu (onRefreshRequested): the folder on display, or the one folder right-clicked, read again
+- **1.43.7** the last English messages are whole translated sentences: the status line a copy or a move ends on (one sentence per verb and kind, counts through TrN, names as {0}) and the refusal to delete the running program's own folder
+- **1.43.6** the summaries a delete, a copy or a move ends on are translated: the messages (counts through TrN, the trash by the platform's name), the skip reasons, the administrator delete's outcome, the list caption and the buttons
+- **1.43.5** the move / copy dialogs are translated whole: the drop confirmation, the paste problem and name-conflict dialogs and the rename-replace dialog, per verb and kind, counts through TrN, the newer / older notes as TrC("age", ...)
+- **1.44.0** onFolderChangedOnDisk after every re-listing the folder watch asked for
+- **1.43.4** Refresh() moves up to the nearest existing folder when the shown folder is gone and its volume is not
+- **1.43.3** a delete that Windows answers "access denied" is told apart (UltraCanvasFileRemoval): read-only folders inside the tree are lifted like files, delete-pending entries count as gone, and a file in use - a picture this program drew a thumbnail of, memory-mapped by libvips - is let go of and tried again, or reported as in use; only a refusal of the access list offers "Delete as administrator"
+- **1.43.2** the delete confirmation is translated whole: question, facts, the folder's list caption, notes and buttons, per platform's trash name; the size facts (DescribeEntries, CountedSizeFact) count files and folders through TrN
+- **1.43.1** the delete-problem dialog is translated whole: titles, questions, facts, notes, scope and buttons, per kind and trash name, no longer an English "file" / "folder" / "Trash" passed into a translated sentence
+- **1.43.0** RenderFileThumbnail; the workers' decode switch is DecodeContentThumbnail, shared with it; RenderTextPagePixmap
+- **1.42.0** Compress packs a TAR with the host's FilerTarSettings (CompressOptionsFor), ZIP and 7-Zip storing what a link points to; each Compress menu entry's tooltip is the command line it packs with (DescribeCompressParameters)
+- **1.41.0** a remote folder being fetched or updated shows a thin blue bar sliding along the foot of the file area, not a "Loading folder" notice over it; its status line goes to the host (onListingPendingChanged)
+- **1.40.1** a PowerPoint deck (.pptx, .pptm, .ppsx, .potx) previews its slides' text; a document that cannot be read (a protected .docx or .pptx) keeps its type glyph instead of an empty page
+- **1.39.0** RequestBackgroundStop / BackgroundStopped; every worker thread is counted (StartWorkerThread) so a host can tell when they are gone
+- **1.38.5** a file or folder on a remote drive (isRemotePath) is never handed to the background readers - thumbnails, text and folder previews, media probes, folder stats, prefetch - so a closing tab on an FTP folder no longer waits out a video grab
+- **1.38.4** layered images (LayeredImage: *.ucd, *.ucraster) are filed as images; a bitmap the image pipeline does not decode thumbnails from the preview it carries (a *.ucd's)
+- **1.38.3** host icons that are on screen are never evicted from the icon cache, and a program or library keys by type: a maximised window of DLLs no longer flickers forever
+- **1.38.2** the details header's sort direction is a drawn triangle, not "▲" / "▼", which the bundled UI font lacks
+- **1.38.1** a picture saved over gets a new thumbnail: the workers ask the image cache with UCImage::GetFresh, and the disk cache keeps a thumbnail only against the file as it was before the decode (ThumbnailDiskCache::Store's madeFrom)
+- **1.38.0** an .xls file previews as a cell grid like .xlsx and .ods: the first rows of its first sheet, read by the .xls reader (UltraCanvasSpreadsheetXls.h) - or, for the HTML, XML, ZIP or text that travels under the name, by the matching reader
+- **1.37.0** an .html file's preview is the page as a browser lays it out (HTML::ExtractPlainText, PlainTextLayout::Lines): a line per paragraph, hidden text left out; TextPreviewLines (public)
+- **1.36.1** the text preview decodes entities through the HTMLReader module (HTML::DecodeEntities): every named and numeric reference, where a numeric one was a blank before
+- **1.36.0** an icon on every entry of the context menu and its Display submenu

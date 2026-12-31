@@ -1,8 +1,5 @@
 // Apps/UltraDesktop/ui/UltraDesktopEarthPlayer.cpp
 // The picture on the Earth card and what looks back in time under it (UltraDesktopEarthPlayer.h).
-// Version: 0.2.0 - the picture in large in UltraViewer (OpenLarge); a hand over it, where the arrows that
-//                  move a card looked like a picture to be made larger
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraDesktopEarthPlayer.h"

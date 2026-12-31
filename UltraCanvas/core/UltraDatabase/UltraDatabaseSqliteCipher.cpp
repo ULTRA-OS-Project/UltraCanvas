@@ -35,8 +35,6 @@
 // file - passes through untouched; temporary files are refused, since an
 // encrypted connection keeps them in memory (temp_store=MEMORY).
 //
-// Version: 0.1.1 - builds against SQLite 3.39 (no sqlite3_filename)
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraDatabaseInternal.h"
 

@@ -16,8 +16,6 @@
 // Opens real windows, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY. Xvfb has no window manager, so a position asked for is
 // the position the window gets.
-// Version: 1.0.0
-// Last Modified: 2026-12-17
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

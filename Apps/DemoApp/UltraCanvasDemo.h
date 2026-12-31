@@ -1,27 +1,5 @@
 // Apps/DemoApp/UltraCanvasDemo.h
 // Comprehensive demonstration program showing all UltraCanvas display elements
-// Version: 1.0.18 - CreateTranslationExamples, and what the page keeps while the demo runs
-// Version: 1.0.17 - CreateSpellCheckerExamples
-// Version: 1.0.16 - CreateSpiralChartExamples
-// Version: 1.0.15 - pageRebuildPending: the page shown is rebuilt on a theme switch
-// Version: 1.0.14 - the header and the legend follow the theme (OnThemeChanged)
-// Version: 1.0.13 - CreateRidgelineChartExamples
-// Version: 1.0.12 - CreateThemeExamples (Modules > Theme)
-// Version: 1.0.11 - CreateHistogramChartExamples
-// Version: 1.0.10 - AddControlChartCard (the Line Chart page's control chart)
-// Version: 1.0.9 - CreateTernaryChartExamples
-// Version: 1.0.8 - treeFilterInput: a filter field over the component tree,
-//                 with a "Reset" button inside it (OnTreeFilterChanged)
-// Version: 1.0.7 - CreateListViewDashboardExamples is gone: the domain dashboard
-//                 is the last section of CreateListViewExamples' page
-// Version: 1.0.6 - DemoIconPath, SetFlatButtonIcon: flat icons instead of glyphs
-// Version: 1.0.5 - Run(showInfoWindow): the About window can be left out at start
-// Version: 1.0.4 - CreateListViewDashboardExamples: the domain dashboard, ported to
-//                 the list view
-// Version: 1.0.3 - CreateDomainTableDemo is gone with UltraCanvasTableDemo.cpp, which
-//                 was in no build
-// Version: 1.0.2
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 //
 // One rule that every example file here follows, because the demo is the

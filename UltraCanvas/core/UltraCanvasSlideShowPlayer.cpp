@@ -2,9 +2,6 @@
 // The slide show player, the presenter view and StartSlideShow
 // (include/UltraCanvasSlideShowPlayer.h).
 //
-// Version: 1.1.0 - StartSlideShow: showOnSecondScreen
-// Version: 1.0.0
-// Last Modified: 2026-11-25
 // Author: UltraCanvas Framework
 #include "UltraCanvasSlideShowPlayer.h"
 

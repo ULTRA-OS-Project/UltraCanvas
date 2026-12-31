@@ -16,10 +16,6 @@
 // Stop cancels the table being searched and a Browse page never waits for
 // it. A hit opens the table filtered on that column (Browse's filter:
 // contains, or =).
-// Version: 0.3.1 - the window searches on a session of its own; Stop cancels the table being searched
-// Version: 0.3.0 - MySQL: LIKE with '!' as the escape; LikeEscaped takes the escape
-// Version: 0.2.0 - LikeEscaped, for any LIKE ... ESCAPE '\' with typed text
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

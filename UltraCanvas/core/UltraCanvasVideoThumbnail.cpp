@@ -4,10 +4,6 @@
 // decode-session approach — driven through the IVideoBackend interface, or
 // through a codec registered with RegisterVideoCodecPlugin for a source the
 // platform backend cannot read.
-// Version: 0.2.1 - the generic grab closes the file without going back to its start,
-//                  which now and then never ended with a damaged one
-// Version: 0.2.0
-// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasVideoThumbnail.h"

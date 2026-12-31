@@ -7,7 +7,6 @@
 // opens the same pages over a folder the admin backend published, so a
 // page can be looked at before the wasm pipeline runs (`page` as in the
 // address bar: app/<id>, category/<id>, categories).
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "WebPlatform.h"
 #include "WebStore.h"

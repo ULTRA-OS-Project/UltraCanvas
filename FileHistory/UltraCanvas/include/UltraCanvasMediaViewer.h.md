@@ -1,0 +1,39 @@
+# UltraCanvas/include/UltraCanvasMediaViewer.h
+
+- **1.46.0** (2026-12-27) GetSoundDuration: whether the sound on show was opened, and its length
+- **1.45.0** the Details panel's text and the note view stay dark under a light theme; the picture surface takes a wheel event's measured travel (OnWheelTravel)
+- **1.44.0** right-click on the path bar: Open folder (in the file manager), Copy path
+- **1.43.0** Save as for every kind of file, as itself or as a similar type (UltraCanvasFileLoader::ConvertFile): a document, a page, text, a deck, a PDF, a sheet, an e-book, a 3D model, a .ucd, a font; on the toolbar for every file beside Print, in the right-click and the phone menu, and Ctrl+S
+- **1.42.0** the phone layout (SetPhoneLayout): a header with Back (SetBackAction), the file's caption (SetCaptionProvider) and a menu, a touch-sized bar below, and a finger's tap on the picture that hides both and brings them back
+- **1.41.0** a finger's swipe turns to the next or previous file (CanSwipe), its picture beside the one on show; SetFilesOnRequest: a list whose files are fetched when reached; a finger's tap no longer turns to the next file
+- **1.40.0** GetProcessedPixels takes the size a drawing is to be drawn for
+- **1.39.0** the info bar keeps the dark look under a light theme (its text was dark on the dark bar) and shows the zoom in a label of its own, which a narrow pane no longer cuts off; the wheel zooms a picture by the travel the event measured (UCEvent::wheelNotches)
+- **1.38.0** ZoomIn / ZoomOut / ZoomToFit are public, for a host with its own zoom keys (UltraFiler's preview pane); Ctrl+wheel zooms a PDF page whatever the plain wheel does, and Shift+wheel scrolls it while the plain wheel zooms; a touchpad's stream of wheel events zooms a picture and a PDF page by a third of a notch each (UltraCanvasWheelZoomStep)
+- **1.37.0** full screen (SetFullScreen / IsFullScreen / ToggleFullScreen, onFullScreenChanged): the toolbar's button, F11 and Display > Full screen in the new right-click menu (ShowContextMenu), Escape ends it; the slideshow button shows pause while it plays, and a click on the picture pauses it
+- **1.36.0** a damaged MP4 / MOV says how in the Details (File structure) and the info bar; Repair (RepairVideo, info bar and toolbar) writes a copy that plays, through FileLoader's RepairVideoFile, where the damage leaves something to repair
+- **1.35.0** a sound file's facts and tags (ShownAudioInfo, ReadAudioFileInfo) in the Details panel and the info bar
+- **1.34.0** Auto-replay (SetAutoReplay, the repeat toggle): the list plays through, clips and sounds moving on by themselves, and starts again at the front
+- **1.33.0** a PowerPoint 97-2003 deck (.ppt, .pps, .pot) is a presentation (IsPresentationFile)
+- **1.32.0** a word-processing document (.odt, .docx, .doc) opens in the document view as its pages, laid out as print lays them out (IsWordProcessingFile); a password-protected one waits for Unlock
+- **1.31.0** a presentation opens as its slides in the document view (UltraCanvasPresentationPages), the info bar naming the slide and its speaker notes; SetPresentationOutline (O); StartPresenting / StopPresenting (F5 / Shift+F5, Escape): the slide show
+- **1.30.0** a presentation (.pptx and kin, .odp / .otp / .fodp) opens in the text view as the outline of its slides (IsPresentationFile); a password-protected one shows the Unlock note and opens with its password, as a protected PDF does
+- **1.29.0** Save as for a video the player opened: another type FileLoader's ConvertVideoFile writes (VideoFX's converter, where the application registered it), on a thread of its own with a progress ring and Cancel (ShowVideoSaveDialog)
+- **1.28.0** Save as for a drawing in the vector view and for a recording (ShowDrawingSaveDialog, ShowAudioSaveDialog); UltraCanvasMediaSurface:: HasGeometryEdits
+- **1.27.0** MakeMediaViewerDescriptor / RegisterMediaViewerElement: "media-viewer" in the element registry, compiled in or as the ultracanvas-widget-media-viewer runtime module
+- **1.26.0** a video's Details panel and info bar carry its technical facts, read from the file's headers by ReadVideoFileInfo (ShownVideoInfo): size, frame rate, codec and profile, bit rates, the sound's codec, rate and channels, rotation, track counts and the file's own tags
+- **1.25.0** text shown in the text view or the Details panel can be copied: a press there gives the widget the keyboard, and Ctrl+C / Ctrl+Insert copy the selection, Ctrl+A selects all; a right-click opens Copy / Select All
+- **1.24.0** OpenFileWhenShown / OpenFolderWhenShown / SetFilesWhenShown: a turning ring and the file's name while a file is on its way, never "No media"; onCurrentFileChanged; MediaSurface::SetEmptyText
+- **1.23.0** the Details panel is a group box: its title in the caption, a close button, smaller text, and a GIF's colour table as swatches
+- **1.22.0** Outlook .msg messages; a message's attachments open and save
+- **1.21.0** saved web pages (.mht / .mhtml, IsWebArchiveFile) and Apple Mail .emlx
+- **1.20.0** e-mail messages (.eml) shown as the message (IsMailMessageFile)
+- **1.19.0** HTML / XHTML files, and XML that holds XHTML, are shown rendered (webView, IsHtmlFile) instead of as source text
+- **1.18.0** TransparentImageBackground::Auto, the default: a backdrop picked per file to contrast with its content, under a transparent picture and behind a drawing in the vector view (which takes the strip's colours now too); the zoom box shows the zoom; a drawing in the info bar
+- **1.17.0** SetSettingsAction: a host's settings, behind a gear at the right end of the info bar
+- **1.17.0** Print... (Ctrl+P) on the toolbar: a picture as shown, a drawing, a PDF (one opened with its password as the pages it shows), a word-processing document or a deck through the print dialog (MediaViewerTools::print, Print, UltraCanvasMediaPrint.h); greyed for anything else - video, audio, 3D models among them
+- **1.16.0** Unlock's passwords are forgotten - and an unlocked file shown locked again - when the desktop session locks or the window has had no input for a while (SetForgetPasswordsAfterIdle); IsUnlocked, and "unlocked" beside the kind in the info bar
+- **1.15.0** Unlock's passwords are kept for the folder being browsed: a file unlocked there, or another with the same password, shows without asking again (ForgetPasswords, SetRememberPasswords)
+- **1.14.1** noteView: the viewer's notes (a *.ucd summary, a locked PDF) are dark
+- **1.14.0** password-protected files: IsLocked / Unlock / UnlockWithPassword, MediaViewerTools::unlock, MediaUnlockResult
+- **1.13.0** one compact toolbar row (flat, 16 px icons, scrolls when narrow); Details only in the info bar
+- **1.12.0**

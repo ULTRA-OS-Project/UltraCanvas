@@ -1,9 +1,5 @@
 // Apps/UltraToDo/core/ToDoTask.cpp
 // See ToDoTask.h.
-// Version: 0.4.0 - any number of reminders and alarms
-// Version: 0.3.0 - the daily check
-// Version: 0.2.0 - UrgencyLevel; no reminder to start a task already started
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "ToDoTask.h"
 

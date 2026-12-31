@@ -10,8 +10,6 @@
 // Pure geometry and data - no UI stack, no GL, no file format beyond the
 // optional STL sample passed as argv[1].
 //
-// Version: 1.1.0
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasModelStorage.h"

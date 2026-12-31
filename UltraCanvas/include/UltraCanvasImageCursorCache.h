@@ -1,7 +1,5 @@
 // include/UltraCanvasImageCursorCache.h
 // Cursors drawn from an image file, kept once per screen scaling (backend-internal)
-// Version: 1.0.0
-// Last Modified: 2026-10-05
 // Author: UltraCanvas Framework
 #pragma once
 

@@ -4,8 +4,6 @@
 // it - Cancel while it runs; Open, Show folder and Remove once it is saved.
 // The window places the panel above its status bar and says what Cancel,
 // Open and Show folder do (onCancel, onOpen, onShowFolder).
-// Version: 0.1.0
-// Last Modified: 2026-10-12
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

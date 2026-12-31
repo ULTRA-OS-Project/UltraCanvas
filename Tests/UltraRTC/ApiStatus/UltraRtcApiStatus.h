@@ -9,8 +9,6 @@
 // Every probe runs against peers this tool creates itself, two at a time in
 // one process, connected over host candidates on the loopback and LAN
 // interfaces: no STUN or TURN server, no signalling service, no internet.
-// Version: 0.1.0
-// Last Modified: 2026-11-10
 // Author: UltraCanvas Framework
 #pragma once
 

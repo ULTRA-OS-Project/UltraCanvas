@@ -3,8 +3,6 @@
 // refer to it by that name everywhere else. Registration does not open a
 // socket/file; the connection is opened lazily on first use (Stage 1 keeps a
 // single physical connection per name — pooling arrives in Stage 2).
-// Version: 0.2.1 - UltraDb_RowLockSuffix on SQL Server
-// Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

@@ -1,7 +1,6 @@
 // Tests/UltraStore/test_settings.cpp
 // StoreSettings: the round trip through the settings file, the trusted keys,
 // the lists the settings page takes.
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "test_framework.h"
 #include "helpers.h"

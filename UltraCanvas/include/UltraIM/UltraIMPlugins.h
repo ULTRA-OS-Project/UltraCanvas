@@ -1,54 +1,5 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
-// Version: 0.1.31 - ABI 28: the service's terms accepted (AcceptTerms), the account deleted (CanDeleteAccount,
-//                   DeleteAccount)
-// Version: 0.1.30 - ABI 27: GetEditSupport (UltraIMEditSupport), the MessageEditFailed event: changing a message
-//                   while it is still being sent
-// Version: 0.1.29 - UltraIMDeviceSafety::isNotListedHere, UltraIMRecoveryChallenge::linkSent (plug-in interface 26)
-// Version: 0.1.28 - ABI 25: UltraIMAccountProfile::emailLinkFailed and phoneCodeFailed, the ProfileChange event
-// Version: 0.1.27 - ABI 23: a storage of the application's for large files (IUltraIMFileStore)
-// Version: 0.1.13 - the history from another device of the account: RequestHistory, GetHistoryState (plug-in
-//                   interface 23)
-// Version: 0.1.12 - a logout confirmed by an authenticator's code: LogOutDevice and AskBackIn take the code;
-//                   StartLogOutCodeSetup, FinishLogOutCodeSetup, RemoveLogOutCode (plug-in interface 22)
-// Version: 0.1.26 - ABI 21: a device removed, signed out or logged out, and the spare key (RemoveDevice,
-//                   LeaveDevice, LogOutDevice, LetDeviceBackIn, AskBackIn, GetDeviceSafety, MakeSpareKey,
-//                   GiveSpareKey, BecomeMainDevice, DeleteSpareKey)
-// Version: 0.1.25 - ABI 20: an account on several devices (HasDeviceLinking, FetchDevices, RenameDevice,
-//                   StartDeviceLink, JoinDeviceLink, ConfirmDeviceLink, CancelDeviceLink, GetDeviceLink)
-// Version: 0.1.24 - ABI 19: FetchSecurityCode, SetContactVerified (the security code two people compare)
-// Version: 0.1.23 - ABI 18 also: sharing the screen in a call (CanShareScreen, SetCallScreenShare,
-//                   SendCallScreenFrame; UltraIMEvent::isScreenShare)
-// Version: 0.1.22 - ABI 18: reporting to the network's moderators (CanReport, Report,
-//                   UltraIMProviderInfo::reporting)
-// Version: 0.1.21 - ABI 17: contact requests (HasContactRequests, AcceptRequest) and blocking people
-//                   (BlockContact, UnblockContact, FetchBlockedContacts); UltraIMNotice
-// Version: 0.1.20 - ABI 16: lastSeenMs (when someone was last online), SetLastSeenShared
-// Version: 0.1.19 - ABI 15: reacting to a message (SetReaction, FetchReactionChoices)
-// Version: 0.1.18 - ABI 14: UltraIMSendOptions::picture (UltraIMPictureHandling)
-// Version: 0.1.17 - ABI 13: the owner's profile picture on UltraIMAccountProfile
-// Version: 0.1.16 - ABI 12: a group's description; blocking members
-// Version: 0.1.15 - ABI 11: public groups (FetchPublicGroups, JoinGroup, SetGroupPublic)
-// Version: 0.1.14 - ABI 10: UltraIMAuthStep::Browser
-// Version: 0.1.13 - ABI 9: UltraIMEventType::TransferProgress and its fields on UltraIMEvent;
-//                   UltraIMSearchKind::Audio
-// Version: 0.1.12 - ABI 8: UltraIMSendOptions::durationSeconds
-// Version: 0.1.11 - ABI 7: UltraIMConversation::memberCount
-// Version: 0.1.10 - ABI 6: a group managed after it is made (RenameGroup, AddGroupMembers, RemoveGroupMember)
-//                   and a conversation left (LeaveConversation); UltraIMConversation::ownerId and memberNames
-// Version: 0.1.9 - ABI 5: DeleteMessage takes a scope (for everyone, for me); GetDeleteChoices
-// Version: 0.1.8 - ABI 4: SearchMessages (words, pictures, files and links in the history)
-// Version: 0.1.7 - ABI 3: confirming the e-mail (by a link) and the phone (by a code), and account recovery
-//                  by a link e-mailed to the owner (FinishRecovery asks whether it was approved)
-// Version: 0.1.6 - ABI 2: the version covers the provider interface and its types, a module says
-//                  which it was built for (UltraIM_PluginAbiVersion) and the host loads only an equal one
-// Version: 0.1.5 - the account's profile (name, e-mail, phone) and its sign-in protection
-// Version: 0.1.4 - SendVideo; DownloadAttachment (a video, a file, a voice note fetched when asked for)
-// Version: 0.1.3 - a sign-in by a QR code (credentials.loginType QRCode, UltraIMAuthStep::OtherDevice)
-// Version: 0.1.2 - GetAuthResendHint / ResendAuthCode: a sign-in code sent another way
-// Version: 0.1.1 - FetchSharedCredentials: what a provider's service keeps for another provider
-// Version: 0.1.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 

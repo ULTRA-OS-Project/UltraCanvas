@@ -6,8 +6,6 @@
 // In a real window, with keys and clicks through the application, against a
 // dictionary of its own. Runs headless under Xvfb and skips itself without a
 // display.
-// Version: 1.0.0
-// Last Modified: 2026-12-26
 // Author: UltraCanvas Framework
 
 #include "DisplayTestSupport.h"

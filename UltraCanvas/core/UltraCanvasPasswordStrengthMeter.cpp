@@ -1,8 +1,5 @@
 // core/UltraCanvasPasswordStrengthMeter.cpp
 // Visual password strength indicator component
-// Version: 1.1.1 - the circle's percentage is centred on its capitals, not its line box
-// Version: 1.1.0
-// Last Modified: 2026-10-24
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasPasswordStrengthMeter.h"

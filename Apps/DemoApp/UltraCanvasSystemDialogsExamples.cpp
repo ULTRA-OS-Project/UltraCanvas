@@ -8,13 +8,6 @@
 //                one either as the ULTRA OS dialog (the framework's own) or as
 //                the host platform's, and every answer is written to the log.
 //   * Details  - Docs/UltraCanvas/UltraCanvasSystemDialogs.md.
-// Version: 1.2.0 - the shared page look (UltraCanvasDemoPageKit): title and
-//                  description on the page, the tabs in a card that fills the
-//                  area, buttons and checkboxes sized to their text, the
-//                  Examples tab scrolls when it is taller than the tab
-// Version: 1.1.0 - the file dialogs offer FileLoader's types
-// Version: 1.0.0
-// Last Modified: 2026-10-23
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasDemo.h"

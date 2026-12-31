@@ -1,7 +1,5 @@
 // include/UltraCanvasEBookTypes.h
 // Comprehensive eBook types, enums, and structures for document viewing
-// Version: 1.0.0
-// Last Modified: 2025-01-08
 // Author: UltraCanvas Framework
 #pragma once
 

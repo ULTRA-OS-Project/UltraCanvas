@@ -1,11 +1,6 @@
 // Plugins/Diagrams/UltraCanvasPerformanceMatrix.cpp
 // The performance matrix element: layout, text fitting, the four designs,
 // hover, selection and tooltips, moving items by drag and by key.
-// Version: 1.2.0 - drag an item to another cell with a veto, the keyboard, the
-//   selected item, the overflow list callback
-// Version: 1.1.0 - the population, the group legend, ByCount, level bars, totals
-// Version: 1.0.0
-// Last Modified: 2026-11-03
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasPerformanceMatrix.h"

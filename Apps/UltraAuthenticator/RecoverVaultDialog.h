@@ -11,7 +11,6 @@
 // removed when this machine is signed in, and the person is asked to turn
 // recovery on again.
 //
-// Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef RECOVERVAULTDIALOG_H

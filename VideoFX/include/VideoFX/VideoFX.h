@@ -1,14 +1,6 @@
 // VideoFX/include/VideoFX/VideoFX.h
 // Public API of the VideoFX module - video probing, frame extraction, and a
 // segment timeline that is trimmed, filtered, joined and encoded to a file.
-// Version: 0.19.0 - VideoFX_Rewrap: a damaged file's readable packets copied into a new one, index afresh
-// Version: 0.18.0 - VideoFX_SetTextRenderer / VideoFX_DrawTextOverlays: text overlays drawn by the host
-// Version: 0.17.0 - VideoFXFrameRecorder: frames pushed one by one encoded to a file as they come
-// Version: 0.16.0 - VideoFX_UseProxies scales a Blur's radius to the proxy as it does a Crop
-// Version: 0.14.0 - VideoFX_GetFileFormats: what this build reads and writes;
-//                  VideoFX_SetPictureReader: picture types the host application reads
-// Version: 0.12.0
-// Last Modified: 2026-12-04
 // Author: UltraCanvas Framework
 #pragma once
 

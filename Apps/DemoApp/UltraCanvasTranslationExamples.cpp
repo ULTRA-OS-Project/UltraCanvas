@@ -4,8 +4,6 @@
 // chat model, no server), and the languages it needs, each downloaded when its
 // button is pressed and never before. Only in a build that has the adapter
 // (ULTRACANVAS_DEMO_HAS_TRANSLATION); the entry shows its documentation else.
-// Version: 1.0.0
-// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UltraCanvasDemo.h"

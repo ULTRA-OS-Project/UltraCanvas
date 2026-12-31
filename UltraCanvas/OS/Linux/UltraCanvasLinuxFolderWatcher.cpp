@@ -7,8 +7,6 @@
 // The read loop runs on its own thread and waits on two descriptors at once -
 // the inotify queue and a self-pipe - so Stop() wakes it immediately instead
 // of leaving it blocked until the next filesystem event.
-// Version: 1.0.0
-// Last Modified: 2026-08-25
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasFolderWatcher.h"

@@ -8,8 +8,6 @@
 // list, and Material/Classic/Tableau are the sunburst, pie and bubble charts'
 // ten-colour lists.
 //
-// Version: 1.0.0
-// Last Modified: 2026-08-20
 // Author: UltraCanvas Framework
 
 #include "Plugins/Charts/Engine/UltraCanvasChartTheme.h"

@@ -20,12 +20,6 @@
 // hash is recorded in the model's model.json. Pinning the hashes here is
 // the curation step the proposal describes (§6.3); sizes are approximate
 // until then and are corrected from the host at install time.
-// Version: 0.5.0 - Gemma 4 E2B, E4B and 12B, for translation (hashes pinned, run on b11669)
-// Version: 0.4.0 - no default gallery address (the repository it named was never made)
-// Version: 0.3.0 - whisper-server: our builds for macOS, Windows on ARM and Vulkan
-// Version: 0.2.0 - the built-in topics
-// Version: 0.1.0
-// Last Modified: 2026-12-02
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"

@@ -20,8 +20,6 @@
 // colour, no material and no texture. A build with GL still uses the real
 // viewer for interaction.
 //
-// Version: 2.0.0
-// Last Modified: 2026-09-13
 // Author: UltraCanvas Framework
 #pragma once
 

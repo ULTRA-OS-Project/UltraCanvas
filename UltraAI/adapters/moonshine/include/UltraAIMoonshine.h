@@ -16,8 +16,6 @@
 // (ReviewedMoonshineVoices()). Any other Piper voice is refused unless
 // providerOptions "allowUnreviewedVoices" is true: some are
 // non-commercial (de_DE-pavoque is CC BY-NC-SA).
-// Version: 0.1.0
-// Last Modified: 2026-12-05
 // Author: UltraAI Module
 #pragma once
 

@@ -4,8 +4,6 @@
 // with 12 and with 24 hours, and every design drawn offscreen at a time that
 // stands still - something is there, the seconds only when they are wanted,
 // and nothing outside the box. The element's own setters are drawn too.
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasGaugeClockDesigns.h"

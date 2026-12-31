@@ -6,11 +6,6 @@
 // built-in stylesheet that makes it read as a document; the WebAssembly
 // renderer takes the viewport over when it has started (Phase 1 of
 // Docs/Research/UltraPressDesignProposal.md, §4.4). Decided 2026-10-13.
-// Version: 0.4.0 - HtmlOptions::picture: a media picture as the HTML + JavaScript output's responsive <picture>
-// Version: 0.3.0 - HtmlOptions::styled and Parts(): the body and the head's facts for the HTML + JavaScript output
-// Version: 0.2.0 - HtmlOptions::siteDirectory: width and height on every <img>, the social card's size
-// Version: 0.1.0
-// Last Modified: 2026-10-13
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 

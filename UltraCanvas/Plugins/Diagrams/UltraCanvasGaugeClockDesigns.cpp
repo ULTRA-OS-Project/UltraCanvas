@@ -1,8 +1,6 @@
 // Plugins/Diagrams/UltraCanvasGaugeClockDesigns.cpp
 // The clock's designs. See the header.
 // ui-reuse-exempt: drawing code of UltraCanvasGaugeDiagramElement, which owns the clock.
-// Version: 1.0.0
-// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasGaugeClockDesigns.h"

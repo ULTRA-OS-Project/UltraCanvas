@@ -23,9 +23,6 @@
 //   const std::filesystem::path own     = UltraCanvas::UltraCanvasSettingsFolderRoot() / "UltraTexter";
 //   const std::filesystem::path desktop = UltraCanvas::UltraCanvasDesktopSettingsFolder() / "desktop.json";
 //
-// Version: 1.2.0 - the desktop's settings folder (UltraCanvasDesktopSettingsFolder), moved on macOS once
-// Version: 1.1.0 - the root above the folder, header-only (UltraCanvasSettingsFolderRoot)
-// Version: 1.0.0
 // Author: UltraCanvas Framework
 #pragma once
 

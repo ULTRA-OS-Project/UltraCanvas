@@ -39,10 +39,6 @@
 // is empty and every call fails with a message saying so: Linux desktops
 // mount such a device themselves (GNOME's gvfs under /run/user/<uid>/gvfs,
 // which ListMountedVolumes reports).
-// Version: 1.2.0 - PortableDeviceInfo::readOnly; the macOS backend (Image Capture)
-// Version: 1.1.0 - GetSpace: a device's capacity and free space
-// Version: 1.0.0
-// Last Modified: 2026-11-01
 // Author: UltraCanvas Framework
 #pragma once
 
