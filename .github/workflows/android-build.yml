@@ -1198,7 +1198,7 @@ jobs:
   # profile: 1080x2400 at 420 dpi, as the demo's second leg), against a
   # ChatCube relay (Server/ChatCubeRelay) started on the runner - the
   # emulator reaches the runner's loopback at 10.0.2.2. The script makes a
-  # ChatCube ID through sign-up's two steps, opens the Chats, Me and New chat
+  # ChatCube ID through sign-up's four steps, opens the Chats, Me and New chat
   # pages, makes a group and types in its composer with the soft keyboard up,
   # which must leave the composer above the keyboard, then sends a message
   # with a link and taps the link, which must open it, and double-taps a word,

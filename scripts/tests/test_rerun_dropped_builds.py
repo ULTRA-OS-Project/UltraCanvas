@@ -123,7 +123,8 @@ RELEASER = "github-actions[bot]"
 def release(run_id=200, attempt=1, status="completed", conclusion="failure", **more):
     """A release build, as changelog-fold.yml's dispatch of build.yml is listed."""
     actor = more.pop("actor", RELEASER)
-    return dict(run(run_id, attempt, status, conclusion, event="workflow_dispatch", branch="main",
+    return dict(run(run_id, attempt, status, conclusion, event="workflow_dispatch",
+                    branch=more.pop("branch", "main"),
                     title=more.pop("title", "Build"), **more), actor={"login": actor})
 
 
@@ -239,6 +240,13 @@ class MacReleases(unittest.TestCase):
             self.assertEqual(self.choose((mac(title=title), DROPPED_MAC)), (300, "rerun"))
         self.assertIsNone(self.choose((mac(), jobs("failure"))))
 
+    def test_one_of_the_versions_tag_is_too(self):
+        # release-macos starts it there when main's build.yml has moved on.
+        self.assertEqual(self.choose((mac(branch="v0.9.811"), DROPPED_MAC)), (300, "rerun"))
+        self.assertIsNone(self.choose((mac(branch="v0.9.811"), DROPPED_MAC),
+                                      (mac(301, conclusion="success"), RELEASED)))
+        self.assertIsNone(self.choose((mac(branch="claude/some-branch"), DROPPED_MAC)))
+
     def test_what_a_person_started_or_released_nothing_is_not(self):
         for other in (mac(actor="someone"), mac(title="Build - macos-arm64"),
                       mac(title="Build - linux-arm64 (release)"), release(300), push(300)):
@@ -296,7 +304,8 @@ class FakeGitHub:
         if path.endswith("/workflows/build.yml/runs"):
             wanted = [r for r in self.runs.values()
                       if ("status=failure" not in query or r["conclusion"] == "failure")
-                      and parse_qs(query).get("branch", [r["head_branch"]]) == [r["head_branch"]]]
+                      and parse_qs(query).get("branch", [r["head_branch"]]) == [r["head_branch"]]
+                      and parse_qs(query).get("event", [r["event"]]) == [r["event"]]]
             return {"workflow_runs": wanted}
         if m := re.fullmatch(rf"repos/{REPO}/actions/runs/(\d+)", path):
             return self.runs[int(m.group(1))]
@@ -362,11 +371,12 @@ class Sweep(unittest.TestCase):
         self.assertEqual(gh.posted, [])
 
     def test_a_release_without_its_macs_is_repeated_beside_a_release_build(self):
-        gh = FakeGitHub([mac(299, sha="c" * 40), release(300, sha="d" * 40)], [], {},
-                        {299: DROPPED_MAC, 300: DROPPED_MAC})
-        sweep(gh)
-        self.assertEqual(gh.reruns(), [f"repos/{REPO}/actions/runs/{n}/rerun-failed-jobs" for n in (300, 299)])
-        self.assertEqual(gh.set(), [])
+        for branch in ("main", "v0.9.811"):
+            gh = FakeGitHub([mac(299, sha="c" * 40, branch=branch), release(300, sha="d" * 40)], [], {},
+                            {299: DROPPED_MAC, 300: DROPPED_MAC})
+            sweep(gh)
+            self.assertEqual(gh.reruns(), [f"repos/{REPO}/actions/runs/{n}/rerun-failed-jobs" for n in (300, 299)])
+            self.assertEqual(gh.set(), [])
 
     def test_a_dropped_release_build_is_re_run_without_a_status(self):
         gh = FakeGitHub([release(sha="c" * 40), run()], [pull()], {"a" * 40: [mark()]},

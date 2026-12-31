@@ -26,6 +26,10 @@ Not reported:
     (`set(VERSION 1.2)` here, `set(VERSION 1.3)` there): a statement whose
     command and first argument survive with the other side's text was a choice
     between two edits, not a drop;
+  * a line both sides changed and the merge has with both edits - each added a
+    name to the same line of a list: that line is in neither side, and holds
+    exactly the words both of them put in and none that either took out. A
+    merge that took one side's line is still reported;
   * a line the merge commit's message names - drop something on purpose by
     saying so: "Dropped on purpose: set(FOO ON) - FOO is gone" (whitespace
     does not matter).
@@ -51,6 +55,8 @@ CLOSING = {"else", "endif", "endforeach", "endfunction", "endmacro", "endwhile",
 # Commands whose first argument names what they set or add: a line of one
 # with another value is the same statement edited.
 STATEMENT = re.compile(r"^([A-Za-z_]\w*)\s*\(\s*([^\s()]+)")
+# What two edits of one line are compared by: a string, a parenthesis, a word.
+WORD = re.compile(r'"(?:\\.|[^"\\])*"|[()"]|[^\s()"]+')
 NOT_A_STATEMENT = {"if", "elseif", "while", "else", "endif", "foreach", "message", "return"}
 PURPOSE = re.compile(r"^\s*dropped on purpose:\s*(.+)$", re.IGNORECASE | re.MULTILINE)
 
@@ -157,6 +163,33 @@ def staged_files():
     return {path: blobs[sha] for path, sha in entries}
 
 
+def merged_count(base, ours, theirs):
+    """How often the merge has what stood `base` times and `ours` and `theirs`
+    times on the two sides: both changes, the same change of both once."""
+    d_ours, d_theirs = ours - base, theirs - base
+    if d_ours > 0 and d_theirs > 0:
+        return base + max(d_ours, d_theirs)
+    if d_ours < 0 and d_theirs < 0:
+        return base + min(d_ours, d_theirs)
+    return base + d_ours + d_theirs
+
+
+def merged_words(base, ours, theirs):
+    """The words of a line both sides changed, with both edits."""
+    b, o, t = (Counter(WORD.findall(line)) for line in (base, ours, theirs))
+    return +Counter({w: merged_count(b[w], o[w], t[w]) for w in b.keys() | o.keys() | t.keys()})
+
+
+def in_one_line(base, side, other, merged, text, short_of):
+    """Whether the merge has the line `text` of one side together with the
+    other side's edit of the same line, as often as `text` is short of."""
+    new = {frozenset(Counter(WORD.findall(line)).items()) for line, n in merged.total.items()
+           if n - base.total[line] >= short_of}
+    was = [line for line, n in base.total.items() if side.total[line] < n and other.total[line] < n]
+    theirs = [line for line, n in other.total.items() if n > base.total[line]]
+    return any(frozenset(merged_words(b, text, t).items()) in new for b in was for t in theirs)
+
+
 def missing(base, ours, theirs, merged, ours_name="this branch", theirs_name="the merged branch",
             message=""):
     """[(file, line, side)] - what one side added that the merge has not."""
@@ -172,7 +205,7 @@ def missing(base, ours, theirs, merged, ours_name="this branch", theirs_name="th
         d_ours, d_theirs = ours.total[text] - b, theirs.total[text] - b
         if d_ours <= 0 and d_theirs <= 0:
             continue
-        expected = b + (max(d_ours, d_theirs) if d_ours > 0 and d_theirs > 0 else d_ours + d_theirs)
+        expected = merged_count(b, ours.total[text], theirs.total[text])
         if merged.total[text] >= max(expected, 0):
             continue
         if any(text in a or a in text for a in allowed):
@@ -186,6 +219,10 @@ def missing(base, ours, theirs, merged, ours_name="this branch", theirs_name="th
                       any(tree.total[t] > base.total[t] for name, tree in
                           ((ours_name, ours), (theirs_name, theirs)) if name not in {n for n, _ in adders})]
             if others:
+                continue
+        if len(adders) == 1:
+            side, other = (ours, theirs) if d_ours > 0 else (theirs, ours)
+            if in_one_line(base, side, other, merged, text, expected - merged.total[text]):
                 continue
         for name, tree in adders:
             where = sorted(p for p, c in tree.per_file.items() if c[text] > base.per_file.get(p, Counter())[text])

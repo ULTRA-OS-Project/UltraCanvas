@@ -12,6 +12,7 @@
 // links that open in the browser (the pages' prose), a console (command
 // output and generated files), a key/value row, a link label and a status
 // badge for the key/value cards (step 1, step 4).
+// Version: 0.4.1 - the scrollbars are the theme's, as in every application
 // Version: 0.4.0 - a dark look: each colour is read through a function (CardBackground(), TextSecondary() ...)
 //                  - the design's constant under a light look, the theme's role under a dark one - and every
 //                  element styled here is styled again when the look changes (UltraCanvasThemeFollow)
@@ -183,7 +184,6 @@ constexpr float kRowHeight     = 20.0f;   // one key/value line
 constexpr float kKeyWidth      = 150.0f;  // the key column of a key/value row
 constexpr float kHeaderHeight  = 44.0f;   // the band above the pages
 constexpr float kStatusHeight  = 28.0f;   // the band below them
-constexpr int   kScrollbarWidth = 6;      // a thin, fully rounded bar in every scrolling view
 
 // ---------------------------------------------------------------------------
 // Element styles (UltraMail's)
@@ -518,9 +518,6 @@ MakeMarkdownView(const std::string& id, float height) {
     view->SetFontSize(kSizeProse);
     auto& style = view->GetStyle();
     style.textPadding     = 4.0f;
-    style.scrollbarWidth  = kScrollbarWidth;
-    style.scrollbarCornerRadius = kScrollbarWidth / 2.0f;
-    style.scrollbarThumbInset = 0;
     // The colours, now and again when the look changes: the text area's own
     // light or dark preset (its scrollbar, selection and the Markdown parts
     // this page does not use) with this design's over it.
@@ -585,9 +582,6 @@ MakeConsole(const std::string& id, float height, bool dark = true) {
         });
     auto& style = view->GetStyle();
     style.textPadding     = 6.0f;
-    style.scrollbarWidth  = kScrollbarWidth;
-    style.scrollbarCornerRadius = kScrollbarWidth / 2.0f;
-    style.scrollbarThumbInset = 0;
     view->SetBorders(0.0f, UltraCanvas::Colors::Transparent, kControlRadius);
     view->SetElementSize(UltraCanvas::CSSLayout::Dimension::Auto(), UltraCanvas::CSSLayout::Dimension::Px(height));
     view->layoutItem.SetAlignSelf(UltraCanvas::CSSLayout::AlignSelf::Stretch);

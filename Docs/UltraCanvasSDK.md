@@ -17,7 +17,9 @@ label), as a workflow artifact, and every release build of `main`
 attaches the same archives to a GitHub release. Linux x86_64 and arm64 and
 Windows x86_64 are in every release; macOS arm64 is built in a run of its own
 that starts when the others are out, so it joins the release some hours
-later - and is missing from a version whose macOS build failed; Windows arm64
+later. It is built for the newest version alone: a version that a newer one
+follows before its macOS build has started has none, nor has one whose macOS
+build failed; Windows arm64
 is in a release dispatched by the changelog fold (nearly all of them - not one
 made by a plain push to `main`); macOS x86_64 (Intel) only when a release is
 dispatched with the Build workflow's `intel` input, or added to a release
@@ -44,13 +46,17 @@ version in the name is the framework's, from the first line of
 https://start.ultraos.eu/pub/<version>/<archive>
 https://start.ultraos.eu/pub/<version>/SHA256SUMS
 https://start.ultraos.eu/pub/LATEST
+https://start.ultraos.eu/pub/LATEST-<OS>-<arch>
 https://start.ultraos.eu/pub/0.9.465/UltraCanvas-SDK-Windows-0.9.465-x86_64.zip
 ```
 
 `LATEST` is one line, the newest version on the server. The upload writes
 it once that version's files are all in place, and never moves it back to
 an older version; UltraCanvasStart reads it to offer a newer SDK
-(`Apps/UltraCanvasStart/README.md`, *Updating the SDK*).
+(`Apps/UltraCanvasStart/README.md`, *Updating the SDK*). `LATEST-<OS>-<arch>`
+(`LATEST-MacOS-arm64`) is the same for one platform: the newest version with
+an archive for it, which UltraCanvasStart offers while the newest of all has
+none.
 
 The `publish-sdk-website` job of `.github/workflows/build.yml` uploads them
 there over SFTP, into `<ULTRAOS_SFTP_DIR>/<version>/`, which the web server
@@ -61,7 +67,8 @@ other settings. The *SDK website check* workflow
 (`.github/workflows/sdk-website-check.yml`, *Run workflow* in the Actions tab)
 tests those settings without a release: it logs in, writes, renames and
 removes a probe file in the directory. Run with a version in its `latest`
-input, it sets `LATEST` to that version instead, after checking that the
+input, it sets `LATEST` (and that of each platform the version has an
+archive for) to that version instead, after checking that the
 version's `SHA256SUMS` is there. Each version of `main` also has a GitHub release tagged
 `v<version>` (the `publish-sdk` job of `.github/workflows/build.yml` creates
 it from the release build that `changelog-fold.yml` dispatches, with the
@@ -72,9 +79,9 @@ https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v<version>/<ar
 ```
 
 Only the newest five versions, and the newest two that begin a series
-(`x.y.0`), keep their release there; `.github/workflows/release-prune.yml`
-deletes the others every six hours. For an address that has to last, use the
-website's.
+(`x.y.0`), keep their release there, and the newest that has macOS archives
+when none of those does; `.github/workflows/release-prune.yml` deletes the
+others every six hours. For an address that has to last, use the website's.
 
 UltraCanvasStart's Framework step names the archive for the platform and
 architecture it runs on and the version it was built from. *Download* fetches

@@ -3,11 +3,12 @@
 // Shows the variants achievable with the current UltraCanvasScrollbar element:
 // preset styles, colour options, corner-radius / end-shape control and the
 // custom image (SVG) handle feature.
+// Version: 1.2.0 - the theme's bar at its three widths in place of four presets that now look alike
 // Version: 1.1.0 - the shared page look (UltraCanvasDemoPageKit): one card per
 //                  section, the bars in rows that wrap, every caption sized to
 //                  its text
 // Version: 1.0.0
-// Last Modified: 2026-10-23
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDemo.h"
@@ -19,9 +20,6 @@
 #include "UltraCanvasUtils.h"
 
 namespace UltraCanvas {
-
-    // Fully-rounded ("round end") radius for a bar of the given track thickness.
-    static int RoundEndRadius(int trackSize) { return trackSize / 2; }
 
     // Adds a vertical scrollbar with a caption underneath, as one cell of a
     // row (at least the old 110 px column, wider for a longer caption). The bar
@@ -39,7 +37,7 @@ namespace UltraCanvas {
 
         const float barH = 150.0f;
         auto sb = std::make_shared<UltraCanvasScrollbar>(
-                id, 0, 0, static_cast<float>(style.trackSize), barH,
+                id, 0, 0, static_cast<float>(style.Gutter()), barH,
                 ScrollbarOrientation::Vertical);
         sb->SetStyle(style);
         sb->SetScrollDimensions(static_cast<int>(barH), 460);  // scrollable
@@ -67,7 +65,7 @@ namespace UltraCanvas {
         DemoKit::Add(parent, cell);
 
         auto sb = std::make_shared<UltraCanvasScrollbar>(
-                id, 0, 0, width, static_cast<float>(style.trackSize),
+                id, 0, 0, width, static_cast<float>(style.Gutter()),
                 ScrollbarOrientation::Horizontal);
         sb->SetStyle(style);
         sb->SetScrollDimensions(static_cast<int>(width), static_cast<int>(width * 2.5f));
@@ -86,21 +84,27 @@ namespace UltraCanvas {
         DemoKit::Add(cell, cap);
     }
 
-    // A coloured, round-ended vertical style built from the Default() base.
+    // The theme's bar in colours of its own.
     static ScrollbarStyle ColorStyle(Color track, Color thumb, Color hover, Color pressed) {
-        ScrollbarStyle s;                       // trackSize 16
+        ScrollbarStyle s;
         s.trackColor = track;
         s.thumbColor = thumb;
         s.thumbHoverColor = hover;
         s.thumbPressedColor = pressed;
-        s.thumbCornerRadius = RoundEndRadius(s.trackSize);
-        s.trackCornerRadius = RoundEndRadius(s.trackSize);
         return s;
+    }
+
+    // The theme's bar at one of the three widths a person can choose
+    // (HostAppearance::scrollbarWidth), whatever is chosen now.
+    static ScrollbarStyle WidthStyle(ScrollbarWidth width) {
+        HostAppearance choice;
+        choice.scrollbarWidth = width;
+        return ScrollbarStyle().WithShape(ThemeShape::FromHost(choice).scrollbar);
     }
 
     std::shared_ptr<UltraCanvasUIElement> UltraCanvasDemoApplication::CreateScrollbarExamples() {
         auto root = DemoKit::CreatePage("ScrollbarExamples", Tr("UltraCanvas Scrollbar Showcase"),
-                Tr("Preset styles, colour options, corner-radius / end-shape control and a "
+                Tr("The theme's bar in its three widths, colour options, corner-radius / end-shape control and a "
                 "custom SVG handle. Drag a thumb or use the mouse wheel over a bar."));
 
         auto status = DemoKit::AddText(root, "ScrollbarStatus",
@@ -110,16 +114,15 @@ namespace UltraCanvas {
         status->SetBorders(1.0f, Color(220, 220, 220, 255));
         status->SetPadding(6.0f);
 
-        // ===== 1. PRESET STYLES =====
+        // ===== 1. THE THEME'S BAR =====
         {
             auto card = DemoKit::AddCard(root, "hdrPresets",
-                    Tr("1. Preset styles  —  ScrollbarStyle::Default / Modern / Minimal / Classic"));
+                    Tr("1. The theme's bar  —  its three widths, and ScrollbarStyle::Classic"));
             auto row = DemoKit::AddRow(card, "rowPresets", 10);
-            AddVScrollbar(row, "sbDefault", ScrollbarStyle::Default(), Tr("Default"), status);
-            AddVScrollbar(row, "sbModern", ScrollbarStyle::Modern(), Tr("Modern"), status);
-            AddVScrollbar(row, "sbMinimal", ScrollbarStyle::Minimal(), Tr("Minimal"), status);
+            AddVScrollbar(row, "sbSlim", WidthStyle(ScrollbarWidth::Slim), Tr("Slim (6 px)"), status);
+            AddVScrollbar(row, "sbNormal", WidthStyle(ScrollbarWidth::Normal), Tr("Normal (8 px)"), status);
+            AddVScrollbar(row, "sbWide", WidthStyle(ScrollbarWidth::Wide), Tr("Wide (12 px)"), status);
             AddVScrollbar(row, "sbClassic", ScrollbarStyle::Classic(), Tr("Classic (arrows)"), status);
-            AddVScrollbar(row, "sbDropdown", ScrollbarStyle::DropDown(), Tr("DropDown"), status);
         }
 
         // ===== 2. COLOUR OPTIONS =====
@@ -155,7 +158,8 @@ namespace UltraCanvas {
                     Tr("3. Corner radius / end shape  —  square, soft and round (pill) ends"));
             auto row = DemoKit::AddRow(card, "rowShape", 10);
             auto mk = [](int thumbR, int trackR) {
-                ScrollbarStyle s;               // trackSize 16
+                ScrollbarStyle s;
+                s.trackSize = 16;               // a width of its own, wide enough to see the ends
                 s.thumbColor = Color(150, 160, 175, 255);
                 s.thumbHoverColor = Color(120, 130, 150, 255);
                 s.thumbCornerRadius = thumbR;
@@ -219,8 +223,9 @@ namespace UltraCanvas {
 
             ScrollbarStyle round = ScrollbarStyle::Default();
             round.thumbColor = Color(90, 140, 220, 255);
-            round.thumbCornerRadius = RoundEndRadius(round.trackSize);
-            round.trackCornerRadius = RoundEndRadius(round.trackSize);
+            round.trackSize = 12;
+            round.thumbCornerRadius = 6;
+            round.trackCornerRadius = 6;
             AddHScrollbar(card, "sbHRound", 300.0f, round, Tr("Round ends"), status);
         }
 

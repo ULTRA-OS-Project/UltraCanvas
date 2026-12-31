@@ -428,9 +428,8 @@ the grid, the hover fill, the soft accent for the selection with the accent
 round it, the accent for the bars and the loading bar, the well with the
 accent for the rename editor; the muted ink on the hover and pressed fills
 for the hidden-items notice's gear (`toolGlyphColor`, `toolHoverColor`,
-`toolPressedColor`); the scroll bars as a veil over the well - the track a
-shade off it, the thumb the muted ink, the ink while it is dragged
-(`scrollbarTrackColor`, `scrollbarThumbColor`, `scrollbarThumbHeldColor`);
+`toolPressedColor`); the scroll bars as everywhere (`scrollbarStyle`, a
+[`ScrollbarStyle`](UltraCanvasScrollbarExamples.md): the theme's bar);
 the interface font at the body size, the
 small text at the caption size. The hover icon menu and the extension tag
 keep their dark overlays unless the theme names `filer.icon-menu`,
@@ -1283,8 +1282,26 @@ double-click, Enter, *Open with* the default application — downloads it first
 then opens it, through `onFileActivated` as any file; the entry the host
 receives has `notDownloaded` false. A file some other provider lists under
 its own name before fetching it (`FolderAccess::NeedsDownload`) is fetched the
-same way. A failure goes to `onError`. See
-[`UltraCanvasFolderAccess`](UltraCanvasFolderAccess.md).
+same way.
+
+*Open with* another application — one the system lists, an `AddOpenWithApp`
+entry, *Other application…* — fetches every selected file that is not here
+first, side by side (`FetchEntriesThen`), and hands them over once the last
+has arrived; such a file no longer switches the submenu's applications off.
+Copy, paste, a drop and a move fetch on the operation's worker
+(`FolderAccess::DownloadNow`): the file chosen, and every file inside a chosen
+folder, whose stand-in is copied as the file it stands for. The progress
+window names the file being fetched and its Cancel stops the wait. A failure
+goes to `onError`, or into the operation's problems.
+
+A thumbnail or text page of such a file downloads it first, on the thumbnail
+worker, when its stand-in records at most `SetPreviewDownloadLimit` bytes
+(default 50 MB; 0 downloads nothing for a preview). Only the tiles on screen
+and in the prefetch band ask, and a download stops when its tile scrolls away,
+the folder changes or the view closes - that tile asks again when it is back
+in view. A bigger file, or one that could not be delivered, keeps its type's
+icon until the folder is read again. A folder's own icon never downloads the
+pictures it shows. See [`UltraCanvasFolderAccess`](UltraCanvasFolderAccess.md).
 
 Because an icon is the file's identity rather than a courtesy preview, it is
 held apart from the content thumbnails: the two have **separate memory

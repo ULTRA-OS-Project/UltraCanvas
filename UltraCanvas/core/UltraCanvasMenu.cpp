@@ -1,6 +1,7 @@
 // UltraCanvasMenu.cpp
 // Interactive menu component with styling options and submenu support
-// Version: 1.22.3 - Super+Space, Ctrl+Space and Alt+Space do not run the entry
+// Version: 1.23.1 - Super+Space, Ctrl+Space and Alt+Space do not run the entry
+// Version: 1.23.0 - the room beside the scrollbar is ScrollbarStyle::Gutter()
 // Version: 1.22.2 - a click on a row with a submenu and an action of its own runs the action: hovering it
 //                  opens the submenu, which as the topmost popup got the click and dropped it
 // Version: 1.22.1 - the scrollbar of a menu too long for the screen: the pointer over it is over no row
@@ -305,6 +306,7 @@ namespace UltraCanvas {
                 return HandleMouseWheel(event);
 
             case UCEventType::MouseLeave:
+                if (menuScrollbar) menuScrollbar->TakeFromView(event);
                 activeIndex = -1;
                 UltraCanvasTooltipManager::HideTooltip();
                 break;
@@ -824,7 +826,7 @@ namespace UltraCanvas {
             }
 
             const int side = style.borderWidth + style.itemInset;
-            const int scrollbarWidth = needsScrollbar ? static_cast<int>(style.scrollbarStyle.trackSize) : 0;
+            const int scrollbarWidth = needsScrollbar ? style.scrollbarStyle.Gutter() : 0;
             rect.x = side;
             rect.y = currentY;
             rect.width = std::max(0, static_cast<int>(GetWidth()) - 2 * side - scrollbarWidth);
@@ -1281,9 +1283,8 @@ namespace UltraCanvas {
 
 
     bool UltraCanvasMenu::HandleMouseMove(const UCEvent &event) {
-        if (menuScrollbar && menuScrollbar->IsDragging()) {
-            return menuScrollbar->OnEvent(ForScrollbar(event));
-        }
+        // Held, or pointed at: the bar's own, and no row's.
+        if (needsScrollbar && menuScrollbar && menuScrollbar->TakeFromView(event)) return true;
         // On the way to the scrollbar, or on it: the row left last keeps its
         // highlight and its submenu.
         if (IsOverScrollbar(event)) return true;
@@ -1651,10 +1652,11 @@ namespace UltraCanvas {
 
     void UltraCanvasMenu::CreateMenuScrollbar() {
         menuScrollbar = std::make_shared<UltraCanvasScrollbar>(
-                GetIdentifier() + "_scroll", 0, 0, 10, 100,
+                GetIdentifier() + "_scroll", 0, 0, style.scrollbarStyle.Gutter(), 100,
                 ScrollbarOrientation::Vertical);
 
         menuScrollbar->SetStyle(style.scrollbarStyle);
+        menuScrollbar->SetView(this);
 
         menuScrollbar->onScrollChange = [this](int pos) {
             // The wheel's glide and the keys move the thumb after the rows:
@@ -1670,7 +1672,7 @@ namespace UltraCanvas {
     Rect2Di UltraCanvasMenu::GetScrollbarBounds() const {
         // Between the panel's top and bottom padding, clear of the corners.
         const int bw = std::max(0, style.borderWidth);
-        const int width = static_cast<int>(style.scrollbarStyle.trackSize);
+        const int width = style.scrollbarStyle.Gutter();
         return Rect2Di(static_cast<int>(finalBounds.width) - width - bw,
                        bw + style.paddingTop,
                        width,
@@ -1783,7 +1785,7 @@ namespace UltraCanvas {
             // The scrollbar runs beside the rows, not over their shortcuts:
             // the panel widens by it (ClampMenuToWindowHorizontal, next,
             // keeps it on the window).
-            finalBounds.width += style.scrollbarStyle.trackSize;
+            finalBounds.width += style.scrollbarStyle.Gutter();
 
             if (!menuScrollbar) CreateMenuScrollbar();
             menuScrollbar->SetContentSize(totalContentHeight);

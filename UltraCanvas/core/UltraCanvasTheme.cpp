@@ -1,4 +1,6 @@
 // core/UltraCanvasTheme.cpp
+// Version: 1.9.0 - ThemeShape::FromHost, FromHost with the shape
+// Version: 1.8.0 - AdaptDocumentColorToPage
 // Version: 1.7.0 - IsStockBlue / Accented
 // Version: 1.6.0 - DeriveAccent: the dark accentSoft stands out from panel (1.4:1)
 // Version: 1.5.0 - DeriveAccent: white text on any mid-tone accent (never black on Windows blue)
@@ -9,7 +11,7 @@
 // Version: 1.2.0 - Light's lineStrong meets 3:1 on panel and raised (a mid grey, not ButtonShadow)
 // Version: 1.1.0 - change handlers
 // Version: 1.0.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraCanvasTheme.h"
 
@@ -251,12 +253,24 @@ void UltraCanvasTheme::TakeHostFonts(const HostAppearance& host) {
     if (host.textScale > 0) fonts.scale = host.textScale;
 }
 
+ThemeShape ThemeShape::FromHost(const HostAppearance& host) {
+    ThemeShape shape;
+    shape.corners = host.corners;
+    ThemeScrollbar& bar = shape.scrollbar;
+    bar.thumb = host.scrollbarWidth == ScrollbarWidth::Slim ? 6 : host.scrollbarWidth == ScrollbarWidth::Wide ? 12 : 8;
+    bar.round = host.corners != CornerStyle::Square;
+    bar.alwaysShown = host.scrollbarShow == ScrollbarShow::Shown
+                      || (host.scrollbarShow == ScrollbarShow::AsDesktop && !host.overlayScrollbars);
+    return shape;
+}
+
 UltraCanvasTheme UltraCanvasTheme::FromHost(const HostAppearance& host) {
     UltraCanvasTheme t = host.highContrast ? (host.dark ? DarkHighContrast() : LightHighContrast())
                                            : (host.dark ? Dark() : Light());
     t.name = "Host " + t.name;
     if (host.accent) t.roles = DeriveAccent(t.roles, *host.accent, host.dark, host.highContrast ? 7.0 : 4.5);
     t.TakeHostFonts(host);
+    t.TakeHostShape(host);
     return t;
 }
 
@@ -330,6 +344,45 @@ Color UltraCanvasTheme::ForDarkLook(const Color& light) {
     }
     auto byte = [](double v) { return static_cast<uint8_t>(std::lround(std::clamp(v, 0.0, 1.0) * 255.0)); };
     return Color(byte(r2), byte(g2), byte(b2), light.a);
+}
+
+// A colour a document states, as it reads on `page` with the view's `ink`.
+// Documents are written for white paper: on a light page the colour is the
+// document's; on a dark one its lightness is turned over and fitted between
+// the page's and the ink's - black text becomes the ink, a white fill the
+// page, a pale grey cell a dark grey one - and its hue is kept, as word
+// processors' dark modes do.
+Color AdaptDocumentColorToPage(const Color& color, const Color& page, const Color& ink) {
+    auto lightness = [](const Color& c) {
+        return (std::max({c.r, c.g, c.b}) + std::min({c.r, c.g, c.b})) / 510.0;
+    };
+    const double pageL = lightness(page), inkL = lightness(ink);
+    if (pageL >= 0.5 || inkL <= pageL || color.a == 0) return color;
+    const double r = color.r / 255.0, g = color.g / 255.0, b = color.b / 255.0;
+    const double high = std::max({r, g, b}), low = std::min({r, g, b});
+    const double l = (high + low) * 0.5, spread = high - low;
+    double hue = 0.0, saturation = 0.0;
+    if (spread > 1e-9) {
+        saturation = spread / (1.0 - std::abs(2.0 * l - 1.0));
+        if (high == r) hue = std::fmod((g - b) / spread + 6.0, 6.0);
+        else if (high == g) hue = (b - r) / spread + 2.0;
+        else hue = (r - g) / spread + 4.0;
+    }
+    const double turned = pageL + (1.0 - l) * (inkL - pageL);
+    const double chroma = (1.0 - std::abs(2.0 * turned - 1.0)) * std::min(1.0, saturation);
+    const double second = chroma * (1.0 - std::abs(std::fmod(hue, 2.0) - 1.0));
+    const double base = turned - chroma * 0.5;
+    double rr = 0.0, gg = 0.0, bb = 0.0;
+    switch (static_cast<int>(hue) % 6) {
+        case 0: rr = chroma; gg = second; break;
+        case 1: rr = second; gg = chroma; break;
+        case 2: gg = chroma; bb = second; break;
+        case 3: gg = second; bb = chroma; break;
+        case 4: rr = second; bb = chroma; break;
+        default: rr = chroma; bb = second; break;
+    }
+    auto channel = [&](double v) { return static_cast<uint8_t>(std::lround(std::clamp(v + base, 0.0, 1.0) * 255.0)); };
+    return Color(channel(rr), channel(gg), channel(bb), color.a);
 }
 
 } // namespace UltraCanvas

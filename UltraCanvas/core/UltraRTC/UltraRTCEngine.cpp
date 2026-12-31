@@ -1,6 +1,7 @@
 // core/UltraRTC/UltraRTCEngine.cpp
 // UltraRTC - the UltraRtc_* API over libdatachannel (peers, data channels,
 // audio and video tracks)
+// Version: 0.5.0 - UltraRtc_GetSilentDevices: whether a device in use was unplugged
 // Version: 0.4.0 - UltraRtc_SetPreferredDevices: a device whose id changed found by its name (OpenChosen),
 //                  what became of the devices in use answered, and a track whose device would not open
 //                  given one at the next choice (it was forgotten, and stayed silent for the rest of the call)
@@ -9,7 +10,7 @@
 //                  the new choice
 // Version: 0.2.0 - UltraRtc_SetVideoConfig: the encoder reopened at another size, a key frame first
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraRTC/UltraRTCCore.h"
@@ -1357,6 +1358,27 @@ UltraRtcDevicesMoved UltraRtc_SetPreferredDevices(const UltraRtcDevices& devices
 
 UltraRtcDevices UltraRtc_GetPreferredDevices() {
     return PreferredNow();
+}
+
+UltraRtcSilentDevices UltraRtc_GetSilentDevices() {
+    UltraRtcSilentDevices silent;
+    std::vector<std::shared_ptr<AudioMedia>> audios;
+    {
+        std::lock_guard<std::mutex> lock(State().mutex);
+        for (const auto& entry : State().tracks)
+            if (entry.second.audio) audios.push_back(entry.second.audio);
+    }
+    for (const auto& audio : audios) {
+        {
+            // Held for as long as a microphone takes to open: one being
+            // opened is not a silent one, and nobody waits for it here.
+            std::unique_lock<std::mutex> lock(audio->deviceMutex, std::try_to_lock);
+            if (lock && audio->microphone && !audio->microphone->Alive()) silent.microphone = true;
+        }
+        std::lock_guard<std::mutex> lock(audio->receiveMutex);
+        if (audio->speaker && !audio->speaker->Alive()) silent.speaker = true;
+    }
+    return silent;
 }
 
 // ============================================================================

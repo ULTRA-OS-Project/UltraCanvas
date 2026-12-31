@@ -1,5 +1,6 @@
 // include/UltraCanvasDatePicker.h
-// Version: 1.6.2 - 2026-12-30 - Super+Space, Ctrl+Space and Alt+Space choose no day
+// Version: 1.7.1 - 2026-12-30 - Super+Space, Ctrl+Space and Alt+Space choose no day
+// Version: 1.7.0 - 2026-12-30 - the bar beside the scrolling strip of months is the theme's (CalendarStyle::scrollbarStyle)
 // Version: 1.6.1 - 2026-12-24 - a right-to-left hint (Arabic, Hebrew) keeps the field's margin from the line
 //                  beside the button; it touched it
 // Version: 1.6.0 - 2026-12-24 - the picker's own hint ("Select a date") is translated and follows a language
@@ -47,6 +48,7 @@
 #pragma once
 
 #include "UltraCanvasUIElement.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasSmoothScroll.h"
 #include "UltraCanvasContainer.h"
 #include "UltraCanvasEvent.h"
@@ -195,6 +197,9 @@ namespace UltraCanvas {
         std::string fontFamily;
         float fontSize              = 12.0f;
         float headerFontSize        = 13.0f;
+
+        // The bar beside the scrolling strip of months
+        ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
 
         // The theme's roles: the raised surface for the panel and its header
         // with hairlines, ink for the cells and the header, muted ink for
@@ -390,7 +395,7 @@ namespace UltraCanvas {
         struct MultiLayout {
             Rect2Df panelsArea;
             Rect2Df footer, todayButton, clearButton;
-            Rect2Df scrollTrack;
+            Rect2Df scrollStrip;          // the scrollbar's room beside the months
             bool hasScrollbar = false;
             float panelMain = 0;
         };
@@ -399,7 +404,7 @@ namespace UltraCanvas {
         float ViewportMain(const MultiLayout& ml) const;
         float ContentMain(const MultiLayout& ml) const;
         std::vector<std::pair<Rect2Df, long>> VisiblePanels(const MultiLayout& ml) const;
-        Rect2Df ThumbRect(const MultiLayout& ml) const;
+        void LayoutScrollbar(const MultiLayout& ml);
         void ClampScroll(const MultiLayout& ml);
         void AnimateScrollBy(float delta, const MultiLayout& ml);
         UCDate FirstCellFor(int year, int month) const;
@@ -463,9 +468,7 @@ namespace UltraCanvas {
         // a month and switching navigation mode position it directly.
         UltraCanvasSmoothScroll scrollAnim;
         UCDate scrollFrom, scrollTo;         // explicit scroll range (empty = derive)
-        bool draggingThumb = false;
-        float dragStartOffset = 0.0f;
-        Point2Df dragStartPos;
+        PaintedScrollbar scrollbar;
 
         std::vector<std::string> weekdayNames;   // Sunday-first, short
         std::vector<std::string> monthNamesLong;

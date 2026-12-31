@@ -1,5 +1,6 @@
 // Plugins/UltraIM/direct/DirectCrypto.h
 // ChatCube Direct - identity keys, the end-to-end message envelope, signed signalling
+// Version: 0.4.2 - IdDeletionMessage
 // Version: 0.4.1 - RecoverMessage
 // Version: 0.4.0 - SignalMessage names both devices: signalling is a device's, signed with its own key
 // Version: 0.3.1 - Identity::IsKnown (a linked device has its ID's public key alone); Envelope::ownCopy, ownPeer
@@ -58,6 +59,9 @@ std::string LoginMessage(const std::string& nonceBase64, const std::string& devi
 // What a computer that has the ID's key, and is none of the ID's devices,
 // signs with it to ask for the link that makes it the main device.
 std::string RecoverMessage(const std::string& nonceBase64, const std::string& address);
+// What the ID's key signs to have the ID deleted (relay 1.18); its other
+// devices check the same before they forget the ID.
+std::string IdDeletionMessage(const std::string& nonceBase64, const std::string& userId);
 // What a signalling payload is signed over - by the key of the device that
 // sends it: who and which device of theirs, to whom and which of theirs,
 // which link or call, what.

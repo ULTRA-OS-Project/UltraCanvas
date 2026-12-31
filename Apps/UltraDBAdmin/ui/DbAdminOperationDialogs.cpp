@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/ui/DbAdminOperationDialogs.cpp
+// Version: 0.7.0 - DuckDB's types, a sequence for a numbered column
 // Version: 0.6.0 - the texts in the person's language (Tr / TrF / TrN)
 // Version: 0.5.0 - SQL Server types in the new table
 // Version: 0.4.0 - the relay dialog: Sign in, titled "Connect to a DB relay"; the new table's and the compare's notes under their buttons (Note)
@@ -187,13 +188,16 @@ void AddColumnLine(const std::shared_ptr<NewTableForm>& form, const NewColumn& c
     auto type = CreateTextInput(id + "-type", 0, 0, 130, kLineHeight);
     const bool mysql = form->engine == SqlEngine::MySql;
     const bool mssql = form->engine == SqlEngine::SqlServer;
-    type->SetPlaceholder(sqlite ? "TEXT" : mysql ? "varchar(80)" : mssql ? "nvarchar(80)" : "text");
+    const bool duckdb = form->engine == SqlEngine::DuckDb;
+    type->SetPlaceholder(sqlite ? "TEXT" : duckdb ? "VARCHAR" : mysql ? "varchar(80)" : mssql ? "nvarchar(80)" : "text");
     type->SetText(column.type);
     type->SetTooltip(sqlite  ? Tr("INTEGER, TEXT, REAL, BLOB, NUMERIC - or none at all")
                      : mysql ? "int, bigint, varchar(80), text, decimal(10,2), tinyint(1), date, datetime, "
                                "timestamp, json, blob ..."
                      : mssql ? "int, bigint, nvarchar(80), nvarchar(max), decimal(10,2), bit, date, datetime2, "
                                "uniqueidentifier, varbinary(max) ..."
+                     : duckdb ? "INTEGER, BIGINT, DOUBLE, DECIMAL(10,2), VARCHAR, BOOLEAN, DATE, TIMESTAMP, "
+                                "TIMESTAMPTZ, UUID, JSON, BLOB, INTEGER[] ..."
                              : "integer, bigint, text, varchar(80), numeric(10,2), boolean, date, timestamptz, "
                                "uuid, jsonb, bytea ...");
     type->layoutItem.SetFlexShrink(0);
@@ -209,6 +213,7 @@ void AddColumnLine(const std::shared_ptr<NewTableForm>& form, const NewColumn& c
     line.row->AddChild(key);
     auto counted = LineBox(id + "-counted", Tr("Numbered"), 100,
                            sqlite ? Tr("INTEGER PRIMARY KEY AUTOINCREMENT: the database numbers new rows")
+                           : duckdb ? Tr("A sequence of its own: the database numbers new rows")
                                   : Tr("An identity column: the database numbers new rows"),
                            column.autoIncrement);
     line.counted = counted.get();
@@ -357,12 +362,13 @@ void ShowNewTableDialog(UltraCanvasWindowBase* parent, SqlEngine engine, const s
     id.name = "id";
     const bool mysql = engine == SqlEngine::MySql;
     const bool mssql = engine == SqlEngine::SqlServer;
-    id.type = sqlite ? "INTEGER" : mysql || mssql ? "int" : "integer";
+    const bool duckdb = engine == SqlEngine::DuckDb;
+    id.type = sqlite || duckdb ? "INTEGER" : mysql || mssql ? "int" : "integer";
     id.primaryKey = id.autoIncrement = true;
     AddColumnLine(form, id);
     NewColumn text;
     text.name = "name";
-    text.type = sqlite ? "TEXT" : mysql ? "varchar(255)" : mssql ? "nvarchar(255)" : "text";
+    text.type = sqlite ? "TEXT" : duckdb ? "VARCHAR" : mysql ? "varchar(255)" : mssql ? "nvarchar(255)" : "text";
     AddColumnLine(form, text);
     AddColumnLine(form, NewColumn());
 

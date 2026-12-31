@@ -7,7 +7,8 @@
 // layout text and the editor's byte offsets are the same string, hit testing,
 // caret geometry and selection painting need no translation layer.
 //
-// Version: 1.33.1 - a key with Super held types nothing (Super+Space typed a space)
+// Version: 1.34.1 - a key with Super held types nothing (Super+Space typed a space)
+// Version: 1.34.0 - the scrollbars are UltraCanvasScrollbarPainter's
 // Version: 1.33.0 - a double-click on a chart selects it and calls onChartActivated; it no longer opens
 //                   the chart's frame for words
 // Version: 1.32.1 - a correction of two words, the space between them having been in the wrong place
@@ -643,45 +644,6 @@ void UltraCanvasRichTextEdit::Clear() {
     SetDocument(std::make_shared<UCRichDocument>());
 }
 
-// A colour a document states, as it reads on `page` with the view's `ink`.
-// Documents are written for white paper: on a light page the colour is the
-// document's; on a dark one its lightness is turned over and fitted between
-// the page's and the ink's - black text becomes the ink, a white fill the
-// page, a pale grey cell a dark grey one - and its hue is kept, as word
-// processors' dark modes do.
-Color AdaptDocumentColorToPage(const Color& color, const Color& page, const Color& ink) {
-    auto lightness = [](const Color& c) {
-        return (std::max({c.r, c.g, c.b}) + std::min({c.r, c.g, c.b})) / 510.0;
-    };
-    const double pageL = lightness(page), inkL = lightness(ink);
-    if (pageL >= 0.5 || inkL <= pageL || color.a == 0) return color;
-    const double r = color.r / 255.0, g = color.g / 255.0, b = color.b / 255.0;
-    const double high = std::max({r, g, b}), low = std::min({r, g, b});
-    const double l = (high + low) * 0.5, spread = high - low;
-    double hue = 0.0, saturation = 0.0;
-    if (spread > 1e-9) {
-        saturation = spread / (1.0 - std::abs(2.0 * l - 1.0));
-        if (high == r) hue = std::fmod((g - b) / spread + 6.0, 6.0);
-        else if (high == g) hue = (b - r) / spread + 2.0;
-        else hue = (r - g) / spread + 4.0;
-    }
-    const double turned = pageL + (1.0 - l) * (inkL - pageL);
-    const double chroma = (1.0 - std::abs(2.0 * turned - 1.0)) * std::min(1.0, saturation);
-    const double second = chroma * (1.0 - std::abs(std::fmod(hue, 2.0) - 1.0));
-    const double base = turned - chroma * 0.5;
-    double rr = 0.0, gg = 0.0, bb = 0.0;
-    switch (static_cast<int>(hue) % 6) {
-        case 0: rr = chroma; gg = second; break;
-        case 1: rr = second; gg = chroma; break;
-        case 2: gg = chroma; bb = second; break;
-        case 3: gg = second; bb = chroma; break;
-        case 4: rr = second; bb = chroma; break;
-        default: rr = chroma; bb = second; break;
-    }
-    auto channel = [&](double v) { return static_cast<uint8_t>(std::lround(std::clamp(v + base, 0.0, 1.0) * 255.0)); };
-    return Color(channel(rr), channel(gg), channel(bb), color.a);
-}
-
 // A colour the document states ("#RRGGBB"), as this view shows it: the
 // document's own on a light page, fitted to a dark one.
 Color UltraCanvasRichTextEdit::DocumentColor(const std::string& hex, const Color& fallback) const {
@@ -747,7 +709,7 @@ void UltraCanvasRichTextEdit::RecalculateVisibleArea() {
         if (onZoomChanged) onZoomChanged(zoom);
     }
     Rect2Df bounds = TextBounds();
-    const float bar = style.scrollbarWidth;
+    const float bar = static_cast<float>(style.scrollbarStyle.Gutter());
     float availableHeight = bounds.height - 2 * style.padding;
     const float vertical = (contentHeight * zoom > availableHeight) ? bar : 0.0f;
     const float pane = commentPaneShown ? style.commentPaneWidth : 0.0f;
@@ -805,7 +767,7 @@ float UltraCanvasRichTextEdit::FitZoom() const {
     // Room for the vertical scrollbar is always kept, so the fit does not
     // change as the scrollbar comes and goes.
     const float pane = commentPaneShown ? style.commentPaneWidth : 0.0f;
-    const float width = bounds.width - 2 * style.padding - style.scrollbarWidth - pane;
+    const float width = bounds.width - 2 * style.padding - style.scrollbarStyle.Gutter() - pane;
     const float height = bounds.height - 2 * style.padding;
     if (width <= 1.0f || height <= 1.0f) return 0.0f;
     const RichPageSetup page = EffectivePageSetup();
@@ -3897,8 +3859,7 @@ void UltraCanvasRichTextEdit::Render(IRenderContext* ctx, const Rect2Df& dirtyRe
     }
 
     if (commentPaneShown) RenderCommentPane(ctx);
-    DrawScrollbar(ctx);
-    DrawHorizontalScrollbar(ctx);
+    DrawScrollbars(ctx);
     if (fontNoticeHeight > 0.0f) RenderFontNotice(ctx);
 }
 
@@ -4329,44 +4290,41 @@ void UltraCanvasRichTextEdit::DrawSelectionForNonTextBlock(IRenderContext* ctx, 
                              wash, 0.0f, Colors::Transparent);
 }
 
-void UltraCanvasRichTextEdit::DrawScrollbar(IRenderContext* ctx) {
-    if (contentHeight <= visibleArea.height) {
-        thumbRect = Rect2Df(0, 0, 0, 0);
-        return;
-    }
-    Rect2Df bounds = TextBounds();
-    float trackX = bounds.x + bounds.width - style.scrollbarWidth;
-    Rect2Dd track(trackX, bounds.y, style.scrollbarWidth, bounds.height);
-    ctx->DrawFilledRectangle(track, Color(245, 245, 245), 0.0f, Colors::Transparent);
-
-    float ratio = visibleArea.height / contentHeight;
-    float thumbHeight = std::max(24.0f, bounds.height * ratio);
-    float maxScroll = contentHeight - visibleArea.height;
-    float travel = bounds.height - thumbHeight;
-    float thumbY = bounds.y + (maxScroll > 0 ? (scrollOffset / maxScroll) * travel : 0.0f);
-
-    thumbRect = Rect2Df(trackX + 2.0f, thumbY, style.scrollbarWidth - 4.0f, thumbHeight);
-    ctx->DrawFilledRectangle(Rect2Dd(thumbRect.x, thumbRect.y, thumbRect.width, thumbRect.height),
-                             Color(180, 180, 180), 0.0f, Colors::Transparent, 3.0f);
+void UltraCanvasRichTextEdit::LayoutScrollbars() {
+    const Rect2Df bounds = TextBounds();
+    const ScrollbarStyle& bar = style.scrollbarStyle;
+    const bool vertical = contentHeight > visibleArea.height;
+    const bool horizontal = needsHorizontalScrollbar && MaxHorizontalScroll() > 0.0f;
+    if (!vertical) verticalBar.Hide();
+    else verticalBar.Layout(bar, ScrollbarPainter::Strip(bounds, bar, false, horizontal), false,
+                            visibleArea.height, contentHeight, scrollOffset);
+    if (!horizontal) horizontalBar.Hide();
+    else horizontalBar.Layout(bar, ScrollbarPainter::Strip(bounds, bar, true, vertical), true,
+                              visibleArea.width, ContentWidth(), hScrollOffset);
 }
 
-void UltraCanvasRichTextEdit::DrawHorizontalScrollbar(IRenderContext* ctx) {
-    if (!needsHorizontalScrollbar || MaxHorizontalScroll() <= 0.0f) {
-        hThumbRect = Rect2Df(0, 0, 0, 0);
-        return;
+void UltraCanvasRichTextEdit::DrawScrollbars(IRenderContext* ctx) {
+    LayoutScrollbars();
+    verticalBar.Draw(ctx, style.scrollbarStyle, *this);
+    horizontalBar.Draw(ctx, style.scrollbarStyle, *this);
+}
+
+bool UltraCanvasRichTextEdit::PressScrollbars(const UCEvent& event) {
+    LayoutScrollbars();
+    for (PaintedScrollbar* bar : {&verticalBar, &horizontalBar}) {
+        const ScrollbarPart part = bar->Press(event.pointer);
+        if (part == ScrollbarPart::Outside) continue;
+        if (part == ScrollbarPart::Thumb) {
+            if (auto* app = UltraCanvasApplication::GetInstance()) app->CaptureMouse(this);
+        } else {
+            const float page = static_cast<float>(part == ScrollbarPart::TrackBefore ? -bar->Page() : bar->Page());
+            if (bar == &verticalBar) SetScrollOffset(scrollOffset + page);
+            else SetHorizontalScrollOffset(hScrollOffset + page);
+        }
+        RequestRedraw();
+        return true;
     }
-    Rect2Df bounds = TextBounds();
-    const float bar = style.scrollbarWidth;
-    const float trackWidth = bounds.width - (thumbRect.width > 0 ? bar : 0.0f);
-    const float trackY = bounds.y + bounds.height - bar;
-    ctx->DrawFilledRectangle(Rect2Dd(bounds.x, trackY, trackWidth, bar), Color(245, 245, 245), 0.0f, Colors::Transparent);
-    const float ratio = visibleArea.width / ContentWidth();
-    const float thumbWidth = std::max(24.0f, trackWidth * ratio);
-    const float travel = trackWidth - thumbWidth;
-    const float thumbX = bounds.x + (MaxHorizontalScroll() > 0 ? hScrollOffset / MaxHorizontalScroll() * travel : 0.0f);
-    hThumbRect = Rect2Df(thumbX, trackY + 2.0f, thumbWidth, bar - 4.0f);
-    ctx->DrawFilledRectangle(Rect2Dd(hThumbRect.x, hThumbRect.y, hThumbRect.width, hThumbRect.height),
-                             Color(180, 180, 180), 0.0f, Colors::Transparent, 3.0f);
+    return false;
 }
 
 void UltraCanvasRichTextEdit::UpdateCaret() {
@@ -5811,6 +5769,11 @@ bool UltraCanvasRichTextEdit::OnEvent(const UCEvent& event) {
         case UCEventType::MouseDown:        return HandleMouseDown(event);
         case UCEventType::MouseUp:          return HandleMouseUp(event);
         case UCEventType::MouseMove:        return HandleMouseMove(event);
+        case UCEventType::MouseLeave: {
+            const bool leftVertical = verticalBar.PointerLeft();
+            if (horizontalBar.PointerLeft() || leftVertical) RequestRedraw();
+            return false;
+        }
         case UCEventType::MouseDoubleClick: return HandleDoubleClick(event);
         case UCEventType::MouseWheel:       return HandleMouseWheel(event);
         case UCEventType::KeyDown:
@@ -5971,18 +5934,7 @@ bool UltraCanvasRichTextEdit::HandleMouseDown(const UCEvent& event) {
         return false;
     }
 
-    if (hThumbRect.width > 0 && hThumbRect.Contains(event.pointer)) {
-        draggingHThumb = true;
-        hThumbGrabOffset = static_cast<float>(event.pointer.x) - hThumbRect.x;
-        UltraCanvasApplication::GetInstance()->CaptureMouse(this);
-        return true;
-    }
-    if (thumbRect.width > 0 && thumbRect.Contains(event.pointer)) {
-        draggingThumb = true;
-        thumbGrabOffset = static_cast<float>(event.pointerGlobal.y) - GetYInWindow() - thumbRect.y;
-        UltraCanvasApplication::GetInstance()->CaptureMouse(this);
-        return true;
-    }
+    if (PressScrollbars(event)) return true;
     if (!IsFocused()) SetFocus(true);
 
     if (!readOnly && HasSelectedImage()) {
@@ -6126,35 +6078,33 @@ bool UltraCanvasRichTextEdit::HandleMouseUp(const UCEvent& event) {
         }
         return true;
     }
-    if (draggingThumb || selecting || draggingHThumb) {
-        draggingHThumb = false;
-        draggingThumb = false;
+    if (selecting || verticalBar.IsHeld() || horizontalBar.IsHeld()) {
+        verticalBar.Release();
+        horizontalBar.Release();
+        RequestRedraw();
         selecting = false;
-        UltraCanvasApplication::GetInstance()->ReleaseMouse();
+        if (auto* app = UltraCanvasApplication::GetInstance()) app->ReleaseMouse();
         return true;
     }
     return false;
 }
 
 bool UltraCanvasRichTextEdit::HandleMouseMove(const UCEvent& event) {
-    if (draggingThumb) {
-        Rect2Df bounds = TextBounds();
-        float thumbHeight = std::max(24.0f, thumbRect.height);
-        float travel = std::max(1.0f, bounds.height - thumbHeight);
-        float maxScroll = std::max(0.0f, contentHeight - visibleArea.height);
-        float thumbY = static_cast<float>(event.pointerGlobal.y) - GetYInWindow()
-                     - thumbGrabOffset - bounds.y;
-        thumbY = std::max(0.0f, std::min(thumbY, travel));
-        SetScrollOffset((thumbY / travel) * maxScroll);
+    if (verticalBar.IsHeld()) {
+        SetScrollOffset(static_cast<float>(verticalBar.OffsetAt(event.pointer)));
         return true;
     }
-    if (draggingHThumb) {
-        Rect2Df bounds = TextBounds();
-        const float trackWidth = bounds.width - (thumbRect.width > 0 ? style.scrollbarWidth : 0.0f);
-        const float travel = std::max(1.0f, trackWidth - hThumbRect.width);
-        const float thumbX = std::clamp(static_cast<float>(event.pointer.x) - hThumbGrabOffset - bounds.x, 0.0f, travel);
-        SetHorizontalScrollOffset(thumbX / travel * MaxHorizontalScroll());
+    if (horizontalBar.IsHeld()) {
+        SetHorizontalScrollOffset(static_cast<float>(horizontalBar.OffsetAt(event.pointer)));
         return true;
+    }
+    if (!selecting && !dragArmed && resizeHandle < 0 && !columnDrag) {
+        const bool overVertical = verticalBar.PointAt(event.pointer);
+        if (horizontalBar.PointAt(event.pointer) || overVertical) RequestRedraw();
+        const bool overBar = verticalBar.Contains(event.pointer) || horizontalBar.Contains(event.pointer);
+        if (overBar != scrollbarHover) SetMouseCursor(overBar ? UCMouseCursor::Arrow : UCMouseCursor::Text);
+        scrollbarHover = overBar;
+        if (overBar) return true;
     }
     if (resizeHandle >= 0) {
         resizePreview = ResizedImageRect(ToDocument(event.pointer));
@@ -6234,6 +6184,7 @@ bool UltraCanvasRichTextEdit::HandleMouseMove(const UCEvent& event) {
 bool UltraCanvasRichTextEdit::HandleDoubleClick(const UCEvent& event) {
     if (!Contains(event.pointer)) return false;
     if (FontNoticeContains(event.pointer)) return true;
+    if (PressScrollbars(event)) return true;   // the second of two quick presses
     if (commentPaneShown && static_cast<float>(event.pointer.x) >= CommentPaneLeft()) {
         const int index = CommentBoxAt(event.pointer);
         if (index >= 0 && onCommentActivated) onCommentActivated(index);
@@ -8694,6 +8645,7 @@ RichTextEditStyle RichTextEditStyle::FromTheme(const UltraCanvasTheme& theme, co
     s.tableGuideColor = r.line;
     s.imagePlaceholderColor = r.inkFaint;
     s.borderColor = r.lineStrong;
+    s.scrollbarStyle = ScrollbarStyle::FromTheme(theme, base.scrollbarStyle);
     // Page view: the paper is the lighter of the well and the panel (white in
     // the light theme, as on paper), the desk a shade darker than the panel so
     // the page stands out on it - in the light theme a mid-light grey, in a
