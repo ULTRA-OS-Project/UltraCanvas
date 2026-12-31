@@ -3212,6 +3212,7 @@ jobs:
             FilerDeleteDialogTest FilerFollowsUploadsTest FilerRescanKeepsThumbnailsTest
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
+            MediaViewerVideoEndTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
             QRreaderWindowTest
             PopupOwnWindowTest RichTextEditElementTest ScriptWindowTest SessionLockTest

@@ -99,6 +99,9 @@ Callbacks: `onLoaded`, `onPlaybackStateChanged`, `onFrameReady`,
 `Unload()`, loading another source and destroying the player wait for a frame
 callback that is running, and none comes after them. So a callback must not
 wait for the thread that closes the player, and must not close it itself.
+The same holds for `onEnded`: it comes on whichever thread the decoder reports
+on, and loading the next clip in it is closing the player. The UI element's
+`onEnded` is the one to do that in.
 
 ### File facts — `UltraCanvasVideoFileInfo.h`
 
@@ -308,6 +311,22 @@ shows the player in place of a frame surface of its own gives it the same
 inset and fit, and the picture stays put. `showSafeArea` draws a dashed
 title-safe guide over the picture, `safeAreaInset` (5 % by default) of its
 width and height in from each edge, in `safeAreaColor`.
+
+**The clip's end.** The element's `onEnded` comes on the UI thread, from the
+event loop, so it may load the next clip, change a label or destroy the
+player. It is about the clip that is loaded: when another one was loaded, the
+clip was closed or it was played again before the event loop came to it, it
+does not come.
+
+<!-- doc-check: std::vector<std::string> clips; size_t at = 0; -->
+```cpp
+auto screen = CreateVideoPlayer("screen", 10, 10, 640, 400);
+screen->onEnded = [&, player = screen.get()]() {
+    at = (at + 1) % clips.size();
+    player->LoadFromFile(clips[at]);
+    player->Play();
+};
+```
 
 **Full screen.** With `VideoPlayerStyle::showFullScreenButton` the bar ends
 in a full-screen button, and a double click on the picture does the same.
