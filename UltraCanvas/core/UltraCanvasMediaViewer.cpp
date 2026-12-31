@@ -1,6 +1,7 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
+// Version: 1.46.2 - Space with Ctrl, Alt or Super is a shortcut (the next keyboard layout), not the slideshow or the next slide
 // Version: 1.46.1 - the picture adjustments' sliders are reached by Tab; after a drag Left / Right still browse
 // Version: 1.46.0 - the Details panel's text and the note view keep their dark colours under a light
 //                   theme (they followed it and turned into a white page inside the dark frame);
@@ -130,7 +131,7 @@
 // Version: 1.9.1 - *.ucd: header and thumbnail through the UCD container engine; the
 //                  encryption line names the key source the spec defines
 // Version: 1.9.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // V1.9.0: Save image as offers FileLoader's types - every bitmap type this
 //   build writes - instead of six of its own; and another size in a bitmap
 //   type's Settings - the
@@ -7721,7 +7722,12 @@ bool UltraCanvasMediaViewer::HandleViewerKeyDown(const UCEvent& event) {
         auto* pv = static_cast<UltraCanvasPDFView*>(pdfView.get());
         switch (event.virtualKey) {
             case UCKeys::Escape: StopPresenting(); return true;
-            case UCKeys::Right: case UCKeys::Down: case UCKeys::PageDown: case UCKeys::Space:
+            case UCKeys::Space:
+                // With a modifier it is somebody's shortcut (Super+Space is
+                // the next keyboard layout), not the next slide.
+                if (!event.ctrl && !event.alt && !event.meta) pv->GoToNextPage();
+                return true;
+            case UCKeys::Right: case UCKeys::Down: case UCKeys::PageDown:
             case UCKeys::Return: case UCKeys::N:
                 pv->GoToNextPage();
                 return true;
@@ -7801,7 +7807,9 @@ bool UltraCanvasMediaViewer::HandleViewerKeyDown(const UCEvent& event) {
             Next();
             return true;
         case UCKeys::Space:
-            if (viewOwnsArrows) return false;
+            // With a modifier it is somebody's shortcut (Super+Space is the
+            // next keyboard layout).
+            if (viewOwnsArrows || event.ctrl || event.alt || event.meta) return false;
             ToggleSlideshow();
             return true;
         default:
