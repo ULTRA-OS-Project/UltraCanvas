@@ -11,6 +11,7 @@
 // person now at the keyboard does, and a walk-up attacker who could silently
 // re-key the vault would lock the owner out of their own second factors.
 //
+// Version: 0.4.0 - a FormDialog: as tall as its texts are in the person's language
 // Version: 0.3.0 - wider: the password advice's second column was cut off
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -20,10 +21,6 @@
 
 #include "PasswordAdvice.h"
 
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
-#include "UltraCanvasTextInput.h"
-
 #include <functional>
 #include <memory>
 #include <string>
@@ -31,7 +28,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class ChangePasswordDialog : public UltraCanvasModalDialog {
+class ChangePasswordDialog : public FormDialog {
 public:
     ChangePasswordDialog() = default;
     ~ChangePasswordDialog() override = default;
@@ -52,8 +49,7 @@ private:
     std::shared_ptr<UltraCanvasTextInput> confirmInput_;
     std::shared_ptr<UltraCanvasLabel>     errorLabel_;
 
-    static constexpr long kDialogWidth  = 480;
-    static constexpr long kDialogHeight = 386 + kPasswordAdviceHeight;
+    static constexpr long kDialogWidth = 480;
 };
 
 } // namespace Authenticator

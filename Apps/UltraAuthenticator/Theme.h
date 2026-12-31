@@ -13,6 +13,7 @@
 // look the colours are the framework theme's, as in UltraPassword
 // (Apps/UltraPassword/ui/Theme.h), so the two vault apps read as one family.
 //
+// Version: 0.6.0 - FitToLabel: a button as wide as its text in the person's language, the k* width its least
 // Version: 0.5.0 - the colours are functions: the app's own palette under a light look, the framework
 //                  theme's roles under a dark or a high-contrast one (the dialogs turned dark while
 //                  the texts on them stayed dark ink); SetInk, SetFill, SetFrame and the Style helpers
@@ -233,18 +234,13 @@ constexpr float kButtonRadius  = 6.0f;
 constexpr long  kIconButton    = 30;   // square, icon-only (a card's actions)
 constexpr int   kIconSize      = 16;
 constexpr long  kMonogramSize  = 40;
-// The advance of one character of the code at kSizeCode in kCodeFont, a
-// little over what DejaVu Sans Mono measures. Only a fallback: the copy button
-// is placed from the code label's measured text (GetNaturalTextWidth), and
-// this is where it goes before the label can be measured.
-constexpr long  kCodeCharWidth = 22;
 // The countdown ring. The gauge keeps its ring at least 40 px across and pads
 // it, so the element is larger than the ring it draws.
 constexpr long  kRingBox       = 64;
 
-// Button widths. These are sized to their longest label: the catalogue button
-// clips rather than shrinking its text, so "Show key" in an 84px button
-// renders as "Show ...", which reads as a menu that opens something.
+// The least width of each button (FitToLabel): what its English text needs.
+// A longer language makes it wider, so a button never has a fixed place to
+// the right of another one.
 constexpr long kButtonScan     = 146;
 constexpr long kButtonEnterKey = 116;
 constexpr long kButtonBackup   = 110;
@@ -367,6 +363,18 @@ inline void StylePrimary(const std::shared_ptr<UltraCanvasButton>& b,
 inline void StyleSecondary(const std::shared_ptr<UltraCanvasButton>& b,
                            const std::string& icon = std::string()) {
     StyleButton(b, &SecondaryButton, icon);
+}
+
+// As wide as its text, and at least `minWidth`. Its neighbours have to give
+// way, so it belongs in a flex row and not at a fixed x: a button drawn wider
+// than the room it was given covered the icon beside it.
+inline void FitToLabel(const std::shared_ptr<UltraCanvasButton>& b, float minWidth = 0.0f) {
+    if (!b) return;
+    b->size.width = CSSLayout::Dimension::Auto();
+    CSSLayout::BoxConstraints limits = b->boxConstraints.value_or(CSSLayout::BoxConstraints{});
+    if (minWidth > 0.0f) limits.minWidth = CSSLayout::Dimension::Px(minWidth);
+    b->boxConstraints = limits;
+    b->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
 }
 
 // An icon-only button. The tooltip carries the words the button has no room

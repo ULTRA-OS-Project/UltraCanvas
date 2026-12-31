@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/LockScreenDialog.cpp
+// Version: 0.4.0 - every text in the person's language; laid out by its content (FormDialog.h)
 // Version: 0.3.0 - the colours follow the look (Theme.h)
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -24,90 +25,48 @@ void WipeString(std::string& s) {
 } // namespace
 
 void LockScreenDialog::CreateLockScreenDialog(const std::string& message) {
-    DialogConfig cfg;
-    cfg.title         = "UltraAuthenticator — locked";
-    cfg.width         = kDialogWidth;
-    cfg.height        = kDialogHeight;
-    cfg.message       = "";
-    cfg.buttons       = DialogButtons::NoButtons;
-    cfg.position      = DialogPosition::CenterParent;
-    cfg.resizable     = false;
-    cfg.closable      = false;
-    cfg.closeOnEscape = false;   // Escape is not a password
-    cfg.dialogType    = DialogType::Custom;   // see AddAccountDialog for why
-    autoSizeHeight = false;
-    CreateDialog(cfg);
+    CreateForm("UltraAuthenticator — " + Tr("Locked"), kDialogWidth, /*gate=*/true);
 
     // The window manager's close button lands here. Refuse it unless the
     // dialog is closing itself; otherwise "close the lock screen" would be a
     // way past the lock.
     onWindowClosing = [this]() { return unlocked_ || quitting_; };
 
-    const long margin     = Theme::kMargin;
-    const long fieldWidth = kDialogWidth - 2 * margin;
-    long y = AddBrandHeader(*this, "lock", kDialogWidth, margin);
+    AddChild(BrandHeader("lock"));
 
-    auto title = std::make_shared<UltraCanvasLabel>(
-        "lock-title", margin, y, fieldWidth, 24, "Locked");
-    title->SetFont(Theme::kUiFont, Theme::kSizeTitle, FontWeight::Bold);
-    Theme::SetInk(title, Theme::TextPrimary);
-    AddChild(title);
-    y += 30;
+    auto heading = Form::Column("lock-heading", 6);
+    heading->AddChild(Form::Title("lock-title", Tr("Locked")));
+    reasonLabel_ = Form::Text("lock-reason", message, Theme::kSizeSmall, Theme::TextSecondary);
+    heading->AddChild(reasonLabel_);
+    AddChild(heading);
 
-    reasonLabel_ = std::make_shared<UltraCanvasLabel>(
-        "lock-reason", margin, y, fieldWidth, 36,
-        message);
-    reasonLabel_->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    Theme::SetInk(reasonLabel_, Theme::TextSecondary);
-    reasonLabel_->SetWrap(TextWrap::WrapWord);
-    AddChild(reasonLabel_);
-    y += 44;
-
-    auto caption = std::make_shared<UltraCanvasLabel>(
-        "lock-pw-lbl", margin, y, fieldWidth, 18, "Master password");
-    caption->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    Theme::SetInk(caption, Theme::TextSecondary);
-    AddChild(caption);
-    y += 20;
-
-    passwordInput_ = CreatePasswordInput("lock-pw", margin, y, fieldWidth, 28);
+    passwordInput_ = Form::PasswordInput("lock-pw");
     passwordInput_->onEnterPressed = [this](const std::string&) {
         Attempt();
         return true;
     };
-    Theme::StyleInput(passwordInput_);
-    AddChild(passwordInput_);
-    y += 38;
+    AddChild(Form::Field("lock-pw", Tr("Master password"), passwordInput_));
 
-    errorLabel_ = std::make_shared<UltraCanvasLabel>(
-        "lock-error", margin, y, fieldWidth, 34, "");
-    errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    Theme::SetInk(errorLabel_, Theme::Danger);
-    errorLabel_->SetWrap(TextWrap::WrapWord);
+    errorLabel_ = Form::ErrorLine("lock-error", 34);
     AddChild(errorLabel_);
-
-    unlockButton_ = std::make_shared<UltraCanvasButton>(
-        "lock-unlock", kDialogWidth - margin - 210, kDialogHeight - 54, 100, 32);
-    unlockButton_->SetText("Unlock");
-    Theme::StylePrimary(unlockButton_);
-    unlockButton_->onClick = [this]() { Attempt(); };
-    AddChild(unlockButton_);
 
     // Recovery is offered whatever the vault's state: the dialog it opens says
     // when recovery was never turned on, which is itself what a person who
     // forgot the password needs to hear.
-    auto forgotBtn = std::make_shared<UltraCanvasButton>(
-        "lock-forgot", margin, kDialogHeight - 54, 150, 32);
-    forgotBtn->SetText(Tr("Forgot password"));
+    auto forgot = Form::Row("lock-left");
+    auto forgotBtn = Form::Button("lock-forgot", Tr("Forgot password"), 0);
     Theme::StyleButton(forgotBtn, &Theme::GhostButton);
     forgotBtn->onClick = [this]() {
         if (onForgot && !unlocked_ && !quitting_) onForgot();
     };
-    AddChild(forgotBtn);
+    forgot->AddChild(forgotBtn);
 
-    auto quitBtn = std::make_shared<UltraCanvasButton>(
-        "lock-quit", kDialogWidth - margin - 100, kDialogHeight - 54, 100, 32);
-    quitBtn->SetText("Quit");
+    auto buttons = Form::Buttons("lock-right");
+    unlockButton_ = Form::Button("lock-unlock", Tr("Unlock"));
+    Theme::StylePrimary(unlockButton_);
+    unlockButton_->onClick = [this]() { Attempt(); };
+    buttons->AddChild(unlockButton_);
+    auto quitBtn = Form::Button("lock-quit", Tr("Quit"));
     Theme::StyleSecondary(quitBtn);
     quitBtn->onClick = [this]() {
         quitting_ = true;
@@ -115,7 +74,8 @@ void LockScreenDialog::CreateLockScreenDialog(const std::string& message) {
         CloseDialog(DialogResult::Cancel);
         if (onQuit) onQuit();
     };
-    AddChild(quitBtn);
+    buttons->AddChild(quitBtn);
+    AddChild(Form::Ends("lock-buttons", forgot, buttons));
 
     RefreshWaitState();
 }
@@ -128,7 +88,7 @@ void LockScreenDialog::CompleteUnlock() {
 }
 
 void LockScreenDialog::ShowModal(UltraCanvasWindowBase* parent) {
-    UltraCanvasModalDialog::ShowModal(parent);
+    FormDialog::ShowModal(parent);
     if (passwordInput_) SetFocusedElement(passwordInput_.get());
 }
 
@@ -143,8 +103,8 @@ void LockScreenDialog::RefreshWaitState() {
         // Only rewrite the label when the number changes, so a typed error
         // message is not clobbered every second while no delay is running.
         if (wait > 0) {
-            SetError("Too many attempts. Try again in " + std::to_string(wait) +
-                     (wait == 1 ? " second." : " seconds."));
+            SetError(TrN("Too many wrong passwords. Try again in {n} second.",
+                         "Too many wrong passwords. Try again in {n} seconds.", wait));
         } else if (lastWaitShown_ > 0) {
             SetError("");
         }
@@ -165,7 +125,7 @@ void LockScreenDialog::Attempt() {
 
     if (password.empty()) {
         WipeString(password);
-        SetError("Enter your master password.");
+        SetError(Tr("Enter the master password."));
         return;
     }
 

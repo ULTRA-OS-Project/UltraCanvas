@@ -5,17 +5,17 @@
 // It edits a copy and hands the result back on Save; nothing is applied while
 // the dialog is open, so Cancel is genuinely a no-op.
 //
+// Version: 0.2.0 - a FormDialog: as tall as its texts are in the person's language
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef SETTINGSDIALOG_H
 #define SETTINGSDIALOG_H
 
+#include "FormDialog.h"
 #include "Preferences.h"
 
 #include "UltraCanvasDropdown.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
 #include "UltraCanvasSwitch.h"
 
 #include <functional>
@@ -24,7 +24,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class SettingsDialog : public UltraCanvasModalDialog {
+class SettingsDialog : public FormDialog {
 public:
     SettingsDialog() = default;
     ~SettingsDialog() override = default;
@@ -45,8 +45,7 @@ private:
     std::shared_ptr<UltraCanvasSwitch>   minimizeSwitch_;
     std::shared_ptr<UltraCanvasSwitch>   hideSwitch_;
 
-    static constexpr long kDialogWidth  = 460;
-    static constexpr long kDialogHeight = 372;
+    static constexpr long kDialogWidth = 460;
 };
 
 } // namespace Authenticator

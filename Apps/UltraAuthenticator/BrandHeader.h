@@ -6,6 +6,7 @@
 // meets first is recognisably this app's and not some other program's. It is
 // the same media/appicon/UltraAuthenticator.png the window and taskbar use.
 //
+// Version: 0.3.0 - a piece of a form (FormDialog.h), with no place of its own
 // Version: 0.2.0 - the colours follow the look (Theme.h)
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
@@ -13,11 +14,9 @@
 #ifndef AUTHENTICATOR_BRANDHEADER_H
 #define AUTHENTICATOR_BRANDHEADER_H
 
-#include "Theme.h"
+#include "FormDialog.h"
 
 #include "UltraCanvasImageElement.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
 #include "UltraCanvasUtils.h"
 
 #include <memory>
@@ -26,33 +25,22 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-constexpr long kBrandLogoSize   = 56;
-constexpr long kBrandNameHeight = 16;
-// Logo, gap, name, and the space before whatever follows.
-constexpr long kBrandHeaderHeight = kBrandLogoSize + 4 + kBrandNameHeight + 14;
+constexpr long kBrandLogoSize = 56;
 
-// Adds the logo and name to `dialog`, centred in `dialogWidth`, starting at
-// `y`. Returns the y at which the dialog's own content starts.
-inline long AddBrandHeader(UltraCanvasModalDialog& dialog, const std::string& idPrefix,
-                           long dialogWidth, long y) {
-    auto logo = std::make_shared<UltraCanvasImageElement>(
-        idPrefix + "-logo", (dialogWidth - kBrandLogoSize) / 2, y,
-        kBrandLogoSize, kBrandLogoSize);
+// The logo and the name, centred, for the top of a form.
+inline std::shared_ptr<UltraCanvasContainer> BrandHeader(const std::string& idPrefix) {
+    auto header = Form::Column(idPrefix + "-brand", 4);
+    header->layout.SetFlexAlignItems(CSSLayout::AlignItems::Center);
+
+    auto logo = std::make_shared<UltraCanvasImageElement>(idPrefix + "-logo", 0, 0, kBrandLogoSize, kBrandLogoSize);
     logo->LoadFromFile(
         NormalizePath(GetResourcesDir() + "media/appicon/UltraAuthenticator.png"));
     logo->SetFitMode(ImageFitMode::Contain);
-    dialog.AddChild(logo);
-    y += kBrandLogoSize + 4;
+    logo->layoutItem.SetFlexShrink(0);
+    header->AddChild(logo);
 
-    auto name = std::make_shared<UltraCanvasLabel>(
-        idPrefix + "-appname", 0, y, dialogWidth, kBrandNameHeight, "UltraAuthenticator");
-    name->SetFont(Theme::kUiFont, Theme::kSizeSmall);
-    Theme::SetInk(name, Theme::TextMuted);
-    name->SetAlignment(TextAlignment::Center);
-    dialog.AddChild(name);
-    y += kBrandNameHeight + 14;
-
-    return y;
+    header->AddChild(Form::Text(idPrefix + "-appname", "UltraAuthenticator", Theme::kSizeSmall, Theme::TextMuted));
+    return header;
 }
 
 } // namespace Authenticator

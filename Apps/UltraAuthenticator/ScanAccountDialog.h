@@ -42,16 +42,15 @@
 //
 // All three converge on the same acceptance path and the same handler.
 //
+// Version: 0.3.0 - a FormDialog: as tall as its texts are in the person's language
 // Version: 0.2.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 #ifndef SCANACCOUNTDIALOG_H
 #define SCANACCOUNTDIALOG_H
 
+#include "FormDialog.h"
 #include "UltraCanvasApplication.h"
-#include "UltraCanvasButton.h"
-#include "UltraCanvasLabel.h"
-#include "UltraCanvasModalDialog.h"
 #include "UltraCanvasVideoRecorderElement.h"
 #include "Plugins/QRCode/UltraCanvasQRCode.h"
 
@@ -63,7 +62,7 @@
 namespace UltraCanvas {
 namespace Authenticator {
 
-class ScanAccountDialog : public UltraCanvasModalDialog {
+class ScanAccountDialog : public FormDialog {
 public:
     explicit ScanAccountDialog(UltraCanvasApplication& app);
     ~ScanAccountDialog() override;
@@ -115,8 +114,7 @@ private:
     // status line flicker unreadably.
     bool    reportedNonAccountCode_ = false;
 
-    static constexpr long kDialogWidth  = 620;
-    static constexpr long kDialogHeight = 560;
+    static constexpr long kDialogWidth = 620;
     // 5 Hz: fast enough that aiming feels responsive, slow enough that a
     // 1280x720 frame conversion is not run sixty times a second.
     static constexpr int  kScanIntervalMs = 200;

@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/AddAccountDialog.cpp
+// Version: 0.4.0 - every text in the person's language; laid out by its content (FormDialog.h)
 // Version: 0.3.0 - the colours follow the look (Theme.h)
 // Version: 0.2.0 - styled from Theme.h like the other dialogs
 // Version: 0.1.0
@@ -7,8 +8,8 @@
 #include "AddAccountDialog.h"
 #include "Theme.h"
 
-#include "UltraCanvasButton.h"
 #include "UltraCrypt/UltraCryptCore.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #include <cctype>
 #include <string>
@@ -49,104 +50,37 @@ std::string Trim(const std::string& text) {
 } // namespace
 
 void AddAccountDialog::CreateAddAccountDialog() {
-    DialogConfig cfg;
-    cfg.title     = "Add account";
-    cfg.width     = kDialogWidth;
-    cfg.height    = kDialogHeight;
-    cfg.message   = "";
-    cfg.buttons   = DialogButtons::NoButtons;   // own footer, as below
-    cfg.position  = DialogPosition::CenterParent;
-    cfg.resizable = false;
-    // DialogType::Custom skips BuildDialogLayout() entirely, so this dialog
-    // owns its whole client area and the coordinates below mean exactly what
-    // they say. The standard layout was not usable here: its icon column
-    // indents the message container and narrows it, which pushed this form's
-    // right edge and its footer buttons outside the dialog.
-    //
-    // The corollary is that AddDialogElement() must NOT be used — it appends
-    // to messageContainer, which BuildDialogLayout() never created, so every
-    // element would be silently dropped and the dialog would come up blank.
-    // Children go straight onto the dialog window instead. Escape still
-    // cancels: with no button entries, OnEvent falls back to CloseDialog().
-    cfg.dialogType = DialogType::Custom;
-    // The form is laid out absolutely; the fit-height-to-message pass would
-    // collapse this empty-message dialog and clip it.
-    autoSizeHeight = false;
-    CreateDialog(cfg);
+    CreateForm(Tr("Add account"), kDialogWidth);
 
-    const long fieldWidth = kDialogWidth - 2 * kMargin;
-    long y = kMargin;
+    AddChild(Form::Caption("add-intro", Tr("Enter the setup key exactly as the service showed it. "
+                                           "Spaces and lower case are fine.")));
 
-    auto intro = std::make_shared<UltraCanvasLabel>(
-        "add-intro", kMargin, y, fieldWidth, 36,
-        "Enter the setup key exactly as the service showed it. "
-        "Spaces and lower case are fine.");
-    intro->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    Theme::SetInk(intro, Theme::TextSecondary);
-    intro->SetWrap(TextWrap::WrapWord);
-    AddChild(intro);
-    y += 44;
+    issuerInput_ = Form::Input("add-issuer");
+    issuerInput_->SetPlaceholder(Tr("Example"));
+    AddChild(Form::Field("add-issuer", Tr("Service (issuer)"), issuerInput_));
 
-    auto issuerLabel = std::make_shared<UltraCanvasLabel>(
-        "add-issuer-lbl", kMargin, y, fieldWidth, 18, "Service (issuer)");
-    issuerLabel->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    Theme::SetInk(issuerLabel, Theme::TextSecondary);
-    AddChild(issuerLabel);
-    y += 20;
-    issuerInput_ = std::make_shared<UltraCanvasTextInput>(
-        "add-issuer", kMargin, y, fieldWidth, 28);
-    issuerInput_->SetPlaceholder("Example");
-    Theme::StyleInput(issuerInput_);
-    AddChild(issuerInput_);
-    y += 38;
-
-    auto accountLabel = std::make_shared<UltraCanvasLabel>(
-        "add-account-lbl", kMargin, y, fieldWidth, 18, "Account name");
-    accountLabel->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    Theme::SetInk(accountLabel, Theme::TextSecondary);
-    AddChild(accountLabel);
-    y += 20;
-    accountInput_ = std::make_shared<UltraCanvasTextInput>(
-        "add-account", kMargin, y, fieldWidth, 28);
+    accountInput_ = Form::Input("add-account");
     accountInput_->SetPlaceholder("you@example.com");
-    Theme::StyleInput(accountInput_);
-    AddChild(accountInput_);
-    y += 38;
+    AddChild(Form::Field("add-account", Tr("Account name"), accountInput_));
 
-    auto secretLabel = std::make_shared<UltraCanvasLabel>(
-        "add-secret-lbl", kMargin, y, fieldWidth, 18, "Setup key");
-    secretLabel->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    Theme::SetInk(secretLabel, Theme::TextSecondary);
-    AddChild(secretLabel);
-    y += 20;
     // Password mode: the setup key is the second factor itself, so it is
     // masked exactly like a password would be.
-    secretInput_ = CreatePasswordInput("add-secret", kMargin, y, fieldWidth, 28);
-    Theme::StyleInput(secretInput_);
-    AddChild(secretInput_);
-    y += 34;
+    secretInput_ = Form::PasswordInput("add-secret");
+    AddChild(Form::Field("add-secret", Tr("Setup key"), secretInput_));
 
-    errorLabel_ = std::make_shared<UltraCanvasLabel>(
-        "add-error", kMargin, y, fieldWidth, 20, "");
-    errorLabel_->SetFont(Theme::kUiFont, Theme::kSizeSecondary);
-    Theme::SetInk(errorLabel_, Theme::Danger);
+    errorLabel_ = Form::ErrorLine("add-error");
     AddChild(errorLabel_);
 
-    auto addBtn = std::make_shared<UltraCanvasButton>(
-        "add-ok", kDialogWidth - kMargin - 2 * Theme::kButtonDialog - Theme::kButtonGap,
-        kDialogHeight - 52, Theme::kButtonDialog, Theme::kButtonHeight);
-    addBtn->SetText("Add");
+    auto buttons = Form::Buttons("add-buttons");
+    auto addBtn = Form::Button("add-ok", Tr("Add"));
     Theme::StylePrimary(addBtn);
     addBtn->onClick = [this]() { Accept(); };
-    AddChild(addBtn);
-
-    auto cancelBtn = std::make_shared<UltraCanvasButton>(
-        "add-cancel", kDialogWidth - kMargin - Theme::kButtonDialog, kDialogHeight - 52,
-        Theme::kButtonDialog, Theme::kButtonHeight);
-    cancelBtn->SetText("Cancel");
+    buttons->AddChild(addBtn);
+    auto cancelBtn = Form::Button("add-cancel", Tr("Cancel"));
     Theme::StyleSecondary(cancelBtn);
     cancelBtn->onClick = [this]() { CloseDialog(DialogResult::Cancel); };
-    AddChild(cancelBtn);
+    buttons->AddChild(cancelBtn);
+    AddChild(buttons);
 }
 
 void AddAccountDialog::SetError(const std::string& text) {
@@ -161,11 +95,11 @@ void AddAccountDialog::Accept() {
     std::string secret        = Trim(secretInput_->GetText());
 
     if (account.empty()) {
-        SetError("An account name is required.");
+        SetError(Tr("Enter the account name."));
         return;
     }
     if (secret.empty()) {
-        SetError("A setup key is required.");
+        SetError(Tr("Enter the setup key."));
         return;
     }
 
