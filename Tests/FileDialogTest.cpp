@@ -790,7 +790,7 @@ int main() {
                 // The selected segment's light glyph is looked for inside its
                 // rounded corners, outside which the light panel shows.
                 const bool selected = i == views->GetSelectedIndex();
-                const int inset = selected ? static_cast<int>(std::ceil(st.cornerRadius)) : 0;
+                const int inset = selected ? static_cast<int>(std::ceil(ThemeCorners(static_cast<float>(st.cornerRadius)))) : 0;
                 const InkBox ink = FindInk(dialog.get(), left + 1 + inset, y0, right - inset, y1,
                                            selected ? IsOffAccent : IsInk);
                 const std::string name = "View " + std::to_string(i + 1);
