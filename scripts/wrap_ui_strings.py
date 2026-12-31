@@ -30,15 +30,6 @@ MakeSliderRow, AddNote(parts, id, text), AddTreeNode(parent, id, text) -
 so POSITIONED_CALLS names the argument positions per call. A literal
 continued over several lines ("a " "b") is wrapped as one Tr(...).
 """
-# Version: 1.2.0 - an application's alert helpers (AlertError, AlertWarning, AlertSuccess and
-#                 their Retry forms: the summary and the detail after the parent window) and
-#                 a tooltip's AddText
-# Version: 1.1.0 - the settings page kit's helpers and AddTreeNode (the text in the
-#                 second or third argument), a dropdown's AddItem, AddCustomButton,
-#                 AddFilter, SetFilterEmptyAction, SetOpenPathMenuItemVisible,
-#                 MakeFolderNodeData; a literal continued over lines is one Tr
-# Version: 1.0.0
-# Last Modified: 2026-11-11
 # Author: UltraCanvas Framework
 import argparse
 import difflib
