@@ -1695,9 +1695,11 @@ For assistants:
    CMakeLists.txt` shows what `main` added). `scripts/check_merge_drops.py`
    checks it: every code line one side added to a build file (`CMakeLists.txt`,
    `*.cmake`) must be somewhere in the merge's build files - where it was, or
-   in the file its block moved to - unless both sides edited the same statement
-   and one value was chosen, or both edited one line of a list and the merge has
-   it with both edits. `merge_main.py` runs it on the staged merge and
+   in the file its block moved to - unless both sides put another value in the
+   place of the same one and the merge keeps one of them, or both edited one
+   line of a list and the merge has it with both edits. Two lines that each add
+   something (`list(APPEND ...)`, a test, a library of a target) are both
+   needed. `merge_main.py` runs it on the staged merge and
    does not commit one that leaves a line out; *Source checks* runs it on every
    merge commit a pull request carries (`--base FETCH_HEAD --head <the
    pull request's head>`). A line meant to go is named in the merge commit's
