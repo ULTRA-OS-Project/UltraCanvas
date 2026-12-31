@@ -432,6 +432,7 @@
   "No match for \"{0}\".": "Brak wyników dla „{0}”.",
   "no name given": "nie podano nazwy",
   "No preview of {0}": "Brak podglądu {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "Brak podglądu {0} – pliku nie ma na tym urządzeniu; otwórz go, aby go pobrać",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Brak podglądu {0} – plik jest zbyt duży, by pobierać go tylko do obejrzenia; skopiuj go na ten komputer, aby go otworzyć",
   "No preview of {0}: {1}": "Brak podglądu {0}: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "Nie znaleziono programu, który blokuje plik na dysku {0}. Aby znaleźć takie programy, szukaj jako administrator – Windows najpierw poprosi o Twoją zgodę.",

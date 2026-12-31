@@ -426,6 +426,7 @@
   "No match for \"{0}\".": "Cap coincidència per a «{0}».",
   "no name given": "no s'ha indicat cap nom",
   "No preview of {0}": "Sense previsualització de {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "No hi ha previsualització de {0} - no és en aquest dispositiu; obriu-lo per baixar-lo",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "No hi ha previsualització de {0} - és massa gran per obtenir-lo només per mirar-lo; copieu-lo en aquest ordinador per obrir-lo",
   "No preview of {0}: {1}": "Sense previsualització de {0}: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "No s'ha trobat cap programa que bloquegi un fitxer a {0}. Per trobar els programes que ho fan, cerqueu com a administrador - el Windows us demana permís primer.",

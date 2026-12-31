@@ -421,6 +421,7 @@
   "No match for \"{0}\".": "ไม่พบรายการที่ตรงกับ “{0}”",
   "no name given": "ไม่ได้ระบุชื่อ",
   "No preview of {0}": "ไม่มีตัวอย่างของ {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "ไม่มีการแสดงตัวอย่างของ {0} - ไฟล์ไม่ได้อยู่ในอุปกรณ์นี้ เปิดไฟล์เพื่อดาวน์โหลด",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "ไม่มีการแสดงตัวอย่างของ {0} - ไฟล์ใหญ่เกินกว่าจะดึงมาเพียงเพื่อดู คัดลอกไปยังคอมพิวเตอร์เครื่องนี้เพื่อเปิด",
   "No preview of {0}: {1}": "ไม่มีตัวอย่างของ {0}: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "ไม่พบโปรแกรมที่ล็อกไฟล์บน {0} หากต้องการหาโปรแกรมเหล่านั้น ให้ค้นหาในฐานะผู้ดูแลระบบ - Windows จะขอสิทธิ์จากคุณก่อน",

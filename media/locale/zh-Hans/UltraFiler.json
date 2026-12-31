@@ -421,6 +421,7 @@
   "No match for \"{0}\".": "没有与“{0}”匹配的项目。",
   "no name given": "未指定名称",
   "No preview of {0}": "无 {0} 的预览",
+  "No preview of {0} - it is not on this device; open it to download it": "无法预览 {0}——它不在此设备上；打开它即可下载",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "无法预览 {0}——它太大，不适合仅为查看而获取；请将其复制到此计算机后再打开",
   "No preview of {0}: {1}": "无 {0} 的预览：{1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "未找到锁定 {0} 上文件的程序。要找到这些程序，请以管理员身份查找 - Windows 会先请求您的许可。",

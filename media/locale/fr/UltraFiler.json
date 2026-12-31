@@ -426,6 +426,7 @@
   "No match for \"{0}\".": "Aucun résultat pour « {0} ».",
   "no name given": "aucun nom indiqué",
   "No preview of {0}": "Pas d'aperçu de {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "Pas d'aperçu de {0} - il n'est pas sur cet appareil ; ouvrez-le pour le télécharger",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Pas d'aperçu de {0} - il est trop volumineux pour être récupéré juste pour le regarder ; copiez-le sur cet ordinateur pour l'ouvrir",
   "No preview of {0}: {1}": "Pas d'aperçu de {0} : {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "Aucun programme verrouillant un fichier sur {0} n'a été trouvé. Pour trouver ceux qui le font, recherchez en tant qu'administrateur - Windows demande d'abord votre autorisation.",

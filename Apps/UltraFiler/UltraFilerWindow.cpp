@@ -66,6 +66,8 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.75.0 - the preview pane downloads a file iCloud has not put on the device before it
+//                  shows it, rather than the folder's first picture in its place (iOS)
 // Version: 1.74.1 - the folder tree's scrollbar is the theme's, as the file view's beside it
 // Version: 1.74.0 - extensions are told of the built window and take part in Extras (UltraFilerExtension.h)
 // Version: 1.73.0 - a file's context menu takes the registered extensions' entries (UltraFilerExtension.h), of
@@ -252,7 +254,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -12088,6 +12090,12 @@ void UltraFilerWindow::UpdatePreviewPane() {
     // only while it stays selected: choosing it again asks again.
     if (const FilerEntry* e = SingleSelectedEntry(); !e || e->path != remoteFileAlertPath)
         remoteFileAlertPath.clear();
+    if (const FilerEntry* e = SingleSelectedEntry(); !e || e->path != cloudPreviewFailedPath) {
+        cloudPreviewFailedPath.clear();
+        cloudPreviewFailure.clear();
+    }
+    if (const FilerEntry* e = SingleSelectedEntry(); !e || e->path != cloudPreviewArrivedPath)
+        cloudPreviewArrivedPath.clear();
     if (!mediaPath.empty() && IsRemoteFilerPath(mediaPath)) {
         // The viewer reads files, and this one is on a server: ask for the
         // local copy. Ready shows it; anything else shows nothing yet, and
@@ -12134,6 +12142,39 @@ void UltraFilerWindow::UpdatePreviewPane() {
                 // time, stays there.
                 ShowRemoteFileError(remoteFile, why, failure);
                 break;
+        }
+    }
+    if (!mediaPath.empty() && !mediaIsRemoteCopy && mediaPath != cloudPreviewArrivedPath &&
+        FolderAccess::NeedsDownload(mediaPath)) {
+        // A file iCloud (or another provider) keeps elsewhere and has not put
+        // on the device: at its path the viewer finds nothing, and would show
+        // the folder's first picture in its place. So it is downloaded first,
+        // as a drive's file is - a picture, a drawing, a PDF or a model, up to
+        // the size a drive's preview fetches. A film, a book or a larger file
+        // waits to be opened, which downloads it (FetchBeforeOpening).
+        const FilerEntry* e = SingleSelectedEntry();
+        const std::string cloudFile = mediaPath;
+        const std::string name = PathToUtf8(PathFromUtf8(cloudFile).filename());
+        mediaPath.clear();
+        if (cloudFile == cloudPreviewFailedPath) {
+            previewNote = TrF("No preview of {0}: {1}", name, cloudPreviewFailure);
+        } else if (!e || !IsRemotePreviewKind(cloudFile) || e->size > kRemotePreviewMaxBytes) {
+            previewNote = TrF("No preview of {0} - it is not on this device; open it to download it",
+                              name);
+        } else {
+            previewNote = TrF("Downloading {0}", "\"" + name + "\"") + "...";
+            FetchCloudPreview(cloudFile);
+            // As for a drive's file on its way: a pane up beside a file shows
+            // nothing rather than the previous picture under this name, and
+            // stays up for this one instead of folding away until it is here.
+            if (previewShown && !previewShowsFolder && preview) {
+                preview->CloseFile();
+                if (remotePreviewNote != previewNote) {
+                    remotePreviewNote = previewNote;
+                    UpdateStatusBar();
+                }
+                return;
+            }
         }
     }
     if (remotePreviewNote != previewNote) {
@@ -12288,6 +12329,36 @@ void UltraFilerWindow::UpdatePreviewPane() {
         // Nothing to preview - give the folder display the whole width.
         ClosePreviewPane();
     }
+}
+
+void UltraFilerWindow::FetchCloudPreview(const std::string& path) {
+    // Once per file: the pane is brought up to date many times while it
+    // comes - a rescan, a key pressed - and each would ask again.
+    if (!cloudPreviewFetching.insert(path).second) return;
+    auto alive = probeAlive;
+    FolderAccess::Download(path, [this, alive, path](bool ok, const std::string& why) {
+        // On the UI thread. A window closed meanwhile has nothing to show it
+        // in; the file stays on the device all the same.
+        if (!alive->load()) return;
+        cloudPreviewFetching.erase(path);
+        const FilerEntry* e = SingleSelectedEntry();
+        if (!e || e->path != path) return;   // looked past: here for next time
+        if (!ok) {
+            cloudPreviewFailedPath = path;
+            cloudPreviewFailure = why;
+        } else {
+            cloudPreviewArrivedPath = path;
+            // Listed again as the file it now is, its cloud mark gone - by
+            // the display that shows its folder (a search's results are not
+            // one to list again).
+            const std::string folder = PathToUtf8(PathFromUtf8(path).parent_path());
+            UltraCanvasFilerWidget* source = PreviewSourceFiler();
+            if (source && IsPathInside(folder, source->GetPath()) &&
+                IsPathInside(source->GetPath(), folder))
+                source->Refresh();
+        }
+        UpdatePreviewPane();
+    });
 }
 
 void UltraFilerWindow::ClosePreviewPane() {

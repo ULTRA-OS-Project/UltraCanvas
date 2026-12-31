@@ -432,6 +432,7 @@
   "No match for \"{0}\".": "Žádná shoda pro „{0}“.",
   "no name given": "nebyl uveden žádný název",
   "No preview of {0}": "Žádný náhled souboru {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "Žádný náhled {0} – soubor není v tomto zařízení; otevřete ho a stáhne se",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Žádný náhled {0} – soubor je příliš velký na to, aby se stahoval jen kvůli prohlédnutí; chcete-li ho otevřít, zkopírujte ho do tohoto počítače",
   "No preview of {0}: {1}": "Žádný náhled souboru {0}: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "Nebyl nalezen žádný program, který by zamykal soubor na jednotce {0}. Chcete-li takové programy najít, použijte „Hledat jako správce“ – Windows vás nejprve požádá o svolení.",

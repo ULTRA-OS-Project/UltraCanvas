@@ -421,6 +421,7 @@
   "No match for \"{0}\".": "「{0}」に一致する項目はありません。",
   "no name given": "名前が指定されていません",
   "No preview of {0}": "{0} のプレビューはありません",
+  "No preview of {0} - it is not on this device; open it to download it": "{0} はプレビューできません - このデバイスにありません。開くとダウンロードされます",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "{0} はプレビューできません - 表示するためだけに取得するには大きすぎます。開くには、このコンピューターにコピーしてください",
   "No preview of {0}: {1}": "{0} のプレビューはありません: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "{0} 上のファイルをロックしているプログラムは見つかりませんでした。該当するプログラムを探すには、管理者として調べてください (最初に Windows が許可を求めます)。",

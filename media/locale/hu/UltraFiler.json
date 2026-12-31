@@ -426,6 +426,7 @@
   "No match for \"{0}\".": "Nincs találat erre: „{0}”.",
   "no name given": "nincs megadva név",
   "No preview of {0}": "Nincs előnézet: {0}",
+  "No preview of {0} - it is not on this device; open it to download it": "Nincs előnézet ehhez: {0} – nincs ezen az eszközön; a letöltéséhez nyissa meg",
   "No preview of {0} - it is too large to fetch just to look at; copy it to this computer to open it": "Nincs előnézet ehhez: {0} – túl nagy ahhoz, hogy csak a megtekintéséért letöltse; a megnyitásához másolja erre a számítógépre",
   "No preview of {0}: {1}": "Nincs előnézet: {0}: {1}",
   "No program could be found that locks a file on {0}. To find the programs that do, look as administrator - Windows asks for your permission first.": "Nem található olyan program, amely zárolna egy fájlt ezen a meghajtón: {0}. Az ilyen programok megkereséséhez használja a „Keresés rendszergazdaként” gombot – a Windows előbb engedélyt kér.",
