@@ -4,7 +4,8 @@
 // is served by self-hosted OpenAI-compatible servers (Ollama, vLLM,
 // llama.cpp server), which the adapter supports via a custom baseUrl.
 // Version: 0.2.2 - a streamed tool call keeps its id and name when later chunks
-//                  send them empty
+//                  send them empty; a prompt that is not valid UTF-8 no longer
+//                  throws
 // Version: 0.2.1 - consecutive user turns (or assistant turns) are merged into
 //                  one message (MergeSameRoleTurns), so a server whose chat
 //                  template demands alternating roles never sees two in a row
@@ -482,7 +483,7 @@ private:
         if (!key.empty()) {
             outNet.headers.push_back({"authorization", "Bearer " + key});
         }
-        outNet.body = body.dump();
+        outNet.body = Dump(body);
         return true;
     }
 
@@ -548,8 +549,8 @@ public:
                 out.error.message = "request '" + item.customId + "': " + out.error.message;
                 return out;
             }
-            jsonl += json{{"custom_id", item.customId}, {"method", "POST"},
-                          {"url", "/v1/chat/completions"}, {"body", std::move(body)}}.dump();
+            jsonl += Dump({{"custom_id", item.customId}, {"method", "POST"},
+                           {"url", "/v1/chat/completions"}, {"body", std::move(body)}});
             jsonl += '\n';
         }
 

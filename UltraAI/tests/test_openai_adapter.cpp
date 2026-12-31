@@ -436,6 +436,29 @@ void TestBaseUrlWithVersion() {
     }
 }
 
+// A byte that is not UTF-8 reaches the wire as U+FFFD instead of throwing.
+void TestInvalidUtf8() {
+    auto transport = std::make_shared<ScriptedTransport>();
+    transport->ScriptResponse(JsonResponse(200, ChatCompletion(
+        "c", json{{"role", "assistant"}, {"content", "hi"}}, "stop")));
+    transport->ScriptResponse(JsonResponse(200, json{
+        {"data", json::array({json{{"index", 0}, {"embedding", {0.5}}}})}}));
+
+    ChatRequest req;
+    Message m; m.role = Role::User; m.text = "Gr\xFC dich";
+    req.messages.push_back(m);
+    EXPECT_TRUE(CreateOpenAITextLLM(TestConfig(), nullptr, transport)
+                    ->Chat(req).error.IsOk());
+    EmbeddingRequest embed;
+    embed.input = {"Gr\xFC dich"};
+    EXPECT_TRUE(CreateOpenAIEmbeddings(TestConfig(), nullptr, transport)
+                    ->Embed(embed).error.IsOk());
+    const std::string replaced = "Gr\xEF\xBF\xBD dich";
+    EXPECT_EQ(json::parse(transport->Requests()[0].body)["messages"][0]["content"],
+              replaced);
+    EXPECT_EQ(json::parse(transport->Requests()[1].body)["input"][0], replaced);
+}
+
 void TestStreamTerminalError() {
     auto transport = std::make_shared<ScriptedTransport>();
     Error rate;
@@ -621,6 +644,7 @@ int main() {
     TestStreaming();
     TestStreamedToolCallKeepsItsId();
     TestBaseUrlWithVersion();
+    TestInvalidUtf8();
     TestStreamTerminalError();
     TestMissingCredentials();
     TestKeylessSelfHosted();
