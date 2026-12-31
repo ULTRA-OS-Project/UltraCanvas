@@ -357,7 +357,7 @@ constexpr const char* kMirrors[] = {
     // Our own copy. .github/workflows/translation-models.yml makes the release
     // named here from the list above when `main` has none of that name. It is
     // never changed: with other files above, name the next one here (-r2 ...).
-    "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/translation-models-r1",
+    "https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/translation-models-r2",
     // Somebody else's byte-identical copy, pinned to one revision.
     "https://huggingface.co/seungduk/bergamot-translation-models/resolve/"
     "04f683efab044e5679099c73099dbef92e778dde/main-workspace/translations-models",

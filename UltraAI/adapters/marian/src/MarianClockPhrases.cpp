@@ -52,6 +52,9 @@ struct HourForm {
 //   m            up to 29: in digits without "minutes" only 5, 10 ...:
 //                "2 voor 1" is an offer
 //   w            the same as m, and in words only: "15 на 20" is a size
+//   T            a whole time in digits: "19.30", which the models leave so
+//   E            an hour in digits after noon, 13 to 24: "at 18"
+//   $            the clause ends here: "v 18 případech" is no time
 // The time is the hour, `offset` minutes and `each` times M.
 struct Phrase {
     const char* pattern;
@@ -105,6 +108,7 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"w ?minuter/min i H", 0, -1, "kl "},
       {"m minuter/min i H", 0, -1, "kl "},
       {"?klockan/klocka/kl m ?minuter/min over H", 0, 1, "kl "},
+      {"klockan/klocka/kl T", 0, 0, "kl "},
       {"klockan/klocka/kl H", 0, 0, "kl "}},
      "timmar timme minuter dagar dag veckor vecka manader manad ar personer barn kilo kg gram liter kronor procent "
      "meter km ganger stycken poang rad",
@@ -122,6 +126,7 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"w ?minutter/min i H", 0, -1, "kl "},
       {"m minutter/min i H", 0, -1, "kl "},
       {"?klokken/klokka/kl m ?minutter/min over H", 0, 1, "kl "},
+      {"klokken/klokka/kl T", 0, 0, "kl "},
       {"klokken/klokka/kl H", 0, 0, "kl "}},
      "timer time minutter dage dag uger uge maneder maned ar personer born kilo kg gram liter kroner procent meter "
      "km gange stykker point traek",
@@ -139,6 +144,7 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"w ?minutter/min pa H", 0, -1, "kl "},
       {"m minutter/min pa H", 0, -1, "kl "},
       {"?klokka/klokken/kl m ?minutter/min over H", 0, 1, "kl "},
+      {"klokka/klokken/kl T", 0, 0, "kl "},
       {"klokka/klokken/kl H", 0, 0, "kl "}},
      "timer time minutter dager dag uker uke maneder maned ar personer barn kilo kg gram liter kroner prosent meter "
      "km ganger stykker poeng rad",
@@ -158,7 +164,8 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"m ?minuuttia yli puoli H", -30, 1, "klo "},
       {"m ?minuuttia vaille/vailla/vajaa H", 0, -1, "klo "},
       {"m ?minuuttia yli H", 0, 1, "klo "},
-      {"puoli H", -30, 0, "klo "}},
+      {"puoli H", -30, 0, "klo "},
+      {"<klo/kello T", 0}, {"<klo/kello E $", 0}},
      "tuntia minuuttia paivaa viikkoa kuukautta vuotta henkea ihmista lasta kiloa kg grammaa litraa euroa "
      "prosenttia metria km kertaa kappaletta pistetta",
      "kello klo"},
@@ -178,7 +185,8 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"za m ?minut Ha", 0, -1, "o "},
       {"<o/od/do/przed/po/okolo hx M", 0, 1},
       {"<o/od/do/przed/po/okolo hx", 0},
-      {"<o/od/do/przed/po/okolo Hj M", 0, 1}},
+      {"<o/od/do/przed/po/okolo Hj M", 0, 1},
+      {"<o/godz/godzinie T", 0}, {"<o/godz/godzinie E $", 0}},
      "godziny godzin minut minuty dni tygodni miesiecy lat osob osoby kilo kg litry litrow zlotych zl procent "
      "metrow km razy sztuk punktow klasy klasa",
      "o od do po przed okolo juz jest teraz"},
@@ -195,7 +203,8 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"ctvrt na Hk", -45, 0, "v "},
       {"za m ?minut Hk", 0, -1, "v "},
       {"m ?minut po Ho", 0, 1, "v "},
-      {"<v/ve/od/do Hk ?hodin M", 0, 1}},
+      {"<v/ve/od/do Hk ?hodin M", 0, 1},
+      {"<v/ve T", 0}, {"<v/ve E $", 0}},
      "hodiny hodina hodin minut minuty dni dnu tydny tydnu mesicu let lidi lide osob kilo kg litru korun procent "
      "metru km krat kusu bodu",
      "v ve o od do uz je po pred kolem"},
@@ -218,7 +227,8 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"за m ?хвилин Ha", 0, -1, "о "},
       {"w ?хвилин на Hu", -60, 1, "о "},
       {"m хвилин на Hu", -60, 1, "о "},
-      {"<о/об/до/після/від/з Hj M", 0, 1}},
+      {"<о/об/до/після/від/з Hj M", 0, 1},
+      {"<о/об T", 0}, {"<о/об E $", 0}},
      "години годин хвилин хвилини днів дні тижнів місяців років людей осіб кілограмів кг літрів гривень грн "
      "відсотків метрів км разів штук",
      "о об до після близько від з вже зараз"},
@@ -254,7 +264,8 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"<alle/le/all/dalle/dall/l/verso/ore/delle/entro H e tre quarti", 45},
       {"<alle/le/all/dalle/dall/l/verso/ore/delle/entro H meno ?un quarto", -15},
       {"<alle/le/all/dalle/dall/l/verso/ore/delle/entro H meno m", 0, -1},
-      {"<alle/le/all/dalle/dall/l/verso/ore/delle/entro H e M", 0, 1}},
+      {"<alle/le/all/dalle/dall/l/verso/ore/delle/entro H e M", 0, 1},
+      {"<alle/dalle/ore T", 0}},
      "ore ora minuti minuto giorni giorno settimane mesi anni persone ragazzi ragazze bambini chili kg litri euro "
      "percento metri km volte pezzi punti di"},
     {"ro", Script::Latin,
@@ -267,7 +278,8 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"<la/ora/pe/dupa/pana/inainte/e/este/spre H si un sfert", 15},
       {"<la/ora/pe/dupa/pana/inainte/e/este/spre H fara un sfert", -15},
       {"<la/ora/pe/dupa/pana/inainte/e/este/spre H fara m", 0, -1},
-      {"<la/ora/pe/dupa/pana/inainte/e/este/spre H si M", 0, 1}},
+      {"<la/ora/pe/dupa/pana/inainte/e/este/spre H si M", 0, 1},
+      {"<la/ora/dupa/pana T", 0}, {"<la/ora E $", 0}},
      "ore ora minute zile zi saptamani luni ani persoane oameni copii kilograme kile kg litri lei euro suta metri km "
      "ori bucati puncte"},
     {"ca", Script::Latin,
@@ -303,7 +315,8 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"<στισ/τισ/στη/στην/τη/την/οι/κατα/ωσ/μεχρι/ειναι Hh και τεταρτο", 15},
       {"<στισ/τισ/στη/στην/τη/την/οι/κατα/ωσ/μεχρι/ειναι Hh παρα τεταρτο", -15},
       {"<στισ/τισ/στη/στην/τη/την/οι/κατα/ωσ/μεχρι/ειναι Hh παρα m", 0, -1},
-      {"<στισ/τισ/στη/στην/τη/την/οι/κατα/ωσ/μεχρι/ειναι Hh και m", 0, 1}},
+      {"<στισ/τισ/στη/στην/τη/την/οι/κατα/ωσ/μεχρι/ειναι Hh και m", 0, 1},
+      {"<στισ/τισ T", 0}, {"<στισ/τισ E $", 0}},
      "ωρεσ ωρα λεπτα μερεσ μερα ημερεσ εβδομαδεσ μηνεσ χρονια ατομα παιδια κιλα λιτρα ευρω μετρα χιλιομετρα φορεσ "
      "κομματια ποντουσ"},
     {"vi", Script::Own,
@@ -314,7 +327,8 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"H giờ/h/g rưỡi", 30},
       {"<lúc/khoảng/tầm/trước/sau/đến/từ H rưỡi", 30},
       {"H giờ/h/g kém m ?phút", 0, -1},
-      {"H giờ/h/g M ?phút/p", 0, 1}},
+      {"H giờ/h/g M ?phút/p", 0, 1},
+      {"E giờ/h/g", 0}},
      "người ngày tuần tháng năm tiếng cái con kg cân lít đồng nghìn triệu mét km lần"},
     {"tr", Script::Latin,
      {{' ', 1, "bir iki uc dort bes alti yedi sekiz dokuz on on_bir on_iki"},
@@ -383,7 +397,8 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
      "오=5 십=10 십오=15 이십=20 이십오=25 삼십=30 사십=40 사십오=45 오십=50",
      {{"H 시 m 분 전", 0, -1},
       {"H 시 반", 30},
-      {"H 시 M 분", 0, 1}},
+      {"H 시 M 분", 0, 1},
+      {"E 시", 0}},
      "시간 시간전"},
     {"th", Script::Unspaced,
      {{' ', 1, "หนึ่ง/นึง สอง สาม สี่ ห้า หก เจ็ด แปด เก้า สิบ สิบเอ็ด"}},
@@ -398,7 +413,8 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"H โมง เย็น ครึ่ง", 12 * 60 + 30},
       {"H โมง เย็น", 12 * 60},
       {"H โมง ครึ่ง", 30},
-      {"H โมง เช้า", 0}},
+      {"H โมง เช้า", 0},
+      {"T >น", 0}},
      ""},
 };
 
@@ -417,19 +433,6 @@ constexpr Fixed kFixed[] = {
 };
 
 // ===== READING =====
-
-void AppendUtf8(std::string& out, char32_t c) {
-    if (c < 0x80) {
-        out += static_cast<char>(c);
-    } else if (c < 0x800) {
-        out += static_cast<char>(0xC0 | (c >> 6));
-        out += static_cast<char>(0x80 | (c & 0x3F));
-    } else {
-        out += static_cast<char>(0xE0 | (c >> 12));
-        out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
-        out += static_cast<char>(0x80 | (c & 0x3F));
-    }
-}
 
 // The letter without its accent, for the Latin ones of these languages.
 const char* PlainLatin(char32_t c) {
@@ -494,10 +497,11 @@ struct Named {
 };
 
 struct Item {
-    enum class Kind { Words, Hour, Minutes, Before, After, NotAfter } kind = Kind::Words;
+    enum class Kind { Words, Hour, Minutes, Time, Before, After, NotAfter, End } kind = Kind::Words;
     std::vector<std::string> words;
     bool optional = false;
     char form = 0;                  // Hour: 0 for any
+    int least = 1;                  // Hour, in digits
     int most = 59;                  // Minutes
     bool digits = true;             // Hour, Minutes: in digits too
 };
@@ -507,6 +511,7 @@ struct Rule {
     int offset = 0, each = 0;
     std::string before, after;
     bool fixed = false;             // `offset` is the time
+    bool time = false;              // it holds a T
 };
 
 struct Language {
@@ -533,6 +538,9 @@ Rule MakeRule(const char* pattern, int offset, int each, const char* before, con
         else if (text[0] == '>') item.kind = Item::Kind::After;
         else if (text[0] == '!') item.kind = Item::Kind::NotAfter;
         else if (text[0] == '?') item.optional = true;
+        else if (text == "T") item.kind = Item::Kind::Time;
+        else if (text == "$") item.kind = Item::Kind::End;
+        else if (text == "E") { item.kind = Item::Kind::Hour; item.form = 'E'; item.least = 13; }
         else if (text == "H" || (text.size() == 2 && (text[0] == 'H' || text[0] == 'h'))) {
             item.kind = Item::Kind::Hour;
             item.form = text.size() > 1 ? text[1] : '\0';
@@ -543,10 +551,12 @@ Rule MakeRule(const char* pattern, int offset, int each, const char* before, con
             item.most = text == "M" ? 59 : 29;
             item.digits = text != "w";
         }
-        if (item.kind != Item::Kind::Hour && item.kind != Item::Kind::Minutes) {
+        if (item.kind == Item::Kind::Words || item.kind == Item::Kind::Before || item.kind == Item::Kind::After ||
+            item.kind == Item::Kind::NotAfter) {
             if (item.kind != Item::Kind::Words || item.optional) text.erase(0, 1);
             item.words = Split(text, '/');
         }
+        rule.time = rule.time || item.kind == Item::Kind::Time;
         rule.items.push_back(std::move(item));
     }
     return rule;
@@ -682,18 +692,28 @@ private:
         return true;
     }
 
-    // Whether the digits at `i` are a piece of a date, a price or a time.
+    // Whether the digits at `i` and the ones after them are one number, a
+    // date, a price or a time.
+    bool GluedDigits(size_t i) const {
+        if (i + 1 >= words_.size()) return false;
+        const auto digit = [](const Word& word) { return IsDigit(static_cast<unsigned char>(word.text[0])); };
+        if (!digit(words_[i]) || !digit(words_[i + 1])) return false;
+        const std::string_view gap = text_.substr(words_[i].end, words_[i + 1].begin - words_[i].end);
+        return gap == "." || gap == "," || gap == ":" || gap == "/";
+    }
+    // Whether the digits at `i` are a piece of one, or of an amount.
     bool PieceOfNumber(size_t i) const {
-        const auto glued = [&](size_t left) {
-            if (words_[left].text.empty() || words_[left + 1].text.empty() || !IsDigit(static_cast<unsigned char>(words_[left].text[0])) ||
-                !IsDigit(static_cast<unsigned char>(words_[left + 1].text[0]))) return false;
-            const std::string_view gap = text_.substr(words_[left].end, words_[left + 1].begin - words_[left].end);
-            return gap == "." || gap == "," || gap == ":" || gap == "/";
-        };
-        if (i > 0 && glued(i - 1)) return true;
-        if (i + 1 < words_.size() && glued(i)) return true;
-        const size_t end = words_[i].end;
-        return end < text_.size() && (text_[end] == '%' || text_.substr(end, 3) == "\xE2\x82\xAC");
+        if ((i > 0 && GluedDigits(i - 1)) || GluedDigits(i)) return true;
+        const std::string_view rest = text_.substr(words_[i].end);
+        return !rest.empty() && (rest[0] == '%' || rest.substr(0, 3) == "\xE2\x82\xAC");
+    }
+
+    // Whether nothing of the clause follows word `i`.
+    bool ClauseEnds(size_t i) const {
+        const std::string_view rest = text_.substr(words_[i].end);
+        if (rest.empty()) return true;
+        if (std::string_view(".,;!?)\n\r").find(rest[0]) == std::string_view::npos) return false;
+        return rest.size() == 1 || rest[1] < '0' || rest[1] > '9';
     }
 
     bool Is(size_t i, const Name& name) const {
@@ -719,6 +739,18 @@ private:
                 case Item::Kind::After:
                     if (at >= words_.size() || !joined() || !In(words_[at].text, item.words)) return std::nullopt;
                     break;
+                case Item::Kind::End:
+                    if (at == 0 || !ClauseEnds(at - 1)) return std::nullopt;
+                    break;
+                case Item::Kind::Time:
+                    if (at + 1 >= words_.size() || !joined() || words_[at].number < 0 || words_[at + 1].number < 0 ||
+                        words_[at + 1].text.size() != 2 || words_[at].number > 24 || words_[at + 1].number > 59) return std::nullopt;
+                    if (!GluedDigits(at) || (at > 0 && GluedDigits(at - 1)) || GluedDigits(at + 1)) return std::nullopt;
+                    hour = words_[at].number;
+                    minutes = words_[at + 1].number;
+                    at += 2;
+                    any = true;
+                    break;
                 case Item::Kind::NotAfter:
                     if (at < words_.size() && joined() && In(words_[at].text, item.words)) return std::nullopt;
                     break;
@@ -730,9 +762,9 @@ private:
                     if (at >= words_.size() || !joined()) return std::nullopt;
                     if (words_[at].number >= 0) {
                         hour = words_[at].number;
-                        if (!item.digits || hour < 1 || hour > 24 || PieceOfNumber(at)) return std::nullopt;
+                        if (!item.digits || hour < item.least || hour > 24 || PieceOfNumber(at)) return std::nullopt;
                         ++at;
-                        if (item.form != 0 && !language_.endings.empty()) {
+                        if (item.form != 0 && item.least == 1 && !language_.endings.empty()) {
                             if (at >= words_.size() || !Joined(at - 1) || !In(words_[at].text, language_.endings)) return std::nullopt;
                             ++at;
                         }
@@ -789,6 +821,7 @@ private:
             // which half of the day.
             if (time < 0 && hour == 1) hour = 13;
             time += hour * 60;
+            if (rule.time) time += minutes;
         }
         if (time < 0 || time > 24 * 60) return std::nullopt;
         if (time >= 5 * 60 && time < 12 * 60 && IsInTheEvening(start, at)) time += 12 * 60;

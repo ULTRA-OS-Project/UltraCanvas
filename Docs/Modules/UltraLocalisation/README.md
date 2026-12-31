@@ -148,6 +148,7 @@ UltraLocalisation::Initialize("UltraMail", systemLanguages);         // what the
 std::string language = UltraLocalisation::CurrentLanguage();          // "de"
 std::vector<std::string> available = UltraLocalisation::AvailableLanguages();   // {"de", "en", "fr", ...}
 std::string name = UltraLocalisation::NativeName("de");               // "Deutsch", from the standard set's "@name"
+std::string inMine = UltraLocalisation::LanguageName("de");             // "German", or "Alemán": for a list to choose from
 int handler = UltraLocalisation::AddChangeHandler([](const std::string& now) { (void)now; });
 UltraLocalisation::SetLanguage("fr");                                 // reloads, then every handler runs
 UltraLocalisation::RemoveChangeHandler(handler);

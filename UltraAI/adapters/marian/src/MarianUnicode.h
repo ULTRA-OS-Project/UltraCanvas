@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
 #include <string_view>
 
 namespace UltraAI::Marian {
@@ -38,6 +39,25 @@ inline char32_t DecodeUtf8(std::string_view text, size_t at, size_t& used) {
         value > 0x10FFFF) return kInvalidCharacter;
     used = length;
     return value;
+}
+
+inline void AppendUtf8(std::string& out, char32_t c) {
+    if (c < 0x80) {
+        out += static_cast<char>(c);
+        return;
+    }
+    if (c < 0x800) {
+        out += static_cast<char>(0xC0 | (c >> 6));
+    } else {
+        if (c < 0x10000) {
+            out += static_cast<char>(0xE0 | (c >> 12));
+        } else {
+            out += static_cast<char>(0xF0 | (c >> 18));
+            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+        }
+        out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+    }
+    out += static_cast<char>(0x80 | (c & 0x3F));
 }
 
 // Small letters of the Latin, Greek and Cyrillic alphabets.

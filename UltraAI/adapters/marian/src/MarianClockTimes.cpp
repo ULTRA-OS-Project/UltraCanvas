@@ -386,9 +386,11 @@ std::optional<Found> FindEnglish(const Reader& r, size_t i) {
         }
     }
 
-    // "Meet me at one": the models take it for one of something.
-    if (r.Is(i, {"one"}) && r.PreviousIs(i, {"at"}) && r.EndsAfter(i) &&
-        !(i > 1 && r.PreviousIs(i - 1, {"look", "looking", "looked"}))) return Found{i, "1:00"};
+    // "Meet me at one": the models take it for one of something. And "see you
+    // at 8" is "at the age of 8" in Finnish and Hebrew.
+    const int bare = r.Is(i, {"one"}) ? 1 : r.At(i).number;
+    if (bare >= 1 && bare <= 24 && r.PreviousIs(i, {"at"}) && r.EndsAfter(i) && !r.PieceOfNumber(i, i) &&
+        !(i > 1 && r.PreviousIs(i - 1, {"look", "looking", "looked"}))) return Found{i, Written(bare * 60)};
 
     // "7 pm", "7.30pm", and the first of "2 to 4 pm"
     const std::optional<Clock> time = r.ReadClock(i, kEnglishNumbers);
