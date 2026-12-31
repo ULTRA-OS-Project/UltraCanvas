@@ -1,4 +1,5 @@
 // UltraAI/adapters/marian/src/MarianMessageText.cpp
+// Version: 0.3.0 - Japanese and Chinese: no spaces, and marks of their own
 // Version: 0.2.0 - the abbreviations and sentence ends of 21 more languages
 // Version: 0.1.0
 // Last Modified: 2026-12-31
@@ -348,6 +349,26 @@ std::string TranslateAroundProtected(
         for (auto p = first; p != last; ++p) translated += p->translate ? translateText(p->text) : p->text;
     }
     return before + translated + after;
+}
+
+std::string WriteWideMarks(std::string_view text, bool japanese) {
+    std::string result;
+    bool wide = false;                  // the character before is one of theirs
+    for (size_t at = 0, used = 0; at < text.size(); at += used) {
+        const char32_t c = DecodeUtf8(text, at, used);
+        size_t next = 0;
+        const char32_t after = at + used < text.size() ? DecodeUtf8(text, at + used, next) : U' ';
+        const bool beside = wide || (after != kInvalidCharacter && IsEastAsian(after));
+        const char* mark = !beside || c == kInvalidCharacter ? nullptr
+                         : c == '?' ? "\uFF1F" : c == '!' ? "\uFF01" : c == ',' ? (japanese ? "\u3001" : "\uFF0C")
+                         : c == ':' ? "\uFF1A" : c == ';' ? "\uFF1B" : nullptr;
+        if (mark) result += mark;
+        else result += text.substr(at, used);
+        wide = mark || (c != kInvalidCharacter && (IsEastAsian(c) || IsEastAsianMark(c)));
+        // "、 " has its space in it.
+        if (mark && at + 1 < text.size() && text[at + 1] == ' ') ++at;
+    }
+    return result;
 }
 
 } // namespace UltraAI::Marian

@@ -43,7 +43,8 @@ constexpr const char* kSourceVocabularyFileName = "srcvocab.spm";
 constexpr const char* kTargetVocabularyFileName = "trgvocab.spm";
 constexpr const char* kUnknownLanguage = "unknown-language";
 
-// The models were trained on sentences; a longer one is cut between words.
+// The models were trained on sentences; a longer one is cut between words, or
+// at a comma where there is nothing between them.
 constexpr size_t kLongestSentence = 128;
 
 Error MakeError(ErrorCode code, std::string message, std::string providerCode = {}) {
@@ -122,7 +123,10 @@ public:
             size_t end = std::min(ids.size(), start + kLongestSentence);
             if (end < ids.size()) {
                 size_t word = end;
-                while (word > start + 1 && !reads_->StartsWord(ids[word])) --word;
+                const auto cuts = [&](size_t at) {
+                    return WritesSpaces(source_) ? reads_->StartsWord(ids[at]) : reads_->EndsClause(ids[at - 1]);
+                };
+                while (word > start + 1 && !cuts(word)) --word;
                 if (word > start + 1) end = word;
             }
             std::vector<int32_t> source(ids.begin() + static_cast<long>(start),
@@ -136,7 +140,9 @@ public:
             result += writes_->Decode(out.ids);
             start = end;
         }
-        return result;
+        if (target_ == "ja") return WriteWideMarks(result, true);
+        if (!WritesSpaces(target_)) return DropInventedEvening(WriteWideMarks(result, false), WriteClockTimes(sentence, source_));
+        return target_ == kBridgeLanguage && !WritesSpaces(source_) ? DropInventedDayHalf(result, sentence) : result;
     }
 
 private:

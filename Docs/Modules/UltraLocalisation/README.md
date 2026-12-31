@@ -67,7 +67,9 @@ settings folder, `~/.config/UltraCanvas` on Linux - is read before the
 shipped one for the same layer: that is where a translator drops a draft
 and sees it on the next start, and where the editor will save on a
 packaged build. A regional tag walks down, `zh-Hant-TW` → `zh-Hant` →
-`zh`, and the more specific file wins per key.
+`zh`, and the more specific file wins per key. Chinese named by the country,
+as Linux and Windows do it, is in that country's script: `zh_TW` is
+`zh-Hant`, `zh-CN` is `zh-Hans`.
 
 An application names its base sets in its catalogue's metadata, most
 specific first, or in code when it has no catalogue yet; a plugin with

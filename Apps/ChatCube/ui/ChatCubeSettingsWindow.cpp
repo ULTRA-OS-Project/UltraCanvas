@@ -23,6 +23,7 @@
 // through, ULTRA OS's own by default), Extras > Data folder (where ChatCube keeps its identity, its
 // history and its settings, to open or copy) and Extras > About.
 //
+// Version: 0.20.1 - Handling > Translation: a long language name takes two lines
 // Version: 0.20.0 - Extras > Delete my ID; Extras > About opens the terms of service and the privacy declaration
 // Version: 0.19.1 - Calls and sounds > Devices says when a call going on could not open a device chosen, and
 //                   what it uses instead (ShowDeviceNote); the tests find a device by its name once its id changed
@@ -82,7 +83,7 @@
 // Version: 0.2.0 - Networks > Proxy: the proxy Matrix and the relay are
 //                  reached through, shared by every ULTRA OS application
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeSettingsWindow.h"
@@ -1146,8 +1147,7 @@ std::shared_ptr<UltraCanvasContainer> BuildTranslationPage(State* d) {
             .SetFlexAlignItems(CSSLayout::AlignItems::Center);
         words->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
         words->size.width = CSSLayout::Dimension::Px(330);
-        auto name = MakeLabel(id + "-name", Translation::NameOf(language));
-        name->size.width = CSSLayout::Dimension::Px(120);
+        auto name = MakeText(id + "-name", Translation::NameOf(language), 120);      // "Chinesisch (traditionell)"
         name->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
         words->AddChild(name);
         State::LanguageRow entry;
