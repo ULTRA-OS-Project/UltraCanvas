@@ -94,6 +94,7 @@
 #include "UltraCanvasImageElement.h"
 #include "UltraCanvasImageViewer.h"
 #include "UltraCanvasLabel.h"
+#include "UltraCanvasRating.h"
 #include "UltraCanvasTextArea.h"
 #include "UltraCanvasTextInput.h"
 #include "UltraCanvasTimer.h"

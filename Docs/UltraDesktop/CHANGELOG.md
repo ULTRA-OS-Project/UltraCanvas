@@ -1,3 +1,11 @@
+#### 2026-12-31 *0.4.68*
+- **The Windows installer asks which layout the desktop starts with**: *Taskbar
+  and toolbar*, *Top strip and dock* or *One panel with labels*, each with its
+  picture. Installed over an earlier version, *Keep the layout I have* is
+  chosen.
+- `UltraDesktop --set-layout bars`, `dock` or `panel` puts the layout into the
+  settings and exits; a running desktop changes to it.
+
 #### 2026-12-31 *0.4.67*
 - The widget board and the apps window keep the room the scrollbar takes, in
   whatever width is chosen in UOS-Settings.

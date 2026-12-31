@@ -5,7 +5,8 @@
 <div class="panels">
 <div class="card"><div class="card-body">
   <dl class="facts">
-    <dt>About</dt><dd>{{ report.get_target_kind_display }} <span class="font-monospace">{{ report.target }}</span>{% if app %} - <a href="{{ app.get_absolute_url }}">{{ app.name }}</a>{% endif %}</dd>
+    <dt>About</dt><dd>{{ report.get_target_kind_display }} <span class="font-monospace">{{ report.target }}</span>{% if review %} - <a href="{% url 'operator:review' review.pk %}">{{ review }}</a>{% elif app %} - <a href="{{ app.get_absolute_url }}">{{ app.name }}</a>{% endif %}</dd>
+    {% if review %}<dt>The review</dt><dd>{% include "reviews/_stars.html" with rating=review.rating %} <b>{{ review.title }}</b><br>{{ review.text|linebreaksbr }}<br><a class="btn btn-outline-secondary btn-sm mt-2" href="{% url 'operator:review' review.pk %}">Look at the review</a></dd>{% endif %}
     <dt>Kind</dt><dd>{{ report.kind }}</dd>
     <dt>Sent</dt><dd>{{ report.created|date:"j F Y, H:i" }}</dd>
     <dt>Reporter</dt><dd>{{ report.reporter|default:"anonymous" }} <span class="text-secondary small">(the operator's to see, never the publisher's)</span></dd>

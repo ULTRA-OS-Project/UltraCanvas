@@ -92,7 +92,9 @@ same for an archive downloaded by hand (`Apps/UltraCanvasStart/engine/StartSdk.h
 `UltraCanvasStart-<OS>-<version>-<arch>` (a `.tar.xz` on Linux, a `.zip` on
 Windows, a signed and notarized `.dmg` on macOS): the application, the
 libraries it loads and nothing else, for a computer that has neither the
-toolchain nor a clone yet (`Apps/UltraCanvasStart/README.md`). The workflow
+toolchain nor a clone yet (`Apps/UltraCanvasStart/README.md`). The suite's
+Windows installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`, is there
+as well, for people who want the applications (`Docs/GettingStarted.md`). The workflow
 artifacts (seven days, a signed-in browser) remain for pull-request builds,
 and for the minutes between a merge and the end of its release build.
 

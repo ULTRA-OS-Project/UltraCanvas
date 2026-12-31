@@ -64,6 +64,7 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 from django.core.mail import send_mail
 from django.db import transaction
+from django.db.models import Q
 from django.template.loader import render_to_string
 from django.utils import timezone
 
@@ -140,6 +141,13 @@ def licence_key() -> LicenceKey:
 
 
 # --------------------------------------------------------------------- money
+
+def bought_by(user):
+    """What an account bought: the orders it made, and those made signed out
+    with its own proven address."""
+    return Order.objects.filter(Q(buyer=user) | Q(buyer__isnull=True, payer_email__iexact=user.email), paid_at__isnull=False) \
+        .select_related("app__publisher").order_by("-pk")
+
 
 def money(value) -> str:
     return f"{Decimal(value):.2f}"

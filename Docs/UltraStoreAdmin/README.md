@@ -355,6 +355,12 @@ store's README, *Packaging an application for the store*).
     own translations (`media/locale/<language>/UltraStore.json` and
     `Standard.json`), and the pages are joined by `hreflang` and a
     language switcher.
+  - **Ratings.** An app the marketplace has reviews of carries their average
+    and count (`rating` in the catalog): stars on its card and its page, a
+    link to the reviews with `market.url` set, and `aggregateRating` in the
+    page's structured data. They come with the marketplace's app object
+    (`curl <market.url>/v1/apps/<id>`, then `app import`); there is no field
+    and no command to type one, and an app without reviews claims none.
   - **Addresses.** They carry the catalog base's path (`/v1/`).
   - **The rest of the folder** is left alone. A missing picture or a
     page over its budget is a warning in the report, never a failed

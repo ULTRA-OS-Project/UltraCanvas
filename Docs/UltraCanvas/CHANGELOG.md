@@ -1,3 +1,53 @@
+#### 2026-12-31 *0.9.822*
+- **The Windows installers refuse a computer whose processor cannot run the
+  programs.** The arm64 setup installed on Intel and AMD computers without a
+  word, and Windows then refused every program with *This app can't run on your
+  PC*. It now says so before anything is installed and names the download that
+  fits; on Windows 11 with an ARM processor, the x86_64 setup points to the
+  arm64 one and can still be installed. The suite's installer and those of one
+  application on its own both check (`UltraCanvasCheckMachine.nsh`); a refusal
+  is exit code 216.
+- The suite's installer has a *Desktop Layout* page for UltraDesktop, and takes
+  `/LAYOUT=bars`, `dock` or `panel` when it runs silently (`/S`).
+- **The full Windows installer is on the release page**, beside the SDK and
+  UltraCanvasStart: `UltraCanvas-Setup-Windows-<version>-x86_64.exe`, and
+  `-arm64.exe`. Until now it was kept for seven days with its build, for people
+  signed in to GitHub.
+- The licence's copyright line, which setup shows, says 2027.
+- The release page and UltraCanvasStart's read-me say which processor an
+  archive is for.
+- **Super+Space, Ctrl+Space and Alt+Space no longer act on the element that
+  has the focus.** Switching the keyboard layout opened a dropdown or a font
+  list, chose an entry of an open menu, a list, a sidebar or a calendar,
+  ticked a tree's row, picked a tool, flipped a filter chip and opened the
+  file dialog of an editable profile picture. Space alone does what it did,
+  and Ctrl+Space still adds a row to a tree's multi-selection. Buttons,
+  checkboxes, switches and radio buttons were already right.
+- **A key pressed with Super held types nothing** into a text field, a text
+  area and its hex view, the rich text editor, a tag input or a requirement
+  diagram's node being renamed: Super+Space typed a space, and Super with a
+  letter the letter. A text field, a tag input and that rename leave Ctrl and
+  Alt alone now too, as the others did - but not Option on a Mac, which makes
+  characters. `UCEvent::MayTypeText` is that rule, for an element of your own.
+- **UltraSite: a page's later change reaches the sitemap.** `Route::modified` (YYYY-MM-DD) is the `lastmod` when it is after `Route::date`, which stays the date
+  the post layout shows.
+
+#### 2026-12-31 *0.9.821*
+- **The macOS SDK is on start.ultraos.eu again.** Since 0.9.811 it was built
+  in a run of its own, joined the GitHub release and never reached the
+  website: the upload job had no condition, and GitHub skips such a job when
+  any job before it was skipped, as the Linux check is in a run that builds
+  macOS alone. The run ended green. UltraCanvasStart on a Mac found no
+  archive of any of those versions there. The next version built for macOS
+  is uploaded; the versions from 0.9.811 until then stay without one there.
+- **A version is built for macOS once.** When only applications get a new
+  version, the framework keeps its number and is released again from the
+  later commit; each of the two release builds started a macOS run of about
+  three hours (0.9.817 on 2026-12-30, with UltraDBAdmin 0.20 after it). The
+  earlier build now leaves it to the later one, unless that one failed. A
+  push that brings no new version releases the last one again and starts no
+  macOS run when that release has its macOS archives already.
+
 #### 2026-12-31 *0.9.820*
 - **A macOS release build no longer hangs on Apple's notary service.**
   `package-macos.sh` waited without a limit for `notarytool`, which on

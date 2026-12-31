@@ -1,3 +1,24 @@
+#### 2026-12-31 *0.1.58*
+- **An app has ratings and reviews** (`Server/UltraStorePortal` 0.34.0, its README's *Ratings and reviews*). A signed-in person gives an app one to five
+  stars and, if they like, a line and a text, once for each app, and changes or deletes them later. The app's page shows the average, how many gave how many
+  stars and the most helpful reviews; `/apps/<id>/reviews/` has all of them; the cards show the stars, and a list sorts by *Best rated*. While nobody has
+  rated an app its page asks for the first review.
+  - An app only for buyers is reviewed by who paid for it, and a buyer is marked; the publisher and the store's staff do not review.
+  - The publisher answers in the console (*Reviews*); anybody reports a review; the operator takes one off the page with a reason its writer reads, and puts it
+    back. The figures are counted from the reviews and typed nowhere.
+  - The signed catalog carries an app's `rating` (average, count), brought up to date once a day by `ultrastore-portal reviews maintain`, a part of the daily
+    timer. **After the update: `migrate`**, as with every one.
+- **The desktop store shows an app's stars** on its card and on its page, with *Reviews* leading to the marketplace's page (`Catalog.h` 0.10.0: `Rating`). A
+  rating in a catalog that is none is ignored and the app stays.
+- **The portal tells search engines what its pages are** (`web/seo.py`, the README's *What a search engine reads*). The store's pages were titled *ULTRA OS*
+  and had no canonical link, searches and filtered lists were indexed as pages of their own, and the sitemap left out the categories, the shops, the products
+  and the news.
+  - The store's pages are *UltraStore* in the title and have a description each; every public page names its one address; searches, filtered and empty lists,
+    unlisted apps and the pages of an account carry `noindex`.
+  - `/sitemap.xml` lists everything that is public, each with the day it last changed.
+  - An app's page says what it is as structured data - name, category under Google's name for it, systems, version, price, publisher - and its rating and
+    reviews when it has some. None is claimed for an app nobody reviewed.
+
 #### 2026-12-30 *0.1.57*
 - **The operator sees who uses how much cloud storage** (portal 0.32.0), on
   `/operator/storage/accounts/`: every account with what it keeps and what it

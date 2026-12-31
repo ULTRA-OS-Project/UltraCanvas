@@ -1153,7 +1153,7 @@ field, a slider), use a container of elements instead, for a short list.
 | End                | Jump to the last row                |
 | Left / Right Arrow | Scroll the columns a step (consumed even when they fit) |
 | Enter              | Activate the focused row            |
-| Space              | Toggle selection on the focused row |
+| Space              | Toggle selection on the focused row (not with Super, Ctrl or Alt held: a shortcut) |
 | Ctrl + Click       | Toggle row in multi-selection mode  |
 | Shift + Click      | Range-select in multi-selection mode|
 

@@ -22,7 +22,8 @@ def portal(request):
         # The account's own host has its own top and bottom of the page
         # (templates/base.html), with nothing of the store in them.
         "account_site": hosts.split() and hosts.on_account_host(request),
-        "brand": hosts.brand(),
+        # Whose page it is: the account's own name on its host, the store's here.
+        "brand": hosts.brand() if hosts.split() and hosts.on_account_host(request) else "UltraStore",
         "store_root": hosts.store_root(),
         "promote_on": settings.PROMOTE,
         "affiliates_on": settings.AFFILIATES,

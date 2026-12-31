@@ -32,13 +32,20 @@ shows what your devices and connections are doing.
 
 ### 2.1 On Windows: install
 
-1. Run the installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`. It
+1. Download the installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`,
+   from the [release page](https://github.com/ULTRA-OS-Project/UltraCanvas/releases)
+   (under **Assets**) and run it: the one ending in `x86_64` for an Intel or AMD processor, in `arm64` for an ARM
+   one (Snapdragon). With the wrong one it says so and installs nothing. It
    installs for your account only, into
    `%LOCALAPPDATA%\Programs\UltraCanvas`, and needs no administrator rights.
-2. On the last page, **Use UltraDesktop as my Windows desktop** is not ticked.
+2. On the page **Desktop Layout**, choose how UltraDesktop is arranged when it
+   starts: **Taskbar and toolbar**, **Top strip and dock** or **One panel with
+   labels** (section 3). Where UltraDesktop has been used before, **Keep the
+   layout I have** is chosen. You can change it at any time in UOS-Settings.
+3. On the last page, **Use UltraDesktop as my Windows desktop** is not ticked.
    Tick it if you want UltraDesktop at every sign-in, beside Explorer
    (section 6.2). You can change your mind at any time in UOS-Settings.
-3. The installer adds Start-menu entries for the applications. UltraDesktop is
+4. The installer adds Start-menu entries for the applications. UltraDesktop is
    among them.
 
 ### 2.2 Trying it without changing anything
@@ -1211,6 +1218,8 @@ from a system one.
 ```
 UltraDesktop                       open the desktop
 UltraDesktop --edge left|top|bottom|right  the taskbar on that edge, for this run only
+UltraDesktop --set-layout bars|dock|panel  keep this layout in the settings and exit; a
+                                   running desktop changes to it
 UltraDesktop --settings <file>     use another settings file
 UltraDesktop --windows             print the open windows and exit
 UltraDesktop --apps                print the installed applications and exit

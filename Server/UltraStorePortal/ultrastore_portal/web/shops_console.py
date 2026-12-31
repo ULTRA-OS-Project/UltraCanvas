@@ -22,6 +22,7 @@ from django.views.decorators.http import require_POST
 
 from ..billing.models import Order
 from ..promote import listing_ads
+from ..reviews.models import AppReview
 from ..shops import constants, services
 from ..shops.models import Delivery, Product, ProductImage, QuoteRequest, Review, Track
 from ..store import constants as store_constants
@@ -323,7 +324,8 @@ def quote_answer(request, pk: int):
 @publisher_required
 def reviews(request):
     rows = Review.objects.filter(product__app__publisher=request.publisher).select_related("product__app", "order")
-    return render(request, "console/reviews.html", {"rows": list(rows[:200])})
+    apps = AppReview.objects.filter(app__publisher=request.publisher, removed_at__isnull=True).select_related("app")
+    return render(request, "console/reviews.html", {"rows": list(rows[:200]), "app_rows": list(apps[:200])})
 
 
 @require_POST

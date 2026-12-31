@@ -1,5 +1,6 @@
 // Apps/UltraStore/core/Catalog.cpp
 // catalog.json in and out (Catalog.h), through UltraCanvasJSON.
+// Version: 0.10.0 - rating
 // Version: 0.9.1 - account_url is gone
 // Version: 0.9.0 - promote_url
 // Version: 0.8.0 - the picture variants; a price set on a free entry is kept
@@ -199,6 +200,22 @@ Result<Release> ReadRelease(const JSONValue& v, const std::string& where, bool r
     return Result<Release>::Succeed(std::move(r));
 }
 
+// A rating is an extra: one that is none - out of range, or of nobody - is
+// left out, and the app stays in the store.
+Rating ReadRating(const JSONValue& v) {
+    Rating rating;
+    if (!v.IsObject()) return rating;
+    const std::string average = v.Get("average").GetString();
+    const int64_t count = v.Get("count").GetInteger(0);
+    const bool shaped = average.size() == 3 && average[0] >= '1' && average[0] <= '5' && average[1] == '.' && average[2] >= '0' && average[2] <= '9' &&
+                        (average[0] < '5' || average[2] == '0');
+    if (shaped && count > 0) {
+        rating.average = average;
+        rating.count = count;
+    }
+    return rating;
+}
+
 Result<Component> ReadComponent(const JSONValue& v, ComponentKind defaultKind, const std::string& where, bool requireUrls) {
     if (!v.IsObject()) return Result<Component>::Failure(ErrorCode::ParseError, Tr("An entry is not an object"), where);
     Component c;
@@ -280,6 +297,7 @@ Result<Component> ReadComponent(const JSONValue& v, ComponentKind defaultKind, c
     c.requiresAccount = v.Get("requires_account").GetBoolean(false);
     c.openSource = v.Get("open_source").GetBoolean(false);
     c.featured = v.Get("featured").GetBoolean(false);
+    c.rating = ReadRating(v.Get("rating"));
     c.sourceUrl = v.Get("source_url").GetString();
     c.supportUrl = v.Get("support_url").GetString();
     c.privacyUrl = v.Get("privacy_url").GetString();
@@ -393,6 +411,12 @@ JSONValue WriteComponent(const Component& c) {
     if (c.requiresAccount) o.Set("requires_account", true);
     if (c.openSource) o.Set("open_source", true);
     if (c.featured) o.Set("featured", true);
+    if (!c.rating.Empty()) {
+        JSONValue rating = JSONValue::MakeObject();
+        rating.Set("average", c.rating.average);
+        rating.Set("count", c.rating.count);
+        o.Set("rating", std::move(rating));
+    }
     if (!c.sourceUrl.empty()) o.Set("source_url", c.sourceUrl);
     if (!c.supportUrl.empty()) o.Set("support_url", c.supportUrl);
     if (!c.privacyUrl.empty()) o.Set("privacy_url", c.privacyUrl);
@@ -407,6 +431,10 @@ JSONValue WriteComponent(const Component& c) {
 }
 
 } // namespace
+
+double Rating::Value() const {
+    return Empty() || average.size() != 3 ? 0.0 : (average[0] - '0') + (average[2] - '0') / 10.0;   // "4.6", whatever the locale's comma
+}
 
 ComponentKind ParseComponentKind(std::string_view text) {
     if (text == "runtime") return ComponentKind::Runtime;

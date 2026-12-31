@@ -260,6 +260,10 @@ TEST(publish_lays_the_web_store_beside_the_catalog) {
         REQUIRE(app.find("src=\"/media/org.ultraos.hello/icon-128.webp\"") != std::string::npos);
         REQUIRE(app.find("icon.png") == std::string::npos);
         REQUIRE(app.find("\"@type\":\"SoftwareApplication\"") != std::string::npos);
+        REQUIRE(app.find("\"applicationCategory\":\"UtilitiesApplication\"") != std::string::npos);   // Google's name for it
+        // Nobody reviewed it: no stars on the page, none claimed in the data.
+        REQUIRE(app.find("aggregateRating") == std::string::npos && app.find("class=\"store-rating\"") == std::string::npos);
+        REQUIRE(home.find("class=\"store-rating\"") == std::string::npos);
         REQUIRE(app.find("href=\"https://ultraos.eu/ultrastore\"") != std::string::npos);   // the store's download beside Install
         REQUIRE(app.find("hreflang=\"de\" href=\"https://store.example/de/app/org.ultraos.hello/\"") != std::string::npos);
         const std::string german = ReadFile(Join(options.outDirUtf8, "de/app/org.ultraos.hello/index.html"));
@@ -269,6 +273,22 @@ TEST(publish_lays_the_web_store_beside_the_catalog) {
         REQUIRE(std::filesystem::exists(UltraCanvas::PathFromUtf8(Join(options.outDirUtf8, "category/utilities/index.html"))));
         REQUIRE(!std::filesystem::exists(UltraCanvas::PathFromUtf8(Join(options.outDirUtf8, "app/org.ultraos.secret/index.html"))));
         REQUIRE(std::filesystem::exists(UltraCanvas::PathFromUtf8(Join(options.outDirUtf8, "catalog.json"))));   // nothing swept
+    }
+    // With the marketplace's figures (its app object, imported): the stars on
+    // the card and the page, a link to the reviews, and the same in the data.
+    if (HasHtmlWebStore()) {
+        auto rated = db.GetComponent("org.ultraos.hello");
+        REQUIRE(rated.Ok());
+        rated.Value().rating = {"4.6", 12};
+        REQUIRE(db.PutComponent(rated.Value()).Ok());
+        REQUIRE(db.SetSetting("market.url", "https://market.example/").Ok());
+        REQUIRE(Publish(db, added.Value().id, "pass", options).Ok());
+        const std::string app = ReadFile(Join(options.outDirUtf8, "app/org.ultraos.hello/index.html"));
+        REQUIRE(app.find("\"aggregateRating\":{\"@type\":\"AggregateRating\",\"ratingValue\":\"4.6\",\"ratingCount\":12,\"bestRating\":5,\"worstRating\":1}") != std::string::npos);
+        REQUIRE(app.find("href=\"https://market.example/apps/org.ultraos.hello/reviews/\"") != std::string::npos);
+        REQUIRE(app.find("4.6 / 5 (12)") != std::string::npos);
+        REQUIRE(ReadFile(Join(options.outDirUtf8, "index.html")).find("class=\"store-rating\"") != std::string::npos);
+        REQUIRE(db.SetSetting("market.url", "").Ok());
     }
     REQUIRE(db.SetSetting("web.output", "off").Ok());
     std::filesystem::remove(UltraCanvas::PathFromUtf8(Join(options.outDirUtf8, "index.html")));

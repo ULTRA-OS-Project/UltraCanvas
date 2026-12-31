@@ -4,10 +4,11 @@
 // by reading every page back through the HTMLReader, the budgets measured,
 // and the folder written - with what an earlier build left and this one did
 // not removed.
+// Version: 0.1.3 - Route::modified in the sitemap
 // Version: 0.1.2 - the stylesheet, the modules and the search index named uc-...
 // Version: 0.1.1 - the swap navigation: data-us-nav, data-us-swap, the swap module
 // Version: 0.1.0
-// Last Modified: 2026-11-17
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraSite/UltraSite.h"
 #include "UltraSiteInternal.h"
@@ -1041,7 +1042,8 @@ BuildResult Builder::Build(const std::string& outputDirectory, const BuildOption
     for (const Route& route : all) {
         if (route.noindex || !fileOfRoute.count(route.path)) continue;
         sitemap += "<url><loc>" + EscapeText(config.url + route.path) + "</loc>";
-        if (!route.date.empty()) sitemap += "<lastmod>" + EscapeText(route.date) + "</lastmod>";
+        const std::string& changed = std::max(route.date, route.modified);   // ISO dates compare as text
+        if (!changed.empty()) sitemap += "<lastmod>" + EscapeText(changed) + "</lastmod>";
         sitemap += "</url>\n";
     }
     sitemap += "</urlset>\n";

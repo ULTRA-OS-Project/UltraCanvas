@@ -1,12 +1,13 @@
 // Apps/UltraPress/engine/UltraPressSite.cpp
 // The HTML + JavaScript output: a site's pages, menus and theme handed to
 // UltraSite, and the choice between the two outputs.
+// Version: 0.4.0 - a post's author under its title, its last change to the sitemap
 // Version: 0.3.2 - the errors and warnings of a publish through Tr
 // Version: 0.3.1 - the swap navigation from site.json and DocsSiteOptions
 // Version: 0.3.0 - pictures through UltraSite::Picture, precompress, versioned_docs, the blog
 // Version: 0.2.0 - the site's docs/ (and its translations) through AddDocs, with search; PublishDocsFolder
 // Version: 0.1.0
-// Last Modified: 2026-12-12
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraPressSite.h"
 #include "UltraPressHtml.h"
@@ -376,6 +377,7 @@ PublishResult PublishHtml(const Site& site, const std::string& siteDirectory,
         route.imageWidth = parts.imageWidth;
         route.imageHeight = parts.imageHeight;
         route.date = page.date;
+        route.modified = page.modified;
         route.noindex = page.seo.noindex;
         route.jsonLd = parts.jsonLd;
         route.extraHead = feedLink;
@@ -385,6 +387,9 @@ PublishResult PublishHtml(const Site& site, const std::string& siteDirectory,
         route.bodyHtml = route.layout == "page" && page.slug != "home" && !heroFirst
                              ? "<h1>" + UltraCanvas::HTML::EscapeText(page.title) + "</h1>\n" + parts.body
                              : parts.body;
+        if (page.kind == "post" && !page.author.empty()) {   // what the structured data says stands on the page
+            route.bodyHtml = "<p class=\"us-post-date\">" + UltraCanvas::HTML::EscapeText(page.author) + "</p>\n" + route.bodyHtml;
+        }
         if (page.kind == "post" && !page.tags.empty()) {
             route.bodyHtml += "<p class=\"up-tags\">";
             for (const std::string& tag : page.tags) {
