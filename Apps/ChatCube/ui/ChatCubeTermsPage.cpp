@@ -1,7 +1,8 @@
 // Apps/ChatCube/ui/ChatCubeTermsPage.cpp
 // The terms and the house rules before a ChatCube ID - see the header.
+// Version: 0.1.1 - the room beside the cards is ScrollbarStyle::Gutter(), the theme's
 // Version: 0.1.0
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeTermsPage.h"
@@ -374,7 +375,7 @@ void ChatCubeTermsPage::Layout(int windowWidth) {
     narrow_ = windowWidth < 520;
     const float edge = narrow_ ? 12.0f : kPagePadding;
     // (The page's scroll bar takes its room beside the cards.)
-    const float bar = static_cast<float>(scroll_->GetContainerStyle().scrollbarStyle.trackSize);
+    const float bar = static_cast<float>(scroll_->GetContainerStyle().scrollbarStyle.Gutter());
     const float room = std::max(220.0f, static_cast<float>(windowWidth) - 2 * edge - bar);
     const float terms = std::min(room, kTermsWidth);
     const float rules = std::min(room, kRulesWidth);

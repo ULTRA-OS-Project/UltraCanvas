@@ -100,7 +100,7 @@ float LowestChip(const Column& c) {
 
 int main() {
     // Three chips fit the full width, and no longer once the bar has taken its strip.
-    const float track = static_cast<float>(Build(300, 10).scroll->GetContainerStyle().scrollbarStyle.trackSize);
+    const float track = static_cast<float>(Build(300, 10).scroll->GetContainerStyle().scrollbarStyle.Gutter());
     const float width = 3 * kChipW + 2 * kGap + track / 2.0f;
     std::printf("the scrollbar's track is %.0f wide, the column %.0f\n", track, width);
     Check(track >= 2.0f, "the scrollbar takes room");

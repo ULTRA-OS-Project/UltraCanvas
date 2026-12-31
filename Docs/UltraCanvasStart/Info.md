@@ -49,8 +49,9 @@ be copied for support.
 Each UltraCanvas Start downloads the SDK of its own release, and also asks
 the server for the newest one. When a newer SDK is out, the Framework step
 says so and offers **Download** for it, with a link to the UltraCanvas Start
-of that release, whose checks know what the new SDK needs. **Move a
-project...** then points an existing application at the new SDK, so its next
+of that release, whose checks know what the new SDK needs. While the newest
+release has no package for your computer yet - macOS follows the other
+platforms - it offers the newest one that has. **Move a project...** then points an existing application at the new SDK, so its next
 build uses it. From a terminal: `UltraCanvasStart --update-check`,
 `--update-sdk <folder>` and `--update-project <folder> --sdk <prefix>`. UltraCanvas Start also runs without a window -
 `UltraCanvasStart --check`, `--plan` and `--create` work over ssh and in
@@ -117,6 +118,7 @@ to verify the download, and on the GitHub release:
 https://start.ultraos.eu/pub/<version>/<archive>
 https://start.ultraos.eu/pub/<version>/SHA256SUMS
 https://start.ultraos.eu/pub/LATEST          (the newest version, one line)
+https://start.ultraos.eu/pub/LATEST-<OS>-<arch>   (the newest one with a package for that platform)
 https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v<version>/<archive>
 ```
 

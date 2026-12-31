@@ -1,5 +1,6 @@
 // core/UltraCanvasNewDocumentDialog.cpp
 // New Document dialog implementation - FIXED version with deferred initialization
+// Version: 1.1.3 - the list's scrollbar is as wide as the theme's
 // Version: 1.1.2 - drawn again under the CSS layout: the fields are pinned where
 //                 the dialog draws around them (they were stacked at its
 //                 corner), and the container no longer paints a background
@@ -8,7 +9,7 @@
 //                 row; "File name:" was at the dialog's own window offset and
 //                 the "Will create:" preview below the dialog
 // Version: 1.1.1 - the close cross, document icon and tick are drawn, not typed
-// Last Modified: 2026-11-10
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasNewDocumentDialog.h"
@@ -75,7 +76,7 @@ namespace UltraCanvas {
 
         // Scrollbar for list
         listScrollbar = std::make_shared<UltraCanvasScrollbar>(
-                "ListScrollbar", 0, 0, 14, 100);
+                "ListScrollbar", 0, 0, ScrollbarStyle().Gutter(), 100);
         listScrollbar->SetOrientation(ScrollbarOrientation::Vertical);
 
         // Add children
@@ -101,7 +102,8 @@ namespace UltraCanvas {
         place(*cancelButton, GetCancelButtonBounds());
 
         Rect2Di listBounds = GetDocumentListBounds();
-        place(*listScrollbar, Rect2Di(listBounds.x + listBounds.width - 14, listBounds.y, 14, listBounds.height));
+        const int bar = listScrollbar->GetStyle().Gutter();
+        place(*listScrollbar, Rect2Di(listBounds.x + listBounds.width - bar, listBounds.y, bar, listBounds.height));
 
         maxVisibleItems = listBounds.height / style.itemHeight;
     }
@@ -453,7 +455,7 @@ namespace UltraCanvas {
         ctx->DrawRectangle(listBounds);
 
         ctx->PushState();
-        ctx->ClipRect({listBounds.x, listBounds.y, listBounds.width - 14, listBounds.height});
+        ctx->ClipRect({listBounds.x, listBounds.y, listBounds.width - listScrollbar->GetStyle().Gutter(), listBounds.height});
 
         int y = listBounds.y;
         int startIndex = scrollOffset;
@@ -488,7 +490,7 @@ namespace UltraCanvas {
             int index, int y, bool isSelected, bool isHovered)
     {
         Rect2Di listBounds = GetDocumentListBounds();
-        Rect2Di itemBounds(listBounds.x + 2, y, listBounds.width - 18, style.itemHeight);
+        Rect2Di itemBounds(listBounds.x + 2, y, listBounds.width - listScrollbar->GetStyle().Gutter() - 4, style.itemHeight);
 
         if (isSelected) {
             ctx->SetFillPaint(style.itemSelectedColor);

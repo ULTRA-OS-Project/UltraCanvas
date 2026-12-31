@@ -66,6 +66,7 @@
 // display and the switch itself are remembered in the settings.
 // A previewed file that changes on disk is reopened in the preview pane
 // (ReloadChangedPreview): throttled, and never restarting a playing video.
+// Version: 1.74.1 - the folder tree's scrollbar is the theme's, as the file view's beside it
 // Version: 1.74.0 - extensions are told of the built window and take part in Extras (UltraFilerExtension.h)
 // Version: 1.73.0 - a file's context menu takes the registered extensions' entries (UltraFilerExtension.h), of
 //                  which UltraFiler has none
@@ -251,7 +252,7 @@
 // Version: 1.30.1 - the New and Add-drive menus open anchored to their buttons
 //                  (OpenMenuAnchored): above them when there is no room below
 // Version: 1.30.0
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraFilerWindow.h"
@@ -5602,12 +5603,6 @@ void UltraFilerWindow::BuildFolderTree() {
     folderTree->SetLineStyle(TreeLineStyle::Dotted);
     folderTree->SetLineColor(Look().inkFaint);
     folderTree->SetBackgroundColor(Look().ground);
-
-    // Slim the vertical scrollbar to half its default width (6px) so it reads
-    // as a thin sidebar accent rather than a full control.
-    ScrollbarStyle treeScrollbarStyle = folderTree->GetVerticalScrollbarStyle();
-    treeScrollbarStyle.trackSize = 6;
-    folderTree->SetVerticalScrollbarStyle(treeScrollbarStyle);
 
     // A hidden root carries the two top-level sections, so "Pinned" can sit
     // ABOVE "Computer" instead of inside it. Neither the root nor the section

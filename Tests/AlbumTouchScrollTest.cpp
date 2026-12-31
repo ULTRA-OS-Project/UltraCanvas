@@ -490,13 +490,15 @@ int main() {
         TEST("a pinch far apart goes down to one in a row", wide->GetConfig().itemsPerRow == 1);
         while (wide->GetScrollPosition().y > 0 && wide->ScrollByTouch(0, 200)) {}
         TEST("back at the top", wide->GetScrollPosition().y == 0);
-        // 300 wide: a 2:1 picture is 150 high, a square one 300.
+        // The bar's room beside the pictures: a 2:1 one is half as high as
+        // what is left of the 300, a square one as high.
+        const int high = (300 - wide->GetConfig().scrollbarStyle.Gutter()) / 2;
         for (size_t i = 0; i < 2; ++i) wide->GetItem(i)->aspectRatio = i == 0 ? 2.0 : 1.0;
         cfg = wide->GetConfig();
         cfg.wholeAtOnePerRow = true;
         wide->SetConfig(cfg);
         h.Frame();
-        TEST("one in a row is as tall as its picture", tapped(Point2Di(170, 20 + 149)) == 0 && tapped(Point2Di(170, 20 + 153)) == 1);
+        TEST("one in a row is as tall as its picture", tapped(Point2Di(170, 20 + high - 1)) == 0 && tapped(Point2Di(170, 20 + high + 3)) == 1);
         wide->GetItem(0)->aspectRatio = 0.2;     // a very tall one
         wide->SetConfig(cfg);
         h.Frame();

@@ -23,6 +23,9 @@
 // roles, its fonts - from what UltraCanvasHostAppearance read; the
 // application's theme policy (ThemePolicy, UltraCanvasApplication) applies
 // it at start and on every host change.
+// Version: 1.9.0 - ThemeShape: the scrollbar every element draws (ThemeScrollbar) and the choice of corners;
+//                  FromHost fills it, TakeHostShape for an Own provider
+// Version: 1.8.0 - AdaptDocumentColorToPage (from UltraCanvasRichTextEdit.h): the spreadsheet reads it too
 // Version: 1.7.0 - IsStockBlue / Accented: a style's stock blue read as the accent
 // Version: 1.6.0 - DeriveAccent: under a dark look accentSoft stands out from panel
 // Version: 1.5.0 - DeriveAccent: white text on any mid-tone accent, never black on Windows blue
@@ -32,7 +35,7 @@
 //                  FromHost with DeriveAccent; ThemePolicy (T3 of the host theme proposal)
 // Version: 1.1.0 - change handlers (AddChangeHandler / RemoveChangeHandler), called after SetCurrent
 // Version: 1.0.0
-// Last Modified: 2026-12-01
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -79,6 +82,30 @@ struct ThemeFonts {
     ThemeFonts();          // the bundled Ubuntu 12 and Ubuntu Mono 12
 };
 
+// The one scrollbar (UltraCanvasScrollbarPainter.h), in logical pixels. A
+// layout keeps Gutter() free for it.
+struct ThemeScrollbar {
+    int thumb = 8;              // the bar itself, thumb and track
+    int inset = 2;              // to the edge, to the content, and at its two ends
+    int minThumb = 30;          // the thumb is never shorter
+    bool round = true;          // fully round ends; square under CornerStyle::Square
+    bool alwaysShown = true;    // false: while the pointer is over the view, and as it scrolls
+    int Gutter() const { return thumb + 2 * inset; }
+    bool operator==(const ThemeScrollbar&) const = default;
+};
+
+// The shape half of a look: what is not a colour and not a font.
+struct ThemeShape {
+    ThemeScrollbar scrollbar;
+    // The person's choice of corners. The scrollbar's ends follow it; the
+    // controls' own corners do not read it yet.
+    CornerStyle corners = CornerStyle::Soft;
+    // 6, 8 or 12 px by host.scrollbarWidth, hidden while not in use by
+    // host.scrollbarShow (under AsDesktop, by host.overlayScrollbars). Pure.
+    static ThemeShape FromHost(const HostAppearance& host);
+    bool operator==(const ThemeShape&) const = default;
+};
+
 // What the application's theme follows (UltraCanvasApplication::SetThemePolicy).
 enum class ThemePolicy {
     FollowHost,   // the default: FromHost(GetHostAppearance()), again on every host change
@@ -94,6 +121,7 @@ public:
     bool highContrast = false;          // the high-contrast variant: every ink at 7:1
     ThemeRoles roles;
     ThemeFonts fonts;
+    ThemeShape shape;
 
     // The size a text role gets, in points: the base size by the role's
     // ratio by the host's scale; and the font itself - the interface font
@@ -124,8 +152,8 @@ public:
 
     // The theme a desktop asks for: Light() or Dark() by host.dark, the
     // high-contrast variant by host.highContrast, the accent roles derived
-    // from host.accent when it has one, the fonts and the text scale the
-    // host's; named "Host Light", "Host Dark", "Host Light High Contrast",
+    // from host.accent when it has one, the fonts, the text scale and the
+    // shape the host's; named "Host Light", "Host Dark", "Host Light High Contrast",
     // "Host Dark High Contrast".
     static UltraCanvasTheme FromHost(const HostAppearance& host);
 
@@ -146,6 +174,9 @@ public:
     // An Own provider calls it on the theme it built, so the application's
     // colours come with the desktop's fonts.
     void TakeHostFonts(const HostAppearance& host);
+    // The person's scrollbars and corners onto this theme (ThemeShape::
+    // FromHost); an Own provider calls it beside TakeHostFonts.
+    void TakeHostShape(const HostAppearance& host) { shape = ThemeShape::FromHost(host); }
 
     // One accent into the five accent roles, over the roles' surfaces:
     // `onAccent` is white on any accent white already reaches 3:1 on (the
@@ -193,5 +224,10 @@ public:
 private:
     std::unordered_map<std::string, Color> elementRoles;
 };
+
+// A colour a document states (for white paper) as it reads on `page` with
+// the view's `ink`: unchanged on a light page; on a dark one its lightness
+// is turned over and fitted between the page's and the ink's, its hue kept.
+Color AdaptDocumentColorToPage(const Color& color, const Color& page, const Color& ink);
 
 } // namespace UltraCanvas

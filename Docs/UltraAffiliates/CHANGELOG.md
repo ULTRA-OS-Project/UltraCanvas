@@ -1,3 +1,6 @@
+#### 2026-12-31 *0.1.2*
+- The tables' last column ends at the scrollbar, however wide it is.
+
 #### 2026-12-29 *0.1.1*
 - **A table in a small window no longer hides its last row.** Where the
   numbers of a table are wider than the window, the bar to scroll it sideways
