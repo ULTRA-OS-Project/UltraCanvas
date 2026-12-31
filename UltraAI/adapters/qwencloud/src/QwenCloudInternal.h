@@ -44,6 +44,12 @@ constexpr const char* kDefaultImageModel     = "qwen-image-3.0";
 constexpr const char* kDefaultSpeechModel    = "qwen-audio-3.1-tts-flash";
 constexpr const char* kDefaultHearingModel   = "qwen-audio-3.1-asr-flash";
 
+// The request's text. A stray byte that is not UTF-8 (a prompt read from an
+// old file) goes out as U+FFFD; the library would throw on it.
+inline std::string Dump(const json& body) {
+    return body.dump(-1, ' ', false, json::error_handler_t::replace);
+}
+
 inline json ParseJsonLenient(const std::string& text) {
     return json::parse(text, nullptr, /*allow_exceptions=*/false);
 }
@@ -187,7 +193,7 @@ inline bool PostJson(ITransport& transport, const std::string& url,
     net.timeoutMs = timeoutMs;
     net.headers   = {{"content-type", "application/json"},
                      {"authorization", "Bearer " + key}};
-    net.body      = body.dump();
+    net.body      = Dump(body);
 
     Error transportError;
     const TransportResponse resp = transport.Request(net, &transportError);

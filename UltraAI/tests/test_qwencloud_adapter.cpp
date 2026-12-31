@@ -535,6 +535,13 @@ void TestSpeech() {
     EXPECT_EQ(json::parse(requests[2].body)["input"],
               (json{{"text", "Grüß dich!"}, {"voice", "my-voice"},
                     {"format", "mp3"}}));
+
+    // A byte that is not UTF-8 does not throw.
+    transport->ScriptResponse(JsonResponse(200, json{
+        {"output", {{"audio", {{"url", "https://cdn.example/a"}}}}}}));
+    transport->ScriptResponse(FileResponse("audio/mpeg", "MP3"));
+    plain.text = "Gr\xFC\xDF dich!";
+    EXPECT_TRUE(tts->Speak(plain).error.IsOk());
 }
 
 void TestSpeechQwen3() {

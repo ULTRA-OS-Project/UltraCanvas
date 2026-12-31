@@ -245,7 +245,7 @@ public:
                          {"authorization", "Bearer " + key},
                          {"accept", "text/event-stream"},
                          {"x-dashscope-sse", "enable"}};
-        net.body      = body.dump();
+        net.body      = Dump(body);
 
         struct StreamState {
             bool heard = false;
