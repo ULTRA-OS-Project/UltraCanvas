@@ -1,8 +1,9 @@
 // Plugins/Diagrams/UltraCanvasGaugeClockDesigns.cpp
 // The clock's designs. See the header.
 // ui-reuse-exempt: drawing code of UltraCanvasGaugeDiagramElement, which owns the clock.
+// Version: 1.1.0 - Lcd; the segments readable on a taskbar: a lighter colour, on whole pixels
 // Version: 1.0.0
-// Last Modified: 2026-12-28
+// Last Modified: 2027-01-01
 // Author: UltraCanvas Framework
 
 #include "Plugins/Diagrams/UltraCanvasGaugeClockDesigns.h"
@@ -415,12 +416,36 @@ void DrawDigital(IRenderContext* ctx, const Rect2Dd& box, const std::tm& t, cons
     ctx->FillRoundedRectangle(Rect2Dd(left, line, std::max(bar, length * std::min(1.0, t.tm_sec / 59.0)), bar), bar / 2);
 }
 
-// One seven-segment digit, `width` wide, its top left at (x, y); -1 is a
-// place left dark.
-void SegmentDigit(IRenderContext* ctx, double x, double y, double width, int digit, const Color& lit, const Color& unlit) {
-    //        a: top, b: upper right, c: lower right, d: foot, e: lower left, f: upper left, g: middle
+// What a display of segments is made of.
+struct SegmentDisplay {
+    Color frame;            // round the ground; as the ground where there is none
+    Color ground, foot;     // the ground at the top and at the foot
+    Color lit, unlit;
+    Color small;            // `lit` where a segment is hardly wider than a pixel
+    double padding;         // round the figures, in digits' widths, the frame with it
+};
+
+// A clock radio: what is thin on black looks darker than it is, so small
+// figures are a lighter red.
+constexpr double kRadioPadding = 0.42, kLcdPadding = 0.62;
+const SegmentDisplay kRadio = {Color(20, 18, 20), Color(20, 18, 20), Color(20, 18, 20), Color(255, 72, 46),
+                               Color(52, 26, 26), Color(255, 158, 130), kRadioPadding};
+// A watch's liquid crystals: dark on a grey green that is lit from the front.
+const SegmentDisplay kLcd = {Color(66, 70, 78), Color(212, 220, 200), Color(190, 200, 178), Color(26, 32, 30),
+                             Color(26, 32, 30, 14), Color(14, 18, 18), kLcdPadding};
+
+// Which segments a digit lights; a: top, b: upper right, c: lower right,
+// d: foot, e: lower left, f: upper left, g: middle. -1 is a place left dark.
+int SegmentsOf(int digit) {
     static const int kLit[] = {0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F};
-    const int bits = digit >= 0 && digit <= 9 ? kLit[digit] : 0;
+    return digit >= 0 && digit <= 9 ? kLit[digit] : 0;
+}
+
+int DigitOf(char c) { return c >= '0' && c <= '9' ? c - '0' : -1; }
+
+// One seven-segment digit, `width` wide, its top left at (x, y).
+void SegmentDigit(IRenderContext* ctx, double x, double y, double width, int digit, const Color& lit, const Color& unlit) {
+    const int bits = SegmentsOf(digit);
     const double height = width * 1.8, half = width * 0.1, space = width * 0.03;
     const double left = x + half, right = x + width - half;
     const double head = y + half, foot = y + height - half, middle = y + height / 2;
@@ -428,6 +453,8 @@ void SegmentDigit(IRenderContext* ctx, double x, double y, double width, int dig
     // right, as a clock radio's do.
     const auto lean = [&](double px, double py) { return Point2Dd(px + (y + height / 2 - py) * 0.09, py); };
     const auto segment = [&](int bit, double x1, double y1, double x2, double y2) {
+        const bool on = (bits >> bit) & 1;
+        if (!on && unlit.a == 0) return;
         const bool lying = y1 == y2;
         std::vector<Point2Dd> points;
         if (lying) {
@@ -441,7 +468,7 @@ void SegmentDigit(IRenderContext* ctx, double x, double y, double width, int dig
             points = {lean(x1, y1), lean(x1 + half, y1 + half), lean(x1 + half, y2 - half),
                       lean(x1, y2), lean(x1 - half, y2 - half), lean(x1 - half, y1 + half)};
         }
-        Shape(ctx, points, (bits >> bit) & 1 ? lit : unlit);
+        Shape(ctx, points, on ? lit : unlit);
     };
     segment(0, left, head, right, head);
     segment(1, right, head, right, middle);
@@ -452,29 +479,113 @@ void SegmentDigit(IRenderContext* ctx, double x, double y, double width, int dig
     segment(6, left, middle, right, middle);
 }
 
+// The same where a segment is about a pixel: upright, on whole pixels, the
+// segments joined, so that none of them is a blur of two halves.
+void SmallSegmentDigit(IRenderContext* ctx, double x, double y, double width, double height, double line, int digit,
+                       const Color& lit) {
+    const int bits = SegmentsOf(digit);
+    const double right = x + width - line, foot = y + height - line, middle = y + std::floor((height - line) / 2);
+    ctx->SetFillPaint(lit);
+    const auto segment = [&](int bit, double left, double top, double w, double h) {
+        if ((bits >> bit) & 1) ctx->FillRectangle(Rect2Dd(left, top, w, h));
+    };
+    segment(0, x, y, width, line);
+    segment(1, right, y, line, middle + line - y);
+    segment(2, right, middle, line, y + height - middle);
+    segment(3, x, foot, width, line);
+    segment(4, x, middle, line, y + height - middle);
+    segment(5, x, y, line, middle + line - y);
+    segment(6, x, middle, width, line);
+}
+
 // The segments' display in units of a digit's width.
 constexpr double kSegGap = 0.24;       // between two digits
 constexpr double kSegColon = 0.56;     // from the hours to the minutes
-constexpr double kSegPadding = 0.42;
 constexpr double kSegSide = 1.3;       // the seconds and AM / PM beside the minutes
+constexpr double kSmallDigit = 9;      // the width under which a digit is drawn on whole pixels
 
-double SegmentUnits(bool side) { return 4 + 2 * kSegGap + kSegColon + 2 * kSegPadding + (side ? kSegSide : 0); }
+double SegmentUnits(bool side, double padding) {
+    return 4 + 2 * kSegGap + kSegColon + 2 * padding + (side ? kSegSide : 0);
+}
 
-void DrawSevenSegments(IRenderContext* ctx, const Rect2Dd& box, const std::tm& t, const GaugeClockLook& look) {
-    const Color ground(20, 18, 20), lit(255, 72, 46), unlit(52, 26, 26);
+void SegmentPanel(IRenderContext* ctx, const Rect2Dd& panel, double corner, double frame, const SegmentDisplay& display) {
+    ctx->SetFillPaint(display.frame);
+    ctx->FillRoundedRectangle(panel, corner);
+    if (display.frame == display.ground) return;
+    const Rect2Dd glass(panel.x + frame, panel.y + frame, panel.width - 2 * frame, panel.height - 2 * frame);
+    ctx->SetFillPaint(ctx->CreateLinearGradientPattern(glass.x, glass.y, glass.x, glass.y + glass.height,
+                                                       {{0.0f, display.ground}, {1.0f, display.foot}}));
+    ctx->FillRoundedRectangle(glass, std::max(0.0, corner - frame));
+}
+
+// A display of 50 pixels or so, on a bar at the screen's edge: every
+// measure in whole pixels, the digits as large as that leaves them.
+void DrawSmallSegments(IRenderContext* ctx, const Rect2Dd& box, const std::tm& t, const GaugeClockFigures& figures,
+                       bool seconds, const SegmentDisplay& display) {
+    const double frame = display.frame == display.ground ? 0 : 1;
+    const double padding = 2 + frame, colon = 4;
+    // PM is a dot, as on a clock radio: the two letters would be a smudge.
+    const bool halves = !figures.half.empty();
+    double digit = kSmallDigit + 1, gap = 0, little = 0, side = 0, width = 0, height = 0;
+    do {
+        digit -= 1;
+        gap = digit > 6 ? 2 : 1;
+        little = seconds ? std::max(3.0, std::floor(digit * 0.5)) : halves ? 2.0 : 0.0;
+        side = seconds ? gap + 2 * little + 1 : halves ? gap + little : 0;
+        width = 2 * padding + 4 * digit + 2 * gap + colon + side;
+        height = std::round(digit * 1.8) + 2 * padding;
+    } while (digit > 3 && (width > box.width || height > box.height));
+    const double high = std::round(digit * 1.8), line = digit >= 8 ? 2 : 1;
+    // A pixel left over parts the seconds from the minutes.
+    const double apart = side && width < box.width ? 1 : 0;
+    width += apart;
+    const Rect2Dd panel(std::round(box.x + (box.width - width) / 2), std::round(box.y + (box.height - height) / 2),
+                        width, height);
+    SegmentPanel(ctx, panel, 2, frame, display);
+    double x = panel.x + padding;
+    const double y = panel.y + padding;
+    const std::string hours = figures.hours.size() < 2 ? " " + figures.hours : figures.hours;
+    SmallSegmentDigit(ctx, x, y, digit, high, line, DigitOf(hours[0]), display.small);
+    x += digit + gap;
+    SmallSegmentDigit(ctx, x, y, digit, high, line, DigitOf(hours[1]), display.small);
+    x += digit;
+    const double dot = 2;
+    for (const double at : {0.3, 0.7}) {
+        ctx->FillRectangle(Rect2Dd(x + (colon - dot) / 2, y + std::round((high - dot) * at), dot, dot));
+    }
+    x += colon;
+    SmallSegmentDigit(ctx, x, y, digit, high, line, DigitOf(figures.minutes[0]), display.small);
+    x += digit + gap;
+    SmallSegmentDigit(ctx, x, y, digit, high, line, DigitOf(figures.minutes[1]), display.small);
+    x += digit + gap + apart;
+    if (halves && t.tm_hour >= 12) ctx->FillRectangle(Rect2Dd(x, y, dot, dot));
+    if (!seconds) return;
+    const double low = little == 3 ? 5 : std::round(little * 1.8);
+    SmallSegmentDigit(ctx, x, y + high - low, little, low, 1, DigitOf(figures.seconds[0]), display.small);
+    SmallSegmentDigit(ctx, x + little + 1, y + high - low, little, low, 1, DigitOf(figures.seconds[1]), display.small);
+}
+
+void DrawSevenSegments(IRenderContext* ctx, const Rect2Dd& box, const std::tm& t, const GaugeClockLook& look,
+                       const SegmentDisplay& display) {
     const GaugeClockFigures figures = GetGaugeClockFigures(t, look.hours);
     const bool side = look.seconds || !figures.half.empty();
-    const double high = 1.8 + 2 * kSegPadding;
-    const double unit = std::min(box.width / SegmentUnits(side), box.height / high);
-    const double width = unit * SegmentUnits(side), height = unit * high;
+    const double high = 1.8 + 2 * display.padding, wide = SegmentUnits(side, display.padding);
+    const double unit = std::min(box.width / wide, box.height / high);
+    if (unit < kSmallDigit) {
+        DrawSmallSegments(ctx, box, t, figures, look.seconds, display);
+        return;
+    }
+    const double width = unit * wide, height = unit * high;
     const Rect2Dd panel(box.x + (box.width - width) / 2, box.y + (box.height - height) / 2, width, height);
-    ctx->SetFillPaint(ground);
-    ctx->FillRoundedRectangle(panel, unit * 0.3);
-    double x = panel.x + unit * kSegPadding;
-    const double y = panel.y + unit * kSegPadding;
+    SegmentPanel(ctx, panel, unit * 0.3, std::max(1.0, unit * 0.14), display);
+    // Between the two sizes the figures go from the one colour to the other.
+    const auto thin = static_cast<float>(std::clamp((2 * kSmallDigit - unit) / kSmallDigit, 0.0, 1.0));
+    const Color lit = display.lit.Blend(display.small, thin);
+    double x = panel.x + unit * display.padding;
+    const double y = panel.y + unit * display.padding;
     const std::string hours = figures.hours.size() < 2 ? " " + figures.hours : figures.hours;
     const auto digit = [&](char c, double size, double top) {
-        SegmentDigit(ctx, x, top, size, c >= '0' && c <= '9' ? c - '0' : -1, lit, unlit);
+        SegmentDigit(ctx, x, top, size, DigitOf(c), lit, display.unlit);
     };
     digit(hours[0], unit, y);
     x += unit * (1 + kSegGap);
@@ -541,7 +652,7 @@ const std::vector<GaugeClockDesign>& GetGaugeClockDesigns() {
     static const std::vector<GaugeClockDesign> kAll = {
         GaugeClockDesign::Classic, GaugeClockDesign::Station, GaugeClockDesign::Minimal, GaugeClockDesign::Roman,
         GaugeClockDesign::Pilot, GaugeClockDesign::Bauhaus, GaugeClockDesign::DayAndNight, GaugeClockDesign::Rings,
-        GaugeClockDesign::Digital, GaugeClockDesign::SevenSegments, GaugeClockDesign::Figures};
+        GaugeClockDesign::Digital, GaugeClockDesign::SevenSegments, GaugeClockDesign::Lcd, GaugeClockDesign::Figures};
     return kAll;
 }
 
@@ -556,6 +667,7 @@ std::string GetGaugeClockDesignId(GaugeClockDesign design) {
         case GaugeClockDesign::Rings: return "rings";
         case GaugeClockDesign::Digital: return "digital";
         case GaugeClockDesign::SevenSegments: return "segments";
+        case GaugeClockDesign::Lcd: return "lcd";
         case GaugeClockDesign::Figures: return "figures";
         case GaugeClockDesign::Classic: break;
     }
@@ -582,6 +694,7 @@ std::string GetGaugeClockDesignName(GaugeClockDesign design) {
         case GaugeClockDesign::Rings: return TrC("clock design", "Rings");
         case GaugeClockDesign::Digital: return TrC("clock design", "Digital");
         case GaugeClockDesign::SevenSegments: return TrC("clock design", "Clock radio");
+        case GaugeClockDesign::Lcd: return TrC("clock design", "LCD watch");
         case GaugeClockDesign::Figures: return TrC("clock design", "Plain figures");
         case GaugeClockDesign::Classic: break;
     }
@@ -590,7 +703,7 @@ std::string GetGaugeClockDesignName(GaugeClockDesign design) {
 
 bool IsGaugeClockDial(GaugeClockDesign design) {
     return design != GaugeClockDesign::Digital && design != GaugeClockDesign::SevenSegments &&
-           design != GaugeClockDesign::Figures;
+           design != GaugeClockDesign::Lcd && design != GaugeClockDesign::Figures;
 }
 
 bool HasGaugeClockSeconds(GaugeClockDesign design) { return design != GaugeClockDesign::Roman; }
@@ -600,10 +713,13 @@ bool HasGaugeClockFigures(GaugeClockDesign design) {
 }
 
 float GetGaugeClockHeight(GaugeClockDesign design, float width, bool seconds) {
+    const auto segments = [width](double padding) {
+        return std::ceil(static_cast<float>(width / SegmentUnits(false, padding) * (1.8 + 2 * padding)));
+    };
     switch (design) {
         case GaugeClockDesign::Digital: return std::ceil(width / 2.24f * (seconds ? 1.16f : 1.0f));
-        case GaugeClockDesign::SevenSegments:
-            return std::ceil(width / static_cast<float>(SegmentUnits(false)) * static_cast<float>(1.8 + 2 * kSegPadding));
+        case GaugeClockDesign::SevenSegments: return segments(kRadioPadding);
+        case GaugeClockDesign::Lcd: return segments(kLcdPadding);
         case GaugeClockDesign::Figures: return std::ceil(width * 0.42f);
         default: return width;
     }
@@ -651,7 +767,8 @@ void DrawGaugeClock(IRenderContext* ctx, GaugeClockDesign design, const Rect2Dd&
         case GaugeClockDesign::DayAndNight: DrawDayAndNight(ctx, centre, r, time, look); break;
         case GaugeClockDesign::Rings: DrawRings(ctx, centre, r, time, look); break;
         case GaugeClockDesign::Digital: DrawDigital(ctx, box, time, look); break;
-        case GaugeClockDesign::SevenSegments: DrawSevenSegments(ctx, box, time, look); break;
+        case GaugeClockDesign::SevenSegments: DrawSevenSegments(ctx, box, time, look, kRadio); break;
+        case GaugeClockDesign::Lcd: DrawSevenSegments(ctx, box, time, look, kLcd); break;
         case GaugeClockDesign::Figures: DrawFigures(ctx, box, time, look); break;
     }
     ctx->PopState();

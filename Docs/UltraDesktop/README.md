@@ -236,7 +236,7 @@ stands for all UltraFiler windows.
   calendar view with today marked, and **Clock settings...**.
 - **Clock settings** (`UltraDesktopClockSettings`), which a right click on the
   clock opens: on the left the clock as the bar shows it, larger, on the bar's
-  ground; on the right the gauge's eleven designs as small clocks that run
+  ground; on the right the gauge's twelve designs as small clocks that run
   (`UltraCanvasGalleryPicker`), **Seconds** on or off (the Roman dial has
   none), **Hours** as the regional format writes them, 24 or 12, the **Name of
   the day** (off, *Mo*, *Monday*) and the **Date** (off, *28 Dec*, *28/12*,
@@ -1199,7 +1199,7 @@ has gone. `theme` records what the bars show, `dark` or `light` - the look
 itself is Appearance.conf's, and `lookMigrated` says the desktop's earlier
 choice was handed to it; `clock` is the toolbar's clock: its `design`
 (`classic`, `station`, `minimal`, `roman`, `pilot`, `bauhaus`, `daynight`,
-`rings`, `digital`, `segments` or `figures`), whether it shows the `seconds`,
+`rings`, `digital`, `segments`, `lcd` or `figures`), whether it shows the `seconds`,
 its `hours` (`region`, `24` or `12`), the `date` (`none`, `short`, `numbers`
 or `year`) and the `weekday` (`none`, `short` or `long`). A file from before
 it has `clockStyle` instead (`analog-date`, `analog`, `digital-date`,

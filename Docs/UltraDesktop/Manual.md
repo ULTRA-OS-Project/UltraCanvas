@@ -366,10 +366,10 @@ else, closes it.
 panel opens the same window). On the left you see the clock as it will be on
 the bar, only larger; every change shows on the bar at once:
 
-- **Design** - eleven clocks to choose from, each running: a classic dial, a
+- **Design** - twelve clocks to choose from, each running: a classic dial, a
   station clock, a minimal one, Roman numerals, a pilot's watch, a Bauhaus
   dial, a sky with the sun by day and the moon by night, three rings, two
-  flaps, a clock radio's red digits, and plain figures.
+  flaps, a clock radio's red digits, an LCD watch, and plain figures.
 - **Seconds** - on or off. The dial with the Roman numerals never shows them.
 - **Hours** - as your region writes the time, or always 24 or 12 hours.
 - **Name of the day** - off, short (*Mo*) or in full (*Monday*).
@@ -788,6 +788,7 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **Digital** - the hour and the minute on two flaps, the seconds as a bar under
     them, with 12 or 24 hours as your region writes them;
   - **Clock radio** - red digits on black;
+  - **LCD watch** - dark digits on a grey-green display, as on a digital watch;
   - **Plain figures** - the time as large as it fits, and nothing else.
 
   **Show the seconds**, at the end of the list, turns them off.
