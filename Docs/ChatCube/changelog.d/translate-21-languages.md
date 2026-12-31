@@ -7,3 +7,5 @@
   - The languages are listed by name in your own language's order.
   - ChatCube tells which of them a message is in, also from what else the same
     person wrote; *It is written in* corrects it.
+- **Arabic and Hebrew messages stay inside their bubble.** A short one began to
+  the right of it, outside.

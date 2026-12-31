@@ -8,7 +8,6 @@
 #include "MarianUnicode.h"
 
 #include <algorithm>
-#include <initializer_list>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -67,9 +66,9 @@ struct Phrase {
 struct ClockLanguage {
     const char* code;
     Script script;
-    std::initializer_list<HourForm> hours;
+    std::vector<HourForm> hours;
     const char* minutes;            // "vijf=5 tien=10"
-    std::initializer_list<Phrase> phrases;
+    std::vector<Phrase> phrases;
     const char* counted = "";       // after it, it was no time: "half acht liter"
     const char* at = "";            // after these, `before` is not written again
     const char* endings = "";       // what may hang on an hour in digits: "8'e"
@@ -81,7 +80,8 @@ constexpr const char* kSwedishHours = "ett/en tva tre fyra fem sex sju atta nio 
 constexpr const char* kDanishHours = "et/en to tre fire fem seks syv otte ni ti elleve tolv";
 constexpr const char* kNorwegianHours = "ett/en to tre fire fem seks sju/syv atte ni ti elleve/elve tolv";
 
-const std::initializer_list<ClockLanguage> kClockLanguages = {
+std::vector<ClockLanguage> ClockLanguages() {
+    return {
     {"nl", Script::Latin,
      {{' ', 1, "een twee drie vier vijf zes zeven acht negen tien elf twaalf"}},
      "vijf=5 tien=10 twintig=20 vijfentwintig=25",
@@ -416,7 +416,8 @@ const std::initializer_list<ClockLanguage> kClockLanguages = {
       {"H โมง เช้า", 0},
       {"T >น", 0}},
      ""},
-};
+    };
+}
 
 // Words that are times by themselves.
 struct Fixed {
@@ -612,7 +613,8 @@ const Language* FindLanguage(const std::string& code) {
     std::lock_guard<std::mutex> lock(mutex);
     const auto known = read.find(code);
     if (known != read.end()) return &known->second;
-    for (const ClockLanguage& table : kClockLanguages)
+    static const std::vector<ClockLanguage> tables = ClockLanguages();     // the languages read point into it
+    for (const ClockLanguage& table : tables)
         if (code == table.code) return &read.emplace(code, ReadLanguage(table)).first->second;
     return nullptr;
 }
