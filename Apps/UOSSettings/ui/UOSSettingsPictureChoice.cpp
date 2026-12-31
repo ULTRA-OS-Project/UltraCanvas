@@ -45,7 +45,7 @@ void PictureChoice::SetOptions(std::vector<PictureOption> options) {
     const bool same = std::equal(options.begin(), options.end(), options_.begin(), options_.end(),
                                  [](const PictureOption& a, const PictureOption& b) {
                                      return a.value == b.value && a.title == b.title && a.file == b.file &&
-                                            a.picture == b.picture;
+                                            a.picture == b.picture && !a.drawing == !b.drawing;
                                  });
     if (same) return;
     const std::string chosen = GetValue();

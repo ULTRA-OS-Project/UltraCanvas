@@ -587,7 +587,8 @@ The picture file is any FileLoader makes a picture of:
 Which types those are depends on the format plugins, all of which the desktop
 links (`UltraCanvasAllFormats`); inside MobilePC, which links none, it is
 bitmaps, layered images, SVG, STL and what else the framework itself reads. A
-file nothing reads shows the framework's landscape, and the log says why.
+file nothing reads shows the framework's landscape; `ULTRACANVAS_DEBUG_LOG=1`
+says why.
 
 - *High resolution* (the default) asks for as many pixels as the largest screen
   shows of it, at most those of a 4K screen: a few hundred kilobytes on a Full HD
