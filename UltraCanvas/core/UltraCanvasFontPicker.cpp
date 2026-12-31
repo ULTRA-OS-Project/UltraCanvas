@@ -5,6 +5,7 @@
 // prepared in idle slices.
 // Version: 1.2.0 - the box's corners and one focus line (UltraCanvasControlFrame.h); the lists as a
 //                  menu's panel with rows of the theme's height (FontPickerStyle::RowHeight)
+// Version: 1.1.1 - Super+Space, Ctrl+Space and Alt+Space do not open the list
 // Version: 1.1.0 - ForgetDestroyedWindow reaches its two lists, which SetWindow reaches too
 // Version: 1.0.1 - Escape left to the window (closeByEscapeKey), which now closes one popup per
 //                  press: the list's own Escape, the workaround for the release, is gone;
@@ -909,7 +910,8 @@ bool UltraCanvasFontPicker::OnEvent(const UCEvent& event) {
         case UCEventType::KeyDown:
             if (stylesOpen) return HandleStylesKey(event) || (stylesView && stylesView->OnEvent(event));
             if (listOpen) return HandleListKey(event);
-            if (event.virtualKey == UCKeys::Down || event.virtualKey == UCKeys::Space ||
+            if (event.virtualKey == UCKeys::Down ||
+                (event.virtualKey == UCKeys::Space && !event.ctrl && !event.alt && !event.meta) ||
                 (event.virtualKey == UCKeys::Return && event.alt)) {
                 OpenList();
                 return true;

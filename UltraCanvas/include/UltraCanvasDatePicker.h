@@ -1,5 +1,6 @@
 // include/UltraCanvasDatePicker.h
 // Version: 1.8.0 - 2026-12-31 - cornerRadius is the theme's (ThemeRadius) unless a number of pixels is set
+// Version: 1.7.1 - 2026-12-30 - Super+Space, Ctrl+Space and Alt+Space choose no day
 // Version: 1.7.0 - 2026-12-30 - the bar beside the scrolling strip of months is the theme's (CalendarStyle::scrollbarStyle)
 // Version: 1.6.1 - 2026-12-24 - a right-to-left hint (Arabic, Hebrew) keeps the field's margin from the line
 //                  beside the button; it touched it

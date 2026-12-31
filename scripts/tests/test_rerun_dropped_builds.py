@@ -136,7 +136,7 @@ def push(run_id, status="completed", conclusion="success"):
 def jobs(macos="success", publish="skipped", **others):
     """The jobs of a release build; "dropped" is one GitHub never started."""
     named = {"build (ubuntu-22.04, Release)": "success", "build (macos-15, Release)": macos,
-             "Publish the SDKs and UltraCanvasStart as release assets": publish, **others}
+             "Publish the SDKs, UltraCanvasStart and the Windows installer as release assets": publish, **others}
     return [{"name": name, "conclusion": "cancelled" if c == "dropped" else c,
              "runner_id": 0 if c in ("dropped", "skipped") else 7,
              "steps": [] if c in ("dropped", "skipped") else [{"name": "x"}]}
@@ -411,7 +411,7 @@ PASSED = [(1, "gate", "success", 1000079807, 8),
           (4, "build (ubuntu-22.04, Release)", "success", 1000079892, 128),
           (5, "build (ubuntu-22.04-arm, Release)", "success", 1000079848, 128),
           (6, "build (macos-15-intel, Release)", "success", 1000079886, 3),
-          (7, "Publish the SDKs and UltraCanvasStart as release assets", "skipped", 0, 0)]
+          (7, "Publish the SDKs, UltraCanvasStart and the Windows installer as release assets", "skipped", 0, 0)]
 DROPPED = (8, "build (macos-15, Release)", "cancelled", 0, 0)
 
 

@@ -2,6 +2,7 @@
 // A tool group: several tools sharing one slot of a tool palette or toolbar,
 // with a bar of all of them folding out while the pointer rests on the slot.
 // Version: 1.3.0 - the corners are the theme's
+// Version: 1.2.1 - Space and Return with Super, Ctrl or Alt held pick no tool, as on every button
 // Version: 1.2.0 - the fold-out bar takes its ground, hairline and shadow from the current
 //                  theme: it was a fixed light grey, white under a dark palette's white icons
 // Version: 1.1.0 - SelectItem
@@ -480,12 +481,18 @@ namespace UltraCanvas {
 
             case UCEventType::KeyDown:
                 if (IsFocused() && (event.virtualKey == UCKeys::Space || event.virtualKey == UCKeys::Return)) {
-                    return true;
+                    // With a modifier it is somebody's shortcut, as on every
+                    // button - and its release, which may come after the
+                    // modifier's, picks nothing either.
+                    picksOnKeyUp = !event.ctrl && !event.alt && !event.meta;
+                    return picksOnKeyUp;
                 }
                 break;
 
             case UCEventType::KeyUp:
-                if (IsFocused() && (event.virtualKey == UCKeys::Space || event.virtualKey == UCKeys::Return)) {
+                if (IsFocused() && picksOnKeyUp &&
+                    (event.virtualKey == UCKeys::Space || event.virtualKey == UCKeys::Return)) {
+                    picksOnKeyUp = false;
                     PickItem(SlotIndex());
                     return true;
                 }

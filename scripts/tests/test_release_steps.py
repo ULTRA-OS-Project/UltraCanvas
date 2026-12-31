@@ -142,13 +142,17 @@ class TagTheVersion(Steps):
 
 @unittest.skipUnless(shutil.which("bash") and shutil.which("jq"), "needs bash and jq")
 class CreateTheRelease(Steps):
-    def publish(self, version, *releases, tags=()):
+    STEP = "Create the release and attach the SDKs, UltraCanvasStart and the installers"
+
+    def publish(self, version, *releases, tags=(), rows='["ubuntu-22.04"]', installers=()):
         """The `gh release create` and `upload` calls the step makes."""
         (self.dir / "sdk-release").mkdir()
         (self.dir / "sdk-release" / f"UltraCanvas-SDK-Linux-{version}-x86_64.tar.xz").touch()
-        text = script("build.yml", "publish-sdk", "Create the release and attach the SDKs and UltraCanvasStart")
-        self.run_step(text.replace("${{ github.repository }}", "owner/repo"), self.dir, releases, tags,
-                      VERSION=version, TARGET="abc", ROWS='["ubuntu-22.04"]', PICKED="false")
+        for arch in installers:
+            (self.dir / "sdk-release" / f"UltraCanvas-Setup-Windows-{version}-{arch}.exe").touch()
+        text = script("build.yml", "publish-sdk", self.STEP)
+        self.output = self.run_step(text.replace("${{ github.repository }}", "owner/repo"), self.dir, releases, tags,
+                      VERSION=version, TARGET="abc", ROWS=rows, PICKED="false")
         return self.log.read_text().splitlines()
 
     def create(self, version, *releases, **more):
@@ -188,6 +192,30 @@ class CreateTheRelease(Steps):
     def test_a_release_that_exists_keeps_its_mark_and_its_tag(self):
         calls = self.publish("0.9.753", "v0.9.753", "v0.9.754")
         self.assertEqual([c.split()[:2] for c in calls], [["release", "upload"]])
+
+    def test_the_windows_installers_are_attached(self):
+        upload = self.publish("0.9.820", rows='["ubuntu-22.04", "windows-latest", "windows-11-arm"]',
+                              installers=["x86_64", "arm64"])[-1]
+        for arch in ("x86_64", "arm64"):
+            self.assertIn(f" sdk-release/UltraCanvas-Setup-Windows-0.9.820-{arch}.exe ", upload)
+        self.assertNotIn("Windows installers instead of", self.output)
+
+    def test_a_missing_installer_is_said(self):
+        self.publish("0.9.820", rows='["windows-latest", "windows-11-arm"]', installers=["x86_64"])
+        self.assertIn("::warning::1 Windows installers instead of 2", self.output)
+
+    def test_a_release_without_windows_expects_none(self):
+        self.publish("0.9.820", rows='["macos-15"]')
+        self.assertNotIn("Windows installers instead of", self.output)
+
+    def test_the_installers_are_downloaded_when_a_windows_row_built(self):
+        steps = yaml.safe_load((WORKFLOWS / "build.yml").read_text())["jobs"]["publish-sdk"]["steps"]
+        names = [s.get("name") for s in steps]
+        download = steps[names.index("Download the Windows installers")]
+        self.assertLess(names.index("Download the Windows installers"), names.index(self.STEP))
+        self.assertEqual(download["if"], "contains(needs.gate.outputs.os, 'windows')")
+        self.assertEqual(download["with"]["pattern"], "UltraCanvas-Setup-Windows-*")
+        self.assertEqual(download["with"]["path"], "sdk-release")
 
 
 if __name__ == "__main__":

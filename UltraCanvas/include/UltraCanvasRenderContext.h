@@ -1,5 +1,6 @@
 // include/UltraCanvasRenderContext.h
 // Cross-platform rendering interface with improved context management
+// Version: 2.17.0 - GetOrCreateDocumentTextLayout: CreateDocumentTextLayout's layout, kept
 // Version: 2.16.1 - DrawPartOfImage draws nothing for a picture with no pixmap (gone, or its pixels
 //                   undecodable), where it dereferenced the null pixmap and crashed
 // Version: 2.16.0 - ITextLayout::SetBaseDirection: a paragraph laid out right to left whatever its first letter
@@ -21,7 +22,7 @@
 // Version: 2.7.0 - FlushToSurfaceWithOpacity: a flush mixed with the destination
 //                  (the window fades popups in with it)
 // Version: 2.6.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -528,6 +529,13 @@ namespace UltraCanvas {
         // "ten draws, one layout".
         unsigned long TextLayoutsCreated() const { return textLayoutsCreated; }
         virtual std::shared_ptr<ITextLayout> GetOrCreateTextLayout(const std::string& text, const Size2Di& sz, bool isMarkup) = 0;
+        // CreateDocumentTextLayout's layout for `text` in the current font,
+        // out of the same cache. For a drawing's text: its units need not be
+        // pixels, and with letters on whole units a word in a drawing in
+        // metres had them all on one spot.
+        virtual std::shared_ptr<ITextLayout> GetOrCreateDocumentTextLayout(const std::string& text) {
+            return GetOrCreateTextLayout(text, Size2Di(0, 0), false);
+        }
 
         virtual void DrawTextLayout(ITextLayout &layout, const Point2Dd &pos) = 0;
 

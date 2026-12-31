@@ -754,7 +754,7 @@ namespace UltraCanvas {
         }
 
         // Handle hex digit input in hex panel
-        if (!handled && !event.ctrl && !event.alt && !isReadOnly) {
+        if (!handled && !event.ctrl && !event.alt && !event.meta && !isReadOnly) {
             if (!hexCursorInAsciiPanel) {
                 // Hex panel: accept 0-9, a-f, A-F
                 int nibbleVal = -1;

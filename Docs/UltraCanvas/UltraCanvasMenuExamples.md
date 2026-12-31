@@ -618,7 +618,7 @@ The menu system handles the following events:
 
 - **Up/Down Arrows**: Navigate vertical menus
 - **Left/Right Arrows**: Navigate horizontal menus or open/close submenus
-- **Enter/Space**: Execute selected item
+- **Enter/Space**: Execute selected item (Space not with Super, Ctrl or Alt held: a shortcut)
 - **Escape**: Close menu (when `PopupElementSettings::closeByEscapeKey` is set, the default).
   The application closes the topmost popup before the key reaches any element,
   so an open submenu closes first and its parent stays open. It does so on the

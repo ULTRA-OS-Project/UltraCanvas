@@ -1,5 +1,8 @@
 // Apps/UltraDBAdmin/ui/DbAdminWindow.cpp
-// Version: 0.10.1 - the corners are the theme's
+// Version: 0.10.2 - the corners are the theme's
+// Version: 0.10.1 - reading a schema again keeps the connection picked when the selected row goes (after a
+//                  rename the SQL tab said "Runs on ..." and Run asked for a connection); a sequence through
+//                  ReadSequence, SQL Server's too
 // Version: 0.10.0 - DuckDB files
 // Version: 0.9.1 - the strip of open objects stays one line; the button bars wrap (MakeToolbar)
 // Version: 0.9.0 - the dark look: the window's colours follow it (UltraCanvasThemeFollow), the tree's
@@ -29,6 +32,7 @@
 #include "DbAdminFormat.h"
 #include "DbAdminImportDialog.h"
 #include "DbAdminOperationDialogs.h"
+#include "DbAdminSequence.h"
 #include "DbAdminSqlScript.h"
 #include "DbAdminRowDialog.h"
 #include "DbAdminStructureDialog.h"
@@ -933,6 +937,7 @@ void DbAdminWindow::AddConnectionNode(const ConnectionSpec& spec) {
 void DbAdminWindow::ResetNode(const std::string& nodeId) {
     TreeNode* node = tree_->FindNode(nodeId);
     if (!node) return;
+    const bool selectionGoes = selectedNode_.rfind(nodeId + "/", 0) == 0;
     std::vector<std::string> children;
     for (const auto& child : node->children) children.push_back(child->data.nodeId);
     for (const auto& child : children) {
@@ -955,6 +960,12 @@ void DbAdminWindow::ResetNode(const std::string& nodeId) {
     NodeRef ref = nodes_[nodeId];
     ref.kind = NodeRef::Kind::Placeholder;
     nodes_[placeholder] = ref;
+    // The selected row went with the rest: this one stands for it, so the SQL
+    // tab and the pages keep the connection they say they are on.
+    if (selectionGoes) {
+        selectedNode_ = nodeId;
+        tree_->SelectNode(node);
+    }
 }
 
 void DbAdminWindow::LoadChildren(const std::string& nodeId) {
@@ -1453,12 +1464,7 @@ void DbAdminWindow::OpenObject(const NodeRef& ref) {
         RunOnSession(
             connection,
             [connection, schema, name, rows, engine = EngineOf(*spec)]() {
-                rows->Clear();
-                if (engine == SqlEngine::DuckDb) return ReadDuckdbSequence(connection, schema, name, *rows);
-                std::string target;
-                UltraDbResult result = UltraDb_QuoteQualifiedName(connection, schema, name, target);
-                if (result) result = UltraDb_Query(connection, "SELECT * FROM " + target, {}, *rows);
-                return result;
+                return ReadSequence(connection, engine, schema, name, *rows);
             },
             [this, generation, rows](const UltraDbResult& result) { ApplySequence(generation, result, *rows); },
             StillOpen(generation));
@@ -2702,21 +2708,9 @@ void DbAdminWindow::FinishApplyStructure(uint64_t generation, const UltraDbResul
     if (generation != objectGen_) { SetStatus(message); UpdateStructureBar(); UpdateEditBar(); return; }
     NodeRef ref = objectRef_;
     if (finalName != ref.name) {
-        // The tree lists the old name: read the schema's objects again.
-        std::string schemaNode;
-        for (const auto& [id, node] : nodes_) {
-            if (node.kind == NodeRef::Kind::Schema && node.connectionId == ref.connectionId && node.schema == ref.schema)
-                schemaNode = id;
-        }
-        if (!schemaNode.empty()) {
-            ResetNode(schemaNode);
-            if (TreeNode* tree = tree_->FindNode(schemaNode)) {
-                tree_->ExpandNode(tree);
-                tree_->SelectNode(tree);
-                selectedNode_ = schemaNode;
-            }
-            LoadChildren(schemaNode);
-        }
+        // The tree lists the old name. A row picked elsewhere since stays
+        // picked: the SQL tab runs on its connection.
+        ReloadSchemaNode(ref.connectionId, ref.schema);
         ref.name = finalName;
         if (activeTab_ >= 0) {
             openTabs_[static_cast<size_t>(activeTab_)].ref = ref;

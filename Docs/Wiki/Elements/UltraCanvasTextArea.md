@@ -454,11 +454,7 @@ Text area style structure
 | `lineNumbersBackgroundColor` | `Color lineNumbersBackgroundColor` |  |
 | `currentLineColor` | `Color currentLineColor` | Current line highlighting |
 | `highlightSyntax` | `bool highlightSyntax` | Syntax highlighting mode |
-| `scrollbarTrackColor` | `Color scrollbarTrackColor` |  |
-| `scrollbarColor` | `Color scrollbarColor` |  |
-| `scrollbarWidth` | `int scrollbarWidth = 15` | Thickness of the scrollbar track in px, and the corner radius of the track and thumb (0 = square). The defaults keep the classic 15px square bar; a reading pane can match ScrollbarStyle::Modern() with 12 / 6 / inset 0 so its bar looks like the list views' beside it. |
-| `scrollbarCornerRadius` | `float scrollbarCornerRadius = 0.0f` |  |
-| `scrollbarThumbInset` | `int scrollbarThumbInset = 2` | Gap between the track's edge and the thumb (0 = the thumb fills the track). |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` | The bars beside and below the text |
 
 ### enum `LineEndingType`
 

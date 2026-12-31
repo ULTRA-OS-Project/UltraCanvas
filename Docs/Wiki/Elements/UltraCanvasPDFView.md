@@ -180,7 +180,6 @@ Everything that configures the element: appearance, behaviour and content.
 | `thumbSpacing` | `int thumbSpacing = 8` |  |
 | `pageMargin` | `int pageMargin = 12` | gap between the page and the view's edges |
 | `pageShadowSize` | `int pageShadowSize = 4` |  |
-| `scrollbarWidth` | `int scrollbarWidth = 12` |  |
 | `defaultDpi` | `float defaultDpi = 96.0f` |  |
 
 ### enum `ZoomMode`

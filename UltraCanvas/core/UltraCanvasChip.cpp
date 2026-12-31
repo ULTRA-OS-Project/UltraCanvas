@@ -1,6 +1,8 @@
 // core/UltraCanvasChip.cpp
 // Platform-independent chip and tag-input implementation.
 // Version: 1.2.0 - the tag input's corners and focus line are the theme's (ControlFrame)
+// Version: 1.1.1 - Space and Return with Super, Ctrl or Alt held do not flip a filter chip; no key
+//                  with one of them held types into a tag input
 // Version: 1.1.0 - a chip, and a row of a tag input, as tall as its text needs (ChipStyle::RowHeight)
 // Version: 1.0.3 - TagInput made without a height starts at OneRowHeight(), in the
 //                  layout's size.height too
@@ -217,7 +219,7 @@ namespace UltraCanvas {
                 RequestRedraw();
                 return true;
             case UCEventType::KeyDown:
-                if (selectable && IsFocused() &&
+                if (selectable && IsFocused() && !event.ctrl && !event.alt && !event.meta &&
                     (event.virtualKey == UCKeys::Space || event.virtualKey == UCKeys::Return)) {
                     SetSelected(!selected);
                     return true;
@@ -494,7 +496,8 @@ namespace UltraCanvas {
     }
 
     bool UltraCanvasTagInput::HandleCharacterInput(const UCEvent& event) {
-        if (!IsFocused()) return false;
+        // With Super, Ctrl or Alt held the key is a shortcut, not text.
+        if (!IsFocused() || !event.MayTypeText()) return false;
         char c = event.character;
         if (c == '\n' || c == '\r' || c == ',') {   // commit separators
             CommitBuffer();

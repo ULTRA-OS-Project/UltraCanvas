@@ -23,11 +23,14 @@
 //   ultrastoreadmin translate [<id>] [--languages de fr ...] [--redo]
 //   ultrastoreadmin build [-o <catalog.json>]              the catalog, unsigned, for a look
 //   ultrastoreadmin publish <outdir> --key <id> [--passphrase <p>] [--no-copy]
+//   ultrastoreadmin web-site <catalog address|folder> <outdir> --url <address> [--index] [--always] [...]   the HTML store of a published catalog
 //   ultrastoreadmin --version | --help
 //
 // A passphrase comes from --passphrase, else ULTRASTOREADMIN_PASSPHRASE, else
 // a line on standard input.
 //
+// Version: 0.10.1 - web-site: --market, --dark
+// Version: 0.10.0 - web-site
 // Version: 0.9.0 - market and sale sync removed with the services they spoke to (the UltraStore portal has both)
 // Version: 0.7.0 - finance report / statement / periods, sale reversal / reversals, sync pulls the reversals, affiliate payout
 // Version: 0.8.0 - market submit uploads the packages into the operator's package store; market upload
@@ -44,12 +47,14 @@
 
 #include "AdminDatabase.h"
 #include "CatalogPublisher.h"
+#include "CatalogSite.h"
 #include "KeyVault.h"
 #include "PackageStore.h"
 #include "Translation.h"
 #include "Affiliates.h"
 #include "Finance.h"
 #include "StoreQuery.h"
+#include "StoreSettings.h"
 #include "Uploader.h"
 
 #include "Catalog.h"
@@ -106,6 +111,7 @@ int UltraStoreAdmin::Cli::Usage(FILE* to) {
         "  translate [<id>] [--languages <l> ...] [--redo]\n"
         "  build [-o <catalog.json>]\n"
         "  publish <outdir> --key <id> [--passphrase <p>] [--no-copy]\n"
+        "  web-site <catalog address|folder> <outdir> --url <address> [--download-url <url>] [--navigation swap] [--market reviews,ads,affiliates] [--dark] [--key <hex> ...] [--index] [--always]\n"
         "  upload <outdir> [--to <url>] [--user <name>] [--password <p>] [--key-file <pem>] [--all]\n"
         "  affiliate add <id> <name> [--contact <c>] [--share <percent>] [--recruit-share <percent>] [--recruited-by <id>]\n"
         "  affiliate list | show <id> | enable <id> | disable <id> | remove <id> | report | qr <id> <file.svg>\n"
@@ -683,6 +689,53 @@ int CmdPublish(Store& store, const std::vector<std::string>& args) {
     return 0;
 }
 
+// web-site <catalog address|folder> <outdir> --url <address> [--download-url <url>]
+//          [--navigation swap] [--market reviews,ads,affiliates] [--dark] [--key <hex> ...] [--index] [--always]
+// The HTML store of a catalog somebody published - the portal's
+// https://store.ultraos.eu/v1 - as a site of its own at --url. No admin
+// database is needed. Search engines are asked to leave it out unless
+// --index says otherwise: it stands beside the store they know. --market
+// names what that marketplace has beside its shops, which the catalog does
+// not say. It looks as the portal does, in the light alone; --dark adds the
+// dark look. A folder that shows the catalog already is left alone, unless
+// --always.
+int CmdWebSite(Store& store, const std::vector<std::string>& args) {
+    const auto pos = Positional(args, {"--index", "--always", "--dark"});
+    if (pos.size() < 3) return Usage(stderr);
+    CatalogSiteOptions options;
+    options.source = pos[1];
+    options.outDirUtf8 = pos[2];
+    options.cacheDirUtf8 = UltraCanvas::PathToUtf8(UltraCanvas::PathFromUtf8(store.dir) / "web-site");
+    options.builder = std::string("ultrastoreadmin ") + ULTRASTOREADMIN_VERSION;
+    options.always = Flag(args, "--always");
+    options.web.catalogBaseUrl = Option(args, "--url");
+    if (options.web.catalogBaseUrl.empty()) return Fail("web-site needs --url <address>: where the site will be served");
+    options.web.storeDownloadUrl = Option(args, "--download-url");
+    if (Option(args, "--navigation") == "swap") options.web.navigation = "swap";
+    options.web.noindex = !Flag(args, "--index");
+    options.web.directDownloads = true;
+    options.web.dark = Flag(args, "--dark");
+    std::istringstream market(Option(args, "--market"));
+    for (std::string has; std::getline(market, has, ',');) {
+        if (has != "reviews" && has != "ads" && has != "affiliates") return Fail("--market knows reviews, ads and affiliates, not \"" + has + "\"");
+        options.web.market.insert(has);
+    }
+    UltraStore::StoreSettings trust;   // the keys every UltraStore is built with, and those given
+    trust.extraKeys = Options(args, "--key");
+    options.keys = trust.TrustedKeys();
+    const auto built = BuildCatalogSite(options);
+    if (!built) return Fail(built.error);
+    const CatalogSiteReport& r = built.Value();
+    if (r.unchanged) {
+        std::printf("catalog %llu is what %s shows already\n", static_cast<unsigned long long>(r.sequence), options.outDirUtf8.c_str());
+        return 0;
+    }
+    for (const std::string& w : r.site.warnings) std::fprintf(stderr, "warning: %s\n", w.c_str());
+    std::printf("%zu page(s) of %zu app(s) from catalog %llu, in %zu language(s), %zu old file(s) removed\n%s", r.site.pages, r.apps,
+                static_cast<unsigned long long>(r.sequence), r.site.languages.size(), r.site.removed, r.site.sizeReport.c_str());
+    return 0;
+}
+
 // upload <outdir> [--to <url>] [--user <name>] [--password <p>] [--key-file <pem>] [--all]
 // The target and the user come from the settings (upload.url, upload.user,
 // upload.key_file) unless given; the password from --password, else
@@ -1014,6 +1067,7 @@ int UltraStoreAdmin::Cli::Run(const std::vector<std::string>& argsIn) {
     if (cmd == "translate") return CmdTranslate(store, args);
     if (cmd == "build")     return CmdBuild(store, args);
     if (cmd == "publish")   return CmdPublish(store, args);
+    if (cmd == "web-site")  return CmdWebSite(store, args);
     if (cmd == "upload")    return CmdUpload(store, args);
     if (cmd == "affiliate") return CmdAffiliate(store, args);
     if (cmd == "code")      return CmdCode(store, args);

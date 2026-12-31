@@ -791,9 +791,7 @@ What a delete amounted to, handed to UltraCanvasFilerWidget:: onDeleteFinished o
 | `toolGlyphColor` | `Color toolGlyphColor = Color(85, 85, 92, 255)` | The small tool button beside the hidden-items notice (its gear): the glyph, and the button's fill under the pointer and held down. |
 | `toolHoverColor` | `Color toolHoverColor = Color(232, 232, 236, 255)` |  |
 | `toolPressedColor` | `Color toolPressedColor = Color(218, 218, 224, 255)` |  |
-| `scrollbarTrackColor` | `Color scrollbarTrackColor = Color(0, 0, 0, 30)` | The scroll bars: the track, the thumb, and the thumb while dragged. |
-| `scrollbarThumbColor` | `Color scrollbarThumbColor = Color(90, 90, 96, 180)` |  |
-| `scrollbarThumbHeldColor` | `Color scrollbarThumbHeldColor = Color(70, 70, 78, 220)` |  |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` |  |
 | `fontFamily` | `std::string fontFamily` | empty = system default |
 | `fontSize` | `float fontSize = 12.0f` | Windows standard UI size (9pt @ 96dpi) |
 | `smallFontSize` | `float smallFontSize = 11.0f` |  |
@@ -1091,17 +1089,6 @@ Column geometry of one BarSize row. `autoValueWidth` is the measured width of th
 | `nameX` | `int nameX = 0, nameWidth = 0` |  |
 | `barX` | `int barX = 0, barWidth = 0` |  |
 | `valueX` | `int valueX = 0, valueWidth = 0` |  |
-
-### struct `ScrollbarGeom`
-
-| Field | Declaration | Notes |
-|---|---|---|
-| `active` | `bool active = false` |  |
-| `horizontal` | `bool horizontal = false` |  |
-| `track` | `Rect2Di track` |  |
-| `thumb` | `Rect2Di thumb` |  |
-| `travel` | `int travel = 0` |  |
-| `maxScroll` | `int maxScroll = 0` |  |
 
 ### struct `ScrollAnchor`
 

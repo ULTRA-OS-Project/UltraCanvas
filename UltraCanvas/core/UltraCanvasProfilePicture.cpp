@@ -2,6 +2,7 @@
 // The round profile picture, its editor row, the cropper and the crop
 // dialog - see the header.
 // Version: 1.3.0 - the focus line is the theme's
+// Version: 1.2.2 - Space and Return with Super, Ctrl or Alt held open no file dialog
 // Version: 1.2.1 - the zoom slider is reached by Tab; after a drag the arrow keys still move the picture
 // Version: 1.2.0 - the picture turned a quarter clockwise: the frame's quarterTurns, drawn turned by the
 //                  cropper and the previews, the crop turned pixel for pixel; "Rotate 90° Clockwise" in
@@ -651,6 +652,7 @@ bool UltraCanvasProfilePicture::OnEvent(const UCEvent& event) {
         case UCEventType::KeyDown:
             if (!IsFocused()) return false;
             if (event.virtualKey == UCKeys::Return || event.virtualKey == UCKeys::Space) {
+                if (event.ctrl || event.alt || event.meta) return false;   // somebody's shortcut
                 ChoosePicture();
                 return true;
             }

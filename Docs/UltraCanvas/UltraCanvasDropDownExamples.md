@@ -419,6 +419,8 @@ dropdown, drawn with `focusBorderColor`.
 - **Return** (open): Chooses the highlighted item and closes the list (toggles
   it in multi-selection mode)
 - **Space** (open, multi-selection): Toggles the highlighted item
+- Space with Super, Ctrl or Alt held does nothing here: it is a shortcut, the
+  next keyboard layout most of all
 - **Escape**: Closes the list and keeps the chosen item
 - **Tab / Shift+Tab**: Move the focus on; an open list closes
 - `onKeyDown` sees every key the focused dropdown gets first; returning true

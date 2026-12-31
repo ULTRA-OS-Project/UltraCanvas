@@ -32,9 +32,14 @@ class FetchTranslationModelsTest(unittest.TestCase):
     def test_reads_the_engine_s_own_list(self):
         addresses, listed = models.read_models()
         self.assertTrue(all(address.startswith("https://") and " " not in address for address in addresses))
-        self.assertEqual({len(files) for files in listed.values()}, {2})
-        for direction in listed:
-            self.assertIn("-".join(reversed(direction.split("-"))), listed)
+        for direction, files in listed.items():
+            language = direction.removeprefix("en-").removesuffix("-en")
+            self.assertIn(f"{language}-en", listed)
+            self.assertIn(f"en-{language}", listed)
+            # One vocabulary for both languages, or one for each.
+            self.assertIn([name for name, *_ in files],
+                          (["model.bin", "vocab.spm"], ["model.bin", "srcvocab.spm", "trgvocab.spm"]))
+        self.assertIn("zh-Hans-en", listed)
 
     def test_reads_several_addresses(self):
         source = self.folder / "Models.cpp"

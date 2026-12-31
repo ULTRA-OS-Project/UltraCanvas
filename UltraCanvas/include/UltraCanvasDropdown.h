@@ -3,6 +3,7 @@
 // Version: 1.12.0 - 2026-12-31 - the button's corners are drawn, the theme's (ThemeRadius); one focus line
 //                  instead of a second, square frame; the open list is a panel like a menu's, its rows
 //                  the theme's height (DropdownStyle::RowHeight)
+// Version: 1.11.1 - 2026-12-30 - Super+Space, Ctrl+Space and Alt+Space open nothing and tick nothing
 // Version: 1.11.0 - 2026-12-23 - SetAccessibleValueText: assistive technology and scripts choose an item
 // Version: 1.10.0 - 2026-12-22 - a text the button has no room for ends in "…" instead of being cut
 //                  through a letter: a button given less than its items need (a narrow toolbar)
@@ -36,7 +37,7 @@
 //                  the list in a popup (the numbers from 1.0.1 on were given afterwards,
 //                  from the framework changelog)
 // Uses ListView popup for rendering dropdown items
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-30
 #pragma once
 
 #include "UltraCanvasUIElement.h"

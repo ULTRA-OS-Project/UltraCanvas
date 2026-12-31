@@ -233,6 +233,9 @@ Result<std::vector<std::string>> FilesToSend(const std::string& publishDirUtf8) 
     }
     if (ec) return R::Failure(ErrorCode::IoError, "The publish folder could not be read", ec.message());
     std::sort(files.begin(), files.end());
+    // The pages after what they name: a page there before its stylesheet
+    // is a page without one.
+    std::stable_partition(files.begin(), files.end(), [](const std::string& f) { return f.find(".html", f.rfind('/') + 1) == std::string::npos; });
     if (std::filesystem::is_regular_file(root / kSignature, ec)) files.push_back(kSignature);
     if (std::filesystem::is_regular_file(root / kCatalog, ec)) files.push_back(kCatalog);
     return R::Succeed(std::move(files));

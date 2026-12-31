@@ -5,10 +5,11 @@
 // under each message.
 //
 // Nothing happens on its own. The switch in Settings > Handling > Translation
-// is off until the owner turns it on; a message is translated when its menu's
-// Translate is chosen; a language is fetched when the owner says so. No words
-// of a message leave the device: the only thing on the line is the download
-// of a language.
+// is off until the owner turns it on or downloads a language there, and a
+// message's Translate opens that page until then; after that a message is
+// translated when its menu's Translate is chosen; a language is fetched when
+// the owner says so. No words of a message leave the device: the only thing on
+// the line is the download of a language.
 //
 // Translating and fetching run on threads of their own. Everything here is
 // called on the UI thread, and every callback comes on it.
@@ -51,8 +52,8 @@ public:
 
     // ===== The languages =====
 
-    // The ones it can translate between ("de", "en", "es", ...), and a name
-    // for one in the language ChatCube speaks.
+    // The ones it can translate between ("de", "en", "es", ...), in the order
+    // of their names, and a name for one in the language ChatCube speaks.
     static std::vector<std::string> Languages();
     static std::string NameOf(const std::string& language);
     // The language to translate into: `chosen`, or when that is "" the one
@@ -62,7 +63,7 @@ public:
     enum class Stage { Missing, Waiting, Fetching, Here };
     struct LanguageState {
         Stage       stage = Stage::Missing;
-        int64_t     bytes = 0;          // what it takes; 0 for English, which is in the others
+        int64_t     bytes = 0;          // what it takes; 0 for English, which is in the others and always Here
         double      done = 0.0;         // Fetching: how far, 0 to 1
         std::string error;              // Missing: why the last try did not work
     };

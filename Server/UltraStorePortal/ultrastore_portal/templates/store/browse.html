@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% load portal_take_part %}
 {% block title %}{% if q %}"{{ q }}"{% elif category_name %}{{ category_name }}{% else %}All apps{% endif %} - UltraStore{% endblock %}
+{% block description %}{% if category_name %}{{ category_name }}: apps{% else %}All apps{% endif %} for Linux, Windows and macOS in UltraStore, free and paid, with their prices, publishers and what is new.{% endblock %}
 {% block content %}
 <h1>{% if q %}Results for "{{ q }}"{% elif category_name %}{{ category_name }}{% else %}All apps{% endif %}</h1>
 <p class="text-secondary mt-1">{{ page.paginator.count }} app{{ page.paginator.count|pluralize }}</p>
@@ -19,6 +20,7 @@
     <select class="form-select" id="sort" name="sort" onchange="this.form.submit()" aria-label="Sort">
       <option value="updated"{% if sort == "updated" %} selected{% endif %}>Recently updated</option>
       <option value="new"{% if sort == "new" %} selected{% endif %}>Newest</option>
+      <option value="rating"{% if sort == "rating" %} selected{% endif %}>Best rated</option>
       <option value="name"{% if sort == "name" %} selected{% endif %}>Name</option>
     </select></div>
   <noscript><button class="btn btn-primary btn-sm">Apply</button></noscript>

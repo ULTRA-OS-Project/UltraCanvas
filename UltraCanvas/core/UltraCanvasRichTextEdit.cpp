@@ -8,6 +8,7 @@
 // caret geometry and selection painting need no translation layer.
 //
 // Version: 1.35.0 - a to-do's box has the theme's corners for a mark
+// Version: 1.34.1 - a key with Super held types nothing (Super+Space typed a space)
 // Version: 1.34.0 - the scrollbars are UltraCanvasScrollbarPainter's
 // Version: 1.33.0 - a double-click on a chart selects it and calls onChartActivated; it no longer opens
 //                   the chart's frame for words
@@ -6514,7 +6515,9 @@ bool UltraCanvasRichTextEdit::HandleKeyDown(const UCEvent& event) {
             break;
     }
 
-    if (!handled && !event.ctrl && !event.alt && !event.text.empty()) {
+    // With Super held the key is a shortcut too (Super+Space: the next
+    // keyboard layout).
+    if (!handled && !event.ctrl && !event.alt && !event.meta && !event.text.empty()) {
         editor.TypeText(event.text);
         handled = true;
         // At a block's start the text became something else ("- ", a list).

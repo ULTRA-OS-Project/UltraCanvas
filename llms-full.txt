@@ -190,7 +190,7 @@ The following features are planned for future releases:
 
 ## License
 
-MIT License - Copyright 2025 ULTRA OS Development GmbH (contributions welcome)
+MIT License - Copyright 2027 ULTRA OS Development GmbH (contributions welcome)
 
 The libraries, fonts and data UltraCanvas uses, with their sources and
 licences: [Docs/Dependencies.md](Docs/Dependencies.md) and
@@ -1473,6 +1473,21 @@ plugin's SVG reader and UltraWeb's web pages. Doc:
   UltraPaint, ArtCreator, UltraFiler, UltraWeb and UltraOffice offer it
   (Settings, Tab style).
   `TabDesignTest` covers it. See `Docs/UltraCanvas/UltraCanvasTabDesign.md`.
+
+  Every scrollbar is one: `UltraCanvasTheme::shape` (`ThemeShape`,
+  `ThemeScrollbar`: thumb, distance, ends, when it shows), filled from the
+  host and the three choices of `Appearance.conf` (`scrollbar`,
+  `scrollbarshow`, `corners`; UOS-Settings > Appearance > Look > Shape), an
+  Own theme's by `TakeHostShape`. `UltraCanvasScrollbarPainter.h` holds
+  `ScrollbarStyle` (its `Gutter()` is the room a layout keeps beside the
+  content), `ScrollbarPainter` (place, geometry, drawing, hit test) and
+  `PaintedScrollbar`, one bar of an element that paints its whole view itself
+  (file view, album, text area, rich text edit, spreadsheet, Markdown view,
+  calendar, video timeline); `UltraCanvasScrollbar` is the element everything
+  else uses. `scripts/check_ui_reuse.py` refuses a bar drawn otherwise and
+  `ScrollbarShapeTest` measures them all. See *The shape* in
+  `Docs/UltraCanvas/UltraCanvasTheme.md` and
+  `Docs/UltraCanvas/UltraCanvasScrollbarExamples.md`.
 
   Colours an application sets by hand follow a change of look through
   `UltraCanvasThemeFollow.h`: `Fill`, `Ink`, `Frame` (a role, or a function
@@ -6776,12 +6791,21 @@ from the same folder (`Windows/Installer/UltraCanvasSetup.nsi`, through
 `scripts/build-windows-installer.sh`; first `pacman -S mingw-w64-clang-x86_64-nsis`
 in CLANG64, or NSIS for Windows, which CLANGARM64 has to use, as it has no NSIS
 package). CI builds the installer on both Windows rows, installs and
-uninstalls it once, and uploads it as an artifact. It installs for
+uninstalls it once, and uploads it as an artifact; a release build of `main`
+puts it on the version's
+[release page](https://github.com/ULTRA-OS-Project/UltraCanvas/releases),
+where no sign-in is needed. It installs for
 the current account without administrator rights, into
 `%LOCALAPPDATA%\Programs\UltraCanvas`. Every GUI program gets a Start-menu
-entry, and the suite gets an *Apps & features* entry. The finish page offers
-UltraDesktop as the Windows desktop. The uninstaller gives the Windows desktop
-back first, then removes exactly the files it installed.
+entry, and the suite gets an *Apps & features* entry. A page asks which of
+its three layouts UltraDesktop starts with (`/LAYOUT=bars`, `dock` or `panel`
+for a silent run, `/S`), and the finish page offers UltraDesktop as the
+Windows desktop. The installer of one processor refuses the other
+(`Windows/Installer/UltraCanvasCheckMachine.nsh`, exit code 216): both start
+on every Windows, and the arm64 one used to put programs on Intel and AMD
+computers that Windows then refused with *This app can't run on your PC*.
+The uninstaller gives the Windows desktop back first, then removes exactly
+the files it installed.
 `--no-sign` skips Authenticode signing when no certificate is present;
 `SignUltraDemo.ps1` and `SignUltraTexter.ps1` are the signing scripts the
 release uses. They read the certificate's password from
@@ -6815,7 +6839,8 @@ folder (`Windows/Installer/UltraCanvasAppSetup.nsi`, through
 `scripts/build-windows-installer.sh --app <App>`), beside the store archive.
 `<version>` is the application's own, from its changelog. It installs for the
 current account into `%LOCALAPPDATA%\Programs\<Name>`, with one Start-menu
-entry and an *Apps & features* entry of its own, named and iconed after the
+entry and an *Apps & features* entry of its own, refuses the wrong processor
+as the suite's does, is named and iconed after the
 app's desktop entry (`Apps/<App>/<App>.desktop`), and has nothing of the
 suite's desktop. Installed again over an earlier version, it runs that
 version's uninstaller first. Its uninstaller removes exactly its own files,
@@ -7288,13 +7313,17 @@ version in the name is the framework's, from the first line of
 https://start.ultraos.eu/pub/<version>/<archive>
 https://start.ultraos.eu/pub/<version>/SHA256SUMS
 https://start.ultraos.eu/pub/LATEST
+https://start.ultraos.eu/pub/LATEST-<OS>-<arch>
 https://start.ultraos.eu/pub/0.9.465/UltraCanvas-SDK-Windows-0.9.465-x86_64.zip
 ```
 
 `LATEST` is one line, the newest version on the server. The upload writes
 it once that version's files are all in place, and never moves it back to
 an older version; UltraCanvasStart reads it to offer a newer SDK
-(`Apps/UltraCanvasStart/README.md`, *Updating the SDK*).
+(`Apps/UltraCanvasStart/README.md`, *Updating the SDK*). `LATEST-<OS>-<arch>`
+(`LATEST-MacOS-arm64`) is the same for one platform: the newest version with
+an archive for it, which UltraCanvasStart offers while the newest of all has
+none.
 
 The `publish-sdk-website` job of `.github/workflows/build.yml` uploads them
 there over SFTP, into `<ULTRAOS_SFTP_DIR>/<version>/`, which the web server
@@ -7305,7 +7334,8 @@ other settings. The *SDK website check* workflow
 (`.github/workflows/sdk-website-check.yml`, *Run workflow* in the Actions tab)
 tests those settings without a release: it logs in, writes, renames and
 removes a probe file in the directory. Run with a version in its `latest`
-input, it sets `LATEST` to that version instead, after checking that the
+input, it sets `LATEST` (and that of each platform the version has an
+archive for) to that version instead, after checking that the
 version's `SHA256SUMS` is there. Each version of `main` also has a GitHub release tagged
 `v<version>` (the `publish-sdk` job of `.github/workflows/build.yml` creates
 it from the release build that `changelog-fold.yml` dispatches, with the
@@ -7329,7 +7359,9 @@ same for an archive downloaded by hand (`Apps/UltraCanvasStart/engine/StartSdk.h
 `UltraCanvasStart-<OS>-<version>-<arch>` (a `.tar.xz` on Linux, a `.zip` on
 Windows, a signed and notarized `.dmg` on macOS): the application, the
 libraries it loads and nothing else, for a computer that has neither the
-toolchain nor a clone yet (`Apps/UltraCanvasStart/README.md`). The workflow
+toolchain nor a clone yet (`Apps/UltraCanvasStart/README.md`). The suite's
+Windows installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`, is there
+as well, for people who want the applications (`Docs/GettingStarted.md`). The workflow
 artifacts (seven days, a signed-in browser) remain for pull-request builds,
 and for the minutes between a merge and the end of its release build.
 
@@ -11322,7 +11354,7 @@ The following features are planned for future releases:
 
 ## License
 
-MIT License - Copyright 2025 ULTRA OS Development GmbH (contributions welcome)
+MIT License - Copyright 2027 ULTRA OS Development GmbH (contributions welcome)
 
 ----------
 
@@ -20598,7 +20630,8 @@ disabledBtn->SetDisabled(true);
 ## Keyboard Support
 
 Buttons support keyboard interaction:
-- **Space/Enter**: Activates the button when focused
+- **Space/Enter**: Activates the button when focused - not with Super, Ctrl or
+  Alt held, which is a shortcut (Super+Space: the next keyboard layout)
 - **Tab**: Navigate to button (if focus enabled)
 - **A click takes the keyboard** unless `SetFocusOnClick(false)`: then Tab
   still reaches the button, but a click leaves the focus where it was. A
@@ -23328,6 +23361,7 @@ std::function<bool(const std::string&)> validator;   // return false to reject
 |-----|--------|
 | printable | Type into the inline editor |
 | `Enter` / `,` | Commit the typed text as a tag |
+| a key with Super, Ctrl or Alt held | A shortcut: types nothing (Option on a Mac may, it makes characters) |
 | `Backspace` (text present) | Delete a character |
 | `Backspace` (empty field) | Remove the last tag |
 
@@ -29749,7 +29783,7 @@ internal calendars.
 | PageUp / PageDown | Previous / next month |
 | Shift+PageUp / PageDown | Previous / next year |
 | Home / End | First / last day of the focused week |
-| Enter / Space | Select the focused date |
+| Enter / Space | Select the focused date (Space not with Super, Ctrl or Alt held: a shortcut) |
 | Esc | Close the pop-up (date picker) |
 | Mouse wheel | Step the visible month |
 
@@ -33164,6 +33198,8 @@ dropdown, drawn with `focusBorderColor`.
 - **Return** (open): Chooses the highlighted item and closes the list (toggles
   it in multi-selection mode)
 - **Space** (open, multi-selection): Toggles the highlighted item
+- Space with Super, Ctrl or Alt held does nothing here: it is a shortcut, the
+  next keyboard layout most of all
 - **Escape**: Closes the list and keeps the chosen item
 - **Tab / Shift+Tab**: Move the focus on; an open list closes
 - `onKeyDown` sees every key the focused dropdown gets first; returning true
@@ -38102,9 +38138,8 @@ the grid, the hover fill, the soft accent for the selection with the accent
 round it, the accent for the bars and the loading bar, the well with the
 accent for the rename editor; the muted ink on the hover and pressed fills
 for the hidden-items notice's gear (`toolGlyphColor`, `toolHoverColor`,
-`toolPressedColor`); the scroll bars as a veil over the well - the track a
-shade off it, the thumb the muted ink, the ink while it is dragged
-(`scrollbarTrackColor`, `scrollbarThumbColor`, `scrollbarThumbHeldColor`);
+`toolPressedColor`); the scroll bars as everywhere (`scrollbarStyle`, a
+[`ScrollbarStyle`](UltraCanvasScrollbarExamples.md): the theme's bar);
 the interface font at the body size, the
 small text at the caption size. The hover icon menu and the extension tag
 keep their dark overlays unless the theme names `filer.icon-menu`,
@@ -49474,6 +49509,10 @@ std::optional<Color> accent = host.accent;     // the desktop's accent, when it 
 FontStyle ui = host.uiFont;                    // Segoe UI 9, Helvetica Neue 13, Ubuntu 12 ...
 FontStyle mono = host.monoFont;                // Consolas, Menlo, Ubuntu Mono ...
 double scale = host.textScale;                 // Windows "Text size": 1.0 to 2.25
+bool overlay = host.overlayScrollbars;         // the desktop hides scrollbars that are not in use
+ScrollbarWidth bars = host.scrollbarWidth;     // Slim, Normal, Wide: Appearance.conf or the override, never the host
+ScrollbarShow shown = host.scrollbarShow;      // Shown, WhilePointing, AsDesktop (overlayScrollbars)
+CornerStyle corners = host.corners;            // Square, Soft, Round
 std::string source = host.source;              // "windows-registry", "macos-appkit", "default", "+override"
 ```
 
@@ -49533,6 +49572,14 @@ hand-painted panel reads the new roles from `UltraCanvasTheme::Current()`.
 | iOS | `UITraitCollection` `userInterfaceStyle`, `accessibilityContrast` or Darken Colors, Reduce Motion | the app's tint colour | the bundled Ubuntu 12 and Ubuntu Mono 12; Dynamic Type: the body font's size over its 17 pt default | the root view's trait changes |
 | Everywhere | The `default`: light, no accent, the bundled Ubuntu 12 and Ubuntu Mono 12, when nothing answers | | | |
 
+Whether the desktop hides scrollbars that are not in use
+(`overlayScrollbars`) is read on three of them: GSettings
+`org.gnome.desktop.interface overlay-scrolling` on Linux,
+`NSScroller.preferredScrollerStyle` on macOS (and its change notification),
+`HKCU\Control Panel\Accessibility\DynamicScrollbars` on Windows. It counts
+only where the person chose `scrollbarshow=system`; the default is to show
+them always.
+
 ## The override
 
 `ULTRACANVAS_HOST_APPEARANCE` is applied over what the host said, on every
@@ -49553,6 +49600,9 @@ ULTRACANVAS_HOST_APPEARANCE="dark,font=Noto Sans 14,mono=Fira Code 13,accent=#e9
 | `font=<family> <points>`, `mono=<family> <points>` | the fonts, in the GTK form (`Noto Sans Bold 10.5`: style words dropped) |
 | `scale=<factor>` | the text scale, 0.5 to 4 |
 | `lighttext=firm`, `lighttext=plain` | light text drawn firmer on a dark ground, or every text once |
+| `scrollbar=slim`, `scrollbar=normal`, `scrollbar=wide` | the scrollbars, 6, 8 or 12 px |
+| `scrollbarshow=always`, `scrollbarshow=pointing`, `scrollbarshow=system` | always, while the pointer is over the view, or as the desktop does |
+| `corners=square`, `corners=soft`, `corners=round` | the corners; the scrollbars' ends follow them |
 
 The portal and GSettings are asked only inside a desktop session
 (`XDG_CURRENT_DESKTOP` or `DESKTOP_SESSION` set): with no desktop running -
@@ -55989,7 +56039,7 @@ field, a slider), use a container of elements instead, for a short list.
 | End                | Jump to the last row                |
 | Left / Right Arrow | Scroll the columns a step (consumed even when they fit) |
 | Enter              | Activate the focused row            |
-| Space              | Toggle selection on the focused row |
+| Space              | Toggle selection on the focused row (not with Super, Ctrl or Alt held: a shortcut) |
 | Ctrl + Click       | Toggle row in multi-selection mode  |
 | Shift + Click      | Range-select in multi-selection mode|
 
@@ -59993,7 +60043,7 @@ The menu system handles the following events:
 
 - **Up/Down Arrows**: Navigate vertical menus
 - **Left/Right Arrows**: Navigate horizontal menus or open/close submenus
-- **Enter/Space**: Execute selected item
+- **Enter/Space**: Execute selected item (Space not with Super, Ctrl or Alt held: a shortcut)
 - **Escape**: Close menu (when `PopupElementSettings::closeByEscapeKey` is set, the default).
   The application closes the topmost popup before the key reaches any element,
   so an open submenu closes first and its parent stays open. It does so on the
@@ -65204,7 +65254,7 @@ UltraFiler preview) uses the `Overlay` style.
 search-hit fill, selection fill, thumbnail overlay number, scrollbar) and
 metrics (`thumbStripWidth`, `thumbStripWidthFraction`, `thumbWidth`,
 `thumbMargin`, `thumbMaxHeight`, `thumbSpacing`, `pageMargin`,
-`pageShadowSize`, `scrollbarWidth`, `defaultDpi`, `thumbOverlayNumberHeight`,
+`pageShadowSize`, `defaultDpi`, `thumbOverlayNumberHeight`,
 `thumbLabelHeight`).
 
 The inventory is laid out from its width, and the width mode decides where that
@@ -76446,7 +76496,7 @@ RichTextEditStyle style = edit->GetStyle();
 style.adaptDocumentColors = false;      // always the document's own colours
 edit->SetStyle(style);
 
-// The same rule for an application's own drawing:
+// The same rule for an application's own drawing (UltraCanvasTheme.h):
 Color shown = AdaptDocumentColorToPage(Color(0, 0, 0), style.pageColor, style.textColor);
 ```
 
@@ -79903,7 +79953,7 @@ FILE: Docs/UltraCanvas/UltraCanvasScrollbarExamples.md
 
 **UltraCanvasScrollbar** is a standalone scrollbar control with full interaction support: thumb dragging, track paging, mouse-wheel scrolling, and optional arrow buttons. It works in either vertical or horizontal orientation and is configured through a single `ScrollbarStyle` struct that controls dimensions, colours (with separate normal / hover / pressed states), corner radius / end shape, an optional custom image (PNG or SVG) thumb handle, and scrolling behaviour. Several built-in style presets are provided, and a `std::function<void(int)> onScrollChange` callback reports live position changes.
 
-**Version:** 1.2.0 - a quieter thumb under a dark theme (`ScrollbarStyle::FromTheme`)
+**Version:** 1.3.0 - one bar for every element: the theme's shape, its width the person's choice; `Gutter()`
 **Header:** `include/UltraCanvasScrollbar.h`
 **Namespace:** `UltraCanvas`
 **Base Class:** `UltraCanvasUIElement`
@@ -79974,76 +80024,76 @@ enum class ScrollbarOrientation {
 
 ### ScrollbarStyle Structure
 
-The complete appearance and behaviour of a scrollbar is described by `ScrollbarStyle`. All fields have sensible defaults; assign only the ones you need.
+`ScrollbarStyle` (`include/UltraCanvasScrollbarPainter.h`) describes the
+appearance and behaviour. It is the style of every scrollbar in the framework:
+this element's, a container's, a list's, and those of the elements that paint
+their whole view themselves (the file view, the text area, the spreadsheet).
+**A style that states nothing is the theme's bar**: its width, its distance to
+the edge and its ends come from `UltraCanvasTheme::shape` each time it is
+drawn, its colours from the theme in force when the style is made. Assign only
+what is meant to differ.
 
 ```cpp
 struct ScrollbarStyle {
-    // Dimensions
-    int trackSize       = 16;   // Thickness of the bar
-    int thumbMinSize    = 20;   // Minimum thumb length
-    int arrowButtonSize = 0;    // 0 = no arrow buttons
+    // The shape: the theme's while nothing is stated
+    int trackSize         = 0;    // 0: the theme's; else this wide, the thumb filling it
+    int thumbMinSize      = 0;    // 0: the theme's shortest thumb
+    int thumbCornerRadius = -1;   // -1: the theme's ends (round or square)
+    int trackCornerRadius = -1;   // -1: as the thumb's
+    int arrowButtonSize   = 0;    // 0: no arrow buttons
 
-    // Track colors
-    Color trackColor       = Color(240, 240, 240, 255);
-    Color trackHoverColor  = Color(235, 235, 235, 255);
-    Color trackBorderColor = Color(220, 220, 220, 255);
-
-    // Thumb colors
-    Color thumbColor        = Color(192, 192, 192, 255);
-    Color thumbHoverColor   = Color(160, 160, 160, 255);
-    Color thumbPressedColor = Color(128, 128, 128, 255);
-    Color thumbBorderColor  = Color(170, 170, 170, 255);
-
-    // Arrow button colors (if enabled)
-    Color arrowColor                = Color(96, 96, 96, 255);
-    Color arrowHoverColor           = Color(64, 64, 64, 255);
-    Color arrowPressedColor         = Color(32, 32, 32, 255);
-    Color arrowBackgroundColor      = Color(240, 240, 240, 255);
-    Color arrowBackgroundHoverColor = Color(220, 220, 220, 255);
-
-    // Appearance options
-    int  thumbCornerRadius = 0;
-    int  trackCornerRadius = 0;
-    bool showTrackBorder   = false;
-    bool showThumbBorder   = false;
+    // The colours: those of the theme in force (the constructor)
+    Color trackColor, trackHoverColor, trackBorderColor;
+    Color thumbColor;
+    Color thumbHoverColor;        // the pointer is on the bar
+    Color thumbPressedColor;      // the thumb is held
+    Color thumbBorderColor;
+    Color arrowColor, arrowHoverColor, arrowPressedColor;
+    Color arrowBackgroundColor, arrowBackgroundHoverColor;
+    bool  showTrackBorder = false;
+    bool  showThumbBorder = false;
 
     // Custom handle (thumb) image. When non-empty, the thumb is drawn from
     // this image (PNG or SVG) instead of the solid rounded rectangle. The image
     // keeps its aspect ratio: it is scaled to fit the thumb rect and centered
     // within it, never stretched. SVG handles scale crisply.
-    std::string  thumbImagePath;
-    // Optional orientation-specific handle for horizontal bars; falls back to
-    // thumbImagePath when empty.
-    std::string  thumbImagePathHorizontal;
+    std::string thumbImagePath;
+    std::string thumbImagePathHorizontal;   // for horizontal bars; empty: thumbImagePath
 
-    // Behavior
-    bool autoHide            = false;
-    int  scrollSpeed         = 20;    // Pixels per scroll step (one "line")
-    int  wheelScrollLines    = 3;     // Line steps per wheel notch (Windows-like)
-    int  pageScrollRatio     = 90;    // Percentage of viewport for page scroll
+    // Behaviour
+    bool autoHide         = false;   // no bar at all while there is nothing to scroll
+    int  scrollSpeed      = 20;      // Pixels per scroll step (one "line")
+    int  wheelScrollLines = 3;       // Line steps per wheel notch (Windows-like)
+    int  pageScrollRatio  = 90;      // Percentage of viewport for page scroll
     // Wheel, arrow-button and track-page scrolls glide to their target
     // (ease-out) instead of jumping; thumb drags and programmatic
     // SetScrollPosition() stay immediate. On by default.
-    bool smoothScrolling     = true;
+    bool smoothScrolling      = true;
     int  smoothScrollDuration = 150;  // milliseconds
 
-    // Preset styles
-    static ScrollbarStyle Default();
-    static ScrollbarStyle Modern();
-    static ScrollbarStyle Minimal();
-    static ScrollbarStyle Classic();
-    static ScrollbarStyle DropDown();
+    int            Gutter() const;    // the room beside the content: what a layout leaves free
+    ThemeScrollbar Shape() const;     // the shape in force: the theme's, with what is stated here
+    ScrollbarStyle WithShape(const ThemeScrollbar& stated) const;   // a whole shape, for a preview
 };
 ```
+
+The room beside the content is `Gutter()` - 12 px for the *Normal* bar: 8 px
+of bar, 2 px on each side - never `trackSize`, which is 0 while the theme
+decides (`scripts/check_ui_reuse.py` finds a layout that reads it).
+
+A person chooses the width (6, 8 or 12 px), when bars show and whether their
+ends are round in UOS-Settings > Appearance > Look
+([`UltraCanvasTheme.md`](UltraCanvasTheme.md#the-shape)); every bar that does
+not state its own follows, also one that exists already.
 
 ### Style Presets
 
 ```cpp
-ScrollbarStyle::Default();   // 16px track, solid grey thumb, square ends
-ScrollbarStyle::Modern();    // 12px track, rounded thumb, auto-hide
-ScrollbarStyle::Minimal();   // 8px translucent track, rounded thumb, auto-hide
-ScrollbarStyle::Classic();   // 16px track with borders and arrow buttons
-ScrollbarStyle::DropDown();  // 10px translucent track, rounded thumb
+ScrollbarStyle::Default();   // the theme's bar
+ScrollbarStyle::Modern();    // the theme's bar, not there while nothing scrolls (autoHide)
+ScrollbarStyle::Minimal();   // as Modern
+ScrollbarStyle::DropDown();  // as Default
+ScrollbarStyle::Classic();   // 16 px, square, outlined, with arrow buttons: no setting changes it
 ```
 
 ### Orientation
@@ -80065,23 +80115,20 @@ ScrollbarStyle& GetStyleRef();
 
 ### Following the theme
 
-`ScrollbarStyle::FromTheme` puts the framework theme's roles
-(`UltraCanvasTheme.md`) over a base style's shape, keeping the base's alpha
-on the track and the thumb: the panel for the track with the hover fill and
-a hairline, the control border for the thumb, faint and muted ink as it is
-hovered and pressed, muted ink for the arrows on the panel; `scrollbar.track`
-and `scrollbar.thumb` where a theme names them. Under a dark theme that does
-not name `scrollbar.thumb`, the thumb is the track mixed a quarter of the way
-toward the ink (a third hovered, nearly half pressed), its border the thumb
-itself: it shows on the dark track without the glare of the light look's
-control-border grey. Under the theme policy a new
+`ScrollbarStyle::FromTheme` puts the framework theme's colours
+(`UltraCanvasTheme.md`) over a base style's shape and behaviour: the ink at
+12 % for the track, the muted ink at 78 % for the thumb, the ink at 67 %
+while the bar is pointed at and at 86 % while its thumb is held. A dark thumb
+on a light page and a light one on a dark page come from the same recipe, and
+the thumb reaches 3 : 1 on its track in every look. Where a theme names
+`scrollbar.track` or `scrollbar.thumb`, those. Under the theme policy a new
 standalone bar follows the theme by itself (`ApplyTheme`); a `SetStyle` by
 hand stops that. The bars an element owns (a list's, a tree's, a
 container's) take their owner's style, so they follow through the owner.
 
 ```cpp
-auto bar = std::make_shared<UltraCanvasScrollbar>("bar", 0, 0, 12, 200, ScrollbarOrientation::Vertical);
-bar->SetStyle(ScrollbarStyle::FromTheme(UltraCanvasTheme::Current(), ScrollbarStyle::Minimal()));   // the roles over the Minimal shape
+auto bar = std::make_shared<UltraCanvasScrollbar>("bar", 0, 0, 16, 200, ScrollbarOrientation::Vertical);
+bar->SetStyle(ScrollbarStyle::FromTheme(UltraCanvasTheme::Current(), ScrollbarStyle::Classic()));   // the roles over the Classic shape
 bar->SetFollowTheme(true);
 ```
 
@@ -80179,15 +80226,15 @@ thumb is draggable and the wheel works.
 
 ### 1. Preset Styles
 
-Build a vertical scrollbar from one of the built-in presets. The track size of
-the chosen preset is used as the bar's thickness.
+Build a vertical scrollbar from one of the built-in presets. The style's
+`Gutter()` is the bar's thickness.
 
 ```cpp
 auto style = ScrollbarStyle::Modern();
 const float barH = 150.0f;
 
 auto sb = std::make_shared<UltraCanvasScrollbar>(
-    "sbModern", 60.0f, 140.0f, static_cast<float>(style.trackSize), barH,
+    "sbModern", 60.0f, 140.0f, static_cast<float>(style.Gutter()), barH,
     ScrollbarOrientation::Vertical);
 sb->SetStyle(style);
 sb->SetScrollDimensions(static_cast<int>(barH), 460);  // viewport < content
@@ -80210,19 +80257,17 @@ dropDownScrollbar->SetStyle(ScrollbarStyle::DropDown());
 ### 2. Colour Options
 
 Every colour state can be set independently. Start from `Default()` (or a fresh
-`ScrollbarStyle`) and override the track and thumb colours. Round ends are
-obtained by setting the corner radii to half the track thickness.
+`ScrollbarStyle`) and override the track and thumb colours; the shape stays
+the theme's.
 
 ```cpp
-ScrollbarStyle blue;                       // trackSize 16
+ScrollbarStyle blue;
 blue.trackColor        = Color(225, 232, 245, 255);
 blue.thumbColor        = Color(90, 140, 220, 255);
 blue.thumbHoverColor   = Color(70, 120, 200, 255);
 blue.thumbPressedColor = Color(50, 100, 180, 255);
-blue.thumbCornerRadius = blue.trackSize / 2;   // pill thumb
-blue.trackCornerRadius = blue.trackSize / 2;
 
-auto sb = CreateVerticalScrollbar("sbBlue", 60.0f, 380.0f, 16.0f, 150.0f);
+auto sb = CreateVerticalScrollbar("sbBlue", 60.0f, 380.0f, static_cast<float>(blue.Gutter()), 150.0f);
 sb->SetStyle(blue);
 sb->SetScrollDimensions(150, 460);
 container->AddChild(sb);
@@ -80236,7 +80281,8 @@ track radii do not have to match.
 
 ```cpp
 auto makeShape = [](int thumbR, int trackR) {
-    ScrollbarStyle s;                          // trackSize 16
+    ScrollbarStyle s;
+    s.trackSize        = 16;                   // a width of its own
     s.thumbColor       = Color(150, 160, 175, 255);
     s.thumbHoverColor  = Color(120, 130, 150, 255);
     s.thumbCornerRadius = thumbR;
@@ -80307,6 +80353,7 @@ const float width = 300.0f;
 
 ScrollbarStyle round = ScrollbarStyle::Default();
 round.thumbColor        = Color(90, 140, 220, 255);
+round.trackSize         = 12;
 round.thumbCornerRadius = round.trackSize / 2;   // round ends
 round.trackCornerRadius = round.trackSize / 2;
 
@@ -80348,17 +80395,20 @@ container->AddChild(sb);
 - **Always set scroll dimensions.** A scrollbar only becomes interactive once
   `SetScrollDimensions(viewportSize, contentSize)` is given a content size
   larger than the viewport (`IsScrollable()` returns `true`).
-- **Match the cross-axis size to `trackSize`.** For a vertical bar set the
-  width to `style.trackSize`; for a horizontal bar set the height. The demo
-  derives the bar thickness directly from the chosen style.
-- **Round ends with half the track size.** Set `thumbCornerRadius` and
-  `trackCornerRadius` to `trackSize / 2` for a pill shape; they can differ to
-  put a rounded thumb on a flat track.
+- **Leave the shape to the theme.** A bar with a width of its own is the one
+  that looks out of place beside the others, and the person's setting does
+  not reach it.
+- **Match the cross-axis size to `Gutter()`.** For a vertical bar set the
+  width to `style.Gutter()`; for a horizontal bar set the height.
+- **Do not draw one by hand.** An element that paints its whole view keeps a
+  `PaintedScrollbar` for each axis (`UltraCanvasScrollbarPainter.h`): the
+  geometry, the drawing, the press, the drag and the page of a click are the
+  same as this element's.
 - **Prefer SVG for custom handles.** SVG `thumbImagePath` handles scale crisply
   across different bar widths; the handle is scaled with its aspect ratio
   preserved and centered in the thumb, never stretched.
-- **Use `autoHide` for overlay scrollbars.** Presets `Modern` and `Minimal`
-  enable it so the bar hides when content fits; check `ShouldBeVisible()`.
+- **`autoHide` leaves the bar out while the content fits.** Presets `Modern`
+  and `Minimal` enable it; check `ShouldBeVisible()`.
 - **Capture by `weak_ptr` in callbacks.** When an `onScrollChange` lambda needs
   the scrollbar itself, capture a `std::weak_ptr` to avoid reference cycles.
 - **Use the scroll helpers** (`ScrollLineDown`, `ScrollPageUp`, `ScrollToTop`,
@@ -81814,7 +81864,7 @@ row->AddChild(nav);   // the parent is a flex row; the sidebar is PreferredWidth
 | Input | Effect |
 |---|---|
 | click | selects the item; the sidebar takes the focus |
-| double-click, Return, Space | `onItemActivated` for the selected item |
+| double-click, Return, Space | `onItemActivated` for the selected item (the keys not with Super, Ctrl or Alt held: a shortcut) |
 | Up / Down | the previous / next enabled item, across sections |
 | Home / End | the first / last enabled item |
 | wheel | scrolls when the content is taller than the element |
@@ -86628,6 +86678,7 @@ FILE: Docs/UltraCanvas/UltraCanvasSpreadsheetExamples.md
 - [Column widths](#column-widths)
 - [Text over the edge of its cell](#text-over-the-edge-of-its-cell)
 - [Number formats](#number-formats)
+- [Following the theme](#following-the-theme)
 - [Row and column headers](#row-and-column-headers)
 - [Spell checking](#spell-checking)
 - [Cell formatting menu](#cell-formatting-menu)
@@ -87858,6 +87909,30 @@ std::string error;
 bool good = CheckNumberFormatCode("0.00 \"kg", error);   // false: the quotation mark is not closed
 
 NumberFormat weight = NumberFormatFromCode("0.0 \"kg\"");
+```
+
+## Following the theme
+
+The grid's own colours - the sheet behind the cells, the headers, the lines,
+the selection, the formula bar, the sheet tabs - are a `SpreadsheetStyle`.
+`SpreadsheetStyle::FromTheme` takes them from the theme's roles, and a new grid
+follows the theme by itself: under a dark theme the sheet is dark. A style set
+by hand (`SetStyle`) stops that; `SetFollowTheme(true)` after it starts it
+again. A theme can name the sheet's page with the element role
+`spreadsheet.page`; otherwise it is the lighter of the well and the panel.
+
+What a cell states itself is the document's and is not in the style. On a dark
+sheet it is fitted to it as the rich text edit fits a document
+(`AdaptDocumentColorToPage`): black text reads in the ink, a white fill is the
+sheet, dark blue text a light blue, pale fills dark ones with their text still
+readable. The file is not touched, and printing and PDF export stay on white
+paper in the document's own colours. A chart keeps the colours it states.
+
+```cpp
+auto grid = std::make_shared<UltraCanvasSpreadsheet>("grid", 0, 0, 800, 600);
+SpreadsheetStyle style = SpreadsheetStyle::FromTheme();
+style.gridlineColor = UltraCanvasTheme::Current().roles.lineStrong;   // stronger lines, the rest the theme's
+grid->SetStyle(style);
 ```
 
 ## Row and column headers
@@ -92291,7 +92366,7 @@ The **UltraCanvasTextArea** is an advanced multi-line text editing control withi
 
 **Header:** `UltraCanvasTextArea.h`  
 **Implementation:** `UltraCanvasTextArea.cpp`  
-**Version:** 3.27.0 - misspelled words corrected as they are typed; the suggestions by keyboard  
+**Version:** 3.28.0 - the theme's scrollbar (`scrollbarStyle`); 3.27.0 - misspelled words corrected as they are typed; the suggestions by keyboard  
 **Last Modified:** 2026-12-23  
 **Author:** UltraCanvas Framework  
 
@@ -92373,11 +92448,7 @@ struct TextAreaStyle {
     bool highlightSyntax;
     
     // Scrollbars
-    Color scrollbarTrackColor;
-    Color scrollbarColor;
-    int   scrollbarWidth = 15;          // track thickness in px
-    float scrollbarCornerRadius = 0.0f; // 0 = square; 6 with width 12 matches ScrollbarStyle::Modern()
-    int   scrollbarThumbInset = 2;      // gap between track edge and thumb (0 = thumb fills the track)
+    ScrollbarStyle scrollbarStyle;      // the theme's bar, as every element's (UltraCanvasScrollbarExamples.md)
     
     // Token styles for syntax highlighting
     struct TokenStyles {
@@ -93035,7 +93106,7 @@ whether opening it should move the caret.
 The text area handles the following events:
 
 ### Keyboard Events
-- **Text Input**: Character insertion
+- **Text Input**: Character insertion; a key with Super (Command on a Mac), Ctrl or Alt held is a shortcut and types nothing
 - **Arrow Keys**: Cursor navigation
 - **Home/End**: Line navigation
 - **Page Up/Down**: Page scrolling
@@ -94536,7 +94607,11 @@ textInput->SetCaretPosition(textInput->GetText().size());
 
 The control handles various keyboard inputs:
 
-- **Character Input**: Regular text entry
+- **Character Input**: Regular text entry. A key with Super (Command on a Mac),
+  Ctrl or Alt held is a shortcut and types nothing - Super+Space is the next
+  keyboard layout, not a space. On a Mac and in the browser Alt may type: it is
+  Option there, which makes characters. AltGr types everywhere.
+  `UCEvent::MayTypeText()` is this rule, for an element of your own
 - **Backspace/Delete**: Text deletion
 - **Arrow Keys**: Cursor movement (Ctrl+Left/Right jump a word)
 - **Home/End**: Jump to beginning/end
@@ -95521,13 +95596,14 @@ like.
 **Readers:** `FromTheme` on `ButtonStyle`, `LabelStyle`, `DropdownStyle`,
 `SliderVisualStyle`, `SwitchVisualStyle`, `TextInputStyle`,
 `ToolbarAppearance`, `SplitPaneStyle`, `AlbumConfig`, `MenuStyle`,
-`TooltipStyle`, `VideoTimelineStyle`, `TimecodeFieldStyle`; `ApplyTheme` on
+`TooltipStyle`, `VideoTimelineStyle`, `TimecodeFieldStyle`,
+`SpreadsheetStyle`; `ApplyTheme` on
 those elements, the tabbed container and the text area
 (`include/UltraCanvasUIElement.h`)
 **Tests:** `Tests/UltraCanvasThemeTest.cpp` (without a display)
 **Design:** `Docs/Research/UltraVideoDesignProposal.md` §5.8
-**Version:** 1.16.0 - Dark's ink is white; Appearance.conf's lighttext; 1.15.0 - TakeHostFonts for an Own provider; the four Own applications on the policy (T6)
-**Last Modified:** 2026-11-15
+**Version:** 1.18.0 - the shape: one scrollbar for every element, three settings for it, TakeHostShape; 1.17.0 - the spreadsheet follows the theme; AdaptDocumentColorToPage is the theme's; 1.16.0 - Dark's ink is white; Appearance.conf's lighttext; 1.15.0 - TakeHostFonts for an Own provider; the four Own applications on the policy (T6)
+**Last Modified:** 2026-12-30
 **Author:** UltraCanvas Framework
 
 ## Contents
@@ -95537,9 +95613,11 @@ those elements, the tabbed container and the text area
   - [Readability](#readability)
 - [Using it](#using-it)
   - [Following the theme](#following-the-theme)
+  - [A document's own colours](#a-documents-own-colours)
   - [Colours chosen for the light look](#colours-chosen-for-the-light-look)
   - [Colours set by hand that follow the look](#colours-set-by-hand-that-follow-the-look)
 - [Fonts and text roles](#fonts-and-text-roles)
+- [The shape](#the-shape)
 - [The theme from the host](#the-theme-from-the-host)
   - [The stock blue is the accent](#the-stock-blue-is-the-accent)
 - [The policy](#the-policy)
@@ -95609,8 +95687,10 @@ right. The video timeline's are `video-timeline.playhead`,
 for `image`, `card`, `title` and `audio`, `video-timeline.waveform`,
 `video-timeline.transition-fill`, `video-timeline.on-transition`,
 `video-timeline.beat`, `video-timeline.trim-overflow`,
-`video-timeline.drop-soft`, `video-timeline.range-fill`,
-`video-timeline.muted-hatch` and `video-timeline.scrollbar`. The slider's
+`video-timeline.drop-soft`, `video-timeline.range-fill` and
+`video-timeline.muted-hatch`. Every scrollbar's are `scrollbar.track` and
+`scrollbar.thumb` (the ink at 12 % and the muted ink at 78 % otherwise; the
+stronger thumb under the pointer is mixed from the one named). The slider's
 are `slider.handle` and `slider.handle-border` (the raised surface and the
 control border otherwise), the switch's `switch.thumb` and
 `switch.thumb-border`: a design whose handle is ink or whose thumb is the
@@ -95806,7 +95886,8 @@ border), a columns tree's section header (`columns-tree.group-header`,
 the colour picker's markers (`color-picker.marker`,
 `color-picker.marker-outline`, white and black), the rich text edit's
 paper and desk (`rich-text.page`, the lighter of the well and the panel;
-`rich-text.desk`, the panel a shade darker), the busy indicator's second arc
+`rich-text.desk`, the panel a shade darker), the spreadsheet's sheet
+(`spreadsheet.page`, chosen as the rich text edit's paper is), the busy indicator's second arc
 (`busy-indicator.second-arc`, its orange), the recorder's pulse
 (`audio-recorder.pulse`, its red), the video player's, recorder's and
 tile's dark stages and bars (`video-player.stage`,
@@ -95821,6 +95902,18 @@ brand.SetRole("rating.on", Color(242, 165, 58));                 // the brand's 
 brand.SetRole("calendar.weekend", brand.roles.inkMuted);         // weekends quiet, not red
 CheckboxVisualStyle box = CheckboxVisualStyle::FromTheme(brand); // the accent for the mark: not named
 RatingStyle stars = RatingStyle::FromTheme(brand, RatingStyle());
+```
+
+### A document's own colours
+
+A document states its colours for white paper. `AdaptDocumentColorToPage`
+fits one to the page a view draws it on: unchanged on a light page, on a dark
+one its lightness turned over and set between the page's and the ink's, the
+hue kept. The rich text edit and the spreadsheet draw with it.
+
+```cpp
+const ThemeRoles& r = UltraCanvasTheme::Current().roles;
+Color shown = AdaptDocumentColorToPage(Color(0, 0, 128), r.panel, r.ink);   // dark blue, light blue in the dark
 ```
 
 ### Colours chosen for the light look
@@ -95931,6 +96024,45 @@ The style struct's own literal stays the default of an element styled by
 hand, as the colour defaults do. The text area keeps its font: it is the
 document's, not the window's.
 
+## The shape
+
+`theme.shape` (`ThemeShape`) is what is neither a colour nor a font: the one
+scrollbar every element draws, and the person's choice of corners.
+
+| `shape.scrollbar` | Default | |
+|---|---|---|
+| `thumb` | 8 | the bar itself; 6 under *Slim*, 12 under *Wide* |
+| `inset` | 2 | to the edge, to the content and at its two ends |
+| `minThumb` | 30 | the thumb is never shorter |
+| `round` | `true` | fully round ends; square where the person asked for square corners |
+| `alwaysShown` | `true` | `false`: while the pointer is over the view, while it is held, and for a second after the view moved |
+| `Gutter()` | 12 | the room beside the content: `thumb + 2 * inset` |
+
+`shape.corners` is the choice (`Square`, `Soft`, `Round`); only the
+scrollbar's ends read it so far. The corners of buttons, fields and menus are
+their styles' own
+([`UltraCanvasThemeShapeProposal.md`](UltraCanvasThemeShapeProposal.md)).
+
+An element's scrollbar takes the shape each time it is drawn, so a change
+reaches bars that exist, under `SetFollowTheme(false)` too. `Modern`,
+`Minimal`, `DropDown` and `Default` are the same bar; `ScrollbarStyle::Classic`
+(16 px, square, with arrows) and a style that states a `trackSize` of its own
+keep theirs. A layout asks `ScrollbarStyle::Gutter()` for the room, never
+`trackSize`, which is 0 while the theme decides.
+
+```cpp
+const int room = ScrollbarStyle().Gutter();                      // beside the content, whatever was chosen
+UltraCanvasTheme theme = UltraCanvasTheme::Current();
+theme.shape.scrollbar.thumb = 10;                                // a design's own width
+UltraCanvasTheme::SetCurrent(theme);                             // every bar and every layout takes it
+```
+
+An element that paints its whole view itself draws its bars with
+`PaintedScrollbar` (`UltraCanvasScrollbarPainter.h`; the header shows how),
+everything else has an `UltraCanvasScrollbar`. `scripts/check_ui_reuse.py`
+refuses a scrollbar drawn any other way, and `Tests/ScrollbarShapeTest.cpp`
+measures them all.
+
 ## The theme from the host
 
 `FromHost` builds the theme a desktop asks for from what
@@ -96006,10 +96138,11 @@ An `Own` provider builds the application's theme and takes the host's
 fonts onto it with `TakeHostFonts` - the interface and monospace fonts
 where the host names one, the text scale where it is positive, as
 `FromHost` does - so the application's colours come with the desktop's
-fonts. UltraVideo, UltraPress, ChatCube and UltraDBAdmin do this: their
-`ThemeFor` / `AppTheme` is the provider, the look picked from their own
-setting (`system`, which follows the desktop, `light` or `dark`) where
-they have one.
+fonts; `TakeHostShape` beside it does the same for the scrollbars the person
+chose (*The shape* below). UltraVideo, UltraPress, UltraAlbum, ChatCube and
+UltraDBAdmin do this: their `ThemeFor` / `AppTheme` is the provider, the look
+picked from their own setting (`system`, which follows the desktop, `light`
+or `dark`) where they have one.
 
 ```cpp
 app->SetThemePolicy(ThemePolicy::Own);
@@ -96017,6 +96150,7 @@ app->SetThemeProvider([](const HostAppearance& host) {
     UltraCanvasTheme theme = host.dark ? UltraCanvasTheme::Dark() : UltraCanvasTheme::Light();
     theme.name = "My app";
     theme.TakeHostFonts(host);
+    theme.TakeHostShape(host);
     return theme;
 });
 ThemePolicy policy = app->GetThemePolicy();
@@ -96038,7 +96172,13 @@ fontsize=system      system | <points>
 scale=1.0            over the host's text scale, 0.5 to 4
 contrast=system      system | high | normal
 lighttext=firm       firm | plain
+scrollbar=normal     slim | normal | wide
+scrollbarshow=always always | pointing | system
+corners=soft         square | soft | round
 ```
+
+The last three are the shape (above). Lines this version does not know are
+kept when the file is written.
 
 `lighttext` is the one line no host has a word for: `firm`, the default,
 draws light text on a dark ground a second time so it keeps its weight
@@ -96110,6 +96250,7 @@ bool own = app->GetHostAppearance().source.find("+app") != std::string::npos;
 - `Apps/UltraVideo/UltraVideoTheme.h` — a design's tokens mapped onto the theme (`ThemeFor`)
 - [`UltraCanvasHostAppearance.md`](UltraCanvasHostAppearance.md) — what `FromHost` reads: the desktop's dark flag, contrast, accent, fonts and text scale
 - [`UltraCanvasHostThemeProposal.md`](UltraCanvasHostThemeProposal.md) — the whole: every element following by default (T4), the setting and UOS-Settings (T5)
+- [`UltraCanvasThemeShapeProposal.md`](UltraCanvasThemeShapeProposal.md) — proposed: the shape in the theme too, one scrollbar and one set of corners
 
 ==============================================================================
 FILE: Docs/UltraCanvas/UltraCanvasTickerBoard.md
@@ -97593,7 +97734,8 @@ because X11's headers `#define` those two words.
   on its way from one to the other.
 - The bar's buttons do not take the keyboard focus: the canvas keeps it while
   a tool is picked.
-- A focused slot picks its tool with Space or Return.
+- A focused slot picks its tool with Space or Return - not with Super, Ctrl or
+  Alt held, which is somebody's shortcut.
 
 ## See Also
 
@@ -101638,7 +101780,8 @@ row it lands on, scrolls it into view, fires `onNodeSelected`, and - with
 | **←** (Left Arrow) | Collapse an open parent; on a closed row or a leaf, go to the parent |
 | **→** (Right Arrow) | Expand a closed parent; on an open one, go to its first child |
 | **Enter** | Toggle a parent's expansion and fire `onNodeDoubleClicked` |
-| **Space** | Toggle the row's check flag, or select the row when the tree has none |
+| **Space** | Toggle the row's check flag, or select the row when the tree has none (not with Super, Ctrl or Alt held: a shortcut) |
+| **Ctrl+Space** | Add the row to a multi-selection, in a tree without check flags |
 | **Home** | Select the first row |
 | **End** | Select the last visible row |
 | **Page Up** | Select the row one page of rows up (clamped to the first) |
@@ -102389,9 +102532,14 @@ waiting to be filed.
 
 ## Enforcement
 
-`scripts/check_ui_reuse.py` looks for the two shapes that are almost always
-wrong — a private edit buffer plus caret fed from a `KeyDown` handler, and a
-`Draw*Button(IRenderContext*, …, bool hovered)` painter — and CI runs it on
+`scripts/check_ui_reuse.py` looks for the shapes that are almost always
+wrong — a private edit buffer plus caret fed from a `KeyDown` handler, a
+`Draw*Button(IRenderContext*, …, bool hovered)` painter, and what makes one
+scrollbar differ from the others: a function that fills a scrollbar's thumb
+itself instead of calling the painter (`UltraCanvasScrollbarPainter.h`), a
+layout that reads `trackSize` where `ScrollbarStyle::Gutter()` is the room
+beside the content, an application's own theme that takes the host's fonts
+(`TakeHostFonts`) and not its scrollbars (`TakeHostShape`) — and CI runs it on
 every pull request:
 
 ```bash
@@ -102407,6 +102555,8 @@ finding. A genuine exception is declared in the source instead, with a reason:
 ```cpp
 // ui-reuse-exempt: the treemap paints its own cells; there is no element per cell.
 ```
+
+A reason that does not name the scrollbar does not free the file to draw one.
 
 ## When the element does not exist
 
@@ -118495,11 +118645,12 @@ FILE: Docs/Modules/UltraAI/OfflineTranslation.md
 
 # Offline translation: the `marian` provider
 
-**Status (2026-12-27): used by ChatCube and the demo app, off by default.** It translates between
-German, English, French, Portuguese, Russian and Spanish on the device, with
+**Status (2026-12-31): used by ChatCube and the demo app, off by default.** It translates between
+[30 languages](#the-models) on the device, with
 small models made for nothing but translation: no chat model, no server, no
 account, and no text leaves the device. In ChatCube it is *Translate* in a
-message's menu, once turned on in *Settings > Handling > Translation*. In the
+message's menu, which opens *Settings > Handling > Translation* until it is
+turned on there. In the
 demo app it is a page to try it on, *Tools > Translation*.
 [What it does well and what not](#what-it-does-well-and-what-not) says how
 good it is.
@@ -118520,6 +118671,9 @@ chat, answer or follow instructions.
   - [ULTRA OS's own copy](#ultra-oss-own-copy)
 - [Speed and size](#speed-and-size)
 - [What it does well and what not](#what-it-does-well-and-what-not)
+  - [The first six languages](#the-first-six-languages)
+  - [The other 21](#the-other-21)
+  - [Japanese and Chinese](#japanese-and-chinese)
 - [Clock times](#clock-times)
 - [How a message is translated](#how-a-message-is-translated)
 - [How it was checked](#how-it-was-checked)
@@ -118535,8 +118689,8 @@ cmake --build build-ultraai --target ultraai_marian_translate
 echo "Kommst du heute Abend?" | build-ultraai/tests/ultraai_marian_translate ~/translation-models de ru --details
 ```
 
-The script fetches the languages named and no other: `de`, `es`, `fr`, `pt`,
-`ru`. The tool reads one message a line. `--details` adds the time each took and
+The script fetches the languages named and no other, by the codes under
+[The models](#the-models). The tool reads one message a line. `--details` adds the time each took and
 how sure the model was.
 
 ## Only on request
@@ -118547,8 +118701,8 @@ For every application that offers it:
 - **It is off until the user turns it on.** No setting, update or arriving
   message turns it on for them.
 - **A model is downloaded only when the user asks for that language**, and the
-  application says before that how large it is (65 MB for a language and
-  English, 76 MB for Russian).
+  application says before that how large it is (36 to 65 MB for most, up to
+  122 MB for Chinese, Japanese and Korean).
   Nothing is fetched at the start, in the background or "to be ready".
 - **What was downloaded can be deleted again** in the same place.
 
@@ -118560,7 +118714,8 @@ ask the user.
 
 ChatCube does it this way: *Settings > Handling > Translation* has the switch,
 off at first, and the languages with their sizes, each with Download or
-Remove; *Translate* in a message's menu asks before it downloads one. The
+Remove, and English as loaded. Download there turns the switch on; *Translate* in a message's menu opens that page
+while the switch is off, and asks before it downloads a language. The
 translation stands under the message, never in its place.
 
 The demo app's page *Tools > Translation*
@@ -118605,32 +118760,50 @@ folder and `ULTRAAI_MARIAN_MODEL_URL` other addresses, separated by semicolons.
 
 A chat does not say it, so `GuessMarianLanguage` finds out, from three things:
 how frequent the message's letter triples are in a language, its everyday
-words, and letters the language does not have. It knows 22 languages, not only
-the six there are models for, so that Italian is not taken for Spanish.
+words, and letters the language does not have. It knows 44 languages, not only
+the 30 there are models for, so that Slovak is not taken for Czech.
 
 ```cpp
 UltraAI::GuessMarianLanguage("Dónde estás?");           // "es"
-UltraAI::GuessMarianLanguage("Hallo");                  // "": German or Dutch
-UltraAI::GuessMarianLanguage("Hallo", {"Wo bist du?"}); // "de": the same person's other messages
+UltraAI::GuessMarianLanguage("Tak");                    // "": Polish, Danish or Indonesian
+UltraAI::GuessMarianLanguage("我睡著了");                // "zh-Hant"
+UltraAI::GuessMarianLanguage("Tak", {"Gdzie jesteś?"}); // "pl": the same person's other messages
 ```
 
-Tried on 165 messages of two to five words, written after the word lists were:
+Tried on 153 messages of one to six words, about other things than the word
+lists and written after them:
 
-| | Right | Not clear | Taken for another of the six |
+| | Right | Not clear | Taken for another language |
 |---|---|---|---|
-| 90 in the six languages, each by itself | 78 | 12 | 0 |
-| The same, with three more of the same person | 87 | 3 | 0 |
+| 136 in 27 of the languages, each by itself | 118 | 10 | 8 |
+| The same, with up to six more of the same person | 133 | 0 | 3 |
+| 17 in the 14 languages without a model, each by itself | 6 | 3 | 8 |
 
-Of the 75 in five other languages, 3 Bulgarian ones were taken for Russian.
-Where it is not clear, ask: ChatCube's menu then lists the languages. A guess
-takes about 0.1 ms, the first 3 ms.
+How far the person's other messages count was set with these messages among
+others, so the second line is a little too good. What is taken for another is
+taken for a near one: Danish and Norwegian (Bokmål), Italian and Portuguese,
+Czech and Slovak. So the reader must always be able to say which language it
+is: ChatCube's menu lists them where it is not clear, and has *It is written
+in* under a translation. Somebody who writes in two near languages is the
+hardest: of 49 such messages 13 were taken for the language of the others.
+
+Japanese and Chinese are told apart by the characters instead: kana, and the
+Chinese characters that not all three write with (你 is Chinese, 吗 simplified,
+嗎 traditional, 駅 Japanese), about 5500 of them. Of 32 messages written after
+these rules 29 were right. The other three were traditional ones such as
+"等我一下" (wait for me), which are the same in simplified Chinese and are
+taken for it, unless the person's other messages say otherwise.
+`MarianLanguageOf` gives the code used here for a system's `zh_TW` or `zh-CN`.
+
+A guess takes less than 0.1 ms, the first 9 ms.
 
 `Translate` with an empty `sourceLanguage` does the same for each text, and
 `DetectLanguage` gives the likeliest languages with a confidence.
 
 The letter triples (`MarianLanguageProfiles.h`) are counted in this
 repository's own interface translations by
-`scripts/build_language_profiles.py`.
+`scripts/build_language_profiles.py`, which takes the characters from the
+national standards GB 2312, Big5 and JIS X 0208.
 
 ## Using it from code
 
@@ -118670,20 +118843,29 @@ They are the ones Firefox translates web pages with: Mozilla's Firefox
 Translations models, made by the Bergamot project's method, under the Mozilla
 Public License 2.0. Every model goes to or from English, so German to Russian
 is German to English to Russian. Mozilla has both directions for 55
-languages; only the ten directions below were tried.
+languages; the 29 below are the ones offered, with English 30.
 [Another language](#another-language) says what a further one takes.
 
-| Direction | Files | Firefox's record version |
-|---|---|---|
-| de-en | 32.4 MB | 2.0 |
-| en-de | 32.4 MB | 2.1 |
-| en-ru | 43.9 MB | 2.0 |
-| ru-en | 32.5 MB | 2.1 |
-| es-en, fr-en, pt-en, en-fr | 32.4 MB each | 2.0 |
-| en-es, en-pt | 32.4 MB each | 2.1 |
+| Language | Both directions | | Language | Both directions |
+|---|---|---|---|---|
+| Arabic `ar` | 65 MB | | Italian `it` | 65 MB |
+| Catalan `ca` | 65 MB | | Japanese `ja` | 106 MB |
+| Chinese, simplified `zh-Hans` | 106 MB | | Korean `ko` | 122 MB |
+| Chinese, traditional `zh-Hant` | 91 MB | | Norwegian (Bokmål) `nb` | 36 MB |
+| Czech `cs` | 65 MB | | Polish `pl` | 65 MB |
+| Danish `da` | 36 MB | | Portuguese `pt` | 65 MB |
+| Dutch `nl` | 65 MB | | Romanian `ro` | 36 MB |
+| Finnish `fi` | 65 MB | | Russian `ru` | 76 MB |
+| French `fr` | 65 MB | | Spanish `es` | 65 MB |
+| German `de` | 65 MB | | Swedish `sv` | 36 MB |
+| Greek `el` | 36 MB | | Thai `th` | 65 MB |
+| Hebrew `he` | 36 MB | | Turkish `tr` | 36 MB |
+| Hindi `hi` | 36 MB | | Ukrainian `uk` | 51 MB |
+| Hungarian `hu` | 65 MB | | Vietnamese `vi` | 50 MB |
+| Indonesian `id` | 36 MB | | | |
 
-A language and English both ways is 65 MB, Russian 76 MB, all five 335 MB. Two
-languages besides English need both of theirs: German and Spanish is 130 MB.
+All of them are 120 files, 1768 MB. Two languages besides English need both of
+theirs: German and Spanish is 130 MB.
 `InstallMarianLanguage` and `scripts/fetch_translation_models.py` check each
 file against the SHA-256 of the one Mozilla publishes; the one table of files,
 and the addresses they are read from (`kMirrors`), are in `MarianModels.cpp`.
@@ -118692,20 +118874,21 @@ and the addresses they are read from (`kMirrors`), are in `MarianModels.cpp`.
 
 Mozilla's own host serves Firefox and is not meant for other programs. The first
 address is therefore a release of the UltraCanvas repository with the same files,
-`translation-models-r1`. The second, for the day that one cannot be reached, is
+`translation-models-r3`. The second, for the day that one cannot be reached, is
 somebody else's copy on Hugging Face, at a fixed revision; it limits how often it
 answers.
 
 `.github/workflows/translation-models.yml` makes the release. It takes its name
 and the files from `MarianModels.cpp`, and publishes when `main` names a release
 that is not there. A published one is never changed, since applications in use
-read it: after a change in the list of files, name the next one (`-r2`) in
-`kMirrors`, and the merge does the rest.
+read it: after a change in the list of files, name the next one (`-r4`) in
+`kMirrors`, and the merge does the rest. The earlier ones have fewer languages,
+and the applications of their time go on reading them.
 
 An application outside ULTRA OS that ships this should have a copy of its own:
 
 1. `python3 scripts/fetch_translation_models.py --copy <folder>` makes it: one
-   flat folder with the 20 files (335 MB) under the names the engine asks for,
+   flat folder with the 120 files (1768 MB) under the names the engine asks for,
    `SHA256SUMS`, and a `README.txt` with the licence. `--from <folder>` takes
    what the script has fetched before instead of downloading it.
 2. Put its contents where they can be read over HTTPS at `<address>/<file>`: a
@@ -118729,6 +118912,8 @@ No phone was measured. The engine's code for ARM processors ran in an emulator
 and gave the same text, but an emulator says nothing about speed.
 
 ## What it does well and what not
+
+### The first six languages
 
 148 chat messages written for the purpose - slang, no punctuation, emoji,
 links, clock times - in 420 translations. The AI assistant that built this read
@@ -118774,6 +118959,50 @@ The confidence does not tell these apart: the wrong "come in 15 minutes" has
 So for a chat it can say what a message is about, and it must never replace
 the original: show the translation under it, marked as one.
 
+### The other 21
+
+They were tried with less: seven chat messages of each language into English
+(two of Greek, Hebrew, Korean and Thai), eight English ones into each and
+back, and the clock times. The same assistant read them; again no native speaker has.
+Ordinary sentences are as good as in the table above, and the same things go
+wrong:
+
+| Kind | Example |
+|---|---|
+| **Set phrases** | Polish "Uciekł mi autobus" (I missed the bus) becomes "My bus escaped", Catalan "Per molts anys" (happy birthday) "For many years" |
+| **Words with two meanings** | "Are you free tomorrow?" becomes "free of charge" in Indonesian and Korean |
+| **Arabic as it is spoken** | "مين جاي السينما؟" (who is coming to the cinema?) becomes "Min Jae Cinema?"; the model knows the written language |
+
+### Japanese and Chinese
+
+14 chat messages of each into English and ten English ones into each, read by
+the same assistant:
+
+| Direction | Messages | Usable | Wrong |
+|---|---|---|---|
+| Japanese to English | 14 | 11 | 3 |
+| Simplified Chinese to English | 14 | 9 | 5 |
+| Traditional Chinese to English | 14 | 11 | 3 |
+| English to Japanese | 10 | 8 | 2 |
+| English to simplified Chinese | 10 | 9 | 1 |
+| English to traditional Chinese | 10 | 10 | 0 |
+
+| Kind | Example |
+|---|---|
+| **Set phrases** | "お大事に" (get well soon) becomes "you're important", "真的假的？" (really?) "Really fake?" |
+| **Who does it** | Neither language has to say it: "回来的路上能带点牛奶和面包吗？" (can *you* bring) becomes "Can I bring" |
+| **Laughter** | "ウケるwww" becomes "Ugly www"; "哈哈哈" is fine |
+| **Words with two meanings** | "Are you free tomorrow evening?" becomes "at liberty" in Japanese and "free of charge" in simplified Chinese |
+
+Two things about them are put right after the model has answered:
+
+- It adds "am" or "p.m." to about one time in three, whatever the hour: "7:30に会おう"
+  came out as "See you at 7:30am", 19:00 as "19:00am". What no word of the message
+  says is taken away. The same goes for a "晚上" (in the evening) in
+  traditional Chinese that the English did not say.
+- It writes "?", "!" and "," between their characters; the translation has "？",
+  "！" and "，" ("、" in Japanese).
+
 ## Clock times
 
 The models get times wrong as soon as they are not plain digits: "halb drei"
@@ -118790,6 +119019,15 @@ writes them that way before a model reads the sentence:
 | Portuguese | às sete e meia, às oito menos um quarto, quinze para as oito, ao meio-dia e meia, às 7h da noite, 7h45, à uma |
 | French | à sept heures et demie, huit heures moins le quart, 7h30, à 19 h 30, ce soir à 8h, à dix-neuf heures trente, midi et demi, à 7h30 du soir |
 | English | half past seven, (at) half seven, quarter to eight, ten past eight, 5 minutes to nine, 2:30 pm, 7pm, 2-4 pm, from 10 to 2 pm |
+| Dutch, Swedish, Danish, Norwegian | half acht, kwart voor acht, vijf over half acht; halv åtta, kvart i åtta, kl. 19.30; fem over halv åtte |
+| Italian, Catalan, Romanian | alle sette e mezza, le otto meno un quarto; dos quarts de vuit, un quart de nou; la opt fără un sfert, la șapte și jumătate |
+| Polish, Czech, Ukrainian | wpół do ósmej, za kwadrans ósma; v půl osmé, ve čtvrt na osm; о пів на восьму, за чверть восьма |
+| Finnish, Hungarian, Turkish | puoli kahdeksan, varttia vaille kahdeksan; fél nyolckor, háromnegyed nyolc; yedi buçukta, sekize çeyrek var |
+| Greek, Arabic, Hebrew | στις επτάμισι, οκτώ παρά τέταρτο; الساعة السابعة والنصف; בשבע וחצי, רבע לשמונה |
+| Hindi, Korean, Thai | साढ़े सात बजे, पौने आठ बजे; 저녁 일곱 시 반; ทุ่มครึ่ง, บ่ายสามโมง |
+| Indonesian, Vietnamese | jam setengah delapan, jam delapan kurang seperempat; bảy giờ rưỡi, tám giờ kém mười lăm |
+| Japanese | 19時, 7時45分, 20時半, 8時5分前, 七時四十五分 |
+| Chinese, both ways | 七点半, 八点三刻, 差五分八点, 七点四十五分, 19点30分; 六點一刻 |
 | Russian | полвосьмого, в половине восьмого, четверть восьмого, десять минут девятого, без четверти восемь, без двадцати шесть, в 7, завтра в час, в половине второго дня (13:30) |
 
 - A time that does not say which half of the day it means does not say so in
@@ -118800,14 +119038,24 @@ writes them that way before a model reads the sentence:
   message had: "14:30 Uhr" is 14:30 there, not 2:30 p.m.
 - What only looks like a time stays: "fünf nach zehn Tagen", "five to six
   people", "пол второго этажа" (the floor of the second storey), "100 км в час".
-- Not read: hours in words by themselves ("um acht", "at seven"), which the
-  models translate correctly, and times of day such as "noon".
+- A bare "at 8" at the end of an English sentence is shown to the models as "at
+  8:00": Finnish and Hebrew had made an age of it.
+- "24 giờ qua", "the last 24 hours", is no time; Vietnamese has one word for both,
+  so a bare hour there needs a word such as "lúc" before it.
+- "这一点十分重要" (this point is very important) has the characters of 1:10 in it
+  and stays; so do "3時間" (three hours) and "两点建议" (two suggestions).
+- "7時半" is left to the Japanese model, which knows it.
+- Not read in the first six languages: hours in words by themselves ("um acht",
+  "at seven"), which the models translate correctly, and times of day such as
+  "noon".
 
 ## How a message is translated
 
 1. It is cut into sentences (`MarianMessageText`), as the models translate one
    at a time and drop a second. Abbreviations ("z.B.", "Mr.", "ул.") and dates
-   ("3. Mai") do not end one; line breaks stay where they are.
+   ("3. Mai") do not end one; "؟", "।" and the Greek ";" do. "。", "！" and "？"
+   need no space after them, and between Japanese or Chinese sentences there is
+   none in the translation. Line breaks stay where they are.
 2. Links, e-mail addresses, @mentions, #hashtags, `` `code` `` and emoji are
    kept out of it. One in the middle of a sentence is shown to the model; when
    the translation does not repeat it exactly, the text on either side is
@@ -118815,7 +119063,8 @@ writes them that way before a model reads the sentence:
 3. Clock times are written in digits (`MarianClockTimes`) - before the first
    step, and in the English that the second model of German to Russian reads.
 4. The sentence becomes numbers with the model's own vocabulary
-   (`MarianVocabulary`, the SentencePiece format).
+   (`MarianVocabulary`, the SentencePiece format). Some of the Japanese and Chinese
+   models have two, one for what they read and one for what they write.
 5. The network (`MarianNetwork`) reads the sentence and writes the translation
    piece by piece: a transformer with 8-bit integer weights and a small
    recurrent decoder. `MarianInt8Kernel` has the integer product for AVX2, for
@@ -118832,7 +119081,9 @@ refuses any other by name.
 - **The vocabulary** against the SentencePiece library: 6225 lines of German,
   Russian, English and Japanese with each of the four vocabularies of German
   and Russian, 24900 encodings, no difference; and 3554 lines with each of the
-  Spanish, Portuguese and French ones, no difference either.
+  Spanish, Portuguese and French ones, no difference either. For the other 21
+  languages, 1500 lines of each with its own vocabulary: no difference. The
+  same for Japanese and Chinese, with the vocabularies of both directions.
 - **The network** against a second version written in Python with ordinary
   floating-point numbers: 104 of 120 sentences the same to the letter, the other
   16 with a word or two of nearly the same meaning ("bill", "invoice"), as
@@ -118845,6 +119096,11 @@ refuses any other by name.
   documentation and interface texts in the six languages eight are changed
   besides this page's own: seven real times, and "bei 2 Uhr" for a place on a
   circle.
+  In the other 21, 205 sentences with a time or something like one: all right.
+  They were written while the rules were, so they are no blind test. Of 458000
+  lines of the interface texts about 25 are changed, nearly all real times.
+  In Japanese and Chinese, 54 sentences, all right; of 63000 lines of their
+  interface texts none is changed.
 - **`ultraai_test_marian_adapter`**, which needs no download: the parts, and a
   made-up model with every length of truncated file and thousands of damaged
   ones. It ran clean under the address and undefined-behaviour checkers. With
@@ -118854,25 +119110,29 @@ refuses any other by name.
 ## Another language
 
 A language is two models, to and from English; every pair of languages goes
-through English. The engine read the Spanish, Portuguese and French ones as
-they are. Another one needs:
+through English. The engine read those of all 29 languages here, in the
+shapes Mozilla has made them in: two sizes of network, with one vocabulary for
+both languages or one for each. Another one needs:
 
-1. its files and their SHA-256 in `MarianModels.cpp`;
+1. its files and their SHA-256 in `MarianModels.cpp`, and the next release name
+   beside them;
 2. its abbreviations in `MarianMessageText`, for where a sentence ends;
-3. its clock times, one function in `MarianClockTimes`, such as "alle sette e
-   mezza" for Italian;
-4. its everyday words in `MarianLanguageGuess.cpp`, when it is none of the 22
-   there;
+3. its clock times, a table of phrases in `MarianClockPhrases.cpp`, such as "alle
+   sette e mezza" for Italian;
+4. its everyday words in `MarianLanguageGuess.cpp`, when it is none of the 44
+   there, or without the mark `neighbour` when it is;
 5. the test of this page: chat messages read by somebody who speaks it, and
    times with the answer written down first.
 
-Without 2 and 3 it translates too, with times in words left to the model.
+Its name comes from `UltraLocalisation::LanguageName`. Without 2 and 3 it translates too, with times in words left to the model.
 
 ## Not there yet
 
 - "du" or "Sie": `TranslateRequest::formality` is not looked at.
 - iPhone and iPad, where ChatCube is built without UltraAI.
-- A reading of the table above by native speakers of the five languages.
+- A reading by native speakers, of any of the languages.
+- Cantonese as it is written in a chat ("你喺邊度") is found to be traditional
+  Chinese, but the model knows the standard language.
 
 ==============================================================================
 FILE: Docs/Modules/UltraAI/Pool.md
@@ -119236,7 +119496,7 @@ default, nothing leaves the network.
 | `local` | `ITextLLM`, `IEmbeddings` | local — an engine the runtime downloads, starts and supervises; nothing to install | `ULTRAAI_LOCAL_RUNTIME` (ON; in-tree only) |
 | `llama-cpp` | `ITextLLM`, `IEmbeddings` | local, in-process | `ULTRAAI_ADAPTER_LLAMACPP` (OFF — vendors the engine) |
 | `moonshine` | `ITextToSpeech` | local, in-process (Moonshine Voice: Kokoro and Piper voices, no GPL phonemiser) | `ULTRAAI_ADAPTER_MOONSHINE` (OFF — fetches its prebuilt library) |
-| `marian` | `ITranslator` | local, in-process — small translation models (Firefox's) on UltraAI's own engine, with language detection, for German, English, French, Portuguese, Russian and Spanish; ChatCube's *Translate* | `ULTRAAI_ADAPTER_MARIAN` (OFF; ChatCube builds it for itself) |
+| `marian` | `ITranslator` | local, in-process — small translation models (Firefox's) on UltraAI's own engine, with language detection, for 30 languages; ChatCube's *Translate* | `ULTRAAI_ADAPTER_MARIAN` (OFF; ChatCube builds it for itself) |
 | *text-LLM translator* | `ITranslator` through any `ITextLLM` above, under that provider's id (`anthropic`, `openai`, `qwen`, `llama-cpp`, …) | wherever the LLM runs | always built (`UltraAITextLLMTranslator.h`) |
 
 `Docs/Modules/UltraAI/Adapters.md` documents each adapter's configuration,
@@ -124975,7 +125235,9 @@ settings folder, `~/.config/UltraCanvas` on Linux - is read before the
 shipped one for the same layer: that is where a translator drops a draft
 and sees it on the next start, and where the editor will save on a
 packaged build. A regional tag walks down, `zh-Hant-TW` → `zh-Hant` →
-`zh`, and the more specific file wins per key.
+`zh`, and the more specific file wins per key. Chinese named by the country,
+as Linux and Windows do it, is in that country's script: `zh_TW` is
+`zh-Hant`, `zh-CN` is `zh-Hans`.
 
 An application names its base sets in its catalogue's metadata, most
 specific first, or in code when it has no catalogue yet; a plugin with
@@ -125056,6 +125318,7 @@ UltraLocalisation::Initialize("UltraMail", systemLanguages);         // what the
 std::string language = UltraLocalisation::CurrentLanguage();          // "de"
 std::vector<std::string> available = UltraLocalisation::AvailableLanguages();   // {"de", "en", "fr", ...}
 std::string name = UltraLocalisation::NativeName("de");               // "Deutsch", from the standard set's "@name"
+std::string inMine = UltraLocalisation::LanguageName("de");             // "German", or "Alemán": for a list to choose from
 int handler = UltraLocalisation::AddChangeHandler([](const std::string& now) { (void)now; });
 UltraLocalisation::SetLanguage("fr");                                 // reloads, then every handler runs
 UltraLocalisation::RemoveChangeHandler(handler);
@@ -128092,6 +128355,14 @@ The `<body>` is a skip link, the navbar (the brand, the links with the
 current page marked `aria-current`, and the theme toggle), then
 `<main id="main">` with the layout's output, then the footer.
 
+With `SiteConfig::navbarMenu` the search box comes before the links, and on
+a screen under 62 rem both move, with the switches, into a panel that a
+button in the navbar opens. The panel is the browser's own popover, so it
+needs no script, closes on Escape or a press beside it, and tells a screen
+reader whether it is open. A browser without popovers wraps the links under
+the brand instead. A `NavItem` with `button` set is drawn as the navbar's
+main action (*Sign in*).
+
 The theme script is under 200 bytes. It applies a look the visitor chose
 before the first paint, so the page never flashes the wrong colours.
 Without a stored choice the CSS follows `prefers-color-scheme`. The toggle
@@ -128210,8 +128481,8 @@ std::fputs(result.SizeReport().c_str(), stdout);
 
 | Call | What it does |
 |---|---|
-| `Builder(SiteConfig)` | The site: URL, name, language, tokens, navbar, footer, `extraCss`, budgets, `labels`, `search`, `languageNames` |
-| `AddRoute(Route)` | One page: `path` (`/`, `/a/b/`, `/x.html`), `layout` (`page`, `post`, `doc`), `title`, `documentTitle`, `description`, `image` (+ size), `bodyHtml`, `date`, `kind` (`og:type`), `jsonLd`, `alternates` (language → path), `extraHead`, `noindex`, `searchable`; for `doc`: `sidebar`, `toc`, `editUrl` |
+| `Builder(SiteConfig)` | The site: URL, name, language, tokens, navbar, footer, `extraCss`, budgets, `labels`, `search`, `languageNames`, `noindex` (every page of it: a preview, a second copy; the site's own search keeps them, which a route's `noindex` takes out), `navbarMenu` (below) |
+| `AddRoute(Route)` | One page: `path` (`/`, `/a/b/`, `/x.html`), `layout` (`page`, `post`, `doc`), `title`, `documentTitle`, `description`, `image` (+ size), `bodyHtml`, `date`, `modified` (a later change: the sitemap's `lastmod`), `kind` (`og:type`), `jsonLd`, `alternates` (language → path), `extraHead`, `noindex`, `searchable`; for `doc`: `sidebar`, `toc`, `editUrl` |
 | `AddLayout(name, fn)` | A layout of the app's own: `fn(route)` returns what goes into `<main>` |
 | `AddScript(behaviour, source)` | A behaviour module (below) |
 | `Asset(path)`, `AssetFromText(name, text)` | A file under its hash in `assets/`; returns its URL |
@@ -128413,7 +128684,8 @@ assets, files written with `AddFile`, and files under an `AddDirectory`
 folder. It also checks that an anchor (`/about/#team`, `#top`) names an
 `id` on the target page. Relative links are resolved against the page's
 folder, and `/about` finds `/about/`. Links to another origin, `mailto:`,
-`tel:` and `data:` are not checked.
+`tel:` and `data:` are not checked. A full address behind a slash
+(`/https://host/x`) is a path of the site, and reported.
 
 ---
 
@@ -135805,13 +136077,20 @@ shows what your devices and connections are doing.
 
 ### 2.1 On Windows: install
 
-1. Run the installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`. It
+1. Download the installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`,
+   from the [release page](https://github.com/ULTRA-OS-Project/UltraCanvas/releases)
+   (under **Assets**) and run it: the one ending in `x86_64` for an Intel or AMD processor, in `arm64` for an ARM
+   one (Snapdragon). With the wrong one it says so and installs nothing. It
    installs for your account only, into
    `%LOCALAPPDATA%\Programs\UltraCanvas`, and needs no administrator rights.
-2. On the last page, **Use UltraDesktop as my Windows desktop** is not ticked.
+2. On the page **Desktop Layout**, choose how UltraDesktop is arranged when it
+   starts: **Taskbar and toolbar**, **Top strip and dock** or **One panel with
+   labels** (section 3). Where UltraDesktop has been used before, **Keep the
+   layout I have** is chosen. You can change it at any time in UOS-Settings.
+3. On the last page, **Use UltraDesktop as my Windows desktop** is not ticked.
    Tick it if you want UltraDesktop at every sign-in, beside Explorer
    (section 6.2). You can change your mind at any time in UOS-Settings.
-3. The installer adds Start-menu entries for the applications. UltraDesktop is
+4. The installer adds Start-menu entries for the applications. UltraDesktop is
    among them.
 
 ### 2.2 Trying it without changing anything
@@ -136984,6 +137263,8 @@ from a system one.
 ```
 UltraDesktop                       open the desktop
 UltraDesktop --edge left|top|bottom|right  the taskbar on that edge, for this run only
+UltraDesktop --set-layout bars|dock|panel  keep this layout in the settings and exit; a
+                                   running desktop changes to it
 UltraDesktop --settings <file>     use another settings file
 UltraDesktop --windows             print the open windows and exit
 UltraDesktop --apps                print the installed applications and exit
@@ -138047,13 +138328,17 @@ which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
 
 The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
 `layout-dock.svg` and `layout-panel.svg`, named by
-the `Layouts` table in `UltraDesktopSettings.cpp`.
+the `Layouts` table in `UltraDesktopSettings.cpp`. The Windows installer's
+*Desktop Layout* page shows the same three (`Windows/Installer/UltraCanvasSetup.nsi`)
+and has UltraDesktop keep the choice with `--set-layout`: a layout added to the
+table is added there too.
 
 ## Command line
 
 ```
 UltraDesktop                    open the desktop
 UltraDesktop --edge bottom      taskbar on the bottom edge for this run
+UltraDesktop --set-layout dock  keep a layout (bars, dock, panel) in the settings and exit
 UltraDesktop --settings <file>  another settings file
 UltraDesktop --windows          print the open windows and exit
 UltraDesktop --apps             print the installed applications and exit
@@ -138515,8 +138800,9 @@ be copied for support.
 Each UltraCanvas Start downloads the SDK of its own release, and also asks
 the server for the newest one. When a newer SDK is out, the Framework step
 says so and offers **Download** for it, with a link to the UltraCanvas Start
-of that release, whose checks know what the new SDK needs. **Move a
-project...** then points an existing application at the new SDK, so its next
+of that release, whose checks know what the new SDK needs. While the newest
+release has no package for your computer yet - macOS follows the other
+platforms - it offers the newest one that has. **Move a project...** then points an existing application at the new SDK, so its next
 build uses it. From a terminal: `UltraCanvasStart --update-check`,
 `--update-sdk <folder>` and `--update-project <folder> --sdk <prefix>`. UltraCanvas Start also runs without a window -
 `UltraCanvasStart --check`, `--plan` and `--create` work over ssh and in
@@ -138583,6 +138869,7 @@ to verify the download, and on the GitHub release:
 https://start.ultraos.eu/pub/<version>/<archive>
 https://start.ultraos.eu/pub/<version>/SHA256SUMS
 https://start.ultraos.eu/pub/LATEST          (the newest version, one line)
+https://start.ultraos.eu/pub/LATEST-<OS>-<arch>   (the newest one with a package for that platform)
 https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v<version>/<archive>
 ```
 
@@ -138723,12 +139010,14 @@ function - and it builds; projects written by 0.3.2 and later have it so.
 ## Updating the SDK
 
 A build of UltraCanvasStart downloads the SDK of its own version. A newer
-release is found through one file on the server, written by
+release is found through two files on the server, written by
 `scripts/upload-sdk-website.sh` after every release it uploads:
 
 ```
-https://start.ultraos.eu/pub/LATEST        one line: the newest version, e.g. 0.9.604
-https://start.ultraos.eu/pub/<version>/    that version's archives and SHA256SUMS
+https://start.ultraos.eu/pub/LATEST              one line: the newest version, e.g. 0.9.604
+https://start.ultraos.eu/pub/LATEST-MacOS-arm64  the newest one with an archive for that
+                                                 platform (LATEST-<OS>-<arch>, one for each)
+https://start.ultraos.eu/pub/<version>/          that version's archives and SHA256SUMS
 ```
 
 The first visit to the Framework step asks for it in the background
@@ -138742,8 +139031,12 @@ or this build's version when no prefix is set:
   a folder you pick, and fills the prefix in. The row under it links the
   UltraCanvasStart of that release: a newer SDK can need a package this
   build's Tools step does not know, and that one does.
-- **newer, without this machine's archive** (macOS Intel is not in every
-  release): it says so and offers nothing.
+- **newer, without this machine's archive** (macOS is built after the other
+  platforms, and only for the newest version; macOS Intel only now and
+  then): it offers the newest version that has one, which
+  `LATEST-<OS>-<arch>` names, the same way, and says that the newest of all
+  has none yet. Only when that version is not newer than the SDK in use
+  either, or the server names none, it offers nothing.
 - **not newer**: it says the SDK in use is the newest.
 
 *Move a project...* then points an existing project at the SDK in the
@@ -138756,11 +139049,13 @@ file beside the old one and renames it over it, and removes
 the new headers change. On the command line the same is
 `--update-check`, `--update-sdk <folder>` and `--update-project <folder> --sdk <prefix>`.
 
-LATEST is written only after the version's files are all on the server, and
-never moved back by a re-run of an older release. The *SDK website check*
-workflow, run by hand with a version in `latest`, sets it to that version
-(`upload-sdk-website.sh --latest <version>`) - the way back after a bad
-release.
+LATEST and each platform's own are written only after the version's files
+are all on the server, and never moved back by a re-run of an older release.
+The *SDK website check* workflow, run by hand with a version in `latest`,
+sets them to that version (`upload-sdk-website.sh --latest <version>`) - the
+way back after a bad release. A platform that version has no archive for
+loses its file if it names a newer version, so the bad one is not offered
+there either.
 
 ## Command line
 
@@ -138821,7 +139116,8 @@ shell ever sees a string. The dependency table mirrors step 1 of
 target `UltraCanvasStartEngineTests`): os-release parsing, version
 comparison, the table, the install command, SDK names, the plan, the
 scaffold over a temporary folder with a non-ASCII name, the update (LATEST's
-format, an SDK's version, a project moved to another SDK), and the guides
+format, the version offered by a server with and without this machine's
+archive, an SDK's version, a project moved to another SDK), and the guides
 (one action per numbered step, the SDK named for real, the report plain).
 
 ## Versioning
@@ -141370,7 +141666,7 @@ A page:
 ```json
 {
   "slug": "the-plan", "title": "The development plan", "kind": "page",
-  "status": "published", "date": "2026-10-13", "pinned": false,
+  "status": "published", "date": "2026-10-13", "modified": "2026-11-02", "pinned": false,
   "seo": {"description": "…", "image": "media/plan.png", "noindex": false},
   "blocks": [
     {"type": "hero", "props": {"kicker": "…", "title": "…", "text": "…",
@@ -141433,7 +141729,10 @@ against it.
   `PublishOptions::output`), `PublishDocsFolder` (`UltraPress docs`),
   `ThemeTokens`, `BlockStylesheet`, `HasHtmlOutput`. `HtmlEmitter::Parts`
   gives it each page's body, title, description, social picture and
-  structured data.
+  structured data: a post's `Article` names its title, picture (the social
+  card's, else the first in its body), `date` and `modified`, its author (the
+  post's `author` as a person, else the site's owner as an organisation), the
+  publisher and the language.
 - `UltraPressPublish.h` - `PublishStatic`, the WebAssembly output (the output mirrors the site:
   what an earlier publish wrote and this one does not is removed, the
   deploy manifest excepted; `removeStale` turns it off) and

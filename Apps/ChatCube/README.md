@@ -538,13 +538,17 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    the two places: off, that Copy copies the one message at once.
 
    **Translate** in a message's menu shows it in your language, under its own
-   words. It is off until you turn it on in *Settings > Handling >
-   Translation*. The message is translated on your device - by small
+   words. It is off until you turn on *Translate messages* in *Settings >
+   Handling > Translation*, or download a language there; until then
+   *Translate* opens that page. The message is translated on your device - by small
    translation models, no AI chat model and no server - so its words are not
    sent anywhere. What is downloaded is a language, once, and only after
-   ChatCube has asked: about 65 MB, Russian 76 MB. There are German, English,
-   French, Portuguese, Russian and Spanish. ChatCube finds out which language
-   a message is in; where that is not clear (a lone "Hallo"), or another one
+   ChatCube has asked: 36 to 65 MB for most, up to 122 MB for Chinese, Japanese
+   and Korean. There are 30 languages: Arabic, Catalan, Chinese (simplified and
+   traditional), Czech, Danish, Dutch, English, Finnish, French, German, Greek,
+   Hebrew, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Norwegian (Bokmål), Polish, Portuguese, Romanian, Russian, Spanish, Swedish,
+   Thai, Turkish, Ukrainian and Vietnamese. ChatCube finds out which language
+   a message is in; where that is not clear (a lone "Tak"), or another one
    is right, choose it in the menu. A message already in your language has no
    *Translate*. A machine makes mistakes, most of all with slang:
    [what it does well and what not](../../Docs/Modules/UltraAI/OfflineTranslation.md#what-it-does-well-and-what-not).
@@ -849,9 +853,11 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    (one whose size the network does not say counts as large). *Handling >
    Copy messages*: whether Copy chooses several messages before it copies -
    one switch for the Copy icon over a message, one for *Copy text* in its
-   menu (both on by default). *Handling > Translation*: whether a message's
-   menu offers *Translate* (off by default), the language to translate into,
-   and the languages on this device, each to download or remove.
+   menu (both on by default). *Handling > Translation*: whether messages are
+   translated (off by default; *Translate* in a message's menu opens this
+   page until it is on, and downloading a language turns it on), the language to translate into, and the languages
+   loaded on this device, each to download or remove - English is always
+   loaded.
    *Networks*: where each network stands (and the version of its module),
    your ChatCube ID to copy, signing out of any other network you are signed
    in to, and whether the people on this network are

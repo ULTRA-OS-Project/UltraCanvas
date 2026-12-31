@@ -802,7 +802,7 @@ whether opening it should move the caret.
 The text area handles the following events:
 
 ### Keyboard Events
-- **Text Input**: Character insertion
+- **Text Input**: Character insertion; a key with Super (Command on a Mac), Ctrl or Alt held is a shortcut and types nothing
 - **Arrow Keys**: Cursor navigation
 - **Home/End**: Line navigation
 - **Page Up/Down**: Page scrolling

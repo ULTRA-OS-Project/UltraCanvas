@@ -1,10 +1,11 @@
 // Plugins/UltraIM/direct/DirectRelayClient.h
 // ChatCube Direct - the relay's REST API and its WebSocket, over UltraNet
+// Version: 0.1.5 - a socket closed in the moment it is connected is noticed; one that was closed is let go of
 // Version: 0.1.4 - StartSocket while another thread is in Stop starts nothing
 // Version: 0.1.3 - HasToken
 // Version: 0.1.2 - ReconnectNow
 // Version: 0.1.1 - an address without a scheme is https://; a redirect is followed with its body
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -69,6 +70,9 @@ public:
     void StartSocket();
     bool SendFrame(const UltraCanvas::JSONValue& frame);
     bool IsSocketOpen() const { return socketOpen_.load(); }
+    // For tests: called on the socket's thread as soon as it is connected,
+    // while what comes in on it is being read already.
+    std::function<void()> afterConnect;
 
     // Closes the socket, cancels every request, and waits for the socket thread.
     void Stop();
