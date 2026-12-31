@@ -1,7 +1,8 @@
 // core/UltraCanvasMediaViewer.cpp
 // Implementation of the comprehensive media / photo / document viewer widget.
 // See UltraCanvasMediaViewer.h for the feature overview.
-// Version: 1.46.2 - Space with Ctrl, Alt or Super is a shortcut (the next keyboard layout), not the slideshow or the next slide
+// Version: 1.46.2 - Space scrolls an HTML page; Space with Ctrl, Alt or Super is a shortcut (the next keyboard
+//                   layout), not the slideshow or the next slide
 // Version: 1.46.1 - the picture adjustments' sliders are reached by Tab; after a drag Left / Right still browse
 // Version: 1.46.0 - the Details panel's text and the note view keep their dark colours under a light
 //                   theme (they followed it and turned into a white page inside the dark frame);
@@ -5185,6 +5186,7 @@ static bool DocumentViewIsOpen(const std::shared_ptr<UltraCanvasUIElement>& view
 }
 
 void UltraCanvasMediaViewer::UpdateToolAvailability() {
+    SyncPlayButton();   // whether Space is the slideshow's depends on the file
     MediaViewerTools t;
     const std::string path = GetCurrentPath();
     // A view of its own that has read the file: it saves as itself, or as a
@@ -7132,11 +7134,13 @@ void UltraCanvasMediaViewer::PauseSlideshow() {
 void UltraCanvasMediaViewer::SyncPlayButton() {
     if (!playButton) return;
     if (playButton->IsPressed() != slideshowPlaying) playButton->SetPressed(slideshowPlaying);
+    std::string tooltip = slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow");
+    if (SpaceTogglesSlideshow()) tooltip += " (Space)";
+    if (playButton->GetTooltip() != tooltip) playButton->SetTooltip(tooltip);
     // Loaded once per change of state, not on every tick of the slideshow.
     if (playButtonShowsPause == slideshowPlaying) return;
     playButtonShowsPause = slideshowPlaying;
     playButton->SetIcon(ViewerIconPath(slideshowPlaying ? "slideshow-pause.svg" : "slideshow.svg"));
-    playButton->SetTooltip((slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow")) + " (Space)");
     playButton->RequestRedraw();
 }
 
@@ -7316,7 +7320,8 @@ void UltraCanvasMediaViewer::ShowContextMenu(const Point2Di& windowPoint) {
     contextMenu->AddItem(next);
     contextMenu->AddItem(MenuItemData::Separator());
     contextMenu->AddItem(MenuItemData::ActionWithShortcut(
-            slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow"), "Space",
+            slideshowPlaying ? Tr("Pause the slideshow") : Tr("Start the slideshow"),
+            SpaceTogglesSlideshow() ? "Space" : "",
             [this] { ToggleSlideshow(); }));
     contextMenu->AddItem(MenuItemData::Separator());
     MenuItemData saveAs = MenuItemData::ActionWithShortcut(Tr("Save as") + "\xE2\x80\xA6", "Ctrl+S",
@@ -7810,6 +7815,7 @@ bool UltraCanvasMediaViewer::HandleViewerKeyDown(const UCEvent& event) {
             // With a modifier it is somebody's shortcut (Super+Space is the
             // next keyboard layout).
             if (viewOwnsArrows || event.ctrl || event.alt || event.meta) return false;
+            if (!SpaceTogglesSlideshow()) break;   // scrolls the page, below
             ToggleSlideshow();
             return true;
         default:

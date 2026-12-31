@@ -13,7 +13,8 @@
 // exception is meant: Ctrl+Space adds a row to a tree's multi-selection.
 //
 // The viewer, the diagrams and the drawing surfaces, whose Space is no click,
-// have it as well. The slide show is in SlideShowPlayerTest.
+// have it as well. The slide show is in SlideShowPlayerTest. An HTML page in
+// the viewer scrolls by Space, which starts no slideshow there.
 //
 // The fields one types in are here as well: they typed the space of
 // Super+Space, and the letter or digit of any other such shortcut.
@@ -455,6 +456,80 @@ void TestViewer(const Fixture& f) {
     std::filesystem::remove_all(dir, ignored);
 }
 
+// An HTML page in the viewer scrolls by Space, as in a browser; the slideshow
+// has the key only while it plays, to be stopped by it.
+void TestViewerPage(const Fixture& f) {
+    const std::filesystem::path dir = std::filesystem::temp_directory_path() / PathFromUtf8(
+        "uc-space-page-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+    std::filesystem::create_directories(dir);
+    {
+        std::ofstream page(dir / "page.html");
+        page << "<!DOCTYPE html><html><head><title>Long</title></head><body>";
+        for (int i = 0; i < 200; ++i) page << "<p>Line " << i << "</p>";
+        page << "</body></html>";
+        std::ofstream(dir / "text.txt") << "text";
+    }
+    auto viewer = CreateMediaViewer("viewer", 0, 0, 390, 390);
+    viewer->SetFiles({PathToUtf8(dir / "page.html"), PathToUtf8(dir / "text.txt")}, 0);
+    f.With("HTML page", viewer, [&] {
+        f.window->UpdateAndRender();
+        auto* web = dynamic_cast<UltraCanvasContainer*>(viewer->FindChildById("MV_Web"));
+        // The page scrolls in a container of the view's own.
+        const auto scrolled = [&web] {
+            int most = 0;
+            if (!web) return most;
+            for (const auto& child : web->GetChildren())
+                if (auto* c = dynamic_cast<UltraCanvasContainer*>(child.get()))
+                    most = std::max(most, c->GetVerticalScrollPosition());
+            return most;
+        };
+        const auto shiftSpace = [&f] { f.Space(&UCEvent::shift); };
+        auto* play = dynamic_cast<UltraCanvasButton*>(viewer->FindChildById("mv_play"));
+        TEST("HTML page: at its top", web && scrolled() == 0);
+        f.Space();
+        const int once = scrolled();
+        TEST("HTML page: Space scrolls it on", once > 0);
+        TEST("HTML page: and starts no slideshow", !viewer->IsSlideshowPlaying());
+        viewer->PauseSlideshow();
+        f.Space();
+        TEST("HTML page: Space again, further on", scrolled() > once);
+        shiftSpace();
+        TEST("HTML page: Shift+Space, back", scrolled() == once && !viewer->IsSlideshowPlaying());
+        viewer->PauseSlideshow();
+        f.Space(&UCEvent::meta);
+        f.Space(&UCEvent::ctrl);
+        f.Space(&UCEvent::alt);
+        TEST("HTML page: Super+Space, Ctrl+Space and Alt+Space leave it alone",
+             scrolled() == once && !viewer->IsSlideshowPlaying());
+        TEST("HTML page: the slideshow button names no key", play && play->GetTooltip() == "Start the slideshow");
+
+        viewer->PlaySlideshow();
+        TEST("HTML page: while the slideshow plays its button does",
+             play && play->GetTooltip() == "Pause the slideshow (Space)");
+        f.Space();
+        TEST("HTML page: and Space pauses it", !viewer->IsSlideshowPlaying() && scrolled() == once);
+
+        // The page itself clicked: still scrolled.
+        if (web) web->SetFocus(true);
+        const int before = scrolled();
+        f.Space();
+        TEST("HTML page: Space scrolls with the page focused as well", scrolled() > before);
+        viewer->PauseSlideshow();
+
+        viewer->SetFocus(true);
+        viewer->Next();
+        // Asked first: started on the last file, the slideshow begins at the page.
+        TEST("text file after it: the slideshow button names Space again",
+             play && play->GetTooltip() == "Start the slideshow (Space)");
+        f.Space();
+        TEST("text file after it: and Space starts the slideshow", viewer->IsSlideshowPlaying());
+        viewer->PauseSlideshow();
+    });
+    viewer.reset();
+    std::error_code ignored;
+    std::filesystem::remove_all(dir, ignored);
+}
+
 void TestScreenAreaPicker(const Fixture& f) {
     DesktopScreenImage shot;
     shot.width = 200;
@@ -532,6 +607,7 @@ int main() {
     TestDiagrams(f);
     TestDrawingSurfaces(f);
     TestViewer(f);
+    TestViewerPage(f);
     TestScreenAreaPicker(f);
     TestProfilePicture(f);
 

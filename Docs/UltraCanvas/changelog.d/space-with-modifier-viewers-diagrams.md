@@ -11,3 +11,9 @@
   - In a slide show, Shift, Ctrl, Alt or Super pressed by itself no longer
     counts as "any key" either: it ended a running transition, brought a black
     or white screen back to the slide, and forgot a slide number half typed.
+- **Space scrolls an HTML page in the media viewer.** It started the
+  slideshow instead, and the page (an e-mail message or a saved web page as
+  well) stayed where it was. Space goes one page on and Shift+Space one back,
+  as in a browser; while a slideshow plays, Space still pauses it. The
+  slideshow button and its menu entry no longer say "(Space)" where the key is
+  not theirs - on such a page, and on a spreadsheet, where it never was.
