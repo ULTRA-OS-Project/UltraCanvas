@@ -8,17 +8,18 @@
 #
 #   sudo deploy/update.sh [SOURCE_DIR]        # SOURCE_DIR: a copy of Server/ChatCubeRelay
 #
-# For the layout of deploy/chatcube-relay.service: the code in
-# /opt/chatcube-relay with its virtual environment in .venv, run as the user
-# chatcube-relay, its settings in /etc/chatcube-relay.env (the database's
-# path in CHATCUBE_RELAY_DB, the address it listens on in
-# CHATCUBE_RELAY_HOST / _PORT). Another layout sets these variables:
+# For the layout of the live server: everything under the home folder of the
+# user chatcube-relay, who runs it - the code in ChatCubeRelay with its
+# virtual environment in .venv, the settings in conf/.env (the database's path
+# in CHATCUBE_RELAY_DB, data/relay.sqlite3 when it names none; the address it
+# listens on in CHATCUBE_RELAY_HOST / _PORT), the backups in backups. Another
+# layout sets these variables, the first three together:
 #
-#   CHATCUBE_RELAY_HOME      /opt/chatcube-relay           the installed code
+#   CHATCUBE_RELAY_HOME      /home/chatcube-relay/ChatCubeRelay  the installed code
+#   CHATCUBE_RELAY_ENV_FILE  /home/chatcube-relay/conf/.env      the settings it runs with
+#   CHATCUBE_RELAY_BACKUPS   /home/chatcube-relay/backups        (the last CHATCUBE_KEEP_BACKUPS kept)
 #   CHATCUBE_RELAY_USER      chatcube-relay                who runs it (and owns the code)
 #   CHATCUBE_RELAY_SERVICE   chatcube-relay                the systemd unit
-#   CHATCUBE_RELAY_ENV_FILE  /etc/chatcube-relay.env
-#   CHATCUBE_RELAY_BACKUPS   /var/lib/chatcube-relay/backups  (the last CHATCUBE_KEEP_BACKUPS kept)
 #   CHATCUBE_KEEP_BACKUPS    5
 #   CHATCUBE_SYSTEMCTL       systemctl                     (tests put a stand-in here)
 #   CHATCUBE_RUN_AS          "sudo -u $CHATCUBE_RELAY_USER"  how a command runs as that user
@@ -27,17 +28,22 @@
 # Before 0.2.0 these had no CHATCUBE_ prefix (RELAY_HOME, KEEP_BACKUPS, ...);
 # an old name is still read when the new one is unset, with a warning.
 # Through sudo, which clears the environment, set them on its command line:
-# sudo CHATCUBE_RELAY_HOME=/srv/relay deploy/update.sh ...
+# sudo CHATCUBE_RELAY_HOME=... CHATCUBE_RELAY_ENV_FILE=... deploy/update.sh ...
+# (README.md, "Updating a running relay", has the line for the layout of
+# deploy/chatcube-relay.service: /opt, /etc and /var/lib.)
 #
 # The CI deploy job (.github/workflows/chatcube-relay.yml) only copies the
 # new code to the server, to ~/chatcube-relay-src of its deploy user; the
-# operator logs in and runs this with that folder as SOURCE_DIR. Exit 0: the relay runs the new version. Exit 1: it was rolled back
-# (or nothing was changed) and runs what it ran before.
+# operator logs in and runs this with that folder as SOURCE_DIR. Exit 0: the
+# relay runs the new version. Exit 1: it was rolled back (or nothing was
+# changed) and runs what it ran before.
 #
+# Version: 0.2.1 - changes nothing when the database is not where the settings say: it installed the new version
+#                 without a copy of it, and said it had one; the folders above are the ones it uses
 # Version: 0.2.0 - its settings are named CHATCUBE_* (CHATCUBE_RELAY_HOME, ...);
 #                 the 0.1 names (RELAY_HOME, ...) are still read, with a warning
 # Version: 0.1.0
-# Last Modified: 2026-11-17
+# Last Modified: 2026-12-31
 # Author: UltraCanvas Framework / ULTRA OS
 set -euo pipefail
 
@@ -107,6 +113,11 @@ if [ "$old_version" = "$new_version" ] && [ "$CHATCUBE_FORCE" != 1 ]; then
     say "already $new_version - nothing to do (CHATCUBE_FORCE=1 installs it again)"
     exit 0
 fi
+
+# Without the database there is nothing to go back to: the new version
+# changes it, and the old one then refuses it.
+[ -f "$db" ] || die "no database at $db - nothing was changed. The relay's settings are read from\
+ $CHATCUBE_RELAY_ENV_FILE; when they are in another file, name it with CHATCUBE_RELAY_ENV_FILE"
 
 # ---- back up, install, restart ----------------------------------------------------
 stamp=$(date -u +%Y%m%d-%H%M%S)

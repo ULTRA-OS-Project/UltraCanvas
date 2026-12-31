@@ -560,8 +560,11 @@ read and decided on the server; `deploy/moderate.sh` runs
 settings:
 
 ```bash
-sudo /opt/chatcube-relay/deploy/moderate.sh reports
+sudo /home/chatcube-relay/ChatCubeRelay/deploy/moderate.sh reports
 ```
+
+It looks for the relay in the same folders as `deploy/update.sh`, and is told
+another layout the same way (*Updating a running relay*).
 
 | Command | |
 |---|---|
@@ -729,7 +732,7 @@ keeps the accepted terms on the device alone.
 
 Becoming the main device of an ID on a computer that has its key, with
 recovery off, needs relay 1.17.0 (*With the ID's key*; it adds schema version
-14). An older relay takes the same request for a recovery with the address
+16). An older relay takes the same request for a recovery with the address
 alone, and e-mails a link only when the ID has recovery on.
 The history going from one of an owner's devices to another when the two
 are not on one local network needs relay 1.15.0: it passes the signalling
@@ -789,25 +792,42 @@ curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1
 sessions are in the database, and they reconnect by themselves.
 
 `deploy/update.sh` does all of that in one go and safely: it backs up the
-database and the installed code (into `/var/lib/chatcube-relay/backups`, the
+database and the installed code (into `/home/chatcube-relay/backups`, the
 last five kept), installs the code it is given, restarts the relay and asks
 it for its version - and when the relay does not come back with the new
 version, it puts the previous code and database back and starts that again
-(exit 1). Run on the same version, it does nothing.
+(exit 1). Run on the same version, it does nothing, and when it does not find
+the database it changes nothing and says where it looked.
 
 ```bash
 sudo Server/ChatCubeRelay/deploy/update.sh /path/to/Server/ChatCubeRelay
 ```
 
-Another layout than `deploy/chatcube-relay.service`'s is given through its
-settings, each named with a `CHATCUBE_` prefix: `CHATCUBE_RELAY_HOME` (the
-installed code, `/opt/chatcube-relay`), `CHATCUBE_RELAY_USER`,
-`CHATCUBE_RELAY_SERVICE`, `CHATCUBE_RELAY_ENV_FILE`, `CHATCUBE_RELAY_BACKUPS`,
+Unless it is told otherwise, the script expects the layout of the live
+server, which is not the one of `deploy/chatcube-relay.service`:
+
+| | Setting | `update.sh` and `moderate.sh` | `chatcube-relay.service` |
+|---|---|---|---|
+| the installed code | `CHATCUBE_RELAY_HOME` | `/home/chatcube-relay/ChatCubeRelay` | `/opt/chatcube-relay` |
+| the settings | `CHATCUBE_RELAY_ENV_FILE` | `/home/chatcube-relay/conf/.env` | `/etc/chatcube-relay.env` |
+| the database | `CHATCUBE_RELAY_DB` in the settings | `/home/chatcube-relay/data/relay.sqlite3`, when they name none | `/var/lib/chatcube-relay/relay.sqlite3` (`.env.example`) |
+| the backups | `CHATCUBE_RELAY_BACKUPS` | `/home/chatcube-relay/backups` | none of its own |
+
+Another layout is given with the first two and the backups' folder. sudo
+clears the environment, so they go on its command line - for the service
+file's layout:
+
+```bash
+sudo CHATCUBE_RELAY_HOME=/opt/chatcube-relay \
+     CHATCUBE_RELAY_ENV_FILE=/etc/chatcube-relay.env \
+     CHATCUBE_RELAY_BACKUPS=/var/lib/chatcube-relay/backups \
+     Server/ChatCubeRelay/deploy/update.sh /path/to/Server/ChatCubeRelay
+```
+
+The other settings are `CHATCUBE_RELAY_USER`, `CHATCUBE_RELAY_SERVICE`,
 `CHATCUBE_KEEP_BACKUPS`, `CHATCUBE_SYSTEMCTL`, `CHATCUBE_RUN_AS` and
 `CHATCUBE_FORCE=1` (install even the version that runs) - the defaults and
-what each is for are at the top of the script. sudo clears the environment,
-so they go on its command line:
-`sudo CHATCUBE_RELAY_HOME=/srv/relay Server/ChatCubeRelay/deploy/update.sh ...`.
+what each is for are at the top of the script.
 Before update.sh 0.2.0 they had no prefix (`RELAY_HOME`, `KEEP_BACKUPS`, ...);
 an old name is still read when the new one is not set, and the script warns.
 
