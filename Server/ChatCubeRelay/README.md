@@ -80,19 +80,19 @@ too, in its upgrade request).
 | `POST /v1/account/delete` | `{nonce, signature, code?}` from the ID's **main** device → `{status: "deleted", user_id}` — the ID and all that is kept of it, for good (1.18.0; see *Deleting an ID*). 403 `not_main`, `invalid_signature`, `code_required`, `wrong_code`; 401 `invalid_challenge` |
 | `GET` / `POST /delete-id` | the same from a browser, for an owner without the app: a page that takes the ID's e-mail address, and the page its link opens (1.18.0) |
 | `POST /v1/reports` | `{user_id?, group_id?, reason, note?, messages?}` → 201 `{report_id}` — somebody, or a group, reported to the operator (1.18.0; see *Reports, and what the operator does about them*). 400 `unknown_reason`, `note_required`, `invalid_request`; 404 `unknown_user`, `unknown_group`; 429 `too_many_reports` |
-| `PUT /v1/profile` | `{display_name?, email?, phone?, share_last_seen?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). The answer waits, 20 seconds at most, until the mail server and the SMS gateway have taken them (1.16.0); what could not be sent is not in `sent`, and `email_link_failed` or `phone_code_failed` is true - the profile is saved all the same. ChatCube sends them right after an ID is made, so a new user gets the link at registration. Since 1.18.0 a number gets its code only when the ID has a paid plan (`paid_plan`): without one it is saved, not in `sent`, and not confirmed - see *Phone numbers and what an SMS costs*; 429 `too_many_codes` past three codes a day to one number or ten in thirty days for one paid account, 503 `sms_paused` when the relay's SMS of the day are used up |
-| `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, emergency_logout_available, emergency_logout, authenticator_available, recovery_available, phone_codes_available, email_link_failed, phone_code_failed, recovery_enabled, share_last_seen, paid_plan, paid_until, phone_recovery_available, recovery_waiting, sent}` — the caller's own. `email_link_failed`, `phone_code_failed`: the last link for the address, the last code for the number, there now could not be sent (1.16.0). `phone_codes_available`: the relay can text a code *and* tell a paid plan. `paid_plan`, `paid_until` (seconds, 0 for none): the plan the relay knows for this ID, from the last pass; `phone_recovery_available`: the relay texts recovery links; `recovery_waiting`: `{confirmed_at, release_at}` while a recovery by the phone was confirmed and is not yet handed over, else `null` (1.18.0) |
+| `PUT /v1/profile` | `{display_name?, email?, phone?, share_last_seen?}` → the caller's profile. Each left out stays; `""` removes the e-mail or the phone. The e-mail address and the phone number (`+` and the digits) are kept to recover the account with, for the owner alone: no other answer carries them. A changed one is no longer confirmed: the address gets a confirmation link, the number a code (`sent` says which). The answer waits, 20 seconds at most, until the mail server and the SMS gateway have taken them (1.16.0); what could not be sent is not in `sent`, and `email_link_failed` or `phone_code_failed` is true - the profile is saved all the same. ChatCube sends them right after an ID is made, so a new user gets the link at registration. Since 1.19.0 a number gets its code only when the ID has a paid plan (`paid_plan`): without one it is saved, not in `sent`, and not confirmed - see *Phone numbers and what an SMS costs*; 429 `too_many_codes` past three codes a day to one number or ten in thirty days for one paid account, 503 `sms_paused` when the relay's SMS of the day are used up |
+| `GET /v1/profile` | `{user_id, public_key, display_name, email, phone, email_verified, phone_verified, emergency_logout_available, emergency_logout, authenticator_available, recovery_available, phone_codes_available, email_link_failed, phone_code_failed, recovery_enabled, share_last_seen, paid_plan, paid_until, phone_recovery_available, recovery_waiting, sent}` — the caller's own. `email_link_failed`, `phone_code_failed`: the last link for the address, the last code for the number, there now could not be sent (1.16.0). `phone_codes_available`: the relay can text a code *and* tell a paid plan. `paid_plan`, `paid_until` (seconds, 0 for none): the plan the relay knows for this ID, from the last pass; `phone_recovery_available`: the relay texts recovery links; `recovery_waiting`: `{confirmed_at, release_at}` while a recovery by the phone was confirmed and is not yet handed over, else `null` (1.19.0) |
 | `GET /confirm-email?token=` | the page the confirmation link opens: the address confirmed (`email_verified`), or 410 when the link expired (a day), was used, was replaced by a newer one, or the address changed since |
 | `POST /v1/profile/verify` | `{channel: "phone", code}` → the profile, the number confirmed. 400 `invalid_code`; 400 `use_the_link` for `"email"` |
-| `POST /v1/profile/verify/resend` | `{channel: "email" \| "phone"}` → a new link (the one before stops working) or code. 503 `not_sent` when the e-mail or the SMS could not be sent (1.16.0), 503 `not_configured` when the relay has no way to send one; 429 past five an hour; for the phone 402 `plan_required` without a paid plan, and the limits of `PUT /v1/profile` (1.18.0) |
-| `PUT /v1/profile/plan` | `{plan_pass}` — the pass the store's portal signed for this ID (*Phone numbers and what an SMS costs*) → the profile, with `paid_plan: true`. 403 `not_a_pass` (not the portal's, not for this relay, run out), 403 `other_id`, 402 `plan_required` for a plan that has ended, 503 `not_configured` on a relay that knows no portal. The account stands for this ID alone from then on: the ID it stood for before loses its phone number (1.18.0) |
+| `POST /v1/profile/verify/resend` | `{channel: "email" \| "phone"}` → a new link (the one before stops working) or code. 503 `not_sent` when the e-mail or the SMS could not be sent (1.16.0), 503 `not_configured` when the relay has no way to send one; 429 past five an hour; for the phone 402 `plan_required` without a paid plan, and the limits of `PUT /v1/profile` (1.19.0) |
+| `PUT /v1/profile/plan` | `{plan_pass}` — the pass the store's portal signed for this ID (*Phone numbers and what an SMS costs*) → the profile, with `paid_plan: true`. 403 `not_a_pass` (not the portal's, not for this relay, run out), 403 `other_id`, 402 `plan_required` for a plan that has ended, 503 `not_configured` on a relay that knows no portal. The account stands for this ID alone from then on: the ID it stood for before loses its phone number (1.19.0) |
 | `PUT /v1/recovery/escrow` | `{secret_key}` — the caller's own 64-byte Ed25519 key, base64: recovery on (the address confirmed: else 409 `not_verified`; another key: 400 `wrong_key`) |
 | `DELETE /v1/recovery/escrow` | recovery off: the copy is deleted |
-| `POST /v1/recovery/start` | `{address}` (the ID's e-mail address, any capitals), no session → `{recovery_id, poll_token, expires_in}`, the same for an address nobody has; a recovery link to the address only when an ID with recovery on has it confirmed. 429 past five an hour per address and per client. With `{user_id, nonce, signature}` as well - from a computer that has the ID's key, the signature by that key over `chatcube-recover-v1\n<nonce>\n<address>`, the nonce from `POST /v1/login/challenge` (1.17.0) - see *With the ID's key*: the answer has `by_key: true` and the link was sent, or says why not: 401 `invalid_challenge` / `invalid_signature`, 403 `other_address`, 409 `not_verified` / `devices_in_use`, 429 past five an hour per ID, 503 `not_configured`, 503 `not_sent` when the e-mail could not be sent. With a phone number as `address` (`+` and the digits, 1.18.0) the link goes by SMS to the ID that has the number confirmed and recovery on: the answer adds `by_phone: true` and `wait`, the seconds between the link's confirmation and the ID being handed over; 429 past two a day and five in thirty days per number, 503 `sms_paused`, 503 `not_configured` on a relay that texts nothing - see *By the phone number* |
+| `POST /v1/recovery/start` | `{address}` (the ID's e-mail address, any capitals), no session → `{recovery_id, poll_token, expires_in}`, the same for an address nobody has; a recovery link to the address only when an ID with recovery on has it confirmed. 429 past five an hour per address and per client. With `{user_id, nonce, signature}` as well - from a computer that has the ID's key, the signature by that key over `chatcube-recover-v1\n<nonce>\n<address>`, the nonce from `POST /v1/login/challenge` (1.17.0) - see *With the ID's key*: the answer has `by_key: true` and the link was sent, or says why not: 401 `invalid_challenge` / `invalid_signature`, 403 `other_address`, 409 `not_verified` / `devices_in_use`, 429 past five an hour per ID, 503 `not_configured`, 503 `not_sent` when the e-mail could not be sent. With a phone number as `address` (`+` and the digits, 1.19.0) the link goes by SMS to the ID that has the number confirmed and recovery on: the answer adds `by_phone: true` and `wait`, the seconds between the link's confirmation and the ID being handed over; 429 past two a day and five in thirty days per number, 503 `sms_paused`, 503 `not_configured` on a relay that texts nothing - see *By the phone number* |
 | `GET /recover?token=` | the page the recovery link opens: who asked and when, and a button (a form `POST`) to approve - opening the link alone approves nothing. 410 when it expired (30 minutes) or was used |
 | `POST /recover` | form `token=` → the recovery approved, the link spent; the page says to go back to the computer that asked. `code=` as well where the page asks for the authenticator's code (*With the ID's key*): a wrong one is 403, and the link still works. 403 when the browser says the form came from another site (`Origin` not the relay's own, `null`, or `Sec-Fetch-Site` not `same-origin`) |
-| `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone, main_token, devices}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token). `devices` is the ID's device list and `main_token` what lets the computer that has the key now write itself there as the main device (`POST /v1/devices`), once, within 30 minutes (1.11.0). A recovery with the ID's key answers `by_key: true` and no `secret_key` (1.17.0). A recovery by the phone answers 202 `{status: "waiting", release_in, expires_in}` between the confirmation and the hand-over, and 410 `stopped` once its owner stopped it (1.18.0) |
-| `DELETE /v1/recovery/waiting` | Stops every recovery by the phone under way for the caller's ID, confirmed or not → the profile (`recovery_waiting: null`). Any device of the ID may (1.18.0) |
+| `POST /v1/recovery/poll` | `{recovery_id, poll_token}`, no session → 202 `{status: "pending", expires_in}` until approved; then once `{user_id, secret_key, display_name, email, phone, main_token, devices}` and the owner is e-mailed a notice; 410 `expired` (or a wrong poll token). `devices` is the ID's device list and `main_token` what lets the computer that has the key now write itself there as the main device (`POST /v1/devices`), once, within 30 minutes (1.11.0). A recovery with the ID's key answers `by_key: true` and no `secret_key` (1.17.0). A recovery by the phone answers 202 `{status: "waiting", release_in, expires_in}` between the confirmation and the hand-over, and 410 `stopped` once its owner stopped it (1.19.0) |
+| `DELETE /v1/recovery/waiting` | Stops every recovery by the phone under way for the caller's ID, confirmed or not → the profile (`recovery_waiting: null`). Any device of the ID may (1.19.0) |
 | `GET /v1/users/{id}` | `{user_id, public_key, display_name}` — contact discovery by id |
 | `GET /v1/devices?since=<seq>` | the caller's own device list (1.10.0; see *The devices of an ID*): `{user_id, public_key, seq, head, main, entries, skip, devices}` — where the list stands, and its entries after number `since`. `devices` is for the owner alone (1.12.0): `[{device, name, main, added_at, last_seen, online, logged_out_at, logged_out_by}]`, the main device first, and with it `logout_available` and `logout_address` (1.13.0; see *Logging a device out*), `logout_by` (`email` or `code`) and `logout_code_available` (1.14.0). `skip` names the devices nobody seals for just now: the ones their owner had logged out |
 | `PUT /v1/devices/{device}` | `{name}` (up to 40 characters) — what the owner calls a device ("Phone"). A device names itself; the main device names any. Answers as `GET /v1/devices`; 403 `forbidden` from a linked device for another, 404 `unknown_device`. Nobody but the owner is shown a name (1.12.0) |
@@ -143,7 +143,7 @@ WebSocket `/v1/ws`, JSON frames:
 | server → | `contact.added {contact: {user_id, public_key, display_name, presence}}` — someone added you; their chat appears before their first message (1.4.0). `devices.update {user_id, seq}` — a device list changed: the owner's own devices are told, and whoever sees whether the owner is online (1.10.0). `contact.accepted {contact}` — someone you had added accepted you (1.8.0) |
 | server → | `devices.update {user_id, seq, skip}` — a device list changed, or who of its devices is logged out (`skip`, 1.13.0): its owner's devices are told, and whoever sees whether the owner is online; they read it again (1.10.0) |
 | server → | `device.logged_out {device, by}` — to the owner's devices: one of them was logged out, asked for by another (1.13.0) |
-| server → | `recovery.waiting {release_at}` — to the owner's devices: a recovery by the link texted to the ID's phone number was confirmed, and the ID is handed over then unless one of them stops it (`DELETE /v1/recovery/waiting`). `recovery.stopped`, `recovery.done` — it was stopped; the ID was handed over (1.18.0) |
+| server → | `recovery.waiting {release_at}` — to the owner's devices: a recovery by the link texted to the ID's phone number was confirmed, and the ID is handed over then unless one of them stops it (`DELETE /v1/recovery/waiting`). `recovery.stopped`, `recovery.done` — it was stopped; the ID was handed over (1.19.0) |
 | ↔ | `typing {to, conversation, typing}` (arrives with `from`) |
 | ↔ | `signal {to, kind, session, payload}` — `kind` is `offer`, `answer`, `ice`, `hangup`, `call-invite`, `call-accept`, `call-reject` or `call-update` (a call's camera on or off); `payload` is forwarded untouched (arrives with `from`). Not online, or it has not accepted you: `signal.undeliverable {to, session}` comes back. With `to` the sender's own ID (1.15.0) it goes to that ID's **other** devices - two devices of one owner link directly this way, to hand each other the history; `signal.undeliverable` when none of them is connected |
 | ↔ | `ping` → `pong` |
@@ -220,7 +220,7 @@ words:
 
 An owner who lost the computer **and** can no longer read the e-mail address
 has one thing left that is theirs: the phone number they confirmed. Since
-1.18.0 `POST /v1/recovery/start` takes it instead of the address, and the
+1.19.0 `POST /v1/recovery/start` takes it instead of the address, and the
 link to `/recover` goes by SMS - to an ID that has the number confirmed and
 recovery on, with the same answer for a number nobody has.
 
@@ -342,12 +342,12 @@ a code.
 Every SMS is paid for by whoever runs the relay, and a relay that texts on
 request is a way to take that money: the fraud is called SMS pumping - the
 number belongs to whoever asks, and its carrier shares what the SMS cost
-with them. Before 1.18.0 any ID could ask for five codes an hour, and an ID
+with them. Before 1.19.0 any ID could ask for five codes an hour, and an ID
 costs nothing to make: forty new IDs from one address had 200 SMS sent to
 one number in under three seconds (`tests/test_phone_plans.py` keeps that
 measurement, with its new result: none).
 
-Since 1.18.0:
+Since 1.19.0:
 
 - **A code goes only to an ID whose owner pays for a plan.** The relay knows
   no accounts and no payments; the store's portal does. It signs a **pass**
@@ -415,7 +415,7 @@ for an ID the relay does not have yet:
   SHA-256(challenge) || nonce )` starting with `bits` zero bits (the inner
   digest as its 32 bytes, the rest as ASCII: a try is one block). The same
   request with `puzzle: {challenge, nonce}` makes the ID. ChatCube (ChatCube
-  Direct 0.21.0) does that by itself; a ChatCube from before reads
+  Direct 0.22.0) does that by itself; a ChatCube from before reads
   the answer's words - update, or try again in an hour.
 - **Harder as a network asks for more.** `CHATCUBE_RELAY_PUZZLE_BITS` (20: a
   million tries - a third of a second on the computer this was measured on,
@@ -680,7 +680,7 @@ nobody has. The link it sends works for 30 minutes, once, and opens a page
 with a button - and a field for the authenticator's code, where there is one.
 
 Gone at once: the ID's name, addresses, keys, devices, sign-ins, contacts,
-blocks, recovery copy, everything that waited for it and everything it had
+blocks, paid plan (1.19.1), recovery copy, everything that waited for it and everything it had
 sent that was not delivered yet, and its membership in groups. A group goes on without its
 owner - a public one is offered to nobody new, since nobody could take members
 out again -, one that is left empty is deleted. All its connections are closed, its contacts see it offline, and a confirmed
@@ -853,8 +853,8 @@ relay, or a newer one.
 | 14 | 1.16 | whether the last code for the phone number could not be sent (`phone_code_failed` on `recovery`) |
 | 15 | 1.16 | whether the last link for the e-mail address could not be sent (`email_link_failed` on `recovery`) |
 | 16 | 1.17 | whether a recovery was started with the ID's key (`by_key` on `recoveries`) |
-| 17 | 1.18 | the paid plan of an ID (`plans`: which account, paid until when); a recovery by the link texted to the phone (`channel`, `release_at`, `cancelled_at` on `recoveries`) |
-| 18 | 1.20 | the version of the terms an owner accepted (`terms`, `terms_at`) and whether the operator blocked the ID (`suspended_at`, `suspended_why`); a group taken off the public list or closed (`state`, `closed_why`); the IDs that were deleted (`deleted_ids`); the `reports` |
+| 17 | 1.18 | the version of the terms an owner accepted (`terms`, `terms_at`) and whether the operator blocked the ID (`suspended_at`, `suspended_why`); a group taken off the public list or closed (`state`, `closed_why`); the IDs that were deleted (`deleted_ids`); the `reports` |
+| 18 | 1.19 | the paid plan of an ID (`plans`: which account, paid until when); a recovery by the link texted to the phone (`channel`, `release_at`, `cancelled_at` on `recoveries`) |
 | 3 | 1.2 | whether each is confirmed (`email_verified`, `phone_verified`, both starting unconfirmed - also what 1.1 kept), the confirmation and recovery links, the phone's codes, the recovery copies, recoveries under way, and the send counts behind the rate limits |
 
 Relays before 1.2 did not record a version: their databases are recognised
@@ -881,23 +881,23 @@ WebSocket upgrade in front of it), `deploy/turnserver.conf` (coturn, sharing
 
 1.19.0 asks a puzzle for a new ID once a network has had three in an hour
 (*UltraShield*). A ChatCube from before the puzzle (ChatCube Direct before
-0.21.0) cannot solve it and says so in the
+0.22.0) cannot solve it and says so in the
 relay's words; where many people make their IDs from one address with older
 ChatCubes - a classroom - set `CHATCUBE_RELAY_REGISTER_PUZZLE=off` until they
 have updated. It needs no change to the database.
 
-**1.18.0 stops confirming phone numbers until it is told whose plans count.**
+**1.19.0 stops confirming phone numbers until it is told whose plans count.**
 Set `CHATCUBE_RELAY_PLAN_ISSUER` to the store's account address before the
 update, or a relay that texted codes texts none afterwards (it says so at its
-start). Numbers confirmed before stay confirmed. It adds schema version 17,
+start). Numbers confirmed before stay confirmed. It adds schema version 18,
 and with it a recovery by the phone number (*By the phone number*), which
 needs a ChatCube that asks for one; an older ChatCube sends a phone number
 with the profile as before, and it is kept unconfirmed.
 
 Deleting an ID, reporting on ChatCube's own network and the terms of service
-remembered for an owner's other devices need relay 1.20.0 (it adds schema
-version 18): with an older one ChatCube says so ("This relay cannot delete an
-ID yet - it needs ChatCube relay 1.20.0 or later"), offers no report, and
+remembered for an owner's other devices need relay 1.18.0 (it adds schema
+version 17): with an older one ChatCube says so ("This relay cannot delete an
+ID yet - it needs ChatCube relay 1.18.0 or later"), offers no report, and
 keeps the accepted terms on the device alone.
 
 Becoming the main device of an ID on a computer that has its key, with
@@ -954,7 +954,7 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.20.0","calls":{"stun":true,"turn":true}}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.19.1","calls":{"stun":true,"turn":true}}
 ```
 
 (The database's file is whatever `CHATCUBE_RELAY_DB` names in

@@ -237,7 +237,8 @@ root.
    and `PASSWORD_MAX_LENGTH` in `settings.py`, checked wherever a password is
    chosen, never at a sign-in). A link mailed to the address proves it (two days);
    there is no sign-in before. An address that already has an account gets
-   the same answer on the page and a mail to its owner.
+   the same answer on the page and a mail to its owner. How often, and what
+   it costs a network that asks often: *The account's doors*, below.
 2. **Apply for a publisher** (`/console/`): the name buyers see, the
    publisher id (`acme-software`, fixed from then on), a website, a support
    address, a few lines, the terms in force accepted. One publisher per
@@ -874,6 +875,54 @@ out (back-channel logout), a service registering itself. The admin site
 (`/admin/login/`) signs in here like everything else, in either mode, and a
 second factor is asked for wherever a password is taken (*Two-factor
 sign-in*).
+
+## The account's doors
+
+Three pages take an e-mail address from anybody and send it a mail - making
+an account (`/account/signup/`), the confirmation link again
+(`/account/resend/`), a new password (`/account/password/reset/`) - and the
+first also writes an account into the database. Each used to be limited to a
+few an hour for one address and one of the portal's worker processes, counted
+in that process's memory: three times as many in practice, none at all from
+the next address, and nothing that kept somebody from mailing one victim all
+day or filling the table with accounts. Now they are counted in the database
+(`accounts.Counted`: what, a keyed digest of the network or the address,
+when; two days long), the same for every worker (`accounts/shield.py`):
+
+- **Five mails to one address in a day**, the three doors together, whoever
+  asks - counted by the address typed, whether or not it is anybody's, so the
+  answer does not tell (`ACCOUNT_MAILS_PER_ADDRESS_PER_DAY`).
+- **A household's requests are free**: five in an hour for one network - an
+  IPv4 /24, an IPv6 /56 - the three doors together
+  (`ACCOUNT_REQUESTS_FREE_PER_HOUR`). A person who makes an account notices
+  nothing.
+- **Then each costs a puzzle** - the one ChatCube's relay asks before it
+  makes an ID (*UltraShield*, `Server/ChatCubeRelay/README.md`): a nonce with
+  `SHA-256( SHA-256(challenge) || nonce )` starting with so many zero bits.
+  Eighteen to start (a quarter of a million tries: a tenth of a second for a
+  computer's browser, a second for a phone's), a bit more each time the
+  network's requests past the free ones double, twenty-four at most. The
+  page's script asks for it when the form is sent (`POST /account/shield/`
+  with the door and the address → `{bits, challenge, algorithm, expires_in}`,
+  or `{bits: 0}`), solves it (`static/portal/shield.js`, SHA-256 written out:
+  the browser's own answers through a promise, far too slowly) and sends the
+  form with `shield_challenge` and `shield_nonce`. A browser without scripts
+  is told that it needs them - only then, which is only for a network that
+  asked often.
+- **And an end**: sixty requests for one network in an hour
+  (`ACCOUNT_REQUESTS_MOST_PER_HOUR`). Three hundred in an hour from all
+  networks together (`ACCOUNT_REQUESTS_FREE_PER_HOUR_TOTAL`) and every request
+  costs the starting puzzle.
+
+The puzzle is a price, not proof of a person: a computer solves it, a larger
+one faster. Its challenge is the portal's signed word - for which door and
+address, how hard, for ten minutes - under a key made from `SECRET_KEY`, so
+every worker checks what any of them handed out and nothing is kept for it; a
+solved one is good for that door and that address alone. A form that is wrong
+costs nothing: only one that would send a mail is counted. Signing in keeps
+its own limit (ten tries in fifteen minutes for one address and one name).
+`deploy/nginx.conf` holds all of these pages to one request a second from one
+address before they reach the portal.
 
 ## A person's purchases
 
@@ -2363,6 +2412,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `PROMOTE`, `PROMOTE_TOPUPS`, `PROMOTE_CURRENCY` (EUR) | advertising on (`1`); paying into a balance on (`1` - not before tax invoices); the one currency of balances |
 | `OIDC_CODE_TTL` (120), `OIDC_ACCESS_TOKEN_TTL` (3600), `OIDC_ID_TOKEN_TTL` (3600), `OIDC_REFRESH_TOKEN_TTL` (90 days) | how long each lasts, in seconds |
 | `ESCROW_KEY`, `RECOVERY_CODE_MINUTES` (10), `RECOVERY_CODES_PER_DAY` (5) | the key the recovery keys are sealed with: 64 hex digits (`openssl rand -hex 32`), kept out of the database, in every backup, never changed - unset, no recovery key is taken; how long a mailed code lasts, and how many go out for an account in a day (*Recovery keys*) |
+| `ACCOUNT_PUZZLE` (`auto`), `ACCOUNT_MAILS_PER_ADDRESS_PER_DAY` (5), `ACCOUNT_REQUESTS_FREE_PER_HOUR` (5), `ACCOUNT_REQUESTS_FREE_PER_HOUR_TOTAL` (300), `ACCOUNT_REQUESTS_MOST_PER_HOUR` (60), `ACCOUNT_PUZZLE_BITS` (18), `ACCOUNT_PUZZLE_MAX_BITS` (24) | the account's doors - making an account, the confirmation link again, a new password (*The account's doors*): `auto`, `always` or `off` for the puzzle; mails to one address in a day; requests one network has free in an hour, and all networks together before every request costs a puzzle; the most one network may make in an hour; where the puzzle starts and stops getting harder |
 | `SECRET_KEY` | Django's secret; required outside `DEBUG` |
 | `DB` | `mysql://…` (production), `postgresql://…`, `sqlite:///path` |
 | `DATA_DIR` | the folder of *What is where on disk* |

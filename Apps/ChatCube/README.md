@@ -218,7 +218,7 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    link it e-mails there (under the field in Edit profile: *Check* once you
    have opened it, *Send again* for a new one) and, if it can send SMS, the
    phone number by a code it texts - type it under that field. **A phone
-   number is confirmed only with a paid ULTRA OS Cloud plan** (relay 1.18.0):
+   number is confirmed only with a paid ULTRA OS Cloud plan** (relay 1.19.0):
    an SMS costs whoever runs the relay money, and a relay that texts a code
    to anybody is paid for by its operator to whoever asks often enough. Sign
    in to your ULTRA OS Cloud account in *Settings > Networks > Cloud storage*
@@ -267,7 +267,7 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    address gets a link that stops it; the computer that asked says when the
    ID arrives and signs in by itself then, also when ChatCube was closed in
    between. If you are asked and it was not you, stop it and take the number
-   out of your profile: somebody else reads its SMS (relay 1.18.0,
+   out of your profile: somebody else reads its SMS (relay 1.19.0,
    [*By the phone number*](../../Server/ChatCubeRelay/README.md)).
 
    You need not keep the page open for that day. Where there are other

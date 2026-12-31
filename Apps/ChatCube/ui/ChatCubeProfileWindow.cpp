@@ -1,6 +1,6 @@
 // Apps/ChatCube/ui/ChatCubeProfileWindow.cpp
 // The Edit profile window - see the header.
-// Version: 0.1.11 - a phone number is confirmed only with a paid plan (relay 1.18): the pass of the owner's ULTRA OS
+// Version: 0.1.11 - a phone number is confirmed only with a paid plan (relay 1.19): the pass of the owner's ULTRA OS
 //                   Cloud account is shown to the relay when the window opens (ShowPlan), the row under the number
 //                   says when a plan is what is missing, and Getting this ID back says that the number does it too
 // Version: 0.1.10 - an e-mail with the address's link, or an SMS with the phone number's code, that could not
@@ -580,7 +580,7 @@ void ChatCubeProfileWindow::UpdateVerification() {
         // another to ask for.
         const bool notSent = !confirmed && (email ? profile_.emailLinkFailed : profile_.phoneCodeFailed);
         // An SMS costs the relay's operator money: no code without a paid
-        // plan (relay 1.18). What is missing, and where it is got.
+        // plan (relay 1.19). What is missing, and where it is got.
         const bool needsPlan = !email && NeedsPlan();
         const bool plansToSee = needsPlan && planState_ == CloudStorage::PlanPass::NotPaid;
         if (confirmed) {

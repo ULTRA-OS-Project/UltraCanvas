@@ -26,7 +26,7 @@
 // for the owner alone.
 // Version: 0.23.0 - CancelRecovery: the computer that asked for a recovery gives it up
 // Version: 0.22.0 - RegisterWithPuzzle: the puzzle a relay (1.19, UltraShield) asks before it makes an ID
-// Version: 0.21.0 - what an SMS costs (relay 1.18): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by
+// Version: 0.21.0 - what an SMS costs (relay 1.19): ShowPlanPass, StopRecovery, GetPendingRecovery; a recovery by
 //                   the phone number is kept in the start file while it waits (KeepRecovery, ResumeRecovery)
 // Version: 0.20.0 - AcceptTerms, Report, DeleteAccount (DirectAccount.cpp)
 // Version: 0.19.3 - NoteLetIn, LetInNews, LetInSince, TakeLetIn; NewDirectConversation, TellOfNewConversation
@@ -275,7 +275,7 @@ public:
     void StartRecovery(const std::string& server, const std::string& address,
                        UltraIMRecoveryChallengeCallback onResult) override;
     void FinishRecovery(const UltraIMRecoveryAnswer& answer, UltraIMResultCallback onResult) override;
-    // What an SMS costs (relay 1.18). The relay texts the phone's code only
+    // What an SMS costs (relay 1.19). The relay texts the phone's code only
     // for an ID whose owner pays for a plan, and knows that from a pass the
     // owner's ULTRA OS account signed (PUT /v1/profile/plan). An ID comes back
     // by a link texted to its confirmed number too: StartRecovery with the

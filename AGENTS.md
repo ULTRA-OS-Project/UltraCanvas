@@ -553,6 +553,11 @@ its own, and twenty minutes after the oldest pending entry at the latest. Its
 ten-minute schedule is only the fallback: GitHub ran it every six to ten
 hours, and until a fold builds, every pull request recompiles what was merged
 since the last one (main's ccache is saved by release builds alone).
+`downstream-update.yml` tells a repository that has this one as a submodule
+of every commit on `main`, once two repository secrets say which (its header
+names them). A push made with `GITHUB_TOKEN` starts no workflow, so it lists
+the workflows that commit to `main` by name: rename one, or add one, and
+change that list too.
 A pull request builds two rows - Linux x86_64 and Windows x86_64 - and main
 builds Linux arm64 as well, where the release is made. **macOS is not in the standard build** (since 2026-12-29): its row took
 131 minutes in the median, Linux and Windows 47 and 41, and its runners are

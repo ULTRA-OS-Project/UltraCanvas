@@ -574,7 +574,7 @@ an older relay sends a link only to an account with recovery on, and leaves
 
 **What an SMS costs.** A code by SMS is paid for by whoever runs the service,
 so a service may text one only for an account whose owner pays for a plan
-(ChatCube Direct with relay 1.18.0: the plan of the owner's ULTRA OS
+(ChatCube Direct with relay 1.19.0: the plan of the owner's ULTRA OS
 account). The profile says `phoneCodesAvailable` (the service texts codes and
 can tell a plan), `paidPlan` and `paidUntil` (seconds since 1970; the plan the
 service knows for this account). The application gets a **pass** from where

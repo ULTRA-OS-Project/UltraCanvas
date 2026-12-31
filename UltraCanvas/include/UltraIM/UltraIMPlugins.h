@@ -1,9 +1,9 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
 // Version: 0.1.33 - ABI 30: CancelRecovery: a recovery given up by the computer that asked for it
-// Version: 0.1.32 - ABI 28: ShowPlanPass, StopRecovery, GetPendingRecovery; the profile's paid plan and waiting
+// Version: 0.1.32 - ABI 29: ShowPlanPass, StopRecovery, GetPendingRecovery; the profile's paid plan and waiting
 //                   recovery, a recovery by the phone number (UltraIMRecoveryChallenge::byPhone)
-// Version: 0.1.31 - ABI 29: the service's terms accepted (AcceptTerms), the account deleted (CanDeleteAccount,
+// Version: 0.1.31 - ABI 28: the service's terms accepted (AcceptTerms), the account deleted (CanDeleteAccount,
 //                   DeleteAccount)
 // Version: 0.1.30 - ABI 27: GetEditSupport (UltraIMEditSupport), the MessageEditFailed event: changing a message
 //                   while it is still being sent
@@ -813,15 +813,15 @@ protected:
 // (UltraIMRecoveryChallenge::linkSent).
 // Version 27 (2026-12): changing a message while it is still being sent
 // (GetEditSupport, UltraIMEditSupport, the MessageEditFailed event).
-// Version 28 (2026-12): a phone number confirmed only with a paid plan
+// Version 28 (2026-12): the service's terms accepted, the account deleted
+// (AcceptTerms, CanDeleteAccount, DeleteAccount; UltraIMAccountProfile::
+// acceptedTerms, UltraIMProviderInfo::accountDeletion,
+// UltraIMDeviceSafety::isDeletedAtService).
+// Version 29 (2026-12): a phone number confirmed only with a paid plan
 // (ShowPlanPass; UltraIMAccountProfile::paidPlan, paidUntil), an account back
 // by a link texted to it (UltraIMRecoveryChallenge::byPhone, waitSeconds;
 // GetPendingRecovery), which its owner can stop (StopRecovery;
 // phoneRecoveryAvailable, recoveryWaitingUntil).
-// Version 29 (2026-12): the service's terms accepted, the account deleted
-// (AcceptTerms, CanDeleteAccount, DeleteAccount; UltraIMAccountProfile::
-// acceptedTerms, UltraIMProviderInfo::accountDeletion,
-// UltraIMDeviceSafety::isDeletedAtService).
 // Version 30 (2026-12): a recovery given up by the computer that asked for it
 // (CancelRecovery).
 // ============================================================================

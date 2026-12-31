@@ -1,4 +1,4 @@
-"""What an SMS costs (relay 1.18): a phone number is confirmed only for an ID
+"""What an SMS costs (relay 1.19): a phone number is confirmed only for an ID
 whose owner pays for a plan - the store's portal says so in a pass - few codes
 go to one number and for one account, all of a day together have an end, and
 an ID recovered by the link texted to its number is handed over a day later,
@@ -72,7 +72,7 @@ def phone_confirmed(client, person, number: str = NUMBER) -> None:
 def test_without_a_paid_plan_no_code_is_sent(recovering):
     erin = Person(recovering, "Erin").join()
     r = set_phone(recovering, erin)
-    # Saved, as a ChatCube from before 1.18 expects - and nothing texted.
+    # Saved, as a ChatCube from before 1.19 expects - and nothing texted.
     assert r.status_code == 200 and r.json()["phone"] == NUMBER and r.json()["sent"] == []
     assert r.json()["phone_codes_available"] and not r.json()["paid_plan"] and not r.json()["phone_verified"]
     assert not r.json()["phone_code_failed"]            # nothing failed: nothing was tried
@@ -85,7 +85,7 @@ def test_without_a_paid_plan_no_code_is_sent(recovering):
 
 
 def test_what_one_address_could_make_the_relay_send_before(recovering):
-    # Forty new IDs, five codes each, one number: 200 SMS before 1.18.
+    # Forty new IDs, five codes each, one number: 200 SMS before 1.19.
     for i in range(40):
         bot = Person(recovering, f"bot{i}").join()
         set_phone(recovering, bot, "+88299000001")
@@ -455,20 +455,20 @@ def test_recovery_by_phone_needs_a_relay_that_texts(tmp_path):
 
 # ---- the database -----------------------------------------------------------------------------
 
-def test_a_relay_1_17_database_is_brought_along(tmp_path):
-    path = tmp_path / "r117.sqlite3"
+def test_a_relay_1_18_database_is_brought_along(tmp_path):
+    path = tmp_path / "r118.sqlite3"
     db = sqlite3.connect(path, isolation_level=None)
-    for migration in migrations.MIGRATIONS[:16]:
+    for migration in migrations.MIGRATIONS[:17]:
         migration.apply(db)
     db.execute("INSERT INTO users(user_id, public_key, display_name, created_at) VALUES ('u1', x'00', 'Erin', 1)")
     db.execute("INSERT INTO recovery(user_id, email, phone, email_verified, phone_verified, updated_at) "
                "VALUES ('u1', 'erin@example.org', '+4915123456789', 1, 1, 1)")
     db.execute("INSERT INTO recoveries(recovery_id, user_id, poll_digest, expires_at) VALUES ('r1', 'u1', 'd', ?)",
                (int(time.time()) + 600,))
-    db.execute("PRAGMA user_version = 16")
+    db.execute("PRAGMA user_version = 17")
     db.close()
     store = Store(str(path))
-    assert store.migrations_applied == [17, 18]
+    assert store.migrations_applied == [18]
     # A recovery under way was by e-mail, and nobody has a plan yet; a
     # number that was confirmed stays so.
     recovery = store.get_recovery("r1")

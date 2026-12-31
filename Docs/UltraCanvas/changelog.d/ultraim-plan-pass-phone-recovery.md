@@ -1,5 +1,5 @@
 - **UltraIM: a phone number confirmed only with a paid plan, and an account
-  back by a link texted to it** (plug-in interface 28, ChatCube Direct 0.20.0).
+  back by a link texted to it** (plug-in interface 29, ChatCube Direct 0.21.0).
   `UltraIM_ShowPlanPass` hands a service the pass that says the account's
   owner pays for a plan - a provider only carries it; the profile says
   `paidPlan` and `paidUntil`. `UltraIM_StartRecovery` takes the account's
@@ -14,7 +14,7 @@
   signed by the storage's service, that says an account pays for a plan and
   vouches for one subject; the ULTRA OS Cloud gives one (the portal's `POST
   /v1/chatcube/plan-pass`). `NotInPlan` for an account that pays for nothing.
-- **ChatCube Direct 0.21.0 solves a relay's puzzle before it gets an ID**
+- **ChatCube Direct 0.22.0 solves a relay's puzzle before it gets an ID**
   (`DirectPuzzle.h`: `SolvePuzzle`, `PuzzleSolved`). A relay (1.19.0,
   UltraShield) that was asked for many IDs from one network answers `POST
   /v1/register` with `428 puzzle_required`; the provider finds the nonce whose

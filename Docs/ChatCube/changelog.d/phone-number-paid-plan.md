@@ -5,7 +5,7 @@
   number in under three seconds. That is how "SMS pumping" takes a service's
   money (the number belongs to whoever asks, and its carrier shares what the
   SMS cost). Now:
-  - The relay (1.18.0) texts a code only for an ID whose owner pays for a
+  - The relay (1.19.0) texts a code only for an ID whose owner pays for a
     plan. It knows no accounts, so the store's portal says it: a signed pass
     for one ChatCube ID, which ChatCube fetches with your ULTRA OS Cloud
     sign-in (*Settings > Networks > Cloud storage*) and shows the relay each

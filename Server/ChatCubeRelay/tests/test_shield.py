@@ -189,7 +189,7 @@ def test_a_relay_may_ask_always_or_never(tmp_path):
 
 
 def test_what_forty_new_ids_from_one_address_take_now(tmp_path):
-    # The measurement of 1.18 (tests/test_phone_plans.py), at the relay's own numbers: three for
+    # The measurement of 1.19 (tests/test_phone_plans.py), at the relay's own numbers: three for
     # nothing, and each of the other thirty-seven a puzzle of 2^21 to 2^26 hashes.
     with TestClient(create_app(Settings(database=str(tmp_path / "relay.sqlite3"), register_puzzle="auto"))) as c:
         free = [asked(Person(c, f"bot{n}")).status_code for n in range(3)]

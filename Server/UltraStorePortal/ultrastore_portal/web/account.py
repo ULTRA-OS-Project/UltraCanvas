@@ -4,6 +4,9 @@ With two hosts (identity/hosts.py) these pages are the account's own, at
 its address; what they link to and send people on to in the store is named
 by its whole address then.
 
+Version: 0.25.0 - the account's doors (accounts/shield.py): making an account, the
+                  confirmation link again and a new password are counted in the
+                  database and cost a network that asks often a puzzle (shield_ask)
 Version: 0.24.0 - and how much of it is used; leaving says that the files go too
 Version: 0.22.0 - the profile says how much cloud storage the account has
 Version: 0.12.0 - the second factor: a sign-in with the password of an account
@@ -38,7 +41,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from django.contrib.auth import get_user_model, views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.core.mail import send_mail
-from django.http import HttpResponseRedirect
+from django.http import HttpResponseRedirect, JsonResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse, reverse_lazy
@@ -50,11 +53,11 @@ from django.views.decorators.http import require_http_methods, require_POST
 from django.conf import settings
 
 from .. import qr
-from ..accounts import closure, two_factor
+from ..accounts import closure, shield, two_factor
 from ..identity import hosts, provider, recovery, sessions
 from ..identity.models import Client
 from .forms import ClosedAccountResetForm, CodeForm, EmailForm, LeaveForm, PasswordForm, ProfileForm, SignInForm, SignUpForm
-from .utils import too_many
+from .utils import client_address, too_many
 
 User = get_user_model()
 BACKEND = "django.contrib.auth.backends.ModelBackend"
@@ -116,11 +119,12 @@ def signup(request):
     was going, and the mailed link, opened in it, goes on from there."""
     target = _next(request)
     form = SignUpForm(request.POST or None)
-    if request.method == "POST":
-        if too_many(request, "signup", 10, 3600):
-            form.add_error(None, "Too many sign-ups from this address. Try again in an hour.")
-        elif form.is_valid():
-            email = form.cleaned_data["email"]
+    if request.method == "POST" and form.is_valid():
+        email = form.cleaned_data["email"]
+        door = _at_the_door(request, "signup", email)
+        if not door.open:
+            form.add_error(None, door.refused)
+        else:
             existing = User.objects.filter(email=email).first()
             # The answer is the same whether the address has an account or
             # not: only its owner learns which, by mail.
@@ -150,7 +154,28 @@ def signup(request):
     below = [("Already have an account?", "Sign in", _with_next(reverse("account:signin"), target, **({"reauth": "1"} if signed_in else {})))]
     if sessions.accounts(request):
         below.insert(0, ("Signed in here already?", "Choose an account", _with_next(reverse("account:choose"), target)))
-    return render(request, "form_page.html", {"form": form, "title": "Create an account", "submit": "Create account", "lead": lead, "below": below})
+    return render(request, "form_page.html", {"form": form, "title": "Create an account", "submit": "Create account", "lead": lead, "below": below,
+                                              "shield": "signup"})
+
+
+def _at_the_door(request, door: str, email: str):
+    """A request to make an account, to have the link mailed again or to
+    reset a password: counted, and with the puzzle's solution when its
+    network has to bring one (accounts/shield.py)."""
+    return shield.enter(door, email, client_address(request), request.POST.get("shield_challenge", ""), request.POST.get("shield_nonce", ""))
+
+
+@never_cache
+@require_POST
+def shield_ask(request):
+    """What the page's script asks before it sends one of those forms: the
+    puzzle this request will need - `{bits: 0}` for none, which is the rule."""
+    door = request.POST.get("door", "")
+    email = request.POST.get("email", "").strip().lower()
+    if door not in shield.DOORS or not 3 <= len(email) <= 254 or "@" not in email:
+        return JsonResponse({"bits": 0})          # the form says what is wrong with it
+    answer = shield.ask(door, email, client_address(request))
+    return JsonResponse(answer.puzzle or {"bits": 0})
 
 
 def verify(request, token: str):
@@ -205,15 +230,17 @@ def verify(request, token: str):
 def resend(request):
     form = EmailForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        if not too_many(request, "resend", 5, 3600):
+        door = _at_the_door(request, "resend", form.cleaned_data["email"])
+        if door.open:
             user = User.objects.filter(email=form.cleaned_data["email"], email_verified=False, is_active=True).first()
             if user:
                 # Asked for again in the browser that registered: the new
                 # link names the same service the first one did.
                 made = request.session.get(SIGNED_UP) or {}
                 send_verification(user, _service_of(str(made.get("next") or "")) if made.get("user") == user.pk else None)
-        return render(request, "account/check_mail.html", {"email": form.cleaned_data["email"]})
-    return render(request, "form_page.html", {"form": form, "title": "Send the confirmation link again", "submit": "Send the link"})
+            return render(request, "account/check_mail.html", {"email": form.cleaned_data["email"]})
+        form.add_error(None, door.refused)
+    return render(request, "form_page.html", {"form": form, "title": "Send the confirmation link again", "submit": "Send the link", "shield": "resend"})
 
 
 class SignIn(auth_views.LoginView):
@@ -340,11 +367,13 @@ class PasswordReset(auth_views.PasswordResetView):
     subject_template_name = "mail/password_reset_subject.txt"
     success_url = reverse_lazy("account:password_reset_done")
     extra_context = {"title": "Reset the password", "submit": "Mail me the link",
-                     "lead": "We mail a link to the address, good for two days."}
+                     "lead": "We mail a link to the address, good for two days.", "shield": "reset"}
 
     def form_valid(self, form):
-        if too_many(self.request, "reset", 5, 3600):
-            return redirect(self.success_url)
+        door = _at_the_door(self.request, "reset", form.cleaned_data["email"])
+        if not door.open:
+            form.add_error(None, door.refused)
+            return self.form_invalid(form)
         self.extra_email_context = {"base_url": hosts.account_root(), "brand": hosts.brand()}   # the link under the account's root, whatever host was asked
         return super().form_valid(form)
 

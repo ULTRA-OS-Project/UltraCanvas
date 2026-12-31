@@ -4,7 +4,7 @@
 // and two on the local network with no relay at all
 // Version: 0.2.9 - a recovery by the phone number given up by the computer that asked (CancelRecovery)
 // Version: 0.2.8 - TestPuzzle: UltraShield's puzzle, with the relay's own answers; every ID the tests make solves one
-// Version: 0.2.7 - what an SMS costs (relay 1.18): no code for a phone number without a paid plan's pass, and the
+// Version: 0.2.7 - what an SMS costs (relay 1.19): no code for a phone number without a paid plan's pass, and the
 //                  ID back by the link texted to its number - stopped by its owner's device, and handed over after
 //                  the wait to a computer that was closed meanwhile
 // Version: 0.2.6 - a message changed before it left, and a caption: the edit comes after its message
@@ -1482,7 +1482,7 @@ void TestCodeNotSent(const std::string& relayUrl, const fs::path& base) {
         return WaitResult([&](UltraIMResultCallback cb) { nora.ResendContactCode(channel, cb); }, r);
     };
     // No code was tried for the number: Nora's ID has no paid plan the relay
-    // knows of (relay 1.18). With one, the code is tried - and cannot be sent.
+    // knows of (relay 1.19). With one, the code is tried - and cannot be sent.
     CHECK(profile.phoneCodesAvailable && !profile.paidPlan && !profile.phoneCodeFailed && !profile.phoneVerified);
     CHECK(again(UltraIMContactChannel::Phone) && !r && r.code == UltraIMResultCode::PermissionDenied);
     CHECK(WaitResult([&](UltraIMResultCallback cb) { nora.ShowPlanPass(PlanPassFor(base, nora.GetLocalUserId()), cb); }, r) && r);
@@ -1558,7 +1558,7 @@ void TestRecovery(const std::string& relayUrl, const fs::path& base) {
         CHECK(OpenLink(confirmLink, &page) == 200 && page.find("is confirmed") != std::string::npos);
         CHECK(OpenLink(confirmLink) == 410);                // once
         // The number got no code: the relay texts one only for an ID whose
-        // owner pays for a plan (relay 1.18), and knows of none yet.
+        // owner pays for a plan (relay 1.19), and knows of none yet.
         CHECK(!profile.paidPlan && profile.phoneRecoveryAvailable && profile.recoveryWaitingUntil == 0);
         CHECK(OutboxCode(outbox, "phone", "+4915123456789", 1, 1).empty());
         CHECK(WaitResult([&](UltraIMResultCallback cb) { rita.ResendContactCode(UltraIMContactChannel::Phone, cb); }, r) &&
@@ -1654,7 +1654,7 @@ void TestRecovery(const std::string& relayUrl, const fs::path& base) {
         // link, the notice).
         CHECK(OutboxCount(outbox, "email", "rita@example.org", 3) >= 3);
 
-        // ---- by the link texted to the ID's number (relay 1.18) -----------
+        // ---- by the link texted to the ID's number (relay 1.19) -----------
         // A third computer asks with the number. Its link is confirmed, and
         // the ID is not handed over yet: Rita's device is told, and stops it.
         const auto told = [](const UltraIMEvent& e) { return e.type == UltraIMEventType::ProfileChange; };

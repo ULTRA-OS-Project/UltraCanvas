@@ -3,7 +3,7 @@
 // Version: 0.23.0 - CancelRecovery: the computer that asked for a recovery gives it up and forgets it
 // Version: 0.22.0 - UltraShield (relay 1.19): a relay that asks a puzzle before it makes an ID gets it solved
 //                   (RegisterWithPuzzle, DirectPuzzle.h), on the worker thread and once
-// Version: 0.21.0 - what an SMS costs (relay 1.18): ShowPlanPass hands the relay the pass for a paid plan; an ID
+// Version: 0.21.0 - what an SMS costs (relay 1.19): ShowPlanPass hands the relay the pass for a paid plan; an ID
 //                   back by the link texted to its number (StartRecovery with the number), kept in the start file
 //                   while it waits (GetPendingRecovery), stopped from any of its devices (StopRecovery)
 // Version: 0.20.1 - Shutdown ends a connection begun after an earlier Shutdown too: it did nothing the second
@@ -993,7 +993,7 @@ void DirectProvider::SendProfileToRelay(std::function<void(const UltraIMResult&)
         // the owner would wait for it - after a sign-in, which nobody else
         // tells them of.
         // Or a recovery of this ID by its phone number waits to be handed
-        // over (relay 1.18), confirmed while this device was away.
+        // over (relay 1.19), confirmed while this device was away.
         if (!r.Ok() || !(r.body["email_link_failed"].GetBoolean() || r.body["phone_code_failed"].GetBoolean() ||
                          r.body["recovery_waiting"]["release_at"].GetInteger(0) > 0))
             return;
@@ -1036,7 +1036,7 @@ void DirectProvider::FetchAccountProfile(UltraIMAccountProfileCallback onResult)
             profile.emailLinkFailed = r.body["email_link_failed"].GetBoolean();
             profile.phoneCodeFailed = r.body["phone_code_failed"].GetBoolean();
             profile.recoveryEnabled = r.body["recovery_enabled"].GetBoolean();
-            // (None of these from a relay before 1.18: no plan, and no
+            // (None of these from a relay before 1.19: no plan, and no
             // recovery by the phone.)
             profile.paidPlan = r.body["paid_plan"].GetBoolean();
             profile.paidUntil = r.body["paid_until"].GetInteger(0);
@@ -1086,7 +1086,7 @@ void DirectProvider::ResendContactCode(UltraIMContactChannel channel, UltraIMRes
     JSONValue body = JSONValue::MakeObject();
     body.Set("channel", JSONValue(ChannelName(channel)));
     relay->Request("POST", "/v1/profile/verify/resend", &body, [finish](const RelayResponse& r) {
-        // (402: no paid plan - the relay texts no code without one, 1.18.)
+        // (402: no paid plan - the relay texts no code without one, 1.19.)
         finish(r.Ok() ? UltraIMResult::Ok()
                       : RelayError(r, r.status == 402 ? UltraIMResultCode::PermissionDenied
                                                       : UltraIMResultCode::InvalidArgument));
@@ -1104,7 +1104,7 @@ void DirectProvider::ShowPlanPass(const std::string& pass, UltraIMResultCallback
     body.Set("plan_pass", JSONValue(Trimmed(pass)));
     relay->Request("PUT", "/v1/profile/plan", &body, [finish](const RelayResponse& r) {
         if (r.Ok()) return finish(UltraIMResult::Ok());
-        // A relay before 1.18 has no such address, and one that knows no
+        // A relay before 1.19 has no such address, and one that knows no
         // account service checks no plan.
         if (r.status == 404 || r.status == 405 || r.status == 503)
             return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
@@ -1330,12 +1330,12 @@ void DirectProvider::AskForRecovery(RelayClient* relay, const std::string& addre
         challenge.linkSent = r.body["by_key"].GetBoolean();
         challenge.byPhone = r.body["by_phone"].GetBoolean();
         challenge.waitSeconds = static_cast<int>(r.body["wait"].GetInteger(0));
-        // A relay before 1.18 takes a number for an address nobody has: it
+        // A relay before 1.19 takes a number for an address nobody has: it
         // answers, and no link ever comes.
         if (byPhone && !challenge.byPhone)
             return finish(UltraIMResult::Error(UltraIMResultCode::CapabilityMissing,
                                                "This relay cannot text a recovery link yet - it needs ChatCube "
-                                               "relay 1.18.0 or later. Recover your ID by its e-mail address"), {});
+                                               "relay 1.19.0 or later. Recover your ID by its e-mail address"), {});
         recoveryId_ = challenge.recoveryId;
         recoveryPollToken_ = r.body["poll_token"].GetString();
         // It is handed over a day after the link was confirmed: kept, so
@@ -2390,7 +2390,7 @@ void DirectProvider::OnFrame(const JSONValue& frame) {
         TellDevices();
     } else if (type == "recovery.waiting" || type == "recovery.stopped" || type == "recovery.done") {
         // A recovery of this ID by its phone number was confirmed and waits
-        // to be handed over, was stopped, or is done (relay 1.18): the
+        // to be handed over, was stopped, or is done (relay 1.19): the
         // profile says which (recoveryWaitingUntil), and the owner is told.
         UltraIMEvent event;
         event.type = UltraIMEventType::ProfileChange;

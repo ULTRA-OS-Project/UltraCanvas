@@ -87,6 +87,7 @@ account_patterns = ([
     path("signup/", account_page(account.signup), name="signup"),
     path("verify/<str:token>/", account_page(account.verify), name="verify"),
     path("resend/", account_page(account.resend), name="resend"),
+    path("shield/", account_page(account.shield_ask), name="shield"),
     path("signin/", account_page(account.SignIn.as_view(), on_store=sso.start), name="signin"),
     path("signin/code/", account_page(account.signin_code), name="signin_code"),
     path("choose/", account_page(account.choose), name="choose"),

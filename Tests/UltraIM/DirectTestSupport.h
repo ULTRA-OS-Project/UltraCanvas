@@ -318,7 +318,7 @@ inline std::string WebSocketProblem(int port) {
     return problem;
 }
 
-// What the store's portal is to the test relay (relay 1.18: a phone number is
+// What the store's portal is to the test relay (relay 1.19: a phone number is
 // confirmed only for an ID with a paid plan, which a pass of the portal says):
 // Server/ChatCubeRelay/tests/plan_passes.py, with a key of its own kept in the
 // relay's data folder. `what` is "keys" (the key is made; its JWKS document)
