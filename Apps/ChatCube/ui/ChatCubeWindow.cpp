@@ -1,5 +1,7 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.83 - Translate is in a message's menu before it is turned on: it opens Settings > Handling >
+//                   Translation then
 // Version: 0.3.82 - the message field's scrollbar is the theme's
 // Version: 0.3.81 - a new ID in four steps: the terms of service and the house rules, each one ticked, between the
 //                   name and the rest (ChatCubeTermsPage); an ID that is here already is asked once the terms are
@@ -228,7 +230,7 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
@@ -8897,7 +8899,7 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
 }
 
 int ChatCubeWindow::AddTranslationItems(UltraCanvasMenu& menu, const UltraIMMessage& message) {
-    if (!translation_ || !settings_.translateMessages || Translation::WordsOf(message).empty()) return 0;
+    if (!translation_ || Translation::WordsOf(message).empty()) return 0;
     const std::string id = message.clientMessageId;
     if (translation_->IsWaiting(message)) {
         menu.AddItem(MenuItemData::Action(Tr("Cancel the download"), MenuIconPath("translate"),
@@ -8924,6 +8926,13 @@ int ChatCubeWindow::AddTranslationItems(UltraCanvasMenu& menu, const UltraIMMess
         }
         menu.AddItem(MenuItemData::Submenu(Tr("It is written in"), MenuIconPath("translate"), LanguageItems(message)));
         return entries;
+    }
+    if (!settings_.translateMessages) {
+        // Not turned on yet: where that is done, and what it takes. In every
+        // message with words, or it would seem missing in the reader's own.
+        menu.AddItem(MenuItemData::Action(Tr("Translate"), MenuIconPath("translate"),
+                                          [this]() { OpenSettings(ChatCubeSettingsWindow::kTranslationPage); }));
+        return 1;
     }
     // What else this person wrote here says which language an "ok, bis
     // morgen" is in.

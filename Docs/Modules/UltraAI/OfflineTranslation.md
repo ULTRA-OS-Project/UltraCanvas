@@ -4,7 +4,8 @@
 German, English, French, Portuguese, Russian and Spanish on the device, with
 small models made for nothing but translation: no chat model, no server, no
 account, and no text leaves the device. In ChatCube it is *Translate* in a
-message's menu, once turned on in *Settings > Handling > Translation*. In the
+message's menu, which opens *Settings > Handling > Translation* until it is
+turned on there. In the
 demo app it is a page to try it on, *Tools > Translation*.
 [What it does well and what not](#what-it-does-well-and-what-not) says how
 good it is.
@@ -65,7 +66,8 @@ ask the user.
 
 ChatCube does it this way: *Settings > Handling > Translation* has the switch,
 off at first, and the languages with their sizes, each with Download or
-Remove; *Translate* in a message's menu asks before it downloads one. The
+Remove, and English as loaded. Download there turns the switch on; *Translate* in a message's menu opens that page
+while the switch is off, and asks before it downloads a language. The
 translation stands under the message, never in its place.
 
 The demo app's page *Tools > Translation*
