@@ -445,7 +445,7 @@ struct UltraIMAccountProfile {
     bool phoneCodeFailed = false;
     bool recoveryEnabled = false;
     // What an SMS costs the service: it texts the phone's code only for an
-    // account whose owner pays for a plan (ChatCube Direct, relay 1.18: the
+    // account whose owner pays for a plan (ChatCube Direct, relay 1.19: the
     // plan of the owner's ULTRA OS account, which the application shows the
     // service a pass for - UltraIM_ShowPlanPass). paidPlan: the service knows
     // one that is paid for now, until paidUntil (seconds since 1970; 0 for
@@ -494,7 +494,7 @@ enum class UltraIMContactChannel { Email, Phone };
 // it asked.
 // An owner who cannot read the address any more asks with the account's
 // confirmed phone number instead, and the link is texted (ChatCube Direct,
-// relay 1.18). A number can come into other hands, so the account is handed
+// relay 1.19). A number can come into other hands, so the account is handed
 // over only waitSeconds after the link was confirmed, and until then every
 // device signed in to it can stop it. FinishRecovery says NeedsInput all that
 // time; the provider keeps such a recovery across restarts, and

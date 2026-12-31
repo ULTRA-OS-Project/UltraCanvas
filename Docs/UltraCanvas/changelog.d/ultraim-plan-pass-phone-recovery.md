@@ -1,5 +1,5 @@
 - **UltraIM: a phone number confirmed only with a paid plan, and an account
-  back by a link texted to it** (plug-in interface 28, ChatCube Direct 0.20.0).
+  back by a link texted to it** (plug-in interface 29, ChatCube Direct 0.20.0).
   `UltraIM_ShowPlanPass` hands a service the pass that says the account's
   owner pays for a plan - a provider only carries it; the profile says
   `paidPlan` and `paidUntil`. `UltraIM_StartRecovery` takes the account's

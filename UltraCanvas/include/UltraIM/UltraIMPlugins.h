@@ -1,6 +1,6 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
-// Version: 0.1.31 - ABI 28: ShowPlanPass, StopRecovery, GetPendingRecovery; the profile's paid plan and waiting
+// Version: 0.1.31 - ABI 29: ShowPlanPass, StopRecovery, GetPendingRecovery; the profile's paid plan and waiting
 //                   recovery, a recovery by the phone number (UltraIMRecoveryChallenge::byPhone)
 // Version: 0.1.30 - ABI 27: GetEditSupport (UltraIMEditSupport), the MessageEditFailed event: changing a message
 //                   while it is still being sent
@@ -790,14 +790,14 @@ protected:
 // (UltraIMRecoveryChallenge::linkSent).
 // Version 27 (2026-12): changing a message while it is still being sent
 // (GetEditSupport, UltraIMEditSupport, the MessageEditFailed event).
-// Version 28 (2026-12): a phone number confirmed only with a paid plan
+// Version 29 (2026-12): a phone number confirmed only with a paid plan
 // (ShowPlanPass; UltraIMAccountProfile::paidPlan, paidUntil), an account back
 // by a link texted to it (UltraIMRecoveryChallenge::byPhone, waitSeconds;
 // GetPendingRecovery), which its owner can stop (StopRecovery;
 // phoneRecoveryAvailable, recoveryWaitingUntil).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 28;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 29;
 
 struct UltraIMPluginHost {
     int abiVersion;

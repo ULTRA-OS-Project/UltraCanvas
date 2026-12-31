@@ -247,7 +247,7 @@ class PlanBody(BaseModel):
 
 class RecoveryStartBody(BaseModel):
     # The ID's e-mail address - or its confirmed phone number, "+" and the
-    # digits, for the link by SMS (1.18.0).
+    # digits, for the link by SMS (1.19.0).
     address: str = Field(min_length=3, max_length=254)
     # From a computer that has the ID's key and is none of its devices
     # (1.17.0): which ID, and the key's signature over a challenge
@@ -864,7 +864,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
                 "emergency_logout": "code" if by_code else "email",
                 "authenticator_available": logout_code_offered(),
                 "recovery_available": recovery_offered(), "phone_codes_available": phone_codes_offered(),
-                # 1.18.0: a code needs a paid plan, which the relay knows from a
+                # 1.19.0: a code needs a paid plan, which the relay knows from a
                 # pass (PUT /v1/profile/plan); a recovery by the phone that was
                 # confirmed and waits to be handed over, for its owner to stop.
                 "paid_plan": plan is not None, "paid_until": plan["paid_until"] if plan else 0,
@@ -899,7 +899,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             changed = store.set_contacts(user_id, body.email, body.phone)
             if "phone" in changed and not paid_plan(user_id):
                 # Kept, and not confirmed: no code without a paid plan. (Not
-                # refused: a ChatCube from before 1.18 sends the number with
+                # refused: a ChatCube from before 1.19 sends the number with
                 # the address, and the address is to be saved.)
                 changed.remove("phone")
             went_out = await asyncio.gather(*(
@@ -1334,7 +1334,7 @@ def create_app(settings: Settings | None = None, notifier: Notifier | None = Non
             return JSONResponse(status_code=202, content={"status": "pending", "expires_in": expires_in})
         if recovery["release_at"] and recovery["release_at"] > time.time():
             # Confirmed by the link texted to the phone: handed over later,
-            # so that the owner's devices and mailbox can stop it (1.18.0).
+            # so that the owner's devices and mailbox can stop it (1.19.0).
             return JSONResponse(status_code=202, content={
                 "status": "waiting", "release_in": int(recovery["release_at"] - time.time()) + 1,
                 "expires_in": expires_in})

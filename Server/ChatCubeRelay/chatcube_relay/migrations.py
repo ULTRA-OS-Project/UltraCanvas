@@ -360,7 +360,7 @@ def _v16_recovery_with_the_key(db: sqlite3.Connection) -> None:
         db.execute("ALTER TABLE recoveries ADD COLUMN by_key INTEGER NOT NULL DEFAULT 0")
 
 
-def _v17_plans_and_phone_recovery(db: sqlite3.Connection) -> None:
+def _v18_plans_and_phone_recovery(db: sqlite3.Connection) -> None:
     # The paid plan an ID's owner showed a pass for (plans.py): which account
     # pays - one account vouches for one ID - and until when. And a recovery
     # by the link texted to the phone: which way it was asked for, from when
@@ -399,8 +399,8 @@ MIGRATIONS: list[Migration] = [
     Migration(14, "whether the phone number's code could not be sent (relay 1.16)", _v14_phone_code_failed),
     Migration(15, "whether the e-mail address's link could not be sent (relay 1.16)", _v15_email_link_failed),
     Migration(16, "a recovery by a computer that has the ID's key (relay 1.17)", _v16_recovery_with_the_key),
-    Migration(17, "the paid plan of an ID; a recovery by the link texted to the phone (relay 1.18)",
-              _v17_plans_and_phone_recovery),
+    Migration(18, "the paid plan of an ID; a recovery by the link texted to the phone (relay 1.19)",
+              _v18_plans_and_phone_recovery),
 ]
 LATEST = MIGRATIONS[-1].version
 
