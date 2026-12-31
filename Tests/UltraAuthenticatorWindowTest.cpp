@@ -8,7 +8,9 @@
 //     "Recovery" button lay over the settings icon in German, whose word for
 //     it is twice as long);
 //   - in German no text is left in English;
-//   - the lock screen's way back in, and the window it unlocks.
+//   - the lock screen's way back in, and the window it unlocks;
+//   - a camera that fails, told on the camera's own thread, changes the scan
+//     dialog on the window's only (it ended the program now and then).
 //
 // AUTHENTICATOR_TEST_SHOTS=<folder> pauses at each page while an ImageMagick
 // `import` writes its picture there, and AUTHENTICATOR_TEST_LANGUAGES="de el"
@@ -16,6 +18,7 @@
 //
 // Opens a real window, so it runs under Xvfb (xvfb-run -a) and skips itself
 // without a DISPLAY.
+// Version: 1.1.0 - the camera that fails
 // Version: 1.0.0
 // Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
@@ -51,6 +54,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <thread>
 #include <vector>
 
 using namespace UltraCanvas;
@@ -276,6 +280,23 @@ std::set<std::string> Pages(TestApplication& app, AccountStore& store, const std
                  {"auth-backup", "bk-cancel"}, {"auth-restore", "bk-cancel"}, {"auth-settings", "set-cancel"},
                  {"auth-recovery", "rec-close"}})
             bench.Dialog(opener, closer);
+        // A camera that fails later says so on a thread of its own, and the
+        // dialog in the person's language on the window's.
+        bench.Press("auth-scan");
+        if (auto* camera = bench.Get<UltraCanvasVideoRecorderElement>("scan-preview")) {
+            auto* status = bench.Get<UltraCanvasLabel>("scan-status");
+            status->SetText("");
+            const auto recorder = camera->GetRecorder();
+            std::thread([recorder] { recorder->onError("a pipeline's words"); }).join();
+            Test(language + ": nothing is changed from the camera's thread", status->GetText().empty());
+            bench.Check("camera-failed");
+            Test(language + ": the dialog says that there is no camera",
+                 status->GetText() == Tr("No camera is available. Read the code from an image or from "
+                                         "the screen instead, or type its setup key."));
+            // Closed before the word reaches it.
+            std::thread([recorder] { recorder->onError("a pipeline's words"); }).join();
+        }
+        bench.Press("scan-cancel");
         // The cards stand in the order of their names: the counter's first.
         for (const char* card : {"row0", "row1"}) bench.Dialog(std::string(card) + "-edit", "edit-cancel");
         bench.Press("row0-next");

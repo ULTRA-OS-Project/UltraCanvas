@@ -9,3 +9,8 @@
   an error of two lines included.
 - The number of accounts, codes and minutes is said in the right form in every
   language ("1 account", "2 accounts").
+- **Scan QR code no longer ends the program now and then on a computer whose
+  camera cannot be opened.** The camera reports its failure on a thread of its
+  own, and the dialog changed its status line from there. It says so in the
+  person's language now, not in the camera system's English words, and a
+  camera the person refused is reported as refused.

@@ -1,4 +1,5 @@
 // Apps/UltraAuthenticator/ScanAccountDialog.cpp
+// Version: 0.4.1 - a camera that fails is reported in the person's language, and a refused one as refused
 // Version: 0.4.0 - every text in the person's language; laid out by its content (FormDialog.h)
 // Version: 0.3.0 - the colours follow the look (Theme.h); room for the introduction's third line
 // Version: 0.2.0
@@ -7,6 +8,7 @@
 #include "ScanAccountDialog.h"
 #include "Theme.h"
 
+#include "UltraCanvasDebug.h"
 #include "UltraCanvasDesktopShell.h"
 #include "UltraCanvasFileLoader.h"
 #include "UltraCrypt/UltraCryptCore.h"
@@ -83,6 +85,7 @@ void ScanAccountDialog::CreateScanAccountDialog() {
     preview_->SetStyle(previewStyle);
     preview_->onPermissionChanged = [this](CameraPermission permission) {
         if (permission == CameraPermission::Denied) {
+            cameraRefused_ = true;
             SetStatus(Tr("Camera access was refused. You can still read the code "
                          "from an image or from the screen, or type its setup key."),
                       true);
@@ -90,8 +93,10 @@ void ScanAccountDialog::CreateScanAccountDialog() {
             cameraOpened_ = false;
         }
     };
+    // The system's words for it are English and about pipelines: into the log.
     preview_->onError = [this](const std::string& message) {
-        SetStatus(message, true);
+        debugOutput << "UltraAuthenticator: camera: " << message << std::endl;
+        ShowCameraFailed();
     };
     AddChild(preview_);
 
@@ -135,8 +140,7 @@ void ScanAccountDialog::CreateScanAccountDialog() {
 
     // live=true: the moving preview is what the user aims with.
     if (!preview_->OpenCamera(true)) {
-        SetStatus(Tr("No camera is available. Read the code from an image or from "
-                     "the screen instead, or type its setup key."), true);
+        ShowCameraFailed();
         return;
     }
     cameraOpened_ = true;
@@ -147,6 +151,13 @@ void ScanAccountDialog::SetStatus(const std::string& text, bool isError) {
     if (!statusLabel_) return;
     statusLabel_->SetText(text);
     Theme::SetInk(statusLabel_, isError ? Theme::Danger : Theme::TextMuted);
+}
+
+void ScanAccountDialog::ShowCameraFailed() {
+    if (cameraRefused_ || accepted_) return;   // what it says is more to the point
+    cameraFailed_ = true;
+    SetStatus(Tr("No camera is available. Read the code from an image or from "
+                 "the screen instead, or type its setup key."), true);
 }
 
 void ScanAccountDialog::StartScanning() {
@@ -175,6 +186,11 @@ void ScanAccountDialog::PollFrame() {
 
     UCVideoFramePtr frame = recorder->GetPreviewFrame();
     if (!frame || !frame->IsValid()) return;
+    // Another camera was chosen, and it works.
+    if (cameraFailed_ && recorder->GetState() == VideoRecordingState::Ready) {
+        cameraFailed_ = false;
+        SetStatus(Tr("Looking for a QR code…"));
+    }
 
     std::string error;
     auto results = QRCodeUtils::ScanQRCodeImage(*frame, &error);

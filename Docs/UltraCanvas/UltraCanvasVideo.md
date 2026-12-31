@@ -268,7 +268,8 @@ the camera. On macOS and iOS the file is finished a moment after `Stop()`, and
 record branch so the file contains only footage between `Start()` and `Stop()`.
 Preview frames: `GetPreviewFrame()`.
 Callbacks: `onRecordingStateChanged`, `onPreviewFrame`, `onSaved`,
-`onMaxDurationReached`, `onError`, `onPermissionChanged`.
+`onMaxDurationReached`, `onError`, `onPermissionChanged`. A camera that fails
+while `Open` runs is reported once, by `Open` on its caller's thread.
 
 **Light and zoom.** A phone's camera has a light beside it and can zoom; the
 open camera says what it has, and both are in the preview and in a recording:
@@ -336,6 +337,12 @@ video->onFullScreenRequested = [video](bool on) {
 `UltraCanvasVideoRecorderElement` — live camera preview with a REC/stop button,
 elapsed-time readout, blinking record indicator, and a camera picker popup.
 `OpenCamera()`, `StartRecording()/StopRecording()`, `ShowSaveDialog()`.
+Its callbacks (`onRecordStarted`, `onRecordStopped`, `onSaved`,
+`onPermissionChanged`, `onError`, `onZoomChanged`) come on the UI thread, so
+they may change a label or close a dialog; what the camera reports on a thread
+of its own comes with the event loop's next turn, and an error of a camera
+closed since does not come at all. The recorder's own callbacks, on
+`UltraCanvasVideoRecorder`, come on whichever thread the camera reports on.
 
 ```cpp
 auto player = CreateVideoPlayer("player", 10, 10, 640, 400);

@@ -79,6 +79,7 @@ private:
     void PollFrame();
     void StartScanning();
     void StopScanning();
+    void ShowCameraFailed();
     void SetStatus(const std::string& text, bool isError = false);
 
     // The other two sources. Each decodes once and hands what it found to
@@ -108,6 +109,10 @@ private:
     // Whether the camera opened at all. A rejected code re-opens it only if
     // it was there to begin with; a machine without one is not asked twice.
     bool    cameraOpened_ = false;
+    // The person said no to the camera, which is not the same as there being
+    // none; and whether the status line speaks of a camera that failed.
+    bool    cameraRefused_ = false;
+    bool    cameraFailed_  = false;
 
     // A QR that is not an account URI is common — a poster, a wifi code — so
     // it is reported once rather than on every frame, which would make the

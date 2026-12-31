@@ -1,5 +1,6 @@
 // core/UltraCanvasVideoRecorderElement.cpp
 // Composite UI control wrapping UltraCanvasVideoRecorder: camera preview + REC controls
+// Version: 0.3.3 - the element's callbacks come on the UI thread, whichever thread the camera reports on
 // Version: 0.3.2 - the camera selector and its list in the person's language ("Default camera", "No camera found"),
 //                  the selector wider on a wide bar
 // Version: 0.3.1 - an element destroyed with its camera open closes it while it is still whole
@@ -32,6 +33,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 namespace UltraCanvas {
 
@@ -79,6 +81,7 @@ UltraCanvasVideoRecorderElement::~UltraCanvasVideoRecorderElement() {
 }
 
 bool UltraCanvasVideoRecorderElement::OpenCamera(bool live) {
+    ++cameraTurn;
     previewLive = live;
     bool ok = recorder->Open();
     if (ok) StartFrameTimer();
@@ -95,6 +98,7 @@ void UltraCanvasVideoRecorderElement::SetPreviewLive(bool live) {
     RequestRedraw();
 }
 void UltraCanvasVideoRecorderElement::CloseCamera() {
+    ++cameraTurn;
     recorder->Close();
     StopFrameTimer();
     // Drop the last preview frame so the surface shows the "Camera off" placeholder
@@ -176,21 +180,40 @@ void UltraCanvasVideoRecorderElement::SetStyle(const VideoRecorderStyle& s) {
     style = s; Relayout(); RequestRedraw();
 }
 
+// The camera reports on threads of its own; the element, its timer and whoever
+// listens to it belong to the UI thread. What is said there is passed on at
+// once, the rest with the event loop's next turn, if the element is still there.
+void UltraCanvasVideoRecorderElement::OnUIThread(std::function<void()> task) {
+    if (std::this_thread::get_id() == uiThread) {
+        task();
+        return;
+    }
+    if (auto* app = UltraCanvasApplicationBase::GetCurrent())
+        app->PostToUIThread([here = std::weak_ptr<bool>(alive), task = std::move(task)]() {
+            if (here.lock()) task();
+        });
+}
+
 void UltraCanvasVideoRecorderElement::HookRecorderCallbacks() {
-    auto self = this;
-    recorder->onRecordingStateChanged = [self](VideoRecordingState st) {
-        if (st == VideoRecordingState::Idle || st == VideoRecordingState::Error)
-            self->StopFrameTimer();
-        self->RequestRedraw();
+    recorder->onRecordingStateChanged = [this](VideoRecordingState) {
+        OnUIThread([this]() {
+            // As it is by now: the camera may have been opened again
+            const VideoRecordingState now = recorder->GetState();
+            if (now == VideoRecordingState::Idle || now == VideoRecordingState::Error) StopFrameTimer();
+            RequestRedraw();
+        });
     };
-    recorder->onSaved = [self](const std::string& path) {
-        if (self->onSaved) self->onSaved(path);
+    recorder->onSaved = [this](const std::string& path) {
+        OnUIThread([this, path]() { if (onSaved) onSaved(path); });
     };
-    recorder->onPermissionChanged = [self](CameraPermission p) {
-        if (self->onPermissionChanged) self->onPermissionChanged(p);
+    recorder->onPermissionChanged = [this](CameraPermission permission) {
+        OnUIThread([this, permission]() { if (onPermissionChanged) onPermissionChanged(permission); });
     };
-    recorder->onError = [self](const std::string& msg) {
-        if (self->onError) self->onError(msg);
+    recorder->onError = [this](const std::string& message) {
+        // Of the camera that is open: one closed since has nothing more to say
+        OnUIThread([this, message, turn = cameraTurn.load()]() {
+            if (turn == cameraTurn && onError) onError(message);
+        });
     };
 }
 
