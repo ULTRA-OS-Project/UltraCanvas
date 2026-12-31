@@ -20,12 +20,19 @@
 // hash is recorded in the model's model.json. Pinning the hashes here is
 // the curation step the proposal describes (§6.3); sizes are approximate
 // until then and are corrected from the host at install time.
+//
+// Try a new entry on the pinned engine before it goes in: a GGUF newer than
+// the engine may not load on it. ggml-org's own Qwen3.6 27B and Qwen3.8 27B
+// store two tensors as one, which b11669 does not read, so the 27B here is
+// lmstudio-community's conversion of the same model.
+// Version: 0.6.0 - Qwen3-VL 2B, 4B and 8B for pictures; Qwen3 14B, Qwen3.6 35B A3B,
+//                  Qwen3.8 27B and Qwen3 Coder 30B (hashes pinned)
 // Version: 0.5.0 - Gemma 4 E2B, E4B and 12B, for translation (hashes pinned, run on b11669)
 // Version: 0.4.0 - no default gallery address (the repository it named was never made)
 // Version: 0.3.0 - whisper-server: our builds for macOS, Windows on ARM and Vulkan
 // Version: 0.2.0 - the built-in topics
 // Version: 0.1.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "LocalRuntimeInternal.h"
@@ -89,7 +96,7 @@ const char* BuiltinGalleryJson() {
 const char* BuiltinCatalogueJson() {
     return R"json({
   "formatVersion": 1,
-  "published": "2026-12-02",
+  "published": "2026-12-31",
   "models": [
     {
       "id": "qwen3-4b-q4",
@@ -129,6 +136,112 @@ const char* BuiltinCatalogueJson() {
       "features": {"contextWindow": 32768, "tools": true},
       "engineArgs": ["--ctx-size", "8192"],
       "tags": ["chat", "tools", "multilingual"]
+    },
+    {
+      "id": "qwen3-14b-q4",
+      "displayName": "Qwen3 14B (Q4_K_M)",
+      "description": "A larger chat model for a computer with 16 GB of memory or a GPU with 16 GB. More careful reasoning and writing than the 8B model.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [{"name": "Qwen3-14B-Q4_K_M.gguf", "url": "https://huggingface.co/Qwen/Qwen3-14B-GGUF/resolve/main/Qwen3-14B-Q4_K_M.gguf", "sha256": "500a8806e85ee9c83f3ae08420295592451379b4f8cf2d0f41c15dffeb6b81f0", "size": 9001752960}],
+      "requires": {"memoryBytes": 11500000000, "gpuMemoryBytes": 11000000000},
+      "features": {"contextWindow": 40960, "tools": true},
+      "engineArgs": ["--ctx-size", "8192"],
+      "tags": ["chat", "tools", "multilingual"]
+    },
+    {
+      "id": "qwen3.6-35b-a3b-q4",
+      "displayName": "Qwen3.6 35B A3B (Q4_K_M, vision)",
+      "description": "A large model that uses only a part of itself for each word, so it stays quick without a big GPU. Reasons well and looks at pictures; for a computer with 32 GB of memory.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [
+        {"name": "Qwen3.6-35B-A3B-Q4_K_M.gguf", "url": "https://huggingface.co/ggml-org/Qwen3.6-35B-A3B-GGUF/resolve/main/Qwen3.6-35B-A3B-Q4_K_M.gguf", "sha256": "f4ffe03c9139e6a905a5d346f77d9fabdd179367c3280dfd005d1e75ca5ed8c8", "size": 20542732576},
+        {"name": "mmproj-Qwen3.6-35B-A3B-Q8_0.gguf", "url": "https://huggingface.co/ggml-org/Qwen3.6-35B-A3B-GGUF/resolve/main/mmproj-Qwen3.6-35B-A3B-Q8_0.gguf", "sha256": "904cbf8c8e876220066ab3bf676c7efa40f3da372276fdaf8b01d2fb2a37a51d", "size": 614194304}
+      ],
+      "requires": {"memoryBytes": 23000000000, "gpuMemoryBytes": 22500000000},
+      "features": {"contextWindow": 262144, "tools": true, "vision": true},
+      "engineArgs": ["--ctx-size", "8192"],
+      "tags": ["chat", "tools", "multilingual", "vision", "large"]
+    },
+    {
+      "id": "qwen3.8-27b-q4",
+      "displayName": "Qwen3.8 27B (Q4_K_M, vision)",
+      "description": "The strongest Qwen model here, for hard questions and long texts. It also looks at pictures. Best on a GPU with 24 GB or more; slow on a computer without one.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [
+        {"name": "Qwen3.8-27B-Q4_K_M.gguf", "url": "https://huggingface.co/lmstudio-community/Qwen3.8-27B-GGUF/resolve/main/Qwen3.8-27B-Q4_K_M.gguf", "sha256": "e00082f779fa385cee8c68a3ec8833a75778cc87272240b942f74e0b8243e520", "size": 16810714336},
+        {"name": "mmproj-Qwen3.8-27B-BF16.gguf", "url": "https://huggingface.co/lmstudio-community/Qwen3.8-27B-GGUF/resolve/main/mmproj-Qwen3.8-27B-BF16.gguf", "sha256": "97ba9d70e7407f08c880def231fd360a312c76d0053387733f10dcf6affd75a1", "size": 931145856}
+      ],
+      "requires": {"memoryBytes": 20500000000, "gpuMemoryBytes": 20000000000},
+      "features": {"contextWindow": 262144, "tools": true, "vision": true},
+      "engineArgs": ["--ctx-size", "8192"],
+      "tags": ["chat", "tools", "multilingual", "vision", "large"]
+    },
+    {
+      "id": "qwen3-coder-30b-a3b-q4",
+      "displayName": "Qwen3 Coder 30B A3B Instruct (Q4_K_M)",
+      "description": "Made for writing, explaining and changing source code, and for calling tools. Quick for its size; for a computer with 32 GB of memory.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [{"name": "Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf", "url": "https://huggingface.co/ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF/resolve/main/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf", "sha256": "f6050b4da22869aa3fb9d94bb3314e9fc5a027d4741c1f97761c387d6b2b2335", "size": 17988419552}],
+      "requires": {"memoryBytes": 21000000000, "gpuMemoryBytes": 19500000000},
+      "features": {"contextWindow": 262144, "tools": true},
+      "engineArgs": ["--ctx-size", "8192"],
+      "tags": ["code", "tools", "large"]
+    },
+    {
+      "id": "qwen3-vl-4b-q4",
+      "displayName": "Qwen3-VL 4B Instruct (Q4_K_M, vision)",
+      "description": "Looks at pictures and answers questions about them: photos, scanned pages, tables and screenshots, in many languages. Also a general chat model.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [
+        {"name": "Qwen3VL-4B-Instruct-Q4_K_M.gguf", "url": "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf", "sha256": "66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a", "size": 2497281664},
+        {"name": "mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf", "url": "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf", "sha256": "30ba2c7dd3127a4561b6cba9d13d0f711c91bdb38742e2f56d73c8cb596bd06d", "size": 453974304}
+      ],
+      "requires": {"memoryBytes": 5500000000, "gpuMemoryBytes": 4800000000},
+      "features": {"contextWindow": 262144, "tools": true, "vision": true},
+      "engineArgs": ["--ctx-size", "8192"],
+      "tags": ["chat", "vision", "tools", "multilingual"]
+    },
+    {
+      "id": "qwen3-vl-2b-q4",
+      "displayName": "Qwen3-VL 2B Instruct (Q4_K_M, vision)",
+      "description": "The smallest model here that looks at pictures. For a laptop or a computer with 8 GB of memory.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [
+        {"name": "Qwen3VL-2B-Instruct-Q4_K_M.gguf", "url": "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/main/Qwen3VL-2B-Instruct-Q4_K_M.gguf", "sha256": "089d75c52f4b7ffc56ba998ffc50aae89fcafc755f9e7208aacca281dca6c2ae", "size": 1107409952},
+        {"name": "mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf", "url": "https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-2B-Instruct-Q8_0.gguf", "sha256": "f9a68fabba69c3b81e153367b2c7521030b0fa8bb0de400c9599c8e6725f9c82", "size": 445053216}
+      ],
+      "requires": {"memoryBytes": 3500000000, "gpuMemoryBytes": 3000000000},
+      "features": {"contextWindow": 262144, "tools": true, "vision": true},
+      "engineArgs": ["--ctx-size", "8192"],
+      "tags": ["chat", "vision", "small", "multilingual"]
+    },
+    {
+      "id": "qwen3-vl-8b-q4",
+      "displayName": "Qwen3-VL 8B Instruct (Q4_K_M, vision)",
+      "description": "A larger model for pictures than the 4B one, for small print and dense tables. For a computer with 16 GB of memory or a GPU with 12 GB.",
+      "capability": "textllm",
+      "engine": "llama-server",
+      "license": "Apache-2.0",
+      "files": [
+        {"name": "Qwen3VL-8B-Instruct-Q4_K_M.gguf", "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/Qwen3VL-8B-Instruct-Q4_K_M.gguf", "sha256": "67d1659bfe71b89d50b45a4ad1a9e5b997e5bb16ce5da66a6a6167abd569e9e2", "size": 5027784800},
+        {"name": "mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf", "url": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf", "sha256": "c6ba85508d82f42590e6eb77d5340369ab6fecf107a7561d809523d8aa5f3bfd", "size": 752289728}
+      ],
+      "requires": {"memoryBytes": 8500000000, "gpuMemoryBytes": 7700000000},
+      "features": {"contextWindow": 262144, "tools": true, "vision": true},
+      "engineArgs": ["--ctx-size", "8192"],
+      "tags": ["chat", "vision", "tools", "multilingual"]
     },
     {
       "id": "gemma-3-4b-it-q4",
@@ -253,21 +366,21 @@ const char* BuiltinCatalogueJson() {
 const char* BuiltinTopicsJson() {
     return R"json({
   "formatVersion": 1,
-  "published": "2026-12-02",
+  "published": "2026-12-31",
   "topics": [
     {
       "id": "chat",
       "name": "General chat",
       "description": "Conversations, questions and answers, writing help.",
       "capability": "textllm",
-      "models": [{"id": "qwen3-4b-q4", "default": true}, {"id": "qwen3-8b-q4"}, {"id": "qwen3-1.7b-q8"}, {"id": "gemma-3-4b-it-q4"}]
+      "models": [{"id": "qwen3-4b-q4", "default": true}, {"id": "qwen3-8b-q4"}, {"id": "qwen3-14b-q4"}, {"id": "qwen3.6-35b-a3b-q4"}, {"id": "qwen3.8-27b-q4"}, {"id": "qwen3-1.7b-q8"}, {"id": "gemma-3-4b-it-q4"}]
     },
     {
       "id": "code",
       "name": "Programming",
       "description": "Writing, explaining and fixing source code.",
       "capability": "textllm",
-      "models": [{"id": "qwen3-8b-q4", "default": true}, {"id": "qwen3-4b-q4"}]
+      "models": [{"id": "qwen3-8b-q4", "default": true}, {"id": "qwen3-coder-30b-a3b-q4"}, {"id": "qwen3.8-27b-q4"}, {"id": "qwen3-14b-q4"}, {"id": "qwen3-4b-q4"}]
     },
     {
       "id": "translation",
@@ -288,7 +401,7 @@ const char* BuiltinTopicsJson() {
       "name": "Pictures and documents",
       "description": "Describing pictures and reading scanned pages.",
       "capability": "textllm",
-      "models": [{"id": "gemma-3-4b-it-q4", "default": true}]
+      "models": [{"id": "gemma-3-4b-it-q4", "default": true}, {"id": "qwen3-vl-4b-q4"}, {"id": "qwen3-vl-8b-q4"}, {"id": "qwen3-vl-2b-q4"}, {"id": "qwen3.6-35b-a3b-q4"}, {"id": "qwen3.8-27b-q4"}]
     },
     {
       "id": "search",

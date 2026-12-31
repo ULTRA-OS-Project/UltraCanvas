@@ -244,6 +244,26 @@ void TestBuiltinData() {
         EXPECT_TRUE(SafeEngineArgs(g->engineArgs) == wanted);
     }
     EXPECT_TRUE(SafeEngineArgs({"--reasoning", "off;rm"}).empty());
+    // A model that looks at pictures brings its projector, and only such a
+    // model has one: the engine refuses pictures without it.
+    for (const auto& m : catalogue.models) {
+        const auto projectors = std::count_if(m.files.begin(), m.files.end(), IsProjectorFile);
+        EXPECT_EQ(projectors, m.supportsVision ? 1 : 0);
+        EXPECT_TRUE(!IsProjectorFile(m.files[0]));
+    }
+    // Qwen for pictures, and the larger Qwen models: pinned hashes.
+    for (const char* id : {"qwen3-vl-2b-q4", "qwen3-vl-4b-q4", "qwen3-vl-8b-q4", "qwen3-14b-q4",
+                           "qwen3.6-35b-a3b-q4", "qwen3.8-27b-q4", "qwen3-coder-30b-a3b-q4"}) {
+        const LocalModelInfo* q = catalogue.Find(id);
+        EXPECT_TRUE(q != nullptr);
+        if (!q) continue;
+        EXPECT_TRUE(q->supportsTools);
+        for (const auto& f : q->files) {
+            EXPECT_EQ(f.sha256.size(), size_t(64));
+            EXPECT_TRUE(f.url.size() > f.name.size() &&
+                        f.url.compare(f.url.size() - f.name.size(), f.name.size(), f.name) == 0);
+        }
+    }
 
     // A bad document says what is wrong.
     EXPECT_TRUE(!ParseGallery("{\"formatVersion\": 2}", gallery, error));

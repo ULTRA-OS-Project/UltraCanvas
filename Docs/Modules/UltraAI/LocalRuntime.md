@@ -243,9 +243,11 @@ model's vision projector (`--mmproj`); one named `mmproj*.gguf` is that
 without saying so. A file's `name` is a plain file name: an install refuses
 one with a separator in it, whatever catalogue it came from.
 
-The built-in catalogue (2026-12-02): Qwen3 4B, 1.7B and 8B for chat,
-Gemma 3 4B with vision, Gemma 4 E2B, E4B and 12B for translation, Qwen3
-Embedding 0.6B and Nomic Embed Text v1.5 for embeddings. The file names and
+The built-in catalogue (2026-12-31): Qwen3 4B, 1.7B, 8B and 14B, Qwen3.6
+35B A3B and Qwen3.8 27B for chat, Qwen3 Coder 30B A3B for source code,
+Qwen3-VL 2B, 4B and 8B and Gemma 3 4B for pictures, Gemma 4 E2B, E4B and 12B
+for translation, Qwen3 Embedding 0.6B and Nomic Embed Text v1.5 for
+embeddings, Whisper Base, Small and Large v3 Turbo for speech to text. The file names and
 sizes of the 2026-10-21 entries were checked against the Hugging Face
 repositories on that date; their hashes are still read from the tree API at
 install time.
@@ -266,11 +268,39 @@ length. Measured with llama.cpp b11669 on 4 CPU threads (no GPU), context
 They are offered in the `translation` topic after its default; the default
 has not changed.
 
+The Qwen3-VL and larger Qwen entries (Apache-2.0) carry their SHA-256 too.
+On 2026-12-31 each was loaded with llama.cpp b11669 without a GPU, context
+8192, and asked for a translation, a tool call and, where it looks at
+pictures, the text in one. "Holds" is the memory the engine keeps for itself:
+
+| Model | Files | Holds | Looks at pictures |
+|---|---|---|---|
+| Qwen3-VL 2B | 1.6 GB | 2.8 GB | yes |
+| Qwen3-VL 4B | 3.0 GB | 4.6 GB | yes |
+| Qwen3-VL 8B | 5.8 GB | 7.1 GB | yes |
+| Qwen3 14B | 9.0 GB | 10.2 GB | no |
+| Qwen3.8 27B | 17.7 GB | about 20 GB | yes |
+| Qwen3 Coder 30B A3B | 18.0 GB | about 19 GB | no |
+| Qwen3.6 35B A3B | 21.2 GB | about 22 GB | yes |
+
+The last three are larger than the memory of the computer they were tried on
+(15 GB), which read them from the disk; their figure is the files plus what
+the engine held beside them.
+
+Qwen3, Qwen3.6 and Qwen3.8 think before they answer, which takes time without
+a GPU; Qwen3-VL Instruct and Qwen3 Coder answer at once. The entries are
+offered in the `chat`, `code` and `vision` topics after each topic's default,
+and no default has changed.
+
+A GGUF newer than the engine may not load on it: `ggml-org`'s own Qwen3.6 27B
+and Qwen3.8 27B store two tensors as one, which b11669 does not read. The
+catalogue's 27B is `lmstudio-community`'s conversion of the same model.
+
 ---
 
 ## Catalogue sources
 
-The curated catalogue is twelve models. Everything else comes from where
+The curated catalogue is nineteen models. Everything else comes from where
 LocalAI gets it: a **gallery index** downloaded from an address, and the
 files themselves from Hugging Face. `LocalRuntimeSettings::catalogueSources`
 lists the indexes; a new installation has one, LocalAI's own
