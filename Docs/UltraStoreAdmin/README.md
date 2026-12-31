@@ -392,7 +392,7 @@ its own. That is how the UltraStore portal gets a second store beside its
 Django pages, the same apps in the other technology, to compare the two:
 
 ```
-ultrastoreadmin web-site https://store.ultraos.eu/v1 ultrasite --url https://store.ultraos.eu/ultrasite --download-url https://ultraos.eu/
+ultrastoreadmin web-site https://store.ultraos.eu/v1 ultrasite --url https://store.ultraos.eu/ultrasite --market reviews,ads,affiliates
 ```
 
 It needs no admin database. The catalog is fetched and checked as the
@@ -406,8 +406,19 @@ the one seen before.
 | `<outdir>` | the site's own folder. A build deletes what an earlier one left there, so it takes a new folder, an empty one, or one it wrote before (`.ultrastore-site` says so), and refuses any other |
 | `--url` | where the site will be served; a path (`/ultrasite`) goes into every address |
 | `--download-url` | where a visitor gets the UltraStore app |
+| `--market` | what the marketplace has beside its shops, which the catalog does not say, comma-separated: `reviews` (it takes reviews: an app nobody rated invites to), `ads` (the invitations to advertise, the library of advertisements), `affiliates`. The pages link to what is named, so name nothing the server answers with *not found* |
+| `--dark` | the dark look too, and the switch to it. Without it the site is light, as the portal is |
 | `--index` | let search engines list it. Without it every page is `noindex`, because it stands beside the store they know already |
 | `--always` | build although the folder shows this catalog already |
+
+It looks as the portal does: the same widths, header, featured app, cards,
+lists and app page, taken from `static/portal/portal.css` and measured
+against the live pages at five widths. A change to the portal's stylesheet
+is a change to make here (`kStoreCss` in `core/WebStoreHtml.cpp`). What
+differs on purpose: under 992 px the menu is a panel over the page (the
+browser's own popover, no script), the shops in it are listed open, and an
+advertisement's place shows the invitation only - which advertisement is
+shown is decided per visit, on the portal's server.
 
 The pages are those the catalog can fill: the start page with a row per
 category, all apps, the categories, the publishers, the apps with their
@@ -431,7 +442,7 @@ and whenever the catalog has changed, where UltraStoreAdmin is (`init`
 once before the first `upload`, which remembers what the server has):
 
 ```
-ultrastoreadmin web-site https://store.ultraos.eu/v1 ultrasite --url https://store.ultraos.eu/ultrasite --download-url https://ultraos.eu/
+ultrastoreadmin web-site https://store.ultraos.eu/v1 ultrasite --url https://store.ultraos.eu/ultrasite --market reviews,ads,affiliates
 ultrastoreadmin upload ultrasite --to sftp://<user>@store.ultraos.eu/var/lib/ultrasite/site --key-file <the key>
 ```
 

@@ -21,6 +21,7 @@
 // Headless: links the core library (JSON, HTMLReader, UltraCrypt) and zlib,
 // opens no window.
 //
+// Version: 0.5.2 - SiteConfig::navbarMenu, NavItem::button
 // Version: 0.5.1 - Route::modified: the sitemap's lastmod of a post changed after its date
 // Version: 0.5.0 - SiteConfig::navigation: the swap navigation (resources/swap.js); AddScript's swapReady;
 //                  the library's modules start again on the us:page event
@@ -54,6 +55,7 @@ struct NavItem {
     std::string label;
     std::string href;
     std::vector<NavItem> children;
+    bool button = false;                     // the navbar's main action ("Sign in"), drawn as a button
 };
 
 // The design tokens, written as CSS custom properties `--us-<name>` on
@@ -98,7 +100,7 @@ struct Labels {
     std::string searchNothing = "Nothing found for";
     std::string toc = "On this page";
     std::string docsNav = "Pages";                   // the doc layout's sidebar <nav aria-label>
-    std::string menu = "Menu";                       // opens the sidebar on a phone
+    std::string menu = "Menu";                       // opens the sidebar on a phone, and the navbar's panel (SiteConfig::navbarMenu)
     std::string close = "Close";
     std::string breadcrumbs = "Breadcrumbs";
     std::string pagination = "More pages";
@@ -179,6 +181,12 @@ struct SiteConfig {
     // A search box in the navbar, an index per language and a /search/
     // page that lists every page (what a visitor without script gets).
     bool search = false;
+    // On a screen under 62 rem the search box, the links and the switches move
+    // into a panel that a button in the navbar opens (Labels::menu) - the
+    // browser's own popover, no script; a browser without popovers shows them
+    // under the brand, as every site without this does. The search box comes
+    // before the links, on every screen.
+    bool navbarMenu = false;
     // The language switcher's names: "de" -> "Deutsch". A language not
     // named shows its code.
     std::map<std::string, std::string> languageNames;

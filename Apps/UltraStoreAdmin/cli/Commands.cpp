@@ -29,6 +29,7 @@
 // A passphrase comes from --passphrase, else ULTRASTOREADMIN_PASSPHRASE, else
 // a line on standard input.
 //
+// Version: 0.10.1 - web-site: --market, --dark
 // Version: 0.10.0 - web-site
 // Version: 0.9.0 - market and sale sync removed with the services they spoke to (the UltraStore portal has both)
 // Version: 0.7.0 - finance report / statement / periods, sale reversal / reversals, sync pulls the reversals, affiliate payout
@@ -110,7 +111,7 @@ int UltraStoreAdmin::Cli::Usage(FILE* to) {
         "  translate [<id>] [--languages <l> ...] [--redo]\n"
         "  build [-o <catalog.json>]\n"
         "  publish <outdir> --key <id> [--passphrase <p>] [--no-copy]\n"
-        "  web-site <catalog address|folder> <outdir> --url <address> [--download-url <url>] [--navigation swap] [--key <hex> ...] [--index] [--always]\n"
+        "  web-site <catalog address|folder> <outdir> --url <address> [--download-url <url>] [--navigation swap] [--market reviews,ads,affiliates] [--dark] [--key <hex> ...] [--index] [--always]\n"
         "  upload <outdir> [--to <url>] [--user <name>] [--password <p>] [--key-file <pem>] [--all]\n"
         "  affiliate add <id> <name> [--contact <c>] [--share <percent>] [--recruit-share <percent>] [--recruited-by <id>]\n"
         "  affiliate list | show <id> | enable <id> | disable <id> | remove <id> | report | qr <id> <file.svg>\n"
@@ -689,14 +690,17 @@ int CmdPublish(Store& store, const std::vector<std::string>& args) {
 }
 
 // web-site <catalog address|folder> <outdir> --url <address> [--download-url <url>]
-//          [--navigation swap] [--key <hex> ...] [--index] [--always]
+//          [--navigation swap] [--market reviews,ads,affiliates] [--dark] [--key <hex> ...] [--index] [--always]
 // The HTML store of a catalog somebody published - the portal's
 // https://store.ultraos.eu/v1 - as a site of its own at --url. No admin
 // database is needed. Search engines are asked to leave it out unless
-// --index says otherwise: it stands beside the store they know. A folder
-// that shows the catalog already is left alone, unless --always.
+// --index says otherwise: it stands beside the store they know. --market
+// names what that marketplace has beside its shops, which the catalog does
+// not say. It looks as the portal does, in the light alone; --dark adds the
+// dark look. A folder that shows the catalog already is left alone, unless
+// --always.
 int CmdWebSite(Store& store, const std::vector<std::string>& args) {
-    const auto pos = Positional(args, {"--index", "--always"});
+    const auto pos = Positional(args, {"--index", "--always", "--dark"});
     if (pos.size() < 3) return Usage(stderr);
     CatalogSiteOptions options;
     options.source = pos[1];
@@ -710,6 +714,12 @@ int CmdWebSite(Store& store, const std::vector<std::string>& args) {
     if (Option(args, "--navigation") == "swap") options.web.navigation = "swap";
     options.web.noindex = !Flag(args, "--index");
     options.web.directDownloads = true;
+    options.web.dark = Flag(args, "--dark");
+    std::istringstream market(Option(args, "--market"));
+    for (std::string has; std::getline(market, has, ',');) {
+        if (has != "reviews" && has != "ads" && has != "affiliates") return Fail("--market knows reviews, ads and affiliates, not \"" + has + "\"");
+        options.web.market.insert(has);
+    }
     UltraStore::StoreSettings trust;   // the keys every UltraStore is built with, and those given
     trust.extraKeys = Options(args, "--key");
     options.keys = trust.TrustedKeys();

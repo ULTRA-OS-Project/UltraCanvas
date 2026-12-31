@@ -509,6 +509,38 @@ static void TestDocs() {
     fs::remove_all(dir, ec);
 }
 
+static void TestNavbarMenu() {
+    std::printf("The navbar as a menu on a phone\n");
+    const fs::path dir = TempDir("menu");
+    SiteConfig config = FixtureConfig();
+    config.search = true;
+    config.navbar = {{"Home", "/", {}}, {"Sign in", "https://example.org/signin", {}, true}};
+    config.footer.clear();
+    config.labels.menu = "Men\xC3\xBC";
+    for (const bool menu : {false, true}) {
+        config.navbarMenu = menu;
+        Builder builder(config);
+        Route home;
+        home.path = "/";
+        home.title = "Example";
+        home.bodyHtml = "<h1>Home</h1>";
+        builder.AddRoute(home);
+        const fs::path out = dir / (menu ? "menu" : "plain");
+        const BuildResult result = builder.Build(out.string());
+        PrintErrors(result);
+        const std::string html = Read(out / "index.html");
+        const size_t button = html.find("<button type=\"button\" class=\"us-menu-toggle\" popovertarget=\"us-menu\" aria-label=\"Men\xC3\xBC\">");
+        const size_t panel = html.find("<div class=\"us-menu\" id=\"us-menu\" popover>"), search = html.find("data-us=\"search\""), links = html.find("class=\"us-nav\"");
+        if (menu) {
+            Check(result.ok && button != std::string::npos && button < panel && panel < search && search < links, "navbarMenu: a button, and the panel with the search box before the links");
+            Check(html.find("data-us=\"search\"", search + 1) == std::string::npos, "one search box, not a second for the phone");
+        } else {
+            Check(result.ok && !Contains(html, "us-menu") && links < search, "without navbarMenu the page is as it was");
+        }
+        Check(Contains(html, "class=\"us-nav-button\"") && Contains(html, ">Sign in</a>"), "an entry of the navbar may be its button");
+    }
+}
+
 static void TestBasePath() {
     std::printf("A site under a path\n");
     const fs::path dir = TempDir("base");
@@ -788,6 +820,7 @@ int main() {
     TestChecks();
     TestMarkdown();
     TestDocs();
+    TestNavbarMenu();
     TestBasePath();
     TestPhaseD();
     TestVersions();

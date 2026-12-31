@@ -34,6 +34,7 @@
 // that folder. Without the setting nothing of the site is written and the
 // publish folder is what it was; with it and a folder lacking the module,
 // the pages are written without the script and the report warns.
+// Version: 0.4.0 - WebSiteOptions::market, dark
 // Version: 0.3.0 - WebSiteOptions::ownFolder, mark, noindex, directDownloads (CatalogSite.h)
 // Version: 0.2.0 - WebSiteOptions::output and localeDirUtf8, WebSiteReport::languages and sizeReport for the
 //                  HTML + JavaScript store (WebStoreHtml.h)
@@ -44,6 +45,7 @@
 #include "Catalog.h"
 #include "UltraStoreTypes.h"
 
+#include <set>
 #include <string>
 #include <vector>
 
@@ -77,6 +79,12 @@ struct WebSiteOptions {
     bool noindex = false;
     // A free app's packages on its page, for a machine without the store.
     bool directDownloads = false;
+    // What the marketplace (the catalog's market_url) has beside its shops,
+    // which the catalog does not say: "reviews" - it takes reviews of apps,
+    // and an app nobody rated invites to -, "ads", "affiliates". The HTML
+    // store links to what is named.
+    std::set<std::string> market;
+    bool dark = true;                 // the HTML store's dark look, and the switch to it
 };
 
 // The file that says a folder is such a site's, and which catalog it shows.

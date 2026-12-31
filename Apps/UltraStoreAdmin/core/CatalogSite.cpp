@@ -1,5 +1,6 @@
 // Apps/UltraStoreAdmin/core/CatalogSite.cpp
 // The HTML store built from a published catalog (CatalogSite.h).
+// Version: 0.1.1 - the mark names what the marketplace has, and the dark look
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "CatalogSite.h"
@@ -68,7 +69,9 @@ Result<CatalogSiteReport> BuildCatalogSite(const CatalogSiteOptions& options) {
     web.ownFolder = true;
     // Everything the pages depend on: the same words, the same site.
     web.mark = "catalog " + std::to_string(report.sequence) + " of " + source + "\naddress " + web.catalogBaseUrl + "\nbuilder " + options.builder +
-               "\ndownload " + web.storeDownloadUrl + "\nsettings " + web.navigation + (web.noindex ? " noindex" : "") + (web.directDownloads ? " downloads" : "") + "\n";
+               "\ndownload " + web.storeDownloadUrl + "\nsettings " + web.navigation + (web.noindex ? " noindex" : "") + (web.directDownloads ? " downloads" : "") + (web.dark ? " dark" : "");
+    for (const std::string& has : web.market) web.mark += " " + has;
+    web.mark += "\n";
     std::string had;
     if (!options.always && ReadWhole(UltraCanvas::PathFromUtf8(options.outDirUtf8) / kWebSiteMark, had) && had == web.mark) {
         report.unchanged = true;
