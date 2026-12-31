@@ -26,6 +26,7 @@
 // sessions go, and so do the chats when the entry said "erase". A relay
 // alone can lock a device out; it cannot make one forget anything.
 //
+// Version: 0.4.3 - RenewSession: an ID that was deleted (OnIdDeleted), or blocked by the operator of the relay
 // Version: 0.4.2 - GetDeviceSafety: isNotListedHere
 // Version: 0.4.1 - a link that could not be e-mailed is an error of its own (PluginError; relay 1.16.1)
 // Version: 0.4.0 - what left by an older list of devices goes to those that were linked by then as well
@@ -121,6 +122,7 @@ UltraIMDeviceSafety DirectProvider::GetDeviceSafety() const {
     safety.isMainDevice = !safety.isLinkedDevice && !safety.isNotListedHere &&
                           GetOwnDevices().mainDevice == GetDeviceId();
     safety.isLoggedOutHere = loggedOutHere_;
+    safety.isDeletedAtService = idDeleted_;
     std::string copy;
     {
         std::lock_guard<std::mutex> lock(accountMutex_);
@@ -755,6 +757,7 @@ void DirectProvider::RenewSession(RelayClient* relay) {
     relay->Request("POST", "/v1/login/challenge", &challenge, [this, relay](const RelayResponse& c) {
         if (!c.Ok()) {
             checkingSession_ = false;
+            if (c.status == 410) OnIdDeleted(c, nullptr);
             return;
         }
         const std::string nonce = c.body["nonce"].GetString();
@@ -787,6 +790,9 @@ void DirectProvider::RenewSession(RelayClient* relay) {
             } else if (l.status == 403 && refused == "logged_out") {
                 // Said once; asked again from time to time (TendSession).
                 if (!loggedOutHere_.exchange(true)) SetState(UltraIMConnectionState::Error, kLoggedOut);
+            } else if (l.status == 403 && refused == "id_blocked") {
+                // By the operator of the relay (1.18), which says why.
+                SetState(UltraIMConnectionState::Error, l.error);
             } else if (l.status == 403 && refused == "unknown_device") {
                 SetState(UltraIMConnectionState::Error,
                          "This device is no longer one of this ChatCube ID's devices.");

@@ -14,9 +14,10 @@
 // Each call runs its own mainloop to completion: connect, one or two
 // requests, disconnect - a few milliseconds, with a deadline so a hung
 // server never holds the desktop.
+// Version: 1.1.0 - ReadAudioOutput says whether it is a headset and whether it is connected by Bluetooth
 // Version: 1.0.1 - the messages go through Tr
 // Version: 1.0.0
-// Last Modified: 2026-10-30
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
@@ -60,6 +61,8 @@ namespace {
         uint32_t cookie;
         pa_channel_map channel_map;
     };
+    // As far as it is read: the name comes first in every version.
+    struct pa_sink_port_info { const char* name; const char* description; };
     struct pa_sink_info {
         const char* name;
         uint32_t index;
@@ -82,7 +85,7 @@ namespace {
         uint32_t card;
         uint32_t n_ports;
         void** ports;
-        void* active_port;
+        pa_sink_port_info* active_port;   // nullptr: the output has no ports
         uint8_t n_formats;
         void** formats;
     };
@@ -115,6 +118,7 @@ namespace {
         void (*operation_unref)(pa_operation*) = nullptr;
         pa_volume_t (*cvolume_avg)(const pa_cvolume*) = nullptr;
         pa_cvolume* (*cvolume_set)(pa_cvolume*, unsigned channels, pa_volume_t) = nullptr;
+        const char* (*proplist_gets)(pa_proplist*, const char* key) = nullptr;
     };
 
     std::mutex g_pulseMutex;
@@ -153,7 +157,8 @@ namespace {
                     Load(handle, "pa_operation_get_state", p.operation_get_state) &&
                     Load(handle, "pa_operation_unref", p.operation_unref) &&
                     Load(handle, "pa_cvolume_avg", p.cvolume_avg) &&
-                    Load(handle, "pa_cvolume_set", p.cvolume_set);
+                    Load(handle, "pa_cvolume_set", p.cvolume_set) &&
+                    Load(handle, "pa_proplist_gets", p.proplist_gets);
                 if (ok) g_pulse = p;
                 else dlclose(handle);
             }
@@ -243,6 +248,8 @@ namespace {
             std::string description;
             pa_cvolume volume{};
             bool muted = false;
+            AudioOutputHints hints;
+            const Pulse* pulse = nullptr;   // for the callback, which gets nothing else
         };
 
         bool DefaultSink(Sink& sink, std::string& error) {
@@ -255,6 +262,7 @@ namespace {
                 error = Tr("The sound server has no default output.");
                 return false;
             }
+            sink.pulse = &pa;
             auto onSink = [](pa_context*, const pa_sink_info* info, int eol, void* into) {
                 if (eol > 0 || !info) return;
                 auto* s = static_cast<Sink*>(into);
@@ -263,6 +271,17 @@ namespace {
                 s->description = info->description ? info->description : "";
                 s->volume = info->volume;
                 s->muted = info->mute != 0;
+                // The properties of the sound card are among the output's own,
+                // with PulseAudio as with PipeWire.
+                const auto property = [&](const char* key) {
+                    const char* value = info->proplist ? s->pulse->proplist_gets(info->proplist, key) : nullptr;
+                    return std::string(value ? value : "");
+                };
+                s->hints.formFactor = property("device.form_factor");
+                s->hints.bus = property("device.bus");
+                s->hints.api = property("device.api");
+                s->hints.id = s->name;
+                if (info->active_port && info->active_port->name) s->hints.port = info->active_port->name;
             };
             if (!Finish(pa.context_get_sink_info_by_name(context, defaultName.c_str(), onSink, &sink), error))
                 return false;
@@ -304,6 +323,7 @@ DesktopAudioOutput ReadAudioOutput() {
     out.available = true;
     out.device = sink.description.empty() ? sink.name : sink.description;
     out.muted = sink.muted;
+    DescribeAudioOutput(out, sink.hints);
     const pa_volume_t average = pulse->cvolume_avg(&sink.volume);
     out.volumePercent = static_cast<int>((static_cast<uint64_t>(average) * 100 + kVolumeNorm / 2) / kVolumeNorm);
     return out;

@@ -14,7 +14,8 @@
 #   --keep        leave the relay, Bob and the data folders running and in
 #                 place afterwards (to drive the app further by hand)
 #
-# Writes signin.png, empty.png (signed in, no conversation open),
+# Writes signin.png, terms.png and rules.png (the terms, and the house rules
+# all ticked), empty.png (signed in, no conversation open),
 # chat.png (the conversation with Bob), message-menu.png (a message of ours
 # right-clicked: Reply, Edit, Copy text, Delete), reply-bar.png (Bob's
 # message answered: the bar over the field), reply.png (the reply sent, the
@@ -38,6 +39,7 @@
 # (ChatCubeWindow.cpp: Build*): a change to the sign-in card or the sidebar
 # moves them, and the pictures then show where the clicks landed.
 #
+# Version: 0.1.21 - the terms and the house rules on the way to a new ID: terms.png, rules.png
 # Version: 0.1.20 - the sign-in card in its two steps (the name, then the rest); the group's menu on its row, the
 #                  first one; the messenger's sign-in window closed by a click on its first field and Escape
 # Version: 0.1.19 - the group made by ticking Bob in the form's Members (the ID field is under it now)
@@ -65,7 +67,7 @@
 # Version: 0.1.2 - the card's fields 21 pixels higher ("Recover my ChatCube ID" under the button)
 # Version: 0.1.1 - the e-mail and phone on the sign-in card; profile.png, the Edit profile window
 # Version: 0.1.0
-# Last Modified: 2026-12-25
+# Last Modified: 2026-12-30
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -151,9 +153,15 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     app=$!
     sleep 5
     import -window root "$OUT/signin.png"
-    # The sign-in card, in two steps: the name and Enter (Next), then the
-    # e-mail, the phone and the button.
-    "$XINPUT" click 499 341 type "Alice Park" key Return sleep 1200
+    # A new ID, in four steps: the name and Enter (Next); the terms, their box
+    # and Continue; the house rules, each ticked by a click on its card (two
+    # columns of four), and Continue; the e-mail, the phone and the button.
+    "$XINPUT" click 499 341 type "Alice Park" key Return sleep 1200 click 300 433 sleep 400
+    import -window root "$OUT/terms.png"
+    "$XINPUT" click 864 649 sleep 1000
+    for y in 208 294 380 467; do "$XINPUT" click 250 $y sleep 150 click 700 $y sleep 150; done
+    import -window root "$OUT/rules.png"
+    "$XINPUT" click 864 649 sleep 1200
     "$XINPUT" click 499 296 type "alice@example.org" \
         click 499 338 type "+49 151 2345 6789" click 499 471 sleep 4000
     import -window root "$OUT/empty.png"
@@ -220,4 +228,4 @@ xvfb-run -a -s "-screen 0 1200x850x24" bash -c '
     kill $app
     sleep 1
 '
-echo "screenshot.sh: $out/signin.png, empty.png, chat.png, message-menu.png, reply-bar.png, reply.png, edit.png, edited.png, search.png, menu.png, group-menu.png, add-messenger.png, account-window.png, feature-menu.png, screenshot-picker.png, screenshot-staged.png, profile.png (logs in $work)"
+echo "screenshot.sh: $out/signin.png, terms.png, rules.png, empty.png, chat.png, message-menu.png, reply-bar.png, reply.png, edit.png, edited.png, search.png, menu.png, group-menu.png, add-messenger.png, account-window.png, feature-menu.png, screenshot-picker.png, screenshot-staged.png, profile.png (logs in $work)"

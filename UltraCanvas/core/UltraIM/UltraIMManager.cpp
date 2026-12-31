@@ -1,5 +1,6 @@
 // core/UltraIM/UltraIMManager.cpp
 // UltraIM - provider registry, event bus and the UltraIM_* entry points
+// Version: 0.1.26 - UltraIM_AcceptTerms, UltraIM_DeleteAccount; UltraIMProviderInfo::accountDeletion
 // Version: 0.1.25 - UltraIM_EditMessage keeps new words for a message still being sent and gives them to it, or
 //                   edits it once it was sent; UltraIM_CanEditMessage, _AnnounceMessage, _WordsToSend
 // Version: 0.1.24 - UltraIM_SetFileStore, UltraIM_GetFileStore
@@ -426,6 +427,7 @@ UltraIMProviderInfo DescribeProvider(const IUltraIMProviderPlugin& provider) {
     info.contactRequests = provider.HasContactRequests();
     info.reporting = provider.CanReport();
     info.deviceLinking = provider.HasDeviceLinking();
+    info.accountDeletion = provider.CanDeleteAccount();
     info.hasStoredSession = provider.HasStoredSession();
     return info;
 }
@@ -1927,6 +1929,18 @@ void UltraIM_RemoveDevice(const std::string& providerId, const std::string& devi
 void UltraIM_LeaveDevice(const std::string& providerId, bool eraseHistory, UltraIMResultCallback onResult) {
     ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
         p.LeaveDevice(eraseHistory, std::move(cb));
+    });
+}
+
+void UltraIM_AcceptTerms(const std::string& providerId, const std::string& version, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.AcceptTerms(version, std::move(cb));
+    });
+}
+
+void UltraIM_DeleteAccount(const std::string& providerId, const std::string& code, UltraIMResultCallback onResult) {
+    ForwardResult(providerId, std::move(onResult), [&](IUltraIMProviderPlugin& p, UltraIMResultCallback cb) {
+        p.DeleteAccount(code, std::move(cb));
     });
 }
 

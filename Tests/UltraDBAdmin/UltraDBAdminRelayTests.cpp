@@ -16,6 +16,7 @@
 // redirects, PKCE, the ticket in the fragment or the loopback query, the
 // ticket then saying hello to the relay; a replayed callback, a refused
 // sign-in, a stranger and a return elsewhere turned away.
+// Version: 0.5.0 - a DuckDB file through the relay, where its library is found
 // Version: 0.4.0 - a MongoDB connection's settings read, refused on another driver; a MongoDB relay connection's spec
 // Version: 0.3.0 - the sign-in; statement_timeout read
 // Version: 0.2.0 - an SSH option refused, the audit log's address
@@ -23,7 +24,13 @@
 #include "DbAdminCompletion.h"
 #include "DbAdminConnections.h"
 #include "DbAdminDocuments.h"
+#include "DbAdminDuckdb.h"
+#include "DbAdminServer.h"
+#include "DbAdminStructureEdit.h"
 #include "DbAdminTablePager.h"
+
+#include <UltraDatabase/UltraDatabaseDuckdb.h>
+#include "UltraCanvasPathUtf8.h"
 
 #include "../../Apps/UltraDBAdmin/relay/RelayConfig.h"
 #include "../../Apps/UltraDBAdmin/relay/RelayWebSocket.h"
@@ -58,6 +65,7 @@
 #include <cstring>
 #include <ctime>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <thread>
 #include <cctype>
@@ -365,6 +373,117 @@ void TestThroughTheRelay(const std::string& folder) {
     UltraNetResponse plain;
     UltraNet_HttpGet(base + "/relay", plain);
     Check(plain.statusCode == 426, "the relay's path wants a WebSocket");
+}
+
+void TestDuckdb(const std::string& folder) {
+    std::printf("\nA DuckDB file through the relay\n");
+    const std::string file = folder + "/relay-shop.duckdb";
+    RelayConfig config;
+    std::string error;
+    Check(ParseRelayConfig("[connection shop]\ndriver = duckdb\ndatabase = " + file + "\n[user anna]\ntoken_sha256 = " +
+                               UltraDb_RelayTokenHash(kToken) + "\nshop = write\n",
+                           config, error) &&
+              config.connections.size() == 1 && config.connections[0].config.driver == "duckdb",
+          "a DuckDB connection in the file: " + error);
+    const UltraDbResult library = UltraDb_LoadDuckdb();
+    if (!library) {
+        std::printf("  [SKIP] no DuckDB library: %s\n", library.message.c_str());
+        Check(Env("ULTRADB_TEST_DUCKDB_REQUIRED").empty(), "DuckDB's library is found");
+        return;
+    }
+    if (config.connections.empty()) return;
+    LiveRelay relay;
+    relay.server.AddConnection("shop", config.connections[0].config);
+    UltraDbRelayUser anna;
+    anna.name = "anna";
+    anna.tokenSha256 = UltraDb_RelayTokenHash(kToken);
+    anna.access["shop"] = UltraDbRelayAccess::Write;
+    relay.server.AddUser(anna);
+    ListenOptions options;
+    options.port = 0;
+    if (!relay.Start(options)) {
+        Check(false, "the relay listens");
+        return;
+    }
+    UltraDb_SetRelayConnector(&TestSocket::Connect);
+    std::vector<UltraDbRelayConnection> offered;
+    Check(UltraDb_RelayConnections(relay.url, kToken, offered).success && offered.size() == 1 &&
+              offered[0].engine == "duckdb", "offered as DuckDB");
+
+    ConnectionStore store;
+    store.OpenInMemory();
+    ConnectionSpec spec;
+    spec.name = "duck via relay";
+    spec.driver = "relay";
+    spec.host = relay.url;
+    spec.database = "shop";
+    spec.relayEngine = "duckdb";
+    const std::string id = store.Put(spec, kToken, false, error);
+    if (id.empty()) {
+        Check(false, "stored: " + error);
+        return;
+    }
+    spec = *store.Find(id);
+    Check(spec.IsRelay() && spec.IsDuckdb() && !spec.IsLocalFile() && EngineOf(spec) == SqlEngine::DuckDb,
+          "DuckDB's dialect, though no file here");
+    Check(store.Register(spec).success, "registered");
+    const std::string c = RegisteredName(spec);
+    std::vector<UltraDbStatementResult> statements;
+    const UltraDbResult made = UltraDb_ExecBatch(
+        c, "CREATE TABLE orders(id INTEGER PRIMARY KEY, customer VARCHAR, tags VARCHAR[]);"
+           "INSERT INTO orders SELECT i, 'customer ' || i % 7, ['a', 'b'] FROM range(1, 121) t(i);"
+           "CREATE INDEX orders_customer ON orders(customer);", statements);
+    Check(made.success, "a table with an index: " + made.message);
+
+    UltraDbTableSchema orders;
+    SqliteTableSource source;
+    const UltraDbResult read = UltraDb_DescribeTable(c, "main", "orders", orders);
+    const UltraDbResult sourced = ReadTableSource(c, SqlEngine::DuckDb, "main", "orders", source);
+    Check(read.success && sourced.success && orders.columns.size() == 3 && source.indexes.size() == 1,
+          "described, with its definition: " + read.message + sourced.message);
+    if (!read || !sourced || orders.columns.size() != 3) return;
+    TablePager pager(c, orders, 50, SqlEngine::DuckDb);
+    UltraDbResultSet page;
+    int64_t count = 0;
+    const UltraDbResult loaded = pager.LoadPage(0, page);
+    Check(loaded.success && page.Size() == 50 && page.Row(0)[2].AsString() == "[a, b]" &&
+              pager.CountRows(count).success && count == 120, "a Browse page and the count: " + loaded.message);
+
+    // Its index out of the way and back, a statement at a time over the relay.
+    StructureEdit edit(orders, SqlEngine::DuckDb, source);
+    ColumnDraft customer = edit.Columns()[1];
+    customer.name = "buyer";
+    std::vector<DdlStep> steps;
+    size_t failed = 0;
+    Check(edit.UpdateColumn(1, customer, error), "a column renamed: " + error);
+    const UltraDbResult planned = edit.Plan(c, source, steps);
+    const UltraDbResult applied = planned ? StructureEdit::Apply(c, steps, failed) : planned;
+    UltraDbTableSchema after;
+    Check(applied.success && UltraDb_DescribeTable(c, "main", "orders", after).success &&
+              after.columns.size() == 3 && after.columns[1].name == "buyer" &&
+              ReadTableSource(c, SqlEngine::DuckDb, "main", "orders", source).success && source.indexes.size() == 1,
+          "written, and the index is back: " + applied.message);
+
+    UltraDbResultSet info;
+    const UltraDbResult about = ReadServerView(c, SqlEngine::DuckDb, ServerView::FileInfo, "main", "", info);
+    Check(about.success && info.Size() > 5, "the file, as the relay has it: " + about.message);
+    // A file beside the database, one elsewhere, a database file, and writing.
+    const std::string beside = folder + "/beside.csv";
+    {
+        std::ofstream out(UltraCanvas::PathFromUtf8(beside));
+        out << "a\n1\n";
+    }
+    const std::vector<std::string> reaching = {"SELECT * FROM read_csv('" + beside + "')", "SELECT * FROM read_text('" + beside + "')",
+                                               "SELECT * FROM glob('" + folder + "/*')", "SELECT * FROM read_text('/etc/passwd')",
+                                               "ATTACH '" + folder + "/other.duckdb' AS other", "COPY orders TO '" + beside + "'",
+                                               "SET enable_external_access = true",
+                                               "SET lock_configuration = false"};
+    for (const std::string& sql : reaching) {
+        const UltraDbResult refused = UltraDb_Query(c, sql, {}, page);
+        Check(!refused.success, "refused on the relay's computer: " + sql.substr(0, 30) + " - " +
+                                    refused.message.substr(0, refused.message.find('\n')));
+    }
+    UltraDb_CloseConnection(c);
 }
 
 void TestOrigins() {
@@ -956,6 +1075,7 @@ int main() {
     std::filesystem::create_directories(folder);
     TestConfig();
     TestThroughTheRelay(folder);
+    TestDuckdb(folder);
     TestOrigins();
     TestPostgres();
     TestMongo(folder);

@@ -85,6 +85,7 @@
 // PostToUIThread, guarded by a token that dies with the window. A result for
 // something no longer shown - another table was picked meanwhile - is
 // recognised by its generation number and dropped.
+// Version: 0.13.0 - DuckDB files: ShowRename with the table's source
 // Version: 0.12.0 - the dark look and the person's language: ConfirmRevert takes the whole question;
 //                  relationsFailed_, documentsFailed_, routinesFailed_,
 //                  serverFailed_ in place of reading "Not read" off a summary
@@ -447,6 +448,7 @@ private:
     // other made the same on request.
     void CompareData(const NodeRef& ref);
     void RenameObject(const NodeRef& ref);
+    void ShowRename(const NodeRef& ref, const SqliteTableSource& source);
     void EmptyTable(const NodeRef& ref);
     void DropObject(const NodeRef& ref);
     void RunMaintenance(const NodeRef& ref, const std::string& schema, const std::string& table, Maintenance task);
