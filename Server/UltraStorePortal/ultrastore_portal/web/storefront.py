@@ -121,7 +121,10 @@ def app_detail(request, app_id: str):
     similar = [a for a in listed_apps().filter(category=app.category).exclude(pk=app.pk).exclude(publisher=app.publisher)[:4]] if app.category else []
     trailer = app.game_trailer
     trailer_file = trailer.lower().rsplit("?", 1)[0].endswith((".mp4", ".webm", ".ogv")) if trailer else False
+    from . import reviews   # built upon this page's app
+    said = list(reviews.services.listed(app)[:reviews.ON_THE_APPS_PAGE]) if app.rating_count else []
     return render(request, "store/app_detail.html", {
+        **reviews.section(request, app), "reviews": said, "structured": seo.software(app, release, packages, said),
         "app": app, "release": release, "packages": packages, "game": app.game_facts, "trailer_file": trailer_file,
         "systems": sorted({p.os_name for p in packages}),
         "direct_download": not app.restricted_packages,

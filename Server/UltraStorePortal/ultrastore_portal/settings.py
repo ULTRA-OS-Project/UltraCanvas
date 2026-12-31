@@ -154,6 +154,7 @@ INSTALLED_APPS = [
     "ultrastore_portal.feedback",
     "ultrastore_portal.news",
     "ultrastore_portal.storage",
+    "ultrastore_portal.reviews",
 ]
 
 MIDDLEWARE = [

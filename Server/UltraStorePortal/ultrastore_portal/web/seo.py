@@ -104,6 +104,53 @@ def ld(data) -> str:
     return mark_safe(f'<script type="application/ld+json">{text}</script>')
 
 
+# schema.org has a text here, Google a list of its own (Software app markup): an app under any other name is no app to it.
+APPLICATION_CATEGORIES = {
+    "audio": "MultimediaApplication", "video": "MultimediaApplication", "graphics": "DesignApplication", "office": "BusinessApplication",
+    "communication": "CommunicationApplication", "internet": "BrowserApplication", "development": "DeveloperApplication", "education": "EducationalApplication",
+    "science": "EducationalApplication", "finance": "FinanceApplication", "security": "SecurityApplication", "games": "GameApplication",
+    "system": "UtilitiesApplication", "utilities": "UtilitiesApplication"}
+
+
+def _review(review) -> dict:
+    out = {"@type": "Review", "author": {"@type": "Person", "name": review.name}, "datePublished": f"{review.created:%Y-%m-%d}",
+           "reviewRating": {"@type": "Rating", "ratingValue": review.rating, "bestRating": 5, "worstRating": 1}}
+    if review.title:
+        out["name"] = review.title
+    if review.text:
+        out["reviewBody"] = review.text
+    return out
+
+
+def software(app, release, packages, reviews=()) -> dict:
+    """An app as schema.org's SoftwareApplication. What it says stands on the
+    page as well, the rating above all: without a review there is none here,
+    never a nought and never a guess. A game is both types: Google shows
+    nothing for a VideoGame that is not an app as well."""
+    out: dict = {"@context": "https://schema.org", "@type": ["VideoGame", "SoftwareApplication"] if app.is_game else "SoftwareApplication", "name": app.name,
+                 "url": settings.BASE_URL + app.get_absolute_url(), "description": app.summary or app.name}
+    if app.icon:
+        out["image"] = settings.BASE_URL + app.icon_picture.best(320)
+    if app.category in APPLICATION_CATEGORIES:
+        out["applicationCategory"] = APPLICATION_CATEGORIES[app.category]
+    systems = sorted({p.os_name for p in packages})
+    if systems:
+        out["operatingSystem"] = ", ".join(systems)
+    if release:
+        out["softwareVersion"] = release.version
+        if release.published_at:
+            out["dateModified"] = f"{release.published_at:%Y-%m-%d}"
+    if app.first_published:
+        out["datePublished"] = f"{app.first_published:%Y-%m-%d}"
+    out["publisher"] = {"@type": "Organization", "name": app.publisher.name, "url": settings.BASE_URL + app.publisher.get_absolute_url()}
+    out["offers"] = {"@type": "Offer", "price": "0" if app.is_free else f"{app.price:.2f}", "priceCurrency": (app.currency or "EUR").upper()}
+    if app.rating_count:
+        out["aggregateRating"] = {"@type": "AggregateRating", "ratingValue": f"{app.rating_avg:.1f}", "ratingCount": app.rating_count, "bestRating": 5, "worstRating": 1}
+        if reviews:
+            out["review"] = [_review(review) for review in reviews]
+    return out
+
+
 def website() -> dict:
     """The store itself: the name a result shows above the address."""
     return {"@context": "https://schema.org", "@type": "WebSite", "name": "UltraStore", "url": settings.BASE_URL + "/"}

@@ -20,6 +20,7 @@
     <select class="form-select" id="sort" name="sort" onchange="this.form.submit()" aria-label="Sort">
       <option value="updated"{% if sort == "updated" %} selected{% endif %}>Recently updated</option>
       <option value="new"{% if sort == "new" %} selected{% endif %}>Newest</option>
+      <option value="rating"{% if sort == "rating" %} selected{% endif %}>Best rated</option>
       <option value="name"{% if sort == "name" %} selected{% endif %}>Name</option>
     </select></div>
   <noscript><button class="btn btn-primary btn-sm">Apply</button></noscript>

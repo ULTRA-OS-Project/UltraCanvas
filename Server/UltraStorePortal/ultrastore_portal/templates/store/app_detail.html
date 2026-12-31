@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load portal_pictures %}
+{% load portal_pictures portal_seo %}
 {% block title %}{{ app.name }} - UltraStore{% endblock %}
 {% block description %}{{ app.summary }}{% endblock %}
 {% block meta %}
@@ -8,6 +8,7 @@
 <meta property="og:type" content="website">
 <meta property="og:url" content="{{ base_url }}{{ app.get_absolute_url }}">
 {% if app.icon %}<meta property="og:image" content="{{ base_url }}{% picture_url app.icon_picture 320 %}">{% endif %}
+{% ld structured %}
 {% endblock %}
 {% block content %}
 <section class="d-flex flex-wrap gap-4 align-items-start app-head">
@@ -15,6 +16,7 @@
   <div class="flex-grow-1 min-w-0" style="flex-basis:260px">
     <h1>{{ app.name }}</h1>
     <a class="fw-semibold fs-6" href="{{ app.publisher.get_absolute_url }}">{{ app.publisher.name }}</a>
+    {% if app.rating_count %}<div><a class="rated" href="#reviews">{% include "reviews/_stars.html" with rating=app.rating_avg %}<b>{{ app.rating_avg }}</b><span>{{ app.rating_count }} rating{{ app.rating_count|pluralize }}</span></a></div>{% endif %}
     <p class="fs-5 mt-2">{{ app.summary }}</p>
     <div class="d-flex flex-wrap align-items-center gap-2">
       {% if app.category_name %}<a class="badge bg-primary-subtle text-primary-emphasis" href="{% url 'store:category' app.category %}">{{ app.category_name }}</a>{% endif %}
@@ -53,8 +55,8 @@
 {% endif %}
 
 <section>
-<div class="row g-5">
-  <div class="col-lg-8 min-w-0 d-grid gap-4">
+<div class="row g-4 g-lg-5">
+  <div class="col-lg-8 min-w-0 d-grid gap-4" style="grid-template-columns:minmax(0,1fr)">
     <div>
       <h2 class="mb-3">About this app</h2>
       <div class="prose">{{ app.description|linebreaks }}</div>
@@ -125,6 +127,8 @@
   </aside>
 </div>
 </section>
+
+{% if app.kind == "app" %}{% include "reviews/_section.html" %}{% endif %}
 
 {% if more %}
 <section>
