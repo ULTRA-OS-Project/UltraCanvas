@@ -348,7 +348,11 @@ list of launch requirements.
   volume control is per ULTRA OS window rather than per container.
 - **Clipboard and drag-and-drop** between host and guest, in both directions.
 - **Notifications.** Android apps expect a notification shade; ULTRA OS has its
-  own. Bridge them, or drop them?
+  own. Bridge them, or drop them? For messengers the proposed answer is to
+  bridge their message notifications into ChatCube, replies included:
+  [`ChatCubeNotificationBridgeDesignProposal.md`](ChatCubeNotificationBridgeDesignProposal.md)
+  (its runtime source is a small companion APK and an UltraMessage adapter).
+  Other apps' notifications are still open.
 - **Hybrid graphics.** Which GPU the container renders on, on laptops with two.
 - **Does tier 2 ever ship?** It doubles the surface for hosts that may be rare
   once binder is a kernel commitment (§5.2). Possibly Stage 3, possibly never —

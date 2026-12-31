@@ -600,6 +600,14 @@ notifications carry sender, conversation and per-message text, which map onto
 `messaging.message` losslessly. This is the richest platform source and the
 reason the schema carries `conversation` and `sender` as objects.
 
+The design that makes this concrete for messengers without an API (LINE,
+Viber, ...) is
+[`ChatCubeNotificationBridgeDesignProposal.md`](ChatCubeNotificationBridgeDesignProposal.md):
+the listener in ChatCube for Android on the user's phone and in a companion
+APK in the UltraAndroid runtime, both publishing `messaging.message` with
+`origin: android-listener`, and replies through `system.notification.action@2`
+with a `text` field.
+
 ### 9.5 Portable adapters (UltraNet-based, any platform)
 
 These make the feed independent of what the platform exposes, and they are
