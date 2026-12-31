@@ -25,6 +25,7 @@ AVIF is written when this Pillow has it (Pillow 11.2 and later wheels);
 WebP always. A picture that does not decode keeps its file and gets no
 variants: the pages then show the file as it is.
 
+Version: 0.1.1 - the catalog says a variant's height
 Version: 0.1.0
 """
 
@@ -322,6 +323,7 @@ class Picture:
         return items[-1].url if items else self.url
 
     def catalog(self) -> list[dict]:
-        """The catalog's variant list: format, width, url (relative to the
+        """The catalog's variant list: format, width, height (a page made
+        from the catalog keeps the picture's place), url (relative to the
         storage's URL; the caller makes it absolute)."""
-        return [{"format": v.format, "width": v.width, "url": v.url} for v in self.variants]
+        return [{"format": v.format, "width": v.width, "height": v.height, "url": v.url} for v in self.variants]

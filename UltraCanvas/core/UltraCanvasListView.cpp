@@ -1,5 +1,6 @@
 // core/UltraCanvasListView.cpp
 // Model-View-Delegate ListView widget implementation
+// Version: 1.14.1 - Super+Space, Ctrl+Space and Alt+Space do not activate the row
 // Version: 1.14.0 - the room beside a scrollbar is ScrollbarStyle::Gutter(); the corner between two bars stays empty
 // Version: 1.13.1 - the second of two quick clicks on a column heading counts, as a click and as a border's drag
 // Version: 1.13.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows (ScrollByTravel)
@@ -1478,6 +1479,10 @@ namespace UltraCanvas {
             case UCKeys::Home:     NavigateHome(); return true;
             case UCKeys::End:      NavigateEnd(); return true;
             case UCKeys::Space:
+                // With a modifier it is somebody's shortcut: the keyboard
+                // layout's, most of all.
+                if (event.ctrl || event.alt || event.meta) return false;
+                [[fallthrough]];
             case UCKeys::Return:
                 if (focusedRow >= 0) {
                     if (selection) selection->Select(focusedRow);

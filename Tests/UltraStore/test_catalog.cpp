@@ -280,6 +280,19 @@ TEST(the_catalog_names_the_payment_service_and_its_licence_key) {
     REQUIRE(!ParseCatalog(R"({"schema": 2, "sequence": 1, "licence_key": "abc", "apps": []})"));
 }
 
+// The day a release came out is what the store shows; the moment, where the
+// catalog has it, says which of two of one day is newer.
+TEST(the_moment_of_a_release_round_trips_beside_its_day) {
+    Catalog original = FixtureCatalog();
+    original.apps[0].releases[0].published = "2026-10-01T14:26:37Z";
+    const std::string json = SerializeCatalog(original);
+    REQUIRE(json.find("\"published\": \"2026-10-01T14:26:37Z\"") != std::string::npos);
+    const Result<Catalog> parsed = ParseCatalog(json);
+    REQUIRE(parsed);
+    REQUIRE_EQ(parsed.Value().apps[0].releases[0].published, std::string("2026-10-01T14:26:37Z"));
+    REQUIRE(SerializeCatalog(FixtureCatalog()).find("\"published\"") == std::string::npos);   // none: not written
+}
+
 TEST(the_picture_variants_round_trip_and_a_catalog_without_them_parses) {
     Catalog original = FixtureCatalog();
     Component& video = original.apps[0];

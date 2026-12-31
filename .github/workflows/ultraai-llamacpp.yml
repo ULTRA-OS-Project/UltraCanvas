@@ -72,6 +72,12 @@ jobs:
             ccache-ultraai-llamacpp-${{ steps.pin.outputs.tag }}-
             ccache-ultraai-llamacpp-
 
+      # GGML_NATIVE=OFF: the engine's default is -march=native, this runner's
+      # own processor. ccache tells two compiles apart by that text, not by the
+      # processor behind it, so an object main compiled on a runner with AVX10
+      # came out of the cache on a runner without it, and the test stopped at
+      # an illegal instruction (2026-12-31). Off, the engine is built for AVX2,
+      # which every runner has.
       - name: Configure
         run: |
           cmake -S UltraAI -B build-ultraai -G Ninja \
@@ -79,7 +85,8 @@ jobs:
             -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DULTRAAI_BUILD_TESTS=ON \
-            -DULTRAAI_ADAPTER_LLAMACPP=ON
+            -DULTRAAI_ADAPTER_LLAMACPP=ON \
+            -DGGML_NATIVE=OFF
 
       - name: Build
         run: cmake --build build-ultraai

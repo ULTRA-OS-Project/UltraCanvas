@@ -1,1 +1,0 @@
-- The copyright line in the program's file properties on Windows says 2027.

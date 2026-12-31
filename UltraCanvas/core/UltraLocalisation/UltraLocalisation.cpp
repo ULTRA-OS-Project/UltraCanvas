@@ -3,13 +3,15 @@
 // with the vendored yyjson engine directly, as UltraWin's QMP client does,
 // so the archive stands without the core; the format is the one
 // UltraCanvasLocalisationProposal.md §4 shows.
+// Version: 1.5.1 - "zh_TW" and "zh-CN", as the systems say it, find zh-Hant and zh-Hans
+// Version: 1.5.0 - LanguageName: the names of the languages the framework is translated into
 // Version: 1.4.0 - TrNC: a plural text with a context ("mail|{n} message")
 // Version: 1.3.0 - the operating system's formats (GetLocaleInfoEx, CFLocale, nl_langinfo_l, Intl) or CLDR's for
 //                  the language; FormatInteger, FormatPercent, FormatFileSize, FormatDate / Time / DateTime
 // Version: 1.2.0 - DecimalSeparator, GroupSeparator, FormatNumber, ParseNumber (CLDR symbols); TrF's double in them
 // Version: 1.1.0 - the plural rules of Breton, Scottish Gaelic, Manx, Cornish, Tachelhit, Tamazight, Filipino, Colognian, the Sami languages, Hebrew's many, pt-PT
 // Version: 1.0.0
-// Last Modified: 2026-11-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #include "UltraLocalisation/UltraLocalisation.h"
 
@@ -78,7 +80,8 @@ std::string CanonicalTag(const std::string& raw) {
     return out;
 }
 
-// "zh-Hant-TW" -> {"zh-Hant-TW", "zh-Hant", "zh"}
+// "zh-Hant-TW" -> {"zh-Hant-TW", "zh-Hant", "zh"}. Linux and Windows name
+// Chinese by the country, "zh_TW" and "zh-CN", which says the script too.
 std::vector<std::string> FallbackWalk(const std::string& tag) {
     std::vector<std::string> walk;
     std::string t = CanonicalTag(tag);
@@ -87,6 +90,11 @@ std::vector<std::string> FallbackWalk(const std::string& tag) {
         const size_t dash = t.rfind('-');
         if (dash == std::string::npos) break;
         t.erase(dash);
+    }
+    if (!walk.empty() && walk.back() == "zh" && walk.front().compare(0, 6, "zh-Han") != 0) {
+        const std::string& country = walk.front();
+        const bool traditional = country == "zh-TW" || country == "zh-HK" || country == "zh-MO";
+        walk.insert(walk.end() - 1, traditional ? "zh-Hant" : "zh-Hans");
     }
     return walk;
 }
@@ -442,6 +450,44 @@ std::string UltraLocalisation::NativeName(const std::string& language) {
         if (ReadCatalogue(path, catalogue, error) && !catalogue.nativeName.empty()) return catalogue.nativeName;
     }
     return CanonicalTag(language);
+}
+
+std::string UltraLocalisation::LanguageName(const std::string& language) {
+    // "de-AT" is "German" too.
+    for (const std::string& tag : FallbackWalk(language)) {
+        if (tag == "ar") return TrC("language", "Arabic");
+        if (tag == "ca") return TrC("language", "Catalan");
+        if (tag == "cs") return TrC("language", "Czech");
+        if (tag == "da") return TrC("language", "Danish");
+        if (tag == "de") return TrC("language", "German");
+        if (tag == "el") return TrC("language", "Greek");
+        if (tag == "en") return TrC("language", "English");
+        if (tag == "es") return TrC("language", "Spanish");
+        if (tag == "fi") return TrC("language", "Finnish");
+        if (tag == "fr") return TrC("language", "French");
+        if (tag == "he") return TrC("language", "Hebrew");
+        if (tag == "hi") return TrC("language", "Hindi");
+        if (tag == "hu") return TrC("language", "Hungarian");
+        if (tag == "id") return TrC("language", "Indonesian");
+        if (tag == "it") return TrC("language", "Italian");
+        if (tag == "ja") return TrC("language", "Japanese");
+        if (tag == "ko") return TrC("language", "Korean");
+        if (tag == "nb") return TrC("language", "Norwegian");
+        if (tag == "nl") return TrC("language", "Dutch");
+        if (tag == "pl") return TrC("language", "Polish");
+        if (tag == "pt") return TrC("language", "Portuguese");
+        if (tag == "pt-BR") return TrC("language", "Portuguese (Brazil)");
+        if (tag == "ro") return TrC("language", "Romanian");
+        if (tag == "ru") return TrC("language", "Russian");
+        if (tag == "sv") return TrC("language", "Swedish");
+        if (tag == "th") return TrC("language", "Thai");
+        if (tag == "tr") return TrC("language", "Turkish");
+        if (tag == "uk") return TrC("language", "Ukrainian");
+        if (tag == "vi") return TrC("language", "Vietnamese");
+        if (tag == "zh-Hans") return TrC("language", "Chinese (simplified)");
+        if (tag == "zh-Hant") return TrC("language", "Chinese (traditional)");
+    }
+    return NativeName(language);
 }
 
 std::string UltraLocalisation::ChooseLanguage(const std::vector<std::string>& systemLanguages) {

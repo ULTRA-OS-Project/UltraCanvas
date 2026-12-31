@@ -1,7 +1,8 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
-// Version: 1.32.2 - a modal window's own title bar is not blocked (WindowDecoratedBy): where title bars are
+// Version: 1.32.3 - a modal window's own title bar is not blocked (WindowDecoratedBy): where title bars are
 //                  windows of their own, a modal dialog could not be closed by its close button or moved
+// Version: 1.32.2 - the bundled fonts of the start count as a change of the fonts (GetFontSetGeneration)
 // Version: 1.32.1 - an application that never ran its main loop stops watching the settings folder before its
 //                  platform part goes: a change reported while it was destroyed ended the program with
 //                  "pure virtual method called"
@@ -741,7 +742,7 @@ namespace UltraCanvas {
 #endif // !__APPLE__ || ULTRACANVAS_IOS
 
     namespace {
-        // GetFontSetGeneration's count; 1 for the fonts of the start.
+        // GetFontSetGeneration's count; the fonts of the start are the second set.
         std::atomic<unsigned long> fontSetGeneration{1};
     }
 
@@ -1562,6 +1563,7 @@ namespace UltraCanvas {
             // detection runs, so platform Detect*FontStyleNative() can return
             // the just-registered families.
             LoadBundledFontsNative();
+            ++fontSetGeneration;   // what was measured before the start knew other fonts
             // The host's look, read once the bundled fonts are registered (a
             // platform's font detector may answer one of them), reported.
             debugOutput << "UltraCanvas: host appearance " << HostAppearanceReport(GetHostAppearance()) << std::endl;

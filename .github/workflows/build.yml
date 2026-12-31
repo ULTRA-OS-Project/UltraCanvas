@@ -3076,7 +3076,8 @@ jobs:
       # so there those parts skip - DropdownKeyboardTest as a whole, its
       # keyboard checks too, since it needs a real window; here they have to
       # run. FontViewerFocusTest (a click on the glyph grid takes the focus)
-      # needs a window as well.
+      # and SpaceWithModifierTest (Super+Space and the like leave the focused
+      # element alone) need a window as well.
       - name: Run the tree view, list view, dropdown and font viewer focus tests on a virtual display (Linux)
         if: runner.os == 'Linux'
         working-directory: build
@@ -3084,7 +3085,7 @@ jobs:
           ULTRACANVAS_TEST_DISPLAY_REQUIRED: 1
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
-          ctest --output-on-failure --no-tests=error --timeout 300 -R "^(TreeViewKeyboardTest|ListViewFocusRingTest|DropdownKeyboardTest|SpinnerDropdownTest|SaveSettingsPreviewTest|FontViewerFocusTest)$"
+          ctest --output-on-failure --no-tests=error --timeout 300 -R "^(TreeViewKeyboardTest|ListViewFocusRingTest|DropdownKeyboardTest|SpaceWithModifierTest|SpinnerDropdownTest|SaveSettingsPreviewTest|FontViewerFocusTest)$"
 
       # UltraMail's window suites - the account bar, the folder tree, the
       # message list, the message pane, the format bar, the compose window -

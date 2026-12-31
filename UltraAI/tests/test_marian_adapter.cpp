@@ -78,7 +78,7 @@ struct MadeUpModel {
         for (size_t i = 0; i < inputs * outputs; ++i) item.data.push_back(static_cast<char>(Whole(-127, 127)));
         Put(item.data, 100.0f);
         items.push_back(std::move(item));
-        if (name != "Wemb") Floats(name + "_QuantMultA", 1, 20.0f, 0.0f);
+        if (name.find("Wemb") == std::string::npos) Floats(name + "_QuantMultA", 1, 20.0f, 0.0f);
     }
     void Attention(const std::string& p) {
         for (const char* part : {"q", "k", "v", "o"}) {
@@ -118,11 +118,12 @@ struct MadeUpModel {
     }
 };
 
-std::vector<char> MakeModel(size_t vocabulary, const std::string& cell = "ssru") {
+// `source`: the size of the other vocabulary, where there is one for each language.
+std::vector<char> MakeModel(size_t vocabulary, const std::string& cell = "ssru", size_t source = 0) {
     MadeUpModel m;
     const std::string config =
         "dec-cell: " + cell + "\ndec-depth: 1\ndim-emb: 8\ndim-vocabs:\n  - 9\nenc-depth: 1\n"
-        "tied-embeddings-all: true\ntransformer-decoder-autoreg: rnn\ntransformer-dim-ffn: 16\n"
+        "tied-embeddings-all: " + (source ? "false\ntied-embeddings: true" : "true") + "\ntransformer-decoder-autoreg: rnn\ntransformer-dim-ffn: 16\n"
         "transformer-ffn-activation: relu\ntransformer-ffn-depth: 2\ntransformer-heads: 2\n"
         "transformer-no-projection: false\ntransformer-postprocess: dan\n"
         "transformer-postprocess-top: \"\"\ntransformer-preprocess: \"\"\n"
@@ -133,8 +134,15 @@ std::vector<char> MakeModel(size_t vocabulary, const std::string& cell = "ssru")
     fixed.replace(fixed.find("layers:\n  []"), 12, "layers: []");
     m.items.push_back({"special:model.yml", 0x101, {static_cast<int32_t>(fixed.size() + 1)},
                        std::vector<char>(fixed.c_str(), fixed.c_str() + fixed.size() + 1)});
-    m.Matrix("Wemb", vocabulary, kWidth);
-    m.Floats("none_QuantMultA", 1, 20.0f, 0.0f);
+    if (source) {
+        m.Matrix("encoder_Wemb", source, kWidth);
+        m.Matrix("decoder_Wemb", vocabulary, kWidth);
+        m.items.push_back({"decoder_Wemb_QuantMultA", 0x4101, {1, 1}, {127}});
+        Put(m.items.back().data, 6.35f);        // 20, in 8 bits
+    } else {
+        m.Matrix("Wemb", vocabulary, kWidth);
+        m.Floats("none_QuantMultA", 1, 20.0f, 0.0f);
+    }
     m.Floats("decoder_ff_logit_out_b", vocabulary, 0.0f, 0.5f);
     m.Attention("encoder_l1_self");
     m.FeedForward("encoder_l1_ffn");
@@ -206,22 +214,35 @@ void TestLanguageGuess() {
         {"fr", "Il pleut chez vous ?"}, {"ru", "Поезд отменили"}, {"ru", "Это было смешно"},
         {"ru", "НЕ ЗАБУДЬ БИЛЕТЫ"}, {"ru", "Погода ужасная"},
         {"ru", "Дорогая, я приеду завтра в восемь вечера"},      // "ь" at a word's end: not Bulgarian
-        // Languages without models are themselves, not one of the six.
         {"it", "Puoi portare il latte?"}, {"nl", "Heb je de sleutel?"}, {"uk", "Мама приїде о восьмій"},
-        {"sv", "Vi ses på lördag"}, {"pl", "Dziękuję, wszystko dobrze"},
+        {"sv", "Vi ses på lördag"}, {"pl", "Dziękuję, wszystko dobrze"}, {"cs", "Přijdeš dneska večer?"},
+        {"da", "Hvad laver du nu?"}, {"nb", "Hva skjer på fredag?"}, {"fi", "Tuletko tänään käymään?"},
+        {"hu", "Mikor érsz haza?"}, {"ro", "Când ajungi acasă?"}, {"ca", "Quan arribes a casa?"},
+        {"id", "Kapan kamu pulang?"}, {"el", "Πότε θα έρθεις;"}, {"vi", "Khi nào em về nhà?"},
+        {"tr", "Eve ne zaman geliyorsun?"}, {"ar", "متى ستعود إلى البيت؟"}, {"he", "מתי אתה חוזר?"},
+        {"hi", "तुम घर कब आओगे?"}, {"ko", "언제 집에 와?"}, {"th", "จะกลับบ้านเมื่อไหร่"},
+        // Japanese and Chinese, by the characters they write with.
+        {"ja", "もう家に着いた？"}, {"ja", "了解"}, {"ja", "大丈夫"}, {"ja", "電車遅延中"},
+        {"zh-Hans", "你到家了吗"}, {"zh-Hans", "你好"}, {"zh-Hans", "我睡着了"}, {"zh-Hans", "明天去KTV吗"},
+        {"zh-Hant", "你到家了嗎"}, {"zh-Hant", "謝謝"}, {"zh-Hant", "我睡著了"}, {"zh-Hant", "你喺邊度"},
+        {"en", "Let's try the 寿司 place tonight"},
+        // One word is enough of a language alone in its script.
+        {"el", "Ναι"}, {"he", "כן"}, {"ko", "네"}, {"th", "ค่ะ"},
+        // Languages without models are themselves, not their neighbours.
+        {"sk", "Kedy prídeš domov?"}, {"hr", "Kada dolaziš kući?"}, {"fa", "کی میای خونه؟"},
+        {"ur", "تم گھر کب آؤ گے؟"}, {"mr", "तू घरी कधी येणार आहेस?"}, {"bg", "Кога ще се прибереш вкъщи?"},
     };
     for (const Sample& sample : samples) EXPECT_TEXT(GuessLanguage(sample.text), std::string(sample.language));
 
     // Nothing to go by, or what several languages write.
     for (const char* text : {"", "ok", "\U0001F602\U0001F44D", "14:30", "https://www.example.com/das-ist-ein-haus",
-                             "@anna", "hahaha", "jajajaja", "kkkkk", "\xFF\xFE", "\u4F60\u597D\u5417",
-                             "\u039A\u03B1\u03BB\u03B7\u03BC\u03AD\u03C1\u03B1"})
+                             "@anna", "hahaha", "jajajaja", "kkkkk", "\xFF\xFE", "გამარჯობა"})
         EXPECT_TEXT(GuessLanguage(text), std::string());
     // A link says nothing about the words beside it.
     EXPECT_TEXT(GuessLanguage("Hast du das gesehen? https://example.com/the-best-of-the-year"), std::string("de"));
 
-    EXPECT_TRUE(HasWordsToTranslate("Ja!") && HasWordsToTranslate("\u0414\u0430"));
-    for (const char* text : {"", "14:30", "\U0001F602", "@anna", "https://example.com/haus", "\u4F60\u597D"})
+    EXPECT_TRUE(HasWordsToTranslate("Ja!") && HasWordsToTranslate("\u0414\u0430") && HasWordsToTranslate("好") && HasWordsToTranslate("はい"));
+    for (const char* text : {"", "14:30", "\U0001F602", "@anna", "https://example.com/haus", "、。"})
         EXPECT_TRUE(!HasWordsToTranslate(text));
 
     // The same person's other messages decide, unless this one is against it.
@@ -230,24 +251,37 @@ void TestLanguageGuess() {
     EXPECT_TEXT(GuessLanguage("Hallo", {"Waar ben je nu?", "Ik kom zo"}), std::string("nl"));
     EXPECT_TEXT(GuessLanguage("Не забудь билеты", {"Wo bist du gerade?"}), std::string("ru"));
     EXPECT_TEXT(GuessLanguage("ok", {"\U0001F602", ""}), std::string());
+    EXPECT_TEXT(GuessLanguage("等我一下", {"你在哪裡？", "我到車站了"}), std::string("zh-Hant"));
+    EXPECT_TEXT(GuessLanguage("公園前", {"今どこ？"}), std::string("ja"));
+    EXPECT_TEXT(GuessLanguage("你好", {"Wo bist du gerade?"}), std::string("zh-Hans"));
+    EXPECT_TEXT(GuessLanguage("Wo bist du gerade?", {"今どこ？"}), std::string("de"));
 
+    EXPECT_TRUE(ScoreLanguages("今どこ？").size() == 3);      // no other writes with these
     const std::vector<LanguageScore> scores = ScoreLanguages("Der Zug fällt aus");
-    EXPECT_TRUE(scores.size() == 22 && scores[0].language == "de" && scores[0].score > scores[1].score);
+    EXPECT_TRUE(scores.size() == 41 && scores[0].language == "de" && scores[0].score > scores[1].score);
 }
 
 // ===== Fetching a language =====
 
 void TestInstall() {
     const std::vector<std::string> languages = MarianLanguages();
-    EXPECT_TRUE((languages == std::vector<std::string>{"de", "en", "es", "fr", "pt", "ru"}));
-    EXPECT_TRUE(MarianLanguageBytes("en") == 0 && MarianLanguageBytes("it") == 0);
+    EXPECT_TRUE((languages == std::vector<std::string>{
+        "ar", "ca", "cs", "da", "de", "el", "en", "es", "fi", "fr", "he", "hi", "hu", "id", "it", "ja", "ko", "nb", "nl", "pl",
+        "pt", "ro", "ru", "sv", "th", "tr", "uk", "vi", "zh-Hans", "zh-Hant"}));
+    for (const std::string& language : languages)
+        EXPECT_TRUE((MarianLanguageBytes(language) > 30'000'000) == (language != "en"));
+    EXPECT_TRUE(MarianLanguageBytes("en") == 0 && MarianLanguageBytes("sk") == 0);
+    for (const auto& [tag, language] : std::vector<std::pair<const char*, const char*>>{
+             {"de-AT", "de"}, {"pt-BR", "pt"}, {"ja", "ja"}, {"zh", "zh-Hans"}, {"zh-CN", "zh-Hans"}, {"zh-SG", "zh-Hans"},
+             {"zh-Hans-CN", "zh-Hans"}, {"zh-TW", "zh-Hant"}, {"zh-HK", "zh-Hant"}, {"zh-Hant", "zh-Hant"}, {"zh-Hant-TW", "zh-Hant"}, {"", ""}})
+        EXPECT_TEXT(MarianLanguageOf(tag), language);
     EXPECT_TRUE(MarianLanguageBytes("de") > 60'000'000 && MarianLanguageBytes("de") < 70'000'000);
 
     const fs::path folder = fs::temp_directory_path() / UltraCanvas::PathFromUtf8("ultraai-marian-modèles");
     fs::remove_all(folder);
     const std::string root = UltraCanvas::PathToUtf8(folder);
-    EXPECT_TRUE(HasMarianLanguage(root, "en") && !HasMarianLanguage(root, "de") && !HasMarianLanguage(root, "it"));
-    EXPECT_TRUE(InstallMarianLanguage(root, "it").code == ErrorCode::InvalidRequest);
+    EXPECT_TRUE(HasMarianLanguage(root, "en") && !HasMarianLanguage(root, "de") && !HasMarianLanguage(root, "sk"));
+    EXPECT_TRUE(InstallMarianLanguage(root, "sk").code == ErrorCode::InvalidRequest);
     EXPECT_TRUE(InstallMarianLanguage(root, "en").IsOk());
     EXPECT_TRUE(!fs::exists(folder));           // English needs nothing
 
@@ -453,7 +487,7 @@ void TestNetwork() {
         std::abort();
     }
     EXPECT_TRUE(file.ConfigValue("dim-emb") == "8" && file.ConfigValue("transformer-preprocess").empty());
-    EXPECT_TRUE(network.VocabularySize() == kVocabularySize);
+    EXPECT_TRUE(network.TargetSize() == kVocabularySize);
     network.ForbidPieces({1, 2});
     const Network::Output out = network.Translate({6, 7, 0}, 0, 20);
     EXPECT_TRUE(out.ids.size() <= 20 && out.averageLogProbability <= 0.0);
@@ -475,6 +509,11 @@ void TestNetwork() {
         Network n;
         if (changed.Parse(std::move(damaged), error)) n.Build(changed, error);
     }
+    // A vocabulary to read and another to write.
+    ModelFile two;
+    EXPECT_TRUE(two.Parse(MakeModel(kVocabularySize, "ssru", 5), error) && network.Build(two, error));
+    EXPECT_TRUE(network.SourceSize() == 5 && network.TargetSize() == kVocabularySize);
+    EXPECT_TRUE(!network.Translate({4, 0}, 0, 20).ids.empty() && network.Translate({6, 0}, 0, 20).ids.empty());
     ModelFile other;
     EXPECT_TRUE(other.Parse(MakeModel(kVocabularySize, "gru"), error));
     EXPECT_TRUE(!network.Build(other, error) && error.find("dec-cell") != std::string::npos);
@@ -514,6 +553,23 @@ void TestSentences() {
     EXPECT_TEXT(Sentences("O Dr. Silva vem \u00E0s 9. Tudo bem?", "pt"), "[O Dr. Silva vem \u00E0s 9.][Tudo bem?]");
     EXPECT_TEXT(Sentences("Mme. Petit est l\u00E0 ? Oui ! \u00C0 demain.", "fr"),
                 "[Mme. Petit est l\u00E0 ?][Oui !][\u00C0 demain.]");
+    // The marks and the abbreviations of the others.
+    EXPECT_TEXT(Sentences("أين أنت؟ أنا أنتظر. تعال!", "ar"), "[أين أنت؟][أنا أنتظر.][تعال!]");
+    EXPECT_TEXT(Sentences("तुम कहाँ हो? मैं दुकान पर हूँ।जल्दी आओ। ठीक है", "hi"),
+                "[तुम कहाँ हो?][मैं दुकान पर हूँ।][जल्दी आओ।][ठीक है]");
+    EXPECT_TEXT(Sentences("Πού είσαι; Περιμένω. Έλα!", "el"), "[Πού είσαι;][Περιμένω.][Έλα!]");
+    EXPECT_TEXT(Sentences("One; Two", "en"), "[One; Two]");
+    EXPECT_TEXT(Sentences("네. 알겠어요. 어디야?", "ko"), "[네.][알겠어요.][어디야?]");
+    EXPECT_TEXT(Sentences("Přijdu 3. května. Dr. Novák, např. Petr. Jo?", "cs"),
+                "[Přijdu 3. května.][Dr. Novák, např. Petr.][Jo?]");
+    EXPECT_TEXT(Sentences("2026. május 3. napján. Jó?", "hu"), "[2026. május 3. napján.][Jó?]");
+    EXPECT_TEXT(Sentences("Den är min. Ta med t.ex. Bröd kl. 8. Ok", "sv"), "[Den är min.][Ta med t.ex. Bröd kl. 8.][Ok]");
+    EXPECT_TEXT(Sentences("Mieszkam na ul. Długiej. Powiedz im. Pa", "pl"),
+                "[Mieszkam na ul. Długiej.][Powiedz im.][Pa]");
+    // No spaces, and marks of their own.
+    EXPECT_TEXT(Sentences("今夜来る？映画館の前で会おう。了解！", "ja"), "[今夜来る？][映画館の前で会おう。][了解！]");
+    EXPECT_TEXT(Sentences("「本当？」と聞いた。来る?7時だよ", "ja"), "[「本当？」と聞いた。][来る?][7時だよ]");
+    EXPECT_TEXT(Sentences("你来吗?我们在等你。快点!!", "zh-Hans"), "[你来吗?][我们在等你。][快点!!]");
     EXPECT_TEXT(Sentences("...\n12:30\n\xF0\x9F\x98\x82", "en"), "");
     EXPECT_TEXT(Sentences("", "en"), "");
     EXPECT_TEXT(Sentences("bad \xFF\xE2 bytes", "en"), "[bad \xFF\xE2 bytes]");
@@ -533,6 +589,11 @@ void TestProtected() {
     EXPECT_TEXT(kept("mail anna@web.de or @bob #party"), "[anna@web.de][@bob][#party]");
     EXPECT_TEXT(kept("I \u2764\uFE0F you \U0001F602\U0001F602"), "[\u2764\uFE0F][\U0001F602\U0001F602]");
     EXPECT_TEXT(kept("run `make -j` now, 5 @ 3 # 2"), "[`make -j`]");
+    EXPECT_TEXT(kept("これ見てhttps://a.jp/x?b=1すごい"), "[https://a.jp/x?b=1]");
+    EXPECT_TEXT(kept("看这个（https://a.cn/x）。"), "[https://a.cn/x]");
+
+    EXPECT_TEXT(WriteWideMarks("来る? 7:30に,駅で!", true), "来る？7:30に、駅で！");
+    EXPECT_TEXT(WriteWideMarks("从14:00到16:00,我在开会. OK, bye", false), "从14:00到16:00，我在开会. OK, bye");
 
     // A translator that shouts, and one that cannot copy a link.
     int calls = 0;
@@ -645,7 +706,251 @@ void TestClockTimes() {
     }
 
     EXPECT_TEXT(WriteClockTimes("halb acht", "nl"), "halb acht");
+    EXPECT_TEXT(WriteClockTimes("See you at 8. At 19, or at 5, ok?", "en"), "See you at 8:00. At 19:00, or at 5:00, ok?");
+    EXPECT_TEXT(WriteClockTimes("Look at 5. At 8 people, at 3.5.", "en"), "Look at 5. At 8 people, at 3.5.");
     EXPECT_TEXT(german("\xFF halb \xC3 acht \xE2\x82"), "\xFF halb \xC3 acht \xE2\x82");
+}
+
+// The languages of MarianClockPhrases.cpp. "" is a text that stays as it is:
+// "half a litre", a range, a version.
+void TestClockPhrases() {
+    struct Sample { const char* language; const char* text; const char* written; };
+    const Sample samples[] = {
+        {"nl", "Zullen we om half zes eten?", "Zullen we om 5:30 eten?"},
+        {"nl", "Het is nu tien over half drie.", "Het is nu 2:40."},
+        {"nl", "De film begint om kwart over negen.", "De film begint om 9:15."},
+        {"nl", "Ik bel je tussen 8 en 9 uur.", ""},
+        {"nl", "Ik wacht al een half uur.", ""},
+        {"nl", "We hebben half acht kilo appels nodig.", ""},
+        {"nl", "Twee voor een is een goede deal.", ""},
+        {"nl", "Het werk is half af.", ""},
+        {"nl", "Om half acht, tot 9 uur", "Om 7:30, tot 9:00"},
+        {"sv", "Middagen är halv sex.", "Middagen är 5:30."},
+        {"sv", "Bussen går kl. 8.", "Bussen går kl 8:00."},
+        {"sv", "Vi ses imorgon kväll klockan halv nio.", "Vi ses imorgon kväll kl 20:30."},
+        {"sv", "Jag ringer tio i sju.", "Jag ringer kl 6:50."},
+        {"sv", "Jag har köpt halv tolv kilo.", ""},
+        {"sv", "Han bor i åtta dagar hos oss.", ""},
+        {"sv", "Det är fem i laget.", ""},
+        {"sv", "Den är klar kl 19.30?", "Den är klar kl 19:30?"},
+        {"sv", "Klockan åtta. Kl. 20.15!", "Kl 8:00. Kl 20:15!"},
+        {"da", "Skal vi spise klokken halv seks?", "Skal vi spise kl 5:30?"},
+        {"da", "Bussen kører ti minutter over otte.", "Bussen kører kl 8:10."},
+        {"da", "Kom kl. 9 i aften.", "Kom kl 21:00 i aften."},
+        {"da", "Det tager halvanden time.", ""},
+        {"da", "Vi er fem i bilen.", ""},
+        {"da", "Jeg har ventet en halv time.", ""},
+        {"da", "Vi ses kl. 8.30 i aften.", "Vi ses kl 20:30 i aften."},
+        {"nb", "Skal vi spise halv seks?", "Skal vi spise kl 5:30?"},
+        {"nb", "Bussen går ti på åtte.", "Bussen går kl 7:50."},
+        {"nb", "Kampen starter kvart over ni.", "Kampen starter kl 9:15."},
+        {"nb", "Vi er fem på laget.", ""},
+        {"nb", "Jeg venter en halv time til.", ""},
+        {"nb", "Kampen starter kl. 19.30.", "Kampen starter kl 19:30."},
+        {"nb", "Versjon 2.30 er ute.", ""},
+        {"fi", "Syödäänkö puoli kuudelta?", "Syödäänkö klo 5:30?"},
+        {"fi", "Kello on kymmentä vaille seitsemän.", "Kello on klo 6:50."},
+        {"fi", "Tulen vartin yli yhdeksän.", "Tulen klo 9:15."},
+        {"fi", "Odotin puoli tuntia.", ""},
+        {"fi", "Söin puoli kakkua.", ""},
+        {"fi", "Yli viisi ihmistä tuli.", ""},
+        {"fi", "Oletko vapaa klo 18?", "Oletko vapaa klo 18:00?"},
+        {"pl", "Zjemy o wpół do szóstej?", "Zjemy o 5:30?"},
+        {"pl", "Jest za dziesięć siódma.", "Jest 6:50."},
+        {"pl", "Film zaczyna się kwadrans po dziewiątej.", "Film zaczyna się o 9:15."},
+        {"pl", "Wracam o osiemnastej.", "Wracam o 18:00."},
+        {"pl", "Spotkanie jest o piętnastej trzydzieści.", "Spotkanie jest o 15:30."},
+        {"pl", "Czekam już pół godziny.", ""},
+        {"pl", "Pięć po dziesięć złotych.", ""},
+        {"pl", "Mecz zaczyna się o 19.30.", "Mecz zaczyna się o 19:30."},
+        {"pl", "Jesteś wolny o 18?", "Jesteś wolny o 18:00?"},
+        {"pl", "Rozszerzone o 18 pokoi.", ""},
+        {"pl", "Cena od 1.50 do 2.50.", ""},
+        {"pl", "To było o 18.12.2026.", ""},
+        {"pl", "od 1 do 65535, rozszerzone o 10 px", ""},
+        {"cs", "Dáme si večeři v půl šesté?", "Dáme si večeři v 5:30?"},
+        {"cs", "Přijedu za pět minut osm.", "Přijedu v 7:55."},
+        {"cs", "Film začíná ve čtvrt na deset.", "Film začíná ve 9:15."},
+        {"cs", "Vstávám v šest třicet.", "Vstávám v 6:30."},
+        {"cs", "Čekám už půl hodiny.", ""},
+        {"cs", "Za pět minut jsem doma.", ""},
+        {"cs", "Půl druhé hodiny jsme čekali.", ""},
+        {"cs", "Jsi volný v 18?", "Jsi volný v 18:00?"},
+        {"cs", "V 18 případech ano.", ""},
+        {"cs", "Za deset jedna, v půl jedné", "V 12:50, v 12:30"},
+        {"uk", "Повечеряємо о пів на шосту?", "Повечеряємо о 5:30?"},
+        {"uk", "Зараз за десять сьома.", "Зараз 6:50."},
+        {"uk", "Фільм починається о дев'ятій п'ятнадцять.", "Фільм починається о 9:15."},
+        {"uk", "Прийду десять хвилин на восьму.", "Прийду о 7:10."},
+        {"uk", "Чекаю вже пів години.", ""},
+        {"uk", "Кімната 5 на 8 метрів.", ""},
+        {"uk", "Розмір 15 на 20.", ""},
+        {"uk", "Матч о 19.30, прийдеш?", "Матч о 19:30, прийдеш?"},
+        {"uk", "П’ять по восьмій", "о 8:05"},
+        {"hu", "Együnk fél hatkor?", "Együnk 5:30-kor?"},
+        {"hu", "Tíz perc múlva hét.", "6:50."},
+        {"hu", "A film negyed tízkor kezdődik.", "A film 9:15-kor kezdődik."},
+        {"hu", "Fél kettőig dolgozom.", "1:30-ig dolgozom."},
+        {"hu", "Hat óra harminckor kelek.", "6:30-kor kelek."},
+        {"hu", "Fél órát vártam.", ""},
+        {"hu", "Öt perc múlva ott vagyok.", ""},
+        {"hu", "Vegyen fel egy képet", ""},
+        {"it", "Ceniamo alle cinque e mezza?", "Ceniamo alle 5:30?"},
+        {"it", "Sono le sette meno dieci.", "Sono le 6:50."},
+        {"it", "Il film comincia alle nove e un quarto.", "Il film comincia alle 9:15."},
+        {"it", "Pranziamo a mezzogiorno e mezzo.", "Pranziamo a 12:30."},
+        {"it", "Vieni all'una e mezza.", "Vieni all'1:30."},
+        {"it", "Ho aspettato due ore e mezza.", ""},
+        {"it", "Siamo in cinque e mezza pizza basta.", ""},
+        {"it", "La partita comincia alle 19.30.", "La partita comincia alle 19:30."},
+        {"ro", "Mâncăm la cinci și jumătate?", "Mâncăm la 5:30?"},
+        {"ro", "Filmul începe la nouă și un sfert.", "Filmul începe la 9:15."},
+        {"ro", "Vin la sapte fara zece.", "Vin la 6:50."},
+        {"ro", "Am așteptat două ore și jumătate.", ""},
+        {"ro", "Am cumpărat doi și jumătate.", ""},
+        {"ro", "Ne vedem la 19.30!", "Ne vedem la 19:30!"},
+        {"ro", "Ești liber la 18?", "Ești liber la 18:00?"},
+        {"ro", "Linii la 1 și 2 sigma", ""},
+        {"ca", "Sopem a dos quarts de sis?", "Sopem a les 5:30?"},
+        {"ca", "La pel·lícula comença a un quart de deu.", "La pel·lícula comença a les 9:15."},
+        {"ca", "Vinc a les set menys deu.", "Vinc a les 6:50."},
+        {"ca", "Dinem a la una i mitja.", "Dinem a la 1:30."},
+        {"ca", "He esperat mitja hora.", ""},
+        {"id", "Makan jam setengah enam, yuk?", "Makan pukul 5:30, yuk?"},
+        {"id", "Filmnya mulai jam sembilan lewat seperempat.", "Filmnya mulai pukul 9:15."},
+        {"id", "Aku datang jam tujuh kurang sepuluh.", "Aku datang pukul 6:50."},
+        {"id", "Aku sudah menunggu setengah jam.", ""},
+        {"id", "Saya beli setengah kilo.", ""},
+        {"id", "Jam 8 malam di Desain jam - satu", ""},
+        {"el", "Να φάμε στις πεντέμισι;", "Να φάμε στις 5:30;"},
+        {"el", "Η ταινία αρχίζει στις εννιά και τέταρτο.", "Η ταινία αρχίζει στις 9:15."},
+        {"el", "Έρχομαι στις εφτά παρά δέκα.", "Έρχομαι στις 6:50."},
+        {"el", "Στη μία και μισή.", "Στη 1:30."},
+        {"el", "Περίμενα δύο ώρες και μισή.", ""},
+        {"el", "Πήρα δυόμισι κιλά.", ""},
+        {"el", "Είσαι ελεύθερος στις 18;", "Είσαι ελεύθερος στις 18:00;"},
+        {"el", "Στις 18.12.2026 φεύγω.", ""},
+        {"el", "1024 GB είναι 1 TB", ""},
+        {"vi", "Ăn tối lúc năm giờ rưỡi nhé?", "Ăn tối lúc 5:30 nhé?"},
+        {"vi", "Phim bắt đầu lúc chín giờ mười lăm.", "Phim bắt đầu lúc 9:15."},
+        {"vi", "Tôi đến lúc bảy giờ kém mười.", "Tôi đến lúc 6:50."},
+        {"vi", "Hẹn 6h30 nhé.", "Hẹn 6:30 nhé."},
+        {"vi", "Tôi đợi nửa tiếng rồi.", ""},
+        {"vi", "Token mỗi giây, 24 giờ qua", ""},
+        {"vi", "Mua hai cân rưỡi.", ""},
+        {"vi", "Bạn rảnh lúc 18h không?", "Bạn rảnh lúc 18:00 không?"},
+        {"vi", "12h30 hoặc 7 giờ rưỡi", "12:30 hoặc 7:30"},
+        {"tr", "Beş buçukta yiyelim mi?", "5:30'da yiyelim mi?"},
+        {"tr", "Film dokuzu çeyrek geçe başlıyor.", "Film 9:15'te başlıyor."},
+        {"tr", "Yediye on kala gelirim.", "6:50'te gelirim."},
+        {"tr", "Saat 8'e 10 var.", "Saat 7:50."},
+        {"tr", "İki buçuk saat bekledim.", ""},
+        {"tr", "Üç buçuk kilo elma aldım.", ""},
+        {"tr", "Saat 8'e 10 var, on buçukta", "Saat 7:50, 10:30'da"},
+        {"ar", "هل نأكل الساعة الخامسة والنصف؟", "هل نأكل الساعة 5:30؟"},
+        {"ar", "يبدأ الفيلم الساعة التاسعة والربع.", "يبدأ الفيلم الساعة 9:15."},
+        {"ar", "سآتي الساعة سبعة إلا عشرة.", "سآتي الساعة 6:50."},
+        {"ar", "الساعة ثنتين ونص.", "الساعة 2:30."},
+        {"ar", "انتظرت ساعتين ونصف.", ""},
+        {"ar", "اشتريت ثلاثة ونصف كيلو.", ""},
+        {"ar", "الساعة واحدة إلا ربع", "الساعة 12:45"},
+        {"he", "נאכל בחמש וחצי?", "נאכל ב-5:30?"},
+        {"he", "הסרט מתחיל בתשע ורבע.", "הסרט מתחיל ב-9:15."},
+        {"he", "אבוא בעשרה לשבע.", "אבוא ב-6:50."},
+        {"he", "חיכיתי שעתיים וחצי.", ""},
+        {"he", "קניתי שלוש וחצי קילו.", ""},
+        {"he", "בגילי 16-20", ""},
+        {"hi", "साढ़े पाँच बजे खाना खाएँ?", "5:30 बजे खाना खाएँ?"},
+        {"hi", "फ़िल्म सवा नौ बजे शुरू होगी।", "फ़िल्म 9:15 बजे शुरू होगी।"},
+        {"hi", "मैं पौने सात बजे आऊँगा।", "मैं 6:45 बजे आऊँगा।"},
+        {"hi", "डेढ़ बजे मिलते हैं।", "1:30 बजे मिलते हैं।"},
+        {"hi", "मैंने ढाई घंटे इंतज़ार किया।", ""},
+        {"hi", "साढ़े तीन किलो आलू लाना।", ""},
+        {"ko", "다섯 시 반에 먹을까?", "5:30에 먹을까?"},
+        {"ko", "영화는 아홉시 십오분에 시작해.", "영화는 9:15에 시작해."},
+        {"ko", "일곱 시 십 분 전에 갈게.", "6:50에 갈게."},
+        {"ko", "한시 반에 보자.", "1:30에 보자."},
+        {"ko", "두 시간 반 기다렸어.", ""},
+        {"ko", "다시 반복해 줘.", ""},
+        {"ko", "18시에 시간 있어?", "18:00에 시간 있어?"},
+        {"ko", "24시간 열어요.", ""},
+        {"th", "กินข้าวตอนห้าโมงครึ่งเย็นไหม", "กินข้าวตอน 17:30 ไหม"},
+        {"th", "หนังเริ่มสามทุ่ม", "หนังเริ่ม 21:00"},
+        {"th", "เจอกันบ่ายสองโมงครึ่ง", "เจอกัน 14:30"},
+        {"th", "เจอกันเที่ยงครึ่ง", "เจอกัน 12:30"},
+        {"th", "ฉันรอครึ่งชั่วโมงแล้ว", ""},
+        {"th", "ซื้อสองกิโลครึ่ง", ""},
+        {"th", "ว่างตอน 18.00 น. ไหม", "ว่างตอน 18:00 น. ไหม"},
+        {"th", "เอนทิตี 3DFACE", ""},
+        {"ja", "14時に会議がある", "14:00に会議がある"},
+        {"ja", "16時まで仕事", "16:00まで仕事"},
+        {"ja", "19時に駅で会おう", "19:00に駅で会おう"},
+        {"ja", "１９時に駅で会おう", "19:00に駅で会おう"},
+        {"ja", "14時~16時は空いてる", "14:00~16:00は空いてる"},
+        {"ja", "7時45分に出る", "7:45に出る"},
+        {"ja", "午後3時15分に始まる", "午後3:15に始まる"},
+        {"ja", "8時10分前に集合", "7:50に集合"},
+        {"ja", "8時5分前に来て", "7:55に来て"},
+        {"ja", "20時半に着く", "20:30に着く"},
+        {"ja", "9時5分に起きた", "9:05に起きた"},
+        {"ja", "七時四十五分に出る", "7:45に出る"},
+        {"ja", "0時10分のバス", "0:10のバス"},
+        {"ja", "7時半に着く", ""},
+        {"ja", "3時間待った", ""},
+        {"ja", "14時間寝た", ""},
+        {"ja", "1時間30分かかる", ""},
+        {"ja", "2時間15分の映画", ""},
+        {"ja", "何時に来る？", ""},
+        {"ja", "3人で行く", ""},
+        {"ja", "7時に行くね", ""},
+        {"zh-Hans", "晚上十一点半到家", "晚上11:30到家"},
+        {"zh-Hans", "八点二十到", "8:20到"},
+        {"zh-Hans", "七点四十五分出发", "7:45出发"},
+        {"zh-Hans", "八点零五分的车", "8:05的车"},
+        {"zh-Hans", "八点差五分", "7:55"},
+        {"zh-Hans", "差五分八点来", "7:55来"},
+        {"zh-Hans", "差一刻八点", "7:45"},
+        {"zh-Hans", "六点一刻起床", "6:15起床"},
+        {"zh-Hans", "八点三刻开门", "8:45开门"},
+        {"zh-Hans", "两点半开会", "2:30开会"},
+        {"zh-Hans", "3点15分", "3:15"},
+        {"zh-Hans", "坐19点30分的火车", "坐19:30的火车"},
+        {"zh-Hans", "8点5分见", "8:05见"},
+        {"zh-Hans", "这一点十分重要", ""},
+        {"zh-Hans", "以下两点十分重要", ""},
+        {"zh-Hans", "三点五公里", ""},
+        {"zh-Hans", "快一点", ""},
+        {"zh-Hans", "我有两点建议", ""},
+        {"zh-Hans", "等了三个半小时", ""},
+        {"zh-Hans", "七点见", ""},
+        {"zh-Hans", "有一点累", ""},
+        {"zh-Hant", "晚上十一點半到家", "晚上11:30到家"},
+        {"zh-Hant", "六點一刻起床", "6:15起床"},
+        {"zh-Hant", "差五分八點來", "7:55來"},
+        {"zh-Hant", "八點三刻開門", "8:45開門"},
+        {"zh-Hant", "七點四十五分出發", "7:45出發"},
+        {"zh-Hant", "兩點半開會", "2:30開會"},
+        {"zh-Hant", "八點二十到", "8:20到"},
+        {"zh-Hant", "這一點十分重要", ""},
+        {"zh-Hant", "我有兩點建議", ""},
+        {"zh-Hant", "兩點鐘見", ""},
+        {"zh-Hans", "零点十分关门", "0:10关门"},
+        {"ja", "0時半に寝た", "0:30に寝た"},
+    };
+    for (const Sample& s : samples) EXPECT_TEXT(WriteClockTimes(s.text, s.language), *s.written ? s.written : s.text);
+    EXPECT_TEXT(WriteClockTimes("https://a.nl/half-acht @half acht", "nl"), "https://a.nl/half-acht @half acht");
+    EXPECT_TEXT(WriteClockTimes("half \xFF acht", "nl"), "half \xFF acht");
+    EXPECT_TEXT(WriteClockTimes("half acht", "sk"), "half acht");       // not in the table
+
+    // Halves of the day that only the model says.
+    EXPECT_TEXT(DropInventedDayHalf("See you at 7:30am. Or at 8 p.m.", "7:30に会おう。8時でも"), "See you at 7:30. Or at 8.");
+    EXPECT_TEXT(DropInventedDayHalf("See you at 7:30 p.m. tomorrow", "明晚七点半见"), "See you at 7:30 p.m. tomorrow");
+    EXPECT_TEXT(DropInventedDayHalf("At 19:00am, tonight", "今夜19時に"), "At 19:00, tonight");
+    EXPECT_TEXT(DropInventedDayHalf("The 3 amps, 2026 am", "3"), "The 3 amps, 2026 am");
+    EXPECT_TEXT(DropInventedEvening("晚上八點見。", "See you at 8:00."), "八點見。");
+    EXPECT_TEXT(DropInventedEvening("晚上7點30分見。", "See you at 19:30."), "晚上7點30分見。");
+    EXPECT_TEXT(DropInventedEvening("晚上八點見。", "See you tonight at 8:00."), "晚上八點見。");
+    EXPECT_TEXT(DropInventedEvening("我晚上有空。", "I have time."), "我晚上有空。");
 }
 
 void TestTranslator() {
@@ -722,6 +1027,16 @@ void TestTranslator() {
     EXPECT_TRUE(a.results.size() == 3 && b.results.size() == 3);
     for (size_t i = 0; i < 3; ++i) EXPECT_TEXT(a.results[i].text, b.results[i].text);
 
+    // One vocabulary to read, one to write, and a language with a dash in it.
+    WriteFile(folder / "zh-Hant-en" / "model.bin", MakeModel(kVocabularySize, "ssru", kVocabularySize));
+    WriteFile(folder / "zh-Hant-en" / "srcvocab.spm", MakeVocabulary());
+    EXPECT_TRUE(ListMarianModels(root).size() == 2);        // half of it is not there yet
+    WriteFile(folder / "zh-Hant-en" / "trgvocab.spm", MakeVocabulary());
+    EXPECT_TRUE(ListMarianModels(root).size() == 3);
+    EXPECT_TRUE(Translate(*translator, "zh-TW", "en", "ab").error.IsOk());
+    r = Translate(*translator, "zh", "en", "ab");
+    EXPECT_TRUE(r.error.code == ErrorCode::ModelNotFound && r.error.providerCode == "zh-Hans-en");
+
     // A model with another's vocabulary.
     WriteFile(folder / "ru-en" / "model.bin", MakeModel(kVocabularySize + 1));
     WriteFile(folder / "ru-en" / "vocab.spm", MakeVocabulary());
@@ -782,6 +1097,35 @@ void TestRealModels(const std::string& root) {
     if (fs::exists(UltraCanvas::PathFromUtf8(root) / "fr-en", ec)) {
         EXPECT_TEXT(translate("fr", "de", "Le train part \u00E0 huit heures moins le quart."), "Der Zug f\u00E4hrt um 7:45 Uhr ab.");
     }
+    if (fs::exists(UltraCanvas::PathFromUtf8(root) / "nl-en", ec)) {
+        EXPECT_TEXT(translate("nl", "de", "De trein gaat om kwart voor acht."), "Der Zug fährt um 7:45 Uhr.");
+    }
+    if (fs::exists(UltraCanvas::PathFromUtf8(root) / "fi-en", ec)) {
+        EXPECT_TEXT(translate("en", "fi", "See you at 8."), "Nähdään klo 8.00.");
+    }
+    // The models of an older generation, and other scripts.
+    if (fs::exists(UltraCanvas::PathFromUtf8(root) / "uk-en", ec)) {
+        EXPECT_TEXT(translate("uk", "en", "Я заснула на дивані."), "I fell asleep on the couch.");
+    }
+    if (fs::exists(UltraCanvas::PathFromUtf8(root) / "ko-en", ec)) {
+        EXPECT_TEXT(translate("ko", "en", "소파에서 잠들었어"), "I fell asleep on the couch.");
+    }
+    if (fs::exists(UltraCanvas::PathFromUtf8(root) / "hi-en", ec)) {
+        EXPECT_TEXT(translate("hi", "en", "मैं सवा नौ बजे आऊंगा। जन्मदिन मुबारक हो!"), "I will come at 9:15. Happy birthday!");
+    }
+    // No spaces between words, and a vocabulary for each language.
+    if (fs::exists(UltraCanvas::PathFromUtf8(root) / "en-ja", ec)) {
+        EXPECT_TEXT(translate("ja", "en", "今夜来る？19時に駅で会おう。"), "Are you coming tonight? See you at the station at 19:00.");
+        EXPECT_TEXT(translate("en", "ja", "Wow, great! See you at half past seven."), "わあ、いいね！7時30分にまた会いましょう。");
+    }
+    if (fs::exists(UltraCanvas::PathFromUtf8(root) / "zh-Hans-en", ec)) {
+        EXPECT_TEXT(translate("zh-CN", "en", "我们八点三刻见。"), "See you at 8:45.");
+        EXPECT_TEXT(translate("en", "zh", "Hello, how are you? See you at 8."), "你好，你好吗？8点见。");
+    }
+    if (fs::exists(UltraCanvas::PathFromUtf8(root) / "zh-Hant-en", ec)) {
+        EXPECT_TEXT(translate("zh-TW", "en", "你今晚來嗎？"), "Are you coming tonight?");
+        EXPECT_TEXT(translate("en", "zh-TW", "See you at 8."), "八點見。");
+    }
     std::cout << "real models: translated" << std::endl;
 }
 
@@ -794,6 +1138,7 @@ int main() {
     TestSentences();
     TestProtected();
     TestClockTimes();
+    TestClockPhrases();
     TestLanguageGuess();
     TestTranslator();
     TestInstall();

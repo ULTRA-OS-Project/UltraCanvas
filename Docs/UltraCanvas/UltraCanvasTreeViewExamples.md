@@ -1296,7 +1296,8 @@ row it lands on, scrolls it into view, fires `onNodeSelected`, and - with
 | **←** (Left Arrow) | Collapse an open parent; on a closed row or a leaf, go to the parent |
 | **→** (Right Arrow) | Expand a closed parent; on an open one, go to its first child |
 | **Enter** | Toggle a parent's expansion and fire `onNodeDoubleClicked` |
-| **Space** | Toggle the row's check flag, or select the row when the tree has none |
+| **Space** | Toggle the row's check flag, or select the row when the tree has none (not with Super, Ctrl or Alt held: a shortcut) |
+| **Ctrl+Space** | Add the row to a multi-selection, in a tree without check flags |
 | **Home** | Select the first row |
 | **End** | Select the last visible row |
 | **Page Up** | Select the row one page of rows up (clamped to the first) |

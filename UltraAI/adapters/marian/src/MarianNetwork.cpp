@@ -1,6 +1,8 @@
 // UltraAI/adapters/marian/src/MarianNetwork.cpp
+// Version: 0.3.0 - a matrix of embeddings for each language
+// Version: 0.2.0 - the older of Mozilla's two shapes too
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "MarianNetwork.h"
@@ -111,14 +113,22 @@ bool Network::Build(const ModelFile& file, std::string& error) {
         {"transformer-train-position-embeddings", "false"},
         {"transformer-no-projection", "false"},
         {"transformer-rnn-projection", "false"},
-        {"tied-embeddings-all", "true"},
     };
     for (const auto& e : expected) {
         const std::string value = file.ConfigValue(e.key);
-        if (value != e.value) {
+        // Older ones say nothing of what they could not have had yet.
+        const bool notSaid = value.empty() && std::string(e.value) == "false";
+        if (value != e.value && !notSaid) {
             error = std::string("the engine does not support a model with ") + e.key + ": " + value;
             return false;
         }
+    }
+    // One vocabulary for both languages and one matrix for its pieces; or, where
+    // the writing has little in common, one for each.
+    const bool shared = file.ConfigValue("tied-embeddings-all") == "true";
+    if (!shared && file.ConfigValue("tied-embeddings") != "true") {
+        error = "the engine does not support a model with an output layer of its own";
+        return false;
     }
     const auto number = [&](const char* key, long highest) -> size_t {
         const long value = std::strtol(file.ConfigValue(key).c_str(), nullptr, 10);
@@ -189,27 +199,42 @@ bool Network::Build(const ModelFile& file, std::string& error) {
         decoder_.push_back(std::move(d));
     }
 
-    // One matrix is the source's embeddings, the target's and the output
-    // layer; a row per piece is already the output layer's order. Its input
-    // scale in that last role is stored as "none_QuantMultA", the name Marian
-    // gives a transposed matrix.
-    const Tensor* embeddings = file.Find("Wemb");
-    if (!embeddings || embeddings->kind != Tensor::Kind::Int8 || embeddings->columns != width_) {
-        load.Fail("the model has no Wemb of its width");
-    }
-    const Tensor* outputInputScale = load.Matrix("none_QuantMultA", 1, 1, Tensor::Kind::Float32);
+    // The target's embeddings are the output layer too; a row per piece is
+    // already that layer's order. Its input scale in that role is stored as
+    // "none_QuantMultA", the name Marian gives a transposed matrix, or, with a
+    // matrix for each language, under the matrix's name and in 8 bits itself.
+    const auto embeddings = [&](const char* name) {
+        const Tensor* t = file.Find(name);
+        if (t && t->kind == Tensor::Kind::Int8 && t->columns == width_ && t->rows > 0) return t;
+        load.Fail(std::string("the model has no ") + name + " of its width");
+        return static_cast<const Tensor*>(nullptr);
+    };
+    const auto factor = [&](const char* name, const Tensor& t) {
+        return std::sqrt(static_cast<float>(width_)) / load.Scale(name, t.data + t.rows * width_);
+    };
+    const char* targetName = shared ? "Wemb" : "decoder_Wemb";
+    const Tensor* target = embeddings(targetName);
+    const Tensor* source = shared ? nullptr : embeddings("encoder_Wemb");
+    const Tensor* inputScale = shared ? load.Matrix("none_QuantMultA", 1, 1, Tensor::Kind::Float32)
+                                      : load.Matrix("decoder_Wemb_QuantMultA", 1, 1, Tensor::Kind::Int8);
     if (load.Ok()) {
-        embeddingRows_ = embeddings->rows;
-        const size_t values = embeddingRows_ * width_;
-        const float scale = load.Scale("Wemb", embeddings->data + values);
         output_.inputs = width_;
-        output_.outputs = embeddingRows_;
-        output_.weights.resize(values);
-        std::memcpy(output_.weights.data(), embeddings->data, values);
-        output_.inputScale = load.Scale("none_QuantMultA", outputInputScale->data);
-        output_.outputScale = 1.0f / (output_.inputScale * scale);
-        output_.bias = load.Row("decoder_ff_logit_out_b", embeddingRows_);
-        embeddingFactor_ = std::sqrt(static_cast<float>(width_)) / scale;
+        output_.outputs = target->rows;
+        output_.weights.resize(target->rows * width_);
+        std::memcpy(output_.weights.data(), target->data, output_.weights.size());
+        output_.inputScale = shared ? load.Scale("none_QuantMultA", inputScale->data)
+                                    : static_cast<float>(static_cast<int8_t>(inputScale->data[0])) /
+                                          load.Scale("decoder_Wemb_QuantMultA", inputScale->data + 1);
+        if (!(output_.inputScale > 0.0f)) load.Fail("the output layer has no usable quantisation scale");
+        output_.outputScale = 1.0f / (output_.inputScale * load.Scale(targetName, target->data + target->rows * width_));
+        output_.bias = load.Row("decoder_ff_logit_out_b", target->rows);
+        targetFactor_ = sourceFactor_ = factor(targetName, *target);
+        source_.clear();
+        if (source) {
+            source_.resize(source->rows * width_);
+            std::memcpy(source_.data(), source->data, source_.size());
+            sourceFactor_ = factor("encoder_Wemb", *source);
+        }
     }
 
     // Positions are told apart by sine and cosine waves, from one of length
@@ -300,7 +325,7 @@ void Network::ApplyFeedForward(const FeedForward& f, size_t rows, float* x) cons
 
 // The embedding of a piece at a position; id < 0 is the empty start of a
 // translation, which has a position only.
-void Network::Embed(int32_t id, size_t position, float* out) const {
+void Network::Embed(const std::vector<int8_t>& matrix, float factor, int32_t id, size_t position, float* out) const {
     const size_t half = width_ / 2;
     for (size_t i = 0; i < half; ++i) {
         const float angle = static_cast<float>(position) * frequencies_[i];
@@ -308,8 +333,8 @@ void Network::Embed(int32_t id, size_t position, float* out) const {
         out[half + i] = std::cos(angle);
     }
     if (id < 0) return;
-    const int8_t* row = output_.weights.data() + static_cast<size_t>(id) * width_;
-    for (size_t i = 0; i < width_; ++i) out[i] += static_cast<float>(row[i]) * embeddingFactor_;
+    const int8_t* row = matrix.data() + static_cast<size_t>(id) * width_;
+    for (size_t i = 0; i < width_; ++i) out[i] += static_cast<float>(row[i]) * factor;
 }
 
 Network::Output Network::Translate(const std::vector<int32_t>& source, int32_t endOfSentence,
@@ -318,12 +343,13 @@ Network::Output Network::Translate(const std::vector<int32_t>& source, int32_t e
     const size_t length = source.size();
     if (length == 0) return result;
     for (int32_t id : source) {
-        if (id < 0 || static_cast<size_t>(id) >= embeddingRows_) return result;
+        if (id < 0 || static_cast<size_t>(id) >= SourceSize()) return result;
     }
 
     // Read the sentence.
     std::vector<float> x(length * width_), keys(x.size()), values(x.size()), added(x.size());
-    for (size_t i = 0; i < length; ++i) Embed(source[i], i, x.data() + i * width_);
+    const std::vector<int8_t>& read = source_.empty() ? output_.weights : source_;
+    for (size_t i = 0; i < length; ++i) Embed(read, sourceFactor_, source[i], i, x.data() + i * width_);
     for (const EncoderLayer& layer : encoder_) {
         Apply(layer.attention.key, x.data(), length, keys.data());
         Apply(layer.attention.value, x.data(), length, values.data());
@@ -346,13 +372,13 @@ Network::Output Network::Translate(const std::vector<int32_t>& source, int32_t e
     }
 
     // Write the translation.
-    std::vector<float> y(width_), input(width_), forget(width_), logits(embeddingRows_);
+    std::vector<float> y(width_), input(width_), forget(width_), logits(TargetSize());
     int32_t previous = -1;
     double logProbability = 0.0;
     size_t written = 0;
     result.cutOff = true;
     for (; written < maximumLength; ++written) {
-        Embed(previous, written, y.data());
+        Embed(output_.weights, targetFactor_, previous, written, y.data());
         for (size_t i = 0; i < decoder_.size(); ++i) {
             const DecoderLayer& layer = decoder_[i];
             Apply(layer.input, y.data(), 1, input.data());
