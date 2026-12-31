@@ -83,9 +83,6 @@ void EntryDialog::Show(UltraCanvasWindowBase* parent, const PasswordVault& vault
                    .SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
 
     auto form = CreateFormGrid("edRows", Theme::kInnerGap, Theme::kGap);
-    // All the height there is: the grid's own estimate takes the note on the
-    // sign-in method for one line, and cut off the fields under it.
-    form->layoutItem.SetFlexGrow(1);
     content->AddChild(form);
 
     auto title = CreateTextInput("edTitle", 0, 0, 0, Theme::kControlHeight);

@@ -85,6 +85,25 @@ dialog->AddDialogElement(form);
 HoldFormCaptionColumn(form);          // as wide as "On a wrong entry:", shown or not
 ```
 
+## Notes of several lines
+
+A note over both columns, or beside its caption in the control column, is as
+tall as its lines at the width it gets, and the form, its section and its
+dialog count them: leave its height automatic. A fixed height is right in one
+language and cuts the note off, or leaves a hole, in the next.
+
+<!-- doc-check: std::shared_ptr<UltraCanvasContainer> form; -->
+```cpp
+auto note = std::make_shared<UltraCanvasLabel>(
+    "export-note", -1, -1, -1, -1,                 // no size: its text's
+    Tr("A picture with transparent parts needs a format that can keep them."));
+note->SetWrap(TextWrap::WrapWord);
+AddFormWideRow(form, note);
+```
+
+The dialog around the form still needs the room. A dialog of a fixed height
+with a long note in it wants a spare line or two for the longer languages.
+
 ## Buttons
 
 A button sized to fit "Cancel" cuts off "Abbrechen". Give it an auto width with
