@@ -44,7 +44,7 @@ engine choice and phases: [`Docs/Research/ChatCubeDirectPlan.md`](../../Research
 ## What this build can do
 
 ```cpp
-std::string version = UltraRtc_GetVersion();        // the API's version, "0.3.0"; engine or not
+std::string version = UltraRtc_GetVersion();        // the API's version, "0.5.0"; engine or not
 UltraRtcCapabilities caps = UltraRtc_GetCapabilities();
 if (!caps.available) { /* no engine in this build: every call answers Unsupported */ }
 // caps.engine "libdatachannel 0.24.6"; caps.dataChannels, caps.audio (Opus), caps.video (VP8)
@@ -128,17 +128,54 @@ UltraRtcDevices devices;                       // "" = the system's default
 devices.microphone = "in:alsa_input.usb-headset";     // ids as UltraCanvasAudioDevices lists them
 devices.speaker    = "out:alsa_output.usb-headset";
 devices.camera     = "/dev/video2";                   // as UltraCanvasVideoDevices::ListCameras
-UltraRtc_SetPreferredDevices(devices);
+devices.microphoneName = "USB headset";        // the names they are listed with (may stay empty)
+devices.speakerName    = "USB headset";
+devices.cameraName     = "Webcam";
+UltraRtcDevicesMoved moved = UltraRtc_SetPreferredDevices(devices);
+if (moved.microphone == UltraRtcDeviceMove::Lost) { /* a call goes on, and nobody hears us */ }
 ```
 
-A Start call with `deviceId` `""` opens the preferred device, and the
-system's default where none is preferred or the preferred one will not open
-(unplugged since it was chosen). A microphone, playback or camera that was
-started with `""` is closed and opened on the new choice when it changes, so
-a call in progress moves with it. `UltraRtc_GetPreferredDevices` reads the
+A Start call with `deviceId` `""` opens the preferred device - the one with
+that id, else the one with that name: the system may have given it another id
+since (ALSA numbers its sound cards, and Linux its cameras, as they come) -
+and the system's default where none is preferred or the preferred one will not
+open (unplugged since it was chosen). A microphone, playback or camera that
+was started with `""` is closed and opened on the new choice when it changes,
+so a call in progress moves with it. That holds until it is stopped: also for
+one whose Start call failed, or that found no device at an earlier choice -
+setting the same choice again tries just these, and a device that went silent
+when it was unplugged (plugged in by now).
+`UltraRtc_SetPreferredDevices` answers what became of each kind of device in
+use:
+
+| `UltraRtcDeviceMove` | |
+|---|---|
+| `NotInUse` | no track wanted one, or the one in use is the choice already |
+| `Moved` | the chosen device is in use |
+| `FellBack` | it would not open: the system's default is in use |
+| `Kept` | neither opened: the one before goes on |
+| `Lost` | nothing opened: the track is without one, until a later call finds one |
+
+It waits for the devices it opens. `UltraRtc_GetPreferredDevices` reads the
 choice back; it is kept before `UltraRtc_Initialize`, across
 `UltraRtc_Shutdown` and in a build without an engine. A `deviceId` given
 outright is opened as given, and fails when it is not there.
+
+A headset unplugged during a call ends nothing and answers no error: the
+sound just stops. Ask once a second or so, and say it:
+
+```cpp
+UltraRtcSilentDevices silent = UltraRtc_GetSilentDevices();
+if (silent.microphone) { /* nobody hears us any more */ }
+if (silent.speaker)    { /* we hear nothing any more */ }
+UltraRtc_SetPreferredDevices(UltraRtc_GetPreferredDevices());   // look again: it is back, or the default
+```
+
+It is told from the sound, two seconds after the last: a microphone delivers
+in a quiet room too, and a speaker takes what is pushed - so one is missed
+only while the other side is heard. Where the system moves the sound to
+another device by itself (one that was opened as the system's default), it
+goes on, and nothing is silent.
 
 `UltraRtc_SendAudioFrame` / `UltraRtc_SetAudioFrameCallback` feed and read
 the track directly (tests, an application with its own audio): PCM of any

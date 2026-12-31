@@ -68,7 +68,7 @@
 - **Event System**: Callbacks for menu open/close, item selection and hover
 - **Submenu Management**: Automatic positioning and cascade control
 - **Placement**: A menu opened at a point (a context menu) goes below it, else ends at it; with room on neither side it moves up as far as it must to show whole
-- **Long Menus**: Only a menu taller than the window gets a scrollbar (`HasScrollbar()`)
+- **Long Menus**: Only a menu taller than the window gets a scrollbar (`HasScrollbar()`). Its scrollbar and the wheel over it work with a submenu open beside it; that submenu closes when the rows move
 
 ## Class Structure
 
@@ -210,7 +210,8 @@ struct MenuItemData {
 ```
 
 A submenu whose parent entry is itself clickable: hovering opens the child
-list as always, activating the entry runs `onClick` and closes the menu.
+list as always, activating the entry - a click on it, with the list open
+beside it, or Enter - runs `onClick` and closes the menu.
 (The Filer's "Open with" opens the default application this way.)
 
 ```cpp
@@ -617,7 +618,7 @@ The menu system handles the following events:
 
 - **Up/Down Arrows**: Navigate vertical menus
 - **Left/Right Arrows**: Navigate horizontal menus or open/close submenus
-- **Enter/Space**: Execute selected item
+- **Enter/Space**: Execute selected item (Space not with Super, Ctrl or Alt held: a shortcut)
 - **Escape**: Close menu (when `PopupElementSettings::closeByEscapeKey` is set, the default).
   The application closes the topmost popup before the key reaches any element,
   so an open submenu closes first and its parent stays open. It does so on the

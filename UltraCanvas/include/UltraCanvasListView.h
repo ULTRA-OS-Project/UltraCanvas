@@ -1,5 +1,6 @@
 // include/UltraCanvasListView.h
 // Model-View-Delegate ListView widget
+// Version: 1.19.0 - the scrollbars in the theme's shape
 // Version: 1.18.0 - OnWheelTravel: a wheel event's measured travel scrolls the rows
 // Version: 1.17.0 - GetFocusedRow
 // Version: 1.16.1 - a finger resting before it drags across text it selects (claimsTouchDragInCell)
@@ -40,7 +41,7 @@
 //                  subclasses, instead of wrapping those callbacks
 // Version: 1.1.0 - MeasureHeaderWidth / MeasureColumnTextWidth: what fitting a
 //                  column to its title and its rows' text takes
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 #pragma once
 
 #include "UltraCanvasCommonTypes.h"

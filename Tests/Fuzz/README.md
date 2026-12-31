@@ -145,6 +145,11 @@ The targets set the in-memory limit (`UltraCanvasFileLoader::SetMaxDecompressedS
 to 256 MiB, as a viewer of files from strangers would, so a size a header
 only claims fails the read rather than the fuzzer's memory limit.
 
+A reader measures the texts of a drawing, so these fuzzers load fonts.
+fontconfig keeps the entries of its font patterns in a way LeakSanitizer
+cannot follow and would report as leaked; `FuzzLeakSuppressions.cpp` leaves
+out what fontconfig itself allocated, and nothing else.
+
 The libFuzzer binaries are built with AddressSanitizer and
 UndefinedBehaviorSanitizer. `.github/workflows/html-fuzz.yml` runs each
 target for four minutes whenever its reader changes, and for forty on
@@ -237,7 +242,11 @@ Later, found by CI runs of pull requests:
 
 - **EPS: a program could keep any amount of memory.** `gsave` copies the
   path, so 1.9 KB that saved a growing path in a loop took all there was
-  (found by CI after some weeks). Strings, arrays, dictionaries, names and the
+  (found by CI after some weeks). Another such input, which CI saved after it
+  ran past the 90-second timeout (`gsave`/`grestore` around a fill in a
+  `repeat`, 53 s even without the sanitizers), is
+  `gsave-in-loop-from-ci.eps`: about 2 s under the sanitizers now, 0.2 s
+  without. Strings, arrays, dictionaries, names and the
   stacks could each do the same, so the limit is not at `gsave`: everything a
   program makes comes from one allocator (`PSAlloc`), which ends the program
   with a warning at 256 MB (`kMaxHeld`), and large copies count towards the

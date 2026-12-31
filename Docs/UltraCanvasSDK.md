@@ -1,7 +1,7 @@
 # The UltraCanvas SDK
 
-**Version:** 1.4.0
-**Last Modified:** 2026-11-26
+**Version:** 1.5.0
+**Last Modified:** 2026-12-29
 **Author:** UltraCanvas Framework
 
 The SDK is the framework **already built and installed**, zipped up: the
@@ -12,11 +12,16 @@ that UltraCanvasStart can set a machine up by unpacking one folder instead of
 running a forty-minute build.
 
 CI produces it on every pull request and every push to `main`, one per
-platform leg, as a workflow artifact, and every release build of `main`
-attaches the same archives to a GitHub release. Linux x86_64 and arm64,
-Windows x86_64 and macOS arm64 are in every release; Windows arm64 in a
-release dispatched by the changelog fold (nearly all of them - not one made
-by a plain push to `main`); macOS x86_64 (Intel) only when a release is
+platform leg built (a pull request builds macOS only with the `ci:macos`
+label), as a workflow artifact, and every release build of `main`
+attaches the same archives to a GitHub release. Linux x86_64 and arm64 and
+Windows x86_64 are in every release; macOS arm64 is built in a run of its own
+that starts when the others are out, so it joins the release some hours
+later. It is built for the newest version alone: a version that a newer one
+follows before its macOS build has started has none, nor has one whose macOS
+build failed; Windows arm64
+is in a release dispatched by the changelog fold (nearly all of them - not one
+made by a plain push to `main`); macOS x86_64 (Intel) only when a release is
 dispatched with the Build workflow's `intel` input, or added to a release
 afterwards by a Build dispatch with `release` and `macos-intel` set (that
 row alone, its archives put beside the others), so most releases do not
@@ -24,7 +29,7 @@ carry it:
 
 | Artifact | Contents |
 |---|---|
-| `UltraCanvas-SDK-Linux-<version>-x86_64`, `-arm64` | shared core, Ubuntu 22.04 ABI, with the vendored `libcurl.so.4` and the run-time libraries a 22.04 machine set up by UltraCanvasStart lacks, all beside the core in `lib/` |
+| `UltraCanvas-SDK-Linux-<version>-x86_64`, `-arm64` | shared core, Ubuntu 22.04 ABI, with the vendored `libcurl.so.4` and the run-time libraries a 22.04 machine set up by UltraCanvasStart lacks, all beside the core in `lib/`, and GStreamer's audio and video codecs in `lib/gstreamer-1.0/` |
 | `UltraCanvas-SDK-MacOS-<version>-arm64`, `-x86_64` | shared core (`lib/libUltraCanvas.dylib`), built against the vcpkg libraries CI makes for the oldest supported macOS, with those libraries' development files in `deps/` |
 | `UltraCanvas-SDK-Windows-<version>-x86_64`, `-arm64` | shared core (`bin/libUltraCanvas.dll`), MSYS2 CLANG64 / CLANGARM64, with the MSYS2 packages' development files and DLLs in `deps/` |
 
@@ -41,13 +46,17 @@ version in the name is the framework's, from the first line of
 https://start.ultraos.eu/pub/<version>/<archive>
 https://start.ultraos.eu/pub/<version>/SHA256SUMS
 https://start.ultraos.eu/pub/LATEST
+https://start.ultraos.eu/pub/LATEST-<OS>-<arch>
 https://start.ultraos.eu/pub/0.9.465/UltraCanvas-SDK-Windows-0.9.465-x86_64.zip
 ```
 
 `LATEST` is one line, the newest version on the server. The upload writes
 it once that version's files are all in place, and never moves it back to
 an older version; UltraCanvasStart reads it to offer a newer SDK
-(`Apps/UltraCanvasStart/README.md`, *Updating the SDK*).
+(`Apps/UltraCanvasStart/README.md`, *Updating the SDK*). `LATEST-<OS>-<arch>`
+(`LATEST-MacOS-arm64`) is the same for one platform: the newest version with
+an archive for it, which UltraCanvasStart offers while the newest of all has
+none.
 
 The `publish-sdk-website` job of `.github/workflows/build.yml` uploads them
 there over SFTP, into `<ULTRAOS_SFTP_DIR>/<version>/`, which the web server
@@ -58,7 +67,8 @@ other settings. The *SDK website check* workflow
 (`.github/workflows/sdk-website-check.yml`, *Run workflow* in the Actions tab)
 tests those settings without a release: it logs in, writes, renames and
 removes a probe file in the directory. Run with a version in its `latest`
-input, it sets `LATEST` to that version instead, after checking that the
+input, it sets `LATEST` (and that of each platform the version has an
+archive for) to that version instead, after checking that the
 version's `SHA256SUMS` is there. Each version of `main` also has a GitHub release tagged
 `v<version>` (the `publish-sdk` job of `.github/workflows/build.yml` creates
 it from the release build that `changelog-fold.yml` dispatches, with the
@@ -69,9 +79,9 @@ https://github.com/ULTRA-OS-Project/UltraCanvas/releases/download/v<version>/<ar
 ```
 
 Only the newest five versions, and the newest two that begin a series
-(`x.y.0`), keep their release there; `.github/workflows/release-prune.yml`
-deletes the others every six hours. For an address that has to last, use the
-website's.
+(`x.y.0`), keep their release there, and the newest that has macOS archives
+when none of those does; `.github/workflows/release-prune.yml` deletes the
+others every six hours. For an address that has to last, use the website's.
 
 UltraCanvasStart's Framework step names the archive for the platform and
 architecture it runs on and the version it was built from. *Download* fetches
@@ -82,7 +92,9 @@ same for an archive downloaded by hand (`Apps/UltraCanvasStart/engine/StartSdk.h
 `UltraCanvasStart-<OS>-<version>-<arch>` (a `.tar.xz` on Linux, a `.zip` on
 Windows, a signed and notarized `.dmg` on macOS): the application, the
 libraries it loads and nothing else, for a computer that has neither the
-toolchain nor a clone yet (`Apps/UltraCanvasStart/README.md`). The workflow
+toolchain nor a clone yet (`Apps/UltraCanvasStart/README.md`). The suite's
+Windows installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`, is there
+as well, for people who want the applications (`Docs/GettingStarted.md`). The workflow
 artifacts (seven days, a signed-in browser) remain for pull-request builds,
 and for the minutes between a merge and the end of its release build.
 
@@ -96,6 +108,7 @@ UltraCanvas-SDK-<platform>-<version>-<arch>/
     libspecific/  OS/           reached only through "../" from the public headers
   include/ultracanvas/plugins/  the format plug-ins' public headers
   lib/                          libUltraCanvas, the module archives, the plug-ins
+  lib/gstreamer-1.0/            Linux: GStreamer's plug-ins, every audio and video codec, with their libraries
   bin/                          on Windows: libUltraCanvas.dll (the import library is in lib/)
   deps/                         Windows and macOS: the libraries the framework uses
     include/                    cairo, pango, harfbuzz, freetype, glib, libvips, tinyxml2, ... headers
@@ -105,6 +118,7 @@ UltraCanvas-SDK-<platform>-<version>-<arch>/
   lib/cmake/VirtualFS/          VirtualFS, found through its own package
   lib/ultracanvas/              the UltraCanvasAllFormats registrar's objects
   examples/PackageConsumer/     the two-file application that uses all of it
+  licenses/FFmpeg/              Linux: FFmpeg's licence, where its source is and how it was built
   README.md  LICENSE  THIRD_PARTY_LICENSES.md
 ```
 
@@ -141,7 +155,8 @@ else. On Linux the shared core sits in `lib/` with the libraries it needs
 beside it. CMake gives a build-tree executable a run path to that directory,
 and the core finds the rest through its own `$ORIGIN` runpath, so the
 application starts without `LD_LIBRARY_PATH`. For a package, copy the `.so`
-files beside the executable the way `package-linux.sh` does. On macOS it is
+files beside the executable the way `package-linux.sh` does, and the
+`gstreamer-1.0` folder with them (below, *Codecs*). On macOS it is
 `lib/libUltraCanvas.dylib` with an `@rpath` install name: the application
 needs a run path to that directory (CMake writes one into a build-tree
 executable), or the dylib copied beside it the way `package-macos.sh` does
@@ -214,6 +229,28 @@ glib, tinyxml2 and libvips through pkg-config:
     development files, so nothing links against them. The core and each of
     them carry an `$ORIGIN` runpath, so the loader finds them beside the
     file that needs them.
+  - **Codecs.** M4A, video and the other formats GStreamer reads go through its
+    plug-ins, which are opened by name and load only into a GStreamer of their
+    own version or a newer one. The SDK brings the ones that fit its GStreamer
+    in `lib/gstreamer-1.0/`, with the libraries only they need, and the core
+    finds that folder beside itself: nothing to install, no variable to set. In
+    your package it stays beside `libUltraCanvas.so`. An application that plays
+    nothing leaves the folder out: then `.m4a` opens only where the system has
+    fitting plug-ins of its own
+    ([`UltraCanvasAudio.md`](UltraCanvas/UltraCanvasAudio.md), *GStreamer in the
+    Linux packages*).
+  - **FFmpeg.** The SDK's FFmpeg is built by `scripts/ffmpeg-lgpl.sh` without its
+    GPL parts, so it is under the LGPL. Ubuntu's build, which the UltraCanvas
+    packages have, is under the GPL. This one reads the same formats; it has no
+    x264, x265 or Xvid, so it writes no H.264 or H.265, which nothing in the core
+    does. `licenses/FFmpeg/` has the licence, the source and the build options:
+    ship that folder with the libraries.
+  - **Other licences to know before you sell an application.** The core also
+    contains MuPDF, for PDF files, under the AGPL 3. It loads Poppler, under the
+    GPL, and Ubuntu's libvips, which links GPL libraries. So FFmpeg alone does not
+    settle it: a program distributed with this core as it is has to meet those
+    terms, or use a core built without them. `THIRD_PARTY_LICENSES.md`, *Libraries
+    the packages carry*, has the list.
   - **How CI decides and tests this.** The `sdk-linux` job of
     `.github/workflows/build.yml` runs `scripts/sdk-linux-clean-consumer.sh`
     in a clean `ubuntu:22.04` container, which has a desktop's libraries and
@@ -221,9 +258,14 @@ glib, tinyxml2 and libvips through pkg-config:
     1. It runs the standalone UltraCanvasStart's install command, and
        `--check` must then find nothing missing.
     2. It adds to the SDK what the core still cannot load, from
-       UltraCanvasStart's own `lib/`.
+       UltraCanvasStart's own `lib/`. A library the machine has in a version
+       too old for the core counts as missing. Out of `lib/gstreamer-1.0/` it
+       takes the libraries the machine has. It stops when a GPL build of FFmpeg
+       is in the SDK.
     3. It builds UltraCanvasStart's skeleton with the Build step's two
        commands, and builds and runs `PackageConsumer`.
+    4. It builds `Tests/AudioDecodeTest.cpp` against the SDK, which opens a
+       sound file of every format with the SDK's codecs.
 
     The SDK the release publishes is the one that job packed.
 

@@ -25,11 +25,13 @@
 // needs the application's loop and every call works from any thread.
 // Without a portal (no xdg-desktop-portal, no session bus) every call
 // fails with the reason.
+// Version: 1.1.0 - keys by the names KeyShortcut writes ("PageUp", "Left", ";"), "Ctrl++"
 // Version: 1.0.0
-// Last Modified: 2026-11-03
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShellBackend.h"
+#include "../UltraCanvasLinuxKeys.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasDebug.h"
 
@@ -308,6 +310,7 @@ namespace {
         size_t start = 0;
         while (start <= accelerator.size()) {
             size_t end = accelerator.find('+', start);
+            if (end == start && end + 1 == accelerator.size()) end = std::string::npos;   // "Ctrl++"
             if (end == std::string::npos) end = accelerator.size();
             std::string part = accelerator.substr(start, end - start);
             part.erase(part.begin(), std::find_if(part.begin(), part.end(), [](unsigned char c) { return !std::isspace(c); }));
@@ -323,16 +326,7 @@ namespace {
             else if (!key.empty()) {
                 error = accelerator + " names two keys.";
                 return {};
-            } else if (part.size() == 1) key = std::string(1, static_cast<char>(std::tolower(static_cast<unsigned char>(part[0]))));
-            else if (lower == "space") key = "space";
-            else if (lower == "enter" || lower == "return") key = "Return";
-            else if (lower == "esc" || lower == "escape") key = "Escape";
-            else if (lower == "tab") key = "Tab";
-            else if (lower == "backspace") key = "BackSpace";
-            else if (lower == "delete" || lower == "del") key = "Delete";
-            else if (lower == "print" || lower == "printscreen") key = "Print";
-            else if (lower[0] == 'f' && lower.size() <= 3 && std::all_of(lower.begin() + 1, lower.end(), ::isdigit)) key = "F" + lower.substr(1);
-            else key = part;
+            } else key = KeysymNameFor(part);
         }
         if (key.empty()) {
             if (modifiers.size() == 1 && modifiers[0] == "LOGO") {

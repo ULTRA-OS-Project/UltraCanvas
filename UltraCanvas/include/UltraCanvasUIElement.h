@@ -5,6 +5,7 @@
 // border *visual* properties, render context, window, tooltip) stay on
 // this class; geometry, box model, identifier, parent link, z-index live
 // on the engine base.
+// Version: 4.14.0 - IsPointerOver: the pointer is over this element or one inside it
 // Version: 4.13.0 - OnWheelTravel: an element that scrolls or zooms takes a wheel event's measured
 //                   travel; every other one keeps getting whole steps through OnEvent
 // Version: 4.12.0 - EndScrollByTouch: a scroll view that settles itself learns when the finger lets go
@@ -26,7 +27,7 @@
 // Version: 4.3.0 - accessible name/description overrides, toggle state, range value, value text and default action
 // Version: 4.2.0 - ArrangeOwnBox: take a box without laying the children out
 // Version: 4.1.0 - SetBorderRadius: rounded corners without a border
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -554,6 +555,10 @@ namespace UltraCanvas {
 
         bool IsHovered() const { return stateFlags.isHovered; }
         void SetHovered(bool hovered) { stateFlags.isHovered = hovered; RequestRedraw(); }
+        // The pointer is over this element or over one inside it - what a
+        // view asks that shows its scrollbars only while it is pointed at
+        // (IsHovered is the state an element keeps for itself).
+        bool IsPointerOver() const;
 
         bool IsPressed() const { return stateFlags.isPressed; }
         void SetPressed(bool pressed) { stateFlags.isPressed = pressed; RequestRedraw(); }

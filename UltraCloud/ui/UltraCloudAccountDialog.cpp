@@ -1,4 +1,7 @@
 // UltraCloud/ui/UltraCloudAccountDialog.cpp
+// Version: 0.11.0 - Cloudflare R2: its keys by the names Cloudflare gives them, the
+//                   bucket's address checked before anything is sent; the hint is
+//                   as tall as its text and always shown (a change of provider hid it)
 // Version: 0.10.3 - the ULTRA OS Cloud among the providers
 // Version: 0.10.2 - "Use as the default cloud account" wraps instead of being cut in a longer language
 // Version: 0.10.1 - the colours are the theme's (UiStyle 0.3.0): the form is dark under a dark
@@ -25,7 +28,7 @@
 // Version: 0.7.1 - a private key row for SFTP
 // Version: 0.7.0 - the shared_ptr form: the sign-in thread holds the service
 //                  until it ends
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-27
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraCloudAccountDialog.h"
 #include "UltraCloudUiStyle.h"
@@ -48,6 +51,7 @@
 
 #include <UltraCloud/UltraCloudFtp.h>   // FtpServer, FtpServerUrl, FtpDefaultPort
 #include <UltraCloud/UltraCloudOAuth.h>
+#include <UltraCloud/UltraCloudR2.h>    // R2AddressOf
 
 #include <atomic>
 #include <cctype>
@@ -83,7 +87,7 @@ struct FormRow {
 // in-process demo last.
 std::vector<std::shared_ptr<ICloudProvider>> OrderedProviders() {
     std::vector<std::shared_ptr<ICloudProvider>> out;
-    for (const char* id : {"nextcloud", "dropbox", "onedrive", "googledrive", "ultraos", "webdav"})
+    for (const char* id : {"nextcloud", "dropbox", "onedrive", "googledrive", "ultraos", "r2", "webdav"})
         if (auto p = GetProvider(id)) out.push_back(p);
     for (const auto& p : ListProviders()) {
         bool seen = false;
@@ -117,6 +121,12 @@ std::string ProtocolHint(std::string_view scheme) {
         return Tr("Plain FTP sends the password and the files in the clear; prefer SFTP or FTP with TLS where the server offers them.");
     return Tr("SFTP signs in with the password, or with the private key chosen above - the password is then its passphrase.");
 }
+
+// What a bucket's address in R2's S3 API looks like, and what Cloudflare calls
+// the two keys of an API token: names, the same in every language.
+constexpr const char* kR2Address   = "https://<account ID>.r2.cloudflarestorage.com/<bucket>";
+constexpr const char* kR2KeyId     = "Access Key ID";
+constexpr const char* kR2SecretKey = "Secret Access Key";
 
 // The scheme the protocol menu stands on; SFTP, the first, when it stands on
 // nothing.
@@ -236,11 +246,21 @@ void ApplyProvider(const Form& form) {
     form.serverRow.SetVisible(caps.needsServerUrl && !ftp);
     form.protocolRow.SetVisible(ftp);
     form.hostRow.SetVisible(ftp);
-    form.publicRow.SetVisible(id == "webdav");
+    form.publicRow.SetVisible(id == "webdav" || id == "r2");
     form.userRow.SetVisible(!caps.needsOAuth);
     form.passwordRow.SetVisible(!caps.needsOAuth && id != "memory");
     form.keyRow.SetVisible(ftp && scheme == "sftp");
     if (ftp) form.port->SetPlaceholder(std::to_string(FtpDefaultPort(scheme)));
+    // R2 signs in with the two keys of an API token: under the names they have
+    // where they are copied from.
+    const bool r2 = id == "r2";
+    // Short enough to show the bucket at its end; "https://" may be left out.
+    form.server->SetPlaceholder(r2 ? "ID.r2.cloudflarestorage.com/bucket" : "https://cloud.example.com");
+    form.server->SetTooltip(r2 ? kR2Address : "");
+    form.userRow.caption->SetText(r2 ? kR2KeyId : Tr("User"));
+    form.user->SetPlaceholder(r2 ? std::string() : Tr("user name"));
+    form.passwordRow.caption->SetText(r2 ? kR2SecretKey : Tr("Password"));
+    if (!form.editing) form.password->SetPlaceholder(r2 ? std::string() : Tr("password or app password"));
     // An OAuth account being edited is saved as it stands unless the box
     // asks for a new sign-in - renaming a drive should not need the browser.
     if (form.editing && caps.needsOAuth &&
@@ -265,6 +285,7 @@ void ApplyProvider(const Form& form) {
             ? Tr("Nextcloud: create an app password under Settings → Security and use it here.")
             : id == "webdav" ? Tr("Links need a public URL that serves the same folder as the DAV root.")
             : ftp ? ProtocolHint(scheme)
+            : r2 ? Tr("The keys of an R2 API token with \"Object Read & Write\". Without a public URL a link works for 7 days.")
             : std::string());
     }
 }
@@ -378,7 +399,6 @@ void ShowAccountForm(UltraCanvasWindowBase* parent, std::shared_ptr<CloudService
     form->name = name.get();
 
     auto server = CreateTextInput("cloudAccServer", 0, 0, 0, UiStyle::kControlHeight);
-    server->SetPlaceholder("https://cloud.example.com");
     form->serverRow = addRow("cloudAccServer", Tr("Server URL"), server);
     form->server = server.get();
 
@@ -415,12 +435,10 @@ void ShowAccountForm(UltraCanvasWindowBase* parent, std::shared_ptr<CloudService
     form->port = port.get();
 
     auto user = CreateTextInput("cloudAccUser", 0, 0, 0, UiStyle::kControlHeight);
-    user->SetPlaceholder(Tr("user name"));
     form->userRow = addRow("cloudAccUser", Tr("User"), user);
     form->user = user.get();
 
     auto password = CreatePasswordInput("cloudAccPass", 0, 0, 0, UiStyle::kControlHeight);
-    password->SetPlaceholder(Tr("password or app password"));
     form->passwordRow = addRow("cloudAccPass", Tr("Password"), password);
     form->password = password.get();
 
@@ -453,8 +471,9 @@ void ShowAccountForm(UltraCanvasWindowBase* parent, std::shared_ptr<CloudService
     addRow("cloudAccFolder", Tr("Upload folder"), folder);
     form->folder = folder.get();
 
-    // Its own caption, so it spans both columns - as do the hint and the
-    // status line below it.
+    // Under the grid, as is every text here that can wrap: the grid holds the
+    // rows of one height, and keeps the height it was laid out with when a text
+    // in it grows or another provider shows more rows - it cut the last ones off.
     auto makeDefault = UltraCanvasCheckbox::CreateCheckbox(
         "cloudAccDefault", 0, 0, 300, 26, Tr("Use as the default cloud account"), false);
     // A longer translation wraps onto a second line instead of being cut
@@ -463,7 +482,9 @@ void ShowAccountForm(UltraCanvasWindowBase* parent, std::shared_ptr<CloudService
     makeDefault->size.height = CSSLayout::Dimension::Auto();
     makeDefault->boxConstraints = CSSLayout::BoxConstraints{};
     makeDefault->boxConstraints->minHeight = CSSLayout::Dimension::Px(26);
-    AddFormWideRow(grid, makeDefault);
+    makeDefault->layoutItem.SetFlexShrink(0);
+    dialog->AddChild(grid);
+    dialog->AddChild(makeDefault);
     form->makeDefault = makeDefault.get();
 
     if (existing) {
@@ -496,18 +517,21 @@ void ShowAccountForm(UltraCanvasWindowBase* parent, std::shared_ptr<CloudService
         if (chosen && chosen->Capabilities().needsOAuth) {
             auto again = UltraCanvasCheckbox::CreateCheckbox(
                 "cloudAccSignInAgain", 0, 0, 300, 26, Tr("Sign in again"), false);
-            AddFormWideRow(grid, again);
+            again->layoutItem.SetFlexShrink(0);
+            dialog->AddChild(again);
             form->signInAgain = again.get();
             again->onStateChanged = [form](CheckedState, CheckedState) { ApplyProvider(*form); };
         }
     }
 
-    // Its text follows the provider (ApplyProvider).
-    auto hint = CreateLabel("cloudAccHint", 0, 0, 0, 36, "");
+    // Its text follows the provider (ApplyProvider), and it is as tall as that
+    // text takes in the language at hand.
+    auto hint = std::make_shared<UltraCanvasLabel>("cloudAccHint", "");
     hint->SetWrap(TextWrap::WrapWord);
+    hint->SetAlignment(TextAlignment::Left, VerticalAlignment::Top);
     hint->SetFontSize(UiStyle::kFontSize - 1.0f);
     hint->SetTextColor(UiStyle::TextSecondary());
-    AddFormWideRow(grid, hint);
+    hint->layoutItem.SetFlexShrink(0);
     form->hint = hint.get();
 
     // As tall as what it says, wrapped: a server's refusal names the host,
@@ -525,7 +549,7 @@ void ShowAccountForm(UltraCanvasWindowBase* parent, std::shared_ptr<CloudService
     status->layoutItem.SetFlexShrink(0);
     form->status = status.get();
 
-    dialog->AddChild(grid);
+    dialog->AddChild(hint);
     dialog->AddChild(status);
     // The form keeps its rows at their own height (CreateFormGrid sets
     // flex-shrink: 0) and the spacer takes the slack, so the buttons sit at
@@ -628,13 +652,27 @@ void ShowAccountForm(UltraCanvasWindowBase* parent, std::shared_ptr<CloudService
             if (portNumber > 0) where.port = portNumber;
             a.serverUrl = FtpServerUrl(where);
         }
+        const bool r2 = a.providerId == "r2";
+        if (r2) {
+            // Pasted from Cloudflare's page, blanks and all.
+            a.serverUrl = Trim(a.serverUrl);
+            a.username = Trim(a.username);
+            a.publicBaseUrl = Trim(a.publicBaseUrl);
+            if (R2Address where; !R2AddressOf(a.serverUrl, where)) {
+                status->SetText(TrF("Enter the bucket's address in the S3 API: {0}", kR2Address));
+                return;
+            }
+        }
         Credentials c;
         c.username = a.username;
-        c.password = form->password->GetText();
+        c.password = r2 ? Trim(form->password->GetText()) : form->password->GetText();
         c.privateKeyFile = ftp && scheme == "sftp"
                                ? ExpandHome(Trim(form->keyFile->GetText())) : std::string();
 
         if (caps.needsServerUrl && a.serverUrl.empty()) { status->SetText(Tr("Enter the server URL.")); return; }
+        if (r2 && (a.username.empty() || (c.password.empty() && !form->editing))) {
+            status->SetText(Tr("Enter the Access Key ID and the Secret Access Key.")); return;
+        }
         if (!caps.needsOAuth && a.username.empty() && a.providerId != "memory") {
             status->SetText(Tr("Enter the user name.")); return;
         }

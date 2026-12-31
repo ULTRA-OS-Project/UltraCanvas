@@ -1,5 +1,8 @@
 // Apps/UltraDesktop/ui/UltraDesktopWidgetBoard.cpp
 // The widget board. See the header.
+// Version: 0.17.2 - a card's scrollbar is the theme's
+// Version: 0.17.1 - a click on the Earth card's picture opens the large one in UltraViewer, and so does its
+//                  menu, which opened the browser
 // Version: 0.17.0 - the Earth card keeps its pictures: a slider over the last day, week or month, played as
 //                  a movie on the card and saved as one (UltraDesktopEarthPlayer)
 // Version: 0.16.0 - the clock card draws the framework's clock designs (GaugeClockDesign), with or without
@@ -112,7 +115,6 @@ constexpr float kGripReach = 17;                // the size grip: how near the c
 constexpr float kGripInset = 3;                 // its picture's distance from the card's edges
 constexpr float kBarButton = 32;
 constexpr float kCardButton = 28;
-constexpr float kDataScrollbar = 8;             // the scrollbar of a card given a height
 constexpr float kMemoryShareWidth = 280;        // the memory card's rows leave the share out below it
 constexpr float kIndexTileWidth = 280;          // a wider card puts the indexes side by side
 constexpr float kIndexGap = 6;
@@ -1026,17 +1028,14 @@ void UltraDesktopWidgetBoard::ShowEarthMenu(const std::string& id) {
             Later([this, id, period]() { SetEarthPeriod(id, period); });
         }));
     }
-    const EarthPicture* picture = hub_.Earth(widget->display);
-    std::string time = found->second.earth ? found->second.earth->ShownTime() : std::string();
-    if (time.empty() && picture && picture->ok) time = picture->time;
-    // JMA's addresses name the hour only: a day later there is another picture at each.
-    const long long now = std::chrono::duration_cast<std::chrono::seconds>(
-                                  std::chrono::system_clock::now().time_since_epoch()).count();
-    const bool there = shown && (shown->service != EarthView::Service::Jma || now - MomentSeconds(time) < 23 * 3600);
-    if (!time.empty() && there) {
-        const std::string address = EarthPictureUrl(*shown, time, 2);
+    if (found->second.earth && !found->second.earth->ShownTime().empty()) {
         menu_->AddItem(MenuItemData::Separator());
-        menu_->AddItem(MenuItemData::Action(Tr("Open the large picture"), [address]() { OpenURL(address); }));
+        menu_->AddItem(MenuItemData::Action(Tr("Open the large picture"), [this, id]() {
+            Later([this, id]() {
+                const auto card = views_.find(id);
+                if (card != views_.end() && card->second.earth) card->second.earth->OpenLarge();
+            });
+        }));
     }
     const Rect2Df at = found->second.change->GetBoundsInWindow();
     PopupElementSettings popup;
@@ -1118,7 +1117,7 @@ void UltraDesktopWidgetBoard::SizeCard(const DesktopWidget& widget, CardView& vi
     const float width = CardWidthOf(widget);
     const bool tall = widget.height > 0;
     // Built clear of the scrollbar a card given a height may show.
-    view.inner = width - kCardPadding - (tall ? kDataScrollbar : 0.0f);
+    view.inner = width - kCardPadding - (tall ? static_cast<float>(ScrollbarStyle().Gutter()) : 0.0f);
     if (widget.IsPlaced()) {
         view.card->SetElementAbsolutePosition(Point2Df(widget.x, widget.y));
     } else {
@@ -1339,9 +1338,21 @@ bool UltraDesktopWidgetBoard::OnEvent(const UCEvent& event) {
             if (drag_.mode == CardDrag::Mode::Idle) break;
             const CardDrag::Mode mode = drag_.mode;
             const std::string id = drag_.id;
+            const bool onGrip = drag_.grip;
+            const Point2Df pressed = drag_.anchor;
             drag_ = CardDrag();
             if (app) app->ReleaseMouse();
-            if (mode == CardDrag::Mode::Pending) return true;   // a press that did not move
+            if (mode == CardDrag::Mode::Pending) {
+                // A press that did not move the card: on the Earth card's
+                // picture a click, which opens it.
+                const auto card = views_.find(id);
+                if (!onGrip && card != views_.end() && card->second.earth && card->second.data &&
+                    card->second.data->GetBoundsInWindow().Contains(pressed) &&
+                    card->second.earth->IsOnPicture(pressed)) {
+                    card->second.earth->OpenLarge();
+                }
+                return true;
+            }
             DesktopWidget* widget = settings_.widgets.FindWidget(id);
             auto found = views_.find(id);
             if (widget && found != views_.end() && !event.shift) {
@@ -1509,13 +1520,12 @@ UltraDesktopWidgetBoard::CardView UltraDesktopWidgetBoard::MakeCard(const Deskto
     view.data = CreateContainer(id + ".Data", 0, 0, 0, 0);
     view.data->layout.SetFlexColumn().SetFlexGap(6).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     view.data->layoutItem.SetFlexShrink(0.0f);
-    // A card given a height scrolls what does not fit in it, on a thin bar
-    // the contents are built clear of (SizeCard).
+    // A card given a height scrolls what does not fit in it, beside a bar the
+    // contents are built clear of (SizeCard).
     ContainerStyle scrolling = view.data->GetContainerStyle();
     scrolling.autoShowScrollbars = true;
     scrolling.autoShowVerticalScrollbar = true;
     scrolling.autoShowHorizontalScrollbar = false;
-    scrolling.scrollbarStyle.trackSize = static_cast<int>(kDataScrollbar);
     view.data->SetContainerStyle(scrolling);
     view.card->AddContent(view.data);
 
@@ -2392,7 +2402,8 @@ bool UltraDesktopWidgetBoard::FillEarth(const DesktopWidget& widget, CardView& v
                                  8.5f, colors.muted));
     }
     // JMA asks for three names, more than a narrow card's line holds.
-    const bool twoLines = area->service == EarthView::Service::Jma && width < 300;
+    const bool twoLines = width < 300 && (area->service == EarthView::Service::Jma ||
+                                          area->service == EarthView::Service::JmaMap);
     view.credit = Line(id + ".Source", std::string(), width, twoLines ? 28 : 16, 8.0f, colors.muted);
     if (twoLines) view.credit->SetWrap(TextWrap::WrapWord);
     ShowEarthCredit(widget, view);

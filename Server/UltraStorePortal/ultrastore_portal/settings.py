@@ -154,6 +154,7 @@ INSTALLED_APPS = [
     "ultrastore_portal.feedback",
     "ultrastore_portal.news",
     "ultrastore_portal.storage",
+    "ultrastore_portal.reviews",
 ]
 
 MIDDLEWARE = [
@@ -186,7 +187,9 @@ TEMPLATES = [
             # {% load portal_ui %}: a form's field drawn with Bootstrap's classes (web/ui.py).
             "libraries": {"portal_ui": "ultrastore_portal.web.ui", "portal_pictures": "ultrastore_portal.web.pictures",
                           # {% load portal_take_part %}: the invitations to publish and to advertise (web/take_part.py).
-                          "portal_take_part": "ultrastore_portal.web.take_part"},
+                          "portal_take_part": "ultrastore_portal.web.take_part",
+                          # {% load portal_seo %}: a page's one address, and what stays out of an index (web/seo.py).
+                          "portal_seo": "ultrastore_portal.web.seo"},
         },
     },
 ]
@@ -444,6 +447,9 @@ PROMOTE_CURRENCY = (env("PROMOTE_CURRENCY") or "EUR").upper()
 # mail to the log, which is what a developer's machine wants.
 DEFAULT_FROM_EMAIL = env("MAIL_FROM", "UltraStore <noreply@localhost>")
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
+# Where a person writes who does not agree with something, or has a question:
+# named where the portal tells them of a decision about their account.
+SUPPORT_EMAIL = env("SUPPORT_EMAIL", "support@ultraos.eu") or "support@ultraos.eu"
 _smtp = env("SMTP_URL")
 if _smtp:
     _mail = urlsplit(_smtp)

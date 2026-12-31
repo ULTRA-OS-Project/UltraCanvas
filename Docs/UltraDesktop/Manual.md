@@ -32,13 +32,20 @@ shows what your devices and connections are doing.
 
 ### 2.1 On Windows: install
 
-1. Run the installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`. It
+1. Download the installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`,
+   from the [release page](https://github.com/ULTRA-OS-Project/UltraCanvas/releases)
+   (under **Assets**) and run it: the one ending in `x86_64` for an Intel or AMD processor, in `arm64` for an ARM
+   one (Snapdragon). With the wrong one it says so and installs nothing. It
    installs for your account only, into
    `%LOCALAPPDATA%\Programs\UltraCanvas`, and needs no administrator rights.
-2. On the last page, **Use UltraDesktop as my Windows desktop** is not ticked.
+2. On the page **Desktop Layout**, choose how UltraDesktop is arranged when it
+   starts: **Taskbar and toolbar**, **Top strip and dock** or **One panel with
+   labels** (section 3). Where UltraDesktop has been used before, **Keep the
+   layout I have** is chosen. You can change it at any time in UOS-Settings.
+3. On the last page, **Use UltraDesktop as my Windows desktop** is not ticked.
    Tick it if you want UltraDesktop at every sign-in, beside Explorer
    (section 6.2). You can change your mind at any time in UOS-Settings.
-3. The installer adds Start-menu entries for the applications. UltraDesktop is
+4. The installer adds Start-menu entries for the applications. UltraDesktop is
    among them.
 
 ### 2.2 Trying it without changing anything
@@ -156,7 +163,10 @@ it is showing.
   stands alone.
 - A tap of the **Super key** (the Win key) on its own opens the same window
   - on Linux, and on Windows when UltraDesktop runs instead of Explorer,
-  where the Start menu would open.
+  where the Start menu would open. Super with another key or a click, such as
+  Super+Space for the next keyboard layout, does not open it. Another
+  combination, or none, can be chosen (section 5, **Desktop > Keyboard
+  shortcuts**).
 - **UltraFiler** and the **RAM disc** are one click away at the foot of the
   taskbar.
 - **Pin a program** there too: right-click its window's taskbar button, or
@@ -373,11 +383,26 @@ Click the loudspeaker icon on the info panel for the volume panel: the
 output's name, a slider for its volume and a **Mute** switch. The icon's
 tooltip names the volume ("Loudspeaker: 63%"), says when something is
 playing, and the icon shows a red dot while muted. A change made elsewhere -
-the keyboard's volume keys, another program - shows within ten seconds.
+the keyboard's volume keys, another program - shows within two seconds.
+
+The icon shows what you hear through:
+
+| Icon | The sound goes to |
+|---|---|
+| loudspeaker | a loudspeaker or a monitor |
+| headset | headphones, a headset or earphones, by cable or by Bluetooth |
+| either one in blue | it is connected by Bluetooth |
+
+It changes when the sound moves: plug a headset in, or connect your Bluetooth
+earphones, and the icon turns into the headset as soon as the system plays
+through it. The tooltip then says "Headphones: 63%", and over Bluetooth the
+device's name with it.
 
 On Linux this talks to PulseAudio or PipeWire; on Windows to the default
 output. When no sound server answers, the panel says so and the slider is
-greyed out.
+greyed out. Whether it is a headset is what the device says about itself, and
+where it says nothing, its name. Some laptops play through the headphone jack
+under the loudspeaker's name on Windows; the icon then stays a loudspeaker.
 
 ### 4.10 The info panel
 
@@ -441,9 +466,18 @@ balloons.
 
 The Task Manager icon at the foot of the info panel opens it.
 
-- **Windows** lists the open windows, each with **Activate** and **Close**.
+- **Windows** lists the open windows, each with **Show**, **Close** and **Kill
+  task**.
+- **Memory** shows how much memory each application holds, the largest first,
+  with all its processes counted together. Above the list you see how much of
+  the computer's memory is in use. The list is read again every two seconds.
+  Click a column's title to sort by it - by name, by the number of processes or
+  by memory - and again to turn the order round; the small triangle shows which
+  column it is and which way.
 - **Hardware** shows the machine: CPU load and temperature, memory, storage
-  and the network interfaces.
+  and the network interfaces. Under *Memory*, **Installed** is what is in the
+  computer, **Usable** what programs can have of it, and **Reserved for
+  hardware** what built-in graphics and the firmware keep for themselves.
 
 ### 4.13 The desktop's menus
 
@@ -466,7 +500,8 @@ Right-click the **wallpaper** for the desktop's menu:
 - **Wallpaper size**: **Fill the screen, edges cut off**, **Show the whole
   picture** or **Stretch to the screen** - for your own pictures and for the live
   Earth. The two round ones, **Europe and Africa as a globe** and **Asia and
-  Australia**, are always shown whole, in the middle of a black screen.
+  Australia as a globe**, are always shown whole, in the middle of a black
+  screen.
 - **Theme**: **Dark** (light icons on dark grey bars) or **Light** (dark
   icons on light grey bars). The panels the bars open - the clock, the
   loudspeaker, Wi-Fi, Bluetooth, the devices, the clipboard and the window
@@ -664,13 +699,20 @@ its name. The round green **+** is **Add widget**, then come **Refresh**,
   - **India and the Middle East** - from Turkey to Burma, from the European
     satellite over the Indian Ocean, with coastlines. A picture by daylight:
     the card keeps the one of 9:00 UTC until the next morning;
-  - **Asia and Australia** - the half of the Earth the Japanese weather
-    satellite sees, from India to Hawaii, in the colours an eye would
+  - **Asia and Australia** - a map from India to New Zealand, in the colours an
+    eye would see, from the Japanese weather satellite. There is a new picture
+    every ten minutes from 1:00 to 4:00 UTC, while it is day there; the last one
+    stays until the next morning;
+  - **Asia and Australia as a globe** - the half of the Earth the Japanese
+    weather satellite sees, from India to Hawaii, in the colours an eye would
     see. It is dark there at night, so the card keeps the last picture taken by
     daylight, at 6:00 UTC, until the next morning.
 
-  The line under the picture says when it was taken. **Pictures ▸ Open the
-  large picture** shows it larger in your browser. The line also names who the
+  **Click the picture** to look at it in large in UltraViewer; **Pictures ▸
+  Open the large picture** does the same. Without a connection UltraViewer shows
+  the picture as the card has it.
+
+  The line under the picture says when it was taken. It also names who the
   picture is from: NASA, EUMETSAT or the Japan Meteorological Agency (JMA) with
   its partners. For two pictures side by side, add the card twice.
 
@@ -834,6 +876,37 @@ its picture.
 | **Battery** | The percentage beside the battery's icon, or the icon only. |
 | **Virtual desktops** | 1 to 9. The bar shows at least this many; on Windows a missing one is added when its button is clicked. |
 | **Info bar** | Which icons are at the foot of the toolbar. |
+
+**Desktop > Keyboard shortcuts**
+
+The key combinations that open something of the desktop from any program:
+
+| For | As the desktop comes |
+|---|---|
+| **Applications** | Super (the Win key by itself) |
+| **Switch between open windows** | Alt+Tab |
+| **Clipboard history** | Super+V |
+| **Snip an area** | Super+Shift+S |
+| **Lock screen** | Super+L |
+
+Click a combination, then press the new one; the desktop takes it over at
+once. While the field waits, **Backspace** takes the shortcut away and
+**Escape** leaves it as it was. **Reset** goes back to the one in the table.
+
+- A shortcut has Super, Ctrl or Alt in it, or is a function key, Print or
+  Pause by itself. The Super key alone counts too.
+- One combination opens one thing: one that is used already is refused, and
+  the page says by what.
+- A combination your window manager or another program holds stays theirs.
+  The field does not notice when you press it; if one is held although you
+  could choose it, the page says so under the list.
+- Beside Explorer, on Windows, the Win key by itself, Alt+Tab and Win+L are
+  Windows' own: **Applications**, **Switch between open windows** and **Lock
+  screen** have no shortcut there until you choose one.
+- In a Wayland session the compositor gives out the shortcuts. It may ask you
+  before a change works. ULTRA OS's own session, and others on labwc or sway,
+  have their keys in the compositor's configuration instead; this page does
+  not change those (section 9, `--command`).
 
 **The other pages**
 
@@ -1008,6 +1081,9 @@ at sign-in.
 
 ## 7. Keyboard and mouse
 
+The combinations for *any window* are the ones the desktop comes with; choose
+others under **Desktop > Keyboard shortcuts** (section 5).
+
 | Where | Action | Does |
 |---|---|---|
 | Any window | Super+V (Win+V) | opens the clipboard history (on Windows only instead of Explorer) |
@@ -1037,6 +1113,12 @@ at sign-in.
 | A notification | click / × | its default action / dismiss |
 
 ## 8. Troubleshooting
+
+**A keyboard shortcut does nothing, or does something else.** Another program
+or your window manager holds it. Choose another under **UOS-Settings >
+Desktop > Keyboard shortcuts**, or free it in the other program's settings:
+the desktop takes it at the next change of its own settings, or when it
+starts again.
 
 **Two desktops seem to take turns, with slightly different bars.** Only
 one UltraDesktop runs for each user. A second start quits, and a newer
@@ -1136,17 +1218,26 @@ from a system one.
 ```
 UltraDesktop                       open the desktop
 UltraDesktop --edge left|top|bottom|right  the taskbar on that edge, for this run only
+UltraDesktop --set-layout bars|dock|panel  keep this layout in the settings and exit; a
+                                   running desktop changes to it
 UltraDesktop --settings <file>     use another settings file
 UltraDesktop --windows             print the open windows and exit
 UltraDesktop --apps                print the installed applications and exit
 UltraDesktop --devices             print what the info panel sees and exit
 UltraDesktop --screenshot [file]   capture the screen (default: Pictures/Screenshots)
+UltraDesktop --command <name>      ask the running desktop for: applications, clipboard,
+                                   snip, lock, tasks or settings
 UltraDesktop --use-as-desktop      Windows: beside Explorer from now on, and open it
 UltraDesktop --use-instead-of-explorer
                                    Windows 11: instead of Explorer from the next sign-in
 UltraDesktop --restore-desktop     Windows: back to the Windows desktop
 UltraDesktop --version | --help
 ```
+
+With `--command` you can put what the desktop does on a key of your own in a
+Wayland session, where only the compositor hears the keys: in sway,
+`bindsym --release Super_L exec UltraDesktop --command applications`. ULTRA OS's
+own session has these keys already.
 
 `--session` and `--shell` are what the sign-in starts UltraDesktop with; you
 do not need them yourself.

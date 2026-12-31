@@ -7,10 +7,11 @@
 // playhead tokens - which the timeline and the timecode field read through
 // their FromTheme. Everything the window colours goes through here, so
 // switching the palette is one call per panel.
+// Version: 0.3.2 - without a colour of its own for the timeline's scrollbar
 // Version: 0.3.1 - FollowTheme for a label by its variant
 // Version: 0.3.0 - the buttons by ButtonVariant, following the theme; no palette in the factories
 // Version: 0.2.0
-// Last Modified: 2026-10-12
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -146,7 +147,6 @@ inline UltraCanvas::UltraCanvasTheme ThemeFor(const Palette& p) {
     t.SetRole("video-timeline.drop-soft", ToColor(p.DropSoft));
     t.SetRole("video-timeline.range-fill", ToColor(p.RangeFill));
     t.SetRole("video-timeline.muted-hatch", ToColor(p.MutedHatch));
-    t.SetRole("video-timeline.scrollbar", ToColor(p.LineStrong));
     return t;
 }
 

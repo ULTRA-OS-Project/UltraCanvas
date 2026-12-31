@@ -57,7 +57,16 @@ Every rectangle is the window's **content** in the output's logical pixels.
 - **Placement.** A window whose `rect` has `x` or `y` below 0 is placed: a
   dialog (`transientFor`) centred over its window, anything else cascaded from
   the work area's top left - centred when it is too big to step. Nothing is
-  larger than the work area, and part of every window stays on the output.
+  larger than the work area unless its smallest size is, and part of every
+  window stays on the output. A placed window is **wholly** in the work area
+  where it fits; one too big to fit has its title bar at the top and its
+  right end on the output, where the bar's buttons are, so it can always be
+  closed. A window its program positions itself, or its person moves, is only
+  kept reachable.
+- **The output changing** (`SetOutputSize`: a TV unplugged, the desktop on a
+  phone's screen) brings every window onto the new one by the same rule;
+  windows that fill it follow and maximized ones are maximized again, keeping
+  the rectangle they are restored to.
 - **The work area** is the output less the strips windows reserve with
   `ReserveEdges` - a desktop's bars. Maximize fills it (title bar included).
 - **Focus.** Showing a window focuses it; a press in a window raises and
@@ -96,7 +105,14 @@ backend draws it like any window; the framework's is
 `UltraCanvasEmbeddedWindowFrame` - an `UltraCanvasLabel` and three
 `UltraCanvasButton`s in a borderless window, so it behaves and looks like
 every other control (hover, theme, scale). A press on its title calls
-`BeginMove(clientId)`; a double click there maximizes or restores.
+`BeginMove(clientId)`; a double click there maximizes or restores. The title
+has the room the buttons leave: a long one is cut, the buttons keep their size.
+
+A backend that makes these title bars overrides
+`UltraCanvasApplicationBase::WindowDecoratedBy(window)` to return the window a
+title bar belongs to: while a modal window is open the application blocks
+presses on every other window, and without it that includes the dialog's own
+title bar - it could be neither closed nor moved.
 
 Resizing needs no window: the edges and corners just **outside** a decorated,
 resizable, unmaximized window take the pointer (`resizeGrip`, 6 px), with the
@@ -139,7 +155,7 @@ it drew, which is what a backend copies to the screen.
 
 | Call | Meaning |
 |---|---|
-| `SetOutputSize(w, h)` / `GetOutputSize()` | the output, logical px; windows that fill it follow, maximized ones re-maximize, the rest are kept on it |
+| `SetOutputSize(w, h)` / `GetOutputSize()` | the output, logical px; windows that fill it follow, maximized ones re-maximize, the rest are brought wholly onto it where they fit |
 | `ReserveEdges(id, l, r, t, b)` / `GetWorkArea()` | strips kept free for a window; four zeros release them |
 | `AddWindow(id, spec)` → `Rect2Di` | joins hidden; the rectangle it was placed at |
 | `RemoveWindow(id)`, `HasWindow(id)`, `GetInfo(id, out)` | |

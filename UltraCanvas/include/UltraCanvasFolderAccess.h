@@ -19,7 +19,8 @@
 //     for (const std::string& path : FolderAccess::Restore()) places.push_back(path);
 //
 // The bookmarks are the program's own state (iOS: its user defaults), never a
-// file the user sees. All calls belong on the UI thread.
+// file the user sees. Remember, Forget, Restore and Download belong on the UI
+// thread; the cloud-file calls below say where they may run.
 //
 // Files a cloud provider has not put on the device. iCloud keeps a file it
 // has not downloaded as a hidden stand-in, ".Report.pdf.icloud";
@@ -34,9 +35,14 @@
 //         });
 //     }
 //
+// A worker that copies files - which may not be on the device either - waits
+// for each one with DownloadNow, which the operation's Cancel can stop.
+//
+// Version: 1.2.0 - DownloadNow: a worker thread waits for a file to arrive (copy, move);
+//                  CloudPlaceholderPath: the stand-in's path for a file's
 // Version: 1.1.0 - ReadCloudPlaceholder, NeedsDownload, Download: iCloud files not on the device
 // Version: 1.0.0
-// Last Modified: 2026-12-10
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -78,9 +84,15 @@ namespace FolderAccess {
     bool ReadCloudPlaceholder(const std::string& placeholderPath,
                               std::string& name, uint64_t& size);
 
+    // The stand-in iCloud would keep for the file `path` while it is not on
+    // the device: ".<name>.icloud" in the same folder. Only the path - it may
+    // not exist. Every platform, any thread.
+    std::string CloudPlaceholderPath(const std::string& path);
+
     // Is `path` a file a cloud provider keeps elsewhere and has not put on
     // this device - its placeholder beside it, or a provider that says it is
-    // not downloaded? Always false where Download has nothing to do.
+    // not downloaded? Always false where Download has nothing to do. Any
+    // thread.
     bool NeedsDownload(const std::string& path);
 
     // Fetches `path` to the device, off the UI thread. `done` runs on the UI
@@ -89,6 +101,15 @@ namespace FolderAccess {
     // downloading `done` runs at once with true.
     void Download(const std::string& path,
                   std::function<void(bool ok, const std::string& error)> done);
+
+    // Download for a worker thread - never the UI thread, which it would hold
+    // up: fetches `path` and returns once it is here (true) or could not come
+    // (false, and `error` says why). `cancelled`, asked a few times a second
+    // while it waits, stops it early when it answers true (the operation's
+    // Cancel); five minutes without an answer stop it too. Where nothing
+    // needs downloading it returns true at once.
+    bool DownloadNow(const std::string& path, std::string& error,
+                     const std::function<bool()>& cancelled = {});
 
 } // namespace FolderAccess
 } // namespace UltraCanvas

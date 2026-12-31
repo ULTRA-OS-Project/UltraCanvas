@@ -322,7 +322,7 @@ route with vcpkg's iOS triplets.
 
 **Status:** written, as laid out above. The manifest is the Android set, with
 OpenSSL, c-ares and curl behind its `net` feature. Only the libvips overlay is
-reused; librevenge, mupdf and zbar wait for the plug-ins that need them. The
+reused, and zbar's since QRreader; librevenge and mupdf wait for the plug-ins that need them. The
 triplets are below:
 
 ```text
@@ -363,7 +363,7 @@ configuration.
 | libcurl | the vendored `third_party/curl` against the OpenSSL above; its Linux-only selection logic (the `objdump -T` probe) must not run |
 | miniaudio | vendored, and already has the iOS path (`AVAudioSession`, `MA_APPLE_MOBILE`). **Done (phase 4):** its file is compiled as Objective-C++ on iOS, as miniaudio requires there, and links Core Audio directly. The session category is the backend's, not miniaudio's: `OS/iOS/UltraCanvasiOSAudioSession.mm` sets Playback or PlayAndRecord per open stream and deactivates after the last |
 | GStreamer | not used; video is AVFoundation, which iOS has. **Done (phase 4):** `libspecific/Video/VideoBackendAVFoundation.mm` builds for iOS as it is; a player with sound holds the playback session while it exists |
-| MuPDF, tesseract/leptonica, zbar, libcdr/ICU, MicroTeX, the Rust vectorizer | off for phase 1; each is a later, separate decision. MuPDF has its own iOS build; the vectorizer needs a Rust `aarch64-apple-ios` target |
+| MuPDF, tesseract/leptonica, zbar, libcdr/ICU, MicroTeX, the Rust vectorizer | off for phase 1; each is a later, separate decision (zbar has been in the sysroot since QRreader). MuPDF has its own iOS build; the vectorizer needs a Rust `aarch64-apple-ios` target |
 
 ### 4.3 No plug-in DSOs
 

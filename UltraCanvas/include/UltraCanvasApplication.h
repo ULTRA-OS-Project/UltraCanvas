@@ -1,5 +1,10 @@
 // include/UltraCanvasBaseApplication.h
 // Main UltraCanvas Framework Entry Point - Unified System
+// Version: 1.26.0 - WindowDecoratedBy: whose title bar a window is, so a modal window's is not blocked
+// Version: 1.25.0 - the views the pointer enters and leaves are drawn again (RedrawPointedViews); another
+//                  shape of the theme lays the windows out again
+// Version: 1.24.0 - SetOpenFilesHandler / DeliverOpenFiles: the files another app opens with this one or
+//                  shares with it (Android, iOS)
 // Version: 1.23.0 - DispatchMeasuredWheel: a wheel event that measured its travel goes to the
 //                  elements that take travel as it is, to the others as whole steps
 // Version: 1.22.1 - EndTouchPressForGesture: a second finger ends the first one's press, no click;
@@ -34,7 +39,7 @@
 // Version: 1.8.0 - keys aimed at a blocked window go to the modal
 // Version: 1.7.0 - a theme change reaches every window
 // Version: 1.6.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -264,6 +269,9 @@ namespace UltraCanvas {
         std::vector<std::function<void()>> postedTasks_;
         std::mutex                         postedTasksMutex_;
 
+        std::function<void(const std::vector<std::string>&)> openFilesHandler_;
+        void HandOverOpenFiles();
+
         // File-descriptor watches (see FdWatchType). Registered via AddFdWatch();
         // the platform event loop folds these fds into its native wait primitive
         // (Linux: the select() in CollectAndProcessNativeEvents) and calls
@@ -280,6 +288,11 @@ namespace UltraCanvas {
 
         std::vector<std::shared_ptr<UltraCanvasWindowBase>> windows;
         int themeHandler = 0;   // UltraCanvasTheme change handler, installed by Initialize
+        ThemeShape laidOutShape_;   // the theme's shape the windows are laid out with
+        // Scrollbars that show only while their view is pointed at
+        // (ThemeScrollbar::alwaysShown false): draws the views again that the
+        // pointer went out of or into. Nothing where bars always show.
+        void RedrawPointedViews(UltraCanvasUIElement* left, UltraCanvasUIElement* entered);
         std::vector<std::weak_ptr<UltraCanvasWindowBase>> activeModalWindows;
 
         // Non-owning references to transient UI state. Stored as weak_ptr so a
@@ -472,6 +485,23 @@ namespace UltraCanvas {
         // A null `task` is silently ignored.
         void PostToUIThread(std::function<void()> task);
 
+        // ===== FILES FROM ANOTHER APP =====
+        // A phone starts an application with no command line: a file reaches
+        // it when another app opens it with this one or shares it with it
+        // (Android's ACTION_VIEW and ACTION_SEND, iOS's "Open in"), at the
+        // start as well as while it runs. The handler is given the files on
+        // the UI thread: UTF-8 paths of copies in the application's own
+        // storage, which it may read at any time. Files that arrive before
+        // there is a handler wait for it. Which kinds of file an application
+        // is offered for is in its package - the intent filters of its
+        // AndroidManifest.xml, CFBundleDocumentTypes in its Info.plist. On a
+        // desktop the files are on the command line, and nothing calls this.
+        using OpenFilesHandler = std::function<void(const std::vector<std::string>& paths)>;
+        void SetOpenFilesHandler(OpenFilesHandler handler);
+        // For the platform's half: the files that have arrived. Any thread,
+        // also before the application is there.
+        static void DeliverOpenFiles(std::vector<std::string> paths);
+
         void RegisterWindow(const std::shared_ptr<UltraCanvasWindowBase>& window);
         bool IsWindowRegistered(UltraCanvasWindowBase* window);
         void UnregisterWindow(UltraCanvasWindowBase* window);
@@ -480,6 +510,15 @@ namespace UltraCanvas {
         // True when the event is swallowed; a key aimed at a blocked window is
         // redirected to the modal (targetWindow changed) and not swallowed
         bool HandleModalWindowEvents(const UCEvent& event, UltraCanvasWindow*& targetWindow);
+        // The window `window` is the title bar of, where title bars are
+        // windows of their own (an embedded window manager's:
+        // UltraCanvasEmbeddedWindowFrame); nullptr for any other window. A
+        // modal window's title bar is part of it: presses on it are not
+        // blocked. The backend that makes the title bars answers.
+        virtual UltraCanvasWindowBase* WindowDecoratedBy(UltraCanvasWindowBase* window) {
+            (void)window;
+            return nullptr;
+        }
         bool HasActiveModalWindow();
         UltraCanvasWindowBase* GetCurrentModalWindow();
         void RegisterModalWindow(const std::shared_ptr<UltraCanvasWindowBase>& window);
@@ -574,7 +613,8 @@ namespace UltraCanvas {
         // *after* the platform part of the application has already gone. A
         // window's destructor closes its popups and releases OS resources
         // (X11 unmaps through the display reached from the platform
-        // application), so running it then is a use-after-free.
+        // application), so running it then is a use-after-free. Stops the
+        // watch on the settings folder with them, for the same reason.
         void DestroyWindows();
         UltraCanvasUIElement* GetFocusedElement();
         UltraCanvasUIElement* GetHoveredElement() { return hoveredElement; }

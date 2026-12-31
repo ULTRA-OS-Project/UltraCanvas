@@ -1,3 +1,10 @@
+#### 2026-12-31 *1.109*
+- The copyright line in the program's file properties on Windows says 2027.
+
+#### 2026-12-31 *1.108*
+- The text and the lists have the same scrollbar as every other view, in the
+  width chosen in UOS-Settings.
+
 #### 2026-12-27 *1.107*
 - **A space in the wrong place is corrected as you type.** "mor eintelligent"
   becomes "more intelligent", "t he" "the" and "ofthe" "of the", with *Correct

@@ -1,5 +1,11 @@
 // include/UltraCanvasSpreadsheet.h
 // Main spreadsheet UI component with multi-sheet support
+// Version: 1.25.0 - SpreadsheetStyle with FromTheme, SetStyle, ApplyTheme: the sheet, its headers, bars and
+//                  hints follow the theme; CellPaintOptions::page and ::ink, the document's own colours
+//                  fitted to a dark sheet; the scrollbars are the theme's (SpreadsheetStyle::scrollbarStyle)
+// Version: 1.24.0 - pictures: InsertPicture / InsertPictureFromData, SetPicture, RemovePicture, SelectPicture,
+//                  GetPictureBounds; drawn over the cells and under the charts, moved and resized with
+//                  handles, each change an undo step; Copy / Cut a selected picture, Paste a picture
 // Version: 1.23.0 - a misspelled word is corrected once it has been entered (SetAutoCorrectEnabled, with
 //                  UltraCanvasSpellChecker's SpellAutoCorrectOptions); F7 opens the corrections of a
 //                  misspelled word (OpenSpellSuggestions), the context-menu key and Shift+F10 the cell
@@ -48,7 +54,7 @@
 //                  a list rule's dropdown (ShowValidationListAt, Alt+Down); a typed value is an undo step
 // Version: 1.4.0 - LoadFromFile / LoadODS open a password-protected .ods with its password
 // Version: 1.3.0
-// Last Modified: 2026-12-23
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -59,6 +65,8 @@
 #include "UltraCanvasSpreadsheetSheet.h"
 #include "UltraCanvasSpreadsheetFormula.h"
 #include "UltraCanvasCSVImport.h"
+#include "UltraCanvasScrollbarPainter.h"
+#include "UltraCanvasTheme.h"
 #include <string>
 #include <vector>
 #include <memory>
@@ -128,6 +136,9 @@ struct SpreadsheetUndoAction {
     // ChartChange: the sheet's charts on the other side of the step; undo
     // and redo each swap them with what is there now.
     std::vector<SpreadsheetChart> chartData;
+    // PictureChange: the sheet's pictures on the other side of the step; undo
+    // and redo each swap them with what is there now.
+    std::vector<SpreadsheetPicture> pictureData;
     // RulesChange: the sheet's conditional formats and range validation
     // rules on the other side of the step, and the cells' own validation
     // rules it changed (no rule: none); undo and redo each swap them with
@@ -171,6 +182,38 @@ bool IsSpreadsheetTemplateExtension(const std::string& extensionOrPath);
 // SPREADSHEET COMPONENT
 // ============================================================================
 
+// The colours of the grid itself. What a cell states of its own - its text
+// colour, fill, borders, a conditional format - is the document's and is not
+// in here; on a dark page it is fitted to it (AdaptDocumentColorToPage), so
+// black text reads as the ink and a white fill as the page. Print and PDF
+// draw on white paper whatever the grid looks like.
+struct SpreadsheetStyle {
+    Color pageColor = Colors::White;                   // behind the cells, and in the formula bar's fields
+    Color textColor = Colors::Black;                   // a cell's text with no colour of its own; the bars' text
+    Color gridlineColor = Color(200, 200, 200);        // between the cells, and around the headers and bars
+    Color headerBackgroundColor = Color(240, 240, 240);
+    Color headerTextColor = Colors::Black;
+    Color activeHeaderColor = Color(0, 120, 215);      // the header of a selected column or row
+    Color activeHeaderTextColor = Colors::White;
+    Color selectionColor = Color(0, 120, 215, 40);
+    Color selectionBorderColor = Color(0, 120, 215);
+    Color frozenPaneLineColor = Color(100, 100, 100);
+    Color sheetTabActiveColor = Colors::White;
+    Color sheetTabInactiveColor = Color(230, 230, 230);
+    Color formulaBarBackgroundColor = Colors::White;
+    Color controlBorderColor = Color(160, 160, 160);   // a list rule's button, the function hint's box
+    Color disabledColor = Color(190, 190, 190);        // a tab arrow with nothing more that way
+    ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
+    Color hintBackgroundColor = Color(255, 255, 225);  // the function hint while a formula is typed
+    Color hintMutedColor = Color(90, 90, 90);
+    Color hintArgumentColor = Color(30, 60, 120);      // the argument at the caret
+
+    // From the theme's roles. A theme can name the sheet's page itself with
+    // the element role "spreadsheet.page".
+    static SpreadsheetStyle FromTheme(const UltraCanvasTheme& theme);
+    static SpreadsheetStyle FromTheme() { return FromTheme(UltraCanvasTheme::Current()); }
+};
+
 // A container, not a bare element: the cell / formula-bar editor is a real
 // UltraCanvasTextInput child (caret, selection, clipboard, undo, IME) rather
 // than a private buffer painted by hand.
@@ -209,6 +252,11 @@ public:
     // A chart was double-clicked: (index). Unset, the chart's properties
     // dialog opens (ShowChartPropertiesDialog).
     std::function<void(int)> onChartDoubleClick;
+    // The selected picture changed: its index on the active sheet, -1 for none.
+    std::function<void(int)> onPictureSelectionChange;
+    // A picture was inserted, changed, moved, resized or removed (an undo or
+    // redo of one too).
+    std::function<void()> onPicturesChange;
     // A pivot table was inserted, changed, refreshed or removed.
     std::function<void()> onPivotTablesChange;
     // A value or total of a pivot was double-clicked: (row, col). Unset, a
@@ -338,8 +386,6 @@ private:
     int resizingRow_ = -1;
     int resizeStartSize_ = 0;
     int resizeStartPos_ = 0;
-    bool draggingHScrollbar_ = false;
-    bool draggingVScrollbar_ = false;
     
     bool showGridlines_ = true;
     bool showRowHeaders_ = true;
@@ -348,16 +394,8 @@ private:
     bool showSheetTabs_ = true;
     bool showScrollbars_ = true;
     
-    Color gridlineColor_ = Color(200, 200, 200);
-    Color headerBackgroundColor_ = Color(240, 240, 240);
-    Color headerTextColor_ = Colors::Black;
-    Color selectionColor_ = Color(0, 120, 215, 40);
-    Color selectionBorderColor_ = Color(0, 120, 215);
-    Color activeHeaderColor_ = Color(0, 120, 215);
-    Color frozenPaneLineColor_ = Color(100, 100, 100);
-    Color sheetTabActiveColor_ = Colors::White;
-    Color sheetTabInactiveColor_ = Color(230, 230, 230);
-    Color formulaBarBackgroundColor_ = Colors::White;
+    SpreadsheetStyle style_;
+    void StyleCellEditor();
 
     // The built-in formatting context menu, created lazily on first use.
     std::shared_ptr<UltraCanvasMenu> formatMenu_;
@@ -412,7 +450,11 @@ private:
 
     float formulaBarHeight_ = 28;
     float sheetTabHeight_ = 24;
-    float scrollbarSize_ = 16;
+    int scrollbarRoom_ = 0;            // what CalculateBounds kept free for each bar
+    // One step of a bar is a row, a column. Their range is the used cells',
+    // or where the view has been scrolled past them.
+    PaintedScrollbar verticalBar_, horizontalBar_;
+    void LayoutScrollbars();
     
     // Charts (UltraCanvasSpreadsheetChart.h): the selected one on the active
     // sheet, a move or resize in progress, the engine's drawings by revision.
@@ -445,6 +487,29 @@ private:
     int ChartAt(int x, int y) const;
     void RecordChartStep(SpreadsheetSheet& sheet, std::vector<SpreadsheetChart> before, const std::string& description);
     void ApplyChartStep(SpreadsheetUndoAction& action);
+    // Pictures (UltraCanvasSpreadsheetPicture.h): the selected one on the
+    // active sheet and a move or resize in progress.
+    int selectedPicture_ = -1;
+    uint64_t selectedPictureSheet_ = 0;
+    int pictureDrag_ = 0;                // 0 none, 1 moving, 2 resizing
+    int pictureHandle_ = 0;              // SlideHandle while resizing
+    Point2Di pictureDragFrom_;
+    Rect2Di pictureDragBox_;             // the picture's box in sheet pixels when the drag began
+    std::vector<SpreadsheetPicture> picturesBeforeDrag_;
+    bool HandlePictureEvent(const UCEvent& event);
+    // True while a picture is dragged, or when a press lands on the selected
+    // picture's handles: the picture takes the event before the charts.
+    bool PictureTakesEventFirst(const UCEvent& event) const;
+    void RenderPictures(IRenderContext* ctx);
+    // The selected picture's frame and handles, drawn over the charts.
+    void RenderPictureSelection(IRenderContext* ctx);
+    Rect2Di PictureScreenRect(const SpreadsheetPicture& picture) const;
+    int PictureAt(int x, int y) const;
+    void RecordPictureStep(SpreadsheetSheet& sheet, std::vector<SpreadsheetPicture> before, const std::string& description);
+    void ApplyPictureStep(SpreadsheetUndoAction& action);
+    // A picture on the system clipboard (and not the grid's own cells) pasted
+    // at the active cell: true when there was one.
+    bool PastePictures();
     // A conditional-format or validation change about to be made to `sheet`,
     // as one undo step (RulesChange): its rules as they are now, and the
     // cells' own rules in `cellRules`.
@@ -892,6 +957,10 @@ public:
     // undo step. With a chart selected, Copy and Cut take the chart instead:
     // a static copy for a document or a slide (CopyChartToClipboard,
     // UltraCanvasOfficeClipboard.h), a picture and its data for other programs.
+    // With a picture selected they take the picture (its bytes as an image);
+    // a picture on the clipboard - a screenshot, picture files copied in a
+    // file manager (GetClipboardPictures) - is pasted as a picture at the
+    // active cell.
     void Cut();
     void Copy();
     void Paste();
@@ -918,6 +987,8 @@ public:
         int overflowLeft = 0;             // pixels the text may reach beyond the cell
         int overflowRight = 0;
         bool faded = false;               // cut, not pasted yet: the value in a pale tone
+        Color page = Colors::White;       // what is behind the cells, and the ink on it: on a dark page
+        Color ink = Colors::Black;        // the cell's own colours are fitted to the two
         std::optional<std::string> text;  // in place of the value: what is being typed
         std::vector<std::pair<size_t, size_t>> misspelled;   // byte offset and length of words to underline
         std::vector<Rect2Df>* misspelledAt = nullptr;        // takes where each of them was drawn
@@ -977,6 +1048,31 @@ public:
     // The chart gallery for chart `index`, its own type chosen; the type
     // picked becomes its type (one undo step).
     void ShowChartTypeDialog(int index);
+
+    // ===== PICTURES (UltraCanvasSpreadsheetPicture.h) =====
+    // On the active sheet, above the cells and under the charts. `picture`
+    // placed as its anchor says (PlaceSpreadsheetPicture), named "Picture N"
+    // when it has no name, selected; its index. One undo step; -1 without
+    // bytes.
+    int InsertPicture(const SpreadsheetPicture& picture);
+    // A picture of `bytes` (MakeSpreadsheetPicture) at the active cell, at
+    // its own size but no larger than 640 x 480: its index, -1 when the
+    // bytes are no picture. `description` is its alt text.
+    int InsertPictureFromData(std::vector<uint8_t> bytes, const std::string& mimeType = std::string(),
+                              const std::string& description = std::string());
+    int GetPictureCount() const;
+    const SpreadsheetPicture* GetPicture(int index) const;
+    // Picture `index` becomes `picture` (its anchor, name, description ...).
+    // One undo step; false for no such picture.
+    bool SetPicture(int index, const SpreadsheetPicture& picture);
+    bool RemovePicture(int index);               // one undo step
+    int GetSelectedPicture() const;              // -1: none
+    // -1 selects none; selecting a picture lets go of a selected chart, and
+    // selecting a chart of a selected picture.
+    void SelectPicture(int index);
+    // Picture `index`'s box in the element's coordinates (it may lie outside
+    // the cells shown).
+    Rect2Di GetPictureBounds(int index) const;
 
     // ===== PIVOT TABLES (UltraCanvasSpreadsheetPivot.h) =====
     // `pivot` written onto sheet `sheetIndex` - or, with -1, onto a new
@@ -1208,10 +1304,15 @@ public:
     void SetZoomLevel(int percent);
     
     // ===== COLORS =====
-    void SetGridlineColor(const Color& color) { gridlineColor_ = color; Invalidate(); }
-    void SetHeaderBackgroundColor(const Color& color) { headerBackgroundColor_ = color; Invalidate(); }
-    void SetSelectionColor(const Color& color) { selectionColor_ = color; Invalidate(); }
-    void SetSelectionBorderColor(const Color& color) { selectionBorderColor_ = color; Invalidate(); }
+    // The grid follows the theme (ApplyTheme) until a style is set by hand;
+    // one colour set by hand lasts until the theme changes.
+    const SpreadsheetStyle& GetStyle() const { return style_; }
+    void SetStyle(const SpreadsheetStyle& style);
+    void ApplyTheme(const UltraCanvasTheme& theme) override;
+    void SetGridlineColor(const Color& color) { style_.gridlineColor = color; Invalidate(); }
+    void SetHeaderBackgroundColor(const Color& color) { style_.headerBackgroundColor = color; Invalidate(); }
+    void SetSelectionColor(const Color& color) { style_.selectionColor = color; Invalidate(); }
+    void SetSelectionBorderColor(const Color& color) { style_.selectionBorderColor = color; Invalidate(); }
     
     // ===== UTILITY =====
     CellAddress GetCellAtPosition(int x, int y) const;
@@ -1226,6 +1327,7 @@ private:
     void RenderCornerHeader(IRenderContext* ctx);
     void RenderCells(IRenderContext* ctx);
     void RenderCell(IRenderContext* ctx, int row, int col, const Rect2Di& bounds);
+    CellPaintOptions SheetPaintOptions() const;   // with the grid's page and ink
     void RenderSelection(IRenderContext* ctx);
     void RenderFormulaRangeHighlights(IRenderContext* ctx);
     void RenderFreezeLines(IRenderContext* ctx);
@@ -1359,11 +1461,11 @@ private:
     CellRange GetVisibleRange() const;
     bool IsCellVisible(int row, int col) const;
 
-    // Scrollbar geometry/mapping (shared by RenderScrollbars and drag handling)
+    // How far the scrollbars reach
     int GetMaxScrollRow() const;
     int GetMaxScrollColumn() const;
-    int ScrollRowFromTrackY(int y) const;
-    int ScrollColumnFromTrackX(int x) const;
+    void ScrollBarPressed(PaintedScrollbar& bar, const UCEvent& event);
+    void ScrollBarTo(const PaintedScrollbar& bar, double offset);
 };
 
 // ============================================================================

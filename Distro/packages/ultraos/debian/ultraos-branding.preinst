@@ -1,0 +1,20 @@
+#!/bin/sh
+# Debian's own files step aside for ULTRA OS's and come back when the package
+# is removed. base-files is essential: its file is copied, not moved, so that
+# /etc/os-release is never missing in between.
+set -e
+
+divert() {
+    dpkg-divert --package ultraos-branding --no-rename --divert "$1.debian" --add "$1" >/dev/null
+    if [ -e "$1" ] && [ ! -e "$1.debian" ]; then
+        cp -a "$1" "$1.debian"
+    fi
+}
+
+if [ "$1" = install ] || [ "$1" = upgrade ]; then
+    divert /usr/lib/os-release
+    divert /etc/issue
+    divert /usr/share/plymouth/plymouthd.defaults
+fi
+
+#DEBHELPER#

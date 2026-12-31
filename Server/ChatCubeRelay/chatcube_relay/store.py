@@ -63,6 +63,25 @@ class User:
 
 
 @dataclass
+class Report:
+    """What a user told the operator (relay 1.18). `messages` are the ones the
+    reporter chose to show: the relay cannot read what it carries, so it is
+    their word for them. `decision`: "" while nobody looked at it, then what
+    the operator did."""
+    report_id: str
+    created_at: int
+    reporter: str
+    reported: str
+    group_id: str
+    reason: str
+    note: str
+    messages: list[dict]
+    decision: str = ""
+    decided_at: int | None = None
+    decided_why: str = ""
+
+
+@dataclass
 class Contact:
     user: User
     accepted: bool          # by the owner of the list
@@ -85,6 +104,10 @@ class Group:
     log_seq: int = 0
     log_head: str = ""
     log_members: list[str] = field(default_factory=list)
+    # "unlisted": public still, but offered to nobody new - its owner deleted
+    # their ID. "closed": by the operator, nothing is sent in it any more.
+    state: str = ""
+    closed_why: str = ""
 
     @property
     def roster(self) -> roster.State:
@@ -349,16 +372,167 @@ class Store:
             self._db.execute("UPDATE links SET used_at=COALESCE(used_at, ?) WHERE recovery_id=?",
                              (int(time.time()), recovery_id))
 
+    # ---- the terms of service (relay 1.18) ---------------------------------------
+
+    def accepted_terms(self, user_id: str) -> str:
+        """The version of the terms the owner accepted last, "" for none."""
+        with self._lock:
+            row = self._db.execute("SELECT terms FROM users WHERE user_id=?", (user_id,)).fetchone()
+        return row["terms"] if row else ""
+
+    def accept_terms(self, user_id: str, version: str) -> None:
+        with self._lock:
+            self._db.execute("UPDATE users SET terms=?, terms_at=? WHERE user_id=? AND terms<>?",
+                             (version, int(time.time()), user_id, version))
+
+    # ---- deleting an ID (relay 1.18) ---------------------------------------------
+
+    def delete_user(self, user_id: str, nonce: str = "", signature: str = "") -> list[str] | None:
+        """Everything kept about the ID goes, at once: its name, addresses,
+        devices, contacts, blocks, sign-ins, its recovery copy, what waits for
+        it and what it sent that nobody fetched yet, and its place in every
+        group - a group left without members goes too. What stays: that this
+        ID was deleted (so that no device brings it back), the entries it
+        signed in the lists of groups others are in, and reports about it.
+        Answers the groups that lost it and are still there; None when there
+        is no such ID."""
+        with self._lock:
+            self._db.execute("BEGIN IMMEDIATE")
+            try:
+                if not self._db.execute("SELECT 1 FROM users WHERE user_id=?", (user_id,)).fetchone():
+                    self._db.execute("ROLLBACK")
+                    return None
+                groups = [r["group_id"] for r in self._db.execute(
+                    "SELECT group_id FROM group_members WHERE user_id=?", (user_id,))]
+                self._db.execute("DELETE FROM group_members WHERE user_id=?", (user_id,))
+                # A public group nobody owns is offered to nobody new: who
+                # joins could not be taken out again.
+                self._db.execute("UPDATE groups SET state='unlisted' WHERE owner=? AND public=1 AND state=''",
+                                 (user_id,))
+                left = []
+                for group_id in groups:
+                    if self._db.execute("SELECT 1 FROM group_members WHERE group_id=? LIMIT 1",
+                                        (group_id,)).fetchone():
+                        self._db.execute("UPDATE groups SET revision=revision+1 WHERE group_id=?", (group_id,))
+                        left.append(group_id)
+                        continue
+                    for table in ("group_bans", "group_log", "groups"):
+                        self._db.execute(f"DELETE FROM {table} WHERE group_id=?", (group_id,))
+                    self._db.execute("DELETE FROM messages WHERE conversation=?", (GROUP_PREFIX + group_id,))
+                for table, columns in (("messages", ("recipient", "sender")), ("contacts", ("owner", "contact")),
+                                       ("blocks", ("owner", "blocked")), ("group_bans", ("user_id",)),
+                                       ("sessions", ("user_id",)), ("prekeys", ("user_id",)),
+                                       ("devices", ("user_id",)), ("device_log", ("user_id",)),
+                                       ("escrow", ("user_id",)), ("authenticators", ("user_id",)),
+                                       ("links", ("user_id",)), ("recoveries", ("user_id",)),
+                                       ("recovery", ("user_id",))):
+                    for column in columns:
+                        self._db.execute(f"DELETE FROM {table} WHERE {column}=?", (user_id,))
+                # Codes and send counts are kept under names that hold the ID.
+                for table in ("codes", "sends"):
+                    self._db.execute(f"DELETE FROM {table} WHERE instr(key, ?) > 0", (user_id,))
+                self._db.execute("UPDATE reports SET reporter='' WHERE reporter=?", (user_id,))
+                self._db.execute("DELETE FROM users WHERE user_id=?", (user_id,))
+                self._db.execute(
+                    "INSERT OR REPLACE INTO deleted_ids(user_id, deleted_at, nonce, signature) VALUES (?,?,?,?)",
+                    (user_id, int(time.time()), nonce, signature))
+                self._db.execute("COMMIT")
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+        return left
+
+    def deletion(self, user_id: str) -> dict | None:
+        """That the ID was deleted, and what its key signed for it ("" when
+        the owner had it deleted through the e-mailed link)."""
+        with self._lock:
+            row = self._db.execute("SELECT deleted_at, nonce, signature FROM deleted_ids WHERE user_id=?",
+                                   (user_id,)).fetchone()
+        return dict(row) if row else None
+
+    # ---- what the operator does (relay 1.18; moderate.py) --------------------------
+
+    def suspend(self, user_id: str, why: str) -> bool:
+        """The ID is let in no more, and its sign-ins end. Nothing it has is
+        deleted: the operator may be wrong."""
+        with self._lock:
+            cur = self._db.execute("UPDATE users SET suspended_at=COALESCE(suspended_at, ?), suspended_why=? "
+                                   "WHERE user_id=?", (int(time.time()), why, user_id))
+            if cur.rowcount:
+                self._db.execute("DELETE FROM sessions WHERE user_id=?", (user_id,))
+        return cur.rowcount > 0
+
+    def unsuspend(self, user_id: str) -> bool:
+        with self._lock:
+            cur = self._db.execute("UPDATE users SET suspended_at=NULL, suspended_why='' "
+                                   "WHERE user_id=? AND suspended_at IS NOT NULL", (user_id,))
+        return cur.rowcount > 0
+
+    def suspension(self, user_id: str) -> str | None:
+        """Why the ID is blocked; None for one that is not."""
+        with self._lock:
+            row = self._db.execute("SELECT suspended_why FROM users WHERE user_id=? AND suspended_at IS NOT NULL",
+                                   (user_id,)).fetchone()
+        return row["suspended_why"] if row else None
+
+    def suspended(self) -> list[tuple[str, str, int, str]]:
+        """The blocked IDs: id, name, since when, why."""
+        with self._lock:
+            rows = self._db.execute("SELECT user_id, display_name, suspended_at, suspended_why FROM users "
+                                    "WHERE suspended_at IS NOT NULL ORDER BY suspended_at").fetchall()
+        return [(r["user_id"], r["display_name"], r["suspended_at"], r["suspended_why"]) for r in rows]
+
+    def set_group_state(self, group_id: str, state: str, why: str = "") -> bool:
+        with self._lock:
+            cur = self._db.execute("UPDATE groups SET state=?, closed_why=?, revision=revision+1 WHERE group_id=?",
+                                   (state, why, group_id))
+        return cur.rowcount > 0
+
+    # ---- reports (relay 1.18) ------------------------------------------------------
+
+    def add_report(self, report: Report) -> None:
+        with self._lock:
+            self._db.execute(
+                "INSERT INTO reports(report_id, created_at, reporter, reported, group_id, reason, note, messages) "
+                "VALUES (?,?,?,?,?,?,?,?)",
+                (report.report_id, report.created_at, report.reporter, report.reported, report.group_id,
+                 report.reason, report.note, json.dumps(report.messages, ensure_ascii=False)))
+
+    @staticmethod
+    def _report(r: sqlite3.Row) -> Report:
+        return Report(r["report_id"], r["created_at"], r["reporter"], r["reported"], r["group_id"], r["reason"],
+                      r["note"], json.loads(r["messages"]), r["decision"], r["decided_at"], r["decided_why"])
+
+    def get_report(self, report_id: str) -> Report | None:
+        with self._lock:
+            row = self._db.execute("SELECT * FROM reports WHERE report_id=?", (report_id,)).fetchone()
+        return self._report(row) if row else None
+
+    def reports(self, everything: bool = False, reported: str = "") -> list[Report]:
+        """The ones nobody decided yet - or all of them -, oldest first."""
+        with self._lock:
+            rows = self._db.execute("SELECT * FROM reports WHERE (? OR decision='') AND (?='' OR reported=?) "
+                                    "ORDER BY created_at, rowid", (int(everything), reported, reported)).fetchall()
+        return [self._report(r) for r in rows]
+
+    def decide_report(self, report_id: str, decision: str, why: str) -> bool:
+        """False when it is not there, or was decided already."""
+        with self._lock:
+            cur = self._db.execute("UPDATE reports SET decision=?, decided_why=?, decided_at=? "
+                                   "WHERE report_id=? AND decision=''", (decision, why, int(time.time()), report_id))
+        return cur.rowcount > 0
+
     # ---- housekeeping ------------------------------------------------------------
 
     # Send counts are kept this long - longer than any rate limit looks back.
     SENDS_KEPT_SECONDS = 24 * 3600
 
-    def prune(self) -> dict[str, int]:
+    def prune(self, reports_kept_seconds: int = 180 * 24 * 3600) -> dict[str, int]:
         """Deletes what can no longer be used: expired or used links, expired
-        recoveries and codes, send counts older than any limit looks at, and
-        expired sessions. Run at start and every hour. Answers how many rows
-        went from each table."""
+        recoveries and codes, send counts older than any limit looks at,
+        expired sessions, and reports decided longer ago than they are kept.
+        Run at start and every hour. Answers how many rows went from each
+        table."""
         now = int(time.time())
         steps = {
             "links": ("DELETE FROM links WHERE expires_at<? OR used_at IS NOT NULL", (now,)),
@@ -366,6 +540,7 @@ class Store:
             "codes": ("DELETE FROM codes WHERE expires_at<?", (now,)),
             "sends": ("DELETE FROM sends WHERE at<?", (now - self.SENDS_KEPT_SECONDS,)),
             "sessions": ("DELETE FROM sessions WHERE expires_at<?", (now,)),
+            "reports": ("DELETE FROM reports WHERE decided_at<?", (now - reports_kept_seconds,)),
         }
         with self._lock:
             return {table: self._db.execute(sql, args).rowcount for table, (sql, args) in steps.items()}
@@ -691,8 +866,8 @@ class Store:
     def get_group(self, group_id: str) -> Group | None:
         with self._lock:
             row = self._db.execute(
-                "SELECT group_id, title, owner, public, description, revision, log_seq, log_head, log_members "
-                "FROM groups WHERE group_id=?",
+                "SELECT group_id, title, owner, public, description, revision, log_seq, log_head, log_members, "
+                "state, closed_why FROM groups WHERE group_id=?",
                 (group_id,)).fetchone()
             if not row:
                 return None
@@ -700,7 +875,7 @@ class Store:
                 "SELECT user_id FROM group_members WHERE group_id=? ORDER BY rowid", (group_id,))]
         return Group(row["group_id"], row["title"], row["owner"], members, bool(row["public"]), row["description"],
                      row["revision"], row["log_seq"], row["log_head"],
-                     [m for m in row["log_members"].split(",") if m])
+                     [m for m in row["log_members"].split(",") if m], row["state"], row["closed_why"])
 
     def groups_of(self, user_id: str) -> list[Group]:
         with self._lock:
@@ -784,7 +959,7 @@ class Store:
             rows = self._db.execute(
                 "SELECT g.group_id, g.title, g.owner, g.description, COUNT(m.user_id) AS members FROM groups g "
                 "LEFT JOIN group_members m ON m.group_id = g.group_id "
-                "WHERE g.public=1 AND g.title LIKE ? ESCAPE '!' "
+                "WHERE g.public=1 AND g.state='' AND g.title LIKE ? ESCAPE '!' "
                 "GROUP BY g.group_id ORDER BY members DESC, g.title COLLATE NOCASE LIMIT ?",
                 (like, limit)).fetchall()
         return [{"group_id": r["group_id"], "title": r["title"], "owner": r["owner"],

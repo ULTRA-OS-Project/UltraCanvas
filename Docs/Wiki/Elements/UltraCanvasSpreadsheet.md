@@ -71,6 +71,8 @@ Assign a lambda to the member (or call the setter). Capture the element and its 
 | `onChartSelectionChange` | `std::function<void(int)> onChartSelectionChange` | The selected chart changed: its index on the active sheet, -1 for none. |
 | `onChartsChange` | `std::function<void()> onChartsChange` | A chart was inserted, changed, moved, resized or removed (an undo or redo of one too). |
 | `onChartDoubleClick` | `std::function<void(int)> onChartDoubleClick` | A chart was double-clicked: (index). Unset, the chart's properties dialog opens (ShowChartPropertiesDialog). |
+| `onPictureSelectionChange` | `std::function<void(int)> onPictureSelectionChange` | The selected picture changed: its index on the active sheet, -1 for none. |
+| `onPicturesChange` | `std::function<void()> onPicturesChange` | A picture was inserted, changed, moved, resized or removed (an undo or redo of one too). |
 | `onPivotTablesChange` | `std::function<void()> onPivotTablesChange` | A pivot table was inserted, changed, refreshed or removed. |
 | `onPivotDrillDown` | `std::function<void(int, int)> onPivotDrillDown` | A value or total of a pivot was double-clicked: (row, col). Unset, a new sheet shows the source rows behind it (DrillDownPivotCell); any other cell of a pivot opens its field list (ShowPivotTableDialog). |
 | `onValidationFailed` | `std::function<void(const ValidationFailure&, std::function<void(ValidationAnswer)> answer)> onValidationFailed` | Asked instead of the grid's own dialog when it is set; call `answer` once, now or later. Accept on a Stop rule counts as Cancel. |
@@ -171,6 +173,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `InsertChartOfTypeFromSelection` | `int InsertChartOfTypeFromSelection(size_t type, std::string* problem = nullptr)` | A chart of type `type` (SpreadsheetChartTypes) over the selection: -1, and why in `problem` (in the reader's language), when the selection does not fit the type - "A bubble chart needs three columns of numbers ...". |
 | `ShowInsertChartDialog` | `void ShowInsertChartDialog()` | The chart gallery (ShowSpreadsheetChartGallery) over the selection; the type picked is inserted, or a message says why it cannot be. |
 | `ShowChartTypeDialog` | `void ShowChartTypeDialog(int index)` | The chart gallery for chart `index`, its own type chosen; the type picked becomes its type (one undo step). |
+| `InsertPicture` | `int InsertPicture(const SpreadsheetPicture& picture)` | On the active sheet, above the cells and under the charts. `picture` placed as its anchor says (PlaceSpreadsheetPicture), named "Picture N" when it has no name, selected; its index. One undo step; -1 without bytes. |
+| `InsertPictureFromData` | `int InsertPictureFromData(std::vector<uint8_t> bytes, const std::string& mimeType = std::string(), const std::string& description = std::string())` | A picture of `bytes` (MakeSpreadsheetPicture) at the active cell, at its own size but no larger than 640 x 480: its index, -1 when the bytes are no picture. `description` is its alt text. |
+| `SetPicture` | `bool SetPicture(int index, const SpreadsheetPicture& picture)` | Picture `index` becomes `picture` (its anchor, name, description ...). One undo step; false for no such picture. |
+| `RemovePicture` | `bool RemovePicture(int index)` | one undo step |
 | `InsertPivotTable` | `int InsertPivotTable(const SpreadsheetPivotTable& pivot, int sheetIndex, std::string* problem = nullptr)` | `pivot` written onto sheet `sheetIndex` - or, with -1, onto a new sheet after the active one, at A1 - computed from its source; its index on that sheet, or -1 and why in `problem`. Its cells are the pivot's: typing, pasting or clearing them is refused. |
 | `SetPivotTable` | `bool SetPivotTable(int sheetIndex, int index, const SpreadsheetPivotTable& pivot, std::string* problem = nullptr)` | Pivot `index` of sheet `sheetIndex` becomes `pivot`, its cells written again (cleared where it stood before). |
 | `RemovePivotTable` | `bool RemovePivotTable(int sheetIndex, int index)` | Removes the pivot and clears its cells. |
@@ -196,6 +202,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetShowFormulaBar` | `void SetShowFormulaBar(bool show)` |  |
 | `SetShowSheetTabs` | `void SetShowSheetTabs(bool show)` |  |
 | `SetZoomLevel` | `void SetZoomLevel(int percent)` |  |
+| `SetStyle` | `void SetStyle(const SpreadsheetStyle& style)` |  |
 | `SetGridlineColor` | `void SetGridlineColor(const Color& color)` |  |
 | `SetHeaderBackgroundColor` | `void SetHeaderBackgroundColor(const Color& color)` |  |
 | `SetSelectionColor` | `void SetSelectionColor(const Color& color)` |  |
@@ -264,6 +271,10 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetChart` | `const SpreadsheetChart* GetChart(int index) const` |  |
 | `GetSelectedChart` | `int GetSelectedChart() const` | 1: none |
 | `GetChartBounds` | `Rect2Di GetChartBounds(int index) const` | Chart `index`'s box in the element's coordinates (it may lie outside the cells shown). |
+| `GetPictureCount` | `int GetPictureCount() const` |  |
+| `GetPicture` | `const SpreadsheetPicture* GetPicture(int index) const` |  |
+| `GetSelectedPicture` | `int GetSelectedPicture() const` | 1: none |
+| `GetPictureBounds` | `Rect2Di GetPictureBounds(int index) const` | Picture `index`'s box in the element's coordinates (it may lie outside the cells shown). |
 | `GetActivePivotTable` | `int GetActivePivotTable() const` | The pivot whose cells hold the active cell of the active sheet: its index there, -1 for none. |
 | `CanUndo` | `bool CanUndo() const` |  |
 | `CanRedo` | `bool CanRedo() const` |  |
@@ -293,6 +304,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `GetShowFormulaBar` | `bool GetShowFormulaBar() const` |  |
 | `GetShowSheetTabs` | `bool GetShowSheetTabs() const` |  |
 | `GetZoomLevel` | `int GetZoomLevel() const` |  |
+| `GetStyle` | `const SpreadsheetStyle& GetStyle() const` | The grid follows the theme (ApplyTheme) until a style is set by hand; one colour set by hand lasts until the theme changes. |
 | `GetCellAtPosition` | `CellAddress GetCellAtPosition(int x, int y) const` |  |
 | `GetCellBounds` | `Rect2Di GetCellBounds(int row, int col) const` |  |
 | `GetMemorySize` | `size_t GetMemorySize() const` |  |
@@ -380,6 +392,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `PaintCell` | `static void PaintCell(IRenderContext* ctx, const SpreadsheetSheet& sheet, int row, int col, const Rect2Di& bounds, const CellPaintOptions& options)` |  |
 | `SelectChart` | `void SelectChart(int index)` | 1 selects none |
 | `RefreshCharts` | `bool RefreshCharts()` | Reads every sheet's charts from their cells again; true when any changed. The grid does it before drawing and saving, after its cells changed. |
+| `SelectPicture` | `void SelectPicture(int index)` | 1 selects none; selecting a picture lets go of a selected chart, and selecting a chart of a selected picture. |
 | `RefreshPivotTable` | `bool RefreshPivotTable(int sheetIndex, int index, std::string* problem = nullptr)` | Computes the pivot from its source again ("Refresh"). |
 | `RefreshPivotTables` | `int RefreshPivotTables()` | Every pivot of the workbook; how many were written. A pivot read from a file that the model cannot represent keeps its cells. |
 | `RefreshChangedPivotTables` | `bool RefreshChangedPivotTables()` | Refreshes the pivots whose source cells changed since they were last written; true when any was. The grid does it before drawing, the writers before saving. |
@@ -412,6 +425,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SaveCSV` | `bool SaveCSV(const std::string& filePath, int sheetIndex = -1)` |  |
 | `SaveCSVWithOptions` | `bool SaveCSVWithOptions(const std::string& filePath, const CSVExportOptions& options, int sheetIndex = -1)` | Save a sheet as CSV/TSV using explicit export settings (separator, quote character, quoting policy, encoding and line ending). sheetIndex &lt; 0 saves the active sheet. |
 | `ExportCSVToString` | `std::string ExportCSVToString(const CSVExportOptions& options, int sheetIndex = -1) const` | Build the CSV/TSV text for a sheet (UTF-8, before charset encoding) using the given options. Used by the export dialog for a live preview. |
+| `ApplyTheme` | `void ApplyTheme(const UltraCanvasTheme& theme) override` |  |
 | `Invalidate` | `void Invalidate()` |  |
 
 ## Option types in this header
@@ -441,6 +455,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `rewrittenFormulas` | `std::vector<FormulaText> rewrittenFormulas` |  |
 | `workbookNames` | `std::map<std::string, NamedRange> workbookNames` | SheetDelete (and SheetInsert undone): workbookNames holds the names removing the sheet took away or turned to #REF!, as they were. RowInsert / RowDelete / ColumnInsert / ColumnDelete: the sheet as it was on the other side of the step (removedSheet, same id), the other sheets' formulas it rewrote (rewrittenFormulas) … |
 | `chartData` | `std::vector<SpreadsheetChart> chartData` | ChartChange: the sheet's charts on the other side of the step; undo and redo each swap them with what is there now. |
+| `pictureData` | `std::vector<SpreadsheetPicture> pictureData` | PictureChange: the sheet's pictures on the other side of the step; undo and redo each swap them with what is there now. |
 | `conditionalFormatData` | `std::vector<ConditionalFormat> conditionalFormatData` |  |
 | `validationData` | `std::vector<std::pair<CellRange, DataValidation>> validationData` |  |
 | `cellRuleData` | `std::vector<CellRule> cellRuleData` |  |
@@ -456,6 +471,34 @@ Everything that configures the element: appearance, behaviour and content.
 | `Selecting` |  |
 | `Resizing` |  |
 | `AutoFilling` |  |
+
+### struct `SpreadsheetStyle`
+
+The colours of the grid itself. What a cell states of its own - its text colour, fill, borders, a conditional format - is the document's and is not in here; on a dark page it is fitted to it (AdaptDocumentColorToPage), so black text reads as the ink and a white fill as the page. Print and PDF draw on white paper whatever the grid looks like.
+
+| Field | Declaration | Notes |
+|---|---|---|
+| `pageColor` | `Color pageColor = Colors::White` | behind the cells, and in the formula bar's fields |
+| `textColor` | `Color textColor = Colors::Black` | a cell's text with no colour of its own; the bars' text |
+| `gridlineColor` | `Color gridlineColor = Color(200, 200, 200)` | between the cells, and around the headers and bars |
+| `headerBackgroundColor` | `Color headerBackgroundColor = Color(240, 240, 240)` |  |
+| `headerTextColor` | `Color headerTextColor = Colors::Black` |  |
+| `activeHeaderColor` | `Color activeHeaderColor = Color(0, 120, 215)` | the header of a selected column or row |
+| `activeHeaderTextColor` | `Color activeHeaderTextColor = Colors::White` |  |
+| `selectionColor` | `Color selectionColor = Color(0, 120, 215, 40)` |  |
+| `selectionBorderColor` | `Color selectionBorderColor = Color(0, 120, 215)` |  |
+| `frozenPaneLineColor` | `Color frozenPaneLineColor = Color(100, 100, 100)` |  |
+| `sheetTabActiveColor` | `Color sheetTabActiveColor = Colors::White` |  |
+| `sheetTabInactiveColor` | `Color sheetTabInactiveColor = Color(230, 230, 230)` |  |
+| `formulaBarBackgroundColor` | `Color formulaBarBackgroundColor = Colors::White` |  |
+| `controlBorderColor` | `Color controlBorderColor = Color(160, 160, 160)` | a list rule's button, the function hint's box |
+| `disabledColor` | `Color disabledColor = Color(190, 190, 190)` | a tab arrow with nothing more that way |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default())` |  |
+| `hintBackgroundColor` | `Color hintBackgroundColor = Color(255, 255, 225)` | the function hint while a formula is typed |
+| `hintMutedColor` | `Color hintMutedColor = Color(90, 90, 90)` |  |
+| `hintArgumentColor` | `Color hintArgumentColor = Color(30, 60, 120)` | the argument at the caret |
+
+Methods: `FromTheme`
 
 ### struct `OverflowingText`
 
@@ -500,6 +543,8 @@ What PaintCell draws of a cell, and how. The grid and the print pages draw the f
 | `overflowLeft` | `int overflowLeft = 0` | pixels the text may reach beyond the cell |
 | `overflowRight` | `int overflowRight = 0` |  |
 | `faded` | `bool faded = false` | cut, not pasted yet: the value in a pale tone |
+| `page` | `Color page = Colors::White` | what is behind the cells, and the ink on it: on a dark page |
+| `ink` | `Color ink = Colors::Black` | the cell's own colours are fitted to the two |
 | `text` | `std::optional<std::string> text` | in place of the value: what is being typed |
 | `misspelled` | `std::vector<std::pair<size_t, size_t>> misspelled` | byte offset and length of words to underline |
 | `misspelledAt` | `std::vector<Rect2Df>* misspelledAt = nullptr` | takes where each of them was drawn |

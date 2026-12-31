@@ -41,6 +41,7 @@
 - [Column widths](#column-widths)
 - [Text over the edge of its cell](#text-over-the-edge-of-its-cell)
 - [Number formats](#number-formats)
+- [Following the theme](#following-the-theme)
 - [Row and column headers](#row-and-column-headers)
 - [Spell checking](#spell-checking)
 - [Cell formatting menu](#cell-formatting-menu)
@@ -58,6 +59,7 @@
 - [Printing and PDF](#printing-and-pdf)
 - [Charts](#charts)
   - [Every chart type](#every-chart-type)
+- [Pictures](#pictures)
 - [Pivot tables](#pivot-tables)
 - [Copy and paste with documents and slides](#copy-and-paste-with-documents-and-slides)
 - [Accessibility](#accessibility)
@@ -95,6 +97,7 @@
 - **Header Sort Buttons**: Select a block of rows and each of its column headers shows an up/down button; clicking one sorts only that block by that column, with the block's other columns moving along (see [Sorting a selection from the header](#sorting-a-selection-from-the-header))
 - **Clipboard & Undo**: Cut/Copy/Paste (including Paste Special) and multi-level Undo/Redo
 - **Charts**: every chart of the framework a block of cells can feed - columns, bars, lines, areas, pies, scatter, bubbles, waterfall, Sankey, Gantt, heatmap, ternary and forty more - picked in a chart gallery and made from the selection, anchored to cells, their series read from the cells whenever they change; moved and resized with handles, kept in `.xlsx` and `.ods`, printed (see [Charts](#charts))
+- **Pictures**: PNG, JPEG, GIF, BMP, TIFF, WebP, SVG, EMF and WMF pictures anchored to cells, above them and under the charts; inserted at the active cell at their own size, moved and resized with handles (a corner keeps the proportions), deleted, copied and pasted, with their alt text; kept in `.xlsx` and `.ods`, printed (see [Pictures](#pictures))
 - **Pivot tables**: a block of cells summarised by its fields - rows, columns, filters and values with sums, counts, averages, min, max, products, standard deviations and variances, shares of the totals, subtotals and grand totals, the items' order and filters, dates grouped by year, quarter or month and numbers by a step; read-only cells refreshed when the source changes, drilled into with a double-click, built in a field list, kept in `.xlsx` and `.ods` (see [Pivot tables](#pivot-tables))
 - **File I/O**: Load/Save OpenDocument (`.ods`), Excel (`.xlsx`) and CSV/TSV, with auto-detection or explicit import/export options; load legacy Excel (`.xls`) — read only, save it as `.xlsx` or `.ods`
 - **Bundled Demo File + Open Flow**: On entry the demo opens the bundled `media/docs/spreadsheet.ods` document (a monthly sales / chargeback report with live `SUM` totals), falling back to a formatted sample sheet if the file is missing, and provides "Open Spreadsheet File…", "Import CSV…", and "Save…" buttons driven by `UltraCanvasFileLoader`
@@ -445,6 +448,7 @@ workbook opened and saved again comes back as it was:
 | Validation rules | `dataValidations` | `table:content-validations`, named by the cells |
 | Comments | the comments part, and the legacy VML drawing Excel shows them with | `office:annotation` in the cell |
 | Links | `hyperlinks` (an address through the sheet's relationships, a place as `location`) | a `text:a` in the cell's text |
+| Pictures, and their alt text | an `xdr:pic` in the sheet's drawing (the one its charts are in), the picture in `xl/media` | a `draw:frame` holding a `draw:image` of `Pictures/` |
 
 Values are read as the file means them: an `.xlsx` that shares one formula
 between cells (`t="shared"`) gives each cell its own, dates of a workbook that
@@ -1268,6 +1272,30 @@ std::string error;
 bool good = CheckNumberFormatCode("0.00 \"kg", error);   // false: the quotation mark is not closed
 
 NumberFormat weight = NumberFormatFromCode("0.0 \"kg\"");
+```
+
+## Following the theme
+
+The grid's own colours - the sheet behind the cells, the headers, the lines,
+the selection, the formula bar, the sheet tabs - are a `SpreadsheetStyle`.
+`SpreadsheetStyle::FromTheme` takes them from the theme's roles, and a new grid
+follows the theme by itself: under a dark theme the sheet is dark. A style set
+by hand (`SetStyle`) stops that; `SetFollowTheme(true)` after it starts it
+again. A theme can name the sheet's page with the element role
+`spreadsheet.page`; otherwise it is the lighter of the well and the panel.
+
+What a cell states itself is the document's and is not in the style. On a dark
+sheet it is fitted to it as the rich text edit fits a document
+(`AdaptDocumentColorToPage`): black text reads in the ink, a white fill is the
+sheet, dark blue text a light blue, pale fills dark ones with their text still
+readable. The file is not touched, and printing and PDF export stay on white
+paper in the document's own colours. A chart keeps the colours it states.
+
+```cpp
+auto grid = std::make_shared<UltraCanvasSpreadsheet>("grid", 0, 0, 800, 600);
+SpreadsheetStyle style = SpreadsheetStyle::FromTheme();
+style.gridlineColor = UltraCanvasTheme::Current().roles.lineStrong;   // stronger lines, the rest the theme's
+grid->SetStyle(style);
 ```
 
 ## Row and column headers
@@ -2135,6 +2163,61 @@ Excel's own 2016 kinds (`cx:` waterfall, histogram, funnel, box and
 whisker, treemap, sunburst) are not written as `cx:` parts: those take the
 extension route too, so Excel shows their columns.
 
+## Pictures
+
+A sheet holds pictures (`UltraCanvasSpreadsheetPicture.h`). A
+`SpreadsheetPicture` is the picture's bytes as its file holds them (PNG,
+JPEG, GIF, BMP, TIFF, WebP, SVG, EMF or WMF, `mimeType` saying which), a
+`name`, a `description` - its alt text - and a `SpreadsheetChartAnchor`, the
+two-cell anchor charts use. Pictures lie above the cells and under the
+charts, the later over the earlier; they move with the cells when the grid
+scrolls or rows and columns are inserted above or left of them, keep their
+size when columns are fitted to their text under them (as after a file is
+loaded), and print where they stand. A picture is decoded once, the
+first time it is drawn, through `UCImage` (an EMF or WMF through the vector
+formats), and drawn stretched to its box (`DrawSpreadsheetPicture`); bytes
+that no longer decode draw a grey frame with a cross.
+
+`InsertPictureFromData(bytes, mimeType, description)` puts one at the active
+cell at its own size, made smaller where it would not fit 640 x 480 pixels,
+and returns -1 for bytes that are no picture. `MakeSpreadsheetPicture` and
+`PlaceSpreadsheetPicture` build one to insert yourself; a picture without a
+name is called "Picture N". The grid handles a picture as it does a chart:
+a click selects it (and lets go of a selected chart), a drag moves it, a
+corner handle resizes it keeping its proportions and a side handle stretches
+it - the selected picture's handles stay its own where a chart lies over
+them - Delete (or Backspace) removes it, the arrow keys nudge it (ten pixels
+with Shift). Copy puts the selected picture on the clipboard as an image,
+Cut removes it too, and Paste of an image (or of picture files copied in a
+file manager) puts it at the active cell. Inserting, changing, moving,
+resizing and deleting are each one undo step
+(`UndoActionType::PictureChange`).
+
+| Format | How a picture is kept |
+|---|---|
+| .xlsx | an `xdr:twoCellAnchor editAs="oneCell"` holding an `xdr:pic` - `cNvPr` with its `name` and `descr`, `a:blip r:embed` naming the drawing's image relationship - in `xl/drawings/drawingN.xml`, the drawing the sheet's charts share; the bytes as `xl/media/imageN.png` (`.jpeg`, `.svg` ...), each extension a `Default` of `[Content_Types].xml`; a one-cell anchor is read too |
+| .ods | a `draw:frame` (`draw:name`, an `svg:desc` for the alt text) holding a `draw:image xlink:href="Pictures/imageN.png" draw:mime-type`, in the sheet's `table:shapes` with its end cell; each picture listed in `META-INF/manifest.xml`; a frame LibreOffice anchors in a cell is read too |
+
+<!-- doc-check: std::shared_ptr<UltraCanvasSpreadsheet> grid; std::vector<uint8_t> png; -->
+```cpp
+#include "UltraCanvasSpreadsheet.h"
+#include "UltraCanvasSpreadsheetPicture.h"
+
+grid->SetActiveCell(1, 4);                                    // E2
+int index = grid->InsertPictureFromData(png, "image/png", "The company's logo");   // one undo step
+if (index >= 0) {
+    SpreadsheetPicture logo = *grid->GetPicture(index);
+    // Twice as wide, as tall as before, from the same corner.
+    Rect2Di box = SpreadsheetChartBox(*grid->GetActiveSheet(), logo.anchor);
+    box.width *= 2;
+    logo.anchor = SpreadsheetChartAnchorForBox(*grid->GetActiveSheet(), box);
+    grid->SetPicture(index, logo);                            // one undo step
+}
+
+grid->onPictureSelectionChange = [](int selected) { /* -1: none */ };
+grid->onPicturesChange = []() { /* inserted, changed, moved or removed */ };
+```
+
 ## Pivot tables
 
 A pivot table summarises a block of cells whose first row names its
@@ -2298,3 +2381,4 @@ std::string cell = table->GetCell(2, 1).name;   // "B3 42"
 - [`include/UltraCanvasSpreadsheetFormula.h`](../../UltraCanvas/include/UltraCanvasSpreadsheetFormula.h) - Formula parser/evaluator engine
 - [`include/UltraCanvasSpreadsheetPrint.h`](../../UltraCanvas/include/UltraCanvasSpreadsheetPrint.h) - A sheet's pages for PDF and printers
 - [`include/UltraCanvasSpreadsheetChart.h`](../../UltraCanvas/include/UltraCanvasSpreadsheetChart.h) - Charts on a sheet, anchored to cells, their series ranges of cells
+- [`include/UltraCanvasSpreadsheetPicture.h`](../../UltraCanvas/include/UltraCanvasSpreadsheetPicture.h) - Pictures on a sheet, anchored to cells, drawn, kept in .xlsx and .ods

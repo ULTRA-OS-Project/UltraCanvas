@@ -5,6 +5,8 @@
 // drawn over the cells, selected, moved and resized with handles, deleted,
 // each change an undo step, and a properties dialog.
 //
+// Version: 1.4.0 - the selection's frame and handles in the grid's own style (SpreadsheetStyle)
+// Version: 1.3.0 - a chart selected lets go of a selected picture; MoveSpreadsheetPictureAnchors
 // Version: 1.2.0 - the stock selection blue drawn as the theme's accent
 // Version: 1.1.0 - every chart of the framework: the types by category (SpreadsheetChartTypes), the columns
 //                  each reads (a bubble's sizes, a Sankey diagram's targets, dates as categories), why a
@@ -13,7 +15,7 @@
 // Version: 1.0.1 - the properties dialog is drawn: it was a Custom dialog, which builds no
 //                  sections or buttons, and showed an empty window with no OK or Cancel
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetChart.h"
@@ -736,6 +738,17 @@ void MoveSpreadsheetChartAnchors(std::vector<SpreadsheetChart>& charts, bool col
     }
 }
 
+void MoveSpreadsheetPictureAnchors(std::vector<SpreadsheetPicture>& pictures, bool columns, int at, int count) {
+    if (count == 0) return;
+    for (SpreadsheetPicture& picture : pictures) {
+        int& from = columns ? picture.anchor.from.col : picture.anchor.from.row;
+        int& to = columns ? picture.anchor.to.col : picture.anchor.to.row;
+        MoveIndex(from, at, count);
+        MoveIndex(to, at, count);
+        if (to < from) to = from;
+    }
+}
+
 const std::vector<SpreadsheetChartChoice>& SpreadsheetChartChoices() {
     static const std::vector<SpreadsheetChartChoice> choices = MakeChoices();
     return choices;
@@ -1398,6 +1411,7 @@ void UltraCanvasSpreadsheet::SelectChart(int index) {
     const int was = GetSelectedChart();
     selectedChart_ = index;
     selectedChartSheet_ = sheet ? sheet->GetId() : 0;
+    if (index >= 0) SelectPicture(-1);   // one object selected at a time
     if (was == index) return;
     Invalidate();
     if (onChartSelectionChange) onChartSelectionChange(index);
@@ -1630,7 +1644,7 @@ void UltraCanvasSpreadsheet::RenderCharts(IRenderContext* ctx) {
     const int selected = GetSelectedChart();
     if (selected >= 0) {
         const Rect2Di box = ChartScreenRect(charts[static_cast<size_t>(selected)]);
-        ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
+        ctx->SetStrokePaint(UltraCanvasTheme::Accented(style_.selectionBorderColor));
         ctx->SetStrokeWidth(1.5f);
         ctx->DrawRectangle(Rect2Dd(box.x, box.y, box.width, box.height));
         const double l = box.x, r = box.x + box.width, t = box.y, b = box.y + box.height;
@@ -1641,7 +1655,7 @@ void UltraCanvasSpreadsheet::RenderCharts(IRenderContext* ctx) {
             const Rect2Dd handle(p.x - kHandleSize / 2, p.y - kHandleSize / 2, kHandleSize, kHandleSize);
             ctx->SetFillPaint(Colors::White);
             ctx->FillRectangle(handle);
-            ctx->SetStrokePaint(UltraCanvasTheme::Accented(selectionBorderColor_));
+            ctx->SetStrokePaint(UltraCanvasTheme::Accented(style_.selectionBorderColor));
             ctx->DrawRectangle(handle);
         }
     }

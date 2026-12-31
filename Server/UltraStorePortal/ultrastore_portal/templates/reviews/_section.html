@@ -1,0 +1,27 @@
+{# The reviews on an app's page: the design's MarketProduct page, or an invitation while there is none. #}
+<section id="reviews" aria-labelledby="reviews-title">
+  <h2 class="mb-3" id="reviews-title">Ratings and reviews</h2>
+  {% if app.rating_count %}
+  <div class="reviews">
+    <div>{% include "reviews/_summary.html" %}</div>
+    <div class="min-w-0">
+      {% if app.rating_count > 1 %}{% include "reviews/_sorts.html" with sort="helpful" %}{% endif %}
+      {% for review in reviews %}{% include "reviews/_review.html" %}{% endfor %}
+      {% if app.rating_count > reviews|length %}<a class="btn btn-outline-secondary mt-3" href="{% url 'store:app_reviews' app.app_id %}">See all {{ app.rating_count }} reviews</a>{% endif %}
+    </div>
+  </div>
+  {% else %}
+  <div class="rate-first">
+    {% if why_not %}
+    <span class="rate lg" aria-hidden="true" style="--rating:0"></span>
+    <h3>No review yet</h3>
+    <p>{{ why_not }}</p>
+    {% else %}
+    <h3>How do you like {{ app.name }}?</h3>
+    <p>Nobody has rated it yet. Choose your stars, a few words are welcome and not required.</p>
+    <div class="rate-links">{% for value, word in words %}<a href="{% url 'store:review_write' app.app_id %}?rating={{ value }}" rel="nofollow" title="{{ word }}" aria-label="{{ value }} star{{ value|pluralize }}: {{ word }}"><span></span></a>{% endfor %}</div>
+    <a class="btn btn-primary" href="{% url 'store:review_write' app.app_id %}" rel="nofollow">Write the first review</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</section>

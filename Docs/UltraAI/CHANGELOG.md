@@ -1,3 +1,30 @@
+#### 2026-12-31 *0.1.45*
+- **Offline translation (`marian`) has Japanese and Chinese**: ja, zh-Hans and
+  zh-Hant, each to and from English and so to and from any other of the 30.
+  - The engine reads models with one vocabulary for reading and another for
+    writing.
+  - `GuessMarianLanguage` tells them apart by their characters, sentences end
+    at "。", and "19時" and "八点三刻" are read as times. An "am" or "p.m." that
+    only the model says is taken away.
+  - `MarianLanguageOf` gives the code of a language for a system's tag:
+    "zh-Hant" for `zh_TW`, "de" for `de-AT`.
+  - The files are in a new release, `translation-models-r3`.
+
+#### 2026-12-31 *0.1.44*
+- **Offline translation (`marian`) has 21 more languages**, 27 with English: ar,
+  ca, cs, da, el, fi, he, hi, hu, id, it, ko, nb, nl, pl, ro, sv, th, tr, uk
+  and vi, each to and from English and so between any two.
+  - Their clock times are read (`MarianClockPhrases`): "half acht", "v půl osmé"
+    and "साढ़े सात बजे" are 7:30. Without this about half came out wrong.
+  - `GuessMarianLanguage` knows 41 languages, and counts the same person's other
+    messages unless the message speaks against them.
+  - The files are in a new release, `translation-models-r2`; applications
+    already out go on reading `-r1`.
+
+#### 2026-12-29 *0.1.43*
+- **The translator's languages are in the order of the interface's language**: a
+  name that begins with an accent is with its letter and no longer after "Z".
+
 #### 2026-12-28 *0.1.42*
 - **Share with the Ultra AI Pool while UltraAI is closed.** *Settings > Ultra
   AI Pool > Share this computer > Share also while UltraAI is closed* (asked

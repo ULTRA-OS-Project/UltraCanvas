@@ -11,8 +11,8 @@ Every application versions itself: the first line of its changelog,
 first lines as of 2026-10-18; for the applications added on 2026-12-23
 (UltraSnip, FontFinder, UltraCharMap, UltraAccount, SmartHomeCenter, MobilePC,
 UltraFeedback, the three internal admin tools, UltraDBAdmin and
-ultralocalisation-draft) as of that day, and for UltraAffiliates as of
-2026-12-26, with the date beside each.
+ultralocalisation-draft) as of that day, for UltraAffiliates as of 2026-12-26
+and for QRreader as of 2026-12-27, with the date beside each.
 
 ---
 
@@ -34,6 +34,7 @@ ultralocalisation-draft) as of that day, and for UltraAffiliates as of
 | [AnchorPoint](#anchorpoint) | Peer-to-peer file transfer | 0.2.4 | UltraCrypt |
 | [FontFinder](#fontfinder) | Openly licensed fonts to try and install | 0.1.4 | UltraNet, UltraCrypt |
 | [UltraCharMap](#ultracharmap) | Every character of a font, to insert or copy | 0.1.2 | core |
+| [QRreader](#qrreader) | The QR code in a picture, read and its link opened | 0.1.0 | QRCode |
 | **Web and publishing** | | | |
 | [UltraWeb](#ultraweb) | Browser for web pages and WebAssembly apps | 0.8.3 | HTMLReader, WasmHost, UltraNet |
 | [UltraPress](#ultrapress) | Website and shop builder (WordPress class) | 0.8.2 | UltraCloud, UltraNet |
@@ -61,6 +62,7 @@ ultralocalisation-draft) as of that day, and for UltraAffiliates as of
 | [UltraStoreAdmin](#ultrastoreadmin) | The store's admin backend: apps and settings, packages, the signing key, translations, the signed catalog | 0.1.0 | UltraStore core, UltraDatabase, UltraCrypt, UltraAI |
 | [UltraFeedback Admin](#ultrafeedback-admin) | The team's side of UltraFeedback (internal) | 0.1.3 | UltraFeedback core |
 | [UltraNewsAdmin](#ultranewsadmin) | Writes ULTRA OS News (internal) | 0.1.0 | UltraAccount core |
+| [UltraCloudAdmin](#ultracloudadmin) | What ULTRA OS Cloud earns and costs (internal) | 0.1.0 | UltraFeedback, UltraAffiliates and UltraAccount cores |
 | [UltraAI ServerAdmin](#ultraai-serveradmin) | Which models an UltraAI model server offers (internal) | 0.1.4 | UltraNet, UltraCrypt |
 | [UOS-Settings](#uos-settings) | System settings | 0.5.0 | core |
 | [UOS-Localisation](#uos-localisation) | The translation editor: every set of an application's texts in one grid | 0.1.0 | core, UltraLocalisation |
@@ -311,6 +313,24 @@ not, to put into a text or on the clipboard.
 
 **Built on:** core.
 **Version:** 0.1.2 (2026-12-16).
+
+### QRreader
+
+**Purpose:** reads the QR code in a picture - a photo of a poster, a
+screenshot, a code somebody sent - and opens the link in it.
+
+**Capabilities:**
+- A picture is opened as a file, dropped on the window or pasted.
+- The codes are outlined in the picture; beside it stands what each one
+  says, a link with the site it really goes to.
+- Nothing opens by itself, and only web, mail and phone addresses open at
+  all. The pictures stay on the computer.
+- On Android and iOS it reads through the camera as well, and takes pictures
+  other apps share with it.
+
+**Built on:** the framework's QR code reader (`QRCodeUtils::ScanQRCodePicture`,
+zbar); the camera support on a phone.
+**Version:** 0.1.0 (2026-12-27).
 
 ## Web and publishing
 
@@ -733,6 +753,17 @@ never in a public package.
 
 **Built on:** UltraAccount core; the UltraStore portal.
 **Version:** 0.1.0 (2026-12-16).
+
+### UltraCloudAdmin
+
+**Purpose:** where the team sees what ULTRA OS Cloud earns and what it costs:
+the storage used, the accounts that pay, the income, the cost of each storage
+hoster and what is left, now and over any range of days; and where the plans
+people buy and the prices of the hosters are kept. An internal tool, never in a public package.
+
+**Built on:** UltraFeedback, UltraAffiliates and UltraAccount cores; the
+UltraStore portal.
+**Version:** 0.1.0 (2026-12-29).
 
 ### UltraAI ServerAdmin
 

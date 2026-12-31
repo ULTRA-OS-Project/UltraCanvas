@@ -36,6 +36,9 @@
 // straight away; there is nothing to confirm. In ChatCube's own colours, the
 // light or the dark look.
 //
+// Version: 0.12.1 - kTranslationPage, for Show
+// Version: 0.12.0 - the hooks deleteId (kDeleteIdPage) and openLink
+// Version: 0.11.1 - the hook deviceNote: the Devices page says when a call could not take the device chosen
 // Version: 0.11.0 - Calls and sounds: the microphone, speaker and camera chosen and tried (Devices, Test), what
 //                   an incoming call does, and each event's sound - the hooks sounds, inCall, mediaPermission
 // Version: 0.10.2 - logOutDevice and askBackIn answer the whole result: whether the link could be e-mailed
@@ -57,7 +60,7 @@
 // Version: 0.1.2 - General > Startup: manually, or when the computer starts
 // Version: 0.1.1 - the look applies at once too
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
@@ -85,6 +88,10 @@ class ChatCubeSettingsWindow {
 public:
     // Networks > Cloud storage, for Show.
     static constexpr const char* kCloudPage = "networks/cloud";
+    // Extras > Delete my ID.
+    static constexpr const char* kDeleteIdPage = "extras/delete-id";
+    // Handling > Translation.
+    static constexpr const char* kTranslationPage = "handling/translation";
 
     // One network on the Accounts page.
     struct Account {
@@ -194,10 +201,17 @@ public:
         // opens them. `mediaPermission`: the main window's
         // HaveMediaPermission - a phone asks before the microphone or the
         // camera opens; false means it is asking, and `retry` runs when the
-        // person said yes.
+        // person said yes. `deviceNote`: after `applied`, what a call that is
+        // going on made of the devices chosen, "" when all is well.
         Sounds* sounds = nullptr;
         std::function<bool()> inCall;
+        std::function<std::string()> deviceNote;
         std::function<bool(bool camera, std::function<void()> retry)> mediaPermission;
+        // Extras > Delete my ID: at the relay and on this device, for good.
+        // `code` as in logOutDevice. `done` says why not; when it worked, the
+        // main window has closed this one before (UltraIM's AccountGone).
+        std::function<void(const std::string& code, UltraIMResultCallback done)> deleteId;
+        std::function<void(const std::string& url)> openLink;       // a web address in the terms
     };
 
     ChatCubeSettingsWindow(Settings& settings, std::string version, std::string dataFolder, Hooks hooks);

@@ -1,5 +1,21 @@
 // Apps/ChatCube/ui/ChatCubeWindow.cpp
 // The ChatCube window: sign-in page, conversations, messages
+// Version: 0.3.83 - Translate is in a message's menu before it is turned on: it opens Settings > Handling >
+//                   Translation then
+// Version: 0.3.82 - the message field's scrollbar is the theme's
+// Version: 0.3.81 - a new ID in four steps: the terms of service and the house rules, each one ticked, between the
+//                   name and the rest (ChatCubeTermsPage); an ID that is here already is asked once the terms are
+//                   in force (AskForTerms). Report on ChatCube's own network goes to the relay's operator, from a
+//                   chat, a message, a request or a public group (ReportToRelay). An ID deleted at the relay says
+//                   so over the chats, with the way to delete it here
+// Version: 0.3.80 - a headset unplugged during a call is said at once: a strip under the call bar tells that nobody
+//                   hears us, or that we hear nothing, and its button looks for the devices again
+//                   (WatchCallDevices); what would not open at the start of a call is said there too
+// Version: 0.3.79 - the + menu and a message's menu take the registered extensions' entries (ChatCubeExtension.h),
+//                  of which ChatCube has none
+// Version: 0.3.78 - devices changed during a call: a microphone, speaker or camera that will not open is said in
+//                   the status line and in Settings, with what the call uses instead, and the call bar's "No
+//                   microphone" comes and goes with it; a device whose id changed is found by its name
 // Version: 0.3.77 - an open chat that gets earlier messages (a history copy, what a device missed) keeps the
 //                  reader's place: its newest page is put in the place of what is shown, not opened anew
 //                  (RefreshMessages)
@@ -214,10 +230,11 @@
 // Version: 0.1.2 - the status line shows every network's state, one entry each, beside the last action
 // Version: 0.1.1 - the Telegram application's keys from the relay; TDLib's connection on the status line
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeWindow.h"
+#include "ChatCubeExtension.h"
 #include "ChatCubeControls.h"
 #include "ChatCubeFit.h"
 #include "ChatCubeGroupWindow.h"
@@ -533,6 +550,8 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
       addMembersWindow_(std::make_unique<ChatCubeAddMembersWindow>()),
       userWindow_(std::make_unique<ChatCubeUserWindow>()),
       messageWindow_(std::make_unique<ChatCubeMessageWindow>()),
+      legalWindow_(std::make_unique<ChatCubeLegalWindow>()),
+      reportWindow_(std::make_unique<ChatCubeReportWindow>()),
       alerts_(std::make_unique<MessageAlerts>()),
       sounds_(std::make_unique<Sounds>(PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache"))) {
     SetDateTimeStyle(settings_.clock24, settings_.dateStyle);
@@ -540,6 +559,7 @@ ChatCubeWindow::ChatCubeWindow(std::string version, std::string providerId, Sett
     keptFolder_ = PathToUtf8(UltraCanvasDataFolder("ChatCube") / "cache" / "kept");
     profileWindow_->onSaved = [this](const std::string& text) { SetStatus(text); };
     messageWindow_->onOpenLink = [this](const std::string& url) { OpenLink(url); };
+    legalWindow_->onOpenLink = [this](const std::string& url) { OpenLink(url); };
     if (Translation::IsBuiltIn()) {
         translation_ = std::make_unique<Translation>([this](std::function<void()> f) { OnUI(std::move(f)); });
         translation_->onMessagesChanged = [this]() { if (messageList_) messageList_->RequestRedraw(); };
@@ -646,6 +666,11 @@ bool ChatCubeWindow::Create() {
     window_->layout.SetFlexColumn().SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     OnLook(window_, [](UltraCanvasWindow& w) { w.SetBackgroundColor(L().ground); });
     window_->AddChild(BuildSignInPage());
+    termsPage_ = std::make_unique<ChatCubeTermsPage>();
+    window_->AddChild(termsPage_->Build());
+    termsPage_->onRead = [this](LegalText text) { legalWindow_->Show(window_.get(), text); };
+    termsPage_->onLeave = [this]() { LeaveTermsPage(); };
+    termsPage_->onAccepted = [this]() { OnTermsAccepted(); };
     window_->AddChild(BuildConnectingPage());
     window_->AddChild(BuildChatView());
     ApplySettings();
@@ -671,6 +696,11 @@ bool ChatCubeWindow::Create() {
         // A sheet open: it goes first.
         if (sheet_.IsOpen()) {
             sheet_.Close();
+            return false;
+        }
+        // The terms, the house rules: back a step.
+        if (termsPage_->IsVisible()) {
+            termsPage_->GoBack();
             return false;
         }
         if (compact_ && compactShowsChat_ && chatView_ && chatView_->IsVisible()) {
@@ -728,7 +758,8 @@ void ChatCubeWindow::Show() {
 void ChatCubeWindow::LogTestPlaces() {
     if (!window_) return;
     // What scripts/android-emulator-chatcube.sh taps or waits for: the
-    // sign-in page's fields and button, the Chats bar's picture (Me) and
+    // sign-in page's fields and button, the terms' box and Continue (the
+    // rules' boxes follow below), the Chats bar's picture (Me) and
     // pencil (New chat), the Me page, a page's back arrow, the New group row,
     // the group's name and Create, the composer and its Send, the first
     // link in the chat's messages (cc-message-link) and the first word
@@ -738,6 +769,7 @@ void ChatCubeWindow::LogTestPlaces() {
     // message ("ChatCube: selection <words>", "ChatCube: selection none").
     static const char* const kIds[] = {"cc-signin-name",  "cc-signin-email", "cc-signin-phone",
                                        "cc-signin-go",    "cc-signin-back",  "cc-phone-me",
+                                       "cc-terms-accept", "cc-terms-next",   "cc-terms-back",
                                        "cc-phone-new",    "cc-me",           "cc-page-back",
                                        "cc-new-group",    "cc-group-title",  "cc-group-create",
                                        "cc-input",        "cc-send",         "cc-chats-empty",
@@ -757,7 +789,9 @@ void ChatCubeWindow::LogTestPlaces() {
         last = place;
         debugOutput << "ChatCube: " << id << " " << place << std::endl;
     };
-    for (const char* id : kIds) {
+    std::vector<std::string> ids(std::begin(kIds), std::end(kIds));
+    for (const HouseRule& rule : HouseRules()) ids.push_back("cc-rule-" + rule.id + "-box");
+    for (const std::string& id : ids) {
         std::string place = "hidden";
         if (UltraCanvasUIElement* element = window_->FindChildById(id)) {
             const Rect2Df b = element->GetBoundsInWindow();
@@ -848,8 +882,9 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
     });
     card->SetPadding(22, 24, 18, 24);
 
-    // A new ID in two steps: the name (Next), then the rest - so the first
-    // page asks for one thing alone. Which step it is, above the fields.
+    // A new ID in four steps: the name (Next), the terms and the house rules
+    // on pages of their own, then the rest - so the first page asks for one
+    // thing alone. Which step it is, above the fields.
     signUpStepLabel_ = MakeLabel("cc-signin-step", "", 9.0f, &Look::inkMuted);
     signUpStepLabel_->SetAlignment(TextAlignment::Center);
     signUpStepLabel_->layoutItem.SetAlignSelf(CSSLayout::AlignSelf::Stretch);
@@ -879,20 +914,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
     unlockCode_ = MakeInput("cc-signin-code", Tr("The 6-digit code UltraAuthenticator shows"), static_cast<int>(kFormWidth));
     unlockCode_->onEnterPressed = [this](const std::string&) { SignIn(); return true; };
     card->AddChild(unlockCode_);
-    localNetwork_ = std::make_shared<UltraCanvasCheckbox>("cc-signin-lan", 0, 0, static_cast<long>(kFormWidth), 22,
-                                                          Tr("Also find people on this network"));
-    localNetwork_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
-    OnLook(localNetwork_, [](UltraCanvasCheckbox& box) {
-        CheckboxVisualStyle lanStyle = CheckboxVisualStyle::FromTheme(UltraCanvasTheme::Current(), box.GetVisualStyle());
-        lanStyle.base.fontSize = kTextFont;                 // the size of the page's other text
-        lanStyle.base.textColor = L().ink;
-        lanStyle.boxColor = L().panel;
-        lanStyle.boxBorderColor = L().lineStrong;
-        lanStyle.boxHoverColor = L().hover;
-        lanStyle.checkmarkColor = L().accent;
-        lanStyle.checkmarkHoverColor = L().accent;
-        box.SetVisualStyle(lanStyle);
-    });
+    localNetwork_ = MakeCheckbox("cc-signin-lan", Tr("Also find people on this network"), static_cast<int>(kFormWidth));
     card->AddChild(localNetwork_);
 
     // How signing in on this computer is protected - a new ID's choice;
@@ -978,7 +1000,9 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSignInPage() {
     card->AddChild(signIn_);
     signUpBack_ = MakeButton("cc-signin-back", Tr("Back"), static_cast<int>(kFormWidth));
     StyleButton(signUpBack_, false, true);
-    signUpBack_->SetOnClick([this]() { ShowSignUpStep(0); });
+    signUpBack_->SetOnClick([this]() {
+        ShowTermsPage(ChatCubeTermsPage::Step::Rules, ChatCubeTermsPage::Reason::NewId);
+    });
     card->AddChild(signUpBack_);
     recoverToggle_ = MakeButton("cc-recover-toggle", Tr("Recover my ChatCube ID"), static_cast<int>(kFormWidth));
     StyleButton(recoverToggle_, false, true);
@@ -1144,6 +1168,11 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     bannerRecover_->SetOnClick([this]() { BringIdHere(false); });
     bannerRecover_->SetVisible(false);
     banner_->AddChild(bannerRecover_);
+    // Deleted at the relay, on its web page: what is left is this device's.
+    bannerDelete_ = MakeButton("cc-banner-delete", Tr("Delete my ID here too"), kSidebarWidth - 16 - 24);
+    bannerDelete_->SetOnClick([this]() { OpenSettings(ChatCubeSettingsWindow::kDeleteIdPage); });
+    bannerDelete_->SetVisible(false);
+    banner_->AddChild(bannerDelete_);
     sidebar->AddChild(banner_);
     // Me, New chat, Messengers: the way back (to the chats, or to Me) and the page's name.
     pageHeader_ = MakeRow("cc-page-header", 6);
@@ -2360,7 +2389,6 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildConversationPane() {
         st.cursorColor = L().ink;
         st.selectionColor = Color(L().accent.r, L().accent.g, L().accent.b, 90);
         st.currentLineHighlightColor = Colors::Transparent;
-        st.scrollbarCornerRadius = 4.0f;
         area.SetStyle(st);
         area.SetBackgroundColor(L().well);
         area.SetBorders(0, Colors::Transparent);
@@ -2464,6 +2492,24 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildChatView() {
     callBar_->AddChild(callEnd_);
     callBar_->SetVisible(false);
     chatView_->AddChild(callBar_);
+    // Under it, while the call has no microphone or no speaker - none would
+    // open, or the headset was unplugged: across the window, whatever the
+    // name and the buttons above leave, with the way back.
+    callWarning_ = MakeRow("cc-call-warning", 10);
+    callWarning_->SetPadding(5, 14, 5, 14);
+    callWarning_->layout.SetFlexAlignItems(CSSLayout::AlignItems::Center);
+    OnLook(callWarning_, [](UltraCanvasContainer& c) { c.SetBackgroundColor(L().danger); });
+    callWarningText_ = MakeLabel("cc-call-warning-text", "", 11.0f);
+    callWarningText_->SetFontWeight(FontWeight::Bold);
+    callWarningText_->SetWrap(TextWrap::WrapWord);
+    callWarningText_->layoutItem.SetFlexGrow(1).SetFlexShrink(1);
+    OnLook(callWarningText_, [](UltraCanvasLabel& label) { label.SetTextColor(InkOn(L().danger)); });
+    callWarning_->AddChild(callWarningText_);
+    auto lookAgain = MakeButton("cc-call-devices-again", Tr("Look for devices again"), 200);
+    lookAgain->SetOnClick([this]() { ApplyCallSettings(); });
+    callWarning_->AddChild(lookAgain);
+    callWarning_->SetVisible(false);
+    chatView_->AddChild(callWarning_);
 
     // ----- the pictures of a video call (hidden otherwise) -----
     videoPanel_ = MakeRow("cc-video-panel", 10);
@@ -2521,6 +2567,7 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildChatView() {
 }
 
 void ChatCubeWindow::ShowSignInPage() {
+    termsPage_->Hide();
     if (chatView_) chatView_->SetVisible(false);
     if (connectingPage_) connectingPage_->SetVisible(false);
     if (signInPage_) signInPage_->SetVisible(true);
@@ -2532,6 +2579,7 @@ void ChatCubeWindow::ShowConnectingPage(bool failed) {
     connectingTitle_->SetText(failed ? Tr("Could not connect") : Tr("Connecting\xE2\x80\xA6"));
     connectingRelay_->SetText(host.empty() ? Tr("the local network") : host);
     connectingButtons_->SetVisible(failed);
+    termsPage_->Hide();
     if (chatView_) chatView_->SetVisible(false);
     if (signInPage_) signInPage_->SetVisible(false);
     connectingPage_->SetVisible(true);
@@ -2539,6 +2587,9 @@ void ChatCubeWindow::ShowConnectingPage(bool failed) {
 }
 
 void ChatCubeWindow::ShowChatView() {
+    // (Connected again while the terms are read: they stay until answered.)
+    if (termsPage_->IsVisible() && termsPage_->GetReason() != ChatCubeTermsPage::Reason::NewId) return;
+    termsPage_->Hide();
     if (signInPage_) signInPage_->SetVisible(false);
     if (connectingPage_) connectingPage_->SetVisible(false);
     if (chatView_) chatView_->SetVisible(true);
@@ -2557,6 +2608,7 @@ void ChatCubeWindow::UpdateLayoutMode(int windowWidth) {
         FitWidths(*signInPage_, std::max(0.0f, rule.column - room), rule, signInWidths_);
         signInPage_->InvalidateLayout();
     }
+    if (termsPage_) termsPage_->Layout(windowWidth);
     const bool compact = windowWidth < kCompactWidth;
     if (compact == compact_ && sidebar_) {
         return;
@@ -2779,8 +2831,12 @@ void ChatCubeWindow::UpdateBanner() {
     // no status line for it.
     std::string text;
     const bool notListed = ownNotListed_ && !ownProblem_.empty();
+    const bool deleted = ownDeleted_ && !ownProblem_.empty();
     if (notListed) {
         text = NotListedText();
+    } else if (deleted) {
+        text = Tr("Your ChatCube ID was deleted at the relay, by the link that was e-mailed to you. Your chats are "
+                  "still on this device.");
     } else if (!ownProblem_.empty()) {
         text = TrF("ChatCube is not connected and tries again by itself: {0}", ownProblem_);
     } else {
@@ -2788,7 +2844,8 @@ void ChatCubeWindow::UpdateBanner() {
         if (own != providerStatus_.end() && !own->second.empty() && own->second != Tr("connected"))
             text = TrF("Not connected: {0}", own->second);
     }
-    bannerRetry_->SetVisible(!ownProblem_.empty() && !notListed);
+    bannerRetry_->SetVisible(!ownProblem_.empty() && !notListed && !deleted);
+    bannerDelete_->SetVisible(deleted);
     bannerLink_->SetVisible(notListed);
     bannerRecover_->SetVisible(notListed);
     bannerRetry_->SetDisabled(signingIn_);
@@ -3012,11 +3069,12 @@ void ChatCubeWindow::UpdateSignInForm() {
     const bool creating = !hasIdentity_ && !recovering_ && !linking;
     const int chosen = protection_->GetSelectedIndex();
     const auto protection = static_cast<UltraIMSignInProtection>(std::clamp(chosen, 0, 3));
-    // A new ID: the name on the first step, the rest on the second.
+    // A new ID: the name on the first step, the rest on the last (the two
+    // between them are termsPage_'s).
     const bool nameStep = creating && signUpStep_ == 0;
     const bool safetyStep = creating && signUpStep_ == 1;
     signUpStepLabel_->SetVisible(creating);
-    signUpStepLabel_->SetText(nameStep ? Tr("Step 1 of 2: your name") : Tr("Step 2 of 2: keeping your ID safe"));
+    signUpStepLabel_->SetText(nameStep ? Tr("Step 1 of 4: your name") : Tr("Step 4 of 4: keeping your ID safe"));
     name_->SetVisible(nameStep);
     email_->SetVisible(safetyStep);
     phone_->SetVisible(safetyStep);
@@ -3056,6 +3114,56 @@ void ChatCubeWindow::ShowSignUpStep(int step) {
     UpdateSignInForm();
     // The first field of the step, ready to type in.
     (signUpStep_ == 0 ? name_ : email_)->SetFocus(true);
+}
+
+void ChatCubeWindow::ShowTermsPage(ChatCubeTermsPage::Step step, ChatCubeTermsPage::Reason reason) {
+    SetSignInStatus(std::string());
+    if (signInPage_) signInPage_->SetVisible(false);
+    if (connectingPage_) connectingPage_->SetVisible(false);
+    if (chatView_) chatView_->SetVisible(false);
+    termsPage_->Show(step, reason);
+    if (window_) window_->RequestRedraw();
+}
+
+void ChatCubeWindow::LeaveTermsPage() {
+    const bool newId = termsPage_->GetReason() == ChatCubeTermsPage::Reason::NewId;
+    termsPage_->Hide();
+    if (!newId) return ShowChatView();          // Later: asked again when ChatCube starts anew
+    ShowSignInPage();
+    ShowSignUpStep(0);
+}
+
+void ChatCubeWindow::OnTermsAccepted() {
+    const bool newId = termsPage_->GetReason() == ChatCubeTermsPage::Reason::NewId;
+    // Kept with the ID, and told to its relay with the next sign-in - or now.
+    UltraIM_AcceptTerms(providerId_, LegalVersion(), [this, newId](const UltraIMResult& r) {
+        if (!r) {
+            UltraCanvasAlert::Error(TrF("That you accepted the terms could not be saved: {0}", r.message), "ChatCube",
+                                    nullptr, window_.get());
+            return;
+        }
+        termsPage_->Hide();
+        if (newId) {
+            ShowSignInPage();
+            ShowSignUpStep(1);
+            return;
+        }
+        termsPage_->Reset();
+        ShowChatView();
+        SetStatus(Tr("Thank you. The terms are always in Settings > Extras > About."));
+    });
+}
+
+void ChatCubeWindow::AskForTerms() {
+    // Not with a draft: whoever has an ID is asked for the final text.
+    if (termsAsked_ || LegalIsDraft()) return;
+    UltraIM_FetchAccountProfile(providerId_, [this](const UltraIMResult& r, const UltraIMAccountProfile& p) {
+        if (!r || termsAsked_ || !ownOnline_ || !callId_.empty() || !MustAcceptAgain(p.acceptedTerms)) return;
+        termsAsked_ = true;
+        termsPage_->Reset();
+        ShowTermsPage(ChatCubeTermsPage::Step::Terms, p.acceptedTerms.empty() ? ChatCubeTermsPage::Reason::FirstTerms
+                                                                              : ChatCubeTermsPage::Reason::NewerTerms);
+    });
 }
 
 void ChatCubeWindow::ToggleRecoveryForm() {
@@ -3200,8 +3308,16 @@ void ChatCubeWindow::OnDeviceLink(const UltraIMDeviceLink& link) {
 // The ChatCube ID is on this device no more - removed on the main device,
 // replaced as the main device, or signed out here: back to the first page,
 // with what happened said.
-void ChatCubeWindow::OnAccountGone(const std::string& why) {
+void ChatCubeWindow::OnAccountGone(const std::string& reason) {
+    // (Deleted here, on the owner's word: said in their language.)
+    const bool deleted = deletingId_;
+    deletingId_ = false;
+    const std::string why = deleted ? Tr("Your ChatCube ID was deleted, and with it the chats on this device.") : reason;
     if (settingsWindow_) settingsWindow_->Close();
+    reportWindow_->Close();
+    termsPage_->Hide();
+    termsPage_->Reset();                // the next ID's owner accepts for themselves
+    termsAsked_ = false;
     std::vector<std::string> gone;
     for (const UltraIMConversation& c : conversations_->Conversations()) {
         if (c.providerId == providerId_) gone.push_back(c.conversationId);
@@ -3209,6 +3325,8 @@ void ChatCubeWindow::OnAccountGone(const std::string& why) {
     for (const std::string& id : gone) conversations_->Remove(id);
     if (activeProvider_ == providerId_ && !activeConversation_.empty()) CloseConversationView();
     for (const std::string& id : gone) DropDraft(id);
+    // And what this window keeps of them on disk, to show them at once.
+    ForgetKeptOf(providerId_);
     StopRecoveryPolling();
     // Nothing to connect with any more (a sign-in under way answers no one).
     StopOwnTimers();
@@ -3217,6 +3335,7 @@ void ChatCubeWindow::OnAccountGone(const std::string& why) {
     ownOnline_ = false;
     ownProblem_.clear();
     ownNotListed_ = false;
+    ownDeleted_ = false;
     unlockStep_ = UltraIMAuthStep::Idle;
     UpdateBanner();
     hasIdentity_ = false;
@@ -3229,7 +3348,7 @@ void ChatCubeWindow::OnAccountGone(const std::string& why) {
     SetSignInStatus(why);
     ShowSignInPage();
     if (conversationList_) conversationList_->RequestRedraw();
-    UltraCanvasAlert::Info(why, TrC("account", "Devices"), nullptr, window_.get());
+    UltraCanvasAlert::Info(why, deleted ? std::string("ChatCube") : TrC("account", "Devices"), nullptr, window_.get());
 }
 
 void ChatCubeWindow::AskForHistory() {
@@ -3409,8 +3528,9 @@ void ChatCubeWindow::SignIn() {
             SetSignInStatus(Tr("Enter the name your contacts will see."));
             return;
         }
-        // The name is the first step: Next (or Enter) goes on to the rest.
-        if (signUpStep_ == 0) return ShowSignUpStep(1);
+        // The name is the first step: Next (or Enter) goes on to the terms.
+        if (signUpStep_ == 0)
+            return ShowTermsPage(ChatCubeTermsPage::Step::Terms, ChatCubeTermsPage::Reason::NewId);
         if (credentials.email.empty() || credentials.phoneNumber.empty()) {
             SetSignInStatus(Tr("Enter your e-mail address and phone number: they are how you get your account back."));
             return;
@@ -3532,6 +3652,7 @@ void ChatCubeWindow::OnOwnConnected() {
     ownOpen_ = true;
     ownProblem_.clear();
     ownNotListed_ = false;
+    ownDeleted_ = false;
     ShowChatView();
     SetProviderStatus(providerId_, Tr("connected"));
     if (ownOnline_) return;             // its socket opened, again perhaps
@@ -3548,6 +3669,7 @@ void ChatCubeWindow::OnOwnConnected() {
     // The relay's Telegram keys first: a stored Telegram session resumes
     // with them, so a change of keys on the relay reaches it.
     FetchTelegramCredentials([this]() { ResumeTelegram(); });
+    AskForTerms();
 }
 
 void ChatCubeWindow::OnOwnFailed(const std::string& why) {
@@ -3556,8 +3678,10 @@ void ChatCubeWindow::OnOwnFailed(const std::string& why) {
     ownOnline_ = false;
     ownProblem_ = why;
     // (No error to wait out: the notice says what its owner can do.)
-    ownNotListed_ = UltraIM_GetDeviceSafety(providerId_).isNotListedHere;
-    SetProviderStatus(providerId_, ownNotListed_ ? Tr("signed out") : TrF("error: {0}", why));   // and the notice (UpdateBanner)
+    const UltraIMDeviceSafety safety = UltraIM_GetDeviceSafety(providerId_);
+    ownNotListed_ = safety.isNotListedHere;
+    ownDeleted_ = safety.isDeletedAtService;
+    SetProviderStatus(providerId_, ownNotListed_ || ownDeleted_ ? Tr("signed out") : TrF("error: {0}", why));   // and the notice (UpdateBanner)
     if (!chatView_->IsVisible()) ShowChatsMeanwhile();
     StartOtherNetworks();
     ResumeTelegram();                   // with the keys of its last sign-in
@@ -3565,7 +3689,7 @@ void ChatCubeWindow::OnOwnFailed(const std::string& why) {
 
 void ChatCubeWindow::ScheduleOwnRetry() {
     auto* app = UltraCanvasApplicationBase::GetCurrent();
-    if (!app || ownRetryTimer_ || ownNotListed_) return;
+    if (!app || ownRetryTimer_ || ownNotListed_ || ownDeleted_) return;
     ownRetryMs_ = ownRetryMs_ == 0 ? kOwnRetryFirstMs : std::min(ownRetryMs_ * 2, kOwnRetryLastMs);
     ownRetryTimer_ = app->StartTimer(ownRetryMs_, false, [this](TimerId) {
         ownRetryTimer_ = 0;
@@ -3875,7 +3999,10 @@ void ChatCubeWindow::ShowConversationMenu(int row, int windowX, int windowY) {
     }
     if (connected && info.reporting) {
         sections[2].push_back(MenuItemData::Action(Tr("Report\xE2\x80\xA6"), MenuIconPath("danger/report"),
-                                                   [this, provider, id]() { Report(provider, id, {}); }));
+                                                   [this, provider, id, name = c.title, group = c.isGroup]() {
+                                                       if (provider == providerId_) ReportToRelay(id, {}, name, group);
+                                                       else Report(provider, id, {});
+                                                   }));
     }
     if (leave) {
         sections[2].push_back(MenuItemData::Action(c.isGroup ? Tr("Leave group") : Tr("Delete chat"),
@@ -4158,6 +4285,31 @@ void ChatCubeWindow::Report(const std::string& provider, const std::string& conv
     });
 }
 
+bool ChatCubeWindow::CanReport(const std::string& provider) const {
+    UltraIMProviderInfo info;
+    return UltraIM_GetProviderInfo(provider, info) && info.reporting &&
+           info.connectionState == UltraIMConnectionState::Connected;
+}
+
+void ChatCubeWindow::ReportToRelay(const std::string& conversationId, const std::vector<std::string>& messageIds,
+                                   const std::string& name, bool isGroup) {
+    ChatCubeReportWindow::About about;
+    about.name = name;
+    about.isGroup = isGroup;
+    about.messages = messageIds.size();
+    reportWindow_->Show(window_.get(), about, [this, conversationId, messageIds](const std::string& reason,
+                                                                                 const std::string& note,
+                                                                                 ChatCubeReportWindow::Answer answer) {
+        // The window asked for everything: the reason with '+' says that the
+        // words were asked for, so an empty note is the answer (UltraIM_Report).
+        UltraIM_Report(providerId_, conversationId, messageIds, note.empty() ? reason + "+" : reason, note,
+                       [this, answer](const UltraIMResult& r, const UltraIMReportState&) {
+            answer(r ? std::string() : TrF("Could not report it: {0}", r.message));
+            if (r) SetStatus(Tr("Reported to the people who run the relay. Thank you."));
+        });
+    });
+}
+
 bool ChatCubeWindow::BlocksMembers(const std::string& provider) const {
     // ChatCube's own blocks, and Telegram's bans.
     return provider == providerId_ || provider == telegramProviderId_;
@@ -4303,6 +4455,16 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildRequestBar() {
     requestBlock_ = MakeButton("cc-request-block", Tr("Block"), 110);
     requestBlock_->SetOnClick([this]() { AskToBlock(activeConversation_); });
     buttons->AddChild(requestBlock_);
+    requestReport_ = MakeButton("cc-request-report", Tr("Report\xE2\x80\xA6"), 110);
+    requestReport_->SetOnClick([this]() {
+        const UltraIMConversation* c = conversations_->Find(activeConversation_);
+        if (!c) return;
+        // What the stranger wrote is what a request is reported for: it goes with it, and the window says so.
+        if (activeProvider_ == providerId_)
+            ReportToRelay(c->conversationId, messages_->NewestOfOthers(20), c->title, c->isGroup);
+        else Report(activeProvider_, c->conversationId, {});
+    });
+    buttons->AddChild(requestReport_);
     requestBar_->AddChild(buttons);
     requestBar_->SetVisible(false);
     return requestBar_;
@@ -4323,6 +4485,7 @@ void ChatCubeWindow::UpdateRequestBar() {
         requestDelete_->SetText(Tr("Delete"));
     }
     if (request) requestBlock_->SetVisible(!c->isGroup);
+    if (request) requestReport_->SetVisible(CanReport(activeProvider_));
     if (request == requestBar_->IsVisible()) return;
     requestBar_->SetVisible(request);
     inputRow_->SetVisible(!request);
@@ -5290,6 +5453,7 @@ void ChatCubeWindow::RefreshPublicGroups() {
         // The biggest few; the rest on asking.
         constexpr size_t kShown = 4;
         const size_t shown = showAllPublic_ ? open.size() : std::min(open.size(), kShown);
+        const bool canReport = CanReport(providerId_);
         for (size_t i = 0; i < shown; ++i) {
             const UltraIMPublicGroup& g = open[i];
             auto row = MakeRow("cc-public-row", 6);
@@ -5305,6 +5469,16 @@ void ChatCubeWindow::RefreshPublicGroups() {
             const std::string id = g.conversationId;
             const std::string title = g.title;
             join->SetOnClick([this, id, title]() { JoinPublicGroup(id, title); });
+            // What its name and description say is seen by everyone, joined or not.
+            if (canReport) {
+                auto report = MakeIconButton("cc-public-report", "report", std::string(), 26);
+                report->size.height = CSSLayout::Dimension::Px(26);
+                report->SetIconSize(14, 14);
+                report->SetTooltip(TrF("Report {0}", title));
+                report->SetAccessibleName(TrF("Report {0}", title));
+                report->SetOnClick([this, id, title]() { ReportToRelay(id, {}, title, true); });
+                row->AddChild(report);
+            }
             row->AddChild(join);
             publicBox_->AddChild(row);
         }
@@ -6576,7 +6750,7 @@ void ChatCubeWindow::ApplyFeatureIcons() {
         }
         return nullptr;
     };
-    bool anyBehindPlus = false;
+    bool anyBehindPlus = !ExtensionFeatureItems().empty();
     for (Feature f : kAllFeatures) {
         auto b = button(f);
         if (!b) continue;
@@ -6620,6 +6794,13 @@ Rect2Di ChatCubeWindow::WindowRectOf(UltraCanvasUIElement& element) const {
                    static_cast<int>(element.GetHeight()));
 }
 
+std::vector<MenuItemData> ChatCubeWindow::ExtensionFeatureItems() {
+    std::vector<MenuItemData> items;
+    for (const auto& extension : UltraCanvasAppExtensions<ChatCubeExtension>::All())
+        extension->ExtendFeatureMenu(*this, activeProvider_, activeConversation_, items);
+    return items;
+}
+
 void ChatCubeWindow::OpenFeatureMenu() {
     if (!window_ || !plus_) return;
     featureMenu_ = std::make_shared<UltraCanvasMenu>("cc-feature-menu", 0, 0, 260, 0);
@@ -6636,6 +6817,10 @@ void ChatCubeWindow::OpenFeatureMenu() {
             }
         });
         item.enabled = FeatureUsable(f);
+        featureMenu_->AddItem(item);
+        ++items;
+    }
+    for (const MenuItemData& item : ExtensionFeatureItems()) {
         featureMenu_->AddItem(item);
         ++items;
     }
@@ -8668,18 +8853,26 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
                                                    [this, message]() { EditPicture(message); }));
         ++entries;
     }
+    std::vector<MenuItemData> added;
+    for (const auto& extension : UltraCanvasAppExtensions<ChatCubeExtension>::All())
+        extension->ExtendMessageMenu(*this, activeProvider_, message, added);
+    if (entries && !added.empty()) messageMenu_->AddItem(MenuItemData::Separator());
+    for (const MenuItemData& item : added) messageMenu_->AddItem(item);
+    entries += static_cast<int>(added.size());
     // Someone else's message, to the network's moderators.
-    UltraIMProviderInfo info;
     const bool report = !message.isOwn && sent && message.type != UltraIMMessageType::SystemEvent &&
-                        UltraIM_GetProviderInfo(activeProvider_, info) && info.reporting &&
-                        info.connectionState == UltraIMConnectionState::Connected;
+                        CanReport(activeProvider_);
     if (entries && (report || choices.forMe || choices.forEveryone)) messageMenu_->AddItem(MenuItemData::Separator());
     if (report) {
         const std::string provider = activeProvider_;
         messageMenu_->AddItem(MenuItemData::Action(Tr("Report\xE2\x80\xA6"), MenuIconPath("danger/report"),
                                                    [this, provider, message]() {
-                                                       Report(provider, message.conversationId, {message.messageId});
-                                                   }));
+            if (provider != providerId_) return Report(provider, message.conversationId, {message.messageId});
+            const UltraIMConversation* c = conversations_->Find(message.conversationId);
+            const bool group = c && c->isGroup;
+            ReportToRelay(message.conversationId, {message.messageId},
+                          group ? MemberName(*c, message.senderId) : c ? c->title : GroupUserId(message.senderId), group);
+        }));
         ++entries;
     }
     if (choices.forMe) {
@@ -8706,7 +8899,7 @@ void ChatCubeWindow::ShowMessageMenu(int row, int windowX, int windowY, bool byF
 }
 
 int ChatCubeWindow::AddTranslationItems(UltraCanvasMenu& menu, const UltraIMMessage& message) {
-    if (!translation_ || !settings_.translateMessages || Translation::WordsOf(message).empty()) return 0;
+    if (!translation_ || Translation::WordsOf(message).empty()) return 0;
     const std::string id = message.clientMessageId;
     if (translation_->IsWaiting(message)) {
         menu.AddItem(MenuItemData::Action(Tr("Cancel the download"), MenuIconPath("translate"),
@@ -8733,6 +8926,13 @@ int ChatCubeWindow::AddTranslationItems(UltraCanvasMenu& menu, const UltraIMMess
         }
         menu.AddItem(MenuItemData::Submenu(Tr("It is written in"), MenuIconPath("translate"), LanguageItems(message)));
         return entries;
+    }
+    if (!settings_.translateMessages) {
+        // Not turned on yet: where that is done, and what it takes. In every
+        // message with words, or it would seem missing in the reader's own.
+        menu.AddItem(MenuItemData::Action(Tr("Translate"), MenuIconPath("translate"),
+                                          [this]() { OpenSettings(ChatCubeSettingsWindow::kTranslationPage); }));
+        return 1;
     }
     // What else this person wrote here says which language an "ok, bis
     // morgen" is in.
@@ -9547,6 +9747,8 @@ void ChatCubeWindow::ShowWindowForCall() {
 void ChatCubeWindow::AnnounceCall(const UltraIMEvent& e) {
     sounds_->Play(SoundEvent::Ring);
     if (!window_) return;
+    // The call bar is over the chats: the terms can wait for the next start.
+    if (termsPage_->IsVisible()) LeaveTermsPage();
     const bool inFront = window_->IsWindowFocused();
     if (!inFront && settings_.callNotify) {
         const UltraIMConversation* chat = conversations_ ? conversations_->Find(e.contactId) : nullptr;
@@ -9561,9 +9763,38 @@ void ChatCubeWindow::AnnounceCall(const UltraIMEvent& e) {
 }
 
 void ChatCubeWindow::ApplyCallSettings() {
-    ApplyCallDevices(settings_.devices);
+    const UltraRtcDevicesMoved moved = ApplyCallDevices(settings_.devices);
     sounds_->SetChoices(settings_.sounds);
-    sounds_->SetOutputDevice(settings_.devices.ringer.id);
+    sounds_->SetOutputDevice(settings_.devices.ringer.id, settings_.devices.ringer.name);
+    const std::string said = callDeviceNote_;
+    callDeviceNote_ = callId_.empty() ? std::string() : DeviceMoveNote(moved);
+    // What was said about a device last is over once this choice worked.
+    if (!said.empty() && actionStatus_ == said) SetStatus(callDeviceNote_);
+    if (callId_.empty()) return;
+    using Move = UltraRtcDeviceMove;
+    if (moved.microphone != Move::NotInUse) callNoMicrophone_ = moved.microphone == Move::Lost;
+    if (moved.speaker != Move::NotInUse) callNoSpeaker_ = moved.speaker == Move::Lost;
+    // The self view shows the shared screen meanwhile.
+    if (moved.camera != Move::NotInUse && !sharingScreen_) {
+        if (moved.camera == Move::Lost) selfVideo_->ClearFrame();
+        selfVideo_->SetCaption(moved.camera == Move::Lost ? Tr("No camera") : Tr("Starting camera\xE2\x80\xA6"));
+    }
+    if (!callDeviceNote_.empty()) SetStatus(callDeviceNote_);
+    WatchCallDevices();
+}
+
+void ChatCubeWindow::WatchCallDevices() {
+    if (callId_.empty() || callState_ != UltraIMCallState::Active) return UpdateCallBar();
+    const bool warned = callNoMicrophone_ || callNoSpeaker_ || callMicrophoneSilent_ || callSpeakerSilent_;
+    const UltraRtcSilentDevices silent = SilentCallDevices();
+    callMicrophoneSilent_ = silent.microphone;
+    callSpeakerSilent_ = silent.speaker;
+    // Talking on behind another window, nobody would see it: the taskbar's
+    // button says there is something.
+    if (!warned && (silent.microphone || silent.speaker) && settings_.alertTaskbar && window_ &&
+        !window_->IsWindowFocused())
+        window_->RequestAttention(true);
+    UpdateCallBar();
 }
 
 void ChatCubeWindow::EndCall() {
@@ -9607,11 +9838,6 @@ void ChatCubeWindow::UpdateCallBar() {
                               static_cast<int>(seconds % 60));
                 text = TrF("In call with {0}   {1}", name, clock);
                 if (callMuted_) text += "   " + Tr("(muted)");
-                // A device that would not open: said where the call is, not
-                // only in the status line - the other side hears nothing, or we do.
-                if (callNoMicrophone_ && callNoSpeaker_) text += "   " + Tr("No microphone or speaker");
-                else if (callNoMicrophone_) text += "   " + Tr("No microphone: you are not heard");
-                else if (callNoSpeaker_) text += "   " + Tr("No speaker: you hear nothing");
                 if (sharingScreen_) text += "   " + Tr("Sharing your screen");
                 else if (remoteScreen_) text += "   " + TrF("{0} is sharing the screen", name);
                 break;
@@ -9631,6 +9857,18 @@ void ChatCubeWindow::UpdateCallBar() {
         callCamera_->SetText(cameraOn_ ? Tr("Camera off") : Tr("Camera on"));
         callMute_->SetText(callMuted_ ? Tr("Unmute") : Tr("Mute"));
         callEnd_->SetText(ringingHere ? Tr("Decline") : (callState_ == UltraIMCallState::Ringing ? Tr("Cancel") : Tr("Hang up")));
+    }
+    // A device that would not open, or was unplugged since: said where the
+    // call is, not only in the status line - the other side hears nothing, or we do.
+    const bool active = inCall && callState_ == UltraIMCallState::Active;
+    const bool noMicrophone = active && (callNoMicrophone_ || callMicrophoneSilent_);
+    const bool noSpeaker = active && (callNoSpeaker_ || callSpeakerSilent_);
+    if (noMicrophone && noSpeaker) callWarningText_->SetText(Tr("No microphone or speaker"));
+    else if (noMicrophone) callWarningText_->SetText(Tr("No microphone: you are not heard"));
+    else if (noSpeaker) callWarningText_->SetText(Tr("No speaker: you hear nothing"));
+    if (callWarning_->IsVisible() != (noMicrophone || noSpeaker)) {
+        callWarning_->SetVisible(noMicrophone || noSpeaker);
+        if (window_) window_->InvalidateLayout();
     }
     if (window_) window_->RequestRedraw();
 }
@@ -9876,9 +10114,10 @@ void ChatCubeWindow::OnCallEvent(const UltraIMEvent& e) {
         if (becameActive) {
             callNoMicrophone_ = e.errorText.find("No microphone") != std::string::npos;
             callNoSpeaker_ = e.errorText.find("No speaker") != std::string::npos;
+            callMicrophoneSilent_ = callSpeakerSilent_ = false;
         }
         if (e.errorText.rfind("No camera", 0) == 0 && !sharingScreen_) selfVideo_->SetCaption(Tr("No camera"));
-        if (app && !callTimer_) callTimer_ = app->StartTimer(1000, true, [this](TimerId) { UpdateCallBar(); });
+        if (app && !callTimer_) callTimer_ = app->StartTimer(1000, true, [this](TimerId) { WatchCallDevices(); });
     }
     if (e.callState == UltraIMCallState::Ended && e.errorText == "crossed") {
         // We called each other at once: the CallReceive for the other side's
@@ -9944,6 +10183,7 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
         hooks.copyMyId = [this]() { CopyMyId(); };
         hooks.sounds = sounds_.get();
         hooks.inCall = [this]() { return !callId_.empty(); };
+        hooks.deviceNote = [this]() { return callDeviceNote_; };
         hooks.mediaPermission = [this](bool camera, std::function<void()> retry) {
             return HaveMediaPermission(camera, std::move(retry));
         };
@@ -10060,6 +10300,15 @@ void ChatCubeWindow::OpenSettings(const std::string& page) {
         hooks.deleteSpareKey = [this, told](std::function<void(const std::string&)> done) {
             UltraIM_DeleteSpareKey(providerId_, told(done));
         };
+        hooks.deleteId = [this](const std::string& code, UltraIMResultCallback done) {
+            // Done, it is OnAccountGone that says so (the first page again).
+            deletingId_ = true;
+            UltraIM_DeleteAccount(providerId_, code, [this, done](const UltraIMResult& r) {
+                if (!r) deletingId_ = false;
+                if (done) done(r);
+            });
+        };
+        hooks.openLink = [this](const std::string& url) { OpenLink(url); };
         hooks.translation = translation_.get();
         settingsWindow_ = std::make_unique<ChatCubeSettingsWindow>(settings_, version_, dataFolder_, std::move(hooks));
     }

@@ -1,5 +1,7 @@
 // OS/Linux/UltraCanvasLinuxApplication.cpp
 // Complete Linux application implementation with all methods
+// Version: 1.15.1 - virtualKey of a letter key under a first layout without Latin letters ("ru,us"):
+//                   the letter another layout has on it, so Ctrl+C is Ctrl+C
 // Version: 1.15.0 - a MouseMove carries the buttons held (UCEvent::heldButtons, from the state)
 // Version: 1.14.1 - a window that appeared (MapNotify) or that the window manager has framed
 //                   (_NET_FRAME_EXTENTS) takes its position into its config: where it appeared is
@@ -12,7 +14,7 @@
 // Version: 1.10.0 - a held key is one press, its repeats, and one release: detectable
 //                   auto-repeat, and the fake releases dropped where the server lacks it
 // Version: 1.9.0 - Property events of a clipboard copy sent in pieces go to the clipboard
-// Last Modified: 2026-12-13
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasLinuxAccessibility.h"
@@ -535,6 +537,12 @@ namespace UltraCanvas {
                              UCEventType::KeyDown : UCEventType::KeyUp;
                 event.nativeKeyCode = xEvent.xkey.keycode;
                 event.virtualKey = ConvertXKeyToUCKey(XLookupKeysym(const_cast<XKeyEvent*>(&xEvent.xkey), 0));
+                // That is the first layout's key. Where it is one without Latin
+                // letters ("ru,us"), a letter is what another layout has there.
+                for (unsigned int group = 1; group < XkbNumKbdGroups && event.virtualKey == UCKeys::Unknown; ++group) {
+                    const UCKeys key = ConvertXKeyToUCKey(XkbKeycodeToKeysym(xEvent.xkey.display, static_cast<KeyCode>(xEvent.xkey.keycode), group, 0));
+                    if (IsLatinLetter(key)) event.virtualKey = key;
+                }
 
                 // Get character representation with proper UTF-8 support
                 char buffer[64] = {0};

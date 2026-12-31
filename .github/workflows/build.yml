@@ -10,7 +10,7 @@ name: Build
 run-name: ${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('Build -{0}{1}{2}{3}{4}{5}{6}', inputs.macos-arm64 && ' macos-arm64' || '', inputs.macos-intel && ' macos-intel' || '', inputs.linux-x86_64 && ' linux-x86_64' || '', inputs.linux-arm64 && ' linux-arm64' || '', inputs.windows-x86_64 && ' windows-x86_64' || '', inputs.windows-arm64 && ' windows-arm64' || '', inputs.release && ' (release)' || '') || '' }}
 
 on:
-  # Exactly one 3-OS build per commit. `pull_request` already covers feature
+  # Exactly one build per commit. `pull_request` already covers feature
   # branches (including 'claude/**') from the moment a PR opens, and rebuilds on
   # every later push to it via the implicit `synchronize` event. Listing those
   # branches under `push` as well double-built every commit — two full matrices,
@@ -31,10 +31,10 @@ on:
     branches:
       - main
       - 'claude/**'
-    # The default types plus `labeled`: adding the `ci:distro` label (every
-    # row) or the `ci:macos-intel` one (the macOS Intel row) to a pull request
-    # starts a run with those rows (the gate reads the labels), without a
-    # push to carry it. Any other label added starts a run too - GitHub
+    # The default types plus `labeled`: adding the `ci:macos` label (both
+    # macOS rows) or the `ci:distro` one (Linux arm64 and Windows ARM) to a
+    # pull request starts a run with those rows (the gate reads the labels),
+    # without a push to carry it. Any other label added starts a run too - GitHub
     # cannot filter by label here - which skips every job and cancels
     # nothing (the gate's `if` and the concurrency group below).
     types: [opened, synchronize, reopened, labeled]
@@ -86,10 +86,11 @@ on:
         default: ""
       # The macOS Intel row, which no push, release or pull request builds
       # without being asked (see the gate's `matrix` step). A dispatch by hand
-      # with this set builds it as well - a validation run, or a release with
-      # the x86_64 macOS archives when release is set too, which builds every
-      # other row again. To add the Intel archives to a release already made,
-      # set `release` and `macos-intel` (below) instead: that row alone.
+      # with this set builds it as well - a validation run, or, when release
+      # is set too, a release that builds every other row again and whose
+      # macOS run (the release-macos job) builds both macOS rows. To add the
+      # Intel archives to a release already made, set `release` and
+      # `macos-intel` (below) instead: that row alone.
       intel:
         description: "Build the macOS Intel row too"
         type: boolean
@@ -147,7 +148,8 @@ on:
       # package (package-macos.sh --mas-app; the MACOS_APPSTORE_* secrets)
       # and uploads it to App Store Connect (the APPSTORE_API_* secrets, as
       # ios-build.yml's testflight box). Only when a person asks: an upload is
-      # a build in App Store Connect, which nothing takes back. With
+      # a build in App Store Connect, which nothing takes back. It adds that
+      # row to the dispatch, which has no macOS row otherwise; with
       # macos-arm64 set as well, that row is the only one built.
       mac-app-store:
         description: "Upload ChatCube to App Store Connect for the Mac App Store (macOS arm64 row; MACOS_APPSTORE_* and APPSTORE_API_* secrets)"
@@ -180,12 +182,22 @@ on:
 # opened on the branch cancelled it (and it would have cancelled the pull
 # request's build in its turn).
 #
+# The macOS runs release-macos starts share one group for every version, for
+# the very thing the releases must not have: one builds, one waits, and a
+# newer version takes the waiting one's place. A Mac builds for about two
+# hours and versions can come every ten minutes (six from 13:17 to 14:57 on
+# 2026-12-30, each with a run of its own, of which two got no Mac). One that
+# builds is not cancelled, or a busy day would never see one finish. A
+# release with `intel` has a group of its own by its rows' name, and so has
+# one a person dispatches (the actor): nothing newer brings what it brings.
+#
 # A label the Build does not read - one that does not start with `ci:`, or
 # `ci:wasm`, `ci:emulator` and `ci:ios`, which other workflows read - starts a run
 # that builds nothing (the gate's `if`), in a group of its own: until
 # 2026-12-16 it shared the branch's group and cancelled the pull request's
 # build in progress, which then started again from nothing. The Build reads
-# `ci:distro`, the one-row labels `ci:macos-arm64`, `ci:macos-intel`
+# `ci:distro`, `ci:macos` (both macOS rows), the one-row labels
+# `ci:macos-arm64`, `ci:macos-intel`
 # (called `ci:intel` until 2026-12-19, named now as the one-row dispatch input
 # is; the label was renamed on GitHub, so the pull requests that carried it
 # carry the new name), `ci:linux-x86_64`, `ci:linux-arm64`,
@@ -194,8 +206,8 @@ on:
 # new `ci:<app>` needs nothing here; a new label for another workflow joins
 # the three named here (and the gate's `if`).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ inputs.sha && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && '-macos-arm64' || '', inputs.macos-intel && '-macos-intel' || '', inputs.linux-x86_64 && '-linux-x86_64' || '', inputs.linux-arm64 && '-linux-arm64' || '', inputs.windows-x86_64 && '-windows-x86_64' || '', inputs.windows-arm64 && '-windows-arm64' || '') || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator' || github.event.label.name == 'ci:ios') && '-other-label' || '' }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.actor == 'github-actions[bot]' && inputs.release == true && (inputs.macos-arm64 || inputs.macos-intel) && 'release' || github.head_ref || github.ref_name }}${{ inputs.sha && !(github.actor == 'github-actions[bot]' && inputs.release == true && (inputs.macos-arm64 || inputs.macos-intel)) && format('-{0}', inputs.sha) || '' }}${{ github.event_name == 'schedule' && '-nightly' || '' }}${{ (inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) && format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && '-macos-arm64' || '', inputs.macos-intel && '-macos-intel' || '', inputs.linux-x86_64 && '-linux-x86_64' || '', inputs.linux-arm64 && '-linux-arm64' || '', inputs.windows-x86_64 && '-windows-x86_64' || '', inputs.windows-arm64 && '-windows-arm64' || '') || '' }}${{ github.event.action == 'labeled' && (!startsWith(github.event.label.name, 'ci:') || github.event.label.name == 'ci:wasm' || github.event.label.name == 'ci:emulator' || github.event.label.name == 'ci:ios') && '-other-label' || '' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
   # A merge commit that brings in a pending changelog entry - the framework's
@@ -271,24 +283,30 @@ jobs:
       # an `exclude` is applied BEFORE `include`, so the row's include entry
       # added it back as a job of its own without a build type (2026-10-24).
       #
-      # A pull request builds three rows: Linux x86_64, Windows x86_64 and
-      # macOS on Apple silicon - one per operating system, and the only
-      # macOS one, so the macOS platform layer is checked before a merge.
+      # The standard build - what a pull request builds without a label, and
+      # a dispatch by hand with no row input (that one with Linux arm64) - is
+      # Linux x86_64 and Windows x86_64.
       #
-      # A pull request that changes nothing but locale catalogues
-      # (media/locale/) and changelog fragments (Docs/**/changelog.d/*.md)
-      # builds two: Linux x86_64 and Windows x86_64, without macOS (since
-      # 2026-12-16). A catalogue is the same JSON file on every platform,
-      # copied into every package as it is; Source checks validate every
-      # language, and those two rows build, test and package it. The macOS
-      # runners are the scarcest of the three: on 2026-12-15 #1547, which
-      # took nine texts out of the catalogues, waited about two hours for
-      # its macOS row - GitHub dropped the queued job twice ("not acquired
-      # by Runner") - with everything else green. What a pull request
-      # changes is what merging it changes in its base: the test merge
-      # commit the gate checks out against its first parent (a checkout
-      # that is no merge commit builds the row). `ci:distro` builds the
-      # macOS row too.
+      # macOS is not in it (since 2026-12-29). Of the 30 newest green
+      # pull-request builds that day the macOS arm64 row took 131 minutes in
+      # the median, Linux and Windows x86_64 47 and 41, and a macOS row
+      # finished last in 27 of them; its runners are the scarcest as well. A
+      # pull request asks for macOS with the label `ci:macos`, which builds
+      # both rows, Apple silicon and Intel - or `ci:macos-arm64` /
+      # `ci:macos-intel` for one of them.
+      #
+      # A release build on main (a push, or a dispatch with `release`) has no
+      # macOS row either: once it has published the other platforms, its
+      # release-macos job starts a run of its own for macOS arm64, a release
+      # of picked rows whose archives join the version's release. So no
+      # platform waits for a Mac, and a macOS row that fails, or that GitHub
+      # has no machine for, holds back the macOS archives alone (until
+      # 2026-12-29 publish-sdk waited for every row: of the 46 release builds
+      # that failed in the month before 2026-12-26, 20 had only lost their
+      # macOS job, and nothing of them was released). That run also saves the
+      # ccache and the vcpkg libraries a `ci:macos` run restores. A macOS
+      # error no pull request built shows there first. A dispatch with
+      # `mac-app-store` has the arm64 row, whose upload that row makes.
       #
       # Linux arm64 builds on main (a push, or a dispatch), where the
       # release is made, and on a pull request labelled `ci:distro`, the
@@ -305,9 +323,10 @@ jobs:
       # packaging scripts) is still checked before anything is released.
       #
       # macOS Intel builds only when asked for, on main as well (since
-      # 2026-11-25): a pull request labelled `ci:macos-intel`, or a dispatch with
-      # the `intel` input - and the scheduled cache warm-up, which builds
-      # that row and nothing else (see `on:`), as does a dispatch with the
+      # 2026-11-25): a pull request labelled `ci:macos` or `ci:macos-intel`, or a
+      # dispatch with the `intel` input (with `release`, in that release's
+      # macOS run) - and the scheduled cache warm-up, which builds that row
+      # and nothing else (see `on:`), as does a dispatch with the
       # `macos-intel` input (with `release`, the Intel archives of a
       # release made without them). Its runner compiles five to ten times slower than
       # the rest and is the scarcest - 88 to 198 minutes a run, and up to
@@ -318,7 +337,7 @@ jobs:
       # A pull request that changes what only those rows would catch - a
       # platform layer, the packaging, a bundled library - asks for them
       # with `ci:distro` (Linux arm64 and Windows ARM, unpackaged) and
-      # `ci:macos-intel` (the Intel row): adding a label starts a run with its
+      # `ci:macos` (both macOS rows): adding a label starts a run with its
       # rows (the `labeled` event above), so the failure shows on the pull
       # request rather than on main.
       #
@@ -353,38 +372,21 @@ jobs:
         shell: bash
         env:
           ALL_ROWS: ${{ github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:distro') }}
-          WITH_INTEL: ${{ contains(github.event.pull_request.labels.*.name, 'ci:macos-intel') || inputs.intel == true }}
+          # A release's macOS rows are a run of their own (release-macos).
+          WITH_INTEL: ${{ inputs.intel == true && inputs.release != true }}
           WITH_WINDOWS_ARM: ${{ contains(github.event.pull_request.labels.*.name, 'ci:distro') || inputs.release == true || inputs.windows_arm == true }}
-          # The pull request's labels, for the one-row labels (below).
+          # macOS arm64: the Mac App Store upload is that row's.
+          WITH_MACOS: ${{ inputs.mac-app-store == true }}
+          # The pull request's labels, for the row labels (below).
           LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
-          # A release build (main only, as RELEASE_BUILD in the build job),
-          # for the notice of a release of picked rows.
-          RELEASE: ${{ github.ref == 'refs/heads/main' && inputs.release == true }}
+          # A release build (as RELEASE_BUILD in the build job), for the
+          # notice of a release of picked rows.
+          RELEASE: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && inputs.release == true }}
           # The rows a dispatch picked (see run-name), or the warm-up's one.
           PICKED: ${{ github.event_name == 'schedule' && ' macos-intel' || format('{0}{1}{2}{3}{4}{5}', inputs.macos-arm64 && ' macos-arm64' || '', inputs.macos-intel && ' macos-intel' || '', inputs.linux-x86_64 && ' linux-x86_64' || '', inputs.linux-arm64 && ' linux-arm64' || '', inputs.windows-x86_64 && ' windows-x86_64' || '', inputs.windows-arm64 && ' windows-arm64' || '') }}
         run: |
-          python3 - "$ALL_ROWS" "$WITH_INTEL" "$WITH_WINDOWS_ARM" "$PICKED" >> "$GITHUB_OUTPUT" <<'PY'
-          import json, re, subprocess, sys
-
-          def locale_only():
-              """True when the pull request checked out changes locale
-              catalogues and nothing but them and changelog fragments (see
-              above). The checkout is its test merge commit: HEAD^1 is the
-              base, so HEAD^1..HEAD is what merging it changes there."""
-              git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True)
-              if git("rev-parse", "-q", "--verify", "HEAD^2").returncode != 0:
-                  return False
-              diff = git("diff", "--name-only", "--no-renames", "-z", "HEAD^1", "HEAD")
-              if diff.returncode != 0:
-                  return False
-              files = [f for f in diff.stdout.split("\0") if f]
-              locale = [f for f in files if f.startswith("media/locale/")]
-              fragment = re.compile(r"Docs/(?:.+/)?changelog\.d/[^/]+\.md")
-              rest = [f for f in files if f not in locale and not fragment.fullmatch(f)]
-              print("changed: %d file(s), %d of them locale catalogues, %d other than "
-                    "catalogues and changelog fragments" % (len(files), len(locale), len(rest)),
-                    file=sys.stderr)
-              return bool(locale) and not rest
+          python3 - "$ALL_ROWS" "$WITH_INTEL" "$WITH_WINDOWS_ARM" "$PICKED" "$WITH_MACOS" >> "$GITHUB_OUTPUT" <<'PY'
+          import json, os, sys
 
           rows = [
               {"os": "macos-15",         "arch_label": "arm64"},
@@ -399,39 +401,33 @@ jobs:
                "msystem": "CLANGARM64", "msys_prefix": "mingw-w64-clang-aarch64",
                "msys_toolchain": "mingw-w64-clang-aarch64-clang"},
           ]
-          # The rows a pull request builds without a label; Linux arm64,
-          # which main and ci:distro add; Windows ARM, which a release
-          # dispatch, ci:distro or the `windows_arm` input adds; and the
-          # Intel row, which only ci:macos-intel or the `intel` input adds (see
-          # above). Each row's own label adds it too (below).
-          standard = {"ubuntu-22.04", "windows-latest", "macos-15"}
+          # The standard rows, which every run builds; Linux arm64, which main
+          # and ci:distro add; Windows ARM, which a release dispatch, ci:distro
+          # or the `windows_arm` input adds; macOS arm64, which the App Store
+          # upload adds; and the Intel row, which the `intel` input adds
+          # outside a release (see above). The labels below add rows too.
+          standard = {"ubuntu-22.04", "windows-latest"}
           keep = set(standard)
           if sys.argv[1] == "true":
               keep.add("ubuntu-22.04-arm")
-          elif locale_only():
-              # A pull request without ci:distro that changes only locale
-              # catalogues: no macOS row (see above).
-              keep.discard("macos-15")
-              print("::notice::Only locale catalogues and changelog fragments change - "
-                    "macos-15 is left out (label ci:distro to build it)", file=sys.stderr)
           if sys.argv[3] == "true":
               keep.add("windows-11-arm")
+          if sys.argv[5] == "true":
+              keep.add("macos-15")
           if sys.argv[2] == "true":
               keep.add("macos-15-intel")
-          # The one-row labels, named as the dispatch's one-row inputs:
-          # each ADDS its row to a pull request's build (ci:macos-intel the
-          # Intel row, ci:linux-arm64 Linux arm64 without the rest of
-          # ci:distro, ci:macos-arm64 macOS arm64 on a pull request that
-          # changes only catalogues). A pull request's standard rows are
-          # what it is checked against, so a label never takes one away;
-          # ci:linux-x86_64 and ci:windows-x86_64 name rows it always builds.
-          by_label = {"ci:macos-arm64": "macos-15", "ci:macos-intel": "macos-15-intel",
-                      "ci:linux-x86_64": "ubuntu-22.04", "ci:linux-arm64": "ubuntu-22.04-arm",
-                      "ci:windows-x86_64": "windows-latest", "ci:windows-arm64": "windows-11-arm"}
-          import os
+          # The row labels: ci:macos ADDS both macOS rows to a pull request's
+          # build, and each one-row label, named as the dispatch's one-row
+          # inputs, its own (ci:linux-arm64 Linux arm64 without the rest of
+          # ci:distro). A pull request's standard rows are what it is checked
+          # against, so a label never takes one away; ci:linux-x86_64 and
+          # ci:windows-x86_64 name rows it always builds.
+          by_label = {"ci:macos": ["macos-15", "macos-15-intel"],
+                      "ci:macos-arm64": ["macos-15"], "ci:macos-intel": ["macos-15-intel"],
+                      "ci:linux-x86_64": ["ubuntu-22.04"], "ci:linux-arm64": ["ubuntu-22.04-arm"],
+                      "ci:windows-x86_64": ["windows-latest"], "ci:windows-arm64": ["windows-11-arm"]}
           for label in json.loads(os.environ.get("LABELS") or "[]") or []:
-              if label in by_label:
-                  keep.add(by_label[label])
+              keep.update(by_label.get(label, []))
           # The scheduled cache warm-up (the Intel row), or a dispatch with
           # one-row inputs set: those rows and nothing else. Their left-out
           # rows are not reported either (build-skipped).
@@ -501,10 +497,10 @@ jobs:
   # reports, under its own job name, that it was not built for this pull
   # request. Branch protection knows the rows by their names
   # (`build (<os>, Release)`), and a required one that never reports holds
-  # the pull request back for good; this one says "skipped - add ci:distro"
-  # (or the row's own label, ci:macos-intel, ci:linux-arm64, ...) instead. The Intel and Windows ARM rows report so on main
-  # too. It builds
-  # nothing, and it runs only where rows were left out.
+  # the pull request back for good; this one says "skipped - add ci:macos"
+  # (or ci:distro, or the row's own label) instead. The macOS and Windows ARM
+  # rows report so on main too. It builds nothing, and it runs only where
+  # rows were left out.
   build-skipped:
     needs: gate
     if: needs.gate.outputs.skipped != '[]' && needs.gate.outputs.skipped != ''
@@ -520,9 +516,9 @@ jobs:
         shell: bash
         run: |
           if [ "${{ matrix.os }}" = macos-15-intel ]; then
-            echo "::notice::${{ matrix.os }} is built only when asked for - label the pull request ci:macos-intel (or dispatch with intel set) to build it."
+            echo "::notice::${{ matrix.os }} is built only when asked for - label the pull request ci:macos (both macOS rows) or ci:macos-intel (or dispatch with intel set) to build it."
           elif [ "${{ matrix.os }}" = macos-15 ]; then
-            echo "::notice::${{ matrix.os }} is left out of a pull request that changes only locale catalogues and changelog fragments - add the label ci:macos-arm64 (or ci:distro) to build it here."
+            echo "::notice::${{ matrix.os }} is built in a run of its own for each release and on a pull request labelled ci:macos (both macOS rows) or ci:macos-arm64 - add a label to build it here."
           elif [ "${{ matrix.os }}" = windows-11-arm ]; then
             echo "::notice::${{ matrix.os }} is built on release dispatches and on a pull request labelled ci:windows-arm64 or ci:distro (or a dispatch with windows_arm set) - add a label to build it here."
           else
@@ -571,16 +567,17 @@ jobs:
     # GITHUB_TOKEN starts no workflow). A pull_request run and a hand-started
     # workflow_dispatch validation run are not, and the macOS signing and
     # notarization steps below are skipped for them - see the comment on
-    # "Package (macOS)" for why that matters.
+    # "Package (macOS)" for why that matters. A release's macOS run may be
+    # one of the version's tag instead of main (see release-macos).
     env:
-      RELEASE_BUILD: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true) }}
+      RELEASE_BUILD: ${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && (github.event_name == 'push' || inputs.release == true) }}
       # The Windows ARM row packages only in a release build: its installer
       # step alone took 29-32 minutes. Outside one (a ci:distro pull request,
       # a dispatch with windows_arm) it builds and tests, and skips the NSIS
       # installer, the MSIX, UltraCanvasStart and the store runtime (all made
       # from package-win.sh's dist/) and their uploads; the x86_64 row checks
       # the same packaging scripts on every run.
-      SKIP_WINDOWS_PACKAGE: ${{ matrix.os == 'windows-11-arm' && !(github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)) }}
+      SKIP_WINDOWS_PACKAGE: ${{ matrix.os == 'windows-11-arm' && !((github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && (github.event_name == 'push' || inputs.release == true)) }}
 
       # ccache. There is no incremental state between runs on a hosted runner,
       # so without this every leg compiles all its objects (about 3,400 on
@@ -1328,8 +1325,11 @@ jobs:
           scripts/ci-apt.sh install libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
           # GStreamer's playbin and decoders: without them every video player
           # opens nothing, and HTMLMediaTest checks only the fallback content
-          # instead of playing its WAV.
-          scripts/ci-apt.sh install gstreamer1.0-plugins-base gstreamer1.0-plugins-good
+          # instead of playing its WAV. package-linux.sh puts them into the
+          # package, with -alsa and -pulseaudio (the sound output) and -libav
+          # (AAC, so .m4a, and H.264): nothing else there would play it.
+          scripts/ci-apt.sh install gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
+            gstreamer1.0-alsa gstreamer1.0-pulseaudio gstreamer1.0-libav
           # VideoFX's engine (FFmpeg 4.4 on 22.04). Without it the module builds
           # from its stub and VideoFXTest checks only the filter-text half.
           scripts/ci-apt.sh install libavformat-dev libavcodec-dev libavfilter-dev libavutil-dev libswscale-dev
@@ -1580,6 +1580,28 @@ jobs:
             echo "::error::libheif does not link kvazaar - no HEIC encoder"; exit 1
           fi
 
+      # ===== Linux: the SDK's FFmpeg, under the LGPL =====
+      # Ubuntu's FFmpeg is a GPL build (x264, x265, Xvid), and so is every
+      # application that ships it. The packages keep it, UltraVideo writes
+      # H.264 with it; the SDK, which other people's applications are built
+      # with, gets this one instead. It is not installed: nothing here is
+      # built or tested against it before scripts/sdk-bundle-deps.sh puts it
+      # into the SDK, and the sdk-linux job then opens sound files with it.
+      - name: Restore the SDK's FFmpeg (Linux)
+        if: runner.os == 'Linux'
+        id: ffmpeg-lgpl-cache
+        uses: actions/cache@v5
+        with:
+          path: .ffmpeg-lgpl
+          key: ffmpeg-lgpl-v1-${{ matrix.os }}-${{ hashFiles('scripts/ffmpeg-lgpl.sh') }}
+      - name: Build the SDK's FFmpeg without its GPL parts (Linux)
+        if: runner.os == 'Linux' && steps.ffmpeg-lgpl-cache.outputs.cache-hit != 'true'
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          scripts/ci-apt.sh install nasm libvpx-dev zlib1g-dev libbz2-dev liblzma-dev
+          bash scripts/ffmpeg-lgpl.sh "$PWD/.ffmpeg-lgpl"
+
       # The runner is deliberately NOT moved to ubuntu-24.04, which does ship
       # Clang 16: this leg is pinned to 22.04 for glibc 2.35, which is what
       # makes the portable Linux bundle portable, and 24.04 would raise that
@@ -1748,6 +1770,17 @@ jobs:
           ccache -p 2>/dev/null | grep -E 'cache_dir|max_size' || true
           ccache -z
 
+      # DuckDB's own library, for UltraDatabase's DuckDB tests: the driver
+      # loads it at run time, so nothing is built or packaged with it - it
+      # stays in the runner's temporary folder. Before the configure step,
+      # which finds duckdb.h beside it and has the driver's declarations
+      # checked against it (Tests/UltraDatabase/duckdb_abi_check.cpp).
+      - name: Fetch DuckDB for the database tests
+        run: |
+          set -eu
+          library="$(scripts/ci-fetch-duckdb.sh "$RUNNER_TEMP/duckdb")"
+          echo "ULTRADATABASE_DUCKDB_LIBRARY=$library" >> "$GITHUB_ENV"
+
       - name: Configure CMake (Windows)
         if: runner.os == 'Windows'
         run: |
@@ -1776,6 +1809,7 @@ jobs:
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
+            -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_FILER_TESTS=ON \
             -DULTRACANVAS_BUILD_EMOJI_TESTS=ON \
@@ -1821,6 +1855,7 @@ jobs:
             -DULTRACANVAS_BUILD_VECTOR_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_JXL_TESTS=ON \
             -DULTRACANVAS_BUILD_HEIF_TESTS=ON \
+            -DULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS=ON \
             -DULTRACANVAS_BUILD_STARTPAGE_TESTS=ON \
             -DULTRACANVAS_BUILD_DEVICE_TLS_TESTS=ON \
             -DBUILD_TESTS=${{ runner.os == 'Linux' && 'ON' || 'OFF' }} \
@@ -2060,7 +2095,10 @@ jobs:
           # Windows and macOS: add the headers, import libraries / dylibs
           # and .pc files of the libraries the framework uses, so the SDK
           # builds an application on a machine without MSYS2's or
-          # Homebrew's packages (scripts/sdk-bundle-deps.sh; a no-op on Linux).
+          # Homebrew's packages. Linux: GStreamer's plug-ins, the audio and
+          # video codecs, with the FFmpeg built above
+          # (scripts/sdk-bundle-deps.sh).
+          if [ "${{ runner.os }}" = "Linux" ]; then export UC_SDK_FFMPEG="$PWD/.ffmpeg-lgpl"; fi
           bash scripts/sdk-bundle-deps.sh "$PWD/$SDK"
           cmake -S Tests/PackageConsumer -B build-package-consumer \
             -DCMAKE_BUILD_TYPE=${{ matrix.build_type }} \
@@ -2471,6 +2509,21 @@ jobs:
           UC_HEIF_EXPECT: ${{ runner.os == 'macOS' && 'decode=heic,avif encode=avif no-encode=heic no-encoder=x265,x264' || 'decode=heic,avif encode=heic,avif encoder=kvazaar no-encoder=x265,x264' }}
         run: ctest --output-on-failure --no-tests=error -V -R "^ImageHeifTest$"
 
+      # The sound files each package opens and saves, held to what it must
+      # (UC_AUDIO_EXPECT, see Tests/AudioDecodeTest.cpp). AAC - .m4a, what
+      # iPhones and iTunes write - goes through a decoder of the system's own
+      # on Windows (Media Foundation) and macOS (AudioToolbox, Apple Lossless
+      # with it), and on Linux through GStreamer's gst-libav, installed above;
+      # "Sound files in the Linux package" asks the package the same.
+      # Opus saving needs libopusenc: vcpkg's has no
+      # pkg-config file, and the Mac packages went without it unnoticed.
+      # ULTRACANVAS_BUILD_AUDIO_FORMAT_TESTS builds both without BUILD_TESTS.
+      - name: Run the audio format tests
+        working-directory: build
+        env:
+          UC_AUDIO_EXPECT: ${{ runner.os == 'macOS' && 'load=m4a,aac,alac,aiff,ogg,opus' || runner.os == 'Windows' && 'load=m4a,aac,wma,aiff,ogg,opus' || 'load=m4a,aac,alac,aiff,ogg,opus' }} save=mp3,flac,ogg,opus
+        run: ctest --output-on-failure --no-tests=error -V -R "^(AudioDecodeTest|AudioCodecTests)$"
+
       # UltraCleaner's engine suite: the path guard, the rule table, the
       # scanner, the remover and the album logic, over temporary trees only
       # (no display, no network, nothing outside the temp folder removed).
@@ -2541,6 +2594,20 @@ jobs:
         if: runner.os != 'Linux'
         working-directory: build
         run: ctest --output-on-failure --no-tests=error -R "^(UltraSite|UltraPressEngine|UltraPressRender|UltraFIBUEngine|UltraFIBUStart|StartPageTest|AppSettingsTest)$"
+
+      # Finding and loading a library, locking a file and ending with a
+      # database open are each system's own affair, so the DuckDB tests run on
+      # these two as well (Linux has them in its full pass); UltraDBAdmin's
+      # among them, whose sessions share one file.
+      - name: Run the DuckDB tests (macOS/Windows)
+        if: runner.os != 'Linux'
+        working-directory: build
+        env:
+          ULTRADB_TEST_DUCKDB_REQUIRED: 1
+        run: |
+          set -eu
+          ./UltraDatabaseTests duckdb
+          ctest --output-on-failure --no-tests=error -R "^(UltraDatabaseDuckdbExit(Handler|Beginning)?|UltraDBAdminDuckdb)$"
 
       # Trusting a device's self-signed certificate on first use rests on
       # libcurl pinning a public key and handing back the server's
@@ -2866,11 +2933,29 @@ jobs:
           # _HOST and _USER come from that step via GITHUB_ENV.
           ULTRADB_TEST_MYSQL_DB: ultradb_ci
           ULTRADB_TEST_MYSQL_REQUIRED: 1
+          # The library of "Fetch DuckDB for the database tests", which named
+          # it via GITHUB_ENV: a skip is a failure here too.
+          ULTRADB_TEST_DUCKDB_REQUIRED: 1
           # The sshd and the TCP logins of "Start an SSH server for the
           # tunnel tests"; the rest comes from that step via GITHUB_ENV.
           ULTRANET_TEST_SSH_REQUIRED: 1
           ULTRADB_TEST_TUNNEL_REQUIRED: 1
         run: ctest --output-on-failure 2>&1 | tee ctest.log
+
+      # DuckDB 1.5 ran in the full pass above. The driver takes 1.4 as well,
+      # which differs in what it reports, so its tests run again on that.
+      - name: Run the DuckDB tests against the oldest version supported (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          library="$(scripts/ci-fetch-duckdb.sh --oldest "$RUNNER_TEMP/duckdb-oldest")"
+          export ULTRADATABASE_DUCKDB_LIBRARY="$library" ULTRADB_TEST_DUCKDB_REQUIRED=1
+          cd build
+          ./UltraDatabaseTests duckdb 2>&1 | tee ultradatabase-duckdb-oldest.log
+          ./UltraDatabaseDuckdbExit
+          ./UltraDatabaseDuckdbExit handler
+          ./UltraDatabaseDuckdbExit beginning
+          (cd bin && ./UltraDBAdminDuckdbTests) 2>&1 | tee ultradbadmin-duckdb-oldest.log
 
       # The MySQL / MariaDB driver's tests ran above against the runner's
       # MySQL 8; the driver's MariaDB-only paths (sequences, RETURNING, the
@@ -2991,7 +3076,8 @@ jobs:
       # so there those parts skip - DropdownKeyboardTest as a whole, its
       # keyboard checks too, since it needs a real window; here they have to
       # run. FontViewerFocusTest (a click on the glyph grid takes the focus)
-      # needs a window as well.
+      # and SpaceWithModifierTest (Super+Space and the like leave the focused
+      # element alone) need a window as well.
       - name: Run the tree view, list view, dropdown and font viewer focus tests on a virtual display (Linux)
         if: runner.os == 'Linux'
         working-directory: build
@@ -2999,7 +3085,7 @@ jobs:
           ULTRACANVAS_TEST_DISPLAY_REQUIRED: 1
         run: >-
           xvfb-run -a -s "-screen 0 1280x800x24"
-          ctest --output-on-failure --no-tests=error --timeout 300 -R "^(TreeViewKeyboardTest|ListViewFocusRingTest|DropdownKeyboardTest|SpinnerDropdownTest|SaveSettingsPreviewTest|FontViewerFocusTest)$"
+          ctest --output-on-failure --no-tests=error --timeout 300 -R "^(TreeViewKeyboardTest|ListViewFocusRingTest|DropdownKeyboardTest|SpaceWithModifierTest|SpinnerDropdownTest|SaveSettingsPreviewTest|FontViewerFocusTest)$"
 
       # UltraMail's window suites - the account bar, the folder tree, the
       # message list, the message pane, the format bar, the compose window -
@@ -3127,7 +3213,8 @@ jobs:
             ImageFileWatchDisplayTest LabelNaturalTextWidthTest
             LabelSelectionTest MediaViewerLoadingTest MediaViewerPathMenuTest MediaViewerPhoneLayoutTest MediaViewerSwipeTest
             MediaViewerWordDocumentTest MouseClickBubblingTest
-            PopupOwnWindowTest RichTextEditElementTest SessionLockTest
+            QRreaderWindowTest
+            PopupOwnWindowTest RichTextEditElementTest ScriptWindowTest SessionLockTest
             SliderKeyboardTest
             TabDesignTest TabPillStyleScreenshotTest TableFormatBoxTest TableSizePickerTest TagInputGrowTest
             TextAccessibilityWindowTest
@@ -3268,6 +3355,21 @@ jobs:
           esac
           rm -rf "$dir"
 
+      # GStreamer's codecs are plug-ins that fit one version, so the package
+      # brings its own (lib/gstreamer-1.0), which the core finds beside
+      # itself. With those alone - the runner's are hidden, as on a
+      # distribution whose own are newer, where the packages up to 0.9.793
+      # played no .m4a and no video, whatever was installed - and the package's
+      # libraries, every sound file it lists has to open.
+      - name: Sound files in the Linux package (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          pkg=$(ls -d "$PWD"/dist/UltraCanvas-Linux-*/ | head -1); pkg=${pkg%/}
+          sudo unshare --mount sh -c 'mount -t tmpfs none "$1" && exec env LD_LIBRARY_PATH="$2/lib" \
+            XDG_CACHE_HOME="$3" UC_AUDIO_EXPECT="load=m4a,aac,alac,aiff,ogg,opus save=mp3,flac,ogg,opus" \
+            build/bin/AudioDecodeTest' sh "$(pkg-config --variable=pluginsdir gstreamer-1.0)" "$pkg" "$(mktemp -d)"
+
       # NSIS for the installer: preinstalled on the Windows Server 2022 and
       # Windows-on-Arm runner images, not on 2025's, and MSYS2 packages it
       # for CLANG64 but not for CLANGARM64 - so the runner's own copy, else
@@ -3338,13 +3440,25 @@ jobs:
         if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
         run: ./package-win.sh --no-sign --installer
 
+      # A setup marked arm64, of one program: the next step starts it on this
+      # Intel / AMD machine, which it must refuse
+      # (Windows/Installer/UltraCanvasCheckMachine.nsh). The arm64 row installs
+      # the real one.
+      - name: Build a setup for the other processor (Windows x86_64)
+        if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true' && matrix.arch_label == 'x86_64'
+        run: |
+          mkdir -p wrong-cpu/dist
+          cp dist/UltraDesktop.exe wrong-cpu/dist/
+          scripts/build-windows-installer.sh wrong-cpu/dist 0.0.1 arm64 wrong-cpu/setup.exe
+
       # The installer, run as a user would - silently, into a folder of its
       # own - and taken out again: everything it installs is where it
       # belongs, the shell guard has no Start-menu entry, UltraDesktop is
       # registered for Run boxes, the command-line apps come with their
       # console companions, and the uninstaller removes exactly what it put
       # there. /D= and _?= must be last and unquoted, hence a path
-      # without spaces.
+      # without spaces. /LAYOUT= is the desktop layout page's choice, which
+      # UltraDesktop must have kept.
       - name: Install and uninstall the installer (Windows)
         if: runner.os == 'Windows' && env.SKIP_WINDOWS_PACKAGE != 'true'
         shell: pwsh
@@ -3354,8 +3468,20 @@ jobs:
           if (-not $setup) { throw 'package-win.sh --installer built no installer' }
           "Installer: $($setup.Name), $([math]::Round($setup.Length / 1MB, 1)) MB"
           $dir = Join-Path $env:RUNNER_TEMP 'UltraCanvasInstallTest'
-          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+          if ('${{ matrix.arch_label }}' -eq 'x86_64') {
+            $p = Start-Process -FilePath (Resolve-Path 'wrong-cpu/setup.exe') -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+            if ($p.ExitCode -ne 216) { throw "The arm64 setup on this machine exited with $($p.ExitCode), not 216" }
+            if (Test-Path $dir) { throw 'The arm64 setup installed on this machine' }
+            Remove-Item -Recurse -Force 'wrong-cpu'
+            'The arm64 setup refuses this machine'
+          }
+          $p = Start-Process -FilePath $setup.FullName -ArgumentList '/S', '/LAYOUT=dock', "/D=$dir" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "The installer exited with $($p.ExitCode)" }
+          $desktopSettings = Join-Path $env:APPDATA 'ultraos\desktop.json'
+          if (-not (Test-Path $desktopSettings)) { throw 'UltraDesktop kept no layout: /LAYOUT=dock made no settings file' }
+          $layout = (Get-Content $desktopSettings -Raw | ConvertFrom-Json).layout
+          if ($layout -ne 'dock') { throw "UltraDesktop's layout is '$layout' after /LAYOUT=dock" }
+          "Desktop layout: $layout"
           foreach ($file in 'UltraDesktop.exe', 'UOS-Settings.exe', 'UltraCanvasShellGuard.exe', 'Uninstall.exe') {
             if (-not (Test-Path (Join-Path $dir $file))) { throw "$file was not installed" }
           }
@@ -4001,12 +4127,15 @@ jobs:
           compression-level: 0
           retention-days: 7
 
-  # ===== THE SDKS AND ULTRACANVASSTART AS RELEASE ASSETS =====
+  # ===== THE SDKS, ULTRACANVASSTART AND THE WINDOWS INSTALLER AS RELEASE ASSETS =====
   # Workflow artifacts last seven days and need a signed-in browser. Each
   # release build of main - the dispatch changelog-fold.yml sends for its
-  # version commit, or a direct push - also attaches the six SDK archives
-  # and the six UltraCanvasStart archives to a GitHub release tagged
-  # v<version>, where a fixed URL serves them to anyone:
+  # version commit, or a direct push - also attaches the SDK and the
+  # UltraCanvasStart archives of its rows, and the suite's installer of its
+  # Windows rows (the one the row installed and uninstalled), to a GitHub
+  # release tagged
+  # v<version> (the macOS ones follow, from the run release-macos starts),
+  # where a fixed URL serves them to anyone:
   # https://github.com/<repo>/releases/download/v<version>/<archive>.
   # UltraCanvasStart's Framework step links the release page beside the
   # UltraOS download page (Apps/UltraCanvasStart/engine/StartSdk.cpp; the
@@ -4016,15 +4145,15 @@ jobs:
   # the version's changelog section as its notes; a re-run of the same
   # version replaces the assets and keeps the release.
   #
-  # A release of picked rows (the one-row inputs with `release`: the macOS
-  # Intel row, say) adds its rows' archives to the version's release and
-  # replaces nothing else there: `gh release upload --clobber` replaces only
+  # A release of picked rows (the one-row inputs with `release`: every
+  # release's macOS run, say) adds its rows' archives to the version's
+  # release and replaces nothing else there: `gh release upload --clobber` replaces only
   # the files of the same name. When it ends before the version's full
   # release build has made the release, it makes it, with notes marked as
   # its own (PARTIAL_MARK below); the full build then writes its notes over
   # them, as it never does over notes it did not write that way.
   publish-sdk:
-    name: Publish the SDKs and UltraCanvasStart as release assets
+    name: Publish the SDKs, UltraCanvasStart and the Windows installer as release assets
     # sdk-linux: the Linux SDKs it replaced, with the run-time libraries a
     # machine set up by UltraCanvasStart lacks - or skipped because no Linux
     # row was built (a release of picked rows without one).
@@ -4032,7 +4161,7 @@ jobs:
     if: >-
       !cancelled() && needs.build.result == 'success' &&
       (needs.sdk-linux.result == 'success' || (needs.sdk-linux.result == 'skipped' && needs.gate.outputs.sdk_linux == '[]')) &&
-      github.ref == 'refs/heads/main' && (github.event_name == 'push' || inputs.release == true)
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && (github.event_name == 'push' || inputs.release == true)
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     permissions:
       contents: write
@@ -4066,6 +4195,9 @@ jobs:
           {
             echo "UltraCanvas $VERSION."
             echo
+            echo "- **UltraCanvas-Setup-Windows-$VERSION-<arch>.exe**: the ULTRA OS applications for Windows -"
+            echo "  UltraDesktop, UltraFiler, UltraMail and the others - in one installer. It installs for"
+            echo "  your account and needs no administrator rights."
             echo "- **UltraCanvasStart-<OS>-$VERSION-<arch>**: the setup application on its own, for a"
             echo "  computer that has nothing yet. It checks and installs the development packages,"
             echo "  downloads the SDK below, writes a project skeleton and prepares the first prompt"
@@ -4073,6 +4205,12 @@ jobs:
             echo "- **UltraCanvas-SDK-<OS>-$VERSION-<arch>**: the framework built and installed for each"
             echo "  platform, with the CMake package and, on Windows and macOS, the dependency"
             echo "  development files (Docs/UltraCanvasSDK.md). Unpack one and point CMAKE_PREFIX_PATH at it."
+            echo "- Which **Windows** file: **x86_64** for a computer with an Intel or AMD processor,"
+            echo "  **arm64** for one with an ARM processor (Snapdragon). With the other one Windows says"
+            echo "  *This app can't run on your PC*; Settings, System, About names the processor."
+            echo "- The **MacOS** archives come from a build of their own and are added here when it ends,"
+            echo "  some hours after the others. A version that a newer one follows before that build"
+            echo "  starts gets none: the newer one has them."
             echo
             echo "## Changes"
             echo
@@ -4108,7 +4246,17 @@ jobs:
           path: sdk-release
           merge-multiple: true
 
-      - name: Create the release and attach the SDKs and UltraCanvasStart
+      # The suite's installer, of the Windows rows: a release of picked rows
+      # can have none (the macOS run of every release).
+      - name: Download the Windows installers
+        if: contains(needs.gate.outputs.os, 'windows')
+        uses: actions/download-artifact@v6
+        with:
+          pattern: UltraCanvas-Setup-Windows-*
+          path: sdk-release
+          merge-multiple: true
+
+      - name: Create the release and attach the SDKs, UltraCanvasStart and the installers
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
@@ -4121,14 +4269,18 @@ jobs:
           set -eu
           ls -la sdk-release
           # One SDK and one UltraCanvasStart per row built: Linux x86_64 and
-          # arm64, Windows x86_64 and macOS arm64 on every release; Windows
-          # ARM on a release dispatch (not a plain push); macOS Intel when
-          # the dispatch set `intel` - or the rows a dispatch picked.
+          # arm64 and Windows x86_64 on every release; Windows ARM on a
+          # release dispatch (not a plain push) - or the rows a dispatch
+          # picked, as release-macos does for macOS.
           expected=$(jq length <<< "$ROWS")
           count=$(ls sdk-release | grep -c '^UltraCanvas-SDK-' || true)
           [ "$count" -ge "$expected" ] || echo "::warning::$count SDK archives instead of $expected"
           count=$(ls sdk-release | grep -c '^UltraCanvasStart-' || true)
           [ "$count" -ge "$expected" ] || echo "::warning::$count UltraCanvasStart archives instead of $expected"
+          # And the suite's installer per Windows row.
+          expected=$(jq '[.[] | select(startswith("windows"))] | length' <<< "$ROWS")
+          count=$(ls sdk-release | grep -c '^UltraCanvas-Setup-Windows-' || true)
+          [ "$count" -ge "$expected" ] || echo "::warning::$count Windows installers instead of $expected"
           tag="v$VERSION"
           repo="${{ github.repository }}"
           # The notes a release of picked rows writes when it makes the
@@ -4199,15 +4351,22 @@ jobs:
   # would skip the job for good. sdk-website-check.yml tests the settings
   # without a release.
   #
-  # A release of picked rows (the macOS Intel row added to a release, say)
-  # adds its archives to the version's folder: the script keeps the other
-  # archives' SHA256SUMS lines (UltraCanvasStart checks every download
-  # against them) and, with --keep-latest, leaves LATEST to the version's
-  # full release build - LATEST must not name a version whose folder holds
-  # one platform's SDK.
+  # A release of picked rows (every release's macOS run, say) adds its
+  # archives to the version's folder: the script keeps the other archives'
+  # SHA256SUMS lines (UltraCanvasStart checks every download against them)
+  # and, with --keep-latest, leaves LATEST to the version's full release
+  # build - LATEST must not name a version whose folder holds one platform's
+  # SDK.
+  #
+  # The `if` is what lets such a release get here. Without a status function
+  # in it GitHub skips a job when any job before it was skipped, not only the
+  # one it needs - and a release without a Linux row skips sdk-linux. From
+  # 0.9.811 to 0.9.818 no macOS archive reached the website for it, in
+  # runs that ended green.
   publish-sdk-website:
     name: Upload the SDKs to the UltraOS website
     needs: publish-sdk
+    if: ${{ !cancelled() && needs.publish-sdk.result == 'success' }}
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     # Six archives of a few hundred MB in all; a stalled connection is cut
     # by ServerAliveInterval, this is the backstop.
@@ -4271,8 +4430,8 @@ jobs:
 
   # ===== THE ANDROID APPLICATIONS ON THE RELEASE =====
   # Started once the release exists, as a run of the Android workflow, which
-  # builds UltraAlbum, MobilePC and ChatCube from the version's commit, signs
-  # them with the project's key and attaches them to the release
+  # builds UltraAlbum, MobilePC, QRreader and ChatCube from the version's
+  # commit, signs them with the project's key and attaches them to the release
   # (android-build.yml, publish-apks). A
   # run of its own, so a failing Android build turns that run red, not the
   # release. Without the key (the secrets ANDROID_KEYSTORE and
@@ -4299,6 +4458,110 @@ jobs:
           fi
           gh workflow run android-build.yml --repo "${{ github.repository }}" --ref main \
             -f release=true -f sha="$SHA"
+
+  # ===== THE MACOS ARCHIVES OF THE RELEASE =====
+  # Started once the other platforms are out, as a run of this workflow for
+  # the macOS rows alone: a release of picked rows ("Build - macos-arm64
+  # (release)"), whose publish-sdk adds its archives to the version's
+  # release and website folder. The rows were part of the release build until
+  # 2026-12-29, and publish-sdk waits for every row of its run: a macOS row
+  # that failed or found no machine kept the version from every platform.
+  # Now it turns its own run red. After publish-sdk rather than beside the
+  # build, so that a version whose Linux or Windows row fails is not
+  # released with macOS archives alone, and takes no Mac.
+  # scripts/rerun_dropped_builds.py repeats a run GitHub had no Mac for.
+  #
+  # Only the newest version is built for macOS: none is started for a version
+  # that ended after a newer one (0.9.812 on 2026-12-30, seven minutes after
+  # 0.9.813), and one still waiting gives its place to a newer version's (the
+  # concurrency group at the top). A release that asked for `intel` is built
+  # in any case.
+  #
+  # And a version is built once. A fold of applications alone (UltraDBAdmin
+  # 0.20) leaves the framework's number and has it built again from the later
+  # commit, for the applications in it: a build it overtook starts no macOS
+  # run, the later one does - 0.9.817 on 2026-12-30 had one from each. A push
+  # that brings no new number at all releases the last version once more, and
+  # starts none when that has its macOS archives (0.9.816, the same day).
+  # scripts/prune_releases.py keeps the newest release that has
+  # macOS archives, however many without any have followed.
+  #
+  # The run takes this file from the ref it is started on and checks out the
+  # version's commit, and by now main can be hours ahead of that. 0.9.811, the
+  # first version released this way, lost its macOS archives to it on
+  # 2026-12-30: main's build.yml had a step for scripts/ci-fetch-duckdb.sh,
+  # which that version did not have yet. So where main's build.yml is no
+  # longer the version's, the run is one of the version's tag, which has both.
+  # Else it is one of main: only those save a ccache that others can restore.
+  #
+  # macOS arm64 always - unless this run built it, for the Mac App Store -
+  # and macOS Intel when the dispatch set `intel`.
+  release-macos:
+    name: Start the release's macOS build
+    needs: publish-sdk
+    if: ${{ !(inputs.macos-arm64 || inputs.macos-intel || inputs.linux-x86_64 || inputs.linux-arm64 || inputs.windows-x86_64 || inputs.windows-arm64) }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Start it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ARM64: ${{ inputs.mac-app-store != true }}
+          INTEL: ${{ inputs.intel == true }}
+          SHA: ${{ inputs.sha || github.sha }}
+          TAG: v${{ needs.publish-sdk.outputs.version }}
+        run: |
+          if [ "$ARM64" != true ] && [ "$INTEL" != true ]; then
+            echo "::notice::this run built macOS arm64 itself - no macOS run to start"
+            exit 0
+          fi
+          newest=$(gh api "repos/$REPO/releases?per_page=100" \
+                     --jq '.[] | select(.draft or .prerelease | not) | .tag_name' \
+                   | grep -xE 'v[0-9]+\.[0-9]+\.[0-9]+' | cat - <(echo "$TAG") | sort -V | tail -n 1)
+          if [ "$newest" != "$TAG" ] && [ "$INTEL" != true ]; then
+            echo "::notice::$newest is out already - macOS is built for that one, not for $TAG"
+            exit 0
+          fi
+          if [ "$INTEL" != true ]; then
+            # The fold moves the tag of a version that is not out yet to its
+            # newer commit, and starts that one's release build. Only while
+            # that build has not failed is this one's macOS run left to it.
+            tagged=$(gh api "repos/$REPO/commits/$TAG" --jq .sha) || tagged=
+            if [ -n "$tagged" ] && [ "$tagged" != "$SHA" ] &&
+               [ "$(gh api "repos/$REPO/compare/$SHA...$tagged" --jq .status)" = ahead ] &&
+               gh api "repos/$REPO/actions/workflows/build.yml/runs?event=workflow_dispatch&head_sha=$tagged&per_page=100" \
+                 --jq '.workflow_runs[] | select(.display_title == "Build" and .actor.login == "github-actions[bot]"
+                                                 and (.conclusion // "success") == "success") | .id' \
+                 | grep -q .; then
+              echo "::notice::$TAG is being built again from the newer commit $tagged - macOS is built for that one"
+              exit 0
+            fi
+            if [ "$GITHUB_EVENT_NAME" = push ] &&
+               gh api "repos/$REPO/releases/tags/$TAG" --jq '.assets[].name' \
+                 | grep -qxF "UltraCanvas-SDK-MacOS-${TAG#v}-arm64.tar.gz"; then
+              echo "::notice::this push brings no new version, and $TAG has its macOS archives already"
+              exit 0
+            fi
+          fi
+          this_file() { gh api "repos/$REPO/contents/.github/workflows/build.yml?ref=$1" --jq .sha; }
+          ref=main
+          version=$(this_file "$SHA")
+          if [ "$(this_file main)" != "$version" ]; then
+            # The tag can be an earlier commit's: a push to main releases
+            # under the number of the version before it.
+            if [ "$(this_file "$TAG")" = "$version" ]; then
+              ref=$TAG
+            else
+              echo "::warning::build.yml is neither main's nor $TAG's at $SHA - building it with main's"
+            fi
+          fi
+          echo "Starting it on $ref"
+          gh workflow run build.yml --repo "$REPO" --ref "$ref" \
+            -f release=true -f sha="$SHA" -f macos-arm64="$ARM64" -f macos-intel="$INTEL"
 
   # ===== ANDROID BACKEND CHECK =====
   # Separate job, not a matrix row (investigation §5): there is no

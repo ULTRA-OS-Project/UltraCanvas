@@ -143,11 +143,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `blockSpacing` | `float blockSpacing = 4.0f` |  |
 | `horizontalRuleColor` | `Color horizontalRuleColor = Color(200, 200, 200)` | Horizontal rule |
 | `horizontalRuleHeight` | `float horizontalRuleHeight = 2.0f` |  |
-| `scrollbarWidth` | `int scrollbarWidth = 16` | Scrollbar |
-| `scrollbarColor` | `Color scrollbarColor = Color(180, 180, 180)` |  |
-| `scrollbarTrackColor` | `Color scrollbarTrackColor = Color(240, 240, 240)` |  |
-| `scrollbarPressedColor` | `Color scrollbarPressedColor = Color(90, 90, 90)` |  |
-| `scrollbarHoverColor` | `Color scrollbarHoverColor = Color(120, 120, 120)` |  |
+| `scrollbarStyle` | `ScrollbarStyle scrollbarStyle = ScrollbarStyle::FromTheme(UltraCanvasTheme::Light())` | Scrollbar: the theme's shape, in the light theme's colours on this light page whatever the application's theme is |
 
 Methods: `Default`, `DarkMode`, `DocumentStyle`
 
@@ -164,7 +160,7 @@ Methods: `Default`, `DarkMode`, `DocumentStyle`
 | `orderNumber` | `int orderNumber = 0` | For headers (1-6) and list nesting |
 | `ordered` | `bool ordered = false` | For lists |
 | `customStyle` | `std::unique_ptr<TextStyle> customStyle` |  |
-| `bounds` | `Rect2Di bounds` | Layout information (calculated during rendering) |
+| `bounds` | `Rect2Di bounds` | Layout information (calculated during rendering), in the display's own coordinates while nothing is scrolled |
 | `visible` | `bool visible = true` |  |
 | `clickable` | `bool clickable = false` |  |
 | `children` | `std::vector<std::shared_ptr<MarkdownElement>> children` | Child elements (for complex structures) |

@@ -18,6 +18,10 @@
 // UltraCanvasDropdown, UltraCanvasButton and UltraCanvasColorPicker, and drive
 // them from GetFormatState() plus the formatting methods below.
 //
+// Version: 1.34.0 - the scrollbars are the theme's (RichTextEditStyle::scrollbarStyle for the width): stronger
+//                  under the pointer, a click on the track turns a page
+// Version: 1.33.0 - onChartActivated: a double-click on a chart selects it and gives it to the host (its
+//                   data), instead of opening the chart's frame for words
 // Version: 1.32.0 - RequestSpellCheck, BuildSpellingMenuItems, BuildSpellSuggestionItems, onSpellCheckChange: the
 //                   spelling entries of an application's own menu and toolbar, as UltraCanvasSpreadsheet has them
 // Version: 1.31.0 - a misspelled word is corrected once it has been typed (SetAutoCorrectEnabled, with
@@ -97,8 +101,10 @@
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasImage.h"
 #include "UltraCanvasRichDocumentEditor.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasSpellChecker.h"
 #include "UltraCanvasInlineMath.h"
+#include "UltraCanvasTheme.h"   // AdaptDocumentColorToPage
 #include "UltraCanvasFontCoverage.h"
 #include "UltraCanvasTimer.h"
 
@@ -114,11 +120,6 @@
 namespace UltraCanvas {
 
 class UltraCanvasChartEngineElement;      // Plugins/Charts/Engine: draws a document's charts
-
-// A colour a document states (for white paper) as it reads on `page` with
-// the view's `ink`: unchanged on a light page; on a dark one its lightness
-// is turned over and fitted between the page's and the ink's, its hue kept.
-Color AdaptDocumentColorToPage(const Color& color, const Color& page, const Color& ink);
 
 // ===== STYLE =====
 
@@ -176,7 +177,7 @@ struct RichTextEditStyle {
     // runs set (a run with a letterSpacingPt of its own keeps that). 0, the
     // default, is the font's own spacing.
     float letterSpacing = 0.0f;
-    float scrollbarWidth = 15.0f;
+    ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
     float pageGap = 16.0f;            // page view: desk between and around pages
     bool drawBorder = true;
     // A document states its colours for white paper. On a dark page (a dark
@@ -807,6 +808,9 @@ public:
     // A comment's box was double-clicked: a host opens its editor
     // (SetCommentText). Its text is selected already.
     std::function<void(int commentIndex)> onCommentActivated;
+    // A chart was double-clicked: a host opens its data (SetSelectedChart).
+    // The chart is selected already. Without it a double-click only selects.
+    std::function<void(int frameIndex)> onChartActivated;
 
     // ===== FONTS THE DOCUMENT NEEDS =====
     // What this computer lacks to show the document as it was written: the
@@ -1349,8 +1353,11 @@ private:
     void DrawInlineImages(IRenderContext* ctx, const BlockLayout& bl,
                           float originX, float originY);
     void DrawSelectionForNonTextBlock(IRenderContext* ctx, int blockIndex, const BlockLayout& bl, float originY);
-    void DrawScrollbar(IRenderContext* ctx);
-    void DrawHorizontalScrollbar(IRenderContext* ctx);
+    void LayoutScrollbars();
+    void DrawScrollbars(IRenderContext* ctx);
+    // A press on a bar: its thumb is held, its track turns a page. False where
+    // the press is not on a bar.
+    bool PressScrollbars(const UCEvent& event);
     // Element-local point -> the document space everything is laid out in
     // (the zoom undone), and a document rectangle back to element-local.
     Point2Df ToDocument(const Point2Di& elementPoint) const;
@@ -1471,9 +1478,8 @@ private:
     float minZoom = 0.25f;
     float maxZoom = 5.0f;
     bool needsHorizontalScrollbar = false;
-    Rect2Df hThumbRect{0, 0, 0, 0};
-    bool draggingHThumb = false;
-    float hThumbGrabOffset = 0.0f;
+    PaintedScrollbar verticalBar, horizontalBar;
+    bool scrollbarHover = false;   // the pointer is on one of them
     float contentHeight = 0.0f;
     float lastWrapWidth = -1.0f;
     // Selection the cached layouts were built under, so a moved selection
@@ -1583,9 +1589,6 @@ private:
     Rect2Df resizeStartRect{0, 0, 0, 0};
     Point2Df resizeStartPoint{0, 0};
     Rect2Df resizePreview{0, 0, 0, 0};
-    bool draggingThumb = false;
-    float thumbGrabOffset = 0.0f;
-    Rect2Df thumbRect{0, 0, 0, 0};
     // Preferred x for Up/Down motion, so walking through short lines does not
     // drag the caret leftwards. -1 = recompute from the caret.
     float goalColumnX = -1.0f;

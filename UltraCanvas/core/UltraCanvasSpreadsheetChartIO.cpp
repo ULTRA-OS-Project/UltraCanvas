@@ -13,13 +13,24 @@
 // .xlsx's c:extLst/c:ext, and in .ods an element of our own namespace as the
 // last child of chart:chart. Reading takes the extension where there is one.
 //
+// A sheet's pictures (include/UltraCanvasSpreadsheetPicture.h) share the
+// drawing: in .xlsx an xdr:pic whose a:blip names an image part
+// (xl/media/imageN.ext) through the drawing's relationships, its extension a
+// Default of [Content_Types].xml; in .ods a draw:frame holding a draw:image
+// of Pictures/imageN.ext, listed in the manifest. They are written before the
+// charts, so that a chart stands above a picture as it does on screen.
+//
+// Version: 1.2.0 - pictures: .xlsx xdr:pic anchors (two-cell and one-cell) with their xl/media parts, image
+//                   relationships and Default content types, in the drawing the charts share; .ods draw:image
+//                   frames in table:shapes or in a cell, Pictures/ and their manifest entries
 // Version: 1.1.0 - every chart of the framework: the extension; a bubble series' sizes as c:bubbleSize
 //                  references; surface and contour charts as .xlsx's own
 // Version: 1.0.0
-// Last Modified: 2026-11-25
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetChart.h"
+#include "UltraCanvasSpreadsheetPicture.h"
 #include "UltraCanvasSpreadsheet.h"
 #include "UltraCanvasSpreadsheetSheet.h"
 #include "UltraCanvasSpreadsheetMetrics.h"   // SpreadsheetLengthToPixels, SpreadsheetPixelsToCentimetres
@@ -37,6 +48,7 @@
 #include <iomanip>
 #include <locale>
 #include <map>
+#include <set>
 #include <sstream>
 
 namespace UltraCanvas {
@@ -363,9 +375,52 @@ void ReadXlsxSheetCharts(const UCZipPackageReader& package, const std::string& s
         tinyxml2::XMLDocument drawing;
         if (drawing.Parse(drawingXml.c_str(), drawingXml.size()) != tinyxml2::XML_SUCCESS || !drawing.RootElement()) continue;
         const auto drawingRels = ReadRelationships(package, target);
+        // Where an object stands: two cells and how far into each (EMU), or
+        // one cell and a size.
+        auto readAnchor = [&sheet](const tinyxml2::XMLElement* anchor) {
+            SpreadsheetChartAnchor at;
+            auto* from = Child(anchor, "from");
+            at.from = CellAddress(static_cast<int>(ChildNumber(from, "row")), static_cast<int>(ChildNumber(from, "col")));
+            at.fromOffsetX = static_cast<int>(std::lround(static_cast<double>(ChildNumber(from, "colOff")) / kEmuPerPixel));
+            at.fromOffsetY = static_cast<int>(std::lround(static_cast<double>(ChildNumber(from, "rowOff")) / kEmuPerPixel));
+            if (auto* to = Child(anchor, "to")) {
+                at.to = CellAddress(static_cast<int>(ChildNumber(to, "row")), static_cast<int>(ChildNumber(to, "col")));
+                at.toOffsetX = static_cast<int>(std::lround(static_cast<double>(ChildNumber(to, "colOff")) / kEmuPerPixel));
+                at.toOffsetY = static_cast<int>(std::lround(static_cast<double>(ChildNumber(to, "rowOff")) / kEmuPerPixel));
+                return at;
+            }
+            auto* extent = Child(anchor, "ext");
+            Rect2Di box = SpreadsheetChartBox(sheet, at);
+            box.width = static_cast<int>(std::lround(extent ? extent->DoubleAttribute("cx") / kEmuPerPixel : 480.0));
+            box.height = static_cast<int>(std::lround(extent ? extent->DoubleAttribute("cy") / kEmuPerPixel : 288.0));
+            const CellAddress start = at.from;
+            const int dx = at.fromOffsetX, dy = at.fromOffsetY;
+            at = SpreadsheetChartAnchorForBox(sheet, box);
+            at.from = start;
+            at.fromOffsetX = dx;
+            at.fromOffsetY = dy;
+            return at;
+        };
         for (auto* anchor = drawing.RootElement()->FirstChildElement(); anchor; anchor = anchor->NextSiblingElement()) {
             const std::string kind = LocalName(anchor);
             if (kind != "twoCellAnchor" && kind != "oneCellAnchor") continue;
+            // A picture: an xdr:pic whose a:blip names its bytes.
+            if (auto* pic = Child(anchor, "pic")) {
+                auto* blip = Find(pic, "blip");
+                const char* embed = blip ? blip->Attribute("r:embed") : nullptr;
+                auto media = embed ? drawingRels.find(embed) : drawingRels.end();
+                std::string bytes;
+                if (media == drawingRels.end() || !package.ReadEntry(media->second, bytes) || bytes.empty()) continue;
+                SpreadsheetPicture picture = MakeSpreadsheetPicture(std::vector<uint8_t>(bytes.begin(), bytes.end()));
+                if (auto* names = Find(pic, "cNvPr")) {
+                    picture.name = Attr(names, "name");
+                    picture.description = Attr(names, "descr");
+                    if (picture.description.empty()) picture.description = Attr(names, "title");
+                }
+                picture.anchor = readAnchor(anchor);
+                sheet.GetPictures().push_back(std::move(picture));
+                continue;
+            }
             auto* frame = Child(anchor, "graphicFrame");
             auto* chartRef = frame ? Find(frame, "chart") : nullptr;
             const char* relId = chartRef ? chartRef->Attribute("r:id") : nullptr;
@@ -376,28 +431,7 @@ void ReadXlsxSheetCharts(const UCZipPackageReader& package, const std::string& s
             SpreadsheetChart chart;
             if (!ReadDrawingMLChart(chartXml, DrawingMLDefaultThemeColors(), chart.chart)) continue;
             if (auto* names = Find(frame, "cNvPr")) chart.name = Attr(names, "name");
-            // Where it stands: two cells and how far into each (EMU).
-            auto* from = Child(anchor, "from");
-            chart.anchor.from = CellAddress(static_cast<int>(ChildNumber(from, "row")), static_cast<int>(ChildNumber(from, "col")));
-            chart.anchor.fromOffsetX = static_cast<int>(std::lround(static_cast<double>(ChildNumber(from, "colOff")) / kEmuPerPixel));
-            chart.anchor.fromOffsetY = static_cast<int>(std::lround(static_cast<double>(ChildNumber(from, "rowOff")) / kEmuPerPixel));
-            if (auto* to = Child(anchor, "to")) {
-                chart.anchor.to = CellAddress(static_cast<int>(ChildNumber(to, "row")), static_cast<int>(ChildNumber(to, "col")));
-                chart.anchor.toOffsetX = static_cast<int>(std::lround(static_cast<double>(ChildNumber(to, "colOff")) / kEmuPerPixel));
-                chart.anchor.toOffsetY = static_cast<int>(std::lround(static_cast<double>(ChildNumber(to, "rowOff")) / kEmuPerPixel));
-            } else {
-                // One cell and a size.
-                auto* extent = Child(anchor, "ext");
-                Rect2Di box = SpreadsheetChartBox(sheet, chart.anchor);
-                box.width = static_cast<int>(std::lround(extent ? extent->DoubleAttribute("cx") / kEmuPerPixel : 480.0));
-                box.height = static_cast<int>(std::lround(extent ? extent->DoubleAttribute("cy") / kEmuPerPixel : 288.0));
-                const CellAddress start = chart.anchor.from;
-                const int dx = chart.anchor.fromOffsetX, dy = chart.anchor.fromOffsetY;
-                chart.anchor = SpreadsheetChartAnchorForBox(sheet, box);
-                chart.anchor.from = start;
-                chart.anchor.fromOffsetX = dx;
-                chart.anchor.fromOffsetY = dy;
-            }
+            chart.anchor = readAnchor(anchor);
             // Its data: the cells the series' formulas name - or, for a kind
             // the format has no form for, those the extension names.
             if (!ReadExtension(chartXml, true, chart)) {
@@ -424,10 +458,11 @@ std::vector<std::pair<std::string, std::string>> WriteXlsxCharts(const UltraCanv
                                                                   std::string& contentTypesXml) {
     std::vector<std::pair<std::string, std::string>> parts;
     std::string types;
-    int drawingNumber = 0, chartNumber = 0;
+    std::set<std::string> pictureTypes;   // the extensions of the pictures written, each a Default content type
+    int drawingNumber = 0, chartNumber = 0, imageNumber = 0;
     for (int s = 0; s < workbook.GetSheetCount() && s < static_cast<int>(sheetXmls.size()); ++s) {
         const SpreadsheetSheet* sheet = workbook.GetSheet(s);
-        if (!sheet || sheet->GetCharts().empty()) continue;
+        if (!sheet || (sheet->GetCharts().empty() && sheet->GetPictures().empty())) continue;
         ++drawingNumber;
         const std::string drawingName = "drawing" + std::to_string(drawingNumber) + ".xml";
         std::ostringstream drawing, drawingRels;
@@ -435,21 +470,53 @@ std::vector<std::pair<std::string, std::string>> WriteXlsxCharts(const UltraCanv
         drawingRels.imbue(std::locale::classic());
         drawing << "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
                    "<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\""
-                   " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\">";
+                   " xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\""
+                   " xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\">";
         drawingRels << "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n"
                        "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">";
-        int shapeId = 1;
+        int shapeId = 1, relNumber = 0;
+        auto corner = [&](const char* tag, const CellAddress& cell, int dx, int dy) {
+            drawing << "<xdr:" << tag << "><xdr:col>" << cell.col << "</xdr:col><xdr:colOff>"
+                    << static_cast<long>(dx) * kEmuPerPixel << "</xdr:colOff><xdr:row>" << cell.row
+                    << "</xdr:row><xdr:rowOff>" << static_cast<long>(dy) * kEmuPerPixel << "</xdr:rowOff></xdr:" << tag << ">";
+        };
+        // The pictures first: the charts lie over them, as the grid draws them.
+        for (size_t p = 0; p < sheet->GetPictures().size(); ++p) {
+            const SpreadsheetPicture& picture = sheet->GetPictures()[p];
+            if (!picture.HasData()) continue;
+            const std::string relId = "rId" + std::to_string(++relNumber);
+            const std::string extension = SpreadsheetPictureExtension(picture.mimeType);
+            const std::string mediaName = "image" + std::to_string(++imageNumber) + "." + extension;
+            const SpreadsheetChartAnchor& anchor = picture.anchor;
+            const Rect2Di box = SpreadsheetChartBox(*sheet, anchor);
+            const std::string name = picture.name.empty() ? "Picture " + std::to_string(p + 1) : picture.name;
+            drawing << "<xdr:twoCellAnchor editAs=\"oneCell\">";
+            corner("from", anchor.from, anchor.fromOffsetX, anchor.fromOffsetY);
+            corner("to", anchor.to, anchor.toOffsetX, anchor.toOffsetY);
+            drawing << "<xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"" << ++shapeId << "\" name=\"" << XmlEscape(name) << "\"";
+            if (!picture.description.empty()) drawing << " descr=\"" << XmlEscape(picture.description) << "\"";
+            drawing << "/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr></xdr:nvPicPr>"
+                       "<xdr:blipFill><a:blip r:embed=\"" << relId << "\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>"
+                       "<xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"" << static_cast<long>(box.width) * kEmuPerPixel
+                    << "\" cy=\"" << static_cast<long>(box.height) * kEmuPerPixel
+                    << "\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>"
+                       "<xdr:clientData/></xdr:twoCellAnchor>";
+            drawingRels << "<Relationship Id=\"" << relId
+                        << "\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/image\""
+                           " Target=\"../media/" << mediaName << "\"/>";
+            parts.emplace_back("xl/media/" + mediaName, std::string(picture.data->begin(), picture.data->end()));
+            if (pictureTypes.insert(extension).second &&
+                contentTypesXml.find("Extension=\"" + extension + "\"") == std::string::npos) {
+                types += "<Default Extension=\"" + extension + "\" ContentType=\"" +
+                         (picture.mimeType.empty() ? std::string("image/png") : XmlEscape(picture.mimeType)) + "\"/>";
+            }
+        }
         for (size_t c = 0; c < sheet->GetCharts().size(); ++c) {
             const SpreadsheetChart& chart = sheet->GetCharts()[c];
             ++chartNumber;
-            const std::string relId = "rId" + std::to_string(c + 1);
+            const std::string relId = "rId" + std::to_string(++relNumber);
             const std::string chartName = "chart" + std::to_string(chartNumber) + ".xml";
             const SpreadsheetChartAnchor& anchor = chart.anchor;
-            auto corner = [&](const char* tag, const CellAddress& cell, int dx, int dy) {
-                drawing << "<xdr:" << tag << "><xdr:col>" << cell.col << "</xdr:col><xdr:colOff>"
-                        << static_cast<long>(dx) * kEmuPerPixel << "</xdr:colOff><xdr:row>" << cell.row
-                        << "</xdr:row><xdr:rowOff>" << static_cast<long>(dy) * kEmuPerPixel << "</xdr:rowOff></xdr:" << tag << ">";
-            };
             drawing << "<xdr:twoCellAnchor>";
             corner("from", anchor.from, anchor.fromOffsetX, anchor.fromOffsetY);
             corner("to", anchor.to, anchor.toOffsetX, anchor.toOffsetY);
@@ -528,20 +595,95 @@ std::vector<std::pair<std::string, std::string>> WriteXlsxCharts(const UltraCanv
 // .ODS
 // ============================================================================
 
+namespace {
+
+// Every draw:frame of `table`: those in its table:shapes (`row`, `col` -1)
+// and those anchored to its cells, walking the rows and cells as the table
+// repeats them.
+void ForEachOdsFrame(const tinyxml2::XMLElement* table,
+                     const std::function<void(const tinyxml2::XMLElement* frame, int row, int col)>& take) {
+    if (auto* shapes = table->FirstChildElement("table:shapes")) {
+        for (auto* frame = shapes->FirstChildElement("draw:frame"); frame; frame = frame->NextSiblingElement("draw:frame"))
+            take(frame, -1, -1);
+    }
+    int row = 0;
+    std::function<void(const tinyxml2::XMLElement*)> rows = [&](const tinyxml2::XMLElement* parent) {
+        for (auto* child = parent->FirstChildElement(); child && row < SpreadsheetLimits::MaxRows; child = child->NextSiblingElement()) {
+            const std::string tag = child->Name() ? child->Name() : "";
+            if (tag == "table:table-row-group" || tag == "table:table-header-rows" || tag == "table:table-rows") {
+                rows(child);
+                continue;
+            }
+            if (tag != "table:table-row") continue;
+            const int repeated = std::max(1, child->IntAttribute("table:number-rows-repeated", 1));
+            int col = 0;
+            for (auto* cell = child->FirstChildElement(); cell && col < SpreadsheetLimits::MaxColumns; cell = cell->NextSiblingElement()) {
+                const std::string cellTag = cell->Name() ? cell->Name() : "";
+                if (cellTag != "table:table-cell" && cellTag != "table:covered-table-cell") continue;
+                for (auto* frame = cell->FirstChildElement("draw:frame"); frame; frame = frame->NextSiblingElement("draw:frame"))
+                    take(frame, row, col);
+                col += std::max(1, cell->IntAttribute("table:number-columns-repeated", 1));
+            }
+            row += repeated;
+        }
+    };
+    rows(table);
+}
+
+// Where a frame stands: its svg:x / svg:y (from the corner of the cell it is
+// anchored to, `row`, `col`; from A1 for one in the table's shapes) and its
+// size, or the cell its end is in.
+SpreadsheetChartAnchor OdsFrameAnchor(const SpreadsheetSheet& sheet, const tinyxml2::XMLElement* frame, int row, int col,
+                                      int defaultWidth, int defaultHeight) {
+    const int x = SpreadsheetLengthToPixels(Attr(frame, "svg:x"), 0);
+    const int y = SpreadsheetLengthToPixels(Attr(frame, "svg:y"), 0);
+    const int width = SpreadsheetLengthToPixels(Attr(frame, "svg:width"), defaultWidth);
+    const int height = SpreadsheetLengthToPixels(Attr(frame, "svg:height"), defaultHeight);
+    Rect2Di box(x, y, width, height);
+    if (row >= 0) {
+        SpreadsheetChartAnchor at;
+        at.from = CellAddress(row, col);
+        const Rect2Di cell = SpreadsheetChartBox(sheet, at);
+        box.x += cell.x;
+        box.y += cell.y;
+    }
+    SpreadsheetChartAnchor anchor = SpreadsheetChartAnchorForBox(sheet, box);
+    SpreadsheetChartRange end;
+    const std::string endCell = Attr(frame, "table:end-cell-address");
+    if (!endCell.empty() && SpreadsheetChartRange::FromOdf(endCell, end)) {
+        anchor.to = end.range.start;
+        anchor.toOffsetX = SpreadsheetLengthToPixels(Attr(frame, "table:end-x"), 0);
+        anchor.toOffsetY = SpreadsheetLengthToPixels(Attr(frame, "table:end-y"), 0);
+    }
+    return anchor;
+}
+
+// The text of a frame's child (svg:title, svg:desc), "" when it has none.
+std::string ChildText(const tinyxml2::XMLElement* frame, const char* name) {
+    auto* child = frame ? frame->FirstChildElement(name) : nullptr;
+    const char* text = child ? child->GetText() : nullptr;
+    return text ? text : "";
+}
+
+const tinyxml2::XMLElement* OdsSpreadsheetBody(const tinyxml2::XMLDocument& doc) {
+    auto* body = doc.RootElement() ? doc.RootElement()->FirstChildElement("office:body") : nullptr;
+    return body ? body->FirstChildElement("office:spreadsheet") : nullptr;
+}
+
+} // namespace
+
 void ReadOdsCharts(UltraCanvasSpreadsheet& workbook, const std::string& contentXml,
                    const std::function<std::string(const std::string&)>& readPart) {
     if (contentXml.find("draw:object") == std::string::npos || !readPart) return;
     tinyxml2::XMLDocument doc;
-    if (doc.Parse(contentXml.c_str(), contentXml.size()) != tinyxml2::XML_SUCCESS || !doc.RootElement()) return;
-    auto* body = doc.RootElement()->FirstChildElement("office:body");
-    auto* spreadsheet = body ? body->FirstChildElement("office:spreadsheet") : nullptr;
+    if (doc.Parse(contentXml.c_str(), contentXml.size()) != tinyxml2::XML_SUCCESS) return;
+    auto* spreadsheet = OdsSpreadsheetBody(doc);
     if (!spreadsheet) return;
     for (auto* table = spreadsheet->FirstChildElement("table:table"); table; table = table->NextSiblingElement("table:table")) {
         SpreadsheetSheet* sheet = workbook.GetSheetByName(Attr(table, "table:name"));
         if (!sheet) continue;
-        // A frame holding a chart object: its chart, where it stands (`row`,
-        // `col` for one in a cell; -1 for one in the table's shapes).
-        auto take = [&](const tinyxml2::XMLElement* frame, int row, int col) {
+        // A frame holding a chart object: its chart, where it stands.
+        ForEachOdsFrame(table, [&](const tinyxml2::XMLElement* frame, int row, int col) {
             auto* object = frame->FirstChildElement("draw:object");
             std::string href = Attr(object, "xlink:href");
             if (href.rfind("./", 0) == 0) href.erase(0, 2);
@@ -551,27 +693,7 @@ void ReadOdsCharts(UltraCanvasSpreadsheet& workbook, const std::string& contentX
             SpreadsheetChart chart;
             if (objectXml.empty() || !ReadOdfChartObject(objectXml, chart.chart)) return;
             chart.name = Attr(frame, "draw:name");
-            const int x = SpreadsheetLengthToPixels(Attr(frame, "svg:x"), 0);
-            const int y = SpreadsheetLengthToPixels(Attr(frame, "svg:y"), 0);
-            const int width = SpreadsheetLengthToPixels(Attr(frame, "svg:width"), 480);
-            const int height = SpreadsheetLengthToPixels(Attr(frame, "svg:height"), 288);
-            Rect2Di box(x, y, width, height);
-            if (row >= 0) {
-                // In a cell: its position is from the cell's corner.
-                SpreadsheetChartAnchor at;
-                at.from = CellAddress(row, col);
-                const Rect2Di cell = SpreadsheetChartBox(*sheet, at);
-                box.x += cell.x;
-                box.y += cell.y;
-            }
-            chart.anchor = SpreadsheetChartAnchorForBox(*sheet, box);
-            SpreadsheetChartRange end;
-            const std::string endCell = Attr(frame, "table:end-cell-address");
-            if (!endCell.empty() && SpreadsheetChartRange::FromOdf(endCell, end)) {
-                chart.anchor.to = end.range.start;
-                chart.anchor.toOffsetX = SpreadsheetLengthToPixels(Attr(frame, "table:end-x"), 0);
-                chart.anchor.toOffsetY = SpreadsheetLengthToPixels(Attr(frame, "table:end-y"), 0);
-            }
+            chart.anchor = OdsFrameAnchor(*sheet, frame, row, col, 480, 288);
             if (!ReadExtension(objectXml, false, chart)) {
                 std::vector<SpreadsheetChartSeries> sources;
                 for (const OdfChartSeriesSource& source : ReadOdfChartSources(objectXml)) {
@@ -585,44 +707,94 @@ void ReadOdsCharts(UltraCanvasSpreadsheet& workbook, const std::string& contentX
             }
             TouchSpreadsheetChart(chart);
             sheet->GetCharts().push_back(std::move(chart));
-        };
-        if (auto* shapes = table->FirstChildElement("table:shapes")) {
-            for (auto* frame = shapes->FirstChildElement("draw:frame"); frame; frame = frame->NextSiblingElement("draw:frame"))
-                take(frame, -1, -1);
-        }
-        // Frames anchored to cells, walking the rows and cells as the table
-        // repeats them.
-        int row = 0;
-        std::function<void(const tinyxml2::XMLElement*)> rows = [&](const tinyxml2::XMLElement* parent) {
-            for (auto* child = parent->FirstChildElement(); child && row < SpreadsheetLimits::MaxRows; child = child->NextSiblingElement()) {
-                const std::string tag = child->Name() ? child->Name() : "";
-                if (tag == "table:table-row-group" || tag == "table:table-header-rows" || tag == "table:table-rows") {
-                    rows(child);
-                    continue;
-                }
-                if (tag != "table:table-row") continue;
-                const int repeated = std::max(1, child->IntAttribute("table:number-rows-repeated", 1));
-                int col = 0;
-                for (auto* cell = child->FirstChildElement(); cell && col < SpreadsheetLimits::MaxColumns; cell = cell->NextSiblingElement()) {
-                    const std::string cellTag = cell->Name() ? cell->Name() : "";
-                    if (cellTag != "table:table-cell" && cellTag != "table:covered-table-cell") continue;
-                    for (auto* frame = cell->FirstChildElement("draw:frame"); frame; frame = frame->NextSiblingElement("draw:frame"))
-                        take(frame, row, col);
-                    col += std::max(1, cell->IntAttribute("table:number-columns-repeated", 1));
-                }
-                row += repeated;
-            }
-        };
-        rows(table);
+        });
     }
 }
 
-std::string WriteOdsSheetCharts(const SpreadsheetSheet& sheet, std::vector<std::pair<std::string, std::string>>& objects) {
-    if (sheet.GetCharts().empty()) return std::string();
+void ReadOdsPictures(UltraCanvasSpreadsheet& workbook, const std::string& contentXml,
+                     const std::function<std::string(const std::string&)>& readPart) {
+    if (contentXml.find("draw:image") == std::string::npos || !readPart) return;
+    tinyxml2::XMLDocument doc;
+    if (doc.Parse(contentXml.c_str(), contentXml.size()) != tinyxml2::XML_SUCCESS) return;
+    auto* spreadsheet = OdsSpreadsheetBody(doc);
+    if (!spreadsheet) return;
+    for (auto* table = spreadsheet->FirstChildElement("table:table"); table; table = table->NextSiblingElement("table:table")) {
+        SpreadsheetSheet* sheet = workbook.GetSheetByName(Attr(table, "table:name"));
+        if (!sheet) continue;
+        // A frame holding a picture: its first draw:image whose file is in
+        // the package (LibreOffice may add a second, a fallback for the first).
+        ForEachOdsFrame(table, [&](const tinyxml2::XMLElement* frame, int row, int col) {
+            if (frame->FirstChildElement("draw:object")) return;   // a chart's (a picture of it beside)
+            for (auto* image = frame->FirstChildElement("draw:image"); image; image = image->NextSiblingElement("draw:image")) {
+                std::string href = Attr(image, "xlink:href");
+                if (href.rfind("./", 0) == 0) href.erase(0, 2);
+                if (href.empty() || href.find("://") != std::string::npos) continue;   // a picture linked to, not kept
+                const std::string bytes = readPart(href);
+                if (bytes.empty()) continue;
+                SpreadsheetPicture picture = MakeSpreadsheetPicture(std::vector<uint8_t>(bytes.begin(), bytes.end()),
+                                                                    Attr(image, "draw:mime-type"));
+                if (picture.mimeType == "application/octet-stream") {
+                    picture.mimeType = SpreadsheetPictureMimeType(*picture.data);
+                    if (picture.mimeType.empty()) picture.mimeType = "image/png";
+                }
+                picture.name = Attr(frame, "draw:name");
+                picture.description = ChildText(frame, "svg:desc");
+                if (picture.description.empty()) picture.description = ChildText(frame, "svg:title");
+                picture.anchor = OdsFrameAnchor(*sheet, frame, row, col, 320, 240);
+                sheet->GetPictures().push_back(std::move(picture));
+                return;
+            }
+        });
+    }
+}
+
+std::string WriteOdsSheetPictureFrames(const SpreadsheetSheet& sheet,
+                                       std::vector<std::pair<std::string, std::string>>& files, int& zIndex) {
+    std::ostringstream xml;
+    xml.imbue(std::locale::classic());
+    for (const SpreadsheetPicture& picture : sheet.GetPictures()) {
+        if (!picture.HasData()) continue;
+        const std::string path = "Pictures/image" + std::to_string(files.size() + 1) + "." +
+                                 SpreadsheetPictureExtension(picture.mimeType);
+        files.emplace_back(path, std::string(picture.data->begin(), picture.data->end()));
+        const Rect2Di box = SpreadsheetChartBox(sheet, picture.anchor);
+        SpreadsheetChartRange end;
+        end.sheet = sheet.GetName();
+        end.range = CellRange(picture.anchor.to);
+        xml << "<draw:frame draw:name=\"" << XmlEscape(picture.name) << "\" draw:z-index=\"" << zIndex++ << "\" svg:x=\""
+            << Centimetres(box.x) << "\" svg:y=\"" << Centimetres(box.y) << "\" svg:width=\"" << Centimetres(box.width)
+            << "\" svg:height=\"" << Centimetres(box.height) << "\" table:end-cell-address=\"" << XmlEscape(end.ToOdf())
+            << "\" table:end-x=\"" << Centimetres(picture.anchor.toOffsetX) << "\" table:end-y=\""
+            << Centimetres(picture.anchor.toOffsetY) << "\"><draw:image xlink:href=\"" << XmlEscape(path)
+            << "\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\" draw:mime-type=\""
+            << XmlEscape(picture.mimeType) << "\"><text:p/></draw:image>";
+        if (!picture.description.empty()) xml << "<svg:desc>" << XmlEscape(picture.description) << "</svg:desc>";
+        xml << "</draw:frame>";
+    }
+    return xml.str();
+}
+
+std::string OdsPictureManifestEntries(const std::vector<std::pair<std::string, std::string>>& files) {
+    std::string entries;
+    for (const auto& [path, bytes] : files) {
+        const std::vector<uint8_t> head(bytes.begin(), bytes.begin() + static_cast<std::ptrdiff_t>(std::min<size_t>(bytes.size(), 1024)));
+        std::string type = SpreadsheetPictureMimeType(head);
+        if (type.empty()) type = "image/png";
+        entries += "<manifest:file-entry manifest:full-path=\"" + XmlEscape(path) + "\" manifest:media-type=\"" + type + "\"/>\n";
+    }
+    return entries;
+}
+
+std::string WriteOdsSheetCharts(const SpreadsheetSheet& sheet, std::vector<std::pair<std::string, std::string>>& objects,
+                                std::vector<std::pair<std::string, std::string>>* pictureFiles) {
+    const bool pictures = pictureFiles && !sheet.GetPictures().empty();
+    if (sheet.GetCharts().empty() && !pictures) return std::string();
     std::ostringstream xml;
     xml.imbue(std::locale::classic());
     xml << "<table:shapes>";
     int z = 0;
+    // The pictures first: the charts lie over them.
+    if (pictures) xml << WriteOdsSheetPictureFrames(sheet, *pictureFiles, z);
     for (const SpreadsheetChart& chart : sheet.GetCharts()) {
         const std::string object = "Object " + std::to_string(objects.size() + 1);
         const Rect2Di box = SpreadsheetChartBox(sheet, chart.anchor);

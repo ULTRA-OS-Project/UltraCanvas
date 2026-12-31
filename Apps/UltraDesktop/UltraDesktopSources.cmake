@@ -25,6 +25,7 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppCategories.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppProperties.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopAppStarter.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopApplicationMemory.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopBluetoothPanel.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopCardContent.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopCardDialogs.cpp
@@ -54,6 +55,7 @@ set(ULTRADESKTOP_UI_SOURCES
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopCurrencies.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopNewsSources.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopRadio.cpp
+    ${ULTRADESKTOP_UI_DIR}/UltraDesktopEarthTiles.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetFeeds.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetHub.cpp
     ${ULTRADESKTOP_UI_DIR}/UltraDesktopWidgetViews.cpp

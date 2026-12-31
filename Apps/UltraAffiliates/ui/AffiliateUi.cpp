@@ -1,4 +1,5 @@
 // Apps/UltraAffiliates/ui/AffiliateUi.cpp
+// Version: 0.1.1 - the room beside the scrollbar is ScrollbarStyle::Gutter()
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "AffiliateUi.h"
@@ -297,8 +298,13 @@ void Table::SetRows(const std::vector<std::vector<std::string>>& rows, const std
         if (items.size() <= tips.size()) items.back().tooltip = tips[items.size() - 1];
     }
     rows_->SetItems(std::move(items));
-    const int shown = std::clamp(static_cast<int>(rows.size()), 1, mostRows_);
-    SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(static_cast<float>(kHeaderHeight + shown * kRowHeight + 2)));
+    FitHeight();
+}
+
+void Table::FitHeight() {
+    const int shown = std::clamp(rows_->GetItemCount(), 1, mostRows_);
+    const int bar = sideways_ ? static_cast<int>(GetStyle().scrollbarStyle.Gutter()) : 0;
+    SetElementSize(CSSLayout::Dimension::Auto(), CSSLayout::Dimension::Px(static_cast<float>(kHeaderHeight + shown * kRowHeight + 2 + bar)));
     InvalidateLayout();
 }
 
@@ -310,7 +316,7 @@ void Table::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
         // the widths of the last time.
         const int inner = static_cast<int>(GetHeight() - GetTotalBorderVertical() - GetTotalPaddingVertical()) - kHeaderHeight;
         int rest = static_cast<int>(GetWidth() - GetTotalBorderHorizontal() - GetTotalPaddingHorizontal());
-        if (rows_->GetRowCount() * kRowHeight > inner) rest -= static_cast<int>(GetStyle().scrollbarStyle.trackSize);
+        if (rows_->GetRowCount() * kRowHeight > inner) rest -= static_cast<int>(GetStyle().scrollbarStyle.Gutter());
         std::vector<int> widths(static_cast<size_t>(rows_->GetColumnCount()), 0);
         for (int column = 0; column < rows_->GetColumnCount(); ++column) {
             if (column == fillColumn_) continue;
@@ -329,7 +335,15 @@ void Table::Render(IRenderContext* ctx, const Rect2Df& dirtyRect) {
             --widths[static_cast<size_t>(widest)];
             ++rest;
         }
-        widths[static_cast<size_t>(fillColumn_)] = std::max(rest, kTextLeast);
+        // Still too much: it does scroll sideways, and then there is no
+        // reason to cut the text of the column that takes the rest.
+        const int wanted = MeasureColumnTextWidth(ctx, fillColumn_, font) + 18;
+        const int least = std::clamp(wanted, kTextLeast, kFillLeast);
+        widths[static_cast<size_t>(fillColumn_)] = std::max(rest, least);
+        if (sideways_ != (rest < least)) {
+            sideways_ = !sideways_;
+            FitHeight();
+        }
         for (int column = 0; column < rows_->GetColumnCount(); ++column) {
             const int width = widths[static_cast<size_t>(column)];
             cut_[static_cast<size_t>(column)] = width < MeasureColumnTextWidth(ctx, column, font);

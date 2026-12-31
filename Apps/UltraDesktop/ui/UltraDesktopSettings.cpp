@@ -2,6 +2,10 @@
 // The desktop's settings file, through the framework's JSON (UltraCanvasJSON).
 // Numbers in the file are dot-decimal by construction: the JSON writer and
 // reader never consult the locale.
+// Version: 0.49.2 - the first board leaves room for the widest scrollbar
+// Version: 0.49.1 - the Earth card's "asia-globe"
+// Version: 0.50.0 - ChooseLayoutIn
+// Version: 0.49.0 - shortcuts (ShortcutActions), HoldShortcuts
 // Version: 0.48.0 - an Earth card's period (DesktopWidget::period), and room for its slider on the first board
 // Version: 0.47.0 - ShippedWallpapers, WallpaperFile
 // Version: 0.46.0 - IsToDoBoard
@@ -70,6 +74,7 @@
 #include "DataFormats/UltraCanvasJSON.h"
 #include "Plugins/Diagrams/UltraCanvasGaugeClockDesigns.h"   // the clock designs' ids
 #include "UltraCanvasConfig.h"   // GetResourcesDir
+#include "UltraCanvasKeyShortcut.h"
 #include "UltraCanvasPathUtf8.h"
 #include "UltraCanvasSettingsFolder.h"   // UltraCanvasDesktopSettingsFolder
 #include "UltraLocalisation/UltraLocalisation.h"
@@ -77,6 +82,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -170,6 +176,19 @@ bool DesktopSettings::Save(const std::string& path, std::string* error) const {
         return false;
     }
     return true;
+}
+
+bool DesktopSettings::ChooseLayoutIn(const std::string& path, const std::string& layout, std::string* error) {
+    if (!IsLayout(layout)) {
+        if (error) *error = "\"" + layout + "\" is not a layout";   // a command line's mistake, printed in English as its usage is
+        return false;
+    }
+    DesktopSettings settings;
+    if (!settings.Load(path, error)) return false;
+    ScreenBars bars = settings.MainBars();
+    bars.ChooseLayout(layout);
+    settings.SetBarsOn(bars);
+    return settings.Save(path, error);
 }
 
 std::string DesktopSettings::ToJson() const {
@@ -359,6 +378,9 @@ std::string DesktopSettings::ToJson() const {
         starts.Set(key, std::move(one));
     }
     root.Set("appStartOptions", std::move(starts));
+    JSONValue shortcutsJson = JSONValue::MakeObject();
+    for (const auto& [action, shortcut] : shortcuts) shortcutsJson.Set(action, shortcut);
+    root.Set("shortcuts", std::move(shortcutsJson));
     JSONSerializeOptions options;
     options.pretty = true;
     return JSON::Serialize(root, options);
@@ -674,6 +696,17 @@ bool DesktopSettings::FromJson(const std::string& json, std::string* error) {
             if (options.Any()) loaded.appStartOptions[key] = options;
         }
     }
+    const JSONValue& shortcutsJson = root.Get("shortcuts");
+    if (shortcutsJson.IsObject()) {
+        for (const auto& [action, value] : shortcutsJson.GetMembers()) {
+            if (!value.IsString()) continue;
+            const std::string text = value.GetString();
+            // "" is a choice, none; a text that is no usable combination is
+            // not one, and the action keeps what it comes with.
+            const KeyShortcut shortcut = KeyShortcut::Parse(text);
+            if (text.empty() || shortcut.IsUsableGlobally()) loaded.shortcuts[action] = shortcut.ToString();
+        }
+    }
     *this = std::move(loaded);
     return true;
 }
@@ -716,6 +749,100 @@ std::string DesktopLayoutLabel(const DesktopLayoutChoice& choice) {
     if (id == "dock") return Tr("Top strip and dock");
     if (id == "panel") return Tr("One panel with labels");
     return choice.label;
+}
+
+// ===== KEYBOARD SHORTCUTS =====
+
+const std::vector<ShortcutAction>& DesktopSettings::ShortcutActions() {
+    // The labels stay English here; ShortcutActionLabel translates them.
+    static const std::vector<ShortcutAction> kActions = {
+        {"apps", "Applications", "Super", true},
+        {"switch-windows", "Switch between open windows", "Alt+Tab", true},
+        {"clipboard", "Clipboard history", "Super+V", false},
+        {"snip", "Snip an area", "Super+Shift+S", false},
+        {"lock", "Lock screen", "Super+L", true},
+    };
+    return kActions;
+}
+
+// One Tr literal per text, for the extractor.
+std::string ShortcutActionLabel(const ShortcutAction& action) {
+    const std::string id = action.id;
+    if (id == "apps") return Tr("Applications");
+    if (id == "switch-windows") return Tr("Switch between open windows");
+    if (id == "clipboard") return Tr("Clipboard history");
+    if (id == "snip") return Tr("Snip an area");
+    if (id == "lock") return Tr("Lock screen");
+    return action.label;
+}
+
+std::string DesktopSettings::DefaultShortcut(const std::string& action, bool ownsSession) {
+    for (const ShortcutAction& known : ShortcutActions()) {
+        if (action == known.id) return known.sessionKey && !ownsSession ? "" : known.shortcut;
+    }
+    return "";
+}
+
+std::string DesktopSettings::Shortcut(const std::string& action, bool ownsSession) const {
+    const auto chosen = shortcuts.find(action);
+    return chosen != shortcuts.end() ? chosen->second : DefaultShortcut(action, ownsSession);
+}
+
+void DesktopSettings::SetShortcut(const std::string& action, const std::string& shortcut, bool ownsSession) {
+    if (shortcut == DefaultShortcut(action, ownsSession)) shortcuts.erase(action);
+    else shortcuts[action] = shortcut;
+}
+
+std::string DesktopSettings::BackwardShortcut(const std::string& shortcut) {
+    KeyShortcut back = KeyShortcut::Parse(shortcut);
+    if (back.key.empty() || back.shift) return "";
+    back.shift = true;
+    return back.ToString();
+}
+
+std::string DesktopSettings::ShortcutUsedBy(const std::string& shortcut, const std::string& except,
+                                            bool ownsSession) const {
+    if (shortcut.empty()) return "";
+    const std::string back = except == "switch-windows" ? BackwardShortcut(shortcut) : "";
+    for (const ShortcutAction& action : ShortcutActions()) {
+        if (except == action.id) continue;
+        const std::string has = Shortcut(action.id, ownsSession);
+        if (has.empty()) continue;
+        if (has == shortcut || has == back) return action.id;
+        if (std::string(action.id) == "switch-windows" && BackwardShortcut(has) == shortcut) return action.id;
+    }
+    return "";
+}
+
+namespace {
+
+constexpr auto kShortcutsHeldFor = std::chrono::seconds(60);
+
+std::filesystem::path HoldFile(const std::string& settingsPath) {
+    return PathFromUtf8(settingsPath + ".shortcuts-held");
+}
+
+} // namespace
+
+void DesktopSettings::HoldShortcuts(const std::string& settingsPath, bool hold) {
+    if (settingsPath.empty()) return;
+    const std::filesystem::path file = HoldFile(settingsPath);
+    std::error_code ec;
+    if (!hold) {
+        std::filesystem::remove(file, ec);
+        return;
+    }
+    std::filesystem::create_directories(file.parent_path(), ec);
+    std::ofstream(file, std::ios::trunc) << "UOS-Settings waits for a key combination\n";
+}
+
+bool DesktopSettings::ShortcutsHeld(const std::string& settingsPath) {
+    if (settingsPath.empty()) return false;
+    std::error_code ec;
+    const auto stamp = std::filesystem::last_write_time(HoldFile(settingsPath), ec);
+    if (ec) return false;
+    const auto age = std::filesystem::file_time_type::clock::now() - stamp;
+    return age < kShortcutsHeldFor && age > -kShortcutsHeldFor;
 }
 
 bool DesktopSettings::IsLayout(const std::string& layout) {
@@ -1114,7 +1241,7 @@ bool WidgetSettings::IsWidgetDisplay(const std::string& kind, const std::string&
     if (kind == "earth") {
         return display == "sea" || display == "rain" || display == "earth" || display == "americas" ||
                display == "europe" || display == "europe-globe" || display == "europe-closeup" ||
-               display == "india" || display == "asia";
+               display == "india" || display == "asia" || display == "asia-globe";
     }
     if (kind == "co2") return display == "history" || display == "recent";
     if (kind == "news") return display == "short" || display == "full" || display == "summary";
@@ -1228,7 +1355,7 @@ std::vector<DesktopWidget> WidgetSettings::DefaultBoard() {
 
 void WidgetSettings::LayOutFirstBoard(float width, float height) {
     firstBoard = false;
-    constexpr float kScrollbar = 12;   // a board longer than the screen shows one
+    constexpr float kScrollbar = 16;   // a board longer than the screen shows one
     const float step = kCardWidth + kCardGrid;
     const int columns = std::max(1, static_cast<int>(std::floor((width - kCardGrid - kScrollbar) / step)));
     const float bottom = std::floor((height - kCardGrid) / kCardGrid) * kCardGrid;

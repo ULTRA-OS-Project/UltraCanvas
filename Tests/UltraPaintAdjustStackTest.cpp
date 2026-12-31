@@ -1,24 +1,27 @@
 // Tests/UltraPaintAdjustStackTest.cpp
 // The stack of adjustments behind UltraPaint's Adjust panel
 // (Apps/UltraPaint/UltraPaintAdjustments.h): every adjustment of the filter
-// catalogue, the curves and Colour to Alpha, held at the panel's values and
+// catalogue, the curves, Tint and Colour to Alpha, held at the panel's values and
 // applied in one fixed order as one operation.
 //
 //  1. The order: what mends the picture first, tone, colour, effects,
-//     conversions, Colour to Alpha last - and every "Adjust" filter of the
+//     conversions, Tint, Colour to Alpha last - and every "Adjust" filter of the
 //     catalogue in it exactly once, so one added there is not left out.
 //  2. Neutral until something moves: a slider step by its values, an effect
-//     and a toggle by their switch, the curves by their points, Colour to
-//     Alpha by its switch and its transparency.
+//     and a toggle by their switch, the curves by their points, Tint by its
+//     strength, Colour to Alpha by its switch and its transparency.
 //  3. Reset, of one step and of all.
 //  4. Compose (with libvips): nothing for a neutral stack; the steps in the
 //     stack's order whatever order they were set in; copies, so the stack
 //     may change while the operation is in use.
+//  5. Tint (with libvips): on a picture that is greyed or inverted too.
+//  6. The colour Tint starts with.
 //
 // Usage: UltraPaintAdjustStackTest
 // Exit code is the number of failed checks.
+// Version: 1.1.0 - Tint
 // Version: 1.0.0
-// Last Modified: 2026-12-16
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraPaintAdjustments.h"
@@ -60,6 +63,8 @@ int main() {
               IndexOf(order, "curves") < IndexOf(order, "hue-saturation"), "tone before colour, the curves between them");
         Check(IndexOf(order, "hue-saturation") < IndexOf(order, "posterize") &&
               IndexOf(order, "solarize") < IndexOf(order, "invert"), "effects after colour, the conversions after them");
+        Check(order.size() >= 2 && order[order.size() - 2] == PaintAdjustStack::TintId(),
+              "Tint after every adjustment of the catalogue, before Colour to Alpha");
         int adjustFilters = 0;
         bool allOnce = true;
         for (const PaintFilter& f : PaintFilterCatalogue()) {
@@ -69,7 +74,7 @@ int main() {
         }
         Check(adjustFilters >= 12 && allOnce, "every Adjust filter of the catalogue is in the stack exactly once (" +
                                               std::to_string(adjustFilters) + ")");
-        Check(static_cast<int>(order.size()) == adjustFilters + 2, "and nothing else but the curves and Colour to Alpha");
+        Check(static_cast<int>(order.size()) == adjustFilters + 3, "and nothing else but the curves, Tint and Colour to Alpha");
         Check(stack.FilterOf("curves") == nullptr && stack.FilterOf("gaussian-blur") == nullptr,
               "the curves and a filter of another category are no catalogue step");
     }
@@ -116,6 +121,13 @@ int main() {
         Check(!alpha.IsNeutral(PaintAdjustStack::ColourToAlphaId()), "switched on it does");
         alpha.colourToAlpha.transparency = 0;
         Check(alpha.IsNeutral(), "at no transparency it is neutral again");
+
+        PaintAdjustStack tint;
+        tint.tint.colour = Color(0, 90, 200, 255);
+        Check(tint.IsNeutral(), "Tint's colour alone changes nothing");
+        tint.tint.strength = 1;
+        Check(!tint.IsNeutral(PaintAdjustStack::TintId()) && tint.ChangedSteps() == std::vector<std::string>{ "tint" },
+              "with a strength it does");
     }
 
     std::printf("3. reset\n");
@@ -132,6 +144,11 @@ int main() {
         Check(stack.IsNeutral(), "all back");
         Check(stack.colourToAlpha.colour == Color(10, 20, 30, 255) && !stack.colourToAlpha.on,
               "Colour to Alpha is off again and keeps the colour that was picked");
+        stack.tint.colour = Color(0, 90, 200, 255);
+        stack.tint.strength = 70;
+        stack.Reset();
+        Check(stack.tint.strength == 0 && stack.tint.colour == Color(0, 90, 200, 255),
+              "Tint is at no strength again and keeps the colour that was picked");
     }
 
 #ifdef HAS_LIBVIPS
@@ -173,9 +190,44 @@ int main() {
         const bool tonedOk = tone && toned.FromPixelFX(tone(layer.ToPixelFX()));
         Check(tonedOk && toned.GetPixel(0, 0).r > toned.GetPixel(0, 0).b, "Sepia alone: a grey becomes warm");
     }
+
+    std::printf("5. tint\n");
+    {
+        // What a grey picture of level 100 becomes; with `also`, another step beside the tint.
+        const auto tinted = [](const Color& colour, int strength, const std::string& also) {
+            PaintAdjustStack stack;
+            stack.tint.colour = colour;
+            stack.tint.strength = strength;
+            if (!also.empty()) stack.SetOn(also, true);
+            UCRasterLayer layer(1, 1, RasterPixel(100, 100, 100, 200)), result;
+            const PaintAdjustStack::Op op = stack.Compose();
+            if (!op || !result.FromPixelFX(op(layer.ToPixelFX()))) return RasterPixel(0, 0, 0, 0);
+            return result.GetPixel(0, 0);
+        };
+        const Color blue(40, 80, 220, 255);
+        const auto isBlue = [](const RasterPixel& p) { return p.b > p.g + 20 && p.g > p.r; };
+        const RasterPixel plain = tinted(blue, 100, "");
+        Check(isBlue(plain) && plain.a == 200, "a grey takes the colour, its alpha stays");
+        const RasterPixel half = tinted(blue, 50, "");
+        Check(isBlue(half) && half.b < plain.b, "at half the strength, less of it");
+        Check(isBlue(tinted(blue, 50, "desaturate")), "a picture greyed too still takes the colour");
+        Check(isBlue(tinted(blue, 100, "sepia")), "and one in sepia");
+        Check(isBlue(tinted(blue, 100, "invert")), "an inverted one takes the colour picked, not its opposite");
+    }
 #else
     std::printf("4. composed into one operation: skipped, this build has no libvips\n");
 #endif
+
+    std::printf("6. the colour Tint starts with\n");
+    {
+        Check(PaintAdjustTint::ColourFor(Color(0, 90, 200, 255)) == Color(0, 90, 200, 255), "the foreground colour");
+        Check(PaintAdjustTint::ColourFor(Color(0, 90, 200, 40)) == Color(0, 90, 200, 255), "opaque, however transparent that is");
+        const Color start = PaintAdjustTint::StartColour();
+        Check(PaintAdjustTint::ColourFor(Colors::Black) == start && PaintAdjustTint::ColourFor(Colors::White) == start &&
+              PaintAdjustTint::ColourFor(Color(120, 124, 118, 255)) == start,
+              "black, white and a grey have no hue to give: a warm orange instead");
+        Check(PaintAdjustTint().colour == start && PaintAdjustTint().strength == 0, "which is what a new stack holds, at no strength");
+    }
 
     std::printf("UltraPaintAdjustStackTest: %d checks, %d failed\n", checks, failures);
     return failures;

@@ -98,6 +98,33 @@ hr { border: 0; border-top: 1px solid var(--us-border); margin: 2rem 0; }
   .us-nav li:has(> ul) { display: flex; flex-wrap: wrap; align-items: center; gap: 0 .75rem; width: 100%; }
 }
 
+.us-nav a.us-nav-button { padding: .45rem 1.1rem; border-radius: 999px; background: var(--us-accent); color: var(--us-accent-fg); font-weight: 600; }
+.us-nav a.us-nav-button:hover { color: var(--us-accent-fg); filter: brightness(.92); }
+
+/* SiteConfig::navbarMenu: under 62 rem the search box, the links and the
+   switches are a panel under the navbar, the browser's popover, opened by
+   the button beside the brand. Without popovers they wrap below the brand. */
+.us-menu { display: contents; }
+.us-menu-toggle { display: none; }
+@supports selector(:popover-open) {
+  @media (max-width: 61.99rem) {
+    .us-menu-toggle { display: inline-grid; place-items: center; padding: .25rem .75rem; border: 1px solid var(--us-border); border-radius: var(--us-radius); background: transparent; color: var(--us-muted); cursor: pointer; }
+    .us-menu:not(:popover-open) { display: none; }
+    .us-menu:popover-open {
+      display: block; position: fixed; inset: var(--us-navbar-height) 0 auto; width: auto; max-height: calc(100vh - var(--us-navbar-height)); margin: 0; padding: .5rem 1.25rem 1rem; overflow-y: auto;
+      border: 0; border-bottom: 1px solid var(--us-border); background: var(--us-bg); color: var(--us-fg); box-shadow: 0 16px 32px rgb(0 0 0 / .1);
+    }
+    .us-menu .us-search, .us-menu .us-nav { width: 100%; padding-bottom: .5rem; }
+    .us-menu .us-search input { width: 100%; }
+    .us-menu .us-search-results { position: static; width: auto; max-height: none; margin-top: .5rem; box-shadow: none; }
+    .us-menu .us-nav > ul { flex-direction: column; gap: 0; }
+    .us-menu .us-nav li:has(> ul) { display: block; }
+    .us-menu .us-nav li ul { display: block; position: static; min-width: 0; padding: 0 0 0 1rem; border: 0; box-shadow: none; background: none; }
+    .us-menu .us-nav a, .us-menu .us-nav span { padding: .6rem 0; }
+    .us-menu .us-nav a.us-nav-button { margin-top: .5rem; padding: .45rem 1.1rem; }
+  }
+}
+
 .us-theme-toggle {
   display: inline-grid; place-items: center; width: 2.5rem; height: 2.5rem;
   border: 1px solid var(--us-border); border-radius: 50%;

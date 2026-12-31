@@ -234,11 +234,14 @@
     <text x="344" y="1002" class="txt">replica sets, mongodb+srv (Atlas)</text>
     <text x="344" y="1020" class="txt">library: libmongoc</text>
 
-    <rect x="620" y="902" width="280" height="130" rx="8" class="plan"/>
+    <rect x="620" y="902" width="280" height="130" rx="8" class="drv"/>
     <text x="634" y="926" class="name">DuckDB</text>
-    <text x="886" y="926" text-anchor="end" class="pl">Planned (Stage 3)</text>
-    <text x="634" y="948" class="txt">embedded analytics (OLAP)</text>
-    <text x="634" y="966" class="txt">not built yet</text>
+    <text x="886" y="926" text-anchor="end" class="ok">Supported</text>
+    <text x="634" y="948" class="txt">driver: "duckdb"</text>
+    <text x="634" y="966" class="txt">embedded analytics on local data;</text>
+    <text x="634" y="984" class="txt">SQL kept to its own database</text>
+    <text x="634" y="1002" class="txt">not bundled: loaded at run time</text>
+    <text x="634" y="1020" class="txt">library: libduckdb</text>
 
     <rect x="920" y="902" width="280" height="130" rx="8" class="plan"/>
     <text x="934" y="926" class="name">Redis / Valkey</text>

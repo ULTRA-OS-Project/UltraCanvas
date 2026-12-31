@@ -1,0 +1,18 @@
+[Desktop Entry]
+# The freedesktop shortcut for QRreader. `Icon=QRreader` is resolved through
+# the icon themes; the install rules put media/appicon/QRreader.png and .svg
+# into share/icons/hicolor. There is no MimeType on purpose: with one, a system
+# without a chosen picture viewer could open every picture here.
+Type=Application
+Version=1.5
+Name=QRreader
+GenericName=QR Code Reader
+Comment=Read the QR code in a picture and open its link
+Exec=QRreader %F
+TryExec=QRreader
+Icon=QRreader
+Terminal=false
+StartupNotify=true
+StartupWMClass=QRreader
+Categories=Utility;
+Keywords=qr;qrcode;code;scan;scanner;reader;decode;link;url;picture;

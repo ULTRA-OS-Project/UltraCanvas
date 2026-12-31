@@ -1,5 +1,8 @@
 // OS/Linux/Wayland/UltraCanvasWaylandApplication.cpp
 // The Wayland windowing backend's application. See the header.
+// Version: 0.6.2 - the watch on the settings folder ends before the application does
+// Version: 0.6.1 - virtualKey of a letter key under a layout without Latin letters: the letter
+//                  another layout has on it, so Ctrl+C is Ctrl+C in Russian too
 // Version: 0.6.0 - smooth scrolling goes on as the travel it measured (UCEvent::wheelNotches, marked
 //                  wheelTouchpad from fingers) instead of being added up into whole notches here;
 //                  a wheel's discrete step carries its one notch
@@ -10,7 +13,7 @@
 // Version: 0.3.0 - xdg-activation (RaiseAndFocus); the keyboard window
 // Version: 0.2.0 - the layer shell global; FindOutputAt
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasWaylandApplication.h"
@@ -392,6 +395,8 @@ namespace UltraCanvas {
     }
 
     UltraCanvasWaylandApplication::~UltraCanvasWaylandApplication() {
+        // Reports on a thread of its own, and wakes this event loop
+        StopSettingsWatcher();
         if (display) ShutdownNative();
         if (instance == this) instance = nullptr;
     }
@@ -720,6 +725,14 @@ namespace UltraCanvas {
             sym = xkb_state_key_get_one_sym(xkbState, code);
         }
         event.virtualKey = UCKeyFromKeysym(static_cast<unsigned long>(sym));
+        // Under a layout without Latin letters a letter key is the one another
+        // of the layouts has there, or no shortcut would be a shortcut.
+        const xkb_layout_index_t layouts = xkb_keymap_num_layouts_for_key(xkbKeymap, code);
+        for (xkb_layout_index_t other = 0; other < layouts && event.virtualKey == UCKeys::Unknown; ++other) {
+            if (xkb_keymap_key_get_syms_by_level(xkbKeymap, code, other, 0, &syms) <= 0 || !syms) continue;
+            const UCKeys key = UCKeyFromKeysym(static_cast<unsigned long>(syms[0]));
+            if (IsLatinLetter(key)) event.virtualKey = key;
+        }
         if (pressed) {
             char buffer[64];
             const int length = xkb_state_key_get_utf8(xkbState, code, buffer, sizeof(buffer));

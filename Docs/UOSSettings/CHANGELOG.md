@@ -1,3 +1,24 @@
+#### 2026-12-31 *0.47.0*
+- **Scrollbars, chosen once for every application.** *Appearance > Look* has
+  three new choices under *Shape*: how wide scrollbars are (*Slim*, *Normal*,
+  *Wide*), when they show (*Always*, *While pointing at the view*, *System*)
+  and how round corners are, which shapes the scrollbars' ends for now. The
+  preview has a small list that shows them.
+
+#### 2026-12-30 *0.46.0*
+- **Desktop > Keyboard shortcuts**, a new page: the key combinations with which
+  UltraDesktop opens Applications, switches between windows, shows the
+  clipboard history, snips an area and locks the screen. Click one and press
+  the new combination; Backspace takes it away, Escape keeps it, *Reset* goes
+  back to the desktop's own. The page says when a combination is used already
+  or belongs to another program.
+
+#### 2026-12-29 *0.45.0*
+- **The full ULTRA OS logo over the page tree**, the emblem with its lettering,
+  as on the desktop's taskbar. In a dark look it is the version drawn for a dark
+  ground, and it changes with the look while the window is open.
+- **No frame around the page tree.** The logo and the tree are one sidebar.
+
 #### 2026-12-28 *0.44.0*
 - **Desktop: the screen's name and size with a single screen, too.** A line at
   the top of the page shows what it is - a laptop, a monitor on its stand -

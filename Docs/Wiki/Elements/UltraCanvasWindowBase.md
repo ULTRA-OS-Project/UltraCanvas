@@ -85,6 +85,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetNativeWindowShape` | `virtual void SetNativeWindowShape(const std::vector<Rect2Di>& physicalRects)` | The window's outline on screen: only these rectangles (physical pixels, relative to the window's top-left corner) are shown and take the pointer; empty, the whole window. A popup's own window is cut to the popup's opaque pixels, so its rounded corners show what is beneath. The X11 shape extension; a window region on … |
 | `AddDirtyRectangle` | `void AddDirtyRectangle(const Rect2Di& windowRect)` | Adds a dirty rectangle (in window coords) to the window's render queue. |
 | `AddPopupDirtyRect` | `void AddPopupDirtyRect(UltraCanvasUIElement* popup, const Rect2Di& popupLocalRect)` | Adds a dirty rectangle (in popup-local coords) to the named popup's queue. |
+| `SetRequestedScreen` | `static void SetRequestedScreen(const LaunchScreen* screen)` | The monitor another start of this application was made from, while that start's request is carried out (UltraCanvasSingleInstance sets it, null ends it): a Standard window shown meanwhile opens there, and with LaunchScreen::moveOpenWindow one raised moves there. The backends call FollowRequestedScreen from Show and … |
 | `SetTransientParent` | `virtual void SetTransientParent(UltraCanvasWindowBase* parent)` | Declare this window a transient child of `parent` (dialogs, alerts). Records the parent in the config; platform backends additionally tell the window manager (X11 WM_TRANSIENT_FOR, the owner window on Windows; on macOS a dialog becomes a child window of the parent's NSWindow while both are shown, and moves with it) so … |
 
 ## Queries
@@ -181,6 +182,9 @@ Everything that configures the element: appearance, behaviour and content.
 | `CenterOnParent` | `void CenterOnParent(UltraCanvasWindowBase* parent)` |  |
 | `CenterOnActiveWindow` | `void CenterOnActiveWindow()` | Centred over FindActiveWindow() (CenterOnParent), for a window opened from another whose origin the code does not hold. Sets no transient parent; leaves the position alone when there is no such window (the application's first window). |
 | `CenterOnScreenOfWindow` | `void CenterOnScreenOfWindow(UltraCanvasWindowBase* referenceWindow)` | Center this window on the screen/monitor that the given reference window currently resides on (not centered on the reference window itself). Falls back to CenterOnScreen() when referenceWindow is null. |
+| `MoveToScreenArea` | `bool MoveToScreenArea(const Rect2Di& area)` | Onto another monitor, centred there: a window that is open already and is asked for again from that monitor. `area` is the monitor, in the units of UltraCanvasDesktopShell::ListScreens. A maximised window is maximised there. False, and nothing changes, when the window is on it already or is in full screen. |
+| `MoveToScreenOfWindow` | `bool MoveToScreenOfWindow(UltraCanvasWindowBase* referenceWindow)` | The same, onto the monitor `referenceWindow` is on. |
+| `FollowRequestedScreen` | `void FollowRequestedScreen(bool beingShown)` |  |
 | `Title` | `UltraCanvasWindowBase& Title(const std::string& title)` | Method chaining for fluent interface |
 | `Size` | `UltraCanvasWindowBase& Size(int w, int h)` |  |
 | `Position` | `UltraCanvasWindowBase& Position(int x, int y)` |  |

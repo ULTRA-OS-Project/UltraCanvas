@@ -1,5 +1,15 @@
 // UltraCanvasApplication.cpp
 // Main UltraCanvas App
+// Version: 1.32.3 - a modal window's own title bar is not blocked (WindowDecoratedBy): where title bars are
+//                  windows of their own, a modal dialog could not be closed by its close button or moved
+// Version: 1.32.2 - the bundled fonts of the start count as a change of the fonts (GetFontSetGeneration)
+// Version: 1.32.1 - an application that never ran its main loop stops watching the settings folder before its
+//                  platform part goes: a change reported while it was destroyed ended the program with
+//                  "pure virtual method called"
+// Version: 1.32.0 - a theme with another shape lays the windows out again; the views the pointer enters and
+//                  leaves are drawn again where scrollbars show only while pointed at
+// Version: 1.31.0 - SetOpenFilesHandler / DeliverOpenFiles: files another app hands over wait for the
+//                  application and its handler
 // Version: 1.30.0 - a wheel event that measured its travel (UCEvent::wheelNotches) goes to the elements
 //                  that take travel as it is (OnWheelTravel) and to every other one as whole steps,
 //                  each time the travel adds up to one (DispatchMeasuredWheel); a sideways one goes
@@ -81,7 +91,7 @@
 //                  the bundled fonts when the scan takes long (AdoptSystemFontsWithin);
 //                  Initialize() times each of its steps (GetStartupTimings)
 // Version: 1.5.2 - modal fixes: close transient children with parent, ignore unmapped modals, raise modal on outside click
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasAppearanceSettings.h"
@@ -103,6 +113,7 @@
 #include "UltraCanvasModalDialog.h"
 #include "UltraCanvasConfig.h"
 #include "UltraCanvasUtils.h"
+#include "UltraCanvasLaunchScreen.h"
 #include "UltraCanvasDebug.h"
 #include "UltraCanvasEmojiSettings.h"
 #include "UltraCanvasFontCoverage.h"     // GetFontFamilySubstitutes
@@ -123,6 +134,7 @@
 #include "../libspecific/Cairo/RenderContextCairo.h"   // the text caches, after the font set changed
 #endif
 #include <condition_variable>
+#include <iterator>
 #include <mutex>
 #include <thread>
 
@@ -235,6 +247,39 @@ namespace UltraCanvas {
                              "non-std exception" << std::endl;
             }
         }
+    }
+
+    // ===== FILES FROM ANOTHER APP =====
+    namespace {
+        // Not a member: Android's activity has the first files before
+        // android_main() has made the application.
+        std::mutex g_openFilesMutex;
+        std::vector<std::string> g_openFiles;
+    }
+
+    void UltraCanvasApplicationBase::SetOpenFilesHandler(OpenFilesHandler handler) {
+        openFilesHandler_ = std::move(handler);
+        if (openFilesHandler_) PostToUIThread([this]() { HandOverOpenFiles(); });
+    }
+
+    void UltraCanvasApplicationBase::DeliverOpenFiles(std::vector<std::string> paths) {
+        if (paths.empty()) return;
+        {
+            std::lock_guard<std::mutex> lock(g_openFilesMutex);
+            g_openFiles.insert(g_openFiles.end(), std::make_move_iterator(paths.begin()),
+                               std::make_move_iterator(paths.end()));
+        }
+        if (auto* app = GetCurrent()) app->PostToUIThread([app]() { app->HandOverOpenFiles(); });
+    }
+
+    void UltraCanvasApplicationBase::HandOverOpenFiles() {
+        if (!openFilesHandler_) return;
+        std::vector<std::string> paths;
+        {
+            std::lock_guard<std::mutex> lock(g_openFilesMutex);
+            paths.swap(g_openFiles);
+        }
+        if (!paths.empty()) openFilesHandler_(paths);
     }
 
     // ===== FILE-DESCRIPTOR WATCHES =====
@@ -697,7 +742,7 @@ namespace UltraCanvas {
 #endif // !__APPLE__ || ULTRACANVAS_IOS
 
     namespace {
-        // GetFontSetGeneration's count; 1 for the fonts of the start.
+        // GetFontSetGeneration's count; the fonts of the start are the second set.
         std::atomic<unsigned long> fontSetGeneration{1};
     }
 
@@ -1426,6 +1471,22 @@ namespace UltraCanvas {
     bool UltraCanvasApplicationBase::Initialize(const std::string& app) {
         appName = app;
 
+        // Read now, so no program started from here inherits it.
+        LaunchScreen startedOn;
+        if (GetStartScreen(startedOn)) {
+            debugOutput << "UltraCanvas: started from the monitor " << LaunchScreenToText(startedOn) << std::endl;
+        }
+        // What this application starts opens on the monitor the person is
+        // working on in it; a desktop sets a provider of its own.
+        if (!HasLaunchScreenProvider()) {
+            SetLaunchScreenProvider([](LaunchScreen& screen) {
+                UltraCanvasWindowBase* active = UltraCanvasWindowBase::FindActiveWindow();
+                if (!active || !active->IsCreated()) return false;
+                active->GetScreenBounds(screen.x, screen.y, screen.width, screen.height);
+                return screen.IsValid();
+            });
+        }
+
         // A theme change reaches every element of every window (the ones
         // that follow the theme re-style themselves) and the tooltips
         if (themeHandler == 0) {
@@ -1438,9 +1499,14 @@ namespace UltraCanvas {
                     // so a dark theme is not a dark panel on a light window.
                     if (ThemeIsFromPolicy() && UsesDefaultBackground(*window)) window->SetBackgroundColor(theme.roles.ground);
                     window->OnThemeChanged(theme);
+                    // Another width of the scrollbars is another width of
+                    // everything beside them, whoever styled it.
+                    if (!(theme.shape == laidOutShape_)) window->InvalidateSubtree();
                     window->RequestRedraw();
                 }
+                laidOutShape_ = theme.shape;
             });
+            laidOutShape_ = UltraCanvasTheme::Current().shape;
         }
 
         // Each step's time, for GetStartupTimings(): a slow start is usually
@@ -1497,6 +1563,7 @@ namespace UltraCanvas {
             // detection runs, so platform Detect*FontStyleNative() can return
             // the just-registered families.
             LoadBundledFontsNative();
+            ++fontSetGeneration;   // what was measured before the start knew other fonts
             // The host's look, read once the bundled fonts are registered (a
             // platform's font detector may answer one of them), reported.
             debugOutput << "UltraCanvas: host appearance " << HostAppearanceReport(GetHostAppearance()) << std::endl;
@@ -1610,6 +1677,11 @@ namespace UltraCanvas {
     }
 
     void UltraCanvasApplicationBase::DestroyWindows() {
+        // The settings folder's watch ends here too, for an application that
+        // never ran its main loop (whose end stops it): a change reported on
+        // the watch's thread wakes the event loop, which is the platform
+        // part's and is gone when ~UltraCanvasApplicationBase runs.
+        StopSettingsWatcher();
         // Take the list away first: a window's destructor unregisters itself,
         // and it must not touch a vector that is already being emptied.
         std::vector<std::shared_ptr<UltraCanvasWindowBase>> open;
@@ -1802,6 +1874,21 @@ namespace UltraCanvas {
         debugOutput << "UltraCanvas: window found and unregistered successfully" << std::endl;
     }
 
+    void UltraCanvasApplicationBase::RedrawPointedViews(UltraCanvasUIElement* left, UltraCanvasUIElement* entered) {
+        if (UltraCanvasTheme::Current().shape.scrollbar.alwaysShown) return;
+        auto isIn = [](const CSSLayout::Element* element, const UltraCanvasUIElement* view) {
+            while (element && element != view) element = element->Parent();
+            return element != nullptr;
+        };
+        // What the pointer is over in both cases keeps its bars as they are.
+        for (auto [from, other] : {std::pair{left, entered}, std::pair{entered, left}}) {
+            for (UltraCanvasUIElement* view = from; view && !isIn(other, view);
+                 view = dynamic_cast<UltraCanvasUIElement*>(view->Parent())) {
+                view->RequestRedraw();
+            }
+        }
+    }
+
     void UltraCanvasApplicationBase::CleanupElementReferences(UltraCanvasUIElement* elem) {
         // Called from ~UltraCanvasUIElement
 
@@ -1862,6 +1949,13 @@ namespace UltraCanvas {
     bool UltraCanvasApplicationBase::HandleModalWindowEvents(const UCEvent& event, UltraCanvasWindow*& targetWindow) {
         auto* modalWindow = GetCurrentModalWindow();
         if (!modalWindow) return false;
+        // The modal window's own title bar, where that is a window of its
+        // own (an embedded window manager's), is part of it: a press there
+        // closes or moves the dialog. It was swallowed like a press on any
+        // other window, so a modal dialog could be neither closed by its
+        // close button nor moved.
+        const bool toModal = targetWindow == modalWindow ||
+                             (targetWindow && WindowDecoratedBy(targetWindow) == modalWindow);
 
         switch (event.type) {
             case UCEventType::MouseDown:
@@ -1871,7 +1965,7 @@ namespace UltraCanvas {
                 // application instead of the click being swallowed silently
                 // (the modal can be buried when the WM restacks windows, e.g.
                 // after its transient parent went away).
-                if (targetWindow != modalWindow) {
+                if (!toModal) {
                     modalWindow->RaiseAndFocus();
                     return true;
                 }
@@ -1881,7 +1975,7 @@ namespace UltraCanvas {
             case UCEventType::MouseWheel:
             case UCEventType::MouseEnter:
             case UCEventType::MouseLeave:
-                if (targetWindow != modalWindow) return true;
+                if (!toModal) return true;
                 break;
             case UCEventType::KeyDown:
             case UCEventType::KeyUp:
@@ -1898,7 +1992,7 @@ namespace UltraCanvas {
                 }
                 break;
             case UCEventType::WindowFocus:
-                if (targetWindow && targetWindow != modalWindow) {
+                if (targetWindow && !toModal) {
                     modalWindow->RaiseAndFocus();
                     return true;
                 }
@@ -2269,6 +2363,7 @@ namespace UltraCanvas {
                 hoveredElement && hoveredElement->GetWindow() == targetWindow) {
                 UltraCanvasUIElement* left = hoveredElement;
                 hoveredElement = nullptr;
+                RedrawPointedViews(left, nullptr);
                 if (left->IsVisible()) {
                     UCEvent leaveEvent = event;
                     leaveEvent.pointer = { -1, -1 };
@@ -2491,6 +2586,8 @@ namespace UltraCanvas {
                 if (event.type == UCEventType::MouseDown) {
                     UltraCanvasTooltipManager::HideTooltipImmediately();
                 }
+                // Before the leave: what answers it may destroy the element.
+                if (hoveredElement != elementUnderPointer) RedrawPointedViews(hoveredElement, elementUnderPointer);
                 if (hoveredElement && hoveredElement != elementUnderPointer) {
                     if (hoveredElement->GetWindow() == targetWindow && hoveredElement->IsVisible()) {
                         UCEvent leaveEvent = event;
@@ -2951,6 +3048,7 @@ namespace UltraCanvas {
         if (hoveredElement) {
             UltraCanvasUIElement* left = hoveredElement;
             hoveredElement = nullptr;
+            RedrawPointedViews(left, nullptr);
             if (left->IsVisible()) {
                 UCEvent leave = release;
                 leave.type = UCEventType::MouseLeave;

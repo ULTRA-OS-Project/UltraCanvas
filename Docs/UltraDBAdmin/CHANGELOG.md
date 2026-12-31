@@ -1,3 +1,47 @@
+#### 2026-12-31 *0.22*
+- **A SQL Server sequence opens.** A click on one in the tree said "Invalid
+  object name", as SQL Server refuses `SELECT * FROM` a sequence. Browse now
+  shows where it is, its bounds, its step, its cache and its type, from
+  `sys.sequences`.
+- **The SQL tab keeps its connection when the selected table is renamed.** It
+  went on saying *Runs on ...* while **Run** asked for a connection, and
+  likewise after the selected table was dropped, or its schema read again for
+  another reason. The table's schema is now what is selected. A rename in
+  Structure no longer takes the tree away from another connection picked
+  before **Apply**.
+
+#### 2026-12-31 *0.21*
+- The scrollbars follow the width chosen in UOS-Settings.
+
+#### 2026-12-30 *0.20*
+- **DuckDB files, beside SQLite's.** **Add connection** has the type *DuckDB
+  file*: its schemas, tables, views, sequences and macros are browsed,
+  filtered, edited, searched, compared, imported, exported and dumped like
+  those of any other connection. The app does not bring DuckDB's library
+  (about 70 MB): it uses the one installed, one beside the app, or the one the
+  connection's new **Library** field names, and says where it looked when
+  there is none. DuckDB 1.4 or later.
+  - **SQL reaches the database and no other file** unless the connection's
+    *SQL may read and write other files* is ticked: then `read_csv`, Parquet,
+    `COPY` and `ATTACH` work in the SQL tab.
+  - **A table with indexes can be changed.** DuckDB refuses to change one, so
+    Structure and Rename drop its indexes, make the change and make them again,
+    and put them back as they were should the change fail. What DuckDB cannot
+    do at all - drop a key's column, rename a table with a foreign key - is
+    said as the change is made.
+  - **Export as SQL** writes a schema with its enum types, sequences, macros
+    and views in an order that loads again, and foreign keys DuckDB itself
+    reports wrongly before 2.0.
+  - The Server tab shows the file and DuckDB's settings; Routines lists macros
+    and, from DuckDB 2.0 on, triggers. `ultradbadmin-relay` offers DuckDB files
+    to the browser too (`driver = duckdb`).
+- **An array, an interval or a point takes any text in the row form.** A
+  PostgreSQL `integer[]` was taken for a whole number and refused `{1,2}`.
+
+#### 2026-12-29 *0.19*
+- **Saved snippets with an accent are with their letter**: "Übersicht" stood after
+  "Zoom".
+
 #### 2026-12-17 *0.18*
 - **MongoDB in the browser, through the relay.** ultradbadmin-relay now
   offers MongoDB connections, MongoDB Atlas included, and a connection it

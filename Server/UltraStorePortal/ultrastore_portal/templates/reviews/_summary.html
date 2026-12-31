@@ -1,0 +1,18 @@
+{# The card beside the reviews: the average, who gave how many stars, and the way to write one. #}
+<div class="card rating-card"><div class="card-body">
+  <div class="d-flex align-items-center gap-3">
+    <span class="rating-big">{{ app.rating_avg }}</span>
+    <div>{% include "reviews/_stars.html" with rating=app.rating_avg class="lg" %}<div class="small text-secondary">{{ app.rating_count }} rating{{ app.rating_count|pluralize }}</div></div>
+  </div>
+  <ul class="rating-rows">
+    {% for row in rows_by_stars %}
+    <li>{% if row.count %}<a href="{% url 'store:app_reviews' app.app_id %}?stars={{ row.stars }}" rel="nofollow"{% if stars == row.stars %} aria-current="true"{% endif %} aria-label="{{ row.stars }} star{{ row.stars|pluralize }}: {{ row.count }} review{{ row.count|pluralize }}, {{ row.percent }} %">{% else %}<span class="row-none" aria-label="{{ row.stars }} star{{ row.stars|pluralize }}: none">{% endif %}
+      <span>{{ row.stars }} star</span><span class="rating-bar"><span style="width:{{ row.percent }}%"></span></span><span>{{ row.percent }} %</span>
+    {% if row.count %}</a>{% else %}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% if why_not and not mine %}<p class="small text-secondary mb-0">{{ why_not }}</p>
+  {% elif mine.removed_at %}<p class="small text-secondary mb-0">{{ why_not }}</p>
+  {% else %}<a class="btn btn-outline-secondary" href="{% url 'store:review_write' app.app_id %}" rel="nofollow">{% if mine %}Edit your review{% else %}Write a review{% endif %}</a>{% endif %}
+</div></div>
+<p class="small text-secondary mt-3 mb-0">{% if app.restricted_packages %}Only people who bought the app can review it.{% else %}Anyone with an account can review an app once. Purchases are marked; whether somebody used a free app is not checked.{% endif %} The store removes spam and insults, never a review for its stars.</p>

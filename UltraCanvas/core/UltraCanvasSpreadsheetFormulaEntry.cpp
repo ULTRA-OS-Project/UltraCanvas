@@ -4,9 +4,10 @@
 // missing (greyed behind the text, the brackets added when the entry ends),
 // the box naming and explaining the argument at the caret, the cells the
 // formula reads outlined in the sheet, and the range a new SUM is given.
+// Version: 1.2.0 - the hint and the outlines in the grid's colours, which follow the theme
 // Version: 1.1.0 - the arguments of OFFSET, INDIRECT, ROW and COLUMN explained
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheet.h"
@@ -555,13 +556,13 @@ void UltraCanvasSpreadsheet::RenderFunctionHint(IRenderContext* ctx) {
     // the range Tab takes.
     struct Line { std::string text; Color color; };
     std::vector<Line> lines;
-    if (!def->description.empty()) lines.push_back({ def->description, Color(90, 90, 90) });
+    if (!def->description.empty()) lines.push_back({ def->description, style_.hintMutedColor });
     if (const FunctionArgDef* arg = ArgumentAt(*def, argIndex)) {
         std::string help = arg->name + ": " + FormulaArgumentHelp(def->name, arg->name);
         if (arg->optional || argIndex >= static_cast<int>(def->args.size())) help += " " + Tr("(may be left out)");
-        lines.push_back({ help, Color(30, 60, 120) });
+        lines.push_back({ help, style_.hintArgumentColor });
     }
-    if (!proposedArgument_.empty()) lines.push_back({ TrF("Tab or Enter: {0}", proposedArgument_), Color(90, 90, 90) });
+    if (!proposedArgument_.empty()) lines.push_back({ TrF("Tab or Enter: {0}", proposedArgument_), style_.hintMutedColor });
 
     ctx->PushState();
     ctx->SetFontSize(11);
@@ -585,15 +586,15 @@ void UltraCanvasSpreadsheet::RenderFunctionHint(IRenderContext* ctx) {
     int y = static_cast<int>(editor.y + editor.height) + 4;
     if (y + boxH > static_cast<int>(GetHeight()) && editor.y - 4 - boxH >= 0) y = static_cast<int>(editor.y) - 4 - boxH;
 
-    ctx->SetFillPaint(Color(255, 255, 225));
+    ctx->SetFillPaint(style_.hintBackgroundColor);
     ctx->FillRectangle(Rect2Df(x, y, boxW, boxH));
-    ctx->SetStrokePaint(Color(160, 160, 160));
+    ctx->SetStrokePaint(style_.controlBorderColor);
     ctx->SetStrokeWidth(1.0f);
     ctx->DrawRectangle(Rect2Df(x, y, boxW, boxH));
     ctx->ClipRect(Rect2Df(x + 1, y + 1, boxW - 2, boxH - 2));
 
     int tx = x + pad;
-    ctx->SetTextPaint(Colors::Black);
+    ctx->SetTextPaint(style_.textColor);
     for (const auto& p : pieces) {
         const int w = widthOf(p);
         ctx->DrawText(p.text, Point2Df(tx, y + pad));
@@ -663,7 +664,8 @@ void UltraCanvasSpreadsheet::RenderFormulaRangeHighlights(IRenderContext* ctx) {
     };
     size_t colorIndex = 0;
     for (const Read& read : reads) {
-        const Color base = palette[colorIndex++ % (sizeof(palette) / sizeof(palette[0]))];
+        const Color base = AdaptDocumentColorToPage(palette[colorIndex++ % (sizeof(palette) / sizeof(palette[0]))],
+                                                    style_.pageColor, style_.textColor);
         const Point2Di topLeft = CellToScreen(read.range.start.row, read.range.start.col);
         const Point2Di bottomRight = CellToScreen(read.range.end.row + 1, read.range.end.col + 1);
         const Rect2Df rect(topLeft.x, topLeft.y, bottomRight.x - topLeft.x, bottomRight.y - topLeft.y);

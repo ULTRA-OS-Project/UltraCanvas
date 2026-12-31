@@ -4,6 +4,9 @@
 // one shape - releases with packages per target - and a release names the
 // component versions it was built against (depends), so an install is the
 // app plus whatever of those the machine does not have yet.
+// Version: 0.10.1 - Release::published: the moment, beside the day
+// Version: 0.10.0 - rating: what the app's reviews say, as the marketplace counted them
+// Version: 0.9.1 - account_url is gone: Sign in is the UltraAccount's
 // Version: 0.9.0 - promote_url: the service that says which advertisements the pages show
 // Version: 0.8.1 - MediaVariant::height (a variant's "height", optional)
 // Version: 0.8.0 - icon_variants / screenshot_variants: a picture at fixed sizes and browser formats, for the web store
@@ -63,6 +66,7 @@ struct Release {
     LocalizedText notes;
     std::vector<Dependency> depends;
     std::vector<Package> packages;
+    std::string published; // "2026-10-01T14:26:37Z", for the order of two releases of one day; empty: the catalog says the day only
 };
 
 // ===== COMMERCIAL TERMS =====
@@ -154,6 +158,16 @@ struct GameFacts {
     }
 };
 
+// What the people who use an app gave it, as the marketplace counted their
+// reviews (Server/UltraStorePortal, reviews/). Nobody types it: it comes with
+// the marketplace's app object or it is not there.
+struct Rating {
+    std::string average;                  // "4.6", out of five
+    int64_t count = 0;
+    bool Empty() const { return count <= 0 || average.empty(); }
+    double Value() const;                 // 4.6; 0 when Empty()
+};
+
 struct Component {
     ComponentKind kind = ComponentKind::App;
     std::string id;
@@ -188,6 +202,7 @@ struct Component {
     bool openSource = false;              // sourceUrl shows where
     bool featured = false;                // the admin's pick: the store's hero and its Editor's picks
     std::string sourceUrl, supportUrl, privacyUrl;
+    Rating rating;                        // an app's stars; Empty() until somebody reviewed it
     std::vector<std::string> tags;        // free-form, for search ("accounting", "german")
     std::vector<Release> releases;        // newest first after parsing
 
@@ -257,10 +272,6 @@ struct Catalog {
     // portal (POST /v1/reports), as the earlier Server/UltraStoreMarket,
     // removed 2026-12-04, took them; empty when there is none.
     std::string marketUrl;
-    // The account service (the earlier Server/UltraStoreAccount, removed
-    // from the repository 2026-12) the store signs in to;
-    // empty when the publisher runs none (the store then has no Sign in).
-    std::string accountUrl;
     // The service that says which advertisements the store's pages show
     // (Promote.h; the UltraStore portal's /v1/promote); empty when the store
     // shows none.

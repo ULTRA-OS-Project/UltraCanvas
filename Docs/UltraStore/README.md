@@ -106,7 +106,6 @@ so a mirror or a proxy serving yesterday's file cannot roll anyone back.
   "payment_url": "https://store.example",
   "licence_key": "e52d4fca…40c1ab",
   "market_url": "https://store.example/market",
-  "account_url": "https://store.example/account",
   "promote_url": "https://store.example/v1/promote",
   "publishers": [{ "id": "ultra-os-project", "name": "ULTRA OS Project", "url": "https://ultraos.eu" }],
   "components": [
@@ -128,7 +127,7 @@ so a mirror or a proxy serving yesterday's file cannot roll anyone back.
       "pricing": { "model": "one-time", "price": "29.90", "currency": "EUR", "trial_days": 30 },
       "updates": { "period": "until", "until": "2027-12-31" },
       "visibility": "listed", "lifecycle": "active", "age_rating": "3",
-      "releases": [{ "version": "0.2.1", "channel": "stable", "date": "2026-10-22",
+      "releases": [{ "version": "0.2.1", "channel": "stable", "date": "2026-10-22", "published": "2026-10-22T14:26:37Z",
         "depends": [{ "id": "org.ultraos.runtime", "version": "0.9.410" },
                     { "id": "org.ultraos.lib.videofx", "version": "0.12.0" }],
         "packages": [
@@ -179,6 +178,7 @@ Per app, what the admin backend offers and the catalog carries:
 | Account | `requires_account` | the app is useless without its own user account (UltraMail with no mailbox is not that; a service client is) |
 | Source | `open_source`, `source_url` | shown as a badge with the link |
 | Featured | `featured` | the admin's pick: the store's Discover shows the newest featured app as its hero and the featured apps as *Editor's picks* |
+| Rating | `rating` | `average` (`"4.6"`, out of five) and `count`: what the people who reviewed the app gave it, counted by the marketplace (`Server/UltraStorePortal/README.md`, *Ratings and reviews*). Left out while nobody has, and nobody types it: UltraStoreAdmin has no field for it, it comes with the marketplace's app object. One that is out of range is ignored, and the app stays |
 | Links | `homepage`, `support_url`, `privacy_url` | |
 | Search | `categories`, `tags` | categories from the store's fixed list (below); tags free-form |
 | Texts | `summary`, `description`, `releases[].notes` | per language, `en` the fallback; `source_language` names what the creator wrote, `machine_translated` the languages the server's UltraAI added (see *Translations*) |
@@ -245,12 +245,11 @@ catalog - and does the purchase:
 
 **The buyer's country** goes with the checkout, because the price includes
 the VAT of the country the buyer is in and the invoice names it (the
-portal's README, *Buying*). The store sends the first of these that is a
-country (`BuyerCountry`, `Purchase.h`): the **Country** set on the Settings
-page (`purchase.country`), the country of the account the store is signed in
-to, the region of the system's language (`de-AT` is Austria). The last is a
-guess, which is why the first two go before it and why the Settings field
-shows what an empty one gives. With none of the three the store sends
+portal's README, *Buying*). The store sends (`BuyerCountry`,
+`Purchase.h`) the **Country** set on the Settings page (`purchase.country`),
+else the region of the system's language (`de-AT` is Austria). That is a
+guess, which is why the Settings field shows what an empty one gives; the
+UltraAccount names no country. With neither the store sends
 nothing and the service reckons with the seller's country.
 `UltraStore buy ... --country <CC>` says it on the command line.
 
@@ -791,11 +790,11 @@ when there is none.
 | Categories | the filters on the left - the catalog's categories as chips (`UltraCanvasChipGroup`), All / Free / Paid, open source only, hide installed - the heading with the count and the sort order (newest release, name, price), and the cards in a wrapping grid (each card grows with the room up to a most, so a wider window takes more columns) | the same actions; the design's *Runs on* filter is not there: a native store resolves every app for this machine |
 | Installed | the installed apps as cards, then the runtimes and libraries under them | Open, Remove, Reload, Clean up (the garbage collector) |
 | Updates | the installed apps a newer release has a package for; the count in the header pill | Update one, Update all |
-| App page | the shop's app page: the breadcrumb (the section it came from, the category, the name), the icon, the name, the summary, the publisher (a link when the catalog has their page), the facts as pills (the trial, open source and the licence, the systems, the age rating, the account, the update period, a purchase, a code in force), the actions, what this machine downloads (the plan: the layers already there, the ones added, the bytes); the screenshots side by side (a click opens one at full size); *About this app*; *What's new* with the release notes and the version history; *What it installs* step by step with the sizes; the information column (publisher, licence, price, trial, updates, languages, age rating, the links); *More from* the publisher | the same actions; the breadcrumb and the header's back arrow are the way back |
+| App page | the shop's app page: the breadcrumb (the section it came from, the category, the name), the icon, the name, the summary, the publisher (a link when the catalog has their page), the stars with how many gave them and *Reviews* (the marketplace's page, where one is written), the facts as pills (the trial, open source and the licence, the systems, the age rating, the account, the update period, a purchase, a code in force), the actions, what this machine downloads (the plan: the layers already there, the ones added, the bytes); the screenshots side by side (a click opens one at full size); *About this app*; *What's new* with the release notes and the version history; *What it installs* step by step with the sizes; the information column (publisher, licence, price, trial, updates, languages, age rating, the links); *More from* the publisher | the same actions; the breadcrumb and the header's back arrow are the way back |
 | Screenshot | one screenshot of the app page filling the window, whole at first and no larger than its own pixels | the wheel zooms, a drag pans, a double-click fits it again; the arrows and the Left / Right keys step to the previous and the next; *Back to the app* or Escape returns |
-| Settings | channel, the texts' language, the servers, the keys trusted beside the compiled-in ones, fetch at start; the account service of one's own; this machine, the store folder, the settings file, the catalog's state, what is installed | Save, Revert, Refresh catalog now, Clean up, Reload installed |
-| Sign in | the design's `AccountSignUp`: sign in (email, password; the second factor asked for when the account has one), create an account (email, password, country, year of birth, consent), the mailed code, a forgotten password, the welcome | Sign in, Create an account, Verify, Send it again, Set the password; a sign-in attaches this machine's licences to the account and fetches the account's (`StoreAccountPage.cpp`, Account.h) |
-| Account | the design's `AccountProfile` with its rail: profile (display name, handle, language, country, year of birth, about; the email moved after a code), security and sign-in (the password, two-factor with the app's key and the recovery codes shown once), devices (the machines signed in with the seats they hold), purchases and licences (seats taken or freed for this machine), notifications (the settings, the notices with the operator's), privacy and data (the history switch, the public profile, the data archive, the deletion with its grace) | Save, Change, Turn on / off, Rename, Sign out, Take a seat here, Request the archive, Download, Delete my account, Keep my account |
+| Settings | channel, the texts' language, the servers, the keys trusted beside the compiled-in ones, fetch at start; this machine, the store folder, the settings file, the catalog's state, what is installed | Save, Revert, Refresh catalog now, Clean up, Reload installed |
+| Sign in | what the account is for, and the sign-in in the browser (`StoreAccountPage.cpp`, `BuildUltraSignIn`) | Sign in with the browser, Create an account; while the browser has it, Open the page again, Cancel |
+| Account | who is signed in; *Your parcels* (`StoreParcels.cpp`); *Your purchases* (`StorePurchases.cpp`): everything the account bought, on any machine, what became of it since, and what was bought on this machine but is not on the account | Manage your account (in the browser), Sign out, Follow the parcel, Show the app, Your purchase, Add to your account |
 
 Not in the window, of the design: the account's payment methods,
 subscriptions and orders pages (the payment service's; the licences page
@@ -899,10 +898,10 @@ UltraStore report <catalog.json> <app-id> <kind> <text>   a problem with an app 
 UltraStore reports <catalog.json>                         what became of the reports sent from this machine
 UltraStore licence <app-id> [--root <dir>] [--key <hex>]    one purchase's terms; with the key, the licence file verified
 UltraStore code [<CODE> | clear] [--cache <dir>]          the code in force
-UltraStore account signup <email> [--country DE] [--year 1990] [--marketing]   an account at the catalog's account service; the password from ULTRASTORE_PASSWORD or stdin
-UltraStore account verify <email> <code>                  the mailed code; this machine signed in, its licences attached
-UltraStore account signin <email> [--totp <code> | --recovery <code>]
-UltraStore account signout [--everywhere] | me | devices | licences | notices | sync
+UltraStore account signin | signout | me                  the UltraAccount this machine is signed in to; the browser signs in
+UltraStore account purchases [<catalog.json>]             what the account bought
+UltraStore account sync [<catalog.json>] [--root <dir>]   brings the licences this machine lacks
+UltraStore account add [<catalog.json>] [--root <dir>]    puts what was bought here signed out on the account
 UltraStore --version | --help
 ```
 
@@ -1029,22 +1028,30 @@ this section settles where it lives, and what of it is built.
 > hour. What is new is marked *New* there, and its number stands beside the
 > name in the header until the page was opened. A sign-in from before the
 > store asked for this (`insufficient_scope`) is asked for once more on the
-> same page. Not built: the other purchases of a person listed in the
-> store, and licences that follow the account to another machine - the portal has no
-> service for either yet (its README, *What comes next*, 3). The pages of
-> the earlier account service, described below, are shown instead when the
-> settings or the catalog name such a service (`account_url`); a build
-> without `UltraAccountCore` has no *Sign in* without one.
+> same page.
+>
+> **2026-12-29: the purchases and the licences follow the account**
+> (`core/Purchases.h`, `ui/StorePurchases.cpp`; the portal's README, *A
+> person's purchases*). They are asked for with the parcels. A licence of an
+> app that this machine lacks, or has only run out, is brought by itself:
+> checked with the catalog's `licence_key`, good today, the newest of the
+> app's, with its order's secret, so it renews, downloads and is cancelled
+> here as where it was bought; a good licence that is here is left alone.
+> What was bought on this machine signed out is *not* put on the account by
+> itself, since it may be somebody else's: *Add to your account* does. A
+> licence stays on a machine that signs out, and machines are not counted.
+> The client of the earlier service (`Account.*`), its sign-in and account
+> pages, the catalog's `account_url` and the setting `account.url` are gone;
+> an older catalog's `account_url` is passed over. A build without
+> `UltraAccountCore` has no *Sign in*.
 >
 > **2026-12-02: the account service this section describes,
 > `Server/UltraStoreAccount`, is removed from the repository.** The
 > accounts are the UltraStore portal's (`Server/UltraStorePortal`, *One
 > sign-in for every service*), and the UltraAccount application signs in
 > there ([`Docs/UltraAccount/README.md`](../UltraAccount/README.md)). What
-> follows is the record of what was decided and built on that service, and
-> of what the native store's *Sign in* (`Apps/UltraStore/core/Account.*`)
-> still expects of it; it has nothing to speak to until it is moved to the
-> portal's sign-in (the portal's README, *What comes next*, 3). The
+> follows is the record of what was decided and built on that service; the
+> native store's client of it went on 2026-12-29. The
 > operator's *Users* page went with `Apps/UltraStoreOperator` (2026-12-04).
 > The service's code is in the history before that date.
 
@@ -1228,7 +1235,7 @@ Windows also out of the one CI uploads, unpacked and named with `--source`.
    with the password and the second factor, the devices, the licences
    attached with their seats, the notices, the archive and the deletion,
    the operator's users API with its audit log; the store's *Sign in* and
-   account page with the licences kept in step both ways, `UltraStore
-   account`; the catalog's `account_url`. Next: the payment service told the account at
-   checkout, passkeys, the avatar, the merchant's message relayed to a
-   buyer through the marketplace service.
+   account page with the licences kept in step both ways. Since
+   2026-12-29 the store's side is the portal's account alone: the sign-in,
+   the purchases and the licences on every machine. Next: the machines a licence is on, passkeys,
+   the merchant's message relayed to a buyer.

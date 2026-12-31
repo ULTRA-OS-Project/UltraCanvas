@@ -14,6 +14,7 @@
 // suite's the suite's, each application once.
 // The names of a German Windows 11 Start menu are each checked against the
 // category a person would look for them in.
+// Version: 1.12.0 - a layout put into a settings file (ChooseLayoutIn)
 // Version: 1.11.0 - UltraToDo's board told from its window (IsToDoBoard)
 // Version: 1.10.0 - no upload and download items on the info bar; the traffic panel's checks went with it
 // Version: 1.9.0 - the applications of each screen (TaskbarOfWindow, MergeShownOrder, appsShown)
@@ -39,9 +40,12 @@
 #include "UltraDesktopProgramNumbers.h"
 #include "UltraDesktopSettings.h"
 
+#include "UltraCanvasPathUtf8.h"
+
 #include <algorithm>
 #include <chrono>
-
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <iterator>
 #include <string>
@@ -356,6 +360,13 @@ void TestGrouping() {
         if (g.category != AppCategory::Recent) listed += g.count;
     }
     Check(listed == 4, "the filter lists only the matching applications");
+    UCDesktopEntry translator;
+    translator.name = "Übersetzer";
+    translator.genericName = "Переводчик";
+    Check(MatchesAppFilter(translator, "über") && MatchesAppFilter(translator, "ÜBER") &&
+          MatchesAppFilter(translator, "uber") && MatchesAppFilter(translator, "ПЕРЕ") && MatchesAppFilter(translator, ""),
+          "typed in capitals or not, with the accent or without");
+    Check(!MatchesAppFilter(translator, "zoom"), "and nothing else");
 
     options.filter = "";
     options.recent.clear();
@@ -717,6 +728,56 @@ void TestLayout() {
                 std::string(choice.thumbnail).find("layout-" + std::string(choice.id) + ".svg") != std::string::npos;
     }
     Check(whole, "each layout has a name and its own picture");
+}
+
+// `UltraDesktop --set-layout`, which the Windows installer runs: a missing
+// file is made, another choice in an existing one stays, and a file that
+// cannot be read is not replaced.
+void TestChooseLayoutIn() {
+    std::cout << "\nA layout put into the settings file\n";
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path folder = fs::temp_directory_path(ec) / "UltraDesktopChooseLayoutTest";
+    fs::remove_all(folder, ec);
+    const std::string file = UltraCanvas::PathToUtf8(folder / "new" / "desktop.json");
+
+    std::string error;
+    DesktopSettings made;
+    Check(DesktopSettings::ChooseLayoutIn(file, "dock", &error) && made.Load(file) && made.layout == "dock",
+          "a missing file is made with the layout");
+    DesktopSettings expected;
+    expected.layout = "dock";
+    Check(made.ToJson() == expected.ToJson(), "and is the defaults otherwise");
+
+    made.wallpaper = "ULTRA OS B";
+    made.taskbarEdge = TaskbarEdge::Top;
+    made.taskbarShown = made.toolbarShown = false;
+    DesktopSettings changed;
+    Check(made.Save(file) && DesktopSettings::ChooseLayoutIn(file, "panel", &error) && changed.Load(file) &&
+              changed.layout == "panel" && changed.wallpaper == "ULTRA OS B" &&
+              changed.taskbarEdge == TaskbarEdge::Top,
+          "another layout leaves the other choices");
+    Check(changed.taskbarShown && changed.toolbarShown, "and shows the bars, where there were none");
+
+    error.clear();
+    DesktopSettings after;
+    Check(!DesktopSettings::ChooseLayoutIn(file, "cube", &error) && !error.empty() && after.Load(file) &&
+              after.layout == "panel",
+          "an unknown layout changes nothing, and says so");
+
+    const std::string damaged = "{ this is not JSON";
+    {
+        std::ofstream out(folder / "new" / "desktop.json", std::ios::binary | std::ios::trunc);
+        out << damaged;
+    }
+    std::string kept;
+    const bool refused = !DesktopSettings::ChooseLayoutIn(file, "bars", &error);
+    {
+        std::ifstream in(folder / "new" / "desktop.json", std::ios::binary);
+        std::getline(in, kept);
+    }
+    Check(refused && kept == damaged, "a file that cannot be read is left as it is");
+    fs::remove_all(folder, ec);
 }
 
 // The running applications by last use: at the end the settings name, those
@@ -1193,6 +1254,7 @@ int main() {
     TestPinnedAndSuite();
     TestStartupDefaults();
     TestLayout();
+    TestChooseLayoutIn();
     TestAppOrder();
     TestScreenBars();
     TestBatteryAndRamDisc();

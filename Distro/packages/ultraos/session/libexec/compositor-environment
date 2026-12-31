@@ -1,0 +1,32 @@
+# shellcheck shell=sh
+# The environment labwc needs from this computer, read (not run) by
+# ultraos-session and by the sign-in screen's greeter.
+
+# --- the keyboard -------------------------------------------------------------
+# The installer writes the layout to /etc/default/keyboard; the compositor
+# reads XKB_DEFAULT_*. Values the user's own environment sets stay.
+if [ -r /etc/default/keyboard ]; then
+    keyboard_value() { sed -n "s/^[[:space:]]*$1=[\"']\{0,1\}\([^\"']*\)[\"']\{0,1\}[[:space:]]*\$/\1/p" /etc/default/keyboard | tail -n 1; }
+    : "${XKB_DEFAULT_MODEL:=$(keyboard_value XKBMODEL)}"
+    : "${XKB_DEFAULT_LAYOUT:=$(keyboard_value XKBLAYOUT)}"
+    : "${XKB_DEFAULT_VARIANT:=$(keyboard_value XKBVARIANT)}"
+    : "${XKB_DEFAULT_OPTIONS:=$(keyboard_value XKBOPTIONS)}"
+    export XKB_DEFAULT_MODEL XKB_DEFAULT_LAYOUT XKB_DEFAULT_VARIANT XKB_DEFAULT_OPTIONS
+fi
+
+# --- virtual machines ---------------------------------------------------------
+# Without 3D there Mesa draws on the processor (llvmpipe), and the compositor
+# shows its pictures before they are finished: black tiles that come and go.
+# Its own 2D renderer draws them whole, and faster. The pointer gets lost in
+# the hardware cursor of some.
+draws_on_the_processor() {
+    renderers=$(timeout 10 eglinfo -B -p gbm 2>/dev/null | grep -i 'renderer:')
+    ! printf '%s\n' "$renderers" | grep -i 'renderer:' | grep -qviE 'llvmpipe|softpipe|swrast'
+}
+if command -v systemd-detect-virt >/dev/null 2>&1 && systemd-detect-virt --quiet --vm; then
+    if [ -z "${WLR_RENDERER:-}" ] && command -v eglinfo >/dev/null 2>&1 && draws_on_the_processor; then
+        export WLR_RENDERER=pixman
+    fi
+    export WLR_RENDERER_ALLOW_SOFTWARE="${WLR_RENDERER_ALLOW_SOFTWARE:-1}"
+    export WLR_NO_HARDWARE_CURSORS="${WLR_NO_HARDWARE_CURSORS:-1}"
+fi

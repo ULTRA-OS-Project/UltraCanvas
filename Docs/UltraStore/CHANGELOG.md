@@ -1,3 +1,86 @@
+#### 2026-12-31 *0.1.59*
+- **The portal's catalog says how high each picture is** (`height` in `icon_variants` and `screenshot_variants`), so a page made from it keeps the picture's place
+  while it loads.
+- **A release in the catalog says the moment it came out** (`published`) beside its day, so the newer of two of one day is known; the portal writes it.
+
+#### 2026-12-31 *0.1.58*
+- **An app has ratings and reviews** (`Server/UltraStorePortal` 0.34.0, its README's *Ratings and reviews*). A signed-in person gives an app one to five
+  stars and, if they like, a line and a text, once for each app, and changes or deletes them later. The app's page shows the average, how many gave how many
+  stars and the most helpful reviews; `/apps/<id>/reviews/` has all of them; the cards show the stars, and a list sorts by *Best rated*. While nobody has
+  rated an app its page asks for the first review.
+  - An app only for buyers is reviewed by who paid for it, and a buyer is marked; the publisher and the store's staff do not review.
+  - The publisher answers in the console (*Reviews*); anybody reports a review; the operator takes one off the page with a reason its writer reads, and puts it
+    back. The figures are counted from the reviews and typed nowhere.
+  - The signed catalog carries an app's `rating` (average, count), brought up to date once a day by `ultrastore-portal reviews maintain`, a part of the daily
+    timer. **After the update: `migrate`**, as with every one.
+- **The desktop store shows an app's stars** on its card and on its page, with *Reviews* leading to the marketplace's page (`Catalog.h` 0.10.0: `Rating`). A
+  rating in a catalog that is none is ignored and the app stays.
+- **The portal tells search engines what its pages are** (`web/seo.py`, the README's *What a search engine reads*). The store's pages were titled *ULTRA OS*
+  and had no canonical link, searches and filtered lists were indexed as pages of their own, and the sitemap left out the categories, the shops, the products
+  and the news.
+  - The store's pages are *UltraStore* in the title and have a description each; every public page names its one address; searches, filtered and empty lists,
+    unlisted apps and the pages of an account carry `noindex`.
+  - `/sitemap.xml` lists everything that is public, each with the day it last changed.
+  - An app's page says what it is as structured data - name, category under Google's name for it, systems, version, price, publisher - and its rating and
+    reviews when it has some. None is claimed for an app nobody reviewed.
+
+#### 2026-12-30 *0.1.57*
+- **The operator sees who uses how much cloud storage** (portal 0.32.0), on
+  `/operator/storage/accounts/`: every account with what it keeps and what it
+  may keep, the largest first, and lists of those that are nearly full, over
+  their limit or stopped. Names of files are not shown.
+- **One account can get an amount of its own**, more or less than everybody
+  has free, for good or until a day. What somebody pays for is not taken away.
+- **An account can be stopped from storing anything new.** Its files stay and
+  can be fetched, moved and deleted; the person gets the reason by mail, on the
+  storage page and in the application that wanted to store a file.
+  The mail and the page name support@ultraos.eu for questions
+  (`ULTRASTORE_PORTAL_SUPPORT_EMAIL`).
+- Every such change needs a reason and stands in the audit log.
+- **The cloud storage has its first offers**: Mini 20 GB for 0.99 EUR a month,
+  Basic 100 GB for 2.49, Plus 500 GB for 9.99, Premium 1 TB for 19.99,
+  Business 2 TB for 35.99 and Business Pro 10 TB for 179.99, beside the
+  5 GB everybody has. They show once a storage is connected; a size a portal
+  already offered keeps its price.
+- **An offer has a name**, on the storage page, in the order, on the invoice
+  and in `GET /v1/storage/plans`; the operator sets it with the prices.
+- **What the cloud storage earns and what it costs** (portal 0.32.0): for any
+  range of days the portal reckons the income, the VAT in it, refunds, the
+  payment provider's part, the cost of every storage hoster and the result,
+  and holds them against the range before. The team sees it in the new
+  application UltraCloud Admin.
+- **Hosters and their prices are kept with the day they begin**, so the past
+  keeps the price it had. Cloudflare R2's Standard prices are there from the
+  start, with the higher storage price of 2027.
+- **How much the bucket holds is written down once a day**, and the requests
+  to it are counted: that is what the cost is reckoned from.
+- **Storage plans have a first and a last day** (portal 0.33.0), so a new
+  price is prepared before its day: the plan there is ends, and one of the
+  same size begins on the next day. On one day a size is sold once.
+- **The team makes, changes, ends and deletes the plans in UltraCloud
+  Admin**, as on the operator's page: the name, the size, the price a month
+  and a year, the days, whether it is offered - and the free storage, the
+  currency and ChatCube's file sizes. Whoever has a plan keeps what was
+  bought; a plan somebody bought cannot be deleted.
+
+#### 2026-12-29 *0.1.56*
+- **What you buy follows you to your other machines.** Signed in, the store
+  fetches the licences of the apps your account bought, checks them and
+  keeps them as if they had been bought on the machine: they renew, download
+  and can be cancelled there.
+- **Your purchases** on the account's page: everything the account bought,
+  on any machine and in every shop, what became of it since, and the
+  purchase's own page with the receipt.
+- **Add to your account** puts what was bought on this machine without
+  signing in onto the account. It is a button, not automatic: the purchase
+  may be somebody else's.
+- `UltraStore account` works with the UltraAccount: `signin` (in the
+  browser), `signout`, `me`, `purchases`, `sync`, `add`.
+- Removed: the sign-in and account pages of the earlier account service, the
+  *Account service* setting and the catalog's `account_url`. That service
+  has been gone since 2026-12-02; its leftover session file is deleted when
+  the store opens.
+
 #### 2026-12-28 *0.1.55*
 - **Affiliates earn 30 % on ULTRA OS software and 10 % on ULTRA OS hardware**
   (portal 0.30.0), on every sale; everything else stays at 5 % and whatever

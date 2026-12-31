@@ -1,12 +1,16 @@
 // Tests/UltraRTC/UltraRTCTests.cpp
 // UltraRTC: peers, signalling pass-through, data channels, audio and video
 // tracks, closing
+// Version: 0.5.0 - UltraRtc_GetSilentDevices: a device in use, or none, is not a silent one
+// Version: 0.4.0 - UltraRtc_SetPreferredDevices: what became of the devices in use, a device found by its name,
+//                  a track whose device would not open given one at the next choice
 // Version: 0.3.0 - UltraRtc_SetPreferredDevices: kept, the default when the preferred device is gone
 // Version: 0.2.0 - UltraRtc_SetVideoConfig: the pictures change size mid-call
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
+#include "UltraCanvasAudioDevices.h"
 #include "UltraRTC/UltraRTCCore.h"
 
 #include <atomic>
@@ -96,11 +100,19 @@ void TestPreferredDevices() {
     chosen.microphone = "in:test-microphone";
     chosen.speaker = "out:test-speaker";
     chosen.camera = "test-camera";
-    UltraRtc_SetPreferredDevices(chosen);
+    chosen.microphoneName = "Test microphone";
+    chosen.speakerName = "Test speaker";
+    chosen.cameraName = "Test camera";
+    // No track wants a device: nothing moves.
+    const UltraRtcDevicesMoved moved = UltraRtc_SetPreferredDevices(chosen);
+    CHECK(moved.microphone == UltraRtcDeviceMove::NotInUse && moved.speaker == UltraRtcDeviceMove::NotInUse &&
+          moved.camera == UltraRtcDeviceMove::NotInUse);
     const UltraRtcDevices kept = UltraRtc_GetPreferredDevices();
     CHECK(kept.microphone == chosen.microphone);
     CHECK(kept.speaker == chosen.speaker);
     CHECK(kept.camera == chosen.camera);
+    CHECK(kept.microphoneName == chosen.microphoneName && kept.speakerName == chosen.speakerName &&
+          kept.cameraName == chosen.cameraName);
     UltraRtc_SetPreferredDevices(UltraRtcDevices());
     CHECK(UltraRtc_GetPreferredDevices().microphone.empty());
 }
@@ -108,7 +120,8 @@ void TestPreferredDevices() {
 // A preferred device that is not there (unplugged since it was chosen): a
 // track's devices open on the system's default instead - so starting them
 // answers what it answers with nothing preferred - and a device in use
-// follows a change of the preference.
+// follows a change of the preference, which answers what became of it. On a
+// machine with sound devices, one whose id changed is found by its name.
 void TestPreferredDevicesInUse() {
     Side a, b;
     UltraRtcPeerConfig config;
@@ -122,10 +135,21 @@ void TestPreferredDevicesInUse() {
     CHECK(open);
     if (!open) return;
 
+    // No device in use, one just opened, one that would not open, one stopped:
+    // none of them went silent. (One that is unplugged takes a sound server
+    // to unplug it from.)
+    auto silent = []() {
+        const UltraRtcSilentDevices now = UltraRtc_GetSilentDevices();
+        return now.microphone || now.speaker;
+    };
+    CHECK(!silent());
     const bool defaultMicrophone = static_cast<bool>(UltraRtc_StartMicrophone(trackA));
+    CHECK(!silent());
     CHECK(UltraRtc_StopMicrophone(trackA));
     const bool defaultSpeaker = static_cast<bool>(UltraRtc_StartPlayback(trackA));
+    CHECK(!silent());
     CHECK(UltraRtc_StopPlayback(trackA));
+    CHECK(!silent());
 
     UltraRtcDevices gone;
     gone.microphone = "in:no-such-device";
@@ -138,13 +162,40 @@ void TestPreferredDevicesInUse() {
     CHECK(UltraRtc_StopMicrophone(trackA));
     CHECK(!UltraRtc_StartMicrophone(trackA, "in:no-such-device"));
     CHECK(static_cast<bool>(UltraRtc_StartMicrophone(trackA)) == defaultMicrophone);
-    // The preference changes while the devices run: they are opened again
-    // (on the default here), and stopping them still stops them.
-    UltraRtc_SetPreferredDevices(UltraRtcDevices());
+    // The preference changes while the devices are wanted: they are opened
+    // again (on the default here), or - a machine without any - still told as
+    // gone, not as nothing in use: a track is given the next one that opens.
+    using Move = UltraRtcDeviceMove;
+    UltraRtcDevicesMoved moved = UltraRtc_SetPreferredDevices(UltraRtcDevices());
+    CHECK(moved.microphone == (defaultMicrophone ? Move::Moved : Move::Lost));
+    CHECK(moved.speaker == (defaultSpeaker ? Move::Moved : Move::Lost));
+    CHECK(moved.camera == Move::NotInUse);
     gone.microphone = "in:another-missing-device";
-    UltraRtc_SetPreferredDevices(gone);
+    moved = UltraRtc_SetPreferredDevices(gone);
+    CHECK(moved.microphone == (defaultMicrophone ? Move::FellBack : Move::Lost));
+    CHECK(moved.speaker == (defaultSpeaker ? Move::FellBack : Move::Lost));
+    // The same choice again: what is in use stays, what is missing is tried once more.
+    moved = UltraRtc_SetPreferredDevices(gone);
+    CHECK(moved.microphone == (defaultMicrophone ? Move::NotInUse : Move::Lost));
+    CHECK(moved.speaker == (defaultSpeaker ? Move::NotInUse : Move::Lost));
+    // Another id than it was chosen under, the same name: found.
+    const auto microphones = UltraCanvas::UltraCanvasAudioDevices::ListInputDevices();
+    const auto speakers = UltraCanvas::UltraCanvasAudioDevices::ListOutputDevices();
+    UltraRtcDevices renamed;
+    renamed.microphone = "in:the-id-it-had";
+    renamed.speaker = "out:the-id-it-had";
+    if (!microphones.empty()) renamed.microphoneName = microphones.back().name;
+    if (!speakers.empty()) renamed.speakerName = speakers.back().name;
+    moved = UltraRtc_SetPreferredDevices(renamed);
+    if (defaultMicrophone && !microphones.empty()) CHECK(moved.microphone == Move::Moved);
+    if (defaultSpeaker && !speakers.empty()) CHECK(moved.speaker == Move::Moved);
+    std::printf("UltraRTCTests: %d microphone(s), %d speaker(s) on this machine\n",
+                static_cast<int>(microphones.size()), static_cast<int>(speakers.size()));
+    // Stopped, they are not wanted any more.
     CHECK(UltraRtc_StopMicrophone(trackA));
     CHECK(UltraRtc_StopPlayback(trackA));
+    moved = UltraRtc_SetPreferredDevices(gone);
+    CHECK(moved.microphone == Move::NotInUse && moved.speaker == Move::NotInUse);
     UltraRtc_SetPreferredDevices(UltraRtcDevices());
     CHECK(UltraRtc_ClosePeer(a.peer));
     CHECK(UltraRtc_ClosePeer(b.peer));

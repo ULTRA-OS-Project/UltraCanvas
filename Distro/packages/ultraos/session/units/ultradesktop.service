@@ -1,0 +1,16 @@
+[Unit]
+Description=UltraDesktop, the ULTRA OS desktop
+PartOf=graphical-session.target
+After=graphical-session.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+# --shell: this desktop is the session's own, so it hosts the notification area.
+ExecStart=/usr/bin/UltraDesktop --shell
+Restart=on-failure
+RestartSec=1
+# The programs a person starts from the desktop are its children: a desktop
+# that is restarted must not take them along.
+KillMode=process
+Slice=session.slice

@@ -3,6 +3,7 @@
 // the current theme, and the styles the timeline and the timecode field
 // take from a theme - shared roles mapped, element roles honoured, the
 // palette's colour where a theme is silent.
+// Version: 1.24.0 - the coloured button presets' disabled state under Light and Dark
 // Version: 1.23.0 - UltraCanvasThemeFollow: a colour set by hand is set again on a theme change, per element and slot
 // Version: 1.22.0 - a dropdown's, a spinner's and a checkbox's size set by hand (SetFontSize) through ApplyTheme
 // Version: 1.21.0 - Accented and the presets that wore the fixed blue follow the accent; the plain tree checked under Light and Dark
@@ -383,16 +384,16 @@ int main() {
         ScrollbarStyle sbBase = ScrollbarStyle::Minimal();
         const ScrollbarStyle sb = ScrollbarStyle::FromTheme(own, sbBase);
         const ScrollbarStyle sbLight = ScrollbarStyle::FromTheme(light, sbBase);
-        CHECK(sbLight.trackColor.r == light.roles.panel.r && sbLight.trackColor.a == sbBase.trackColor.a && sbLight.thumbColor.r == light.roles.lineStrong.r
-              && sbLight.thumbColor.a == sbBase.thumbColor.a && Same(sbLight.trackBorderColor, light.roles.line) && Same(sbLight.thumbBorderColor, light.roles.lineStrong)
-              && sbLight.thumbHoverColor.r == light.roles.inkFaint.r && sbLight.thumbPressedColor.r == light.roles.inkMuted.r,
-              "scrollbar, light: the panel for the track and the control border for the thumb at the base's alpha, faint and muted ink hovered and pressed");
-        CHECK(sb.trackColor.r == r.panel.r && sb.trackColor.a == sbBase.trackColor.a && sb.thumbColor.a == sbBase.thumbColor.a && Same(sb.trackBorderColor, r.line)
-              && sb.thumbColor.r > r.panel.r + 25 && sb.thumbColor.r < r.lineStrong.r && sb.thumbHoverColor.r > sb.thumbColor.r
-              && sb.thumbPressedColor.r > sb.thumbHoverColor.r && sb.thumbBorderColor.r == sb.thumbColor.r,
-              "scrollbar, dark: a thumb mixed from the track toward the ink - visible on the panel, quieter than the control border");
-        CHECK(Same(sb.arrowColor, r.inkMuted) && Same(sb.arrowHoverColor, r.ink) && Same(sb.arrowBackgroundColor, r.panel) && Same(sb.arrowBackgroundHoverColor, r.hover)
-              && sb.trackSize == sbBase.trackSize && sb.thumbCornerRadius == sbBase.thumbCornerRadius, "scrollbar: the arrows in muted ink on the panel; the base's sizes stay");
+        for (const auto& [bar, theme] : {std::pair{sbLight, light}, std::pair{sb, own}}) {
+            const ThemeRoles& of = theme.roles;
+            CHECK(Same(bar.trackColor, of.ink.WithAlpha(30)) && Same(bar.thumbColor, of.inkMuted.WithAlpha(200))
+                  && Same(bar.thumbHoverColor, of.ink.WithAlpha(170)) && Same(bar.thumbPressedColor, of.ink.WithAlpha(220))
+                  && Same(bar.trackBorderColor, of.line) && Same(bar.thumbBorderColor, of.lineStrong),
+                  "scrollbar: the ink thin for the track, the muted ink for the thumb, the ink stronger pointed at and held");
+        }
+        CHECK(Same(sb.arrowColor, r.inkMuted) && Same(sb.arrowHoverColor, r.ink) && Same(sb.arrowBackgroundColor, sb.trackColor)
+              && sb.trackSize == sbBase.trackSize && sb.thumbCornerRadius == sbBase.thumbCornerRadius && sb.autoHide == sbBase.autoHide,
+              "scrollbar: the arrows in muted ink on the track's ground; the base's shape and behaviour stay");
         UltraCanvasTheme barred = own;
         barred.SetRole("scrollbar.thumb", Color(9, 9, 9));
         CHECK(Same(ScrollbarStyle::FromTheme(barred).thumbColor, Color(9, 9, 9, 255)), "the element role scrollbar.thumb is honoured");
@@ -1162,7 +1163,22 @@ int main() {
         CHECK(Contrast(ds.disabledTextColor, ds.disabledColor) >= 2.5 && Contrast(ds.disabledTextColor, ds.disabledColor) < Contrast(dark.roles.ink, dark.roles.raised)
               && Luminance(ds.pressedColor) > Luminance(dark.roles.raised) && Luminance(ds.hoverTextColor) >= Luminance(dark.roles.ink),
               "dark: the disabled text quieter but legible, a pressed face lighter, the hovered text no dimmer");
+        // The presets with a coloured face: disabled, never louder than active
+        const auto coloured = {&ButtonStyles::PrimaryStyle, &ButtonStyles::DangerStyle, &ButtonStyles::SuccessStyle};
+        for (const auto& preset : coloured) {
+            const ButtonStyle s = preset();
+            CHECK(Contrast(s.disabledColor, dark.roles.ground) < 1.3 && Contrast(s.disabledColor, dark.roles.ground) < Contrast(s.normalColor, dark.roles.ground),
+                  "dark: a disabled Primary, Danger or Success button sinks to the ground, the active one stands out");
+            CHECK(Contrast(s.disabledTextColor, s.disabledColor) >= 2.5 && Contrast(s.disabledTextColor, s.disabledColor) < Contrast(dark.roles.ink, dark.roles.raised),
+                  "dark: ... its text quieter but legible");
+            CHECK(Same(s.borderColor, dark.roles.lineStrong), "dark: ... its frame that of every other button");
+        }
         UltraCanvasTheme::SetCurrent(light);
+        for (const auto& preset : coloured) {
+            const ButtonStyle s = preset();
+            CHECK(Same(s.disabledColor, Colors::ControlDisabled) && Same(s.disabledTextColor, Colors::TextDisabled) && Same(s.borderColor, Colors::ButtonShadow),
+                  "light: a disabled Primary, Danger or Success button is the light grey, as before");
+        }
     }
 
     std::printf("a size set by hand survives a theme change\n");

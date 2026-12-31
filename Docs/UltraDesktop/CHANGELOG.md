@@ -1,3 +1,101 @@
+#### 2026-12-31 *0.4.68*
+- **The Windows installer asks which layout the desktop starts with**: *Taskbar
+  and toolbar*, *Top strip and dock* or *One panel with labels*, each with its
+  picture. Installed over an earlier version, *Keep the layout I have* is
+  chosen.
+- `UltraDesktop --set-layout bars`, `dock` or `panel` puts the layout into the
+  settings and exits; a running desktop changes to it.
+
+#### 2026-12-31 *0.4.67*
+- The widget board and the apps window keep the room the scrollbar takes, in
+  whatever width is chosen in UOS-Settings.
+
+#### 2026-12-30 *0.4.66*
+- **The loudspeaker's symbol shows what you hear through.** While the sound goes
+  to headphones, a headset or earphones - by cable or by Bluetooth - it is a
+  headset instead of a loudspeaker, and it is blue while the output, headset or
+  loudspeaker, is connected by Bluetooth. The tooltip says it in words
+  ("Headphones: 63%", with the Bluetooth device's name), and the volume panel is
+  headed *Headphones*. A change shows within two seconds, volume and mute
+  included; it was ten.
+
+#### 2026-12-30 *0.4.65*
+- **Asia and Australia is a map, as Europe and Africa is.** The Earth card and
+  the live Earth background showed the round Earth under that name. The map is
+  the Japanese weather satellite's, in natural colours, from India to New
+  Zealand, with a new picture every ten minutes while it is day there; the
+  round Earth is now *Asia and Australia as a globe*. A card or a background set
+  to Asia and Australia shows the map from now on, and the globes already kept
+  for looking back are under the globe.
+- **The list of countries for a news feed can be scrolled with the mouse.** Its
+  scrollbar did not answer, and the wheel neither, once a country's own list
+  was open beside it - so the countries further down could not be reached.
+- **A click on the Earth card's picture opens it in UltraViewer**, with twice the
+  detail the card shows. The pointer over the picture looked like one that makes it
+  larger, and a click did nothing. *Open the large picture* in the card's menu
+  does the same, where it opened the browser. Without a connection the picture
+  the card has kept is opened. The card is still moved by dragging the picture.
+
+#### 2026-12-30 *0.4.64*
+- **Super+Space no longer opens Applications** (Linux). Under a window manager
+  that uses the Super key itself, switching the keyboard layout with it counted
+  as the Super key pressed alone - which in turn did nothing. Super+click does
+  not open it either.
+- **The keyboard shortcuts can be chosen**: Applications (Super), switching
+  between windows (Alt+Tab), the clipboard history (Super+V), snipping an area
+  (Super+Shift+S) and locking the screen (Super+L) each take another
+  combination or none, in UOS-Settings under *Desktop > Keyboard shortcuts*
+  (`shortcuts` in `desktop.json`). The desktop takes a change over at once.
+- The tooltips and menus of the clipboard and Snip buttons name the shortcut
+  that works, and none where there is none.
+
+#### 2026-12-30 *0.4.63*
+- **With several monitors, everything opens on the one you clicked on.**
+  UOS-Settings, UltraClipboard, UltraFiler, UltraMail and every other program
+  of the suite started from the desktop opened on the main monitor; they open
+  where the click was now. A program that runs already comes to the front there,
+  and so do the Apps window, the Task Manager and the clock's settings.
+- **A board or the clipboard open on another monitor comes over with one
+  click.** The first click only closed it there.
+- **Super, Super+V and Alt+Tab open on the monitor the mouse pointer is on,**
+  no longer always on the main one.
+
+#### 2026-12-29 *0.4.62*
+- **The search for an application ignores capitals in every script, and accents may
+  be left out**: "über" found no "Übersetzer"; now "uber" does too.
+- **Programs you added are among the installed ones by their letter**, a name
+  with an accent too: "Übersetzer" stood after "Z".
+- **The desktop's shortcuts work under a Wayland compositor.** There no program
+  may take a key for itself, so Super, Super+V and the others did nothing under
+  labwc or sway. `UltraDesktop --command <name>` asks the running desktop for
+  the applications, the clipboard panel, a screenshot, the lock, the running
+  programs or the settings; a key binding of the compositor runs it. `applications`
+  also closes the window it opened. ULTRA OS's session binds them all.
+- **The Task Manager's buttons are shown whole.** *Show*, *Close* and *Kill
+  task* were cut off at the bottom: a row was two pixels lower than its buttons
+  need. The window can also no longer be made so narrow that the last button
+  leaves the row - 800 px instead of 520, which holds every language's buttons.
+- **The Task Manager's Memory page can be sorted.** A click on a column's title
+  sorts by application, processes, memory or share of memory, a second one
+  turns the order round, and a small triangle shows which column it is and
+  which way. The list is then shown from its first row, and the order stays
+  when it is read again; the page opens with the largest first, as before.
+- **The Task Manager has a Memory page**: every application with the memory it
+  holds, the largest first - its icon and name, how many processes it runs,
+  their memory together and the share of the computer's memory that is. Above
+  the list, how much memory is in use altogether. Services and programs
+  without a window are listed too. It is read again every two seconds while
+  the page is in front.
+- **The Hardware page shows the memory really installed.** What it called
+  *Installed* was only what the system can use; a laptop whose built-in
+  graphics keep 2 GB showed that much too little. It now shows *Installed*,
+  *Usable* and *Reserved for hardware*, and each memory module with its size,
+  type and speed - on Linux without being an administrator.
+- **The Hardware page is in the language of the desktop.** Its texts were
+  English in every language.
+- **In Arabic and Hebrew the Memory page's column titles are over their
+  columns.** They stood at the other side.
+
 #### 2026-12-29 *0.4.61*
 - **The Earth card keeps its pictures and looks back at them.** Every picture
   the card shows is kept on the computer, and under the picture is a slider over

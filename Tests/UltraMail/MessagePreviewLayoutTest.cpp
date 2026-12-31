@@ -465,7 +465,7 @@ int main() {
         // What the scroll view scrolls: the body, in its page box.
         const Rect2Df view = scroll->GetBoundsInWindow();
         const Rect2Df content = scroll->GetChildren().front()->GetBoundsInWindow();
-        const float track = static_cast<float>(scroll->GetContainerStyle().scrollbarStyle.trackSize);
+        const float track = static_cast<float>(scroll->GetContainerStyle().scrollbarStyle.Gutter());
         TEST("a wide body: the page ends at the vertical scrollbar (" +
              std::to_string(static_cast<int>(content.x + content.width - (view.x + view.width - track))) +
              " px past it)", content.x + content.width <= view.x + view.width - track + 0.5f);

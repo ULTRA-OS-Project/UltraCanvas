@@ -72,6 +72,9 @@
 // StatusNotifierItem the test exports itself over GDBus, with a pixmap, a
 // tooltip and a dbusmenu, is listed by UltraCanvasTrayHost with its PNG and
 // its menu as data, clicked, hidden and dropped when its connection closes.
+// Version: 1.20.0 - a headset or a loudspeaker, by Bluetooth or not (DescribeAudioOutput)
+// Version: 1.19.0 - X11: the Super key's tap told from Super+Space and Super+click, also where a
+//                  window manager holds the Super key; shortcuts by the keys' names
 // Version: 1.18.0 - Wayland: a window hidden and shown again keeps its application id and title
 // Version: 1.17.0 - how large a monitor is: from its EDID, turned with the picture, no made-up size taken
 // Version: 1.16.0 - what a monitor is called: from its EDID, from a compositor's make and model, on
@@ -111,7 +114,7 @@
 // Version: 1.5.0 - ListScreens, Microsoft Store applications, the Win key's tap
 // Version: 1.4.0 - instead of Explorer, the shell guard, the tray host
 // Version: 1.3.0 - ReplaceSystemDesktop / RestoreSystemDesktop
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasDesktopShell.h"
@@ -168,7 +171,11 @@
 #  define DESKTOPSHELLTEST_X11 1
 #  include <X11/Xlib.h>
 #  include <X11/Xatom.h>
+#  include <X11/extensions/XInput2.h>
 #  include <X11/extensions/Xrandr.h>
+#  include <X11/keysym.h>
+#  include <dlfcn.h>
+#  include <poll.h>
 #  include <unistd.h>
 #  if defined(DESKTOPSHELLTEST_HAVE_GIO)
 #    include <gio/gio.h>
@@ -1336,6 +1343,131 @@ void DeleteRootProperty(Display* display, const char* name) {
     XDeleteProperty(display, DefaultRootWindow(display), XInternAtom(display, name, False));
     XFlush(display);
 }
+
+// The Super key as a window manager with an overview of its own holds it
+// (Mutter, Muffin, Xfce's): a synchronous passive grab, given up with the
+// event let through as soon as another key comes.
+class SuperKeyHolder {
+    static constexpr int kCoreKeyboard = 3;   // the server's, on every X server
+
+public:
+    SuperKeyHolder() : display_(XOpenDisplay(nullptr)) {
+        int major = 2, minor = 2, firstEvent = 0, firstError = 0;
+        XQueryExtension(display_, "XInputExtension", &opcode_, &firstEvent, &firstError);
+        XIQueryVersion(display_, &major, &minor);
+        super_ = XKeysymToKeycode(display_, XK_Super_L);
+        unsigned char bits[XIMaskLen(XI_LASTEVENT)] = {};
+        XIEventMask mask{kCoreKeyboard, sizeof bits, bits};
+        XISetMask(bits, XI_KeyPress);
+        XISetMask(bits, XI_KeyRelease);
+        XIGrabModifiers none[1] = {{0, 0}};
+        held_ = XIGrabKeycode(display_, kCoreKeyboard, super_, DefaultRootWindow(display_), XIGrabModeSync,
+                              XIGrabModeAsync, False, &mask, 1, none) == 0;
+        XSync(display_, False);
+        thread_ = std::thread([this]() { Run(); });
+    }
+    ~SuperKeyHolder() {
+        stop_.store(true);
+        thread_.join();
+        XCloseDisplay(display_);
+    }
+    bool Held() const { return held_; }
+
+private:
+    void Run() {
+        while (!stop_.load()) {
+            pollfd wait{ConnectionNumber(display_), POLLIN, 0};
+            if (XPending(display_) == 0) ::poll(&wait, 1, 20);
+            while (XPending(display_) > 0) {
+                XEvent event;
+                XNextEvent(display_, &event);
+                if (event.xcookie.extension != opcode_ || !XGetEventData(display_, &event.xcookie)) continue;
+                const auto* key = static_cast<const XIDeviceEvent*>(event.xcookie.data);
+                const int allow = key->detail != super_              ? XIReplayDevice
+                                  : event.xcookie.evtype == XI_KeyPress ? XISyncDevice
+                                                                        : XIAsyncDevice;
+                XIAllowEvents(display_, key->deviceid, allow, key->time);
+                XFlush(display_);
+                XFreeEventData(display_, &event.xcookie);
+            }
+        }
+    }
+
+    Display* display_ = nullptr;
+    int opcode_ = 0;
+    int super_ = 0;
+    bool held_ = false;
+    std::atomic<bool> stop_{false};
+    std::thread thread_;
+};
+
+// A tap of the Super key is that key alone. Super+Space - the switching of
+// the keyboard layout, on many desktops - counted as one where the window
+// manager holds the Super key, and there the tap itself did not count.
+// The keys are pressed through XTEST, on a display without a window manager
+// only: on someone's desktop they would do what they do there.
+void TestSuperTap(bool superHeld) {
+    const std::string where = superHeld ? " (a window manager holds the Super key)" : "";
+    Display* display = XOpenDisplay(nullptr);
+    if (!display) return;
+    Atom type = None;
+    int format = 0;
+    unsigned long items = 0, after = 0;
+    unsigned char* data = nullptr;
+    XGetWindowProperty(display, DefaultRootWindow(display), XInternAtom(display, "_NET_SUPPORTING_WM_CHECK", False),
+                       0, 1, False, AnyPropertyType, &type, &format, &items, &after, &data);
+    if (data) XFree(data);
+    void* library = dlopen("libXtst.so.6", RTLD_NOW);
+    using FakeKey = int (*)(Display*, unsigned int, Bool, unsigned long);
+    const auto fakeKey = library ? reinterpret_cast<FakeKey>(dlsym(library, "XTestFakeKeyEvent")) : nullptr;
+    const auto fakeButton = library ? reinterpret_cast<FakeKey>(dlsym(library, "XTestFakeButtonEvent")) : nullptr;
+    if (type != None || !fakeKey || !fakeButton) {
+        std::printf("  (%s: the Super key's tap is not tried%s)\n",
+                    type != None ? "a window manager runs" : "no libXtst", where.c_str());
+        XCloseDisplay(display);
+        return;
+    }
+    {
+        std::unique_ptr<SuperKeyHolder> holder;
+        if (superHeld) {
+            holder = std::make_unique<SuperKeyHolder>();
+            Check(holder->Held(), "the Super key is held as a window manager does");
+        }
+        std::atomic<int> taps{0};
+        UltraCanvasGlobalShortcut tap;
+        Check(tap.Start("Super", [&taps]() { ++taps; }), "the Super key is watched" + where);
+        const auto key = [&](KeySym symbol, bool down) {
+            fakeKey(display, XKeysymToKeycode(display, symbol), down ? True : False, 0);
+            XSync(display, False);
+            // As fast as fingers are: the holder has to answer in between.
+            std::this_thread::sleep_for(std::chrono::milliseconds(40));
+        };
+        const auto alone = [&]() {
+            key(XK_Super_L, true);
+            key(XK_Super_L, false);
+        };
+        alone();
+        Check(WaitUntil([&taps]() { return taps.load() == 1; }, 5000), "the Super key alone is a tap" + where);
+        // Each followed by a tap, whose count says that nothing else came.
+        key(XK_Super_L, true);
+        key(XK_space, true);
+        key(XK_space, false);
+        key(XK_Super_L, false);
+        alone();
+        WaitUntil([&taps]() { return taps.load() >= 2; }, 5000);
+        Check(taps.load() == 2, "Super+Space is none" + where);
+        key(XK_Super_L, true);
+        fakeButton(display, 1, True, 0);
+        fakeButton(display, 1, False, 0);
+        XSync(display, False);
+        key(XK_Super_L, false);
+        alone();
+        WaitUntil([&taps]() { return taps.load() >= 3; }, 5000);
+        Check(taps.load() == 3, "nor is a click with the Super key held" + where);
+        FinishesWithin([&tap]() { tap.Stop(); }, 5000, "the watch stops" + where);
+    }
+    XCloseDisplay(display);
+}
 #endif
 
 #if defined(DESKTOPSHELLTEST_X11) && defined(DESKTOPSHELLTEST_HAVE_GIO)
@@ -1821,6 +1953,50 @@ int main(int argc, char** argv) {
             why.clear();
             Check(!UltraCanvasDesktopShell::SetAudioOutputMuted(false, &why) && !why.empty(),
                   "and so does muting: " + why);
+        }
+    }
+
+    // ===== A HEADSET OR A LOUDSPEAKER, BY BLUETOOTH OR NOT =====
+    {
+        struct Output {
+            const char* device;
+            DesktopShellBackend::AudioOutputHints hints;   // form factor, port, bus, api, id
+            bool headphones;
+            bool bluetooth;
+        };
+        const Output outputs[] = {
+            // A laptop: the jack is another port of the same sound card.
+            {"Built-in Audio Analog Stereo", {"internal", "analog-output-speaker", "pci", "alsa", "alsa_output.pci"}, false, false},
+            {"Built-in Audio Analog Stereo", {"internal", "analog-output-headphones", "pci", "alsa", "alsa_output.pci"}, true, false},
+            {"Meteor Lake-P Speaker", {"", "[Out] Speaker", "pci", "alsa", "alsa_output.pci"}, false, false},
+            {"Meteor Lake-P Headphones Stereo", {"", "[Out] Headphones", "pci", "alsa", "alsa_output.pci"}, true, false},
+            {"HDA NVidia", {"internal", "hdmi-output-0", "pci", "alsa", "alsa_output.hdmi"}, false, false},
+            // USB: the form factor, or the name where it is not given.
+            {"Jabra EVOLVE 20 MS", {"headset", "analog-output", "usb", "alsa", "alsa_output.usb"}, true, false},
+            {"Corsair VOID Wireless Gaming Headset", {"", "analog-output", "usb", "alsa", "alsa_output.usb"}, true, false},
+            {"USB Audio Device", {"", "analog-output", "usb", "alsa", "alsa_output.usb"}, false, false},
+            // Bluetooth, as PulseAudio and as PipeWire say it.
+            {"WH-1000XM4", {"headphone", "headphone-output", "bluetooth", "bluez", "bluez_sink.AA_BB.a2dp_sink"}, true, true},
+            {"WF-1000XM4", {"headset", "headset-output", "bluetooth", "bluez5", "bluez_output.AA_BB.1"}, true, true},
+            {"JBL Flip 6", {"speaker", "speaker-output", "bluetooth", "bluez5", "bluez_output.AA_BB.1"}, false, true},
+            {"Galaxy Buds2 Pro", {"", "unknown-output", "", "", "bluez_output.AA_BB.1"}, true, true},
+            // Windows: the form factor, the name in the system's language.
+            {"Kopfh\xC3\xB6rer (Realtek(R) Audio)", {"headphone", "", "", "", ""}, true, false},
+            {"Speakers (G733 Gaming Headset)", {"speaker", "", "", "", ""}, true, false},
+            {"Headphones (AirPods Pro)", {"headphone", "", "bluetooth", "", ""}, true, true},
+            {"Lautsprecher (JBL Flip 6)", {"speaker", "", "bluetooth", "", ""}, false, true},
+            {"Speakers / Headphones (Realtek Audio)", {"speaker", "", "", "", ""}, false, false},
+            // A name alone.
+            {"Budster 200", {}, false, false},
+            {"", {}, false, false},
+        };
+        for (const Output& output : outputs) {
+            DesktopAudioOutput read;
+            read.device = output.device;
+            DesktopShellBackend::DescribeAudioOutput(read, output.hints);
+            Check(read.headphones == output.headphones && read.bluetooth == output.bluetooth,
+                  std::string("\"") + output.device + "\" on \"" + output.hints.port + "\" is " +
+                      (output.headphones ? "headphones" : "a loudspeaker") + (output.bluetooth ? " by Bluetooth" : ""));
         }
     }
 
@@ -2338,6 +2514,15 @@ int main(int argc, char** argv) {
                 Check(superTap.IsRunning(), "and the watch runs");
                 FinishesWithin([&superTap]() { superTap.Stop(); }, 5000, "the watch stops within seconds");
                 Check(!superTap.IsRunning(), "and is stopped");
+            }
+            TestSuperTap(false);
+            TestSuperTap(true);
+            // The keys' names as a settings file has them, whatever X calls them.
+            for (const char* keys : {"Super+Space", "Ctrl+Alt+Return", "Super+PageUp", "Super+Backspace",
+                                     "Ctrl+Shift+;", "Super+Ctrl++", "Print", "Super+Left"}) {
+                std::string reason;
+                Check(shortcut.Start(keys, []() {}, &reason), std::string(keys) + " is grabbed " + reason);
+                shortcut.Stop();
             }
             std::string altAlone;
             Check(!shortcut.Start("Alt", []() {}, &altAlone) && !altAlone.empty(),

@@ -104,6 +104,13 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.77.0 - the scrollbars are the theme's (FilerStyle::scrollbarStyle for the three scrollbar colours):
+//                  as wide as the person chose, stronger under the pointer, a click on the track turns a page
+// Version: 1.76.0 - SetPreviewDownloadLimit, FetchForPreview: a thumbnail or text page of a file
+//                  iCloud has not put on the device downloads it first, up to a size (iOS)
+// Version: 1.75.0 - FetchEntriesThen, EntryNeedsFetching; FileOpItemCredit::failure: why a copy
+//                  stopped when no error code says it (a file iCloud could not deliver)
+// Version: 1.74.0 - SelectPaths: several entries as the selection
 // Version: 1.73.0 - OnWheelTravel: a wheel event's measured travel scrolls the files
 // Version: 1.72.0 - FilerEntry::unavailable: a file list's entry whose drive is away stays on
 //                  display, greyed out (UnavailableEntry, onUnavailableUsed)
@@ -222,7 +229,7 @@
 // Version: 1.40.0 - RequestBackgroundStop / BackgroundStopped: a host can let the workers
 //                  end before it destroys the widget
 // Version: 1.39.2
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -232,6 +239,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasEvent.h"
 #include "UltraCanvasMenu.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasFolderWatcher.h"
 #include "UltraCanvasFileLock.h"
 #include "UltraCanvasElevatedFileOperations.h"
@@ -864,10 +872,7 @@ namespace UltraCanvas {
         Color toolGlyphColor       = Color(85, 85, 92, 255);
         Color toolHoverColor       = Color(232, 232, 236, 255);
         Color toolPressedColor     = Color(218, 218, 224, 255);
-        // The scroll bars: the track, the thumb, and the thumb while dragged.
-        Color scrollbarTrackColor     = Color(0, 0, 0, 30);
-        Color scrollbarThumbColor     = Color(90, 90, 96, 180);
-        Color scrollbarThumbHeldColor = Color(70, 70, 78, 220);
+        ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
 
         std::string fontFamily;          // empty = system default
         float fontSize        = 12.0f;   // Windows standard UI size (9pt @ 96dpi)
@@ -1259,6 +1264,17 @@ namespace UltraCanvas {
         // default; toggling drops the thumbnail cache and re-decodes lazily.
         void SetCompressedThumbnails(bool enabled);
         bool GetCompressedThumbnails() const { return compressedThumbs.load(); }
+
+        // Files a cloud provider has not put on the device (iOS: iCloud
+        // Drive's stand-ins, FilerEntry::notDownloaded): a tile that wants a
+        // thumbnail - or a text page - of one downloads it first, on the
+        // thumbnail worker, when the file is at most this many bytes (the
+        // size its stand-in records). A bigger one keeps its type's icon: a
+        // video of gigabytes is not downloaded for one frame. 0 downloads
+        // nothing for a preview. Default 50 MB. Only tiles on screen or about
+        // to scroll in ask, and one that scrolls away stops its download.
+        void SetPreviewDownloadLimit(uint64_t bytes) { previewDownloadLimit.store(bytes); }
+        uint64_t GetPreviewDownloadLimit() const { return previewDownloadLimit.load(); }
 
         // "Shrink thumbnail rows": in the thumbnail grid views the tiles are
         // square (edge = the selected Small / Medium / Big / Maximized size), so
@@ -1865,6 +1881,9 @@ namespace UltraCanvas {
         // not among the entries currently displayed. Lets a host point the
         // view at one file after opening its folder.
         bool SelectPath(const std::string& path);
+        // The same for several: they become the selection, the first of them
+        // in view. Returns how many of `paths` are displayed; none clears it.
+        size_t SelectPaths(const std::vector<std::string>& paths);
         // Opens the selected entry as a double-click on it or Enter does - for
         // a host that knows what a click meant better than where it landed
         // (the first click of a double-click changed the layout). False when
@@ -2545,6 +2564,7 @@ namespace UltraCanvas {
         int  contentWidth = 0;
         int  contentHeight = 0;
         int  lastAreaW = -1, lastAreaH = -1;
+        int  lastGutter = -1;   // the scrollbar's room it was laid out for
         // Entry to scroll into view right after the next EnsureLayout() pass
         // (set by EnsureSelectionVisible; -1 = nothing pending).
         int  pendingRevealEntry = -1;
@@ -2620,9 +2640,7 @@ namespace UltraCanvas {
         // calls CancelScrollAnimations() first and writes the offsets directly.
         UltraCanvasSmoothScroll scrollAnimX;
         UltraCanvasSmoothScroll scrollAnimY;
-        bool draggingScrollbar = false;
-        bool draggingScrollbarHorizontal = false;   // which bar is held
-        int  scrollbarGrabOffset = 0;
+        PaintedScrollbar verticalBar, horizontalBar;
 
         // Hover icon-menu hit rects (screen-local), rebuilt each frame.
         enum class IconMenuAction { Copy, Cut, Rename, Delete };
@@ -2934,6 +2952,17 @@ namespace UltraCanvas {
         size_t thumbHotBytes = 0;
         uint64_t thumbHotTick = 0;
         std::atomic<bool> compressedThumbs{false};
+        std::atomic<uint64_t> previewDownloadLimit{50ull * 1024 * 1024};
+        // What became of a preview's file that a cloud provider had not put
+        // on the device (FetchForPreview): no download needed, fetched, too
+        // big for the limit, stopped (the tile scrolled away, the folder
+        // changed, the view closed), or the provider could not deliver it.
+        enum class PreviewFetch { NotNeeded, Fetched, TooBig, Stopped, Failed };
+        // On a thumbnail worker, never the UI thread: fetches `path` for a
+        // preview when it needs it and is within previewDownloadLimit.
+        // `stop` is asked a few times a second while the download waits.
+        PreviewFetch FetchForPreview(const std::string& path,
+                                     const std::function<bool()>& stop) const;
         mutable std::mutex thumbMutex;          // guards slots/queue/generation
         std::condition_variable thumbCond;
         std::vector<std::thread> thumbWorkers;
@@ -3448,21 +3477,19 @@ namespace UltraCanvas {
         void BindScrollAnimators();
         void CancelScrollAnimations();
 
-        struct ScrollbarGeom {
-            bool active = false;
-            bool horizontal = false;
-            Rect2Di track;
-            Rect2Di thumb;
-            int travel = 0;
-            int maxScroll = 0;
-        };
-        // The bar of one axis; inactive when the view does not scroll that
-        // way. List scrolls sideways only, Details both ways (sideways once
+        // The bars of both axes; one is inactive when the view does not scroll
+        // that way. List scrolls sideways only, Details both ways (sideways once
         // its columns are pushed past the view), the other views vertically.
-        ScrollbarGeom ScrollbarGeometry(bool horizontal) const;
+        void LayoutScrollbars();
+        // A press on a bar: its thumb is held, its track turns a page. False
+        // where the press is not on a bar.
+        bool PressScrollbars(const Point2Di& local);
+        bool HoldsScrollbar() const { return verticalBar.IsHeld() || horizontalBar.IsHeld(); }
+        // What the files leave free at the right: they end six pixels before
+        // the bar, the element's padding included.
+        int  ScrollbarRoom() const { return std::max(0, style.scrollbarStyle.Gutter() + 6 - style.outerPadding); }
         bool ScrollsHorizontally() const;
         bool ScrollsVertically() const;
-        void ScrollThumbTo(int thumbLeadPx, bool horizontal);
         void EnsureVisible(size_t entryIndex);
         // The scroll correction of EnsureVisible against the current layout
         // (assumes EnsureLayout already ran). It glides by default, so keyboard
@@ -3621,7 +3648,7 @@ namespace UltraCanvas {
         // The selection rectangle of a running rubber-band drag.
         void DrawMarquee(IRenderContext* ctx);
         void DrawCompressDialog(IRenderContext* ctx, const Rect2Di& bounds);
-        void DrawScrollbar(IRenderContext* ctx);
+        void DrawScrollbars(IRenderContext* ctx);
         // Rebuilds columnSplitters for the current view and paints the
         // dividers (hovered / dragged ones highlight like a split-pane
         // splitter). No-op for the views without columns.
@@ -3749,6 +3776,9 @@ namespace UltraCanvas {
         bool IsOnItemName(const ItemLayout& item, const Point2Di& contentPoint) const;
         int  IconMenuActionAt(const Point2Di& localPoint, size_t& outEntry) const;
         int  DetailsHeaderColumnAt(const Point2Di& localPoint) const;
+        // Sorts by the column whose title is at the point, or turns the order
+        // round when it is sorted by it already; false when none is there.
+        bool ClickDetailsHeader(const Point2Di& localPoint);
         // Splitter under a widget-local point — its own index (the column it
         // belongs to, see ColumnSplitterHit::index), or -1. The grab area is
         // the painted strip grown by splitterHitMargin on both sides.
@@ -3794,6 +3824,16 @@ namespace UltraCanvas {
         // other file.
         bool FetchBeforeOpening(const FilerEntry& e,
                                 std::function<void(const FilerEntry&)> open);
+        // FetchBeforeOpening for several: fetches every file among `list` a
+        // cloud provider has not put on the device, side by side, and calls
+        // `use` with them all (notDownloaded cleared) once the last is here.
+        // When one cannot come, it is reported and `use` is not called. With
+        // nothing to fetch `use` runs at once. Open with and the default
+        // application's several-file open go through here.
+        void FetchEntriesThen(std::vector<FilerEntry> list,
+                              std::function<void(std::vector<FilerEntry>)> use);
+        // A file (never a folder) whose content is not on the device yet.
+        static bool EntryNeedsFetching(const FilerEntry& e);
         void OpenContextMenu(const Point2Di& localPoint);
         void OpenPopupMenuAt(const Point2Di& localPoint);   // activePopupMenu, once it is filled
         void CopySelectedPaths();   // the selection's paths as text, one per line
@@ -4100,6 +4140,10 @@ namespace UltraCanvas {
             // What this entry added to the window's figures, for Rollback.
             uint64_t itemsCounted = 0;
             uint64_t bytesCounted = 0;
+            // Why the copy stopped, in words, when no error code can say it: a
+            // file the cloud provider could not deliver (CopyTreeWithProgress
+            // on iOS). Preferred to the error code's message where it is set.
+            std::string failure{};
             // Waits while the window is paused; true once the user cancelled.
             bool Cancelled() const;
             // One file or folder handled, with its bytes (a copy); and bytes

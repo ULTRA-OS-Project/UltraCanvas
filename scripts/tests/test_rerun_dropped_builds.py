@@ -123,7 +123,8 @@ RELEASER = "github-actions[bot]"
 def release(run_id=200, attempt=1, status="completed", conclusion="failure", **more):
     """A release build, as changelog-fold.yml's dispatch of build.yml is listed."""
     actor = more.pop("actor", RELEASER)
-    return dict(run(run_id, attempt, status, conclusion, event="workflow_dispatch", branch="main",
+    return dict(run(run_id, attempt, status, conclusion, event="workflow_dispatch",
+                    branch=more.pop("branch", "main"),
                     title=more.pop("title", "Build"), **more), actor={"login": actor})
 
 
@@ -135,7 +136,7 @@ def push(run_id, status="completed", conclusion="success"):
 def jobs(macos="success", publish="skipped", **others):
     """The jobs of a release build; "dropped" is one GitHub never started."""
     named = {"build (ubuntu-22.04, Release)": "success", "build (macos-15, Release)": macos,
-             "Publish the SDKs and UltraCanvasStart as release assets": publish, **others}
+             "Publish the SDKs, UltraCanvasStart and the Windows installer as release assets": publish, **others}
     return [{"name": name, "conclusion": "cancelled" if c == "dropped" else c,
              "runner_id": 0 if c in ("dropped", "skipped") else 7,
              "steps": [] if c in ("dropped", "skipped") else [{"name": "x"}]}
@@ -220,6 +221,54 @@ class Releases(unittest.TestCase):
                          "leave")
 
 
+def mac(run_id=300, **more):
+    """A release's macOS run, as build.yml's release-macos job starts it."""
+    return release(run_id, title=more.pop("title", "Build - macos-arm64 (release)"), **more)
+
+
+class MacReleases(unittest.TestCase):
+    """The macOS rows of a release, a run of their own since 2026-12-29."""
+
+    def choose(self, *runs_and_jobs):
+        found = rerun.release_to_repeat([r for r, _ in runs_and_jobs],
+                                        lambda r: {q["id"]: j for q, j in runs_and_jobs}[r["id"]], NOW,
+                                        rerun.is_macos_release)
+        return found and (found[0]["id"], rerun.decide_release(found[0], found[2], WAITS, NOW)[0])
+
+    def test_one_without_a_mac_is_repeated(self):
+        for title in ("Build - macos-arm64 (release)", "Build - macos-arm64 macos-intel (release)"):
+            self.assertEqual(self.choose((mac(title=title), DROPPED_MAC)), (300, "rerun"))
+        self.assertIsNone(self.choose((mac(), jobs("failure"))))
+
+    def test_one_of_the_versions_tag_is_too(self):
+        # release-macos starts it there when main's build.yml has moved on.
+        self.assertEqual(self.choose((mac(branch="v0.9.811"), DROPPED_MAC)), (300, "rerun"))
+        self.assertIsNone(self.choose((mac(branch="v0.9.811"), DROPPED_MAC),
+                                      (mac(301, conclusion="success"), RELEASED)))
+        self.assertIsNone(self.choose((mac(branch="claude/some-branch"), DROPPED_MAC)))
+
+    def test_what_a_person_started_or_released_nothing_is_not(self):
+        for other in (mac(actor="someone"), mac(title="Build - macos-arm64"),
+                      mac(title="Build - linux-arm64 (release)"), release(300), push(300)):
+            self.assertIsNone(self.choose((other, DROPPED_MAC)))
+
+    def test_a_release_build_speaks_for_no_macos_run_nor_the_other_way(self):
+        # The release build that started it has published, and so has a newer.
+        self.assertEqual(self.choose((release(299, conclusion="success"), RELEASED), (mac(), DROPPED_MAC),
+                                     (release(301, conclusion="success"), RELEASED)), (300, "rerun"))
+        found = rerun.release_to_repeat([release(299), mac(conclusion="success")],
+                                        lambda r: {299: DROPPED_MAC, 300: RELEASED}[r["id"]], NOW)
+        self.assertEqual(found[0]["id"], 299)
+
+    def test_only_the_newest_and_none_once_a_later_one_has_published(self):
+        self.assertEqual(self.choose((mac(), DROPPED_MAC), (mac(301), DROPPED_MAC)), (301, "rerun"))
+        self.assertIsNone(self.choose((mac(), DROPPED_MAC), (mac(301, conclusion="success"), RELEASED)))
+
+    def test_it_waits_for_a_newer_one_which_may_have_the_same_version(self):
+        self.assertEqual(self.choose((mac(), DROPPED_MAC), (mac(301, status="queued", conclusion=None), [])),
+                         (300, "wait"))
+
+
 class Waiting(unittest.TestCase):
     def test_reads_the_attempt_the_jobs_and_the_time(self):
         self.assertEqual(rerun.waiting(run(), [mark()]), (2, "build (macos-15, Release)", ago(30)))
@@ -255,7 +304,8 @@ class FakeGitHub:
         if path.endswith("/workflows/build.yml/runs"):
             wanted = [r for r in self.runs.values()
                       if ("status=failure" not in query or r["conclusion"] == "failure")
-                      and parse_qs(query).get("branch", [r["head_branch"]]) == [r["head_branch"]]]
+                      and parse_qs(query).get("branch", [r["head_branch"]]) == [r["head_branch"]]
+                      and parse_qs(query).get("event", [r["event"]]) == [r["event"]]]
             return {"workflow_runs": wanted}
         if m := re.fullmatch(rf"repos/{REPO}/actions/runs/(\d+)", path):
             return self.runs[int(m.group(1))]
@@ -320,6 +370,14 @@ class Sweep(unittest.TestCase):
         self.assertIn("No build is waiting", sweep(gh))
         self.assertEqual(gh.posted, [])
 
+    def test_a_release_without_its_macs_is_repeated_beside_a_release_build(self):
+        for branch in ("main", "v0.9.811"):
+            gh = FakeGitHub([mac(299, sha="c" * 40, branch=branch), release(300, sha="d" * 40)], [], {},
+                            {299: DROPPED_MAC, 300: DROPPED_MAC})
+            sweep(gh)
+            self.assertEqual(gh.reruns(), [f"repos/{REPO}/actions/runs/{n}/rerun-failed-jobs" for n in (300, 299)])
+            self.assertEqual(gh.set(), [])
+
     def test_a_dropped_release_build_is_re_run_without_a_status(self):
         gh = FakeGitHub([release(sha="c" * 40), run()], [pull()], {"a" * 40: [mark()]},
                         {200: DROPPED_MAC})
@@ -353,7 +411,7 @@ PASSED = [(1, "gate", "success", 1000079807, 8),
           (4, "build (ubuntu-22.04, Release)", "success", 1000079892, 128),
           (5, "build (ubuntu-22.04-arm, Release)", "success", 1000079848, 128),
           (6, "build (macos-15-intel, Release)", "success", 1000079886, 3),
-          (7, "Publish the SDKs and UltraCanvasStart as release assets", "skipped", 0, 0)]
+          (7, "Publish the SDKs, UltraCanvasStart and the Windows installer as release assets", "skipped", 0, 0)]
 DROPPED = (8, "build (macos-15, Release)", "cancelled", 0, 0)
 
 

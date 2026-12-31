@@ -1,7 +1,9 @@
 // UltraCanvasDendrogram.h
 // Interactive dendrogram / phylogenetic tree diagram element
+// Version: 1.5.2 - without the two scrollbars that were drawn over its top left corner and scrolled nothing
+//                  (it is panned and zoomed)
 // Version: 1.5.1
-// Last Modified: 2026-08-01
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 //
 // CHANGELOG 1.5.1 (patch):
@@ -35,7 +37,6 @@
 #include "UltraCanvasCommonTypes.h"
 #include "UltraCanvasEvent.h"
 #include "UltraCanvasTooltipManager.h"
-#include "UltraCanvasScrollbar.h"
 #include "Plugins/Diagrams/UltraCanvasDendrogramLayout.h"
 #include <string>
 #include <vector>
@@ -371,12 +372,6 @@ namespace UltraCanvas {
         Point2Dd originalNodePos;
         std::unordered_map<std::string, Point2Dd> customNodePositions; // Manual node positions
 
-        // Scrollbars (for large trees)
-        std::shared_ptr<UltraCanvasScrollbar> vertScrollbar;
-        std::shared_ptr<UltraCanvasScrollbar> horzScrollbar;
-        int scrollX = 0;
-        int scrollY = 0;
-
         // Cached group map: leafId → groupId (built from data source on SetDataSource)
         std::unordered_map<std::string, std::string> leafGroupMap;
 
@@ -418,7 +413,6 @@ namespace UltraCanvas {
         void RenderGroupSidebarBrackets(IRenderContext* ctx);
         void RenderGroupFloatingBadges(IRenderContext* ctx);
         void RenderGroupArcLabels(IRenderContext* ctx);
-        void RenderScrollbars(IRenderContext* ctx);
         void RenderEmptyState(IRenderContext* ctx);
 
         // =====================================================================

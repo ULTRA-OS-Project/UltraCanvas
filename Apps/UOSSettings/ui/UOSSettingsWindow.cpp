@@ -1,6 +1,11 @@
 // Apps/UOSSettings/ui/UOSSettingsWindow.cpp
 // The UOS-Settings window: page tree | page, Close at the foot - the layout
 // of UltraFiler's settings window. See UOSSettingsWindow.h.
+// Version: 0.42.0 - Look > Shape: the scrollbars' width, when they show, the corners; a list in the preview;
+//                  lines of Appearance.conf this version does not know are kept
+// Version: 0.41.0 - Desktop > Keyboard shortcuts: the desktop's key combinations, each taken by pressing it
+// Version: 0.40.1 - the logo over the page tree with its lettering, the version for the look in force;
+//                  no frame around the tree
 // Version: 0.40.0 - eight sections by subject, each with its icon, in place of ten: Appearance, Desktop, Apps,
 //                  Files, Power, Language, Notifications, Network; one subject to a page - the long
 //                  Desktop page is seven now - and the old page ids still open theirs (PageFor). What
@@ -83,7 +88,7 @@
 // Version: 0.3.0 - Desktop: the Windows desktop, beside Explorer, or instead of it
 // Version: 0.2.0 - Desktop: UltraDesktop in place of the Windows desktop
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "UOSSettingsWindow.h"
@@ -123,6 +128,7 @@
 #include "UltraCanvasProxySettingsDialog.h"   // the shared Proxy page
 #include "UltraCanvasScreenPicture.h"   // a screen as a monitor, a laptop, a tablet
 #include "UltraCanvasSegmentedControl.h"
+#include "UltraCanvasShortcutInput.h"
 #include "UltraCanvasTreeView.h"
 #include "UltraCanvasWindow.h"
 
@@ -182,9 +188,17 @@ namespace {
     constexpr int kSidebarWidth = 264;
     constexpr int kSidebarRow = 28;
     constexpr int kSidebarIndent = 26;   // a page's name under its section's, past the icon
-    // The ULTRA OS logo over the page tree: ultraos-logo-light.png, 384 x 200.
+    // The ULTRA OS logo over the page tree, with its lettering under the
+    // emblem as the desktop's taskbar shows it: ultraos-logo-text-*.png,
+    // 384 x 234.
     constexpr int kLogoWidth = 132;
-    constexpr int kLogoHeight = 132 * 200 / 384;
+    constexpr int kLogoHeight = 132 * 234 / 384;
+    // The version drawn for the ground it stands on: the lettering is black
+    // in the one for a light look, white in the one for a dark look.
+    std::string LogoFile() {
+        return GetResourcesDir() + (UltraCanvasTheme::Current().dark ? "media/icons/desktop/ultraos-logo-text-dark.png"
+                                                                     : "media/icons/desktop/ultraos-logo-text-light.png");
+    }
     using SettingsPageKit::kPagePadding;
     constexpr int kWindowWidth  = 978;
     constexpr int kWindowHeight = 660;
@@ -197,6 +211,7 @@ namespace {
     constexpr int kColumnGap   = 14;
     constexpr int kFieldWidth  = 260;
     constexpr int kNumberWidth = 120;
+    constexpr int kShortcutWidth = 210;   // "Super+Ctrl+Alt+Shift+Backspace" is the longest there is
     // The pictures: three to a card, and a bar's five places.
     constexpr int kThirdTile   = 192;
     constexpr int kPlaceTile   = 112;
@@ -224,6 +239,7 @@ namespace {
     constexpr const char* kPageToolbar       = "desktop/toolbar";
     constexpr const char* kPageWidgets       = "desktop/widgets";
     constexpr const char* kPageBoard         = "desktop/sticker-board";
+    constexpr const char* kPageShortcuts     = "desktop/shortcuts";
     constexpr const char* kSectionApps       = "apps";
     constexpr const char* kPageAppsWindow    = "apps/window";
     constexpr const char* kPageStartup       = "apps/startup";
@@ -695,14 +711,19 @@ namespace {
 
 UOSSettingsWindow::UOSSettingsWindow(std::string version) : version_(std::move(version)) {}
 
-UOSSettingsWindow::~UOSSettingsWindow() = default;
+UOSSettingsWindow::~UOSSettingsWindow() {
+    HoldDesktopShortcuts(false);   // closed while a field was listening
+}
 
 bool UOSSettingsWindow::Create() {
-    // The ULTRA OS logo over the page tree - the version drawn for a light
-    // ground, as the desktop's taskbar shows the one for a dark ground.
+    // The ULTRA OS logo over the page tree, the other version of it when the
+    // look changes between light and dark.
     auto logo = std::make_shared<UltraCanvasImageElement>("uos-logo", 0, 0, kLogoWidth, kLogoHeight);
     logo->SetFitMode(ImageFitMode::Contain);
-    logo->LoadFromFile(GetResourcesDir() + "media/icons/desktop/ultraos-logo-light.png");
+    logo->LoadFromFile(LogoFile());
+    SettingsPageKit::FollowKitLook(logo, [](UltraCanvasUIElement& e) {
+        static_cast<UltraCanvasImageElement&>(e).LoadFromFile(LogoFile());
+    });
     logo->SetElementSize(Size2Df(static_cast<float>(kLogoWidth), static_cast<float>(kLogoHeight)));
     logo->layoutItem.SetFlexShrink(0).SetAlignSelf(CSSLayout::AlignSelf::Center);
     logo->SetMargin(14, 0, 10, 0);
@@ -717,7 +738,8 @@ bool UOSSettingsWindow::Create() {
     options.closeLabel = Tr("Close");
     // Every app shows its version in its main window title (AGENTS.md).
     if (!UltraCanvasSettingsWindow::Create(nullptr, "UOS-Settings " + version_, options)) return false;
-
+    // No frame around the page tree: with the logo above it, it is one sidebar.
+    tree->SetBorders(0);
 
     // By subject, the most often changed first, as the settings of other
     // systems are. A section with its icon; a page under it by name.
@@ -734,6 +756,7 @@ bool UOSSettingsWindow::Create() {
     AddTreeNode(kSectionDesktop, kPageToolbar, Tr("Toolbar"));
     AddTreeNode(kSectionDesktop, kPageWidgets, Tr("Widgets"));
     AddTreeNode(kSectionDesktop, kPageBoard, Tr("Sticker board"));
+    AddTreeNode(kSectionDesktop, kPageShortcuts, Tr("Keyboard shortcuts"));
     AddSection(kSectionApps, Tr("Apps"), "settings/apps.svg");
     AddTreeNode(kSectionApps, kPageAppsWindow, Tr("Apps window"));
     AddTreeNode(kSectionApps, kPageStartup, Tr("Startup"));
@@ -755,6 +778,7 @@ bool UOSSettingsWindow::Create() {
     BuildToolbarPage();
     BuildWidgetsPage();
     BuildBoardPage();
+    BuildShortcutsPage();
     BuildAppsWindowPage();
     BuildStartupPage();
     BuildFilerPage();
@@ -776,6 +800,7 @@ bool UOSSettingsWindow::Create() {
         if (pageId == kPageToolbar) RefreshToolbarPage();
         if (pageId == kPageWidgets) RefreshWidgetsPage();
         if (pageId == kPageBoard) RefreshBoardPage();
+        if (pageId == kPageShortcuts) RefreshShortcutsPage();
         if (pageId == kPageAppsWindow) RefreshAppsWindowPage();
         if (pageId == kPageStartup) RefreshStartupPage();
         if (pageId == kPageFiler) RefreshFilerPage();
@@ -1393,6 +1418,123 @@ void UOSSettingsWindow::RefreshBoardPage() {
     const std::string& preview = settings.categoryBoard.hoverPreview;
     boardPreview_->SetValue(preview == "small" || preview == "large" ? preview : "medium");
     dropFiles_->SetValue(settings.dropFilesOn == "desktop" ? "desktop" : "board");
+}
+
+// ===== DESKTOP > KEYBOARD SHORTCUTS =====
+
+namespace {
+    // Whether the desktop is the session's own - always on Linux, on Windows
+    // where it takes Explorer's place - and with it the Super key, Alt+Tab
+    // and Super+L (ShortcutAction::sessionKey).
+    bool DesktopOwnsSession() {
+        return !UltraCanvasDesktopShell::CanReplaceSystemDesktop() ||
+               UltraCanvasDesktopShell::GetSystemDesktopReplacement() == DesktopReplacement::Instead;
+    }
+
+    // Whether a program other than the desktop holds `keys`: asked by taking
+    // the combination for a moment, which the desktop itself has not got yet.
+    bool HeldByAnotherProgram(const std::string& action, const std::string& keys) {
+        if (keys.empty() || UltraCanvasGlobalShortcut::IsSessionManaged()) return false;
+        UltraCanvasGlobalShortcut probe;
+        const auto nothing = [] {};
+        // As the desktop asks for it (UltraDesktopWindow::ApplyShortcuts).
+        return action == "switch-windows" ? !probe.StartExclusive(keys, nothing) : !probe.Start(keys, nothing);
+    }
+} // namespace
+
+void UOSSettingsWindow::BuildShortcutsPage() {
+    auto page = MakeScrollPage("uos-page-shortcuts", Tr("Keyboard shortcuts"),
+            Tr("The key combinations that open something of the desktop from any program. "
+               "Click one, then press the new combination."));
+    auto card = AddGroup(*page, "uos-sc-group", "");
+    shortcutRows_.clear();
+    for (const UltraDesktop::ShortcutAction& action : UltraDesktop::DesktopSettings::ShortcutActions()) {
+        const std::string id = action.id;
+        if (id == "lock" && !UltraCanvasDesktopShell::CanLockSession()) continue;
+        ShortcutRow row;
+        row.action = id;
+        const std::string label = UltraDesktop::ShortcutActionLabel(action);
+        row.field = CreateShortcutInput("uos-sc-" + id, 0, 0, kShortcutWidth, 28);
+        row.field->SetAccessibleName(label);
+        row.field->onAccept = [this, id](const KeyShortcut& shortcut) { return AcceptShortcut(id, shortcut); };
+        row.field->onChanged = [this, id](const KeyShortcut& shortcut) { SaveShortcut(id, shortcut.ToString()); };
+        row.field->onListening = [this](bool listening) {
+            if (listening) ShowStatus(kPageShortcuts, "");
+            HoldDesktopShortcuts(listening);
+        };
+        row.reset = CreateButton("uos-sc-reset-" + id, 0, 0, 100, 28, Tr("Reset"));
+        row.reset->onClick = [this, id]() {
+            const std::string usual = UltraDesktop::DesktopSettings::DefaultShortcut(id, DesktopOwnsSession());
+            if (AcceptShortcut(id, KeyShortcut::Parse(usual))) SaveShortcut(id, usual);
+        };
+        AddRow(*card, "uos-sc-row-" + id, label, row.field, kShortcutWidth, row.reset);
+        shortcutRows_.push_back(std::move(row));
+    }
+    AddStatus(page, kPageShortcuts);
+
+    std::vector<std::string> notes = {
+            Tr("A shortcut has the Super key (the one with the Windows logo), Ctrl or Alt in it, or is a "
+               "function key, Print or Pause by itself; the Super key alone counts too. While a field "
+               "waits, Backspace takes its shortcut away and Escape keeps it."),
+            Tr("Switching between windows: with Shift added the combination goes backwards, and the chosen "
+               "window comes to the front when the keys are let go.")};
+    // Whose keys come first: Explorer's, the compositor's or the window manager's.
+    if (!DesktopOwnsSession()) {
+        notes.push_back(Tr("Beside Explorer the Windows key by itself, Alt+Tab and Windows+L stay Windows' own: "
+                           "what they open here has no shortcut until one is chosen."));
+    }
+    if (UltraCanvasGlobalShortcut::IsSessionManaged()) {
+        notes.push_back(Tr("In a Wayland session the compositor gives out the shortcuts: it may ask before a "
+                           "change works, and it keeps the combinations it uses itself."));
+    } else if (!UltraCanvasDesktopShell::CanReplaceSystemDesktop()) {
+        notes.push_back(Tr("A combination that the window manager or another program has already - Alt+Tab, with "
+                           "many window managers - stays theirs, and does not arrive here to be chosen."));
+    }
+    notes.push_back(SettingsFileNote());
+    AddNotes(page, "uos-sc-note", notes);
+    AddPage(kPageShortcuts, page);
+}
+
+void UOSSettingsWindow::RefreshShortcutsPage() {
+    const UltraDesktop::DesktopSettings settings = ReadDesktop(kPageShortcuts);
+    const bool owns = DesktopOwnsSession();
+    for (ShortcutRow& row : shortcutRows_) {
+        const std::string usual = UltraDesktop::DesktopSettings::DefaultShortcut(row.action, owns);
+        const std::string now = settings.Shortcut(row.action, owns);
+        row.field->SetShortcut(KeyShortcut::Parse(now));
+        row.reset->SetDisabled(now == usual);
+        row.reset->SetTooltip(TrF("Back to {0}", usual.empty() ? Tr("None") : usual));
+    }
+}
+
+bool UOSSettingsWindow::AcceptShortcut(const std::string& action, const KeyShortcut& shortcut) {
+    const std::string keys = shortcut.ToString();
+    const std::string user = ReadDesktop(kPageShortcuts).ShortcutUsedBy(keys, action, DesktopOwnsSession());
+    for (const UltraDesktop::ShortcutAction& other : UltraDesktop::DesktopSettings::ShortcutActions()) {
+        if (user != other.id) continue;
+        ShowStatus(kPageShortcuts, TrF("{0} is used already: {1}", keys, UltraDesktop::ShortcutActionLabel(other)));
+        return false;
+    }
+    return true;
+}
+
+void UOSSettingsWindow::SaveShortcut(const std::string& action, const std::string& shortcut) {
+    const bool held = HeldByAnotherProgram(action, shortcut);
+    const bool saved = ChangeDesktop(kPageShortcuts, [&](UltraDesktop::DesktopSettings& s) {
+        s.SetShortcut(action, shortcut, DesktopOwnsSession());
+    });
+    if (!saved) return;
+    RefreshShortcutsPage();
+    if (held) {
+        ShowStatus(kPageShortcuts, TrF("{0} belongs to another program at the moment, and does nothing here until "
+                                       "that program lets go of it.", shortcut));
+    }
+}
+
+void UOSSettingsWindow::HoldDesktopShortcuts(bool hold) {
+    if (hold == holdsShortcuts_) return;
+    holdsShortcuts_ = hold;
+    UltraDesktop::DesktopSettings::HoldShortcuts(UltraDesktop::DesktopSettings::DefaultPath(), hold);
 }
 
 // ===== APPEARANCE > WALLPAPER =====
@@ -2613,6 +2755,10 @@ namespace {
     const double kFontSizes[] = {8, 9, 10, 11, 12, 13, 14, 16, 18, 20, 24};
     const int kScales[] = {100, 110, 125, 150, 175, 200};
     constexpr int kSegmentSystem = 0;
+    // The words in the file, in the order the page offers them.
+    const char* const kBarWidths[3] = {"slim", "normal", "wide"};
+    const char* const kBarShows[3] = {"always", "pointing", "system"};
+    const char* const kCorners[3] = {"square", "soft", "round"};
 
     // The name of a colour in the person's language; "" for one of their own.
     std::string AccentName(const std::string& accent) {
@@ -2627,7 +2773,7 @@ namespace {
 void UOSSettingsWindow::BuildLookPage() {
     auto page = MakeScrollPage("uos-page-look", Tr("Look"),
             Tr("The look every application takes: light or dark, the accent colour, the "
-               "font and its size, the text scale and high contrast. System follows the "
+               "font and its size, the text scale, high contrast and the scrollbars. System follows the "
                "computer's own setting; a choice here overrules it for every application "
                "at once, and a running application follows within a moment."));
 
@@ -2741,6 +2887,17 @@ void UOSSettingsWindow::BuildLookPage() {
     lightText_ = segmented("uos-look-lighttext", {Tr("Firm"), Tr("Plain")}, 200);
     AddRow(*text, "uos-look-lighttext-row", Tr("Light text"), lightText_, 200);
 
+    auto shape = AddGroup(*page, "uos-look-shape-group", Tr("Shape"));
+    barWidth_ = segmented("uos-look-bar-width", {Tr("Slim"), Tr("Normal"), Tr("Wide")}, 300);
+    AddRow(*shape, "uos-look-bar-width-row", Tr("Scrollbars"), barWidth_, 300);
+    barShow_ = dropdown("uos-look-bar-show", 300);
+    barShow_->AddItem(DropdownItem(Tr("Always")));
+    barShow_->AddItem(DropdownItem(Tr("While pointing at the view")));
+    barShow_->AddItem(DropdownItem(Tr("System")));
+    AddRow(*shape, "uos-look-bar-show-row", Tr("Show scrollbars"), barShow_, 300);
+    corners_ = segmented("uos-look-corners", {Tr("Square"), Tr("Soft"), Tr("Round")}, 300);
+    AddRow(*shape, "uos-look-corners-row", Tr("Corners"), corners_, 300);
+
     // The preview: a few elements styled from the theme the choices give,
     // on that theme's panel - the page shows the result by being it.
     lookPreview_ = std::make_shared<UltraCanvasContainer>("uos-look-preview");
@@ -2770,6 +2927,14 @@ void UOSSettingsWindow::BuildLookPage() {
         previewControls->AddChild(e);
     }
     lookPreview_->AddChild(previewControls);
+    // The names of the accent colours: a list too long for its four rows.
+    previewList_ = std::make_shared<UltraCanvasListView>("uos-look-preview-list", 0, 0, 240, 100);
+    auto names = std::make_shared<UltraCanvasSimpleListModel>();
+    for (const AccentChoice& choice : kAccents) names->AddItem(Tr(choice.name));
+    previewList_->SetModel(names);
+    previewList_->SetRowHeight(24);
+    previewList_->layoutItem.SetFlexGrow(0).SetFlexShrink(0);
+    lookPreview_->AddChild(previewList_);
     page->AddChild(lookPreview_);
 
     lookStatus_ = MakeLabel("uos-look-status", "", TextFontSize(), MutedTextColor());
@@ -2787,6 +2952,9 @@ void UOSSettingsWindow::BuildLookPage() {
             Tr("The text scale multiplies the computer's own: 125 % makes every text a quarter larger."),
             Tr("Firm light text is drawn a little stronger on a dark ground, so it reads as "
                "clearly as dark text on a light one; Plain draws every text once."),
+            Tr("Scrollbars shown only while pointing appear when the pointer is over a view and "
+               "while it scrolls; System does as this computer does. The corners shape the "
+               "scrollbars' ends for now; buttons and fields keep theirs."),
             Tr("Written to Appearance.conf in the UltraCanvas settings folder; a running "
                "application follows it within a moment, as it follows a change of the desktop."),
             Tr("ULTRACANVAS_HOST_APPEARANCE still overrules it for one run.")});
@@ -2820,6 +2988,15 @@ void UOSSettingsWindow::RefreshLookPage() {
     scale_->SetSelectedIndex(scaleIndex);
     contrast_->SetSelectedIndex(s.contrast == "high" ? 1 : s.contrast == "normal" ? 2 : kSegmentSystem);
     lightText_->SetSelectedIndex(s.lightText == "plain" ? 1 : 0);
+    const auto place = [](const char* const (&words)[3], const std::string& word, int standard) {
+        for (int i = 0; i < 3; ++i) {
+            if (word == words[i]) return i;
+        }
+        return standard;
+    };
+    barWidth_->SetSelectedIndex(place(kBarWidths, s.scrollbar, 1));
+    barShow_->SetSelectedIndex(place(kBarShows, s.scrollbarShow, 0));
+    corners_->SetSelectedIndex(place(kCorners, s.corners, 1));
     refreshing_ = false;
     RefreshLookPreview();
 }
@@ -2839,19 +3016,29 @@ void UOSSettingsWindow::ShowAccent(const std::string& accent) {
 
 void UOSSettingsWindow::SaveLook() {
     if (!look_) return;
-    AppearanceSettings s;
+    // Over what the file says: lines of a later version stay in it.
+    AppearanceSettings s = AppearanceSettings::Load();
     s.look = look_->GetValue();
     Color accent;
     s.accent = ColorFromHex(accentHex_->GetText(), accent) ? HexOfColor(accent) : "system";
     const int font = font_->GetSelectedIndex();
-    if (font >= 1 && font <= static_cast<int>(fontFamilies_.size())) s.font = fontFamilies_[static_cast<size_t>(font - 1)];
+    s.font = font >= 1 && font <= static_cast<int>(fontFamilies_.size()) ? fontFamilies_[static_cast<size_t>(font - 1)] : "system";
     const int size = fontSize_->GetSelectedIndex();
-    if (size >= 1 && size <= static_cast<int>(std::size(kFontSizes))) s.fontSize = kFontSizes[size - 1];
+    s.fontSize = size >= 1 && size <= static_cast<int>(std::size(kFontSizes)) ? kFontSizes[size - 1] : 0.0;
     const int scale = scale_->GetSelectedIndex();
-    if (scale >= 0 && scale < static_cast<int>(std::size(kScales))) s.scale = kScales[scale] / 100.0;
+    s.scale = scale >= 0 && scale < static_cast<int>(std::size(kScales)) ? kScales[scale] / 100.0 : 1.0;
     const int contrast = contrast_->GetSelectedIndex();
     s.contrast = contrast == 1 ? "high" : contrast == 2 ? "normal" : "system";
     s.lightText = lightText_->GetSelectedIndex() == 1 ? "plain" : "firm";
+    // A line the file does not have is written when it says something else
+    // than what holds without it.
+    const auto take = [](std::string& line, const char* const (&words)[3], int chosen, int standard) {
+        if (chosen < 0 || chosen > 2 || (line.empty() && chosen == standard)) return;
+        line = words[chosen];
+    };
+    take(s.scrollbar, kBarWidths, barWidth_->GetSelectedIndex(), 1);
+    take(s.scrollbarShow, kBarShows, barShow_->GetSelectedIndex(), 0);
+    take(s.corners, kCorners, corners_->GetSelectedIndex(), 1);
     // The system's reason goes with the path: "could not be written" alone
     // left a report with nothing to go on (in use? access denied?).
     std::string why;
@@ -2880,6 +3067,11 @@ void UOSSettingsWindow::RefreshLookPreview() {
     previewButton_->SetStyle(ButtonStyle::FromTheme(theme, previewButton_->GetStyle(), ButtonVariant::Primary));
     previewInput_->SetStyle(TextInputStyle::FromTheme(theme, previewInput_->GetStyle()));
     previewPick_->SetStyle(DropdownStyle::FromTheme(theme, previewPick_->GetStyle()));
+    ListViewStyle list = ListViewStyle::FromTheme(theme, previewList_->GetStyle());
+    list.scrollbarStyle = list.scrollbarStyle.WithShape(theme.shape.scrollbar);
+    previewList_->SetStyle(list);
+    previewList_->SetBackgroundColor(list.backgroundColor);
+    previewList_->SetBorders(1, theme.roles.lineStrong);
     lookPreview_->RequestRedraw();
 }
 

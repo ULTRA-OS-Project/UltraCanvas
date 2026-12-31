@@ -777,7 +777,9 @@ this way (`Apps/ChatCube/ui/ChatCubeWindow.cpp`, `PressMessageText`).
 column, toggling the direction when it is already the sort column, then tell
 the view which column is sorted so the header shows it. The ready-made way to
 re-order is to show the model through an
-[`UltraCanvasListSortFilterProxy`](UltraCanvasListSortFilterProxy.md). A header press no
+[`UltraCanvasListSortFilterProxy`](UltraCanvasListSortFilterProxy.md). Of quick
+clicks each one counts, though the desktop reports every second press as a
+double-click. A header press no
 longer counts as a click on "no row", so it leaves the selection alone.
 
 `onContextMenu` is where a right-click menu is wired up. The view has
@@ -1151,7 +1153,7 @@ field, a slider), use a container of elements instead, for a short list.
 | End                | Jump to the last row                |
 | Left / Right Arrow | Scroll the columns a step (consumed even when they fit) |
 | Enter              | Activate the focused row            |
-| Space              | Toggle selection on the focused row |
+| Space              | Toggle selection on the focused row (not with Super, Ctrl or Alt held: a shortcut) |
 | Ctrl + Click       | Toggle row in multi-selection mode  |
 | Shift + Click      | Range-select in multi-selection mode|
 

@@ -18,11 +18,14 @@
 // /usr/bin:/bin:/usr/sbin:/sbin - none of where GnuPG is installed. So the
 // usual places (Homebrew on Apple silicon and on Intel, GPG Suite, MacPorts)
 // are added to PATH once, at load, when no gpgconf is on it already.
+// Version: 0.4.0 - every text goes through Tr
 // Version: 0.3.0 - a signer by fingerprint (the account's chosen key); PgpSecretKeys
 // Version: 0.2.0 - macOS: GnuPG found where Homebrew, GPG Suite or MacPorts put it
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailSecureBackends.h"
+#include "UltraMailResultText.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 
 #if defined(ULTRAMAIL_HAVE_OPENPGP)
 
@@ -39,6 +42,9 @@
 #endif
 
 namespace UltraMail::secure {
+
+using UltraCanvas::Tr;
+using UltraCanvas::TrF;
 
 namespace {
 
@@ -182,26 +188,26 @@ SignatureCheck Judge(gpgme_ctx_t ctx, gpgme_signature_t sig) {
     const gpgme_err_code_t code = gpgme_err_code(sig->status);
     if (code == GPG_ERR_BAD_SIGNATURE) {
         check.verdict = SignatureVerdict::Invalid;
-        check.detail = "The message was changed after it was signed.";
+        check.detail = Tr("The message was changed after it was signed.");
     } else if (code == GPG_ERR_NO_PUBKEY) {
         check.verdict = SignatureVerdict::UnknownSigner;
-        check.detail = "Signed with a key that is not in your keyring (" + check.fingerprint +
-                       "), so the signature cannot be checked.";
+        check.detail = TrF("Signed with a key that is not in your keyring ({0}), "
+                           "so the signature cannot be checked.", check.fingerprint);
     } else if (code == GPG_ERR_CERT_REVOKED || (sig->summary & GPGME_SIGSUM_KEY_REVOKED)) {
         check.verdict = SignatureVerdict::Revoked;
-        check.detail = "The key that signed it was revoked.";
+        check.detail = Tr("The key that signed it was revoked.");
     } else if (code == GPG_ERR_KEY_EXPIRED || code == GPG_ERR_SIG_EXPIRED ||
                (sig->summary & (GPGME_SIGSUM_KEY_EXPIRED | GPGME_SIGSUM_SIG_EXPIRED))) {
         check.verdict = SignatureVerdict::Expired;
-        check.detail = "The signature holds, but the key (or the signature) has expired.";
+        check.detail = Tr("The signature holds, but the key (or the signature) has expired.");
     } else if (code == GPG_ERR_NO_ERROR) {
         const bool vouched = sig->validity == GPGME_VALIDITY_FULL || sig->validity == GPGME_VALIDITY_ULTIMATE;
         check.verdict = vouched ? SignatureVerdict::Valid : SignatureVerdict::Untrusted;
-        check.detail = vouched ? "The signature holds, and your keyring trusts the key."
-                               : "The signature holds, but your keyring does not vouch for the key "
-                                 "(compare its fingerprint with the sender before you trust it).";
+        check.detail = vouched ? Tr("The signature holds, and your keyring trusts the key.")
+                               : Tr("The signature holds, but your keyring does not vouch for the key "
+                                    "(compare its fingerprint with the sender before you trust it).");
     } else {
-        check.detail = "The signature could not be checked: " + ErrorText(sig->status);
+        check.detail = TrF("The signature could not be checked: {0}", ErrorText(sig->status));
     }
     return check;
 }
@@ -224,13 +230,13 @@ SignatureCheck PgpVerifyDetached(const std::string& content, const std::string& 
     Ctx ctx = NewContext();
     Data sig = DataOf(signature), signedText = DataOf(content);
     if (!ctx || !sig || !signedText) {
-        check.detail = "GnuPG cannot be reached.";
+        check.detail = Tr("GnuPG cannot be reached.");
         return check;
     }
     const gpgme_error_t err = gpgme_op_verify(ctx.get(), sig.get(), signedText.get(), nullptr);
     std::vector<SignatureCheck> found = Signatures(ctx.get());
     if (found.empty()) {
-        check.detail = "The signature cannot be read: " + ErrorText(err);
+        check.detail = TrF("The signature cannot be read: {0}", ErrorText(err));
         return check;
     }
     return found.front();
@@ -241,15 +247,15 @@ bool PgpDecrypt(const std::string& armored, std::string& plain, std::vector<Sign
     Ctx ctx = NewContext();
     Data cipher = DataOf(armored), out = EmptyData();
     if (!ctx || !cipher || !out) {
-        error = "GnuPG cannot be reached";
+        error = Tr("GnuPG cannot be reached");
         return false;
     }
     const gpgme_error_t err = gpgme_op_decrypt_verify(ctx.get(), cipher.get(), out.get());
     if (err != GPG_ERR_NO_ERROR) {
         const gpgme_err_code_t code = gpgme_err_code(err);
-        error = code == GPG_ERR_NO_SECKEY ? std::string("it was encrypted to a key whose secret key is not in your keyring")
-              : code == GPG_ERR_CANCELED  ? std::string("the passphrase was not given")
-              : code == GPG_ERR_BAD_PASSPHRASE ? std::string("the passphrase was wrong")
+        error = code == GPG_ERR_NO_SECKEY ? Tr("it was encrypted to a key whose secret key is not in your keyring")
+              : code == GPG_ERR_CANCELED  ? Tr("the passphrase was not given")
+              : code == GPG_ERR_BAD_PASSPHRASE ? Tr("the passphrase was wrong")
                                                : ErrorText(err);
         return false;
     }
@@ -264,14 +270,14 @@ bool PgpVerifyClearSigned(const std::string& clearSigned, std::string& text, Sig
     Ctx ctx = NewContext();
     Data sig = DataOf(clearSigned), out = EmptyData();
     if (!ctx || !sig || !out) {
-        check.detail = "GnuPG cannot be reached.";
+        check.detail = Tr("GnuPG cannot be reached.");
         return false;
     }
     const gpgme_error_t err = gpgme_op_verify(ctx.get(), sig.get(), nullptr, out.get());
     text = Read(out.release());
     std::vector<SignatureCheck> found = Signatures(ctx.get());
     if (found.empty()) {
-        check.detail = "The signature cannot be read: " + ErrorText(err);
+        check.detail = TrF("The signature cannot be read: {0}", ErrorText(err));
         return !text.empty();
     }
     check = found.front();
@@ -282,12 +288,12 @@ bool PgpSignDetached(const std::string& content, const std::string& signer, std:
                      std::string& micalg, std::string& error) {
     Ctx ctx = NewContext();
     if (!ctx) {
-        error = "GnuPG cannot be reached";
+        error = Tr("GnuPG cannot be reached");
         return false;
     }
     KeyRef key = SigningKey(ctx.get(), signer);
     if (!key) {
-        error = "there is no OpenPGP secret key for " + signer + " in your keyring";
+        error = TrF("there is no OpenPGP secret key for {0} in your keyring", signer);
         return false;
     }
     gpgme_signers_clear(ctx.get());
@@ -295,8 +301,8 @@ bool PgpSignDetached(const std::string& content, const std::string& signer, std:
     Data in = DataOf(content), out = EmptyData();
     const gpgme_error_t err = gpgme_op_sign(ctx.get(), in.get(), out.get(), GPGME_SIG_MODE_DETACH);
     if (err != GPG_ERR_NO_ERROR) {
-        error = gpgme_err_code(err) == GPG_ERR_CANCELED ? std::string("the passphrase was not given")
-                                                         : "signing failed: " + ErrorText(err);
+        error = gpgme_err_code(err) == GPG_ERR_CANCELED ? Tr("the passphrase was not given")
+                                                         : TrF("signing failed: {0}", ErrorText(err));
         return false;
     }
     signature = Read(out.release());
@@ -311,14 +317,14 @@ bool PgpEncrypt(const std::string& content, const std::vector<std::string>& reci
                 const std::string& signer, std::string& armored, std::string& error) {
     Ctx ctx = NewContext();
     if (!ctx) {
-        error = "GnuPG cannot be reached";
+        error = Tr("GnuPG cannot be reached");
         return false;
     }
     std::vector<KeyRef> keys;
     for (const std::string& r : recipients) {
         KeyRef key = KeyFor(ctx.get(), r, /*secret=*/false);
         if (!key) {
-            error = "there is no OpenPGP key for " + r + " in your keyring";
+            error = TrF("there is no OpenPGP key for {0} in your keyring", r);
             return false;
         }
         keys.push_back(std::move(key));
@@ -334,7 +340,7 @@ bool PgpEncrypt(const std::string& content, const std::vector<std::string>& reci
     } else {
         KeyRef own = SigningKey(ctx.get(), signer);
         if (!own) {
-            error = "there is no OpenPGP secret key for " + signer + " in your keyring";
+            error = TrF("there is no OpenPGP secret key for {0} in your keyring", signer);
             return false;
         }
         gpgme_signers_clear(ctx.get());
@@ -342,8 +348,8 @@ bool PgpEncrypt(const std::string& content, const std::vector<std::string>& reci
         err = gpgme_op_encrypt_sign(ctx.get(), list.data(), flags, in.get(), out.get());
     }
     if (err != GPG_ERR_NO_ERROR) {
-        error = gpgme_err_code(err) == GPG_ERR_CANCELED ? std::string("the passphrase was not given")
-                                                         : "encrypting failed: " + ErrorText(err);
+        error = gpgme_err_code(err) == GPG_ERR_CANCELED ? Tr("the passphrase was not given")
+                                                         : TrF("encrypting failed: {0}", ErrorText(err));
         return false;
     }
     armored = Read(out.release());
@@ -389,13 +395,13 @@ int PgpImportKeys(const std::string& armored, std::string& error) {
     Ctx ctx = NewContext();
     Data in = DataOf(armored);
     if (!ctx || !in) {
-        error = "GnuPG cannot be reached";
+        error = Tr("GnuPG cannot be reached");
         return 0;
     }
     const gpgme_error_t err = gpgme_op_import(ctx.get(), in.get());
     gpgme_import_result_t result = gpgme_op_import_result(ctx.get());
     if (err != GPG_ERR_NO_ERROR || !result) {
-        error = "the keys could not be imported: " + ErrorText(err);
+        error = TrF("the keys could not be imported: {0}", ErrorText(err));
         return 0;
     }
     return result->imported + result->unchanged;
@@ -407,12 +413,14 @@ int PgpImportKeys(const std::string& armored, std::string& error) {
 
 namespace UltraMail::secure {
 
+using UltraCanvas::Tr;
+
 namespace {
-const char* kNotBuilt = "OpenPGP is not built into this UltraMail (no GPGME)";
+std::string NotBuiltText() { return Tr("OpenPGP is not built into this UltraMail (no GPGME)"); }
 SignatureCheck NotBuilt() {
     SignatureCheck check;
     check.method = SecureMethod::OpenPgp;
-    check.detail = std::string(kNotBuilt) + ".";
+    check.detail = AsSentence(NotBuiltText());
     return check;
 }
 } // namespace
@@ -420,7 +428,7 @@ SignatureCheck NotBuilt() {
 bool OpenPgpBuilt() { return false; }
 SignatureCheck PgpVerifyDetached(const std::string&, const std::string&) { return NotBuilt(); }
 bool PgpDecrypt(const std::string&, std::string&, std::vector<SignatureCheck>&, std::string& error) {
-    error = kNotBuilt;
+    error = NotBuiltText();
     return false;
 }
 bool PgpVerifyClearSigned(const std::string&, std::string&, SignatureCheck& check) {
@@ -428,19 +436,19 @@ bool PgpVerifyClearSigned(const std::string&, std::string&, SignatureCheck& chec
     return false;
 }
 bool PgpSignDetached(const std::string&, const std::string&, std::string&, std::string&, std::string& error) {
-    error = kNotBuilt;
+    error = NotBuiltText();
     return false;
 }
 bool PgpEncrypt(const std::string&, const std::vector<std::string>&, const std::string&, std::string&,
                 std::string& error) {
-    error = kNotBuilt;
+    error = NotBuiltText();
     return false;
 }
 bool PgpHasSecretKey(const std::string&) { return false; }
 std::vector<OpenPgpKey> PgpSecretKeys() { return {}; }
 std::vector<std::string> PgpMissingKeys(const std::vector<std::string>& emails) { return emails; }
 int PgpImportKeys(const std::string&, std::string& error) {
-    error = kNotBuilt;
+    error = NotBuiltText();
     return 0;
 }
 

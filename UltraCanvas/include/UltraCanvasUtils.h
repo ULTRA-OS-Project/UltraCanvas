@@ -1,5 +1,6 @@
 // include/UltraCanvasUtils.h
 // Utils
+// Version: 1.7.0 - OpenAppSettings: this app's page in a phone's settings, where its permissions are
 // Version: 1.6.0 - RunsInMacAppSandbox (a Mac App Store program); OpenURLMacOS, OpenURL's half there
 // Version: 1.5.0 - OpenURL: never through a shell; OpenURLAndroid, its Android half
 // Version: 1.4.0 - ShellLaunchProcess (a program or shortcut as administrator, with extra
@@ -122,6 +123,20 @@ namespace UltraCanvas {
     // OpenURL's half in the macOS App Sandbox: NSWorkspace's openURL
     // (OS/MacOS/UltraCanvasMacOSOpenURL.mm). Not for callers.
     void OpenURLMacOS(const std::string& url);
+#endif
+
+    // Opens this application's own page in a phone's settings, where its
+    // permissions are (the camera, the photos): what to offer once a
+    // permission was refused, as the system does not ask again. Android and
+    // iOS; false elsewhere, and where no page opened. There is no answer to
+    // wait for: the person comes back, and the permission says what they
+    // chose.
+    bool OpenAppSettings();
+#if defined(ULTRACANVAS_IOS)
+    bool OpenAppSettingsiOS();       // its iOS half (OS/iOS). Not for callers.
+#endif
+#if defined(__ANDROID__)
+    bool OpenAppSettingsAndroid();   // its Android half (OS/Android). Not for callers.
 #endif
 
     // Whether this program runs in the macOS App Sandbox - every program

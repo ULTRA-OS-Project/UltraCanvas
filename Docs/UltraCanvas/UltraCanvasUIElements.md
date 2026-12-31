@@ -81,6 +81,7 @@ from an external "Show password" checkbox. See
 | Which point of a box stays put - a 3 x 3 grid of corners, edge midpoints and centre, for a transform bar's scale / rotate / move ([doc](UltraCanvasReferencePointPicker.md)) | `UltraCanvasReferencePointPicker` | `UltraCanvasReferencePointPicker.h` |
 | A document table's designs, header row, cell borders and background in one box, for the table the caret is in - in a panel, or a popup under a button ([doc](UltraCanvasTableFormatBox.md)) | `UltraCanvasTableFormatBox` | `UltraCanvasTableFormatBox.h` |
 | The size of a new table - a grid of squares lit from the top-left to the pointer, "3 × 4 table" under it, a click picks; grows at its edge; a popup under its button (`AttachTo`) ([doc](UltraCanvasTableSizePicker.md)) | `UltraCanvasTableSizePicker` | `UltraCanvasTableSizePicker.h` |
+| **A keyboard shortcut** - a field that takes the next key combination pressed, for a page of shortcuts; the value is a `KeyShortcut` (`UltraCanvasKeyShortcut.h`) ([doc](UltraCanvasShortcutInput.md)) | `UltraCanvasShortcutInput` | `UltraCanvasShortcutInput.h` |
 | A tone / mapping curve (Curves) | `UltraCanvasCurveEditor` | `UltraCanvasCurveEditor.h` |
 | The stops of a gradient (a colour ramp) | `UltraCanvasGradientEditor` | `UltraCanvasGradientEditor.h` |
 | A score out of N | `UltraCanvasRating` | `UltraCanvasRating.h` |
@@ -177,6 +178,7 @@ Positioning inside a container is the CSS layout engine's job (`layout` /
 | The page an application shows with nothing open yet - title, why this page, the entries opened last as buttons, the open action, a section of the app's own fields for a new thing, a status line; `PreferredHeight()` sizes the window ([doc](UltraCanvasStartPage.md)) | `UltraCanvasStartPage` | `UltraCanvasStartPage.h` |
 | A word processor's dialogs over an `UltraCanvasRichTextEdit` - page setup, paragraph, named styles, table properties, a picture's alt text and wrapping, table of contents, caption, cross-reference, footnote, a comment and the list of comments ([doc](UltraCanvasRichTextEdit.md#document-dialogs)) | `ShowPageSetupDialog`, `ShowParagraphDialog`, `ShowStylesDialog`, `ShowTablePropertiesDialog`, `ShowPictureDialog`, `ShowContentsDialog`, `ShowCaptionDialog`, `ShowCrossReferenceDialog`, `ShowNoteDialog`, `ShowCommentDialog`, `ShowCommentsDialog` | `UltraCanvasRichTextEditDialogs.h` |
 | Pick a file type to create, from a filterable list | `UltraCanvasNewDocumentDialog` (`CreateNewDocumentDialog`; call `Initialize()` after constructing) | `UltraCanvasNewDocumentDialog.h` |
+| The Script Editor of an application with UltraScript: a script to type, open, save, run and stop, its output, the reference, the three syntaxes - and the list of which application may control which ([doc](UltraCanvasScriptWindow.md)) | `UltraCanvasScriptWindow`, `UltraCanvasScriptPermissionsWindow` | `UltraCanvasScriptWindow.h` |
 | Progress of a long operation (ring + percentage + Cancel) | `UltraCanvasProgressDialog` | `UltraCanvasProgressDialog.h` |
 | A service needs an AI model that is not on this computer: offer the local runtime's models that fit, download the chosen one with its engine, progress, then carry on (the UltraAI module's dialog; link `UltraAI_UI`) | `UltraAI::UltraAILocalModelDialog` (`Show`, `NeedsInstall`) | `UltraAI/ui/include/UltraAILocalModelDialog.h` |
 | "Working on it" with no percentage — a turning ring, two counter-turning rings, swelling dots, a sliding bar, a pulsing circle or a ring of circling dots (`BusyIndicatorKind`) for a status line, a row or a button (not a spin box: that is `UltraCanvasSpinner`) | `UltraCanvasBusyIndicator` (`CreateBusyIndicator`) | `UltraCanvasBusyIndicator.h` |
@@ -356,9 +358,14 @@ waiting to be filed.
 
 ## Enforcement
 
-`scripts/check_ui_reuse.py` looks for the two shapes that are almost always
-wrong — a private edit buffer plus caret fed from a `KeyDown` handler, and a
-`Draw*Button(IRenderContext*, …, bool hovered)` painter — and CI runs it on
+`scripts/check_ui_reuse.py` looks for the shapes that are almost always
+wrong — a private edit buffer plus caret fed from a `KeyDown` handler, a
+`Draw*Button(IRenderContext*, …, bool hovered)` painter, and what makes one
+scrollbar differ from the others: a function that fills a scrollbar's thumb
+itself instead of calling the painter (`UltraCanvasScrollbarPainter.h`), a
+layout that reads `trackSize` where `ScrollbarStyle::Gutter()` is the room
+beside the content, an application's own theme that takes the host's fonts
+(`TakeHostFonts`) and not its scrollbars (`TakeHostShape`) — and CI runs it on
 every pull request:
 
 ```bash
@@ -374,6 +381,8 @@ finding. A genuine exception is declared in the source instead, with a reason:
 ```cpp
 // ui-reuse-exempt: the treemap paints its own cells; there is no element per cell.
 ```
+
+A reason that does not name the scrollbar does not free the file to draw one.
 
 ## When the element does not exist
 

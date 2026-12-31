@@ -12,9 +12,9 @@ The window is laid out like UltraFiler's settings - a tree of pages on the
 left, the selected page on the right and Close at the foot - and built on the
 same framework kit, `UltraCanvasSettingsPageKit`
 ([doc](../UltraCanvas/UltraCanvasSettingsPageKit.md)), as a main window with
-the ULTRA OS logo above its tree. There is no Apply - every change is
-written at once and is picked up the next time an application opens the
-setting.
+the ULTRA OS logo - the emblem with its lettering, as on the taskbar - above
+its tree. There is no Apply - every change is written at once and is picked
+up the next time an application opens the setting.
 
 ## Pages
 
@@ -26,7 +26,7 @@ UOS-Settings opens on *Desktop > Screens and layout*.
 | Section | Pages (`--page`) |
 |---|---|
 | **Appearance** | Look (`appearance/look`), Wallpaper (`appearance/wallpaper`), Emoji (`appearance/emoji`) |
-| **Desktop** | Screens and layout (`desktop/screens`), Taskbar (`desktop/taskbar`), Toolbar (`desktop/toolbar`), Widgets (`desktop/widgets`), Sticker board (`desktop/sticker-board`) |
+| **Desktop** | Screens and layout (`desktop/screens`), Taskbar (`desktop/taskbar`), Toolbar (`desktop/toolbar`), Widgets (`desktop/widgets`), Sticker board (`desktop/sticker-board`), Keyboard shortcuts (`desktop/shortcuts`) |
 | **Apps** | Apps window (`apps/window`), Startup (`apps/startup`) |
 | **Files** | File manager (`files/file-manager`), File dialogs (`files/file-dialogs`) |
 | **Power** | (`power`) |
@@ -84,15 +84,18 @@ The look every UltraCanvas application takes, over what the computer says:
 | **Text scale** | 100 % to 200 %, over the computer's own text scale |
 | **Contrast** | *System*, *High*, *Normal* |
 | **Light text** | *Firm* (light text on a dark ground drawn a little stronger, the default) or *Plain* |
+| **Scrollbars** | *Slim* (6 px), *Normal* (8 px, the default), *Wide* (12 px: for a touch screen, or a hand that is not steady) |
+| **Show scrollbars** | *Always* (the default), *While pointing at the view* (and for a second after it scrolled), *System*: as the computer does - hidden on a Mac with a trackpad, on Windows 11 unless *Always show scrollbars* is on, and where GNOME's overlay scrolling is |
+| **Corners** | *Square*, *Soft* (the default) or *Round*; for now they shape the scrollbars' ends |
 
 *System* follows the computer - Windows' and macOS' light or dark mode and
 accent, the desktop's theme and fonts on Linux; a choice here comes before
 it for every application. Under the rows a preview strip - a label, a
-button, a field and a dropdown on the panel colour - is styled from the
-theme the choices give, so the page shows the result. Every change is
-written at once to `Appearance.conf` in the settings folder below, through
-`UltraCanvas::AppearanceSettings` (`UltraCanvasAppearanceSettings.h`; the
-file and the watcher are *The setting* in
+button, a field, a dropdown and a list that scrolls, on the panel colour - is
+styled from the theme the choices give, so the page shows the result. Every
+change is written at once to `Appearance.conf` in the settings folder below,
+through `UltraCanvas::AppearanceSettings` (`UltraCanvasAppearanceSettings.h`;
+the file and the watcher are *The setting* in
 [`UltraCanvasTheme.md`](../UltraCanvas/UltraCanvasTheme.md)), and a running
 application follows it within a moment, as it follows a change of the
 desktop. `ULTRACANVAS_HOST_APPEARANCE` still overrules it for one run.
@@ -105,15 +108,20 @@ fontsize=system
 scale=1.25
 contrast=system
 lighttext=firm
+scrollbar=wide
 ```
+
+The three lines of the shape (`scrollbar`, `scrollbarshow`, `corners`) are
+written once they differ from the default. Lines this version does not know
+are kept.
 
 ### Appearance > Wallpaper
 
 | Field | What it does |
 |---|---|
 | **The picture** | What the desktop shows now, on a 16:9 screen, with its name. Under it the pictures ULTRA OS brings - *ULTRA OS A* (the default), *H* and *K* - and, once chosen, the person's own: a click shows it (`wallpaper`: empty for the default, the name of one of ULTRA OS's, or a path). The field takes a path, *Browse...* opens the file dialog; choosing a picture ends *Live Earth*. |
-| **Wallpaper size** | How the picture meets the screen: *Fill the screen, edges cut off* (the default), *Show the whole picture* or *Stretch to the screen* (`wallpaperFit`: `fill`, `whole`, `stretch`). Also on the wallpaper's right-click menu. Grayed out while *Live Earth* is *Europe and Africa as a globe* or *Asia and Australia*: the round Earth is always shown whole, on black. |
-| **Live Earth** | The newest picture of the Earth from space in the wallpaper's place: one of the nine pictures of UltraDesktop's Earth widget, or *Off* (the default) (`liveEarth`). This row and the next two are there only in a build with network support. |
+| **Wallpaper size** | How the picture meets the screen: *Fill the screen, edges cut off* (the default), *Show the whole picture* or *Stretch to the screen* (`wallpaperFit`: `fill`, `whole`, `stretch`). Also on the wallpaper's right-click menu. Grayed out while *Live Earth* is *Europe and Africa as a globe* or *Asia and Australia as a globe*: the round Earth is always shown whole, on black. |
+| **Live Earth** | The newest picture of the Earth from space in the wallpaper's place: one of the ten pictures of UltraDesktop's Earth widget, or *Off* (the default) (`liveEarth`). This row and the next two are there only in a build with network support. |
 | **New picture** | How often the desktop looks for a new picture of the Earth: every 10 or 30 minutes, every hour, every 3 (the default) or 6 hours, or once a day (`liveEarthMinutes`). |
 | **Picture quality** | *High resolution* (the default) loads the picture in the screen's own pixels, up to a few megabytes; *Standard* a quarter of that (`liveEarthHighResolution`). |
 
@@ -224,6 +232,28 @@ are chosen on the board.
 | **Cards** | How a card of the Sticker board shows its file: *Text only*, *Thumbnail and text* (the default) or *Thumbnail and text in a row* (`categoryBoard.display`: `text`, `thumbnail`, `row`). Also on a card's right-click menu, under *Display*; an open board follows the change at once. |
 | **Hover preview** | The size of the larger picture that opens beside a Sticker board card when the pointer rests on it: *Small*, *Medium* (the default) or *Large* (`categoryBoard.hoverPreview`). Also on a card's right-click menu. |
 | **Dropped files** | Where files dropped on the wallpaper go: the Sticker board's Unsorted category (the default) or the Desktop folder, shown as icons. |
+
+### Desktop > Keyboard shortcuts
+
+The key combinations that open something of the desktop from any program: a
+row each for *Applications*, *Switch between open windows*, *Clipboard
+history*, *Snip an area* and *Lock screen* (`shortcuts`; the actions and what
+they come with are in [UltraDesktop's README](../UltraDesktop/README.md)).
+
+A click on a combination makes the field wait - *Press the keys…* - for the
+new one ([UltraCanvasShortcutInput](../UltraCanvas/UltraCanvasShortcutInput.md)):
+Backspace takes the shortcut away (*None*), Escape keeps it, *Reset* goes
+back to the one the desktop comes with. While a field waits, a running
+UltraDesktop lets its own shortcuts go, so Super+V can be pressed there
+without opening the clipboard panel.
+
+Under the rows the page says when a combination is used by another action
+already (it is refused) and when another program holds it at the moment (it is
+saved, and works once that program lets go of it). The notes at the foot say
+whose combinations come first: the window manager's, Explorer's beside
+Explorer, the compositor's in a Wayland session. Under labwc - ULTRA OS's own
+session - and sway the keys are in the compositor's configuration and run
+`UltraDesktop --command`; the page does not change those.
 
 ### Apps > Apps window
 

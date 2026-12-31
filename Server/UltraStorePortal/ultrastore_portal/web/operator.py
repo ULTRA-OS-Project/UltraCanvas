@@ -32,6 +32,7 @@ from ..billing import payouts, providers, tax
 from ..billing import services as billing
 from ..billing import paid_to
 from ..billing.models import Order, Payout, VatRate
+from ..reviews import services as reviews
 from ..store import catalog, constants, services, upkeep
 from ..store.models import App, AuditEntry, Package, Publisher, Release, Report
 from ..shops import services as shops
@@ -182,7 +183,8 @@ def report(request, pk: int):
         except services.Refused as refused:
             messages.error(request, str(refused))
     return render(request, "operator/report.html", {"report": subject, "form": form,
-                                                    "app": App.objects.filter(app_id=subject.target).first()})
+                                                    "app": App.objects.filter(app_id=subject.target).first(),
+                                                    "review": reviews.named(subject.target) if subject.target_kind == "review" else None})
 
 
 @operator_required

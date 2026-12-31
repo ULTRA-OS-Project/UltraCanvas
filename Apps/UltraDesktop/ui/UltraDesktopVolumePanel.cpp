@@ -1,5 +1,6 @@
 // Apps/UltraDesktop/ui/UltraDesktopVolumePanel.cpp
 // The volume panel. See the header.
+// Version: 0.2.0 - headed "Headphones" while the sound goes to a headset
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 
@@ -40,12 +41,12 @@ void UltraDesktopVolumePanel::Build(UltraCanvasWindow& window) {
     window.layout.SetFlexColumn().SetFlexGap(8).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     window.SetPadding(12, 14, 12, 14);
 
-    auto title = CreateLabel("vol.title", 0, 0, kPanelWidth - 28, 22, Tr("Loudspeaker"));
-    title->SetFontSize(11.5f);
-    title->SetFontWeight(FontWeight::Bold);
-    title->SetTextColor(PanelColors().text);
-    title->layoutItem.SetFlexShrink(0.0f);
-    window.AddChild(title);
+    title_ = CreateLabel("vol.title", 0, 0, kPanelWidth - 28, 22, Tr("Loudspeaker"));
+    title_->SetFontSize(11.5f);
+    title_->SetFontWeight(FontWeight::Bold);
+    title_->SetTextColor(PanelColors().text);
+    title_->layoutItem.SetFlexShrink(0.0f);
+    window.AddChild(title_);
 
     device_ = CreateLabel("vol.device", 0, 0, kPanelWidth - 28, 18, "");
     device_->SetFontSize(9.5f);
@@ -99,6 +100,7 @@ void UltraDesktopVolumePanel::Build(UltraCanvasWindow& window) {
 }
 
 void UltraDesktopVolumePanel::Unbuild() {
+    title_.reset();
     device_.reset();
     status_.reset();
     slider_.reset();
@@ -108,6 +110,7 @@ void UltraDesktopVolumePanel::Unbuild() {
 void UltraDesktopVolumePanel::Reload() {
     const DesktopAudioOutput output = UltraCanvasDesktopShell::ReadAudioOutput();
     loading_ = true;
+    title_->SetText(output.available && output.headphones ? Tr("Headphones") : Tr("Loudspeaker"));
     if (output.available) {
         device_->SetText(output.device.empty() ? Tr("Default output") : output.device);
         slider_->SetValue(static_cast<float>(std::clamp(output.volumePercent, 0, 100)));

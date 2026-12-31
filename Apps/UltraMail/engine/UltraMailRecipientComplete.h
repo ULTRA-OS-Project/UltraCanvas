@@ -39,7 +39,8 @@ std::string RecipientQuery(const std::string& fieldText);
 // by ", " ready for the next one.
 std::string CompleteRecipient(const std::string& fieldText, const std::string& recipient);
 
-// The contacts' addresses that match `query` (case-insensitive): a name or
+// The contacts' addresses that match `query` (in capitals or not, with its
+// accents or without): a name or
 // organization word, or the address, that starts with it, or - weaker - that
 // contains it. Addresses already in `fieldText`, and no-reply addresses
 // (IsNoReplyAddress), are left out, and so is any address `leaveOut` (given

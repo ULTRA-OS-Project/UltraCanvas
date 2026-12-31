@@ -1,6 +1,7 @@
 // Plugins/UltraIM/direct/DirectStore.h
 // ChatCube Direct - the device's own record: contacts and their keys,
 // conversations, message history and the outbox (SQLite via UltraDatabase)
+// Version: 0.7.2 - LetIn, AddRequest: who somebody is to the owner, and what their chat is, in one step
 // Version: 0.7.1 - HistoryRecord::cloud: where a message's large file is stored, for another of the owner's
 //                  devices; the key to it stays for as long as its message does, and no longer
 // Version: 0.7.0 - schema 11: by which state of its recipient's list of devices a copy was written
@@ -32,7 +33,7 @@
 // Version: 0.1.2 - Search; the messages with a link in them noted by id (the links table)
 // Version: 0.1.1 - a message's attachment kept with it; the parts of a file on its way in
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -234,6 +235,17 @@ public:
     void    SetVerified(const std::string& userId, int64_t ms);
     int64_t VerifiedMs(const std::string& userId);
     void SetTheyAccepted(const std::string& userId, bool accepted);
+    // Somebody is let in, or asks to be: who they are to the owner and what
+    // their chat is, in one step. Both can happen at the same moment, on two
+    // threads - the owner adds somebody who is just adding the owner - and
+    // whoever was let in stays in, whichever comes first.
+    //
+    // Let in: a contact, and their request, if there is one, answered.
+    void LetIn(const std::string& userId);
+    // They ask: `chat`, the one with them, is added as a request - and as a
+    // contact's, when they were let in meanwhile. A chat with them that is
+    // there stays as it is, and so do they (outAdded false). false: blocked.
+    bool AddRequest(const UltraIMConversation& chat, bool& outAdded);
 
     // ---- groups' member lists -------------------------------------------------
     bool GetRoster(const std::string& conversationId, StoredRoster& out);
@@ -449,6 +461,7 @@ public:
 private:
     // Up to when a conversation was read on another device (0: no mark); the caller holds the lock.
     int64_t ReadElsewhereLocked(const std::string& conversationId);
+    void PutConversationLocked(const UltraIMConversation& conversation);
 
     std::string connection_;
     std::string providerId_ = "direct";

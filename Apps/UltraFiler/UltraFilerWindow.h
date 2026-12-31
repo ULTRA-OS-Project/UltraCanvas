@@ -81,6 +81,8 @@
 // that finds it changed reopens it, at most every couple of seconds - a video
 // or sound only once its file has settled and it is not playing
 // (ReloadChangedPreview).
+// Version: 1.60.0 - VisibleFiler is public: what an extension works with
+// Version: 1.59.0 - GetHostWindow: what an extension opens its dialogs over (UltraFilerExtension.h)
 // Version: 1.58.0 - FitScanButton: the search field's button gives way to the text typed beside it
 // Version: 1.57.0 - the History keeps what is on a drive that is not connected and leaves it out
 //                  until the drive is back (ReadHistory; HistoryReason::ViewOpened went)
@@ -153,7 +155,7 @@
 // Version: 1.27.1 - the connection log button on every remote drive
 // Version: 1.27.0 - OpenFolders: a second start's folders open in tabs here
 // Version: 1.26.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -251,6 +253,12 @@ public:
     // opened, so a host that handed UltraFiler a folder asks right after -
     // MobilePC logs it, and its emulator test waits for that line.
     int EntryCountOf(const std::string& folder) const;
+    // The parent of a dialog an extension opens (UltraFilerExtension.h).
+    UltraCanvasWindow* GetHostWindow() const { return window.get(); }
+    // The filer the user is looking at: a Favorites / History page while one
+    // of those views is shown, the Computer page's folders while that is,
+    // else the active tab's filer. Null before the window is built.
+    UltraCanvasFilerWidget* VisibleFiler() const;
 
 private:
     // Per-tab browsing state: the folder widget of the tab plus its own
@@ -964,9 +972,6 @@ private:
     // The list a selected entry is pinned to or would be. An entry that is not
     // there cannot be asked what it is; the list that holds it knows.
     FilerFavoriteKind PinKindOf(const FilerEntry& entry) const;
-    // The filer the user is looking at: a Favorites / History page while one
-    // of those views is shown, else the active tab's filer.
-    UltraCanvasFilerWidget* VisibleFiler() const;
     // Hands the keyboard to VisibleFiler() after the view on screen changed
     // - a tab picked, the History or Favorites view shown or left, one of
     // their Files / Folders / Apps pages picked, the Computer page shown or
@@ -1538,11 +1543,13 @@ private:
     // program is the file's, and the caller starts it
     // (UltraFilerOpenRules.h).
     bool OpenInUltraViewer(const FilerEntry& entry);
-    // The folder displays' openMenuProvider: "Edit in UltraPaint" when every
-    // target is a picture on the disk, "Edit in ArtCreator" when every one is
-    // a drawing a vector reader takes - each only where that editor can be
-    // started.
+    // The folder displays' openMenuProvider: BuildEditorMenuItems and what
+    // the registered extensions add (UltraFilerExtension.h).
     std::vector<MenuItemData> BuildOpenMenuItems(const std::vector<FilerEntry>& targets);
+    // "Edit in UltraPaint" when every target is a picture on the disk, "Edit
+    // in ArtCreator" when every one is a drawing a vector reader takes - each
+    // only where that editor can be started.
+    std::vector<MenuItemData> BuildEditorMenuItems(const std::vector<FilerEntry>& targets);
     // The tail the file display hangs under Display > Thumbnails and
     // Display > Detail view: "File formats...", which opens the matching
     // settings page.

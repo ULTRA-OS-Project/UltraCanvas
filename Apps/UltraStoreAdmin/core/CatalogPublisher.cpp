@@ -1,4 +1,5 @@
 // Apps/UltraStoreAdmin/core/CatalogPublisher.cpp
+// Version: 0.6.2 - no account_url: the store signs in with the UltraAccount
 // Version: 0.6.1 - web.navigation
 // Version: 0.6.0 - the mark for the pages under go/
 // Version: 0.5.0 - a restricted package on an app with a trial
@@ -138,7 +139,6 @@ Result<Catalog> BuildCatalog(const AdminDatabase& db, const PublishOptions& opti
     catalog.paymentUrl = TrimSlash(db.Setting("payment.url"));
     catalog.licenceKey = db.Setting("payment.licence_key");
     catalog.marketUrl = TrimSlash(db.Setting("market.url"));   // where the store's app page reports a problem
-    catalog.accountUrl = TrimSlash(db.Setting("account.url")); // where the store signs in (the earlier Server/UltraStoreAccount, removed 2026-12)
     if (!catalog.paymentUrl.empty() && catalog.licenceKey.empty()) warn.push_back("payment.url is set but payment.licence_key is not: the store cannot verify the licences");
     // Every active key may sign the next catalog (schema 2's trusted_keys):
     // a new key is announced by the first publish after it is made and
@@ -425,6 +425,7 @@ Result<PublishReport> Publish(AdminDatabase& db, int64_t keyId, const std::strin
         web.storeDownloadUrl = db.Setting("web.store_download_url");
         web.contactUrl = storeContact;
         if (db.Setting("web.navigation") == "swap") web.navigation = "swap";
+        web.market = {"reviews"};   // the portal of this release takes them
         const auto site = WriteWebSite(catalog, options.outDirUtf8, web);
         if (!site) return R::Failure(site.error.code, site.error.message, site.error.detail);
         report.webPages = site.Value().pages;

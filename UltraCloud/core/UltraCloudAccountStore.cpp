@@ -1,4 +1,5 @@
 // UltraCloud/core/UltraCloudAccountStore.cpp
+// Version: 0.4.0 - MakeAccountId: an R2 account's id names its bucket
 // Version: 0.3.1 - a failure's reason in the person's language too (Result::localMessage)
 // Version: 0.3.0 - a pending upload's completedAt (migration 4)
 // Version: 0.2.0 - pending uploads; accounts that upload straight to the name
@@ -8,6 +9,7 @@
 #include "core/UltraCloudInternal.h"   // Tr, TrBoth, Failed
 
 #include <UltraDatabase/UltraDatabase.h>
+#include <UltraCloud/UltraCloudR2.h>   // R2AddressOf
 
 #include <cctype>
 #include <string>
@@ -63,6 +65,7 @@ std::string MakeAccountId(const std::string& providerId, const std::string& user
     push(providerId);
     push(username);
     push(host);
+    if (R2Address r2; providerId == "r2" && R2AddressOf(serverUrl, r2)) push(r2.bucket);
     return id;
 }
 

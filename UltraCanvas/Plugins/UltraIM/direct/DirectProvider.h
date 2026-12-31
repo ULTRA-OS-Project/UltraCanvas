@@ -24,6 +24,8 @@
 // step Password, then Code. The e-mail address and phone number the owner
 // gives (to recover the account) are kept in the vault and on the relay,
 // for the owner alone.
+// Version: 0.20.0 - AcceptTerms, Report, DeleteAccount (DirectAccount.cpp)
+// Version: 0.19.3 - NoteLetIn, LetInNews, LetInSince, TakeLetIn; NewDirectConversation, TellOfNewConversation
 // Version: 0.19.2 - identitySettled_: the worker leaves the identity alone while a sign-in is writing it;
 //                   SharedText, for the owner's name
 // Version: 0.19.1 - an edit of a message that has not left yet waits for it, or goes along with its large file
@@ -124,7 +126,7 @@
 // Version: 0.1.2 - pictures, videos and files sent and received in parts; DownloadAttachment
 // Version: 0.1.1 - FetchSharedCredentials: the Telegram application's keys from the relay
 // Version: 0.1.0
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -419,6 +421,22 @@ public:
     void BecomeMainDevice(const std::string& passphrase, UltraIMResultCallback onResult) override;
     void DeleteSpareKey(UltraIMResultCallback onResult) override;
 
+    // ---- the terms, reports, and the ID's end (DirectAccount.cpp) ---------------
+    // The terms' version is kept here and told to the relay (PUT /v1/terms,
+    // relay 1.18), which tells it to the owner's other devices.
+    void AcceptTerms(const std::string& version, UltraIMResultCallback onResult) override;
+    std::string GetAcceptedTerms() const;
+    // To the operator of the relay (POST /v1/reports, relay 1.18): the person
+    // or the group, a reason, a note, and the text of the messages named -
+    // which leave this device unsealed for it, no other way.
+    bool CanReport() const override { return relayTakesReports_; }
+    void Report(const std::string& conversationId, const std::vector<std::string>& messageIds,
+                const std::string& optionId, const std::string& text, UltraIMReportCallback onResult) override;
+    // On the main device: at the relay (POST /v1/account/delete, relay 1.18),
+    // then here with the chats. Without a relay, here.
+    bool CanDeleteAccount() const override { return true; }
+    void DeleteAccount(const std::string& code, UltraIMResultCallback onResult) override;
+
     // ---- this device among the owner's (DirectDevices.h) ---------------------
     // This device's id ("" before the first sign-in), and the owner's device
     // list as this device follows it: begun here, or read from the relay.
@@ -590,15 +608,26 @@ private:
     void AfterLogin();
     void FetchUser(const std::string& userId, std::function<void(bool known)> onDone);
     std::vector<uint8_t> KeyOf(const std::string& userId);
-    UltraIMConversation EnsureDirectConversation(const std::string& userId, bool request = false);
+    UltraIMConversation EnsureDirectConversation(const std::string& userId);
+    // The chat with somebody as it is stored first, and what is said of it to the host once it is.
+    UltraIMConversation NewDirectConversation(const std::string& userId);
+    UltraIMConversation TellOfNewConversation(const std::string& userId);
 
     // ---- who is let in (DirectPeople.cpp) -----------------------------------------
     bool IsAccepted(const std::string& userId) const;
     // Contact: from now on, and their request, if there is one, answered.
     void AcceptLocally(const std::string& userId);
     void TellOwnDevicesAccepted(const std::string& userId);
-    // Their conversation as a request; empty when too many wait already.
+    // Their conversation as a request - a contact's, when the owner lets them
+    // in just then; empty when too many wait already.
     UltraIMConversation MakeRequest(const std::string& userId);
+    // Whether they let the owner in: the news that they did; how much news
+    // there is, asked before a question goes to the relay; whether that of
+    // somebody came since; and the answer, which the news may have overtaken.
+    void NoteLetIn(const std::string& userId);
+    uint64_t LetInNews();
+    bool LetInSince(const std::string& userId, uint64_t asked);
+    void TakeLetIn(const std::string& userId, bool theyDid, uint64_t asked);
     // A row for someone known only by their connection on the local network.
     bool EnsureContactRow(const std::string& userId);
     bool ReadContact(const UltraCanvas::JSONValue& json, StoredContact& contact);
@@ -607,6 +636,18 @@ private:
     void TellRelayAccepted(const std::string& userId);
     // What the relay can do, from its answer to the sign-in.
     void NoteRelay(const UltraCanvas::JSONValue& login, const std::string& url);
+    // The terms, and reports (DirectAccount.cpp).
+    void NoteTerms(const UltraCanvas::JSONValue& login);
+    void TellTerms();
+    std::atomic<bool> relayTakesReports_{false};
+    // The relay answered that the ID was deleted (410). With what the ID's
+    // key signed for it, the ID and its chats go from this device too;
+    // without - deleted through the relay's web page - only the owner is
+    // told, and DeleteAccount removes what is left here (idDeleted_).
+    void OnIdDeleted(const RelayResponse& r, std::function<void(const UltraIMResult&)> finish);
+    bool WasDeletedByItsKey(const UltraCanvas::JSONValue& deletion) const;
+    void ForgetDeletedId(const std::string& why, std::function<void()> done);
+    std::atomic<bool> idDeleted_{false};
     void RefreshContactList();
     // Whether what arrives belongs to a request, and what is kept of it.
     bool IsRequest(const Envelope& envelope);
@@ -1128,6 +1169,9 @@ private:
     std::atomic<bool> relayPassesOwnSignals_{false};    // relay 1.15: signalling between the owner's own devices
     std::atomic<int64_t> relayKeepsMs_{0};              // relay 1.15: how long a message waits for a device (0: not said)
     std::atomic<int64_t> lastOnlineNotedMs_{0};         // when "connected" was last written down (NoteOnline)
+    std::mutex      letInMutex_;                        // only the store is used under it
+    uint64_t        letInNews_ = 0;
+    std::map<std::string, uint64_t> letIn_;             // user id -> which news said that they let the owner in
     std::mutex      namesMutex_;
     bool            namesRead_ = false;
     std::map<std::string, std::set<std::string>> contactNames_;    // how a name looks -> the contacts with it

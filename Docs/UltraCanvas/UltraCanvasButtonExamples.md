@@ -346,7 +346,9 @@ Padding is not part of the style: it is the element's box padding, set with
 `SetPadding()`. Ready-made styles live in the `ButtonStyles` namespace:
 `Default()`, `PrimaryStyle()`, `SecondaryStyle()`, `DangerStyle()`,
 `SuccessStyle()`, `FlatStyle()`, `SplitButtonStyle()`, `BadgeButtonStyle()`
-and `CounterButtonStyle()`.
+and `CounterButtonStyle()`. The three with a coloured face - primary, danger,
+success - are built for the look in force: disabled under a dark theme, they
+are the theme's panel with faint ink, not the light grey of a light window.
 
 ## The theme and the button's variant
 
@@ -593,7 +595,8 @@ disabledBtn->SetDisabled(true);
 ## Keyboard Support
 
 Buttons support keyboard interaction:
-- **Space/Enter**: Activates the button when focused
+- **Space/Enter**: Activates the button when focused - not with Super, Ctrl or
+  Alt held, which is a shortcut (Super+Space: the next keyboard layout)
 - **Tab**: Navigate to button (if focus enabled)
 - **A click takes the keyboard** unless `SetFocusOnClick(false)`: then Tab
   still reaches the button, but a click leaves the focus where it was. A

@@ -1,8 +1,11 @@
 // Apps/ChatCube/ui/ChatCubeCallDevices.cpp
 // The microphone, speaker and camera ChatCube uses, and trying them
 // (ChatCubeCallDevices.h).
+// Version: 0.3.0 - SilentCallDevices
+// Version: 0.2.0 - a device whose id changed since it was chosen is found by its name in a call and in the
+//                  tests too, not only in the Settings lists; DeviceMoveNote
 // Version: 0.1.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-29
 // Author: UltraCanvas Framework / ULTRA OS
 
 #include "ChatCubeCallDevices.h"
@@ -12,6 +15,7 @@
 #include "UltraCanvasAudioRecorder.h"
 #include "UltraCanvasVideoDevices.h"
 #include "UltraCanvasVideoRecorder.h"
+#include "UltraLocalisation/UltraLocalisation.h"
 #include "UltraRTC/UltraRTC.h"
 
 #include <algorithm>
@@ -71,12 +75,42 @@ int FindDevice(const DeviceChoice& choice, const std::vector<DeviceEntry>& list)
     return -1;
 }
 
-void ApplyCallDevices(const CallDevices& devices) {
+std::string ResolveDevice(const DeviceChoice& choice, const std::vector<DeviceEntry>& list) {
+    const int at = FindDevice(choice, list);
+    return at >= 0 ? list[static_cast<size_t>(at)].id : choice.id;
+}
+
+UltraRtcDevicesMoved ApplyCallDevices(const CallDevices& devices) {
+    // The names with them: a call finds the device by its name when the
+    // system gave it another id since - looked up when it is opened, not
+    // here, where nothing may be plugged in yet.
     UltraRtcDevices chosen;
     chosen.microphone = devices.microphone.id;
+    chosen.microphoneName = devices.microphone.name;
     chosen.speaker = devices.speaker.id;
+    chosen.speakerName = devices.speaker.name;
     chosen.camera = devices.camera.id;
-    UltraRtc_SetPreferredDevices(chosen);
+    chosen.cameraName = devices.camera.name;
+    return UltraRtc_SetPreferredDevices(chosen);
+}
+
+UltraRtcSilentDevices SilentCallDevices() {
+    return UltraRtc_GetSilentDevices();
+}
+
+std::string DeviceMoveNote(const UltraRtcDevicesMoved& moved) {
+    std::string note;
+    auto say = [&note](UltraRtcDeviceMove move, const std::string& notOpened) {
+        if (move == UltraRtcDeviceMove::NotInUse || move == UltraRtcDeviceMove::Moved) return;
+        if (!note.empty()) note += " ";
+        note += notOpened;
+        if (move == UltraRtcDeviceMove::FellBack) note += " " + Tr("The call uses the system's choice instead.");
+        if (move == UltraRtcDeviceMove::Kept) note += " " + Tr("The call goes on with the one before.");
+    };
+    say(moved.microphone, Tr("The microphone could not be opened."));
+    say(moved.speaker, Tr("The speaker could not be opened."));
+    say(moved.camera, Tr("The camera could not be opened."));
+    return note;
 }
 
 // ===== THE ECHO TEST =====
@@ -89,12 +123,12 @@ MicrophoneTest::~MicrophoneTest() {
     if (thread_.joinable()) thread_.join();
 }
 
-void MicrophoneTest::Start(const std::string& microphoneId, const std::string& speakerId) {
+void MicrophoneTest::Start(const DeviceChoice& microphone, const DeviceChoice& speaker) {
     if (cancel_) cancel_->store(true);
     if (thread_.joinable()) thread_.join();
     cancel_ = std::make_shared<std::atomic<bool>>(false);
     running_.store(true);
-    thread_ = std::thread([this, microphoneId, speakerId, cancel = cancel_]() { Run(microphoneId, speakerId, cancel); });
+    thread_ = std::thread([this, microphone, speaker, cancel = cancel_]() { Run(microphone, speaker, cancel); });
 }
 
 void MicrophoneTest::Stop() {
@@ -116,7 +150,7 @@ void MicrophoneTest::Report(const Progress& progress, const std::shared_ptr<std:
     });
 }
 
-void MicrophoneTest::Run(std::string microphoneId, std::string speakerId, std::shared_ptr<std::atomic<bool>> cancel) {
+void MicrophoneTest::Run(DeviceChoice microphone, DeviceChoice speaker, std::shared_ptr<std::atomic<bool>> cancel) {
     constexpr int kRate = 48000;
     constexpr auto kTick = std::chrono::milliseconds(66);
     // What the microphone's thread fills.
@@ -138,7 +172,7 @@ void MicrophoneTest::Run(std::string microphoneId, std::string speakerId, std::s
         AudioCaptureConfig config;
         config.sampleRate = kRate;
         config.channels = 1;
-        config.deviceId = microphoneId;
+        if (!microphone.IsDefault()) config.deviceId = ResolveDevice(microphone, ListMicrophones());
         config.mode = AudioCaptureMode::Live;
         config.liveFrameMs = 20;
         recorder.onLiveFrame = [captured](const AudioLiveFrame& frame) {
@@ -189,7 +223,7 @@ void MicrophoneTest::Run(std::string microphoneId, std::string speakerId, std::s
         samples.swap(captured->samples);
     }
     UltraCanvasAudioPlayer player;
-    if (!speakerId.empty()) player.SetOutputDevice(speakerId);
+    if (!speaker.IsDefault()) player.SetOutputDevice(ResolveDevice(speaker, ListSpeakers()));
     AudioSinkConfig sink;
     sink.sampleRate = kRate;
     sink.channels = 1;
@@ -247,14 +281,14 @@ CameraPreview::~CameraPreview() {
     Stop();
 }
 
-bool CameraPreview::Start(const std::string& cameraId, FrameCallback onFrame, std::string& error) {
+bool CameraPreview::Start(const DeviceChoice& camera, FrameCallback onFrame, std::string& error) {
     Stop();
     recorder_ = std::make_unique<UltraCanvasVideoRecorder>();
     VideoCaptureConfig config;
     config.width = 640;
     config.height = 480;
     config.frameRate = 24;
-    config.cameraId = cameraId;
+    config.cameraId = camera.id;
     config.captureAudio = false;
     recorder_->onPreviewFrame = [this, onFrame](UCVideoFramePtr frame) {
         if (!frame || !frame->IsValid() || !onFrame) return;
@@ -284,7 +318,13 @@ bool CameraPreview::Start(const std::string& cameraId, FrameCallback onFrame, st
         }
         onFrame(rgba_.data(), width, height);
     };
-    if (!recorder_->Open(config)) {
+    bool open = recorder_->Open(config);
+    if (!open && !camera.IsDefault()) {
+        // Not under the id it had: the one it has now, when that is another.
+        config.cameraId = ResolveDevice(camera, ListCameras());
+        open = config.cameraId != camera.id && recorder_->Open(config);
+    }
+    if (!open) {
         error = recorder_->GetLastError();
         recorder_->onPreviewFrame = nullptr;
         recorder_.reset();

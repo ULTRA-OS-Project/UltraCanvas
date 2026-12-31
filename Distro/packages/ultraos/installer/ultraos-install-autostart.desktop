@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install ULTRA OS
+Comment=Starts the installer when it was chosen in the boot menu
+Exec=ultraos-install --if-chosen
+Icon=distributor-logo
+NoDisplay=true

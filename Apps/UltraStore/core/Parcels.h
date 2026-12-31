@@ -4,13 +4,13 @@
 // each got, how to follow it, and which has news since the app last showed
 // them. The seller marks the steps; the buyer gets a mail at each, and this
 // is the same in the app. The sentences are made here, in the person's
-// language. The HTTP call is a function the caller hands in (Account.h's
+// language. The HTTP call is a function the caller hands in (AccountRequest.h's
 // AccountCall), so the tests answer from a map.
 // Version: 0.1.0
 // Author: UltraCanvas Framework / ULTRA OS
 #pragma once
 
-#include "Account.h"
+#include "AccountRequest.h"
 #include "UltraStoreTypes.h"
 
 #include <cstdint>

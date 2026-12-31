@@ -1,3 +1,11 @@
+#### 2026-12-31 *0.1.2*
+- The tables' last column ends at the scrollbar, however wide it is.
+
+#### 2026-12-29 *0.1.1*
+- **A table in a small window no longer hides its last row.** Where the
+  numbers of a table are wider than the window, the bar to scroll it sideways
+  has a line of its own under the rows, and the first column is not cut.
+
 #### 2026-12-26 *0.1.0*
 - **New application: the store's affiliate programme in a window of its own.**
   Until now an affiliate had the pages of the store in the browser and

@@ -1,4 +1,5 @@
 // Apps/UltraDBAdmin/engine/DbAdminStructureEdit.cpp
+// Version: 0.5.0 - DuckDB: no change while an index is on the table; what its keys refuse, said beforehand
 // Version: 0.4.0 - the texts in the person's language (Tr / TrF / TrN); one row of a failed
 //                  foreign-key check is "1 row ... refers to a row", not "1 rows"
 // Version: 0.3.0 - SQL Server: ALTER COLUMN, sp_rename, ADD without COLUMN; defaults refused
@@ -7,12 +8,14 @@
 // Author: UltraCanvas Framework / ULTRA OS
 #include "DbAdminStructureEdit.h"
 
+#include "DbAdminDuckdb.h"
 #include "DbAdminEditBuffer.h"
 #include "DbAdminExport.h"   // SqlLiteral
 
 #include <UltraLocalisation/UltraLocalisation.h>
 
 #include <algorithm>
+#include <map>
 
 namespace UltraDBAdmin {
 
@@ -44,6 +47,15 @@ bool RowidAlias(const std::string& type, bool soleKey) {
     return soleKey && upper == "INTEGER";
 }
 
+// A default that is one value as it is written: 5, -1.5, 'x', TRUE, NULL.
+bool IsConstant(const std::string& expression) {
+    const std::string value = Trim(expression);
+    if (value.empty()) return false;
+    if (value.front() == '\'') return value.size() > 1 && value.find('\'', 1) == value.size() - 1;
+    if (SameSqliteName(value, "true") || SameSqliteName(value, "false") || SameSqliteName(value, "null")) return true;
+    return value.find_first_not_of("0123456789.", value.front() == '-' ? 1 : 0) == std::string::npos;
+}
+
 std::string Join(const std::vector<std::string>& items) {
     std::string text;
     for (const auto& item : items) text += (text.empty() ? "" : ", ") + item;
@@ -63,8 +75,8 @@ ColumnDraft DraftOf(const UltraDbColumnSchema& column) {
     return draft;
 }
 
-StructureEdit::StructureEdit(UltraDbTableSchema table, SqlEngine engine)
-    : table_(std::move(table)), engine_(engine) {
+StructureEdit::StructureEdit(UltraDbTableSchema table, SqlEngine engine, SqliteTableSource source)
+    : table_(std::move(table)), engine_(engine), source_(std::move(source)) {
     Revert();
 }
 
@@ -93,7 +105,7 @@ std::string StructureEdit::ReadOnlyReason() const {
 }
 
 bool StructureEdit::SameName(const std::string& a, const std::string& b) const {
-    return engine_ == SqlEngine::Sqlite ? SameSqliteName(a, b) : a == b;
+    return engine_ == SqlEngine::Sqlite || engine_ == SqlEngine::DuckDb ? SameSqliteName(a, b) : a == b;
 }
 
 const UltraDbColumnSchema* StructureEdit::Original(size_t at) const {
@@ -141,6 +153,57 @@ bool StructureEdit::NeedsRebuild() const {
     return false;
 }
 
+// ===== DuckDB =====
+
+bool StructureEdit::AltersDuckdb() const {
+    if (engine_ != SqlEngine::DuckDb) return false;
+    if (!newName_.empty()) return true;
+    for (size_t i = 0; i < columns_.size(); ++i) {
+        const ColumnState state = StateOf(i);
+        // A new column takes its NOT NULL in a second step, which alters the table.
+        if (state == ColumnState::Changed || state == ColumnState::Dropped ||
+            (state == ColumnState::New && columns_[i].notNull))
+            return true;
+    }
+    return false;
+}
+
+bool StructureEdit::RemakesIndexes() const { return AltersDuckdb() && !source_.indexes.empty(); }
+
+bool StructureEdit::KeyIndex(const std::string& name) const {
+    return engine_ == SqlEngine::DuckDb &&
+           std::none_of(source_.indexes.begin(), source_.indexes.end(), [&](const auto& index) { return index.first == name; });
+}
+
+std::string StructureEdit::DuckdbReferredTo() const {
+    if (engine_ != SqlEngine::DuckDb || source_.referencedBy.empty()) return std::string();
+    return TrF("{0} refers to this table with a foreign key: DuckDB lets it have new columns that may be empty, and "
+               "no other change.", Join(source_.referencedBy));
+}
+
+std::string StructureEdit::DuckdbRefusal(const ColumnDraft& draft) const {
+    if (engine_ != SqlEngine::DuckDb) return std::string();
+    if (draft.origin.empty()) return draft.notNull ? DuckdbReferredTo() : std::string();
+    const auto original = std::find_if(table_.columns.begin(), table_.columns.end(),
+                                       [&](const UltraDbColumnSchema& column) { return column.name == draft.origin; });
+    if (original == table_.columns.end()) return std::string();
+    const ColumnDraft was = DraftOf(*original);
+    const bool renamed = draft.name != was.name, typed = draft.type != was.type;
+    if (!renamed && !typed && draft.notNull == was.notNull && draft.hasDefault == was.hasDefault &&
+        draft.defaultExpression == was.defaultExpression)
+        return std::string();
+    if (const std::string referred = DuckdbReferredTo(); !referred.empty()) return referred;
+    const bool foreign = std::any_of(table_.foreignKeys.begin(), table_.foreignKeys.end(),
+                                     [&](const auto& key) { return Contains(key.columns, draft.origin); });
+    const bool key = foreign || Contains(table_.primaryKey, draft.origin) ||
+                     std::any_of(table_.indexes.begin(), table_.indexes.end(), [&](const auto& index) {
+                         return Contains(index.columns, draft.origin) && KeyIndex(index.name);
+                     });
+    if (typed && key) return TrF("DuckDB cannot change the type of {0}: a key of the table uses it.", draft.origin);
+    if (renamed && foreign) return TrF("DuckDB cannot rename {0}: a foreign key uses it.", draft.origin);
+    return std::string();
+}
+
 bool StructureEdit::Destructive() const {
     return Count(ColumnState::Dropped) > 0 || !droppedIndexes_.empty();
 }
@@ -166,6 +229,10 @@ bool StructureEdit::CheckColumn(const ColumnDraft& draft, const ColumnDraft* rep
         error = Tr("PostgreSQL needs a type: text, integer, numeric(12,2), timestamptz…");
         return false;
     }
+    if (engine_ == SqlEngine::DuckDb && draft.type.empty()) {
+        error = Tr("DuckDB needs a type: text, integer, numeric(12,2), timestamptz…");
+        return false;
+    }
     if (engine_ == SqlEngine::MySql && draft.type.empty()) {
         error = Tr("MySQL needs a type: varchar(80), int, decimal(12,2), datetime…");
         return false;
@@ -187,7 +254,8 @@ bool StructureEdit::CheckColumn(const ColumnDraft& draft, const ColumnDraft* rep
         error = Tr("SQLite adds a NOT NULL column only with a default, which the rows it already has receive.");
         return false;
     }
-    return true;
+    error = DuckdbRefusal(draft);
+    return error.empty();
 }
 
 bool StructureEdit::AddColumn(const ColumnDraft& given, std::string& error) {
@@ -272,6 +340,27 @@ bool StructureEdit::DropColumn(size_t at, std::string& error) {
             return false;
         }
     }
+    if (engine_ == SqlEngine::DuckDb) {
+        error = DuckdbReferredTo();
+        if (!error.empty()) return false;
+        if (Contains(table_.primaryKey, draft.origin)) {
+            error = Tr("DuckDB cannot drop a column of the primary key.");
+            return false;
+        }
+        for (const auto& fk : table_.foreignKeys) {
+            if (Contains(fk.columns, draft.origin)) {
+                error = TrF("DuckDB cannot drop a column of a foreign key (to {0}).", fk.refTable);
+                return false;
+            }
+        }
+        for (const auto& index : table_.indexes) {
+            if (!Contains(index.columns, draft.origin) || IndexDropped(index.name)) continue;
+            error = KeyIndex(index.name)
+                        ? Tr("DuckDB cannot drop a column of a UNIQUE constraint.")
+                        : TrF("DuckDB cannot drop a column an index uses: drop the index {0} first.", index.name);
+            return false;
+        }
+    }
     columns_[at].dropped = true;
     return true;
 }
@@ -333,6 +422,10 @@ bool StructureEdit::DropIndex(const std::string& name, std::string& error) {
             error = Tr("This index belongs to a UNIQUE constraint of the table's definition; SQLite cannot drop it.");
             return false;
         }
+        if (KeyIndex(name)) {
+            error = Tr("This index belongs to a UNIQUE constraint of the table's definition; DuckDB cannot drop it.");
+            return false;
+        }
         if (!IndexDropped(name)) droppedIndexes_.push_back(name);
         return true;
     }
@@ -345,6 +438,13 @@ bool StructureEdit::RenameTable(const std::string& given, std::string& error) {
     if (!error.empty()) return false;
     const std::string name = Trim(given);
     if (name.find('\0') != std::string::npos) { error = Tr("A name cannot contain a NUL byte."); return false; }
+    if (engine_ == SqlEngine::DuckDb && !name.empty() && name != table_.name) {
+        error = DuckdbReferredTo();
+        if (error.empty() && source_.refersToTables)
+            error = Tr("DuckDB renames no table with a foreign key: the table it refers to would go on looking for "
+                       "the old name.");
+        if (!error.empty()) return false;
+    }
     newName_ = name == table_.name ? std::string() : name;
     return true;
 }
@@ -390,6 +490,8 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
     const bool sqlite = engine_ == SqlEngine::Sqlite;
     const bool mysql = engine_ == SqlEngine::MySql;
     const bool mssql = engine_ == SqlEngine::SqlServer;
+    const bool duckdb = engine_ == SqlEngine::DuckDb;
+    const std::string finalName = newName_.empty() ? table_.name : newName_;
     // sp_rename takes the object as text ([schema].[table]), the new name bare.
     auto rename = [&](const std::string& object, const std::string& newName, const char* kind) {
         std::string sql = "EXEC sp_rename " + SqlLiteral(UltraDbValue(object), SqlEngine::SqlServer) + ", " +
@@ -402,9 +504,28 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
     const DdlStep::Phase inside = mysql ? DdlStep::Phase::Before : DdlStep::Phase::Inside;
 
     // 1. Indexes to drop, first: a rebuild does not put them back. MySQL
-    // names an index's table, not its schema.
+    // names an index's table, not its schema. DuckDB holds an index's columns
+    // until its drop is committed: every index goes before the transaction,
+    // and the ones as they were come back should it fail.
+    const bool remake = AltersDuckdb() && !source.indexes.empty();
     for (const auto& name : droppedIndexes_)
-        add(inside, mysql || mssql ? "DROP INDEX " + quote(name) + " ON " + target : "DROP INDEX " + qualify(name));
+        add(remake ? DdlStep::Phase::Before : inside,
+            mysql || mssql ? "DROP INDEX " + quote(name) + " ON " + target : "DROP INDEX " + qualify(name));
+    if (remake) {
+        bool first = true;
+        for (const auto& [name, sql] : source.indexes) {
+            std::string again, why;
+            if (!DuckdbIndexOn(sql, "IF NOT EXISTS " + quote(name), target, {}, again, why))
+                return UltraDbResult::Error(UltraDbResultCode::Unsupported,
+                                            TrF("The index {0} could not be made again: {1}", name, why));
+            DdlStep* undo = add(DdlStep::Phase::Undo, again);
+            undo->undoes = name;
+            if (IndexDropped(name)) continue;
+            add(DdlStep::Phase::Before, "DROP INDEX " + qualify(name),
+                first ? RemadeIndexesText() : std::string());
+            first = false;
+        }
+    }
 
     // 2. Definitions, under the old names.
     if (sqlite && NeedsRebuild()) {
@@ -571,8 +692,36 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
             add(inside, alter + " DROP COLUMN " + quote(draft.origin));
     }
     for (const auto& draft : columns_) {
-        if (draft.origin.empty())
+        if (draft.origin.empty() && !duckdb)
             add(inside, alter + (mssql ? " ADD " : " ADD COLUMN ") + ColumnDefinition(draft, quote(draft.name)));
+    }
+
+    // DuckDB: the table's own name first, then its new columns - last those
+    // with a computed default, which changes every row, after which DuckDB 1.5
+    // alters the table no more - then the indexes it had and the new ones.
+    if (duckdb) {
+        if (!newName_.empty()) add(inside, alter + " RENAME TO " + quote(newName_));
+        const std::string renamedAlter = "ALTER TABLE " + qualify(finalName);
+        for (const bool computed : {false, true}) {
+            for (const auto& draft : columns_) {
+                if (!draft.origin.empty() || (draft.hasDefault && !IsConstant(draft.defaultExpression)) != computed) continue;
+                ColumnDraft added = draft;
+                added.notNull = false;     // before 2.0 none is added with a constraint
+                add(inside, renamedAlter + " ADD COLUMN " + ColumnDefinition(added, quote(draft.name)));
+                if (draft.notNull) add(inside, renamedAlter + " ALTER COLUMN " + quote(draft.name) + " SET NOT NULL");
+            }
+        }
+        std::map<std::string, std::string> renamed;
+        for (const auto& draft : columns_)
+            if (!draft.origin.empty() && !draft.dropped && draft.name != draft.origin) renamed[draft.origin] = draft.name;
+        for (const auto& [name, sql] : source.indexes) {
+            if (!remake || IndexDropped(name)) continue;
+            std::string again, why;
+            if (!DuckdbIndexOn(sql, quote(name), qualify(finalName), renamed, again, why))
+                return UltraDbResult::Error(UltraDbResultCode::Unsupported,
+                                            TrF("The index {0} could not be made again: {1}", name, why));
+            add(inside, again);
+        }
     }
 
     // 6. New indexes. SQLite puts the schema on the index's name, PostgreSQL
@@ -583,12 +732,12 @@ UltraDbResult StructureEdit::Plan(const std::string& connection, const SqliteTab
         const std::string head = index.unique ? "CREATE UNIQUE INDEX " : "CREATE INDEX ";
         add(inside, sqlite ? head + qualify(index.name) + " ON " + quote(table_.name) + " (" +
                                                  Join(columns) + ")"
-                                           : head + quote(index.name) + " ON " + target + " (" + Join(columns) + ")");
+                                           : head + quote(index.name) + " ON " + (duckdb ? qualify(finalName) : target) +
+                                                 " (" + Join(columns) + ")");
     }
 
     // 7. The table's own name, last.
-    const std::string finalName = newName_.empty() ? table_.name : newName_;
-    if (!newName_.empty())
+    if (!newName_.empty() && !duckdb)
         add(inside, mssql ? rename(target, newName_, nullptr)
                           : alter + " RENAME TO " + quote(newName_));
 
@@ -621,6 +770,7 @@ std::string StructureEdit::PlanText(const std::vector<DdlStep>& steps) {
     std::string text;
     bool inside = false;
     for (const auto& step : steps) {
+        if (step.phase == DdlStep::Phase::Undo) continue;   // said in the note of what it undoes
         const bool stepInside = step.phase == DdlStep::Phase::Inside;
         if (stepInside && !inside) text += "BEGIN;\n";
         if (!stepInside && inside) text += "COMMIT;\n";
@@ -638,10 +788,22 @@ UltraDbResult StructureEdit::Apply(const std::string& connection, const std::vec
         for (const auto& step : steps)
             if (step.phase == DdlStep::Phase::After) UltraDb_Exec(connection, step.sql, step.params);
     };
+    // What a failure ends with: the steps that put back what was taken away
+    // before the transaction, and - should one of those fail too - word of it.
+    auto undo = [&](UltraDbResult result) {
+        for (const auto& step : steps) {
+            if (step.phase != DdlStep::Phase::Undo) continue;
+            const UltraDbResult undone = UltraDb_Exec(connection, step.sql, step.params);
+            if (!undone)
+                result.message += "\n" + TrF("The index {0} could not be made again: {1}", step.undoes, undone.message);
+        }
+        after();
+        return result;
+    };
     for (size_t i = 0; i < steps.size(); ++i) {
         if (steps[i].phase != DdlStep::Phase::Before) continue;
         const UltraDbResult result = UltraDb_Exec(connection, steps[i].sql, steps[i].params);
-        if (!result) { failed = i; after(); return result; }
+        if (!result) { failed = i; return undo(result); }
     }
     // Nothing inside (MySQL's steps all run on their own): no transaction.
     if (std::none_of(steps.begin(), steps.end(), [](const DdlStep& s) { return s.phase == DdlStep::Phase::Inside; })) {
@@ -650,7 +812,7 @@ UltraDbResult StructureEdit::Apply(const std::string& connection, const std::vec
     }
     UltraDbResult begun;
     const UltraDbHandle tx = UltraDb_Begin(connection, &begun);
-    if (tx == UltraDbInvalidHandle) { after(); return begun; }
+    if (tx == UltraDbInvalidHandle) return undo(begun);
     for (size_t i = 0; i < steps.size(); ++i) {
         const DdlStep& step = steps[i];
         if (step.phase != DdlStep::Phase::Inside) continue;
@@ -671,11 +833,11 @@ UltraDbResult StructureEdit::Apply(const std::string& connection, const std::vec
         if (!result) {
             failed = i;
             UltraDb_Rollback(tx);
-            after();
-            return result;
+            return undo(result);
         }
     }
     const UltraDbResult committed = UltraDb_Commit(tx);
+    if (!committed) return undo(committed);
     after();
     return committed;
 }

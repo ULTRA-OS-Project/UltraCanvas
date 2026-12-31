@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Keeps the repository's GitHub releases to the newest versions.
 
-Every version of main becomes a GitHub release with about 1 GB of SDK and
-UltraCanvasStart archives (build.yml's publish-sdk), several a day. Nothing
+Every version of main becomes a GitHub release with about 1.5 GB of SDK and
+UltraCanvasStart archives and Windows installers (build.yml's publish-sdk),
+several a day. Nothing
 removed the old ones: on 2026-12-27 there were 365 of them, 342 GB, and the
 releases page was no help to anyone looking for the current one.
 
@@ -12,6 +13,9 @@ What stays:
 - the newest two x.y.0 versions (--major), which begin a series: 0.10.0. They
   are counted on their own, so a series' first release outlives the hundreds
   of patches after it;
+- the newest version with macOS archives (--also-with), when none of those has
+  any. macOS is built after the release, for the newest version alone
+  (build.yml, release-macos), so on a busy day five can follow without;
 - everything that is not a published version: a release whose tag is not
   v<x>.<y>.<z>, such as `translation-models-r1` or `whisper-server-v1.9.0-r1`,
   whose files applications download at a fixed address, and any draft or
@@ -40,6 +44,7 @@ import time
 
 KEEP_MINOR = 5
 KEEP_MAJOR = 2
+ALSO_WITH = "UltraCanvas-SDK-MacOS-"
 
 _VERSION_TAG = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 
@@ -53,19 +58,21 @@ def version_of(release):
     return tuple(int(part) for part in m.groups()) if m else None
 
 
-def plan_deletions(releases, keep_minor=KEEP_MINOR, keep_major=KEEP_MAJOR):
+def plan_deletions(releases, keep_minor=KEEP_MINOR, keep_major=KEEP_MAJOR, also_with=ALSO_WITH):
     """The releases to delete, oldest version first.
 
-    `releases` are dicts with at least tag_name, draft and prerelease. By
-    version, not by date: a repeated build can publish an older version after
-    a newer one.
+    `releases` are dicts with at least tag_name, draft and prerelease, and
+    `assets`, the names of their files. By version, not by date: a repeated
+    build can publish an older version after a newer one. The newest version
+    with a file whose name begins with `also_with` stays as well.
     """
     versions = [(version_of(r), r) for r in releases]
     versions = sorted(((v, r) for v, r in versions if v is not None),
                       key=lambda entry: entry[0], reverse=True)
     majors = [entry for entry in versions if entry[0][2] == 0]
     minors = [entry for entry in versions if entry[0][2] != 0]
-    old = minors[keep_minor:] + majors[keep_major:]
+    has_file = [r for _, r in versions if any(a.startswith(also_with) for a in r.get("assets", ()))]
+    old = [(v, r) for v, r in minors[keep_minor:] + majors[keep_major:] if r not in has_file[:1]]
     return [r for _, r in sorted(old, key=lambda entry: entry[0])]
 
 
@@ -75,7 +82,8 @@ def _gh(*args):
 
 def _list_releases(repo):
     out = _gh("api", "--paginate", f"repos/{repo}/releases?per_page=100", "--jq",
-              ".[] | {id, tag_name, draft, prerelease, size: ([.assets[].size] | add // 0)}")
+              ".[] | {id, tag_name, draft, prerelease, size: ([.assets[].size] | add // 0), "
+              "assets: [.assets[].name]}")
     return [json.loads(line) for line in out.splitlines() if line.strip()]
 
 
@@ -93,6 +101,9 @@ def main():
                         help="how many of the newest versions stay (default %(default)s)")
     parser.add_argument("--major", type=_count, default=KEEP_MAJOR,
                         help="how many of the newest x.y.0 versions stay (default %(default)s)")
+    parser.add_argument("--also-with", default=ALSO_WITH, metavar="NAME",
+                        help="the newest version with a file of a name beginning so stays, too "
+                             "(default %(default)s)")
     parser.add_argument("--pause", type=float, default=1.0,
                         help="seconds between two deletions; GitHub refuses a fast run of "
                              "changes (default %(default)s)")
@@ -100,7 +111,7 @@ def main():
     args = parser.parse_args()
 
     releases = _list_releases(args.repo)
-    plan = plan_deletions(releases, args.minor, args.major)
+    plan = plan_deletions(releases, args.minor, args.major, args.also_with)
     going = {r["id"] for r in plan}
     print(f"{len(releases)} releases, {sum(r['size'] for r in releases) / 1e9:.1f} GB; "
           f"{len(plan)} to delete, {sum(r['size'] for r in plan) / 1e9:.1f} GB")

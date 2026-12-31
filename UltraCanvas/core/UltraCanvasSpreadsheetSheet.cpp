@@ -1,5 +1,7 @@
 // core/UltraCanvasSpreadsheetSheet.cpp
 // Spreadsheet worksheet implementation (non-inline members)
+// Version: 1.9.0 - pictures: cloned with the sheet, moved with inserted / deleted rows and columns, their
+//                   size kept when unsized columns are fitted under them
 // Version: 1.8.0 - checked against LibreOffice and Excel: Sort moves references with their formulas; filters and
 //                  conditional formats compare numbers as formulas do; AutoFill without rounding noise, uneven
 //                  series along their trend, months by the calendar; A:C and 1:3 in moved and copied formulas;
@@ -17,7 +19,7 @@
 // Version: 1.1.0 - data validation: one checker (CheckDataValidation) for range and cell rules; text is
 //                  not a number, unreadable bounds fail, Date/Time bounds as YYYY-MM-DD / HH:MM
 // Version: 1.0.0
-// Last Modified: 2026-12-22
+// Last Modified: 2026-12-28
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasSpreadsheetSheet.h"
@@ -101,9 +103,23 @@ void SpreadsheetSheet::AutoFitUnsizedColumns(const CellTextMeasureFn& measure) {
         widest = std::max(widest, width);
     }
 
+    // A picture moves with its cells but keeps its size - Excel's "move but
+    // don't size with cells", which its files say with editAs="oneCell" -
+    // so columns fitted under it do not squash it.
+    std::vector<Rect2Di> pictureBoxes;
+    if (!widestByColumn.empty())
+        for (const SpreadsheetPicture& picture : pictures_) pictureBoxes.push_back(SpreadsheetChartBox(*this, picture.anchor));
+
     for (const auto& [col, widest] : widestByColumn) {
         if (widest <= 0) continue;
         SetColumnWidth(col, SpreadsheetClampAutoFitWidth(widest), /*explicitWidth*/ false);
+    }
+
+    for (size_t i = 0; i < pictureBoxes.size() && i < pictures_.size(); ++i) {
+        const Rect2Di now = SpreadsheetChartBox(*this, pictures_[i].anchor);
+        if (now.width == pictureBoxes[i].width && now.height == pictureBoxes[i].height) continue;
+        pictures_[i].anchor =
+            SpreadsheetChartAnchorForBox(*this, Rect2Di(now.x, now.y, pictureBoxes[i].width, pictureBoxes[i].height));
     }
 }
 
@@ -2421,6 +2437,7 @@ std::unique_ptr<SpreadsheetSheet> SpreadsheetSheet::Clone(const std::string& new
     clone->scrollCol_ = scrollCol_;
     clone->zoomLevel_ = zoomLevel_;
     clone->charts_ = charts_;
+    clone->pictures_ = pictures_;
     clone->pivots_ = pivots_;
 
     if (autoFilter_) {
@@ -2439,6 +2456,9 @@ void SpreadsheetSheet::ShiftCellReferences(int startRow, int startCol, int rowDe
     // The charts standing on the sheet move with the cells under them.
     if (colDelta != 0) MoveSpreadsheetChartAnchors(charts_, true, colDelta < 0 ? startCol + colDelta : startCol, colDelta);
     if (rowDelta != 0) MoveSpreadsheetChartAnchors(charts_, false, rowDelta < 0 ? startRow + rowDelta : startRow, rowDelta);
+    // ...and so do its pictures.
+    if (colDelta != 0) MoveSpreadsheetPictureAnchors(pictures_, true, colDelta < 0 ? startCol + colDelta : startCol, colDelta);
+    if (rowDelta != 0) MoveSpreadsheetPictureAnchors(pictures_, false, rowDelta < 0 ? startRow + rowDelta : startRow, rowDelta);
 
     // Adjust references stored in named ranges, merges, validations,
     // conditional formats and the print area when rows/columns shift.
