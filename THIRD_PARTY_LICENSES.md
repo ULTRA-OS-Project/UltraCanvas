@@ -305,7 +305,7 @@ speaks only the reviewed ones (`Docs/Modules/UltraAI/Adapters.md`,
   or by `scripts/fetch_translation_models.py` and checked against the SHA-256
   in `UltraAI/adapters/marian/src/MarianModels.cpp`; not vendored in this
   repository and not in any package. A release of this repository
-  (`translation-models-r2`) carries them unchanged, with the licence and the
+  (`translation-models-r3`) carries them unchanged, with the licence and the
   address of their sources.
 - **License:** Mozilla Public License 2.0.
 

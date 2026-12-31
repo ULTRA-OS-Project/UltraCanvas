@@ -3,6 +3,7 @@
 // with the vendored yyjson engine directly, as UltraWin's QMP client does,
 // so the archive stands without the core; the format is the one
 // UltraCanvasLocalisationProposal.md §4 shows.
+// Version: 1.5.1 - "zh_TW" and "zh-CN", as the systems say it, find zh-Hant and zh-Hans
 // Version: 1.5.0 - LanguageName: the names of the languages the framework is translated into
 // Version: 1.4.0 - TrNC: a plural text with a context ("mail|{n} message")
 // Version: 1.3.0 - the operating system's formats (GetLocaleInfoEx, CFLocale, nl_langinfo_l, Intl) or CLDR's for
@@ -79,7 +80,8 @@ std::string CanonicalTag(const std::string& raw) {
     return out;
 }
 
-// "zh-Hant-TW" -> {"zh-Hant-TW", "zh-Hant", "zh"}
+// "zh-Hant-TW" -> {"zh-Hant-TW", "zh-Hant", "zh"}. Linux and Windows name
+// Chinese by the country, "zh_TW" and "zh-CN", which says the script too.
 std::vector<std::string> FallbackWalk(const std::string& tag) {
     std::vector<std::string> walk;
     std::string t = CanonicalTag(tag);
@@ -88,6 +90,11 @@ std::vector<std::string> FallbackWalk(const std::string& tag) {
         const size_t dash = t.rfind('-');
         if (dash == std::string::npos) break;
         t.erase(dash);
+    }
+    if (!walk.empty() && walk.back() == "zh" && walk.front().compare(0, 6, "zh-Han") != 0) {
+        const std::string& country = walk.front();
+        const bool traditional = country == "zh-TW" || country == "zh-HK" || country == "zh-MO";
+        walk.insert(walk.end() - 1, traditional ? "zh-Hant" : "zh-Hans");
     }
     return walk;
 }

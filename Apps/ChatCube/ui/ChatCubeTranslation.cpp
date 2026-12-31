@@ -1,4 +1,5 @@
 // Apps/ChatCube/ui/ChatCubeTranslation.cpp
+// Version: 0.2.0 - Japanese, and Chinese in both its ways of writing
 // Version: 0.1.0
 // Last Modified: 2026-12-31
 // Author: UltraCanvas Framework / ULTRA OS
@@ -154,6 +155,7 @@ Translation::~Translation() {
 }
 
 static std::vector<std::string> Offered() { return UltraAI::MarianLanguages(); }
+static std::string Offer(const std::string& tag) { return UltraAI::MarianLanguageOf(tag); }      // "de-AT" is "de"
 
 Translation::LanguageState Translation::StateOf(const std::string& language) const {
     LanguageState state;
@@ -386,6 +388,7 @@ bool Translation::IsBuiltIn() { return false; }
 Translation::Translation(ToUI) {}
 Translation::~Translation() = default;
 static std::vector<std::string> Offered() { return {}; }
+static std::string Offer(const std::string& tag) { return tag; }
 Translation::LanguageState Translation::StateOf(const std::string&) const { return {}; }
 std::string Translation::FetchHost() { return {}; }
 void Translation::Fetch(const std::string&) {}
@@ -419,7 +422,7 @@ std::string Translation::NameOf(const std::string& language) { return UltraLocal
 std::string Translation::Target(const std::string& chosen) {
     const std::vector<std::string> languages = Offered();
     for (const std::string& tag : {chosen, UltraLocalisation::CurrentLanguage()}) {
-        const std::string language = tag.substr(0, tag.find('-'));
+        const std::string language = Offer(tag);
         if (std::find(languages.begin(), languages.end(), language) != languages.end()) return language;
     }
     return "en";
