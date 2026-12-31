@@ -22,6 +22,7 @@
 // The checks, the install and the build run a package manager or cmake and
 // block on it, so they run on a worker thread; results come back through a queue a UI timer
 // drains, the pattern UltraCleaner and UltraSocial use.
+// Version: 0.6.0 - the Framework step's warning where the SDK is not for this system
 // Version: 0.5.0 - the Framework step asks the server for the newest SDK
 //                  (pub/LATEST), downloads it, and moves a project to it
 // Version: 0.4.0 - step 6, Build: the skeleton compiled from the window, the
@@ -132,7 +133,10 @@ private:
     // start.ultraos.eu into a folder the user picks, checks it against
     // SHA256SUMS and unpacks it there (StartUnpack). A build without the
     // network library opens the archive's address in the browser instead.
+    // Asks first where the SDK is not for this system (SdkSystemWarning), then
+    // FetchSdkArchive.
     void DownloadSdkArchive(const std::string& version);
+    void FetchSdkArchive(const std::string& version);
     // Asks the server for the newest SDK (CheckSdkUpdate) on a thread of its
     // own, so the check never blocks the install or a download; the row
     // under the SDK's addresses shows the answer.
@@ -208,6 +212,7 @@ private:
     // Step 4: the framework
     std::shared_ptr<UltraCanvas::UltraCanvasSegmentedControl> wayPicker_;
     std::shared_ptr<UltraCanvas::UltraCanvasContainer> sdkRow_;
+    std::shared_ptr<UltraCanvas::UltraCanvasLabel> sdkWarning_;   // SdkSystemWarning; hidden where the SDK fits
     std::shared_ptr<UltraCanvas::UltraCanvasTextInput> sdkPrefixInput_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> findButton_;
     std::shared_ptr<UltraCanvas::UltraCanvasButton> downloadButton_;
