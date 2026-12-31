@@ -1,3 +1,19 @@
+#### 2026-12-31 *0.9.821*
+- **The macOS SDK is on start.ultraos.eu again.** Since 0.9.811 it was built
+  in a run of its own, joined the GitHub release and never reached the
+  website: the upload job had no condition, and GitHub skips such a job when
+  any job before it was skipped, as the Linux check is in a run that builds
+  macOS alone. The run ended green. UltraCanvasStart on a Mac found no
+  archive of any of those versions there. The next version built for macOS
+  is uploaded; the versions from 0.9.811 until then stay without one there.
+- **A version is built for macOS once.** When only applications get a new
+  version, the framework keeps its number and is released again from the
+  later commit; each of the two release builds started a macOS run of about
+  three hours (0.9.817 on 2026-12-30, with UltraDBAdmin 0.20 after it). The
+  earlier build now leaves it to the later one, unless that one failed. A
+  push that brings no new version releases the last one again and starts no
+  macOS run when that release has its macOS archives already.
+
 #### 2026-12-31 *0.9.820*
 - **A macOS release build no longer hangs on Apple's notary service.**
   `package-macos.sh` waited without a limit for `notarytool`, which on

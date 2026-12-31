@@ -4310,9 +4310,16 @@ jobs:
   # and, with --keep-latest, leaves LATEST to the version's full release
   # build - LATEST must not name a version whose folder holds one platform's
   # SDK.
+  #
+  # The `if` is what lets such a release get here. Without a status function
+  # in it GitHub skips a job when any job before it was skipped, not only the
+  # one it needs - and a release without a Linux row skips sdk-linux. From
+  # 0.9.811 to 0.9.818 no macOS archive reached the website for it, in
+  # runs that ended green.
   publish-sdk-website:
     name: Upload the SDKs to the UltraOS website
     needs: publish-sdk
+    if: ${{ !cancelled() && needs.publish-sdk.result == 'success' }}
     runs-on: ubuntu-22.04   # the pool the build legs use; the ubuntu-latest (24.04) one held jobs for hours on 2026-10-21
     # Six archives of a few hundred MB in all; a stalled connection is cut
     # by ServerAliveInterval, this is the backstop.
@@ -4421,7 +4428,15 @@ jobs:
   # that ended after a newer one (0.9.812 on 2026-12-30, seven minutes after
   # 0.9.813), and one still waiting gives its place to a newer version's (the
   # concurrency group at the top). A release that asked for `intel` is built
-  # in any case. scripts/prune_releases.py keeps the newest release that has
+  # in any case.
+  #
+  # And a version is built once. A fold of applications alone (UltraDBAdmin
+  # 0.20) leaves the framework's number and has it built again from the later
+  # commit, for the applications in it: a build it overtook starts no macOS
+  # run, the later one does - 0.9.817 on 2026-12-30 had one from each. A push
+  # that brings no new number at all releases the last version once more, and
+  # starts none when that has its macOS archives (0.9.816, the same day).
+  # scripts/prune_releases.py keeps the newest release that has
   # macOS archives, however many without any have followed.
   #
   # The run takes this file from the ref it is started on and checks out the
@@ -4463,6 +4478,27 @@ jobs:
           if [ "$newest" != "$TAG" ] && [ "$INTEL" != true ]; then
             echo "::notice::$newest is out already - macOS is built for that one, not for $TAG"
             exit 0
+          fi
+          if [ "$INTEL" != true ]; then
+            # The fold moves the tag of a version that is not out yet to its
+            # newer commit, and starts that one's release build. Only while
+            # that build has not failed is this one's macOS run left to it.
+            tagged=$(gh api "repos/$REPO/commits/$TAG" --jq .sha) || tagged=
+            if [ -n "$tagged" ] && [ "$tagged" != "$SHA" ] &&
+               [ "$(gh api "repos/$REPO/compare/$SHA...$tagged" --jq .status)" = ahead ] &&
+               gh api "repos/$REPO/actions/workflows/build.yml/runs?event=workflow_dispatch&head_sha=$tagged&per_page=100" \
+                 --jq '.workflow_runs[] | select(.display_title == "Build" and .actor.login == "github-actions[bot]"
+                                                 and (.conclusion // "success") == "success") | .id' \
+                 | grep -q .; then
+              echo "::notice::$TAG is being built again from the newer commit $tagged - macOS is built for that one"
+              exit 0
+            fi
+            if [ "$GITHUB_EVENT_NAME" = push ] &&
+               gh api "repos/$REPO/releases/tags/$TAG" --jq '.assets[].name' \
+                 | grep -qxF "UltraCanvas-SDK-MacOS-${TAG#v}-arm64.tar.gz"; then
+              echo "::notice::this push brings no new version, and $TAG has its macOS archives already"
+              exit 0
+            fi
           fi
           this_file() { gh api "repos/$REPO/contents/.github/workflows/build.yml?ref=$1" --jq .sha; }
           ref=main
