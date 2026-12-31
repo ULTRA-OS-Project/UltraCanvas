@@ -12,18 +12,23 @@ from ..identity import hosts
 from ..shops import constants as shops_constants
 from ..shops import services as shops_services
 from ..store import constants, services
+from ..verify import services as verify
 
 
 def portal(request):
+    verify_site = hosts.on_verify_host(request)
+    account_site = hosts.split() and hosts.on_account_host(request)
     return {
         "store_categories": constants.CATEGORIES,
         "store_download_url": settings.STORE_DOWNLOAD_URL,
         "base_url": settings.BASE_URL,
         # The account's own host has its own top and bottom of the page
         # (templates/base.html), with nothing of the store in them.
-        "account_site": hosts.split() and hosts.on_account_host(request),
+        "account_site": account_site,
+        # UltraVerify's own host has one as well (verify/).
+        "verify_site": verify_site, "verify_on": settings.VERIFY,
         # Whose page it is: the account's own name on its host, the store's here.
-        "brand": hosts.brand() if hosts.split() and hosts.on_account_host(request) else "UltraStore",
+        "brand": hosts.brand() if account_site else "UltraVerify" if verify_site else "UltraStore",
         "store_root": hosts.store_root(),
         "promote_on": settings.PROMOTE,
         "affiliates_on": settings.AFFILIATES,
@@ -35,6 +40,7 @@ def portal(request):
         "may": SimpleLazyObject(lambda: {name.replace(".", "_"): True for name in PERMISSIONS.get(getattr(request.user, "role", ""), ())}),
         # What the operator has still to look at (operator/base.html). Asked for once, and only by a page that shows it.
         "ads_waiting": lru_cache(waiting.ads_count), "products_waiting": lru_cache(waiting.products_count),
+        "checks_waiting": lru_cache(verify.waiting_count),
         "shops": shops_constants.SHOPS,
         "basket_count": SimpleLazyObject(lambda: shops_services.basket_count(request)),
     }

@@ -1,4 +1,4 @@
-"""Two hosts, one service.
+"""Two hosts, or three, and one service.
 
 The account - sign-up, sign-in, the profile, and the OpenID Connect
 endpoints other services sign in through - can live at an address of its own
@@ -15,9 +15,15 @@ decides which addresses exist on it.
                                                   person in through the account host like
                                                   any other service (identity/sso.py)
 
+UltraVerify's pages can have a host of their own in the same way
+(ULTRASTORE_PORTAL_VERIFY_URL, https://verify.ultraos.eu): it signs a person
+in through the account as the store does. Unset, they are under
+<root>/verify/; with UltraVerify off they are nowhere.
+
 Everything here is read from the settings when asked, not once at import, so
 a test can run the same code as one host and as two.
 
+Version: 0.5.0 - UltraVerify's host: verify_root, verify_split, on_verify_host, verify_url, verify_page
 Version: 0.4.0
 """
 
@@ -33,6 +39,7 @@ from django.shortcuts import redirect
 from django.urls import reverse
 
 ACCOUNT_URLCONF = "ultrastore_portal.urls_account"
+VERIFY_URLCONF = "ultrastore_portal.urls_verify"
 
 
 def store_root() -> str:
@@ -58,13 +65,36 @@ def _host_and_port(host: str, scheme: str) -> tuple[str, str]:
     return domain.rstrip("."), port or ("443" if scheme == "https" else "80")
 
 
+def _came_to(request, root: str) -> bool:
+    there = urlsplit(root)
+    return _host_and_port(request.get_host(), there.scheme) == _host_and_port(there.netloc, there.scheme)
+
+
 def on_account_host(request) -> bool:
     """Whether this request is one the account answers: always with one
     host, and with two only when it came to the account's."""
     if not split():
-        return True
-    account = urlsplit(account_root())
-    return _host_and_port(request.get_host(), account.scheme) == _host_and_port(account.netloc, account.scheme)
+        return not on_verify_host(request)
+    return _came_to(request, account_root())
+
+
+def verify_root() -> str:
+    return (settings.VERIFY_URL or settings.BASE_URL).rstrip("/")
+
+
+def verify_split() -> bool:
+    """Whether UltraVerify has a host of its own."""
+    return settings.VERIFY and urlsplit(verify_root()).netloc.lower() != urlsplit(store_root()).netloc.lower()
+
+
+def on_verify_host(request) -> bool:
+    return verify_split() and _came_to(request, verify_root())
+
+
+def verify_url(name: str, *args, **kwargs) -> str:
+    """The whole address of one of UltraVerify's pages ("case", "organisation"):
+    it stands in mails, in letters and behind every mark."""
+    return verify_root() + reverse("verify:" + name, args=args, kwargs=kwargs, urlconf=VERIFY_URLCONF if verify_split() else settings.ROOT_URLCONF)
 
 
 def account_url(name: str, *args, **kwargs) -> str:
@@ -91,13 +121,16 @@ def brand() -> str:
 
 class AccountHostMiddleware:
     """A request to the account's host is answered from the account's
-    addresses (urls_account.py) and from nothing else."""
+    addresses (urls_account.py) and from nothing else, and one to
+    UltraVerify's from its own (urls_verify.py)."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        if split() and on_account_host(request):
+        if on_verify_host(request):
+            request.urlconf = VERIFY_URLCONF
+        elif split() and on_account_host(request):
             request.urlconf = ACCOUNT_URLCONF
         return self.get_response(request)
 
@@ -114,9 +147,27 @@ def account_page(view, on_store=None):
                 return on_store(request)
             if request.method not in ("GET", "HEAD"):
                 raise Http404
-            target = account_root() + reverse(request.resolver_match.view_name, args=args, kwargs=kwargs, urlconf=ACCOUNT_URLCONF)
-            query = request.META.get("QUERY_STRING", "")
-            return redirect(target + ("?" + query if query else ""))
+            return _across(request, account_url(request.resolver_match.view_name, *args, **kwargs))
+        return view(request, *args, **kwargs)
+    return wrapper
+
+
+def _across(request, target: str):
+    query = request.META.get("QUERY_STRING", "")
+    return redirect(target + ("?" + query if query else ""))
+
+
+def verify_page(view):
+    """One of UltraVerify's pages: nowhere while it is off; with a host of
+    its own, on that one, and a GET on the store's is sent across."""
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not settings.VERIFY:
+            raise Http404
+        if verify_split() and not on_verify_host(request):
+            if request.method not in ("GET", "HEAD"):
+                raise Http404
+            return _across(request, verify_url(request.resolver_match.url_name, *args, **kwargs))
         return view(request, *args, **kwargs)
     return wrapper
 

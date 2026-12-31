@@ -189,14 +189,14 @@ def current(request) -> tuple[str, datetime]:
 
 
 class SignInMiddleware:
-    """On the store's host, with two hosts: a session that came from a
-    sign-in at the account ends when that sign-in does."""
+    """On every host but the account's: a session that came from a sign-in
+    at the account ends when that sign-in does."""
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
-        if hosts.split() and not hosts.on_account_host(request) and request.user.is_authenticated:
+        if not hosts.on_account_host(request) and request.user.is_authenticated:
             sid = request.session.get(SID)
             if sid:
                 sign_in = SignIn.objects.filter(sid=sid).first()

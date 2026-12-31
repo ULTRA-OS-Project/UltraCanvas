@@ -5,6 +5,7 @@ handled. Every one of them is a row in the audit log, and every one that
 can change what is public asks for the catalog again (catalog.py, which
 publishes only when the content changed).
 
+Version: 0.4.0 - a new publisher is verified before it is approved (verification.py)
 Version: 0.3.0 - edit_package: a package corrected while its release is the publisher's
 Version: 0.1.0
 """
@@ -60,6 +61,14 @@ def notify(publisher: Publisher, subject: str, text: str) -> None:
 
 
 # ---------------------------------------------------------------- publishers
+
+def _verification():
+    """Who a publisher is, as UltraVerify confirmed it (it asks this module
+    for the audit log)."""
+    from . import verification
+
+    return verification
+
 
 def membership_of(user) -> PublisherMember | None:
     if not getattr(user, "is_authenticated", False):
@@ -124,6 +133,8 @@ def decide_publisher(publisher: Publisher, actor, action: str, message: str = ""
         raise Refused(f"A publisher that is {publisher.get_state_display().lower()} cannot be decided this way.")
     if needs_message and not message.strip():
         raise Refused("Say why: the publisher reads it.")
+    if action == "approve" and (unverified := _verification().missing(publisher)):
+        raise Refused(unverified)
     before = publisher.state
     if publisher.advertiser_only:
         # An advertiser that applied to publish: accepted, it is a publisher
@@ -197,6 +208,8 @@ def submit_release(release: Release, user) -> Release:
         raise Refused("The publisher account is not approved.")
     if publisher.terms_due():
         raise Refused("Accept the publisher terms in force first.")
+    if release.app.first_published is None and _verification().overdue(publisher):
+        raise Refused("A new app waits until the publisher is verified: see Verification in the console. Updates of what is published go through.")
     if not release.editable:
         raise Refused(f"A release that is {release.get_state_display().lower()} cannot be sent for review.")
     problems = listing_problems(release.app) + release_problems(release)

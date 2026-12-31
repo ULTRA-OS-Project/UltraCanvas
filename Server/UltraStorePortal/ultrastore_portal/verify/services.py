@@ -1,0 +1,1267 @@
+"""UltraVerify, phase 1: organisations, and the people who act for them.
+
+An organisation is confirmed when three questions are answered
+(Docs/Research/UltraVerifyDesignProposal.md, 5.3):
+
+    exists   it is in its register, and an operator read the entry
+    them     a letter to the address **in that entry** reached them
+    acts     this person may act for it: an operator looked at the authority,
+             and saw the person and their document in a video call
+
+What no call here gets around:
+
+- **A machine gathers, a person decides.** A code, a file, VIES's answer make
+  the proofs they are; what takes judgement is a verifier's. Nothing refuses
+  anybody by itself, and a service that does not answer leaves a case as it is.
+- **Only a verifier decides** - the role, and the second factor on
+  (`_verifier`) - and never on what is their own.
+- **Universities and public authorities need two of them**, two different ones.
+- **A refusal has its reason and can be answered once**; a second verifier
+  decides then.
+- **A letter goes to the record's address.** The application has no field for
+  one; a record that changes ends the letter and the proof of the address.
+- **Names and birthdays are sealed** (seal.py), opened one at a time for an
+  open case, each time with a row in the audit log. The log holds numbers and
+  public ids, never a person's name.
+
+Everything another module may ask is here too - `acts_for`, `may_act`,
+`identified`, `mark`, `public` - and takes an account's number and a public
+id. No other module reads the tables.
+
+Version: 0.1.0
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import logging
+from dataclasses import dataclass, field
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.core.mail import send_mail
+from django.db import transaction
+from django.template.loader import render_to_string
+from django.utils import timezone
+
+from ..accounts import two_factor
+from ..accounts.roles import allowed
+from ..identity import hosts
+from ..store.services import audit
+from . import constants, methods, names, seal
+from .constants import KINDS
+from .db import atomic
+from .methods import document as papers
+from .methods import domain as domains
+from .methods import letter as letters
+from .methods import months_from, vies
+from .models import Call, Case, Evidence, Invitation, Letter, Message, Organisation, Proof, Representative
+
+log = logging.getLogger(__name__)
+
+PERMISSION = "verify.decide"
+
+
+class Refused(Exception):
+    """What the state or the rules do not allow; the words are for the person."""
+
+
+def enabled() -> bool:
+    return settings.VERIFY
+
+
+# ------------------------------------------------------------------ who may
+
+def why_not(user) -> str:
+    """Why this operator may not decide on checks or open what is sealed; ""
+    when they may."""
+    if not allowed(getattr(user, "role", ""), PERMISSION):
+        return "Only a verifier decides on checks. It is a role of its own: an admin is none by being an admin."
+    if not two_factor.is_on(user):
+        return "Turn on two-factor sign-in on your account's page first: a verifier needs it."
+    return ""
+
+
+def _verifier(user, case: Case | None = None, organisation: Organisation | None = None) -> None:
+    refusal = why_not(user)
+    if refusal:
+        raise Refused(refusal)
+    organisation = organisation or (case.organisation if case is not None else None)
+    if (case is not None and case.account == user.pk) or (organisation is not None and is_representative(user.pk, organisation)):
+        raise Refused("This is your own. Another verifier decides on it.")
+
+
+def is_representative(account: int, organisation: Organisation) -> bool:
+    return organisation.representatives.filter(account=account, ended_at__isnull=True).exists()
+
+
+def _locked(case: Case, *, open_: bool = True) -> Case:
+    """The case as it is now, held until the transaction ends."""
+    case = Case.objects.select_for_update().get(pk=case.pk)
+    if open_ and not case.is_open:
+        raise Refused(f"This case is {case.get_state_display().lower()}: nothing in it changes any more.")
+    return case
+
+
+def _undecided(case: Case, operator) -> Case:
+    """An open case this verifier may work on. One that was refused and
+    answered is a second verifier's to take up first (resume)."""
+    _verifier(operator, case)
+    case = _locked(case)
+    if case.replied:
+        raise Refused("The applicant answered a refusal. Decide on that first.")
+    return case
+
+
+# ------------------------------------------------------------ the questions
+
+@dataclass
+class Question:
+    key: str
+    text: str
+    answered: bool
+    how: str = ""
+    missing: str = ""
+
+
+def identity_of(account: int | None) -> Proof | None:
+    """The identity check of an account that holds and is good for acting:
+    a person who was met, or proved it. *Seen* is not enough."""
+    if account is None:
+        return None
+    return Proof.objects.valid().filter(kind=Proof.IDENTITY, account=account, strength__in=(Proof.MET, Proof.PROVEN)).order_by("-id").first()
+
+
+def _identity_in(case: Case) -> Proof | None:
+    """The same, as a case needs it: somebody who asks for a new check before
+    the last one ends is met again."""
+    identity = identity_of(case.account)
+    renewing = case.about_a_person and case.organisation_id is None
+    return identity if identity is None or not renewing or identity.at >= case.created else None
+
+
+def ends_soon(proof: Proof | None) -> bool:
+    return proof is not None and proof.valid_until is not None and proof.valid_until <= timezone.localdate() + dt.timedelta(days=constants.RENEW_BEFORE_DAYS)
+
+
+def _representative(organisation: Organisation, account: int | None) -> Representative | None:
+    if account is None:
+        return None
+    return organisation.representatives.filter(account=account, ended_at__isnull=True).order_by("-id").first()
+
+
+def _address_proof(organisation: Organisation, record: Proof | None) -> Proof | None:
+    """The proof of the address, as long as it is the one in the record."""
+    proof = organisation.proof(Proof.ADDRESS)
+    return proof if proof is not None and record is not None and proof.facts.get("address") == record.facts.get("address") else None
+
+
+def _record_of(case: Case) -> Proof | None:
+    """The record a case is decided on: when a confirmation is looked at
+    again, one that was read since then."""
+    record = case.organisation.record
+    return record if record is None or case.purpose != Case.RENEWAL or record.at >= case.created else None
+
+
+def questions(case: Case) -> list[Question]:
+    if case.about_a_person:
+        identity = _identity_in(case)
+        return [Question("identity", "Who is this person?", identity is not None, "Met in a video call." if identity else "", "The video call.")]
+    organisation, kind = case.organisation, case.organisation.kind_of
+    record = _record_of(case)
+    address = _address_proof(organisation, record)
+    out = [
+        Question("exists", "Does it exist?", record is not None,
+                 f"{record.facts['register']} {record.facts['number']}".strip() + f", read on {timezone.localtime(record.at):%Y-%m-%d}" if record else "", kind.exists),
+        Question("them", "Is it really them?", address is not None,
+                 f"The code from the letter was entered on {timezone.localtime(address.at):%Y-%m-%d}." if address else "",
+                 "A code by letter to the address in the record."),
+    ]
+    if case.purpose == Case.RENEWAL:
+        acting = organisation.representatives.filter(ended_at__isnull=True).count()
+        out.append(Question("acts", "Does somebody act for it?", acting > 0, f"{acting} {'person' if acting == 1 else 'people'}." if acting else "",
+                            "A person who may act for it."))
+        return out
+    representative, identity = _representative(organisation, case.account), identity_of(case.account)
+    how = [representative.get_basis_display()] if representative else []
+    if identity:
+        how.append(f"identity checked on {timezone.localtime(identity.at):%Y-%m-%d}")
+    missing = [] if representative else [kind.acts]
+    if not identity:
+        missing.append("The video call.")
+    out.append(Question("acts", "May this person act for it?", bool(representative and identity), ", ".join(how), " ".join(missing)))
+    return out
+
+
+def open_questions(case: Case) -> list[Question]:
+    return [question for question in questions(case) if not question.answered]
+
+
+@dataclass
+class Todo:
+    """What can be done now, by whom. The keys are the pages' sections."""
+
+    operator: dict[str, str] = field(default_factory=dict)
+    applicant: dict[str, str] = field(default_factory=dict)
+    asked: bool = False      # an operator asked something: the case waits for the answer
+
+
+def current_call(case: Case) -> Call | None:
+    call = case.calls.first()
+    return call if call is not None and call.state in (Call.ASKED, Call.SET) else None
+
+
+def todo(case: Case) -> Todo:
+    out = Todo()
+    if not case.is_open:
+        return out
+    if case.replied:
+        out.operator["reply"] = "Decide on the reply to the refusal"
+        return out
+    last = case.messages.filter(kind__in=(Message.ASK, Message.ANSWER)).last()
+    out.asked = last is not None and last.kind == Message.ASK
+    if out.asked:
+        out.applicant["answer"] = "Answer the operator's question"
+    organisation = case.organisation
+    if not case.about_a_person:
+        record = _record_of(case)
+        if record is None:
+            out.operator["record"] = "Look up the register entry"
+        elif _address_proof(organisation, record) is None:
+            if letters.live(case) is not None:
+                out.applicant["code"] = "Enter the code from the letter"
+            elif case.letter_wanted:
+                out.operator["letter"] = "Print and send the letter"
+            else:
+                out.applicant["letter"] = "Ask for another letter"
+        if case.purpose == Case.ORGANISATION and _representative(organisation, case.account) is None:
+            if case.said.get("how") == Representative.AUTHORITY and not case.evidence.exists():
+                out.applicant["paper"] = "Send the written authority"
+            else:
+                out.operator["acts"] = "Decide whether the person may act"
+    if case.purpose != Case.RENEWAL and _identity_in(case) is None:
+        call = current_call(case)
+        if call is None:
+            out.applicant["call"] = "Say when a video call suits you"
+        elif call.state == Call.ASKED:
+            out.operator["call"] = "Set the time of the video call"
+        elif call.at <= timezone.now():
+            out.operator["held"] = "Write down the video call"
+        else:
+            out.applicant["meet"] = "Be there for the video call"
+    if not out.operator and not out.applicant:
+        out.operator["confirm"] = "Confirm" if case.first_by is None else "Confirm, as the second operator"
+    return out
+
+
+def _settle(case: Case) -> Case:
+    """Whom the case waits for now. An operator's question parks it with the
+    applicant; otherwise it is an operator's while there is something they can do."""
+    if not case.is_open:
+        return case
+    if case.about_a_person and not case.replied and _identity_in(case) is not None:
+        if case.organisation_id:
+            _appoint(case)
+        else:
+            _close(case, Case.CONFIRMED)
+        return case
+    what = todo(case)
+    state = Case.OPERATOR if what.operator and not what.asked else Case.APPLICANT
+    if state != case.state:
+        case.state, case.since = state, timezone.now()
+    case.save()
+    return case
+
+
+def _close(case: Case, state: str, operator=None) -> None:
+    """The case is over: with it go the papers, the codes and the calls."""
+    now = timezone.now()
+    case.state, case.since, case.decided_at = state, now, now
+    case.decided_by = operator.pk if operator is not None else None
+    case.save()
+    papers.remove(case.evidence.all())
+    letters.void(case)
+    case.calls.filter(state__in=(Call.ASKED, Call.SET)).update(state=Call.OVER, link="")
+
+
+# -------------------------------------------------------------------- mails
+
+def tell(account: int | None, subject: str, text: str, url: str = "") -> None:
+    """A mail to a person, once what it reports is committed. One that cannot
+    be sent undoes nothing."""
+    def send() -> None:
+        user = get_user_model().objects.filter(pk=account, erased_at__isnull=True).first() if account is not None else None
+        if user is None:
+            return
+        _mail(user.email, user.display_name, subject, text, url)
+
+    transaction.on_commit(send)
+
+
+def _mail(address: str, name: str, subject: str, text: str, url: str = "") -> None:
+    body = render_to_string("mail/verify.txt", {"name": name, "text": text, "url": url, "support": settings.SUPPORT_EMAIL})
+    try:
+        send_mail(f"UltraVerify: {subject}", body, None, [address])
+    except Exception:   # noqa: BLE001 - the mail server, whatever it says
+        log.exception("A mail about a check could not be sent")
+
+
+def case_url(case: Case) -> str:
+    return hosts.verify_url("case", case.public_id)
+
+
+def _tell_case(case: Case, subject: str, text: str) -> None:
+    """Whoever asked; for a confirmation looked at again, everybody who acts
+    for the organisation."""
+    if case.purpose == Case.RENEWAL:
+        _tell_people(case.organisation, subject, text, case_url(case))
+    else:
+        tell(case.account, subject, text, case_url(case))
+
+
+# --------------------------------------------------------- what is asked for
+
+def _may_ask(user) -> None:
+    if not enabled():
+        raise Refused("UltraVerify is not switched on.")
+    if not user.email_verified:
+        raise Refused("Confirm your account's email address first: we write to it.")
+    if Case.objects.filter(account=user.pk, state__in=Case.OPEN).count() >= constants.OPEN_CASES:
+        raise Refused(f"This account has {constants.OPEN_CASES} open checks. Finish one first.")
+
+
+def ask_for_organisation(user, *, kind: str, name: str, country: str, domain: str = "", vat_id: str = "", register: str = "", number: str = "",
+                         position: str = "", how: str = "") -> Case:
+    """An application. It says where the entry is, never where to write to."""
+    _may_ask(user)
+    if kind not in KINDS:
+        raise Refused("Choose what kind of organisation it is.")
+    name = " ".join(name.split())[:200]
+    if not names.core(name):
+        raise Refused("Give the organisation's name.")
+    how = Representative.SELF if KINDS[kind].is_person else how if how in (Representative.REGISTER, Representative.AUTHORITY) else Representative.AUTHORITY
+    with atomic():
+        organisation = Organisation.objects.create(kind=kind, name=name, drawn=names.drawn(name)[:200], country=country.strip().upper()[:2],
+                                                   domain=domains.clean(domain), vat_id=vies.clean(vat_id))
+        case = Case.objects.create(purpose=Case.ORGANISATION, organisation=organisation, account=user.pk,
+                                   said={"register": register.strip()[:200], "number": number.strip()[:80], "position": position.strip()[:120], "how": how})
+        audit(user, "verify.ask", "verify_case", case.public_id, organisation=organisation.public_id, kind=kind)
+        _settle(case)
+    look_up_vat(organisation)
+    return case
+
+
+def ask_for_identity(user) -> Case:
+    """A person who sells alone, without a business of their own."""
+    _may_ask(user)
+    held = identity_of(user.pk)
+    if held is not None and not ends_soon(held):
+        raise Refused("Your identity is checked already.")
+    waiting_one = Case.objects.filter(account=user.pk, purpose=Case.IDENTITY, state__in=Case.OPEN).first()
+    if waiting_one is not None:
+        return waiting_one
+    with atomic():
+        case = Case.objects.create(purpose=Case.IDENTITY, account=user.pk)
+        audit(user, "verify.ask", "verify_case", case.public_id, kind="identity")
+        return _settle(case)
+
+
+def is_theirs(case: Case, account: int) -> bool:
+    """Whose case it is: the one who asked - and when a confirmation is
+    looked at again, everybody who acts for the organisation."""
+    return case.account == account or (case.purpose == Case.RENEWAL and is_representative(account, case.organisation))
+
+
+def _own(case: Case, user) -> Case:
+    if not is_theirs(case, user.pk):
+        raise Refused("This is not your case.")
+    return _locked(case)
+
+
+def take_back(case: Case, user) -> None:
+    """The applicant does not want it any more."""
+    with atomic():
+        case = _own(case, user)
+        if case.purpose == Case.RENEWAL:
+            raise Refused("We look at the confirmation again. To end it, end it on the organisation's page.")
+        _close(case, Case.LAPSED)
+        audit(user, "verify.take_back", "verify_case", case.public_id)
+
+
+def ask_for_call(case: Case, user, wish: str) -> Call:
+    wish = " ".join((wish or "").split())[:500]
+    if not wish:
+        raise Refused("Say when it suits you: a few days and times.")
+    with atomic():
+        case = _own(case, user)
+        if case.purpose == Case.RENEWAL or _identity_in(case) is not None:
+            raise Refused("Your identity is checked already: no call is needed.")
+        if not seal.configured():
+            raise Refused("Nobody can be checked at the moment. Try again in a few days.")
+        case.calls.filter(state__in=(Call.ASKED, Call.SET)).update(state=Call.OVER, link="")
+        call = Call.objects.create(case=case, wish=wish)
+        audit(user, "verify.call_ask", "verify_case", case.public_id)
+        _settle(case)
+        return call
+
+
+def enter_code(case: Case, user, code: str) -> Proof:
+    """The code from the letter. What a wrong one counts stays counted."""
+    with atomic():
+        case = _own(case, user)
+        answer = methods.get("letter").answer({"code": code}, organisation=case.organisation, case=case)
+        proof = None
+        if answer.ok:
+            record = _record_of(case)
+            if record is None or record.facts.get("address") != answer.facts["address"]:
+                raise Refused("The address in the record changed since the letter went out. We send a new one.")
+            proof = _prove(Proof.ADDRESS, "letter", answer, organisation=case.organisation, case=case)
+        audit(user, "verify.code" if answer.ok else "verify.code_wrong", "verify_case", case.public_id)
+        _settle(case)
+    if proof is None:
+        raise Refused(answer.text)
+    return proof
+
+
+def ask_for_letter(case: Case, user) -> None:
+    """Another letter: the last one is dead, or did not come."""
+    with atomic():
+        case = _own(case, user)
+        if case.about_a_person or _record_of(case) is None or case.letter_wanted:
+            raise Refused("There is no letter to ask for: one is on our list, or we look the address up first.")
+        if _address_proof(case.organisation, _record_of(case)) is not None:
+            raise Refused("The address is proven already.")
+        if case.letters.count() >= constants.LETTERS_PER_CASE:
+            raise Refused(f"{constants.LETTERS_PER_CASE} letters went out for this case. Write to {settings.SUPPORT_EMAIL}.")
+        last = letters.live(case)
+        if last is not None and last.created > timezone.now() - dt.timedelta(days=constants.LETTER_AGAIN_DAYS):
+            raise Refused(f"The letter went out on {timezone.localtime(last.created):%Y-%m-%d}. Give the post {constants.LETTER_AGAIN_DAYS} days.")
+        letters.void(case)
+        case.letter_wanted = True
+        audit(user, "verify.letter_ask", "verify_case", case.public_id)
+        _settle(case)
+
+
+def send_paper(case: Case, user, upload) -> Evidence:
+    with atomic():
+        case = _own(case, user)
+        if case.about_a_person:
+            raise Refused("No paper is needed here: we meet you in a video call, and never ask for a picture of your document.")
+        if not seal.configured():
+            raise Refused("No paper can be taken at the moment. Try again in a few days.")
+        answer = methods.get("document").answer({"file": upload}, organisation=case.organisation, case=case)
+        if answer.ok is False:
+            raise Refused(answer.text)
+        audit(user, "verify.paper", "verify_case", case.public_id, paper=answer.facts["paper"])
+        _settle(case)
+        return Evidence.objects.get(pk=answer.facts["paper"])
+
+
+def remove_paper(case: Case, user, pk: int) -> None:
+    with atomic():
+        case = _own(case, user)
+        papers.remove(case.evidence.filter(pk=pk))
+        _settle(case)
+
+
+def answer_question(case: Case, user, text: str) -> None:
+    text = (text or "").strip()
+    if not text:
+        raise Refused("Write an answer.")
+    with atomic():
+        case = _own(case, user)
+        if not todo(case).asked:
+            raise Refused("Nothing was asked.")
+        Message.objects.create(case=case, kind=Message.ANSWER, account=user.pk, text=text[:4000])
+        audit(user, "verify.answer", "verify_case", case.public_id)
+        _settle(case)
+
+
+def reply(case: Case, user, text: str) -> None:
+    """The one reply to a refusal, on the record. A second verifier decides."""
+    text = (text or "").strip()
+    if not text:
+        raise Refused("Write what we should look at again.")
+    with atomic():
+        case = _locked(case, open_=False)
+        if not is_theirs(case, user.pk) or not case.may_reply:
+            raise Refused("There is no refusal here that could be answered.")
+        Message.objects.create(case=case, kind=Message.REPLY, account=user.pk, text=text[:4000])
+        now = timezone.now()
+        case.replied_at, case.state, case.since, case.decided_at, case.decided_by = now, Case.OPERATOR, now, None, None
+        case.save()
+        audit(user, "verify.reply", "verify_case", case.public_id)
+
+
+# ------------------------------------------------------ what can be looked up
+
+def _prove(kind: str, method: str, answer: methods.Answer, *, organisation=None, account=None, case=None, by=None) -> Proof:
+    """A proof, and the one of its kind before it over."""
+    proof = Proof(kind=kind, method=method, organisation=organisation, account=account, case=case, facts=answer.facts, strength=answer.strength,
+                  valid_until=answer.until, by=by.pk if by is not None else None)
+    if answer.person is not None:
+        proof.sealed = seal.seal("person " + proof.seal_id, json.dumps(answer.person).encode())
+        proof.person_hash = seal.person_hash(answer.person["name"], dt.date.fromisoformat(answer.person["birthday"]), answer.facts["country"])
+    before = Proof.objects.filter(kind=kind, organisation=organisation, account=account)
+    if kind == Proof.IDENTITY:   # what was sealed before is not kept beside the new one
+        before.delete()
+    else:
+        before.filter(withdrawn_at__isnull=True).update(withdrawn_at=timezone.now(), withdrawn_why="replaced by a newer one")
+    proof.save()
+    return proof
+
+
+def _latest(organisation: Organisation, kind: str) -> Proof | None:
+    """The proof nobody ended - one whose time is over among them: it is
+    looked up again until there is an answer."""
+    return organisation.proofs.filter(kind=kind, withdrawn_at__isnull=True).order_by("-id").first()
+
+
+def _end_proof(proof: Proof | None, why: str, by=None) -> None:
+    if proof is not None:
+        Proof.objects.filter(pk=proof.pk, withdrawn_at__isnull=True).update(withdrawn_at=timezone.now(), withdrawn_why=why[:300],
+                                                                            withdrawn_by=by.pk if by is not None else None)
+
+
+def look_up_vat(organisation: Organisation) -> methods.Answer | None:
+    """VIES asked, outside any transaction: it can take a while. What it said
+    is kept; only the right name makes a proof. None when there is no VAT id."""
+    if not organisation.vat_id:
+        return None
+    answer = methods.get("vies").answer({}, organisation=organisation)
+    with atomic():
+        organisation = Organisation.objects.select_for_update().get(pk=organisation.pk)
+        if answer.facts["vat_id"] != organisation.vat_id:   # changed meanwhile
+            return None
+        if answer.ok is None:
+            if not organisation.vat_answer:
+                organisation.vat_answer = answer.facts
+                organisation.save(update_fields=["vat_answer"])
+            return answer
+        organisation.vat_answer = answer.facts
+        organisation.save(update_fields=["vat_answer"])
+        if answer.ok:
+            _prove(Proof.VAT, "vies", answer, organisation=organisation)
+        else:
+            held = _latest(organisation, Proof.VAT)
+            # An operator confirmed the name another way, and VIES still says
+            # the same of it: that proof stands.
+            if held is not None and not (held.method == "operator" and answer.facts["state"] == held.facts.get("state")):
+                _end_proof(held, answer.text)
+    return answer
+
+
+def set_domain(organisation: Organisation, user, domain: str) -> str:
+    """Another domain; the proof of the one before ends with it."""
+    cleaned = domains.clean(domain)
+    if domain.strip() and not cleaned:
+        raise Refused("That is no domain: example.org")
+    with atomic():
+        organisation = Organisation.objects.select_for_update().get(pk=organisation.pk)
+        _speaks_for(organisation, user)
+        if cleaned != organisation.domain:
+            organisation.domain = cleaned
+            organisation.save(update_fields=["domain"])
+            _end_proof(organisation.proof(Proof.DOMAIN), "another domain was named")
+            audit(user, "verify.domain", "organisation", organisation.public_id, domain=cleaned)
+    return cleaned
+
+
+def _speaks_for(organisation: Organisation, user) -> None:
+    """The one who applies for it, or who acts for it."""
+    applies = organisation.cases.filter(account=user.pk, purpose=Case.ORGANISATION, state__in=Case.OPEN)
+    if not (is_representative(user.pk, organisation) or applies.exists()):
+        raise Refused("You do not act for this organisation.")
+
+
+def check_domain(organisation: Organisation, user) -> str:
+    """The file on the website, fetched now. Its words for the person."""
+    _speaks_for(organisation, user)
+    answer = methods.get("domain").answer({}, organisation=organisation)
+    if not answer.ok:
+        raise Refused(answer.text)
+    with atomic():
+        current = Organisation.objects.select_for_update().get(pk=organisation.pk)
+        if current.domain != answer.facts["domain"]:
+            raise Refused("The domain was changed meanwhile. Check it again.")
+        _prove(Proof.DOMAIN, "domain", answer, organisation=current)
+        audit(user, "verify.domain_proven", "organisation", current.public_id, domain=current.domain)
+    return answer.text
+
+
+# ------------------------------------------------------- the verifier's part
+
+def record_entry(case: Case, operator, *, register: str, number: str, name: str, address: str, said: str = "", link: str = "") -> Proof:
+    """What the official record says, read by an operator now. The name is
+    the organisation's from here on, and the address the one that is written to."""
+    register, number, name = " ".join(register.split())[:200], " ".join(number.split())[:80], " ".join(name.split())[:200]
+    address = "\n".join(line for line in (" ".join(row.split()) for row in address.splitlines()) if line)[:500]
+    if not register or not name or not address:
+        raise Refused("Write down the register, the name and the address as the entry has them.")
+    if case.about_a_person:
+        raise Refused("There is no organisation to look up in this case.")
+    with atomic():
+        case = _undecided(case, operator)
+        organisation = Organisation.objects.select_for_update().get(pk=case.organisation_id)
+        before = organisation.record
+        proof = _prove(Proof.REGISTERED, "operator", methods.Answer(True, facts={
+            "register": register, "number": number, "name": name, "address": address, "said": said.strip()[:4000], "link": link[:500],
+            "country": organisation.country}), organisation=organisation, case=case, by=operator)
+        if before is None or before.facts.get("address") != address:
+            # Another address: what was proven for the old one is worth nothing.
+            letters.void(case)
+            _end_proof(organisation.proof(Proof.ADDRESS), "the address in the record changed")
+            case.letter_wanted = True
+        if organisation.name != name:
+            organisation.name, organisation.drawn = name, names.drawn(name)[:200]
+            _compare_vat(organisation)
+            organisation.save()
+        case.first_by = case.first_at = None   # whoever agreed before agreed to another record
+        case.organisation = organisation
+        audit(operator, "verify.record", "verify_case", case.public_id, organisation=organisation.public_id, register=register, number=number)
+        _settle(case)
+        return proof
+
+
+def _compare_vat(organisation: Organisation) -> None:
+    """VIES's last answer held against a name that changed."""
+    said = organisation.vat_answer
+    if said.get("state") not in (vies.VALID, vies.OTHER):
+        return
+    same = names.same(said.get("name", ""), organisation.name)
+    organisation.vat_answer = {**said, "state": vies.VALID if same else vies.OTHER}
+    if same and organisation.proof(Proof.VAT) is None:
+        _prove(Proof.VAT, "vies", methods.Answer(True, facts=organisation.vat_answer, until=months_from(timezone.localdate(), constants.VAT_MONTHS)),
+               organisation=organisation)
+    elif not same:
+        _end_proof(organisation.proof(Proof.VAT), "it belongs to another name")
+
+
+def accept_vat(case: Case, operator, note: str) -> Proof:
+    """The VAT id is valid and VIES does not show it is theirs: an operator
+    found out another way, and says how."""
+    note = (note or "").strip()
+    if not note:
+        raise Refused("Say how you know that the VAT id is theirs.")
+    with atomic():
+        case = _undecided(case, operator)
+        organisation = case.organisation
+        if case.about_a_person or organisation.vat_answer.get("state") not in (vies.UNTOLD, vies.OTHER):
+            raise Refused("There is nothing to decide about the VAT id.")
+        proof = _prove(Proof.VAT, "operator", methods.Answer(True, facts={**organisation.vat_answer, "note": note[:500]},
+                                                             until=months_from(timezone.localdate(), constants.VAT_MONTHS)),
+                       organisation=organisation, case=case, by=operator)
+        audit(operator, "verify.vat", "verify_case", case.public_id, organisation=organisation.public_id, state=organisation.vat_answer["state"])
+        _settle(case)
+        return proof
+
+
+def make_letter(case: Case, operator) -> tuple[Letter, str]:
+    """The letter to print, to the address in the record and nowhere else,
+    with its code. The code is shown this once."""
+    with atomic():
+        case = _undecided(case, operator)
+        record = None if case.about_a_person else _record_of(case)
+        if record is None:
+            raise Refused("Look up the register entry first: the letter goes to the address in it.")
+        if _address_proof(case.organisation, record) is not None:
+            raise Refused("The address is proven already.")
+        letter, code = letters.make(case, record.facts["address"], operator)
+        case.letter_wanted = False
+        audit(operator, "verify.letter", "verify_case", case.public_id, letter=letter.pk, record=record.pk)
+        _settle(case)
+        _tell_case(case, "a letter is on its way", f"We have sent a letter to the address of {case.organisation.name} in {record.facts['register']}. "
+                   f"It holds a code. Enter it on the page of your check within {constants.LETTER_DAYS} days.")
+        return letter, code
+
+
+def set_call(case: Case, operator, at: dt.datetime, link: str) -> Call:
+    if at <= timezone.now():
+        raise Refused("The call is in the future.")
+    if not link.startswith("https://"):
+        raise Refused("The call's address begins with https://")
+    with atomic():
+        case = _undecided(case, operator)
+        call = current_call(case)
+        if call is None:
+            raise Refused("No call is asked for.")
+        call.state, call.at, call.link, call.by = Call.SET, at, link[:500], operator.pk
+        call.save()
+        audit(operator, "verify.call_set", "verify_case", case.public_id, at=at.isoformat(timespec="minutes"))
+        _settle(case)
+        _tell_case(case, "your video call", f"Your video call is on {timezone.localtime(at):%A, %d %B %Y, at %H:%M} UTC: {link}\n\n"
+                   "Have your passport or identity card with you. We look at it together with you, and record nothing.")
+        return call
+
+
+def call_off(case: Case, operator) -> None:
+    """Nobody came, or it has to be another day."""
+    with atomic():
+        case = _undecided(case, operator)
+        call = current_call(case)
+        if call is None:
+            raise Refused("No call is set.")
+        call.state, call.link = Call.OVER, ""
+        call.save()
+        audit(operator, "verify.call_off", "verify_case", case.public_id)
+        _settle(case)
+        _tell_case(case, "your video call did not take place", "Tell us on the page of your check when another time suits you.")
+
+
+def record_call(case: Case, operator, **given) -> Proof:
+    """The call was held: what the document said (methods/call.py)."""
+    with atomic():
+        case = _undecided(case, operator)
+        if case.account is None or case.purpose == Case.RENEWAL:
+            raise Refused("There is no person to check in this case.")
+        call = current_call(case)
+        if call is None or call.state != Call.SET:
+            raise Refused("Set the call first: an identity is written down after one.")
+        answer = methods.get("call").answer(given, organisation=case.organisation, case=case)
+        if not answer.ok:
+            raise Refused(answer.text)
+        try:
+            proof = _prove(Proof.IDENTITY, "call", answer, account=case.account, case=case, by=operator)
+        except seal.SealError as error:
+            raise Refused(str(error)) from error
+        call.state, call.link = Call.HELD, ""
+        call.save()
+        audit(operator, "verify.identity", "verify_case", case.public_id, account=case.account, proof=proof.pk, strength=proof.strength)
+        _identity_changed(case)
+        _tell_case(case, "your identity is checked", "Your identity is checked. Your name and birthday are kept sealed, and no number of your document at all.")
+        return proof
+
+
+def _identity_changed(case: Case) -> None:
+    """Every open case of this person may have waited for it."""
+    for other in Case.objects.select_for_update().filter(account=case.account, state__in=Case.OPEN):
+        _settle(other)
+    case.refresh_from_db()
+
+
+def decide_acting(case: Case, operator, basis: str, note: str) -> Representative:
+    """The authority was looked at: this person may act for it."""
+    note = (note or "").strip()
+    with atomic():
+        case = _undecided(case, operator)
+        organisation = case.organisation
+        if case.purpose != Case.ORGANISATION:
+            raise Refused("Nobody asks to act for an organisation here.")
+        if basis not in Representative.CHECKED or (basis == Representative.SELF) != organisation.kind_of.is_person:
+            raise Refused("Say what shows that this person may act.")
+        if not note:
+            raise Refused("Write down what you saw: the entry, or the authority, its date and who signed it.")
+        if basis == Representative.SELF and (organisation.record is None or identity_of(case.account) is None):
+            raise Refused("The name in the record is compared with the name of the identity check: both come first.")
+        if _representative(organisation, case.account) is not None:
+            raise Refused("That is decided already.")
+        row = Representative.objects.create(organisation=organisation, account=case.account, basis=basis, note=note[:1000], by=operator.pk)
+        papers.remove(case.evidence.all())   # what was decided on is written down; the paper goes
+        audit(operator, "verify.acts", "verify_case", case.public_id, organisation=organisation.public_id, account=case.account, basis=basis)
+        _settle(case)
+        return row
+
+
+def ask(case: Case, operator, text: str) -> None:
+    text = (text or "").strip()
+    if not text:
+        raise Refused("Write the question: the applicant reads it.")
+    with atomic():
+        case = _undecided(case, operator)
+        Message.objects.create(case=case, kind=Message.ASK, account=operator.pk, text=text[:4000])
+        audit(operator, "verify.question", "verify_case", case.public_id)
+        _settle(case)
+        _tell_case(case, "a question about your check", text)
+
+
+def refuse(case: Case, operator, reason: str) -> Case:
+    """Refused, with the reason. A refusal that was answered is decided by a
+    second verifier, and then it is final."""
+    reason = (reason or "").strip()
+    if not reason:
+        raise Refused("Say why: the applicant reads it, and may answer once.")
+    with atomic():
+        _verifier(operator, case)
+        case = _locked(case)
+        if case.replied and case.refused_by == operator.pk:
+            raise Refused("You refused it before. A second verifier decides on the reply.")
+        Message.objects.create(case=case, kind=Message.REFUSAL, account=operator.pk, text=reason[:4000])
+        case.refused_by = operator.pk
+        _close(case, Case.REFUSED, operator)
+        if case.purpose == Case.RENEWAL:   # the organisation is not what its record says any more
+            _end_proof(case.organisation.confirmed, reason, operator)
+            _tell_people(case.organisation, "the confirmation is over", reason)
+        audit(operator, "verify.refuse", "verify_case", case.public_id, final=case.replied_at is not None)
+        _tell_case(case, "your check was refused", reason + ("" if case.replied_at else "\n\nYou may answer this once, on the page of your check. "
+                                                            "Somebody else then decides."))
+        return case
+
+
+def resume(case: Case, operator, text: str = "") -> Case:
+    """The reply to a refusal is right: the case goes on where it was."""
+    with atomic():
+        _verifier(operator, case)
+        case = _locked(case)
+        if not case.replied:
+            raise Refused("There is no reply to decide on.")
+        if case.refused_by == operator.pk:
+            raise Refused("You refused it. A second verifier decides on the reply.")
+        Message.objects.create(case=case, kind=Message.RESUMED, account=operator.pk, text=(text or "").strip()[:4000] or "We look at it again.")
+        case.refused_by, case.letter_wanted = None, letters.live(case) is None
+        audit(operator, "verify.resume", "verify_case", case.public_id)
+        _settle(case)
+        _tell_case(case, "your check goes on", (text or "").strip() or "Your reply was right: we look at it again.")
+        return case
+
+
+def twin(organisation: Organisation) -> Organisation | None:
+    """Another confirmed organisation with the same entry in the same register."""
+    record = organisation.record
+    if record is None or not record.facts.get("number"):
+        return None
+    wanted = [names.plain(record.facts[key]) for key in ("register", "number", "country")]
+    for other in Proof.objects.valid().filter(kind=Proof.REGISTERED, organisation__in=Organisation.objects.confirmed()).exclude(
+            organisation=organisation).select_related("organisation").iterator():
+        if [names.plain(other.facts.get(key, "")) for key in ("register", "number", "country")] == wanted:
+            return other.organisation
+    return None
+
+
+def confirm(case: Case, operator) -> Case:
+    """The organisation is confirmed - when every question is answered, and
+    for the kinds that need two operators by the second of them. The case
+    says which it was: it is confirmed, or it waits for the second."""
+    with atomic():
+        case = _undecided(case, operator)
+        if case.about_a_person:
+            raise Refused("A person's check is over with the call.")
+        organisation = Organisation.objects.select_for_update().get(pk=case.organisation_id)
+        still = open_questions(case)
+        if still:
+            raise Refused("Not every question is answered: " + " ".join(question.text for question in still))
+        other = twin(organisation)
+        if other is not None:
+            raise Refused(f"This entry is confirmed already, as {other.public_id}. Whoever acts for it adds this person there.")
+        if organisation.kind_of.two_operators:
+            if case.first_by is None:
+                case.first_by, case.first_at = operator.pk, timezone.now()
+                audit(operator, "verify.confirm_first", "verify_case", case.public_id, organisation=organisation.public_id)
+                return _settle(case)
+            if case.first_by == operator.pk:
+                raise Refused(f"A {organisation.kind_of.name.lower()} needs two operators, and you are the first. Another one confirms it.")
+        before = organisation.confirmed
+        record = organisation.record
+        today = timezone.localdate()
+        _prove(Proof.CONFIRMED, "operator", methods.Answer(True, facts={
+            "since": before.facts.get("since") if before is not None else today.isoformat(), "record": record.pk,
+            "operators": [by for by in (case.first_by, operator.pk) if by is not None]},
+            until=months_from(today, constants.CONFIRMED_MONTHS)), organisation=organisation, case=case, by=operator)
+        _close(case, Case.CONFIRMED, operator)
+        audit(operator, "verify.confirm", "verify_case", case.public_id, organisation=organisation.public_id, first=case.first_by)
+        _tell_people(organisation, f"{organisation.name} is confirmed",
+                     f"{organisation.name} is confirmed until {months_from(today, constants.CONFIRMED_MONTHS):%d %B %Y}. Its public page says what was checked.",
+                     hosts.verify_url("organisation", organisation.public_id))
+        return case
+
+
+def _tell_people(organisation: Organisation, subject: str, text: str, url: str = "") -> None:
+    for account in set(organisation.representatives.filter(ended_at__isnull=True).values_list("account", flat=True)):
+        tell(account, subject, text, url or hosts.verify_url("manage", organisation.public_id))
+
+
+def withdraw(organisation: Organisation, operator, reason: str) -> None:
+    """A confirmation taken back by a verifier, with the reason."""
+    reason = (reason or "").strip()
+    if not reason:
+        raise Refused("Say why: the organisation reads it.")
+    with atomic():
+        _verifier(operator, organisation=organisation)
+        proof = organisation.confirmed
+        if proof is None:
+            raise Refused("It is not confirmed.")
+        _end_proof(proof, reason, operator)
+        audit(operator, "verify.withdraw", "organisation", organisation.public_id)
+        _tell_people(organisation, "the confirmation is taken back", f"The confirmation of {organisation.name} is taken back: {reason}\n\n"
+                     f"If that is wrong, write to {settings.SUPPORT_EMAIL}.")
+
+
+# ------------------------------------------------------------ what is sealed
+
+def open_person(case: Case, operator, proof: Proof) -> dict | None:
+    """The name and the birthday of a checked person, for an open case that is
+    about them. None when it does not open with the key there is."""
+    with atomic():
+        _verifier(operator, case)
+        case = _locked(case)
+        if proof.kind != Proof.IDENTITY or proof.account is None or proof.account != case.account:
+            raise Refused("That person is not in this case.")
+        audit(operator, "verify.open", "verify_case", case.public_id, proof=proof.pk, account=proof.account)
+    try:
+        opened = seal.unseal("person " + proof.seal_id, proof.sealed)
+    except seal.SealError as error:
+        raise Refused(str(error)) from error
+    return json.loads(opened) if opened is not None else None
+
+
+def open_paper(case: Case, operator, pk: int) -> tuple[Evidence, bytes | None]:
+    with atomic():
+        _verifier(operator, case)
+        case = _locked(case)
+        row = case.evidence.filter(pk=pk).first()
+        if row is None:
+            raise Refused("That paper is gone.")
+        audit(operator, "verify.open_paper", "verify_case", case.public_id, paper=row.pk)
+    try:
+        return row, papers.look(row)
+    except seal.SealError as error:
+        raise Refused(str(error)) from error
+
+
+# ------------------------------------------------- what an operator is shown
+
+def same_person(proof: Proof) -> list[int]:
+    """Other accounts whose check says the same name, birthday and country.
+    Shown, not refused: there are twins, and people with two accounts."""
+    if not proof.person_hash:
+        return []
+    return sorted(set(Proof.objects.filter(kind=Proof.IDENTITY, person_hash=proof.person_hash).exclude(account=proof.account).values_list("account", flat=True)))
+
+
+def similar(organisation: Organisation) -> list[tuple[Organisation, str]]:
+    """Confirmed organisations this one could be taken for."""
+    out = []
+    for other in Organisation.objects.confirmed().exclude(pk=organisation.pk).iterator():
+        if other.drawn == organisation.drawn or names.close(other.drawn, organisation.drawn):
+            out.append((other, "the same name" if names.same(other.name, organisation.name) else "a name that looks like it"))
+        elif organisation.domain and other.domain == organisation.domain:
+            out.append((other, "the same domain"))
+    return out[:10]
+
+
+# ---------------------------------------------------- who acts for a confirmed one
+
+def invite(organisation: Organisation, user, email: str) -> Invitation:
+    """A representative whose own authority an operator looked at adds
+    somebody. They need their identity checked too."""
+    with atomic():
+        organisation = Organisation.objects.select_for_update().get(pk=organisation.pk)
+        mine = _representative(organisation, user.pk)
+        if mine is None or mine.basis not in Representative.CHECKED or organisation.confirmed is None:
+            raise Refused("Only somebody whose authority we checked adds people, once the organisation is confirmed.")
+        organisation.invitations.filter(email__iexact=email).delete()
+        if organisation.invitations.count() >= 20:
+            raise Refused("Twenty invitations wait for an answer. Take one back first.")
+        row = Invitation.objects.create(organisation=organisation, email=email.strip().lower(), by=user.pk)
+        audit(user, "verify.invite", "organisation", organisation.public_id, invitation=row.pk)
+        url = hosts.verify_url("join", row.token)
+        text = (f"{user.display_name} asks you to act for {organisation.name} at UltraVerify. Sign in with your ULTRA OS account to accept; "
+                f"your identity is then checked in a video call. The link is good for {constants.INVITATION_DAYS} days.")
+        transaction.on_commit(lambda: _mail(row.email, "", f"you are asked to act for {organisation.name}", text, url))
+        return row
+
+
+def invitation(token: str) -> Invitation | None:
+    since = timezone.now() - dt.timedelta(days=constants.INVITATION_DAYS)
+    row = Invitation.objects.select_related("organisation").filter(token=token, created__gt=since).first()
+    return row if row is not None and row.organisation.confirmed is not None else None
+
+
+def join(row: Invitation, user) -> Case | None:
+    """The invitation accepted. A person whose identity is checked acts at
+    once (None); anybody else gets the case that checks it."""
+    if not user.email_verified:
+        raise Refused("Confirm your account's email address first.")
+    with atomic():
+        row = Invitation.objects.select_for_update().filter(pk=row.pk).select_related("organisation").first()
+        if row is None:
+            raise Refused("This invitation was used already.")
+        organisation, by = row.organisation, row.by
+        if is_representative(user.pk, organisation):
+            raise Refused(f"You act for {organisation.name} already.")
+        row.delete()   # and with it the address
+        case = Case.objects.create(purpose=Case.IDENTITY, organisation=organisation, account=user.pk, said={"invited_by": by})
+        audit(user, "verify.join", "organisation", organisation.public_id, case=case.public_id, invited_by=by)
+        _settle(case)
+        return case if case.is_open else None
+
+
+def _appoint(case: Case) -> None:
+    """Whoever was invited is identified now: they act - if whoever invited
+    them still does."""
+    organisation, by = case.organisation, case.said.get("invited_by")
+    if is_representative(by, organisation) and not is_representative(case.account, organisation):
+        Representative.objects.create(organisation=organisation, account=case.account, basis=Representative.APPOINTED, by=by)
+        _close(case, Case.CONFIRMED)
+        tell(by, f"somebody acts for {organisation.name} now", "Whoever you invited has had their identity checked and acts for it as well.",
+             hosts.verify_url("manage", organisation.public_id))
+    else:
+        _close(case, Case.LAPSED)
+
+
+def end_representative(organisation: Organisation, user, account: int) -> None:
+    """A representative steps down, or is taken off by one an operator checked."""
+    with atomic():
+        organisation = Organisation.objects.select_for_update().get(pk=organisation.pk)
+        mine, theirs = _representative(organisation, user.pk), _representative(organisation, account)
+        if mine is None or theirs is None or (account != user.pk and mine.basis not in Representative.CHECKED):
+            raise Refused("Only somebody whose authority we checked takes people off.")
+        if theirs.basis in Representative.CHECKED and not organisation.representatives.filter(
+                ended_at__isnull=True, basis__in=Representative.CHECKED).exclude(account=account).exists():
+            raise Refused("Nobody else's authority was checked: the organisation would be left with nobody. End its confirmation instead.")
+        theirs.ended_at = timezone.now()
+        theirs.save(update_fields=["ended_at"])
+        audit(user, "verify.represent_end", "organisation", organisation.public_id, account=account)
+
+
+def leave(organisation: Organisation, user) -> None:
+    """The organisation ends its confirmation itself."""
+    with atomic():
+        organisation = Organisation.objects.select_for_update().get(pk=organisation.pk)
+        mine = _representative(organisation, user.pk)
+        if mine is None or mine.basis not in Representative.CHECKED:
+            raise Refused("Only somebody whose authority we checked ends it.")
+        _end(organisation, "the organisation ended it", user)
+        audit(user, "verify.leave", "organisation", organisation.public_id)
+
+
+def _end(organisation: Organisation, why: str, by=None) -> None:
+    for proof in organisation.proofs.valid():
+        if proof.kind != Proof.REGISTERED:   # the entry is public, and what shows what was checked
+            _end_proof(proof, why, by)
+    for case in organisation.cases.filter(state__in=Case.OPEN):
+        _close(case, Case.LAPSED)
+    organisation.invitations.all().delete()
+    organisation.representatives.filter(ended_at__isnull=True).update(ended_at=timezone.now())
+
+
+def withdraw_identity(user) -> None:
+    """The person takes their identity check back: the name is gone, and with
+    it goes what rested on it."""
+    with atomic():
+        Proof.objects.filter(account=user.pk, kind=Proof.IDENTITY).delete()
+        for row in Representative.objects.filter(account=user.pk, ended_at__isnull=True).select_related("organisation"):
+            _step_out(row, "nobody whose identity is checked acts for it any more")
+        for case in Case.objects.select_for_update().filter(account=user.pk, state__in=Case.OPEN):
+            _settle(case)
+        audit(user, "verify.identity_withdraw", "account", str(user.pk))
+
+
+def _step_out(row: Representative, why: str) -> None:
+    """A representative is gone. Without one whose authority was checked
+    nobody can add another: the confirmation ends."""
+    row.ended_at = timezone.now()
+    row.save(update_fields=["ended_at"])
+    organisation = row.organisation
+    if not organisation.representatives.filter(ended_at__isnull=True, basis__in=Representative.CHECKED).exists():
+        _tell_people(organisation, "the confirmation is over", f"The confirmation of {organisation.name} ended: {why}.")
+        _end(organisation, why)
+
+
+# --------------------------------------------------- what other modules ask
+
+def acts_for(account: int | None) -> list[dict]:
+    """The confirmed organisations this account may act for."""
+    if account is None or not enabled():
+        return []
+    rows = Organisation.objects.confirmed().filter(representatives__account=account, representatives__ended_at__isnull=True).distinct()
+    return [mark for mark in (public(row) for row in rows) if mark is not None]
+
+
+def may_act(account: int | None, public_id: str) -> bool:
+    return account is not None and enabled() and Organisation.objects.confirmed().filter(
+        public_id=public_id, representatives__account=account, representatives__ended_at__isnull=True).exists()
+
+
+def identified(account: int | None) -> bool:
+    return enabled() and identity_of(account) is not None
+
+
+def running(account: int) -> int:
+    """The open checks of an account."""
+    return Case.objects.filter(account=account, state__in=Case.OPEN).count()
+
+
+def public(organisation: Organisation) -> dict | None:
+    """What everybody may know of a confirmed organisation, and nothing of
+    any other. No address: a trader's is often their home."""
+    proof = organisation.confirmed
+    if proof is None:
+        return None
+    record, domain, vat = organisation.record, organisation.proof(Proof.DOMAIN), organisation.proof(Proof.VAT)
+    checked = [f"It is in its register: {record.facts['register']} {record.facts['number']}".strip() + f". An operator read the entry on {timezone.localtime(record.at):%d %B %Y}."
+               if record else "",
+               "A letter to the address in that entry reached it." if _address_proof(organisation, record) else "",
+               "Whoever acts for it here may do so, and we met them with their identity document.",
+               f"The website {domains.shown(domain.facts['domain'])} is its own." if domain else "",
+               "Its VAT id is valid and belongs to it." if vat else "",
+               "Two operators confirmed it independently of each other." if organisation.kind_of.two_operators else ""]
+    return {
+        "id": organisation.public_id, "name": organisation.name, "kind": organisation.kind, "kind_name": organisation.kind_of.name, "mark": organisation.kind_of.mark,
+        "country": organisation.country, "country_name": organisation.country_name, "register": record.facts["register"] if record else "",
+        "number": record.facts["number"] if record else "", "domain": domains.shown(domain.facts["domain"]) if domain else "",
+        "since": proof.facts["since"], "until": proof.valid_until.isoformat(), "url": hosts.verify_url("organisation", organisation.public_id),
+        "checked": [line for line in checked if line]}
+
+
+def mark(public_id: str) -> dict | None:
+    """The same, by the id: None for one that is not confirmed today."""
+    if not public_id or not enabled():
+        return None
+    organisation = Organisation.objects.filter(public_id=public_id).first()
+    return public(organisation) if organisation is not None else None
+
+
+# ----------------------------------------------------------- the account ends
+
+def account_closed(user) -> None:
+    """Nothing goes on for an account that is closed; what is proven stays,
+    and is there when it comes back."""
+    with atomic():
+        for case in Case.objects.select_for_update().filter(account=user.pk, state__in=Case.OPEN):
+            _close(case, Case.LAPSED)
+
+
+def account_erased(user) -> None:
+    """No proof, no sealed field, no paper and no case is left of the
+    account. An organisation that is the person goes with it, and so does
+    one that was never confirmed; another one stays when somebody still acts
+    for it, and is not confirmed any more when nobody does."""
+    with atomic():
+        for row in Representative.objects.filter(account=user.pk, ended_at__isnull=True).select_related("organisation"):
+            _step_out(row, "nobody acts for it any more")
+        touched = Organisation.objects.filter(pk__in=[
+            *Case.objects.filter(account=user.pk, organisation__isnull=False).values_list("organisation_id", flat=True),
+            *Representative.objects.filter(account=user.pk).values_list("organisation_id", flat=True)])
+        for organisation in touched:
+            ever = organisation.proofs.filter(kind=Proof.CONFIRMED).exists()
+            others = organisation.representatives.exclude(account=user.pk).exists() or organisation.cases.exclude(account=user.pk).filter(account__isnull=False).exists()
+            if organisation.kind_of.is_person or not (ever or others):
+                papers.remove(Evidence.objects.filter(case__organisation=organisation))
+                organisation.delete()
+        papers.remove(Evidence.objects.filter(case__account=user.pk))
+        Case.objects.filter(account=user.pk).delete()   # with its letters, calls and messages
+        Proof.objects.filter(account=user.pk).delete()
+        Representative.objects.filter(account=user.pk).delete()
+        Invitation.objects.filter(by=user.pk).delete()
+
+
+# ---------------------------------------------------------- the daily round
+
+def _look_again(organisation: Organisation, why: str) -> bool:
+    """A case for the operators about an organisation that is confirmed."""
+    if organisation.cases.filter(purpose=Case.RENEWAL, state__in=Case.OPEN).exists():
+        return False
+    case = Case.objects.create(purpose=Case.RENEWAL, organisation=organisation, note=why[:300], letter_wanted=True)
+    audit(None, "verify.look_again", "organisation", organisation.public_id, case=case.public_id, why=why)
+    _settle(case)
+    return True
+
+
+def maintain() -> dict:
+    """What time brings: papers deleted, cases lapsed, VAT ids and domains
+    looked up again, confirmations that end soon put before an operator."""
+    now, today = timezone.now(), timezone.localdate()
+    done = {"papers": 0, "lapsed": 0, "looked_up": 0, "ended": 0, "renewals": 0}
+    with atomic():
+        old = Evidence.objects.filter(created__lt=now - dt.timedelta(days=constants.EVIDENCE_DAYS))
+        cases = set(old.values_list("case_id", flat=True))
+        done["papers"] = papers.remove(old)
+        for case in Case.objects.select_for_update().filter(pk__in=cases, state__in=Case.OPEN):
+            _tell_case(case, "your paper was deleted", f"We delete a paper after {constants.EVIDENCE_DAYS} days, decided on or not. "
+                       "We had not decided yet. Please send it again; we are sorry for the trouble.")
+        Invitation.objects.filter(created__lt=now - dt.timedelta(days=constants.INVITATION_DAYS)).delete()
+        for case in Case.objects.select_for_update().filter(state__in=Case.OPEN):
+            _settle(case)   # a letter ran out, a call is over: it waits for somebody else now
+            if case.state == Case.APPLICANT and case.since < now - dt.timedelta(days=constants.LAPSE_DAYS):
+                _close(case, Case.LAPSED)
+                audit(None, "verify.lapse", "verify_case", case.public_id)
+                _tell_case(case, "your check has lapsed", f"We waited {constants.LAPSE_DAYS} days for an answer. You can start again at any time.")
+                done["lapsed"] += 1
+        for proof in Proof.objects.valid().filter(kind=Proof.IDENTITY, valid_until__lte=today + dt.timedelta(days=constants.RENEW_BEFORE_DAYS)):
+            if not proof.facts.get("told"):
+                Proof.objects.filter(pk=proof.pk).update(facts={**proof.facts, "told": today.isoformat()})
+                tell(proof.account, "your identity check ends soon", f"Your identity was checked until {proof.valid_until:%d %B %Y}, the day your document ends. "
+                     "Ask for a new check with your new document: another video call.", hosts.verify_url("home"))
+    papers.strays()
+    soon = today + dt.timedelta(days=constants.LOOK_AGAIN_DAYS)
+    ending = Proof.objects.filter(kind__in=(Proof.VAT, Proof.DOMAIN), withdrawn_at__isnull=True, valid_until__lte=soon)
+    for organisation in Organisation.objects.confirmed().filter(pk__in=ending.values("organisation")):
+        done["looked_up"] += 1
+        done["ended"] += _again(organisation, soon)
+    # VIES did not answer when somebody applied: asked again until it does.
+    for organisation in Organisation.objects.filter(cases__state__in=Case.OPEN).exclude(vat_id="").distinct():
+        if organisation.vat_answer.get("state", vies.NONE) == vies.NONE:
+            look_up_vat(organisation)
+            done["looked_up"] += 1
+    with atomic():
+        ending = Proof.objects.valid().filter(kind=Proof.CONFIRMED, valid_until__lte=today + dt.timedelta(days=constants.RENEW_BEFORE_DAYS))
+        for proof in ending.select_related("organisation"):
+            done["renewals"] += _look_again(proof.organisation, f"The confirmation ends on {proof.valid_until:%Y-%m-%d}.")
+    return done
+
+
+def _again(organisation: Organisation, soon: dt.date) -> int:
+    """The VAT id and the domain of one organisation, looked up again. No
+    answer changes nothing: it is tried again tomorrow, and what is past its
+    day is not shown until there is one."""
+    ended = 0
+    held = _latest(organisation, Proof.VAT)
+    if held is not None and held.valid_until <= soon:
+        answer = look_up_vat(organisation)
+        with atomic():
+            still = _latest(organisation, Proof.VAT)
+            if answer is None or answer.ok is None:
+                pass
+            elif still is None:
+                ended += 1
+                _tell_people(organisation, "your VAT id", answer.text)
+                _look_again(organisation, "The VAT id is not valid for this name any more.")
+            elif still.pk == held.pk:
+                # VIES says what it said when an operator found out whose it is.
+                Proof.objects.filter(pk=held.pk).update(valid_until=months_from(timezone.localdate(), constants.VAT_MONTHS))
+    held = _latest(organisation, Proof.DOMAIN)
+    if held is not None and held.valid_until <= soon:
+        answer = methods.get("domain").again(organisation)
+        with atomic():
+            if answer.ok:
+                _prove(Proof.DOMAIN, "domain", answer, organisation=organisation)
+            elif answer.ok is False:
+                ended += 1
+                _end_proof(held, answer.text)
+                _tell_people(organisation, "your domain", f"{answer.text} The domain is not on your public page any more. Put the file back and check it again.")
+    return ended
+
+
+# ------------------------------------------------------- what the operators see
+
+def waiting():
+    """The cases an operator can do something about, the longest waiting first."""
+    return Case.objects.filter(state=Case.OPERATOR).select_related("organisation").order_by("since", "id")
+
+
+def waiting_count() -> int:
+    return waiting().count() if enabled() else 0
+
+
+def verifiers() -> dict:
+    """Who can decide: with only one, nothing that needs two gets confirmed."""
+    users = [user for user in get_user_model().objects.filter(is_staff=True, is_active=True) if allowed(user.role, PERMISSION)]
+    ready = [user for user in users if two_factor.is_on(user)]
+    return {"all": len(users), "ready": len(ready)}
+
+
+def missing() -> list[str]:
+    """What is switched on without what belongs to it."""
+    if not enabled():
+        return []
+    out = [] if seal.configured() else ["UltraVerify is on and has no key (ULTRASTORE_PORTAL_VERIFY_KEY): no person can be checked and no paper sent."]
+    who = verifiers()
+    if not who["ready"]:
+        out.append("UltraVerify is on and nobody can decide: an operator needs the role verifier and two-factor sign-in."
+                   + (f" {who['all']} have the role and not the second factor." if who["all"] else ""))
+    elif who["ready"] < 2:
+        out.append("UltraVerify has one verifier: universities and public authorities need two, and so does the answer to a refusal.")
+    if not (settings.SELLER_NAME and settings.SELLER_ADDRESS):
+        out.append("UltraVerify's letters have no sender: set ULTRASTORE_PORTAL_SELLER_NAME and _SELLER_ADDRESS.")
+    return out

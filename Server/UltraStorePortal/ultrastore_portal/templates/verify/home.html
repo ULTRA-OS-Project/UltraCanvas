@@ -1,0 +1,52 @@
+{% extends "verify/base_verify.html" %}
+{% block title %}Your checks - UltraVerify{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <h1 class="me-auto mb-0">Your checks</h1>
+  <a class="btn btn-primary" href="{% url 'verify:new' %}">Get an organisation confirmed</a>
+</div>
+{% if acting %}
+<section class="card mb-4"><div class="card-body">
+  <h2 class="h5">You act for</h2>
+  <ul class="list-group list-group-flush">
+    {% for row in acting %}<li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
+      <div class="me-auto"><b>{{ row.organisation.name }}</b><div class="small text-secondary">{{ row.organisation.kind_of.mark }}, checked until {{ row.organisation.confirmed.valid_until|date:"j F Y" }}</div></div>
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'verify:organisation' row.organisation.public_id %}">Public page</a>
+      <a class="btn btn-outline-secondary btn-sm" href="{% url 'verify:manage' row.organisation.public_id %}">Manage</a>
+    </li>{% endfor %}
+  </ul>
+</div></section>
+{% endif %}
+<section class="card mb-4"><div class="card-body">
+  <h2 class="h5">Checks</h2>
+  {% if cases or looked_at_again %}
+  <ul class="list-group list-group-flush">
+    {% for case in looked_at_again %}<li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
+      <div class="me-auto"><a href="{% url 'verify:case' case.public_id %}"><b>{{ case.organisation.name }}</b></a><div class="small text-secondary">We look at the confirmation again</div></div>
+      {% include "verify/_case_state.html" %}</li>{% endfor %}
+    {% for case in cases %}<li class="list-group-item d-flex flex-wrap align-items-center gap-2 px-0">
+      <div class="me-auto"><a href="{% url 'verify:case' case.public_id %}"><b>{% if case.organisation %}{{ case.organisation.name }}{% else %}Your identity{% endif %}</b></a>
+        <div class="small text-secondary">{% if case.about_a_person and case.organisation %}To act for it - {% endif %}since {{ case.created|date:"j F Y" }}</div></div>
+      {% include "verify/_case_state.html" %}</li>{% endfor %}
+  </ul>
+  {% else %}<p class="text-secondary mb-0">None yet.</p>{% endif %}
+</div></section>
+<section class="card"><div class="card-body">
+  <h2 class="h5">Your identity</h2>
+  {% if identity %}
+    <p>Checked on {{ identity.at|date:"j F Y" }}, good until {{ identity.valid_until|date:"j F Y" }}. Your name and birthday are kept sealed; an operator opens them only for a check that is open.</p>
+    <details><summary>Delete it</summary>
+      <p class="mt-2">Your name and birthday are deleted at once. You no longer act for any organisation then, and an organisation nobody else acts for is not confirmed any more.</p>
+      <form method="post" action="{% url 'verify:identity_withdraw' %}">{% csrf_token %}<button class="btn btn-outline-danger btn-sm">Delete my identity check</button></form>
+    </details>
+  {% endif %}
+  {% if identity_open %}<p class="text-secondary mt-3 mb-0">A check of it is open, above.</p>
+  {% elif ends_soon %}
+    <p class="mt-3">It ends soon. We meet you again, with your new document.</p>
+    <form method="post" action="{% url 'verify:identity' %}">{% csrf_token %}<button class="btn btn-primary btn-sm">Check my identity again</button></form>
+  {% elif not identity %}
+    <p>It is checked along with an organisation you apply for. If you sell in the store as a person, without a business of your own, ask for the check of yourself alone. You have to be 18 or older.</p>
+    <form method="post" action="{% url 'verify:identity' %}">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Check my identity</button></form>
+  {% endif %}
+</div></section>
+{% endblock %}

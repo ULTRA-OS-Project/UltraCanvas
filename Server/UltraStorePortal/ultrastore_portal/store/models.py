@@ -102,6 +102,12 @@ class Publisher(PaidTo):
     # `approved`, so that none of a publisher's pages open. Applying to
     # publish leaves it set; being approved takes it off.
     advertiser_only = models.BooleanField(default=False, help_text="Advertises in the store and sells nothing in it.")
+    # Who it is, as UltraVerify confirmed it (store/verification.py): an
+    # organisation by its public id, or an owner by their account's number.
+    verified_organisation = models.CharField(max_length=16, blank=True, editable=False)
+    verified_account = models.BigIntegerField(null=True, blank=True, editable=False)
+    verified_shown = models.BooleanField(default=False, editable=False, help_text="A person: whether buyers see that they were identified.")
+    verify_told = models.DateField(null=True, blank=True, editable=False)
     decision_message = models.TextField(blank=True)
     decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     decided_at = models.DateTimeField(null=True, blank=True)

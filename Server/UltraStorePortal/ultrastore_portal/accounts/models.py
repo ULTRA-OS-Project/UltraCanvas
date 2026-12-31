@@ -59,8 +59,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     # What an operator may change (roles.py). It says
     # nothing on an account that is not the operator's.
     operator_role = models.CharField("operator's role", max_length=16, blank=True, choices=[(role, role) for role in ROLES],
-                                     help_text="What an operator may change: an admin everything, a reviewer the review and the publish, "
-                                               "support the reports and suspensions, an auditor nothing. Empty on an operator: admin.")
+                                     help_text="What an operator may change: an admin everything but UltraVerify's checks, a reviewer the review and the publish, "
+                                               "support the reports and suspensions, a verifier UltraVerify's checks (with two-factor sign-in on), "
+                                               "an auditor nothing. Empty on an operator: admin.")
     is_active = models.BooleanField(default=True)
     date_joined = models.DateTimeField(default=timezone.now)
     # Leaving (closure.py): closed by the person and kept to be reactivated;

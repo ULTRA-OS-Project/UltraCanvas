@@ -7,6 +7,7 @@ not looking at a page.
 
 Nothing here decides anything: each entry names the page it is decided on.
 
+Version: 0.2.0 - UltraVerify's cases, named without a person's name
 Version: 0.1.0
 """
 
@@ -24,6 +25,7 @@ from .promote import direct, listing_ads
 from .promote.models import PolicyVersion
 from .shops import services as shops
 from .store.models import Publisher, Release, Report
+from .verify import services as verify
 
 ITEMS = 20   # of each kind; the count says how many there are
 
@@ -66,6 +68,15 @@ def products_count() -> int:
     return shops.waiting().count()
 
 
+def _check(case) -> tuple[str, str]:
+    """What a case is called outside its own page: an organisation's name, and
+    never a person's - a trader's name is one."""
+    what = ", ".join(verify.todo(case).operator.values())
+    if case.about_a_person:
+        return "A person's identity", what
+    return case.organisation.kind_of.name if case.organisation.kind_of.is_person else case.organisation.name, what
+
+
 def groups() -> list[Group]:
     """Every kind, empty ones too, in the order a person would take them."""
     out = []
@@ -87,6 +98,9 @@ def groups() -> list[Group]:
         affiliates = AffiliateProfile.objects.filter(state=AffiliateProfile.APPLIED).order_by("created", "id")
         out.append(Group("affiliates", "Affiliates that applied", "programmes.manage", affiliates.count(), reverse("operator:affiliates"), [
             Entry(f"affiliate-{a.pk}", a.handle, a.legal_name, a.created, reverse("operator:affiliate", args=[a.pk])) for a in affiliates[:ITEMS]]))
+    if settings.VERIFY:
+        out.append(Group("verify", "Checks to decide", "verify.decide", verify.waiting_count(), reverse("operator:verify"), [
+            Entry(f"verify-{c.public_id}-{c.since:%Y%m%d%H%M%S}", *_check(c), c.since, reverse("operator:verify_case", args=[c.public_id])) for c in verify.waiting()[:ITEMS]]))
     reports = Report.objects.filter(state=Report.OPEN).order_by("created", "id")
     out.append(Group("reports", "Open reports", "reports.handle", reports.count(), reverse("operator:home"), [
         Entry(f"report-{r.pk}", f"{r.kind}: {r.target}", r.text[:120], r.created, reverse("operator:report", args=[r.pk])) for r in reports[:ITEMS]]))
@@ -99,6 +113,7 @@ def notices() -> list[dict]:
     if settings.PROMOTE and PolicyVersion.current() is None:
         out.append({"kind": "policy", "text": "Advertising is on and no advertising policy is in force: advertisers accept nothing when they send an ad.",
                     "url": reverse("operator:policy")})
+    out += [{"kind": "verify", "text": text, "url": reverse("operator:verify")} for text in verify.missing()]
     return out
 
 

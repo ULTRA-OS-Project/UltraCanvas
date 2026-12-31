@@ -1,7 +1,9 @@
 """Every address of the store, all under the one root - and the account's,
 which are here too while the account has no host of its own, and in
-urls_account.py when it has (identity/hosts.py).
+urls_account.py when it has (identity/hosts.py). UltraVerify's are in
+verify/urls.py, and in urls_verify.py for a host of its own.
 
+Version: 0.19.0 - UltraVerify: verify/, operator verify/, v1/verify/
 Version: 0.18.0 - an app's reviews (web/reviews.py)
 Version: 0.17.0 - v1/storage/admin/: the offers
 Version: 0.16.0 - v1/storage/admin/: the figures UltraCloud Admin shows, the hosters and their prices
@@ -47,7 +49,8 @@ from .api import views as api
 from .identity import sso
 from .identity import views as oidc
 from .identity.hosts import account_page, on_account_host
-from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, reviews, shops, shops_console, storage, storage_accounts, storefront
+from .verify.urls import operator_verify_patterns, verify_api_patterns, verify_patterns
+from .web import account, affiliates, console, direct_ads, news, operator, pay, promote, reviews, shops, shops_console, storage, storage_accounts, storefront, verification
 
 
 class AppId:
@@ -177,6 +180,7 @@ console_patterns = ([
     path("publisher/", console.publisher_profile, name="publisher"),
     path("terms/accept/", console.accept_terms, name="accept_terms"),
     path("apps/new/", console.app_new, name="app_new"),
+    path("verification/", verification.page, name="verification"),
     path("products/", shops_console.products, name="products"),
     path("products/new/", shops_console.product_new, name="product_new"),
     path("products/<appid:app_id>/", shops_console.product_edit, name="product"),
@@ -241,6 +245,7 @@ operator_patterns = ([
     path("news/<int:pk>/", news.operator_news_edit, name="news_edit"),
     path("news/<int:pk>/picture/<slug:action>/", news.operator_news_picture, name="news_picture"),
     path("news/<int:pk>/<slug:action>/", news.operator_news_action, name="news_action"),
+    *operator_verify_patterns,
 ], "operator")
 
 api_patterns = ([
@@ -451,7 +456,9 @@ urlpatterns = [
     path("console/", include(console_patterns)),
     path("promote/", include(promote_patterns)),
     path("operator/", include(operator_patterns)),
+    path("verify/", include(verify_patterns)),
     path("v1/", include(account_api_patterns)),
+    path("v1/", include(verify_api_patterns)),
     path("v1/", include(api_patterns)),
     path("v1/operators/", include(operators_patterns)),
     path("feedback/", include(feedback_patterns)),

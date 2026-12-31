@@ -3,6 +3,7 @@ releases and new products in review, the decision on each, the reports, the cata
 audit log. Staff only: every operator reads them, and what one may change
 is the role's (accounts/roles.py).
 
+Version: 0.14.0 - whom UltraVerify confirmed a publisher to be
 Version: 0.13.0 - a new product's page and the switch
 Version: 0.12.0 - the shops' new products: the list, the decision, the switch
 Version: 0.11.0 - an order's recurring payment that is still to be ended; a refund sent twice is made once
@@ -33,7 +34,7 @@ from ..billing import services as billing
 from ..billing import paid_to
 from ..billing.models import Order, Payout, VatRate
 from ..reviews import services as reviews
-from ..store import catalog, constants, services, upkeep
+from ..store import catalog, constants, services, upkeep, verification
 from ..store.models import App, AuditEntry, Package, Publisher, Release, Report
 from ..shops import services as shops
 from ..shops.models import Product
@@ -87,6 +88,7 @@ def publisher(request, slug: str):
             except services.Refused as refused:
                 messages.error(request, str(refused))
     return render(request, "operator/publisher.html", {
+        "verified_as": verification.shown_to_operator(subject),
         "publisher": subject, "members": subject.members.select_related("user"), "apps": subject.apps.all(),
         "history": AuditEntry.objects.filter(target_kind="publisher", target=subject.slug)[:30]})
 

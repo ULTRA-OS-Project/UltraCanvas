@@ -11,6 +11,7 @@
           <a class="nav-link{% if request.resolver_match.namespace == 'operator' %}{% if name == 'home' or name == 'release' or name == 'report' or name == 'product' %} active{% endif %}{% endif %}" href="{% url 'operator:home' %}">Review queue</a>
           <a class="nav-link{% if name == 'publishers' or name == 'publisher' %} active{% endif %}" href="{% url 'operator:publishers' %}">Publishers</a>
           <a class="nav-link{% if name == 'apps' %} active{% endif %}" href="{% url 'operator:apps' %}">Apps</a>
+          {% if verify_on %}<a class="nav-link d-flex align-items-center{% if name == 'verify' or name == 'verify_case' or name == 'verify_person' or name == 'verify_organisations' or name == 'verify_organisation' %} active{% endif %}" href="{% url 'operator:verify' %}">UltraVerify{% if checks_waiting %} <span class="badge ms-auto bg-warning-subtle text-warning-emphasis">{{ checks_waiting }}</span>{% endif %}</a>{% endif %}
           <a class="nav-link{% if name == 'orders' or name == 'order' %} active{% endif %}" href="{% url 'operator:orders' %}">Orders</a>
           <a class="nav-link{% if name == 'payouts' or name == 'payout' %} active{% endif %}" href="{% url 'operator:payouts' %}">Payouts</a>
           <a class="nav-link{% if name == 'tax' %} active{% endif %}" href="{% url 'operator:tax' %}">Tax</a>

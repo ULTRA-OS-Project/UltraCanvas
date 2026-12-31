@@ -432,3 +432,12 @@ a.rated { color: var(--bs-secondary-color); min-height: 2.75rem; }
   .review-page .card-body { padding: 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { .rate-links a > span, .star-pick .star { transition: none; } .rate-links a:hover > span, .star-pick label:hover .star { transform: none; } }
+
+/* UltraVerify (verify/): the three questions, the mark of a confirmed organisation. */
+.narrow-lg { max-width: 760px; margin: 1.5rem auto 0; }
+.wide-text { max-width: 860px; margin: 1.5rem auto 0; }
+.text-prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.verify-tick { flex: none; width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 2px solid #adb5bd; text-align: center; line-height: 1.25rem; font-weight: 700; }
+.verify-tick.done { background: #146c43; border-color: #146c43; color: #fff; }
+.verify-mark { display: inline-block; padding: .2rem .65rem; border-radius: 999px; background: #d1e7dd; color: #0a3622; font-weight: 600; font-size: .875rem; text-decoration: none; }
+a.verify-mark:hover, a.verify-mark:focus-visible { background: #a3cfbb; color: #0a3622; }

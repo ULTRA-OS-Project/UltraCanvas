@@ -27,6 +27,7 @@ from ..billing import services as billing
 from ..promote.decide import for_page as ads_for
 from ..shops import constants, services
 from ..shops.models import BasketLine, Checkout, Product, Track
+from ..store import verification
 from ..store.models import Publisher
 from .pay import _own_order
 from .utils import too_many
@@ -148,7 +149,7 @@ def home(request, shop: str):
         context.update(deals=sorted([p for p in products if p.is_deal], key=lambda p: -p.deal_percent)[:8],
                        best=sorted(products, key=lambda p: (-p.sold, -float(p.rating_avg)))[:8])
     elif shop == "trade":
-        context.update(samples=[p for p in products if p.samples][:8], verified=[s for s in context["sellers"] if s["publisher"].vat_id][:8])
+        context.update(samples=[p for p in products if p.samples][:8], verified=[s for s in context["sellers"] if (verification.mark_of(s["publisher"]) if settings.VERIFY else s["publisher"].vat_id)][:8])
     elif shop == "video":
         context.update(shorts=[p for p in products if p.is_short][:8], popular=sorted(products, key=lambda p: -p.views)[:8])
     elif shop == "music":

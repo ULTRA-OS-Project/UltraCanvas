@@ -1,0 +1,35 @@
+{% extends "console/base.html" %}
+{% block title %}Verification - UltraStore{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Verification</h1>{% if verified %}<span class="badge bg-success-subtle text-success-emphasis">Verified</span>{% else %}<span class="badge bg-warning-subtle text-warning-emphasis">Not verified yet</span>{% endif %}</div>
+<div class="card form-wide"><div class="card-body">
+  {% if organisation %}
+    <p><b>{{ publisher.name }}</b> is <b>{{ organisation.name }}</b>, {{ organisation.kind_name|lower }}, {{ organisation.register }} {{ organisation.number }}. Your pages in the store carry the mark <a class="verify-mark" href="{{ organisation.url }}">&#10003; {{ organisation.mark }}</a>.</p>
+  {% elif person %}
+    <p><b>{{ publisher.name }}</b> is a person whose identity was checked{% if publisher.verified_shown %}, and buyers see that. They do not see your name{% else %}. Buyers do not see that{% endif %}.</p>
+  {% elif publisher.verified_organisation or publisher.verified_account %}
+    <p class="alert alert-warning">What this publisher pointed at does not hold any more: the confirmation is over, or nobody who owns the publisher acts for the organisation.</p>
+  {% else %}
+    <p>Buyers want to know who sells to them. Say which confirmed organisation this publisher is, or - if you sell alone, without a company - that you are a person whose identity was checked. The check costs nothing.</p>
+  {% endif %}
+  {% if not verified and publisher.approved %}<p class="{% if overdue %}alert alert-warning{% else %}text-secondary{% endif %}">{% if overdue %}Since {{ due|date:"j F Y" }} a new app or a new product waits until this is done. What you have in the store stays, and updates go through.{% else %}Please do it by {{ due|date:"j F Y" }}. Nothing of yours is taken down; after that day a new app or a new product waits until it is done.{% endif %}</p>
+  {% elif not verified %}<p class="text-secondary">Your application is decided on once this is done.</p>{% endif %}
+</div></div>
+<div class="card form-wide mt-4"><div class="card-body">
+  <h2>{% if verified %}Change it{% else %}Who is this publisher?{% endif %}</h2>
+  {% if mine or identified %}
+  <form method="post">{% csrf_token %}
+    {% for row in mine %}<div class="form-check mb-2"><input class="form-check-input" type="radio" name="what" id="what-{{ row.id }}" value="{{ row.id }}"{% if publisher.verified_organisation == row.id %} checked{% endif %} required><label class="form-check-label" for="what-{{ row.id }}"><b>{{ row.name }}</b>, {{ row.register }} {{ row.number }}</label></div>{% endfor %}
+    {% if identified %}<div class="form-check mb-2"><input class="form-check-input" type="radio" name="what" id="what-me" value="me"{% if publisher.verified_account == user.pk %} checked{% endif %} required><label class="form-check-label" for="what-me"><b>Myself</b>: I sell as a person, without a company</label></div>
+    <div class="form-check mb-3 ms-4"><input class="form-check-input" type="checkbox" name="shown" id="shown"{% if publisher.verified_shown %} checked{% endif %}><label class="form-check-label" for="shown">Show buyers that I was identified. My name is not shown.</label></div>{% endif %}
+    <button class="btn btn-primary">Save</button>
+  </form>
+  {% if publisher.verified_organisation or publisher.verified_account %}<form method="post" class="mt-2">{% csrf_token %}<input type="hidden" name="action" value="drop"><button class="btn btn-outline-secondary btn-sm">Point at nobody</button></form>{% endif %}
+  <p class="mt-3 mb-0 small"><a href="{{ new_url }}">Get another organisation confirmed</a></p>
+  {% elif running %}<p>Your check is on its way. <a href="{{ verify_url }}">See what it waits for</a>, and come back here when it is done.</p>
+  {% else %}
+  <p>Get a company, an association or your trade confirmed, or your identity checked. Then come back here.</p>
+  <p class="mb-0"><a class="btn btn-primary" href="{{ verify_url }}">Go to UltraVerify</a></p>
+  {% endif %}
+</div></div>
+{% endblock %}

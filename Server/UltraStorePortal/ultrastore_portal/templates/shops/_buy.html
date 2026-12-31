@@ -1,4 +1,4 @@
-{# The buy box: the price, the stock, the quantity, Add to basket; a free product's action instead. #}
+{% load portal_verify %}{# The buy box: the price, the stock, the quantity, Add to basket; a free product's action instead. #}
 <div class="buy-box">
   <div class="price-now">{% if app.is_free %}Free{% else %}{{ unit_price|default:app.price }} {{ app.currency }}{% if product.shop == 'trade' %} <span class="fs-6 fw-normal text-secondary">per {{ product.unit_name }}</span>{% endif %}{% endif %}{% if product.is_deal %}<span class="was fs-5">{{ product.regular_price }} {{ app.currency }}</span>{% endif %}</div>
   {% if product.is_deal %}<div class="small text-secondary">Deal{% if product.deal_until %} until {{ product.deal_until|date:"j F" }}{% endif %}: {{ product.deal_percent }}% off</div>{% endif %}
@@ -26,5 +26,5 @@
   {% endif %}
   {% if product.sample %}<a class="btn btn-soft-primary" href="{% url 'shops:sample' product.shop app.app_id %}">{% if product.kind == 'ebook' %}Read the sample{% elif product.kind == 'video' %}Watch the trailer{% else %}Hear the sample{% endif %}</a>{% endif %}
   </div>
-  <div class="small text-secondary mt-3">Sold by <a href="{% url 'shops:seller' product.shop app.publisher.slug %}">{{ app.publisher.name }}</a>{% if app.publisher.vat_id %} <span class="badge bg-success-subtle text-success-emphasis">Verified</span>{% endif %}. Paid on the payment provider's page; the store never sees your card.</div>
+  <div class="small text-secondary mt-3">Sold by <a href="{% url 'shops:seller' product.shop app.publisher.slug %}">{{ app.publisher.name }}</a>{% if verify_on %} {% verified_mark app.publisher %}{% elif app.publisher.vat_id %} <span class="badge bg-success-subtle text-success-emphasis">Verified</span>{% endif %}. Paid on the payment provider's page; the store never sees your card.</div>
 </div>

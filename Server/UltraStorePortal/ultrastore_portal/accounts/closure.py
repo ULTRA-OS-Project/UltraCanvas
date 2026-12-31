@@ -16,7 +16,8 @@ Two ways to leave, because they mean different things:
 still names something, with the address replaced (and free again), the name
 and the password gone, every grant, token, sign-in and consent removed, the
 second factor removed, the
-recovery keys applications left with it removed, everything it kept in the
+recovery keys applications left with it removed, its checks by UltraVerify
+deleted with the sealed name and the papers, everything it kept in the
 cloud storage deleted, the memberships removed, the name taken off what it wrote on the
 feedback board and from its reviews of apps, and the audit rows it acted in naming "account <id>"
 in place of the address. Orders are not the account's (a purchase is
@@ -31,6 +32,7 @@ cancelled first.
 `maintain()` erases what is due; a daily timer runs it
 (`ultrastore-portal accounts maintain`).
 
+Version: 0.35.0 - UltraVerify's checks, sealed names and papers go with the account
 Version: 0.26.0 - an advertiser without a shop may leave once its ads ended
 Version: 0.24.0 - what an account keeps in the cloud storage goes with it
 Version: 0.22.0 - a storage subscription is cancelled before its account goes
@@ -97,6 +99,14 @@ def _affiliates():
     return services
 
 
+def _verify():
+    """UltraVerify: an open check ends with a closed account, and an erased
+    one leaves no proof, no sealed name and no paper behind."""
+    from ..verify import services
+
+    return services
+
+
 def _storage():
     """The cloud storage an account pays for: a subscription is ended
     before its account goes, so that nobody pays for what they cannot
@@ -123,6 +133,7 @@ def close(user) -> User:
     user.save(update_fields=["closed_at", "deletion_requested_at", "erase_after", "is_active"])
     _end_everything(user)
     _affiliates().account_closed(user)
+    _verify().account_closed(user)
     _audit(user, "account.close", erase_after=user.erase_after.isoformat())
     transaction.on_commit(lambda: _mail(user, "account_closed.txt", "your account is closed"))
     return user
@@ -174,6 +185,7 @@ def erase(user) -> User:
     from ..identity.models import Consent, Grant, SignIn
     from ..reviews import services as reviews
     from ..storage import files
+    from ..store import verification
     from ..store.models import AuditEntry, PublisherMember
     from ..store.services import audit
 
@@ -195,6 +207,8 @@ def erase(user) -> User:
         gone.campaigns.exclude(state="ended").update(state="ended", ended_at=timezone.now())
     PublisherMember.objects.filter(user=user).delete()
     _affiliates().account_erased(user)
+    _verify().account_erased(user)
+    verification.account_erased(user)
     storage = _storage()
     storage.end_renewals(storage.renewed_for(user), "the account was erased")
     files.erase(user)                             # what it kept in the cloud storage

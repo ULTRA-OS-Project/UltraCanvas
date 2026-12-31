@@ -9,6 +9,7 @@
   {% elif publisher.state == "applied" %}
     <h2>Your application is with the operator</h2>
     <p class="mb-0">Sent {{ publisher.created|date:"j F Y" }}. We mail the decision to {{ publisher.support_email }}; once it is approved you create your first app here.{% if promote_on %} You need not wait to <a href="{% url 'promote:home' %}">advertise</a>.{% endif %}</p>
+    {% if verify_on %}<p class="mt-3 mb-0">It is decided on once we know who the publisher is: a confirmed company or association, or a person whose identity was checked. <a href="{% url 'console:verification' %}">Verification</a></p>{% endif %}
   {% elif publisher.state == "rejected" %}
     <h2>The application was not accepted</h2>
     <p>{{ publisher.decision_message|linebreaksbr }}</p>
