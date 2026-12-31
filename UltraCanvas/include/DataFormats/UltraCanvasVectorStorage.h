@@ -742,7 +742,7 @@ namespace UltraCanvas {
 
             VectorText() { Type = VectorElementType::Text; }
 
-            // As wide as the text is drawn (TextRunMeasurer below); each line
+            // As wide as the text is drawn (TextRunMeasurer); each line
             // 1.2 of its size tall, from one size above the baseline.
             Rect2Dd GetBoundingBox() const override;
 

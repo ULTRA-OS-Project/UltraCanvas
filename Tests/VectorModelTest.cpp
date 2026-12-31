@@ -351,10 +351,10 @@ void TestMeasuredText() {
         middle->BaseStyle.Anchor = TextAnchor::Middle;
         const double centre = InkColumns(DocumentWith(middle, 4, 2), 100).Centre();
         Check(Near(centre, 2, 0.03), "a centred text half a unit high is drawn around its point: " + std::to_string(centre));
-        const double small = InkColumns(DocumentWith(MakeText("HHHHHHHH", 0.05, 0.5, 0.10f), 1, 1), 400).right;
-        const double tiny = InkColumns(DocumentWith(MakeText("HHHHHHHH", 0.05, 0.5, 0.05f), 1, 1), 400).right;
-        Check(small - 0.05 > (tiny - 0.05) * 1.6, "a text 0.10 high is drawn twice as wide as one 0.05 high: " +
-              std::to_string(small - 0.05) + " and " + std::to_string(tiny - 0.05));
+        const double tenth = InkColumns(DocumentWith(MakeText("HHHHHHHH", 0.05, 0.5, 0.10f), 1, 1), 400).right;
+        const double twentieth = InkColumns(DocumentWith(MakeText("HHHHHHHH", 0.05, 0.5, 0.05f), 1, 1), 400).right;
+        Check(tenth - 0.05 > (twentieth - 0.05) * 1.6, "a text 0.10 high is drawn twice as wide as one 0.05 high: " +
+              std::to_string(tenth - 0.05) + " and " + std::to_string(twentieth - 0.05));
     }
 }
 
