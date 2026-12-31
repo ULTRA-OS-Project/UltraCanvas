@@ -1,1 +1,0 @@
-- The scrollbars are the theme's, in the width chosen in UOS-Settings.
