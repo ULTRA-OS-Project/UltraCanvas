@@ -1,5 +1,8 @@
 // Plugins/UltraIM/direct/DirectProvider.cpp
 // ChatCube Direct - the ULTRA OS native messenger as an UltraIM provider
+// Version: 0.27.2 - a file is put together once (assembleMutex_): opened as its last part came, it was written by
+//                   both threads, and read while the second had just emptied it (TryAssemble); a part whose message
+//                   came in the same moment by another way looks for it too (HandleChunkBody)
 // Version: 0.27.1 - a file asked for in the moment it became whole is told of too: it was here, and whoever had asked
 //                   waited for good (DownloadAttachment)
 // Version: 0.27.0 - an ID whose e-mail address is not confirmed does not chat (relay 1.20): what is for others stays in
@@ -3648,7 +3651,9 @@ void DirectProvider::HandleChunkBody(const Envelope& envelope, const JSONValue& 
         return;
     store_.AddPart(from, fileId, static_cast<int>(seq), data, NowMs());
     if (known) ReportDownload(message, from, fileId);
-    if (known) TryAssemble(from, fileId);
+    // (Not "if known": its message can have come since, on another way in,
+    // and have looked for the parts before this one was here.)
+    TryAssemble(from, fileId);
 }
 
 void DirectProvider::ReportDownload(const UltraIMMessage& message, const std::string& sender,
@@ -3712,26 +3717,35 @@ void DirectProvider::NotePartLeft(const std::string& outboxId) {
 
 void DirectProvider::TryAssemble(const std::string& sender, const std::string& fileId) {
     UltraIMMessage message;
-    // (A file sent from here is here - "downloaded" from the start. One the
-    // owner sent from another device arrives in parts like anybody's.)
-    if (!store_.FindMessageByFile(sender, fileId, message) || message.attachment.isDownloaded) return;
-    const int parts = ChunkCount(message.attachment.fileSizeBytes);
-    if (store_.CountParts(sender, fileId) < parts) return;
-    std::vector<uint8_t> bytes;
-    for (const std::vector<uint8_t>& part : store_.Parts(sender, fileId)) bytes.insert(bytes.end(), part.begin(), part.end());
-    // The file its message announced, to the byte (a ChatCube before 0.2.0
-    // gives no hash, only the size).
-    const std::string hash = store_.FileHash(message.conversationId, message.clientMessageId);
-    if (static_cast<int64_t>(bytes.size()) != message.attachment.fileSizeBytes ||
-        (!hash.empty() && hash != Sha256Of(bytes))) {
-        // Not this file. Start over.
+    {
+        // One at a time: the thread its last part came on and whoever opens
+        // the file just then (DownloadAttachment) are both here. The second
+        // would write the file again - empty for a moment - that the first
+        // has handed out.
+        std::lock_guard<std::mutex> lock(assembleMutex_);
+        // (A file sent from here is here - "downloaded" from the start. One the
+        // owner sent from another device arrives in parts like anybody's.)
+        if (!store_.FindMessageByFile(sender, fileId, message) || message.attachment.isDownloaded) return;
+        const int parts = ChunkCount(message.attachment.fileSizeBytes);
+        if (store_.CountParts(sender, fileId) < parts) return;
+        std::vector<uint8_t> bytes;
+        for (const std::vector<uint8_t>& part : store_.Parts(sender, fileId)) bytes.insert(bytes.end(), part.begin(), part.end());
+        // The file its message announced, to the byte (a ChatCube before 0.2.0
+        // gives no hash, only the size).
+        const std::string hash = store_.FileHash(message.conversationId, message.clientMessageId);
+        if (static_cast<int64_t>(bytes.size()) != message.attachment.fileSizeBytes ||
+            (!hash.empty() && hash != Sha256Of(bytes))) {
+            // Not this file. Start over.
+            store_.RemoveParts(sender, fileId);
+            return;
+        }
+        message.attachment.localPath = ArrivedPath(message);
+        if (!WriteWholeFile(message.attachment.localPath, bytes)) return;
+        message.attachment.isDownloaded = true;
+        store_.UpdateAttachment(message.conversationId, message.clientMessageId, message.attachment);
         store_.RemoveParts(sender, fileId);
-        return;
     }
-    const std::string path = ArrivedPath(message);
-    if (!WriteWholeFile(path, bytes)) return;
-    store_.RemoveParts(sender, fileId);
-    FileArrived(message, path);
+    FileArrived(message, message.attachment.localPath);
 }
 
 std::string DirectProvider::ArrivedPath(const UltraIMMessage& message) const {

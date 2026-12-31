@@ -1345,6 +1345,7 @@ private:
         bool removed = false;
     };
     std::mutex groupOrderMutex_;                        // a group record's check and write, as one step
+    std::mutex assembleMutex_;                          // a file put together from its parts, as one step; only the store is used under it
     // A large file's message written and put in the outbox, and an edit's new
     // words kept: one after the other, so the words are in one or follow it.
     std::mutex storedFileMutex_;
