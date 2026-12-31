@@ -1,6 +1,7 @@
 [Unit]
 Description=ChatCube relay (accounts, presence, signalling, offline queue)
-After=network.target
+# (postgresql.service: only a relay whose CHATCUBE_RELAY_DB is there; without it this changes nothing.)
+After=network.target postgresql.service
 
 [Service]
 Type=simple

@@ -721,9 +721,20 @@ client then applies every record as it comes.
 
 ## The database and its migrations
 
-One SQLite file (`CHATCUBE_RELAY_DB`). Its schema has a version - SQLite's
-`PRAGMA user_version` - and every start brings it to the newest one, a step
-at a time (`chatcube_relay/migrations.py`). Each step runs in a transaction
+`CHATCUBE_RELAY_DB` names it: the `postgresql://` address of a database on a
+PostgreSQL server (14 or later; from relay 1.21.0), or the path of a file
+(SQLite). Both hold the same and the relay does the same with either; the
+file needs nothing beside the relay and is right for trying it out and for a
+small network, PostgreSQL is for a relay many people depend on - it is made
+for tables of many millions of rows, is backed up while the relay runs, and
+can be on a server of its own. *Moving to PostgreSQL* below says how a relay
+gets there with its data. `GET /healthz` says which one a relay runs on
+(`database`: `postgresql` or `sqlite`).
+
+Its schema has a version - SQLite's `PRAGMA user_version`, or the one row of
+the table `relay_schema` on a server - and every start brings it to the
+newest one, a step at a time (`chatcube_relay/migrations.py`; the steps are
+the same for both, `chatcube_relay/database.py` has what differs). Each step runs in a transaction
 of its own that also records its number, so a step that fails leaves the
 database as it was, at the version before, and the relay does not start. A
 database written by a newer relay is refused rather than used: run that
@@ -752,8 +763,67 @@ relay, or a newer one.
 Relays before 1.2 did not record a version: their databases are recognised
 by their tables (no `recovery` table: version 1) and brought forward with
 their data. Take a copy of the file before upgrading all the same - after
-the upgrade, the older relay refuses it. To change the schema, append a
-migration; never edit one that has shipped.
+the upgrade, the older relay refuses it (`deploy/update.sh` does that). To
+change the schema, append a migration; never edit one that has shipped.
+
+The indexes that keep a relay quick at any size (`INDEXES` in `database.py`)
+are no part of the version: a start that finds one missing makes it. The
+first start of 1.21.0 on a large database therefore takes longer, once.
+
+A PostgreSQL server that is restarted - a system update does that - is no
+reason to restart the relay: it connects again with the next question. While
+the server is away, the relay answers `503 unavailable`, and what a client
+sends then is sent again. At a start the relay waits up to a minute for the
+server to be there.
+
+### Moving to PostgreSQL
+
+On a server set up as *Updating a running relay* describes, once
+`deploy/update.sh` has installed 1.21.0 or later:
+
+```bash
+sudo Server/ChatCubeRelay/deploy/to-postgres.sh
+```
+
+It installs PostgreSQL when there is none (Debian and Ubuntu), makes the
+database `chatcube_relay` and a login for the user the relay runs as - no
+password: the server knows the user -, stops the relay, carries its data
+over, writes the new address into the settings and starts the relay again.
+Every row is read back from the server and compared before anything is
+switched, and when a step fails the settings are put back and the relay runs
+on its file as before. Sessions, contacts, groups and what waits for someone
+who is away all go over, so nobody signs in again. The file is only read:
+delete it when the relay has run on PostgreSQL for a while. The relay's
+folders and user are given as for `update.sh`.
+
+A database that is there already, on this server or another, is named instead
+(it must be empty, in UTF-8, and belong to the login in the address):
+
+```bash
+sudo CHATCUBE_RELAY_POSTGRES='postgresql://relay@db.example.org/chatcube_relay?sslmode=require' \
+     Server/ChatCubeRelay/deploy/to-postgres.sh
+```
+
+A password goes into the relay user's `~/.pgpass` rather than into the
+address, which other users of the server can see while a script runs. The move
+alone, for another layout: stop the relay, then `python -m
+chatcube_relay.transfer relay.sqlite3 postgresql://...`.
+
+A new relay needs no move: give it the address of an empty database.
+
+From then on the data is not in one file any more. `deploy/update.sh` backs it
+up before every update as before (`relay.dump` in the backup's folder); a copy
+each night is a line in the relay user's crontab (`sudo crontab -u
+chatcube-relay -e`), one for each day of the week. Keep a copy on another
+machine too: a disk that fails takes both.
+
+```bash
+15 3 * * * umask 077; mkdir -p ~/nightly; pg_dump -Fc -Z1 'postgresql:///chatcube_relay?host=/var/run/postgresql' > ~/nightly/$(date +\%u).dump
+```
+
+`pg_restore --clean --if-exists --no-owner -d 'postgresql:///chatcube_relay?host=/var/run/postgresql' FILE`
+puts one back, with the relay stopped.
+
 
 ## Running it
 
@@ -761,11 +831,14 @@ migration; never edit one that has shipped.
 cd Server/ChatCubeRelay
 python3 -m venv .venv && .venv/bin/pip install -e '.[test]'
 .venv/bin/python -m pytest -q          # the test suite
+# the same tests on a PostgreSQL server (in schemas of their own, dropped afterwards):
+CHATCUBE_RELAY_TEST_POSTGRES=postgresql:///relaytest .venv/bin/python -m pytest -q
 CHATCUBE_RELAY_DB=/tmp/relay.sqlite3 .venv/bin/chatcube-relay   # http://127.0.0.1:8790
 ```
 
 Settings come from the environment (`.env.example` lists them). Deployment:
-`deploy/chatcube-relay.service` (systemd), `deploy/nginx.conf` (TLS and the
+`deploy/chatcube-relay.service` (systemd), `deploy/to-postgres.sh` (its data
+on a PostgreSQL server: *Moving to PostgreSQL*), `deploy/nginx.conf` (TLS and the
 WebSocket upgrade in front of it), `deploy/turnserver.conf` (coturn, sharing
 `CHATCUBE_RELAY_TURN_SECRET`).
 
@@ -831,11 +904,12 @@ sudo cp /var/lib/chatcube-relay/relay.sqlite3 /var/lib/chatcube-relay/relay.sqli
 # a copy: rsync -a --exclude .venv Server/ChatCubeRelay/ /opt/chatcube-relay/)
 sudo -u chatcube-relay /opt/chatcube-relay/.venv/bin/pip install -e /opt/chatcube-relay
 sudo systemctl start chatcube-relay
-curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.18.0","calls":{"stun":true,"turn":true}}
+curl -s https://relay.example.org/healthz          # {"status":"ok","version":"1.21.0","database":"sqlite","calls":{"stun":true,"turn":true}}
 ```
 
-(The database's file is whatever `CHATCUBE_RELAY_DB` names in
-`/etc/chatcube-relay.env`.) Clients stay signed in across the restart: their
+(The database is whatever `CHATCUBE_RELAY_DB` names in
+`/etc/chatcube-relay.env`; one on PostgreSQL is copied with `pg_dump`, see
+*Moving to PostgreSQL*.) Clients stay signed in across the restart: their
 sessions are in the database, and they reconnect by themselves.
 
 `deploy/update.sh` does all of that in one go and safely: it backs up the
@@ -853,11 +927,11 @@ sudo Server/ChatCubeRelay/deploy/update.sh /path/to/Server/ChatCubeRelay
 Unless it is told otherwise, the script expects the layout of the live
 server, which is not the one of `deploy/chatcube-relay.service`:
 
-| | Setting | `update.sh` and `moderate.sh` | `chatcube-relay.service` |
+| | Setting | `update.sh`, `to-postgres.sh` and `moderate.sh` | `chatcube-relay.service` |
 |---|---|---|---|
 | the installed code | `CHATCUBE_RELAY_HOME` | `/home/chatcube-relay/ChatCubeRelay` | `/opt/chatcube-relay` |
 | the settings | `CHATCUBE_RELAY_ENV_FILE` | `/home/chatcube-relay/conf/.env` | `/etc/chatcube-relay.env` |
-| the database | `CHATCUBE_RELAY_DB` in the settings | `/home/chatcube-relay/data/relay.sqlite3`, when they name none | `/var/lib/chatcube-relay/relay.sqlite3` (`.env.example`) |
+| the database | `CHATCUBE_RELAY_DB` in the settings (a path, or a `postgresql://` address) | `/home/chatcube-relay/data/relay.sqlite3`, when they name none | `/var/lib/chatcube-relay/relay.sqlite3` (`.env.example`) |
 | the backups | `CHATCUBE_RELAY_BACKUPS` | `/home/chatcube-relay/backups` | none of its own |
 
 Another layout is given with the first two and the backups' folder. sudo
