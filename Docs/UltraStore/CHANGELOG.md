@@ -1,3 +1,8 @@
+#### 2026-12-31 *0.1.59*
+- **The portal's catalog says how high each picture is** (`height` in `icon_variants` and `screenshot_variants`), so a page made from it keeps the picture's place
+  while it loads.
+- **A release in the catalog says the moment it came out** (`published`) beside its day, so the newer of two of one day is known; the portal writes it.
+
 #### 2026-12-31 *0.1.58*
 - **An app has ratings and reviews** (`Server/UltraStorePortal` 0.34.0, its README's *Ratings and reviews*). A signed-in person gives an app one to five
   stars and, if they like, a line and a text, once for each app, and changes or deletes them later. The app's page shows the average, how many gave how many

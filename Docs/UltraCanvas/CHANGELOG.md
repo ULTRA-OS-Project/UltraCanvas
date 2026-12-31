@@ -1,3 +1,16 @@
+#### 2026-12-31 *0.9.825*
+- **ChatCube Direct: a relay connection closed in the moment it was made was
+  not noticed.** The connection is read as soon as it is there, and a close that
+  was read before `RelayClient` had noted which connection it is on was not
+  matched to it: ChatCube showed "Connected" and nothing came in until it was
+  started again. The connection is noted before it is read now.
+  - A connection the relay closed, or that broke, was never given back to
+    UltraNet: each one kept two files open for as long as ChatCube ran.
+- **UltraSite: `SiteConfig::navbarMenu`** moves the search box, the links and the switches into a panel that a button in the navbar opens on a screen under 62 rem -
+  the browser's own popover, no script. `NavItem::button` draws one entry of the navbar as its button ("Sign in").
+- **UltraSite: `SiteConfig::noindex`** keeps a whole site out of search engines - a preview, a second copy - while its own search still finds every page.
+- Fixed in UltraSite: the link check took `/https://host/picture.webp` for an address elsewhere and said nothing; it is a path of the site, and reported as broken.
+
 #### 2026-12-31 *0.9.824*
 - **Applications start in Chinese on a Chinese system.** Linux and Windows call
   the language `zh_TW` and `zh-CN`; the translations are named `zh-Hant` and
