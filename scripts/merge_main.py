@@ -7,7 +7,9 @@ then conflicts is not a disagreement between two changes at all, only two
 changes written into the same place:
 
   * the header history - both branches put a `// Version: x.y.z - ...` line
-    at the top of one file's history (and often a `// Last Modified:` date);
+    at the top of one file's history (and often a `// Last Modified:` date).
+    Since the histories are kept in FileHistory/ (scripts/file_history.py)
+    that is a branch from before: what it wrote becomes a pending note there;
   * a translated catalogue (media/locale/<language>/...json) - both added
     keys that sort next to each other;
   * an English catalogue (media/locale/en/*.json) - rebuilt from the sources,
@@ -273,6 +275,55 @@ def merge_history(base, ours, theirs):
     return merged, conflicts, renamed
 
 
+def file_history():
+    """scripts/file_history.py: the histories kept beside the sources."""
+    global _file_history
+    if _file_history is None:
+        spec = importlib.util.spec_from_file_location("file_history", os.path.join(HERE, "file_history.py"))
+        _file_history = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_file_history)
+    return _file_history
+
+
+_file_history = None
+
+
+def merge_moved_history(path, base, ours, theirs):
+    """Merge a source file whose header history one side has moved to
+    FileHistory/ (scripts/file_history.py) while the other still wrote into
+    it. Returns (text, conflicts left, this branch's new notes, oldest first)
+    - or None when no side moved it."""
+    split = file_history().split_head
+    was, mine, mains = (split(path, text) for text in (base, ours, theirs))
+    had = bool(was[1] or was[2])
+    if not had or (mine[1] or mine[2]) and (mains[1] or mains[2]):
+        return None
+    known = {note for _number, note in was[1]}
+    fresh = [note for _number, note in reversed(mine[1]) if note and note not in known]
+    merged, conflicts = merge_file(mine[0], was[0], mains[0])
+    return None if merged is None else (merged, conflicts, fresh)
+
+
+def move_new_heads(report):
+    """A file this branch added, or git merged without a conflict, can still
+    carry Version lines in its head: moved to the branch's pending notes."""
+    if not os.path.exists("FileHistory/README.md"):
+        return
+    module = file_history()
+    base = git("merge-base", "HEAD", "MERGE_HEAD", check=False).stdout.strip()
+    if not base:
+        return
+    left = set(conflicted_files())
+    paths = [p for p in git("diff", "--name-only", "--diff-filter=d", base, "HEAD").stdout.splitlines()
+             if p not in left]
+    name = module.branch_file()
+    taken = module.take(paths, name)
+    if taken:
+        git("add", "--", *taken, *([name] if os.path.exists(name) else []))
+        report.append(f"  {len(taken)} head(s) of this branch's files: their Version lines are now "
+                      f"notes in {name}")
+
+
 # -------------------------------------------------------------- catalogues ---
 
 _MISSING = object()
@@ -358,6 +409,23 @@ def take_theirs(path):
 def resolve_source(path, report):
     base, ours, theirs = stage(1, path), stage(2, path), stage(3, path)
     if base is None or ours is None or theirs is None:
+        return False
+    moved = merge_moved_history(path, base, ours, theirs)
+    if moved is not None:
+        merged, conflicts, fresh = moved
+        module = file_history()
+        for note in fresh:
+            module.add_pending(module.branch_file(), [path], note)
+        if fresh:
+            git("add", "--", module.branch_file())
+            report.append(f"  {path}: what this branch wrote into its head is now in "
+                          f"{module.branch_file()}")
+        write(path, merged)
+        if conflicts == 0:
+            git("add", "--", path)
+            return True
+        report.append(f"  {path}: the header history is out of it, {conflicts} conflict(s) "
+                      f"in the code are left")
         return False
     result = merge_history(base, ours, theirs)
     if result is None:
@@ -742,8 +810,9 @@ def main():
     # And so are migrations of both sides that follow the same one.
     notes += renumber_migrations("MERGE_HEAD")
     notes += same_package_versions()
+    move_new_heads(notes)
     labels = (("generated", "generated file(s), main's copy taken"),
-              ("history", "header histor(ies) - both sides' Version entries kept"),
+              ("history", "file(s) whose header history conflicted"),
               ("english", "English catalogue(s) rebuilt from the sources"),
               ("translated", "translated catalogue(s) merged key by key"))
     for kind, label in labels:
