@@ -543,9 +543,12 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    *Translate* opens that page. The message is translated on your device - by small
    translation models, no AI chat model and no server - so its words are not
    sent anywhere. What is downloaded is a language, once, and only after
-   ChatCube has asked: about 65 MB, Russian 76 MB. There are German, English,
-   French, Portuguese, Russian and Spanish. ChatCube finds out which language
-   a message is in; where that is not clear (a lone "Hallo"), or another one
+   ChatCube has asked: 36 to 65 MB for most, 122 MB for Korean. There are 27
+   languages: Arabic, Catalan, Czech, Danish, Dutch, English, Finnish, French,
+   German, Greek, Hebrew, Hindi, Hungarian, Indonesian, Italian, Korean,
+   Norwegian (Bokmål), Polish, Portuguese, Romanian, Russian, Spanish, Swedish,
+   Thai, Turkish, Ukrainian and Vietnamese. ChatCube finds out which language
+   a message is in; where that is not clear (a lone "Tak"), or another one
    is right, choose it in the menu. A message already in your language has no
    *Translate*. A machine makes mistakes, most of all with slang:
    [what it does well and what not](../../Docs/Modules/UltraAI/OfflineTranslation.md#what-it-does-well-and-what-not).

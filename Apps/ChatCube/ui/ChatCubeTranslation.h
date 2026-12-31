@@ -52,8 +52,8 @@ public:
 
     // ===== The languages =====
 
-    // The ones it can translate between ("de", "en", "es", ...), and a name
-    // for one in the language ChatCube speaks.
+    // The ones it can translate between ("de", "en", "es", ...), in the order
+    // of their names, and a name for one in the language ChatCube speaks.
     static std::vector<std::string> Languages();
     static std::string NameOf(const std::string& language);
     // The language to translate into: `chosen`, or when that is "" the one

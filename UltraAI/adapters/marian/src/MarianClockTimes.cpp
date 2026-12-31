@@ -1,10 +1,12 @@
 // UltraAI/adapters/marian/src/MarianClockTimes.cpp
+// Version: 0.2.0 - 21 more languages, from MarianClockPhrases; "at 8" is "at 8:00"
 // Version: 0.1.0
-// Last Modified: 2026-12-25
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "MarianClockTimes.h"
 
+#include "MarianClockPhrases.h"
 #include "MarianMessageText.h"
 #include "MarianUnicode.h"
 
@@ -385,9 +387,11 @@ std::optional<Found> FindEnglish(const Reader& r, size_t i) {
         }
     }
 
-    // "Meet me at one": the models take it for one of something.
-    if (r.Is(i, {"one"}) && r.PreviousIs(i, {"at"}) && r.EndsAfter(i) &&
-        !(i > 1 && r.PreviousIs(i - 1, {"look", "looking", "looked"}))) return Found{i, "1:00"};
+    // "Meet me at one": the models take it for one of something. And "see you
+    // at 8" is "at the age of 8" in Finnish and Hebrew.
+    const int bare = r.Is(i, {"one"}) ? 1 : r.At(i).number;
+    if (bare >= 1 && bare <= 24 && r.PreviousIs(i, {"at"}) && r.EndsAfter(i) && !r.PieceOfNumber(i, i) &&
+        !(i > 1 && r.PreviousIs(i - 1, {"look", "looking", "looked"}))) return Found{i, Written(bare * 60)};
 
     // "7 pm", "7.30pm", and the first of "2 to 4 pm"
     const std::optional<Clock> time = r.ReadClock(i, kEnglishNumbers);
@@ -886,10 +890,10 @@ std::string WriteClockTimes(std::string_view text, const std::string& language) 
     const Find find = language == "de" ? FindGerman : language == "en" ? FindEnglish
                     : language == "ru" ? FindRussian : language == "es" ? FindSpanish
                     : language == "pt" ? FindPortuguese : language == "fr" ? FindFrench : nullptr;
-    if (!find) return std::string(text);
     std::string result;
     for (const MessagePart& part : SplitProtected(text)) {
-        result += part.translate ? Rewrite(part.text, find) : part.text;
+        if (!part.translate) result += part.text;
+        else result += find ? Rewrite(part.text, find) : WriteClockPhrases(part.text, language);
     }
     return result;
 }

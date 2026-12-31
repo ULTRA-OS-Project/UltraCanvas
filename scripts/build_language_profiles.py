@@ -22,10 +22,11 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TARGET = os.path.join(ROOT, "UltraAI", "adapters", "marian", "src", "MarianLanguageProfiles.h")
 TRIPLES = 1000
-# The languages with models first; the others are there so that a message in
-# one of them is not taken for one of the first.
+# The languages with models, but for those alone in their script: that says
+# enough. The neighbours without models have no translations to count in, so
+# MarianLanguageGuess.cpp counts in its list of their everyday words.
 LANGUAGES = ["de", "en", "es", "fr", "pt", "ru",
-             "it", "nl", "pl", "sv", "nb", "da", "cs", "ro", "ca", "tr", "fi", "hu", "id", "uk"]
+             "it", "nl", "pl", "sv", "nb", "da", "cs", "ro", "ca", "tr", "fi", "hu", "id", "uk", "vi", "ar", "hi"]
 ALSO_READ = {"pt": ["pt-BR"]}
 
 
@@ -46,7 +47,9 @@ def texts(language):
 
 def words(text):
     text = re.sub(r"https?://\S+|[@#]\w+|\{\w*\}|%\w", " ", text).lower().replace("\u2019", "'")
-    return re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)*'?", text)
+    # Hindi's vowel signs are no letters to Python.
+    letter = r"(?:[^\W\d_]|[\u0900-\u0903\u093A-\u094F])"
+    return re.findall(rf"{letter}+(?:'{letter}+)*'?", text)
 
 
 def triples(language):

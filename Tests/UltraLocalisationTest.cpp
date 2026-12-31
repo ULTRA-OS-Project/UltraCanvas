@@ -125,6 +125,9 @@ int main() {
         Check(langs == std::vector<std::string>({"de", "de-AT", "en", "fr", "ja", "pl"}), "the languages with a catalogue, en always, sorted");
         Check(UltraLocalisation::NativeName("de") == "Deutsch" && UltraLocalisation::NativeName("fr") == "Français", "native names");
         Check(UltraLocalisation::NativeName("pl") == "pl", "no @name: the tag");
+        Check(UltraLocalisation::LanguageName("de") == "German" && UltraLocalisation::LanguageName("de-AT") == "German" &&
+                  UltraLocalisation::LanguageName("pt-BR") == "Portuguese (Brazil)" && UltraLocalisation::LanguageName("zh-Hant-TW") == "Chinese (traditional)" &&
+                  UltraLocalisation::LanguageName("eo") == "eo", "a language's name in the person's language");
     }
 
     // ===== ENGLISH: THE SOURCE IS THE TEXT =====
