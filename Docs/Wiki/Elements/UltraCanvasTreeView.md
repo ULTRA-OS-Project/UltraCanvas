@@ -71,7 +71,7 @@ Everything that configures the element: appearance, behaviour and content.
 | `SetFilterText` | `void SetFilterText(const std::string& text)` | Show only the rows whose text contains `text` - in any case and any script - with the rows above them, expanded so every match is on screen, and the rows below a match (a heading that matches keeps its entries; expand it to see them). The other rows are hidden, not removed, and the tree scrolls to the top. An empty … |
 | `ClearFilter` | `void ClearFilter()` |  |
 | `SetRowHeight` | `void SetRowHeight(int height)` |  |
-| `SetVerticalScrollbarStyle` | `void SetVerticalScrollbarStyle(const ScrollbarStyle& style)` | Restyle the vertical scrollbar after construction. The style was previously only consumed once, inside CreateScrollbar(), so callers had no way to change the track size / colours later. Re-applies to the live scrollbar and re-measures so a new trackSize takes effect immediately. |
+| `SetVerticalScrollbarStyle` | `void SetVerticalScrollbarStyle(const ScrollbarStyle& style)` | Restyle the vertical scrollbar after construction. The style was previously only consumed once, inside CreateScrollbar(), so callers had no way to change the track size / colours later. Re-applies to the live scrollbar and re-measures so a new width takes effect immediately. |
 | `SetIndentSize` | `void SetIndentSize(int size)` |  |
 | `SetFontSize` | `void SetFontSize(float size)` | A size set here is the tree's own: ApplyTheme keeps it while the colours follow the theme. |
 | `SetSelectionMode` | `void SetSelectionMode(TreeSelectionMode mode)` |  |

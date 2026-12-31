@@ -2,6 +2,8 @@
 // Container component with scrollbars and child element management.
 // Children storage lives in CSSLayout::Element (inherited via UltraCanvasUIElement);
 // this class provides typed UI accessors over that storage.
+// Version: 4.13.0 - the scrollbars in the theme's shape (ScrollbarStyle::Gutter); nothing drawn in the
+//                  corner between two bars
 // Version: 4.12.0 - OnWheelTravel: a wheel event's measured travel scrolls the container, a
 //                   touchpad's fraction as it comes (ScrollByWheelTravel for a derived class)
 // Version: 4.11.0 - ForgetDestroyedWindow reaches its scrollbars too
@@ -17,7 +19,7 @@
 // Version: 4.5.0 - FinishArrange for subclasses that place their own children
 // Version: 4.4.0 - ContainerStyle::clipChildren (false: CSS overflow: visible)
 // Version: 4.3.0
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 
 #pragma once
@@ -286,7 +288,6 @@ namespace UltraCanvas {
         void RenderScrollbars(IRenderContext *ctx, const Rect2Df& dirtyRect);
         // The square where the two tracks would meet, when both scrollbars
         // show: painted in the track's colour, so it reads as part of them.
-        void RenderCorner(IRenderContext *ctx);
 
         void SortChildrenByZOrder();
     };

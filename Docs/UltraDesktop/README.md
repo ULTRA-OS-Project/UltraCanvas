@@ -1013,13 +1013,17 @@ which `ReserveBarEdges` reserves, so maximised windows stop short of them, and
 
 The pictures UOS-Settings shows are `media/images/desktop/layout-bars.svg`,
 `layout-dock.svg` and `layout-panel.svg`, named by
-the `Layouts` table in `UltraDesktopSettings.cpp`.
+the `Layouts` table in `UltraDesktopSettings.cpp`. The Windows installer's
+*Desktop Layout* page shows the same three (`Windows/Installer/UltraCanvasSetup.nsi`)
+and has UltraDesktop keep the choice with `--set-layout`: a layout added to the
+table is added there too.
 
 ## Command line
 
 ```
 UltraDesktop                    open the desktop
 UltraDesktop --edge bottom      taskbar on the bottom edge for this run
+UltraDesktop --set-layout dock  keep a layout (bars, dock, panel) in the settings and exit
 UltraDesktop --settings <file>  another settings file
 UltraDesktop --windows          print the open windows and exit
 UltraDesktop --apps             print the installed applications and exit

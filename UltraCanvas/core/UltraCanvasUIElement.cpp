@@ -1,6 +1,7 @@
 // UltraCanvasUIElement.cpp
 // UI base class implementation; geometry and box model live on
 // UltraCanvas::CSSLayout::Element (the new base).
+// Version: 4.6.0 - IsPointerOver
 // Version: 4.5.2 - InvalidateRect asks for every pixel the element is drawn on, also at a
 //                 fraction of a pixel
 // Version: 4.5.1 - FollowThemeDefault lives here: one for the process, on Windows too
@@ -12,7 +13,7 @@
 //                 the ancestor walk BEFORE folding in the target's own placement
 //                 offset (it was added one level too many). nullptr/window-frame
 //                 callers are byte-for-byte unchanged.
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include <algorithm>
 #include <atomic>
@@ -99,6 +100,13 @@ namespace UltraCanvas {
         }
         parent = nullptr;
         window = nullptr;
+    }
+
+    bool UltraCanvasUIElement::IsPointerOver() const {
+        auto* app = UltraCanvasApplication::GetInstance();
+        const CSSLayout::Element* over = app ? app->GetHoveredElement() : nullptr;
+        while (over && over != this) over = over->Parent();
+        return over != nullptr;
     }
 
     UltraCanvasContainer* UltraCanvasUIElement::GetParentContainer() const {

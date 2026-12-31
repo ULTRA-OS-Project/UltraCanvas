@@ -3,8 +3,12 @@
 // resizing, hit testing, and compositing onto one output. No platform code
 // and no element code - the frame windows that carry the title bars are the
 // backend's (UltraCanvasEmbeddedWindowFrame), this keeps their geometry.
+// Version: 1.1.0 - a window that fits is wholly on the output when the manager places it and when the
+//   output changes under it (the desktop moved to a phone's screen left windows half past its edge, their
+//   title bar's buttons out of reach); a window re-maximized into a new work area keeps the rectangle it
+//   is restored to
 // Version: 1.0.0
-// Last Modified: 2026-11-24
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasEmbeddedWindowManager.h"
@@ -92,10 +96,17 @@ namespace UltraCanvas {
             if (w.info.fillsOutput) {
                 ApplyRect(w, Rect2Di(0, 0, width, height), true);
             } else if (w.info.maximized) {
-                w.info.maximized = false;   // re-maximize into the new work area
+                // Re-maximized into the new work area; what it is restored
+                // to is its own rectangle, brought onto this output.
+                const Rect2Di restore = FitInWorkArea(w, w.restoreRect);
+                w.info.maximized = false;
                 Maximize(id);
+                w.restoreRect = restore;
             } else {
-                ApplyRect(w, ClampToOutput(w, w.info.rect), true);
+                // The output changed under it: wholly on the new one, where
+                // it fits. (Cascaded on a TV, the windows kept their offset
+                // on a phone's screen and lay half past its right edge.)
+                ApplyRect(w, FitInWorkArea(w, w.info.rect), true);
             }
         }
         pointer.x = std::clamp(pointer.x, 0, width - 1);
@@ -108,7 +119,12 @@ namespace UltraCanvas {
         else reserved[id] = Rect2Di(std::max(0, left), std::max(0, top),
                                     std::max(0, right), std::max(0, bottom));
         for (auto& [wid, w] : windows) {
-            if (w.info.maximized) { w.info.maximized = false; Maximize(wid); }
+            if (w.info.maximized) {
+                const Rect2Di restore = w.restoreRect;   // Maximize takes the current one
+                w.info.maximized = false;
+                Maximize(wid);
+                w.restoreRect = restore;
+            }
         }
     }
 
@@ -187,6 +203,32 @@ namespace UltraCanvas {
         return rect;
     }
 
+    // Wholly inside the work area, title bar included, along each axis the
+    // window fits on: for a window the manager places itself and for every
+    // window when the output changes. One too big to fit (its smallest size
+    // is larger than a phone's screen) has its title bar at the top and its
+    // right end on the output: where the bar's buttons are, so it can always
+    // be closed, and be moved by the title beside them. A window its person
+    // moves partly off the edge is only kept reachable (ClampToOutput).
+    Rect2Di UltraCanvasEmbeddedWindowManager::FitInWorkArea(const Window& w, Rect2Di rect) const {
+        rect = ClampToOutput(w, rect);
+        if (w.info.fillsOutput) return rect;
+        if (w.info.layer != EmbeddedWindowLayer::Normal && w.info.layer != EmbeddedWindowLayer::AlwaysOnTop) return rect;
+        const int bar = w.info.decorated ? titleBarHeight : 0;
+        const Rect2Di work = GetWorkArea();
+        if (rect.width <= work.width) {
+            rect.x = ClampSafe(rect.x, work.x, work.x + work.width - rect.width);
+        } else {
+            rect.x = work.x + work.width - rect.width;
+        }
+        if (rect.height + bar <= work.height) {
+            rect.y = ClampSafe(rect.y, work.y + bar, work.y + work.height - rect.height);
+        } else {
+            rect.y = work.y + bar;
+        }
+        return rect;
+    }
+
     void UltraCanvasEmbeddedWindowManager::SyncFrame(Window& client, bool notify) {
         if (!client.info.frameId) return;
         Window* frame = Find(client.info.frameId);
@@ -228,11 +270,19 @@ namespace UltraCanvas {
         w.maxSize = spec.maxSize;
 
         Rect2Di rect = Constrain(w, spec.rect);
+        bool placed = false;   // by the manager, not by the window's program
         if (spec.fillsOutput) {
             rect = Rect2Di(0, 0, outputSize.width, outputSize.height);
         } else if (rect.x < 0 || rect.y < 0) {
+            placed = true;
             const Rect2Di work = GetWorkArea();
             const int bar = w.info.decorated ? titleBarHeight : 0;
+            // The size it will have on this output, before it is centred or
+            // cascaded with it (ClampToOutput's own limit).
+            if (w.info.layer == EmbeddedWindowLayer::Normal || w.info.layer == EmbeddedWindowLayer::AlwaysOnTop) {
+                rect.width = std::min(rect.width, std::max(w.minSize.width, work.width));
+                rect.height = std::min(rect.height, std::max(w.minSize.height, work.height - bar));
+            }
             const Window* parent = spec.transientFor ? Find(spec.transientFor) : nullptr;
             if (parent) {
                 // Centred over the window it belongs to.
@@ -258,7 +308,7 @@ namespace UltraCanvas {
                 rect.y = std::max(rect.y, 0);
             }
         }
-        rect = ClampToOutput(w, rect);
+        rect = placed ? FitInWorkArea(w, rect) : ClampToOutput(w, rect);
         w.info.rect = rect;
         w.restoreRect = rect;
         windows[id] = w;

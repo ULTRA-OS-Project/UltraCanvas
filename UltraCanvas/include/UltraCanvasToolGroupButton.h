@@ -22,10 +22,11 @@
 //
 // UltraCanvasToolbar::AddToolGroup adds one to a toolbar with the toolbar's
 // button appearance, as AddToggleButton does for a single tool.
+// Version: 1.2.1 - Space and Return with Super, Ctrl or Alt held pick no tool, as on every button
 // Version: 1.2.0 - the fold-out bar follows the current theme (a raised surface, as a menu)
 // Version: 1.1.0 - SelectItem: pick a tool as a click in the bar does (a toolbar's overflow menu)
 // Version: 1.0.0
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -145,6 +146,9 @@ namespace UltraCanvas {
         // pointer has left the slot, instead of folding out again under a
         // pointer that merely rests there after the click.
         bool foldOutHeldBack = false;
+        // Space or Return went down on the slot with no modifier held: its
+        // release picks the tool.
+        bool picksOnKeyUp = false;
         std::shared_ptr<UltraCanvasToolGroupFoldOut> foldOut;
 
         // The index of the item the slot shows, -1 for none.

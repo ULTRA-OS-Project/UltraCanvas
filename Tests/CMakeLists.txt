@@ -3020,6 +3020,29 @@ else()
     message(STATUS "  DropdownKeyboardTest skipped (UltraCanvas target not present)")
 endif()
 
+# ===== SPACE WITH A MODIFIER TEST =====
+# Super+Space (the next keyboard layout), Ctrl+Space and Alt+Space leave the
+# focused element alone; Space alone still ticks, opens and picks. Every
+# element that acts on Space.
+# Opens a window, so it skips itself without a DISPLAY.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SpaceWithModifierTest...")
+    add_executable(SpaceWithModifierTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SpaceWithModifierTest.cpp
+    )
+    target_include_directories(SpaceWithModifierTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SpaceWithModifierTest PRIVATE cxx_std_20)
+    target_link_libraries(SpaceWithModifierTest PRIVATE UltraCanvas)
+    set_target_properties(SpaceWithModifierTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SpaceWithModifierTest COMMAND SpaceWithModifierTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SpaceWithModifierTest")
+else()
+    message(STATUS "  SpaceWithModifierTest skipped (UltraCanvas target not present)")
+endif()
+
 # ===== SPINNER DROPDOWN TEST =====
 # The spinner as an editable combo box (SpinnerLayout::DropdownRight): its
 # arrow and Alt+Down open the list of values given, the field takes any other
@@ -9622,6 +9645,80 @@ if(TARGET UltraCanvas)
     message(STATUS "    Test registered: OffscreenRenderTest")
 else()
     message(STATUS "  OffscreenRenderTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== MARKDOWN DISPLAY TEST =====
+# UltraCanvasMarkdownDisplay drawn offscreen at its parent's corner and away
+# from it: the same picture in both places, its blocks one under the other,
+# wrapped again for another width, its scrollbar where it is pressed.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building MarkdownDisplayTest...")
+    add_executable(MarkdownDisplayTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/MarkdownDisplayTest.cpp
+    )
+    target_include_directories(MarkdownDisplayTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(MarkdownDisplayTest PRIVATE cxx_std_20)
+    target_link_libraries(MarkdownDisplayTest PRIVATE UltraCanvas)
+    set_target_properties(MarkdownDisplayTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME MarkdownDisplayTest COMMAND MarkdownDisplayTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: MarkdownDisplayTest")
+else()
+    message(STATUS "  MarkdownDisplayTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SCROLLBAR SHAPE TEST =====
+# Every element that scrolls, drawn offscreen in the light, dark and
+# high-contrast looks at each of the three widths: its bar measured in the
+# picture, then pressed and dragged; the painter on fractional scales; the
+# settings from Appearance.conf to the theme.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building ScrollbarShapeTest...")
+    add_executable(ScrollbarShapeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ScrollbarShapeTest.cpp
+    )
+    target_include_directories(ScrollbarShapeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(ScrollbarShapeTest PRIVATE cxx_std_20)
+    target_link_libraries(ScrollbarShapeTest PRIVATE UltraCanvas)
+    # A lean core builds the album as a module: its bar is left out there.
+    get_property(uc_widgets_in GLOBAL PROPERTY ULTRACANVAS_WIDGETS_COMPILED_IN)
+    if("Album" IN_LIST uc_widgets_in)
+        target_compile_definitions(ScrollbarShapeTest PRIVATE UC_TEST_HAS_ALBUM=1)
+    else()
+        target_compile_definitions(ScrollbarShapeTest PRIVATE UC_TEST_HAS_ALBUM=0)
+    endif()
+    set_target_properties(ScrollbarShapeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ScrollbarShapeTest COMMAND ScrollbarShapeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: ScrollbarShapeTest")
+else()
+    message(STATUS "  ScrollbarShapeTest skipped (UltraCanvas target not present)")
+endif()
+
+# ===== SPREADSHEET THEME TEST =====
+# UltraCanvasSpreadsheet drawn offscreen under the light, dark and high-contrast
+# themes: its sheet, headers, bars and hints from the theme, the document's own
+# colours fitted to a dark sheet and readable there, print and PDF on white paper.
+if(TARGET UltraCanvas)
+    message(STATUS "  Building SpreadsheetThemeTest...")
+    add_executable(SpreadsheetThemeTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/SpreadsheetThemeTest.cpp
+    )
+    target_include_directories(SpreadsheetThemeTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR})
+    target_compile_features(SpreadsheetThemeTest PRIVATE cxx_std_20)
+    target_link_libraries(SpreadsheetThemeTest PRIVATE UltraCanvas)
+    set_target_properties(SpreadsheetThemeTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME SpreadsheetThemeTest COMMAND SpreadsheetThemeTest
+             WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
+    message(STATUS "    Test registered: SpreadsheetThemeTest")
+else()
+    message(STATUS "  SpreadsheetThemeTest skipped (UltraCanvas target not present)")
 endif()
 
 # ===== MATRIX DIAGRAM RENDER TEST =====

@@ -8,6 +8,7 @@
 //
 // Usage: VectorModelTest
 // Exit code is the number of failed checks.
+// Version: 1.6.0 - a text's box is as wide as the text is drawn (TestMeasuredText)
 // Version: 1.5.0 - Xara's stock arrowheads at Xara's own size (a third of what was tested);
 //                 VectorMould::AffineAt, the straight map nearest a mould; Xara's diamond fill
 //                 (MakeDiamondFill)
@@ -15,7 +16,7 @@
 // Version: 1.3.0 - text bounds: every line of a multi-line text, anchored on its own, with
 //                  letter spacing
 // Version: 1.2.0 - width profiles along straight segments
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "DataFormats/UltraCanvasVectorStorage.h"
@@ -26,10 +27,13 @@
 #include "UltraCanvasCADConverters.h"
 #endif
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <string>
+#include <thread>
+#include <vector>
 
 using namespace UltraCanvas;
 using namespace UltraCanvas::VectorStorage;
@@ -145,7 +149,11 @@ void TestDisplayQuality() {
     Check(edge.a > 0 && edge.r < 128, "outline quality draws the edge in the outline colour");
 }
 
+// In a program with the model and no font engine: a character is 0.6 of the size.
 void TestTextBounds() {
+    const TextRunMeasurer measurer = GetTextRunMeasurer();
+    Check(measurer != nullptr, "a program with the renderer measures its texts");
+    SetTextRunMeasurer(nullptr);
     // A text over two lines (the second span on its own baseline, 30 lower):
     // each line counts on its own, the first not stretched by the second's
     // characters.
@@ -174,6 +182,201 @@ void TestTextBounds() {
     t.Spans[1].Text = "\xC3\xA9\xC3\xA9";       // "éé": two characters, four bytes
     Check(NearRect(t.GetBoundingBox(), 100, 80, 56, 54, 1e-6),
           "letter spacing widens the line; an accented letter counts once");
+    SetTextRunMeasurer(measurer);
+}
+
+// The columns the drawing's ink covers when it is drawn `scale` pixels to the
+// unit: the first and one past the last, in the drawing's units. The ViewBox
+// starts at 0, 0.
+struct Ink { double left = 0, right = 0; bool any = false; double Centre() const { return (left + right) / 2; } };
+Ink InkColumns(const VectorDocument& doc, double scale) {
+    const int w = static_cast<int>(std::lround(doc.ViewBox.width * scale));
+    const int h = static_cast<int>(std::lround(doc.ViewBox.height * scale));
+    Ink ink;
+    UCPixmap pixmap;
+    if (!pixmap.Init(w, h)) return ink;
+    std::unique_ptr<IRenderContext> ctx = CreateRenderContext(Size2Di(w, h), nullptr);
+    if (!ctx) return ink;
+    ctx->Clear(Color(0, 0, 0, 0));
+    ctx->Scale(scale, scale);
+    VectorRenderer renderer;
+    renderer.RenderDocument(ctx.get(), doc);
+    ctx->FlushToSurface(pixmap.GetSurface(), Point2Dd(0, 0));
+    pixmap.MarkDirty();
+    pixmap.Flush();
+    for (int x = 0; x < w; ++x)
+        for (int y = 0; y < h; ++y) {
+            if (((pixmap.GetPixel(x, y) >> 24) & 0xFF) < 40) continue;
+            if (!ink.any) { ink.left = x / scale; ink.any = true; }
+            ink.right = (x + 1) / scale;
+            break;
+        }
+    return ink;
+}
+
+std::shared_ptr<VectorText> MakeText(const std::string& words, double x, double y, float size) {
+    auto t = std::make_shared<VectorText>();
+    t->Position = {x, y};
+    t->BaseStyle.FontFamily = "Sans";
+    t->BaseStyle.FontSize = size;
+    t->Style.Fill = Color(0, 0, 0, 255);
+    TextSpanData span;
+    span.Text = words;
+    span.Style = t->BaseStyle;
+    t->Spans = {span};
+    return t;
+}
+
+VectorDocument DocumentWith(const std::shared_ptr<VectorElement>& element, double w, double h) {
+    VectorDocument doc;
+    doc.Size = Size2Dd{w, h};
+    doc.ViewBox = Rect2Dd{0, 0, w, h};
+    doc.AddLayer("main")->AddChild(element);
+    return doc;
+}
+
+// The box of a text is as wide as the text is drawn: narrow letters make a
+// narrow box, wide ones a wide one, and a text put with the middle of its box
+// on a point has its ink around that point. The box took every character as
+// 0.6 of the size, so "iiii" was as wide as "WWWW".
+void TestMeasuredText() {
+    // The letters of a box begin and end within a side bearing of its edges.
+    auto fits = [](const std::shared_ptr<VectorText>& t, double w, double h, double scale, double slack, const std::string& what) {
+        const Rect2Dd box = t->GetBoundingBox();
+        const Ink ink = InkColumns(DocumentWith(t, w, h), scale);
+        char numbers[160];
+        std::snprintf(numbers, sizeof numbers, " (box %.3f to %.3f, ink %.3f to %.3f)", box.x, box.x + box.width, ink.left, ink.right);
+        Check(ink.any && std::fabs(box.x - ink.left) <= slack && std::fabs(box.x + box.width - ink.right) <= slack, what + numbers);
+    };
+    fits(MakeText("iiiiiiiiii", 20, 60, 40), 400, 100, 2, 5, "a box round ten narrow letters");
+    fits(MakeText("WWWWWWWWWW", 20, 60, 40), 500, 100, 2, 5, "a box round ten wide letters");
+    fits(MakeText("Emma and Jonas", 20, 60, 32), 400, 100, 2, 5, "a box round a name");
+    fits(MakeText("\xC3\xA9\xC3\xA8\xC3\xBC\xC3\x9F", 20, 60, 32), 200, 100, 2, 5, "a box round accented letters");
+    Check(MakeText("iiii", 0, 0, 40)->GetBoundingBox().width * 2 < MakeText("WWWW", 0, 0, 40)->GetBoundingBox().width,
+          "narrow letters make a narrower box than wide ones");
+
+    // Centred by its box, as a script's centerX and the Align panel do it.
+    {
+        auto t = MakeText("Will it fit?", 0, 60, 40);
+        const Rect2Dd box = t->GetBoundingBox();
+        t->Position.x += 200 - (box.x + box.width / 2);
+        const Ink ink = InkColumns(DocumentWith(t, 400, 100), 2);
+        Check(ink.any && std::fabs(ink.Centre() - 200) <= 2, "a text centred by its box is drawn around the point: " + std::to_string(ink.Centre()));
+    }
+
+    // The three anchors, each around the same point.
+    {
+        auto t = MakeText("Labels", 200, 60, 40);
+        const double width = t->GetBoundingBox().width;
+        t->BaseStyle.Anchor = TextAnchor::Middle;
+        fits(t, 400, 100, 2, 5, "a middle-anchored text");
+        Check(Near(t->GetBoundingBox().x, 200 - width / 2, 0.01), "... its box starts half its width before the point");
+        t->BaseStyle.Anchor = TextAnchor::End;
+        fits(t, 400, 100, 2, 5, "an end-anchored text");
+        Check(Near(t->GetBoundingBox().x, 200 - width, 0.01), "... its box ends at the point");
+    }
+
+    // Letter spacing, weight, a line of its own, and words in two fonts.
+    {
+        auto t = MakeText("spaced", 20, 60, 30);
+        const double plain = t->GetBoundingBox().width;
+        t->Spans[0].Style.LetterSpacing = 6;
+        fits(t, 300, 100, 2, 10, "a letter-spaced text");
+        const double wider = t->GetBoundingBox().width - plain;
+        Check(wider > 28.5 && wider < 37.5, "letter spacing widens the box, once for each gap: " + std::to_string(wider));
+        auto bold = MakeText("spaced", 20, 60, 30);
+        bold->Spans[0].Style.Weight = FontWeight::Bold;
+        Check(bold->GetBoundingBox().width > plain + 1, "bold letters make a wider box");
+        fits(bold, 300, 100, 2, 5, "a bold text");
+        auto two = MakeText("Hello ", 20, 60, 30);
+        TextSpanData large = two->Spans[0];
+        large.Text = "WORLD";
+        large.Style.FontSize = 50;
+        two->Spans.push_back(large);
+        fits(two, 400, 100, 2, 6, "a small word and a large one on one line");
+        two->Spans[1].Position = Point2Dd(20, 120);
+        fits(two, 400, 160, 2, 6, "the same on two lines");
+    }
+
+    // Ten thousand sizes take no longer than one: the font engine keeps a
+    // font for every size it is asked for, so a text is measured at one size.
+    {
+        auto t = MakeText("Every size", 0, 0, 10);
+        const double ten = t->GetBoundingBox().width;
+        const auto start = std::chrono::steady_clock::now();
+        bool inStep = true;
+        for (int i = 1; i <= 10000; ++i) {
+            const float size = 0.01f * i;
+            t->Spans[0].Style.FontSize = size;
+            inStep = inStep && Near(t->GetBoundingBox().width, ten * size / 10, 1e-4 * size);
+        }
+        const auto took = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start).count();
+        Check(inStep, "the width grows with the size");
+        Check(took < 5000, "ten thousand sizes are measured in " + std::to_string(took) + " ms");
+        t->Spans[0].Style.FontSize = 1e-30f;
+        t->Spans[0].Style.LetterSpacing = 5;
+        Check(std::isfinite(t->GetBoundingBox().width), "letters next to nothing high, far apart, have a width");
+    }
+
+    // Measured on several threads at once, as thumbnails are drawn: the same
+    // widths on each, with fonts of its own, and nothing left behind when it
+    // ends.
+    {
+        auto widths = [] {
+            std::vector<double> all;
+            for (int i = 0; i < 60; ++i) all.push_back(MakeText("Part no. " + std::to_string(i % 30), 0, 0, 8.0f + i % 5)->GetBoundingBox().width);
+            return all;
+        };
+        const std::vector<double> expected = widths();
+        std::vector<std::vector<double>> got(4);
+        std::vector<std::thread> threads;
+        for (auto& one : got) threads.emplace_back([&one, &widths] { one = widths(); });
+        for (auto& t : threads) t.join();
+        bool same = true;
+        for (const auto& one : got) same = same && one == expected;
+        Check(same && expected[0] > 0, "four threads measure the same widths");
+    }
+
+    // The hard shadow of a slanted text is as wide as the text: its last
+    // letter leans out of the box.
+    for (const char* family : {"Sans", "Serif"}) {
+        auto t = MakeText("fff", 20, 60, 60);
+        t->Spans[0].Style.FontFamily = family;
+        t->Spans[0].Style.Slant = FontSlant::Italic;
+        const Ink plain = InkColumns(DocumentWith(t, 300, 200), 2);
+        ShadowEffect shadow;
+        shadow.Offset = Point2Dd(120, 80);
+        shadow.Blur = 0;
+        shadow.Darkness = 1;
+        t->Effects.Shadow = shadow;
+        const Ink both = InkColumns(DocumentWith(t, 300, 200), 2);
+        Check(plain.any && Near(both.right, plain.right + 120, 1.01), std::string("the shadow of a slanted text is whole, ") + family + ": " +
+              std::to_string(both.right) + ", " + std::to_string(plain.right + 120));
+    }
+
+    // A drawing in metres or millimetres: letters a fraction of a unit high
+    // are measured, and drawn, at their own size - two sizes less than a
+    // tenth of a point apart too.
+    {
+        fits(MakeText("Wall 24", 0.2, 1, 0.5f), 4, 2, 100, 0.08, "letters half a unit high");
+        fits(MakeText("Wall 24", 0.2, 1, 0.53f), 4, 2, 100, 0.08, "letters 0.53 of a unit high");
+        // Words, and an anchor's shift, by their exact width: by whole units
+        // the letters of these eight spans were all drawn on one spot, and
+        // the centred text beside its point.
+        auto apart = MakeText("H", 0.2, 1, 0.5f);
+        for (int i = 0; i < 7; ++i) apart->Spans.push_back(apart->Spans[0]);
+        const double whole = InkColumns(DocumentWith(MakeText("HHHHHHHH", 0.2, 1, 0.5f), 4, 2), 100).right;
+        const double spans = InkColumns(DocumentWith(apart, 4, 2), 100).right;
+        Check(Near(whole, spans, 0.05), "eight spans are drawn as wide as one of the same letters: " + std::to_string(spans) + ", " + std::to_string(whole));
+        auto middle = MakeText("HHHH", 2, 1, 0.5f);
+        middle->BaseStyle.Anchor = TextAnchor::Middle;
+        const double centre = InkColumns(DocumentWith(middle, 4, 2), 100).Centre();
+        Check(Near(centre, 2, 0.03), "a centred text half a unit high is drawn around its point: " + std::to_string(centre));
+        const double tenth = InkColumns(DocumentWith(MakeText("HHHHHHHH", 0.05, 0.5, 0.10f), 1, 1), 400).right;
+        const double twentieth = InkColumns(DocumentWith(MakeText("HHHHHHHH", 0.05, 0.5, 0.05f), 1, 1), 400).right;
+        Check(tenth - 0.05 > (twentieth - 0.05) * 1.6, "a text 0.10 high is drawn twice as wide as one 0.05 high: " +
+              std::to_string(tenth - 0.05) + " and " + std::to_string(twentieth - 0.05));
+    }
 }
 
 // A word of a text in its own colour (VectorTextStyle::FillColor): the
@@ -266,6 +469,7 @@ void TestDiamondFill() {
 int main() {
     TestPathBounds();
     TestTextBounds();
+    TestMeasuredText();
     TestDisplayQuality();
     TestSpanColours();
     // ===== Matrix3x3 =====

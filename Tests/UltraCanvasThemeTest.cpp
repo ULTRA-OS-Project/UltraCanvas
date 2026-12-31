@@ -417,16 +417,16 @@ int main() {
         ScrollbarStyle sbBase = ScrollbarStyle::Minimal();
         const ScrollbarStyle sb = ScrollbarStyle::FromTheme(own, sbBase);
         const ScrollbarStyle sbLight = ScrollbarStyle::FromTheme(light, sbBase);
-        CHECK(sbLight.trackColor.r == light.roles.panel.r && sbLight.trackColor.a == sbBase.trackColor.a && sbLight.thumbColor.r == light.roles.lineStrong.r
-              && sbLight.thumbColor.a == sbBase.thumbColor.a && Same(sbLight.trackBorderColor, light.roles.line) && Same(sbLight.thumbBorderColor, light.roles.lineStrong)
-              && sbLight.thumbHoverColor.r == light.roles.inkFaint.r && sbLight.thumbPressedColor.r == light.roles.inkMuted.r,
-              "scrollbar, light: the panel for the track and the control border for the thumb at the base's alpha, faint and muted ink hovered and pressed");
-        CHECK(sb.trackColor.r == r.panel.r && sb.trackColor.a == sbBase.trackColor.a && sb.thumbColor.a == sbBase.thumbColor.a && Same(sb.trackBorderColor, r.line)
-              && sb.thumbColor.r > r.panel.r + 25 && sb.thumbColor.r < r.lineStrong.r && sb.thumbHoverColor.r > sb.thumbColor.r
-              && sb.thumbPressedColor.r > sb.thumbHoverColor.r && sb.thumbBorderColor.r == sb.thumbColor.r,
-              "scrollbar, dark: a thumb mixed from the track toward the ink - visible on the panel, quieter than the control border");
-        CHECK(Same(sb.arrowColor, r.inkMuted) && Same(sb.arrowHoverColor, r.ink) && Same(sb.arrowBackgroundColor, r.panel) && Same(sb.arrowBackgroundHoverColor, r.hover)
-              && sb.trackSize == sbBase.trackSize && sb.thumbCornerRadius == sbBase.thumbCornerRadius, "scrollbar: the arrows in muted ink on the panel; the base's sizes stay");
+        for (const auto& [bar, theme] : {std::pair{sbLight, light}, std::pair{sb, own}}) {
+            const ThemeRoles& of = theme.roles;
+            CHECK(Same(bar.trackColor, of.ink.WithAlpha(30)) && Same(bar.thumbColor, of.inkMuted.WithAlpha(200))
+                  && Same(bar.thumbHoverColor, of.ink.WithAlpha(170)) && Same(bar.thumbPressedColor, of.ink.WithAlpha(220))
+                  && Same(bar.trackBorderColor, of.line) && Same(bar.thumbBorderColor, of.lineStrong),
+                  "scrollbar: the ink thin for the track, the muted ink for the thumb, the ink stronger pointed at and held");
+        }
+        CHECK(Same(sb.arrowColor, r.inkMuted) && Same(sb.arrowHoverColor, r.ink) && Same(sb.arrowBackgroundColor, sb.trackColor)
+              && sb.trackSize == sbBase.trackSize && sb.thumbCornerRadius == sbBase.thumbCornerRadius && sb.autoHide == sbBase.autoHide,
+              "scrollbar: the arrows in muted ink on the track's ground; the base's shape and behaviour stay");
         UltraCanvasTheme barred = own;
         barred.SetRole("scrollbar.thumb", Color(9, 9, 9));
         CHECK(Same(ScrollbarStyle::FromTheme(barred).thumbColor, Color(9, 9, 9, 255)), "the element role scrollbar.thumb is honoured");

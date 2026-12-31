@@ -1,3 +1,6 @@
+#### 2026-12-31 *0.10.118*
+- The message, plain or HTML, has the message list's scrollbar.
+
 #### 2026-12-30 *0.10.117*
 - **A cloud link that ends says until when it works.** *Cloud link…* put the
   address of a file into the message without a word that it stops working -

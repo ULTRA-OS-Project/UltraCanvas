@@ -584,7 +584,7 @@ static std::shared_ptr<UltraCanvasListView> MakeWideView(int rows) {
 
 static void TestHorizontalScroll() {
     auto view = MakeWideView(5);          // 110 px of rows: no vertical scrollbar
-    const int track = view->GetStyle().scrollbarStyle.trackSize;
+    const int track = view->GetStyle().scrollbarStyle.Gutter();
     auto m = view->GetScrollMetrics();
     CHECK_EQ(m.contentWidth, 900);
     CHECK_EQ(m.viewportWidth, 398);       // 400 less the 1 px border each side
@@ -663,7 +663,7 @@ static void TestHorizontalScroll() {
 // rows area loses a track in each direction.
 static void TestBothScrollbars() {
     auto view = MakeWideView(500);
-    const int track = view->GetStyle().scrollbarStyle.trackSize;
+    const int track = view->GetStyle().scrollbarStyle.Gutter();
     const auto m = view->GetScrollMetrics();
     CHECK_EQ(m.scrollbarVisible, true);
     CHECK_EQ(m.horizontalScrollbarVisible, true);

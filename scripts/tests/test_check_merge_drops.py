@@ -50,6 +50,10 @@ class Lines(unittest.TestCase):
         self.assertEqual(drops.key_of("set(VERSION 1.2)"), "set(VERSION")
         self.assertEqual(drops.key_of("option(BUILD_X \"x\" ON)"), "option(BUILD_X")
         self.assertIsNone(drops.key_of("if(WIN32)"))
+        # The first word is a sub-command there: the second one names the thing.
+        self.assertEqual(drops.key_of("list(APPEND SOURCES a.cpp)"), "list(APPEND SOURCES")
+        self.assertEqual(drops.key_of("add_test(NAME ATest COMMAND ATest)"), "add_test(NAME ATest")
+        self.assertEqual(drops.key_of("list(APPEND"), "list(APPEND")
 
     def test_a_moved_line_still_counts(self):
         base = drops.Tree({"CMakeLists.txt": BLOCK})
@@ -224,6 +228,87 @@ class OneLineTwoEdits(unittest.TestCase):
         base, theirs = "FontFinder", "FontFinder\nQRreader"
         self.assertEqual(self.missing(base, "FontFinder UltraCloudAdmin", theirs, "FontFinder UltraCloudAdmin"),
                          [("QRreader", "main")])
+
+    def test_both_sides_add_their_own_word_of_the_same_kind(self):
+        base, ours, theirs = "if(WIN32 OR APPLE)", "if(WIN32 OR APPLE OR ANDROID)", "if(WIN32 OR APPLE OR IOS)"
+        self.assertEqual(self.missing(base, ours, theirs, "if(WIN32 OR APPLE OR ANDROID OR IOS)"), [])
+        self.assertEqual(len(self.missing(base, ours, theirs, "if(WIN32 OR APPLE OR ANDROID OR)")), 2)
+
+    def test_words_inside_a_string(self):
+        line = 'set(FLAGS "${FLAGS} -Wall%s")'
+        base, ours, theirs = line % "", line % " -Wextra", line % " -Wshadow"
+        self.assertEqual(self.missing(base, ours, theirs, line % " -Wextra -Wshadow"), [])
+        self.assertEqual(self.missing(base, ours, theirs, ours), [(theirs, "main")])
+
+
+class AddedBeside(unittest.TestCase):
+    """Both sides add a statement of the same kind. Where each adds something
+    of its own - to a list, a target, the tests - neither is the other's value
+    and the merge needs both; until #1751 any other `list(APPEND ...)` of the
+    merge excused a lost one."""
+
+    def missing(self, base, ours, theirs, merged, name="CMakeLists.txt"):
+        trees = [drops.Tree({name: f"project(A)\n{text}\n"} if isinstance(text, str) else text)
+                 for text in (base, ours, theirs, merged)]
+        return [(text, side) for _, text, side in drops.missing(*trees, theirs_name="main")]
+
+    def test_a_statement_that_adds_is_lost(self):
+        for ours, theirs in (
+                ("list(APPEND SOURCES a.cpp)", "list(APPEND SOURCES b.cpp)"),
+                ("list(APPEND SOURCES a.cpp)", "list(APPEND LIBRARIES z)"),
+                ("add_test(NAME ATest COMMAND ATest)", "add_test(NAME BTest COMMAND BTest)"),
+                ("target_link_libraries(App PRIVATE a)", "target_link_libraries(App PRIVATE b)"),
+                ("target_sources(App PRIVATE a.cpp)", "target_sources(App PRIVATE b.cpp)"),
+                ("add_dependencies(App a)", "add_dependencies(App b)"),
+                ("install(TARGETS A)", "install(TARGETS B)"),
+                ("set(SOURCES ${SOURCES} a.cpp)", "set(SOURCES ${SOURCES} b.cpp)"),
+                ('set(FLAGS "${FLAGS} -a")', 'set(FLAGS "${FLAGS} -b")')):
+            with self.subTest(ours=ours, theirs=theirs):
+                self.assertEqual(self.missing("", ours, theirs, ours), [(theirs, "main")])
+                self.assertEqual(self.missing("", ours, theirs, theirs), [(ours, "this branch")])
+                self.assertEqual(self.missing("", ours, theirs, f"{ours}\n{theirs}"), [])
+
+    def test_two_new_statements_written_as_one(self):
+        ours, theirs = "list(APPEND SOURCES a.cpp)", "list(APPEND SOURCES b.cpp)"
+        self.assertEqual(self.missing("", ours, theirs, "list(APPEND SOURCES a.cpp b.cpp)"), [])
+
+    def test_a_list_both_sides_made_longer(self):
+        for line in ("list(APPEND SOURCES a.cpp%s)", "set(SOURCES a.cpp%s)", "target_link_libraries(App PRIVATE a%s)"):
+            base, ours, theirs = line % "", line % " b.cpp", line % " c.cpp"
+            with self.subTest(line=line):
+                self.assertEqual(self.missing(base, ours, theirs, ours), [(theirs, "main")])
+                self.assertEqual(self.missing(base, ours, theirs, line % " b.cpp c.cpp"), [])
+
+    def test_the_same_word_replaced_is_a_choice(self):
+        for line in ("set(VERSION %s)", "project(Demo VERSION %s LANGUAGES CXX)", "list(APPEND SOURCES %s)",
+                     "target_link_libraries(App %s a)", 'set(TEXT "%s")'):
+            base, ours, theirs = line % "one", line % "two", line % "three"
+            with self.subTest(line=line):
+                self.assertEqual(self.missing(base, ours, theirs, ours), [])
+                self.assertEqual(self.missing(base, ours, theirs, theirs), [])
+
+    def test_a_new_name_both_sides_give_a_value(self):
+        for line in ("set(LIMIT %s)", "option(LIMIT %s)", "find_package(ZLIB %s)", "add_library(Core %s)"):
+            with self.subTest(line=line):
+                self.assertEqual(self.missing("", line % "A", line % "B", line % "A"), [])
+
+    def test_one_more_value_beside_the_one_that_was_there(self):
+        # main gives the platform a value of its own and leaves the default alone.
+        base, ours, theirs = "set(LIMIT 1)", "set(LIMIT 2)", "set(LIMIT 1)\nset(LIMIT 3)"
+        self.assertEqual(self.missing(base, ours, theirs, ours), [("set(LIMIT 3)", "main")])
+
+    def test_the_same_line_of_two_files(self):
+        def files(a, b):
+            return {"A/CMakeLists.txt": f"set(VERSION {a})\n", "B/CMakeLists.txt": f"set(VERSION {b})\n"}
+        self.assertEqual(self.missing(files("1.0", "1.0"), files("1.1", "1.0"), files("1.0", "1.2"),
+                                      files("1.1", "1.0")), [("set(VERSION 1.2)", "main")])
+        self.assertEqual(self.missing(files("1.0", "1.0"), files("1.1", "1.0"), files("1.2", "1.0"),
+                                      files("1.1", "1.0")), [])
+
+    def test_a_choice_in_a_block_one_side_moved(self):
+        moved = {"CMakeLists.txt": "include(cmake/x.cmake)\n", "cmake/x.cmake": "set(VERSION 1.1)\n"}
+        self.assertEqual(self.missing({"CMakeLists.txt": "set(VERSION 1.0)\n"}, moved,
+                                      {"CMakeLists.txt": "set(VERSION 1.2)\n"}, moved), [])
 
 
 if __name__ == "__main__":

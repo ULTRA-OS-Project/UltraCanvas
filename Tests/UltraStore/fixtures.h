@@ -102,6 +102,7 @@ inline UltraStore::Catalog FixtureCatalog() {
     video.ageRating = "3";
     video.openSource = true;
     video.featured = true;
+    video.rating = {"4.6", 12};
     video.sourceUrl = "https://github.com/ULTRA-OS-Project/UltraCanvas";
     {
         Release r;

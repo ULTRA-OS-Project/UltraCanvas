@@ -104,6 +104,8 @@
 // thin blue bar sliding along the foot of the file area - its entries, or an
 // empty area, stay as they are - and the words go to the host's status line
 // (GetListingPendingStatus, onListingPendingChanged).
+// Version: 1.77.0 - the scrollbars are the theme's (FilerStyle::scrollbarStyle for the three scrollbar colours):
+//                  as wide as the person chose, stronger under the pointer, a click on the track turns a page
 // Version: 1.76.0 - SetPreviewDownloadLimit, FetchForPreview: a thumbnail or text page of a file
 //                  iCloud has not put on the device downloads it first, up to a size (iOS)
 // Version: 1.75.0 - FetchEntriesThen, EntryNeedsFetching; FileOpItemCredit::failure: why a copy
@@ -227,7 +229,7 @@
 // Version: 1.40.0 - RequestBackgroundStop / BackgroundStopped: a host can let the workers
 //                  end before it destroys the widget
 // Version: 1.39.2
-// Last Modified: 2026-12-29
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #pragma once
 
@@ -237,6 +239,7 @@
 #include "UltraCanvasRenderContext.h"
 #include "UltraCanvasEvent.h"
 #include "UltraCanvasMenu.h"
+#include "UltraCanvasScrollbarPainter.h"
 #include "UltraCanvasFolderWatcher.h"
 #include "UltraCanvasFileLock.h"
 #include "UltraCanvasElevatedFileOperations.h"
@@ -869,10 +872,7 @@ namespace UltraCanvas {
         Color toolGlyphColor       = Color(85, 85, 92, 255);
         Color toolHoverColor       = Color(232, 232, 236, 255);
         Color toolPressedColor     = Color(218, 218, 224, 255);
-        // The scroll bars: the track, the thumb, and the thumb while dragged.
-        Color scrollbarTrackColor     = Color(0, 0, 0, 30);
-        Color scrollbarThumbColor     = Color(90, 90, 96, 180);
-        Color scrollbarThumbHeldColor = Color(70, 70, 78, 220);
+        ScrollbarStyle scrollbarStyle = GetDefaultScrollbarStyleOr(ScrollbarStyle::Default());
 
         std::string fontFamily;          // empty = system default
         float fontSize        = 12.0f;   // Windows standard UI size (9pt @ 96dpi)
@@ -2564,6 +2564,7 @@ namespace UltraCanvas {
         int  contentWidth = 0;
         int  contentHeight = 0;
         int  lastAreaW = -1, lastAreaH = -1;
+        int  lastGutter = -1;   // the scrollbar's room it was laid out for
         // Entry to scroll into view right after the next EnsureLayout() pass
         // (set by EnsureSelectionVisible; -1 = nothing pending).
         int  pendingRevealEntry = -1;
@@ -2639,9 +2640,7 @@ namespace UltraCanvas {
         // calls CancelScrollAnimations() first and writes the offsets directly.
         UltraCanvasSmoothScroll scrollAnimX;
         UltraCanvasSmoothScroll scrollAnimY;
-        bool draggingScrollbar = false;
-        bool draggingScrollbarHorizontal = false;   // which bar is held
-        int  scrollbarGrabOffset = 0;
+        PaintedScrollbar verticalBar, horizontalBar;
 
         // Hover icon-menu hit rects (screen-local), rebuilt each frame.
         enum class IconMenuAction { Copy, Cut, Rename, Delete };
@@ -3478,21 +3477,19 @@ namespace UltraCanvas {
         void BindScrollAnimators();
         void CancelScrollAnimations();
 
-        struct ScrollbarGeom {
-            bool active = false;
-            bool horizontal = false;
-            Rect2Di track;
-            Rect2Di thumb;
-            int travel = 0;
-            int maxScroll = 0;
-        };
-        // The bar of one axis; inactive when the view does not scroll that
-        // way. List scrolls sideways only, Details both ways (sideways once
+        // The bars of both axes; one is inactive when the view does not scroll
+        // that way. List scrolls sideways only, Details both ways (sideways once
         // its columns are pushed past the view), the other views vertically.
-        ScrollbarGeom ScrollbarGeometry(bool horizontal) const;
+        void LayoutScrollbars();
+        // A press on a bar: its thumb is held, its track turns a page. False
+        // where the press is not on a bar.
+        bool PressScrollbars(const Point2Di& local);
+        bool HoldsScrollbar() const { return verticalBar.IsHeld() || horizontalBar.IsHeld(); }
+        // What the files leave free at the right: they end six pixels before
+        // the bar, the element's padding included.
+        int  ScrollbarRoom() const { return std::max(0, style.scrollbarStyle.Gutter() + 6 - style.outerPadding); }
         bool ScrollsHorizontally() const;
         bool ScrollsVertically() const;
-        void ScrollThumbTo(int thumbLeadPx, bool horizontal);
         void EnsureVisible(size_t entryIndex);
         // The scroll correction of EnsureVisible against the current layout
         // (assumes EnsureLayout already ran). It glides by default, so keyboard
@@ -3651,7 +3648,7 @@ namespace UltraCanvas {
         // The selection rectangle of a running rubber-band drag.
         void DrawMarquee(IRenderContext* ctx);
         void DrawCompressDialog(IRenderContext* ctx, const Rect2Di& bounds);
-        void DrawScrollbar(IRenderContext* ctx);
+        void DrawScrollbars(IRenderContext* ctx);
         // Rebuilds columnSplitters for the current view and paints the
         // dividers (hovered / dragged ones highlight like a split-pane
         // splitter). No-op for the views without columns.

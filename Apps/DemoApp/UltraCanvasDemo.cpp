@@ -1,5 +1,6 @@
 // Apps/DemoApp/UltraCanvasDemo.cpp
 // Comprehensive demonstration program implementation
+// Version: 1.0.42 - the scrollbars are the theme's, without a style of the demo's own
 // Version: 1.0.41 - Tools > Translation (UltraCanvasTranslationExamples.cpp)
 // Version: 1.0.40 - Gauges: the Clocks tab among its variants
 // Version: 1.0.39 - Tools > Spell checker and auto-correction (UltraCanvasSpellCheckerExamples.cpp); the page shown comes
@@ -42,7 +43,7 @@
 // Version: 1.0.8 - Browser build: the window fills the viewport; the audio, video and STL pages
 //                 stay out, and a category left without pages gets no tree node
 // Version: 1.0.7 - Run(showInfoWindow): no About window when the command line opens a page
-// Last Modified: 2026-12-26
+// Last Modified: 2026-12-30
 // V1.0.6: the header title wraps a long page description instead of cutting it off
 // V1.0.5: event.targetWindow read via weak_ptr lock()
 // V1.0.4: mainContainer scrollbars disabled (it is a pure layout wrapper and must
@@ -66,32 +67,6 @@
 #include "UltraCanvasPathUtf8.h"
 
 namespace UltraCanvas {
-    // Demo-wide scrollbar look: a slim, quiet gray bar - a light gray track
-    // carrying a mid-gray, round-ended ("pill") thumb that darkens under the
-    // pointer and while dragged. Registered as the application-wide default
-    // scrollbar style in Initialize() so every element's scrollbars (the content
-    // area, the navigation tree, list/tree/menu examples, …) share it.
-    //
-    // The thumb is a solid rounded rectangle (no grip image): its length tracks the
-    // visible fraction of the content (UpdateThumbRect scales it by
-    // viewportSize/contentSize), so the bar visibly represents how much of the full
-    // area is on screen, and it reacts to hover and drag via the thumb color states
-    // below. (Drawing the grip from an SVG would instead show a fixed-size centered
-    // capsule that hides the proportional length and can't change color on hover.)
-    static ScrollbarStyle DemoScrollbarStyle(const UltraCanvasTheme& theme = UltraCanvasTheme::Current()) {
-        ScrollbarStyle s;
-        s.trackSize         = 8;
-        s.trackColor        = Color(238, 238, 238, 255);
-        s.thumbColor        = Color(176, 176, 176, 255);
-        s.thumbHoverColor   = Color(150, 150, 150, 255);
-        s.thumbPressedColor = Color(128, 128, 128, 255);
-        s.thumbCornerRadius = s.trackSize / 2;          // fully rounded ends
-        s.trackCornerRadius = s.trackSize / 2;
-        // The same slim bar in a dark or a high-contrast theme's colours
-        if (theme.dark || theme.highContrast) s = ScrollbarStyle::FromTheme(theme, s);
-        return s;
-    }
-
     // The grey of the header and the legend: the light look's, or the
     // theme's panel
     static Color ShellBackground(const UltraCanvasTheme& theme) {
@@ -100,8 +75,8 @@ namespace UltraCanvas {
     }
 
     namespace {
-        // The page area: the page kit's page colour behind a page, and the
-        // demo's slim scrollbars, both again when the theme changes.
+        // The page area: the page kit's page colour behind a page, again when
+        // the theme changes.
         class DemoDisplayArea : public UltraCanvasContainer {
         public:
             explicit DemoDisplayArea(const std::string& identifier) : UltraCanvasContainer(identifier) {
@@ -123,10 +98,8 @@ namespace UltraCanvas {
                 // taller than the window was cut off at the window edge.
                 ContainerStyle style = GetContainerStyle();
                 style.autoShowScrollbars = true;
-                style.scrollbarStyle = DemoScrollbarStyle(theme);
+                style.scrollbarStyle = ScrollbarStyle::FromTheme(theme, style.scrollbarStyle);
                 SetContainerStyle(style);
-                // Elements made from now on take the same bars
-                SetDefaultScrollbarStyle(style.scrollbarStyle);
                 RequestRedraw();
             }
         };
@@ -449,12 +422,6 @@ namespace UltraCanvas {
 // ===== INITIALIZATION =====
     bool UltraCanvasDemoApplication::Initialize() {
         debugOutput << "Initializing UltraCanvas Demo Application..." << std::endl;
-
-        // Register the demo's blue scrollbar style as the application-wide default
-        // before any elements are created, so every element that owns a scrollbar
-        // (containers, the navigation tree, list/tree/menu/dropdown examples, …)
-        // adopts it for a consistent blue look.
-        SetDefaultScrollbarStyle(DemoScrollbarStyle());
 
         // Create main window using proper configuration
         WindowConfig config;

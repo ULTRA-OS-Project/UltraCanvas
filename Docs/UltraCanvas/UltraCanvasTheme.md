@@ -15,13 +15,14 @@ like.
 **Readers:** `FromTheme` on `ButtonStyle`, `LabelStyle`, `DropdownStyle`,
 `SliderVisualStyle`, `SwitchVisualStyle`, `TextInputStyle`,
 `ToolbarAppearance`, `SplitPaneStyle`, `AlbumConfig`, `MenuStyle`,
-`TooltipStyle`, `VideoTimelineStyle`, `TimecodeFieldStyle`; `ApplyTheme` on
+`TooltipStyle`, `VideoTimelineStyle`, `TimecodeFieldStyle`,
+`SpreadsheetStyle`; `ApplyTheme` on
 those elements, the tabbed container and the text area
 (`include/UltraCanvasUIElement.h`)
 **Tests:** `Tests/UltraCanvasThemeTest.cpp` (without a display)
 **Design:** `Docs/Research/UltraVideoDesignProposal.md` §5.8
-**Version:** 1.16.0 - Dark's ink is white; Appearance.conf's lighttext; 1.15.0 - TakeHostFonts for an Own provider; the four Own applications on the policy (T6)
-**Last Modified:** 2026-11-15
+**Version:** 1.18.0 - the shape: one scrollbar for every element, three settings for it, TakeHostShape; 1.17.0 - the spreadsheet follows the theme; AdaptDocumentColorToPage is the theme's; 1.16.0 - Dark's ink is white; Appearance.conf's lighttext; 1.15.0 - TakeHostFonts for an Own provider; the four Own applications on the policy (T6)
+**Last Modified:** 2026-12-30
 **Author:** UltraCanvas Framework
 
 ## Contents
@@ -31,9 +32,11 @@ those elements, the tabbed container and the text area
   - [Readability](#readability)
 - [Using it](#using-it)
   - [Following the theme](#following-the-theme)
+  - [A document's own colours](#a-documents-own-colours)
   - [Colours chosen for the light look](#colours-chosen-for-the-light-look)
   - [Colours set by hand that follow the look](#colours-set-by-hand-that-follow-the-look)
 - [Fonts and text roles](#fonts-and-text-roles)
+- [The shape](#the-shape)
 - [The theme from the host](#the-theme-from-the-host)
   - [The stock blue is the accent](#the-stock-blue-is-the-accent)
 - [The policy](#the-policy)
@@ -103,8 +106,10 @@ right. The video timeline's are `video-timeline.playhead`,
 for `image`, `card`, `title` and `audio`, `video-timeline.waveform`,
 `video-timeline.transition-fill`, `video-timeline.on-transition`,
 `video-timeline.beat`, `video-timeline.trim-overflow`,
-`video-timeline.drop-soft`, `video-timeline.range-fill`,
-`video-timeline.muted-hatch` and `video-timeline.scrollbar`. The slider's
+`video-timeline.drop-soft`, `video-timeline.range-fill` and
+`video-timeline.muted-hatch`. Every scrollbar's are `scrollbar.track` and
+`scrollbar.thumb` (the ink at 12 % and the muted ink at 78 % otherwise; the
+stronger thumb under the pointer is mixed from the one named). The slider's
 are `slider.handle` and `slider.handle-border` (the raised surface and the
 control border otherwise), the switch's `switch.thumb` and
 `switch.thumb-border`: a design whose handle is ink or whose thumb is the
@@ -306,7 +311,8 @@ border), a columns tree's section header (`columns-tree.group-header`,
 the colour picker's markers (`color-picker.marker`,
 `color-picker.marker-outline`, white and black), the rich text edit's
 paper and desk (`rich-text.page`, the lighter of the well and the panel;
-`rich-text.desk`, the panel a shade darker), the busy indicator's second arc
+`rich-text.desk`, the panel a shade darker), the spreadsheet's sheet
+(`spreadsheet.page`, chosen as the rich text edit's paper is), the busy indicator's second arc
 (`busy-indicator.second-arc`, its orange), the recorder's pulse
 (`audio-recorder.pulse`, its red), the video player's, recorder's and
 tile's dark stages and bars (`video-player.stage`,
@@ -321,6 +327,18 @@ brand.SetRole("rating.on", Color(242, 165, 58));                 // the brand's 
 brand.SetRole("calendar.weekend", brand.roles.inkMuted);         // weekends quiet, not red
 CheckboxVisualStyle box = CheckboxVisualStyle::FromTheme(brand); // the accent for the mark: not named
 RatingStyle stars = RatingStyle::FromTheme(brand, RatingStyle());
+```
+
+### A document's own colours
+
+A document states its colours for white paper. `AdaptDocumentColorToPage`
+fits one to the page a view draws it on: unchanged on a light page, on a dark
+one its lightness turned over and set between the page's and the ink's, the
+hue kept. The rich text edit and the spreadsheet draw with it.
+
+```cpp
+const ThemeRoles& r = UltraCanvasTheme::Current().roles;
+Color shown = AdaptDocumentColorToPage(Color(0, 0, 128), r.panel, r.ink);   // dark blue, light blue in the dark
 ```
 
 ### Colours chosen for the light look
@@ -431,6 +449,45 @@ The style struct's own literal stays the default of an element styled by
 hand, as the colour defaults do. The text area keeps its font: it is the
 document's, not the window's.
 
+## The shape
+
+`theme.shape` (`ThemeShape`) is what is neither a colour nor a font: the one
+scrollbar every element draws, and the person's choice of corners.
+
+| `shape.scrollbar` | Default | |
+|---|---|---|
+| `thumb` | 8 | the bar itself; 6 under *Slim*, 12 under *Wide* |
+| `inset` | 2 | to the edge, to the content and at its two ends |
+| `minThumb` | 30 | the thumb is never shorter |
+| `round` | `true` | fully round ends; square where the person asked for square corners |
+| `alwaysShown` | `true` | `false`: while the pointer is over the view, while it is held, and for a second after the view moved |
+| `Gutter()` | 12 | the room beside the content: `thumb + 2 * inset` |
+
+`shape.corners` is the choice (`Square`, `Soft`, `Round`); only the
+scrollbar's ends read it so far. The corners of buttons, fields and menus are
+their styles' own
+([`UltraCanvasThemeShapeProposal.md`](UltraCanvasThemeShapeProposal.md)).
+
+An element's scrollbar takes the shape each time it is drawn, so a change
+reaches bars that exist, under `SetFollowTheme(false)` too. `Modern`,
+`Minimal`, `DropDown` and `Default` are the same bar; `ScrollbarStyle::Classic`
+(16 px, square, with arrows) and a style that states a `trackSize` of its own
+keep theirs. A layout asks `ScrollbarStyle::Gutter()` for the room, never
+`trackSize`, which is 0 while the theme decides.
+
+```cpp
+const int room = ScrollbarStyle().Gutter();                      // beside the content, whatever was chosen
+UltraCanvasTheme theme = UltraCanvasTheme::Current();
+theme.shape.scrollbar.thumb = 10;                                // a design's own width
+UltraCanvasTheme::SetCurrent(theme);                             // every bar and every layout takes it
+```
+
+An element that paints its whole view itself draws its bars with
+`PaintedScrollbar` (`UltraCanvasScrollbarPainter.h`; the header shows how),
+everything else has an `UltraCanvasScrollbar`. `scripts/check_ui_reuse.py`
+refuses a scrollbar drawn any other way, and `Tests/ScrollbarShapeTest.cpp`
+measures them all.
+
 ## The theme from the host
 
 `FromHost` builds the theme a desktop asks for from what
@@ -506,10 +563,11 @@ An `Own` provider builds the application's theme and takes the host's
 fonts onto it with `TakeHostFonts` - the interface and monospace fonts
 where the host names one, the text scale where it is positive, as
 `FromHost` does - so the application's colours come with the desktop's
-fonts. UltraVideo, UltraPress, ChatCube and UltraDBAdmin do this: their
-`ThemeFor` / `AppTheme` is the provider, the look picked from their own
-setting (`system`, which follows the desktop, `light` or `dark`) where
-they have one.
+fonts; `TakeHostShape` beside it does the same for the scrollbars the person
+chose (*The shape* below). UltraVideo, UltraPress, UltraAlbum, ChatCube and
+UltraDBAdmin do this: their `ThemeFor` / `AppTheme` is the provider, the look
+picked from their own setting (`system`, which follows the desktop, `light`
+or `dark`) where they have one.
 
 ```cpp
 app->SetThemePolicy(ThemePolicy::Own);
@@ -517,6 +575,7 @@ app->SetThemeProvider([](const HostAppearance& host) {
     UltraCanvasTheme theme = host.dark ? UltraCanvasTheme::Dark() : UltraCanvasTheme::Light();
     theme.name = "My app";
     theme.TakeHostFonts(host);
+    theme.TakeHostShape(host);
     return theme;
 });
 ThemePolicy policy = app->GetThemePolicy();
@@ -538,7 +597,13 @@ fontsize=system      system | <points>
 scale=1.0            over the host's text scale, 0.5 to 4
 contrast=system      system | high | normal
 lighttext=firm       firm | plain
+scrollbar=normal     slim | normal | wide
+scrollbarshow=always always | pointing | system
+corners=soft         square | soft | round
 ```
+
+The last three are the shape (above). Lines this version does not know are
+kept when the file is written.
 
 `lighttext` is the one line no host has a word for: `firm`, the default,
 draws light text on a dark ground a second time so it keeps its weight
@@ -610,3 +675,4 @@ bool own = app->GetHostAppearance().source.find("+app") != std::string::npos;
 - `Apps/UltraVideo/UltraVideoTheme.h` — a design's tokens mapped onto the theme (`ThemeFor`)
 - [`UltraCanvasHostAppearance.md`](UltraCanvasHostAppearance.md) — what `FromHost` reads: the desktop's dark flag, contrast, accent, fonts and text scale
 - [`UltraCanvasHostThemeProposal.md`](UltraCanvasHostThemeProposal.md) — the whole: every element following by default (T4), the setting and UOS-Settings (T5)
+- [`UltraCanvasThemeShapeProposal.md`](UltraCanvasThemeShapeProposal.md) — proposed: the shape in the theme too, one scrollbar and one set of corners
