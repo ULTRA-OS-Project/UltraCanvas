@@ -8,5 +8,10 @@
   is exit code 216.
 - The suite's installer has a *Desktop Layout* page for UltraDesktop, and takes
   `/LAYOUT=bars`, `dock` or `panel` when it runs silently (`/S`).
+- **The full Windows installer is on the release page**, beside the SDK and
+  UltraCanvasStart: `UltraCanvas-Setup-Windows-<version>-x86_64.exe`, and
+  `-arm64.exe`. Until now it was kept for seven days with its build, for people
+  signed in to GitHub.
+- The licence's copyright line, which setup shows, says 2027.
 - The release page and UltraCanvasStart's read-me say which processor an
   archive is for.

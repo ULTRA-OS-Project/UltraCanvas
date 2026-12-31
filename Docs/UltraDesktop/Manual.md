@@ -32,8 +32,9 @@ shows what your devices and connections are doing.
 
 ### 2.1 On Windows: install
 
-1. Run the installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`: the
-   one ending in `x86_64` for an Intel or AMD processor, in `arm64` for an ARM
+1. Download the installer, `UltraCanvas-Setup-Windows-<version>-<arch>.exe`,
+   from the [release page](https://github.com/ULTRA-OS-Project/UltraCanvas/releases)
+   (under **Assets**) and run it: the one ending in `x86_64` for an Intel or AMD processor, in `arm64` for an ARM
    one (Snapdragon). With the wrong one it says so and installs nothing. It
    installs for your account only, into
    `%LOCALAPPDATA%\Programs\UltraCanvas`, and needs no administrator rights.
