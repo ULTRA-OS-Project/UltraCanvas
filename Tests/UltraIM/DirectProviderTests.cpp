@@ -2,11 +2,12 @@
 // ChatCube Direct: the envelope, the store, and two providers end to end
 // through a local relay (P2P, read receipts, offline queue, groups, calls),
 // and two on the local network with no relay at all
-// Version: 0.2.9 - a recovery by the phone number given up by the computer that asked (CancelRecovery)
-// Version: 0.2.8 - TestPuzzle: UltraShield's puzzle, with the relay's own answers; every ID the tests make solves one
-// Version: 0.2.7 - what an SMS costs (relay 1.19): no code for a phone number without a paid plan's pass, and the
+// Version: 0.2.10 - a recovery by the phone number given up by the computer that asked (CancelRecovery)
+// Version: 0.2.9 - TestPuzzle: UltraShield's puzzle, with the relay's own answers; every ID the tests make solves one
+// Version: 0.2.8 - what an SMS costs (relay 1.19): no code for a phone number without a paid plan's pass, and the
 //                  ID back by the link texted to its number - stopped by its owner's device, and handed over after
 //                  the wait to a computer that was closed meanwhile
+// Version: 0.2.7 - TestASocketClosedAtOnce: a relay that closes the socket in the moment it is connected
 // Version: 0.2.6 - a message changed before it left, and a caption: the edit comes after its message
 // Version: 0.2.5 - TestCodeNotSent: an e-mail and an SMS the relay could not send are in the profile, told by an
 //                  event, and an error when asked for again
@@ -52,7 +53,7 @@
 // Version: 0.1.3 - the relay's port probed free, three tries
 // Version: 0.1.2 - the plaintext check on the sealed bytes
 // Version: 0.1.1 - TestRelayRedirect: the relay behind a redirector
-// Last Modified: 2026-12-30
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "DirectTestSupport.h"
@@ -482,6 +483,120 @@ void TestRelayRedirect(const std::string& relayUrl) {
     CHECK(client.GetBaseUrl() == relayUrl);
     client.Stop();
     redirector.Stop();
+}
+
+// Stands where the relay does and takes WebSockets: the first `early` of them
+// it closes as soon as they are there, as a relay does that is being
+// restarted, the ones after that it greets and keeps. Its log says of each it
+// closed: "released <n>" when the client let go of it as well, "held <n>" when
+// it did not.
+struct HastyRelay {
+    pid_t pid = -1;
+    std::string url;
+    fs::path log;
+
+    bool Start(const fs::path& base, int early) {
+        log = base / "hasty.log";
+        const std::string script =
+            "import base64, hashlib, socket, sys, threading\n"
+            "lock, count = threading.Lock(), [0]\n"
+            "def say(text):\n"
+            "    with lock, open(sys.argv[1], 'a') as f: f.write(text + '\\n')\n"
+            "def serve(c):\n"
+            "    data = b''\n"
+            "    while b'\\r\\n\\r\\n' not in data:\n"
+            "        part = c.recv(4096)\n"
+            "        if not part: return c.close()\n"
+            "        data += part\n"
+            "    head = dict(l.split(': ', 1) for l in data.decode().split('\\r\\n')[1:] if ': ' in l)\n"
+            "    key = {k.lower(): v for k, v in head.items()}['sec-websocket-key']\n"
+            "    accept = base64.b64encode(hashlib.sha1((key + '258EAFA5-E914-47DA-95CA-C5AB0DC85B11').encode()).digest())\n"
+            "    with lock:\n"
+            "        count[0] += 1\n"
+            "        n = count[0]\n"
+            "    c.sendall(b'HTTP/1.1 101 Switching Protocols\\r\\nUpgrade: websocket\\r\\nConnection: Upgrade\\r\\n'\n"
+            "              b'Sec-WebSocket-Accept: ' + accept + b'\\r\\n\\r\\n')\n"
+            "    early = n <= int(sys.argv[2])\n"
+            "    if early:\n"
+            "        c.sendall(b'\\x88\\x02\\x03\\xe9')\n"
+            "        c.settimeout(6)\n"
+            "    else:\n"
+            "        text = b'{\"type\":\"hello\"}'\n"
+            "        c.sendall(bytes([0x81, len(text)]) + text)\n"
+            "    try:\n"
+            "        while c.recv(4096): pass\n"
+            "        if early: say('released %d' % n)\n"
+            "    except socket.timeout: say('held %d' % n)\n"
+            "    except OSError: say('released %d' % n)\n"
+            "s = socket.create_server(('127.0.0.1', 0))\n"
+            "say('port %d' % s.getsockname()[1])\n"
+            "while True: threading.Thread(target=serve, args=(s.accept()[0],), daemon=True).start()\n";
+        pid = fork();
+        if (pid == 0) {
+            execlp("python3", "python3", "-c", script.c_str(), UltraCanvas::PathToUtf8(log).c_str(),
+                   std::to_string(early).c_str(), static_cast<char*>(nullptr));
+            _exit(127);
+        }
+        // The port the system gave it: no other test running beside this one has it.
+        if (WaitUntil([&]() {
+                std::ifstream in(log);
+                std::string word, port;
+                if (!(in >> word >> port) || word != "port" || in.eof()) return false;
+                url = "http://127.0.0.1:" + port;
+                return true;
+            }))
+            return true;
+        Stop();
+        return false;
+    }
+    bool Says(const std::string& line) const {
+        std::ifstream in(log);
+        for (std::string l; std::getline(in, l);) {
+            if (l == line) return true;
+        }
+        return false;
+    }
+    void Stop() {
+        if (pid > 0) {
+            kill(pid, SIGTERM);
+            waitpid(pid, nullptr, 0);
+            pid = -1;
+        }
+    }
+};
+
+// A relay that closes the socket in the moment it is there: the client hears
+// of it, lets go of it, and connects again, until it is connected and hears
+// what the relay says. It waited on the closed socket for good: "Connected",
+// and nothing came in.
+void TestASocketClosedAtOnce() {
+    const fs::path base = TempDir("socket");
+    HastyRelay hasty;
+    if (!hasty.Start(base, 2)) {
+        const bool required = !UltraCanvas::GetEnvUtf8("ULTRAIM_TEST_RELAY_REQUIRED").empty();
+        std::printf("DirectProviderTests: %s a socket closed at once (no python3 to run)\n", required ? "FAIL" : "SKIP");
+        CHECK(!required);
+        return;
+    }
+    RelayClient client;
+    client.SetBaseUrl(hasty.url);
+    client.SetToken("token");
+    std::atomic<int> opened{0}, closed{0}, heard{0};
+    client.onSocketOpen = [&]() { ++opened; };
+    client.onSocketClose = [&]() { ++closed; };
+    client.onFrame = [&](const UltraCanvas::JSONValue& frame) { heard += frame["type"].GetString() == "hello" ? 1 : 0; };
+    // The close is read before the client goes on.
+    client.afterConnect = []() { std::this_thread::sleep_for(std::chrono::milliseconds(300)); };
+    client.StartSocket();
+    CHECK(WaitUntil([&]() { return closed >= 1; }, 10));
+    CHECK(WaitUntil([&]() { return heard == 1 && opened == 3; }, 20));
+    CHECK(closed == 2 && client.IsSocketOpen());
+    CHECK(hasty.Says("released 1") && hasty.Says("released 2"));
+    client.Stop();
+    CHECK(!client.IsSocketOpen());
+    hasty.Stop();
+    std::error_code ec;
+    fs::remove_all(base, ec);
 }
 #endif
 
@@ -2910,7 +3025,7 @@ void TestSignInProtection() {
 }
 #endif
 
-// With names, only those parts run ("units", "relay", "lan", "vault", "calls"): side by
+// With names, only those parts run ("units", "relay", "socket", "lan", "vault", "calls"): side by
 // side, for they share nothing.
 int main(int argc, char** argv) {
     const auto wanted = [&](const std::string& part) {
@@ -2930,6 +3045,7 @@ int main(int argc, char** argv) {
     UltraNet_Initialize();
     UltraNet_SetPluginDirectory(ULTRAIM_NET_PLUGIN_DIR);     // the mDNS plug-in of this build
     UltraRtc_Initialize();
+    if (wanted("socket")) TestASocketClosedAtOnce();
     if (wanted("lan")) {
         TestLocalNetwork();
         TestLocalNetworkDiscovery();
