@@ -769,6 +769,14 @@ def confirmed(client, person: Person, email: str) -> None:
     assert client.get("/v1/profile", headers=person.auth).json()["email_verified"]
 
 
+def chatting(client, name: str, **more) -> Person:
+    """An ID that confirmed its e-mail address: on a relay that sends e-mail,
+    only such a one chats."""
+    person = Person(client, name).join(**more)
+    confirmed(client, person, re.sub(r"\W+", "", name).lower() + "@example.net")
+    return person
+
+
 def with_recovery(client, person: Person, email: str = "erin@example.org") -> None:
     confirmed(client, person, email)
     r = client.put("/v1/recovery/escrow", headers=person.auth, json={"secret_key": secret_of(person)})

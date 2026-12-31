@@ -1170,6 +1170,15 @@ std::shared_ptr<UltraCanvasContainer> ChatCubeWindow::BuildSidebar() {
     bannerDelete_->SetOnClick([this]() { OpenSettings(ChatCubeSettingsWindow::kDeleteIdPage); });
     bannerDelete_->SetVisible(false);
     banner_->AddChild(bannerDelete_);
+    // Connected, and the ID's e-mail address is not confirmed: no chat yet.
+    bannerSend_ = MakeButton("cc-banner-send", Tr("Send again"), kSidebarWidth - 16 - 24, true);
+    bannerSend_->SetOnClick([this]() { SendConfirmationAgain(); });
+    bannerSend_->SetVisible(false);
+    banner_->AddChild(bannerSend_);
+    bannerProfile_ = MakeButton("cc-banner-profile", Tr("Edit profile"), kSidebarWidth - 16 - 24);
+    bannerProfile_->SetOnClick([this]() { EditProfile(); });
+    bannerProfile_->SetVisible(false);
+    banner_->AddChild(bannerProfile_);
     sidebar->AddChild(banner_);
     // Me, New chat, Messengers: the way back (to the chats, or to Me) and the page's name.
     pageHeader_ = MakeRow("cc-page-header", 6);
@@ -2711,7 +2720,8 @@ void ChatCubeWindow::ApplySidebarPage() {
     show(idRow_, !phone);
     show(phoneBar_, phone && page == SidebarPage::Chats);
     show(chatSearch_, phone && page == SidebarPage::Chats && chatSearchOpen_);
-    show(banner_, chats && bannerText_ && !bannerText_->GetText().empty() && (phone || !ownProblem_.empty()));
+    show(banner_, chats && bannerText_ && !bannerText_->GetText().empty() &&
+                      (phone || !ownProblem_.empty() || bannerAsksEmail_));
     show(pageHeader_, phone && page != SidebarPage::Chats);
     show(mePage_, phone && page == SidebarPage::Me);
     show(newChatCaption_, newChat);
@@ -2842,6 +2852,18 @@ void ChatCubeWindow::UpdateBanner() {
         if (own != providerStatus_.end() && !own->second.empty() && own->second != Tr("connected"))
             text = TrF("Not connected: {0}", own->second);
     }
+    bannerAsksEmail_ = text.empty() && emailWaits_;
+    if (bannerAsksEmail_) {
+        text = emailToConfirm_.empty()
+                   ? Tr("You can chat once your ChatCube ID has a confirmed e-mail address. Give yours in Edit profile.")
+               : emailLinkFailed_
+                   ? TrF("You can chat once your e-mail address is confirmed, but the e-mail to {0} could not be sent. "
+                         "Check the address, or send it again.", emailToConfirm_)
+                   : TrF("You can chat once your e-mail address is confirmed: open the link in the e-mail we sent to "
+                         "{0}. No e-mail? Look in the spam folder too.", emailToConfirm_);
+    }
+    bannerSend_->SetVisible(bannerAsksEmail_ && !emailToConfirm_.empty());
+    bannerProfile_->SetVisible(bannerAsksEmail_);
     bannerRetry_->SetVisible(!ownProblem_.empty() && !notListed && !deleted);
     bannerDelete_->SetVisible(deleted);
     bannerLink_->SetVisible(notListed);
@@ -3781,6 +3803,7 @@ void ChatCubeWindow::RefreshMyPicture() {
     if (!myPicture_ || !myLogo_) return;
     UltraIM_FetchAccountProfile(providerId_, [this](const UltraIMResult& r, const UltraIMAccountProfile& p) {
         if (!myPicture_ || !myLogo_) return;
+        if (r) NoteProfile(p);
         const bool show = r && p.pictureSupported && !p.picturePath.empty();
         UltraIMProviderInfo info;
         const bool known = UltraIM_GetProviderInfo(providerId_, info);
@@ -3804,11 +3827,46 @@ void ChatCubeWindow::RefreshMyPicture() {
     });
 }
 
+void ChatCubeWindow::NoteProfile(const UltraIMAccountProfile& profile) {
+    const bool waited = emailWaits_;
+    emailWaits_ = profile.waitsForEmail;
+    emailLinkFailed_ = profile.emailLinkFailed;
+    emailToConfirm_ = profile.email;
+    UpdateBanner();
+    if (waited == emailWaits_) return;
+    UpdateComposerPlaceholder();
+    UpdateHeader();                         // calls can be made now, or not
+    if (!emailWaits_ && profile.emailVerified) SetStatus(Tr("Your e-mail address is confirmed. You can chat now."));
+}
+
+void ChatCubeWindow::SendConfirmationAgain() {
+    bannerSend_->SetDisabled(true);
+    UltraIM_ResendContactCode(providerId_, UltraIMContactChannel::Email, [this](const UltraIMResult& r) {
+        bannerSend_->SetDisabled(false);
+        SetStatus(r ? Tr("A new link is on its way to your e-mail - the one before no longer works.") : r.message);
+        OnProfileChanged();                 // whether it could be sent; or it is confirmed already
+    });
+}
+
+std::string ChatCubeWindow::WhyNoChat(const std::string& providerId) const {
+    if (providerId != providerId_ || !emailWaits_) return std::string();
+    return emailToConfirm_.empty()
+               ? Tr("Give your e-mail address in Edit profile first, and confirm it. Then you can chat.")
+               : Tr("Confirm your e-mail address first: open the link in the e-mail we sent you. Then you can chat.");
+}
+
+bool ChatCubeWindow::MayChat(const std::string& providerId) {
+    const std::string why = WhyNoChat(providerId);
+    if (!why.empty()) SetStatus(why);
+    return why.empty();
+}
+
 void ChatCubeWindow::OnProfileChanged() {
     profileWindow_->ConnectionChanged();    // Edit profile, when open, reads it again
     UltraIM_FetchAccountProfile(providerId_, [this](const UltraIMResult& r, const UltraIMAccountProfile& p) {
         if (!r) return;
-        const bool noLink = p.recoveryAvailable && p.emailLinkFailed;
+        NoteProfile(p);
+        const bool noLink = (p.recoveryAvailable || p.waitsForEmail) && p.emailLinkFailed;
         const bool noCode = p.phoneCodesAvailable && p.phoneCodeFailed;
         if (noLink && noCode)
             SetStatus(Tr("Neither the e-mail nor the SMS that confirms your profile could be sent - Edit profile sends them again."));
@@ -4170,6 +4228,7 @@ void ChatCubeWindow::MessageMember(const std::string& providerId, const std::str
             return;
         }
     }
+    if (!MayChat(providerId)) return;
     SetStatus(Tr("Opening the chat\xE2\x80\xA6"));
     UltraIM_AddContact(providerId, memberId, [this](const UltraIMResult& r, const UltraIMConversation& c) {
         if (!r) {
@@ -4366,6 +4425,7 @@ void ChatCubeWindow::AskToAddMembers(const std::string& conversationId) {
     UltraCanvasWindowBase* host = window_.get();
     if (groupWindow_->IsOpenFor(conversationId) && groupWindow_->Window()) host = groupWindow_->Window();
     addMembersWindow_->onAdd = [this, provider](const std::string& id, const std::vector<std::string>& ids) {
+        if (!MayChat(provider)) return addMembersWindow_->Failed(WhyNoChat(provider));
         SetStatus(Tr("Adding to the group\xE2\x80\xA6"));
         UltraIM_AddGroupMembers(provider, id, ids,
                                 [this, count = ids.size()](const UltraIMResult& r, const UltraIMConversation& c) {
@@ -4390,6 +4450,7 @@ void ChatCubeWindow::AddToGroup(const std::string& groupId, const std::string& m
     const std::string provider = g->providerId.empty() ? providerId_ : g->providerId;
     const std::string name = MemberName(*g, memberId);
     const std::string title = g->title;
+    if (!MayChat(provider)) return;
     UltraIM_AddGroupMembers(provider, groupId, {memberId},
                             [this, name, title](const UltraIMResult& r, const UltraIMConversation& c) {
         if (!r) {
@@ -4491,6 +4552,7 @@ void ChatCubeWindow::UpdateRequestBar() {
 }
 
 void ChatCubeWindow::AcceptRequest() {
+    if (!MayChat(activeProvider_)) return;
     // The chat's own field comes back with the ConversationUpdate that follows.
     UltraIM_AcceptRequest(activeProvider_, activeConversation_, [this](const UltraIMResult& r) {
         if (!r) SetStatus(TrF("Could not accept the request: {0}", r.message));
@@ -4586,6 +4648,7 @@ void ChatCubeWindow::AddContactById(const std::string& id) {
 }
 
 void ChatCubeWindow::AddContactOn(const std::string& provider, const std::string& address) {
+    if (!MayChat(provider)) return;
     // An xmpp: link is the address after it.
     const std::string id = address.rfind("xmpp:", 0) == 0  ? address.substr(5)
                            : address.rfind("irc:", 0) == 0 ? address.substr(4)
@@ -5496,6 +5559,7 @@ void ChatCubeWindow::RefreshPublicGroups() {
 }
 
 void ChatCubeWindow::JoinPublicGroup(const std::string& conversationId, const std::string& title) {
+    if (!MayChat(providerId_)) return;
     SetStatus(TrF("Joining {0}\xE2\x80\xA6", title));
     UltraIM_JoinGroup(providerId_, conversationId, [this, title](const UltraIMResult& r, const UltraIMConversation& c) {
         if (!r) {
@@ -5602,6 +5666,7 @@ void ChatCubeWindow::CreateGroup() {
     // None ticked: the addresses typed say where - a Matrix room, a Telegram
     // group, or ChatCube.
     if (provider.empty()) provider = members.empty() ? providerId_ : ProviderOfAddress(members.front());
+    if (!MayChat(provider)) return;
     SetStatus(Tr("Creating the group\xE2\x80\xA6"));
     UltraIM_CreateGroup(provider, title, members,
                         [this](const UltraIMResult& r, const UltraIMConversation& c) {
@@ -5682,7 +5747,10 @@ void ChatCubeWindow::OpenConversation(const std::string& conversationId) {
     activeConversation_ = conversationId;
     alerts_->Withdraw(conversationId);
     activeProvider_ = ProviderOf(conversationId);
-    if (switching) RestoreDraft(conversationId);
+    if (switching) {
+        RestoreDraft(conversationId);
+        UpdateComposerPlaceholder();        // whether it may be written to is the network's
+    }
     // A picture saved in UltraPaint while this chat was not open: offered now.
     for (PaintEdit& edit : paintEdits_) {
         if (!edit.ready || edit.conversationId != conversationId || edit.providerId != activeProvider_) continue;
@@ -6494,6 +6562,7 @@ bool ChatCubeWindow::AttachmentsPossible() const {
 
 void ChatCubeWindow::SendCurrentMessage() {
     if (activeConversation_.empty()) return;
+    if (!MayChat(activeProvider_)) return;      // what was typed stays in the field
     const std::string text = Trim(input_->GetText());
     if (!editing_.clientMessageId.empty()) {
         SaveEdit(text);
@@ -8233,7 +8302,7 @@ std::string ChatCubeWindow::RecordingPath(const std::string& prefix, const std::
 }
 
 void ChatCubeWindow::StartVoiceRecording() {
-    if (voiceRecorder_ || activeConversation_.empty()) return;
+    if (voiceRecorder_ || activeConversation_.empty() || !MayChat(activeProvider_)) return;
     if (!AttachmentsPossible()) {
         SetStatus(Tr("This network does not take pictures or files yet."));
         return;
@@ -8314,7 +8383,7 @@ void ChatCubeWindow::FinishVoiceRecording(bool send) {
 }
 
 void ChatCubeWindow::OpenVideoRecorder() {
-    if (activeConversation_.empty() || videoNotePanel_->IsVisible()) return;
+    if (activeConversation_.empty() || videoNotePanel_->IsVisible() || !MayChat(activeProvider_)) return;
     if (!AttachmentsPossible()) {
         SetStatus(Tr("This network does not take pictures or files yet."));
         return;
@@ -9317,7 +9386,7 @@ void ChatCubeWindow::OpenForwardWindow() {
 
 void ChatCubeWindow::ForwardMessages(const std::string& providerId, const std::vector<std::string>& conversationIds,
                                      const std::vector<UltraIMMessage>& messages, const std::string& note) {
-    if (conversationIds.empty() || (messages.empty() && note.empty())) return;
+    if (conversationIds.empty() || (messages.empty() && note.empty()) || !MayChat(providerId)) return;
     // Where the messages are: a file not here yet is fetched from there.
     const std::string source = activeProvider_;
     UltraIMProviderInfo info;
@@ -9644,7 +9713,7 @@ std::string ChatCubeWindow::ContactName(const std::string& contactId) const {
 }
 
 void ChatCubeWindow::StartCall(bool video) {
-    if (!callId_.empty() || activeConversation_.empty()) return;
+    if (!callId_.empty() || activeConversation_.empty() || !MayChat(activeProvider_)) return;
     if (!HaveMediaPermission(video, [this, video]() { StartCall(video); })) return;
     std::string callId;
     const UltraIMResult r = UltraIM_StartCall(activeProvider_, activeConversation_, video, callId);
@@ -9707,6 +9776,7 @@ void ChatCubeWindow::ToggleCamera() {
 
 void ChatCubeWindow::AcceptCall() {
     if (callId_.empty() || !callIncoming_ || callState_ != UltraIMCallState::Ringing) return;
+    if (!MayChat(providerId_)) return;
     if (!HaveMediaPermission(callVideo_, [this]() { AcceptCall(); })) return;
     const UltraIMResult r = UltraIM_AcceptCall(providerId_, callId_, callVideo_);
     if (!r) {
@@ -10317,6 +10387,10 @@ void ChatCubeWindow::ApplyLook() {
 
 void ChatCubeWindow::UpdateComposerPlaceholder() {
     if (!input_) return;
+    if (!activeConversation_.empty() && !WhyNoChat(activeProvider_).empty()) {
+        input_->SetPlaceholder(Tr("Confirm your e-mail address to write"));
+        return;
+    }
     // A phone's keyboard has no Shift+Enter to tell of: the button sends.
     if (compact_) input_->SetPlaceholder(Tr("Message"));
     else input_->SetPlaceholder(settings_.ctrlEnterSends

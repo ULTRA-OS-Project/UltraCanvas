@@ -19,7 +19,7 @@ from chatcube_relay.identity import decode_b64, delete_message, verify
 from chatcube_relay.notify import Notifier
 
 from test_logout_code import KEY, code, registered, wrong
-from test_relay import Person, client, confirmed, link_in, sent, token_of, with_recovery  # noqa: F401 (client)
+from test_relay import Person, chatting, client, confirmed, link_in, sent, token_of, with_recovery  # noqa: F401 (client)
 
 
 @pytest.fixture
@@ -78,8 +78,8 @@ def test_the_accepted_terms_are_kept_and_never_go_back(relay):
 # ---- deleting an ID ------------------------------------------------------------------------
 
 def test_a_deleted_id_leaves_nothing_behind(relay):
-    alice = Person(relay, "Alice Wonder").join(requests=True)
-    bob = Person(relay, "Bob").join()
+    alice = chatting(relay, "Alice Wonder", requests=True)
+    bob = chatting(relay, "Bob")
     for one, other in ((alice, bob), (bob, alice)):
         assert one.add(other).status_code == 200
     with_recovery(relay, alice, "alice@example.org")
@@ -162,8 +162,7 @@ def test_with_an_authenticator_deleting_takes_its_code(relay):
 
 
 def test_every_connection_of_a_deleted_id_ends(relay):
-    alice = Person(relay, "Alice").join()
-    bob = Person(relay, "Bob").join()
+    alice, bob = chatting(relay, "Alice"), chatting(relay, "Bob")
     alice.add(bob), bob.add(alice)
     with relay.websocket_connect("/v1/ws", headers=bob.auth) as his:
         assert his.receive_json()["type"] == "hello"
@@ -288,7 +287,7 @@ def test_a_report_reaches_the_operator(relay):
 
 
 def test_a_report_says_what_it_is_about(relay):
-    alice, bob, eve = (Person(relay, n).join() for n in ("Alice", "Bob", "Eve"))
+    alice, bob, eve = (chatting(relay, n) for n in ("Alice", "Bob", "Eve"))
     assert relay.post("/v1/reports", json={"user_id": bob.user_id, "reason": "hate"}).status_code == 401
     for body, error in (({"user_id": bob.user_id, "reason": "ugly"}, "unknown_reason"),
                         ({"user_id": bob.user_id, "reason": "other", "note": "  "}, "note_required"),
@@ -390,7 +389,7 @@ def test_a_dismissed_report_is_answered(relay, capsys):
 
 
 def test_a_closed_group_carries_nothing(relay, capsys):
-    alice, bob, eve = (Person(relay, n).join() for n in ("Alice", "Bob", "Eve"))
+    alice, bob, eve = (chatting(relay, n) for n in ("Alice", "Bob", "Eve"))
     g = relay.post("/v1/groups", headers=alice.auth, json={"title": "Market", "members": []}).json()
     path = "/v1/groups/" + g["group_id"]
     relay.put(path + "/public", headers=alice.auth, json={"public": True})

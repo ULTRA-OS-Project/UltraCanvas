@@ -9,6 +9,8 @@
 // is told, so that it stops the same things sooner (relay 1.8), but its word
 // lets nobody in - except the first time, on a device that knows nobody yet.
 //
+// Version: 0.3.5 - an ID whose e-mail address is not confirmed does not chat yet (relay 1.20): MayChat, MayWrite,
+//                  AcceptRequest
 // Version: 0.3.4 - two people who add each other in the same moment: whom the owner lets in stays in (LetIn,
 //                  AddRequest), and an answer of the relay's from before they let the owner in does not
 //                  undo that (NoteLetIn, TakeLetIn)
@@ -196,11 +198,33 @@ void DirectProvider::NoteRelay(const JSONValue& login, const std::string& url) {
     relayTakesDeviceEntries_ = login["device_entries"].GetBoolean(false);
     relayPassesOwnSignals_ = login["own_signals"].GetBoolean(false);
     relayKeepsMs_ = std::max<int64_t>(0, login["keeps_seconds"].GetInteger(0)) * 1000;
+    NoteWaitsForEmail(login["waits_for_email"].GetBoolean(false));      // a relay before 1.20 does not say: no
     NoteOnline(NowMs(), true);
     // Groups were signed with this relay once: it does not lose that, and one
     // that says so would put people into new groups on its own again.
     if (knows) store_.SetSetting("relay_signs", url);
     relaySignsGroups_ = knows || store_.GetSetting("relay_signs") == url;
+}
+
+void DirectProvider::NoteWaitsForEmail(bool waits) {
+    if (waitsForEmail_.exchange(waits) == waits) return;
+    store_.SetSetting("waits_for_email", waits ? "1" : "");
+    UltraIMEvent event;
+    event.type = UltraIMEventType::ProfileChange;
+    event.providerId = providerId_;
+    Emit(event);
+    if (waits) return;
+    // Confirmed: whom the owner let in is told to the relay, which did not
+    // take it before, and what waited in the outbox goes.
+    if (HasRelaySession()) RefreshContacts();
+    Wake();
+}
+
+UltraIMResult DirectProvider::MayChat() const {
+    if (!waitsForEmail_) return UltraIMResult::Ok();
+    return UltraIMResult::Error(UltraIMResultCode::PermissionDenied,
+                                "Confirm your e-mail address first: open the link e-mailed to it. Until then you "
+                                "cannot chat - Edit profile sends a new link");
 }
 
 // A contact's record from the relay: the key must be the id's.
@@ -418,6 +442,7 @@ void DirectProvider::HandleRequestBody(const Envelope& envelope, const JSONValue
 }
 
 UltraIMResult DirectProvider::MayWrite(const UltraIMConversation& conversation, bool file) {
+    if (const UltraIMResult chats = MayChat(); !chats) return chats;
     if (conversation.isRequest)
         return UltraIMResult::Error(UltraIMResultCode::PermissionDenied, "Accept the request before you write");
     if (conversation.isGroup || !file) return UltraIMResult::Ok();
@@ -452,6 +477,7 @@ void DirectProvider::AcceptRequest(const std::string& conversationId, UltraIMRes
     if (!store_.GetConversation(conversationId, conversation))
         return onResult(UltraIMResult::Error(UltraIMResultCode::NotFound, "No such conversation"));
     if (!conversation.isRequest) return onResult(UltraIMResult::Ok());
+    if (const UltraIMResult chats = MayChat(); !chats) return onResult(chats);
     if (conversation.isGroup) {
         store_.SetRequest(conversationId, false);
         EmitConversation(conversationId);

@@ -255,6 +255,19 @@ class Store:
                 row = next((r for r in rows if wanted and normalize_phone(r["phone"]) == wanted), None)
         return row["user_id"] if row else None
 
+    def find_unconfirmed(self, address: str) -> str | None:
+        """The user who gave this e-mail address and never confirmed it. An
+        address nobody confirmed may stand in several IDs: one that has a
+        recovery copy first - it can be brought back - then the one that
+        was used last (its address is given again at every sign-in)."""
+        with self._lock:
+            row = self._db.execute(
+                "SELECT r.user_id FROM recovery r LEFT JOIN escrow e ON e.user_id=r.user_id "
+                "WHERE r.email_verified=0 AND r.email<>'' AND lower(r.email)=? "
+                "ORDER BY e.user_id IS NULL, r.updated_at DESC, r.user_id LIMIT 1",
+                (normalize_email(address),)).fetchone()
+        return row["user_id"] if row else None
+
     # ---- codes --------------------------------------------------------------------
 
     def put_code(self, key: str, code: str, ttl: int) -> None:

@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMPlugins.h
 // UltraIM - the provider plug-in interface and the module (DSO) host contract
+// Version: 0.1.33 - ABI 30: UltraIMAccountProfile::waitsForEmail
 // Version: 0.1.31 - ABI 28: the service's terms accepted (AcceptTerms), the account deleted (CanDeleteAccount,
 //                   DeleteAccount)
 // Version: 0.1.30 - ABI 27: GetEditSupport (UltraIMEditSupport), the MessageEditFailed event: changing a message
@@ -794,9 +795,11 @@ protected:
 // (AcceptTerms, CanDeleteAccount, DeleteAccount; UltraIMAccountProfile::
 // acceptedTerms, UltraIMProviderInfo::accountDeletion,
 // UltraIMDeviceSafety::isDeletedAtService).
+// Version 30 (2026-12): an account that cannot chat before its e-mail address
+// is confirmed (UltraIMAccountProfile::waitsForEmail).
 // ============================================================================
 
-constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 28;
+constexpr int ULTRAIM_PLUGIN_HOST_ABI_VERSION = 30;
 
 struct UltraIMPluginHost {
     int abiVersion;

@@ -1,5 +1,6 @@
 // include/UltraIM/UltraIMTypes.h
 // UltraIM - data types shared by the instant-messaging API and its providers
+// Version: 0.1.33 - UltraIMAccountProfile::waitsForEmail: no chat before the e-mail address is confirmed
 // Version: 0.1.31 - UltraIMAccountProfile::acceptedTerms; UltraIMProviderInfo::accountDeletion;
 //                   UltraIMDeviceSafety::isDeletedAtService
 // Version: 0.1.30 - changing a message while it is still being sent: UltraIMEditSupport, the MessageEditFailed event
@@ -443,6 +444,13 @@ struct UltraIMAccountProfile {
     bool emailLinkFailed = false;
     bool phoneCodeFailed = false;
     bool recoveryEnabled = false;
+    // The account cannot chat yet: the service takes no message, call,
+    // contact or group from it before its e-mail address is confirmed
+    // (ChatCube Direct, relay 1.20). What was written meanwhile is refused
+    // (PermissionDenied); what others send arrives. True as well when there
+    // is no address to confirm. A ProfileChange event says when it changes -
+    // at once when the e-mailed link is opened.
+    bool waitsForEmail = false;
     // The owner's profile picture: a square picture file (UTF-8 path, JPEG,
     // PNG or WebP) that the contacts see beside the name, "" for none.
     // FetchAccountProfile fills it and says whether the service takes one at

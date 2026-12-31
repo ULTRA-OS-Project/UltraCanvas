@@ -214,6 +214,16 @@ to what ChatCube stores, sends or contacts changes them in the same pull request
    which is why ChatCube draws the words and takes none of your own.
    Recovery by your relay (below) is the other way back; both can be on.
 
+   **Your e-mail address comes first.** A ChatCube ID chats once its e-mail
+   address is confirmed: open the link in the e-mail your relay sent you.
+   Until then ChatCube says so over the chats, with *Send again* for a new
+   link and *Edit profile* to correct the address - and nothing is written,
+   called, added or joined on ChatCube's own network. The other messengers
+   work, what others send you arrives, and what you typed stays in the field.
+   ChatCube goes on by itself the moment the link is opened, on this device
+   or any other. It is the same after you change the address: the new one is
+   to be confirmed too. (Relay 1.20.0, and only one that can send e-mail.)
+
    **Getting your ID back.** Your relay confirms the e-mail address by the
    link it e-mails there (under the field in Edit profile: *Check* once you
    have opened it, *Send again* for a new one) and, if it can send SMS, the
@@ -1006,6 +1016,11 @@ build/chatcube-peer --data /tmp/bob --add <your ChatCube ID> --echo 600
 # PNG or WebP of at most 32 KB) and sends it to his contacts
 build/chatcube-peer --data /tmp/bob --picture bob.jpg --echo 600
 ```
+
+A relay that can send e-mail lets Bob chat once his address is confirmed: give
+it with `--email bob@example.org` beside `--create` and open the link - with
+`CHATCUBE_RELAY_OUTBOX` it is in that file - or start the relay with
+`CHATCUBE_RELAY_REQUIRE_EMAIL=0`. The relay above sends none and asks for none.
 
 Then add Bob's ID in ChatCube and write to him. He accepts whoever asks;
 with `--no-accept` he leaves them waiting. Added by him first, he is the one
