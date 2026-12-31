@@ -28,7 +28,7 @@
      the main one, which opens the detail view.
 
    - The account's doors: a form with data-shield (making an account, the
-     confirmation link again, a new password) asks, when it is sent, whether
+     confirmation link again, a new password, signing in) asks, when it is sent, whether
      this network has to solve a puzzle first (accounts/shield.py), solves it
      (shield.js) and sends the form with the solution. Mostly there is none,
      and the form goes as it would without the script.
@@ -325,7 +325,7 @@
     Array.prototype.forEach.call(document.querySelectorAll("form[data-shield]"), function (form) {
       var busy = false;
       form.addEventListener("submit", function (event) {
-        var email = form.querySelector("input[name=email]");
+        var email = form.querySelector("input[name=email], input[name=username]");
         var token = form.querySelector("input[name=csrfmiddlewaretoken]");
         if (busy || form.dataset.shieldSolved || !window.UltraShield || !window.fetch || !email || !email.value || !token) return;
         event.preventDefault();

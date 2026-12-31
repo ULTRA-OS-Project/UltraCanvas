@@ -919,10 +919,32 @@ one faster. Its challenge is the portal's signed word - for which door and
 address, how hard, for ten minutes - under a key made from `SECRET_KEY`, so
 every worker checks what any of them handed out and nothing is kept for it; a
 solved one is good for that door and that address alone. A form that is wrong
-costs nothing: only one that would send a mail is counted. Signing in keeps
-its own limit (ten tries in fifteen minutes for one address and one name).
+costs nothing: only one that would send a mail is counted.
 `deploy/nginx.conf` holds all of these pages to one request a second from one
 address before they reach the portal.
+
+**Signing in** is counted there too:
+
+- **Ten tries in a quarter of an hour for one network at one account**
+  (`SIGNIN_TRIES`), as before - but for the network, not the address, and in
+  the database, where it had been one worker's memory.
+- **An account that has had wrong passwords from anywhere** - five in an hour
+  (`SIGNIN_FREE_FAILURES`), from however many networks - costs every further
+  try the puzzle, a bit harder each time the wrong ones double. It is never
+  locked: a stranger's guesses cannot keep the owner out, whose browser
+  computes for a moment, while the stranger computes for every guess. A
+  sign-in's puzzle is good once.
+- **A network that gets many passwords wrong**, whichever accounts - twenty
+  in an hour (`SIGNIN_NETWORK_FREE_FAILURES`) - costs the same, and at two
+  hundred (`SIGNIN_NETWORK_MOST_FAILURES`) is refused for the hour.
+
+What is no wrong password - an address not confirmed yet, a field left empty
+- is not counted as one. The second step of a sign-in (the code), turning the
+second factor on and off, and leaving an account keep their ten (five) tries
+in a quarter of an hour, counted the same way. So does the sign-in of the
+team's applications (`POST /v1/operators/signin`), without the puzzle: those
+are programs, not pages, and a refused try is answered rather than raised,
+because raising took the count back with it.
 
 ## A person's purchases
 
@@ -2413,6 +2435,7 @@ All `ULTRASTORE_PORTAL_…`, from the environment:
 | `OIDC_CODE_TTL` (120), `OIDC_ACCESS_TOKEN_TTL` (3600), `OIDC_ID_TOKEN_TTL` (3600), `OIDC_REFRESH_TOKEN_TTL` (90 days) | how long each lasts, in seconds |
 | `ESCROW_KEY`, `RECOVERY_CODE_MINUTES` (10), `RECOVERY_CODES_PER_DAY` (5) | the key the recovery keys are sealed with: 64 hex digits (`openssl rand -hex 32`), kept out of the database, in every backup, never changed - unset, no recovery key is taken; how long a mailed code lasts, and how many go out for an account in a day (*Recovery keys*) |
 | `ACCOUNT_PUZZLE` (`auto`), `ACCOUNT_MAILS_PER_ADDRESS_PER_DAY` (5), `ACCOUNT_REQUESTS_FREE_PER_HOUR` (5), `ACCOUNT_REQUESTS_FREE_PER_HOUR_TOTAL` (300), `ACCOUNT_REQUESTS_MOST_PER_HOUR` (60), `ACCOUNT_PUZZLE_BITS` (18), `ACCOUNT_PUZZLE_MAX_BITS` (24) | the account's doors - making an account, the confirmation link again, a new password (*The account's doors*): `auto`, `always` or `off` for the puzzle; mails to one address in a day; requests one network has free in an hour, and all networks together before every request costs a puzzle; the most one network may make in an hour; where the puzzle starts and stops getting harder |
+| `SIGNIN_TRIES` (10), `SIGNIN_FREE_FAILURES` (5), `SIGNIN_NETWORK_FREE_FAILURES` (20), `SIGNIN_NETWORK_MOST_FAILURES` (200) | signing in (*The account's doors*): tries in a quarter of an hour for one network at one account; wrong passwords in an hour an account may have had from anywhere, and a network at any accounts, before each further try costs the puzzle; and where that network is refused for the hour |
 | `SECRET_KEY` | Django's secret; required outside `DEBUG` |
 | `DB` | `mysql://…` (production), `postgresql://…`, `sqlite:///path` |
 | `DATA_DIR` | the folder of *What is where on disk* |

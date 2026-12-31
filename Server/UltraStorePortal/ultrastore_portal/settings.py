@@ -269,6 +269,17 @@ ACCOUNT_REQUESTS_FREE_PER_HOUR_TOTAL = int(env("ACCOUNT_REQUESTS_FREE_PER_HOUR_T
 ACCOUNT_REQUESTS_MOST_PER_HOUR = int(env("ACCOUNT_REQUESTS_MOST_PER_HOUR", "60"))
 ACCOUNT_PUZZLE_BITS = int(env("ACCOUNT_PUZZLE_BITS", "18"))
 ACCOUNT_PUZZLE_MAX_BITS = int(env("ACCOUNT_PUZZLE_MAX_BITS", "24"))
+# Signing in (accounts/shield.py): tries in a quarter of an hour for one network
+# at one account; wrong passwords an account may have had in an hour, from
+# anywhere, before every further try costs the puzzle; the same for one
+# network, whichever accounts; and where that network is refused for the hour.
+SIGNIN_TRIES = int(env("SIGNIN_TRIES", "10"))
+SIGNIN_FREE_FAILURES = int(env("SIGNIN_FREE_FAILURES", "5"))
+SIGNIN_NETWORK_FREE_FAILURES = int(env("SIGNIN_NETWORK_FREE_FAILURES", "20"))
+SIGNIN_NETWORK_MOST_FAILURES = int(env("SIGNIN_NETWORK_MOST_FAILURES", "200"))
+if SIGNIN_TRIES < 1 or SIGNIN_FREE_FAILURES < 1 or SIGNIN_NETWORK_FREE_FAILURES < 1 or SIGNIN_NETWORK_MOST_FAILURES < 1:
+    raise ImproperlyConfigured("ULTRASTORE_PORTAL_SIGNIN_TRIES, _SIGNIN_FREE_FAILURES, _SIGNIN_NETWORK_FREE_FAILURES and "
+                               "_SIGNIN_NETWORK_MOST_FAILURES are at least 1")
 if ACCOUNT_PUZZLE not in ("auto", "always", "off"):
     raise ImproperlyConfigured("ULTRASTORE_PORTAL_ACCOUNT_PUZZLE is auto, always or off")
 if (ACCOUNT_MAILS_PER_ADDRESS_PER_DAY < 1 or ACCOUNT_REQUESTS_MOST_PER_HOUR < 1 or ACCOUNT_REQUESTS_FREE_PER_HOUR < 0

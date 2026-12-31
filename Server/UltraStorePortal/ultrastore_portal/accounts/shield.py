@@ -36,6 +36,22 @@ worker checks what any of them handed out and nothing is kept for it. A
 solved one is good for that door and that address alone, as often as it is
 shown: what it lets through is counted against the address again.
 
+Signing in is counted here too (`sign_in`, `sign_in_failed`, `tries`):
+
+- **ten tries in a quarter of an hour for one network at one account**, as
+  before - but for the network, not the address, and in the database, not in
+  one worker's memory;
+- **an account that has had wrong passwords from anywhere** - SIGNIN_FREE_FAILURES
+  in an hour, from however many networks - costs every further try the
+  puzzle, a bit harder each time the wrong ones double. Never a lock: a
+  stranger who guesses cannot keep the owner out, whose browser computes for
+  a moment; the stranger computes for every guess. A sign-in's puzzle is
+  good once;
+- **a network that gets many passwords wrong**, whichever accounts
+  (SIGNIN_NETWORK_FREE_FAILURES in an hour), costs the same, and at
+  SIGNIN_NETWORK_MOST_FAILURES is refused for the hour.
+
+Version: 0.2.0 - signing in: sign_in, sign_in_failed, tries
 Version: 0.1.0
 """
 
@@ -60,6 +76,8 @@ HOUR, DAY = 3600, 24 * 3600
 PUZZLE_SECONDS = 600
 MAX_NONCE_CHARS = 20
 DOORS = ("signup", "resend", "reset")
+SIGN_IN = "signin"
+QUARTER = 15 * 60
 
 
 def _key(purpose: str) -> bytes:
@@ -222,3 +240,64 @@ def enter(door: str, email: str, address: str, challenge: str = "", nonce: str =
     if secrets.randbelow(50) == 0:
         prune()
     return Answer(open=True)
+
+
+# ---- signing in ----------------------------------------------------------------------
+
+TOO_MANY_TRIES = "Too many attempts. Wait fifteen minutes and try again."
+
+
+def tries(what: str, key: str, address: str, limit: int, seconds: int) -> bool:
+    """Whether this network did `what` (at `key`: an account, a profile) more
+    than `limit` times in the window - this time counted. What web/utils.py's
+    too_many says of one address in one worker's memory, said of the network
+    in the database."""
+    name = digest(f"{what} {network_of(address)} {key}")
+    note(what, name)
+    return count(what, name, seconds) > limit
+
+
+def _sign_in_bits(name: str, network: str) -> int:
+    """How hard the puzzle before a try at `name` from `network` is; 0: none."""
+    if settings.ACCOUNT_PUZZLE == "off":
+        return 0
+    over = max(count("signin-wrong", digest("account " + name), HOUR) - settings.SIGNIN_FREE_FAILURES + 1,
+               count("signin-wrong", network, HOUR) - settings.SIGNIN_NETWORK_FREE_FAILURES + 1, 0)
+    if over == 0 and settings.ACCOUNT_PUZZLE != "always":
+        return 0
+    return min(settings.ACCOUNT_PUZZLE_MAX_BITS, settings.ACCOUNT_PUZZLE_BITS + over.bit_length())
+
+
+def ask_sign_in(name: str, address: str) -> Answer:
+    """What the page's script asks before it sends the sign-in form."""
+    name = name.strip().lower()
+    bits = _sign_in_bits(name, digest("network " + network_of(address)))
+    return Answer(puzzle=puzzle(_subject(SIGN_IN, name), bits)) if bits else Answer(open=True)
+
+
+def sign_in(name: str, address: str, challenge: str = "", nonce: str = "") -> Answer:
+    """A try at signing in as `name`, before the password is looked at."""
+    name = name.strip().lower()
+    network = digest("network " + network_of(address))
+    if count("signin-wrong", network, HOUR) >= settings.SIGNIN_NETWORK_MOST_FAILURES:
+        return Answer(refused="Too many wrong passwords came from this network. Try again in an hour.")
+    if tries(SIGN_IN, name, address, settings.SIGNIN_TRIES, QUARTER):
+        return Answer(refused=TOO_MANY_TRIES)
+    bits = _sign_in_bits(name, network)
+    if bits:
+        # Good once: or one solution would pay for ten minutes of guesses.
+        spent = digest("spent " + (challenge or ""))
+        if not solved(challenge, nonce, _subject(SIGN_IN, name)) or count("spent", spent, PUZZLE_SECONDS + 60):
+            return Answer(refused="Wrong passwords were tried here, so before another try your browser has to do a short "
+                                  "calculation - which costs whoever is guessing far more than you. It did not: turn on "
+                                  "JavaScript for this page, or reset the password.",
+                          puzzle=puzzle(_subject(SIGN_IN, name), bits))
+        note("spent", spent)
+    return Answer(open=True)
+
+
+def sign_in_failed(name: str, address: str) -> None:
+    """The password was wrong: counted for the account, wherever it came
+    from, and for the network, whichever account it was."""
+    note("signin-wrong", digest("account " + name.strip().lower()))
+    note("signin-wrong", digest("network " + network_of(address)))

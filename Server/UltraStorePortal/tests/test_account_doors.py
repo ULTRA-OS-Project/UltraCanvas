@@ -189,13 +189,14 @@ class MailTests(DoorCase):
 
 
 class PageTests(DoorCase):
-    def test_the_three_pages_carry_the_script_and_say_which_door(self):
-        for url, door in (("/account/signup/", "signup"), ("/account/resend/", "resend"), ("/account/password/reset/", "reset")):
+    def test_the_pages_carry_the_script_and_say_which_door(self):
+        for url, door in (("/account/signup/", "signup"), ("/account/resend/", "resend"), ("/account/password/reset/", "reset"),
+                          ("/account/signin/", "signin")):
             page = self.client.get(url)
             self.assertContains(page, f'data-shield="{door}"')
             self.assertContains(page, 'data-shield-url="/account/shield/"')
             self.assertContains(page, "portal/shield.js")
-        self.assertNotContains(self.client.get("/account/signin/"), "data-shield")
+        self.assertNotContains(self.client.get("/account/password/reset/sent/"), "data-shield")
 
     def test_the_page_s_script_finds_what_the_server_finds(self):
         """shield.js and accounts/shield.py were written apart, and so were
@@ -238,3 +239,117 @@ class PuzzleTests(DoorCase):
         self.assertEqual(shield.network_of("2001:db8:1:2ff::1"), "2001:db8:1:200::/56")
         self.assertEqual(shield.network_of("::ffff:203.0.113.7"), "203.0.113.0/24")
         self.assertEqual(shield.network_of(""), "")
+
+
+class SignInTests(DoorCase):
+    """Signing in: ten tries for a network at an account, in the database;
+    an account that has had wrong passwords costs every further try a
+    puzzle, and is never locked."""
+
+    def setUp(self):
+        super().setUp()
+        self.dana = User.objects.create_user("dana@example.org", PASSWORD, name="Dana", email_verified=True)
+
+    def sign_in(self, password: str = PASSWORD, email: str = "dana@example.org", puzzle: dict | None = None, nonce: str | None = None, **more):
+        data = {"username": email, "password": password}
+        if puzzle:
+            data.update(shield_challenge=puzzle["challenge"], shield_nonce=nonce or shield.solve(puzzle["challenge"], puzzle["bits"]))
+        return self.client.post("/account/signin/", data, **more)
+
+    def signed_in(self, answer) -> bool:
+        self.client.logout()
+        return answer.status_code == 302
+
+    def wrong_from(self, networks, email: str = "dana@example.org"):
+        for n in networks:
+            self.assertContains(self.sign_in("a guess", email, REMOTE_ADDR=f"198.51.{n}.7"), "The email or the password is wrong")
+
+    def test_ten_tries_for_a_network_at_an_account_whichever_worker(self):
+        from django.core.cache import cache
+        with self.settings(ACCOUNT_PUZZLE="off"):
+            for _ in range(10):
+                self.assertContains(self.sign_in("a guess"), "The email or the password is wrong")
+            cache.clear()                                                   # another worker's memory knows nothing: the database does
+            self.assertContains(self.sign_in(), "Too many attempts")       # the right password too
+            self.assertContains(self.sign_in(REMOTE_ADDR="127.0.0.99"), "Too many attempts")       # the same network
+            # Another account from here, and this account from elsewhere, are other matters.
+            User.objects.create_user("erin@example.org", PASSWORD, email_verified=True)
+            self.assertTrue(self.signed_in(self.sign_in(email="erin@example.org")))
+            self.assertTrue(self.signed_in(self.sign_in(REMOTE_ADDR="198.51.100.7")))
+            # A quarter of an hour later the network may try again.
+            Counted.objects.filter(what="signin").update(at=timezone.now() - dt.timedelta(minutes=16))
+            self.assertTrue(self.signed_in(self.sign_in()))
+
+    def test_wrong_passwords_from_anywhere_make_every_further_try_cost_a_puzzle(self):
+        self.wrong_from(range(4))                                           # four networks, one guess each
+        self.assertEqual(self.ask("signin", "dana@example.org"), {"bits": 0})
+        self.assertTrue(self.signed_in(self.sign_in(REMOTE_ADDR="203.0.113.7")))
+        self.wrong_from([4])                                                # the fifth
+        # From now on a try without the puzzle is not looked at - the owner's too, from a network never seen.
+        page = self.sign_in(REMOTE_ADDR="203.0.113.7")
+        self.assertContains(page, JS_NEEDED)
+        self.assertContains(page, "reset the password")
+        self.assertFalse(self.signed_in(page))
+        self.assertContains(self.sign_in("a guess", REMOTE_ADDR="198.51.77.7"), JS_NEEDED)
+        self.assertEqual(Counted.objects.filter(what="signin-wrong").count(), 10)      # five, each for the account and for its network
+        # With it the owner is in: nobody is locked out by somebody else's guesses.
+        puzzle = self.ask("signin", "Dana@Example.org", REMOTE_ADDR="203.0.113.7")
+        self.assertEqual(puzzle["bits"], 13)
+        answer = self.sign_in(puzzle=puzzle, REMOTE_ADDR="203.0.113.7")
+        self.assertTrue(self.signed_in(answer))
+        # A solution is good once: or one would pay for ten minutes of guesses.
+        again = self.sign_in(puzzle=puzzle, REMOTE_ADDR="203.0.113.7")
+        self.assertContains(again, JS_NEEDED)
+        # Somebody else's account's puzzle is not Dana's.
+        other = shield.puzzle("signin:erin@example.org", 12)
+        self.assertContains(self.sign_in(puzzle=other, REMOTE_ADDR="203.0.113.7"), JS_NEEDED)
+
+    def test_the_puzzle_gets_harder_with_the_wrong_ones_and_never_locks(self):
+        bits = []
+        for n in range(40):
+            puzzle = self.ask("signin", "dana@example.org", REMOTE_ADDR=f"198.51.{n}.7")
+            bits.append(puzzle["bits"])
+            page = self.sign_in("a guess", puzzle=puzzle if puzzle["bits"] else None, REMOTE_ADDR=f"198.51.{n}.7")
+            self.assertContains(page, "The email or the password is wrong")
+        self.assertEqual(bits[:8], [0, 0, 0, 0, 0, 13, 14, 14])
+        self.assertEqual((bits[-1], sorted(bits)), (16, bits))
+        puzzle = self.ask("signin", "dana@example.org", REMOTE_ADDR="203.0.113.7")
+        self.assertTrue(self.signed_in(self.sign_in(puzzle=puzzle, REMOTE_ADDR="203.0.113.7")))
+        # An hour later the account is as it was.
+        Counted.objects.update(at=timezone.now() - dt.timedelta(minutes=61))
+        self.assertEqual(self.ask("signin", "dana@example.org"), {"bits": 0})
+
+    @override_settings(SIGNIN_NETWORK_FREE_FAILURES=3, SIGNIN_NETWORK_MOST_FAILURES=6)
+    def test_a_network_that_gets_many_passwords_wrong_pays_and_then_waits(self):
+        for n in range(3):                                                  # three accounts, one guess each, one network
+            self.assertContains(self.sign_in("a guess", f"p{n}@example.org"), "The email or the password is wrong")
+        self.assertContains(self.sign_in(), JS_NEEDED)                      # an account nobody guessed at, from that network
+        self.assertTrue(self.signed_in(self.sign_in(REMOTE_ADDR="203.0.113.7")))        # and not from another
+        for n in range(3, 6):
+            puzzle = self.ask("signin", f"p{n}@example.org")
+            self.assertGreaterEqual(puzzle["bits"], 13)
+            self.assertContains(self.sign_in("a guess", f"p{n}@example.org", puzzle), "The email or the password is wrong")
+        puzzle = self.ask("signin", "dana@example.org")
+        self.assertContains(self.sign_in(puzzle=puzzle), "Too many wrong passwords came from this network")
+
+    def test_what_is_no_wrong_password_is_not_counted_as_one(self):
+        User.objects.create_user("new@example.org", PASSWORD)              # the right password, the address not confirmed
+        for _ in range(3):
+            self.assertContains(self.sign_in(email="new@example.org"), "not confirmed yet")
+        for _ in range(3):
+            self.assertTrue(self.signed_in(self.sign_in()))
+        self.assertContains(self.client.post("/account/signin/", {"username": "dana@example.org"}), "This field is required")
+        self.assertEqual(Counted.objects.filter(what="signin-wrong").count(), 0)
+
+    def test_the_second_step_is_counted_in_the_database_too(self):
+        from django.core.cache import cache
+        from ultrastore_portal.accounts import two_factor
+        two_factor.begin(self.dana)
+        setup = two_factor.TwoFactor.objects.get(user=self.dana)
+        setup.enabled_at = timezone.now()
+        setup.save()
+        self.assertRedirects(self.sign_in(), "/account/signin/code/", fetch_redirect_response=False)
+        for _ in range(10):
+            self.assertContains(self.client.post("/account/signin/code/", {"code": "000000"}), "That is not the code")
+            cache.clear()
+        self.assertContains(self.client.post("/account/signin/code/", {"code": "000000"}), "Too many attempts")
