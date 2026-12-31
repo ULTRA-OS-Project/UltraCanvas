@@ -1,5 +1,9 @@
 // UltraCanvasVectorRenderer.cpp
 // Vector Graphics Rendering for UltraCanvas
+// Version: 2.8.0 - RenderText: every letter stands where its font puts it (the document layouts), in
+//                  a drawing in metres or millimetres too, where letters set on whole units lay on
+//                  top of each other; a text's box is measured the same way (LayOutTextRun, the
+//                  model's TextRunMeasurer)
 // Version: 2.7.0 - RenderImage: a picture is drawn from pixels made for the size it has on the
 //                  device (DrawPicture) - a halving of its own - not from a copy the size of its
 //                  box in the drawing's units, which a zoom stretched
@@ -17,7 +21,7 @@
 //                  its own starts one - a line of a text set over several) on its own start,
 //                  and draws underline, strikethrough and letter spacing
 // Version: 2.1.2
-// Last Modified: 2026-12-15
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 //
 // Draws a VectorStorage::VectorDocument into any IRenderContext. Every
@@ -37,8 +41,14 @@
 #include <cmath>
 #include <algorithm>
 #include <functional>
+#include <string_view>
+#include <unordered_map>
 
 namespace UltraCanvas {
+
+    // UltraCanvasApplication.h, which brings the platform's own headers and
+    // their macros (Windows' DrawText) along.
+    unsigned long GetFontSetGeneration();
 
     using namespace VectorStorage;
 
@@ -84,6 +94,128 @@ namespace UltraCanvas {
         bool Singular(const Matrix3x3 &m) {
             return !(std::fabs(m.Determinant()) > 1e-12);   // false for NaN too
         }
+
+        // ----- one span of a text, set in its font -----
+
+        // The font a span is set in. The model's font size is in drawing
+        // units, like every other length; the context's is in points at 96
+        // dpi (1 pt = 4/3 units), which drew all document text a third too
+        // large.
+        FontStyle TextRunFont(const VectorTextStyle &style) {
+            FontStyle fs = style.ToFontStyle();
+            fs.fontSize *= 72.0f / 96.0f;
+            return fs;
+        }
+
+        // A span underlined, struck through or letter-spaced is set in a
+        // layout of its own, with those attributes.
+        bool TextRunDecorated(const VectorTextStyle &style) {
+            return style.Underline || style.StrikeThrough || std::fabs(style.LetterSpacing) > 1e-6f;
+        }
+
+        // The span in a layout of its own; what RenderText draws a decorated
+        // one from, and what every one is measured with.
+        std::shared_ptr<ITextLayout> LayOutTextRun(IRenderContext &ctx, const std::string &text, const VectorTextStyle &style) {
+            std::shared_ptr<ITextLayout> layout = ctx.CreateDocumentTextLayout(text);
+            if (!layout) return nullptr;
+            layout->SetFontStyle(TextRunFont(style));
+            const int bytes = static_cast<int>(text.size());
+            auto attribute = [&](std::unique_ptr<ITextAttribute> a) {
+                if (!a) return;
+                a->SetRange(0, bytes);
+                layout->InsertAttribute(std::move(a));
+            };
+            if (style.Underline) attribute(TextAttributeFactory::CreateUnderline(UCUnderlineType::UnderlineSingle));
+            if (style.StrikeThrough) attribute(TextAttributeFactory::CreateStrikethrough(true));
+            if (std::fabs(style.LetterSpacing) > 1e-6f)
+                attribute(TextAttributeFactory::CreateLetterSpacing(static_cast<double>(style.LetterSpacing)));
+            return layout;
+        }
+
+        // The widths of the spans measured on one thread, and the context
+        // they are measured with: fonts are a thread's own. A box is asked
+        // for all the time - every text of a drawing at every redraw, to see
+        // whether it is in view - so each width is kept: until the fonts
+        // change, or there are more than a very large drawing has.
+        class TextRunWidths {
+        public:
+            ~TextRunWidths() { Gone() = true; }
+
+            // The thread's own; null while the thread ends.
+            static TextRunWidths *OfThread() {
+                if (Gone()) return nullptr;
+                static thread_local TextRunWidths widths;
+                return &widths;
+            }
+
+            double WidthOf(const std::string &text, const VectorTextStyle &style) {
+                const unsigned long fonts = GetFontSetGeneration();
+                if (fonts != generation) {
+                    generation = fonts;
+                    known.clear();
+                    context.reset();           // its font map is the old fonts'
+                }
+                const size_t key = KeyOf(text, style);
+                Known &slot = known[key];
+                if (slot.width >= 0 && slot.Is(text, style)) return slot.width;
+
+                if (!context) context = CreateRenderContext(Size2Di(4, 4), nullptr);
+                const auto layout = context ? LayOutTextRun(*context, text, style) : nullptr;
+                const double width = layout ? layout->GetLayoutWidth() : -1;
+                if (!(width > 0)) {            // no font to be had: the model's estimate
+                    known.erase(key);
+                    return -1;
+                }
+                if (known.size() > kMostKept) {
+                    known.clear();
+                    known.emplace(key, Known{text, style, width});
+                } else {
+                    slot = Known{text, style, width};
+                }
+                return width;
+            }
+
+        private:
+            static constexpr size_t kMostKept = 250000;
+
+            struct Known {
+                std::string text;
+                VectorTextStyle style;
+                double width = -1;
+
+                bool Is(const std::string &t, const VectorTextStyle &s) const {
+                    return style.FontSize == s.FontSize && style.Weight == s.Weight && style.Slant == s.Slant &&
+                           style.LetterSpacing == s.LetterSpacing && text == t && style.FontFamily == s.FontFamily;
+                }
+            };
+
+            static size_t KeyOf(const std::string &text, const VectorTextStyle &s) {
+                size_t h = std::hash<std::string_view>{}(text);
+                auto mix = [&h](size_t v) { h ^= v + 0x9e3779b9u + (h << 6) + (h >> 2); };
+                mix(std::hash<std::string_view>{}(s.FontFamily));
+                mix(std::hash<float>{}(s.FontSize));
+                mix(std::hash<float>{}(s.LetterSpacing));
+                mix(static_cast<size_t>(s.Weight) * 8 + static_cast<size_t>(s.Slant));
+                return h;
+            }
+
+            static bool &Gone() {
+                static thread_local bool gone = false;
+                return gone;
+            }
+
+            std::unique_ptr<IRenderContext> context;
+            std::unordered_map<size_t, Known> known;
+            unsigned long generation = 0;
+        };
+
+        double MeasureTextRun(const std::string &text, const VectorTextStyle &style) {
+            TextRunWidths *widths = TextRunWidths::OfThread();
+            return widths ? widths->WidthOf(text, style) : -1;
+        }
+
+        // A program that can draw a drawing measures its texts too.
+        [[maybe_unused]] const bool textRunMeasurerGiven = (SetTextRunMeasurer(&MeasureTextRun), true);
 
         // Three points that fix where a fill lies in its element's space (for
         // an element whose outline spans `own`): a picture's tile corners
@@ -436,13 +568,16 @@ namespace UltraCanvas {
         // chunk on its own start point (it shifted every line by the width
         // of all of them together). A span underlined, struck through or
         // letter-spaced is set in a layout of its own with those attributes;
-        // a plain one through the context's cached layouts.
+        // a plain one through the context's cached layouts. Both are a
+        // document's layouts: a letter set on a whole unit, as an interface's
+        // text is, was up to half a unit off - in a drawing in millimetres
+        // letters touched or stood apart, in one in metres they all lay on
+        // one spot. GetBoundingBox measures the same way (MeasureTextRun).
         struct Run {
             const TextSpanData *span;
-            FontStyle font;
             double width = 0;
             double baseline = 0;
-            std::shared_ptr<ITextLayout> layout;   // the decorated spans' own
+            std::shared_ptr<ITextLayout> layout;
         };
         struct Chunk { Point2Dd start; std::vector<Run> runs; double width = 0; };
         std::vector<Chunk> chunks(1);
@@ -455,45 +590,23 @@ namespace UltraCanvas {
             VectorTextStyle st = span.Style;
             if (st.FontFamily.empty()) st.FontFamily = text.BaseStyle.FontFamily;
             if (st.FontSize <= 0) st.FontSize = text.BaseStyle.FontSize;
-            FontStyle fs = st.ToFontStyle();
-            // The model's font size is in drawing units, like every other
-            // length; the context's is in points at 96 dpi (1 pt = 4/3
-            // units), which drew all document text a third too large.
-            fs.fontSize *= 72.0f / 96.0f;
-            Run run{&span, fs};
+            const FontStyle fs = TextRunFont(st);
+            Run run{&span};
             if (!span.Text.empty()) {
-                const bool decorated = st.Underline || st.StrikeThrough || std::fabs(st.LetterSpacing) > 1e-6f;
-                if (decorated) {
-                    std::shared_ptr<ITextLayout> layout = ctx->CreateTextLayout(span.Text, false);
-                    if (layout) {
-                        layout->SetFontStyle(fs);
-                        const int bytes = static_cast<int>(span.Text.size());
-                        auto attribute = [&](std::unique_ptr<ITextAttribute> a) {
-                            if (!a) return;
-                            a->SetRange(0, bytes);
-                            layout->InsertAttribute(std::move(a));
-                        };
-                        if (st.Underline) attribute(TextAttributeFactory::CreateUnderline(UCUnderlineType::UnderlineSingle));
-                        if (st.StrikeThrough) attribute(TextAttributeFactory::CreateStrikethrough(true));
-                        if (std::fabs(st.LetterSpacing) > 1e-6f)
-                            attribute(TextAttributeFactory::CreateLetterSpacing(static_cast<double>(st.LetterSpacing)));
-                        run.width = layout->GetLayoutWidth();
-                        run.baseline = layout->GetBaseline();
-                        run.layout = layout;
-                    }
+                if (TextRunDecorated(st)) {
+                    run.layout = LayOutTextRun(*ctx, span.Text, st);
                 }
                 if (!run.layout) {
                     ctx->SetFontFace(fs.fontFamily, fs.fontWeight, fs.fontSlant);
                     ctx->SetFontSize(fs.fontSize);
-                    run.width = ctx->GetTextLineWidth(span.Text);
-                    // Position is the baseline (SVG x/y, and what
-                    // GetBoundingBox assumes); DrawText places the layout's
-                    // top-left corner there, which hung every text a full
-                    // ascent below its line. The same cached layout DrawText
-                    // uses, in the current font.
-                    if (auto layout = ctx->GetOrCreateTextLayout(span.Text, {0, 0}, false))
-                        run.baseline = layout->GetBaseline();
+                    run.layout = ctx->GetOrCreateDocumentTextLayout(span.Text);
                 }
+            }
+            if (run.layout) {
+                // Position is the baseline (SVG x/y, and what GetBoundingBox
+                // assumes); a layout is drawn from its top-left corner.
+                run.width = run.layout->GetLayoutWidth();
+                run.baseline = run.layout->GetBaseline();
             }
             chunks.back().width += run.width;
             chunks.back().runs.push_back(std::move(run));
@@ -505,16 +618,10 @@ namespace UltraCanvas {
             else if (text.BaseStyle.Anchor == TextAnchor::End) anchorShift = -chunk.width;
             Point2Dd pos(chunk.start.x + anchorShift, chunk.start.y);
             for (const auto &run: chunk.runs) {
-                if (!run.span->Text.empty()) {
+                if (run.layout) {
                     const auto &own = run.span->Style.FillColor;
                     ctx->SetTextPaint(spanColours && own ? WithOpacity(*own, opacity) : textPaint);
-                    if (run.layout) {
-                        ctx->DrawTextLayout(*run.layout, Point2Dd(pos.x, pos.y - run.baseline));
-                    } else {
-                        ctx->SetFontFace(run.font.fontFamily, run.font.fontWeight, run.font.fontSlant);
-                        ctx->SetFontSize(run.font.fontSize);
-                        ctx->DrawText(run.span->Text, Point2Dd(pos.x, pos.y - run.baseline));
-                    }
+                    ctx->DrawTextLayout(*run.layout, Point2Dd(pos.x, pos.y - run.baseline));
                 }
                 pos.x += run.width;
             }
@@ -1057,13 +1164,21 @@ namespace UltraCanvas {
             }
         }
 
-        // The widest stroke the element or its children draw, for the
-        // raster's padding.
+        // How far the element or its children draw past their box: the widest
+        // stroke, and the slanted or swung letters at the ends of a text (its
+        // box is as wide as its letters advance). For the raster's padding.
         double StrokePadOf(const VectorElement &e) {
             double pad = 0;
             if (e.Style.Stroke.has_value()) {
                 pad = e.Style.Stroke->Width;
                 if (e.Style.Stroke->HasArrowheads()) pad *= 4.0 * std::max(e.Style.Stroke->StartArrow.Scale, e.Style.Stroke->EndArrow.Scale);
+            }
+            if (e.Type == VectorElementType::Text) {
+                const auto &text = static_cast<const VectorText &>(e);
+                double size = 0;
+                for (const auto &span: text.Spans)
+                    size = std::max(size, static_cast<double>(span.Style.FontSize > 0 ? span.Style.FontSize : text.BaseStyle.FontSize));
+                pad += size * 0.3;
             }
             if (IsGroupType(e.Type))
                 for (const auto &c: static_cast<const VectorGroup &>(e).Children) if (c) pad = std::max(pad, StrokePadOf(*c));

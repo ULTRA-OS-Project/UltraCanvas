@@ -1,5 +1,6 @@
 // libspecific/Cairo/RenderContextCairo.cpp
 // Cairo support implementation for UltraCanvas Framework
+// Version: 1.0.23 - GetOrCreateDocumentTextLayout: a document's layout out of the layout cache
 // Version: 1.0.22 - a rounded border in one dash pattern all round goes round its corners; they were
 //                   left open between the four dashed sides (every drop zone)
 // Version: 1.0.21 - DrawPartOfPixmap measures the pixmap unrounded and draws the part of a source
@@ -32,7 +33,7 @@
 //                  or solid on its own (a dashed side took the previous colour and
 //                  passed its dash on to the sides after it)
 // Version: 1.0.11 - A non-invertible matrix is refused instead of killing the context
-// Last Modified: 2026-12-27
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 
 #include "UltraCanvasApplication.h"
@@ -1078,6 +1079,28 @@ namespace UltraCanvas {
             // Add to cache
             g_TextLayoutsCache.AddToCache(cacheKey, newLayout);
         }
+        return newLayout;
+    }
+
+    std::shared_ptr<ITextLayout> RenderContextCairo::GetOrCreateDocumentTextLayout(const std::string& text) {
+        if (text.empty()) {
+            return nullptr;
+        }
+        // Apart from the interface's layouts of the same words, and by the
+        // exact size: that key counts in tenths of a point, which is all the
+        // size there is in a drawing in metres.
+        std::ostringstream key;
+        key << "document|" << currentState.fontStyle.fontSize << "|" << GenerateTextCacheKey(text, {0, 0}, false);
+        const std::string cacheKey = key.str();
+        if (auto cached = g_TextLayoutsCache.GetFromCache(cacheKey)) {
+            return cached;
+        }
+        auto newLayout = std::make_shared<UCTextLayout>(pangoContext, /*exactGlyphPositions*/ true);
+        newLayout->SetFontStyle(currentState.fontStyle);
+        newLayout->SetAlignment(currentState.textStyle.alignment);
+        newLayout->SetWrap(currentState.textStyle.wrap);
+        newLayout->SetText(text);
+        g_TextLayoutsCache.AddToCache(cacheKey, newLayout);
         return newLayout;
     }
 

@@ -1,5 +1,6 @@
 // UltraCanvasVectorStorage.h
 // Internal Vector Graphics Storage System for UltraCanvas
+// Version: 2.6.0 - TextRunMeasurer: a text's box is as wide as the text is drawn
 // Version: 2.5.0 - VectorMould::ShapeStartingAt: a mould shape turned to start at another corner;
 //                 Xara's stock arrowheads drawn at Xara's size (a third of what they were);
 //                 VectorMould::AffineAt: the straight map nearest a mould, for text and pictures;
@@ -10,7 +11,7 @@
 // Version: 2.2.0 - VectorStyle::ShapeFillRule: a shape filled even-odd
 // Version: 2.1.0 - VectorTextStyle::FillColor: a span of a text in its own colour
 // Version: 2.0.0
-// Last Modified: 2026-12-02
+// Last Modified: 2026-12-31
 // Author: UltraCanvas Framework
 //
 // REFACTORED: Uses types from UltraCanvasRenderContext.h (GradientStop, FontWeight, FontSlant)
@@ -435,6 +436,19 @@ namespace UltraCanvas {
 
 // ===== TEXT (Uses FontWeight, FontSlant from RenderContext.h) =====
 
+        struct VectorTextStyle;
+
+        // How wide `text` - one span of a text - is drawn, in drawing units,
+        // set in `style` (its family and size filled in, the letter spacing
+        // included). Negative when it cannot be told. The model has no font
+        // engine: the renderer (UltraCanvasVectorRenderer.cpp) gives it this
+        // function when the program starts, and VectorText::GetBoundingBox
+        // asks it, from any thread. Without one - a program with the model
+        // alone - a character is taken as 0.6 of the size.
+        using TextRunMeasurer = double (*)(const std::string& text, const VectorTextStyle& style);
+        void SetTextRunMeasurer(TextRunMeasurer measurer);   // null: the estimate
+        TextRunMeasurer GetTextRunMeasurer();
+
         struct VectorTextStyle {
             std::string FontFamily;
             float FontSize = 12.0f;
@@ -728,6 +742,8 @@ namespace UltraCanvas {
 
             VectorText() { Type = VectorElementType::Text; }
 
+            // As wide as the text is drawn (TextRunMeasurer below); each line
+            // 1.2 of its size tall, from one size above the baseline.
             Rect2Dd GetBoundingBox() const override;
 
             std::shared_ptr<VectorElement> Clone() const override;
