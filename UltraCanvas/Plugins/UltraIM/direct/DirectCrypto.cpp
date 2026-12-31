@@ -112,6 +112,10 @@ std::string RecoverMessage(const std::string& nonceBase64, const std::string& ad
     return "chatcube-recover-v1\n" + nonceBase64 + "\n" + address;
 }
 
+std::string IdDeletionMessage(const std::string& nonceBase64, const std::string& userId) {
+    return "chatcube-delete-v1\n" + nonceBase64 + "\n" + userId;
+}
+
 std::string SignalMessage(const std::string& from, const std::string& fromDevice, const std::string& to,
                           const std::string& toDevice, const std::string& session, const std::string& kind,
                           const std::string& data) {

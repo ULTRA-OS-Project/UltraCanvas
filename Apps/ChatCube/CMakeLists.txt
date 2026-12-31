@@ -4,6 +4,8 @@
 # Matrix and Telegram: UltraCanvas/Plugins/UltraIM/direct, matrix and
 # telegram, built into <build>/Plugins/UltraIM).
 #
+# Version: 0.1.23 - the terms and the privacy declaration compiled in (cmake/ChatCubeLegalTexts.cmake), and what shows
+#                   them: ChatCubeRules.cpp, ChatCubeTermsPage.cpp, ChatCubeLegalWindow.cpp; ChatCubeReportWindow.cpp
 # Version: 0.1.22 - rlottie's target is known outside this folder too, for a program made from ChatCube's target
 #                   (ULTRACANVAS_EXTRA_DIRS)
 # Version: 0.1.21 - ChatCubeCloud.cpp (large files through the ULTRA OS Cloud) and UltraCloud, where there is one
@@ -66,12 +68,20 @@ set(CHATCUBE_SOURCES
     ui/ChatCubeProfileWindow.cpp
     ui/ChatCubeGroupWindow.cpp
     ui/ChatCubeUserWindow.cpp
+    ui/ChatCubeRules.cpp            # the house rules, a report's reasons, the terms' texts
+    ui/ChatCubeTermsPage.cpp        # the terms accepted and the rules ticked, before an ID is made
+    ui/ChatCubeLegalWindow.cpp      # the terms and the privacy declaration, to read
+    ui/ChatCubeReportWindow.cpp     # somebody reported to the relay's operator
     ui/ChatCubeForwardWindow.cpp
     ui/ChatCubeTheme.cpp
     ui/ChatCubeTranslation.cpp
     ui/ChatCubeViews.cpp
     ui/ChatCubeWindow.cpp
 )
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/ChatCubeLegalTexts.cmake)
+chatcube_legal_texts(_cc_legal_texts)
+list(APPEND CHATCUBE_SOURCES ${_cc_legal_texts})
+unset(_cc_legal_texts)
 
 # Where no module can be loaded at run time - an APK has no folder to load
 # from, iOS loads no code at all - the providers are linked into the app and

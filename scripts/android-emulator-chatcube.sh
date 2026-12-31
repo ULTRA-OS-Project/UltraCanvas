@@ -6,9 +6,12 @@
 #   1. the first frame has content, fills the window to the pixel, at the
 #      scale the display's density gives (as android-emulator-smoke.sh);
 #   2. sign-up, step 1: the name field; a tap on it brings up the soft
-#      keyboard, and the name is typed; Next - and the keyboard stays up for
-#      the e-mail field, which has the focus then;
-#   3. sign-up, step 2: the e-mail and phone are typed; Create my ChatCube ID;
+#      keyboard, and the name is typed; Next - and the keyboard goes away: the
+#      terms (step 2) have nothing to type. Their box is ticked, Continue; then
+#      each house rule (step 3), scrolled up to with a finger where it is below
+#      the screen's edge, and Continue - and the keyboard is up again for the
+#      e-mail field, which has the focus then;
+#   3. sign-up, step 4: the e-mail and phone are typed; Create my ChatCube ID;
 #   4. the Chats page (the ID made, signed in on the relay): no chats yet,
 #      so in the list's place the hint (No chats yet, Start a chat); its
 #      picture opens the Me page, whose back arrow closes it again - the
@@ -176,6 +179,24 @@ tap() {
     say "tapped $1 at $tx,$ty px"
 }
 
+# bring_up ID BAR: drags the page up with a finger until ID is above BAR, the
+# control at the foot of the screen that stays where it is.
+bring_up() {
+    local x y w h by bh rest tries from to
+    wait_shown "$1" 10
+    wait_shown "$2" 10
+    for ((tries = 0; tries < 8; tries += 1)); do
+        read -r x y w h <<<"$(place "$1")"
+        read -r rest by rest bh <<<"$(place "$2")"
+        [ "$((y + h + 24))" -lt "$by" ] && return 0
+        from="$((win_h * 6 / 10))"
+        to="$((win_h * 3 / 10))"
+        adb shell input swipe "$((win_w / 3))" "$from" "$((win_w / 3))" "$to" 600
+        sleep 1.5
+    done
+    fail "$1 was still below $2 after $tries swipes: the page did not scroll"
+}
+
 # Typed through the keyboard's key events; `input text` takes %s for a space.
 type_text() {
     adb shell input text "${1// /%s}"
@@ -232,16 +253,28 @@ say "the keyboard is up: $kb px"
 type_text "Android Emulator"
 shot signup-name-typed
 tap cc-signin-go
-wait_shown cc-signin-email 20 "Next did not open step 2 (the e-mail, phone and how this device signs in)"
-# The e-mail field has the focus now: the keyboard must not go, nor come
-# back after going (the button took the focus at the press and gave it to
-# the field at the release; a hide in between left the keyboard closed).
+# Steps 2 and 3: the terms, and the house rules to tick.
+wait_shown cc-terms-accept 20 "Next did not open step 2 (the terms)"
+wait_keyboard down 20 || fail "the keyboard stayed up over the terms, where nothing is typed"
+shot signup-terms
+tap cc-terms-accept
+tap cc-terms-next
+# (The page's names of the rules: Apps/ChatCube/ui/ChatCubeRules.cpp.)
+wait_shown cc-rule-child-abuse-box 20 "Continue did not open step 3 (the house rules), or their names have changed"
+shot signup-rules
+for rule in child-abuse violence hate drugs-weapons terrorism harassment intimate fraud; do
+    bring_up "cc-rule-$rule-box" cc-terms-next
+    tap "cc-rule-$rule-box"
+done
+shot signup-rules-ticked
+tap cc-terms-next
+wait_shown cc-signin-email 20 "Continue did not open step 4 (the e-mail, phone and how this device signs in): not every rule was ticked?"
+# The e-mail field has the focus now, and the keyboard is up for it.
+wait_keyboard up 20 || fail "on step 4 the keyboard did not come up, though the e-mail field has the focus"
 shot signup-safety
-kb="$(keyboard_px)"
-[ "$kb" -gt 0 ] || fail "after Next the keyboard went away, though the e-mail field has the focus"
-say "the keyboard stayed up for the e-mail field ($kb px)"
+say "the keyboard is up for the e-mail field ($kb px)"
 
-# 3. Step 2: the e-mail and phone, then Create.
+# 3. Step 4: the e-mail and phone, then Create.
 tap cc-signin-email
 type_text "android@example.org"
 tap cc-signin-phone

@@ -2311,6 +2311,35 @@ else()
     message(STATUS "  Skipping ChatCubeQuoteTest (ChatCube not in this build)")
 endif()
 
+# ===== CHATCUBE RULES TEST =====
+# What the owner of a ChatCube ID agrees to (Apps/ChatCube/ui/ChatCubeRules.cpp):
+# every house rule can be reported, by the names the relay takes
+# (Server/ChatCubeRelay/chatcube_relay/reports.py); the terms and the privacy
+# declaration as the reader shows them; when newer ones are to be accepted.
+# Opens no window.
+if(TARGET ChatCube)
+    message(STATUS "  Building ChatCubeRulesTest...")
+    set(_cc_app ${CMAKE_CURRENT_SOURCE_DIR}/../Apps/ChatCube)
+    include(${_cc_app}/cmake/ChatCubeLegalTexts.cmake)
+    chatcube_legal_texts(_cc_legal_texts)
+    add_executable(ChatCubeRulesTest
+        ${CMAKE_CURRENT_SOURCE_DIR}/ChatCubeRulesTest.cpp
+        ${_cc_app}/ui/ChatCubeRules.cpp
+        ${_cc_legal_texts}
+    )
+    target_include_directories(ChatCubeRulesTest PRIVATE ${ULTRACANVAS_INCLUDE_DIR} ${_cc_app}/ui)
+    target_compile_features(ChatCubeRulesTest PRIVATE cxx_std_20)
+    target_link_libraries(ChatCubeRulesTest PRIVATE UltraCanvas)
+    set_target_properties(ChatCubeRulesTest PROPERTIES
+        RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin
+    )
+    add_test(NAME ChatCubeRulesTest COMMAND ChatCubeRulesTest ${CMAKE_CURRENT_SOURCE_DIR}/..)
+    unset(_cc_app)
+    message(STATUS "    Test registered: ChatCubeRulesTest")
+else()
+    message(STATUS "  Skipping ChatCubeRulesTest (ChatCube not in this build)")
+endif()
+
 # ===== CHATCUBE TRANSLATION TEST =====
 # Messages translated on this device (Apps/ChatCube/ui/ChatCubeTranslation.cpp):
 # no language is fetched unasked; a message waits for one that is, and is

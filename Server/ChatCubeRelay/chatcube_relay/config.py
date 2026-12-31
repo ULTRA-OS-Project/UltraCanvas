@@ -48,6 +48,18 @@ class Settings:
     messages_before_accepted: int = 30
     strangers_per_day: int = 50
     queue_ttl_seconds: int = 30 * 24 * 3600
+    # Reports (README: "Reports, and what the operator does about them"): how
+    # many one ID may make in a day, how long one is kept once it was decided,
+    # and where the operator is told that there is a new one ("" = nowhere:
+    # `python -m chatcube_relay.moderate reports` shows them all the same).
+    reports_per_day: int = 20
+    reports_kept_seconds: int = 180 * 24 * 3600
+    reports_to: str = ""
+    # Where a user who was blocked, or whose group was closed, can object:
+    # said in the message they get.
+    support_address: str = ""
+    # How soon an ID the operator blocked loses the connections it has open.
+    blocked_check_seconds: float = 15
     stun_urls: list[str] = field(default_factory=list)
     turn_urls: list[str] = field(default_factory=list)
     turn_secret: str = ""                # coturn static-auth-secret (use-auth-secret)
@@ -128,6 +140,10 @@ class Settings:
         s.messages_before_accepted = int(os.environ.get("CHATCUBE_RELAY_MESSAGES_BEFORE_ACCEPTED",
                                                         s.messages_before_accepted))
         s.strangers_per_day = int(os.environ.get("CHATCUBE_RELAY_STRANGERS_PER_DAY", s.strangers_per_day))
+        s.reports_per_day = int(os.environ.get("CHATCUBE_RELAY_REPORTS_PER_DAY", s.reports_per_day))
+        s.reports_kept_seconds = int(os.environ.get("CHATCUBE_RELAY_REPORTS_KEPT", s.reports_kept_seconds))
+        s.reports_to = os.environ.get("CHATCUBE_RELAY_REPORTS_TO", "").strip()
+        s.support_address = os.environ.get("CHATCUBE_RELAY_SUPPORT_ADDRESS", "").strip()
         s.telegram_api_id = int(os.environ.get("CHATCUBE_RELAY_TELEGRAM_API_ID", "0") or 0)
         s.telegram_api_hash = os.environ.get("CHATCUBE_RELAY_TELEGRAM_API_HASH", "").strip()
         s.recovery_key = os.environ.get("CHATCUBE_RELAY_RECOVERY_KEY")

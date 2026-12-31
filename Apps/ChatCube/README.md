@@ -46,14 +46,27 @@ there is none yet and offers **Start a chat** (which opens *New chat*);
 when the search or the messengers chosen hide every chat, it says that
 instead.
 
+The terms of service and the privacy declaration are drafts for legal review:
+[`Docs/Legal/Terms`](../../Docs/Legal/Terms/README.md) (which also lists what the
+program still needs before the terms can take effect) and
+[`Docs/Legal/Privacy/ChatCube.md`](../../Docs/Legal/Privacy/ChatCube.md). A change
+to what ChatCube stores, sends or contacts changes them in the same pull request.
+
 ## Using it
 
-1. Start ChatCube and make your ChatCube ID, in two steps: type your name
-   and press **Next**; then your e-mail address and your phone number (with
-   `+` and the country code), choose how this computer signs you in (below),
-   and press **Create my ChatCube ID**. **Back** goes to the name again;
-   **Recover my ChatCube ID**, on the first step, gets back an ID made
-   elsewhere.
+1. Start ChatCube and make your ChatCube ID, in four steps: type your name
+   and press **Next**; read the terms of service and the privacy declaration
+   (**Read** opens each, in English or German) and tick **I accept the terms
+   of service**; tick the eight house rules, one by one - no sexual abuse of
+   children, no violence, no racism, no drugs or weapons and so on, each with
+   a sentence that says what it means; then type your e-mail address and your
+   phone number (with `+` and the country code), choose how this computer signs
+   you in (below), and press **Create my ChatCube ID**. **Back** goes to the
+   step before; **Recover my ChatCube ID**, on the first step, gets back an ID
+   made elsewhere. The relay keeps which version of the terms you accepted.
+   When they change - from version 1.0 on; what ChatCube brings now is a draft
+   - whoever has an ID is asked once, and can answer **Later**. The texts are
+   those of `Docs/Legal`, compiled in.
    The relay is not asked for: it is a setting, *Settings > Networks >
    Relay*, `https://relay-chatcube.ultraos.eu` unless you change it (any
    ChatCube relay will do - `Server/ChatCubeRelay`). The e-mail
@@ -259,7 +272,9 @@ instead.
    way. When a name is one another contact already has, the beginning of the
    ID stands beside it. Writing to someone first, or adding their ID, is an
    acceptance too.
-   **Block** - there, or in any ChatCube chat's right-click menu - deletes
+   **Report…** beside them sends the request and what they wrote to the
+   people who run the relay (*Report…*, below). **Block** - there, or in any
+   ChatCube chat's right-click menu - deletes
    the chat on this computer and lets nothing of theirs reach you. They are
    not told. *Settings > Messages > Blocked people* lists them, each with
    **Unblock**; after that they have to ask again.
@@ -591,7 +606,14 @@ instead.
    nothing and says so - give it in the Telegram app.
 
    **Report…** in a chat's menu, or in the menu of someone else's message,
-   sends it to the network's moderators (Telegram, so far). The network asks
+   sends it to those who can act on it. For ChatCube's own chats these are the
+   people who run the relay (1.18.0 or later). A window asks what is wrong -
+   one of the house rules, or something else - and for a few words, and says
+   what goes with the report: from a message's menu that message's text, who
+   wrote it and when; from a chat's menu no message. Pictures and files are
+   never sent, and nobody is told that you reported them. A public group has
+   a flag beside **Join** for it. What was decided comes by e-mail.
+   A Telegram chat is reported to Telegram's moderators, and Telegram asks
    the questions: first the reason, from its own list in your language, then
    sometimes a few words. Some reasons are about messages rather than the
    whole chat. Choosing one of those from the chat's menu says so, and
@@ -836,8 +858,12 @@ instead.
    listed in the sidebar. *Networks > Cloud storage*: signing in to your ULTRA
    OS Cloud, how much of it is used and how much of that by ChatCube, whether
    files over 64 MB go through it, and whether what ChatCube stored there is
-   deleted after a time (*Large files*, below). *Extras*: the data folder, to open or copy, and the
-   version. A change applies at once and is kept in
+   deleted after a time (*Large files*, below). *Extras*: the data folder, to open or copy;
+   *Delete my ID* - on the main device, for good: the ID and what the relay
+   keeps for it, and the key, the contacts and the ChatCube chats on every
+   device (relay 1.18.0; without ChatCube, the relay's page `/delete-id` does
+   it by e-mail) -; and *About*: the version, the terms of service and the
+   privacy declaration. A change applies at once and is kept in
    `<settings folder>/ChatCube/settings.json` (`~/.config/UltraCanvas`,
    `%APPDATA%\UltraCanvas`, `~/Library/Application Support/UltraCanvas`).
 
@@ -1007,6 +1033,11 @@ card or the sidebar moves them; the pictures then show where they landed.
 |---|---|
 | `main.cpp` | start-up: UltraNet, UltraRTC, UltraIM with the UI-thread dispatcher, provider modules |
 | `ui/ChatCubeWindow.*` | the window: sign-in page (a new ID, or the password and code a protected one asks for), sidebar, conversation pane, UltraIM events |
+| `ui/ChatCubeTermsPage.*` | the terms and the house rules on the way to a new ID, and when they have changed |
+| `ui/ChatCubeRules.*` | the house rules, the reasons of a report, and the terms and the privacy declaration as Markdown |
+| `cmake/ChatCubeLegalTexts.cmake` | puts those texts from `Docs/Legal` into the program |
+| `ui/ChatCubeLegalWindow.*` | the terms or the privacy declaration to read, in English or German |
+| `ui/ChatCubeReportWindow.*` | Report… for ChatCube's own network: the reason, a few words, what is sent |
 | `ui/ChatCubeGroupWindow.*` | Group settings: the name and description, public or private, the members and those blocked |
 | `ui/ChatCubeUserWindow.*` | who a chat is with: the picture, name, ID, online or not, last online, the security code to compare |
 | `ui/ChatCubeMessageWindow.*` | a message whole, in a window of its own: formatted when it is Markdown, Copy, Save as Markdown |
