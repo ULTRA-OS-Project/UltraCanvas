@@ -619,10 +619,10 @@ Error Marian::InstallModelFile(const std::string&, const ModelFileEntry&, Mirror
 #endif
 
 std::string MarianLanguageOf(const std::string& tag) {
-    std::string small = tag;
-    for (char& c : small) c = c == '_' ? '-' : c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+    std::string folded = tag;
+    for (char& c : folded) c = c == '_' ? '-' : c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
     std::vector<std::string> parts;
-    std::istringstream read(small);
+    std::istringstream read(folded);
     for (std::string part; std::getline(read, part, '-');) parts.push_back(part);
     if (parts.empty()) return {};
     if (parts[0] != "zh") return parts[0];

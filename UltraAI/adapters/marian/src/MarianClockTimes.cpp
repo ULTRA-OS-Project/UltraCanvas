@@ -930,14 +930,14 @@ std::string DropInventedDayHalf(std::string_view english, std::string_view sente
 }
 
 std::string DropInventedEvening(std::string_view chinese, std::string_view sentence) {
-    std::string small(sentence);
-    for (char& c : small) if (c >= 'A' && c <= 'Z') c += 32;
+    std::string folded(sentence);
+    for (char& c : folded) if (c >= 'A' && c <= 'Z') c += 32;
     for (const std::string_view word : {"morning", "noon", "evening", "night", "dinner", "supper", "breakfast", " am", " pm", "a.m", "p.m"})
-        if (small.find(word) != std::string::npos) return std::string(chinese);
+        if (folded.find(word) != std::string::npos) return std::string(chinese);
     // "19:30" is in the evening.
-    for (size_t i = 0; i + 2 < small.size(); ++i) {
-        const auto digit = [&](size_t at) { return IsDigit(static_cast<unsigned char>(small[at])); };
-        if (digit(i) && digit(i + 1) && small[i + 2] == ':' && (small[i] == '2' || (small[i] == '1' && small[i + 1] > '2'))) return std::string(chinese);
+    for (size_t i = 0; i + 2 < folded.size(); ++i) {
+        const auto digit = [&](size_t at) { return IsDigit(static_cast<unsigned char>(folded[at])); };
+        if (digit(i) && digit(i + 1) && folded[i + 2] == ':' && (folded[i] == '2' || (folded[i] == '1' && folded[i + 1] > '2'))) return std::string(chinese);
     }
     std::string result;
     for (size_t i = 0; i < chinese.size();) {
