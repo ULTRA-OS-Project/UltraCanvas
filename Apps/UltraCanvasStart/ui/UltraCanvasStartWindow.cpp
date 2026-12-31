@@ -1,4 +1,5 @@
 // Apps/UltraCanvasStart/ui/UltraCanvasStartWindow.cpp
+// Version: 0.7.2 - the checks' scrollbar is the theme's
 // Version: 0.7.1 - "Newest SDK" offers the newest version that has this machine's
 //                  archive while the newest of all lacks it (a Mac's, mostly)
 // Version: 0.7.0 - a dark look: the window, the panes, the stepper, the dialogs and the Tools step's rows
@@ -616,9 +617,6 @@ std::shared_ptr<UltraCanvasContainer> UltraCanvasStartWindow::BuildToolsStep() {
     ContainerStyle listStyle = checksList_->GetContainerStyle();
     listStyle.autoShowScrollbars = true;
     listStyle.autoShowHorizontalScrollbar = false;
-    listStyle.scrollbarStyle.trackSize = Theme::kScrollbarWidth;
-    listStyle.scrollbarStyle.thumbCornerRadius = Theme::kScrollbarWidth / 2;
-    listStyle.scrollbarStyle.trackCornerRadius = Theme::kScrollbarWidth / 2;
     checksList_->SetContainerStyle(listStyle);
     checksList_->layout.SetFlexColumn().SetFlexGap(2).SetFlexAlignItems(CSSLayout::AlignItems::Stretch);
     Theme::Grow(checksList_);

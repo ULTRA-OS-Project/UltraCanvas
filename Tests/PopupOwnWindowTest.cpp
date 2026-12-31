@@ -566,7 +566,7 @@ int main() {
         auto countriesWindow = Shared(app, target->GetPopupWindow(*countries));
         const Size2Di size = countries->GetSize();
         const Point2Di row(40, 100);
-        const Point2Di bar(size.width - style.borderWidth - static_cast<int>(style.scrollbarStyle.trackSize) / 2, 20);
+        const Point2Di bar(size.width - style.borderWidth - style.scrollbarStyle.Gutter() / 2, 20);
         const auto submenuOpen = [&]() {
             PopupElement* top = target->GetActivePopupElement();
             return top && top->element != countries.get();

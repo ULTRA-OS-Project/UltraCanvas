@@ -1,12 +1,13 @@
 // core/UltraCanvasAppearanceSettings.cpp
 // Appearance.conf: the text and back, the choices over the host, the file.
+// Version: 1.4.0 - scrollbar, scrollbarshow, corners; lines not known are written back
 // Version: 1.3.0 - one application's own file: FileNameFor, FilePathFor, LoadFor, SaveFor
 // Version: 1.2.0 - Save(error): the system's reason when the file cannot be written
 // Version: 1.1.1 - Save: the replace is tried again while another program holds the file
 //                  (Windows), then written in place - a quick second choice no longer fails
 // Version: 1.1.0 - lighttext=firm|plain
 // Version: 1.0.0
-// Last Modified: 2026-12-11
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework
 #include "UltraCanvasAppearanceSettings.h"
 #include "UltraCanvasSettingsFolder.h"
@@ -37,7 +38,8 @@ namespace UltraCanvas {
 
     bool AppearanceSettings::IsSystem() const {
         return look == "system" && accent == "system" && font == "system" && fontSize <= 0.0
-            && scale == 1.0 && contrast == "system" && lightText == "firm";
+            && scale == 1.0 && contrast == "system" && lightText == "firm"
+            && scrollbar.empty() && scrollbarShow.empty() && corners.empty();
     }
 
     AppearanceSettings AppearanceSettings::Parse(const std::string& text) {
@@ -47,7 +49,10 @@ namespace UltraCanvas {
         while (std::getline(in, line)) {
             if (!line.empty() && line.back() == '\r') line.pop_back();
             const size_t eq = line.find('=');
-            if (eq == std::string::npos) continue;
+            if (eq == std::string::npos) {
+                if (!SystemFontDetail::Trim(line).empty()) s.otherLines += line + "\n";   // a comment
+                continue;
+            }
             const std::string key = Lower(SystemFontDetail::Trim(line.substr(0, eq)));
             const std::string value = SystemFontDetail::Trim(line.substr(eq + 1));
             const std::string lower = Lower(value);
@@ -71,6 +76,14 @@ namespace UltraCanvas {
                 if (lower == "system" || lower == "high" || lower == "normal") s.contrast = lower;
             } else if (key == "lighttext") {
                 if (lower == "firm" || lower == "plain") s.lightText = lower;
+            } else if (key == "scrollbar") {
+                if (ScrollbarWidthFromName(lower)) s.scrollbar = lower;
+            } else if (key == "scrollbarshow") {
+                if (ScrollbarShowFromName(lower)) s.scrollbarShow = lower;
+            } else if (key == "corners") {
+                if (CornerStyleFromName(lower)) s.corners = lower;
+            } else {
+                s.otherLines += line + "\n";
             }
         }
         return s;
@@ -85,6 +98,10 @@ namespace UltraCanvas {
         out += "scale=" + Number(scale) + "\n";
         out += "contrast=" + contrast + "\n";
         out += "lighttext=" + lightText + "\n";
+        if (!scrollbar.empty()) out += "scrollbar=" + scrollbar + "\n";
+        if (!scrollbarShow.empty()) out += "scrollbarshow=" + scrollbarShow + "\n";
+        if (!corners.empty()) out += "corners=" + corners + "\n";
+        out += otherLines;
         return out;
     }
 
@@ -100,6 +117,9 @@ namespace UltraCanvas {
         if (scale != 1.0 && scale >= 0.5 && scale <= 4.0) { host.textScale *= scale; applied = true; }
         if (contrast == "high" || contrast == "normal") { host.highContrast = contrast == "high"; applied = true; }
         if (lightText == "plain") { host.firmLightText = false; applied = true; }
+        if (auto width = ScrollbarWidthFromName(scrollbar)) { host.scrollbarWidth = *width; applied = true; }
+        if (auto show = ScrollbarShowFromName(scrollbarShow)) { host.scrollbarShow = *show; applied = true; }
+        if (auto style = CornerStyleFromName(corners)) { host.corners = *style; applied = true; }
         if (applied) host.source += mark;
         return applied;
     }

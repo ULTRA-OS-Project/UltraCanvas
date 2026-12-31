@@ -1,0 +1,1 @@
+- The message, plain or HTML, has the message list's scrollbar.

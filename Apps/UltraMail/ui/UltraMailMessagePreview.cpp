@@ -1,4 +1,5 @@
 // Apps/UltraMail/ui/UltraMailMessagePreview.cpp
+// Version: 0.32.1 - the theme's scrollbars, without the pane's own copies of the list's
 // Version: 0.32.0 - every text goes through Tr; the date in the region's format (UltraMailDateText) and
 //                  never cut; the action buttons go on a second line in a narrow pane
 // Version: 0.31.0 - messages are shown from what Prefetch made ready off the UI thread (read,
@@ -100,7 +101,7 @@
 // Version: 0.4.3 - From/To are auto-height labels (never cropped); the HTML body
 //                  fills the pane width (reflows) and gets a horizontal scrollbar
 //                  when content cannot reflow, instead of being clipped.
-// Last Modified: 2026-12-28
+// Last Modified: 2026-12-30
 // Author: UltraCanvas Framework / ULTRA OS
 #include "UltraMailMessagePreview.h"
 #include "UltraMailStorage.h"
@@ -205,7 +206,7 @@ public:
         if (!page) return;
         // calc(100% - track) while the vertical bar is shown, 100% otherwise.
         const float gutter = verticalScrollbar->IsVisible()
-                                 ? static_cast<float>(style.scrollbarStyle.trackSize) : 0.0f;
+                                 ? static_cast<float>(style.scrollbarStyle.Gutter()) : 0.0f;
         const CSSLayout::Dimension& cur = page->size.width;
         if (cur.unit == CSSLayout::DimensionUnit::Percent && cur.value == 100.0f &&
             cur.offsetPx == -gutter)
@@ -679,7 +680,6 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
     if (auto s = bodyHost_->GetContainerStyle(); true) {
         s.autoShowScrollbars = true;
         s.autoShowHorizontalScrollbar = false;
-        s.scrollbarStyle = ScrollbarStyle::Modern();   // thin and round, as the list's
         bodyHost_->SetContainerStyle(s);
     }
     // The body, and the attachments' column beside it when they are shown
@@ -703,7 +703,6 @@ std::shared_ptr<UltraCanvasContainer> MessagePreview::Build() {
     if (auto s = attachColumn_->GetContainerStyle(); true) {
         s.autoShowScrollbars = true;
         s.autoShowHorizontalScrollbar = false;
-        s.scrollbarStyle = ScrollbarStyle::Modern();
         attachColumn_->SetContainerStyle(s);
     }
     attachColumn_->layoutItem.SetFlexGrow(0).SetFlexShrink(0)
@@ -827,7 +826,6 @@ void MessagePreview::RenderBody(const std::string& body, bool isHtml) {
             {
                 ContainerStyle scrollStyle = scroll->GetContainerStyle();
                 scrollStyle.autoShowScrollbars = true;
-                scrollStyle.scrollbarStyle = ScrollbarStyle::Modern();
                 scroll->SetContainerStyle(scrollStyle);
             }
             // Give the body a definite width so it reflows to the pane rather
@@ -907,18 +905,6 @@ void MessagePreview::RenderBody(const std::string& body, bool isHtml) {
     Theme::StyleTextArea(text, /*bordered=*/false);
     // The links in the new look's accent.
     Theme::Follow(text, "links", [](PlainBodyArea& a) { a.InvalidateLineSpans(); });
-    {
-        // The message list's scrollbar (ScrollbarStyle::Modern), not the text
-        // area's classic 15px square one.
-        const ScrollbarStyle modern = ScrollbarStyle::FromTheme(UltraCanvasTheme::Current(),
-                                                                ScrollbarStyle::Modern());
-        auto& ts = text->GetStyle();
-        ts.scrollbarWidth        = modern.trackSize;
-        ts.scrollbarCornerRadius = static_cast<float>(modern.thumbCornerRadius);
-        ts.scrollbarThumbInset   = 0;
-        ts.scrollbarTrackColor   = modern.trackColor;
-        ts.scrollbarColor        = modern.thumbColor;
-    }
     text->SetText(isHtml ? HTML::ExtractPlainText(body, HTML::PlainTextLayout::Lines) : body);
     bodyHost_->AddChild(text);
     text->layoutItem.SetFlexGrow(1).SetAlignSelf(CSSLayout::AlignSelf::Stretch);

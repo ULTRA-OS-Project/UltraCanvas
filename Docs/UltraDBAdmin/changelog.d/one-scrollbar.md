@@ -1,0 +1,1 @@
+- The scrollbars follow the width chosen in UOS-Settings.

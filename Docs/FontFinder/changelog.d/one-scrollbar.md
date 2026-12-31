@@ -1,0 +1,1 @@
+- The font cards fill the width beside the scrollbar, however wide it is.
