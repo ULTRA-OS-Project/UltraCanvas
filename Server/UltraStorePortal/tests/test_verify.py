@@ -11,18 +11,27 @@ import io
 import json
 import re
 import shutil
+import socket
+import ssl
 import tempfile
-from contextlib import contextmanager
+import threading
+import time
+from contextlib import contextmanager, nullcontext, suppress
 from pathlib import Path
 from unittest import mock
 
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives.serialization import Encoding, NoEncryption, PrivateFormat
+from cryptography.x509.oid import NameOID
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.db import connections
-from django.test import Client, TestCase, override_settings
+from django.test import Client, TestCase, TransactionTestCase, override_settings, skipUnlessDBFeature
 from django.utils import timezone
 
 from ultrastore_portal import waiting
@@ -53,11 +62,54 @@ def vies_says(**said):
     return mock.patch.object(vies, "ask", return_value=said or None)
 
 
-class VerifyCase(TestCase):
+@contextmanager
+def web_server(folder: Path, says):
+    """A website on this machine: it reads what is asked, and `says` answers.
+    Its port, and what a browser that trusts it would use."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "localhost")])
+    now = dt.datetime.now(dt.timezone.utc)
+    certificate = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key()).serial_number(1)
+                   .not_valid_before(now - dt.timedelta(days=1)).not_valid_after(now + dt.timedelta(days=1))
+                   .add_extension(x509.SubjectAlternativeName([x509.DNSName("localhost")]), False)
+                   .add_extension(x509.BasicConstraints(ca=True, path_length=0), True).sign(key, hashes.SHA256()))
+    pem = folder / "site.pem"
+    pem.write_bytes(key.private_bytes(Encoding.PEM, PrivateFormat.PKCS8, NoEncryption()) + certificate.public_bytes(Encoding.PEM))
+    ours = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ours.load_cert_chain(pem)
+    listening = socket.create_server(("127.0.0.1", 0))
+
+    def serve():
+        while True:
+            try:
+                plain, _ = listening.accept()
+            except OSError:   # the test is over
+                return
+            try:
+                with ours.wrap_socket(plain, server_side=True) as connection:
+                    connection.recv(4096)
+
+                    def send(data: bytes) -> None:
+                        connection.sendall(data)
+                        time.sleep(0.05)
+                    says(send)
+            except OSError:   # it hung up
+                pass
+
+    threading.Thread(target=serve, daemon=True).start()
+    try:
+        yield listening.getsockname()[1], ssl.create_default_context(cafile=pem)
+    finally:
+        with suppress(OSError):
+            listening.shutdown(socket.SHUT_RDWR)
+        listening.close()
+
+
+class Helpers:
     databases = "__all__"
 
     @classmethod
-    def setUpTestData(cls):
+    def people(cls):
         cls.admin = User.objects.create_superuser("admin@example.org", PASSWORD, name="Alex")
         cls.vera = cls.operator("vera@example.org", "Vera")
         cls.viktor = cls.operator("viktor@example.org", "Viktor")
@@ -117,7 +169,7 @@ class VerifyCase(TestCase):
         with self.committed():
             return services.ask_for_organisation(user or self.dana, **{**given, **more})
 
-    def meet(self, case: Case, operator=None, name: str = "Dana Beispiel", birthday=dt.date(1980, 5, 17), expires=None) -> Proof:
+    def meet(self, case: Case, operator=None, name: str = "Dana Beispiel", birthday=dt.date(1980, 5, 17), expires=None, before: str = "") -> Proof:
         """The video call, from the wish to what was written down - for
         somebody who was not met before."""
         applicant = User.objects.get(pk=case.account)
@@ -126,7 +178,7 @@ class VerifyCase(TestCase):
         with self.committed():
             services.ask_for_call(case, applicant, "Tomorrow at ten")
             services.set_call(case, operator or self.vera, timezone.now() + dt.timedelta(days=1), "https://call.example/room")
-            return services.record_call(case, operator or self.vera, name=name, birthday=birthday, document="passport", country="DE",
+            return services.record_call(case, operator or self.vera, name=name, birthday=birthday, document="passport", country="DE", before=before,
                                         expires=expires or timezone.localdate() + dt.timedelta(days=2000))
 
     def letter(self, case: Case, operator=None) -> str:
@@ -159,6 +211,34 @@ class VerifyCase(TestCase):
     def state(self, case: Case) -> str:
         case.refresh_from_db()
         return case.state
+
+    def later(self, days: int):
+        """So many days after the test began."""
+        self.began = getattr(self, "began", None) or timezone.now()
+        patch = mock.patch.object(timezone, "now", return_value=self.began + dt.timedelta(days=days))
+        patch.start()
+        self.addCleanup(patch.stop)
+        return patch
+
+    def renewal(self, organisation: Organisation, why: str = "Look again.") -> Case:
+        """The confirmation put before a verifier again."""
+        services._look_again(organisation, why)
+        return organisation.cases.get(purpose=Case.RENEWAL, state__in=Case.OPEN)
+
+    def helper(self, organisation: Organisation, email: str = "eve@example.org", name: str = "Eve"):
+        """Somebody Dana invited, whose identity was checked: they act for it as well."""
+        user = self.person(email, name)
+        with self.committed():
+            case = services.join(services.invite(organisation, self.dana, email), user)
+        self.meet(case, name=f"{name} Muster")
+        self.assertTrue(services.is_representative(user.pk, organisation))
+        return user
+
+
+class VerifyCase(Helpers, TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.people()
 
 
 class LetterTests(VerifyCase):
@@ -337,6 +417,26 @@ class DecisionTests(VerifyCase):
         self.assertIsNone(case.first_by)
         self.assertEqual(services.confirm(case, self.viktor).state, Case.OPERATOR)
 
+    def test_a_refusal_takes_the_first_agreement_back(self):
+        case = self.ready(kind="university", how="authority")
+        services.confirm(case, self.vera)
+        services.refuse(case, self.vera, "The authority is forged.")
+        services.reply(case, self.dana, "It is not.")
+        services.resume(case, self.viktor)
+        self.assertEqual(services.confirm(case, self.viktor).state, Case.OPERATOR)
+        self.assertIsNone(case.organisation.confirmed)
+
+    def test_who_may_act_is_decided_anew_for_another_entry(self):
+        case = self.ready(kind="trader", name="Dana Beispiel", entry={"name": "Dana Beispiel"})
+        self.assertEqual(services.open_questions(case), [])
+        # Read again, and written a little differently: nothing changed.
+        services.record_entry(case, self.vera, **{**ENTRY, "name": "DANA  BEISPIEL", "number": "HRB-12345"})
+        self.assertEqual(services.open_questions(case), [])
+        for change in ({"name": "Max Anders"}, {"name": "Max Anders", "number": "HRB 9"}):
+            services.record_entry(case, self.vera, **{**ENTRY, **change})
+            self.refused("May this person act for it?", services.confirm, case, self.vera)
+            services.decide_acting(case, self.vera, "self", "The same name.")
+
     def test_the_other_kinds_need_one(self):
         for number, kind in enumerate(("company", "trader", "association", "school")):
             case = self.ready(kind=kind, entry={"number": f"NR {number}"})
@@ -412,6 +512,17 @@ class DecisionTests(VerifyCase):
         self.assertEqual(Client().get(f"/v1/verify/organisations/{organisation.public_id}").status_code, 404)
 
 
+    def test_what_is_taken_back_does_not_come_back_with_one_click(self):
+        organisation = self.confirmed()
+        case = self.renewal(organisation)
+        services.record_entry(case, self.vera, **ENTRY)
+        self.assertEqual(services.open_questions(case), [])
+        services.withdraw(organisation, self.viktor, "Proven fraud.")
+        self.assertEqual(self.state(case), Case.LAPSED)
+        self.refused("nothing in it changes", services.confirm, case, self.vera)
+        self.assertIsNone(organisation.confirmed)
+
+
 class VatTests(VerifyCase):
     def test_a_vat_id_of_another_name_is_a_mismatch_and_proves_nothing(self):
         with vies_says(valid=True, name="SUEDHOLZ AG"):
@@ -451,7 +562,10 @@ class VatTests(VerifyCase):
         ours = f"/operator/verify/{case.public_id}/"
         self.assertContains(self.as_(self.vera).get(ours), "does not say whose it is")
         self.do(self.vera, ours, {"action": "vat", "vat-text": "It stands in the imprint of the proven website."})
-        self.assertEqual(organisation.proof(Proof.VAT).method, "operator")
+        proof = organisation.proof(Proof.VAT)
+        self.assertEqual((proof.method, "imprint" in json.dumps(proof.facts), proof.sealed[:3]), ("operator", False, "v1$"))
+        self.assertNotContains(self.as_(self.vera).get(ours), "imprint of the proven")
+        self.assertContains(self.do(self.vera, ours + "notes/"), "It stands in the imprint of the proven website.")
         # Asked again: the same answer lets the operator's word stand, no answer changes nothing, "invalid" ends it.
         with vies_says(valid=True, name="---"):
             services.look_up_vat(organisation)
@@ -460,6 +574,7 @@ class VatTests(VerifyCase):
         with vies_says(valid=False):
             services.look_up_vat(organisation)
         self.assertIsNone(organisation.proof(Proof.VAT))
+        self.assertFalse(Proof.objects.exclude(sealed="").exists())   # what was noted goes with it
 
     def test_what_is_sent_to_vies(self):
         with mock.patch("urllib.request.urlopen") as opened, override_settings(SELLER_VAT_ID="DE 111 111 111"):
@@ -539,6 +654,39 @@ class SealedTests(VerifyCase):
         self.assertEqual(self.do(self.vera, url).content, PDF)
         self.assertEqual(AuditEntry.objects.filter(action="verify.open_paper").count(), 1)
         self.assertContains(self.do(self.dana, f"/verify/case/{case.public_id}/", {"action": "paper", "paper-file": SimpleUploadedFile("a.exe", b"MZ....")}), "is a PDF")
+
+    def test_a_large_paper_touches_no_disk_before_it_is_encrypted(self):
+        case = self.ask(how="authority")
+        url = f"/verify/case/{case.public_id}/"
+        large = PDF + b"x" * (3 * 1024 * 1024)
+        with mock.patch("django.core.files.uploadhandler.TemporaryUploadedFile", side_effect=AssertionError("written to the disk")):
+            self.do(self.dana, url, {"action": "paper", "paper-file": SimpleUploadedFile("a.pdf", large)})
+        self.assertEqual(services.open_paper(case, self.vera, Evidence.objects.get().pk)[1], large)
+        self.assertNotIn(b"Dana", next((self.folder / "verify").iterdir()).read_bytes())
+        answer = self.do(self.dana, url, {"action": "paper", "paper-file": SimpleUploadedFile("b.pdf", PDF + b"x" * (10 * 1024 * 1024))})
+        self.assertContains(answer, "at most 10 MB")
+        self.assertEqual(Evidence.objects.count(), 1)
+
+    def test_the_page_that_takes_papers_still_asks_for_the_forms_token(self):
+        case = self.ask(how="authority")
+        url = f"/verify/case/{case.public_id}/"
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.dana)
+        self.assertEqual(client.post(url, {"action": "take_back"}).status_code, 403)
+        self.assertTrue(self.state(case) in Case.OPEN)
+        token = re.search(r'name="csrfmiddlewaretoken" value="(\w+)"', client.get(url).content.decode()).group(1)
+        self.assertEqual(client.post(url, {"action": "take_back", "csrfmiddlewaretoken": token}).status_code, 302)
+        self.assertEqual(self.state(case), Case.LAPSED)
+
+    def test_no_log_has_what_somebody_typed(self):
+        with self.assertLogs("ultrastore_portal", "INFO") as logs:
+            case = self.ready(kind="trader", name="Dana Beispiel", domain="dana-beispiel.example", entry={"name": "Dana Beispiel", "register": "Gewerbeamt Olpe, Dana Beispiel"})
+            self.do(self.dana, f"/verify/manage/{case.organisation.public_id}/", {"action": "check_domain"})
+        services.set_domain(case.organisation, self.dana, "beispiel-dana.example")
+        said = "\n".join([*logs.output, *(json.dumps(row) for row in AuditEntry.objects.filter(action__startswith="verify.").values("target", "detail"))]).lower()
+        self.assertIn("was not read", said)
+        for word in ("beispiel", "olpe", "hrb"):
+            self.assertNotIn(word, said)
 
     def test_nothing_shows_a_name_or_a_birthday_without_the_key(self):
         organisation = self.confirmed(vat_id="DE123456789")
@@ -627,12 +775,37 @@ class DomainTests(VerifyCase):
         for typed, kept in (("https://www.Example.org/a?b", "example.org"), ("müller.example", "xn--mller-kva.example"), ("localhost", ""), ("10.0.0.1", ""),
                             ("[::1]", ""), ("exa mple.org", ""), ("a@b.org", ""), ("example.org:8080", ""), ("", "")):
             self.assertEqual(domain.clean(typed), kept, typed)
-        for found in (["10.0.0.7"], ["127.0.0.1"], ["169.254.169.254"], ["::1"], ["93.184.216.34", "192.168.0.1"], ["fd00::1"], ["100.64.0.1"]):
+        for found in (["10.0.0.7"], ["127.0.0.1"], ["169.254.169.254"], ["::1"], ["93.184.216.34", "192.168.0.1"], ["fd00::1"], ["100.64.0.1"], ["64:ff9b::a00:7"], ["::ffff:10.0.0.7"], ["224.0.0.1"]):
             with mock.patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", (address, 443)) for address in found]):
                 with self.assertRaises(domain.NotReached):
                     domain.address_of("inside.example")
         with mock.patch("socket.getaddrinfo", return_value=[(2, 1, 6, "", ("93.184.216.34", 443))]):
             self.assertEqual(domain.address_of("example.org"), "93.184.216.34")
+
+    def test_a_site_that_never_finishes_is_left(self):
+        """The socket's timeout begins anew with every byte: a site that
+        sends one now and then would hold a worker for as long as it likes."""
+        ok = b"HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n"
+        with web_server(self.folder, lambda send: send(ok + b"ultraverify=abc\n")) as (port, context):
+            self.assertEqual(domain.read("localhost", "127.0.0.1", port, context), "ultraverify=abc\n")
+            with self.assertRaisesMessage(domain.NotReached, "no certificate a browser would accept"):
+                domain.read("localhost", "127.0.0.1", port)
+
+        def one_byte_at_a_time(send):
+            send(ok)
+            while True:
+                send(b"x")
+
+        def still_thinking(send):
+            while True:
+                send(b"HTTP/1.1 100 Continue\r\n\r\n")
+
+        for says in (one_byte_at_a_time, still_thinking):
+            with web_server(self.folder, says) as (port, context), mock.patch.object(domain, "SECONDS", 0.5):
+                began = time.monotonic()
+                with self.assertRaisesMessage(domain.NotReached, "took too long to answer"):
+                    domain.read("localhost", "127.0.0.1", port, context)
+                self.assertLess(time.monotonic() - began, 5)
 
 
 class PeopleTests(VerifyCase):
@@ -673,6 +846,72 @@ class PeopleTests(VerifyCase):
         services.maintain()
         self.assertFalse(Invitation.objects.exists())
 
+    def test_an_invitation_is_good_for_the_address_it_went_to(self):
+        organisation = self.confirmed()
+        link = self.invite(organisation, self.dana, "Eve@Example.org")
+        mallory = self.person("mallory@example.org", "Eve")
+        self.meet(services.ask_for_identity(mallory), name="Mallory Muster", birthday=dt.date(1990, 1, 2))
+        self.assertContains(self.do(mallory, link, follow=True), "went to another address")
+        self.assertFalse(services.may_act(mallory.pk, organisation.public_id))
+        eve = self.person("eve@example.org", "Eve")
+        self.do(eve, link)
+        self.meet(Case.objects.get(account=eve.pk), name="Eve Muster")
+        self.assertTrue(services.may_act(eve.pk, organisation.public_id))
+        told = [message.body for message in mail.outbox if "somebody acts for" in message.subject]
+        self.assertEqual((len(told), "eve@example.org" in told[0]), (1, True))
+
+    def test_an_invitation_is_taken_back(self):
+        organisation = self.confirmed()
+        url = f"/verify/manage/{organisation.public_id}/"
+        eve = self.helper(organisation)
+        link = self.invite(organisation, self.dana, "x@example.org")
+        row = Invitation.objects.get()
+        for wrong in ("", "\u00b2", "abc"):
+            self.assertEqual(self.do(self.dana, url, {"action": "uninvite", "invitation": wrong}).status_code, 302)
+            self.assertEqual(self.do(self.dana, url, {"action": "end", "account": wrong}).status_code, 302)
+        self.do(eve, url, {"action": "uninvite", "invitation": row.pk})   # whoever was added takes none back
+        self.assertTrue(Invitation.objects.exists())
+        self.assertContains(self.as_(self.dana).get(url), "Take back")
+        self.do(self.dana, url, {"action": "uninvite", "invitation": row.pk})
+        self.assertFalse(Invitation.objects.exists())
+        self.assertEqual(self.as_(self.person("x@example.org", "X")).get(link).status_code, 404)
+
+    def test_an_invitation_ends_with_whoever_sent_it(self):
+        organisation = self.confirmed()
+        Representative.objects.create(organisation=organisation, account=self.person("max@example.org", "Max").pk, basis=Representative.AUTHORITY, by=self.vera.pk)
+        link = self.invite(organisation, self.dana, "eve@example.org")
+        services.end_representative(organisation, self.dana, self.dana.pk)
+        eve = self.person("eve@example.org", "Eve")
+        self.assertEqual(self.as_(eve).get(link).status_code, 404)
+        self.assertEqual(self.do(eve, link).status_code, 404)
+
+    def test_another_person_on_the_account_acts_for_nobody(self):
+        organisation = self.confirmed()
+        Proof.objects.filter(kind=Proof.IDENTITY).update(valid_until=timezone.localdate() - dt.timedelta(days=1))
+        case = services.ask_for_identity(self.dana)
+        self.refused("Say whether this is the same person", self.meet, case, name="Eve Fremd", birthday=dt.date(1999, 1, 1))
+        self.assertContains(self.as_(self.vera).get(f"/operator/verify/{case.public_id}/"), "This account was checked before")
+        self.assertTrue(services.may_act(self.dana.pk, organisation.public_id))
+        self.assertEqual(json.loads(seal.unseal("person " + Proof.objects.get(kind=Proof.IDENTITY).seal_id, Proof.objects.get(kind=Proof.IDENTITY).sealed))["name"], "Dana Beispiel")
+        self.meet(case, name="Eve Fremd", birthday=dt.date(1999, 1, 1), before="other")
+        self.assertFalse(services.may_act(self.dana.pk, organisation.public_id))
+        self.assertIsNone(organisation.confirmed)
+        # The first check of an account has nothing to compare with.
+        first = self.ask(self.person("x@example.org", "X"))
+        services.ask_for_call(first, User.objects.get(email="x@example.org"), "Tomorrow")
+        services.set_call(first, self.vera, timezone.now() + dt.timedelta(days=1), "https://call.example/room")
+        page = self.as_(self.vera).get(f"/operator/verify/{first.public_id}/")
+        self.assertContains(page, "write down what the document says")
+        self.assertNotContains(page, "This account was checked before")
+
+    def test_what_was_noted_stays_when_a_helper_takes_their_check_back(self):
+        organisation = self.confirmed()
+        eve = self.helper(organisation)
+        services.withdraw_identity(eve)
+        self.assertIsNotNone(organisation.confirmed)
+        self.assertNotEqual(organisation.record.sealed, "")
+        self.assertNotEqual(Representative.objects.get(account=self.dana.pk).sealed, "")
+
     def test_a_person_takes_their_check_back(self):
         organisation = self.confirmed()
         self.do(self.dana, "/verify/identity/delete/")
@@ -700,7 +939,8 @@ class PeopleTests(VerifyCase):
         Proof.objects.update(valid_until=timezone.localdate() + dt.timedelta(days=30))
         again = services.ask_for_identity(self.dana)
         self.assertTrue(again.is_open)
-        self.meet(again, name="Dana Neuname")
+        self.refused("Say whether this is the same person", self.meet, again, name="Dana Neuname")
+        self.meet(again, name="Dana Neuname", before="same")
         self.assertEqual((self.state(again), Proof.objects.filter(kind=Proof.IDENTITY).count()), (Case.CONFIRMED, 1))
 
 
@@ -726,6 +966,30 @@ class LeavingTests(VerifyCase):
         closure.erase(self.dana)
         self.assertFalse(Organisation.objects.exists() or Proof.objects.exists() or Case.objects.exists() or Letter.objects.exists())
 
+    def test_a_trader_stays_when_a_helper_goes(self):
+        organisation = self.confirmed(kind="trader")
+        eve = self.helper(organisation)
+        closure.erase(eve)
+        self.assertIsNotNone(organisation.confirmed)
+        self.assertTrue(services.may_act(self.dana.pk, organisation.public_id))
+        self.assertFalse(Representative.objects.filter(account=eve.pk).exists() or Proof.objects.filter(account=eve.pk).exists() or Case.objects.filter(account=eve.pk).exists())
+        closure.erase(self.dana)
+        self.assertFalse(Organisation.objects.exists())
+
+    def test_nothing_is_left_in_what_belongs_to_others(self):
+        organisation = self.confirmed()
+        eve = self.helper(organisation)
+        case = self.renewal(organisation)
+        self.refused("nobody new asks to act", services.send_paper, case, eve, SimpleUploadedFile("a.pdf", PDF))
+        services.ask(case, self.vera, "Who is it now?")
+        services.answer_question(case, eve, "It is me, Eve Muster.")
+        other = self.confirmed(self.person("max@example.org", "Max"), name="Suedholz AG", entry={"name": "Suedholz AG", "number": "HRB 2"})
+        services.invite(other, User.objects.get(email="max@example.org"), "eve@example.org")
+        closure.erase(eve)
+        self.assertFalse(Message.objects.filter(account=eve.pk).exists() or Message.objects.filter(text__contains="Eve").exists() or Invitation.objects.exists())
+        self.assertFalse(services.todo(case).asked)   # the answer counts as given
+        self.assertIsNotNone(organisation.confirmed)
+
     def test_somebody_else_acts_on(self):
         organisation = self.confirmed()
         eve = self.person("eve@example.org", "Eve")
@@ -742,14 +1006,6 @@ class LeavingTests(VerifyCase):
 
 
 class TimeTests(VerifyCase):
-    def later(self, days: int):
-        """So many days after the test began."""
-        self.began = getattr(self, "began", None) or timezone.now()
-        patch = mock.patch.object(timezone, "now", return_value=self.began + dt.timedelta(days=days))
-        patch.start()
-        self.addCleanup(patch.stop)
-        return patch
-
     def test_papers_go_after_fourteen_days_and_silent_cases_after_ninety(self):
         case = self.ask(how="authority")
         with self.committed():
@@ -822,12 +1078,61 @@ class TimeTests(VerifyCase):
         services.maintain()
         case = organisation.cases.get(purpose=Case.RENEWAL)
         services.record_entry(case, self.vera, **{**ENTRY, "address": "Nordfertigung GmbH\nNeue Strasse 9\n44789 Bochum"})
-        self.assertNotIn("A letter to the address in that entry reached it.", services.public(organisation)["checked"])
         code = self.letter(case)
         self.assertEqual(mail.outbox[-1].to, ["dana@example.org"])
         self.assertContains(self.as_(self.dana).get("/verify/"), "We look at the confirmation again")
         self.do(self.dana, f"/verify/case/{case.public_id}/", {"action": "code", "code-code": code})
         self.assertEqual(services.confirm(case, self.vera).state, Case.CONFIRMED)
+
+    def test_what_is_read_anew_is_shown_once_it_is_confirmed(self):
+        organisation = self.confirmed()
+        case = self.renewal(organisation)
+        services.record_entry(case, self.vera, **{**ENTRY, "name": "Charite Berlin", "number": "N 99"})
+        shown = services.mark(organisation.public_id)
+        self.assertEqual((shown["name"], shown["number"]), ("Nordfertigung GmbH", "HRB 12345"))
+        self.assertContains(Client().get(f"/verify/o/{organisation.public_id}/"), "Nordfertigung GmbH")
+        services.confirm(case, self.vera)
+        shown = services.mark(organisation.public_id)
+        self.assertEqual((shown["name"], shown["number"]), ("Charite Berlin", "N 99"))
+        organisation.refresh_from_db()
+        self.assertEqual(organisation.name, "Charite Berlin")
+
+    def test_a_trader_under_another_name_applies_anew(self):
+        case = self.renewal(self.confirmed(kind="trader"))
+        self.refused("somebody else's, or a new application", services.record_entry, case, self.vera, **{**ENTRY, "name": "Max Anders"})
+        services.record_entry(case, self.vera, **ENTRY)
+
+    def test_a_confirmation_needs_somebody_whose_check_holds(self):
+        organisation = self.confirmed()
+        self.helper(organisation)   # whose check holds, and whose authority nobody looked at
+        Proof.objects.filter(kind=Proof.IDENTITY, account=self.dana.pk).update(valid_until=timezone.localdate() - dt.timedelta(days=1))
+        mail.outbox.clear()
+        with self.committed():
+            case = self.renewal(organisation)
+        self.assertIn("Ask for a new one", mail.outbox[0].body)
+        services.record_entry(case, self.vera, **ENTRY)
+        self.refused("Does somebody act for it?", services.confirm, case, self.vera)
+        self.assertEqual(self.state(case), Case.APPLICANT)
+        self.assertContains(self.as_(self.dana).get(f"/verify/case/{case.public_id}/"), "An identity check that holds")
+        self.meet(services.ask_for_identity(self.dana))
+        self.assertEqual(self.state(case), Case.OPERATOR)
+        self.assertEqual(services.confirm(case, self.vera).state, Case.CONFIRMED)
+
+    def test_a_confirmation_nobody_answers_for_ends(self):
+        organisation = self.confirmed()
+        case = self.renewal(organisation)
+        services.record_entry(case, self.vera, **{**ENTRY, "address": "Nordfertigung GmbH\nNeue Strasse 9\n44789 Bochum"})
+        self.letter(case)
+        self.assertIn("When nobody answers within 90 days, it ends.", mail.outbox[-1].body)
+        self.assertContains(self.as_(self.dana).get(f"/verify/case/{case.public_id}/"), "ends when nobody answers for 90 days")
+        self.later(89)
+        services.maintain()
+        self.assertIsNotNone(organisation.confirmed)
+        self.later(91)
+        with self.committed():
+            services.maintain()
+        self.assertEqual((self.state(case), organisation.confirmed), (Case.LAPSED, None))
+        self.assertEqual(mail.outbox[-1].subject, "UltraVerify: the confirmation is over")
 
     def test_a_confirmation_past_its_day_is_none(self):
         organisation = self.confirmed()
@@ -1040,6 +1345,49 @@ class HostTests(VerifyCase):
                 self.assertNotContains(page, "Developer console")
                 url, page = self.follow(VERIFY, self.at.post("/account/signout/", secure=True))
                 self.assertEqual((url, page.wsgi_request.path, page.wsgi_request.user.is_authenticated), (VERIFY, "/", False))
+
+
+class RaceTests(Helpers, TransactionTestCase):
+    def setUp(self):
+        self.people()
+        super().setUp()
+
+    def committed(self):
+        return nullcontext()
+
+    @skipUnlessDBFeature("has_select_for_update")   # SQLite has one writer at a time, and no such race
+    def test_confirmed_while_the_person_takes_their_check_back(self):
+        """Whichever is first: nobody is confirmed whom nobody acts for."""
+        case = self.ready()
+        deciding, said, twin = threading.Event(), [], services.twin
+
+        def slowly(organisation):
+            deciding.set()
+            time.sleep(1)
+            return twin(organisation)
+
+        def run(call, *args):
+            def go():
+                try:
+                    said.append(call(*args))
+                except Exception as error:   # noqa: BLE001 - it is looked at below
+                    said.append(error)
+                finally:
+                    connections.close_all()
+            thread = threading.Thread(target=go)
+            thread.start()
+            return thread
+
+        with mock.patch.object(services, "twin", slowly):
+            confirming = run(services.confirm, case, self.vera)
+            self.assertTrue(deciding.wait(10))
+            taking_back = run(services.withdraw_identity, self.dana)
+            confirming.join(20)
+            taking_back.join(20)
+        self.assertEqual([one for one in said if isinstance(one, Exception)], [])
+        organisation = Organisation.objects.get()
+        self.assertEqual((self.state(case), organisation.confirmed, services.mark(organisation.public_id)), (Case.CONFIRMED, None, None))
+        self.assertFalse(organisation.representatives.filter(ended_at__isnull=True).exists())
 
 
 class NameTests(TestCase):

@@ -125,6 +125,8 @@ ACTIONS = {"record": (forms.RecordForm, _record), "set_call": (forms.SetCallForm
 def _form(name: str, case: Case, data=None):
     kind = ACTIONS[name][0]
     extra = {"organisation": case.organisation, "initial": {"basis": case.said.get("how", "")}} if name == "acts" else {}
+    if name == "held":
+        extra["again"] = case.account is not None and Proof.objects.filter(kind=Proof.IDENTITY, account=case.account).exists()
     if name == "record" and case.organisation is not None:
         # What was written down before, to be read against the entry again;
         # from the application only what says where the entry is.
@@ -166,7 +168,8 @@ def _show_case(request, case: Case, why_not: str, bound_name: str = "", bound=No
     shown = {name: _form(name, case) for name, (form, _) in ACTIONS.items() if form and (organisation is not None or name not in ("acts", "record"))}
     if bound is not None:
         shown[bound_name] = bound
-    identity = Proof.objects.valid().filter(kind=Proof.IDENTITY, account=case.account).first() if case.account else None
+    # The last one, past its day or not: who was met before is what a new call is held against.
+    identity = Proof.objects.filter(kind=Proof.IDENTITY, account=case.account).order_by("-id").first() if case.account else None
     call = services.current_call(case)
     applicant = get_user_model().objects.filter(pk=case.account).first() if case.account else None
     what = services.todo(case)
@@ -180,7 +183,7 @@ def _show_case(request, case: Case, why_not: str, bound_name: str = "", bound=No
         "sources": constants.SOURCES.get(organisation.kind, []) if organisation else [],
         "similar": services.similar(organisation) if organisation and case.is_open else [], "twin": services.twin(organisation) if organisation and case.is_open else None,
         "representative": organisation.representatives.filter(account=case.account, ended_at__isnull=True).first() if organisation and case.account else None,
-        "how": dict(Representative.BASES).get(case.said.get("how", ""), ""), "identity": identity, "document": dict(constants.DOCUMENTS).get(identity.facts.get("document")) if identity else "",
+        "how": dict(Representative.BASES).get(case.said.get("how", ""), ""), "identity": identity, "identity_over": identity is not None and services.identity_of(case.account) is None, "document": dict(constants.DOCUMENTS).get(identity.facts.get("document")) if identity else "",
         "same_person": services.same_person(identity) if identity else [], "person": person, "notes": notes, "call": call, "call_set": call is not None and call.state == Call.SET,
         "letters": case.letters.all(), "papers": case.evidence.all(), "talk": case.messages.all(), "countries": forms.COUNTRY_LIST,
         "first": get_user_model().objects.filter(pk=case.first_by).first() if case.first_by else None})
@@ -200,7 +203,7 @@ def letter(request, public_id: str):
         return redirect("operator:verify_case", case.public_id)
     url = hosts.verify_url("case", case.public_id)
     return render(request, "operator/verify_letter.html", {
-        "case": case, "organisation": case.organisation, "letter": row, "code": code, "url": url, "qr": qr.svg(qr.encode(url), size=120), "german": case.organisation.country in GERMAN,
+        "case": case, "name": case.organisation.record.facts["name"], "letter": row, "code": code, "url": url, "qr": qr.svg(qr.encode(url), size=120), "german": case.organisation.country in GERMAN,
         "sender": settings.SELLER_NAME, "sender_address": settings.SELLER_ADDRESS, "today": timezone.localdate(), "days": constants.LETTER_DAYS,
         "tries": constants.LETTER_TRIES, "support": settings.SUPPORT_EMAIL})
 
@@ -211,7 +214,7 @@ def letter(request, public_id: str):
 def person(request, public_id: str):
     """The sealed name and birthday, shown on this one page."""
     case = _case(public_id)
-    proof = get_object_or_404(Proof, pk=request.POST.get("proof") if request.POST.get("proof", "").isdigit() else 0)
+    proof = get_object_or_404(Proof, pk=request.POST.get("proof") if request.POST.get("proof", "").isdecimal() else 0)
     try:
         opened = services.open_person(case, request.user, proof)
     except services.Refused as refused:
@@ -255,6 +258,7 @@ def paper(request, public_id: str, pk: int):
     ending = {"application/pdf": "pdf", "image/png": "png", "image/jpeg": "jpg"}[row.media_type]
     # A PDF is saved and opened by the reader of the machine: a browser shows none in a sandbox.
     response["Content-Disposition"] = f'{"attachment" if ending == "pdf" else "inline"}; filename="paper-{row.pk}.{ending}"'
+    response["X-Accel-Buffering"] = "no"   # nginx passes it on, and writes no large answer to its disk
     response["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'"
     return response
 

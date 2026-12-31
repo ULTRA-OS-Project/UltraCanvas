@@ -5,7 +5,8 @@ says, and it is gone.
 The file is encrypted with a key made for it alone, and lies outside every
 folder that is served; its key is sealed (seal.py) in its row. Deleting the
 row is enough to make the file unreadable, in every backup of the disk as
-well. It goes with the decision, and after EVIDENCE_DAYS (14) whether one was
+well. On its way there it is in memory only (`InMemory`): Django would write a
+large upload to /tmp first, as it came. It goes with the decision, and after EVIDENCE_DAYS (14) whether one was
 made or not.
 
 Version: 0.1.0
@@ -13,6 +14,7 @@ Version: 0.1.0
 
 from __future__ import annotations
 
+import io
 import secrets
 import time
 from functools import partial
@@ -20,12 +22,31 @@ from functools import partial
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from django.conf import settings
+from django.core.files.uploadedfile import InMemoryUploadedFile
+from django.core.files.uploadhandler import FileUploadHandler
 from django.db import transaction
 
 from .. import constants, seal
 from ..db import alias
 from ..models import Evidence
 from .base import Answer, Method
+
+
+class InMemory(FileUploadHandler):
+    """An upload that touches no disk before it is encrypted. What is over the
+    size a paper may have is counted and not kept: it is refused by its size."""
+
+    def new_file(self, *args, **kwargs) -> None:
+        super().new_file(*args, **kwargs)
+        self.kept = io.BytesIO()
+
+    def receive_data_chunk(self, raw_data, start):
+        if start <= constants.EVIDENCE_MB * 1024 * 1024:
+            self.kept.write(raw_data)
+
+    def file_complete(self, file_size):
+        self.kept.seek(0)
+        return InMemoryUploadedFile(self.kept, self.field_name, self.file_name, self.content_type, file_size, self.charset, self.content_type_extra)
 
 
 def _path(file_id: str):

@@ -16,6 +16,7 @@ from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from ..billing.tax import EU
+from ..verify import services
 from ..verify.constants import DOCUMENTS, KIND_CHOICES, KINDS
 from ..verify.methods import domain as domains
 from ..verify.methods import vies
@@ -140,7 +141,16 @@ class PersonForm(CountryMixin, forms.Form):
     country = forms.CharField(label="Its country", max_length=2, help_text="The two letters of the country that issued it.",
                               widget=forms.TextInput(attrs={"list": "countries", "class": "text-uppercase"}))
     expires = forms.DateField(label="Valid until", widget=DateInput())
+    before = forms.ChoiceField(label="Compared with the check before", required=False, choices=[
+        ("", "The same name, birthday and country"), (services.SAME, "The same person, with another name or a document of another country"),
+        (services.OTHER, "Another person: this account acts for nobody any more")],
+        help_text="This account was checked before. Open that check's name above when you are not sure.")
     seen = forms.BooleanField(label="I saw the person and the document together, and they match.")
+
+    def __init__(self, *args, again: bool = False, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not again:
+            del self.fields["before"]
 
     def clean_expires(self):
         value = self.cleaned_data["expires"]

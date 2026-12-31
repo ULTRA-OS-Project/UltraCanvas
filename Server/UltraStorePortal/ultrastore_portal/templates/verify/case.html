@@ -8,7 +8,7 @@
   {% include "verify/_case_state.html" %}
 </div>
 {% if case.about_a_person and organisation %}<p class="text-secondary">So that you can act for {{ organisation.name }}.</p>{% endif %}
-{% if case.purpose == "renewal" and case.is_open %}<div class="alert alert-primary">We look at the confirmation of {{ organisation.name }} again. It holds meanwhile.</div>{% endif %}
+{% if case.purpose == "renewal" and case.is_open %}<div class="alert alert-primary">We look at the confirmation of {{ organisation.name }} again. It holds meanwhile{% if case.state == "applicant" %}, and ends when nobody answers for {{ lapse_days }} days{% endif %}.</div>{% endif %}
 {% if case.state == "confirmed" and not case.about_a_person %}<div class="alert alert-success">{{ organisation.name }} is confirmed. <a href="{% url 'verify:organisation' organisation.public_id %}">Its public page</a> - <a href="{% url 'verify:manage' organisation.public_id %}">manage it</a></div>{% endif %}
 {% if case.state == "lapsed" %}<div class="alert alert-secondary">This check is over: it was taken back, or it waited too long. <a href="{% url 'verify:new' %}">Start again</a> at any time.</div>{% endif %}
 
@@ -19,6 +19,14 @@
   <h2 class="h5">We have a question</h2>
   {% with last=talk|last %}<p class="text-prewrap">{{ last.text }}</p>{% endwith %}
   <form method="post">{% csrf_token %}<input type="hidden" name="action" value="answer">{% include "_form.html" with form=forms.answer %}<button class="btn btn-primary">Send the answer</button></form>
+</div></section>
+{% endif %}
+
+{% if "identity" in todo.applicant %}
+<section class="card mb-4" id="identity"><div class="card-body">
+  <h2 class="h5">An identity check that holds</h2>
+  <p>Nobody whose authority we checked has one any more: the documents have run out. Ask for a new check on your own page, with your new document.</p>
+  <a class="btn btn-primary" href="{% url 'verify:home' %}">Your identity</a>
 </div></section>
 {% endif %}
 

@@ -57,9 +57,9 @@ vorgeschrieben“ - in der rechtlichen Prüfung bestätigen]
 | Ihr Konto | Die Nummer Ihres ULTRA-OS-Kontos; dessen Name und E-Mail-Adresse bleiben beim Konto | Solange die Prüfung oder der Nachweis besteht |
 | Ihr Antrag | Art, Name, Land, Register und Nummer der Organisation, ihre USt-IdNr. und Website, wenn Sie sie nennen, Ihre Stellung und weshalb Sie für sie handeln dürfen | [Bis Ihr Konto gelöscht wird; eine kürzere Frist für abgelehnte und verfallene Prüfungen ist zu entscheiden - L10] |
 | Der Registereintrag | Name, Register, Nummer und Anschrift der Organisation, wie sie im amtlichen Register stehen, und wann wir ihn gelesen haben. Bei Einzelunternehmern können das Name und Privatanschrift einer Person sein | Solange wir die Organisation führen [L10] |
-| Was unsere Mitarbeitenden über Personen notieren | Zum Beispiel, wer im Eintrag genannt ist oder wer eine Vollmacht unterschrieben hat. Verschlüsselt (3.1) | Bis es ersetzt wird, Sie Ihre Identitätsprüfung löschen oder Ihr Konto gelöscht wird |
+| Was unsere Mitarbeitenden notieren | Zum Beispiel, wer im Eintrag genannt ist, wer eine Vollmacht unterschrieben hat oder woher wir wissen, dass eine USt-IdNr. Ihre ist. Verschlüsselt (3.1) | Bis es ersetzt wird, Sie Ihre Identitätsprüfung löschen oder Ihr Konto gelöscht wird |
 | Der Brief | Die Anschrift, an die er ging, wann, ein Fingerabdruck (Hash) seines Codes und die Fehlversuche | Mit der Prüfung |
-| Ihre Identität | Ihr Name und Geburtstag, verschlüsselt (3.1). Die Art des Dokuments, das ausstellende Land, sein letzter Gültigkeitstag, wann wir Sie getroffen haben und welche Mitarbeiterin oder welcher Mitarbeiter es war. Ein mit einem geheimen Schlüssel gebildeter Fingerabdruck aus Name, Geburtstag und Land, um zu bemerken, wenn eine Person mehrere Konten nutzt | Bis Sie sie löschen oder Ihr Konto gelöscht wird |
+| Ihre Identität | Ihr Name und Geburtstag, wie sie in Ihrem Dokument stehen, verschlüsselt (3.1). Die Art des Dokuments, das ausstellende Land, sein letzter Gültigkeitstag, wann wir Sie getroffen haben und welche Mitarbeiterin oder welcher Mitarbeiter es war. Ein mit einem geheimen Schlüssel gebildeter Fingerabdruck aus Name, Geburtstag und Land, um zu bemerken, wenn eine Person mehrere Konten nutzt | Bis Sie sie löschen, eine neue Prüfung an ihre Stelle tritt oder Ihr Konto gelöscht wird. Sie wird nicht von selbst gelöscht, wenn Ihr Dokument abläuft [bestätigen - L10] |
 | Das Videogespräch | Wann es Ihnen passt, der Termin und die Adresse des Gesprächs. **Keine Aufzeichnung, kein Bild, keine Dokumentnummer** | Mit der Prüfung |
 | Schriftstücke, die Sie senden | Eine schriftliche Vollmacht als PDF, PNG oder JPEG, verschlüsselt | Bis darüber entschieden ist, höchstens 14 Tage |
 | Nachrichten | Unsere Fragen, Ihre Antworten, eine Ablehnung mit ihrem Grund und Ihre Erwiderung | Mit der Prüfung |
@@ -158,7 +158,7 @@ besonderen Situation ergeben, jederzeit widersprechen.**
   und eine, für die sonst niemand handelt, ist nicht mehr bestätigt.
 - **Alles**, was UltraVerify über Sie aufbewahrt, geht mit der Löschung Ihres
   ULTRA-OS-Kontos. Der Eintrag einer Organisation, für die noch jemand anderes
-  handelt, bleibt.
+  handelt, bleibt, und im Protokoll die Nummer, die Ihr Konto hatte.
 - **Eine Ablehnung** hat einen Grund, und Sie können ihr einmal widersprechen; dann
   entscheidet eine andere Person aus unserem Team.
 - Für alles andere schreiben Sie an [privacy@ultraos.eu]. Wir antworten innerhalb

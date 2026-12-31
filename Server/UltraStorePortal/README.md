@@ -2259,8 +2259,8 @@ Neither confirms anything alone:
   mismatch; a country that says no name (Germany is one) leaves it to the
   operator. No answer means *ask again tomorrow* and refuses nobody;
 - a **website**, by a line in `/.well-known/ultraverify.txt` on it. The portal
-  fetches it over https from public addresses only, follows no redirect and
-  reads no more than a few lines.
+  fetches it over https from public addresses only, follows no redirect,
+  reads no more than a few lines and gives up after 10 seconds.
 
 ### A check, from the application to the mark
 
@@ -2282,6 +2282,10 @@ Neither confirms anything alone:
 6. The verifier confirms. A name that is easily taken for one confirmed
    already is shown first (*Nordfertigunq* for *Nordfertigung*).
 
+When the entry is written down again with another name, register or number,
+who may act for it is decided anew, and with another address a new letter goes
+out.
+
 A **refusal** has a reason, which the applicant reads and may answer once;
 another verifier decides then, and a second refusal is final. A check that
 waits for the applicant for 90 days lapses. Nobody decides on a check of
@@ -2289,13 +2293,23 @@ their own.
 
 **How long it holds.** A confirmation holds for 24 months; 60 days before its
 end it is put before a verifier again, who reads the entry anew - a new letter
-only when the address is another one. A VAT id and a website are looked up
-again within 6 months. An identity check holds until the document ends, ten
-years at most; the person is told in time.
+only when the address is another one. Until that is confirmed the public page
+shows the entry it was confirmed with. A VAT id and a website are looked up
+again within 6 months, and one that is not valid any more puts the confirmation
+before a verifier as well. **When an organisation does not answer for 90 days,
+its confirmation ends**; the mails say so.
+
+An identity check holds until the document ends, ten years at most; the person
+is told in time. One that ran out takes nothing away by itself, but no
+confirmation is renewed before somebody whose authority was checked has one
+that holds. When the document in a second call says another name, birthday or
+country, the verifier says whether it is the same person; another person acts
+for nobody the first one acted for.
 
 **Who acts for it.** Somebody whose authority was checked can ask others by
 mail to act for it as well (*Manage*): they need a video call and no
-authority. When nobody is left who acts for it, it is not confirmed any more.
+authority. The invitation is good for the account with that address, for 14
+days, and is taken back there. When nobody is left who acts for it, it is not confirmed any more.
 
 ### What the public sees
 
@@ -2326,8 +2340,8 @@ they move here with the second phase.
 ### What is kept, and who opens it
 
 - The name and the birthday of a person, their papers, and what a verifier
-  notes about people (what the entry says, who signed the authority) are
-  sealed with `VERIFY_KEY` (AES-256-GCM, bound to what they belong to). The
+  notes (what the entry says, who signed the authority, how a VAT id is known
+  to be theirs) are sealed with `VERIFY_KEY` (AES-256-GCM, bound to what they belong to). The
   database alone, or a copy of it, shows none of them.
 - Not sealed, because it is public or typed by the person themselves: the
   organisation's entry - and **a sole trader's name is the organisation's
@@ -2337,7 +2351,9 @@ they move here with the second phase.
   opens them, only for a check that is open and about that person, and every
   time is a line in the audit log. An `admin` cannot: the role gives it to
   nobody else, and the admin site does not have these tables.
-- The audit log and the server's log hold ids, never a name.
+- A paper is encrypted before it touches a disk: the portal and nginx
+  (`client_body_buffer_size` in `deploy/nginx.conf`) keep the upload in memory.
+- The audit log and the server's log hold ids, never what somebody typed.
 - What services learn is `services.mark`, `acts_for`, `may_act` and
   `identified`: whether, not who.
 - An erased account takes its checks, proofs, papers and messages with it. An

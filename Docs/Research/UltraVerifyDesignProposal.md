@@ -711,8 +711,19 @@ else:
 - **The letter goes out in every case**, for universities and authorities too.
 - **VIES names nobody for some countries**, Germany among them. *Valid* alone
   proves nothing then; an operator can accept the VAT id and writes down why.
-- **Notes about people are sealed** like names: what an entry says of who may
-  act, and who signed an authority. §5.8 had the first in clear text.
+- **Notes are sealed** like names: what an entry says of who may act, who
+  signed an authority, how a VAT id is known to be theirs. §5.8 had the first
+  in clear text.
+- **Silence ends a confirmation.** When one is looked at again and the
+  organisation does not answer for 90 days, it is not confirmed any more: one
+  of the three questions is open.
+- **Nothing is renewed on an identity check that ran out.** Somebody whose
+  authority was checked needs one that holds. Until then a check past its day
+  takes nothing away.
+- **Another person on the same account** acts for nobody the first one acted
+  for. The verifier says which it is when a second call shows another name.
+- **An invitation is good for the address it went to**, not for whoever has
+  the link.
 - **A mark needs somebody.** An organisation nobody acts for any more is not
   confirmed; a publisher shows the mark while one of its owners acts for the
   organisation.

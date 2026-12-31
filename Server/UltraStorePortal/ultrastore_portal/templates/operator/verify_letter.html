@@ -12,18 +12,18 @@
   <address>{{ letter.address|linebreaksbr }}</address>
   <p class="date">{% if german %}{{ today|date:"d.m.Y" }}{% else %}{{ today|date:"j F Y" }}{% endif %}</p>
   {% if german %}
-  <h1>Ihr Bestätigungscode für {{ organisation.name }}</h1>
+  <h1>Ihr Bestätigungscode für {{ name }}</h1>
   <p>Guten Tag,</p>
-  <p>jemand hat bei uns beantragt, {{ organisation.name }} auf der Plattform ULTRA OS als echt bestätigen zu lassen. Damit das nur mit Ihrem Wissen geschieht, schicken wir diesen Code an die Anschrift, die im amtlichen Verzeichnis steht:</p>
+  <p>jemand hat bei uns beantragt, {{ name }} auf der Plattform ULTRA OS als echt bestätigen zu lassen. Damit das nur mit Ihrem Wissen geschieht, schicken wir diesen Code an die Anschrift, die im amtlichen Verzeichnis steht:</p>
   <p class="code">{{ code }}</p>
   <p><b>Wenn der Antrag von Ihnen kommt:</b> Geben Sie den Code auf der Seite Ihres Antrags ein. Er gilt bis zum {{ letter.expires|date:"d.m.Y" }}.</p>
   <p><b>Wenn Sie nichts davon wissen:</b> Geben Sie den Code niemandem, auch nicht am Telefon. Ohne ihn wird nichts bestätigt. Schreiben Sie uns bitte: {{ support }}</p>
   <hr>
-  <p class="small" lang="en"><b>In English:</b> Somebody asked us to confirm {{ organisation.name }} on the ULTRA OS platform. If that was you, enter the code above on the page of your check by {{ letter.expires|date:"j F Y" }}. If you know nothing of it, give the code to nobody and write to {{ support }}: without the code nothing is confirmed.</p>
+  <p class="small" lang="en"><b>In English:</b> Somebody asked us to confirm {{ name }} on the ULTRA OS platform. If that was you, enter the code above on the page of your check by {{ letter.expires|date:"j F Y" }}. If you know nothing of it, give the code to nobody and write to {{ support }}: without the code nothing is confirmed.</p>
   {% else %}
-  <h1>Your code to confirm {{ organisation.name }}</h1>
+  <h1>Your code to confirm {{ name }}</h1>
   <p>Hello,</p>
-  <p>somebody asked us to confirm {{ organisation.name }} on the ULTRA OS platform as genuine. So that this happens only with your knowledge, we send this code to the address in the official record:</p>
+  <p>somebody asked us to confirm {{ name }} on the ULTRA OS platform as genuine. So that this happens only with your knowledge, we send this code to the address in the official record:</p>
   <p class="code">{{ code }}</p>
   <p><b>If it was you:</b> enter the code on the page of your check. It is good until {{ letter.expires|date:"j F Y" }}.</p>
   <p><b>If you know nothing of it:</b> give the code to nobody, not on the telephone either. Without it nothing is confirmed. Please write to us: {{ support }}</p>

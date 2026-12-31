@@ -53,9 +53,9 @@ required" - confirm in legal review]
 | Your account | The number of your ULTRA OS account; its name and e-mail address stay with the account | While the check or the proof exists |
 | Your application | The organisation's kind, name, country, register and number, its VAT id and website if you name them, your position, and how you may act for it | [Until your account is erased; a shorter period for refused and lapsed checks is to be decided - L10] |
 | The register entry | The name, register, number and address of the organisation as the official register has them, and when we read it. For a sole trader this can be the name and the home address of a person | While the organisation is known to us [L10] |
-| What our staff note about people | For example who is named in the entry, or who signed an authority. Encrypted (3.1) | Until it is replaced, you delete your identity check, or your account is erased |
+| What our staff note | For example who is named in the entry, who signed an authority, or how we know that a VAT id is yours. Encrypted (3.1) | Until it is replaced, you delete your identity check, or your account is erased |
 | The letter | The address it went to, when, a fingerprint (hash) of its code, and wrong tries | With the check |
-| Your identity | Your name and birthday, encrypted (3.1). The kind of document, the country that issued it, its last day, when we met you, and which member of our staff did. A fingerprint of name, birthday and country made with a secret key, to notice when one person uses several accounts | Until you delete it or your account is erased |
+| Your identity | Your name and birthday as your document has them, encrypted (3.1). The kind of document, the country that issued it, its last day, when we met you, and which member of our staff did. A fingerprint of name, birthday and country made with a secret key, to notice when one person uses several accounts | Until you delete it, a new check takes its place, or your account is erased. It is not deleted by itself when your document runs out [confirm - L10] |
 | The video call | When it suits you, the time, and the address of the call. **No recording, no picture, no document number** | With the check |
 | Papers you send | A written authority as PDF, PNG or JPEG, encrypted | Until it is decided on, 14 days at most |
 | Messages | Our questions, your answers, a refusal with its reason and your reply | With the check |
@@ -150,7 +150,8 @@ particular situation.**
   our staff's notes. You then act for no organisation any more, and one nobody
   else acts for is not confirmed any more.
 - **Everything** UltraVerify keeps about you goes when your ULTRA OS account
-  is erased. The entry of an organisation somebody else acts for stays.
+  is erased. The entry of an organisation somebody else acts for stays, and in
+  the audit log the number your account had.
 - **A refusal** has a reason, and you can reply to it once; another member of
   our staff then decides.
 - For everything else write to [privacy@ultraos.eu]. We answer within one

@@ -29,7 +29,7 @@
     <dt>VAT id</dt><dd>{% if organisation.vat_id %}<span class="font-monospace">{{ organisation.vat_id }}</span> - {{ vat_text|default:"not looked up yet" }}
       {% if organisation.vat_answer.name %}<div class="small">VIES says: <b>{{ organisation.vat_answer.name }}</b></div>{% endif %}
       {% if organisation.vat_answer.reference %}<div class="small text-secondary">VIES's reference {{ organisation.vat_answer.reference }}, {{ organisation.vat_answer.at }}</div>{% endif %}
-      {% if vat %}<div class="small text-success-emphasis">Counts as theirs until {{ vat.valid_until|date:"j F Y" }}{% if vat.facts.note %}: {{ vat.facts.note }}{% endif %}</div>{% endif %}{% else %}-{% endif %}</dd>
+      {% if vat %}<div class="small text-success-emphasis">Counts as theirs until {{ vat.valid_until|date:"j F Y" }}{% if vat.sealed %}: {% if notes %}<span class="text-prewrap" data-opened>{{ notes.vat|default:"It does not open: it was sealed with another key." }}</span>{% else %}how an operator knows is sealed.{% if case.is_open and not why_not %}<form method="post" action="{% url 'operator:verify_notes' case.public_id %}" class="d-inline ms-2">{% csrf_token %}<button class="btn btn-outline-secondary btn-sm">Open it</button></form>{% endif %}{% endif %}{% endif %}</div>{% endif %}{% else %}-{% endif %}</dd>
     <dt>Website</dt><dd>{% if organisation.domain %}{{ domain_shown }} - {% if domain %}proven{% else %}not proven{% endif %}{% else %}-{% endif %}</dd>
     {% elif organisation %}<dt>For</dt><dd><a href="{% url 'operator:verify_organisation' organisation.public_id %}">{{ organisation.name }}</a>, whose representative invited them</dd>{% endif %}
     {% if applicant %}<dt>Account</dt><dd>{{ applicant.display_name }} &lt;{{ applicant.email }}&gt;</dd>{% endif %}
@@ -47,7 +47,7 @@
 <div class="card" id="record"><div class="card-body">
   <h2>1. The register entry</h2>
   <p class="text-secondary">{{ kind.exists }}{% if sources %} Look here: {% for name, url in sources %}<a href="{{ url }}" rel="noopener noreferrer" target="_blank">{{ name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.{% endif %}</p>
-  {% if record %}<dl class="facts" data-record>
+  {% if record %}<dl class="facts mb-3" data-record>
     <dt>Entry</dt><dd>{{ record.facts.register }} {{ record.facts.number }}</dd>
     <dt>Name</dt><dd>{{ record.facts.name }}</dd>
     <dt>Address</dt><dd>{{ record.facts.address|linebreaksbr }}</dd>
@@ -56,7 +56,7 @@
     <dt>Read</dt><dd>{{ record.at|date:"j F Y, H:i" }}</dd></dl>{% endif %}
   {% if case.is_open and not why_not and not case.replied %}<details{% if "record" in todo.operator or failed == "record" %} open{% endif %}><summary>{% if record %}Write it down again{% else %}Write it down{% endif %}</summary>
     <form method="post" class="mt-3 form-wide">{% csrf_token %}<input type="hidden" name="action" value="record">{% include "_form.html" with form=forms.record %}
-      {% if record %}<p class="small text-secondary">With another address the code of the last letter is worth nothing, and a new letter goes out.</p>{% endif %}
+      {% if record %}<p class="small text-secondary">With another address the code of the last letter is worth nothing, and a new letter goes out.{% if case.purpose == "organisation" %} With another name, register or number, who may act for it is decided anew.{% else %} The public page shows the entry it was confirmed with until this one is confirmed.{% endif %}</p>{% endif %}
       <button class="btn btn-primary">Write it down</button></form></details>{% endif %}
 </div></div>
 
@@ -74,8 +74,8 @@
 {% if case.purpose != "renewal" %}
 <div class="card" id="person"><div class="card-body">
   <h2>{% if case.about_a_person %}The person{% else %}3. The person{% endif %}</h2>
-  {% if identity %}<dl class="facts" data-identity>
-    <dt>Checked</dt><dd>{{ identity.at|date:"j F Y" }}, {{ identity.get_strength_display|lower }}: {{ document }}, {{ identity.facts.country }}, good until {{ identity.facts.expires }}</dd>
+  {% if identity %}<dl class="facts mb-3" data-identity>
+    <dt>Checked</dt><dd>{{ identity.at|date:"j F Y" }}, {{ identity.get_strength_display|lower }}: {{ document }}, {{ identity.facts.country }}, good until {{ identity.facts.expires }}{% if identity_over %} - <b>over</b>: a new call is needed{% endif %}</dd>
     <dt>Name</dt><dd>{% if person %}<b data-opened>{{ person.name }}</b>, born {{ person.birthday }}{% else %}Sealed{% endif %}
       {% if case.is_open and not person and not why_not %}<form method="post" action="{% url 'operator:verify_person' case.public_id %}" class="d-inline ms-2">{% csrf_token %}<input type="hidden" name="proof" value="{{ identity.pk }}"><button class="btn btn-outline-secondary btn-sm">Open it</button></form><div class="small text-secondary">Opening it is written in the audit log.</div>{% endif %}</dd>
     {% if same_person %}<dt>Other accounts</dt><dd>The same name and birthday: account {% for account in same_person %}{{ account }}{% if not forloop.last %}, {% endif %}{% endfor %}. Twins and namesakes exist: ask before you decide.</dd>{% endif %}</dl>

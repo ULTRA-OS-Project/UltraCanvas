@@ -11,6 +11,7 @@ Version: 0.1.0
 from __future__ import annotations
 
 import datetime as dt
+from functools import wraps
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
@@ -18,10 +19,12 @@ from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt, csrf_protect
 from django.views.decorators.http import require_POST
 
 from ..identity.hosts import verify_page
 from ..verify import constants, services
+from ..verify.methods import document as papers
 from ..verify.methods import domain as domains
 from ..verify.models import Call, Case, Organisation, Proof, Representative
 from . import verify_forms as forms
@@ -130,6 +133,21 @@ ACTIONS = {"code": (forms.CodeForm, _enter_code), "letter": (None, _ask_for_lett
            "answer": (forms.TextForm, _answer), "reply": (forms.TextForm, _reply), "take_back": (None, _take_back)}
 
 
+def in_memory(view):
+    """A page that takes papers. The handler has to be in place before
+    anything reads the form, and the check of the form's token reads it: so
+    that check is done here, right after, and not by the middleware."""
+    protected = csrf_protect(view)
+
+    @csrf_exempt
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        request.upload_handlers = [papers.InMemory(request)]
+        return protected(request, *args, **kwargs)
+    return wrapper
+
+
+@in_memory
 @verify_page
 @login_required
 @never_cache
@@ -161,7 +179,7 @@ def case(request, public_id: str):
     return render(request, "verify/case.html", {
         "case": case, "organisation": case.organisation, "questions": services.questions(case), "todo": todo, "forms": shown, "call": call,
         "call_set": call is not None and call.state == Call.SET, "letter": letter, "papers": case.evidence.all(), "talk": case.messages.all(),
-        "letter_again_days": constants.LETTER_AGAIN_DAYS, "evidence_days": constants.EVIDENCE_DAYS})
+        "letter_again_days": constants.LETTER_AGAIN_DAYS, "lapse_days": constants.LAPSE_DAYS, "evidence_days": constants.EVIDENCE_DAYS})
 
 
 @verify_page
@@ -213,8 +231,14 @@ def _invite(request, organisation, given):
 
 def _end(request, organisation, given):
     account = request.POST.get("account", "")
-    services.end_representative(organisation, request.user, int(account) if account.isdigit() else 0)
+    services.end_representative(organisation, request.user, int(account) if account.isdecimal() else 0)
     return "They do not act for it any more."
+
+
+def _uninvite(request, organisation, given):
+    pk = request.POST.get("invitation", "")
+    services.take_back_invitation(organisation, request.user, int(pk) if pk.isdecimal() else 0)
+    return "The invitation is taken back: its link does nothing any more."
 
 
 def _leave(request, organisation, given):
@@ -222,7 +246,7 @@ def _leave(request, organisation, given):
     return "The confirmation is ended."
 
 
-MANAGE = {"domain": (forms.DomainForm, _set_domain), "check_domain": (None, _check_domain), "invite": (forms.InviteForm, _invite), "end": (None, _end), "leave": (None, _leave)}
+MANAGE = {"domain": (forms.DomainForm, _set_domain), "check_domain": (None, _check_domain), "invite": (forms.InviteForm, _invite), "uninvite": (None, _uninvite), "end": (None, _end), "leave": (None, _leave)}
 
 
 @verify_page
