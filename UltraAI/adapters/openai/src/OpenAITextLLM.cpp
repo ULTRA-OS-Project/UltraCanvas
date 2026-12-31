@@ -3,12 +3,14 @@
 // response parsing, SSE chunk assembly, error mapping. The same wire format
 // is served by self-hosted OpenAI-compatible servers (Ollama, vLLM,
 // llama.cpp server), which the adapter supports via a custom baseUrl.
+// Version: 0.2.2 - a streamed tool call keeps its id and name when later chunks
+//                  send them empty
 // Version: 0.2.1 - consecutive user turns (or assistant turns) are merged into
 //                  one message (MergeSameRoleTurns), so a server whose chat
 //                  template demands alternating roles never sees two in a row
 // Version: 0.2.0 - the Batch API (ITextBatch)
 // Version: 0.1.0
-// Last Modified: 2026-11-12
+// Last Modified: 2026-12-31
 // Author: UltraAI Module
 
 #include "UltraAIOpenAI.h"
@@ -431,11 +433,15 @@ private:
             for (const auto& tc : delta["tool_calls"]) {
                 const int index = tc.value("index", 0);
                 ToolCall& call = state.toolCalls[index];
-                if (tc.contains("id") && tc["id"].is_string()) {
+                // Only a call's first chunk names it. The later ones leave
+                // id and name out, or send them empty (hosted Qwen does).
+                if (tc.contains("id") && tc["id"].is_string() &&
+                    !tc["id"].get_ref<const std::string&>().empty()) {
                     call.id = tc["id"];
                 }
                 const json& fn = tc.value("function", json::object());
-                if (fn.contains("name") && fn["name"].is_string()) {
+                if (fn.contains("name") && fn["name"].is_string() &&
+                    !fn["name"].get_ref<const std::string&>().empty()) {
                     call.name = fn["name"];
                 }
                 std::string partial;

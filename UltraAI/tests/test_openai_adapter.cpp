@@ -380,6 +380,62 @@ void TestStreaming() {
     EXPECT_TRUE(body["stream_options"]["include_usage"].get<bool>());
 }
 
+// Hosted Qwen sends the id and the name of a streamed tool call empty after
+// the first chunk; the finished call still carries both.
+void TestStreamedToolCallKeepsItsId() {
+    auto toolChunk = [](const json& call) {
+        TransportSseEvent ev;
+        ev.data = json{{"choices", json::array({json{
+            {"index", 0},
+            {"delta", {{"tool_calls", json::array({call})}}}}})}}.dump();
+        return ev;
+    };
+    auto transport = std::make_shared<ScriptedTransport>();
+    transport->ScriptSse({
+        toolChunk(json{{"index", 0}, {"id", "call_q1"},
+                       {"function", {{"name", "lookup"},
+                                     {"arguments", "{\"q\":"}}}}),
+        toolChunk(json{{"index", 0}, {"id", ""},
+                       {"function", {{"name", ""},
+                                     {"arguments", "\"cats\"}"}}}})});
+
+    auto llm = CreateOpenAITextLLM(TestConfig(), nullptr, transport);
+    ChatRequest req;
+    Message m; m.role = Role::User; m.text = "stream please";
+    req.messages.push_back(m);
+
+    ToolCall finished;
+    llm->ChatStream(req, [&](const StreamEvent& ev) {
+        if (ev.kind == StreamEventKind::ToolCallEnd) finished = ev.toolCallDelta;
+    });
+    EXPECT_EQ(finished.id, std::string("call_q1"));
+    EXPECT_EQ(finished.name, std::string("lookup"));
+    EXPECT_EQ(finished.argumentsJson, std::string(R"({"q":"cats"})"));
+}
+
+// The endpoints bring their own "/v1", so a base URL copied along with one
+// reaches the same address.
+void TestBaseUrlWithVersion() {
+    const std::string wanted =
+        "https://host.example/compatible-mode/v1/chat/completions";
+    for (const char* base : {"https://host.example/compatible-mode",
+                             "https://host.example/compatible-mode/",
+                             "https://host.example/compatible-mode/v1",
+                             "https://host.example/compatible-mode/v1/"}) {
+        auto transport = std::make_shared<ScriptedTransport>();
+        transport->ScriptResponse(JsonResponse(200, ChatCompletion(
+            "c", json{{"role", "assistant"}, {"content", "hi"}}, "stop")));
+        TextLLMConfig cfg = TestConfig();
+        cfg.baseUrl = base;
+        auto llm = CreateOpenAITextLLM(cfg, nullptr, transport);
+        ChatRequest req;
+        Message m; m.role = Role::User; m.text = "hi";
+        req.messages.push_back(m);
+        EXPECT_TRUE(llm->Chat(req).error.IsOk());
+        EXPECT_EQ(transport->Requests()[0].url, wanted);
+    }
+}
+
 void TestStreamTerminalError() {
     auto transport = std::make_shared<ScriptedTransport>();
     Error rate;
@@ -563,6 +619,8 @@ int main() {
     TestProviderErrorMapping();
     TestMissingModel();
     TestStreaming();
+    TestStreamedToolCallKeepsItsId();
+    TestBaseUrlWithVersion();
     TestStreamTerminalError();
     TestMissingCredentials();
     TestKeylessSelfHosted();
