@@ -27,6 +27,7 @@
 
 using namespace UltraMail;
 namespace fs = std::filesystem;
+using UltraCanvas::PathFromUtf8;
 using UltraCanvas::PathToUtf8;
 
 namespace {
@@ -48,7 +49,7 @@ struct Mailbox {
     CredentialVault vault;
 
     explicit Mailbox(const std::string& tag)
-        : dir(fs::temp_directory_path() / ("ultramail-removal-" + tag)),
+        : dir(fs::temp_directory_path() / PathFromUtf8("ultramail-removal-" + tag)),
           mail("removal-mail-" + tag), outboxDb("removal-outbox-" + tag), draftsDb("removal-drafts-" + tag) {
         std::error_code ec;
         fs::remove_all(dir, ec);
@@ -66,7 +67,7 @@ struct Mailbox {
     }
 
     AccountHoldings Holdings() { return { store, drafts, outbox, vault, PathToUtf8(dir / "mail") }; }
-    fs::path Files(const std::string& id) const { return dir / "mail" / id; }
+    fs::path Files(const std::string& id) const { return dir / "mail" / PathFromUtf8(id); }
 
     // What a mail check writes: a message, its verdict, its file.
     void Receive(const std::string& id, int64_t uid) {

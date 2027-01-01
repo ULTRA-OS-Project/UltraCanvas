@@ -5213,6 +5213,7 @@ void UltraMailApp::HandleDeleteAccount(const std::string& accountId) {
             StopHistory(accountId);
             offline_.Reached(accountId);   // and its held-back network failure
             connection_.erase(accountId);
+            accountError_.erase(accountId);
 
             // Its mail, drafts, outbox messages, message files and everything
             // the vault holds for it. What cannot go now (a locked vault)
@@ -5235,6 +5236,7 @@ void UltraMailApp::HandleDeleteAccount(const std::string& accountId) {
             // Drop the selection; Refresh() re-selects the first account left.
             if (selectedAccount_ == accountId) selectedAccount_.clear();
             Refresh();
+            ShowAccountStatus();   // of the account on screen now, not of the removed one
 
             AlertSuccess(parent, TrF("{0} was removed.", email));
         },
