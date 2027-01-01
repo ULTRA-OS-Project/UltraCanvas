@@ -9,6 +9,7 @@
 // Author: UltraAI Module
 
 #include "UltraAIEndpoints.h"
+#include "UltraCanvasPathUtf8.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -104,7 +105,8 @@ void TestHandedOver() {
 } // namespace
 
 int main() {
-    std::string folder = (fs::temp_directory_path() / "ultraai-endpoints-XXXXXX").string();
+    std::string folder =
+        UltraCanvas::PathToUtf8(fs::temp_directory_path() / "ultraai-endpoints-XXXXXX");
     EXPECT_TRUE(mkdtemp(folder.data()) != nullptr);
     setenv("XDG_CONFIG_HOME", folder.c_str(), 1);
     setenv("HOME", folder.c_str(), 1);
@@ -115,7 +117,7 @@ int main() {
     TestHandedOver();
 
     std::error_code ignored;
-    fs::remove_all(folder, ignored);
+    fs::remove_all(UltraCanvas::PathFromUtf8(folder), ignored);
     std::cout << "endpoints: all passed" << std::endl;
     return 0;
 }
