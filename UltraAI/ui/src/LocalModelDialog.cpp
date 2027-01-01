@@ -142,8 +142,10 @@ void UltraAILocalModelDialog::CreateLocalModelDialog() {
     y += 28;
 
     AddDialogElement(Text("lm-intro", kMargin, y, kInner, 34,
-        "Nothing is installed yet. UltraAI can download one now; it runs on this "
-        "computer and nothing you type leaves it.", true));
+        choices_.empty()
+            ? "Nothing is installed, and the catalogue has no model that runs on this computer."
+            : "Nothing is installed yet. UltraAI can download one now; it runs on this "
+              "computer and nothing you type leaves it.", true));
     y += 42;
 
     AddDialogElement(Text("lm-pick-lbl", kMargin, y + 4, 60, 20, "Model", false));
@@ -216,9 +218,10 @@ void UltraAILocalModelDialog::OnChoiceChanged() {
     if (!details_ || !picker_) return;
     const int index = picker_->GetSelectedIndex();
     if (index < 0 || index >= static_cast<int>(choices_.size())) {
-        details_->SetText(choices_.empty()
-            ? "Add a GGUF of your own, or a Hugging Face file, on UltraAI's Local models settings page."
-            : "");
+        // A picture model is several files: none that one could add by hand.
+        details_->SetText(!choices_.empty() ? ""
+            : capability_ == "imagegen"     ? "Pictures can be made with another service: a cloud service or a ComfyUI of your own."
+            : "Add a GGUF of your own, or a Hugging Face file, on UltraAI's Local models settings page.");
         return;
     }
     const LocalModelInfo& m = choices_[static_cast<size_t>(index)];
