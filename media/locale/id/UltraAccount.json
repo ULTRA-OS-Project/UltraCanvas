@@ -7,6 +7,7 @@
   "Continue in your browser": "Lanjutkan di browser Anda",
   "Create an account": "Buat akun",
   "Created the account, but this window did not go on? Choose Sign in with the browser.": "Akun sudah dibuat, tetapi jendela ini tidak lanjut? Pilih Masuk dengan browser.",
+  "Get help": "Minta bantuan",
   "No account service is set": "Layanan akun belum diatur",
   "No account yet?": "Belum punya akun?",
   "No application has left a recovery key with this account.": "Tidak ada aplikasi yang menitipkan kunci pemulihan pada akun ini.",
@@ -40,9 +41,11 @@
   "The sign-in was declined in the browser": "Proses masuk ditolak di browser",
   "The sign-in was not finished in the browser in time": "Proses masuk tidak diselesaikan di browser tepat waktu",
   "This machine": "Mesin ini",
+  "UltraFeedback could not be started.": "UltraFeedback tidak dapat dijalankan.",
   "verified": "terverifikasi",
   "Waiting for the sign-in in your browser…": "Menunggu proses masuk di browser Anda…",
   "You are signed out of your UltraAccount: sign in again": "Anda telah keluar dari UltraAccount Anda: masuk lagi",
+  "You cannot sign in?": "Tidak bisa masuk?",
   "You sign in on the account's own page, in your browser. The password is typed there, never into an application.": "Anda masuk di halaman akun itu sendiri, di browser Anda. Kata sandi diketik di sana, tidak pernah di dalam aplikasi.",
   "Your UltraAccount": "UltraAccount Anda"
 }
