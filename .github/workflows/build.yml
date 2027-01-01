@@ -2092,6 +2092,14 @@ jobs:
           cmake --install build --prefix "$PWD/$SDK" > install.log
           test -f "$SDK/lib/cmake/UltraCanvas/UltraCanvasConfig.cmake" \
             || { echo "::error::cmake --install wrote no UltraCanvasConfig.cmake"; tail -20 install.log; exit 1; }
+          # A vendored libcurl is installed beside the core, and the core has
+          # to find that one by itself: the runs below set LD_LIBRARY_PATH,
+          # which would hide a run path that is missing.
+          if [ "${{ runner.os }}" = "Linux" ] && compgen -G "$SDK/lib/libcurl*.so.4" > /dev/null; then
+            env -u LD_LIBRARY_PATH ldd "$SDK/lib/libUltraCanvas.so" | grep libcurl | tee curl-found.txt
+            grep -qF "=> $PWD/$SDK/lib/libcurl" curl-found.txt \
+              || { echo "::error::the installed libUltraCanvas.so does not find the libcurl installed beside it"; exit 1; }
+          fi
           # Windows and macOS: add the headers, import libraries / dylibs
           # and .pc files of the libraries the framework uses, so the SDK
           # builds an application on a machine without MSYS2's or
